@@ -1,0 +1,18 @@
+# Files AI assistants (JetBrains AI Assistant, Junie) must not read or send.
+# Same syntax as .gitignore.
+
+# Environment variables & secrets
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+supabase/.env
+supabase/.env.*
+
+# Keys & certificates
+*.pem
+*.key
+*.p12
+*.crt
+signing_keys.json
