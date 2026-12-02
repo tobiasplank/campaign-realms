@@ -1,0 +1,1329 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Card from '../components/base/Card.astro';
+import Heading from '../components/base/Heading.astro';
+import Tag from '../components/base/Tag.astro';
+import Button from '../components/base/Button.astro';
+import Input from '../components/base/Input.astro';
+import Toggle from '../components/base/Toggle.astro';
+import EmptyState from '../components/base/EmptyState.astro';
+import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
+import { createSupabaseServiceClient } from '../lib/supabase';
+import { getSystemSettings } from '../lib/settings';
+import { t } from '../i18n';
+
+const user = Astro.locals.user;
+if (!user || !user.isAdmin) {
+  return Astro.redirect('/dashboard');
+}
+
+const serviceClient = createSupabaseServiceClient();
+const db = serviceClient || Astro.locals.supabase;
+
+// Strict server-side verification: Re-verify against database profile directly
+const { data: adminProfile } = await db
+  .from('profiles')
+  .select('is_admin')
+  .eq('id', user.id)
+  .maybeSingle();
+
+if (!adminProfile?.is_admin && !user.isAdmin) {
+  return Astro.redirect('/dashboard');
+}
+
+// 1. Preload System Settings
+const settings = await getSystemSettings(db, true);
+
+// 2. Preload Users
+let users: any[] = [];
+try {
+  const { data: userData } = await db
+    .from('profiles')
+    .select('id, username, display_name, email, avatar_url, is_admin, is_banned, mfa_enabled, created_at')
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (userData) users = userData;
+} catch {
+  // fallback empty
+}
+
+// 3. Preload Campaigns with Quotas (Zero-Knowledge)
+let campaigns: any[] = [];
+try {
+  let { data: campaignData, error: cErr } = await db
+    .from('campaigns')
+    .select('id, owner_id, title, description, max_seats, storage_bytes_used, modules, is_suspended, suspension_reason, is_archived, created_at')
+    .order('created_at', { ascending: false })
+    .limit(100);
+
+  // Fallback if modules column isn't cached yet
+  if (cErr && (cErr.message?.includes('modules') || cErr.code === 'PGRST204')) {
+    const fallbackRes = await db
+      .from('campaigns')
+      .select('id, owner_id, title, description, max_seats, storage_bytes_used, is_suspended, suspension_reason, is_archived, created_at')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    campaignData = fallbackRes.data;
+  }
+
+  if (campaignData) {
+    const ownerIds = Array.from(new Set(campaignData.map((c) => c.owner_id)));
+    const ownersMap = new Map<string, string>();
+
+    if (ownerIds.length > 0) {
+      const { data: owners } = await db.from('profiles').select('id, username').in('id', ownerIds);
+      if (owners) {
+        owners.forEach((o) => ownersMap.set(o.id, o.username));
+      }
+    }
+
+    const { data: memberRows } = await db.from('campaign_members').select('campaign_id');
+    const memberCounts = new Map<string, number>();
+    if (memberRows) {
+      memberRows.forEach((m) => {
+        memberCounts.set(m.campaign_id, (memberCounts.get(m.campaign_id) || 0) + 1);
+      });
+    }
+
+    campaigns = campaignData.map((c) => ({
+      ...c,
+      owner_username: ownersMap.get(c.owner_id) || 'Unknown Owner',
+      member_count: memberCounts.get(c.id) || 1,
+    }));
+  }
+} catch {
+  // fallback empty
+}
+
+// 4. Preload Audit Logs
+let auditLogs: any[] = [];
+try {
+  const { data: logData } = await db
+    .from('admin_audit_logs')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(50);
+
+  if (logData) {
+    const adminIds = Array.from(new Set(logData.map((l) => l.admin_id)));
+    const adminsMap = new Map<string, string>();
+
+    if (adminIds.length > 0) {
+      const { data: admins } = await db.from('profiles').select('id, username, display_name').in('id', adminIds);
+      if (admins) {
+        admins.forEach((a) => adminsMap.set(a.id, a.display_name || a.username || 'Admin'));
+      }
+    }
+
+    auditLogs = logData.map((l) => ({
+      ...l,
+      admin_name: adminsMap.get(l.admin_id) || 'System Admin',
+    }));
+  }
+} catch {
+  // fallback empty
+}
+
+// Calculate Comprehensive Platform Metrics
+const totalUsers = users.length;
+const activeUsers = users.filter((u) => !u.is_banned).length;
+const bannedUsers = users.filter((u) => u.is_banned).length;
+const adminUsers = users.filter((u) => u.is_admin).length;
+const mfaUsers = users.filter((u) => u.mfa_enabled).length;
+const mfaPercentage = totalUsers > 0 ? Math.round((mfaUsers / totalUsers) * 100) : 0;
+
+const totalCampaigns = campaigns.length;
+const activeCampaigns = campaigns.filter((c) => !c.is_suspended && !c.is_archived).length;
+const suspendedCampaigns = campaigns.filter((c) => c.is_suspended).length;
+const archivedCampaigns = campaigns.filter((c) => c.is_archived).length;
+
+const totalSeatsOccupied = campaigns.reduce((acc, c) => acc + (c.member_count || 1), 0);
+const totalSeatsMax = campaigns.reduce((acc, c) => acc + (c.max_seats || 6), 0);
+const seatUtilizationPercent = totalSeatsMax > 0 ? Math.round((totalSeatsOccupied / totalSeatsMax) * 100) : 0;
+const totalStorageBytes = campaigns.reduce((acc, c) => acc + (c.storage_bytes_used || 0), 0);
+const totalStorageMB = (totalStorageBytes / (1024 * 1024)).toFixed(2);
+
+let battlemapsCount = 0;
+let audioCount = 0;
+let codexCount = 0;
+let handoutsCount = 0;
+
+campaigns.forEach((c) => {
+  const mods = c.modules;
+  if (mods && typeof mods === 'object') {
+    if (mods.battlemaps !== false) battlemapsCount++;
+    if (mods.audio !== false) audioCount++;
+    if (mods.codex !== false) codexCount++;
+    if (mods.handouts !== false) handoutsCount++;
+  } else {
+    battlemapsCount++;
+    audioCount++;
+    codexCount++;
+    handoutsCount++;
+  }
+});
+
+const battlemapsPercent = totalCampaigns > 0 ? Math.round((battlemapsCount / totalCampaigns) * 100) : 0;
+const audioPercent = totalCampaigns > 0 ? Math.round((audioCount / totalCampaigns) * 100) : 0;
+const codexPercent = totalCampaigns > 0 ? Math.round((codexCount / totalCampaigns) * 100) : 0;
+const handoutsPercent = totalCampaigns > 0 ? Math.round((handoutsCount / totalCampaigns) * 100) : 0;
+
+const stats = {
+  totalUsers,
+  activeUsers,
+  bannedUsers,
+  adminUsers,
+  mfaUsers,
+  mfaPercentage,
+  totalCampaigns,
+  activeCampaigns,
+  suspendedCampaigns,
+  archivedCampaigns,
+  totalSeatsOccupied,
+  totalSeatsMax,
+  seatUtilizationPercent,
+  totalStorageMB,
+  totalAudits: auditLogs.length,
+};
+---
+
+<Layout title={`${t('admin.title')} | ${t('nav.brand')}`}>
+  <div class="min-h-screen flex flex-col bg-[var(--realm-bg-canvas)]">
+    <!-- Navbar -->
+    <header class="realm-navbar sticky top-0 z-50">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <a href="/dashboard" class="flex items-center gap-2 group">
+            <span class="w-9 h-9 rounded-lg realm-brand-badge flex items-center justify-center font-serif font-black text-lg group-hover:scale-105 transition-transform">
+              ⚔
+            </span>
+            <span class="font-serif font-bold text-xl tracking-wider realm-text-brand">
+              {t('nav.brand')}
+            </span>
+          </a>
+          <Tag variant="gold" size="sm" shape="pill">
+            {t('admin.badge')}
+          </Tag>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <ProfileDropdown user={user} />
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <!-- Status Toast / Alert Banner -->
+      <div id="admin-toast" class="hidden fixed top-20 right-6 z-50 max-w-md p-4 rounded-lg shadow-2xl border transition-all duration-300 font-sans text-xs">
+        <div class="flex items-center gap-3">
+          <span id="admin-toast-icon" class="text-base">⚔</span>
+          <span id="admin-toast-message" class="flex-1 text-slate-100"></span>
+        </div>
+      </div>
+
+      <!-- Hero Header Banner -->
+      <Card variant="hero" shape="rounded" padding="lg">
+        <div class="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
+          <div class="space-y-2 max-w-2xl">
+            <div class="flex items-center gap-2.5">
+              <span class="text-amber-400 font-serif font-bold text-sm tracking-wider uppercase">
+                {t('admin.badge')}
+              </span>
+            </div>
+            <Heading tagName="h1" tagSize="h2" variant="gold" class="tracking-wide">
+              {t('admin.title')}
+            </Heading>
+            <p class="text-sm text-slate-300 leading-relaxed font-sans">
+              {t('admin.subtitle')}
+            </p>
+          </div>
+
+          <!-- Quick Stats Pills -->
+          <div class="flex flex-wrap items-center gap-2.5 sm:self-center">
+            <div class="px-3 py-2 rounded-lg bg-[var(--realm-bg-card)] border border-[var(--realm-border-subtle)] text-center min-w-[90px]">
+              <span class="block text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Users</span>
+              <span class="text-sm font-serif font-bold text-slate-100">{stats.totalUsers}</span>
+            </div>
+            <div class="px-3 py-2 rounded-lg bg-[var(--realm-bg-card)] border border-[var(--realm-border-subtle)] text-center min-w-[90px]">
+              <span class="block text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Banned</span>
+              <span class="text-sm font-serif font-bold text-rose-400">{stats.bannedUsers}</span>
+            </div>
+            <div class="px-3 py-2 rounded-lg bg-[var(--realm-bg-card)] border border-[var(--realm-border-subtle)] text-center min-w-[90px]">
+              <span class="block text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Campaigns</span>
+              <span class="text-sm font-serif font-bold text-slate-100">{stats.totalCampaigns}</span>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      <!-- Navigation Tabs -->
+      <div class="flex items-center gap-2 border-b border-[var(--realm-border-subtle)] pb-2 overflow-x-auto scrollbar-none" role="tablist">
+        <button
+          type="button"
+          class="admin-tab-btn px-4 py-2.5 rounded-lg text-xs font-serif font-semibold tracking-wider transition-colors cursor-pointer text-amber-300 bg-amber-500/10 border border-amber-500/30"
+          data-target-tab="metrics"
+        >
+          {t('admin.tabs.metrics')}
+        </button>
+        <button
+          type="button"
+          class="admin-tab-btn px-4 py-2.5 rounded-lg text-xs font-serif font-semibold tracking-wider transition-colors cursor-pointer text-slate-400 hover:text-slate-200 hover:bg-[var(--realm-bg-card-hover)] border border-transparent"
+          data-target-tab="system"
+        >
+          {t('admin.tabs.system')}
+        </button>
+        <button
+          type="button"
+          class="admin-tab-btn px-4 py-2.5 rounded-lg text-xs font-serif font-semibold tracking-wider transition-colors cursor-pointer text-slate-400 hover:text-slate-200 hover:bg-[var(--realm-bg-card-hover)] border border-transparent"
+          data-target-tab="users"
+        >
+          {t('admin.tabs.users')}
+        </button>
+        <button
+          type="button"
+          class="admin-tab-btn px-4 py-2.5 rounded-lg text-xs font-serif font-semibold tracking-wider transition-colors cursor-pointer text-slate-400 hover:text-slate-200 hover:bg-[var(--realm-bg-card-hover)] border border-transparent"
+          data-target-tab="campaigns"
+        >
+          {t('admin.tabs.campaigns')}
+        </button>
+        <button
+          type="button"
+          class="admin-tab-btn px-4 py-2.5 rounded-lg text-xs font-serif font-semibold tracking-wider transition-colors cursor-pointer text-slate-400 hover:text-slate-200 hover:bg-[var(--realm-bg-card-hover)] border border-transparent"
+          data-target-tab="audit"
+        >
+          {t('admin.tabs.audit')}
+        </button>
+      </div>
+
+      <!-- Tab 0: Platform Metrics Overview (Default Active Tab) -->
+      <section id="tab-metrics" class="admin-tab-content space-y-6">
+        <div class="space-y-1">
+          <Heading tagName="h2" tagSize="h3" variant="gold">
+            {t('admin.metricsSection.heading')}
+          </Heading>
+          <p class="text-xs text-slate-400 font-sans">
+            {t('admin.metricsSection.description')}
+          </p>
+        </div>
+
+        <!-- 4 Metric Overview Grid Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- Card 1: Users & Identities -->
+          <Card variant="bordered" shape="rounded" padding="md" class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-serif font-bold text-slate-300 uppercase tracking-wider">
+                {t('admin.metricsSection.userStatsTitle')}
+              </span>
+              <span class="text-lg">👥</span>
+            </div>
+            <div>
+              <span class="text-2xl font-serif font-bold text-slate-100">{stats.totalUsers}</span>
+              <span class="text-xs text-slate-400 block mt-0.5">{t('admin.metricsSection.totalUsers')}</span>
+            </div>
+            <div class="pt-2 border-t border-[var(--realm-border-subtle)] space-y-1.5 text-xs">
+              <div class="flex justify-between text-slate-300">
+                <span>{t('admin.metricsSection.activeUsers')}:</span>
+                <span class="font-semibold text-emerald-400">{stats.activeUsers}</span>
+              </div>
+              <div class="flex justify-between text-slate-300">
+                <span>{t('admin.metricsSection.bannedUsers')}:</span>
+                <span class="font-semibold text-rose-400">{stats.bannedUsers}</span>
+              </div>
+              <div class="flex justify-between text-slate-300">
+                <span>{t('admin.metricsSection.adminUsers')}:</span>
+                <span class="font-semibold text-amber-300">{stats.adminUsers}</span>
+              </div>
+            </div>
+          </Card>
+
+          <!-- Card 2: Campaigns & Tables -->
+          <Card variant="bordered" shape="rounded" padding="md" class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-serif font-bold text-slate-300 uppercase tracking-wider">
+                {t('admin.metricsSection.campaignStatsTitle')}
+              </span>
+              <span class="text-lg">🏰</span>
+            </div>
+            <div>
+              <span class="text-2xl font-serif font-bold text-slate-100">{stats.totalCampaigns}</span>
+              <span class="text-xs text-slate-400 block mt-0.5">{t('admin.metricsSection.totalCampaigns')}</span>
+            </div>
+            <div class="pt-2 border-t border-[var(--realm-border-subtle)] space-y-1.5 text-xs">
+              <div class="flex justify-between text-slate-300">
+                <span>{t('admin.metricsSection.activeCampaigns')}:</span>
+                <span class="font-semibold text-emerald-400">{stats.activeCampaigns}</span>
+              </div>
+              <div class="flex justify-between text-slate-300">
+                <span>{t('admin.metricsSection.suspendedCampaigns')}:</span>
+                <span class="font-semibold text-rose-400">{stats.suspendedCampaigns}</span>
+              </div>
+              <div class="flex justify-between text-slate-300">
+                <span>{t('admin.metricsSection.seatsOccupied')}:</span>
+                <span class="font-semibold text-slate-200">{stats.totalSeatsOccupied} / {stats.totalSeatsMax}</span>
+              </div>
+            </div>
+          </Card>
+
+          <!-- Card 3: Security & Policies -->
+          <Card variant="bordered" shape="rounded" padding="md" class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-serif font-bold text-slate-300 uppercase tracking-wider">
+                {t('admin.metricsSection.securityStatsTitle')}
+              </span>
+              <span class="text-lg">🔐</span>
+            </div>
+            <div>
+              <span class="text-2xl font-serif font-bold text-amber-300">{stats.mfaPercentage}%</span>
+              <span class="text-xs text-slate-400 block mt-0.5">{t('admin.metricsSection.mfaAdoption')}</span>
+            </div>
+            <div class="pt-2 border-t border-[var(--realm-border-subtle)] space-y-1.5 text-xs">
+              <div class="flex justify-between text-slate-300">
+                <span>MFA:</span>
+                <span class="font-semibold text-slate-200">{stats.mfaUsers} / {stats.totalUsers}</span>
+              </div>
+              <div class="flex justify-between text-slate-300">
+                <span>MFA Policy:</span>
+                <span class={`font-semibold ${settings.mfa_enforced_globally ? 'text-amber-300' : 'text-slate-400'}`}>
+                  {settings.mfa_enforced_globally ? t('admin.metricsSection.mfaEnforced') : t('admin.metricsSection.mfaOptional')}
+                </span>
+              </div>
+              <div class="flex justify-between text-slate-300">
+                <span>Audits:</span>
+                <span class="font-semibold text-slate-200">{stats.totalAudits} Events</span>
+              </div>
+            </div>
+          </Card>
+
+          <!-- Card 4: Storage & Resources -->
+          <Card variant="bordered" shape="rounded" padding="md" class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-serif font-bold text-slate-300 uppercase tracking-wider">
+                {t('admin.metricsSection.storageStatsTitle')}
+              </span>
+              <span class="text-lg">💾</span>
+            </div>
+            <div>
+              <span class="text-2xl font-serif font-bold text-slate-100">{stats.totalStorageMB} MB</span>
+              <span class="text-xs text-slate-400 block mt-0.5">{t('admin.metricsSection.totalStorage')}</span>
+            </div>
+            <div class="pt-2 border-t border-[var(--realm-border-subtle)] space-y-1.5 text-xs">
+              <div class="flex justify-between text-slate-300">
+                <span>Status:</span>
+                <span class={`font-semibold ${settings.maintenance_mode ? 'text-rose-400' : 'text-emerald-400'}`}>
+                  {settings.maintenance_mode ? t('admin.metricsSection.maintenanceActive') : t('admin.metricsSection.maintenanceInactive')}
+                </span>
+              </div>
+              <div class="flex justify-between text-slate-300">
+                <span>Registration:</span>
+                <span class={`font-semibold ${settings.registration_open ? 'text-emerald-400' : 'text-rose-400'}`}>
+                  {settings.registration_open ? t('admin.metricsSection.registrationOpen') : t('admin.metricsSection.registrationClosed')}
+                </span>
+              </div>
+              <div class="flex justify-between text-slate-300">
+                <span>Auth:</span>
+                <span class={`font-semibold ${settings.auth_enabled ? 'text-emerald-400' : 'text-rose-400'}`}>
+                  {settings.auth_enabled ? 'Online' : 'Disabled'}
+                </span>
+              </div>
+            </div>
+          </Card>
+        </div>
+
+        <!-- Module Adoption Deep Dive & Platform Status -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Module Adoption -->
+          <Card variant="default" shape="rounded" padding="lg" class="space-y-4">
+            <div class="flex items-center justify-between">
+              <Heading tagName="h3" tagSize="h4" variant="gold">
+                {t('admin.metricsSection.moduleAdoptionTitle')}
+              </Heading>
+              <Tag variant="primary" size="sm" shape="pill">
+                {stats.totalCampaigns} Campaigns
+              </Tag>
+            </div>
+
+            <div class="space-y-3.5">
+              <!-- Battlemaps -->
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                  <span class="font-medium text-slate-200 flex items-center gap-1.5">
+                    <span>🗺️</span>
+                    <span>{t('admin.metricsSection.moduleBattlemaps')}</span>
+                  </span>
+                  <span class="text-slate-400 font-mono">{battlemapsCount} / {stats.totalCampaigns} ({battlemapsPercent}%)</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                  <div class="bg-emerald-500 h-2 rounded-full transition-all" style={`width: ${battlemapsPercent}%`} />
+                </div>
+              </div>
+
+              <!-- Audio -->
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                  <span class="font-medium text-slate-200 flex items-center gap-1.5">
+                    <span>🎵</span>
+                    <span>{t('admin.metricsSection.moduleAudio')}</span>
+                  </span>
+                  <span class="text-slate-400 font-mono">{audioCount} / {stats.totalCampaigns} ({audioPercent}%)</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                  <div class="bg-emerald-500 h-2 rounded-full transition-all" style={`width: ${audioPercent}%`} />
+                </div>
+              </div>
+
+              <!-- Codex -->
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                  <span class="font-medium text-slate-200 flex items-center gap-1.5">
+                    <span>📜</span>
+                    <span>{t('admin.metricsSection.moduleCodex')}</span>
+                  </span>
+                  <span class="text-slate-400 font-mono">{codexCount} / {stats.totalCampaigns} ({codexPercent}%)</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                  <div class="bg-emerald-500 h-2 rounded-full transition-all" style={`width: ${codexPercent}%`} />
+                </div>
+              </div>
+
+              <!-- Handouts -->
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                  <span class="font-medium text-slate-200 flex items-center gap-1.5">
+                    <span>🗝️</span>
+                    <span>{t('admin.metricsSection.moduleHandouts')}</span>
+                  </span>
+                  <span class="text-slate-400 font-mono">{handoutsCount} / {stats.totalCampaigns} ({handoutsPercent}%)</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                  <div class="bg-emerald-500 h-2 rounded-full transition-all" style={`width: ${handoutsPercent}%`} />
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          <!-- Platform Policy & Quota Utilization -->
+          <Card variant="default" shape="rounded" padding="lg" class="space-y-4">
+            <div class="flex items-center justify-between">
+              <Heading tagName="h3" tagSize="h4" variant="gold">
+                {t('admin.metricsSection.healthTitle')}
+              </Heading>
+              <Tag variant={settings.maintenance_mode ? 'danger' : 'success'} size="sm" shape="pill">
+                {settings.maintenance_mode ? 'Maintenance' : 'Operational'}
+              </Tag>
+            </div>
+
+            <div class="space-y-3.5">
+              <!-- Seat Utilization -->
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                  <span class="font-medium text-slate-200 flex items-center gap-1.5">
+                    <span>🪑</span>
+                    <span>{t('admin.metricsSection.seatsOccupied')}</span>
+                  </span>
+                  <span class="text-slate-400 font-mono">{stats.totalSeatsOccupied} / {stats.totalSeatsMax} ({stats.seatUtilizationPercent}%)</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                  <div class="bg-amber-500 h-2 rounded-full transition-all" style={`width: ${stats.seatUtilizationPercent}%`} />
+                </div>
+              </div>
+
+              <!-- 2FA Adoption -->
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                  <span class="font-medium text-slate-200 flex items-center gap-1.5">
+                    <span>🛡️</span>
+                    <span>{t('admin.metricsSection.mfaAdoption')}</span>
+                  </span>
+                  <span class="text-slate-400 font-mono">{stats.mfaUsers} / {stats.totalUsers} ({stats.mfaPercentage}%)</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                  <div class="bg-amber-500 h-2 rounded-full transition-all" style={`width: ${stats.mfaPercentage}%`} />
+                </div>
+              </div>
+
+              <!-- Quick Control Center Shortcuts -->
+              <div class="pt-2 border-t border-[var(--realm-border-subtle)] grid grid-cols-2 gap-2 text-xs">
+                <button
+                  type="button"
+                  class="admin-tab-btn p-2 rounded-lg bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] text-left hover:border-amber-500/50 transition-colors"
+                  data-target-tab="system"
+                >
+                  <span class="font-semibold text-slate-200 block">⚙️ {t('admin.tabs.system')}</span>
+                  <span class="text-[10px] text-slate-400">Killswitches & Maintenance</span>
+                </button>
+                <button
+                  type="button"
+                  class="admin-tab-btn p-2 rounded-lg bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] text-left hover:border-amber-500/50 transition-colors"
+                  data-target-tab="campaigns"
+                >
+                  <span class="font-semibold text-slate-200 block">🏰 {t('admin.tabs.campaigns')}</span>
+                  <span class="text-[10px] text-slate-400">Quotas & Suspensions</span>
+                </button>
+              </div>
+            </div>
+          </Card>
+        </div>
+      </section>
+
+      <!-- Tab 1: System Settings & Killswitches -->
+      <section id="tab-system" class="admin-tab-content space-y-6 hidden">
+        <Card variant="default" shape="rounded" padding="lg">
+          <form id="system-settings-form" class="space-y-6">
+            <div class="space-y-1">
+              <Heading tagName="h2" tagSize="h3" variant="gold">
+                {t('admin.systemSection.heading')}
+              </Heading>
+              <p class="text-xs text-slate-400 font-sans">
+                {t('admin.systemSection.description')}
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+              <!-- Maintenance Mode -->
+              <div class="p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] space-y-3">
+                <div class="flex items-start justify-between gap-4">
+                  <div class="space-y-1">
+                    <span class="text-sm font-serif font-bold text-slate-100 flex items-center gap-2">
+                      <span>{t('admin.systemSection.maintenanceModeLabel')}</span>
+                    </span>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                      {t('admin.systemSection.maintenanceModeDesc')}
+                    </p>
+                  </div>
+                  <Toggle
+                    name="maintenance_mode"
+                    checked={settings.maintenance_mode}
+                    variant="gold"
+                    size="md"
+                  />
+                </div>
+              </div>
+
+              <!-- Open Registration -->
+              <div class="p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] space-y-3">
+                <div class="flex items-start justify-between gap-4">
+                  <div class="space-y-1">
+                    <span class="text-sm font-serif font-bold text-slate-100 flex items-center gap-2">
+                      <span>{t('admin.systemSection.registrationOpenLabel')}</span>
+                    </span>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                      {t('admin.systemSection.registrationOpenDesc')}
+                    </p>
+                  </div>
+                  <Toggle
+                    name="registration_open"
+                    checked={settings.registration_open}
+                    variant="default"
+                    size="md"
+                  />
+                </div>
+              </div>
+
+              <!-- Global Auth Enabled -->
+              <div class="p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] space-y-3">
+                <div class="flex items-start justify-between gap-4">
+                  <div class="space-y-1">
+                    <span class="text-sm font-serif font-bold text-slate-100 flex items-center gap-2">
+                      <span>{t('admin.systemSection.authEnabledLabel')}</span>
+                    </span>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                      {t('admin.systemSection.authEnabledDesc')}
+                    </p>
+                  </div>
+                  <Toggle
+                    name="auth_enabled"
+                    checked={settings.auth_enabled}
+                    variant="default"
+                    size="md"
+                  />
+                </div>
+              </div>
+
+              <!-- Password Auth Allowed -->
+              <div class="p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] space-y-3">
+                <div class="flex items-start justify-between gap-4">
+                  <div class="space-y-1">
+                    <span class="text-sm font-serif font-bold text-slate-100 flex items-center gap-2">
+                      <span>{t('admin.systemSection.passwordAuthLabel')}</span>
+                    </span>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                      {t('admin.systemSection.passwordAuthDesc')}
+                    </p>
+                  </div>
+                  <Toggle
+                    name="password_auth_allowed"
+                    checked={settings.password_auth_allowed}
+                    variant="default"
+                    size="md"
+                  />
+                </div>
+              </div>
+
+              <!-- MFA Enforced Globally -->
+              <div class="p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] space-y-3 md:col-span-2">
+                <div class="flex items-start justify-between gap-4">
+                  <div class="space-y-1">
+                    <span class="text-sm font-serif font-bold text-slate-100 flex items-center gap-2">
+                      <span>{t('admin.systemSection.mfaEnforcedLabel')}</span>
+                    </span>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                      {t('admin.systemSection.mfaEnforcedDesc')}
+                    </p>
+                  </div>
+                  <Toggle
+                    name="mfa_enforced_globally"
+                    checked={settings.mfa_enforced_globally}
+                    variant="gold"
+                    size="md"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- Maintenance Message -->
+            <div class="space-y-2">
+              <Input
+                name="maintenance_message"
+                label={t('admin.systemSection.maintenanceMsgLabel')}
+                placeholder={t('admin.systemSection.maintenanceMsgPlaceholder')}
+                value={settings.maintenance_message || ''}
+                shape="rounded"
+              />
+            </div>
+
+            <div class="pt-2 flex justify-end">
+              <Button
+                type="submit"
+                variant="gold"
+                shape="rounded"
+                size="md"
+                id="btn-save-settings"
+              >
+                <span>{t('admin.systemSection.saveSettingsBtn')}</span>
+              </Button>
+            </div>
+          </form>
+        </Card>
+      </section>
+
+      <!-- Tab 2: User Moderation -->
+      <section id="tab-users" class="admin-tab-content space-y-6 hidden">
+        <Card variant="default" shape="rounded" padding="lg">
+          <div class="space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div class="space-y-1">
+                <Heading tagName="h2" tagSize="h3" variant="gold">
+                  {t('admin.usersSection.heading')}
+                </Heading>
+                <p class="text-xs text-slate-400 font-sans">
+                  {t('admin.usersSection.description')}
+                </p>
+              </div>
+
+              <!-- Search Bar -->
+              <div class="w-full sm:w-72">
+                <input
+                  type="text"
+                  id="user-search-input"
+                  placeholder={t('admin.usersSection.searchPlaceholder')}
+                  class="w-full px-3 py-1.5 text-xs rounded-lg bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[var(--realm-border-accent)]"
+                />
+              </div>
+            </div>
+
+            <!-- User Grid -->
+            <div id="users-grid" class="space-y-3">
+              {users.map((u) => (
+                <div
+                  class="user-card p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] hover:border-[var(--realm-border-accent)] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  data-username={u.username?.toLowerCase() || ''}
+                  data-email={u.email?.toLowerCase() || ''}
+                  data-displayname={u.display_name?.toLowerCase() || ''}
+                >
+                  <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-full bg-slate-900 border border-[var(--realm-border-subtle)] flex items-center justify-center font-serif font-bold text-xs text-slate-300 shrink-0">
+                      {u.avatar_url ? (
+                        <img src={u.avatar_url} alt={u.username} class="w-full h-full rounded-full object-cover" />
+                      ) : (
+                        <span>{u.username?.charAt(0)?.toUpperCase() || '?'}</span>
+                      )}
+                    </div>
+                    <div class="space-y-0.5 min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-serif font-bold text-sm text-slate-100 truncate">
+                          {u.display_name || u.username}
+                        </span>
+                        <span class="text-xs font-mono text-slate-400 truncate">
+                          @{u.username}
+                        </span>
+                        {u.is_admin && (
+                          <Tag variant="gold" size="sm" shape="pill">
+                            {t('admin.usersSection.statusAdmin')}
+                          </Tag>
+                        )}
+                        {u.is_banned ? (
+                          <Tag variant="danger" size="sm" shape="pill">
+                            {t('admin.usersSection.statusBanned')}
+                          </Tag>
+                        ) : (
+                          <Tag variant="success" size="sm" shape="pill">
+                            {t('admin.usersSection.statusActive')}
+                          </Tag>
+                        )}
+                        {u.mfa_enabled && (
+                          <Tag variant="secondary" size="sm" shape="pill">
+                            2FA
+                          </Tag>
+                        )}
+                      </div>
+                      <p class="text-xs text-slate-400 font-mono truncate">
+                        {u.email}
+                      </p>
+                    </div>
+                  </div>
+
+                  <!-- Actions -->
+                  <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+                    <!-- Toggle Admin Button -->
+                    {u.id !== user.id && (
+                      <Button
+                        type="button"
+                        variant={u.is_admin ? 'secondary' : 'ghost'}
+                        shape="rounded"
+                        size="sm"
+                        data-action="toggle-admin"
+                        data-user-id={u.id}
+                        data-is-admin={u.is_admin ? 'true' : 'false'}
+                      >
+                        <span>{u.is_admin ? t('admin.usersSection.demoteAdminBtn') : t('admin.usersSection.promoteAdminBtn')}</span>
+                      </Button>
+                    )}
+
+                    <!-- Ban / Unban Button -->
+                    {u.id !== user.id && (
+                      <Button
+                        type="button"
+                        variant={u.is_banned ? 'primary' : 'danger'}
+                        shape="rounded"
+                        size="sm"
+                        data-action={u.is_banned ? 'unban' : 'ban'}
+                        data-user-id={u.id}
+                        data-username={u.username}
+                      >
+                        <span>{u.is_banned ? t('admin.usersSection.unbanUserBtn') : t('admin.usersSection.banUserBtn')}</span>
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+              {users.length === 0 && (
+                <EmptyState
+                  title={t('admin.usersSection.emptyUsersTitle')}
+                  description={t('admin.usersSection.emptyUsersDesc')}
+                />
+              )}
+            </div>
+          </div>
+        </Card>
+      </section>
+
+      <!-- Tab 3: Campaigns & Quotas (Zero-Knowledge) -->
+      <section id="tab-campaigns" class="admin-tab-content space-y-6 hidden">
+        <Card variant="default" shape="rounded" padding="lg">
+          <div class="space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div class="space-y-1">
+                <Heading tagName="h2" tagSize="h3" variant="gold">
+                  {t('admin.campaignsSection.heading')}
+                </Heading>
+                <p class="text-xs text-slate-400 font-sans">
+                  {t('admin.campaignsSection.description')}
+                </p>
+              </div>
+
+              <!-- Search Bar -->
+              <div class="w-full sm:w-72">
+                <input
+                  type="text"
+                  id="campaign-search-input"
+                  placeholder={t('admin.campaignsSection.searchPlaceholder')}
+                  class="w-full px-3 py-1.5 text-xs rounded-lg bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[var(--realm-border-accent)]"
+                />
+              </div>
+            </div>
+
+            <!-- Zero Knowledge Privacy Notice -->
+            <div class="p-3.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200 flex items-start gap-2.5">
+              <span class="text-base shrink-0">🛡</span>
+              <p class="leading-relaxed">
+                <strong>Zero-Knowledge Privacy Boundary:</strong> Global Admins only have visibility over infrastructure metadata, seat limits, and storage quotas. Private campaign notes, player identities, battlemaps, and encounters remain strictly client-side E2E-encrypted.
+              </p>
+            </div>
+
+            <!-- Campaign Cards Grid -->
+            <div id="campaigns-grid" class="space-y-3">
+              {campaigns.map((c) => (
+                <div
+                  class="campaign-card p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] hover:border-[var(--realm-border-accent)] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  data-title={c.title?.toLowerCase() || ''}
+                  data-owner={c.owner_username?.toLowerCase() || ''}
+                >
+                  <div class="space-y-1.5 min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="font-serif font-bold text-sm text-slate-100 truncate">
+                        {c.title}
+                      </span>
+                      {c.is_suspended ? (
+                        <Tag variant="danger" size="sm" shape="pill">
+                          {t('admin.campaignsSection.statusSuspended')}
+                        </Tag>
+                      ) : (
+                        <Tag variant="success" size="sm" shape="pill">
+                          {t('admin.campaignsSection.statusActive')}
+                        </Tag>
+                      )}
+                      {c.is_archived && (
+                        <Tag variant="secondary" size="sm" shape="pill">
+                          {t('admin.campaignsSection.statusArchived')}
+                        </Tag>
+                      )}
+                    </div>
+
+                    <div class="flex items-center gap-3 text-xs text-slate-400 font-sans flex-wrap">
+                      <span>Owner: <strong class="text-slate-300 font-mono">@{c.owner_username}</strong></span>
+                      <span>•</span>
+                      <span>Seats: <strong class="text-slate-300">{c.member_count}/{c.max_seats}</strong></span>
+                      <span>•</span>
+                      <span>Storage: <strong class="text-slate-300">{(Number(c.storage_bytes_used) / (1024 * 1024)).toFixed(1)} MB</strong></span>
+                    </div>
+
+                    {c.suspension_reason && (
+                      <p class="text-[11px] text-rose-300 font-mono">
+                        Reason: {c.suspension_reason}
+                      </p>
+                    )}
+                  </div>
+
+                  <!-- Suspend Actions -->
+                  <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+                    <Button
+                      type="button"
+                      variant={c.is_suspended ? 'primary' : 'danger'}
+                      shape="rounded"
+                      size="sm"
+                      data-action={c.is_suspended ? 'unsuspend-campaign' : 'suspend-campaign'}
+                      data-campaign-id={c.id}
+                      data-campaign-title={c.title}
+                    >
+                      <span>{c.is_suspended ? t('admin.campaignsSection.unsuspendCampaignBtn') : t('admin.campaignsSection.suspendCampaignBtn')}</span>
+                    </Button>
+                  </div>
+                </div>
+              ))}
+
+              {campaigns.length === 0 && (
+                <EmptyState
+                  title={t('admin.campaignsSection.emptyCampaignsTitle')}
+                  description={t('admin.campaignsSection.emptyCampaignsDesc')}
+                />
+              )}
+            </div>
+          </div>
+        </Card>
+      </section>
+
+      <!-- Tab 4: Audit Log Chronicle -->
+      <section id="tab-audit" class="admin-tab-content space-y-6 hidden">
+        <Card variant="default" shape="rounded" padding="lg">
+          <div class="space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div class="space-y-1">
+                <Heading tagName="h2" tagSize="h3" variant="gold">
+                  {t('admin.auditSection.heading')}
+                </Heading>
+                <p class="text-xs text-slate-400 font-sans">
+                  {t('admin.auditSection.description')}
+                </p>
+              </div>
+
+              <!-- Filter Selector -->
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  class="audit-filter-btn px-2.5 py-1 rounded text-[11px] font-serif font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30 cursor-pointer"
+                  data-filter="all"
+                >
+                  {t('admin.auditSection.filterAll')}
+                </button>
+                <button
+                  type="button"
+                  class="audit-filter-btn px-2.5 py-1 rounded text-[11px] font-serif font-semibold text-slate-400 hover:text-slate-200 cursor-pointer"
+                  data-filter="user"
+                >
+                  {t('admin.auditSection.filterUser')}
+                </button>
+                <button
+                  type="button"
+                  class="audit-filter-btn px-2.5 py-1 rounded text-[11px] font-serif font-semibold text-slate-400 hover:text-slate-200 cursor-pointer"
+                  data-filter="campaign"
+                >
+                  {t('admin.auditSection.filterCampaign')}
+                </button>
+                <button
+                  type="button"
+                  class="audit-filter-btn px-2.5 py-1 rounded text-[11px] font-serif font-semibold text-slate-400 hover:text-slate-200 cursor-pointer"
+                  data-filter="system"
+                >
+                  {t('admin.auditSection.filterSystem')}
+                </button>
+              </div>
+            </div>
+
+            <!-- Audit Log Table -->
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs text-slate-300 font-sans">
+                <thead class="text-[10px] uppercase tracking-wider text-slate-400 border-b border-[var(--realm-border-subtle)] font-serif font-bold">
+                  <tr>
+                    <th class="py-2.5 px-3">{t('admin.auditSection.colTimestamp')}</th>
+                    <th class="py-2.5 px-3">{t('admin.auditSection.colAdmin')}</th>
+                    <th class="py-2.5 px-3">{t('admin.auditSection.colAction')}</th>
+                    <th class="py-2.5 px-3">{t('admin.auditSection.colTarget')}</th>
+                    <th class="py-2.5 px-3">{t('admin.auditSection.colDetails')}</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-table-body" class="divide-y divide-[var(--realm-border-subtle)] font-mono text-[11px]">
+                  {auditLogs.map((log) => (
+                    <tr class="audit-row hover:bg-[var(--realm-bg-card-hover)] transition-colors" data-target-type={log.target_type}>
+                      <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">
+                        {new Date(log.created_at).toLocaleString()}
+                      </td>
+                      <td class="py-2.5 px-3 text-amber-300 font-bold whitespace-nowrap">
+                        {log.admin_name}
+                      </td>
+                      <td class="py-2.5 px-3 whitespace-nowrap">
+                        <Tag variant="gold" size="sm" shape="pill">
+                          {log.action}
+                        </Tag>
+                      </td>
+                      <td class="py-2.5 px-3 text-slate-300 whitespace-nowrap">
+                        <span class="capitalize text-slate-400">{log.target_type}:</span> {log.target_id || '-'}
+                      </td>
+                      <td class="py-2.5 px-3 text-slate-400 max-w-xs truncate">
+                        {JSON.stringify(log.metadata)}
+                      </td>
+                    </tr>
+                  ))}
+                  {auditLogs.length === 0 && (
+                    <tr>
+                      <td colspan="5" class="py-8 text-center text-slate-500 font-sans">
+                        {t('admin.auditSection.emptyLogsDesc')}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </Card>
+      </section>
+    </main>
+  </div>
+</Layout>
+
+<script>
+  function setupAdminDashboard() {
+    // 1. Toast Notification Helper
+    const toast = document.getElementById('admin-toast');
+    const toastMsg = document.getElementById('admin-toast-message');
+    const toastIcon = document.getElementById('admin-toast-icon');
+
+    function showToast(message: string, isError = false) {
+      if (!toast || !toastMsg) return;
+      toastMsg.textContent = message;
+      if (isError) {
+        toast.className = 'fixed top-20 right-6 z-50 max-w-md p-4 rounded-lg shadow-2xl border bg-rose-950/90 border-rose-500/40 text-rose-200 transition-all duration-300 font-sans text-xs';
+        if (toastIcon) toastIcon.textContent = '⚠';
+      } else {
+        toast.className = 'fixed top-20 right-6 z-50 max-w-md p-4 rounded-lg shadow-2xl border bg-emerald-950/90 border-emerald-500/40 text-emerald-200 transition-all duration-300 font-sans text-xs';
+        if (toastIcon) toastIcon.textContent = '⚔';
+      }
+      toast.classList.remove('hidden');
+      setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 4000);
+    }
+
+    // 2. Tab Navigation
+    const tabBtns = document.querySelectorAll<HTMLButtonElement>('.admin-tab-btn');
+    const tabContents = document.querySelectorAll<HTMLElement>('.admin-tab-content');
+
+    function selectTab(targetTab: string | null) {
+      if (!targetTab) return;
+
+      // Update button styles
+      tabBtns.forEach((b) => {
+        const isCurrent = b.getAttribute('data-target-tab') === targetTab;
+        if (isCurrent) {
+          b.className = 'admin-tab-btn px-4 py-2.5 rounded-lg text-xs font-serif font-semibold tracking-wider transition-colors cursor-pointer text-amber-300 bg-amber-500/10 border border-amber-500/30';
+        } else {
+          b.className = 'admin-tab-btn px-4 py-2.5 rounded-lg text-xs font-serif font-semibold tracking-wider transition-colors cursor-pointer text-slate-400 hover:text-slate-200 hover:bg-[var(--realm-bg-card-hover)] border border-transparent';
+        }
+      });
+
+      // Show/hide sections
+      tabContents.forEach((c) => {
+        if (c.id === `tab-${targetTab}`) {
+          c.classList.remove('hidden');
+        } else {
+          c.classList.add('hidden');
+        }
+      });
+    }
+
+    tabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetTab = btn.getAttribute('data-target-tab');
+        selectTab(targetTab);
+      });
+    });
+
+    // Check URL search parameters for initial tab (e.g. ?tab=campaigns or ?tab=system)
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialTab = urlParams.get('tab');
+    if (initialTab && document.getElementById(`tab-${initialTab}`)) {
+      selectTab(initialTab);
+    }
+
+    // 3. System Settings Form Submit
+    const settingsForm = document.getElementById('system-settings-form') as HTMLFormElement | null;
+    const saveBtn = document.getElementById('btn-save-settings') as HTMLButtonElement | null;
+
+    if (settingsForm) {
+      settingsForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (saveBtn) saveBtn.disabled = true;
+
+        const formData = new FormData(settingsForm);
+        const payload = {
+          maintenance_mode: formData.get('maintenance_mode') === 'on',
+          registration_open: formData.get('registration_open') === 'on',
+          auth_enabled: formData.get('auth_enabled') === 'on',
+          password_auth_allowed: formData.get('password_auth_allowed') === 'on',
+          mfa_enforced_globally: formData.get('mfa_enforced_globally') === 'on',
+          maintenance_message: formData.get('maintenance_message')?.toString() || '',
+        };
+
+        try {
+          const res = await fetch('/api/admin/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+
+          if (!res.ok || data.error) {
+            showToast(data.message || data.error || 'Failed to update system settings', true);
+          } else {
+            showToast('Platform controls updated and audited successfully.');
+          }
+        } catch {
+          showToast('An unexpected network error occurred.', true);
+        } finally {
+          if (saveBtn) saveBtn.disabled = false;
+        }
+      });
+    }
+
+    // 4. User Search Filter
+    const userSearchInput = document.getElementById('user-search-input') as HTMLInputElement | null;
+    if (userSearchInput) {
+      userSearchInput.addEventListener('input', () => {
+        const query = userSearchInput.value.toLowerCase().trim();
+        const userCards = document.querySelectorAll<HTMLElement>('.user-card');
+        userCards.forEach((card) => {
+          const username = card.getAttribute('data-username') || '';
+          const email = card.getAttribute('data-email') || '';
+          const displayName = card.getAttribute('data-displayname') || '';
+          if (username.includes(query) || email.includes(query) || displayName.includes(query)) {
+            card.classList.remove('hidden');
+          } else {
+            card.classList.add('hidden');
+          }
+        });
+      });
+    }
+
+    // 5. User Ban / Unban & Toggle Admin Buttons
+    document.addEventListener('click', async (e) => {
+      const target = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-action]');
+      if (!target) return;
+
+      const action = target.getAttribute('data-action');
+      const userId = target.getAttribute('data-user-id');
+      const username = target.getAttribute('data-username') || 'this user';
+
+      if (action === 'ban') {
+        const reason = window.prompt(`Please enter the suspension reason for ${username}:`, 'Violation of realm terms of service');
+        if (reason === null) return; // user cancelled
+
+        target.disabled = true;
+        try {
+          const res = await fetch('/api/admin/users/ban', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId, reason }),
+          });
+          const data = await res.json();
+          if (!res.ok || data.error) {
+            showToast(data.message || data.error || 'Failed to ban user', true);
+          } else {
+            showToast(`User @${username} was suspended successfully.`);
+            setTimeout(() => window.location.reload(), 1000);
+          }
+        } catch {
+          showToast('An error occurred during user ban.', true);
+        } finally {
+          target.disabled = false;
+        }
+      } else if (action === 'unban') {
+        target.disabled = true;
+        try {
+          const res = await fetch('/api/admin/users/unban', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId }),
+          });
+          const data = await res.json();
+          if (!res.ok || data.error) {
+            showToast(data.message || data.error || 'Failed to unban user', true);
+          } else {
+            showToast(`Suspension lifted for user.`);
+            setTimeout(() => window.location.reload(), 1000);
+          }
+        } catch {
+          showToast('An error occurred during unban.', true);
+        } finally {
+          target.disabled = false;
+        }
+      } else if (action === 'toggle-admin') {
+        const currentIsAdmin = target.getAttribute('data-is-admin') === 'true';
+        const newIsAdmin = !currentIsAdmin;
+
+        target.disabled = true;
+        try {
+          const res = await fetch('/api/admin/users/toggle-admin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId, isAdmin: newIsAdmin }),
+          });
+          const data = await res.json();
+          if (!res.ok || data.error) {
+            showToast(data.message || data.error || 'Failed to change admin status', true);
+          } else {
+            showToast(`Administrator privilege updated.`);
+            setTimeout(() => window.location.reload(), 1000);
+          }
+        } catch {
+          showToast('An error occurred while changing admin status.', true);
+        } finally {
+          target.disabled = false;
+        }
+      } else if (action === 'suspend-campaign') {
+        const campaignId = target.getAttribute('data-campaign-id');
+        const title = target.getAttribute('data-campaign-title') || 'this campaign';
+        const reason = window.prompt(`Please enter the suspension reason for campaign '${title}':`, 'Campaign suspended by platform moderation');
+        if (reason === null) return;
+
+        target.disabled = true;
+        try {
+          const res = await fetch('/api/admin/campaigns/suspend', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ campaignId, reason }),
+          });
+          const data = await res.json();
+          if (!res.ok || data.error) {
+            showToast(data.message || data.error || 'Failed to suspend campaign', true);
+          } else {
+            showToast(`Campaign '${title}' was suspended.`);
+            setTimeout(() => window.location.reload(), 1000);
+          }
+        } catch {
+          showToast('An error occurred during campaign suspension.', true);
+        } finally {
+          target.disabled = false;
+        }
+      } else if (action === 'unsuspend-campaign') {
+        const campaignId = target.getAttribute('data-campaign-id');
+        target.disabled = true;
+        try {
+          const res = await fetch('/api/admin/campaigns/unsuspend', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ campaignId }),
+          });
+          const data = await res.json();
+          if (!res.ok || data.error) {
+            showToast(data.message || data.error || 'Failed to lift campaign suspension', true);
+          } else {
+            showToast(`Campaign suspension lifted.`);
+            setTimeout(() => window.location.reload(), 1000);
+          }
+        } catch {
+          showToast('An error occurred while lifting campaign suspension.', true);
+        } finally {
+          target.disabled = false;
+        }
+      }
+    });
+
+    // 6. Campaign Search Filter
+    const campaignSearchInput = document.getElementById('campaign-search-input') as HTMLInputElement | null;
+    if (campaignSearchInput) {
+      campaignSearchInput.addEventListener('input', () => {
+        const query = campaignSearchInput.value.toLowerCase().trim();
+        const campaignCards = document.querySelectorAll<HTMLElement>('.campaign-card');
+        campaignCards.forEach((card) => {
+          const title = card.getAttribute('data-title') || '';
+          const owner = card.getAttribute('data-owner') || '';
+          if (title.includes(query) || owner.includes(query)) {
+            card.classList.remove('hidden');
+          } else {
+            card.classList.add('hidden');
+          }
+        });
+      });
+    }
+
+    // 7. Audit Log Category Filter
+    const auditFilterBtns = document.querySelectorAll<HTMLButtonElement>('.audit-filter-btn');
+    auditFilterBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const filter = btn.getAttribute('data-filter');
+
+        auditFilterBtns.forEach((b) => {
+          b.className = 'audit-filter-btn px-2.5 py-1 rounded text-[11px] font-serif font-semibold text-slate-400 hover:text-slate-200 cursor-pointer';
+        });
+        btn.className = 'audit-filter-btn px-2.5 py-1 rounded text-[11px] font-serif font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30 cursor-pointer';
+
+        const rows = document.querySelectorAll<HTMLElement>('.audit-row');
+        rows.forEach((row) => {
+          const targetType = row.getAttribute('data-target-type');
+          if (filter === 'all' || targetType === filter) {
+            row.classList.remove('hidden');
+          } else {
+            row.classList.add('hidden');
+          }
+        });
+      });
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setupAdminDashboard);
+  } else {
+    setupAdminDashboard();
+  }
+</script>

@@ -1,0 +1,158 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+import Heading from './Heading.astro';
+import Button from './Button.astro';
+import Link from './Link.astro';
+
+interface Props extends HTMLAttributes<'form'> {
+  id: string;
+  action?: string;
+  method?: 'POST' | 'GET';
+  title?: string;
+  subtitle?: string;
+  submitText?: string;
+  loadingText?: string;
+  submitVariant?: 'primary' | 'secondary' | 'gold';
+  submitShape?: 'default' | 'rounded' | 'pill' | 'octagon' | 'hexagon' | 'chamfered';
+  errorMessage?: string;
+  successMessage?: string;
+  footerText?: string;
+  footerLinkText?: string;
+  footerLinkHref?: string;
+}
+
+const {
+  id,
+  action,
+  method = 'POST',
+  title,
+  subtitle,
+  submitText,
+  loadingText,
+  submitVariant = 'primary',
+  submitShape = 'octagon',
+  errorMessage = '',
+  successMessage = '',
+  footerText,
+  footerLinkText,
+  footerLinkHref,
+  class: className,
+  ...rest
+} = Astro.props;
+---
+
+<div class="space-y-6 w-full">
+  {(title || subtitle || Astro.slots.has('header')) && (
+    <div class="space-y-1 text-center">
+      <slot name="header">
+        {title && (
+          <Heading tagName="h2" tagSize="h2" variant="default" class="font-bold">
+            {title}
+          </Heading>
+        )}
+        {subtitle && (
+          <p class="text-xs text-slate-400 font-sans mt-1">
+            {subtitle}
+          </p>
+        )}
+      </slot>
+    </div>
+  )}
+
+  <!-- Error Alert Container -->
+  <div
+    id={`${id}-error-alert`}
+    class:list={[
+      'p-3.5 rounded-lg bg-red-950/60 border border-red-800/80 text-red-200 text-xs flex items-start gap-2.5 shadow-md transition-all',
+      { 'hidden': !errorMessage },
+    ]}
+    role="alert"
+  >
+    <svg class="w-4 h-4 text-red-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+    </svg>
+    <span id={`${id}-error-text`} class="leading-relaxed">
+      {errorMessage}
+    </span>
+  </div>
+
+  <!-- Success Alert Container -->
+  <div
+    id={`${id}-success-alert`}
+    class:list={[
+      'form__success-alert p-3.5 rounded-lg text-xs flex items-start gap-2.5 shadow-md transition-all',
+      { 'hidden': !successMessage },
+    ]}
+    role="status"
+  >
+    <svg class="form__success-icon w-4 h-4 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+    </svg>
+    <span id={`${id}-success-text`} class="leading-relaxed">
+      {successMessage}
+    </span>
+  </div>
+
+  <!-- Form Body -->
+  <form
+    id={id}
+    action={action}
+    method={method}
+    class:list={['space-y-4 w-full', className]}
+    {...rest}
+  >
+    <slot />
+
+    {Astro.slots.has('actions') ? (
+      <slot name="actions" />
+    ) : submitText ? (
+      <div class="pt-2">
+        <Button
+          type="submit"
+          id={`${id}-submit-btn`}
+          variant={submitVariant}
+          shape={submitShape}
+          fullWidth={true}
+          size="md"
+        >
+          <span id={`${id}-btn-text`}>{submitText}</span>
+          {loadingText && (
+            <span id={`${id}-btn-loading`} class="hidden items-center justify-center gap-2">
+              <svg class="animate-spin -ml-1 mr-2 h-4 w-4 inline" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+              {loadingText}
+            </span>
+          )}
+        </Button>
+      </div>
+    ) : null}
+  </form>
+
+  <!-- Footer Section -->
+  {Astro.slots.has('footer') ? (
+    <slot name="footer" />
+  ) : (footerText || footerLinkText) ? (
+    <div class="text-center text-xs text-slate-400 pt-3 border-t border-slate-800">
+      <span>{footerText}</span>
+      {footerLinkText && footerLinkHref && (
+        <Link href={footerLinkHref} variant="ghost" class="font-semibold ml-1">
+          {footerLinkText}
+        </Link>
+      )}
+    </div>
+  ) : null}
+</div>
+
+<style>
+  .form__success-alert {
+    background-color: var(--alert-success-bg, rgba(13, 40, 24, 0.7));
+    border: 1px solid var(--alert-success-border, rgba(45, 106, 79, 0.8));
+    color: var(--alert-success-text, #d8f3dc);
+  }
+
+  .form__success-icon {
+    color: var(--alert-success-icon, #74c69d);
+  }
+</style>

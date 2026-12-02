@@ -1,0 +1,81 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Card from '../components/base/Card.astro';
+import Heading from '../components/base/Heading.astro';
+import Tag from '../components/base/Tag.astro';
+import Link from '../components/base/Link.astro';
+import { getSystemSettings } from '../lib/settings';
+import { t } from '../i18n';
+
+const supabase = Astro.locals.supabase;
+const settings = await getSystemSettings(supabase);
+const maintenanceMessage = settings.maintenance_message;
+---
+
+<Layout title={`${t('admin.maintenance.pageTitle')} | ${t('nav.brand')}`}>
+  <div class="min-h-screen flex items-center justify-center p-4 sm:p-6 relative overflow-hidden bg-[var(--realm-bg-canvas)]">
+    <!-- Atmospheric Ambient Glows -->
+    <div
+      class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[350px] bg-[var(--realm-glow)] rounded-full blur-[120px] pointer-events-none opacity-40"
+      aria-hidden="true"
+    ></div>
+
+    <div class="w-full max-w-lg relative z-10 space-y-6 text-center">
+      <!-- Realm Brand Emblem -->
+      <div class="inline-flex items-center justify-center">
+        <div class="w-16 h-16 rounded-2xl realm-brand-badge flex items-center justify-center font-serif font-black text-3xl shadow-xl ring-2 ring-[var(--realm-border-accent)] animate-pulse">
+          ⚔
+        </div>
+      </div>
+
+      <!-- Main Status Card -->
+      <Card variant="auth" shape="rounded" padding="xl" class="space-y-6 text-center">
+        <div class="space-y-2">
+          <div class="flex justify-center">
+            <Tag variant="gold" size="sm" shape="pill">
+              {t('admin.maintenance.badge')}
+            </Tag>
+          </div>
+
+          <Heading tagName="h1" tagSize="h2" variant="gold" class="tracking-wide">
+            {t('admin.maintenance.heading')}
+          </Heading>
+
+          <p class="text-sm text-slate-300 leading-relaxed font-sans max-w-md mx-auto">
+            {maintenanceMessage || t('admin.maintenance.defaultMessage')}
+          </p>
+        </div>
+
+        <div class="pt-2 border-t border-[var(--realm-border-subtle)] space-y-3">
+          <p class="text-xs text-slate-400">
+            {t('admin.maintenance.subtext')}
+          </p>
+
+          <div class="flex items-center justify-center gap-3">
+            <Link
+              href="/"
+              variant="secondary"
+              shape="rounded"
+              size="md"
+            >
+              <span>{t('admin.maintenance.retryButton')}</span>
+            </Link>
+
+            <Link
+              href="/login"
+              variant="ghost"
+              shape="rounded"
+              size="md"
+            >
+              <span>{t('admin.maintenance.adminLoginLink')}</span>
+            </Link>
+          </div>
+        </div>
+      </Card>
+
+      <p class="text-xs text-slate-500 font-mono">
+        Status: Maintenance Mode Active • CampaignRealms Security Gate
+      </p>
+    </div>
+  </div>
+</Layout>

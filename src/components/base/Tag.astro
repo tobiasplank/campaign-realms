@@ -1,0 +1,148 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'span'> {
+  variant?: 'primary' | 'secondary' | 'success' | 'danger' | 'warning' | 'gold' | 'outline';
+  size?: 'sm' | 'md';
+  shape?: 'pill' | 'rounded' | 'chamfered' | 'octagon';
+  dot?: boolean;
+}
+
+const {
+  variant = 'primary',
+  size = 'sm',
+  shape = 'pill',
+  dot = false,
+  class: className,
+  ...rest
+} = Astro.props;
+---
+
+<span
+  class:list={[
+    'tag',
+    `tag--${variant}`,
+    `tag--${size}`,
+    `tag--shape-${shape}`,
+    className,
+  ]}
+  {...rest}
+>
+  {dot && <span class="tag__dot" aria-hidden="true"></span>}
+  <slot />
+</span>
+
+<style>
+  .tag {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-family: inherit;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    user-select: none;
+    border-style: solid;
+    border-width: 1px;
+    letter-spacing: 0.025em;
+  }
+
+  /* Sizes */
+  .tag--sm {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.625rem;
+  }
+
+  .tag--md {
+    font-size: 0.8125rem;
+    padding: 0.35rem 0.875rem;
+  }
+
+  /* Shapes */
+  .tag--shape-pill {
+    border-radius: 9999px;
+  }
+
+  .tag--shape-rounded {
+    border-radius: 0.375rem;
+  }
+
+  .tag--shape-chamfered {
+    border-radius: 0;
+    clip-path: polygon(
+      5px 0,
+      100% 0,
+      100% calc(100% - 5px),
+      calc(100% - 5px) 100%,
+      0 100%,
+      0 5px
+    );
+  }
+
+  .tag--shape-octagon {
+    border-radius: 0;
+    clip-path: polygon(
+      5px 0%,
+      calc(100% - 5px) 0%,
+      100% 5px,
+      100% calc(100% - 5px),
+      calc(100% - 5px) 100%,
+      5px 100%,
+      0% calc(100% - 5px),
+      0% 5px
+    );
+  }
+
+  /* Variants */
+  .tag--primary {
+    background-color: var(--tag-primary-bg, rgba(45, 106, 79, 0.18));
+    border-color: var(--tag-primary-border, rgba(64, 145, 108, 0.4));
+    color: var(--tag-primary-color, #74c69d);
+  }
+
+  .tag--gold {
+    background: var(--tag-gold-bg, linear-gradient(135deg, rgba(226, 194, 117, 0.15), rgba(94, 70, 31, 0.25)));
+    border-color: var(--tag-gold-border, rgba(197, 160, 89, 0.45));
+    color: var(--tag-gold-color, #faedcd);
+  }
+
+  .tag--secondary {
+    background-color: rgba(30, 41, 59, 0.7); /* slate-800 */
+    border-color: rgba(51, 65, 85, 0.7); /* slate-700 */
+    color: #cbd5e1; /* slate-300 */
+  }
+
+  .tag--success {
+    background-color: var(--tag-success-bg, rgba(13, 40, 24, 0.55));
+    border-color: var(--tag-success-border, rgba(45, 106, 79, 0.45));
+    color: var(--tag-success-color, #74c69d);
+  }
+
+  .tag--danger {
+    background-color: rgba(127, 29, 29, 0.45); /* red-900 */
+    border-color: rgba(239, 68, 68, 0.35);
+    color: #f87171; /* red-400 */
+  }
+
+  .tag--warning {
+    background-color: rgba(113, 63, 18, 0.45); /* yellow-900 */
+    border-color: rgba(234, 179, 8, 0.35);
+    color: #facc15; /* yellow-400 */
+  }
+
+  .tag--outline {
+    background-color: transparent;
+    border-color: rgba(148, 163, 184, 0.3);
+    color: #94a3b8;
+  }
+
+  /* Indicator Dot */
+  .tag__dot {
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 9999px;
+    background-color: currentColor;
+    box-shadow: 0 0 6px currentColor;
+  }
+</style>

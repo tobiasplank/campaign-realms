@@ -1,0 +1,115 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'div'> {
+  label?: string;
+  variant?: 'default' | 'gold' | 'subtle' | 'dashed';
+  orientation?: 'horizontal' | 'vertical';
+}
+
+const {
+  label,
+  variant = 'default',
+  orientation = 'horizontal',
+  class: className,
+  ...rest
+} = Astro.props;
+
+const hasContent = Boolean(label) || Astro.slots.has('default');
+---
+
+<div
+  role="separator"
+  aria-orientation={orientation}
+  class:list={[
+    'divider',
+    `divider--${orientation}`,
+    `divider--${variant}`,
+    { 'divider--has-content': hasContent },
+    className,
+  ]}
+  {...rest}
+>
+  {orientation === 'horizontal' && hasContent ? (
+    <div class="divider__wrapper">
+      <div class="divider__line divider__line--left"></div>
+      <div class="divider__content">
+        <slot>{label}</slot>
+      </div>
+      <div class="divider__line divider__line--right"></div>
+    </div>
+  ) : (
+    <div class="divider__line"></div>
+  )}
+</div>
+
+<style>
+  .divider {
+    position: relative;
+    width: 100%;
+    margin: 1rem 0;
+  }
+
+  .divider--vertical {
+    display: inline-flex;
+    width: 1px;
+    height: 100%;
+    min-height: 1.5rem;
+    margin: 0 0.75rem;
+    vertical-align: middle;
+  }
+
+  .divider__wrapper {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 0.75rem;
+  }
+
+  .divider__line {
+    flex: 1;
+    height: 1px;
+    background-color: rgba(51, 65, 85, 0.7); /* slate-700/70 */
+  }
+
+  .divider--vertical .divider__line {
+    width: 1px;
+    height: 100%;
+  }
+
+  .divider__content {
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #64748b; /* slate-500 */
+    white-space: nowrap;
+    user-select: none;
+    padding: 0 0.25rem;
+  }
+
+  /* Variants */
+  .divider--gold .divider__line {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--realm-border-accent, rgba(64, 145, 108, 0.5)) 50%,
+      transparent 100%
+    );
+  }
+
+  .divider--gold .divider__content {
+    color: var(--realm-text-gold, #e2c275);
+  }
+
+  .divider--subtle .divider__line {
+    background-color: rgba(30, 41, 59, 0.5); /* slate-800/50 */
+  }
+
+  .divider--dashed .divider__line {
+    background: transparent;
+    border-top: 1px dashed rgba(71, 85, 105, 0.7);
+    height: 0;
+  }
+</style>

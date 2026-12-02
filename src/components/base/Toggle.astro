@@ -1,0 +1,248 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+export interface Props extends Omit<HTMLAttributes<'input'>, 'size' | 'type'> {
+  name: string;
+  id?: string;
+  label?: string;
+  description?: string;
+  checked?: boolean;
+  disabled?: boolean;
+  variant?: 'default' | 'gold' | 'subtle';
+  shape?: 'rounded' | 'chamfered' | 'default';
+  size?: 'sm' | 'md' | 'lg';
+  class?: string;
+}
+
+const {
+  name,
+  id = name,
+  label,
+  description,
+  checked = false,
+  disabled = false,
+  variant = 'default',
+  shape = 'rounded',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+---
+
+<div
+  class:list={[
+    'toggle-wrapper flex items-start justify-between gap-4 select-none',
+    { 'toggle-wrapper--disabled': disabled },
+    className,
+  ]}
+>
+  {(label || description) && (
+    <label for={id} class="toggle-text-block cursor-pointer flex-1 space-y-0.5">
+      {label && (
+        <span class="block text-sm font-serif font-semibold text-slate-200 tracking-wide">
+          {label}
+        </span>
+      )}
+      {description && (
+        <span class="block text-xs text-slate-400 font-sans leading-relaxed">
+          {description}
+        </span>
+      )}
+    </label>
+  )}
+
+  <label
+    for={id}
+    class:list={[
+      'toggle-control relative inline-flex items-center cursor-pointer shrink-0',
+      `toggle--${size}`,
+      `toggle--${variant}`,
+      `toggle--shape-${shape}`,
+      { 'cursor-not-allowed opacity-50': disabled },
+    ]}
+  >
+    <!-- Hidden Accessible Checkbox Input -->
+    <input
+      type="checkbox"
+      role="switch"
+      name={name}
+      id={id}
+      checked={checked}
+      disabled={disabled}
+      class="sr-only toggle-input"
+      {...rest}
+    />
+
+    <!-- Toggle Track Rail (Rounded Pill Track) -->
+    <span class="toggle-track" aria-hidden="true"></span>
+
+    <!-- High-Fantasy Upright Diamond / Rhombus Thumb -->
+    <span class="toggle-thumb" aria-hidden="true">
+      <span class="toggle-thumb-inner"></span>
+    </span>
+  </label>
+</div>
+
+<style>
+  .toggle-control {
+    overflow: visible;
+  }
+
+  /* Rounded Pill Track Rail */
+  .toggle-track {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 130%;
+    border-radius: 9999px;
+    background: var(--toggle-track-bg);
+    border: 1px solid var(--toggle-track-border);
+    box-shadow: var(--toggle-track-shadow);
+    transition: all 220ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* High Fantasy Diamond Thumb Base (45deg Rotation, Symmetrical Sliding) */
+  .toggle-thumb {
+    position: absolute;
+    top: 50%;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 3px;
+    background: var(--toggle-thumb-bg);
+    border: 1px solid var(--toggle-thumb-border);
+    box-shadow: var(--toggle-thumb-shadow);
+    transform: translateY(-50%) rotate(45deg);
+    transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1),
+                background 220ms ease,
+                border-color 220ms ease,
+                box-shadow 220ms ease;
+  }
+
+  .toggle-thumb-inner {
+    width: 36%;
+    height: 36%;
+    border-radius: 1px;
+    background: rgba(255, 255, 255, 0.35);
+    opacity: 0.7;
+    transition: opacity 200ms ease;
+  }
+
+  /* Track Shapes */
+  .toggle--shape-rounded .toggle-track,
+  .toggle--shape-default .toggle-track {
+    border-radius: 9999px;
+  }
+
+  .toggle--shape-chamfered .toggle-track {
+    border-radius: 9999px;
+  }
+
+  /* Focus Ring */
+  .toggle-input:focus-visible + .toggle-track {
+    outline: none;
+    box-shadow: 0 0 0 2px #020617, 0 0 0 4px var(--realm-forest-leaf, #52b788);
+  }
+
+  /* Sizes: Precision calibrated so the diamond thumb comfortably covers the pill rail ends */
+  /* SM */
+  .toggle--sm {
+    width: 2.25rem; /* 36px */
+    height: 0.75rem; /* 12px */
+  }
+  .toggle--sm .toggle-thumb {
+    width: 1.05rem; /* 16.8px (diagonal ~23.8px) */
+    height: 1.05rem;
+    left: 0;
+  }
+
+  /* MD (Default) */
+  .toggle--md {
+    width: 2.75rem; /* 44px */
+    height: 0.875rem; /* 14px */
+  }
+  .toggle--md .toggle-thumb {
+    width: 1.25rem; /* 20px (diagonal ~28.3px) */
+    height: 1.25rem;
+    left: 1px;
+  }
+
+  /* LG */
+  .toggle--lg {
+    width: 3.5rem; /* 56px */
+    height: 1.125rem; /* 18px */
+  }
+  .toggle--lg .toggle-thumb {
+    width: 1.5rem; /* 24px (diagonal ~33.9px) */
+    height: 1.5rem;
+    left: 1px;
+  }
+
+  /* Checked Transformations (Glides smoothly to the right while maintaining upright 45deg diamond orientation) */
+  .toggle--sm .toggle-input:checked ~ .toggle-thumb {
+    transform: translateX(1.1875rem) translateY(-50%) rotate(45deg);
+  }
+
+  .toggle--md .toggle-input:checked ~ .toggle-thumb {
+    transform: translateX(1.375rem) translateY(-50%) rotate(45deg);
+  }
+
+  .toggle--lg .toggle-input:checked ~ .toggle-thumb {
+    transform: translateX(1.875rem) translateY(-50%) rotate(45deg);
+  }
+
+  /* Checked Styles - Default (Forest Green / Active Theme Accent) */
+  .toggle--default .toggle-input:checked + .toggle-track {
+    background: var(--toggle-default-active-track);
+    border-color: var(--toggle-default-active-border);
+  }
+  .toggle--default .toggle-input:checked ~ .toggle-thumb {
+    background: var(--toggle-default-active-thumb);
+    border-color: var(--toggle-default-active-thumb-border);
+    box-shadow: var(--toggle-default-active-glow);
+  }
+  .toggle--default .toggle-input:checked ~ .toggle-thumb .toggle-thumb-inner {
+    background: #ffffff;
+    opacity: 0.9;
+  }
+
+  /* Checked Styles - Gold */
+  .toggle--gold .toggle-input:checked + .toggle-track {
+    background: var(--toggle-gold-active-track);
+    border-color: var(--toggle-gold-active-border);
+  }
+  .toggle--gold .toggle-input:checked ~ .toggle-thumb {
+    background: var(--toggle-gold-active-thumb);
+    border-color: var(--toggle-gold-active-thumb-border);
+    box-shadow: var(--toggle-gold-active-glow);
+  }
+  .toggle--gold .toggle-input:checked ~ .toggle-thumb .toggle-thumb-inner {
+    background: #ffffff;
+    opacity: 0.9;
+  }
+
+  /* Checked Styles - Subtle */
+  .toggle--subtle .toggle-input:checked + .toggle-track {
+    background: var(--toggle-subtle-active-track);
+    border-color: var(--toggle-subtle-active-border);
+  }
+  .toggle--subtle .toggle-input:checked ~ .toggle-thumb {
+    background: var(--toggle-subtle-active-thumb);
+    border-color: var(--toggle-subtle-active-thumb-border);
+    box-shadow: var(--toggle-subtle-active-glow);
+  }
+
+  /* Hover States */
+  .toggle-control:hover:not(.opacity-50) .toggle-track {
+    border-color: var(--realm-border-accent-strong);
+  }
+  .toggle-control:hover:not(.opacity-50) .toggle-thumb {
+    border-color: #ffffff;
+  }
+
+  .toggle-wrapper--disabled {
+    pointer-events: none;
+    opacity: 0.5;
+  }
+</style>

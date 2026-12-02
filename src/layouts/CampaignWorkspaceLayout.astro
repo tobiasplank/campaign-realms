@@ -1,0 +1,203 @@
+---
+import '../styles/global.css';
+import { t, type Locale } from '../i18n';
+import DmRibbon from '../components/campaign/workspace/DmRibbon.astro';
+import DmWidgetSidebar from '../components/campaign/workspace/DmWidgetSidebar.astro';
+import CampaignWizardModal from '../components/campaign/wizard/CampaignWizardModal';
+import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
+import SettingsModal from '../components/settings/SettingsModal.astro';
+import { toAssetProxyUrl } from '../lib/assets';
+import type { Campaign, CampaignRole } from '../types/database.types';
+
+interface Props {
+  campaign?: Partial<Campaign>;
+  userRole?: CampaignRole;
+  user?: any;
+  isCreationMode?: boolean;
+  locale?: Locale;
+}
+
+const {
+  campaign = {
+    title: 'New Campaign',
+    modules: { battlemaps: true, audio: true, codex: true, handouts: true },
+    languages: ['de', 'en'],
+  },
+  userRole = 'owner',
+  user = Astro.locals.user,
+  isCreationMode = false,
+  locale = Astro.locals.locale || 'en',
+} = Astro.props;
+
+const campaignTitle = campaign.title || (isCreationMode ? (locale === 'de' ? 'Neue Kampagne' : 'New Campaign') : 'Campaign');
+const modules = campaign.modules || { battlemaps: true, audio: true, codex: true, handouts: true };
+const boardTitle = t('campaignWorkspace.topBar.boardTitle', {}, locale);
+
+const cookieTheme = Astro.cookies.get('realm-theme')?.value;
+const userTheme = user?.user_metadata?.appearance?.theme || user?.user_metadata?.theme;
+const activeTheme = cookieTheme || userTheme || 'deep-forest';
+
+const cookieAmbient = Astro.cookies.get('realm-ambient')?.value;
+const userAmbient = user?.user_metadata?.appearance?.ambientGlow;
+const activeAmbient = cookieAmbient || userAmbient || 'rich';
+
+const cookieFont = Astro.cookies.get('realm-font')?.value;
+const userFont = user?.user_metadata?.appearance?.headingFont;
+const activeFont = cookieFont || userFont || 'serif';
+
+const cookieDensity = Astro.cookies.get('realm-density')?.value;
+const userDensity = user?.user_metadata?.appearance?.density;
+const activeDensity = cookieDensity || userDensity || 'comfortable';
+
+const cookieMotion = Astro.cookies.get('realm-reduced-motion')?.value;
+const userMotion = user?.user_metadata?.appearance?.reducedMotion;
+const activeMotion = cookieMotion || (userMotion ? 'true' : 'false') || 'false';
+---
+
+<!doctype html>
+<html
+  lang={locale}
+  class="h-full overflow-hidden"
+  data-theme={activeTheme}
+  data-ambient-glow={activeAmbient}
+  data-heading-font={activeFont}
+  data-density={activeDensity}
+  data-reduced-motion={activeMotion}
+>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{campaignTitle} | {boardTitle}</title>
+    <script is:inline>
+      (function () {
+        try {
+          const theme = localStorage.getItem('realm-theme');
+          if (theme) document.documentElement.setAttribute('data-theme', theme);
+          const ambient = localStorage.getItem('realm-ambient');
+          if (ambient) document.documentElement.setAttribute('data-ambient-glow', ambient);
+          const font = localStorage.getItem('realm-font');
+          if (font) document.documentElement.setAttribute('data-heading-font', font);
+          const density = localStorage.getItem('realm-density');
+          if (density) document.documentElement.setAttribute('data-density', density);
+          const motion = localStorage.getItem('realm-reduced-motion');
+          if (motion) document.documentElement.setAttribute('data-reduced-motion', motion);
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+
+  <body
+    class="h-full w-full overflow-hidden flex flex-col font-sans select-none"
+    style="background-color: var(--realm-bg-canvas); color: var(--realm-text-heading);"
+  >
+    <!-- Top Statusbar -->
+    <header
+      class="h-14 shrink-0 border-b flex items-center justify-between px-4 z-30"
+      style="background-color: var(--realm-navbar-bg); border-color: var(--realm-navbar-border); backdrop-filter: var(--realm-navbar-backdrop);"
+    >
+      <!-- Left: Brand / Breadcrumbs -->
+      <div class="flex items-center gap-3">
+        <a
+          href="/dashboard"
+          class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 border border-slate-700/50 transition-colors"
+          title={t('campaignWorkspace.topBar.backToDashboard', {}, locale)}
+        >
+          <span>←</span>
+          <span class="hidden sm:inline">{t('campaignWorkspace.topBar.backToDashboard', {}, locale)}</span>
+        </a>
+
+        <div class="h-4 w-px bg-slate-800" />
+
+        <div class="flex items-center gap-2">
+          <span class="text-slate-500 text-xs hidden md:inline">Dashboard /</span>
+          <h1
+            class="text-sm font-serif font-bold tracking-wide truncate max-w-xs sm:max-w-md"
+            style="color: var(--realm-text-heading);"
+          >
+            {campaignTitle}
+          </h1>
+        </div>
+      </div>
+
+      <!-- Right: Unified Profile Dropdown with Campaign Role (Settings removed from topbar) -->
+      <div class="flex items-center gap-2.5">
+        {user ? (
+          <ProfileDropdown user={user} campaignRole={userRole} locale={locale} />
+        ) : (
+          <a
+            href="/login"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 transition-colors"
+          >
+            {t('nav.login', {}, locale)}
+          </a>
+        )}
+      </div>
+    </header>
+
+    <!-- Main Workspace Viewport -->
+    <div class="flex-1 flex overflow-hidden relative">
+      <!-- Left Navigation Ribbon -->
+      <DmRibbon modules={modules} userRole={userRole} locale={locale} />
+
+      <!-- Center Main Workspace / Stage -->
+      <main class="flex-1 overflow-auto relative flex flex-col bg-slate-950/40">
+        <slot />
+      </main>
+
+      <!-- Right Widget Sidebar -->
+      <DmWidgetSidebar userRole={userRole} locale={locale} />
+    </div>
+
+    <!-- Account Settings Modal for Profile Dropdown -->
+    {user && <SettingsModal user={user} />}
+
+    <!-- Campaign Creation / Settings Wizard Island -->
+    {isCreationMode ? (
+      <CampaignWizardModal
+        client:load
+        mode="create"
+        isOpen={true}
+        lang={locale}
+        userRole={userRole}
+      />
+    ) : (
+      <CampaignWizardModal
+        client:idle
+        mode="settings"
+        campaignId={campaign.id}
+        initialData={{
+          title: campaign.title || '',
+          description: campaign.description || '',
+          languages: campaign.languages || ['de', 'en'],
+          thumbnailUrl: toAssetProxyUrl(campaign.thumbnail_url) || '',
+          modules: modules,
+        }}
+        isOpen={false}
+        lang={locale}
+        userRole={userRole}
+      />
+    )}
+
+    <!-- Global Client Script to Wire Settings Buttons -->
+    <script>
+      function wireCampaignSettingsButtons() {
+        const triggers = document.querySelectorAll(
+          '#dm-ribbon-settings-btn, #campaign-ribbon-settings-btn, [data-open-campaign-settings]'
+        );
+        triggers.forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            window.dispatchEvent(new CustomEvent('open-campaign-settings'));
+          });
+        });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', wireCampaignSettingsButtons);
+      } else {
+        wireCampaignSettingsButtons();
+      }
+    </script>
+  </body>
+</html>

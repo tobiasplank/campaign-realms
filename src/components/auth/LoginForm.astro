@@ -1,0 +1,135 @@
+---
+import Form from '../base/Form.astro';
+import Input from '../base/Input.astro';
+import Link from '../base/Link.astro';
+import { t } from '../../i18n';
+
+interface Props {
+  redirect?: string;
+  errorMessage?: string;
+}
+
+const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
+---
+
+<Form
+  id="login-form"
+  action="/api/auth/login"
+  method="POST"
+  title={t('auth.login.title')}
+  subtitle={t('auth.login.subtitle')}
+  submitText={t('auth.login.submitButton')}
+  loadingText={t('auth.login.loadingButton')}
+  submitVariant="primary"
+  submitShape="octagon"
+  errorMessage={errorMessage ? t(`auth.errors.${errorMessage}`) || errorMessage : ''}
+  footerText={t('auth.login.noAccountPrompt')}
+  footerLinkText={t('auth.login.registerLink')}
+  footerLinkHref={`/register${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`}
+>
+  <input type="hidden" name="redirect" value={redirect} />
+
+  <Input
+    label={t('auth.login.identifierLabel')}
+    name="identifier"
+    type="text"
+    placeholder={t('auth.login.identifierPlaceholder')}
+    required={true}
+    autocomplete="username"
+    shape="default"
+  />
+
+  <Input
+    label={t('auth.login.passwordLabel')}
+    name="password"
+    type="password"
+    placeholder={t('auth.login.passwordPlaceholder')}
+    required={true}
+    autocomplete="current-password"
+    shape="default"
+  />
+
+  <div class="flex items-center justify-end text-xs">
+    <Link href="/login/recovery" variant="ghost" class="text-xs">
+      {t('auth.login.forgotPasswordLink')}
+    </Link>
+  </div>
+</Form>
+
+<script>
+  import { t } from '../../i18n';
+
+  const form = document.getElementById('login-form') as HTMLFormElement | null;
+  const submitBtn = document.getElementById('login-form-submit-btn') as HTMLButtonElement | null;
+  const btnText = document.getElementById('login-form-btn-text');
+  const btnLoading = document.getElementById('login-form-btn-loading');
+  const errorAlert = document.getElementById('login-form-error-alert');
+  const errorText = document.getElementById('login-form-error-text');
+
+  function showError(msgKey: string) {
+    if (errorAlert && errorText) {
+      const localized = t(`auth.errors.${msgKey}`);
+      errorText.textContent = localized !== `auth.errors.${msgKey}` ? localized : (msgKey || t('auth.errors.unknownError'));
+      errorAlert.classList.remove('hidden');
+    }
+  }
+
+  function hideError() {
+    if (errorAlert) {
+      errorAlert.classList.add('hidden');
+    }
+  }
+
+  function setLoading(loading: boolean) {
+    if (submitBtn) {
+      submitBtn.disabled = loading;
+    }
+    if (btnText && btnLoading) {
+      if (loading) {
+        btnText.classList.add('hidden');
+        btnLoading.classList.remove('hidden');
+        btnLoading.classList.add('flex');
+      } else {
+        btnText.classList.remove('hidden');
+        btnLoading.classList.add('hidden');
+        btnLoading.classList.remove('flex');
+      }
+    }
+  }
+
+  if (form) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideError();
+      setLoading(true);
+
+      const formData = new FormData(form);
+      const identifier = formData.get('identifier')?.toString() || '';
+      const password = formData.get('password')?.toString() || '';
+      const redirect = formData.get('redirect')?.toString() || '/dashboard';
+
+      try {
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ identifier, password }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || data.error) {
+          showError(data.error || 'invalidCredentials');
+          setLoading(false);
+          return;
+        }
+
+        window.location.href = data.redirect || redirect || '/dashboard';
+      } catch (err) {
+        showError('serverError');
+        setLoading(false);
+      }
+    });
+  }
+</script>

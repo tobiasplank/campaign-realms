@@ -1,0 +1,237 @@
+---
+import AuthLayout from '../../layouts/AuthLayout.astro';
+import Heading from '../../components/base/Heading.astro';
+import Input from '../../components/base/Input.astro';
+import Button from '../../components/base/Button.astro';
+import { t } from '../../i18n';
+
+// Verify user is in partial session
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect('/login');
+}
+---
+
+<AuthLayout title={t('auth.mfaChallenge.title')}>
+  <div class="space-y-6 w-full">
+    <!-- Header matching Form.astro & LoginForm.astro -->
+    <div class="space-y-1 text-center">
+      <Heading tagName="h2" tagSize="h2" variant="default" class="font-bold">
+        {t('auth.mfaChallenge.title')}
+      </Heading>
+      <p class="text-xs text-slate-400 font-sans mt-1">
+        {t('auth.mfaChallenge.subtitle')}
+      </p>
+    </div>
+
+    <!-- Error Alert Container matching Form.astro -->
+    <div
+      id="mfa-challenge-alert"
+      class="hidden p-3.5 rounded-lg bg-red-950/60 border border-red-800/80 text-red-200 text-xs flex items-start gap-2.5 shadow-md transition-all"
+      role="alert"
+    >
+      <svg class="w-4 h-4 text-red-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+      </svg>
+      <span id="mfa-challenge-alert-text" class="leading-relaxed"></span>
+    </div>
+
+    <!-- Challenge Form Body -->
+    <form id="mfa-challenge-form" class="space-y-4 w-full">
+      <!-- Mode 1: TOTP 6-Digit Code Input -->
+      <div id="totp-input-container" class="space-y-2">
+        <Input
+          id="challenge-totp-code"
+          name="code"
+          type="text"
+          label={t('auth.mfaChallenge.totpLabel')}
+          placeholder={t('auth.mfaChallenge.totpPlaceholder')}
+          maxlength={6}
+          required={true}
+          autocomplete="one-time-code"
+          shape="default"
+          class="tracking-widest font-mono text-xl text-center"
+        />
+      </div>
+
+      <!-- Mode 2: Recovery Code Input -->
+      <div id="recovery-input-container" class="space-y-2 hidden">
+        <Input
+          id="challenge-recovery-code"
+          name="recoveryCode"
+          type="text"
+          label={t('auth.mfaChallenge.recoveryLabel')}
+          placeholder={t('auth.mfaChallenge.recoveryPlaceholder')}
+          maxlength={12}
+          shape="default"
+          class="tracking-widest font-mono text-base text-center uppercase"
+        />
+      </div>
+
+      <!-- Mode Toggle Prompts -->
+      <div class="flex items-center justify-end text-xs">
+        <button
+          type="button"
+          id="toggle-challenge-mode-btn"
+          class="text-xs text-[var(--realm-text-accent)] hover:underline cursor-pointer"
+        >
+          {t('auth.mfaChallenge.useRecoveryPrompt')}
+        </button>
+      </div>
+
+      <!-- Submit Button -->
+      <div class="pt-2">
+        <Button
+          type="submit"
+          id="mfa-challenge-submit-btn"
+          variant="primary"
+          shape="octagon"
+          size="md"
+          fullWidth={true}
+        >
+          <span class="btn-text">{t('auth.mfaChallenge.submitButton')}</span>
+          <span class="btn-loading hidden items-center justify-center gap-2">
+            <svg class="animate-spin -ml-1 mr-2 h-4 w-4 inline" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <span>{t('auth.mfaChallenge.loadingButton')}</span>
+          </span>
+        </Button>
+      </div>
+    </form>
+
+    <!-- Footer Section with Back to Login -->
+    <div class="text-center text-xs text-slate-400 pt-3 border-t border-slate-800">
+      <a
+        href="/api/auth/logout"
+        class="inline-flex items-center justify-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors"
+      >
+        <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+        </svg>
+        <span>{t('auth.mfaChallenge.backToLogin')}</span>
+      </a>
+    </div>
+  </div>
+</AuthLayout>
+
+<script>
+  import { t } from '../../i18n';
+
+  function setupMfaChallenge() {
+    const form = document.getElementById('mfa-challenge-form') as HTMLFormElement | null;
+    if (!form) return;
+
+    const totpContainer = form.querySelector('#totp-input-container');
+    const totpInput = form.querySelector('#challenge-totp-code') as HTMLInputElement | null;
+    const recoveryContainer = form.querySelector('#recovery-input-container');
+    const recoveryInput = form.querySelector('#challenge-recovery-code') as HTMLInputElement | null;
+    const toggleModeBtn = form.querySelector('#toggle-challenge-mode-btn') as HTMLButtonElement | null;
+    const alertBox = document.getElementById('mfa-challenge-alert');
+    const alertText = document.getElementById('mfa-challenge-alert-text');
+    const submitBtn = document.getElementById('mfa-challenge-submit-btn') as HTMLButtonElement | null;
+    const btnText = submitBtn?.querySelector('.btn-text');
+    const btnLoading = submitBtn?.querySelector('.btn-loading');
+
+    let isRecoveryMode = false;
+
+    function showAlert(msg: string) {
+      if (alertBox && alertText) {
+        alertText.textContent = msg;
+        alertBox.classList.remove('hidden');
+      }
+    }
+
+    function hideAlert() {
+      if (alertBox) {
+        alertBox.classList.add('hidden');
+      }
+    }
+
+    // Toggle between TOTP app code and emergency recovery code
+    toggleModeBtn?.addEventListener('click', () => {
+      isRecoveryMode = !isRecoveryMode;
+
+      if (isRecoveryMode) {
+        totpContainer?.classList.add('hidden');
+        if (totpInput) totpInput.required = false;
+
+        recoveryContainer?.classList.remove('hidden');
+        if (recoveryInput) {
+          recoveryInput.required = true;
+          recoveryInput.focus();
+        }
+
+        toggleModeBtn.textContent = t('auth.mfaChallenge.useTotpPrompt');
+      } else {
+        recoveryContainer?.classList.add('hidden');
+        if (recoveryInput) recoveryInput.required = false;
+
+        totpContainer?.classList.remove('hidden');
+        if (totpInput) {
+          totpInput.required = true;
+          totpInput.focus();
+        }
+
+        toggleModeBtn.textContent = t('auth.mfaChallenge.useRecoveryPrompt');
+      }
+
+      hideAlert();
+    });
+
+    // Form submit
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert();
+
+      const code = isRecoveryMode ? recoveryInput?.value.trim() : totpInput?.value.trim();
+
+      if (!code) {
+        showAlert(
+          isRecoveryMode
+            ? t('auth.errors.missingFields')
+            : t('auth.errors.missingFields')
+        );
+        return;
+      }
+
+      if (submitBtn) submitBtn.disabled = true;
+      btnText?.classList.add('hidden');
+      btnLoading?.classList.remove('hidden');
+      btnLoading?.classList.add('flex');
+
+      try {
+        const res = await fetch('/api/auth/mfa/challenge', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code,
+            type: isRecoveryMode ? 'recovery' : 'totp',
+          }),
+        });
+
+        const data = await res.json();
+
+        if (res.ok && data.success) {
+          window.location.href = data.redirect || '/dashboard';
+        } else {
+          showAlert(data.error || t('auth.errors.invalidCredentials'));
+        }
+      } catch (err: any) {
+        showAlert(err?.message || t('auth.errors.serverError'));
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+        btnText?.classList.remove('hidden');
+        btnLoading?.classList.add('hidden');
+        btnLoading?.classList.remove('flex');
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setupMfaChallenge);
+  } else {
+    setupMfaChallenge();
+  }
+</script>

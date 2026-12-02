@@ -1,0 +1,165 @@
+---
+import Form from '../base/Form.astro';
+import Input from '../base/Input.astro';
+import { t } from '../../i18n';
+
+interface Props {
+  redirect?: string;
+  errorMessage?: string;
+}
+
+const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
+---
+
+<Form
+  id="register-form"
+  action="/api/auth/register"
+  method="POST"
+  title={t('auth.register.title')}
+  subtitle={t('auth.register.subtitle')}
+  submitText={t('auth.register.submitButton')}
+  loadingText={t('auth.register.loadingButton')}
+  submitVariant="primary"
+  submitShape="octagon"
+  errorMessage={errorMessage ? t(`auth.errors.${errorMessage}`) || errorMessage : ''}
+  footerText={t('auth.register.hasAccountPrompt')}
+  footerLinkText={t('auth.register.loginLink')}
+  footerLinkHref={`/login${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`}
+>
+  <input type="hidden" name="redirect" value={redirect} />
+
+  <Input
+    label={t('auth.register.emailLabel')}
+    name="email"
+    type="email"
+    placeholder={t('auth.register.emailPlaceholder')}
+    required={true}
+    autocomplete="email"
+    shape="default"
+  />
+
+  <Input
+    label={t('auth.register.usernameLabel')}
+    name="username"
+    type="text"
+    placeholder={t('auth.register.usernamePlaceholder')}
+    required={true}
+    autocomplete="username"
+    shape="default"
+  />
+
+  <Input
+    label={t('auth.register.passwordLabel')}
+    name="password"
+    type="password"
+    placeholder={t('auth.register.passwordPlaceholder')}
+    required={true}
+    autocomplete="new-password"
+    shape="default"
+  />
+
+  <Input
+    label={t('auth.register.confirmPasswordLabel')}
+    name="confirmPassword"
+    type="password"
+    placeholder={t('auth.register.confirmPasswordPlaceholder')}
+    required={true}
+    autocomplete="new-password"
+    shape="default"
+  />
+
+  <p class="text-[11px] text-slate-500 leading-tight">
+    {t('auth.register.termsNotice')}
+  </p>
+</Form>
+
+<script>
+  import { t } from '../../i18n';
+
+  const form = document.getElementById('register-form') as HTMLFormElement | null;
+  const submitBtn = document.getElementById('register-form-submit-btn') as HTMLButtonElement | null;
+  const btnText = document.getElementById('register-form-btn-text');
+  const btnLoading = document.getElementById('register-form-btn-loading');
+  const errorAlert = document.getElementById('register-form-error-alert');
+  const errorText = document.getElementById('register-form-error-text');
+
+  function showError(msgKey: string) {
+    if (errorAlert && errorText) {
+      const localized = t(`auth.errors.${msgKey}`);
+      errorText.textContent = localized !== `auth.errors.${msgKey}` ? localized : (msgKey || t('auth.errors.unknownError'));
+      errorAlert.classList.remove('hidden');
+    }
+  }
+
+  function hideError() {
+    if (errorAlert) {
+      errorAlert.classList.add('hidden');
+    }
+  }
+
+  function setLoading(loading: boolean) {
+    if (submitBtn) {
+      submitBtn.disabled = loading;
+    }
+    if (btnText && btnLoading) {
+      if (loading) {
+        btnText.classList.add('hidden');
+        btnLoading.classList.remove('hidden');
+        btnLoading.classList.add('flex');
+      } else {
+        btnText.classList.remove('hidden');
+        btnLoading.classList.add('hidden');
+        btnLoading.classList.remove('flex');
+      }
+    }
+  }
+
+  if (form) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideError();
+
+      const formData = new FormData(form);
+      const email = formData.get('email')?.toString() || '';
+      const username = formData.get('username')?.toString() || '';
+      const password = formData.get('password')?.toString() || '';
+      const confirmPassword = formData.get('confirmPassword')?.toString() || '';
+      const redirect = formData.get('redirect')?.toString() || '/dashboard';
+
+      if (password !== confirmPassword) {
+        showError('passwordMismatchError');
+        return;
+      }
+
+      if (password.length < 8) {
+        showError('passwordMinLengthError');
+        return;
+      }
+
+      setLoading(true);
+
+      try {
+        const response = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ email, username, password }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || data.error) {
+          showError(data.error || 'unknownError');
+          setLoading(false);
+          return;
+        }
+
+        window.location.href = data.redirect || redirect || '/dashboard';
+      } catch (err) {
+        showError('serverError');
+        setLoading(false);
+      }
+    });
+  }
+</script>

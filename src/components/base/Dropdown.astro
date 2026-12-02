@@ -1,0 +1,176 @@
+---
+export interface Props {
+  align?: 'left' | 'right';
+  shape?: 'default' | 'rounded' | 'pill' | 'chamfered';
+  width?: 'sm' | 'md' | 'lg' | 'xl' | 'auto';
+  closeOnClick?: boolean;
+  class?: string;
+  id?: string;
+}
+
+const {
+  align = 'right',
+  shape = 'rounded',
+  width = 'md',
+  closeOnClick = true,
+  class: className,
+  id,
+} = Astro.props;
+
+const widthClasses = {
+  sm: 'w-44',
+  md: 'w-56',
+  lg: 'w-64',
+  xl: 'w-80',
+  auto: 'w-auto min-w-[12rem]',
+}[width];
+
+const shapeClasses = {
+  default: 'rounded-lg',
+  rounded: 'rounded-xl',
+  pill: 'rounded-2xl',
+  chamfered: 'dropdown-menu--chamfered',
+}[shape];
+---
+
+<div
+  class:list={['relative inline-block text-left realm-dropdown-wrapper', className]}
+  id={id}
+  data-close-on-click={closeOnClick ? 'true' : 'false'}
+>
+  <!-- Trigger Slot -->
+  <div class="realm-dropdown-trigger-slot inline-flex items-center">
+    <slot name="trigger">
+      <button
+        type="button"
+        class="realm-dropdown-btn flex items-center gap-2 px-3.5 py-2 rounded-lg realm-dropdown-trigger text-slate-300 hover:text-slate-100 text-xs font-serif font-semibold transition-all duration-150 cursor-pointer shadow-sm focus:outline-none focus:ring-2 focus:ring-[var(--realm-border-accent)]"
+        aria-expanded="false"
+        aria-haspopup="true"
+      >
+        <span>Options</span>
+        <svg
+          class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200 shrink-0"
+          data-dropdown-caret
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+        >
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+    </slot>
+  </div>
+
+  <!-- Dropdown Menu Content -->
+  <div
+    class:list={[
+      'realm-dropdown-menu-container hidden absolute mt-2 origin-top z-50 backdrop-blur-md p-1.5 ring-1 ring-white/5 realm-dropdown-menu',
+      align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left',
+      widthClasses,
+      shapeClasses,
+    ]}
+    role="menu"
+    tabindex="-1"
+  >
+    <slot />
+  </div>
+</div>
+
+<style>
+  .dropdown-menu--chamfered {
+    border-radius: 0;
+    clip-path: polygon(
+      8px 0,
+      100% 0,
+      100% calc(100% - 8px),
+      calc(100% - 8px) 100%,
+      0 100%,
+      0 8px
+    );
+  }
+</style>
+
+<script>
+  function setupDropdowns() {
+    const dropdowns = document.querySelectorAll('.realm-dropdown-wrapper');
+    dropdowns.forEach((wrapper) => {
+      // Find trigger inside wrapper (either button or elements with data-dropdown-trigger / .realm-dropdown-btn)
+      const trigger =
+        wrapper.querySelector<HTMLElement>('[data-dropdown-trigger]') ||
+        wrapper.querySelector<HTMLElement>('.realm-dropdown-btn') ||
+        wrapper.querySelector<HTMLElement>('.realm-dropdown-trigger-slot > button') ||
+        wrapper.querySelector<HTMLElement>('.realm-dropdown-trigger-slot > a');
+
+      const menu = wrapper.querySelector<HTMLElement>('.realm-dropdown-menu-container');
+      const carets = wrapper.querySelectorAll<HTMLElement>('[data-dropdown-caret], .profile-dropdown-caret');
+      const closeOnClick = wrapper.getAttribute('data-close-on-click') === 'true';
+
+      if (!trigger || !menu) return;
+
+      // Avoid double event listeners if re-run
+      if ((wrapper as any)._dropdownInitialized) return;
+      (wrapper as any)._dropdownInitialized = true;
+
+      function open() {
+        menu?.classList.remove('hidden');
+        trigger?.setAttribute('aria-expanded', 'true');
+        carets.forEach((caret) => caret.classList.add('rotate-180'));
+      }
+
+      function close() {
+        menu?.classList.add('hidden');
+        trigger?.setAttribute('aria-expanded', 'false');
+        carets.forEach((caret) => caret.classList.remove('rotate-180'));
+      }
+
+      trigger.addEventListener('click', (e) => {
+        // If clicking on a split button primary action link, don't trigger dropdown unless intended
+        if ((e.target as HTMLElement).closest('[data-dropdown-ignore]')) {
+          return;
+        }
+        e.stopPropagation();
+        const isHidden = menu.classList.contains('hidden');
+        if (isHidden) {
+          // Close other open dropdowns first
+          document.querySelectorAll('.realm-dropdown-menu-container').forEach((otherMenu) => {
+            if (otherMenu !== menu) otherMenu.classList.add('hidden');
+          });
+          document.querySelectorAll('[data-dropdown-caret]').forEach((otherCaret) => {
+            otherCaret.classList.remove('rotate-180');
+          });
+          open();
+        } else {
+          close();
+        }
+      });
+
+      if (closeOnClick) {
+        menu.addEventListener('click', (e) => {
+          // If clicked item is interactive or submit button, close dropdown
+          const target = e.target as HTMLElement;
+          if (target.closest('a, button, [role="menuitem"], input[type="submit"]')) {
+            close();
+          }
+        });
+      }
+
+      document.addEventListener('click', (e) => {
+        if (!wrapper.contains(e.target as Node)) {
+          close();
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !menu.classList.contains('hidden')) {
+          close();
+          trigger.focus();
+        }
+      });
+    });
+  }
+
+  // Initial load
+  setupDropdowns();
+  // Support Astro page transitions if activated
+  document.addEventListener('astro:page-load', setupDropdowns);
+</script>

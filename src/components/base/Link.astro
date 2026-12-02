@@ -1,0 +1,335 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'a'> {
+  href: string;
+  variant?: 'primary' | 'secondary' | 'ghost' | 'icon' | 'nav' | 'gold';
+  size?: 'sm' | 'md' | 'lg';
+  shape?: 'default' | 'rounded' | 'pill' | 'octagon' | 'hexagon' | 'chamfered';
+  external?: boolean;
+}
+
+const {
+  href,
+  variant = 'ghost',
+  size = 'md',
+  shape = 'default',
+  external = false,
+  class: className,
+  target,
+  rel,
+  ...rest
+} = Astro.props;
+
+const finalTarget = external ? '_blank' : target;
+const finalRel = external ? (rel ? `${rel} noopener noreferrer` : 'noopener noreferrer') : rel;
+---
+
+<a
+  href={href}
+  target={finalTarget}
+  rel={finalRel}
+  class:list={[
+    'link',
+    `link--${variant}`,
+    `link--${size}`,
+    `link--shape-${shape}`,
+    className,
+  ]}
+  {...rest}
+>
+  <span class="link__content">
+    <slot />
+  </span>
+</a>
+
+<style>
+  .link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-family: inherit;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 180ms cubic-bezier(0.4, 0, 0.2, 1);
+    outline: none;
+    background: var(--link-bg, transparent);
+    border: 1px solid var(--link-border, transparent);
+    box-shadow: var(--link-inner-shadow, none);
+  }
+
+  .link::before {
+    display: none;
+  }
+
+  .link:focus-visible {
+    box-shadow: 0 0 0 2px #020617, 0 0 0 4px var(--realm-forest-leaf, #52b788);
+  }
+
+  /* Sizes for button-styled links */
+  .link--sm {
+    font-size: 0.75rem;
+    padding: 0.35rem 0.75rem;
+    min-height: 2rem;
+  }
+
+  .link--md {
+    font-size: 0.875rem;
+    padding: 0.55rem 1.15rem;
+    min-height: 2.5rem;
+  }
+
+  .link--lg {
+    font-size: 1rem;
+    padding: 0.75rem 1.75rem;
+    min-height: 3rem;
+  }
+
+  /* Shapes */
+  .link--shape-default {
+    border-radius: 0.5rem;
+  }
+
+  .link--shape-rounded {
+    border-radius: 0.75rem;
+  }
+
+  .link--shape-pill {
+    border-radius: 9999px;
+  }
+
+  /* Polygon shapes with seamless perimeter borders */
+  .link--shape-octagon,
+  .link--shape-hexagon,
+  .link--shape-chamfered {
+    border: none;
+    background: var(--link-border, transparent);
+  }
+
+  .link--shape-octagon::before,
+  .link--shape-hexagon::before,
+  .link--shape-chamfered::before {
+    content: '';
+    display: block;
+    position: absolute;
+    inset: 1px;
+    background: var(--link-bg, transparent);
+    box-shadow: var(--link-inner-shadow, none);
+    z-index: 0;
+    pointer-events: none;
+    transition: all 180ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .link--shape-octagon {
+    border-radius: 0;
+    clip-path: polygon(
+      9px 0%,
+      calc(100% - 9px) 0%,
+      100% 9px,
+      100% calc(100% - 9px),
+      calc(100% - 9px) 100%,
+      9px 100%,
+      0% calc(100% - 9px),
+      0% 9px
+    );
+  }
+
+  .link--shape-octagon::before {
+    clip-path: polygon(
+      8.5px 0%,
+      calc(100% - 8.5px) 0%,
+      100% 8.5px,
+      100% calc(100% - 8.5px),
+      calc(100% - 8.5px) 100%,
+      8.5px 100%,
+      0% calc(100% - 8.5px),
+      0% 8.5px
+    );
+  }
+
+  .link--shape-hexagon {
+    border-radius: 0;
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+    clip-path: polygon(
+      10px 0%,
+      calc(100% - 10px) 0%,
+      100% 50%,
+      calc(100% - 10px) 100%,
+      10px 100%,
+      0% 50%
+    );
+  }
+
+  .link--shape-hexagon::before {
+    clip-path: polygon(
+      9.5px 0%,
+      calc(100% - 9.5px) 0%,
+      100% 50%,
+      calc(100% - 9.5px) 100%,
+      9.5px 100%,
+      0% 50%
+    );
+  }
+
+  .link--shape-chamfered {
+    border-radius: 0;
+    clip-path: polygon(
+      10px 0,
+      100% 0,
+      100% calc(100% - 10px),
+      calc(100% - 10px) 100%,
+      0 100%,
+      0 10px
+    );
+  }
+
+  .link--shape-chamfered::before {
+    clip-path: polygon(
+      9.5px 0,
+      100% 0,
+      100% calc(100% - 9.5px),
+      calc(100% - 9.5px) 100%,
+      0 100%,
+      0 9.5px
+    );
+  }
+
+  /* Variants */
+  .link--primary {
+    font-family: var(--font-serif, ui-serif, Georgia, serif);
+    font-weight: 700;
+    --link-color: var(--btn-primary-color, #ffffff);
+    --link-bg: var(--btn-primary-bg, linear-gradient(135deg, #2d6a4f 0%, #1e4a37 55%, #133326 100%));
+    --link-border: var(--btn-primary-border, rgba(149, 213, 178, 0.85));
+    --link-inner-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.3);
+    color: var(--link-color);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+    filter: drop-shadow(var(--btn-primary-shadow, 0 4px 14px rgba(13, 40, 24, 0.65)));
+    white-space: nowrap;
+  }
+
+  .link--primary:hover {
+    --link-bg: var(--btn-primary-bg-hover, linear-gradient(135deg, #3d8c68 0%, #29684b 55%, #1b4533 100%));
+    --link-border: var(--btn-primary-border-hover, #ffffff);
+    filter: drop-shadow(var(--btn-primary-shadow-hover, 0 6px 20px rgba(45, 106, 79, 0.7))) brightness(1.05);
+    transform: translateY(-1px);
+  }
+
+  .link--gold {
+    font-family: var(--font-serif, ui-serif, Georgia, serif);
+    font-weight: 700;
+    --link-color: var(--btn-gold-color, #1c1305);
+    --link-bg: var(--btn-gold-bg, linear-gradient(135deg, #e2c275 0%, #c5a059 50%, #8a6d3b 100%));
+    --link-border: var(--btn-gold-border, rgba(250, 237, 205, 0.85));
+    --link-inner-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -1px 0 rgba(0, 0, 0, 0.3);
+    color: var(--link-color);
+    filter: drop-shadow(var(--btn-gold-shadow, 0 4px 12px rgba(138, 109, 59, 0.4)));
+    white-space: nowrap;
+  }
+
+  .link--gold:hover {
+    --link-bg: var(--btn-gold-bg-hover, linear-gradient(135deg, #faedcd 0%, #e2c275 50%, #c5a059 100%));
+    --link-border: var(--btn-gold-border-hover, #ffffff);
+    filter: drop-shadow(var(--btn-gold-shadow-hover, 0 6px 18px rgba(197, 160, 89, 0.5))) brightness(1.08);
+    transform: translateY(-1px);
+  }
+
+  .link--secondary {
+    font-family: var(--font-serif, ui-serif, Georgia, serif);
+    font-weight: 700;
+    --link-color: #f1f5f9;
+    --link-bg: linear-gradient(180deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%);
+    --link-border: rgba(71, 85, 105, 0.8);
+    --link-inner-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -1px 0 rgba(0, 0, 0, 0.4);
+    color: var(--link-color);
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.4));
+    backdrop-filter: blur(8px);
+    white-space: nowrap;
+  }
+
+  .link--secondary:hover {
+    --link-color: #ffffff;
+    --link-bg: linear-gradient(180deg, rgba(51, 65, 85, 0.95) 0%, rgba(30, 41, 59, 0.95) 100%);
+    --link-border: #888888;
+    filter: drop-shadow(0 6px 14px var(--realm-border-accent-glow, rgba(82, 183, 136, 0.25))) brightness(1.1);
+    transform: translateY(-1px);
+  }
+
+  .link--ghost {
+    color: var(--btn-ghost-hover-color, #74c69d);
+    background: transparent;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    min-height: auto;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--realm-border-accent, rgba(64, 145, 108, 0.45));
+  }
+
+  .link--ghost:hover {
+    color: var(--realm-text-brand, #d8f3dc);
+    text-decoration-color: var(--realm-text-accent, #74c69d);
+  }
+
+  .link--nav {
+    color: #cbd5e1;
+    font-size: 0.875rem;
+    font-weight: 500;
+    padding: 0.375rem 0.75rem;
+    border-radius: 0.5rem;
+    background: transparent;
+    border: 0;
+    min-height: auto;
+  }
+
+  .link--nav:hover {
+    color: var(--realm-text-brand, #d8f3dc);
+    background: var(--btn-ghost-hover-bg, rgba(45, 106, 79, 0.12));
+  }
+
+  .link--icon {
+    --link-color: #cbd5e1;
+    --link-bg: rgba(15, 23, 42, 0.6);
+    --link-border: rgba(51, 65, 85, 0.7);
+    --link-inner-shadow: none;
+    min-height: 0;
+    padding: 0;
+    aspect-ratio: 1 / 1;
+    color: var(--link-color);
+  }
+
+  .link--icon.link--sm {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .link--icon.link--md {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .link--icon.link--lg {
+    width: 3rem;
+    height: 3rem;
+  }
+
+  .link--icon:hover {
+    --link-color: #34d399;
+    --link-bg: rgba(30, 41, 59, 0.85);
+    --link-border: rgba(16, 185, 129, 0.6);
+  }
+
+  .link__content {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+</style>

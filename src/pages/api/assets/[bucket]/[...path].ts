@@ -1,0 +1,165 @@
+export const prerender = false;
+
+import type { APIRoute } from 'astro';
+import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
+import { isAllowedAssetBucket } from '../../../../lib/assets';
+
+/**
+ * Authenticated Asset Proxy endpoint.
+ * Intercepts requests to /api/assets/[bucket]/[...path] and strictly enforces
+ * that only authenticated users possessing a valid session cookie can load assets
+ * from private Supabase Storage buckets.
+ */
+export const GET: APIRoute = async (context) => {
+  // 1. Authenticate user via Astro locals (middleware) or server Supabase client
+  const supabase = createSupabaseServerClient(context);
+  let user = context.locals.user;
+
+  if (!user) {
+    try {
+      const {
+        data: { user: authUser },
+        error: authError,
+      } = await supabase.auth.getUser();
+
+      if (!authError && authUser) {
+        user = {
+          id: authUser.id,
+          email: authUser.email,
+        };
+      }
+    } catch {
+      user = null;
+    }
+  }
+
+  // Reject unauthenticated requests immediately
+  if (!user) {
+    return new Response(
+      JSON.stringify({
+        error: 'unauthorized',
+        message: 'Authentication required. Please log in to access CampaignRealms assets.',
+      }),
+      {
+        status: 401,
+        headers: {
+          'Content-Type': 'application/json',
+          'WWW-Authenticate': 'Cookie',
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
+        },
+      }
+    );
+  }
+
+  // 2. Validate bucket parameter
+  const { bucket, path: rawPath } = context.params;
+
+  if (!bucket || !isAllowedAssetBucket(bucket)) {
+    return new Response(
+      JSON.stringify({
+        error: 'bad_request',
+        message: `Unsupported or invalid asset bucket '${bucket}'.`,
+      }),
+      {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      }
+    );
+  }
+
+  // 3. Validate and sanitize object path
+  if (!rawPath) {
+    return new Response(
+      JSON.stringify({
+        error: 'bad_request',
+        message: 'Asset path is missing.',
+      }),
+      {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      }
+    );
+  }
+
+  const normalizedPath = rawPath.replace(/\\/g, '/').replace(/^\/+/, '');
+
+  if (normalizedPath.includes('..') || normalizedPath.startsWith('/')) {
+    return new Response(
+      JSON.stringify({
+        error: 'bad_request',
+        message: 'Invalid path sequence detected.',
+      }),
+      {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      }
+    );
+  }
+
+  try {
+    // 4. Download object from private storage
+    const serviceClient = createSupabaseServiceClient();
+    const storageClient = serviceClient || supabase;
+
+    const { data: blob, error: downloadError } = await storageClient.storage
+      .from(bucket)
+      .download(normalizedPath);
+
+    if (downloadError || !blob) {
+      return new Response(
+        JSON.stringify({
+          error: 'not_found',
+          message: 'The requested asset does not exist or could not be retrieved.',
+        }),
+        {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
+    // 5. Deduce appropriate MIME type
+    let contentType = blob.type;
+    if (!contentType || contentType === 'application/octet-stream') {
+      const lower = normalizedPath.toLowerCase();
+      if (lower.endsWith('.webp')) contentType = 'image/webp';
+      else if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) contentType = 'image/jpeg';
+      else if (lower.endsWith('.png')) contentType = 'image/png';
+      else if (lower.endsWith('.svg')) contentType = 'image/svg+xml';
+      else if (lower.endsWith('.enc')) contentType = 'application/octet-stream';
+      else contentType = 'image/webp';
+    }
+
+    const arrayBuffer = await blob.arrayBuffer();
+
+    return new Response(arrayBuffer, {
+      status: 200,
+      headers: {
+        'Content-Type': contentType,
+        'Content-Length': arrayBuffer.byteLength.toString(),
+        'Cache-Control': 'private, max-age=3600, stale-while-revalidate=86400',
+        'Content-Disposition': 'inline',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  } catch (err: any) {
+    return new Response(
+      JSON.stringify({
+        error: 'internal_error',
+        message: err?.message || 'Failed to stream asset.',
+      }),
+      {
+        status: 500,
+        headers: { 'Content-Type': 'application/json' },
+      }
+    );
+  }
+};
+
+export const HEAD: APIRoute = async (context) => {
+  const getResponse = await GET(context);
+  return new Response(null, {
+    status: getResponse.status,
+    headers: getResponse.headers,
+  });
+};

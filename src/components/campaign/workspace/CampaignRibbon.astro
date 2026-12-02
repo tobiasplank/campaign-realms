@@ -1,0 +1,14 @@
+---
+import DmRibbon from './DmRibbon.astro';
+import type { CampaignModules, CampaignRole } from '../../../types/database.types';
+
+interface Props {
+  modules?: CampaignModules;
+  userRole?: CampaignRole;
+  locale?: 'de' | 'en';
+}
+
+const props = Astro.props;
+---
+
+<DmRibbon {...props} />

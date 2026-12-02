@@ -1,0 +1,14 @@
+---
+import AuthLayout from '../layouts/AuthLayout.astro';
+import RegisterForm from '../components/auth/RegisterForm.astro';
+import OAuthButtons from '../components/auth/OAuthButtons.astro';
+import { t } from '../i18n';
+
+const redirect = Astro.url.searchParams.get('redirect') || '/dashboard';
+const errorParam = Astro.url.searchParams.get('error') || '';
+---
+
+<AuthLayout title={t('auth.register.title')}>
+  <RegisterForm redirect={redirect} errorMessage={errorParam} />
+  <OAuthButtons redirect={redirect} />
+</AuthLayout>

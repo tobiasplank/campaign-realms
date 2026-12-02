@@ -1,0 +1,183 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+const headingOptions = {
+  h1: 'h1',
+  h2: 'h2',
+  h3: 'h3',
+  h4: 'h4',
+  h5: 'h5',
+  h6: 'h6',
+} as const;
+
+type HeadingTag = keyof typeof headingOptions;
+
+interface Props extends HTMLAttributes<'h1'> {
+  tagName?: HeadingTag;
+  tagSize?: HeadingTag | 'display';
+  variant?: 'default' | 'gold' | 'amber' | 'emerald' | 'green' | 'forest' | 'muted' | 'subtle';
+  animated?: boolean;
+}
+
+const {
+  tagName = 'h1',
+  tagSize = tagName,
+  variant = 'default',
+  animated = false,
+  class: className,
+  ...rest
+} = Astro.props;
+
+const Tag = tagName;
+---
+
+<Tag
+  class:list={[
+    'heading',
+    `heading--${tagSize}`,
+    `heading--variant-${variant}`,
+    { 'heading--animated': animated },
+    className,
+  ]}
+  {...rest}
+>
+  <slot />
+</Tag>
+
+{animated && (
+  <script>
+    const animatedHeadings = document.querySelectorAll<HTMLElement>('.heading--animated');
+
+    if (animatedHeadings.length > 0) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('heading--visible');
+            } else {
+              entry.target.classList.remove('heading--visible');
+            }
+          });
+        },
+        {
+          threshold: 0.15,
+        }
+      );
+
+      animatedHeadings.forEach((heading) => observer.observe(heading));
+    }
+  </script>
+)}
+
+<style>
+  .heading {
+    font-family: var(--font-serif, ui-serif, Georgia, Cambria, "Times New Roman", Times, serif);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: 0.02em;
+  }
+
+  .heading--display {
+    font-size: clamp(2.5rem, 7vw, 4.5rem);
+    font-weight: 900;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+  }
+
+  .heading--h1 {
+    font-size: clamp(2rem, 5vw, 5rem);
+  }
+
+  .heading--h2 {
+    font-size: clamp(1.5rem, 4vw, 3rem);
+  }
+
+  .heading--h3 {
+    font-size: clamp(1.25rem, 3vw, 2rem);
+  }
+
+  .heading--h4 {
+    font-size: clamp(1.1rem, 2.5vw, 1.5rem);
+  }
+
+  .heading--h5 {
+    font-size: 1rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .heading--h6 {
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  /* Variants */
+  .heading--variant-default {
+    color: var(--realm-text-heading, #f8fafc);
+  }
+
+  .heading--variant-emerald,
+  .heading--variant-green,
+  .heading--variant-forest {
+    color: var(--realm-text-heading-accent, #d8f3dc);
+    background: linear-gradient(135deg, var(--realm-forest-mist, #d8f3dc) 0%, var(--realm-forest-sprout, #74c69d) 50%, var(--realm-forest-light, #40916c) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .heading--variant-gold {
+    color: var(--realm-gold-shimmer, #faedcd);
+    background: linear-gradient(135deg, var(--realm-gold-shimmer, #faedcd) 0%, var(--realm-gold-light, #e2c275) 50%, var(--realm-gold, #c5a059) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .heading--variant-amber {
+    color: var(--realm-gold-light, #e2c275);
+  }
+
+  .heading--variant-muted {
+    color: var(--realm-text-subheading, #94a3b8);
+  }
+
+  .heading--variant-subtle {
+    color: #cbd5e1;
+  }
+
+  /* Animation */
+  .heading--animated {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(0.75rem);
+    will-change: opacity, filter, transform;
+  }
+
+  .heading--animated.heading--visible {
+    animation: heading-enter 1.2s cubic-bezier(0.25, 0.1, 0.25, 1) forwards;
+  }
+
+  @keyframes heading-enter {
+    from {
+      opacity: 0;
+      filter: blur(6px);
+      transform: translateY(0.75rem);
+    }
+    to {
+      opacity: 1;
+      filter: blur(0);
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .heading--animated {
+      opacity: 1;
+      filter: none;
+      transform: none;
+    }
+    .heading--animated.heading--visible {
+      animation: none;
+    }
+  }
+</style>

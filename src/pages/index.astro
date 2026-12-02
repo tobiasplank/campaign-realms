@@ -1,0 +1,102 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Heading from '../components/base/Heading.astro';
+import Tag from '../components/base/Tag.astro';
+import Link from '../components/base/Link.astro';
+import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
+import { t } from '../i18n';
+
+const user = Astro.locals.user;
+---
+
+<Layout title={`${t('home.title')} | ${t('home.tagline')}`}>
+  <div class="min-h-screen flex flex-col justify-between relative overflow-hidden">
+    <!-- Ambient fantasy glow -->
+    <div class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[32rem] h-[32rem] realm-ambient-glow rounded-full blur-3xl pointer-events-none"></div>
+
+    <!-- Navigation Header -->
+    <header class="realm-navbar relative z-10">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <a href="/" class="flex items-center gap-2 group">
+          <span class="w-9 h-9 rounded-lg realm-brand-badge flex items-center justify-center font-serif font-black text-lg">
+            ⚔
+          </span>
+          <span class="font-serif font-bold text-xl tracking-wider realm-text-brand">
+            {t('nav.brand')}
+          </span>
+        </a>
+
+        <nav class="flex items-center gap-3">
+          {user ? (
+            <div class="flex items-center gap-3">
+              <ProfileDropdown user={user} />
+            </div>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                variant="nav"
+              >
+                {t('nav.login')}
+              </Link>
+              <Link
+                href="/register"
+                variant="primary"
+                size="sm"
+                shape="default"
+              >
+                {t('nav.register')}
+              </Link>
+            </>
+          )}
+        </nav>
+      </div>
+    </header>
+
+    <!-- Hero Section -->
+    <main class="flex-1 flex flex-col justify-center items-center text-center px-4 sm:px-6 lg:px-8 py-20 relative z-10 max-w-4xl mx-auto space-y-10">
+      <div class="flex flex-col items-center">
+        <Heading tagName="h1" tagSize="display" variant="emerald" animated={true} class="mb-8 sm:mb-12">
+          {t('home.title')}
+        </Heading>
+        <p class="text-lg sm:text-xl text-slate-400 max-w-2xl mx-auto font-sans leading-relaxed">
+          {t('home.tagline')}
+        </p>
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
+        {user ? (
+          <Link
+            href="/dashboard"
+            variant="primary"
+            size="lg"
+            shape="octagon"
+          >
+            {t('home.ctaDashboard')} →
+          </Link>
+        ) : (
+          <>
+            <Link
+              href="/register"
+              variant="primary"
+              size="lg"
+              shape="octagon"
+              class="w-full sm:w-auto"
+            >
+              {t('home.ctaRegister')}
+            </Link>
+            <Link
+              href="/login"
+              variant="secondary"
+              size="lg"
+              shape="octagon"
+              class="w-full sm:w-auto"
+            >
+              {t('home.ctaLogin')}
+            </Link>
+          </>
+        )}
+      </div>
+    </main>
+  </div>
+</Layout>

@@ -1,0 +1,118 @@
+# ==============================================================================
+# CampaignRealms .gitignore
+# Committed: src/, public/, supabase/ (config + migrations), documentation/,
+#            planning/, scripts/, root config files and the pnpm lockfile.
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Secrets & environment variables
+# Only .env.example (without real values) may be committed.
+# ------------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.crt
+signing_keys.json
+
+# ------------------------------------------------------------------------------
+# Dependencies & package manager
+# ------------------------------------------------------------------------------
+node_modules/
+.pnpm-store/
+.npm/
+.yarn/
+package-lock.json
+yarn.lock
+bun.lockb
+
+# ------------------------------------------------------------------------------
+# Build output & caches
+# ------------------------------------------------------------------------------
+dist/
+.astro/
+.vercel/
+.netlify/
+.output/
+.cache/
+*.tsbuildinfo
+.eslintcache
+.stylelintcache
+
+# ------------------------------------------------------------------------------
+# Tests & coverage
+# ------------------------------------------------------------------------------
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+playwright/.cache/
+
+# ------------------------------------------------------------------------------
+# Supabase (local CLI state; config.toml, migrations/ and seed.sql stay tracked)
+# ------------------------------------------------------------------------------
+supabase/.temp/
+supabase/.branches/
+supabase/.env
+supabase/.env.*
+supabase/snippets/
+migrations
+
+# ------------------------------------------------------------------------------
+# Logs
+# ------------------------------------------------------------------------------
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ------------------------------------------------------------------------------
+# AI assistants & agent tooling (local setup per developer)
+# skills-lock.json and .mcp.json stay tracked: they contain no secrets and
+# let others restore the same agent skills and MCP servers.
+# ------------------------------------------------------------------------------
+.agents/
+.claude/
+.aider-desk/
+.aider*
+.junie/
+AGENTS.md
+
+# ------------------------------------------------------------------------------
+# Editors & IDEs
+# ------------------------------------------------------------------------------
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+*~
+
+# ------------------------------------------------------------------------------
+# Operating systems
+# ------------------------------------------------------------------------------
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+.directory
+
+# ------------------------------------------------------------------------------
+# Temporary files
+# ------------------------------------------------------------------------------
+tmp/
+temp/
+*.tmp
+*.bak
+
+# ------------------------------------------------------------------------------
+# Notes
+# ------------------------------------------------------------------------------
+documentation
+planning

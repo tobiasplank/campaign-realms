@@ -1,0 +1,18 @@
+---
+import CampaignWorkspaceLayout from './CampaignWorkspaceLayout.astro';
+import type { Campaign, CampaignRole } from '../types/database.types';
+
+interface Props {
+  campaign?: Partial<Campaign>;
+  userRole?: CampaignRole;
+  user?: any;
+  isCreationMode?: boolean;
+  locale?: 'de' | 'en';
+}
+
+const props = Astro.props;
+---
+
+<CampaignWorkspaceLayout {...props}>
+  <slot />
+</CampaignWorkspaceLayout>

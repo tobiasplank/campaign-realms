@@ -1,0 +1,220 @@
+---
+import Heading from './Heading.astro';
+import Button from './Button.astro';
+import Link from './Link.astro';
+
+export interface ActionConfig {
+  label: string;
+  href?: string;
+  variant?: 'primary' | 'secondary' | 'ghost' | 'icon' | 'gold' | 'danger';
+  shape?: 'default' | 'rounded' | 'pill' | 'octagon' | 'hexagon' | 'chamfered';
+  size?: 'sm' | 'md' | 'lg';
+  icon?: string;
+}
+
+export interface Props {
+  title: string;
+  description?: string;
+  variant?: 'default' | 'compact' | 'subtle';
+  shape?: 'default' | 'rounded' | 'octagon';
+  primaryAction?: ActionConfig;
+  secondaryAction?: ActionConfig;
+  class?: string;
+}
+
+const {
+  title,
+  description,
+  variant = 'default',
+  shape = 'rounded',
+  primaryAction,
+  secondaryAction,
+  class: className,
+} = Astro.props;
+
+const hasActions = Boolean(primaryAction || secondaryAction || Astro.slots.has('actions'));
+---
+
+<div
+  class:list={[
+    'empty-state text-center mx-auto flex flex-col items-center',
+    `empty-state--${variant}`,
+    `empty-state--shape-${shape}`,
+    className,
+  ]}
+>
+  <!-- Emblem / Icon Area with Ambient Glow Backdrop -->
+  <div class="relative empty-state__emblem-wrapper mb-5">
+    <div
+      class="absolute -inset-2 rounded-full realm-ambient-glow blur-xl pointer-events-none opacity-80"
+      aria-hidden="true"
+    ></div>
+
+    <div
+      class:list={[
+        'relative realm-dropdown-trigger flex items-center justify-center shadow-xl realm-text-accent',
+        variant === 'compact' ? 'w-14 h-14 text-2xl' : 'w-20 h-20 text-3xl',
+        shape === 'octagon' ? 'empty-state__emblem-octagon' : shape === 'default' ? 'rounded-xl' : 'rounded-2xl',
+      ]}
+    >
+      <slot name="icon">
+        <svg
+          class:list={[variant === 'compact' ? 'w-7 h-7' : 'w-10 h-10', 'realm-text-accent']}
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.5"
+            d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"
+          />
+        </svg>
+      </slot>
+    </div>
+  </div>
+
+  <!-- Heading -->
+  <Heading
+    tagName="h3"
+    tagSize={variant === 'compact' ? 'h5' : 'h4'}
+    variant="default"
+    class="mb-2"
+  >
+    {title}
+  </Heading>
+
+  <!-- Description -->
+  {description && (
+    <p
+      class:list={[
+        'text-slate-400 leading-relaxed font-sans',
+        variant === 'compact' ? 'text-xs max-w-sm mb-5' : 'text-sm max-w-md mb-8',
+      ]}
+    >
+      {description}
+    </p>
+  )}
+
+  <!-- Optional Custom Slot Content -->
+  <slot />
+
+  <!-- Action CTAs -->
+  {hasActions && (
+    <div class="empty-state__actions flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto mt-2">
+      <slot name="actions">
+        {primaryAction && (
+          primaryAction.href ? (
+            <Link
+              href={primaryAction.href}
+              variant={primaryAction.variant || 'primary'}
+              shape={primaryAction.shape || 'octagon'}
+              size={primaryAction.size || (variant === 'compact' ? 'sm' : 'md')}
+              class="w-full sm:w-auto"
+            >
+              {primaryAction.icon ? (
+                <span class="inline-block" set:html={primaryAction.icon} />
+              ) : (
+                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
+              )}
+              <span>{primaryAction.label}</span>
+            </Link>
+          ) : (
+            <Button
+              type="button"
+              variant={primaryAction.variant || 'primary'}
+              shape={primaryAction.shape || 'octagon'}
+              size={primaryAction.size || (variant === 'compact' ? 'sm' : 'md')}
+              class="w-full sm:w-auto"
+            >
+              {primaryAction.icon ? (
+                <span class="inline-block" set:html={primaryAction.icon} />
+              ) : (
+                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
+              )}
+              <span>{primaryAction.label}</span>
+            </Button>
+          )
+        )}
+
+        {secondaryAction && (
+          secondaryAction.href ? (
+            <Link
+              href={secondaryAction.href}
+              variant={secondaryAction.variant || 'secondary'}
+              shape={secondaryAction.shape || 'octagon'}
+              size={secondaryAction.size || (variant === 'compact' ? 'sm' : 'md')}
+              class="w-full sm:w-auto"
+            >
+              {secondaryAction.icon ? (
+                <span class="inline-block" set:html={secondaryAction.icon} />
+              ) : (
+                <svg class="w-4 h-4 realm-text-accent shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                </svg>
+              )}
+              <span>{secondaryAction.label}</span>
+            </Link>
+          ) : (
+            <Button
+              type="button"
+              variant={secondaryAction.variant || 'secondary'}
+              shape={secondaryAction.shape || 'octagon'}
+              size={secondaryAction.size || (variant === 'compact' ? 'sm' : 'md')}
+              class="w-full sm:w-auto"
+            >
+              {secondaryAction.icon ? (
+                <span class="inline-block" set:html={secondaryAction.icon} />
+              ) : (
+                <svg class="w-4 h-4 realm-text-accent shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                </svg>
+              )}
+              <span>{secondaryAction.label}</span>
+            </Button>
+          )
+        )}
+      </slot>
+    </div>
+  )}
+</div>
+
+<style>
+  .empty-state {
+    position: relative;
+    width: 100%;
+  }
+
+  .empty-state--default {
+    padding: 3rem 1rem;
+    max-width: 32rem;
+  }
+
+  .empty-state--compact {
+    padding: 1.75rem 1rem;
+    max-width: 24rem;
+  }
+
+  .empty-state--subtle {
+    padding: 1.25rem 0.75rem;
+    max-width: 20rem;
+  }
+
+  .empty-state__emblem-octagon {
+    clip-path: polygon(
+      30% 0%,
+      70% 0%,
+      100% 30%,
+      100% 70%,
+      70% 100%,
+      30% 100%,
+      0% 70%,
+      0% 30%
+    );
+  }
+</style>

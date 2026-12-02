@@ -1,0 +1,46 @@
+---
+import Layout from './Layout.astro';
+import Card from '../components/base/Card.astro';
+import { t } from '../i18n';
+
+interface Props {
+  title?: string;
+  subtitle?: string;
+}
+
+const { title, subtitle } = Astro.props;
+---
+
+<Layout title={title ? `${title} | ${t('nav.brand')}` : t('nav.brand')}>
+  <div class="min-h-screen flex flex-col justify-center items-center px-4 py-12 relative overflow-hidden">
+    <!-- Ambient fantasy background glow -->
+    <div class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 realm-ambient-glow rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute bottom-10 right-10 w-72 h-72 realm-ambient-glow-secondary rounded-full blur-2xl pointer-events-none"></div>
+
+    <header class="mb-8 text-center relative z-10">
+      <a href="/" class="inline-flex items-center gap-2 group transition-transform hover:scale-105 duration-200">
+        <span class="w-10 h-10 rounded-lg realm-brand-badge flex items-center justify-center font-serif font-black text-xl">
+          ⚔
+        </span>
+        <span class="font-serif font-bold text-2xl tracking-wider realm-text-brand transition-colors">
+          {t('nav.brand')}
+        </span>
+      </a>
+      {subtitle && (
+        <p class="text-xs text-slate-400 font-sans tracking-wide uppercase mt-1">
+          {subtitle}
+        </p>
+      )}
+    </header>
+
+    <main class="w-full max-w-md relative z-10">
+      <Card variant="auth" shape="rounded" padding="lg">
+        <slot />
+      </Card>
+    </main>
+
+    <footer class="mt-8 text-center text-xs text-slate-500 relative z-10">
+      <p>© {new Date().getFullYear()} {t('nav.brand')}. All rights reserved.</p>
+    </footer>
+  </div>
+</Layout>

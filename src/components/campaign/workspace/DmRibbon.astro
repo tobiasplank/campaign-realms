@@ -1,0 +1,175 @@
+---
+import { t } from '../../../i18n';
+import { canManageCampaign, isCampaignDm } from '../../../lib/rbac';
+import type { CampaignModules, CampaignRole } from '../../../types/database.types';
+
+interface Props {
+  modules?: CampaignModules;
+  userRole?: CampaignRole;
+  locale?: 'de' | 'en';
+}
+
+const {
+  modules = { battlemaps: true, audio: true, codex: true, handouts: true },
+  userRole = 'owner',
+  locale = 'de',
+} = Astro.props;
+
+const canManage = canManageCampaign(userRole);
+const isDm = isCampaignDm(userRole);
+---
+
+<aside
+  id="dm-workspace-ribbon"
+  class="relative h-full transition-all duration-300 flex flex-col justify-between shrink-0 z-20 border-r select-none w-16 group/ribbon"
+  style="background-color: var(--realm-navbar-bg); border-color: var(--realm-navbar-border); backdrop-filter: var(--realm-navbar-backdrop);"
+  data-collapsed="true"
+>
+  <!-- Top Navigation Items -->
+  <div class="flex flex-col gap-1 p-2">
+    <!-- Collapse / Expand Toggle Button -->
+    <button
+      id="dm-ribbon-toggle"
+      type="button"
+      title={t('campaignWorkspace.ribbon.expand', {}, locale)}
+      class="w-12 h-10 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800/60 transition-colors mb-2"
+    >
+      <span id="dm-ribbon-toggle-icon" class="text-sm font-bold transition-transform">❯</span>
+      <span class="ribbon-label hidden text-xs font-semibold ml-2 text-slate-300">
+        {t('campaignWorkspace.ribbon.collapse', {}, locale)}
+      </span>
+    </button>
+
+    <!-- Nav Items -->
+    <button
+      type="button"
+      class="dm-ribbon-item w-12 h-11 rounded-xl flex items-center px-3 text-slate-300 hover:text-emerald-300 hover:bg-emerald-950/30 transition-all border border-transparent hover:border-emerald-800/40"
+      title={t('campaignWorkspace.ribbon.scenes', {}, locale)}
+      data-view="scenes"
+    >
+      <span class="text-lg">🗺️</span>
+      <span class="ribbon-label hidden text-xs font-medium ml-3 whitespace-nowrap">
+        {t('campaignWorkspace.ribbon.scenes', {}, locale)}
+      </span>
+    </button>
+
+    <button
+      type="button"
+      class="dm-ribbon-item w-12 h-11 rounded-xl flex items-center px-3 text-slate-300 hover:text-emerald-300 hover:bg-emerald-950/30 transition-all border border-transparent hover:border-emerald-800/40"
+      title={isDm ? t('campaignWorkspace.ribbon.encounters', {}, locale) : t('campaignWorkspace.ribbon.party', {}, locale)}
+      data-view="encounters"
+    >
+      <span class="text-lg">{isDm ? '⚔️' : '👥'}</span>
+      <span class="ribbon-label hidden text-xs font-medium ml-3 whitespace-nowrap">
+        {isDm ? t('campaignWorkspace.ribbon.encounters', {}, locale) : t('campaignWorkspace.ribbon.party', {}, locale)}
+      </span>
+    </button>
+
+    {modules.codex && (
+      <button
+        type="button"
+        class="dm-ribbon-item w-12 h-11 rounded-xl flex items-center px-3 text-slate-300 hover:text-emerald-300 hover:bg-emerald-950/30 transition-all border border-transparent hover:border-emerald-800/40"
+        title={t('campaignWorkspace.ribbon.codex', {}, locale)}
+        data-view="codex"
+      >
+        <span class="text-lg">📜</span>
+        <span class="ribbon-label hidden text-xs font-medium ml-3 whitespace-nowrap">
+          {t('campaignWorkspace.ribbon.codex', {}, locale)}
+        </span>
+      </button>
+    )}
+
+    {modules.audio && (
+      <button
+        type="button"
+        class="dm-ribbon-item w-12 h-11 rounded-xl flex items-center px-3 text-slate-300 hover:text-emerald-300 hover:bg-emerald-950/30 transition-all border border-transparent hover:border-emerald-800/40"
+        title={t('campaignWorkspace.ribbon.audio', {}, locale)}
+        data-view="audio"
+      >
+        <span class="text-lg">🎵</span>
+        <span class="ribbon-label hidden text-xs font-medium ml-3 whitespace-nowrap">
+          {t('campaignWorkspace.ribbon.audio', {}, locale)}
+        </span>
+      </button>
+    )}
+
+    {modules.handouts && (
+      <button
+        type="button"
+        class="dm-ribbon-item w-12 h-11 rounded-xl flex items-center px-3 text-slate-300 hover:text-emerald-300 hover:bg-emerald-950/30 transition-all border border-transparent hover:border-emerald-800/40"
+        title={t('campaignWorkspace.ribbon.handouts', {}, locale)}
+        data-view="handouts"
+      >
+        <span class="text-lg">🗝️</span>
+        <span class="ribbon-label hidden text-xs font-medium ml-3 whitespace-nowrap">
+          {t('campaignWorkspace.ribbon.handouts', {}, locale)}
+        </span>
+      </button>
+    )}
+  </div>
+
+  <!-- Bottom Actions (Settings Gear - Only for Owner and Co-Owner) -->
+  {canManage && (
+    <div class="p-2 border-t border-slate-800/60 flex flex-col gap-1">
+      <button
+        id="dm-ribbon-settings-btn"
+        type="button"
+        class="w-12 h-11 rounded-xl flex items-center px-3 text-amber-300/80 hover:text-amber-200 hover:bg-amber-950/30 border border-transparent hover:border-amber-700/40 transition-all"
+        title={t('campaignWorkspace.ribbon.settings', {}, locale)}
+      >
+        <span class="text-lg">⚙️</span>
+        <span class="ribbon-label hidden text-xs font-medium ml-3 whitespace-nowrap">
+          {t('campaignWorkspace.ribbon.settings', {}, locale)}
+        </span>
+      </button>
+    </div>
+  )}
+</aside>
+
+<script>
+  // Vanilla TS Controller for Left DM Ribbon Collapsing
+  const ribbon = document.getElementById('dm-workspace-ribbon');
+  const toggleBtn = document.getElementById('dm-ribbon-toggle');
+  const toggleIcon = document.getElementById('dm-ribbon-toggle-icon');
+
+  if (ribbon && toggleBtn) {
+    const setCollapsed = (collapsed: boolean) => {
+      ribbon.setAttribute('data-collapsed', String(collapsed));
+      if (collapsed) {
+        ribbon.classList.remove('w-56');
+        ribbon.classList.add('w-16');
+        if (toggleIcon) toggleIcon.textContent = '❯';
+        ribbon.querySelectorAll('.ribbon-label').forEach((el) => el.classList.add('hidden'));
+        ribbon.querySelectorAll('.dm-ribbon-item, #dm-ribbon-settings-btn, #dm-ribbon-toggle').forEach((el) => {
+          el.classList.remove('w-full');
+          el.classList.add('w-12');
+        });
+      } else {
+        ribbon.classList.remove('w-16');
+        ribbon.classList.add('w-56');
+        if (toggleIcon) toggleIcon.textContent = '❮';
+        ribbon.querySelectorAll('.ribbon-label').forEach((el) => el.classList.remove('hidden'));
+        ribbon.querySelectorAll('.dm-ribbon-item, #dm-ribbon-settings-btn, #dm-ribbon-toggle').forEach((el) => {
+          el.classList.remove('w-12');
+          el.classList.add('w-full');
+        });
+      }
+      try {
+        localStorage.setItem('realm_dm_ribbon_collapsed', String(collapsed));
+      } catch (e) {}
+    };
+
+    toggleBtn.addEventListener('click', () => {
+      const isCurrentlyCollapsed = ribbon.getAttribute('data-collapsed') === 'true';
+      setCollapsed(!isCurrentlyCollapsed);
+    });
+
+    // Check saved state
+    try {
+      const saved = localStorage.getItem('realm_dm_ribbon_collapsed');
+      if (saved === 'false') {
+        setCollapsed(false);
+      }
+    } catch (e) {}
+  }
+</script>

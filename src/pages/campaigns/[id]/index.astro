@@ -1,0 +1,168 @@
+---
+import CampaignWorkspaceLayout from '../../../layouts/CampaignWorkspaceLayout.astro';
+import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
+import { t, resolveLocale } from '../../../i18n';
+import { canManageCampaign } from '../../../lib/rbac';
+import { toAssetProxyUrl } from '../../../lib/assets';
+import type { Campaign, CampaignRole } from '../../../types/database.types';
+
+const campaignId = Astro.params.id;
+
+if (!campaignId) {
+  return Astro.redirect('/dashboard');
+}
+
+const supabase = createSupabaseServerClient(Astro);
+
+// Authenticate User
+const {
+  data: { user: currentUser },
+} = await supabase.auth.getUser();
+
+if (!currentUser) {
+  return Astro.redirect('/login?redirect=' + encodeURIComponent(Astro.url.pathname));
+}
+
+const serviceClient = createSupabaseServiceClient();
+const db = serviceClient || supabase;
+
+// Retrieve Campaign
+const { data: campaign, error: campaignError } = await db
+  .from('campaigns')
+  .select('*')
+  .eq('id', campaignId)
+  .maybeSingle();
+
+if (campaignError || !campaign) {
+  return Astro.redirect('/dashboard');
+}
+
+// Retrieve User Role in this Campaign
+const { data: member } = await db
+  .from('campaign_members')
+  .select('role')
+  .eq('campaign_id', campaignId)
+  .eq('user_id', currentUser.id)
+  .maybeSingle();
+
+const isOwner = campaign.owner_id === currentUser.id;
+const userRole: CampaignRole = isOwner ? 'owner' : (member?.role as CampaignRole) || 'player';
+
+// User must be owner or member
+if (!isOwner && !member) {
+  return Astro.redirect('/dashboard');
+}
+
+const locale = Astro.locals.locale || resolveLocale(Astro);
+const modules = campaign.modules || { battlemaps: true, audio: true, codex: true, handouts: true };
+const user = Astro.locals.user || currentUser;
+const canManage = canManageCampaign(userRole);
+---
+
+<CampaignWorkspaceLayout
+  campaign={campaign as Campaign}
+  userRole={userRole}
+  user={user}
+  isCreationMode={false}
+  locale={locale}
+>
+  <!-- Main Workspace Center Stage -->
+  <div class="h-full w-full flex flex-col p-4 sm:p-6 overflow-y-auto">
+    <!-- Hero / Stage Banner -->
+    <div
+      class="relative w-full rounded-2xl overflow-hidden border shadow-xl shrink-0 min-h-[220px] flex flex-col justify-end p-6 mb-6"
+      style="background-color: var(--realm-bg-card); border-color: var(--realm-border-default);"
+    >
+      {campaign.thumbnail_url ? (
+        <img
+          src={toAssetProxyUrl(campaign.thumbnail_url)}
+          alt={campaign.title}
+          class="absolute inset-0 w-full h-full object-cover filter brightness-[0.4]"
+        />
+      ) : (
+        <div class="absolute inset-0 bg-gradient-to-r from-slate-950 via-emerald-950/40 to-slate-950 opacity-60" />
+      )}
+
+      <!-- Ambient Glow & Overlay -->
+      <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-transparent" />
+
+      <div class="relative z-10">
+        <div class="flex flex-wrap items-center gap-2 mb-2">
+          <span
+            class="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider"
+            style="background-color: rgba(45, 106, 79, 0.45); color: var(--realm-text-accent); border: 1px solid var(--realm-border-accent);"
+          >
+            {locale === 'de' ? 'D&D 5e Kampagne' : 'D&D 5e Campaign'}
+          </span>
+          {campaign.languages?.map((lang: string) => (
+            <span
+              key={lang}
+              class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider text-slate-300 bg-slate-900/80 border border-slate-700/60"
+            >
+              {lang}
+            </span>
+          ))}
+        </div>
+
+        <h2
+          class="text-2xl sm:text-3xl font-serif font-bold tracking-wide"
+          style="color: var(--realm-text-heading);"
+        >
+          {campaign.title}
+        </h2>
+
+        {campaign.description && (
+          <p class="text-xs sm:text-sm text-slate-300 max-w-3xl mt-2 line-clamp-2 leading-relaxed">
+            {campaign.description}
+          </p>
+        )}
+      </div>
+    </div>
+
+    <!-- Interactive Canvas & Scene Viewport Area -->
+    <div
+      class="flex-1 min-h-[350px] rounded-2xl border flex flex-col items-center justify-center p-8 text-center relative overflow-hidden group"
+      style="background-color: rgba(10, 15, 22, 0.75); border-color: var(--realm-border-default);"
+    >
+      <!-- Atmospheric Grid Pattern -->
+      <div
+        class="absolute inset-0 opacity-15 pointer-events-none"
+        style="background-size: 32px 32px; background-image: linear-gradient(to right, rgba(255, 255, 255, 0.1) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.1) 1px, transparent 1px);"
+      />
+
+      <div class="relative z-10 max-w-md flex flex-col items-center">
+        <div
+          class="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl mb-4 transition-transform group-hover:scale-105"
+          style="background-color: rgba(45, 106, 79, 0.25); border: 1px solid var(--realm-border-accent); color: var(--realm-text-brand-hover);"
+        >
+          🏰
+        </div>
+
+        <h3
+          class="text-lg font-serif font-bold tracking-wide"
+          style="color: var(--realm-text-heading);"
+        >
+          {t('campaignWorkspace.mainArea.canvasPlaceholder', {}, locale)}
+        </h3>
+
+        <p class="text-xs text-slate-400 mt-2 leading-relaxed">
+          {t('campaignWorkspace.mainArea.emptySubtitle', {}, locale)}
+        </p>
+
+        {canManage && (
+          <div class="flex items-center gap-3 mt-5">
+            <button
+              type="button"
+              data-open-campaign-settings
+              class="px-4 py-2 rounded-xl text-xs font-bold tracking-wider uppercase transition-all flex items-center gap-2"
+              style="background: var(--btn-primary-bg); border: 1px solid var(--btn-primary-border); color: var(--btn-primary-color); box-shadow: var(--btn-primary-shadow);"
+            >
+              <span>⚙️</span>
+              <span>{t('campaignWorkspace.topBar.openSettings', {}, locale)}</span>
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  </div>
+</CampaignWorkspaceLayout>

@@ -1,0 +1,161 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'input'> {
+  label?: string;
+  name: string;
+  type?: 'text' | 'email' | 'password' | 'number' | 'search' | 'tel' | 'url';
+  placeholder?: string;
+  required?: boolean;
+  optional?: boolean;
+  optionalText?: string;
+  value?: string;
+  id?: string;
+  autocomplete?: string;
+  hint?: string;
+  error?: string;
+  shape?: 'default' | 'rounded' | 'chamfered';
+  prefixIcon?: string;
+}
+
+const {
+  label,
+  name,
+  type = 'text',
+  placeholder = '',
+  required = false,
+  optional = false,
+  optionalText = '(Optional)',
+  value = '',
+  id = name,
+  autocomplete,
+  hint,
+  error,
+  shape = 'default',
+  prefixIcon,
+  class: className,
+  disabled = false,
+  readonly = false,
+  ...rest
+} = Astro.props;
+---
+
+<div class="input-field space-y-1.5 w-full">
+  {label && (
+    <div class="flex items-center justify-between">
+      <label for={id} class="block text-xs font-semibold text-slate-300 tracking-wider uppercase font-sans">
+        {label}
+        {required && <span class="realm-text-accent ml-0.5" title="Required">*</span>}
+      </label>
+      {optional && !required && (
+        <span class="text-[11px] text-slate-500 font-sans">{optionalText}</span>
+      )}
+    </div>
+  )}
+
+  <div class="relative w-full">
+    {prefixIcon && (
+      <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+        <span class="text-sm">{prefixIcon}</span>
+      </div>
+    )}
+
+    <input
+      type={type}
+      name={name}
+      id={id}
+      placeholder={placeholder}
+      required={required}
+      autocomplete={autocomplete}
+      value={value}
+      disabled={disabled}
+      readonly={readonly}
+      class:list={[
+        'input-control',
+        `input-control--shape-${shape}`,
+        { 'input-control--has-prefix': Boolean(prefixIcon) },
+        { 'input-control--has-error': Boolean(error) },
+        { 'input-control--disabled': disabled },
+        className,
+      ]}
+      {...rest}
+    />
+  </div>
+
+  {error ? (
+    <p class="text-xs text-red-400 flex items-center gap-1 mt-1 font-sans" id={`${id}-error`}>
+      <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+      <span>{error}</span>
+    </p>
+  ) : hint ? (
+    <p class="text-[11px] text-slate-500 font-sans leading-tight mt-1" id={`${id}-hint`}>
+      {hint}
+    </p>
+  ) : null}
+</div>
+
+<style>
+  .input-control {
+    width: 100%;
+    background-color: rgba(2, 6, 23, 0.75); /* slate-950/75 */
+    border: 1px solid rgba(51, 65, 85, 0.85); /* slate-700/85 */
+    color: #f8fafc; /* slate-50 */
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    padding: 0.625rem 0.875rem;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.25);
+    transition: all 180ms ease;
+    outline: none;
+  }
+
+  .input-control::placeholder {
+    color: #64748b; /* slate-500 */
+  }
+
+  .input-control:focus {
+    border-color: var(--input-focus-border, rgba(64, 145, 108, 0.85));
+    box-shadow: 0 0 0 3px var(--input-focus-ring, rgba(64, 145, 108, 0.25)), inset 0 2px 4px rgba(0, 0, 0, 0.25);
+  }
+
+  .input-control--has-prefix {
+    padding-left: 2.5rem;
+  }
+
+  .input-control--has-error {
+    border-color: rgba(239, 68, 68, 0.85); /* red-500 */
+  }
+
+  .input-control--has-error:focus {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25);
+  }
+
+  .input-control--disabled {
+    opacity: 0.6;
+    background-color: rgba(15, 23, 42, 0.5);
+    cursor: not-allowed;
+  }
+
+  /* Shapes */
+  .input-control--shape-default {
+    border-radius: 0.5rem;
+  }
+
+  .input-control--shape-rounded {
+    border-radius: 0.75rem;
+  }
+
+  .input-control--shape-chamfered {
+    border-radius: 0;
+    clip-path: polygon(
+      8px 0,
+      100% 0,
+      100% calc(100% - 8px),
+      calc(100% - 8px) 100%,
+      0 100%,
+      0 8px
+    );
+  }
+</style>

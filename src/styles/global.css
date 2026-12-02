@@ -1,0 +1,553 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    /* ==========================================================================
+       CampaignRealms Design System - Theme Tokens (Single Source of Truth)
+       Theme: High Fantasy Woodland & Adventure (Natural Pine, Moss, Antique Gold)
+       ========================================================================== */
+
+    /* Palette: Natural Forest & Moss Greens */
+    --realm-forest-deep: #0d2818;
+    --realm-forest-dark: #1b4332;
+    --realm-forest: #2d6a4f;
+    --realm-forest-light: #40916c;
+    --realm-forest-leaf: #52b788;
+    --realm-forest-sprout: #74c69d;
+    --realm-forest-mist: #d8f3dc;
+
+    /* Palette: Antique Gold & Warm Bronze Accents */
+    --realm-gold-deep: #5e461f;
+    --realm-gold-dark: #8a6d3b;
+    --realm-gold: #c5a059;
+    --realm-gold-light: #e2c275;
+    --realm-gold-shimmer: #faedcd;
+
+    /* Backgrounds & Surfaces */
+    --realm-bg-canvas: #090d10;
+    --realm-bg-canvas-end: #0c1218;
+    --realm-bg-card: rgba(15, 23, 34, 0.75);
+    --realm-bg-card-hover: rgba(22, 33, 49, 0.85);
+    --realm-bg-card-interactive: rgba(20, 30, 44, 0.8);
+    --realm-bg-card-hero: linear-gradient(
+      135deg,
+      rgba(15, 23, 34, 0.95) 0%,
+      rgba(15, 23, 34, 0.85) 60%,
+      rgba(27, 67, 50, 0.25) 100%
+    );
+
+    /* Navbar, Header & Footer (Centralized Theme Tokens) */
+    --realm-navbar-bg: rgba(13, 19, 27, 0.85);
+    --realm-navbar-border: rgba(51, 65, 85, 0.65);
+    --realm-navbar-backdrop: blur(12px);
+    --realm-navbar-shadow: 0 4px 20px -2px rgba(2, 6, 23, 0.6);
+
+    --realm-footer-bg: rgba(9, 13, 16, 0.8);
+    --realm-footer-border: rgba(51, 65, 85, 0.4);
+    --realm-footer-text: #64748b;
+
+    /* Dropdowns & Popovers */
+    --realm-dropdown-bg: rgba(13, 19, 27, 0.96);
+    --realm-dropdown-border: rgba(51, 65, 85, 0.8);
+    --realm-dropdown-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.85);
+    --realm-dropdown-trigger-bg: rgba(15, 23, 34, 0.75);
+    --realm-dropdown-trigger-bg-hover: rgba(22, 33, 49, 0.9);
+    --realm-dropdown-trigger-border: rgba(51, 65, 85, 0.6);
+    --realm-dropdown-trigger-border-hover: rgba(82, 183, 136, 0.6);
+    --realm-dropdown-divider: rgba(51, 65, 85, 0.5);
+
+    /* Borders */
+    --realm-border-default: rgba(51, 65, 85, 0.65);
+    --realm-border-subtle: rgba(51, 65, 85, 0.35);
+    --realm-border-accent: rgba(64, 145, 108, 0.45);
+    --realm-border-accent-strong: rgba(116, 198, 157, 0.75);
+    --realm-border-accent-glow: rgba(82, 183, 136, 0.25);
+    --realm-border-gold: rgba(197, 160, 89, 0.45);
+
+    /* Typography & Branding */
+    --realm-text-brand: #d8f3dc;
+    --realm-text-brand-hover: #ffffff;
+    --realm-text-heading: #f8fafc;
+    --realm-text-heading-accent: #d8f3dc;
+    --realm-text-subheading: #94a3b8;
+    --realm-text-accent: #74c69d;
+    --realm-text-accent-hover: #95d5b2;
+    --realm-text-gold: #e2c275;
+
+    /* Ambient Atmosphere / Radial Glows */
+    --realm-ambient-glow-1: rgba(45, 106, 79, 0.14);
+    --realm-ambient-glow-2: rgba(27, 67, 50, 0.09);
+
+    /* Selection */
+    --realm-selection-bg: rgba(45, 106, 79, 0.4);
+    --realm-selection-text: #d8f3dc;
+
+    /* Buttons: Primary (Natural Woodland & High Fantasy Adventure - High Contrast & Accessible) */
+    --btn-primary-bg: linear-gradient(135deg, #2d6a4f 0%, #1e4a37 55%, #133326 100%);
+    --btn-primary-bg-hover: linear-gradient(135deg, #3d8c68 0%, #29684b 55%, #1b4533 100%);
+    --btn-primary-border: rgba(149, 213, 178, 0.85);
+    --btn-primary-border-hover: #ffffff;
+    --btn-primary-color: #ffffff;
+    --btn-primary-shadow: 0 0 0 1px rgba(82, 183, 136, 0.25), 0 4px 14px rgba(13, 40, 24, 0.65), 0 2px 4px rgba(0, 0, 0, 0.5);
+    --btn-primary-shadow-hover: 0 0 0 1px rgba(184, 240, 209, 0.55), 0 6px 20px rgba(45, 106, 79, 0.7), 0 2px 6px rgba(0, 0, 0, 0.6);
+
+    /* Buttons: Gold (Antique Treasure / Hero) */
+    --btn-gold-bg: linear-gradient(135deg, #e2c275 0%, #c5a059 50%, #8a6d3b 100%);
+    --btn-gold-bg-hover: linear-gradient(135deg, #faedcd 0%, #e2c275 50%, #c5a059 100%);
+    --btn-gold-border: rgba(250, 237, 205, 0.85);
+    --btn-gold-border-hover: #ffffff;
+    --btn-gold-color: #1c1305;
+    --btn-gold-shadow: 0 4px 12px rgba(138, 109, 59, 0.4);
+    --btn-gold-shadow-hover: 0 6px 18px rgba(197, 160, 89, 0.5);
+
+    /* Buttons: Ghost & Secondary */
+    --btn-ghost-hover-color: var(--realm-text-accent);
+    --btn-ghost-hover-bg: rgba(45, 106, 79, 0.12);
+
+    /* Inputs */
+    --input-focus-border: rgba(64, 145, 108, 0.85);
+    --input-focus-ring: rgba(64, 145, 108, 0.25);
+    --input-required-color: var(--realm-text-accent);
+
+    /* Form Alerts & Feedback */
+    --alert-success-bg: rgba(13, 40, 24, 0.7);
+    --alert-success-border: rgba(45, 106, 79, 0.8);
+    --alert-success-text: #d8f3dc;
+    --alert-success-icon: #74c69d;
+
+    /* Toggles / Switches (High-Fantasy Relic Style) */
+    --toggle-track-bg: rgba(15, 23, 42, 0.85);
+    --toggle-track-border: rgba(51, 65, 85, 0.75);
+    --toggle-track-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+    --toggle-thumb-bg: linear-gradient(135deg, #475569 0%, #1e293b 100%);
+    --toggle-thumb-border: rgba(148, 163, 184, 0.6);
+    --toggle-thumb-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+
+    --toggle-default-active-track: linear-gradient(135deg, rgba(27, 67, 50, 0.8) 0%, rgba(13, 40, 24, 0.95) 100%);
+    --toggle-default-active-border: rgba(82, 183, 136, 0.8);
+    --toggle-default-active-thumb: linear-gradient(135deg, #74c69d 0%, #2d6a4f 60%, #1b4332 100%);
+    --toggle-default-active-thumb-border: #d8f3dc;
+    --toggle-default-active-glow: 0 0 12px rgba(116, 198, 157, 0.65), 0 0 4px rgba(82, 183, 136, 0.9);
+
+    --toggle-gold-active-track: linear-gradient(135deg, rgba(138, 109, 59, 0.7) 0%, rgba(94, 70, 31, 0.9) 100%);
+    --toggle-gold-active-border: rgba(226, 194, 117, 0.85);
+    --toggle-gold-active-thumb: linear-gradient(135deg, #faedcd 0%, #e2c275 50%, #8a6d3b 100%);
+    --toggle-gold-active-thumb-border: #ffffff;
+    --toggle-gold-active-glow: 0 0 12px rgba(226, 194, 117, 0.65), 0 0 4px rgba(197, 160, 89, 0.85);
+
+    --toggle-subtle-active-track: linear-gradient(135deg, rgba(51, 65, 85, 0.8) 0%, rgba(30, 41, 59, 0.95) 100%);
+    --toggle-subtle-active-border: rgba(148, 163, 184, 0.8);
+    --toggle-subtle-active-thumb: linear-gradient(135deg, #cbd5e1 0%, #94a3b8 100%);
+    --toggle-subtle-active-thumb-border: #f8fafc;
+    --toggle-subtle-active-glow: 0 0 8px rgba(148, 163, 184, 0.45);
+
+    /* Tags / Badges */
+    --tag-primary-bg: rgba(45, 106, 79, 0.18);
+    --tag-primary-border: rgba(64, 145, 108, 0.4);
+    --tag-primary-color: #74c69d;
+
+    --tag-gold-bg: linear-gradient(135deg, rgba(226, 194, 117, 0.15), rgba(94, 70, 31, 0.25));
+    --tag-gold-border: rgba(197, 160, 89, 0.45);
+    --tag-gold-color: #faedcd;
+
+    --tag-success-bg: rgba(13, 40, 24, 0.55);
+    --tag-success-border: rgba(45, 106, 79, 0.45);
+    --tag-success-color: #74c69d;
+
+    /* Brand Logo / Icon Badge */
+    --brand-badge-bg: linear-gradient(135deg, #40916c 0%, #1b4332 100%);
+    --brand-badge-border: rgba(116, 198, 157, 0.4);
+    --brand-badge-shadow: 0 4px 12px rgba(6, 18, 11, 0.5);
+    --brand-badge-text: #06120b;
+
+    /* Legacy CSS Variable Compatibility */
+    --color-realm-forest: var(--realm-forest-dark);
+    --color-realm-woodland: var(--realm-forest);
+    --color-realm-green: var(--realm-forest-light);
+    --color-realm-leaf: var(--realm-forest-leaf);
+    --color-realm-sprout: var(--realm-forest-sprout);
+    --color-realm-moss: var(--realm-forest-sprout);
+    --color-realm-mist: var(--realm-forest-mist);
+    --color-realm-emerald: var(--realm-forest-light);
+    --color-realm-jade: var(--realm-forest-sprout);
+    --color-realm-gold: var(--realm-gold);
+    --color-realm-amber: var(--realm-gold-light);
+    --color-realm-bronze: var(--realm-gold-dark);
+  }
+
+  /* ==========================================================================
+     Theme: Ancient Gold (Warm Amber, Antique Bronze, Desert Sandstone & Hearth)
+     ========================================================================== */
+  :root[data-theme="ancient-gold"] {
+    --realm-forest-deep: #211504;
+    --realm-forest-dark: #3a2608;
+    --realm-forest: #6a4c13;
+    --realm-forest-light: #9e731e;
+    --realm-forest-leaf: #c5a059;
+    --realm-forest-sprout: #e2c275;
+    --realm-forest-mist: #faedcd;
+
+    --realm-gold-deep: #422d0c;
+    --realm-gold-dark: #7a581e;
+    --realm-gold: #c5a059;
+    --realm-gold-light: #e2c275;
+    --realm-gold-shimmer: #faedcd;
+
+    --realm-bg-canvas: #0b0906;
+    --realm-bg-canvas-end: #120e0a;
+    --realm-bg-card: rgba(24, 18, 12, 0.82);
+    --realm-bg-card-hover: rgba(34, 26, 18, 0.9);
+    --realm-bg-card-interactive: rgba(30, 22, 15, 0.85);
+    --realm-bg-card-hero: linear-gradient(
+      135deg,
+      rgba(24, 18, 12, 0.95) 0%,
+      rgba(24, 18, 12, 0.85) 60%,
+      rgba(94, 70, 31, 0.25) 100%
+    );
+
+    --realm-navbar-bg: rgba(18, 14, 9, 0.88);
+    --realm-navbar-border: rgba(94, 70, 31, 0.55);
+    --realm-footer-bg: rgba(11, 9, 6, 0.85);
+    --realm-footer-border: rgba(94, 70, 31, 0.35);
+
+    --realm-dropdown-bg: rgba(18, 14, 9, 0.96);
+    --realm-dropdown-border: rgba(94, 70, 31, 0.65);
+    --realm-dropdown-trigger-bg: rgba(24, 18, 12, 0.75);
+    --realm-dropdown-trigger-bg-hover: rgba(34, 26, 18, 0.9);
+    --realm-dropdown-trigger-border: rgba(94, 70, 31, 0.5);
+    --realm-dropdown-trigger-border-hover: rgba(226, 194, 117, 0.6);
+
+    --realm-border-default: rgba(94, 70, 31, 0.45);
+    --realm-border-subtle: rgba(94, 70, 31, 0.25);
+    --realm-border-accent: rgba(197, 160, 89, 0.55);
+    --realm-border-accent-strong: rgba(226, 194, 117, 0.8);
+    --realm-border-accent-glow: rgba(226, 194, 117, 0.22);
+    --realm-border-gold: rgba(226, 194, 117, 0.6);
+
+    --realm-text-brand: #faedcd;
+    --realm-text-brand-hover: #ffffff;
+    --realm-text-heading: #fefcf6;
+    --realm-text-heading-accent: #faedcd;
+    --realm-text-subheading: #a89f91;
+    --realm-text-accent: #e2c275;
+    --realm-text-accent-hover: #faedcd;
+    --realm-text-gold: #e2c275;
+
+    --realm-ambient-glow-1: rgba(197, 160, 89, 0.14);
+    --realm-ambient-glow-2: rgba(138, 109, 59, 0.09);
+
+    --realm-selection-bg: rgba(197, 160, 89, 0.35);
+    --realm-selection-text: #faedcd;
+
+    --btn-primary-bg: linear-gradient(135deg, #a1782c 0%, #73521a 55%, #422d0c 100%);
+    --btn-primary-bg-hover: linear-gradient(135deg, #c5a059 0%, #8a6d3b 55%, #5a3e12 100%);
+    --btn-primary-border: rgba(250, 237, 205, 0.85);
+    --btn-primary-border-hover: #ffffff;
+    --btn-primary-color: #ffffff;
+    --btn-primary-shadow: 0 0 0 1px rgba(197, 160, 89, 0.25), 0 4px 14px rgba(66, 45, 12, 0.65), 0 2px 4px rgba(0, 0, 0, 0.5);
+    --btn-primary-shadow-hover: 0 0 0 1px rgba(250, 237, 205, 0.55), 0 6px 20px rgba(197, 160, 89, 0.7), 0 2px 6px rgba(0, 0, 0, 0.6);
+
+    --btn-ghost-hover-color: var(--realm-text-accent);
+    --btn-ghost-hover-bg: rgba(197, 160, 89, 0.12);
+
+    --input-focus-border: rgba(197, 160, 89, 0.85);
+    --input-focus-ring: rgba(197, 160, 89, 0.25);
+    --input-required-color: var(--realm-text-accent);
+
+    --brand-badge-bg: linear-gradient(135deg, #c5a059 0%, #7a581e 100%);
+    --brand-badge-border: rgba(226, 194, 117, 0.5);
+    --brand-badge-shadow: 0 4px 12px rgba(33, 21, 4, 0.5);
+    --brand-badge-text: #1a1205;
+  }
+
+  /* ==========================================================================
+     Theme: Midnight Realm (Astral Blue, Starlight Indigo, Moonlight Silver & Slate)
+     ========================================================================== */
+  :root[data-theme="midnight-realm"] {
+    --realm-forest-deep: #0a1128;
+    --realm-forest-dark: #0d1b40;
+    --realm-forest: #1c3d72;
+    --realm-forest-light: #2563eb;
+    --realm-forest-leaf: #3b82f6;
+    --realm-forest-sprout: #60a5fa;
+    --realm-forest-mist: #dbeafe;
+
+    --realm-gold-deep: #1e293b;
+    --realm-gold-dark: #334155;
+    --realm-gold: #93c5fd;
+    --realm-gold-light: #bfdbfe;
+    --realm-gold-shimmer: #eff6ff;
+
+    --realm-bg-canvas: #060911;
+    --realm-bg-canvas-end: #0a0f1d;
+    --realm-bg-card: rgba(13, 20, 36, 0.8);
+    --realm-bg-card-hover: rgba(19, 30, 54, 0.9);
+    --realm-bg-card-interactive: rgba(16, 25, 45, 0.85);
+    --realm-bg-card-hero: linear-gradient(
+      135deg,
+      rgba(13, 20, 36, 0.95) 0%,
+      rgba(13, 20, 36, 0.85) 60%,
+      rgba(29, 78, 216, 0.22) 100%
+    );
+
+    --realm-navbar-bg: rgba(10, 15, 29, 0.88);
+    --realm-navbar-border: rgba(43, 62, 102, 0.65);
+    --realm-footer-bg: rgba(6, 9, 17, 0.85);
+    --realm-footer-border: rgba(43, 62, 102, 0.4);
+
+    --realm-dropdown-bg: rgba(10, 15, 29, 0.96);
+    --realm-dropdown-border: rgba(59, 130, 246, 0.4);
+    --realm-dropdown-trigger-bg: rgba(13, 20, 36, 0.75);
+    --realm-dropdown-trigger-bg-hover: rgba(19, 30, 54, 0.9);
+    --realm-dropdown-trigger-border: rgba(43, 62, 102, 0.6);
+    --realm-dropdown-trigger-border-hover: rgba(96, 165, 250, 0.6);
+
+    --realm-border-default: rgba(43, 62, 102, 0.65);
+    --realm-border-subtle: rgba(43, 62, 102, 0.35);
+    --realm-border-accent: rgba(59, 130, 246, 0.45);
+    --realm-border-accent-strong: rgba(96, 165, 250, 0.75);
+    --realm-border-accent-glow: rgba(59, 130, 246, 0.25);
+    --realm-border-gold: rgba(147, 197, 253, 0.45);
+
+    --realm-text-brand: #dbeafe;
+    --realm-text-brand-hover: #ffffff;
+    --realm-text-heading: #f8fafc;
+    --realm-text-heading-accent: #bfdbfe;
+    --realm-text-subheading: #94a3b8;
+    --realm-text-accent: #60a5fa;
+    --realm-text-accent-hover: #93c5fd;
+    --realm-text-gold: #bfdbfe;
+
+    --realm-ambient-glow-1: rgba(37, 99, 235, 0.13);
+    --realm-ambient-glow-2: rgba(30, 58, 138, 0.08);
+
+    --realm-selection-bg: rgba(37, 99, 235, 0.4);
+    --realm-selection-text: #dbeafe;
+
+    --btn-primary-bg: linear-gradient(135deg, #1d4ed8 0%, #1e3a8a 55%, #0f172a 100%);
+    --btn-primary-bg-hover: linear-gradient(135deg, #2563eb 0%, #1d4ed8 55%, #1e293b 100%);
+    --btn-primary-border: rgba(147, 197, 253, 0.85);
+    --btn-primary-border-hover: #ffffff;
+    --btn-primary-color: #ffffff;
+    --btn-primary-shadow: 0 0 0 1px rgba(59, 130, 246, 0.25), 0 4px 14px rgba(10, 17, 40, 0.65), 0 2px 4px rgba(0, 0, 0, 0.5);
+    --btn-primary-shadow-hover: 0 0 0 1px rgba(191, 219, 254, 0.55), 0 6px 20px rgba(37, 99, 235, 0.7), 0 2px 6px rgba(0, 0, 0, 0.6);
+
+    --btn-ghost-hover-color: var(--realm-text-accent);
+    --btn-ghost-hover-bg: rgba(37, 99, 235, 0.12);
+
+    --input-focus-border: rgba(59, 130, 246, 0.85);
+    --input-focus-ring: rgba(59, 130, 246, 0.25);
+    --input-required-color: var(--realm-text-accent);
+
+    --brand-badge-bg: linear-gradient(135deg, #2563eb 0%, #0d1b40 100%);
+    --brand-badge-border: rgba(96, 165, 250, 0.4);
+    --brand-badge-shadow: 0 4px 12px rgba(6, 10, 24, 0.5);
+    --brand-badge-text: #060911;
+  }
+
+  /* ==========================================================================
+     Theme: Crimson Dungeon (Dungeon Obsidian, Blood Oath Crimson, Ember & Bronze)
+     ========================================================================== */
+  :root[data-theme="crimson-dungeon"] {
+    --realm-forest-deep: #280a0a;
+    --realm-forest-dark: #440d0d;
+    --realm-forest: #7f1d1d;
+    --realm-forest-light: #b91c1c;
+    --realm-forest-leaf: #dc2626;
+    --realm-forest-sprout: #ef4444;
+    --realm-forest-mist: #fee2e2;
+
+    --realm-gold-deep: #451a03;
+    --realm-gold-dark: #78350f;
+    --realm-gold: #f59e0b;
+    --realm-gold-light: #fbbf24;
+    --realm-gold-shimmer: #fef3c7;
+
+    --realm-bg-canvas: #0c0707;
+    --realm-bg-canvas-end: #140b0b;
+    --realm-bg-card: rgba(28, 15, 15, 0.82);
+    --realm-bg-card-hover: rgba(38, 20, 20, 0.9);
+    --realm-bg-card-interactive: rgba(34, 18, 18, 0.85);
+    --realm-bg-card-hero: linear-gradient(
+      135deg,
+      rgba(28, 15, 15, 0.95) 0%,
+      rgba(28, 15, 15, 0.85) 60%,
+      rgba(127, 29, 29, 0.22) 100%
+    );
+
+    --realm-navbar-bg: rgba(18, 10, 10, 0.88);
+    --realm-navbar-border: rgba(115, 28, 28, 0.6);
+    --realm-footer-bg: rgba(12, 7, 7, 0.85);
+    --realm-footer-border: rgba(115, 28, 28, 0.35);
+
+    --realm-dropdown-bg: rgba(18, 10, 10, 0.96);
+    --realm-dropdown-border: rgba(185, 28, 28, 0.5);
+    --realm-dropdown-trigger-bg: rgba(28, 15, 15, 0.75);
+    --realm-dropdown-trigger-bg-hover: rgba(38, 20, 20, 0.9);
+    --realm-dropdown-trigger-border: rgba(115, 28, 28, 0.5);
+    --realm-dropdown-trigger-border-hover: rgba(239, 68, 68, 0.6);
+
+    --realm-border-default: rgba(115, 28, 28, 0.55);
+    --realm-border-subtle: rgba(115, 28, 28, 0.3);
+    --realm-border-accent: rgba(220, 38, 38, 0.45);
+    --realm-border-accent-strong: rgba(239, 68, 68, 0.75);
+    --realm-border-accent-glow: rgba(220, 38, 38, 0.25);
+    --realm-border-gold: rgba(245, 158, 11, 0.45);
+
+    --realm-text-brand: #fee2e2;
+    --realm-text-brand-hover: #ffffff;
+    --realm-text-heading: #fef2f2;
+    --realm-text-heading-accent: #fca5a5;
+    --realm-text-subheading: #a8a29e;
+    --realm-text-accent: #f87171;
+    --realm-text-accent-hover: #fca5a5;
+    --realm-text-gold: #fbbf24;
+
+    --realm-ambient-glow-1: rgba(185, 28, 28, 0.14);
+    --realm-ambient-glow-2: rgba(120, 53, 15, 0.08);
+
+    --realm-selection-bg: rgba(185, 28, 28, 0.4);
+    --realm-selection-text: #fee2e2;
+
+    --btn-primary-bg: linear-gradient(135deg, #991b1b 0%, #7f1d1d 55%, #450a0a 100%);
+    --btn-primary-bg-hover: linear-gradient(135deg, #b91c1c 0%, #991b1b 55%, #591010 100%);
+    --btn-primary-border: rgba(252, 165, 165, 0.85);
+    --btn-primary-border-hover: #ffffff;
+    --btn-primary-color: #ffffff;
+    --btn-primary-shadow: 0 0 0 1px rgba(220, 38, 38, 0.25), 0 4px 14px rgba(40, 10, 10, 0.65), 0 2px 4px rgba(0, 0, 0, 0.5);
+    --btn-primary-shadow-hover: 0 0 0 1px rgba(254, 202, 202, 0.55), 0 6px 20px rgba(185, 28, 28, 0.7), 0 2px 6px rgba(0, 0, 0, 0.6);
+
+    --btn-ghost-hover-color: var(--realm-text-accent);
+    --btn-ghost-hover-bg: rgba(185, 28, 28, 0.12);
+
+    --input-focus-border: rgba(220, 38, 38, 0.85);
+    --input-focus-ring: rgba(220, 38, 38, 0.25);
+    --input-required-color: var(--realm-text-accent);
+
+    --brand-badge-bg: linear-gradient(135deg, #b91c1c 0%, #440d0d 100%);
+    --brand-badge-border: rgba(239, 68, 68, 0.4);
+    --brand-badge-shadow: 0 4px 12px rgba(24, 6, 6, 0.5);
+    --brand-badge-text: #0c0707;
+  }
+
+  /* ==========================================================================
+     Atmospheric Glow & Density Modifiers
+     ========================================================================== */
+  :root[data-ambient-glow="subtle"] {
+    --realm-ambient-glow-1: rgba(255, 255, 255, 0.03);
+    --realm-ambient-glow-2: rgba(255, 255, 255, 0.015);
+  }
+
+  :root[data-ambient-glow="none"] {
+    --realm-ambient-glow-1: transparent;
+    --realm-ambient-glow-2: transparent;
+  }
+
+  :root[data-heading-font="sans"] {
+    --font-serif: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  :root[data-density="compact"] {
+    font-size: 15px;
+  }
+
+  :root[data-reduced-motion="true"] *,
+  :root[data-reduced-motion="true"] *::before,
+  :root[data-reduced-motion="true"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  body {
+    background-color: var(--realm-bg-canvas);
+    color: var(--realm-text-heading);
+    @apply antialiased min-h-screen font-sans;
+    background-image: 
+      radial-gradient(at 0% 0%, var(--realm-ambient-glow-1) 0px, transparent 50%),
+      radial-gradient(at 100% 100%, var(--realm-ambient-glow-2) 0px, transparent 50%);
+  }
+
+  ::selection {
+    background-color: var(--realm-selection-bg);
+    color: var(--realm-selection-text);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-serif tracking-wide;
+    color: var(--realm-text-heading);
+  }
+}
+
+/* ==========================================================================
+   Centralized Theme Utility Classes (Driven 100% by Global CSS Variables)
+   ========================================================================== */
+
+.realm-text-brand {
+  color: var(--realm-text-brand);
+}
+
+.realm-text-brand:hover {
+  color: var(--realm-text-brand-hover);
+}
+
+.realm-text-accent {
+  color: var(--realm-text-accent);
+}
+
+.realm-text-accent-hover:hover {
+  color: var(--realm-text-accent-hover);
+}
+
+.realm-text-gold {
+  color: var(--realm-text-gold);
+}
+
+.realm-brand-badge {
+  background: var(--brand-badge-bg);
+  border: 1px solid var(--brand-badge-border);
+  box-shadow: var(--brand-badge-shadow);
+  color: var(--brand-badge-text);
+}
+
+.realm-ambient-glow {
+  background-color: var(--realm-ambient-glow-1);
+}
+
+.realm-ambient-glow-secondary {
+  background-color: var(--realm-ambient-glow-2);
+}
+
+.realm-navbar {
+  background-color: var(--realm-navbar-bg);
+  border-bottom: 1px solid var(--realm-navbar-border);
+  backdrop-filter: var(--realm-navbar-backdrop);
+  box-shadow: var(--realm-navbar-shadow);
+}
+
+.realm-footer {
+  background-color: var(--realm-footer-bg);
+  border-top: 1px solid var(--realm-footer-border);
+  color: var(--realm-footer-text);
+}
+
+.realm-dropdown-trigger {
+  background-color: var(--realm-dropdown-trigger-bg);
+  border: 1px solid var(--realm-dropdown-trigger-border);
+}
+
+.realm-dropdown-trigger:hover {
+  background-color: var(--realm-dropdown-trigger-bg-hover);
+  border-color: var(--realm-dropdown-trigger-border-hover);
+}
+
+.realm-dropdown-menu {
+  background-color: var(--realm-dropdown-bg);
+  border: 1px solid var(--realm-dropdown-border);
+  box-shadow: var(--realm-dropdown-shadow);
+}
+
+.realm-dropdown-divider {
+  background-color: var(--realm-dropdown-divider);
+}

@@ -1,0 +1,199 @@
+---
+import AuthLayout from '../../layouts/AuthLayout.astro';
+import Heading from '../../components/base/Heading.astro';
+import Input from '../../components/base/Input.astro';
+import Button from '../../components/base/Button.astro';
+import Link from '../../components/base/Link.astro';
+import { t } from '../../i18n';
+---
+
+<AuthLayout title={t('auth.recovery.title')}>
+  <div class="space-y-6">
+    <div class="space-y-1 text-center">
+      <Heading tagName="h2" tagSize="h3" variant="gold" class="!mb-1">
+        {t('auth.recovery.title')}
+      </Heading>
+      <p class="text-xs text-slate-400 font-sans leading-relaxed">
+        {t('auth.recovery.subtitle')}
+      </p>
+    </div>
+
+    <!-- Alert Banners -->
+    <div id="recovery-error-banner" class="hidden p-3 rounded-lg bg-red-950/40 border border-red-500/30 text-xs text-red-200">
+      <span id="recovery-error-text"></span>
+    </div>
+
+    <div id="recovery-success-banner" class="hidden p-4 rounded-lg bg-emerald-950/40 border border-[var(--realm-border-accent)] text-xs text-emerald-200 space-y-1 text-center">
+      <p class="font-serif font-bold text-sm text-[var(--realm-text-heading-accent)]">
+        {t('auth.recovery.successTitle')}
+      </p>
+      <p>{t('auth.recovery.successMessage')}</p>
+    </div>
+
+    <form id="recovery-form" class="space-y-4">
+      <Input
+        label={t('auth.recovery.identifierLabel')}
+        name="identifier"
+        id="recovery-identifier"
+        type="text"
+        placeholder={t('auth.recovery.identifierPlaceholder')}
+        required={true}
+        shape="default"
+      />
+
+      <div class="space-y-1.5">
+        <label for="recovery-mnemonic" class="block text-xs font-serif font-semibold text-slate-200">
+          {t('auth.recovery.mnemonicLabel')} <span class="text-[var(--input-required-color)]">*</span>
+        </label>
+        <textarea
+          id="recovery-mnemonic"
+          name="mnemonic"
+          rows="3"
+          required
+          placeholder={t('auth.recovery.mnemonicPlaceholder')}
+          class="w-full px-3 py-2 text-xs font-mono bg-slate-900/80 border border-[var(--realm-border-subtle)] focus:border-[var(--input-focus-border)] focus:ring-1 focus:ring-[var(--input-focus-ring)] rounded-lg text-slate-100 placeholder:text-slate-500 transition-colors outline-none resize-none"
+        ></textarea>
+        <p class="text-[11px] text-slate-500">{t('auth.recovery.mnemonicHint')}</p>
+      </div>
+
+      <Input
+        label={t('auth.recovery.newPasswordLabel')}
+        name="newPassword"
+        id="recovery-new-password"
+        type="password"
+        placeholder={t('auth.recovery.newPasswordPlaceholder')}
+        required={true}
+        shape="default"
+      />
+
+      <Input
+        label={t('auth.recovery.confirmPasswordLabel')}
+        name="confirmPassword"
+        id="recovery-confirm-password"
+        type="password"
+        placeholder={t('auth.recovery.confirmPasswordPlaceholder')}
+        required={true}
+        shape="default"
+      />
+
+      <div class="pt-2">
+        <Button
+          id="recovery-submit-btn"
+          type="submit"
+          variant="primary"
+          shape="octagon"
+          size="md"
+          class="w-full justify-center cursor-pointer"
+        >
+          <span id="recovery-btn-text">{t('auth.recovery.submitButton')}</span>
+          <span id="recovery-btn-loading" class="hidden items-center gap-2">
+            <svg class="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24" fill="none">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            {t('auth.recovery.loadingButton')}
+          </span>
+        </Button>
+      </div>
+
+      <div class="text-center pt-2">
+        <Link href="/login" variant="ghost" class="text-xs">
+          ← {t('auth.recovery.backToLogin')}
+        </Link>
+      </div>
+    </form>
+  </div>
+</AuthLayout>
+
+<script>
+  const form = document.getElementById('recovery-form') as HTMLFormElement | null;
+  const submitBtn = document.getElementById('recovery-submit-btn') as HTMLButtonElement | null;
+  const btnText = document.getElementById('recovery-btn-text');
+  const btnLoading = document.getElementById('recovery-btn-loading');
+  const errorBanner = document.getElementById('recovery-error-banner');
+  const errorText = document.getElementById('recovery-error-text');
+  const successBanner = document.getElementById('recovery-success-banner');
+
+  function showError(msg: string) {
+    if (errorBanner && errorText) {
+      errorText.textContent = msg;
+      errorBanner.classList.remove('hidden');
+    }
+  }
+
+  function hideError() {
+    if (errorBanner) {
+      errorBanner.classList.add('hidden');
+    }
+  }
+
+  function setLoading(loading: boolean) {
+    if (submitBtn) {
+      submitBtn.disabled = loading;
+    }
+    if (btnText && btnLoading) {
+      if (loading) {
+        btnText.classList.add('hidden');
+        btnLoading.classList.remove('hidden');
+        btnLoading.classList.add('inline-flex');
+      } else {
+        btnText.classList.remove('hidden');
+        btnLoading.classList.add('hidden');
+        btnLoading.classList.remove('inline-flex');
+      }
+    }
+  }
+
+  if (form) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideError();
+
+      const formData = new FormData(form);
+      const identifier = formData.get('identifier')?.toString().trim() || '';
+      const mnemonic = formData.get('mnemonic')?.toString().trim().replace(/\s+/g, ' ') || '';
+      const newPassword = formData.get('newPassword')?.toString() || '';
+      const confirmPassword = formData.get('confirmPassword')?.toString() || '';
+
+      if (newPassword !== confirmPassword) {
+        showError('New passwords do not match.');
+        return;
+      }
+
+      if (newPassword.length < 12) {
+        showError('New password must be at least 12 characters.');
+        return;
+      }
+
+      setLoading(true);
+
+      try {
+        const response = await fetch('/api/auth/recovery/reset-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier, mnemonic, newPassword }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          showError(data.error || 'Failed to recover account.');
+          setLoading(false);
+          return;
+        }
+
+        form.classList.add('hidden');
+        if (successBanner) {
+          successBanner.classList.remove('hidden');
+        }
+
+        setTimeout(() => {
+          window.location.href = '/login';
+        }, 2500);
+      } catch {
+        showError('An error occurred during account recovery. Please try again.');
+        setLoading(false);
+      }
+    });
+  }
+</script>

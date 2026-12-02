@@ -1,0 +1,182 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'div'> {
+  variant?: 'default' | 'auth' | 'hero' | 'interactive' | 'bordered' | 'subtle';
+  shape?: 'rounded' | 'chamfered' | 'octagon' | 'square';
+  padding?: 'none' | 'sm' | 'md' | 'lg' | 'xl';
+  as?: 'div' | 'article' | 'section' | 'a';
+  href?: string;
+  external?: boolean;
+}
+
+const {
+  variant = 'default',
+  shape = 'rounded',
+  padding = 'md',
+  as: TagName = 'div',
+  href,
+  external = false,
+  class: className,
+  ...rest
+} = Astro.props;
+
+const Component = href ? 'a' : TagName;
+const finalTarget = href && external ? '_blank' : undefined;
+const finalRel = href && external ? 'noopener noreferrer' : undefined;
+---
+
+<Component
+  href={href}
+  target={finalTarget}
+  rel={finalRel}
+  class:list={[
+    'card',
+    `card--${variant}`,
+    `card--shape-${shape}`,
+    `card--p-${padding}`,
+    className,
+  ]}
+  {...rest}
+>
+  {variant === 'auth' && (
+    <div class="card__gold-top-bar" aria-hidden="true"></div>
+  )}
+  {variant === 'hero' && (
+    <div class="card__ambient-glow" aria-hidden="true"></div>
+  )}
+  <slot />
+</Component>
+
+<style>
+  .card {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--realm-bg-card, rgba(15, 23, 34, 0.75));
+    border: 1px solid var(--realm-border-default, rgba(51, 65, 85, 0.7));
+    box-shadow: 0 10px 25px -5px rgba(2, 6, 23, 0.6);
+    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* Padding Presets */
+  .card--p-none {
+    padding: 0;
+  }
+  .card--p-sm {
+    padding: 0.75rem;
+  }
+  .card--p-md {
+    padding: 1.25rem;
+  }
+  .card--p-lg {
+    padding: 1.75rem;
+  }
+  .card--p-xl {
+    padding: 2.25rem;
+  }
+
+  /* Shapes */
+  .card--shape-rounded {
+    border-radius: 1rem;
+  }
+
+  .card--shape-square {
+    border-radius: 0.25rem;
+  }
+
+  .card--shape-chamfered {
+    border-radius: 0;
+    clip-path: polygon(
+      16px 0,
+      100% 0,
+      100% calc(100% - 16px),
+      calc(100% - 16px) 100%,
+      0 100%,
+      0 16px
+    );
+  }
+
+  .card--shape-octagon {
+    border-radius: 0;
+    clip-path: polygon(
+      14px 0%,
+      calc(100% - 14px) 0%,
+      100% 14px,
+      100% calc(100% - 14px),
+      calc(100% - 14px) 100%,
+      14px 100%,
+      0% calc(100% - 14px),
+      0% 14px
+    );
+  }
+
+  /* Variants */
+  .card--default {
+    background-color: var(--realm-bg-card, rgba(15, 23, 34, 0.8));
+    border-color: var(--realm-border-default, rgba(51, 65, 85, 0.75));
+  }
+
+  .card--auth {
+    background-color: var(--realm-bg-card, rgba(15, 23, 34, 0.85));
+    backdrop-filter: blur(16px);
+    border-color: var(--realm-border-default, rgba(51, 65, 85, 0.85));
+    box-shadow: 0 25px 50px -12px rgba(2, 6, 23, 0.9);
+  }
+
+  .card__gold-top-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--realm-border-accent-strong, rgba(116, 198, 157, 0.75)) 50%,
+      transparent 100%
+    );
+  }
+
+  .card--hero {
+    background: var(--realm-bg-card-hero);
+    border-color: var(--realm-border-default, rgba(51, 65, 85, 0.85));
+  }
+
+  .card__ambient-glow {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 20rem;
+    height: 20rem;
+    background-color: var(--realm-ambient-glow-1, rgba(45, 106, 79, 0.12));
+    border-radius: 9999px;
+    filter: blur(48px);
+    pointer-events: none;
+  }
+
+  .card--interactive {
+    background-color: var(--realm-bg-card, rgba(15, 23, 34, 0.65));
+    border-color: var(--realm-border-default, rgba(51, 65, 85, 0.7));
+    cursor: pointer;
+    text-decoration: none;
+    display: block;
+  }
+
+  .card--interactive:hover {
+    background-color: var(--realm-bg-card-hover, rgba(22, 33, 49, 0.85));
+    border-color: var(--realm-border-accent, rgba(64, 145, 108, 0.45));
+    transform: translateY(-2px);
+    box-shadow: 0 16px 32px -8px rgba(0, 0, 0, 0.6);
+  }
+
+  .card--bordered {
+    background-color: var(--realm-bg-card, rgba(15, 23, 34, 0.7));
+    border: 2px solid var(--realm-border-accent, rgba(64, 145, 108, 0.45));
+    box-shadow: inset 0 0 12px var(--realm-border-accent-glow, rgba(82, 183, 136, 0.25));
+  }
+
+  .card--subtle {
+    background-color: rgba(2, 6, 23, 0.5);
+    border-color: var(--realm-border-subtle, rgba(51, 65, 85, 0.35));
+  }
+</style>
