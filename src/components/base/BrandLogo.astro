@@ -1,0 +1,52 @@
+---
+/**
+ * BrandLogo: brand emblem with optional wordmark.
+ * Renders a link when `href` is set, otherwise a plain element.
+ */
+import Icon from './Icon.astro';
+import { t, type Locale } from '../../i18n';
+
+interface Props {
+  href?: string;
+  size?: 'sm' | 'md' | 'xl';
+  showName?: boolean;
+  pulse?: boolean;
+  locale?: Locale;
+  class?: string;
+}
+
+const {
+  href,
+  size = 'sm',
+  showName = true,
+  pulse = false,
+  locale = Astro.locals.locale || 'en',
+  class: className,
+} = Astro.props;
+
+const emblemSize = {
+  sm: 'w-9 h-9 rounded-lg text-xl',
+  md: 'w-10 h-10 rounded-lg text-2xl',
+  xl: 'w-16 h-16 rounded-2xl text-4xl shadow-xl ring-2 ring-line-accent',
+}[size];
+
+const nameSize = { sm: 'text-xl', md: 'text-2xl', xl: 'text-3xl' }[size];
+const Tag = href ? 'a' : 'div';
+---
+
+<Tag href={href} class:list={['inline-flex items-center gap-2 group', className]}>
+  <span
+    class:list={[
+      'realm-brand-badge flex items-center justify-center transition-transform group-hover:scale-105',
+      emblemSize,
+      { 'animate-pulse': pulse },
+    ]}
+  >
+    <Icon name="brand" />
+  </span>
+  {showName && (
+    <span class:list={['realm-font-brand font-bold tracking-wider realm-text-brand', nameSize]}>
+      {t('nav.brand', {}, locale)}
+    </span>
+  )}
+</Tag>

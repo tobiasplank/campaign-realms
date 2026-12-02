@@ -1,0 +1,38 @@
+---
+/**
+ * Icon: renders an icon from the local icon registry as inline SVG.
+ *
+ * Icons inherit the current text color (currentColor) and default to 1.25em (never below 16px),
+ * so they scale with the surrounding font size. Without `label` the icon is
+ * decorative and hidden from assistive technology.
+ *
+ * Add icons in src/lib/icons/manifest.mjs and run `pnpm icons`.
+ */
+import { ICONS, type IconName } from '../../lib/icons/registry.generated';
+
+interface Props {
+  name: IconName;
+  size?: number | string;
+  label?: string;
+  class?: string;
+  id?: string;
+}
+
+const { name, size = '1.25em', label, class: className, id } = Astro.props;
+const icon = ICONS[name];
+const dimension = typeof size === 'number' ? `${size}px` : size;
+---
+
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox={icon.viewBox}
+  width={dimension}
+  height={dimension}
+  class:list={['realm-icon', className]}
+  id={id}
+  role={label ? 'img' : undefined}
+  aria-label={label}
+  aria-hidden={label ? undefined : 'true'}
+  focusable="false"
+  set:html={icon.body}
+/>

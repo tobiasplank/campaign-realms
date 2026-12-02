@@ -1,0 +1,139 @@
+---
+/**
+ * Invite link landing page (/join/XXXXX-XXXXX): shows which campaign the
+ * invite is for and lets the signed-in user accept it.
+ */
+import Layout from '../../layouts/Layout.astro';
+import AppNavbar from '../../components/base/AppNavbar.astro';
+import Card from '../../components/base/Card.astro';
+import Heading from '../../components/base/Heading.astro';
+import Icon from '../../components/base/Icon.astro';
+import IconBadge from '../../components/base/IconBadge.astro';
+import Tag from '../../components/base/Tag.astro';
+import Button from '../../components/base/Button.astro';
+import Link from '../../components/base/Link.astro';
+import Alert from '../../components/base/Alert.astro';
+import ProfileDropdown from '../../components/navigation/ProfileDropdown.astro';
+import { createSupabaseServerClient } from '../../lib/supabase';
+import { toAssetProxyUrl } from '../../lib/assets';
+import { campaignPath, formatInviteCode, invitePath, isInviteCode, normalizeInviteCode } from '../../lib/campaign/invites';
+import { CAMPAIGN_ROLE_ICONS, roleNameKey, toInviteRole } from '../../lib/campaign/roles';
+import { t } from '../../i18n';
+import type { CampaignInvitePreview } from '../../types/database.types';
+
+const code = normalizeInviteCode(Astro.params.code ?? '');
+
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect(`/login?redirect=${encodeURIComponent(invitePath(code))}`);
+}
+
+// Canonical form in the address bar: uppercase with a dash.
+if (isInviteCode(code) && Astro.params.code !== formatInviteCode(code)) {
+  return Astro.redirect(invitePath(code), 301);
+}
+
+let invite: CampaignInvitePreview | null = null;
+if (isInviteCode(code)) {
+  const supabase = createSupabaseServerClient(Astro);
+  const { data } = await supabase.rpc('get_campaign_invite', { p_code: code });
+  const row = data?.[0];
+  invite = row ? { ...row, role: toInviteRole(row.role) } : null;
+}
+
+const locale = Astro.locals.locale || 'en';
+const expiresLabel = invite
+  ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(invite.expires_at))
+  : '';
+const thumbnail = invite ? toAssetProxyUrl(invite.campaign_thumbnail_url) : null;
+
+const errorStrings = Object.fromEntries(
+  ['invite_invalid', 'invite_expired', 'invite_used_up', 'invite_campaign_full', 'invite_unknown', 'unauthenticated'].map((key) => [
+    key,
+    t(`invites.errors.${key}`),
+  ])
+);
+---
+
+<Layout title={`${t('invites.join.invitedTitle')} | ${t('nav.brand')}`}>
+  <div class="min-h-screen flex flex-col">
+    <AppNavbar sticky brandHref="/dashboard">
+      <ProfileDropdown user={user} />
+    </AppNavbar>
+
+    <main class="flex-1 flex items-start justify-center px-4 py-12">
+      {invite ? (
+        <Card variant="auth" shape="rounded" padding="none" class="w-full max-w-md overflow-hidden">
+          <div class="relative aspect-[16/9] w-full bg-surface-sunken flex items-center justify-center border-b border-line-subtle">
+            {thumbnail ? (
+              <img src={thumbnail} alt={invite.campaign_title} class="w-full h-full object-cover" />
+            ) : (
+              <div class="w-full h-full realm-cover-placeholder flex items-center justify-center text-fg-faint">
+                <Icon name="emblem-castle" size="3rem" />
+              </div>
+            )}
+            <div class="absolute inset-0 realm-cover-shade pointer-events-none" />
+          </div>
+
+          <div class="p-6 space-y-5">
+            <div class="text-center space-y-1">
+              <p class="text-xs uppercase tracking-wider font-semibold text-accent">{t('invites.join.invitedTitle')}</p>
+              <Heading tagName="h1" tagSize="h3" class="!mb-0">{invite.campaign_title}</Heading>
+              <p class="text-sm text-fg-muted">{t('invites.join.invitedSubtitle')}</p>
+            </div>
+
+            <dl class="grid grid-cols-2 gap-3 text-sm">
+              <div class="p-3 rounded-xl bg-surface-sunken border border-line-subtle">
+                <dt class="text-2xs uppercase font-semibold text-fg-faint mb-1">{t('invites.join.roleLabel')}</dt>
+                <dd>
+                  <Tag variant={invite.role === 'dm' ? 'gold' : 'primary'} size="sm" shape="pill">
+                    <Icon name={CAMPAIGN_ROLE_ICONS[invite.role]} />
+                    {t(roleNameKey(invite.role))}
+                  </Tag>
+                </dd>
+              </div>
+              <div class="p-3 rounded-xl bg-surface-sunken border border-line-subtle">
+                <dt class="text-2xs uppercase font-semibold text-fg-faint mb-1">{t('invites.join.expiresLabel')}</dt>
+                <dd class="text-fg-secondary">{expiresLabel}</dd>
+              </div>
+            </dl>
+
+            {invite.already_member && invite.campaign_public_id ? (
+              <div class="space-y-3">
+                <Alert tone="info">{t('invites.join.alreadyMember')}</Alert>
+                <Link href={campaignPath(invite.campaign_public_id)} variant="primary" shape="rounded" class="w-full justify-center">
+                  {t('invites.join.openCampaign')}
+                </Link>
+              </div>
+            ) : (
+              <form id="accept-invite-form" class="space-y-3" data-i18n={JSON.stringify(errorStrings)}>
+                <Alert id="accept-invite-alert" tone="danger" hidden />
+                <input type="hidden" name="code" value={code} />
+                <Button type="submit" variant="primary" shape="rounded" fullWidth loadingLabel={t('invites.join.accepting')}>
+                  {t('invites.join.accept')}
+                </Button>
+              </form>
+            )}
+          </div>
+        </Card>
+      ) : (
+        <Card variant="auth" shape="rounded" padding="lg" class="w-full max-w-md text-center">
+          <div class="flex flex-col items-center gap-3">
+            <IconBadge icon="link-off" tone="warning" size="lg" />
+            <Heading tagName="h1" tagSize="h3" class="!mb-0">{t('invites.join.invalidTitle')}</Heading>
+            <p class="text-sm text-fg-muted">{t('invites.join.invalidText')}</p>
+          </div>
+          <div class="mt-6 flex flex-col sm:flex-row gap-2 justify-center">
+            <Link href="/campaigns/join" variant="secondary" shape="rounded">{t('invites.join.enterCode')}</Link>
+            <Link href="/dashboard" variant="ghost" shape="rounded">{t('invites.join.backToDashboard')}</Link>
+          </div>
+        </Card>
+      )}
+    </main>
+  </div>
+</Layout>
+
+<script>
+  import { setupInviteRedeemForm } from '../../lib/ui/invite-redeem';
+  setupInviteRedeemForm(document.getElementById('accept-invite-form') as HTMLFormElement | null, 'accept-invite-alert');
+</script>

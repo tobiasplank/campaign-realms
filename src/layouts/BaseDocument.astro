@@ -1,0 +1,59 @@
+---
+/**
+ * BaseDocument: the HTML shell shared by every layout.
+ *
+ * - Loads the self-hosted fonts and the global theme stylesheet.
+ * - Renders the user's appearance settings as data attributes on <html>
+ *   (SSR, so the first paint already uses the right theme and fonts).
+ * - Re-applies choices from localStorage before paint to avoid a flash
+ *   when the cookie is older than the latest local change.
+ */
+import '@fontsource-variable/inter';
+import '@fontsource-variable/cinzel';
+import '@fontsource-variable/eb-garamond';
+import '../styles/global.css';
+import { APPEARANCE_FIELDS, appearanceToAttributes, resolveAppearance } from '../lib/appearance';
+import type { Locale } from '../i18n';
+
+interface Props {
+  title: string;
+  lang?: Locale;
+  htmlClass?: string;
+  bodyClass?: string;
+}
+
+const { title, lang = Astro.locals.locale || 'en', htmlClass, bodyClass } = Astro.props;
+const appearance = resolveAppearance(Astro.cookies, Astro.locals.user);
+const appearanceAttributes = appearanceToAttributes(appearance);
+const appearanceFields = Object.values(APPEARANCE_FIELDS);
+---
+
+<!doctype html>
+<html lang={lang} class={htmlClass} {...appearanceAttributes}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" />
+    <meta name="generator" content={Astro.generator} />
+    <title>{title}</title>
+    <script is:inline define:vars={{ appearanceFields }}>
+      try {
+        // Heading font values stored by earlier versions
+        const legacyHeadingFonts = { sans: 'inter' };
+        for (const field of appearanceFields) {
+          let value = localStorage.getItem(field.storageKey);
+          if (field.attribute === 'data-heading-font' && legacyHeadingFonts[value]) {
+            value = legacyHeadingFonts[value];
+          }
+          if (field.attribute === 'data-body-font' && value === 'garamond') value = 'system';
+          if (value) document.documentElement.setAttribute(field.attribute, value);
+        }
+      } catch (e) {}
+    </script>
+    <slot name="head" />
+  </head>
+  <body class={bodyClass}>
+    <slot />
+  </body>
+</html>

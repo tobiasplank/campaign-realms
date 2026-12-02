@@ -1,0 +1,30 @@
+---
+/**
+ * RibbonItem: entry in the collapsible campaign ribbon. Collapsed, only the
+ * icon is shown (with the label as tooltip); expanded, icon and label.
+ */
+import Icon from '../../base/Icon.astro';
+import type { IconName } from '../../../lib/icons/registry.generated';
+
+interface Props {
+  icon: IconName;
+  label: string;
+  view?: string;
+  id?: string;
+  tone?: 'default' | 'gold';
+}
+
+const { icon, label, view, id, tone = 'default' } = Astro.props;
+---
+
+<button
+  type="button"
+  id={id}
+  class:list={['realm-ribbon__item', { 'realm-ribbon__item--gold': tone === 'gold' }]}
+  title={label}
+  aria-label={label}
+  data-view={view}
+>
+  <Icon name={icon} size="1.25rem" />
+  <span class="realm-ribbon__label">{label}</span>
+</button>

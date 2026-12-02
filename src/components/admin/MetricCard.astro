@@ -1,0 +1,54 @@
+---
+/**
+ * MetricCard: admin overview tile with a headline value and detail rows.
+ */
+import Card from '../base/Card.astro';
+import Icon from '../base/Icon.astro';
+import type { IconName } from '../../lib/icons/registry.generated';
+
+export type MetricTone = 'default' | 'success' | 'danger' | 'gold' | 'muted';
+
+export interface MetricRow {
+  label: string;
+  value: string | number;
+  tone?: MetricTone;
+}
+
+interface Props {
+  title: string;
+  icon: IconName;
+  value: string | number;
+  caption: string;
+  valueTone?: MetricTone;
+  rows: MetricRow[];
+}
+
+const { title, icon, value, caption, valueTone = 'default', rows } = Astro.props;
+
+const toneClass: Record<MetricTone, string> = {
+  default: 'text-fg',
+  success: 'text-success',
+  danger: 'text-danger',
+  gold: 'text-gold',
+  muted: 'text-fg-muted',
+};
+---
+
+<Card variant="bordered" shape="rounded" padding="md" class="space-y-3">
+  <div class="flex items-center justify-between">
+    <span class="text-xs font-serif font-bold text-fg-secondary uppercase tracking-wider">{title}</span>
+    <Icon name={icon} size="1.25rem" class="text-fg-muted" />
+  </div>
+  <div>
+    <span class:list={['text-2xl font-serif font-bold', toneClass[valueTone]]}>{value}</span>
+    <span class="text-xs text-fg-muted block mt-0.5">{caption}</span>
+  </div>
+  <dl class="pt-2 border-t border-line-subtle space-y-1.5 text-xs">
+    {rows.map((row) => (
+      <div class="flex justify-between text-fg-secondary">
+        <dt>{row.label}</dt>
+        <dd class:list={['font-semibold', toneClass[row.tone ?? 'default']]}>{row.value}</dd>
+      </div>
+    ))}
+  </dl>
+</Card>

@@ -1,0 +1,97 @@
+// @ts-check
+/**
+ * Icon manifest: the single list of icons the application may use.
+ *
+ * Keys are semantic names used in code (<Icon name="castle" />).
+ * Values reference an icon in a locally installed Iconify JSON package:
+ *   - lucide:*      Lucide (ISC license)          -> UI and interface symbols
+ *   - game-icons:*  Game Icons (CC BY 3.0)        -> fantasy and tabletop motifs
+ *
+ * After changing this file run `pnpm icons` to regenerate
+ * src/lib/icons/registry.generated.ts and THIRD_PARTY_LICENSES.md.
+ * Icons are embedded as inline SVG at build time; nothing is loaded from
+ * an external service at runtime.
+ */
+export const ICON_MANIFEST = {
+  // ---------------------------------------------------------------------------
+  // Emblems (Game Icons): detailed fantasy artwork. Only for large display
+  // sizes (>= 32px: brand badge, empty states, cover placeholders); at text
+  // size they lose their detail. Use Lucide symbols for buttons and labels.
+  // ---------------------------------------------------------------------------
+  brand: 'game-icons:crossed-swords',
+  'emblem-castle': 'game-icons:castle',
+  'emblem-map': 'game-icons:treasure-map',
+  'emblem-shield': 'game-icons:shield',
+
+  // ---------------------------------------------------------------------------
+  // Interface symbols (Lucide)
+  // ---------------------------------------------------------------------------
+  castle: 'lucide:castle',
+  crown: 'lucide:crown',
+  swords: 'lucide:swords',
+  shield: 'lucide:shield',
+  dices: 'lucide:dices',
+  trees: 'lucide:trees',
+  coins: 'lucide:coins',
+  'moon-star': 'lucide:moon-star',
+  'user-check': 'lucide:user-check',
+  'message-square': 'lucide:message-square',
+  check: 'lucide:check',
+  'check-circle': 'lucide:circle-check',
+  plus: 'lucide:plus',
+  close: 'lucide:x',
+  'arrow-left': 'lucide:arrow-left',
+  'arrow-right': 'lucide:arrow-right',
+  'chevron-left': 'lucide:chevron-left',
+  'chevron-right': 'lucide:chevron-right',
+  'chevron-down': 'lucide:chevron-down',
+  settings: 'lucide:settings',
+  bell: 'lucide:bell',
+  user: 'lucide:user',
+  users: 'lucide:users',
+  eye: 'lucide:eye',
+  lock: 'lucide:lock',
+  key: 'lucide:key-round',
+  'shield-check': 'lucide:shield-check',
+  'shield-alert': 'lucide:shield-alert',
+  fingerprint: 'lucide:fingerprint',
+  smartphone: 'lucide:smartphone',
+  warning: 'lucide:triangle-alert',
+  'alert-circle': 'lucide:circle-alert',
+  info: 'lucide:info',
+  copy: 'lucide:copy',
+  download: 'lucide:download',
+  save: 'lucide:save',
+  trash: 'lucide:trash-2',
+  'log-in': 'lucide:log-in',
+  'user-plus': 'lucide:user-plus',
+  link: 'lucide:link',
+  'link-off': 'lucide:link-2-off',
+  clock: 'lucide:clock',
+  'log-out': 'lucide:log-out',
+  loader: 'lucide:loader-circle',
+  image: 'lucide:image',
+  zap: 'lucide:zap',
+  sparkles: 'lucide:sparkles',
+  sparkle: 'lucide:sparkle',
+  map: 'lucide:map',
+  music: 'lucide:music',
+  'book-open': 'lucide:book-open',
+  'notebook': 'lucide:notebook-pen',
+  armchair: 'lucide:armchair',
+  database: 'lucide:database',
+  'hard-drive': 'lucide:hard-drive',
+  layers: 'lucide:layers',
+  palette: 'lucide:palette',
+  type: 'lucide:type',
+  sun: 'lucide:sun',
+  moon: 'lucide:moon',
+  'layout-dashboard': 'lucide:layout-dashboard',
+  home: 'lucide:house',
+  menu: 'lucide:menu',
+  globe: 'lucide:globe',
+  ban: 'lucide:ban',
+  'rotate-ccw': 'lucide:rotate-ccw',
+  wrench: 'lucide:wrench',
+  'scroll-text': 'lucide:scroll-text',
+};

@@ -1,0 +1,16 @@
+---
+/**
+ * Spinner: animated loading indicator. Inherits the current text color.
+ */
+import Icon from './Icon.astro';
+
+interface Props {
+  size?: number | string;
+  label?: string;
+  class?: string;
+}
+
+const { size = '1em', label, class: className } = Astro.props;
+---
+
+<Icon name="loader" size={size} label={label} class:list={['animate-spin', className]} />

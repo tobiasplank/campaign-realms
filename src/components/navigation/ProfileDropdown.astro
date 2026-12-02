@@ -1,10 +1,11 @@
 ---
 import Dropdown from '../base/Dropdown.astro';
-import Button from '../base/Button.astro';
+import Icon from '../base/Icon.astro';
+import MenuItem from '../base/MenuItem.astro';
 import { toAssetProxyUrl } from '../../lib/assets';
+import { CAMPAIGN_ROLE_ICONS, roleNameKey } from '../../lib/campaign/roles';
 import { t, type Locale } from '../../i18n';
-
-export type CampaignRole = 'owner' | 'co_owner' | 'dm' | 'player' | 'guest';
+import type { CampaignRole } from '../../types/database.types';
 
 interface Props {
   user: {
@@ -22,105 +23,56 @@ interface Props {
 
 const { user, campaignRole, class: className } = Astro.props;
 const locale: Locale = Astro.props.locale || Astro.locals.locale || 'en';
-const displayName = user.displayName || user.username || 'Adventurer';
+const displayName = user.displayName || user.username || t('dashboard.defaultDisplayName', {}, locale);
 const username = user.username;
 const avatarUrl = toAssetProxyUrl(user.avatarUrl);
 const isAdmin = Boolean(user.isAdmin);
-
-const roleText = campaignRole ? t(`roles.${campaignRole}`, {}, locale) : null;
-const roleIcons: Record<CampaignRole, string> = {
-  owner: '👑',
-  co_owner: '⚔️',
-  dm: '🛡️',
-  player: '🎲',
-  guest: '👁️',
-};
-const roleIcon = campaignRole ? roleIcons[campaignRole] || '🎲' : null;
+const roleText = campaignRole ? t(roleNameKey(campaignRole), {}, locale) : null;
 ---
 
 <Dropdown align="right" shape="rounded" width="md" class={className}>
-  <!-- Custom Profile Trigger Button -->
+  <!-- Profile trigger -->
   <button
     slot="trigger"
     type="button"
-    class="profile-dropdown-btn flex items-center gap-2.5 px-3 py-1.5 rounded-full realm-dropdown-trigger text-slate-300 hover:text-slate-100 transition-all duration-150 cursor-pointer shadow-sm focus:outline-none focus:ring-2 focus:ring-[var(--realm-border-accent)] group"
+    class="profile-dropdown-btn flex items-center gap-2.5 px-3 py-1.5 rounded-full realm-dropdown-trigger text-fg-secondary hover:text-fg transition-all duration-150 cursor-pointer shadow-sm focus:outline-none focus:ring-2 focus:ring-line-accent group"
     aria-label={displayName}
   >
-    <!-- Avatar / Profile Placeholder -->
-    <div class="w-7 h-7 rounded-full bg-slate-900 border border-[var(--realm-border-subtle)] flex items-center justify-center realm-text-accent font-serif font-bold text-xs shadow-inner shrink-0 group-hover:border-[var(--realm-border-accent)] transition-colors overflow-hidden">
+    <span class="w-7 h-7 rounded-full bg-surface-sunken border border-line-subtle flex items-center justify-center text-accent text-sm shadow-inner shrink-0 group-hover:border-line-accent transition-colors overflow-hidden">
       {avatarUrl ? (
-        <img
-          src={avatarUrl}
-          alt={displayName}
-          class="w-full h-full rounded-full object-cover"
-        />
+        <img src={avatarUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
       ) : (
-        <svg
-          class="w-4 h-4 realm-text-accent"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="1.75"
-            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-          />
-        </svg>
+        <Icon name="user" />
       )}
-    </div>
+    </span>
 
-    <!-- Display Name & Campaign Role (Format: DisplayName (Rolle)) -->
-    <div class="flex items-center gap-1.5 min-w-0">
-      <span class="text-xs font-serif font-semibold text-slate-200 realm-text-accent-hover transition-colors max-w-[110px] sm:max-w-[150px] truncate">
+    <span class="flex items-center gap-1.5 min-w-0">
+      <span class="text-xs font-serif font-semibold text-fg-secondary group-hover:text-accent transition-colors max-w-[110px] sm:max-w-[150px] truncate">
         {displayName}
       </span>
       {roleText && (
-        <span class="text-[11px] font-sans font-medium text-slate-400 group-hover:text-amber-200/90 transition-colors whitespace-nowrap shrink-0">
+        <span class="text-2xs font-sans font-medium text-fg-muted group-hover:text-gold transition-colors whitespace-nowrap shrink-0">
           ({roleText})
         </span>
       )}
-    </div>
+    </span>
 
-    <!-- Subtle Dropdown Caret -->
-    <svg
-      class="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-200 transition-transform duration-200 shrink-0"
-      data-dropdown-caret
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-    >
-      <path
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        stroke-width="2"
-        d="M19 9l-7 7-7-7"
-      />
-    </svg>
+    <span data-dropdown-caret class="inline-flex text-fg-muted group-hover:text-fg-secondary transition-transform duration-200">
+      <Icon name="chevron-down" />
+    </span>
   </button>
 
-  <!-- User Info Header -->
+  <!-- User info header -->
   <div class="px-3 py-2.5 space-y-0.5">
-    <p class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">
-      {t('dashboard.loggedAs', {}, locale)}
-    </p>
-    <p class="text-sm font-serif font-bold text-slate-100 truncate">
-      {displayName}
-    </p>
-    {username && username !== displayName && (
-      <p class="text-xs text-slate-400 font-mono truncate">
-        @{username}
-      </p>
-    )}
+    <p class="text-2xs uppercase tracking-wider font-semibold text-fg-muted">{t('dashboard.loggedAs', {}, locale)}</p>
+    <p class="text-sm font-serif font-bold text-fg truncate">{displayName}</p>
+    {username && username !== displayName && <p class="text-xs text-fg-muted font-mono truncate">@{username}</p>}
 
     {campaignRole && roleText && (
-      <div class="mt-2 pt-2 border-t border-[var(--realm-border-subtle)] flex items-center justify-between gap-2">
-        <span class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">
-          {t('nav.campaignRole', {}, locale)}
-        </span>
-        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-950/40 text-amber-200 border border-amber-800/40">
-          <span>{roleIcon}</span>
+      <div class="mt-2 pt-2 border-t border-line-subtle flex items-center justify-between gap-2">
+        <span class="text-2xs uppercase tracking-wider font-semibold text-fg-muted">{t('nav.campaignRole', {}, locale)}</span>
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-2xs font-medium bg-gold/10 text-gold border border-line-gold">
+          <Icon name={CAMPAIGN_ROLE_ICONS[campaignRole]} />
           <span>{roleText}</span>
         </span>
       </div>
@@ -129,104 +81,16 @@ const roleIcon = campaignRole ? roleIcons[campaignRole] || '🎲' : null;
 
   <div class="h-px realm-dropdown-divider my-1 mx-1"></div>
 
-  <!-- Dashboard Navigation Link -->
-  <a
-    href="/dashboard"
-    class="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-sans text-slate-300 hover:text-slate-100 hover:bg-[var(--realm-bg-card-hover)] rounded-md transition-colors cursor-pointer text-left focus:outline-none"
-  >
-    <svg
-      class="w-4 h-4 text-slate-400 group-hover:text-slate-200 transition-colors shrink-0"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-    >
-      <path
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        stroke-width="1.75"
-        d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-      />
-    </svg>
-    <span>{t('nav.dashboard', {}, locale)}</span>
-  </a>
-
-  <!-- Admin Console Link for Global Admins -->
+  <MenuItem href="/dashboard" icon="home">{t('nav.dashboard', {}, locale)}</MenuItem>
   {isAdmin && (
-    <a
-      href="/admin"
-      class="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-sans text-amber-300 hover:text-amber-100 hover:bg-amber-500/10 rounded-md transition-colors cursor-pointer text-left focus:outline-none group"
-    >
-      <svg
-        class="w-4 h-4 text-amber-400 group-hover:text-amber-300 transition-colors shrink-0"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-      >
-        <path
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="1.75"
-          d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
-        />
-      </svg>
-      <span class="font-serif font-bold tracking-wide">{t('nav.adminConsole', {}, locale)}</span>
-    </a>
+    <MenuItem href="/admin" icon="shield-check" tone="gold" emphasis>{t('nav.adminConsole', {}, locale)}</MenuItem>
   )}
-
-  <!-- Settings Trigger Button -->
-  <button
-    type="button"
-    class="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-sans text-slate-300 hover:text-slate-100 hover:bg-[var(--realm-bg-card-hover)] rounded-md transition-colors cursor-pointer text-left focus:outline-none"
-    data-open-settings
-  >
-    <svg
-      class="w-4 h-4 text-slate-400 group-hover:text-slate-200 transition-colors shrink-0"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-    >
-      <path
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        stroke-width="1.75"
-        d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-      />
-      <path
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        stroke-width="1.75"
-        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-      />
-    </svg>
-    <span>{t('dashboard.settingsButton', {}, locale)}</span>
-  </button>
+  <MenuItem icon="settings" data-open-settings>{t('dashboard.settingsButton', {}, locale)}</MenuItem>
 
   <div class="h-px realm-dropdown-divider my-1 mx-1"></div>
 
-  <!-- Ghost Sign Off Button Form -->
   <form action="/api/auth/logout" method="POST" class="w-full m-0">
-    <Button
-      type="submit"
-      variant="ghost"
-      shape="rounded"
-      size="sm"
-      class="w-full !justify-start !font-sans !text-xs !py-2 !px-3 text-slate-400 hover:!text-rose-300 hover:!bg-rose-500/10 transition-colors"
-    >
-      <svg
-        class="w-4 h-4 text-slate-400 group-hover:text-rose-400 transition-colors shrink-0"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-      >
-        <path
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-        />
-      </svg>
-      <span>{t('dashboard.logoutButton', {}, locale)}</span>
-    </Button>
+    <MenuItem type="submit" icon="log-out" tone="danger">{t('dashboard.logoutButton', {}, locale)}</MenuItem>
   </form>
 </Dropdown>
 

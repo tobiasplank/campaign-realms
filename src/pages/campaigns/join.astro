@@ -1,0 +1,73 @@
+---
+/**
+ * Join a campaign by typing an invite code or pasting an invite link.
+ */
+import Layout from '../../layouts/Layout.astro';
+import AppNavbar from '../../components/base/AppNavbar.astro';
+import Card from '../../components/base/Card.astro';
+import Heading from '../../components/base/Heading.astro';
+import IconBadge from '../../components/base/IconBadge.astro';
+import Input from '../../components/base/Input.astro';
+import Button from '../../components/base/Button.astro';
+import Link from '../../components/base/Link.astro';
+import Alert from '../../components/base/Alert.astro';
+import ProfileDropdown from '../../components/navigation/ProfileDropdown.astro';
+import { t } from '../../i18n';
+
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect(`/login?redirect=${encodeURIComponent('/campaigns/join')}`);
+}
+
+const errorStrings = Object.fromEntries(
+  ['invite_invalid', 'invite_expired', 'invite_used_up', 'invite_campaign_full', 'invite_unknown', 'unauthenticated'].map((key) => [
+    key,
+    t(`invites.errors.${key}`),
+  ])
+);
+---
+
+<Layout title={`${t('invites.join.title')} | ${t('nav.brand')}`}>
+  <div class="min-h-screen flex flex-col">
+    <AppNavbar sticky brandHref="/dashboard">
+      <ProfileDropdown user={user} />
+    </AppNavbar>
+
+    <main class="flex-1 flex items-start justify-center px-4 py-12">
+      <Card variant="auth" shape="rounded" padding="lg" class="w-full max-w-md">
+        <div class="flex flex-col items-center text-center gap-3 mb-6">
+          <IconBadge icon="log-in" size="lg" />
+          <Heading tagName="h1" tagSize="h3" class="!mb-0">{t('invites.join.title')}</Heading>
+          <p class="text-sm text-fg-muted">{t('invites.join.subtitle')}</p>
+        </div>
+
+        <form id="join-campaign-form" class="space-y-4" data-i18n={JSON.stringify(errorStrings)}>
+          <Alert id="join-campaign-alert" tone="danger" hidden />
+          <Input
+            id="join-campaign-code"
+            name="code"
+            label={t('invites.join.codeLabel')}
+            placeholder={t('invites.join.codePlaceholder')}
+            hint={t('invites.join.codeHint')}
+            autocomplete="off"
+            required
+            shape="rounded"
+            class="font-mono tracking-wider"
+          />
+          <Button type="submit" variant="primary" shape="rounded" fullWidth loadingLabel={t('invites.join.submitting')}>
+            {t('invites.join.submit')}
+          </Button>
+        </form>
+
+        <div class="mt-6 pt-4 border-t border-line-subtle text-center">
+          <Link href="/dashboard" variant="ghost" size="sm">{t('invites.join.backToDashboard')}</Link>
+        </div>
+      </Card>
+    </main>
+  </div>
+</Layout>
+
+<script>
+  import { setupInviteRedeemForm } from '../../lib/ui/invite-redeem';
+  setupInviteRedeemForm(document.getElementById('join-campaign-form') as HTMLFormElement | null, 'join-campaign-alert');
+</script>

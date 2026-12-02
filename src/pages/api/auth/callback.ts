@@ -1,8 +1,9 @@
 import type { APIRoute } from 'astro';
+import { safeRedirectPath } from '../../../lib/http';
 
 export const GET: APIRoute = async ({ url, locals, redirect }) => {
   const code = url.searchParams.get('code');
-  const next = url.searchParams.get('next') || '/dashboard';
+  const next = safeRedirectPath(url.searchParams.get('next'));
 
   if (code) {
     try {

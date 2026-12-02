@@ -1,0 +1,53 @@
+---
+import Icon from '../../base/Icon.astro';
+/**
+ * ChatMessage: one entry in the session chat stream (narration, chat or dice roll).
+ * Client-side messages are cloned from a <template> that renders this component
+ * with empty fields (see DmWidgetSidebar).
+ */
+
+interface Props {
+  type: 'chat' | 'roll';
+  author?: string;
+  time?: string;
+  text?: string;
+  formula?: string;
+  result?: string | number;
+  highlight?: 'gold' | 'brand';
+}
+
+const { type, author = '', time = '', text = '', formula = '', result = '', highlight = 'gold' } = Astro.props;
+const isRoll = type === 'roll';
+---
+
+<div
+  class:list={[
+    'chat-msg p-2 rounded-lg border',
+    isRoll ? 'bg-brand/10 border-line-accent' : 'bg-surface border-line-subtle',
+  ]}
+  data-msg-type={type}
+>
+  <div class="flex items-center justify-between mb-1">
+    <span class:list={['font-bold text-2xs flex items-center gap-1.5', isRoll ? 'text-gold' : 'text-accent']}>
+      <Icon name={isRoll ? 'dices' : 'message-square'} />
+      <span data-field="author">{author}</span>
+    </span>
+    <span class="text-2xs text-fg-faint" data-field="time">{time}</span>
+  </div>
+  {isRoll ? (
+    <div class="flex items-center justify-between font-mono">
+      <span class="text-fg-muted text-2xs" data-field="formula">{formula}</span>
+      <span
+        class:list={[
+          'px-2 py-0.5 rounded font-bold text-xs border',
+          highlight === 'gold' ? 'bg-gold/20 text-gold border-line-gold' : 'bg-brand/25 text-brand border-line-accent',
+        ]}
+        data-field="result"
+      >
+        {result}
+      </span>
+    </div>
+  ) : (
+    <p class="text-fg-secondary text-xs leading-relaxed" data-field="text">{text}</p>
+  )}
+</div>

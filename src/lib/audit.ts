@@ -28,7 +28,7 @@ export async function logAdminAction(params: AuditLogParams): Promise<boolean> {
       action: params.action,
       target_type: params.targetType,
       target_id: params.targetId ?? null,
-      metadata: (params.metadata || {}) as Json,
+      metadata: (params.metadata ?? {}) as NonNullable<Json>,
       ip_address: params.ipAddress ?? null,
     });
 

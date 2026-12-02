@@ -1,7 +1,10 @@
 ---
+import Icon from '../../components/base/Icon.astro';
 import CampaignWorkspaceLayout from '../../layouts/CampaignWorkspaceLayout.astro';
 import { createSupabaseServerClient } from '../../lib/supabase';
 import { t, resolveLocale } from '../../i18n';
+import { CAMPAIGN_MODULES, DEFAULT_CAMPAIGN_MODULES } from '../../lib/campaign/modules';
+import ModuleTile from '../../components/campaign/ModuleTile.astro';
 
 const supabase = createSupabaseServerClient(Astro);
 
@@ -16,20 +19,15 @@ if (!currentUser) {
 
 const locale = Astro.locals.locale || resolveLocale(Astro);
 const draftCampaign = {
-  title: locale === 'de' ? 'Neue Kampagne' : 'New Campaign',
-  description: locale === 'de' ? 'Erschaffe dein nächstes großes Abenteuer im Reich...' : 'Forge your next grand adventure in the realm...',
+  title: t('campaignWorkspace.topBar.newCampaign', {}, locale),
+  description: t('campaignWorkspace.topBar.newCampaignTagline', {}, locale),
   languages: ['de', 'en'],
-  modules: {
-    battlemaps: true,
-    audio: true,
-    codex: true,
-    handouts: true,
-  },
+  modules: { ...DEFAULT_CAMPAIGN_MODULES },
 };
 const user = Astro.locals.user || currentUser;
 
 // Administrators cannot create campaigns or play; redirect to admin control center
-if (user?.isAdmin) {
+if (Astro.locals.user?.isAdmin) {
   return Astro.redirect('/admin');
 }
 ---
@@ -54,7 +52,7 @@ if (user?.isAdmin) {
       <div class="relative z-10">
         <div class="flex items-center gap-2 mb-2">
           <span
-            class="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider"
+            class="px-2.5 py-0.5 rounded text-2xs font-bold uppercase tracking-wider"
             style="background-color: rgba(226, 194, 117, 0.2); color: #faedcd; border: 1px solid rgba(197, 160, 89, 0.5);"
           >
             {t('campaignWorkspace.topBar.previewNotice', {}, locale)}
@@ -62,12 +60,11 @@ if (user?.isAdmin) {
         </div>
 
         <h2
-          class="text-2xl sm:text-3xl font-serif font-bold tracking-wide"
-          style="color: var(--realm-text-heading);"
+          class="text-2xl sm:text-3xl font-serif font-bold tracking-wide text-heading"
         >
           {draftCampaign.title}
         </h2>
-        <p class="text-xs sm:text-sm text-slate-400 max-w-2xl mt-1">
+        <p class="text-xs sm:text-sm text-fg-muted max-w-2xl mt-1">
           {draftCampaign.description}
         </p>
       </div>
@@ -75,65 +72,24 @@ if (user?.isAdmin) {
 
     <!-- Active Modules Cockpit Tiles Preview -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 shrink-0">
-      <div class="rounded-xl p-4 border bg-slate-900/60 border-slate-800">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xl">🗺️</span>
-          <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-950/40 text-emerald-300 border border-emerald-800/50">
-            {t('campaignWorkspace.moduleStatus.pendingLaunch', {}, locale)}
-          </span>
-        </div>
-        <h4 class="text-sm font-semibold text-slate-200">{t('campaignWizard.modules.battlemaps.name', {}, locale)}</h4>
-        <p class="text-xs text-slate-400 mt-1">{t('campaignWizard.modules.battlemaps.desc', {}, locale)}</p>
-      </div>
-
-      <div class="rounded-xl p-4 border bg-slate-900/60 border-slate-800">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xl">🎵</span>
-          <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-950/40 text-emerald-300 border border-emerald-800/50">
-            {t('campaignWorkspace.moduleStatus.pendingLaunch', {}, locale)}
-          </span>
-        </div>
-        <h4 class="text-sm font-semibold text-slate-200">{t('campaignWizard.modules.audio.name', {}, locale)}</h4>
-        <p class="text-xs text-slate-400 mt-1">{t('campaignWizard.modules.audio.desc', {}, locale)}</p>
-      </div>
-
-      <div class="rounded-xl p-4 border bg-slate-900/60 border-slate-800">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xl">📜</span>
-          <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-950/40 text-emerald-300 border border-emerald-800/50">
-            {t('campaignWorkspace.moduleStatus.pendingLaunch', {}, locale)}
-          </span>
-        </div>
-        <h4 class="text-sm font-semibold text-slate-200">{t('campaignWizard.modules.codex.name', {}, locale)}</h4>
-        <p class="text-xs text-slate-400 mt-1">{t('campaignWizard.modules.codex.desc', {}, locale)}</p>
-      </div>
-
-      <div class="rounded-xl p-4 border bg-slate-900/60 border-slate-800">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xl">🗝️</span>
-          <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-950/40 text-emerald-300 border border-emerald-800/50">
-            {t('campaignWorkspace.moduleStatus.pendingLaunch', {}, locale)}
-          </span>
-        </div>
-        <h4 class="text-sm font-semibold text-slate-200">{t('campaignWizard.modules.handouts.name', {}, locale)}</h4>
-        <p class="text-xs text-slate-400 mt-1">{t('campaignWizard.modules.handouts.desc', {}, locale)}</p>
-      </div>
+      {CAMPAIGN_MODULES.map((module) => (
+        <ModuleTile module={module} status={t('campaignWorkspace.moduleStatus.pendingLaunch', {}, locale)} locale={locale} />
+      ))}
     </div>
 
     <!-- Canvas Preview Stage -->
     <div
-      class="flex-1 min-h-[300px] rounded-2xl border flex flex-col items-center justify-center p-8 text-center relative overflow-hidden bg-slate-950/50 border-slate-800"
+      class="flex-1 min-h-[300px] rounded-2xl border flex flex-col items-center justify-center p-8 text-center relative overflow-hidden bg-surface-sunken border-line-subtle"
     >
       <div
-        class="absolute inset-0 opacity-10 pointer-events-none"
-        style="background-size: 32px 32px; background-image: linear-gradient(to right, rgba(255, 255, 255, 0.1) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.1) 1px, transparent 1px);"
+        class="absolute inset-0 opacity-60 pointer-events-none realm-grid-pattern"
       />
       <div class="relative z-10 max-w-sm">
-        <span class="text-4xl block mb-2 opacity-50">🏰</span>
-        <h3 class="text-base font-serif font-bold text-slate-300">
+        <Icon name="emblem-castle" size="3rem" class="block mx-auto mb-3 text-fg-muted" />
+        <h3 class="text-base font-serif font-bold text-fg-secondary">
           {t('campaignWorkspace.topBar.boardTitle', {}, locale)}
         </h3>
-        <p class="text-xs text-slate-500 mt-1">
+        <p class="text-xs text-fg-faint mt-1">
           {t('campaignWorkspace.moduleStatus.canvasCreationNotice', {}, locale)}
         </p>
       </div>

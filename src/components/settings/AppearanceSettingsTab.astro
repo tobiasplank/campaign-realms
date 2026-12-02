@@ -1,527 +1,295 @@
 ---
-import { t } from '../../i18n';
+/**
+ * AppearanceSettingsTab: theme, ambient glow, typography, density and motion.
+ *
+ * Options come from src/lib/appearance.ts; every choice is applied as a data
+ * attribute on <html> (styled in global.css), stored in localStorage + cookie
+ * for SSR, and synced to the user profile via /api/user/appearance.
+ */
+import { t, type Locale } from '../../i18n';
 import Card from '../base/Card.astro';
 import Heading from '../base/Heading.astro';
 import Tag from '../base/Tag.astro';
 import Toggle from '../base/Toggle.astro';
+import Alert from '../base/Alert.astro';
+import OptionCard from '../base/OptionCard.astro';
+import SegmentedControl from '../base/SegmentedControl.astro';
+import {
+  BODY_FONT_OPTIONS,
+  HEADING_FONT_OPTIONS,
+  THEME_OPTIONS,
+  THEME_SWATCH_TOKENS,
+  resolveAppearance,
+} from '../../lib/appearance';
 
 interface Props {
-  user?: any;
+  user?: unknown;
+  locale?: Locale;
 }
 
-const { user } = Astro.props;
+const { user, locale = Astro.locals.locale || 'en' } = Astro.props;
+const tr = (key: string, params?: Record<string, string | number>) =>
+  t(`settings.appearance.${key}`, params, locale);
 
-const userAppearance = user?.user_metadata?.appearance || {};
-const initialTheme = userAppearance.theme || user?.user_metadata?.theme || 'deep-forest';
-const initialAmbient = userAppearance.ambientGlow || 'rich';
-const initialFont = userAppearance.headingFont || 'serif';
-const initialDensity = userAppearance.density || 'comfortable';
-const initialReducedMotion = Boolean(userAppearance.reducedMotion);
+const appearance = resolveAppearance(Astro.cookies, user);
 
-const themes = [
-  {
-    id: 'deep-forest',
-    icon: '🌲',
-    title: t('settings.appearance.themeDeepForest'),
-    tag: t('settings.appearance.themeDeepForestTag'),
-    desc: t('settings.appearance.themeDeepForestDesc'),
-    swatches: ['#090d10', '#0f1722', '#2d6a4f', '#74c69d', '#c5a059'],
-  },
-  {
-    id: 'ancient-gold',
-    icon: '🪙',
-    title: t('settings.appearance.themeAncientGold'),
-    tag: t('settings.appearance.themeAncientGoldTag'),
-    desc: t('settings.appearance.themeAncientGoldDesc'),
-    swatches: ['#0b0906', '#18120c', '#a1782c', '#e2c275', '#faedcd'],
-  },
-  {
-    id: 'midnight-realm',
-    icon: '🌙',
-    title: t('settings.appearance.themeMidnightRealm'),
-    tag: t('settings.appearance.themeMidnightRealmTag'),
-    desc: t('settings.appearance.themeMidnightRealmDesc'),
-    swatches: ['#060911', '#0d1424', '#1d4ed8', '#60a5fa', '#bfdbfe'],
-  },
-  {
-    id: 'crimson-dungeon',
-    icon: '⚔️',
-    title: t('settings.appearance.themeCrimsonDungeon'),
-    tag: t('settings.appearance.themeCrimsonDungeonTag'),
-    desc: t('settings.appearance.themeCrimsonDungeonDesc'),
-    swatches: ['#0c0707', '#1c0f0f', '#991b1b', '#f87171', '#fbbf24'],
-  },
+const ambientOptions = [
+  { value: 'rich', title: tr('glowRich'), description: tr('glowRichDesc') },
+  { value: 'subtle', title: tr('glowSubtle'), description: tr('glowSubtleDesc') },
+  { value: 'none', title: tr('glowDisabled'), description: tr('glowDisabledDesc') },
 ];
+
+const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, tr(theme.i18nKey)]));
 ---
 
-<div class="space-y-6" data-appearance-settings-tab>
+<div
+  class="space-y-6"
+  data-appearance-settings-tab
+  data-theme-labels={JSON.stringify(themeLabels)}
+  data-theme-changed-template={tr('themeChanged')}
+>
   <!-- Section Header -->
   <div class="space-y-1">
     <div class="flex items-center gap-2">
-      <Heading tagName="h3" tagSize="h4" variant="default" class="!mb-0 font-serif">
-        {t('settings.appearance.title')}
+      <Heading tagName="h3" tagSize="h4" variant="default" class="!mb-0">
+        {tr('title')}
       </Heading>
-      <Tag variant="primary" size="sm" shape="pill">Theme Engine</Tag>
+      <Tag variant="primary" size="sm" shape="pill">{tr('themeEngineBadge')}</Tag>
     </div>
-    <p class="text-xs text-slate-400 font-sans">
-      {t('settings.appearance.subtitle')}
-    </p>
+    <p class="text-xs text-fg-muted font-sans">{tr('subtitle')}</p>
   </div>
 
-  <!-- Status Notification -->
-  <div
-    id="appearance-status-alert"
-    class="hidden p-3 rounded-xl text-xs font-sans border transition-all duration-200"
-    role="status"
-    aria-live="polite"
-  ></div>
+  <Alert id="appearance-status-alert" hidden />
 
-  <!-- 1. Themes Selection Card -->
+  <!-- 1. Color themes -->
   <Card variant="default" shape="rounded" padding="md">
     <div class="space-y-4">
       <div>
-        <Heading tagName="h4" tagSize="h5" variant="gold" class="!mb-0.5">
-          {t('settings.appearance.themesHeading')}
-        </Heading>
-        <p class="text-xs text-slate-400 font-sans">
-          {t('settings.appearance.themesDescription')}
-        </p>
+        <Heading tagName="h4" tagSize="h5" variant="gold" class="!mb-0.5">{tr('themesHeading')}</Heading>
+        <p class="text-xs text-fg-muted font-sans">{tr('themesDescription')}</p>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="theme-selector-grid">
-        {themes.map((th) => (
-          <button
-            type="button"
-            data-theme-btn={th.id}
-            class:list={[
-              'theme-card text-left p-3.5 rounded-xl border transition-all duration-200 relative group cursor-pointer flex flex-col justify-between gap-3',
-              'bg-[var(--realm-bg-card)] hover:bg-[var(--realm-bg-card-hover)]',
-              th.id === initialTheme
-                ? 'theme-card--active border-[var(--realm-border-accent-strong)] ring-1 ring-[var(--realm-border-accent-strong)]/40 shadow-lg'
-                : 'border-[var(--realm-border-subtle)] hover:border-[var(--realm-border-default)]',
-            ]}
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" data-choice-group="theme">
+        {THEME_OPTIONS.map((theme) => (
+          <OptionCard
+            value={theme.id}
+            icon={theme.icon}
+            title={tr(theme.i18nKey)}
+            description={tr(`${theme.i18nKey}Desc`)}
+            badge={tr(`${theme.i18nKey}Tag`)}
+            activeLabel={tr('activeBadge')}
+            checked={theme.id === appearance.theme}
           >
-            <div class="space-y-1.5 w-full">
-              <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <span class="text-base select-none">{th.icon}</span>
-                  <span class="font-serif font-bold text-sm text-slate-100 group-hover:text-white transition-colors">
-                    {th.title}
-                  </span>
-                </div>
-                <div class="flex items-center gap-1.5">
-                  <span
-                    data-active-indicator={th.id}
-                    class:list={[
-                      'px-2 py-0.5 rounded text-[10px] font-sans font-semibold uppercase tracking-wider',
-                      th.id === initialTheme
-                        ? 'bg-[var(--realm-border-accent-strong)]/20 text-[var(--realm-text-brand)] border border-[var(--realm-border-accent-strong)]/40'
-                        : 'hidden',
-                    ]}
-                  >
-                    {t('settings.appearance.activeBadge')}
-                  </span>
-                  <Tag variant="subtle" size="sm" shape="pill" class="text-[10px] py-0 px-2">
-                    {th.tag}
-                  </Tag>
-                </div>
-              </div>
-
-              <p class="text-xs text-slate-400 font-sans leading-relaxed line-clamp-2">
-                {th.desc}
-              </p>
-            </div>
-
-            <!-- Color Palette Swatch Strip -->
-            <div class="flex items-center gap-1.5 pt-1 border-t border-[var(--realm-border-subtle)]/40">
-              {th.swatches.map((color, idx) => (
-                <span
-                  class="w-5 h-5 rounded-md border border-white/10 shadow-sm transition-transform group-hover:scale-105"
-                  style={`background-color: ${color};`}
-                  title={`Color sample ${idx + 1}`}
-                />
+            <span
+              class="flex items-center gap-1.5 pt-2 border-t border-line-subtle"
+              data-theme-preview={theme.id}
+              aria-hidden="true"
+            >
+              {THEME_SWATCH_TOKENS.map((token) => (
+                <span class="w-5 h-5 rounded-md border border-line shadow-sm" style={`background: var(${token});`} />
               ))}
-            </div>
-          </button>
+            </span>
+          </OptionCard>
         ))}
       </div>
     </div>
   </Card>
 
-  <!-- 2. Atmospheric Effects & Lighting -->
+  <!-- 2. Atmospheric lighting -->
   <Card variant="default" shape="rounded" padding="md">
     <div class="space-y-4">
       <div>
-        <Heading tagName="h4" tagSize="h5" variant="default" class="!mb-0.5">
-          {t('settings.appearance.atmosphereHeading')}
-        </Heading>
-        <p class="text-xs text-slate-400 font-sans">
-          {t('settings.appearance.atmosphereDescription')}
-        </p>
+        <Heading tagName="h4" tagSize="h5" variant="default" class="!mb-0.5">{tr('atmosphereHeading')}</Heading>
+        <p class="text-xs text-fg-muted font-sans">{tr('atmosphereDescription')}</p>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" id="ambient-glow-selector">
-        <button
-          type="button"
-          data-ambient-btn="rich"
-          class="ambient-btn p-3 rounded-xl border text-left transition-all duration-150 cursor-pointer space-y-1 bg-[var(--realm-bg-card)] border-[var(--realm-border-subtle)] hover:border-[var(--realm-border-accent)]"
-        >
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-serif font-bold text-slate-200">
-              {t('settings.appearance.glowRich')}
-            </span>
-            <span class="text-emerald-400 text-xs check-icon hidden">✓</span>
-          </div>
-          <p class="text-[11px] text-slate-400 font-sans leading-relaxed">
-            {t('settings.appearance.glowRichDesc')}
-          </p>
-        </button>
-
-        <button
-          type="button"
-          data-ambient-btn="subtle"
-          class="ambient-btn p-3 rounded-xl border text-left transition-all duration-150 cursor-pointer space-y-1 bg-[var(--realm-bg-card)] border-[var(--realm-border-subtle)] hover:border-[var(--realm-border-accent)]"
-        >
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-serif font-bold text-slate-200">
-              {t('settings.appearance.glowSubtle')}
-            </span>
-            <span class="text-emerald-400 text-xs check-icon hidden">✓</span>
-          </div>
-          <p class="text-[11px] text-slate-400 font-sans leading-relaxed">
-            {t('settings.appearance.glowSubtleDesc')}
-          </p>
-        </button>
-
-        <button
-          type="button"
-          data-ambient-btn="none"
-          class="ambient-btn p-3 rounded-xl border text-left transition-all duration-150 cursor-pointer space-y-1 bg-[var(--realm-bg-card)] border-[var(--realm-border-subtle)] hover:border-[var(--realm-border-accent)]"
-        >
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-serif font-bold text-slate-200">
-              {t('settings.appearance.glowDisabled')}
-            </span>
-            <span class="text-emerald-400 text-xs check-icon hidden">✓</span>
-          </div>
-          <p class="text-[11px] text-slate-400 font-sans leading-relaxed">
-            {t('settings.appearance.glowDisabledDesc')}
-          </p>
-        </button>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" role="radiogroup" data-choice-group="ambientGlow">
+        {ambientOptions.map((option) => (
+          <OptionCard
+            value={option.value}
+            title={option.title}
+            description={option.description}
+            checked={option.value === appearance.ambientGlow}
+          />
+        ))}
       </div>
     </div>
   </Card>
 
-  <!-- 3. Typography & UI Density -->
+  <!-- 3. Typography -->
   <Card variant="default" shape="rounded" padding="md">
-    <div class="space-y-4">
+    <div class="space-y-5">
       <div>
-        <Heading tagName="h4" tagSize="h5" variant="default" class="!mb-0.5">
-          {t('settings.appearance.typographyHeading')}
-        </Heading>
-        <p class="text-xs text-slate-400 font-sans">
-          {t('settings.appearance.typographyDescription')}
-        </p>
+        <Heading tagName="h4" tagSize="h5" variant="default" class="!mb-0.5">{tr('typographyHeading')}</Heading>
+        <p class="text-xs text-fg-muted font-sans">{tr('typographyDescription')}</p>
       </div>
 
-      <div class="space-y-4 divide-y divide-[var(--realm-border-subtle)]/40">
-        <!-- Heading Typography Style -->
-        <div class="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="space-y-0.5">
-            <span class="text-xs font-serif font-semibold text-slate-200">
-              {t('settings.appearance.headingFontLabel')}
-            </span>
-            <p class="text-[11px] text-slate-400 font-sans">
-              Wähle zwischen rustikaler High-Fantasy-Serife und geradliniger serifenloser SaaS-Schrift.
-            </p>
-          </div>
-          <div class="inline-flex rounded-lg p-1 bg-slate-900/80 border border-[var(--realm-border-subtle)] shrink-0" id="font-style-toggle-group">
-            <button
-              type="button"
-              data-font-choice="serif"
-              class="px-3 py-1.5 rounded-md text-xs font-serif font-bold transition-all cursor-pointer text-slate-300 hover:text-white"
-            >
-              Fantasy Serif
-            </button>
-            <button
-              type="button"
-              data-font-choice="sans"
-              class="px-3 py-1.5 rounded-md text-xs font-sans font-bold transition-all cursor-pointer text-slate-300 hover:text-white"
-            >
-              Modern Sans
-            </button>
-          </div>
+      <!-- Heading font -->
+      <div class="space-y-2">
+        <div>
+          <span class="text-xs font-serif font-semibold text-fg-secondary">{tr('headingFontLabel')}</span>
+          <p class="text-2xs text-fg-muted font-sans">{tr('headingFontDesc')}</p>
         </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" data-choice-group="headingFont">
+          {HEADING_FONT_OPTIONS.map((font) => (
+            <OptionCard
+              value={font.id}
+              title={tr(font.i18nKey)}
+              description={tr(`${font.i18nKey}Desc`)}
+              checked={font.id === appearance.headingFont}
+            >
+              <span class="block text-2xl text-heading leading-tight" style={`font-family: var(${font.familyToken});`}>
+                {tr('fontSample')}
+              </span>
+            </OptionCard>
+          ))}
+        </div>
+      </div>
 
-        <!-- UI Density -->
-        <div class="pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="space-y-0.5">
-            <span class="text-xs font-serif font-semibold text-slate-200">
-              {t('settings.appearance.densityLabel')}
-            </span>
-            <p class="text-[11px] text-slate-400 font-sans">
-              Kompakte Ansicht verringert Abstände für maximale Bildschirmübersicht am Spieltisch.
-            </p>
-          </div>
-          <div class="inline-flex rounded-lg p-1 bg-slate-900/80 border border-[var(--realm-border-subtle)] shrink-0" id="density-toggle-group">
-            <button
-              type="button"
-              data-density-choice="comfortable"
-              class="px-3 py-1.5 rounded-md text-xs font-sans font-medium transition-all cursor-pointer text-slate-300 hover:text-white"
-            >
-              Komfortabel
-            </button>
-            <button
-              type="button"
-              data-density-choice="compact"
-              class="px-3 py-1.5 rounded-md text-xs font-sans font-medium transition-all cursor-pointer text-slate-300 hover:text-white"
-            >
-              Kompakt
-            </button>
-          </div>
+      <!-- Body font -->
+      <div class="pt-4 border-t border-line-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="space-y-0.5">
+          <span class="text-xs font-serif font-semibold text-fg-secondary">{tr('bodyFontLabel')}</span>
+          <p class="text-2xs text-fg-muted font-sans">{tr('bodyFontDesc')}</p>
         </div>
+        <SegmentedControl
+          group="bodyFont"
+          label={tr('bodyFontLabel')}
+          value={appearance.bodyFont}
+          options={BODY_FONT_OPTIONS.map((font) => ({
+            value: font.id,
+            label: tr(font.i18nKey),
+            fontToken: font.familyToken,
+          }))}
+          class="shrink-0"
+        />
+      </div>
 
-        <!-- Reduced Motion Toggle -->
-        <div class="pt-4">
-          <Toggle
-            name="reduced-motion-toggle"
-            id="appearance-reduced-motion-toggle"
-            label={t('settings.appearance.reducedMotionLabel')}
-            description={t('settings.appearance.reducedMotionDesc')}
-            checked={initialReducedMotion}
-            variant="default"
-            shape="chamfered"
-            size="md"
-          />
+      <!-- Live preview: uses the active font tokens, so it updates instantly -->
+      <div class="p-4 rounded-xl bg-surface-sunken border border-line-subtle space-y-1.5">
+        <span class="text-2xs uppercase tracking-wider font-semibold text-fg-faint font-sans">
+          {tr('fontPreviewLabel')}
+        </span>
+        <p class="font-serif font-bold text-lg text-heading">{tr('fontPreviewHeading')}</p>
+        <p class="font-sans text-sm text-fg-secondary leading-relaxed">{tr('fontPreviewText')}</p>
+      </div>
+    </div>
+  </Card>
+
+  <!-- 4. Density & motion -->
+  <Card variant="default" shape="rounded" padding="md">
+    <div class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="space-y-0.5">
+          <span class="text-xs font-serif font-semibold text-fg-secondary">{tr('densityLabel')}</span>
+          <p class="text-2xs text-fg-muted font-sans">{tr('densityDesc')}</p>
         </div>
+        <SegmentedControl
+          group="density"
+          label={tr('densityLabel')}
+          value={appearance.density}
+          options={[
+            { value: 'comfortable', label: tr('densityComfortableShort') },
+            { value: 'compact', label: tr('densityCompactShort') },
+          ]}
+          class="shrink-0"
+        />
+      </div>
+
+      <div class="pt-4 border-t border-line-subtle">
+        <Toggle
+          name="reduced-motion-toggle"
+          id="appearance-reduced-motion-toggle"
+          label={tr('reducedMotionLabel')}
+          description={tr('reducedMotionDesc')}
+          checked={appearance.reducedMotion}
+          variant="default"
+          shape="chamfered"
+          size="md"
+        />
       </div>
     </div>
   </Card>
 </div>
 
 <script>
+  import {
+    APPEARANCE_COOKIE_MAX_AGE,
+    APPEARANCE_FIELDS,
+    normalizeAppearance,
+    type AppearanceKey,
+    type AppearanceSettings,
+  } from '../../lib/appearance';
+  import { showAlert } from '../../lib/ui/alert';
+  import { setChoice, type ChoiceChangeDetail } from '../../lib/ui/choice-group';
+
+  const SYNC_DELAY_MS = 300;
+  const ALERT_DURATION_MS = 3500;
+
   function setupAppearanceSettings() {
+    const tab = document.querySelector<HTMLElement>('[data-appearance-settings-tab]');
+    if (!tab) return;
     const root = document.documentElement;
-    const tabContainer = document.querySelector('[data-appearance-settings-tab]');
-    if (!tabContainer) return;
 
-    // State getters
-    function getCurrentState() {
-      return {
-        theme: root.getAttribute('data-theme') || localStorage.getItem('realm-theme') || 'deep-forest',
-        ambientGlow: root.getAttribute('data-ambient-glow') || localStorage.getItem('realm-ambient') || 'rich',
-        headingFont: root.getAttribute('data-heading-font') || localStorage.getItem('realm-font') || 'serif',
-        density: root.getAttribute('data-density') || localStorage.getItem('realm-density') || 'comfortable',
-        reducedMotion: root.getAttribute('data-reduced-motion') === 'true' || localStorage.getItem('realm-reduced-motion') === 'true',
-      };
+    // The <html> attributes are the current truth (SSR + localStorage override).
+    const current: Record<string, unknown> = {};
+    for (const [key, field] of Object.entries(APPEARANCE_FIELDS)) {
+      current[key] = root.getAttribute(field.attribute);
     }
+    const state: AppearanceSettings = normalizeAppearance(current);
 
-    let state = getCurrentState();
+    // Reflect the actual state in the controls (it may differ from SSR).
+    tab.querySelectorAll<HTMLElement>('[data-choice-group]').forEach((group) => {
+      const key = group.dataset.choiceGroup as AppearanceKey;
+      if (key in state) setChoice(group, String(state[key]));
+    });
 
-    // Alert helper
-    const alertEl = document.getElementById('appearance-status-alert');
-    function showAlert(msg: string, type: 'success' | 'error') {
-      if (!alertEl) return;
-      alertEl.innerText = msg;
-      alertEl.classList.remove('hidden', 'bg-emerald-950/80', 'border-emerald-600/60', 'text-emerald-300', 'bg-red-950/80', 'border-red-600/60', 'text-red-300');
-      if (type === 'success') {
-        alertEl.classList.add('bg-emerald-950/80', 'border-emerald-600/60', 'text-emerald-300');
-      } else {
-        alertEl.classList.add('bg-red-950/80', 'border-red-600/60', 'text-red-300');
-      }
-      setTimeout(() => {
-        alertEl.classList.add('hidden');
-      }, 3500);
-    }
-
-    // Sync to Server
-    let syncTimeout: any = null;
-    async function syncAppearanceState() {
-      try {
-        await fetch('/api/user/appearance', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(state),
-        });
-      } catch (err) {
-        console.error('[Appearance Settings] Sync error:', err);
-      }
-    }
-
+    let syncTimer: number | undefined;
     function queueSync() {
-      clearTimeout(syncTimeout);
-      syncTimeout = setTimeout(() => {
-        syncAppearanceState();
-      }, 300);
-    }
-
-    // UI Renderers
-    function updateThemeUI() {
-      const themeBtns = tabContainer.querySelectorAll<HTMLButtonElement>('[data-theme-btn]');
-      themeBtns.forEach((btn) => {
-        const themeId = btn.getAttribute('data-theme-btn');
-        const isActive = themeId === state.theme;
-        const indicator = btn.querySelector(`[data-active-indicator="${themeId}"]`);
-
-        if (isActive) {
-          btn.classList.add('theme-card--active', 'border-[var(--realm-border-accent-strong)]', 'ring-1', 'ring-[var(--realm-border-accent-strong)]/40', 'shadow-lg');
-          btn.classList.remove('border-[var(--realm-border-subtle)]');
-          indicator?.classList.remove('hidden');
-        } else {
-          btn.classList.remove('theme-card--active', 'border-[var(--realm-border-accent-strong)]', 'ring-1', 'ring-[var(--realm-border-accent-strong)]/40', 'shadow-lg');
-          btn.classList.add('border-[var(--realm-border-subtle)]');
-          indicator?.classList.add('hidden');
+      window.clearTimeout(syncTimer);
+      syncTimer = window.setTimeout(async () => {
+        try {
+          await fetch('/api/user/appearance', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(state),
+          });
+        } catch (err) {
+          console.error('[Appearance Settings] Sync error:', err);
         }
-      });
+      }, SYNC_DELAY_MS);
     }
 
-    function updateAmbientUI() {
-      const ambientBtns = tabContainer.querySelectorAll<HTMLButtonElement>('[data-ambient-btn]');
-      ambientBtns.forEach((btn) => {
-        const val = btn.getAttribute('data-ambient-btn');
-        const isActive = val === state.ambientGlow;
-        const check = btn.querySelector('.check-icon');
-
-        if (isActive) {
-          btn.classList.add('border-[var(--realm-border-accent-strong)]', 'bg-[var(--realm-border-accent)]/15', 'text-slate-100');
-          btn.classList.remove('border-[var(--realm-border-subtle)]');
-          check?.classList.remove('hidden');
-        } else {
-          btn.classList.remove('border-[var(--realm-border-accent-strong)]', 'bg-[var(--realm-border-accent)]/15', 'text-slate-100');
-          btn.classList.add('border-[var(--realm-border-subtle)]');
-          check?.classList.add('hidden');
-        }
-      });
-    }
-
-    function updateFontUI() {
-      const fontBtns = tabContainer.querySelectorAll<HTMLButtonElement>('[data-font-choice]');
-      fontBtns.forEach((btn) => {
-        const val = btn.getAttribute('data-font-choice');
-        const isActive = val === state.headingFont;
-
-        if (isActive) {
-          btn.classList.add('bg-[var(--realm-border-accent-strong)]/20', 'text-[var(--realm-text-brand)]', 'border', 'border-[var(--realm-border-accent-strong)]/40', 'shadow');
-          btn.classList.remove('text-slate-300');
-        } else {
-          btn.classList.remove('bg-[var(--realm-border-accent-strong)]/20', 'text-[var(--realm-text-brand)]', 'border', 'border-[var(--realm-border-accent-strong)]/40', 'shadow');
-          btn.classList.add('text-slate-300');
-        }
-      });
-    }
-
-    function updateDensityUI() {
-      const densityBtns = tabContainer.querySelectorAll<HTMLButtonElement>('[data-density-choice]');
-      densityBtns.forEach((btn) => {
-        const val = btn.getAttribute('data-density-choice');
-        const isActive = val === state.density;
-
-        if (isActive) {
-          btn.classList.add('bg-[var(--realm-border-accent-strong)]/20', 'text-[var(--realm-text-brand)]', 'border', 'border-[var(--realm-border-accent-strong)]/40', 'shadow');
-          btn.classList.remove('text-slate-300');
-        } else {
-          btn.classList.remove('bg-[var(--realm-border-accent-strong)]/20', 'text-[var(--realm-text-brand)]', 'border', 'border-[var(--realm-border-accent-strong)]/40', 'shadow');
-          btn.classList.add('text-slate-300');
-        }
-      });
-    }
-
-    // Apply & Persist Functions
-    function applyTheme(themeId: string) {
-      state.theme = themeId as any;
-      root.setAttribute('data-theme', themeId);
-      localStorage.setItem('realm-theme', themeId);
-      document.cookie = `realm-theme=${themeId}; path=/; max-age=31536000; SameSite=Lax`;
-      updateThemeUI();
-      queueSync();
-      showAlert('Theme gewechselt: ' + themeId.replace('-', ' ').toUpperCase(), 'success');
-    }
-
-    function applyAmbient(glow: string) {
-      state.ambientGlow = glow as any;
-      root.setAttribute('data-ambient-glow', glow);
-      localStorage.setItem('realm-ambient', glow);
-      document.cookie = `realm-ambient=${glow}; path=/; max-age=31536000; SameSite=Lax`;
-      updateAmbientUI();
+    function apply<K extends AppearanceKey>(key: K, value: AppearanceSettings[K]) {
+      const { storageKey, attribute } = APPEARANCE_FIELDS[key];
+      state[key] = value;
+      root.setAttribute(attribute, String(value));
+      localStorage.setItem(storageKey, String(value));
+      document.cookie = `${storageKey}=${value}; path=/; max-age=${APPEARANCE_COOKIE_MAX_AGE}; SameSite=Lax`;
       queueSync();
     }
 
-    function applyFont(font: string) {
-      state.headingFont = font as any;
-      root.setAttribute('data-heading-font', font);
-      localStorage.setItem('realm-font', font);
-      document.cookie = `realm-font=${font}; path=/; max-age=31536000; SameSite=Lax`;
-      updateFontUI();
-      queueSync();
-    }
+    const themeLabels: Record<string, string> = JSON.parse(tab.dataset.themeLabels || '{}');
+    const themeChangedTemplate = tab.dataset.themeChangedTemplate || '{theme}';
 
-    function applyDensity(density: string) {
-      state.density = density as any;
-      root.setAttribute('data-density', density);
-      localStorage.setItem('realm-density', density);
-      document.cookie = `realm-density=${density}; path=/; max-age=31536000; SameSite=Lax`;
-      updateDensityUI();
-      queueSync();
-    }
+    tab.addEventListener('choice-change', (event) => {
+      const { group, value } = (event as CustomEvent<ChoiceChangeDetail>).detail;
+      if (!(group in APPEARANCE_FIELDS)) return;
+      const validated = normalizeAppearance({ ...state, [group]: value });
+      const key = group as AppearanceKey;
+      apply(key, validated[key]);
 
-    function applyMotion(reduced: boolean) {
-      state.reducedMotion = reduced;
-      root.setAttribute('data-reduced-motion', String(reduced));
-      localStorage.setItem('realm-reduced-motion', String(reduced));
-      document.cookie = `realm-reduced-motion=${reduced}; path=/; max-age=31536000; SameSite=Lax`;
-      queueSync();
-    }
-
-    // Wire Theme buttons
-    const themeBtns = tabContainer.querySelectorAll<HTMLButtonElement>('[data-theme-btn]');
-    themeBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const themeId = btn.getAttribute('data-theme-btn');
-        if (themeId) applyTheme(themeId);
-      });
+      if (key === 'theme') {
+        const message = themeChangedTemplate.replace('{theme}', themeLabels[value] ?? value);
+        showAlert('appearance-status-alert', message, 'success', ALERT_DURATION_MS);
+      }
     });
 
-    // Wire Ambient buttons
-    const ambientBtns = tabContainer.querySelectorAll<HTMLButtonElement>('[data-ambient-btn]');
-    ambientBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const glow = btn.getAttribute('data-ambient-btn');
-        if (glow) applyAmbient(glow);
-      });
-    });
-
-    // Wire Font buttons
-    const fontBtns = tabContainer.querySelectorAll<HTMLButtonElement>('[data-font-choice]');
-    fontBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const font = btn.getAttribute('data-font-choice');
-        if (font) applyFont(font);
-      });
-    });
-
-    // Wire Density buttons
-    const densityBtns = tabContainer.querySelectorAll<HTMLButtonElement>('[data-density-choice]');
-    densityBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const density = btn.getAttribute('data-density-choice');
-        if (density) applyDensity(density);
-      });
-    });
-
-    // Wire Motion toggle
     const motionToggle = document.getElementById('appearance-reduced-motion-toggle') as HTMLInputElement | null;
     if (motionToggle) {
       motionToggle.checked = state.reducedMotion;
-      motionToggle.addEventListener('change', () => {
-        applyMotion(motionToggle.checked);
-      });
+      motionToggle.addEventListener('change', () => apply('reducedMotion', motionToggle.checked));
     }
-
-    // Initial render
-    updateThemeUI();
-    updateAmbientUI();
-    updateFontUI();
-    updateDensityUI();
   }
 
   if (document.readyState === 'loading') {

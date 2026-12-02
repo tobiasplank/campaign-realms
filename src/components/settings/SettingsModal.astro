@@ -1,14 +1,20 @@
 ---
-import { t } from '../../i18n';
+import { t, type Locale } from '../../i18n';
 import Card from '../base/Card.astro';
 import Tag from '../base/Tag.astro';
 import Heading from '../base/Heading.astro';
+import Icon from '../base/Icon.astro';
+import IconBadge from '../base/IconBadge.astro';
+import TabButton from '../base/TabButton.astro';
 import AccountSettingsTab from './AccountSettingsTab.astro';
 import PasswordSettingsTab from './PasswordSettingsTab.astro';
 import MfaSettingsTab from './MfaSettingsTab.astro';
 import MfaRecoveryCodesModal from './MfaRecoveryCodesModal.astro';
 import KeyVaultSettingsTab from './KeyVaultSettingsTab.astro';
 import AppearanceSettingsTab from './AppearanceSettingsTab.astro';
+import type { IconName } from '../../lib/icons/registry.generated';
+
+type SettingsTab = 'account' | 'appearance' | 'vault' | 'notifications';
 
 interface Props {
   user?: {
@@ -19,134 +25,78 @@ interface Props {
     avatarUrl?: string;
     mfaEnabled?: boolean;
   } | null;
-  initialTab?: 'account' | 'appearance' | 'vault' | 'notifications';
+  initialTab?: SettingsTab;
+  locale?: Locale;
   class?: string;
 }
 
-const { user, initialTab = 'account', class: className } = Astro.props;
+const { user, initialTab = 'account', locale = Astro.locals.locale || 'en', class: className } = Astro.props;
+
+const tabs: { id: SettingsTab; icon: IconName }[] = [
+  { id: 'account', icon: 'shield-check' },
+  { id: 'appearance', icon: 'palette' },
+  { id: 'vault', icon: 'key' },
+  { id: 'notifications', icon: 'bell' },
+];
 ---
 
 <div
   id="realm-settings-modal"
-  class="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-200 opacity-0 pointer-events-none aria-hidden:hidden"
+  class="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-200 opacity-0 pointer-events-none"
   role="dialog"
   aria-modal="true"
   aria-labelledby="settings-modal-title"
   aria-hidden="true"
   data-initial-tab={initialTab}
 >
-  <!-- Ambient Backdrop -->
-  <div
-    class="fixed inset-0 bg-slate-950/80 backdrop-blur-md transition-opacity duration-200"
-    data-settings-backdrop
-  ></div>
+  <!-- Backdrop -->
+  <div class="fixed inset-0 bg-canvas/80 backdrop-blur-md transition-opacity duration-200" data-settings-backdrop></div>
 
   <!-- Modal Container -->
   <div
-    class={`relative w-full max-w-4xl bg-[var(--realm-bg-card)] border border-[var(--realm-border-accent)] rounded-2xl shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[88vh] overflow-hidden text-slate-200 z-10 transition-transform duration-200 scale-95 ${className || ''}`}
+    class:list={[
+      'relative w-full max-w-4xl bg-surface border border-line-accent rounded-2xl shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[88vh] overflow-hidden text-fg-secondary z-10 transition-transform duration-200 scale-95',
+      className,
+    ]}
     data-settings-card
   >
-    <!-- Modal Header -->
-    <div class="px-5 py-4 sm:px-6 sm:py-5 border-b border-[var(--realm-border-subtle)] bg-[var(--realm-bg-canvas)]/50 flex items-center justify-between gap-4 shrink-0">
+    <!-- Header -->
+    <div class="px-5 py-4 sm:px-6 sm:py-5 border-b border-line-subtle bg-canvas/50 flex items-center justify-between gap-4 shrink-0">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-slate-900 border border-[var(--realm-border-subtle)] flex items-center justify-center realm-text-accent font-serif font-bold text-base shadow-inner shrink-0">
-          ⚙
-        </div>
+        <IconBadge icon="settings" tone="neutral" size="sm" class="text-accent" />
         <div>
           <Heading tagName="h2" tagSize="h3" variant="emerald" id="settings-modal-title" class="!mb-0 leading-tight">
-            {t('settings.modalTitle')}
+            {t('settings.modalTitle', {}, locale)}
           </Heading>
-          <p class="text-xs text-slate-400 font-sans hidden sm:block">
-            {t('settings.modalSubtitle')}
-          </p>
+          <p class="text-xs text-fg-muted font-sans hidden sm:block">{t('settings.modalSubtitle', {}, locale)}</p>
         </div>
       </div>
 
-      <!-- Close Button -->
       <button
         type="button"
-        class="p-2 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent hover:border-[var(--realm-border-subtle)] transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--realm-border-accent)]"
-        aria-label={t('settings.closeButton')}
+        class="p-2 rounded-lg text-xl text-fg-muted hover:text-fg hover:bg-surface-hover border border-transparent hover:border-line-subtle transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-line-accent"
+        aria-label={t('settings.closeButton', {}, locale)}
         data-settings-close
       >
-        <svg
-          class="w-5 h-5"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M6 18L18 6M6 6l12 12"
-          />
-        </svg>
+        <Icon name="close" />
       </button>
     </div>
 
     <!-- Tab Bar -->
-    <div class="px-4 sm:px-6 border-b border-[var(--realm-border-subtle)] bg-slate-950/40 flex items-center gap-1 sm:gap-2 overflow-x-auto scrollbar-none shrink-0" role="tablist">
-      <button
-        type="button"
-        role="tab"
-        aria-selected="true"
-        aria-controls="tab-pane-account"
-        data-tab-btn="account"
-        class="settings-tab-btn flex items-center gap-2 px-3 py-3 text-xs sm:text-sm font-serif font-semibold border-b-2 border-[var(--btn-primary-border)] text-slate-100 transition-colors whitespace-nowrap cursor-pointer"
-      >
-        <svg class="w-4 h-4 realm-text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-        </svg>
-        <span>{t('settings.tabs.account')}</span>
-      </button>
-
-      <button
-        type="button"
-        role="tab"
-        aria-selected="false"
-        aria-controls="tab-pane-appearance"
-        data-tab-btn="appearance"
-        class="settings-tab-btn flex items-center gap-2 px-3 py-3 text-xs sm:text-sm font-serif font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition-colors whitespace-nowrap cursor-pointer"
-      >
-        <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M7 21a4 4 0 01-4-4 5 5 0 013-4.5V11a7 7 0 1114 0v1.5a5 5 0 013 4.5 4 4 0 01-4 4H7z" />
-        </svg>
-        <span>{t('settings.tabs.appearance')}</span>
-      </button>
-
-      <button
-        type="button"
-        role="tab"
-        aria-selected="false"
-        aria-controls="tab-pane-vault"
-        data-tab-btn="vault"
-        class="settings-tab-btn flex items-center gap-2 px-3 py-3 text-xs sm:text-sm font-serif font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition-colors whitespace-nowrap cursor-pointer"
-      >
-        <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-        </svg>
-        <span>{t('settings.tabs.vault')}</span>
-      </button>
-
-      <button
-        type="button"
-        role="tab"
-        aria-selected="false"
-        aria-controls="tab-pane-notifications"
-        data-tab-btn="notifications"
-        class="settings-tab-btn flex items-center gap-2 px-3 py-3 text-xs sm:text-sm font-serif font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition-colors whitespace-nowrap cursor-pointer"
-      >
-        <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-        </svg>
-        <span>{t('settings.tabs.notifications')}</span>
-      </button>
+    <div class="px-4 sm:px-6 border-b border-line-subtle bg-surface-sunken flex items-center gap-1 sm:gap-2 overflow-x-auto scrollbar-none shrink-0" role="tablist">
+      {tabs.map((tab) => (
+        <TabButton
+          tab={tab.id}
+          icon={tab.icon}
+          label={t(`settings.tabs.${tab.id}`, {}, locale)}
+          active={tab.id === 'account'}
+          controls={`tab-pane-${tab.id}`}
+        />
+      ))}
     </div>
 
-    <!-- Tab Contents Container (Scrollable) -->
+    <!-- Tab Panes (scrollable) -->
     <div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
-      <!-- Account & Security Tab Pane -->
       <div id="tab-pane-account" data-tab-pane="account" class="space-y-6" role="tabpanel">
         <slot name="account">
           <AccountSettingsTab user={user} />
@@ -156,32 +106,27 @@ const { user, initialTab = 'account', class: className } = Astro.props;
         </slot>
       </div>
 
-      <!-- Preferences & Appearance Tab Pane -->
-      <div id="tab-pane-appearance" data-tab-pane="appearance" class="hidden space-y-4" role="tabpanel">
-        <AppearanceSettingsTab user={user} />
+      <div id="tab-pane-appearance" data-tab-pane="appearance" class="space-y-4" role="tabpanel" hidden>
+        <AppearanceSettingsTab user={user} locale={locale} />
       </div>
 
-      <!-- Key Vault & Recovery Tab Pane -->
-      <div id="tab-pane-vault" data-tab-pane="vault" class="hidden space-y-4" role="tabpanel">
+      <div id="tab-pane-vault" data-tab-pane="vault" class="space-y-4" role="tabpanel" hidden>
         <KeyVaultSettingsTab user={user} />
       </div>
 
-      <!-- Notifications Tab Pane (Placeholder) -->
-      <div id="tab-pane-notifications" data-tab-pane="notifications" class="hidden space-y-4" role="tabpanel">
+      <div id="tab-pane-notifications" data-tab-pane="notifications" class="space-y-4" role="tabpanel" hidden>
         <Card variant="subtle" shape="rounded" padding="md">
           <div class="flex items-start gap-4">
-            <div class="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0 text-lg">
-              🔔
-            </div>
+            <IconBadge icon="bell" tone="accent" />
             <div class="space-y-1">
               <div class="flex items-center gap-2">
                 <Heading tagName="h3" tagSize="h4" variant="default" class="!mb-0">
-                  {t('settings.placeholders.notificationsTitle')}
+                  {t('settings.placeholders.notificationsTitle', {}, locale)}
                 </Heading>
-                <Tag variant="secondary" size="sm" shape="pill">Planned</Tag>
+                <Tag variant="secondary" size="sm" shape="pill">{t('settings.placeholders.plannedBadge', {}, locale)}</Tag>
               </div>
-              <p class="text-xs text-slate-400 leading-relaxed font-sans">
-                {t('settings.placeholders.notificationsText')}
+              <p class="text-xs text-fg-muted leading-relaxed font-sans">
+                {t('settings.placeholders.notificationsText', {}, locale)}
               </p>
             </div>
           </div>
@@ -195,6 +140,8 @@ const { user, initialTab = 'account', class: className } = Astro.props;
 <MfaRecoveryCodesModal />
 
 <script>
+  import { setupTabs, switchTab as activateTab } from '../../lib/ui/tabs';
+
   function setupSettingsModal() {
     const modal = document.getElementById('realm-settings-modal');
     if (!modal) return;
@@ -202,36 +149,13 @@ const { user, initialTab = 'account', class: className } = Astro.props;
     const backdrop = modal.querySelector('[data-settings-backdrop]');
     const card = modal.querySelector('[data-settings-card]');
     const closeButtons = modal.querySelectorAll('[data-settings-close]');
-    const tabButtons = modal.querySelectorAll<HTMLButtonElement>('[data-tab-btn]');
-    const tabPanes = modal.querySelectorAll<HTMLElement>('[data-tab-pane]');
-
-    function switchTab(tabId: string) {
-      tabButtons.forEach((btn) => {
-        const isActive = btn.getAttribute('data-tab-btn') === tabId;
-        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
-        if (isActive) {
-          btn.classList.add('border-[var(--btn-primary-border)]', 'text-slate-100');
-          btn.classList.remove('border-transparent', 'text-slate-400');
-        } else {
-          btn.classList.remove('border-[var(--btn-primary-border)]', 'text-slate-100');
-          btn.classList.add('border-transparent', 'text-slate-400');
-        }
-      });
-
-      tabPanes.forEach((pane) => {
-        if (pane.getAttribute('data-tab-pane') === tabId) {
-          pane.classList.remove('hidden');
-        } else {
-          pane.classList.add('hidden');
-        }
-      });
-    }
+    const switchTab = (tabId: string) => activateTab(modal, tabId);
 
     function openModal(tabId?: string) {
       if (tabId) {
         switchTab(tabId);
       }
-      modal?.classList.remove('opacity-0', 'pointer-events-none', 'aria-hidden:hidden');
+      modal?.classList.remove('opacity-0', 'pointer-events-none');
       modal?.setAttribute('aria-hidden', 'false');
       document.body.classList.add('overflow-hidden');
 
@@ -252,13 +176,7 @@ const { user, initialTab = 'account', class: className } = Astro.props;
       }
     }
 
-    // Tab buttons click
-    tabButtons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const tabId = btn.getAttribute('data-tab-btn');
-        if (tabId) switchTab(tabId);
-      });
-    });
+    setupTabs(modal);
 
     // Close buttons
     closeButtons.forEach((btn) => {

@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import Icon from '../../base/Icon';
 import type { CampaignWizardFormData } from './types';
 import {
   compressWithDualVariants,
@@ -144,7 +145,7 @@ export const StepBasicInfo: React.FC<StepBasicInfoProps> = ({ data, onChange, i1
       {/* Campaign Title */}
       <div>
         <div className="flex items-center justify-between mb-2">
-          <label className="text-sm font-medium tracking-wide text-slate-200 flex items-center gap-1.5">
+          <label className="text-sm font-medium tracking-wide text-fg flex items-center gap-1.5">
             <span>{t.fields.title}</span>
             <span style={{ color: 'var(--realm-text-accent)' }}>*</span>
           </label>
@@ -184,10 +185,10 @@ export const StepBasicInfo: React.FC<StepBasicInfoProps> = ({ data, onChange, i1
       {/* Description / Premise */}
       <div>
         <div className="flex items-center justify-between mb-2">
-          <label className="text-sm font-medium tracking-wide text-slate-200">
+          <label className="text-sm font-medium tracking-wide text-fg">
             {t.fields.description}
           </label>
-          <span className="text-xs text-slate-500">{data.description.length} / 2000</span>
+          <span className="text-xs text-fg-faint">{data.description.length} / 2000</span>
         </div>
         <textarea
           rows={3}
@@ -206,10 +207,10 @@ export const StepBasicInfo: React.FC<StepBasicInfoProps> = ({ data, onChange, i1
 
       {/* Languages */}
       <div>
-        <label className="block text-sm font-medium tracking-wide text-slate-200 mb-1">
+        <label className="block text-sm font-medium tracking-wide text-fg mb-1">
           {t.fields.languages}
         </label>
-        <p className="text-xs text-slate-400 mb-2.5">{t.fields.languagesHint}</p>
+        <p className="text-xs text-fg-muted mb-2.5">{t.fields.languagesHint}</p>
         <div className="flex flex-wrap gap-2">
           {AVAILABLE_LANGUAGES.map((lang) => {
             const isSelected = data.languages.includes(lang.code);
@@ -232,7 +233,7 @@ export const StepBasicInfo: React.FC<StepBasicInfoProps> = ({ data, onChange, i1
                   boxShadow: isSelected ? '0 0 10px rgba(82, 183, 136, 0.3)' : 'none',
                 }}
               >
-                <span>{isSelected ? '✓' : '+'}</span>
+                <Icon name={isSelected ? 'check' : 'plus'} />
                 <span>{lang.name} ({lang.label})</span>
               </button>
             );
@@ -242,10 +243,10 @@ export const StepBasicInfo: React.FC<StepBasicInfoProps> = ({ data, onChange, i1
 
       {/* Cover Image Upload (WebP Compressor) */}
       <div>
-        <label className="block text-sm font-medium tracking-wide text-slate-200 mb-1">
+        <label className="block text-sm font-medium tracking-wide text-fg mb-1">
           {t.fields.thumbnail}
         </label>
-        <p className="text-xs text-slate-400 mb-2.5">{t.fields.thumbnailHelp}</p>
+        <p className="text-xs text-fg-muted mb-2.5">{t.fields.thumbnailHelp}</p>
 
         {data.thumbnailUrl ? (
           <div
@@ -265,15 +266,16 @@ export const StepBasicInfo: React.FC<StepBasicInfoProps> = ({ data, onChange, i1
               
               {data.thumbnailStats && (
                 <div
-                  className="absolute bottom-2 left-2 px-2.5 py-1 rounded text-[11px] font-semibold tracking-wider flex items-center gap-1.5 backdrop-blur-md"
+                  className="absolute bottom-2 left-2 px-2.5 py-1 rounded text-2xs font-semibold tracking-wider flex items-center gap-1.5 backdrop-blur-md"
                   style={{
                     backgroundColor: 'rgba(13, 40, 24, 0.85)',
                     color: 'var(--realm-text-accent)',
                     border: '1px solid var(--realm-border-accent)',
                   }}
                 >
-                  <span>⚡ WebP</span>
-                  <span>•</span>
+                  <Icon name="zap" />
+                  <span>WebP</span>
+                  <span aria-hidden="true">·</span>
                   <span>{formatBytes(data.thumbnailStats.compressedSize)}</span>
                   <span>(-{data.thumbnailStats.ratio}%)</span>
                 </div>
@@ -285,7 +287,7 @@ export const StepBasicInfo: React.FC<StepBasicInfoProps> = ({ data, onChange, i1
                 className="text-xs font-medium"
                 style={{ color: 'var(--realm-text-accent)' }}
               >
-                ✓ {t.fields.thumbnailOptimized}
+                <Icon name="check" /> {t.fields.thumbnailOptimized}
               </span>
               <button
                 type="button"
@@ -330,9 +332,9 @@ export const StepBasicInfo: React.FC<StepBasicInfoProps> = ({ data, onChange, i1
               }}
             >
               {isCompressing ? (
-                <span className="animate-spin text-lg">⏳</span>
+                <Icon name="loader" size={18} className="animate-spin" />
               ) : (
-                <span className="text-xl">🖼️</span>
+                <Icon name="image" size={20} />
               )}
             </div>
 
@@ -345,7 +347,7 @@ export const StepBasicInfo: React.FC<StepBasicInfoProps> = ({ data, onChange, i1
                   ? (t.assetPipeline?.compressing || 'Optimizing WebP...')
                   : t.fields.thumbnailUploadPrompt}
               </p>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-fg-faint mt-1">
                 PNG, JPEG, WebP • Max 1280x720
               </p>
             </div>

@@ -1,12 +1,22 @@
 ---
+import Icon from '../base/Icon.astro';
+import Alert from '../base/Alert.astro';
+import IconBadge from '../base/IconBadge.astro';
 import { t } from '../../i18n';
 import Heading from '../base/Heading.astro';
 import Button from '../base/Button.astro';
 import Card from '../base/Card.astro';
+
+const clientStrings = {
+  copied: t('settings.account.copiedKey'),
+  fileHeader: t('settings.account.recoveryCodesFileHeader'),
+  fileFooter: t('settings.account.recoveryCodesFileFooter'),
+};
 ---
 
 <div
   id="mfa-recovery-codes-modal"
+  data-i18n={JSON.stringify(clientStrings)}
   class="fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-200 opacity-0 pointer-events-none aria-hidden:hidden"
   role="dialog"
   aria-modal="true"
@@ -21,19 +31,17 @@ import Card from '../base/Card.astro';
 
   <!-- Modal Container -->
   <div
-    class="relative w-full max-w-lg bg-[var(--realm-bg-card)] border border-[var(--realm-border-accent)] rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-200 z-10 transition-transform duration-200 scale-95"
+    class="relative w-full max-w-lg bg-[var(--realm-bg-card)] border border-[var(--realm-border-accent)] rounded-2xl shadow-2xl flex flex-col overflow-hidden text-fg z-10 transition-transform duration-200 scale-95"
     data-recovery-card
   >
     <!-- Header -->
-    <div class="px-5 py-4 sm:px-6 sm:py-5 border-b border-[var(--realm-border-subtle)] bg-[var(--realm-bg-canvas)]/60 flex items-center gap-3">
-      <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 font-serif font-bold text-lg shadow-inner shrink-0">
-        🛡️
-      </div>
+    <div class="px-5 py-4 sm:px-6 sm:py-5 border-b border-line-subtle bg-canvas/60 flex items-center gap-3">
+      <IconBadge icon="shield-alert" tone="warning" />
       <div>
         <Heading tagName="h3" tagSize="h4" variant="default" id="recovery-modal-title" class="!mb-0 leading-tight">
           {t('settings.account.recoveryCodesTitle')}
         </Heading>
-        <p class="text-xs text-slate-400 font-sans">
+        <p class="text-xs text-fg-muted font-sans">
           {t('settings.account.recoveryCodesSubtitle')}
         </p>
       </div>
@@ -42,15 +50,12 @@ import Card from '../base/Card.astro';
     <!-- Body -->
     <div class="p-5 sm:p-6 space-y-4">
       <!-- Warning Box -->
-      <div class="p-3.5 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-300 text-xs font-sans leading-relaxed flex items-start gap-2.5">
-        <span class="text-base shrink-0">⚠️</span>
-        <p>{t('settings.account.recoveryCodesNotice')}</p>
-      </div>
+      <Alert tone="warning" class="text-xs leading-relaxed">{t('settings.account.recoveryCodesNotice')}</Alert>
 
       <!-- Codes Grid (2 columns of 4 codes) -->
       <div
         id="recovery-codes-grid"
-        class="grid grid-cols-2 gap-2.5 p-4 rounded-xl bg-slate-950/70 border border-[var(--realm-border-subtle)] font-mono text-sm tracking-widest text-center text-slate-100 select-all"
+        class="grid grid-cols-2 gap-2.5 p-4 rounded-xl bg-slate-950/70 border border-line-subtle font-mono text-sm tracking-widest text-center text-fg select-all"
       >
         <!-- Populated dynamically via JS -->
       </div>
@@ -65,9 +70,7 @@ import Card from '../base/Card.astro';
           class="w-full sm:w-1/2 !justify-center"
           id="copy-recovery-codes-btn"
         >
-          <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-          </svg>
+          <Icon name="copy" class="text-fg-muted" />
           <span class="btn-copy-text">{t('settings.account.copyCodesButton')}</span>
         </Button>
 
@@ -79,16 +82,14 @@ import Card from '../base/Card.astro';
           class="w-full sm:w-1/2 !justify-center"
           id="download-recovery-codes-btn"
         >
-          <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-          </svg>
+          <Icon name="download" class="text-fg-muted" />
           <span>{t('settings.account.downloadCodesButton')}</span>
         </Button>
       </div>
     </div>
 
     <!-- Footer Confirm Button -->
-    <div class="px-5 py-3 sm:px-6 sm:py-4 border-t border-[var(--realm-border-subtle)] bg-[var(--realm-bg-canvas)]/40 flex justify-end">
+    <div class="px-5 py-3 sm:px-6 sm:py-4 border-t border-line-subtle bg-[var(--realm-bg-canvas)]/40 flex justify-end">
       <Button
         type="button"
         variant="primary"
@@ -107,6 +108,7 @@ import Card from '../base/Card.astro';
   function setupRecoveryCodesModal() {
     const modal = document.getElementById('mfa-recovery-codes-modal');
     if (!modal) return;
+    const strings: Record<string, string> = JSON.parse(modal.dataset.i18n || '{}');
 
     const backdrop = modal.querySelector('[data-recovery-backdrop]');
     const card = modal.querySelector('[data-recovery-card]');
@@ -154,12 +156,12 @@ import Card from '../base/Card.astro';
     // Copy action
     copyBtn?.addEventListener('click', async () => {
       if (currentCodes.length === 0) return;
-      const textToCopy = `CampaignRealms Emergency Recovery Codes:\n\n${currentCodes.join('\n')}\n\nKeep these codes secure. Each code can be used once.`;
+      const textToCopy = `${strings.fileHeader}\n\n${currentCodes.join('\n')}\n\n${strings.fileFooter}`;
       await navigator.clipboard.writeText(textToCopy);
 
       if (copyBtnText) {
         const originalText = copyBtnText.textContent;
-        copyBtnText.textContent = 'Copied!';
+        copyBtnText.textContent = strings.copied;
         setTimeout(() => {
           copyBtnText.textContent = originalText;
         }, 2000);
@@ -169,18 +171,14 @@ import Card from '../base/Card.astro';
     // Download action
     downloadBtn?.addEventListener('click', () => {
       if (currentCodes.length === 0) return;
-      const fileContent = `========================================
-CAMPAIGNREALMS EMERGENCY RECOVERY CODES
-========================================
-
-Each of these one-time codes grants access to your CampaignRealms account
-if you lose access to your two-factor authenticator app.
-
-${currentCodes.map((code, index) => `${index + 1}. ${code}`).join('\n')}
-
-Generated at: ${new Date().toISOString()}
-Keep this file in a safe, offline location.
-`;
+      const fileContent = [
+        strings.fileHeader,
+        '',
+        ...currentCodes.map((code, index) => `${index + 1}. ${code}`),
+        '',
+        new Date().toISOString(),
+        strings.fileFooter,
+      ].join('\n');
 
       const blob = new Blob([fileContent], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);

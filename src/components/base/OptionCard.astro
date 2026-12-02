@@ -1,0 +1,52 @@
+---
+/**
+ * OptionCard: selectable card inside a choice group (role="radio").
+ * Place several inside an element with data-choice-group and role="radiogroup".
+ * Slot: extra content below the description (e.g. color swatches, preview).
+ */
+import Icon from './Icon.astro';
+import type { IconName } from '../../lib/icons/registry.generated';
+
+interface Props {
+  value: string;
+  title: string;
+  description?: string;
+  icon?: IconName;
+  badge?: string;
+  checked?: boolean;
+  /** Text shown while the option is active */
+  activeLabel?: string;
+  class?: string;
+  style?: string;
+}
+
+const { value, title, description, icon, badge, checked = false, activeLabel, class: className, style } = Astro.props;
+---
+
+<button
+  type="button"
+  role="radio"
+  aria-checked={checked ? 'true' : 'false'}
+  data-choice-value={value}
+  class:list={['realm-option-card group', className]}
+  style={style}
+>
+  <span class="flex items-start justify-between gap-2 w-full">
+    <span class="flex items-center gap-2 min-w-0">
+      {icon && <Icon name={icon} class="text-accent text-lg" />}
+      <span class="font-serif font-bold text-sm text-fg truncate">{title}</span>
+    </span>
+    <span class="flex items-center gap-1.5 shrink-0">
+      {activeLabel && <span class="realm-option-card__active">{activeLabel}</span>}
+      {badge && <span class="realm-option-card__badge">{badge}</span>}
+      <Icon name="check" class="realm-option-card__check" />
+    </span>
+  </span>
+  {description && <span class="block text-xs text-fg-muted font-sans leading-relaxed">{description}</span>}
+  <slot />
+</button>
+
+<script>
+  import { installChoiceGroups } from '../../lib/ui/choice-group';
+  installChoiceGroups();
+</script>

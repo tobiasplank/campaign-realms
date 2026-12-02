@@ -2,6 +2,7 @@ import { defineMiddleware } from 'astro:middleware';
 import { createSupabaseServerClient } from './lib/supabase';
 import { getSystemSettings } from './lib/settings';
 import { resolveLocale } from './i18n';
+import { safeRedirectPath } from './lib/http';
 
 const PROTECTED_ROUTES = ['/dashboard', '/campaigns', '/characters', '/profile', '/settings', '/admin'];
 const AUTH_ROUTES = ['/login', '/register'];
@@ -251,11 +252,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
       return context.redirect('/login/mfa');
     }
 
-    const redirectTarget = context.url.searchParams.get('redirect');
-    if (redirectTarget && redirectTarget.startsWith('/') && !redirectTarget.startsWith('//')) {
-      return context.redirect(redirectTarget);
-    }
-    return context.redirect('/dashboard');
+    return context.redirect(safeRedirectPath(context.url.searchParams.get('redirect')));
   }
 
   return next();

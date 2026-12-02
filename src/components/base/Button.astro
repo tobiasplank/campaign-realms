@@ -1,5 +1,6 @@
 ---
 import type { HTMLAttributes } from 'astro/types';
+import Spinner from './Spinner.astro';
 
 interface Props extends HTMLAttributes<'button'> {
   variant?: 'primary' | 'secondary' | 'ghost' | 'icon' | 'gold' | 'danger';
@@ -9,6 +10,13 @@ interface Props extends HTMLAttributes<'button'> {
   disabled?: boolean;
   loading?: boolean;
   fullWidth?: boolean;
+  /**
+   * Label shown with a spinner while a client script marks the button busy
+   * (toggle .btn-text / .btn-loading, see setButtonBusy in src/lib/ui/button.ts).
+   */
+  loadingLabel?: string;
+  /** Optional id prefix: renders `${loadingId}-btn-text` / `${loadingId}-btn-loading`. */
+  loadingId?: string;
 }
 
 const {
@@ -19,6 +27,8 @@ const {
   disabled = false,
   loading = false,
   fullWidth = false,
+  loadingLabel,
+  loadingId,
   class: className,
   ...rest
 } = Astro.props;
@@ -40,18 +50,38 @@ const {
 >
   {loading && (
     <span class="btn__spinner" aria-hidden="true">
-      <svg class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
-        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-      </svg>
+      <Spinner size={16} />
     </span>
   )}
   <span class="btn__content">
-    <slot />
+    {loadingLabel ? (
+      <>
+        <span class="btn-text" id={loadingId && `${loadingId}-btn-text`}><slot /></span>
+        <span class="btn-loading hidden" id={loadingId && `${loadingId}-btn-loading`}>
+          <Spinner size={16} />
+          <span>{loadingLabel}</span>
+        </span>
+      </>
+    ) : (
+      <slot />
+    )}
   </span>
 </button>
 
 <style>
+  /* Busy-state swap used with loadingLabel (classes toggled by client scripts) */
+  .btn-text,
+  .btn-loading {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .btn-text.hidden,
+  .btn-loading.hidden {
+    display: none;
+  }
+
   .btn {
     position: relative;
     display: inline-flex;
@@ -93,13 +123,13 @@ const {
 
   /* Sizes */
   .btn--sm {
-    font-size: 0.75rem;
+    font-size: 0.875rem;
     padding: 0.35rem 0.75rem;
     min-height: 2rem;
   }
 
   .btn--md {
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
     padding: 0.55rem 1.15rem;
     min-height: 2.5rem;
   }

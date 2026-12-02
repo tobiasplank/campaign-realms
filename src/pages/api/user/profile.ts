@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
+import type { TablesUpdate } from '../../../types/database.types';
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -174,7 +175,7 @@ export const POST: APIRoute = async (context) => {
     }
 
     // 4. Update profiles table
-    const profileUpdates: Record<string, any> = {
+    const profileUpdates: TablesUpdate<'profiles'> = {
       updated_at: new Date().toISOString(),
     };
 

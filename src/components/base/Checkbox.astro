@@ -1,0 +1,32 @@
+---
+/**
+ * Checkbox: themed checkbox with label and optional description.
+ * The native input stays in the DOM (keyboard, forms, screen readers);
+ * the visible box is drawn with theme tokens and a Lucide check icon.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import Icon from './Icon.astro';
+
+interface Props extends Omit<HTMLAttributes<'input'>, 'type' | 'class'> {
+  name: string;
+  label: string;
+  id?: string;
+  description?: string;
+  checked?: boolean;
+  disabled?: boolean;
+  class?: string;
+}
+
+const { name, label, id = name, description, checked = false, disabled = false, class: className, ...rest } = Astro.props;
+---
+
+<label for={id} class:list={['realm-checkbox', { 'realm-checkbox--disabled': disabled }, className]}>
+  <input type="checkbox" class="realm-checkbox__input" name={name} id={id} checked={checked} disabled={disabled} {...rest} />
+  <span class="realm-checkbox__box" aria-hidden="true">
+    <Icon name="check" size="0.875rem" class="realm-checkbox__check" />
+  </span>
+  <span class="realm-checkbox__text">
+    <span class="realm-checkbox__label">{label}</span>
+    {description && <span class="realm-checkbox__description">{description}</span>}
+  </span>
+</label>

@@ -1,0 +1,26 @@
+---
+/**
+ * SiteFooter: copyright footer shared by the app and auth layouts.
+ * - bar:   full-width footer bar with themed background and top border
+ * - plain: text only, for centered layouts such as the auth pages
+ */
+import { t, type Locale } from '../../i18n';
+
+interface Props {
+  variant?: 'bar' | 'plain';
+  locale?: Locale;
+  class?: string;
+}
+
+const { variant = 'bar', locale = Astro.locals.locale || 'en', class: className } = Astro.props;
+---
+
+<footer
+  class:list={[
+    'text-center text-xs',
+    variant === 'bar' ? 'realm-footer py-6' : 'realm-footer-plain mt-8',
+    className,
+  ]}
+>
+  <p>{t('footer.copyright', { year: new Date().getFullYear(), brand: t('nav.brand', {}, locale) }, locale)}</p>
+</footer>

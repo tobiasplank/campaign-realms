@@ -1,7 +1,10 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { canManageCampaign } from '../../../../lib/rbac';
-import type { CampaignModules } from '../../../../types/database.types';
+import type { CampaignModules, CampaignRole, TablesUpdate } from '../../../../types/database.types';
+import { parseCampaignModules } from '../../../../lib/campaign/modules';
+import { toCampaignRole } from '../../../../lib/campaign/roles';
+import { toCampaign } from '../../../../lib/campaign/campaign';
 
 export const GET: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -53,7 +56,7 @@ export const GET: APIRoute = async (context) => {
     .maybeSingle();
 
   const isOwner = campaign.owner_id === currentUser.id;
-  const userRole = isOwner ? 'owner' : member?.role;
+  const userRole: CampaignRole | null = isOwner ? 'owner' : toCampaignRole(member?.role);
 
   if (!isOwner && !member) {
     return new Response(
@@ -63,14 +66,10 @@ export const GET: APIRoute = async (context) => {
   }
 
   // Ensure default modules fallback if column does not yet exist in schema
-  if (campaign && !campaign.modules) {
-    campaign.modules = { battlemaps: true, audio: true, codex: true, handouts: true };
-  }
-
   return new Response(
     JSON.stringify({
       success: true,
-      campaign,
+      campaign: toCampaign(campaign),
       userRole,
       canManage: canManageCampaign(userRole),
     }),
@@ -125,7 +124,7 @@ export const PATCH: APIRoute = async (context) => {
 
     // 3. Verify user's role and management permission (owner or co_owner)
     const isOwner = existingCampaign.owner_id === currentUser.id;
-    let userRole = isOwner ? 'owner' : null;
+    let userRole: CampaignRole | null = isOwner ? 'owner' : null;
 
     if (!isOwner) {
       const { data: memberRecord } = await db
@@ -135,7 +134,7 @@ export const PATCH: APIRoute = async (context) => {
         .eq('user_id', currentUser.id)
         .maybeSingle();
 
-      userRole = memberRecord?.role || null;
+      userRole = toCampaignRole(memberRecord?.role);
     }
 
     if (!canManageCampaign(userRole)) {
@@ -150,7 +149,7 @@ export const PATCH: APIRoute = async (context) => {
 
     // 4. Validate partial updates
     const body = await context.request.json();
-    const updates: Record<string, any> = {
+    const updates: TablesUpdate<'campaigns'> = {
       updated_at: new Date().toISOString(),
     };
 
@@ -208,12 +207,7 @@ export const PATCH: APIRoute = async (context) => {
     }
 
     if (body.modules !== undefined && typeof body.modules === 'object') {
-      const currentModules: CampaignModules = (existingCampaign.modules as CampaignModules) || {
-        battlemaps: true,
-        audio: true,
-        codex: true,
-        handouts: true,
-      };
+      const currentModules = parseCampaignModules(existingCampaign.modules);
 
       const updatedModules: CampaignModules = {
         battlemaps:
@@ -238,41 +232,12 @@ export const PATCH: APIRoute = async (context) => {
     }
 
     // 5. Apply update in database
-    let { data: updatedCampaign, error: updateError } = await db
+    const { data: updatedCampaign, error: updateError } = await db
       .from('campaigns')
       .update(updates)
       .eq('id', campaignId)
       .select('*')
       .single();
-
-    // Fallback if 'modules' column is not yet present in Supabase schema cache
-    if (
-      updateError &&
-      updates.modules &&
-      (updateError.message?.toLowerCase().includes('modules') ||
-        updateError.message?.toLowerCase().includes('schema cache') ||
-        updateError.code === 'PGRST204')
-    ) {
-      console.warn(
-        'Warning: "modules" column not recognized in Supabase schema cache. Retrying update without modules column...',
-        updateError.message
-      );
-      const fallbackUpdates = { ...updates };
-      delete fallbackUpdates.modules;
-      const retryResult = await db
-        .from('campaigns')
-        .update(fallbackUpdates)
-        .eq('id', campaignId)
-        .select('*')
-        .single();
-
-      updatedCampaign = retryResult.data;
-      updateError = retryResult.error;
-      if (updatedCampaign) {
-        // Retain requested modules in memory so client state stays synchronized
-        updatedCampaign.modules = updates.modules;
-      }
-    }
 
     if (updateError || !updatedCampaign) {
       console.error('Error updating campaign settings:', updateError);
@@ -288,7 +253,7 @@ export const PATCH: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        campaign: updatedCampaign,
+        campaign: toCampaign(updatedCampaign),
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );

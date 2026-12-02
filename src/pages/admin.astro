@@ -1,4 +1,14 @@
 ---
+import type { ComponentProps } from 'astro/types';
+import Icon from '../components/base/Icon.astro';
+import Alert from '../components/base/Alert.astro';
+import TabButton from '../components/base/TabButton.astro';
+import type { IconName } from '../lib/icons/registry.generated';
+import MeterRow from '../components/base/MeterRow.astro';
+import AppNavbar from '../components/base/AppNavbar.astro';
+import MetricCard from '../components/admin/MetricCard.astro';
+import { CAMPAIGN_MODULES } from '../lib/campaign/modules';
+import type { CampaignModules } from '../types/database.types';
 import Layout from '../layouts/Layout.astro';
 import Card from '../components/base/Card.astro';
 import Heading from '../components/base/Heading.astro';
@@ -10,7 +20,7 @@ import EmptyState from '../components/base/EmptyState.astro';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
 import { createSupabaseServiceClient } from '../lib/supabase';
 import { getSystemSettings } from '../lib/settings';
-import { t } from '../i18n';
+import { t, getTranslations } from '../i18n';
 
 const user = Astro.locals.user;
 if (!user || !user.isAdmin) {
@@ -50,21 +60,11 @@ try {
 // 3. Preload Campaigns with Quotas (Zero-Knowledge)
 let campaigns: any[] = [];
 try {
-  let { data: campaignData, error: cErr } = await db
+  const { data: campaignData } = await db
     .from('campaigns')
     .select('id, owner_id, title, description, max_seats, storage_bytes_used, modules, is_suspended, suspension_reason, is_archived, created_at')
     .order('created_at', { ascending: false })
     .limit(100);
-
-  // Fallback if modules column isn't cached yet
-  if (cErr && (cErr.message?.includes('modules') || cErr.code === 'PGRST204')) {
-    const fallbackRes = await db
-      .from('campaigns')
-      .select('id, owner_id, title, description, max_seats, storage_bytes_used, is_suspended, suspension_reason, is_archived, created_at')
-      .order('created_at', { ascending: false })
-      .limit(100);
-    campaignData = fallbackRes.data;
-  }
 
   if (campaignData) {
     const ownerIds = Array.from(new Set(campaignData.map((c) => c.owner_id)));
@@ -143,30 +143,11 @@ const seatUtilizationPercent = totalSeatsMax > 0 ? Math.round((totalSeatsOccupie
 const totalStorageBytes = campaigns.reduce((acc, c) => acc + (c.storage_bytes_used || 0), 0);
 const totalStorageMB = (totalStorageBytes / (1024 * 1024)).toFixed(2);
 
-let battlemapsCount = 0;
-let audioCount = 0;
-let codexCount = 0;
-let handoutsCount = 0;
-
-campaigns.forEach((c) => {
-  const mods = c.modules;
-  if (mods && typeof mods === 'object') {
-    if (mods.battlemaps !== false) battlemapsCount++;
-    if (mods.audio !== false) audioCount++;
-    if (mods.codex !== false) codexCount++;
-    if (mods.handouts !== false) handoutsCount++;
-  } else {
-    battlemapsCount++;
-    audioCount++;
-    codexCount++;
-    handoutsCount++;
-  }
-});
-
-const battlemapsPercent = totalCampaigns > 0 ? Math.round((battlemapsCount / totalCampaigns) * 100) : 0;
-const audioPercent = totalCampaigns > 0 ? Math.round((audioCount / totalCampaigns) * 100) : 0;
-const codexPercent = totalCampaigns > 0 ? Math.round((codexCount / totalCampaigns) * 100) : 0;
-const handoutsPercent = totalCampaigns > 0 ? Math.round((handoutsCount / totalCampaigns) * 100) : 0;
+// Modules count as enabled unless explicitly switched off.
+const moduleAdoption = CAMPAIGN_MODULES.map((module) => ({
+  ...module,
+  count: campaigns.filter((c) => (c.modules as Partial<CampaignModules> | null)?.[module.id] !== false).length,
+}));
 
 const stats = {
   totalUsers,
@@ -185,42 +166,96 @@ const stats = {
   totalStorageMB,
   totalAudits: auditLogs.length,
 };
+
+const m = (key: string, params?: Record<string, string | number>) => t(`admin.metricsSection.${key}`, params);
+const metricCards: Array<ComponentProps<typeof MetricCard>> = [
+  {
+    title: m('userStatsTitle'),
+    icon: 'users',
+    value: stats.totalUsers,
+    caption: m('totalUsers'),
+    rows: [
+      { label: m('activeUsers'), value: stats.activeUsers, tone: 'success' },
+      { label: m('bannedUsers'), value: stats.bannedUsers, tone: 'danger' },
+      { label: m('adminUsers'), value: stats.adminUsers, tone: 'gold' },
+    ],
+  },
+  {
+    title: m('campaignStatsTitle'),
+    icon: 'castle',
+    value: stats.totalCampaigns,
+    caption: m('totalCampaigns'),
+    rows: [
+      { label: m('activeCampaigns'), value: stats.activeCampaigns, tone: 'success' },
+      { label: m('suspendedCampaigns'), value: stats.suspendedCampaigns, tone: 'danger' },
+      { label: m('seatsOccupied'), value: `${stats.totalSeatsOccupied} / ${stats.totalSeatsMax}` },
+    ],
+  },
+  {
+    title: m('securityStatsTitle'),
+    icon: 'lock',
+    value: `${stats.mfaPercentage}%`,
+    valueTone: 'gold',
+    caption: m('mfaAdoption'),
+    rows: [
+      { label: m('mfaLabel'), value: `${stats.mfaUsers} / ${stats.totalUsers}` },
+      {
+        label: m('mfaPolicyLabel'),
+        value: settings.mfa_enforced_globally ? m('mfaEnforced') : m('mfaOptional'),
+        tone: settings.mfa_enforced_globally ? 'gold' : 'muted',
+      },
+      { label: m('auditsLabel'), value: m('auditEvents', { count: stats.totalAudits }) },
+    ],
+  },
+  {
+    title: m('storageStatsTitle'),
+    icon: 'hard-drive',
+    value: m('storageValue', { value: stats.totalStorageMB }),
+    caption: m('totalStorage'),
+    rows: [
+      {
+        label: m('statusLabel'),
+        value: settings.maintenance_mode ? m('maintenanceActive') : m('maintenanceInactive'),
+        tone: settings.maintenance_mode ? 'danger' : 'success',
+      },
+      {
+        label: m('registrationLabel'),
+        value: settings.registration_open ? m('registrationOpen') : m('registrationClosed'),
+        tone: settings.registration_open ? 'success' : 'danger',
+      },
+      {
+        label: m('authLabel'),
+        value: settings.auth_enabled ? m('authOnline') : m('authDisabled'),
+        tone: settings.auth_enabled ? 'success' : 'danger',
+      },
+    ],
+  },
+];
+
+
+const adminTabs: { id: string; icon: IconName }[] = [
+  { id: 'metrics', icon: 'layout-dashboard' },
+  { id: 'system', icon: 'settings' },
+  { id: 'users', icon: 'users' },
+  { id: 'campaigns', icon: 'castle' },
+  { id: 'audit', icon: 'scroll-text' },
+];
+const adminMessages = Object.fromEntries(
+  Object.keys(getTranslations().admin.messages).map((key) => [key, t(`admin.messages.${key}`)])
+);
 ---
 
 <Layout title={`${t('admin.title')} | ${t('nav.brand')}`}>
   <div class="min-h-screen flex flex-col bg-[var(--realm-bg-canvas)]">
-    <!-- Navbar -->
-    <header class="realm-navbar sticky top-0 z-50">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <a href="/dashboard" class="flex items-center gap-2 group">
-            <span class="w-9 h-9 rounded-lg realm-brand-badge flex items-center justify-center font-serif font-black text-lg group-hover:scale-105 transition-transform">
-              ⚔
-            </span>
-            <span class="font-serif font-bold text-xl tracking-wider realm-text-brand">
-              {t('nav.brand')}
-            </span>
-          </a>
-          <Tag variant="gold" size="sm" shape="pill">
-            {t('admin.badge')}
-          </Tag>
-        </div>
-
-        <div class="flex items-center gap-3">
-          <ProfileDropdown user={user} />
-        </div>
-      </div>
-    </header>
+    <AppNavbar brandHref="/dashboard" sticky>
+      <Tag slot="badge" variant="gold" size="sm" shape="pill">{t('admin.badge')}</Tag>
+      <ProfileDropdown user={user} />
+    </AppNavbar>
 
     <!-- Main Content Area -->
-    <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      <!-- Status Toast / Alert Banner -->
-      <div id="admin-toast" class="hidden fixed top-20 right-6 z-50 max-w-md p-4 rounded-lg shadow-2xl border transition-all duration-300 font-sans text-xs">
-        <div class="flex items-center gap-3">
-          <span id="admin-toast-icon" class="text-base">⚔</span>
-          <span id="admin-toast-message" class="flex-1 text-slate-100"></span>
-        </div>
-      </div>
+    <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8" data-admin-root data-i18n={JSON.stringify(adminMessages)}>
+      <!-- Status toast -->
+      <Alert id="admin-toast" class="fixed top-20 right-6 z-50 max-w-md shadow-2xl text-xs backdrop-blur-md" hidden />
 
       <!-- Hero Header Banner -->
       <Card variant="hero" shape="rounded" padding="lg">
@@ -234,7 +269,7 @@ const stats = {
             <Heading tagName="h1" tagSize="h2" variant="gold" class="tracking-wide">
               {t('admin.title')}
             </Heading>
-            <p class="text-sm text-slate-300 leading-relaxed font-sans">
+            <p class="text-sm text-fg-secondary leading-relaxed font-sans">
               {t('admin.subtitle')}
             </p>
           </div>
@@ -242,192 +277,42 @@ const stats = {
           <!-- Quick Stats Pills -->
           <div class="flex flex-wrap items-center gap-2.5 sm:self-center">
             <div class="px-3 py-2 rounded-lg bg-[var(--realm-bg-card)] border border-[var(--realm-border-subtle)] text-center min-w-[90px]">
-              <span class="block text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Users</span>
-              <span class="text-sm font-serif font-bold text-slate-100">{stats.totalUsers}</span>
+              <span class="block text-2xs text-fg-muted uppercase tracking-wider font-semibold">{m('heroUsers')}</span>
+              <span class="text-sm font-serif font-bold text-fg">{stats.totalUsers}</span>
             </div>
             <div class="px-3 py-2 rounded-lg bg-[var(--realm-bg-card)] border border-[var(--realm-border-subtle)] text-center min-w-[90px]">
-              <span class="block text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Banned</span>
+              <span class="block text-2xs text-fg-muted uppercase tracking-wider font-semibold">{m('heroBanned')}</span>
               <span class="text-sm font-serif font-bold text-rose-400">{stats.bannedUsers}</span>
             </div>
             <div class="px-3 py-2 rounded-lg bg-[var(--realm-bg-card)] border border-[var(--realm-border-subtle)] text-center min-w-[90px]">
-              <span class="block text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Campaigns</span>
-              <span class="text-sm font-serif font-bold text-slate-100">{stats.totalCampaigns}</span>
+              <span class="block text-2xs text-fg-muted uppercase tracking-wider font-semibold">{m('heroCampaigns')}</span>
+              <span class="text-sm font-serif font-bold text-fg">{stats.totalCampaigns}</span>
             </div>
           </div>
         </div>
       </Card>
 
       <!-- Navigation Tabs -->
-      <div class="flex items-center gap-2 border-b border-[var(--realm-border-subtle)] pb-2 overflow-x-auto scrollbar-none" role="tablist">
-        <button
-          type="button"
-          class="admin-tab-btn px-4 py-2.5 rounded-lg text-xs font-serif font-semibold tracking-wider transition-colors cursor-pointer text-amber-300 bg-amber-500/10 border border-amber-500/30"
-          data-target-tab="metrics"
-        >
-          {t('admin.tabs.metrics')}
-        </button>
-        <button
-          type="button"
-          class="admin-tab-btn px-4 py-2.5 rounded-lg text-xs font-serif font-semibold tracking-wider transition-colors cursor-pointer text-slate-400 hover:text-slate-200 hover:bg-[var(--realm-bg-card-hover)] border border-transparent"
-          data-target-tab="system"
-        >
-          {t('admin.tabs.system')}
-        </button>
-        <button
-          type="button"
-          class="admin-tab-btn px-4 py-2.5 rounded-lg text-xs font-serif font-semibold tracking-wider transition-colors cursor-pointer text-slate-400 hover:text-slate-200 hover:bg-[var(--realm-bg-card-hover)] border border-transparent"
-          data-target-tab="users"
-        >
-          {t('admin.tabs.users')}
-        </button>
-        <button
-          type="button"
-          class="admin-tab-btn px-4 py-2.5 rounded-lg text-xs font-serif font-semibold tracking-wider transition-colors cursor-pointer text-slate-400 hover:text-slate-200 hover:bg-[var(--realm-bg-card-hover)] border border-transparent"
-          data-target-tab="campaigns"
-        >
-          {t('admin.tabs.campaigns')}
-        </button>
-        <button
-          type="button"
-          class="admin-tab-btn px-4 py-2.5 rounded-lg text-xs font-serif font-semibold tracking-wider transition-colors cursor-pointer text-slate-400 hover:text-slate-200 hover:bg-[var(--realm-bg-card-hover)] border border-transparent"
-          data-target-tab="audit"
-        >
-          {t('admin.tabs.audit')}
-        </button>
+      <div class="flex items-center gap-2 border-b border-line-subtle pb-2 overflow-x-auto scrollbar-none" role="tablist" data-admin-tabs>
+        {adminTabs.map((tab) => (
+          <TabButton tab={tab.id} icon={tab.icon} label={t(`admin.tabs.${tab.id}`)} variant="pill" active={tab.id === 'metrics'} controls={`tab-${tab.id}`} />
+        ))}
       </div>
 
       <!-- Tab 0: Platform Metrics Overview (Default Active Tab) -->
-      <section id="tab-metrics" class="admin-tab-content space-y-6">
+      <section id="tab-metrics" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="metrics">
         <div class="space-y-1">
           <Heading tagName="h2" tagSize="h3" variant="gold">
             {t('admin.metricsSection.heading')}
           </Heading>
-          <p class="text-xs text-slate-400 font-sans">
+          <p class="text-xs text-fg-muted font-sans">
             {t('admin.metricsSection.description')}
           </p>
         </div>
 
-        <!-- 4 Metric Overview Grid Cards -->
+        <!-- Metric overview cards -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <!-- Card 1: Users & Identities -->
-          <Card variant="bordered" shape="rounded" padding="md" class="space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-serif font-bold text-slate-300 uppercase tracking-wider">
-                {t('admin.metricsSection.userStatsTitle')}
-              </span>
-              <span class="text-lg">👥</span>
-            </div>
-            <div>
-              <span class="text-2xl font-serif font-bold text-slate-100">{stats.totalUsers}</span>
-              <span class="text-xs text-slate-400 block mt-0.5">{t('admin.metricsSection.totalUsers')}</span>
-            </div>
-            <div class="pt-2 border-t border-[var(--realm-border-subtle)] space-y-1.5 text-xs">
-              <div class="flex justify-between text-slate-300">
-                <span>{t('admin.metricsSection.activeUsers')}:</span>
-                <span class="font-semibold text-emerald-400">{stats.activeUsers}</span>
-              </div>
-              <div class="flex justify-between text-slate-300">
-                <span>{t('admin.metricsSection.bannedUsers')}:</span>
-                <span class="font-semibold text-rose-400">{stats.bannedUsers}</span>
-              </div>
-              <div class="flex justify-between text-slate-300">
-                <span>{t('admin.metricsSection.adminUsers')}:</span>
-                <span class="font-semibold text-amber-300">{stats.adminUsers}</span>
-              </div>
-            </div>
-          </Card>
-
-          <!-- Card 2: Campaigns & Tables -->
-          <Card variant="bordered" shape="rounded" padding="md" class="space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-serif font-bold text-slate-300 uppercase tracking-wider">
-                {t('admin.metricsSection.campaignStatsTitle')}
-              </span>
-              <span class="text-lg">🏰</span>
-            </div>
-            <div>
-              <span class="text-2xl font-serif font-bold text-slate-100">{stats.totalCampaigns}</span>
-              <span class="text-xs text-slate-400 block mt-0.5">{t('admin.metricsSection.totalCampaigns')}</span>
-            </div>
-            <div class="pt-2 border-t border-[var(--realm-border-subtle)] space-y-1.5 text-xs">
-              <div class="flex justify-between text-slate-300">
-                <span>{t('admin.metricsSection.activeCampaigns')}:</span>
-                <span class="font-semibold text-emerald-400">{stats.activeCampaigns}</span>
-              </div>
-              <div class="flex justify-between text-slate-300">
-                <span>{t('admin.metricsSection.suspendedCampaigns')}:</span>
-                <span class="font-semibold text-rose-400">{stats.suspendedCampaigns}</span>
-              </div>
-              <div class="flex justify-between text-slate-300">
-                <span>{t('admin.metricsSection.seatsOccupied')}:</span>
-                <span class="font-semibold text-slate-200">{stats.totalSeatsOccupied} / {stats.totalSeatsMax}</span>
-              </div>
-            </div>
-          </Card>
-
-          <!-- Card 3: Security & Policies -->
-          <Card variant="bordered" shape="rounded" padding="md" class="space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-serif font-bold text-slate-300 uppercase tracking-wider">
-                {t('admin.metricsSection.securityStatsTitle')}
-              </span>
-              <span class="text-lg">🔐</span>
-            </div>
-            <div>
-              <span class="text-2xl font-serif font-bold text-amber-300">{stats.mfaPercentage}%</span>
-              <span class="text-xs text-slate-400 block mt-0.5">{t('admin.metricsSection.mfaAdoption')}</span>
-            </div>
-            <div class="pt-2 border-t border-[var(--realm-border-subtle)] space-y-1.5 text-xs">
-              <div class="flex justify-between text-slate-300">
-                <span>MFA:</span>
-                <span class="font-semibold text-slate-200">{stats.mfaUsers} / {stats.totalUsers}</span>
-              </div>
-              <div class="flex justify-between text-slate-300">
-                <span>MFA Policy:</span>
-                <span class={`font-semibold ${settings.mfa_enforced_globally ? 'text-amber-300' : 'text-slate-400'}`}>
-                  {settings.mfa_enforced_globally ? t('admin.metricsSection.mfaEnforced') : t('admin.metricsSection.mfaOptional')}
-                </span>
-              </div>
-              <div class="flex justify-between text-slate-300">
-                <span>Audits:</span>
-                <span class="font-semibold text-slate-200">{stats.totalAudits} Events</span>
-              </div>
-            </div>
-          </Card>
-
-          <!-- Card 4: Storage & Resources -->
-          <Card variant="bordered" shape="rounded" padding="md" class="space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-serif font-bold text-slate-300 uppercase tracking-wider">
-                {t('admin.metricsSection.storageStatsTitle')}
-              </span>
-              <span class="text-lg">💾</span>
-            </div>
-            <div>
-              <span class="text-2xl font-serif font-bold text-slate-100">{stats.totalStorageMB} MB</span>
-              <span class="text-xs text-slate-400 block mt-0.5">{t('admin.metricsSection.totalStorage')}</span>
-            </div>
-            <div class="pt-2 border-t border-[var(--realm-border-subtle)] space-y-1.5 text-xs">
-              <div class="flex justify-between text-slate-300">
-                <span>Status:</span>
-                <span class={`font-semibold ${settings.maintenance_mode ? 'text-rose-400' : 'text-emerald-400'}`}>
-                  {settings.maintenance_mode ? t('admin.metricsSection.maintenanceActive') : t('admin.metricsSection.maintenanceInactive')}
-                </span>
-              </div>
-              <div class="flex justify-between text-slate-300">
-                <span>Registration:</span>
-                <span class={`font-semibold ${settings.registration_open ? 'text-emerald-400' : 'text-rose-400'}`}>
-                  {settings.registration_open ? t('admin.metricsSection.registrationOpen') : t('admin.metricsSection.registrationClosed')}
-                </span>
-              </div>
-              <div class="flex justify-between text-slate-300">
-                <span>Auth:</span>
-                <span class={`font-semibold ${settings.auth_enabled ? 'text-emerald-400' : 'text-rose-400'}`}>
-                  {settings.auth_enabled ? 'Online' : 'Disabled'}
-                </span>
-              </div>
-            </div>
-          </Card>
+          {metricCards.map((card) => <MetricCard {...card} />)}
         </div>
 
         <!-- Module Adoption Deep Dive & Platform Status -->
@@ -439,66 +324,14 @@ const stats = {
                 {t('admin.metricsSection.moduleAdoptionTitle')}
               </Heading>
               <Tag variant="primary" size="sm" shape="pill">
-                {stats.totalCampaigns} Campaigns
+                {m('campaignsCount', { count: stats.totalCampaigns })}
               </Tag>
             </div>
 
             <div class="space-y-3.5">
-              <!-- Battlemaps -->
-              <div class="space-y-1">
-                <div class="flex justify-between text-xs">
-                  <span class="font-medium text-slate-200 flex items-center gap-1.5">
-                    <span>🗺️</span>
-                    <span>{t('admin.metricsSection.moduleBattlemaps')}</span>
-                  </span>
-                  <span class="text-slate-400 font-mono">{battlemapsCount} / {stats.totalCampaigns} ({battlemapsPercent}%)</span>
-                </div>
-                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
-                  <div class="bg-emerald-500 h-2 rounded-full transition-all" style={`width: ${battlemapsPercent}%`} />
-                </div>
-              </div>
-
-              <!-- Audio -->
-              <div class="space-y-1">
-                <div class="flex justify-between text-xs">
-                  <span class="font-medium text-slate-200 flex items-center gap-1.5">
-                    <span>🎵</span>
-                    <span>{t('admin.metricsSection.moduleAudio')}</span>
-                  </span>
-                  <span class="text-slate-400 font-mono">{audioCount} / {stats.totalCampaigns} ({audioPercent}%)</span>
-                </div>
-                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
-                  <div class="bg-emerald-500 h-2 rounded-full transition-all" style={`width: ${audioPercent}%`} />
-                </div>
-              </div>
-
-              <!-- Codex -->
-              <div class="space-y-1">
-                <div class="flex justify-between text-xs">
-                  <span class="font-medium text-slate-200 flex items-center gap-1.5">
-                    <span>📜</span>
-                    <span>{t('admin.metricsSection.moduleCodex')}</span>
-                  </span>
-                  <span class="text-slate-400 font-mono">{codexCount} / {stats.totalCampaigns} ({codexPercent}%)</span>
-                </div>
-                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
-                  <div class="bg-emerald-500 h-2 rounded-full transition-all" style={`width: ${codexPercent}%`} />
-                </div>
-              </div>
-
-              <!-- Handouts -->
-              <div class="space-y-1">
-                <div class="flex justify-between text-xs">
-                  <span class="font-medium text-slate-200 flex items-center gap-1.5">
-                    <span>🗝️</span>
-                    <span>{t('admin.metricsSection.moduleHandouts')}</span>
-                  </span>
-                  <span class="text-slate-400 font-mono">{handoutsCount} / {stats.totalCampaigns} ({handoutsPercent}%)</span>
-                </div>
-                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
-                  <div class="bg-emerald-500 h-2 rounded-full transition-all" style={`width: ${handoutsPercent}%`} />
-                </div>
-              </div>
+              {moduleAdoption.map((module) => (
+                <MeterRow icon={module.icon} label={t(module.nameKey)} current={module.count} total={stats.totalCampaigns} />
+              ))}
             </div>
           </Card>
 
@@ -509,56 +342,31 @@ const stats = {
                 {t('admin.metricsSection.healthTitle')}
               </Heading>
               <Tag variant={settings.maintenance_mode ? 'danger' : 'success'} size="sm" shape="pill">
-                {settings.maintenance_mode ? 'Maintenance' : 'Operational'}
+                {settings.maintenance_mode ? m('statusMaintenance') : m('statusOperational')}
               </Tag>
             </div>
 
             <div class="space-y-3.5">
-              <!-- Seat Utilization -->
-              <div class="space-y-1">
-                <div class="flex justify-between text-xs">
-                  <span class="font-medium text-slate-200 flex items-center gap-1.5">
-                    <span>🪑</span>
-                    <span>{t('admin.metricsSection.seatsOccupied')}</span>
-                  </span>
-                  <span class="text-slate-400 font-mono">{stats.totalSeatsOccupied} / {stats.totalSeatsMax} ({stats.seatUtilizationPercent}%)</span>
-                </div>
-                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
-                  <div class="bg-amber-500 h-2 rounded-full transition-all" style={`width: ${stats.seatUtilizationPercent}%`} />
-                </div>
-              </div>
-
-              <!-- 2FA Adoption -->
-              <div class="space-y-1">
-                <div class="flex justify-between text-xs">
-                  <span class="font-medium text-slate-200 flex items-center gap-1.5">
-                    <span>🛡️</span>
-                    <span>{t('admin.metricsSection.mfaAdoption')}</span>
-                  </span>
-                  <span class="text-slate-400 font-mono">{stats.mfaUsers} / {stats.totalUsers} ({stats.mfaPercentage}%)</span>
-                </div>
-                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
-                  <div class="bg-amber-500 h-2 rounded-full transition-all" style={`width: ${stats.mfaPercentage}%`} />
-                </div>
-              </div>
+              <MeterRow icon="armchair" label={m('seatsOccupied')} current={stats.totalSeatsOccupied} total={stats.totalSeatsMax} tone="gold" />
+              <MeterRow icon="shield-check" label={m('mfaAdoption')} current={stats.mfaUsers} total={stats.totalUsers} tone="gold" />
 
               <!-- Quick Control Center Shortcuts -->
               <div class="pt-2 border-t border-[var(--realm-border-subtle)] grid grid-cols-2 gap-2 text-xs">
                 <button
                   type="button"
-                  class="admin-tab-btn p-2 rounded-lg bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] text-left hover:border-amber-500/50 transition-colors"
+                  class="admin-tab-shortcut p-2 rounded-lg bg-canvas border border-line-subtle text-left hover:border-line-gold transition-colors cursor-pointer"
                   data-target-tab="system"
                 >
-                  <span class="font-semibold text-slate-200 block">⚙️ {t('admin.tabs.system')}</span>
-                  <span class="text-[10px] text-slate-400">Killswitches & Maintenance</span>
+                  <span class="font-semibold text-fg-secondary flex items-center gap-1.5"><Icon name="settings" />{t('admin.tabs.system')}</span>
+                  <span class="text-2xs text-fg-muted">{m('shortcutSystemHint')}</span>
                 </button>
                 <button
                   type="button"
-                  class="admin-tab-btn p-2 rounded-lg bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] text-left hover:border-amber-500/50 transition-colors"
+                  class="admin-tab-shortcut p-2 rounded-lg bg-canvas border border-line-subtle text-left hover:border-line-gold transition-colors cursor-pointer"
                   data-target-tab="campaigns"
                 >
-                  <span class="font-semibold text-slate-200 block">🏰 {t('admin.tabs.campaigns')}</span>
-                  <span class="text-[10px] text-slate-400">Quotas & Suspensions</span>
+                  <span class="font-semibold text-fg-secondary flex items-center gap-1.5"><Icon name="castle" />{t('admin.tabs.campaigns')}</span>
+                  <span class="text-2xs text-fg-muted">{m('shortcutCampaignsHint')}</span>
                 </button>
               </div>
             </div>
@@ -567,14 +375,14 @@ const stats = {
       </section>
 
       <!-- Tab 1: System Settings & Killswitches -->
-      <section id="tab-system" class="admin-tab-content space-y-6 hidden">
+      <section id="tab-system" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="system" hidden>
         <Card variant="default" shape="rounded" padding="lg">
           <form id="system-settings-form" class="space-y-6">
             <div class="space-y-1">
               <Heading tagName="h2" tagSize="h3" variant="gold">
                 {t('admin.systemSection.heading')}
               </Heading>
-              <p class="text-xs text-slate-400 font-sans">
+              <p class="text-xs text-fg-muted font-sans">
                 {t('admin.systemSection.description')}
               </p>
             </div>
@@ -584,10 +392,10 @@ const stats = {
               <div class="p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] space-y-3">
                 <div class="flex items-start justify-between gap-4">
                   <div class="space-y-1">
-                    <span class="text-sm font-serif font-bold text-slate-100 flex items-center gap-2">
+                    <span class="text-sm font-serif font-bold text-fg flex items-center gap-2">
                       <span>{t('admin.systemSection.maintenanceModeLabel')}</span>
                     </span>
-                    <p class="text-xs text-slate-400 leading-relaxed">
+                    <p class="text-xs text-fg-muted leading-relaxed">
                       {t('admin.systemSection.maintenanceModeDesc')}
                     </p>
                   </div>
@@ -604,10 +412,10 @@ const stats = {
               <div class="p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] space-y-3">
                 <div class="flex items-start justify-between gap-4">
                   <div class="space-y-1">
-                    <span class="text-sm font-serif font-bold text-slate-100 flex items-center gap-2">
+                    <span class="text-sm font-serif font-bold text-fg flex items-center gap-2">
                       <span>{t('admin.systemSection.registrationOpenLabel')}</span>
                     </span>
-                    <p class="text-xs text-slate-400 leading-relaxed">
+                    <p class="text-xs text-fg-muted leading-relaxed">
                       {t('admin.systemSection.registrationOpenDesc')}
                     </p>
                   </div>
@@ -624,10 +432,10 @@ const stats = {
               <div class="p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] space-y-3">
                 <div class="flex items-start justify-between gap-4">
                   <div class="space-y-1">
-                    <span class="text-sm font-serif font-bold text-slate-100 flex items-center gap-2">
+                    <span class="text-sm font-serif font-bold text-fg flex items-center gap-2">
                       <span>{t('admin.systemSection.authEnabledLabel')}</span>
                     </span>
-                    <p class="text-xs text-slate-400 leading-relaxed">
+                    <p class="text-xs text-fg-muted leading-relaxed">
                       {t('admin.systemSection.authEnabledDesc')}
                     </p>
                   </div>
@@ -644,10 +452,10 @@ const stats = {
               <div class="p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] space-y-3">
                 <div class="flex items-start justify-between gap-4">
                   <div class="space-y-1">
-                    <span class="text-sm font-serif font-bold text-slate-100 flex items-center gap-2">
+                    <span class="text-sm font-serif font-bold text-fg flex items-center gap-2">
                       <span>{t('admin.systemSection.passwordAuthLabel')}</span>
                     </span>
-                    <p class="text-xs text-slate-400 leading-relaxed">
+                    <p class="text-xs text-fg-muted leading-relaxed">
                       {t('admin.systemSection.passwordAuthDesc')}
                     </p>
                   </div>
@@ -664,10 +472,10 @@ const stats = {
               <div class="p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] space-y-3 md:col-span-2">
                 <div class="flex items-start justify-between gap-4">
                   <div class="space-y-1">
-                    <span class="text-sm font-serif font-bold text-slate-100 flex items-center gap-2">
+                    <span class="text-sm font-serif font-bold text-fg flex items-center gap-2">
                       <span>{t('admin.systemSection.mfaEnforcedLabel')}</span>
                     </span>
-                    <p class="text-xs text-slate-400 leading-relaxed">
+                    <p class="text-xs text-fg-muted leading-relaxed">
                       {t('admin.systemSection.mfaEnforcedDesc')}
                     </p>
                   </div>
@@ -708,7 +516,7 @@ const stats = {
       </section>
 
       <!-- Tab 2: User Moderation -->
-      <section id="tab-users" class="admin-tab-content space-y-6 hidden">
+      <section id="tab-users" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="users" hidden>
         <Card variant="default" shape="rounded" padding="lg">
           <div class="space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -716,7 +524,7 @@ const stats = {
                 <Heading tagName="h2" tagSize="h3" variant="gold">
                   {t('admin.usersSection.heading')}
                 </Heading>
-                <p class="text-xs text-slate-400 font-sans">
+                <p class="text-xs text-fg-muted font-sans">
                   {t('admin.usersSection.description')}
                 </p>
               </div>
@@ -727,7 +535,7 @@ const stats = {
                   type="text"
                   id="user-search-input"
                   placeholder={t('admin.usersSection.searchPlaceholder')}
-                  class="w-full px-3 py-1.5 text-xs rounded-lg bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[var(--realm-border-accent)]"
+                  class="w-full px-3 py-1.5 text-xs rounded-lg bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] text-fg placeholder:text-fg-faint focus:outline-none focus:border-[var(--realm-border-accent)]"
                 />
               </div>
             </div>
@@ -742,7 +550,7 @@ const stats = {
                   data-displayname={u.display_name?.toLowerCase() || ''}
                 >
                   <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full bg-slate-900 border border-[var(--realm-border-subtle)] flex items-center justify-center font-serif font-bold text-xs text-slate-300 shrink-0">
+                    <div class="w-9 h-9 rounded-full bg-slate-900 border border-[var(--realm-border-subtle)] flex items-center justify-center font-serif font-bold text-xs text-fg-secondary shrink-0">
                       {u.avatar_url ? (
                         <img src={u.avatar_url} alt={u.username} class="w-full h-full rounded-full object-cover" />
                       ) : (
@@ -751,10 +559,10 @@ const stats = {
                     </div>
                     <div class="space-y-0.5 min-w-0">
                       <div class="flex items-center gap-2 flex-wrap">
-                        <span class="font-serif font-bold text-sm text-slate-100 truncate">
+                        <span class="font-serif font-bold text-sm text-fg truncate">
                           {u.display_name || u.username}
                         </span>
-                        <span class="text-xs font-mono text-slate-400 truncate">
+                        <span class="text-xs font-mono text-fg-muted truncate">
                           @{u.username}
                         </span>
                         {u.is_admin && (
@@ -777,7 +585,7 @@ const stats = {
                           </Tag>
                         )}
                       </div>
-                      <p class="text-xs text-slate-400 font-mono truncate">
+                      <p class="text-xs text-fg-muted font-mono truncate">
                         {u.email}
                       </p>
                     </div>
@@ -830,7 +638,7 @@ const stats = {
       </section>
 
       <!-- Tab 3: Campaigns & Quotas (Zero-Knowledge) -->
-      <section id="tab-campaigns" class="admin-tab-content space-y-6 hidden">
+      <section id="tab-campaigns" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="campaigns" hidden>
         <Card variant="default" shape="rounded" padding="lg">
           <div class="space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -838,7 +646,7 @@ const stats = {
                 <Heading tagName="h2" tagSize="h3" variant="gold">
                   {t('admin.campaignsSection.heading')}
                 </Heading>
-                <p class="text-xs text-slate-400 font-sans">
+                <p class="text-xs text-fg-muted font-sans">
                   {t('admin.campaignsSection.description')}
                 </p>
               </div>
@@ -849,18 +657,15 @@ const stats = {
                   type="text"
                   id="campaign-search-input"
                   placeholder={t('admin.campaignsSection.searchPlaceholder')}
-                  class="w-full px-3 py-1.5 text-xs rounded-lg bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[var(--realm-border-accent)]"
+                  class="w-full px-3 py-1.5 text-xs rounded-lg bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] text-fg placeholder:text-fg-faint focus:outline-none focus:border-[var(--realm-border-accent)]"
                 />
               </div>
             </div>
 
-            <!-- Zero Knowledge Privacy Notice -->
-            <div class="p-3.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200 flex items-start gap-2.5">
-              <span class="text-base shrink-0">🛡</span>
-              <p class="leading-relaxed">
-                <strong>Zero-Knowledge Privacy Boundary:</strong> Global Admins only have visibility over infrastructure metadata, seat limits, and storage quotas. Private campaign notes, player identities, battlemaps, and encounters remain strictly client-side E2E-encrypted.
-              </p>
-            </div>
+            <!-- Zero-knowledge privacy notice -->
+            <Alert tone="warning" class="text-xs leading-relaxed">
+              <strong>{t('admin.messages.privacyTitle')}</strong> {t('admin.messages.privacyText')}
+            </Alert>
 
             <!-- Campaign Cards Grid -->
             <div id="campaigns-grid" class="space-y-3">
@@ -872,7 +677,7 @@ const stats = {
                 >
                   <div class="space-y-1.5 min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
-                      <span class="font-serif font-bold text-sm text-slate-100 truncate">
+                      <span class="font-serif font-bold text-sm text-fg truncate">
                         {c.title}
                       </span>
                       {c.is_suspended ? (
@@ -891,16 +696,16 @@ const stats = {
                       )}
                     </div>
 
-                    <div class="flex items-center gap-3 text-xs text-slate-400 font-sans flex-wrap">
-                      <span>Owner: <strong class="text-slate-300 font-mono">@{c.owner_username}</strong></span>
+                    <div class="flex items-center gap-3 text-xs text-fg-muted font-sans flex-wrap">
+                      <span>Owner: <strong class="text-fg-secondary font-mono">@{c.owner_username}</strong></span>
                       <span>•</span>
-                      <span>Seats: <strong class="text-slate-300">{c.member_count}/{c.max_seats}</strong></span>
+                      <span>Seats: <strong class="text-fg-secondary">{c.member_count}/{c.max_seats}</strong></span>
                       <span>•</span>
-                      <span>Storage: <strong class="text-slate-300">{(Number(c.storage_bytes_used) / (1024 * 1024)).toFixed(1)} MB</strong></span>
+                      <span>Storage: <strong class="text-fg-secondary">{(Number(c.storage_bytes_used) / (1024 * 1024)).toFixed(1)} MB</strong></span>
                     </div>
 
                     {c.suspension_reason && (
-                      <p class="text-[11px] text-rose-300 font-mono">
+                      <p class="text-2xs text-rose-300 font-mono">
                         Reason: {c.suspension_reason}
                       </p>
                     )}
@@ -935,7 +740,7 @@ const stats = {
       </section>
 
       <!-- Tab 4: Audit Log Chronicle -->
-      <section id="tab-audit" class="admin-tab-content space-y-6 hidden">
+      <section id="tab-audit" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="audit" hidden>
         <Card variant="default" shape="rounded" padding="lg">
           <div class="space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -943,7 +748,7 @@ const stats = {
                 <Heading tagName="h2" tagSize="h3" variant="gold">
                   {t('admin.auditSection.heading')}
                 </Heading>
-                <p class="text-xs text-slate-400 font-sans">
+                <p class="text-xs text-fg-muted font-sans">
                   {t('admin.auditSection.description')}
                 </p>
               </div>
@@ -952,28 +757,28 @@ const stats = {
               <div class="flex items-center gap-1.5">
                 <button
                   type="button"
-                  class="audit-filter-btn px-2.5 py-1 rounded text-[11px] font-serif font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30 cursor-pointer"
+                  class="audit-filter-btn px-2.5 py-1 rounded text-2xs font-serif font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30 cursor-pointer"
                   data-filter="all"
                 >
                   {t('admin.auditSection.filterAll')}
                 </button>
                 <button
                   type="button"
-                  class="audit-filter-btn px-2.5 py-1 rounded text-[11px] font-serif font-semibold text-slate-400 hover:text-slate-200 cursor-pointer"
+                  class="audit-filter-btn px-2.5 py-1 rounded text-2xs font-serif font-semibold text-fg-muted hover:text-fg cursor-pointer"
                   data-filter="user"
                 >
                   {t('admin.auditSection.filterUser')}
                 </button>
                 <button
                   type="button"
-                  class="audit-filter-btn px-2.5 py-1 rounded text-[11px] font-serif font-semibold text-slate-400 hover:text-slate-200 cursor-pointer"
+                  class="audit-filter-btn px-2.5 py-1 rounded text-2xs font-serif font-semibold text-fg-muted hover:text-fg cursor-pointer"
                   data-filter="campaign"
                 >
                   {t('admin.auditSection.filterCampaign')}
                 </button>
                 <button
                   type="button"
-                  class="audit-filter-btn px-2.5 py-1 rounded text-[11px] font-serif font-semibold text-slate-400 hover:text-slate-200 cursor-pointer"
+                  class="audit-filter-btn px-2.5 py-1 rounded text-2xs font-serif font-semibold text-fg-muted hover:text-fg cursor-pointer"
                   data-filter="system"
                 >
                   {t('admin.auditSection.filterSystem')}
@@ -983,8 +788,8 @@ const stats = {
 
             <!-- Audit Log Table -->
             <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs text-slate-300 font-sans">
-                <thead class="text-[10px] uppercase tracking-wider text-slate-400 border-b border-[var(--realm-border-subtle)] font-serif font-bold">
+              <table class="w-full text-left text-xs text-fg-secondary font-sans">
+                <thead class="text-2xs uppercase tracking-wider text-fg-muted border-b border-[var(--realm-border-subtle)] font-serif font-bold">
                   <tr>
                     <th class="py-2.5 px-3">{t('admin.auditSection.colTimestamp')}</th>
                     <th class="py-2.5 px-3">{t('admin.auditSection.colAdmin')}</th>
@@ -993,10 +798,10 @@ const stats = {
                     <th class="py-2.5 px-3">{t('admin.auditSection.colDetails')}</th>
                   </tr>
                 </thead>
-                <tbody id="audit-table-body" class="divide-y divide-[var(--realm-border-subtle)] font-mono text-[11px]">
+                <tbody id="audit-table-body" class="divide-y divide-[var(--realm-border-subtle)] font-mono text-2xs">
                   {auditLogs.map((log) => (
                     <tr class="audit-row hover:bg-[var(--realm-bg-card-hover)] transition-colors" data-target-type={log.target_type}>
-                      <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">
+                      <td class="py-2.5 px-3 text-fg-muted whitespace-nowrap">
                         {new Date(log.created_at).toLocaleString()}
                       </td>
                       <td class="py-2.5 px-3 text-amber-300 font-bold whitespace-nowrap">
@@ -1007,17 +812,17 @@ const stats = {
                           {log.action}
                         </Tag>
                       </td>
-                      <td class="py-2.5 px-3 text-slate-300 whitespace-nowrap">
-                        <span class="capitalize text-slate-400">{log.target_type}:</span> {log.target_id || '-'}
+                      <td class="py-2.5 px-3 text-fg-secondary whitespace-nowrap">
+                        <span class="capitalize text-fg-muted">{log.target_type}:</span> {log.target_id || '-'}
                       </td>
-                      <td class="py-2.5 px-3 text-slate-400 max-w-xs truncate">
+                      <td class="py-2.5 px-3 text-fg-muted max-w-xs truncate">
                         {JSON.stringify(log.metadata)}
                       </td>
                     </tr>
                   ))}
                   {auditLogs.length === 0 && (
                     <tr>
-                      <td colspan="5" class="py-8 text-center text-slate-500 font-sans">
+                      <td colspan="5" class="py-8 text-center text-fg-faint font-sans">
                         {t('admin.auditSection.emptyLogsDesc')}
                       </td>
                     </tr>
@@ -1033,60 +838,28 @@ const stats = {
 </Layout>
 
 <script>
+  import { showAlert } from '../lib/ui/alert';
+  import { formatMessage } from '../lib/ui/format';
+  import { setupTabs, switchTab } from '../lib/ui/tabs';
+
   function setupAdminDashboard() {
-    // 1. Toast Notification Helper
-    const toast = document.getElementById('admin-toast');
-    const toastMsg = document.getElementById('admin-toast-message');
-    const toastIcon = document.getElementById('admin-toast-icon');
+    const root = document.querySelector<HTMLElement>('[data-admin-root]');
+    if (!root) return;
+    const strings: Record<string, string> = JSON.parse(root.dataset.i18n || '{}');
+    const msg = (key: string, params?: Record<string, string | number>) => formatMessage(strings[key] ?? key, params);
 
-    function showToast(message: string, isError = false) {
-      if (!toast || !toastMsg) return;
-      toastMsg.textContent = message;
-      if (isError) {
-        toast.className = 'fixed top-20 right-6 z-50 max-w-md p-4 rounded-lg shadow-2xl border bg-rose-950/90 border-rose-500/40 text-rose-200 transition-all duration-300 font-sans text-xs';
-        if (toastIcon) toastIcon.textContent = '⚠';
-      } else {
-        toast.className = 'fixed top-20 right-6 z-50 max-w-md p-4 rounded-lg shadow-2xl border bg-emerald-950/90 border-emerald-500/40 text-emerald-200 transition-all duration-300 font-sans text-xs';
-        if (toastIcon) toastIcon.textContent = '⚔';
-      }
-      toast.classList.remove('hidden');
-      setTimeout(() => {
-        toast.classList.add('hidden');
-      }, 4000);
-    }
+    // 1. Toast
+    const TOAST_DURATION_MS = 4000;
+    const showToast = (message: string, isError = false) =>
+      showAlert('admin-toast', message, isError ? 'danger' : 'success', TOAST_DURATION_MS);
 
-    // 2. Tab Navigation
-    const tabBtns = document.querySelectorAll<HTMLButtonElement>('.admin-tab-btn');
-    const tabContents = document.querySelectorAll<HTMLElement>('.admin-tab-content');
-
-    function selectTab(targetTab: string | null) {
-      if (!targetTab) return;
-
-      // Update button styles
-      tabBtns.forEach((b) => {
-        const isCurrent = b.getAttribute('data-target-tab') === targetTab;
-        if (isCurrent) {
-          b.className = 'admin-tab-btn px-4 py-2.5 rounded-lg text-xs font-serif font-semibold tracking-wider transition-colors cursor-pointer text-amber-300 bg-amber-500/10 border border-amber-500/30';
-        } else {
-          b.className = 'admin-tab-btn px-4 py-2.5 rounded-lg text-xs font-serif font-semibold tracking-wider transition-colors cursor-pointer text-slate-400 hover:text-slate-200 hover:bg-[var(--realm-bg-card-hover)] border border-transparent';
-        }
-      });
-
-      // Show/hide sections
-      tabContents.forEach((c) => {
-        if (c.id === `tab-${targetTab}`) {
-          c.classList.remove('hidden');
-        } else {
-          c.classList.add('hidden');
-        }
-      });
-    }
-
-    tabBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const targetTab = btn.getAttribute('data-target-tab');
-        selectTab(targetTab);
-      });
+    // 2. Tabs (tab bar + shortcut buttons on the metrics page)
+    const selectTab = (tabId: string | null) => {
+      if (tabId) switchTab(root, tabId);
+    };
+    setupTabs(root);
+    root.querySelectorAll<HTMLElement>('.admin-tab-shortcut').forEach((button) => {
+      button.addEventListener('click', () => selectTab(button.dataset.targetTab ?? null));
     });
 
     // Check URL search parameters for initial tab (e.g. ?tab=campaigns or ?tab=system)
@@ -1124,12 +897,12 @@ const stats = {
           const data = await res.json();
 
           if (!res.ok || data.error) {
-            showToast(data.message || data.error || 'Failed to update system settings', true);
+            showToast(data.message || data.error || msg('settingsError'), true);
           } else {
-            showToast('Platform controls updated and audited successfully.');
+            showToast(msg('settingsSaved'));
           }
         } catch {
-          showToast('An unexpected network error occurred.', true);
+          showToast(msg('networkError'), true);
         } finally {
           if (saveBtn) saveBtn.disabled = false;
         }
@@ -1165,7 +938,7 @@ const stats = {
       const username = target.getAttribute('data-username') || 'this user';
 
       if (action === 'ban') {
-        const reason = window.prompt(`Please enter the suspension reason for ${username}:`, 'Violation of realm terms of service');
+        const reason = window.prompt(msg('banReasonPrompt', { username: username ?? '' }), msg('banReasonDefault'));
         if (reason === null) return; // user cancelled
 
         target.disabled = true;
@@ -1177,13 +950,13 @@ const stats = {
           });
           const data = await res.json();
           if (!res.ok || data.error) {
-            showToast(data.message || data.error || 'Failed to ban user', true);
+            showToast(data.message || data.error || msg('banError'), true);
           } else {
-            showToast(`User @${username} was suspended successfully.`);
+            showToast(msg('banSuccess', { username: username ?? '' }));
             setTimeout(() => window.location.reload(), 1000);
           }
         } catch {
-          showToast('An error occurred during user ban.', true);
+          showToast(msg('banException'), true);
         } finally {
           target.disabled = false;
         }
@@ -1197,13 +970,13 @@ const stats = {
           });
           const data = await res.json();
           if (!res.ok || data.error) {
-            showToast(data.message || data.error || 'Failed to unban user', true);
+            showToast(data.message || data.error || msg('unbanError'), true);
           } else {
-            showToast(`Suspension lifted for user.`);
+            showToast(msg('unbanSuccess'));
             setTimeout(() => window.location.reload(), 1000);
           }
         } catch {
-          showToast('An error occurred during unban.', true);
+          showToast(msg('unbanException'), true);
         } finally {
           target.disabled = false;
         }
@@ -1220,20 +993,20 @@ const stats = {
           });
           const data = await res.json();
           if (!res.ok || data.error) {
-            showToast(data.message || data.error || 'Failed to change admin status', true);
+            showToast(data.message || data.error || msg('adminToggleError'), true);
           } else {
-            showToast(`Administrator privilege updated.`);
+            showToast(msg('adminToggleSuccess'));
             setTimeout(() => window.location.reload(), 1000);
           }
         } catch {
-          showToast('An error occurred while changing admin status.', true);
+          showToast(msg('adminToggleException'), true);
         } finally {
           target.disabled = false;
         }
       } else if (action === 'suspend-campaign') {
         const campaignId = target.getAttribute('data-campaign-id');
         const title = target.getAttribute('data-campaign-title') || 'this campaign';
-        const reason = window.prompt(`Please enter the suspension reason for campaign '${title}':`, 'Campaign suspended by platform moderation');
+        const reason = window.prompt(msg('suspendReasonPrompt', { title: title ?? '' }), msg('suspendReasonDefault'));
         if (reason === null) return;
 
         target.disabled = true;
@@ -1245,13 +1018,13 @@ const stats = {
           });
           const data = await res.json();
           if (!res.ok || data.error) {
-            showToast(data.message || data.error || 'Failed to suspend campaign', true);
+            showToast(data.message || data.error || msg('suspendError'), true);
           } else {
-            showToast(`Campaign '${title}' was suspended.`);
+            showToast(msg('suspendSuccess', { title: title ?? '' }));
             setTimeout(() => window.location.reload(), 1000);
           }
         } catch {
-          showToast('An error occurred during campaign suspension.', true);
+          showToast(msg('suspendException'), true);
         } finally {
           target.disabled = false;
         }
@@ -1266,13 +1039,13 @@ const stats = {
           });
           const data = await res.json();
           if (!res.ok || data.error) {
-            showToast(data.message || data.error || 'Failed to lift campaign suspension', true);
+            showToast(data.message || data.error || msg('unsuspendError'), true);
           } else {
-            showToast(`Campaign suspension lifted.`);
+            showToast(msg('unsuspendSuccess'));
             setTimeout(() => window.location.reload(), 1000);
           }
         } catch {
-          showToast('An error occurred while lifting campaign suspension.', true);
+          showToast(msg('unsuspendException'), true);
         } finally {
           target.disabled = false;
         }
@@ -1304,9 +1077,9 @@ const stats = {
         const filter = btn.getAttribute('data-filter');
 
         auditFilterBtns.forEach((b) => {
-          b.className = 'audit-filter-btn px-2.5 py-1 rounded text-[11px] font-serif font-semibold text-slate-400 hover:text-slate-200 cursor-pointer';
+          b.className = 'audit-filter-btn px-2.5 py-1 rounded text-2xs font-serif font-semibold text-fg-muted hover:text-fg cursor-pointer';
         });
-        btn.className = 'audit-filter-btn px-2.5 py-1 rounded text-[11px] font-serif font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30 cursor-pointer';
+        btn.className = 'audit-filter-btn px-2.5 py-1 rounded text-2xs font-serif font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30 cursor-pointer';
 
         const rows = document.querySelectorAll<HTMLElement>('.audit-row');
         rows.forEach((row) => {

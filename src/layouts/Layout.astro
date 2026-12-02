@@ -1,77 +1,18 @@
 ---
-import '../styles/global.css';
-import { t } from '../i18n';
+import BaseDocument from './BaseDocument.astro';
 import SettingsModal from '../components/settings/SettingsModal.astro';
+import SiteFooter from '../components/navigation/SiteFooter.astro';
 
 interface Props {
-	title?: string;
+  title?: string;
 }
 
 const { title = 'CampaignRealms' } = Astro.props;
 const user = Astro.locals.user;
-
-const cookieTheme = Astro.cookies.get('realm-theme')?.value;
-const userTheme = user?.user_metadata?.appearance?.theme || user?.user_metadata?.theme;
-const activeTheme = cookieTheme || userTheme || 'deep-forest';
-
-const cookieAmbient = Astro.cookies.get('realm-ambient')?.value;
-const userAmbient = user?.user_metadata?.appearance?.ambientGlow;
-const activeAmbient = cookieAmbient || userAmbient || 'rich';
-
-const cookieFont = Astro.cookies.get('realm-font')?.value;
-const userFont = user?.user_metadata?.appearance?.headingFont;
-const activeFont = cookieFont || userFont || 'serif';
-
-const cookieDensity = Astro.cookies.get('realm-density')?.value;
-const userDensity = user?.user_metadata?.appearance?.density;
-const activeDensity = cookieDensity || userDensity || 'comfortable';
-
-const cookieMotion = Astro.cookies.get('realm-reduced-motion')?.value;
-const userMotion = user?.user_metadata?.appearance?.reducedMotion;
-const activeMotion = cookieMotion || (userMotion ? 'true' : 'false') || 'false';
 ---
 
-<!doctype html>
-<html
-	lang="en"
-	data-theme={activeTheme}
-	data-ambient-glow={activeAmbient}
-	data-heading-font={activeFont}
-	data-density={activeDensity}
-	data-reduced-motion={activeMotion}
->
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="generator" content={Astro.generator} />
-		<title>{title}</title>
-		<script is:inline>
-			(function () {
-				try {
-					const theme = localStorage.getItem('realm-theme');
-					if (theme) document.documentElement.setAttribute('data-theme', theme);
-					const ambient = localStorage.getItem('realm-ambient');
-					if (ambient) document.documentElement.setAttribute('data-ambient-glow', ambient);
-					const font = localStorage.getItem('realm-font');
-					if (font) document.documentElement.setAttribute('data-heading-font', font);
-					const density = localStorage.getItem('realm-density');
-					if (density) document.documentElement.setAttribute('data-density', density);
-					const motion = localStorage.getItem('realm-reduced-motion');
-					if (motion) document.documentElement.setAttribute('data-reduced-motion', motion);
-				} catch (e) {}
-			})();
-		</script>
-	</head>
-
-	<body class="min-h-screen flex flex-col font-sans">
-		<slot />
-		{user && <SettingsModal user={user} />}
-	</body>
-
-	<!-- Footer -->
-	<footer class="realm-footer py-6 text-center text-xs">
-		<p>© {new Date().getFullYear()} {t('nav.brand')}. All rights reserved.</p>
-	</footer>
-</html>
+<BaseDocument title={title} bodyClass="min-h-screen flex flex-col font-sans">
+  <slot />
+  {user && <SettingsModal user={user} />}
+  <SiteFooter />
+</BaseDocument>

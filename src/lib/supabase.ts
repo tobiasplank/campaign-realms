@@ -1,4 +1,4 @@
-import { createServerClient, parseCookieHeader, type CookieOptionsWithName } from '@supabase/ssr';
+import { createServerClient, parseCookieHeader, type CookieOptions } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import type { AstroCookies } from 'astro';
 import type { Database } from '../types/database.types';
@@ -31,27 +31,50 @@ export function createSupabaseAnonClient() {
   });
 }
 
-export function createSupabaseServerClient(context: { cookies: AstroCookies; request: Request }) {
+type ServerClient = ReturnType<typeof createServerClient<Database>>;
+
+// One client per request: middleware, pages and API routes share the same
+// AstroCookies instance, so they get the same client. A second client would
+// read the stale request cookies, refresh the session again and try to write
+// cookies after the response has already started streaming.
+const requestClients = new WeakMap<AstroCookies, ServerClient>();
+
+export function createSupabaseServerClient(context: { cookies: AstroCookies; request: Request }): ServerClient {
+  const cached = requestClients.get(context.cookies);
+  if (cached) return cached;
+
   const { supabaseUrl, supabaseAnonKey } = getSupabaseConfig();
 
-  return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
+  const client = createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
     cookies: {
       getAll() {
-        return parseCookieHeader(context.request.headers.get('Cookie') ?? '');
+        return parseCookieHeader(context.request.headers.get('Cookie') ?? '').map(({ name, value }) => ({
+          name,
+          value: value ?? '',
+        }));
       },
-      setAll(cookiesToSet: CookieOptionsWithName[]) {
+      setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
         cookiesToSet.forEach(({ name, value, options }) => {
-          context.cookies.set(name, value, {
-            ...options,
-            path: options?.path ?? '/',
-            sameSite: options?.sameSite ?? 'lax',
-            httpOnly: options?.httpOnly ?? true,
-            secure: options?.secure ?? import.meta.env.PROD,
-          });
+          try {
+            context.cookies.set(name, value, {
+              ...options,
+              path: options?.path ?? '/',
+              sameSite: options?.sameSite ?? 'lax',
+              httpOnly: options?.httpOnly ?? true,
+              secure: options?.secure ?? import.meta.env.PROD,
+            });
+          } catch (err) {
+            // Late auth events (after streaming began) cannot set cookies anymore;
+            // the next request refreshes the session again.
+            console.warn('[supabase] Could not persist auth cookie after response start:', name, err);
+          }
         });
       },
     },
   });
+
+  requestClients.set(context.cookies, client);
+  return client;
 }
 
 export function createSupabaseServiceClient() {

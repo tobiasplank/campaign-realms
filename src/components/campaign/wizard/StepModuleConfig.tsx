@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import Icon from '../../base/Icon';
+import { CAMPAIGN_MODULE_ICONS } from '../../../lib/campaign/modules';
 import type { CampaignWizardFormData } from './types';
 import type { CampaignModules } from '../../../types/database.types';
 
@@ -59,7 +61,7 @@ export const StepModuleConfig: React.FC<StepModuleConfigProps> = ({
               {modI18n?.name || moduleKey}
             </h3>
             <span
-              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
+              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider"
               style={{
                 backgroundColor: 'rgba(217, 119, 6, 0.15)',
                 border: '1px solid rgba(217, 119, 6, 0.4)',
@@ -70,7 +72,7 @@ export const StepModuleConfig: React.FC<StepModuleConfigProps> = ({
               {cfg.wipBadge}
             </span>
           </div>
-          <p className="text-xs text-slate-400 mt-1 max-w-xl leading-relaxed">
+          <p className="text-xs text-fg-muted mt-1 max-w-xl leading-relaxed">
             {modI18n?.desc}
           </p>
         </div>
@@ -78,9 +80,9 @@ export const StepModuleConfig: React.FC<StepModuleConfigProps> = ({
         <button
           type="button"
           onClick={onBackToModules}
-          className="self-start sm:self-auto px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white bg-slate-900/60 hover:bg-slate-800/80 border border-slate-700/60 transition-colors flex items-center gap-1.5"
+          className="self-start sm:self-auto px-3 py-1.5 rounded-lg text-xs font-medium text-fg-muted hover:text-white bg-slate-900/60 hover:bg-slate-800/80 border border-slate-700/60 transition-colors flex items-center gap-1.5"
         >
-          <span>←</span>
+          <Icon name="arrow-left" />
           <span>{cfg.backToOverview}</span>
         </button>
       </div>
@@ -101,13 +103,13 @@ export const StepModuleConfig: React.FC<StepModuleConfigProps> = ({
             color: 'var(--realm-text-brand-hover)',
           }}
         >
-          ✦
+          <Icon name={CAMPAIGN_MODULE_ICONS[moduleKey]} size={16} />
         </div>
         <div className="text-xs space-y-1">
-          <p className="font-semibold text-slate-200">
+          <p className="font-semibold text-fg">
             {cfg.statusActive}
           </p>
-          <p className="text-slate-400 leading-relaxed">
+          <p className="text-fg-muted leading-relaxed">
             {cfg.wipNotice}
           </p>
         </div>
@@ -117,11 +119,11 @@ export const StepModuleConfig: React.FC<StepModuleConfigProps> = ({
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h4
-            className="text-xs font-bold uppercase tracking-wider text-slate-400 font-mono"
+            className="text-xs font-bold uppercase tracking-wider text-fg-muted font-mono"
           >
             {cfg.settingsPreview}
           </h4>
-          <span className="text-[11px] text-slate-500 font-medium">
+          <span className="text-2xs text-fg-faint font-medium">
             Standard-Konfiguration
           </span>
         </div>
@@ -141,10 +143,10 @@ export const StepModuleConfig: React.FC<StepModuleConfigProps> = ({
             className="p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-4 bg-slate-900/40 hover:bg-slate-900/70 border-slate-800/80"
           >
             <div className="space-y-0.5">
-              <span className="text-xs font-semibold text-slate-200 block">
+              <span className="text-xs font-semibold text-fg block">
                 {modSettings?.setting1Title || 'Standard-Einstellung'}
               </span>
-              <span className="text-[11px] text-slate-400 block leading-relaxed">
+              <span className="text-2xs text-fg-muted block leading-relaxed">
                 {modSettings?.setting1Desc || 'Automatische Standard-Regelung für dieses Modul.'}
               </span>
             </div>
@@ -187,10 +189,10 @@ export const StepModuleConfig: React.FC<StepModuleConfigProps> = ({
             className="p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-4 bg-slate-900/40 hover:bg-slate-900/70 border-slate-800/80"
           >
             <div className="space-y-0.5">
-              <span className="text-xs font-semibold text-slate-200 block">
+              <span className="text-xs font-semibold text-fg block">
                 {modSettings?.setting2Title || 'Erweiterte Voreinstellung'}
               </span>
-              <span className="text-[11px] text-slate-400 block leading-relaxed">
+              <span className="text-2xs text-fg-muted block leading-relaxed">
                 {modSettings?.setting2Desc || 'Präzise Ausrichtung am virtuellen Spieltisch.'}
               </span>
             </div>
@@ -232,10 +234,10 @@ export const StepModuleConfig: React.FC<StepModuleConfigProps> = ({
             className="p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-4 bg-slate-900/40 hover:bg-slate-900/70 border-slate-800/80"
           >
             <div className="space-y-0.5">
-              <span className="text-xs font-semibold text-slate-200 block">
+              <span className="text-xs font-semibold text-fg block">
                 {modSettings?.setting3Title || 'Sicherheits- & Freigabe-Option'}
               </span>
-              <span className="text-[11px] text-slate-400 block leading-relaxed">
+              <span className="text-2xs text-fg-muted block leading-relaxed">
                 {modSettings?.setting3Desc || 'Kontrolle über Sichtbarkeit und Berechtigungen.'}
               </span>
             </div>
@@ -266,7 +268,7 @@ export const StepModuleConfig: React.FC<StepModuleConfigProps> = ({
       </div>
 
       {/* Module Deactivation Option */}
-      <div className="pt-2 flex items-center justify-between text-xs text-slate-400 border-t border-slate-800/60">
+      <div className="pt-2 flex items-center justify-between text-xs text-fg-muted border-t border-slate-800/60">
         <span>Du möchtest dieses Modul für die Kampagne nicht nutzen?</span>
         <button
           type="button"

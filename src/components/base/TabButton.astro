@@ -1,0 +1,34 @@
+---
+/**
+ * TabButton: one tab in a tab bar. Pair with panes marked data-tab-pane
+ * and wire them with setupTabs() from src/lib/ui/tabs.ts.
+ * - underline: tab bar with active underline (dialogs)
+ * - pill:      rounded buttons (consoles, toolbars)
+ */
+import Icon from './Icon.astro';
+import type { IconName } from '../../lib/icons/registry.generated';
+
+interface Props {
+  tab: string;
+  label: string;
+  icon?: IconName;
+  active?: boolean;
+  variant?: 'underline' | 'pill';
+  controls?: string;
+  class?: string;
+}
+
+const { tab, label, icon, active = false, variant = 'underline', controls, class: className } = Astro.props;
+---
+
+<button
+  type="button"
+  role="tab"
+  aria-selected={active ? 'true' : 'false'}
+  aria-controls={controls}
+  data-tab-btn={tab}
+  class:list={['realm-tab', `realm-tab--${variant}`, className]}
+>
+  {icon && <Icon name={icon} class="realm-tab__icon" />}
+  <span>{label}</span>
+</button>

@@ -1,10 +1,11 @@
 ---
+import { safeRedirectPath } from '../lib/http';
 import AuthLayout from '../layouts/AuthLayout.astro';
 import RegisterForm from '../components/auth/RegisterForm.astro';
 import OAuthButtons from '../components/auth/OAuthButtons.astro';
 import { t } from '../i18n';
 
-const redirect = Astro.url.searchParams.get('redirect') || '/dashboard';
+const redirect = safeRedirectPath(Astro.url.searchParams.get('redirect'));
 const errorParam = Astro.url.searchParams.get('error') || '';
 ---
 

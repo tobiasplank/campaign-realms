@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import type { CampaignModules } from '../../../types/database.types';
+import type { TablesInsert } from '../../../types/database.types';
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -109,7 +110,7 @@ export const POST: APIRoute = async (context) => {
     const serviceClient = createSupabaseServiceClient();
     const db = serviceClient || supabase;
 
-    const insertPayload: Record<string, any> = {
+    const insertPayload: TablesInsert<'campaigns'> = {
       owner_id: currentUser.id,
       title: trimmedTitle,
       description: trimmedDescription,
@@ -122,33 +123,11 @@ export const POST: APIRoute = async (context) => {
       is_archived: false,
     };
 
-    let { data: campaign, error: campaignError } = await db
+    const { data: campaign, error: campaignError } = await db
       .from('campaigns')
       .insert(insertPayload)
-      .select('id, title')
+      .select('id, public_id, title')
       .single();
-
-    // Fallback if 'modules' column is not yet present in Supabase schema cache
-    if (
-      campaignError &&
-      (campaignError.message?.toLowerCase().includes('modules') ||
-        campaignError.message?.toLowerCase().includes('schema cache') ||
-        campaignError.code === 'PGRST204')
-    ) {
-      console.warn(
-        'Warning: "modules" column not recognized in Supabase schema cache. Retrying insert without modules column...',
-        campaignError.message
-      );
-      delete insertPayload.modules;
-      const retryResult = await db
-        .from('campaigns')
-        .insert(insertPayload)
-        .select('id, title')
-        .single();
-
-      campaign = retryResult.data;
-      campaignError = retryResult.error;
-    }
 
     if (campaignError || !campaign) {
       console.error('Error creating campaign:', campaignError);
@@ -179,6 +158,7 @@ export const POST: APIRoute = async (context) => {
       JSON.stringify({
         success: true,
         campaignId: campaign.id,
+        publicId: campaign.public_id,
         title: campaign.title,
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }

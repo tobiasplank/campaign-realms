@@ -17,7 +17,7 @@ import {
   isAllowedAssetBucket,
 } from '../src/lib/assets.ts';
 
-console.log('🧪 Starting Asset Pipeline & Client-Side WebP Compression Verification...');
+console.log('Starting Asset Pipeline & Client-Side WebP Compression Verification...');
 
 // 1. Verify Presets
 console.log('1. Verifying compression presets...');
@@ -36,7 +36,7 @@ assert.strictEqual(MAP_HIGH_RES_PRESET.maxHeight, 1440);
 assert.strictEqual(PREVIEW_THUMBNAIL_PRESET.maxWidth, 400);
 assert.strictEqual(PREVIEW_THUMBNAIL_PRESET.maxHeight, 225);
 assert.strictEqual(PREVIEW_THUMBNAIL_PRESET.quality, 0.80);
-console.log('  ✓ All compression presets verified.');
+console.log('  [ok] All compression presets verified.');
 
 // 2. Verify Smart Resizing & Aspect Ratio Calculations
 console.log('2. Verifying dimension calculation logic...');
@@ -64,7 +64,7 @@ assert.strictEqual(squareAvatar.height, 512);
 const thumbDim = calculateTargetDimensions(1920, 1080, 400, 225);
 assert.strictEqual(thumbDim.width, 400);
 assert.strictEqual(thumbDim.height, 225);
-console.log('  ✓ Smart resizing and aspect ratio preservation verified.');
+console.log('  [ok] Smart resizing and aspect ratio preservation verified.');
 
 // 3. Verify Byte Formatter
 console.log('3. Verifying byte formatting utility...');
@@ -73,7 +73,7 @@ assert.strictEqual(formatBytes(512), '512 B');
 assert.strictEqual(formatBytes(1024), '1 KB');
 assert.strictEqual(formatBytes(350 * 1024), '350 KB');
 assert.strictEqual(formatBytes(1048576), '1 MB');
-console.log('  ✓ Byte formatter verified.');
+console.log('  [ok] Byte formatter verified.');
 
 // 4. Verify Supabase Storage Specifications & MIME Types
 console.log('4. Verifying storage bucket policies & limits...');
@@ -91,7 +91,7 @@ const allowedThumbnailMimes = ['image/webp', 'image/jpeg'];
 assert(allowedThumbnailMimes.includes('image/webp'));
 assert(!allowedThumbnailMimes.includes('image/gif'));
 assert(!allowedThumbnailMimes.includes('application/pdf'));
-console.log('  ✓ Storage bucket limits and MIME whitelist verified.');
+console.log('  [ok] Storage bucket limits and MIME whitelist verified.');
 
 // 5. Verify i18n completeness for Asset Pipeline
 console.log('5. Verifying i18n keys for Asset Pipeline...');
@@ -101,7 +101,7 @@ assert.strictEqual(en.campaignWizard.assetPipeline.optimizedBadge, 'WebP optimiz
 assert.strictEqual(de.campaignWizard.assetPipeline.optimizedBadge, 'WebP optimiert');
 assert(en.campaignWizard.assetPipeline.compressing.length > 5);
 assert(de.campaignWizard.assetPipeline.compressing.length > 5);
-console.log('  ✓ Asset pipeline i18n keys verified.');
+console.log('  [ok] Asset pipeline i18n keys verified.');
 
 // 6. Verify Authenticated Asset Proxy Helpers
 console.log('6. Verifying Authenticated Asset Proxy URL transformations...');
@@ -159,6 +159,6 @@ const parsed = parseAssetProxyUrl('/api/assets/campaign-thumbnails/user1/img.web
 assert.deepStrictEqual(parsed, { bucket: 'campaign-thumbnails', path: 'user1/img.webp' });
 assert.strictEqual(parseAssetProxyUrl('/api/assets/invalid-bucket/path.webp'), null);
 assert.strictEqual(parseAssetProxyUrl('/dashboard'), null);
-console.log('  ✓ Authenticated asset proxy helpers verified.');
+console.log('  [ok] Authenticated asset proxy helpers verified.');
 
-console.log('🎉 All Asset Pipeline verification tests passed successfully!');
+console.log('All Asset Pipeline verification tests passed successfully!');

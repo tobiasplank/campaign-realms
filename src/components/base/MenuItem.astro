@@ -1,0 +1,43 @@
+---
+/**
+ * MenuItem: entry in a dropdown or context menu.
+ * Renders a link when `href` is set, otherwise a button. Extra attributes
+ * (e.g. data-open-settings, type="submit") are passed through.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import Icon from './Icon.astro';
+import type { IconName } from '../../lib/icons/registry.generated';
+
+type Props = {
+  icon?: IconName;
+  href?: string;
+  tone?: 'default' | 'gold' | 'danger';
+  emphasis?: boolean;
+} & Omit<HTMLAttributes<'button'>, 'class'> & { class?: string };
+
+const { icon, href, tone = 'default', emphasis = false, class: className, type = 'button', ...rest } = Astro.props;
+
+const toneClasses = {
+  default: 'text-fg-secondary hover:text-fg hover:bg-surface-hover',
+  gold: 'text-gold hover:bg-gold/10',
+  danger: 'text-fg-muted hover:text-danger hover:bg-danger-surface',
+}[tone];
+
+const classes = [
+  'w-full flex items-center gap-2.5 px-3 py-2 text-xs font-sans rounded-md transition-colors cursor-pointer text-left focus:outline-none',
+  toneClasses,
+  className,
+];
+---
+
+{href ? (
+  <a href={href} class:list={classes}>
+    {icon && <Icon name={icon} class="text-base opacity-80" />}
+    <span class:list={{ 'font-serif font-bold tracking-wide': emphasis }}><slot /></span>
+  </a>
+) : (
+  <button type={type} class:list={classes} {...rest}>
+    {icon && <Icon name={icon} class="text-base opacity-80" />}
+    <span class:list={{ 'font-serif font-bold tracking-wide': emphasis }}><slot /></span>
+  </button>
+)}

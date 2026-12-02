@@ -1,9 +1,10 @@
 import type { APIRoute } from 'astro';
 import type { Provider } from '@supabase/supabase-js';
+import { safeRedirectPath } from '../../../lib/http';
 
 export const GET: APIRoute = async ({ url, locals, redirect }) => {
   const provider = url.searchParams.get('provider') as Provider | null;
-  const next = url.searchParams.get('next') || '/dashboard';
+  const next = safeRedirectPath(url.searchParams.get('next'));
 
   if (!provider) {
     return redirect('/login?error=missing_provider', 302);

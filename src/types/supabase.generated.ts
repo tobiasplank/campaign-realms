@@ -1,0 +1,689 @@
+// GENERATED FILE - do not edit by hand.
+// Source: Supabase project schema (public). Regenerate after every migration
+// with the Supabase MCP tool generate_typescript_types or
+// `supabase gen types typescript --project-id <project-ref> --schema public`.
+// Domain types (roles, modules, ...) live in ./database.types.ts.
+
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+  public: {
+    Tables: {
+      admin_audit_logs: {
+        Row: {
+          action: string
+          admin_id: string
+          created_at: string
+          id: string
+          ip_address: string | null
+          metadata: NonNullable<Json>
+          target_id: string | null
+          target_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          admin_id: string
+          created_at?: string
+          id?: string
+          ip_address?: string | null
+          metadata?: NonNullable<Json>
+          target_id?: string | null
+          target_type: string
+        }
+        Update: {
+          action?: string
+          admin_id?: string
+          created_at?: string
+          id?: string
+          ip_address?: string | null
+          metadata?: NonNullable<Json>
+          target_id?: string | null
+          target_type?: string
+        }
+        Relationships: []
+      }
+      campaign_invites: {
+        Row: {
+          campaign_id: string
+          code: string
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          max_uses: number | null
+          revoked_at: string | null
+          role: string
+          use_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          max_uses?: number | null
+          revoked_at?: string | null
+          role?: string
+          use_count?: number
+        }
+        Update: {
+          campaign_id?: string
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          max_uses?: number | null
+          revoked_at?: string | null
+          role?: string
+          use_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_invites_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_keys: {
+        Row: {
+          campaign_id: string
+          created_at: string | null
+          encrypted_campaign_key: string
+          id: string
+          key_version: number | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          created_at?: string | null
+          encrypted_campaign_key: string
+          id?: string
+          key_version?: number | null
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string | null
+          encrypted_campaign_key?: string
+          id?: string
+          key_version?: number | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_keys_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_members: {
+        Row: {
+          campaign_id: string
+          id: string
+          joined_at: string
+          role: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          id?: string
+          joined_at?: string
+          role: string
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string
+          id?: string
+          joined_at?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_members_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_messages: {
+        Row: {
+          campaign_id: string
+          created_at: string | null
+          encrypted_content: string
+          id: string
+          iv: string
+          message_type: string | null
+          sender_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          created_at?: string | null
+          encrypted_content: string
+          id?: string
+          iv: string
+          message_type?: string | null
+          sender_id: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string | null
+          encrypted_content?: string
+          id?: string
+          iv?: string
+          message_type?: string | null
+          sender_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_messages_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_secrets: {
+        Row: {
+          campaign_id: string
+          created_at: string | null
+          creator_id: string
+          encrypted_content: string
+          id: string
+          iv: string
+          title: string
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          created_at?: string | null
+          creator_id: string
+          encrypted_content: string
+          id?: string
+          iv: string
+          title: string
+          updated_at?: string | null
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string | null
+          creator_id?: string
+          encrypted_content?: string
+          id?: string
+          iv?: string
+          title?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_secrets_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_social_recovery_settings: {
+        Row: {
+          campaign_id: string
+          id: string
+          is_enabled: boolean | null
+          threshold_k: number | null
+          total_shards_n: number | null
+          updated_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          id?: string
+          is_enabled?: boolean | null
+          threshold_k?: number | null
+          total_shards_n?: number | null
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string
+          id?: string
+          is_enabled?: boolean | null
+          threshold_k?: number | null
+          total_shards_n?: number | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_social_recovery_settings_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_social_recovery_shards: {
+        Row: {
+          campaign_id: string
+          created_at: string | null
+          encrypted_shard: string
+          id: string
+          owner_user_id: string
+          trustee_user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          created_at?: string | null
+          encrypted_shard: string
+          id?: string
+          owner_user_id: string
+          trustee_user_id: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string | null
+          encrypted_shard?: string
+          id?: string
+          owner_user_id?: string
+          trustee_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_social_recovery_shards_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaigns: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          is_archived: boolean
+          is_suspended: boolean
+          languages: string[]
+          max_seats: number
+          modules: NonNullable<Json>
+          owner_id: string
+          public_id: string
+          storage_bytes_used: number
+          suspension_reason: string | null
+          thumbnail_url: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_archived?: boolean
+          is_suspended?: boolean
+          languages?: string[]
+          max_seats?: number
+          modules?: NonNullable<Json>
+          owner_id: string
+          public_id?: string
+          storage_bytes_used?: number
+          suspension_reason?: string | null
+          thumbnail_url?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_archived?: boolean
+          is_suspended?: boolean
+          languages?: string[]
+          max_seats?: number
+          modules?: NonNullable<Json>
+          owner_id?: string
+          public_id?: string
+          storage_bytes_used?: number
+          suspension_reason?: string | null
+          thumbnail_url?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      device_handshake_requests: {
+        Row: {
+          created_at: string | null
+          encrypted_payload: string | null
+          ephemeral_public_key: string
+          expires_at: string | null
+          id: string
+          status: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string | null
+          encrypted_payload?: string | null
+          ephemeral_public_key: string
+          expires_at?: string | null
+          id?: string
+          status?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          encrypted_payload?: string | null
+          ephemeral_public_key?: string
+          expires_at?: string | null
+          id?: string
+          status?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          display_name: string | null
+          email: string
+          id: string
+          is_admin: boolean | null
+          is_banned: boolean | null
+          key_version: number | null
+          last_password_change: string | null
+          mfa_enabled: boolean | null
+          public_key_mlkem: string | null
+          public_key_x25519: string | null
+          updated_at: string
+          username: string
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          email: string
+          id: string
+          is_admin?: boolean | null
+          is_banned?: boolean | null
+          key_version?: number | null
+          last_password_change?: string | null
+          mfa_enabled?: boolean | null
+          public_key_mlkem?: string | null
+          public_key_x25519?: string | null
+          updated_at?: string
+          username: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          email?: string
+          id?: string
+          is_admin?: boolean | null
+          is_banned?: boolean | null
+          key_version?: number | null
+          last_password_change?: string | null
+          mfa_enabled?: boolean | null
+          public_key_mlkem?: string | null
+          public_key_x25519?: string | null
+          updated_at?: string
+          username?: string
+        }
+        Relationships: []
+      }
+      system_settings: {
+        Row: {
+          auth_enabled: boolean
+          id: number
+          maintenance_message: string | null
+          maintenance_mode: boolean
+          mfa_enforced_globally: boolean
+          password_auth_allowed: boolean
+          registration_open: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          auth_enabled?: boolean
+          id?: number
+          maintenance_message?: string | null
+          maintenance_mode?: boolean
+          mfa_enforced_globally?: boolean
+          password_auth_allowed?: boolean
+          registration_open?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          auth_enabled?: boolean
+          id?: number
+          maintenance_message?: string | null
+          maintenance_mode?: boolean
+          mfa_enforced_globally?: boolean
+          password_auth_allowed?: boolean
+          registration_open?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      user_key_vaults: {
+        Row: {
+          created_at: string | null
+          encrypted_private_key: string
+          id: string
+          kdf_iterations: number | null
+          kdf_salt: string
+          updated_at: string | null
+          user_id: string
+          vault_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string | null
+          encrypted_private_key: string
+          id?: string
+          kdf_iterations?: number | null
+          kdf_salt: string
+          updated_at?: string | null
+          user_id: string
+          vault_type: string
+        }
+        Update: {
+          created_at?: string | null
+          encrypted_private_key?: string
+          id?: string
+          kdf_iterations?: number | null
+          kdf_salt?: string
+          updated_at?: string | null
+          user_id?: string
+          vault_type?: string
+        }
+        Relationships: []
+      }
+      user_recovery_codes: {
+        Row: {
+          code_hash: string
+          created_at: string | null
+          id: string
+          is_used: boolean | null
+          used_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code_hash: string
+          created_at?: string | null
+          id?: string
+          is_used?: boolean | null
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          code_hash?: string
+          created_at?: string | null
+          id?: string
+          is_used?: boolean | null
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      get_campaign_invite: {
+        Args: { p_code: string }
+        Returns: {
+          already_member: boolean
+          campaign_public_id: string
+          campaign_thumbnail_url: string
+          campaign_title: string
+          expires_at: string
+          role: string
+        }[]
+      }
+      get_email_by_username: { Args: { p_username: string }; Returns: string }
+      redeem_campaign_invite: { Args: { p_code: string }; Returns: string }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never

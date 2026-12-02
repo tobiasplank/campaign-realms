@@ -1,4 +1,5 @@
 ---
+import Alert from '../base/Alert.astro';
 import { t } from '../../i18n';
 import Card from '../base/Card.astro';
 import Heading from '../base/Heading.astro';
@@ -19,6 +20,10 @@ const { user } = Astro.props;
 const currentUsername = user?.username || '';
 const currentDisplayName = user?.displayName || user?.username || '';
 const currentEmail = user?.email || '';
+
+const clientStrings = Object.fromEntries(
+  ["profileSuccessMessage", "profileErrorMessage", "networkError"].map((key) => [key, t(`settings.account.${key}`)])
+);
 ---
 
 <div class="space-y-6" data-account-settings-container>
@@ -27,15 +32,15 @@ const currentEmail = user?.email || '';
     <Heading tagName="h3" tagSize="h4" variant="default" class="!mb-0 font-serif">
       {t('settings.account.profileSectionTitle')}
     </Heading>
-    <p class="text-xs text-slate-400 font-sans">
+    <p class="text-xs text-fg-muted font-sans">
       {t('settings.account.profileSectionSubtitle')}
     </p>
   </div>
 
   <Card variant="default" shape="rounded" padding="md">
-    <form id="account-profile-form" class="space-y-5" data-profile-form>
+    <form id="account-profile-form" class="space-y-5" data-profile-form data-i18n={JSON.stringify(clientStrings)}>
       <!-- Alert Banner Container -->
-      <div id="profile-alert" class="hidden p-3.5 rounded-xl text-xs font-sans border transition-all duration-150" role="alert"></div>
+      <Alert id="profile-alert" hidden />
 
       <!-- Username & Display Name Grid -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -105,15 +110,9 @@ const currentEmail = user?.email || '';
           shape="rounded"
           size="sm"
           id="profile-submit-btn"
+          loadingLabel={t('settings.account.savingProfile')}
         >
-          <span class="btn-text">{t('settings.account.saveProfileButton')}</span>
-          <span class="btn-loading hidden flex items-center gap-2">
-            <svg class="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none">
-              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-            </svg>
-            <span>{t('settings.account.savingProfile')}</span>
-          </span>
+          {t('settings.account.saveProfileButton')}
         </Button>
       </div>
     </form>
@@ -121,13 +120,15 @@ const currentEmail = user?.email || '';
 </div>
 
 <script>
+  import { hideAlert, showAlert } from '../../lib/ui/alert';
   function setupAccountSettings() {
     const form = document.getElementById('account-profile-form') as HTMLFormElement | null;
     if (!form) return;
 
     const emailInput = form.querySelector('#settings-email') as HTMLInputElement | null;
     const currentPassContainer = form.querySelector('#email-password-container');
-    const alertBox = form.querySelector('#profile-alert');
+    const alertBox = form.querySelector<HTMLElement>('#profile-alert');
+    const msg: Record<string, string> = JSON.parse(form.dataset.i18n || '{}');
     const submitBtn = form.querySelector('#profile-submit-btn') as HTMLButtonElement | null;
     const btnText = submitBtn?.querySelector('.btn-text');
     const btnLoading = submitBtn?.querySelector('.btn-loading');
@@ -152,10 +153,7 @@ const currentEmail = user?.email || '';
       const email = emailInput?.value.trim().toLowerCase();
       const currentPassword = (form.querySelector('#settings-current-password') as HTMLInputElement)?.value;
 
-      if (alertBox) {
-        alertBox.classList.add('hidden');
-        alertBox.className = 'hidden p-3.5 rounded-xl text-xs font-sans border transition-all duration-150';
-      }
+      hideAlert(alertBox);
 
       if (submitBtn) submitBtn.disabled = true;
       btnText?.classList.add('hidden');
@@ -176,10 +174,8 @@ const currentEmail = user?.email || '';
         const data = await res.json();
 
         if (alertBox) {
-          alertBox.classList.remove('hidden');
           if (res.ok && data.success) {
-            alertBox.classList.add('bg-emerald-950/50', 'border-emerald-500/40', 'text-emerald-300');
-            alertBox.textContent = data.message || 'Profile updated successfully.';
+            showAlert(alertBox, data.message || msg.profileSuccessMessage, 'success');
 
             // Dispatch global event for updated profile
             window.dispatchEvent(
@@ -188,16 +184,11 @@ const currentEmail = user?.email || '';
               })
             );
           } else {
-            alertBox.classList.add('bg-rose-950/50', 'border-rose-500/40', 'text-rose-300');
-            alertBox.textContent = data.error || 'Failed to update profile.';
+            showAlert(alertBox, data.error || msg.profileErrorMessage, 'danger');
           }
         }
       } catch (err: any) {
-        if (alertBox) {
-          alertBox.classList.remove('hidden');
-          alertBox.classList.add('bg-rose-950/50', 'border-rose-500/40', 'text-rose-300');
-          alertBox.textContent = err?.message || 'Network error occurred. Please try again.';
-        }
+        showAlert(alertBox, err?.message || msg.networkError, 'danger');
       } finally {
         if (submitBtn) submitBtn.disabled = false;
         btnText?.classList.remove('hidden');

@@ -1,0 +1,40 @@
+---
+/**
+ * IconBadge: an icon inside a tinted square, used as visual anchor for
+ * cards, banners and list items.
+ */
+import Icon from './Icon.astro';
+import type { IconName } from '../../lib/icons/registry.generated';
+
+export type IconBadgeTone = 'neutral' | 'accent' | 'gold' | 'success' | 'warning' | 'danger';
+
+interface Props {
+  icon: IconName;
+  tone?: IconBadgeTone;
+  size?: 'sm' | 'md' | 'lg';
+  class?: string;
+}
+
+const { icon, tone = 'accent', size = 'md', class: className } = Astro.props;
+
+const toneClasses: Record<IconBadgeTone, string> = {
+  neutral: 'bg-surface-sunken border-line-subtle text-fg-secondary',
+  accent: 'bg-accent/10 border-line-accent text-accent',
+  gold: 'bg-gold/10 border-line-gold text-gold',
+  success: 'bg-success-surface border-success-line text-success',
+  warning: 'bg-warning-surface border-warning-line text-warning',
+  danger: 'bg-danger-surface border-danger-line text-danger',
+};
+
+const sizeClasses = {
+  sm: 'w-8 h-8 rounded-lg text-base',
+  md: 'w-10 h-10 rounded-xl text-xl',
+  lg: 'w-12 h-12 rounded-2xl text-2xl',
+}[size];
+---
+
+<span
+  class:list={['inline-flex items-center justify-center border shrink-0', toneClasses[tone], sizeClasses, className]}
+>
+  <Icon name={icon} />
+</span>

@@ -4,7 +4,7 @@ import { en } from '../src/i18n/en.ts';
 import { de } from '../src/i18n/de.ts';
 import { canManageCampaign, isCampaignDm, isCampaignOwner, hasCampaignPermission, isPlatformAdmin, canCreateCampaign, canCreateCharacter } from '../src/lib/rbac.ts';
 
-console.log('🧪 Starting Campaign Creation Wizard & DM Workspace Verification...');
+console.log('Starting Campaign Creation Wizard & DM Workspace Verification...');
 
 // 1. Verify i18n Consistency
 console.log('1. Verifying i18n dictionary structure & completeness...');
@@ -68,7 +68,7 @@ assert(en.campaignWizard.moduleConfig.wipBadge, 'EN wipBadge must exist');
 assert(de.campaignWizard.moduleConfig.wipBadge, 'DE wipBadge must exist');
 assert(en.campaignWizard.moduleConfig.battlemaps.setting1Title, 'EN battlemaps setting1Title must exist');
 assert(de.campaignWizard.moduleConfig.battlemaps.setting1Title, 'DE battlemaps setting1Title must exist');
-console.log('  ✓ i18n keys for wizard & Campaign Board verified.');
+console.log('  [ok] i18n keys for wizard & Campaign Board verified.');
 
 // 2. Verify RBAC Permissions
 console.log('2. Verifying RBAC permission rules...');
@@ -101,7 +101,7 @@ assert.strictEqual(canCreateCampaign({ isAdmin: true }), false, 'Admin cannot cr
 assert.strictEqual(canCreateCampaign({ isAdmin: false }), true, 'Player can create campaigns');
 assert.strictEqual(canCreateCharacter({ isAdmin: true }), false, 'Admin cannot create characters');
 assert.strictEqual(canCreateCharacter({ isAdmin: false }), true, 'Player can create characters');
-console.log('  ✓ RBAC hierarchy, admin restrictions, and permission gates verified.');
+console.log('  [ok] RBAC hierarchy, admin restrictions, and permission gates verified.');
 
 // 3. Verify Campaign Title & Module Validation logic
 console.log('3. Verifying payload validation boundary tests...');
@@ -144,6 +144,6 @@ assert.deepStrictEqual(customMods, {
   codex: true,
   handouts: true,
 }, 'Custom modules reflect overrides');
-console.log('  ✓ Boundary and module normalization checks passed.');
+console.log('  [ok] Boundary and module normalization checks passed.');
 
-console.log('🎉 All verification tests passed successfully!');
+console.log('All verification tests passed successfully!');

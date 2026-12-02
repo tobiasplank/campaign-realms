@@ -1,4 +1,5 @@
 ---
+import Icon from './Icon.astro';
 export interface Props {
   align?: 'left' | 'right';
   shape?: 'default' | 'rounded' | 'pill' | 'chamfered';
@@ -43,20 +44,14 @@ const shapeClasses = {
     <slot name="trigger">
       <button
         type="button"
-        class="realm-dropdown-btn flex items-center gap-2 px-3.5 py-2 rounded-lg realm-dropdown-trigger text-slate-300 hover:text-slate-100 text-xs font-serif font-semibold transition-all duration-150 cursor-pointer shadow-sm focus:outline-none focus:ring-2 focus:ring-[var(--realm-border-accent)]"
+        class="realm-dropdown-btn flex items-center gap-2 px-3.5 py-2 rounded-lg realm-dropdown-trigger text-fg-secondary hover:text-fg text-xs font-serif font-semibold transition-all duration-150 cursor-pointer shadow-sm focus:outline-none focus:ring-2 focus:ring-line-accent"
         aria-expanded="false"
         aria-haspopup="true"
       >
         <span>Options</span>
-        <svg
-          class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200 shrink-0"
-          data-dropdown-caret
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-        </svg>
+        <span data-dropdown-caret class="inline-flex text-fg-muted transition-transform duration-200">
+          <Icon name="chevron-down" />
+        </span>
       </button>
     </slot>
   </div>

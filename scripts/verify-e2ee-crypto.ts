@@ -57,7 +57,7 @@ async function runTests() {
   if (decryptedAes !== testMessage) {
     throw new Error(`AES-256-GCM roundtrip failed! Expected "${testMessage}", got "${decryptedAes}"`);
   }
-  console.log('✓ AES-256-GCM roundtrip verified successfully.');
+  console.log('[ok] AES-256-GCM roundtrip verified successfully.');
 
   // Test 2: Hybrid Post-Quantum KEM (X25519 + ML-KEM-768)
   console.log('\n2. Testing Hybrid KEM (ML-KEM-768 + X25519)...');
@@ -75,7 +75,7 @@ async function runTests() {
   if (!areEqual) {
     throw new Error('Hybrid KEM decapsulation failed! Secrets do not match.');
   }
-  console.log('✓ Hybrid KEM (ML-KEM-768 + X25519) encapsulation & decapsulation verified successfully.');
+  console.log('[ok] Hybrid KEM (ML-KEM-768 + X25519) encapsulation & decapsulation verified successfully.');
 
   // Test 3: BIP-39 Recovery Seed
   console.log('\n3. Testing BIP-39 Recovery Seed Generation & Validation...');
@@ -91,7 +91,7 @@ async function runTests() {
   if (recoveryVaultKey.length !== 32) {
     throw new Error('Derived recovery key is not 32 bytes!');
   }
-  console.log(`✓ BIP-39 12-word mnemonic valid ("${words.slice(0, 3).join(' ')} ...").`);
+  console.log(`[ok] BIP-39 12-word mnemonic valid ("${words.slice(0, 3).join(' ')} ...").`);
 
   // Test 4: Identity Key Vault Lifecycle (Password + Recovery Seed unlock + Re-encryption)
   console.log('\n4. Testing Identity Key Vault Lifecycle...');
@@ -109,7 +109,7 @@ async function runTests() {
   if (unlockedWithPw.x25519PrivateKey !== serializePrivateKeys(bundle.hybridKeypair).x25519PrivateKey) {
     throw new Error('Vault unlock with password produced mismatched private key!');
   }
-  console.log('✓ Identity Vault unlocked with password successfully.');
+  console.log('[ok] Identity Vault unlocked with password successfully.');
 
   // Unlock with recovery seed
   cryptoMemoryStore.lock();
@@ -122,7 +122,7 @@ async function runTests() {
   if (unlockedWithMnemonic.x25519PrivateKey !== serializePrivateKeys(bundle.hybridKeypair).x25519PrivateKey) {
     throw new Error('Vault unlock with recovery seed produced mismatched private key!');
   }
-  console.log('✓ Identity Vault unlocked with 12-word recovery seed successfully.');
+  console.log('[ok] Identity Vault unlocked with 12-word recovery seed successfully.');
 
   // Re-encrypt on password change
   const newPassword = 'NewSuperStrongPassword456!';
@@ -137,7 +137,7 @@ async function runTests() {
   if (unlockedWithNewPw.x25519PrivateKey !== serializePrivateKeys(bundle.hybridKeypair).x25519PrivateKey) {
     throw new Error('Re-encrypted vault unlock failed!');
   }
-  console.log('✓ Identity Vault re-encrypted on password change successfully.');
+  console.log('[ok] Identity Vault re-encrypted on password change successfully.');
 
   // Test 5: Campaign-Granular Social Recovery & Dynamic Threshold
   console.log('\n5. Testing Campaign Dynamic Threshold Calculation & Shamir Secret Sharing...');
@@ -165,7 +165,7 @@ async function runTests() {
   if (!t7.isEligible || t7.totalTrusteesN !== 6 || t7.thresholdK !== 4) {
     throw new Error(`7-person campaign threshold mismatch: expected 4 of 6, got ${t7.thresholdK} of ${t7.totalTrusteesN}`);
   }
-  console.log('✓ Dynamic campaign threshold (60% majority, min 4 participants) verified across all party sizes (2-7).');
+  console.log('[ok] Dynamic campaign threshold (60% majority, min 4 participants) verified across all party sizes (2-7).');
 
   // Test dynamic 2-of-3 Shamir split for 4-person campaign
   const secret4 = crypto.getRandomValues(new Uint8Array(32));
@@ -177,7 +177,7 @@ async function runTests() {
   if (!secret4.every((val, i) => val === recovered4[i])) {
     throw new Error('Shamir 2-of-3 reconstruction failed!');
   }
-  console.log('✓ Shamir 2-of-3 reconstruction (4-person campaign) verified successfully.');
+  console.log('[ok] Shamir 2-of-3 reconstruction (4-person campaign) verified successfully.');
 
   const originalRecoverySecret = crypto.getRandomValues(new Uint8Array(32));
   const shards = await splitSecretIntoShards(originalRecoverySecret, 5, 3);
@@ -191,7 +191,7 @@ async function runTests() {
   if (!shardsMatch) {
     throw new Error('Shamir reconstruction from 3 shards failed!');
   }
-  console.log('✓ Shamir Secret Sharing reconstructed successfully from threshold (3 of 5).');
+  console.log('[ok] Shamir Secret Sharing reconstructed successfully from threshold (3 of 5).');
 
   // Trustee encryption
   const trusteeKeypair = generateHybridKeypair();
@@ -208,7 +208,7 @@ async function runTests() {
   if (!shardMatches) {
     throw new Error('Trustee shard encryption/decryption failed!');
   }
-  console.log('✓ Trustee shard hybrid encryption & decryption verified.');
+  console.log('[ok] Trustee shard hybrid encryption & decryption verified.');
 
   // Test 6: Campaign Key Hierarchy & Encapsulation
   console.log('\n6. Testing Campaign Master Keys & E2EE Messages/Secrets...');
@@ -225,7 +225,7 @@ async function runTests() {
   if (decryptedChat.text !== chatMsg.text || decryptedChat.roll !== 19) {
     throw new Error('Campaign chat encryption/decryption failed!');
   }
-  console.log('✓ Campaign E2EE chat message encrypted and decrypted.');
+  console.log('[ok] Campaign E2EE chat message encrypted and decrypted.');
 
   // Encrypt DM-only secret
   const dmSecret = { encounter: 'Adult Red Dragon', hp: 256, trap: 'Falling boulders' };
@@ -238,7 +238,7 @@ async function runTests() {
   if (decryptedSecret.hp !== 256 || decryptedSecret.trap !== 'Falling boulders') {
     throw new Error('DM Secret encryption/decryption failed!');
   }
-  console.log('✓ DM-Only E2EE secret encrypted and decrypted.');
+  console.log('[ok] DM-Only E2EE secret encrypted and decrypted.');
 
   // Key encapsulation for member
   const memberKeypair = generateHybridKeypair();
@@ -256,12 +256,12 @@ async function runTests() {
   if (canDecryptWithUnwrapped.text !== chatMsg.text) {
     throw new Error('Member could not decrypt campaign chat with unwrapped key!');
   }
-  console.log('✓ Campaign Key distribution and member decapsulation verified.');
+  console.log('[ok] Campaign Key distribution and member decapsulation verified.');
 
   console.log('\n=== ALL PLAN 005 CRYPTO TESTS PASSED SUCCESSFULLY! ===');
 }
 
 runTests().catch((err) => {
-  console.error('\n❌ TEST FAILED:', err);
+  console.error('\nTEST FAILED:', err);
   process.exit(1);
 });

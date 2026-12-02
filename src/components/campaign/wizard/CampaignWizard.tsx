@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import Icon from '../../base/Icon';
 import type { CampaignWizardProps, CampaignWizardFormData } from './types';
 import type { CampaignModules } from '../../../types/database.types';
 import { StepBasicInfo } from './StepBasicInfo';
@@ -8,6 +9,7 @@ import { StepSummary } from './StepSummary';
 import { StepDeletion } from './StepDeletion';
 import { de } from '../../../i18n/de';
 import { en } from '../../../i18n/en';
+import { campaignPath } from '../../../lib/campaign/invites';
 
 type WizardStepKey =
   | 'basic'
@@ -250,7 +252,7 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
           onSuccess(json);
         }
 
-        window.location.href = `/campaigns/${json.campaignId}`;
+        window.location.href = campaignPath(json.publicId);
       } else {
         // Mode === 'settings'
         if (!campaignId) {
@@ -342,14 +344,9 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
               }}
             >
               {mode === 'create' ? (
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                </svg>
+                <Icon name="plus" size={20} />
               ) : (
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
+                <Icon name="settings" size={20} />
               )}
             </div>
             <div>
@@ -359,7 +356,7 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
               >
                 {mode === 'create' ? t.createTitle : t.settingsTitle}
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-fg-muted">
                 {mode === 'create' ? t.createSubtitle : t.settingsSubtitle}
               </p>
             </div>
@@ -369,10 +366,10 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
             <button
               type="button"
               onClick={handleDismiss}
-              aria-label="Close modal"
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800/60 transition-colors"
+              aria-label={t.actions.close}
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-fg-muted hover:text-white hover:bg-slate-800/60 transition-colors"
             >
-              ✕
+              <Icon name="close" size={18} />
             </button>
           )}
         </div>
@@ -384,10 +381,10 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
             <div className="space-y-3">
               {/* Table of Contents Header - No Emojis */}
               <div className="flex items-center justify-between px-2 pb-2 border-b border-slate-800/60">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <span className="text-2xs font-bold uppercase tracking-wider text-fg-muted">
                   {t.tocTitle || 'Inhaltsverzeichnis'}
                 </span>
-                <span className="text-[10px] font-semibold text-slate-500 font-mono">
+                <span className="text-2xs font-semibold text-fg-faint font-mono">
                   {currentStep === 'basic'
                     ? '1 / 3'
                     : currentStep === 'modules' || currentStep.startsWith('module:')
@@ -443,7 +440,7 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
                       >
                         <div className="flex items-center gap-2.5 truncate">
                           <span
-                            className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 transition-colors"
+                            className="w-5 h-5 rounded-full flex items-center justify-center text-2xs font-bold shrink-0 transition-colors"
                             style={{
                               backgroundColor: isMainActive
                                 ? 'var(--realm-forest)'
@@ -453,7 +450,7 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
                               color: '#ffffff',
                             }}
                           >
-                            {isPast ? '✓' : step.num}
+                            {isPast ? <Icon name="check" /> : step.num}
                           </span>
                           <span className="truncate">{step.label}</span>
                         </div>
@@ -495,8 +492,8 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
                                   <span className="truncate">{modName}</span>
                                 </div>
 
-                                <span className="text-[10px] font-mono text-slate-500 group-hover:text-slate-300">
-                                  {isModActive ? '●' : '→'}
+                                <span className="text-2xs font-mono text-fg-faint group-hover:text-fg-secondary">
+                                  <Icon name={isModActive ? 'sparkle' : 'chevron-right'} />
                                 </span>
                               </button>
                             );
@@ -518,33 +515,31 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
                   className={`w-full text-left flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all group border ${
                     currentStep === 'deletion'
                       ? 'bg-red-950/40 border-red-800/60 text-red-200 shadow-sm'
-                      : 'bg-slate-900/40 hover:bg-red-950/20 border-slate-800/80 hover:border-red-900/40 text-slate-400 hover:text-red-300'
+                      : 'bg-slate-900/40 hover:bg-red-950/20 border-slate-800/80 hover:border-red-900/40 text-fg-muted hover:text-red-300'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 truncate">
                     <span
-                      className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] shrink-0 transition-colors ${
+                      className={`w-5 h-5 rounded-md flex items-center justify-center text-2xs shrink-0 transition-colors ${
                         currentStep === 'deletion'
                           ? 'bg-red-900/70 text-red-100 border border-red-700/60'
-                          : 'bg-slate-800/80 text-slate-400 group-hover:bg-red-950/60 group-hover:text-red-300'
+                          : 'bg-slate-800/80 text-fg-muted group-hover:bg-red-950/60 group-hover:text-red-300'
                       }`}
                     >
-                      <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                      </svg>
+                      <Icon name="trash" size={12} />
                     </span>
                     <span className="truncate font-medium">{t.steps.deletion || 'Kampagne löschen'}</span>
                   </div>
-                  <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-red-950/60 border border-red-900/50 text-red-400/90 shrink-0">
+                  <span className="text-2xs font-mono uppercase px-1.5 py-0.5 rounded bg-red-950/60 border border-red-900/50 text-red-400/90 shrink-0">
                     {t.deletion.navLabel}
                   </span>
                 </button>
               </div>
             ) : mode === 'create' ? (
               <div className="pt-3 hidden md:block border-t border-slate-800/60">
-                <div className="px-3 py-2 rounded-xl bg-slate-900/40 border border-slate-800/60 text-[10px] text-slate-400 flex items-center justify-between">
+                <div className="px-3 py-2 rounded-xl bg-slate-900/40 border border-slate-800/60 text-2xs text-fg-muted flex items-center justify-between">
                   <span>{t.createTitle}</span>
-                  <span className="font-mono uppercase text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                  <span className="font-mono uppercase text-2xs px-1.5 py-0.5 rounded bg-slate-800 text-fg-secondary">
                     Draft
                   </span>
                 </div>
@@ -615,9 +610,9 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
                     type="button"
                     onClick={handleBack}
                     disabled={isLoading}
-                    className="px-4 py-2 rounded-lg text-xs font-semibold tracking-wider text-slate-300 hover:text-white bg-slate-900/60 hover:bg-slate-800/80 border border-slate-700/60 transition-all flex items-center gap-1.5"
+                    className="px-4 py-2 rounded-lg text-xs font-semibold tracking-wider text-fg-secondary hover:text-white bg-slate-900/60 hover:bg-slate-800/80 border border-slate-700/60 transition-all flex items-center gap-1.5"
                   >
-                    <span>←</span>
+                    <Icon name="arrow-left" />
                     <span>{t.actions.back}</span>
                   </button>
                 ) : (onClose || mode === 'create') ? (
@@ -625,7 +620,7 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
                     type="button"
                     onClick={handleDismiss}
                     disabled={isLoading}
-                    className="px-4 py-2 rounded-lg text-xs font-semibold tracking-wider text-slate-400 hover:text-slate-200 transition-colors"
+                    className="px-4 py-2 rounded-lg text-xs font-semibold tracking-wider text-fg-muted hover:text-fg transition-colors"
                   >
                     {t.actions.cancel}
                   </button>
@@ -646,7 +641,7 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
                     }}
                   >
                     <span>{t.actions.next}</span>
-                    <span>→</span>
+                    <Icon name="arrow-right" />
                   </button>
                 )}
 

@@ -1,0 +1,39 @@
+---
+/**
+ * SectionHeader: section title with optional count badge, subtitle and
+ * right-aligned actions (slot "actions").
+ */
+import Heading from './Heading.astro';
+import Tag from './Tag.astro';
+
+interface Props {
+  title: string;
+  subtitle?: string;
+  count?: number;
+  tagName?: 'h2' | 'h3' | 'h4';
+  class?: string;
+}
+
+const { title, subtitle, count, tagName = 'h2', class: className } = Astro.props;
+const tagSize = tagName === 'h2' ? 'h3' : tagName === 'h3' ? 'h4' : 'h5';
+---
+
+<div class:list={['flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4', className]}>
+  <div class="space-y-1">
+    <div class="flex items-center gap-3">
+      <Heading tagName={tagName} tagSize={tagSize} variant="emerald" class="!mb-0">
+        {title}
+      </Heading>
+      {typeof count === 'number' && count > 0 && (
+        <Tag variant="secondary" size="sm" shape="pill">{count}</Tag>
+      )}
+      <slot name="title-extra" />
+    </div>
+    {subtitle && <p class="text-xs text-fg-muted font-sans">{subtitle}</p>}
+  </div>
+  {Astro.slots.has('actions') && (
+    <div class="flex items-center gap-3 self-end sm:self-auto">
+      <slot name="actions" />
+    </div>
+  )}
+</div>

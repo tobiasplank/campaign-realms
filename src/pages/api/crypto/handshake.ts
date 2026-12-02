@@ -100,7 +100,7 @@ export const GET: APIRoute = async (context) => {
     }
 
     // Check expiration
-    if (new Date(handshake.expires_at) < new Date() && handshake.status === 'pending') {
+    if (handshake.expires_at && new Date(handshake.expires_at) < new Date() && handshake.status === 'pending') {
       return new Response(
         JSON.stringify({ success: true, status: 'expired' }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }

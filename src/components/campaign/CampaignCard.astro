@@ -1,0 +1,80 @@
+---
+/**
+ * CampaignCard: campaign tile with cover image, role and languages.
+ */
+import Card from '../base/Card.astro';
+import Tag from '../base/Tag.astro';
+import Icon from '../base/Icon.astro';
+import { t, type Locale } from '../../i18n';
+import { roleNameKey } from '../../lib/campaign/roles';
+import { campaignPath } from '../../lib/campaign/invites';
+import type { CampaignRole } from '../../types/database.types';
+
+export interface CampaignCardData {
+  id: string;
+  publicId: string;
+  name: string;
+  description?: string | null;
+  thumbnailUrl?: string | null;
+  languages?: string[] | null;
+  role: CampaignRole;
+  isGameMaster: boolean;
+}
+
+interface Props {
+  campaign: CampaignCardData;
+  locale?: Locale;
+}
+
+const { campaign, locale = Astro.locals.locale || 'en' } = Astro.props;
+---
+
+<Card href={campaignPath(campaign.publicId)} variant="interactive" shape="rounded" padding="none" class="group overflow-hidden flex flex-col">
+  <!-- Cover -->
+  <div class="relative aspect-[16/9] w-full overflow-hidden bg-surface-sunken flex items-center justify-center border-b border-line-subtle">
+    {campaign.thumbnailUrl ? (
+      <img
+        src={campaign.thumbnailUrl}
+        alt={campaign.name}
+        class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+      />
+    ) : (
+      <div class="w-full h-full realm-cover-placeholder flex items-center justify-center text-4xl text-fg-faint">
+        <Icon name="emblem-castle" />
+      </div>
+    )}
+    <div class="absolute inset-0 realm-cover-shade pointer-events-none" />
+
+    <!-- Opaque, blurred backing keeps the translucent role tag readable on any cover image -->
+    <span class="absolute top-3 left-3 z-10 inline-flex rounded-full bg-canvas/85 backdrop-blur-sm shadow-md">
+      <Tag variant={campaign.isGameMaster ? 'gold' : 'primary'} size="sm" shape="pill">
+        {t(roleNameKey(campaign.role), {}, locale)}
+      </Tag>
+    </span>
+  </div>
+
+  <!-- Body -->
+  <div class="p-4 flex-1 flex flex-col justify-between space-y-2">
+    <div>
+      <h3 class="font-serif font-bold text-fg group-hover:text-brand transition-colors text-base line-clamp-1">
+        {campaign.name}
+      </h3>
+      <p class="text-xs text-fg-muted line-clamp-2 mt-1">
+        {campaign.description || t('dashboard.noDescription', {}, locale)}
+      </p>
+    </div>
+
+    {campaign.languages && campaign.languages.length > 0 && (
+      <div class="pt-2 border-t border-line-subtle flex items-center gap-1.5">
+        <span class="text-2xs uppercase font-bold text-fg-faint">{t('dashboard.languagesLabel', {}, locale)}</span>
+        <div class="flex flex-wrap gap-1">
+          {campaign.languages.map((language) => (
+            <span class="text-2xs uppercase font-semibold text-fg-muted bg-surface-sunken px-1.5 py-0.5 rounded border border-line-subtle">
+              {language}
+            </span>
+          ))}
+        </div>
+      </div>
+    )}
+  </div>
+</Card>

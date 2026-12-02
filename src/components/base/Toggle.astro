@@ -39,12 +39,12 @@ const {
   {(label || description) && (
     <label for={id} class="toggle-text-block cursor-pointer flex-1 space-y-0.5">
       {label && (
-        <span class="block text-sm font-serif font-semibold text-slate-200 tracking-wide">
+        <span class="block text-sm font-serif font-semibold text-fg-secondary tracking-wide">
           {label}
         </span>
       )}
       {description && (
-        <span class="block text-xs text-slate-400 font-sans leading-relaxed">
+        <span class="block text-xs text-fg-muted font-sans leading-relaxed">
           {description}
         </span>
       )}
@@ -124,7 +124,7 @@ const {
     width: 36%;
     height: 36%;
     border-radius: 1px;
-    background: rgba(255, 255, 255, 0.35);
+    background: var(--toggle-thumb-inner);
     opacity: 0.7;
     transition: opacity 200ms ease;
   }
@@ -142,7 +142,7 @@ const {
   /* Focus Ring */
   .toggle-input:focus-visible + .toggle-track {
     outline: none;
-    box-shadow: 0 0 0 2px #020617, 0 0 0 4px var(--realm-forest-leaf, #52b788);
+    box-shadow: var(--toggle-focus-ring);
   }
 
   /* Sizes: Precision calibrated so the diamond thumb comfortably covers the pill rail ends */
@@ -203,7 +203,7 @@ const {
     box-shadow: var(--toggle-default-active-glow);
   }
   .toggle--default .toggle-input:checked ~ .toggle-thumb .toggle-thumb-inner {
-    background: #ffffff;
+    background: var(--toggle-thumb-inner-active);
     opacity: 0.9;
   }
 
@@ -218,7 +218,7 @@ const {
     box-shadow: var(--toggle-gold-active-glow);
   }
   .toggle--gold .toggle-input:checked ~ .toggle-thumb .toggle-thumb-inner {
-    background: #ffffff;
+    background: var(--toggle-thumb-inner-active);
     opacity: 0.9;
   }
 
@@ -238,7 +238,7 @@ const {
     border-color: var(--realm-border-accent-strong);
   }
   .toggle-control:hover:not(.opacity-50) .toggle-thumb {
-    border-color: #ffffff;
+    border-color: var(--toggle-thumb-border-hover);
   }
 
   .toggle-wrapper--disabled {

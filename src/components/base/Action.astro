@@ -1,0 +1,47 @@
+---
+/**
+ * Action: a call-to-action with optional leading icon.
+ * Renders a Link when `href` is set, otherwise a Button.
+ */
+import Button from './Button.astro';
+import Link from './Link.astro';
+import Icon from './Icon.astro';
+import type { IconName } from '../../lib/icons/registry.generated';
+
+export interface ActionConfig {
+  label: string;
+  href?: string;
+  variant?: 'primary' | 'secondary' | 'ghost' | 'gold' | 'danger';
+  shape?: 'default' | 'rounded' | 'pill' | 'octagon' | 'hexagon' | 'chamfered';
+  size?: 'sm' | 'md' | 'lg';
+  icon?: IconName;
+}
+
+interface Props extends ActionConfig {
+  class?: string;
+  id?: string;
+}
+
+const {
+  label,
+  href,
+  variant = 'primary',
+  shape = 'rounded',
+  size = 'md',
+  icon,
+  class: className,
+  id,
+} = Astro.props;
+---
+
+{href ? (
+  <Link href={href} variant={variant === 'danger' ? 'secondary' : variant} shape={shape} size={size} class={className} id={id}>
+    {icon && <Icon name={icon} />}
+    <span>{label}</span>
+  </Link>
+) : (
+  <Button type="button" variant={variant} shape={shape} size={size} class={className} id={id}>
+    {icon && <Icon name={icon} />}
+    <span>{label}</span>
+  </Button>
+)}

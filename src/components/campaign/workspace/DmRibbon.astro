@@ -1,175 +1,74 @@
 ---
-import { t } from '../../../i18n';
+import { t, type Locale } from '../../../i18n';
 import { canManageCampaign, isCampaignDm } from '../../../lib/rbac';
+import { CAMPAIGN_MODULE_ICONS, DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
+import Icon from '../../base/Icon.astro';
+import RibbonItem from './RibbonItem.astro';
 import type { CampaignModules, CampaignRole } from '../../../types/database.types';
 
 interface Props {
   modules?: CampaignModules;
   userRole?: CampaignRole;
-  locale?: 'de' | 'en';
+  locale?: Locale;
 }
 
-const {
-  modules = { battlemaps: true, audio: true, codex: true, handouts: true },
-  userRole = 'owner',
-  locale = 'de',
-} = Astro.props;
+const { modules = DEFAULT_CAMPAIGN_MODULES, userRole = 'owner', locale = Astro.locals.locale || 'en' } = Astro.props;
 
 const canManage = canManageCampaign(userRole);
 const isDm = isCampaignDm(userRole);
+const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
 ---
 
-<aside
-  id="dm-workspace-ribbon"
-  class="relative h-full transition-all duration-300 flex flex-col justify-between shrink-0 z-20 border-r select-none w-16 group/ribbon"
-  style="background-color: var(--realm-navbar-bg); border-color: var(--realm-navbar-border); backdrop-filter: var(--realm-navbar-backdrop);"
-  data-collapsed="true"
->
-  <!-- Top Navigation Items -->
+<nav id="dm-workspace-ribbon" class="realm-ribbon realm-navbar" data-collapsed="false" aria-label={tr('title')}>
   <div class="flex flex-col gap-1 p-2">
-    <!-- Collapse / Expand Toggle Button -->
     <button
       id="dm-ribbon-toggle"
       type="button"
-      title={t('campaignWorkspace.ribbon.expand', {}, locale)}
-      class="w-12 h-10 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800/60 transition-colors mb-2"
+      class="realm-ribbon__item realm-ribbon__toggle mb-1"
+      title={tr('collapse')}
+      aria-label={tr('collapse')}
+      data-label-collapse={tr('collapse')}
+      data-label-expand={tr('expand')}
     >
-      <span id="dm-ribbon-toggle-icon" class="text-sm font-bold transition-transform">❯</span>
-      <span class="ribbon-label hidden text-xs font-semibold ml-2 text-slate-300">
-        {t('campaignWorkspace.ribbon.collapse', {}, locale)}
-      </span>
+      <Icon name="chevron-left" size="1.25rem" class="realm-ribbon__toggle-icon" />
+      <span class="realm-ribbon__label">{tr('collapse')}</span>
     </button>
 
-    <!-- Nav Items -->
-    <button
-      type="button"
-      class="dm-ribbon-item w-12 h-11 rounded-xl flex items-center px-3 text-slate-300 hover:text-emerald-300 hover:bg-emerald-950/30 transition-all border border-transparent hover:border-emerald-800/40"
-      title={t('campaignWorkspace.ribbon.scenes', {}, locale)}
-      data-view="scenes"
-    >
-      <span class="text-lg">🗺️</span>
-      <span class="ribbon-label hidden text-xs font-medium ml-3 whitespace-nowrap">
-        {t('campaignWorkspace.ribbon.scenes', {}, locale)}
-      </span>
-    </button>
-
-    <button
-      type="button"
-      class="dm-ribbon-item w-12 h-11 rounded-xl flex items-center px-3 text-slate-300 hover:text-emerald-300 hover:bg-emerald-950/30 transition-all border border-transparent hover:border-emerald-800/40"
-      title={isDm ? t('campaignWorkspace.ribbon.encounters', {}, locale) : t('campaignWorkspace.ribbon.party', {}, locale)}
-      data-view="encounters"
-    >
-      <span class="text-lg">{isDm ? '⚔️' : '👥'}</span>
-      <span class="ribbon-label hidden text-xs font-medium ml-3 whitespace-nowrap">
-        {isDm ? t('campaignWorkspace.ribbon.encounters', {}, locale) : t('campaignWorkspace.ribbon.party', {}, locale)}
-      </span>
-    </button>
-
-    {modules.codex && (
-      <button
-        type="button"
-        class="dm-ribbon-item w-12 h-11 rounded-xl flex items-center px-3 text-slate-300 hover:text-emerald-300 hover:bg-emerald-950/30 transition-all border border-transparent hover:border-emerald-800/40"
-        title={t('campaignWorkspace.ribbon.codex', {}, locale)}
-        data-view="codex"
-      >
-        <span class="text-lg">📜</span>
-        <span class="ribbon-label hidden text-xs font-medium ml-3 whitespace-nowrap">
-          {t('campaignWorkspace.ribbon.codex', {}, locale)}
-        </span>
-      </button>
-    )}
-
-    {modules.audio && (
-      <button
-        type="button"
-        class="dm-ribbon-item w-12 h-11 rounded-xl flex items-center px-3 text-slate-300 hover:text-emerald-300 hover:bg-emerald-950/30 transition-all border border-transparent hover:border-emerald-800/40"
-        title={t('campaignWorkspace.ribbon.audio', {}, locale)}
-        data-view="audio"
-      >
-        <span class="text-lg">🎵</span>
-        <span class="ribbon-label hidden text-xs font-medium ml-3 whitespace-nowrap">
-          {t('campaignWorkspace.ribbon.audio', {}, locale)}
-        </span>
-      </button>
-    )}
-
-    {modules.handouts && (
-      <button
-        type="button"
-        class="dm-ribbon-item w-12 h-11 rounded-xl flex items-center px-3 text-slate-300 hover:text-emerald-300 hover:bg-emerald-950/30 transition-all border border-transparent hover:border-emerald-800/40"
-        title={t('campaignWorkspace.ribbon.handouts', {}, locale)}
-        data-view="handouts"
-      >
-        <span class="text-lg">🗝️</span>
-        <span class="ribbon-label hidden text-xs font-medium ml-3 whitespace-nowrap">
-          {t('campaignWorkspace.ribbon.handouts', {}, locale)}
-        </span>
-      </button>
-    )}
+    <RibbonItem icon={CAMPAIGN_MODULE_ICONS.battlemaps} label={tr('scenes')} view="scenes" />
+    <RibbonItem icon={isDm ? 'swords' : 'users'} label={isDm ? tr('encounters') : tr('party')} view="encounters" />
+    {modules.codex && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.codex} label={tr('codex')} view="codex" />}
+    {modules.audio && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.audio} label={tr('audio')} view="audio" />}
+    {modules.handouts && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.handouts} label={tr('handouts')} view="handouts" />}
   </div>
 
-  <!-- Bottom Actions (Settings Gear - Only for Owner and Co-Owner) -->
   {canManage && (
-    <div class="p-2 border-t border-slate-800/60 flex flex-col gap-1">
-      <button
-        id="dm-ribbon-settings-btn"
-        type="button"
-        class="w-12 h-11 rounded-xl flex items-center px-3 text-amber-300/80 hover:text-amber-200 hover:bg-amber-950/30 border border-transparent hover:border-amber-700/40 transition-all"
-        title={t('campaignWorkspace.ribbon.settings', {}, locale)}
-      >
-        <span class="text-lg">⚙️</span>
-        <span class="ribbon-label hidden text-xs font-medium ml-3 whitespace-nowrap">
-          {t('campaignWorkspace.ribbon.settings', {}, locale)}
-        </span>
-      </button>
+    <div class="p-2 border-t border-line-subtle flex flex-col gap-1">
+      <RibbonItem id="dm-ribbon-settings-btn" icon="settings" label={tr('settings')} tone="gold" />
     </div>
   )}
-</aside>
+</nav>
 
 <script>
-  // Vanilla TS Controller for Left DM Ribbon Collapsing
+  // Width and labels follow data-collapsed (see .realm-ribbon in global.css).
+  const STORAGE_KEY = 'realm_dm_ribbon_collapsed';
   const ribbon = document.getElementById('dm-workspace-ribbon');
   const toggleBtn = document.getElementById('dm-ribbon-toggle');
-  const toggleIcon = document.getElementById('dm-ribbon-toggle-icon');
 
   if (ribbon && toggleBtn) {
-    const setCollapsed = (collapsed: boolean) => {
-      ribbon.setAttribute('data-collapsed', String(collapsed));
-      if (collapsed) {
-        ribbon.classList.remove('w-56');
-        ribbon.classList.add('w-16');
-        if (toggleIcon) toggleIcon.textContent = '❯';
-        ribbon.querySelectorAll('.ribbon-label').forEach((el) => el.classList.add('hidden'));
-        ribbon.querySelectorAll('.dm-ribbon-item, #dm-ribbon-settings-btn, #dm-ribbon-toggle').forEach((el) => {
-          el.classList.remove('w-full');
-          el.classList.add('w-12');
-        });
-      } else {
-        ribbon.classList.remove('w-16');
-        ribbon.classList.add('w-56');
-        if (toggleIcon) toggleIcon.textContent = '❮';
-        ribbon.querySelectorAll('.ribbon-label').forEach((el) => el.classList.remove('hidden'));
-        ribbon.querySelectorAll('.dm-ribbon-item, #dm-ribbon-settings-btn, #dm-ribbon-toggle').forEach((el) => {
-          el.classList.remove('w-12');
-          el.classList.add('w-full');
-        });
-      }
+    const setCollapsed = (collapsed: boolean, persist = true) => {
+      ribbon.dataset.collapsed = String(collapsed);
+      const label = (collapsed ? toggleBtn.dataset.labelExpand : toggleBtn.dataset.labelCollapse) ?? '';
+      toggleBtn.title = label;
+      toggleBtn.setAttribute('aria-label', label);
+      if (!persist) return;
       try {
-        localStorage.setItem('realm_dm_ribbon_collapsed', String(collapsed));
-      } catch (e) {}
+        localStorage.setItem(STORAGE_KEY, String(collapsed));
+      } catch {}
     };
 
-    toggleBtn.addEventListener('click', () => {
-      const isCurrentlyCollapsed = ribbon.getAttribute('data-collapsed') === 'true';
-      setCollapsed(!isCurrentlyCollapsed);
-    });
-
-    // Check saved state
+    toggleBtn.addEventListener('click', () => setCollapsed(ribbon.dataset.collapsed !== 'true'));
     try {
-      const saved = localStorage.getItem('realm_dm_ribbon_collapsed');
-      if (saved === 'false') {
-        setCollapsed(false);
-      }
-    } catch (e) {}
+      if (localStorage.getItem(STORAGE_KEY) === 'true') setCollapsed(true, false);
+    } catch {}
   }
 </script>

@@ -1,0 +1,79 @@
+import type { APIRoute } from 'astro';
+import { createSupabaseServerClient } from '../../../../../lib/supabase';
+import { json } from '../../../../../lib/http';
+import { DEFAULT_INVITE_EXPIRY_DAYS, INVITE_EXPIRY_DAYS, INVITE_MAX_USES, INVITE_ROLES } from '../../../../../lib/campaign/invites';
+import type { InviteRole } from '../../../../../types/database.types';
+
+/*
+ * Invites of one campaign. Runs with the user's session, so RLS on
+ * campaign_invites decides access: only owners and co-owners can list or
+ * create them.
+ */
+
+const INVITE_COLUMNS = 'id, code, role, expires_at, max_uses, use_count, revoked_at, created_at';
+
+export const GET: APIRoute = async (context) => {
+  const supabase = createSupabaseServerClient(context);
+  const campaignId = context.params.id;
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return json({ success: false, error: 'unauthenticated' }, 401);
+  if (!campaignId) return json({ success: false, error: 'missing_campaign' }, 400);
+
+  // Active invites only: revoked, expired and used-up ones are hidden.
+  const { data, error } = await supabase
+    .from('campaign_invites')
+    .select(INVITE_COLUMNS)
+    .eq('campaign_id', campaignId)
+    .is('revoked_at', null)
+    .gt('expires_at', new Date().toISOString())
+    .order('created_at', { ascending: false });
+
+  if (error) return json({ success: false, error: 'load_failed' }, 500);
+  const invites = (data ?? []).filter((invite) => invite.max_uses === null || invite.use_count < invite.max_uses);
+  return json({ success: true, invites });
+};
+
+export const POST: APIRoute = async (context) => {
+  const supabase = createSupabaseServerClient(context);
+  const campaignId = context.params.id;
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return json({ success: false, error: 'unauthenticated' }, 401);
+  if (!campaignId) return json({ success: false, error: 'missing_campaign' }, 400);
+
+  let body: { role?: string; expiresInDays?: number; maxUses?: number | null } = {};
+  try {
+    body = await context.request.json();
+  } catch {
+    return json({ success: false, error: 'invalid_body' }, 400);
+  }
+
+  const role = (body.role ?? 'player') as InviteRole;
+  const expiresInDays = body.expiresInDays ?? DEFAULT_INVITE_EXPIRY_DAYS;
+  const maxUses = body.maxUses ?? null;
+
+  if (
+    !INVITE_ROLES.includes(role) ||
+    !(INVITE_EXPIRY_DAYS as readonly number[]).includes(expiresInDays) ||
+    !(INVITE_MAX_USES as readonly (number | null)[]).includes(maxUses)
+  ) {
+    return json({ success: false, error: 'invalid_options' }, 400);
+  }
+
+  const expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000).toISOString();
+
+  const { data, error } = await supabase
+    .from('campaign_invites')
+    .insert({ campaign_id: campaignId, role, created_by: user.id, expires_at: expiresAt, max_uses: maxUses })
+    .select(INVITE_COLUMNS)
+    .single();
+
+  if (error || !data) {
+    // 42501: RLS rejected the insert (not an owner or co-owner).
+    return json({ success: false, error: error?.code === '42501' ? 'forbidden' : 'create_failed' }, error?.code === '42501' ? 403 : 500);
+  }
+  return json({ success: true, invite: data }, 201);
+};

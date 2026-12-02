@@ -1,0 +1,36 @@
+---
+/**
+ * Alert: inline status message (success, warning, danger, info).
+ *
+ * Static use:  <Alert tone="warning">Text</Alert>
+ * Dynamic use: <Alert id="save-status" hidden /> and in a client script
+ *              showAlert('save-status', message, 'success', 3500)
+ *              from src/lib/ui/alert.ts.
+ */
+import Icon from './Icon.astro';
+import type { AlertTone } from '../../lib/ui/alert';
+
+interface Props {
+  tone?: AlertTone;
+  id?: string;
+  hidden?: boolean;
+  class?: string;
+}
+
+const { tone = 'info', id, hidden = false, class: className } = Astro.props;
+---
+
+<div
+  id={id}
+  class:list={['realm-alert', className]}
+  data-tone={tone}
+  hidden={hidden}
+  role={tone === 'danger' ? 'alert' : 'status'}
+  aria-live="polite"
+>
+  <span class="realm-alert__icon" data-alert-icon="success"><Icon name="check-circle" /></span>
+  <span class="realm-alert__icon" data-alert-icon="warning"><Icon name="warning" /></span>
+  <span class="realm-alert__icon" data-alert-icon="danger"><Icon name="alert-circle" /></span>
+  <span class="realm-alert__icon" data-alert-icon="info"><Icon name="info" /></span>
+  <span class="realm-alert__message" data-alert-message><slot /></span>
+</div>

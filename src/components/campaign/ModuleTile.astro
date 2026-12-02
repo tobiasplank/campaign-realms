@@ -1,0 +1,27 @@
+---
+import Icon from '../base/Icon.astro';
+/**
+ * ModuleTile: status tile of one campaign module (icon, status tag, name, description).
+ */
+import { t, type Locale } from '../../i18n';
+import type { CampaignModuleDefinition } from '../../lib/campaign/modules';
+
+interface Props {
+  module: CampaignModuleDefinition;
+  status: string;
+  locale?: Locale;
+}
+
+const { module, status, locale = Astro.locals.locale || 'en' } = Astro.props;
+---
+
+<div class="rounded-xl p-4 border bg-surface border-line-subtle">
+  <div class="flex items-center justify-between mb-2">
+    <Icon name={module.icon} size="1.5rem" class="text-accent" />
+    <span class="text-2xs font-bold uppercase px-2 py-0.5 rounded bg-brand/15 text-accent border border-line-accent">
+      {status}
+    </span>
+  </div>
+  <h4 class="text-sm font-semibold text-fg-secondary">{t(module.nameKey, {}, locale)}</h4>
+  <p class="text-xs text-fg-muted mt-1">{t(module.descriptionKey, {}, locale)}</p>
+</div>

@@ -1,4 +1,6 @@
 import React from 'react';
+import Icon from '../../base/Icon';
+import { CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import type { CampaignWizardFormData } from './types';
 import type { CampaignModules } from '../../../types/database.types';
 
@@ -8,46 +10,6 @@ interface StepModulesProps {
   i18n: any;
   onConfigureModule?: (moduleKey: keyof CampaignModules) => void;
 }
-
-interface ModuleDefinition {
-  key: keyof CampaignModules;
-  renderIcon: () => React.ReactNode;
-}
-
-const MODULES_LIST: ModuleDefinition[] = [
-  {
-    key: 'battlemaps',
-    renderIcon: () => (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
-      </svg>
-    ),
-  },
-  {
-    key: 'audio',
-    renderIcon: () => (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
-      </svg>
-    ),
-  },
-  {
-    key: 'codex',
-    renderIcon: () => (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-      </svg>
-    ),
-  },
-  {
-    key: 'handouts',
-    renderIcon: () => (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-      </svg>
-    ),
-  },
-];
 
 export const StepModules: React.FC<StepModulesProps> = ({
   data,
@@ -75,13 +37,13 @@ export const StepModules: React.FC<StepModulesProps> = ({
         >
           {t.modules.title}
         </h4>
-        <p className="text-xs text-slate-400 mt-1 max-w-2xl leading-relaxed">
+        <p className="text-xs text-fg-muted mt-1 max-w-2xl leading-relaxed">
           {t.modules.subtitle}
         </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {MODULES_LIST.map(({ key, renderIcon }) => {
+        {CAMPAIGN_MODULES.map(({ id: key, icon }) => {
           const isEnabled = Boolean(data.modules[key]);
           const modI18n = t.modules[key];
 
@@ -116,7 +78,7 @@ export const StepModules: React.FC<StepModulesProps> = ({
                           : '#94a3b8',
                       }}
                     >
-                      {renderIcon()}
+                      <Icon name={icon} size={20} />
                     </div>
                     <div>
                       <h5
@@ -130,7 +92,7 @@ export const StepModules: React.FC<StepModulesProps> = ({
                         {modI18n.name}
                       </h5>
                       <span
-                        className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded mt-0.5 font-mono"
+                        className="inline-block text-2xs font-bold uppercase tracking-wider px-2 py-0.5 rounded mt-0.5 font-mono"
                         style={{
                           backgroundColor: isEnabled
                             ? 'rgba(45, 106, 79, 0.3)'
@@ -189,7 +151,7 @@ export const StepModules: React.FC<StepModulesProps> = ({
                   </div>
                 </div>
 
-                <p className="text-xs text-slate-400 leading-relaxed mt-2 line-clamp-3">
+                <p className="text-xs text-fg-muted leading-relaxed mt-2 line-clamp-3">
                   {modI18n.desc}
                 </p>
               </div>
@@ -200,10 +162,10 @@ export const StepModules: React.FC<StepModulesProps> = ({
                   <button
                     type="button"
                     onClick={() => onConfigureModule(key)}
-                    className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 transition-colors flex items-center gap-1 group/btn"
+                    className="text-2xs font-semibold text-emerald-400 hover:text-emerald-300 transition-colors flex items-center gap-1 group/btn"
                   >
-                    <span>Modul-Einstellungen ansehen</span>
-                    <span className="transition-transform group-hover/btn:translate-x-0.5">→</span>
+                    <span>{t.modules.viewSettings}</span>
+                    <Icon name="arrow-right" className="transition-transform group-hover/btn:translate-x-0.5" />
                   </button>
                 </div>
               )}

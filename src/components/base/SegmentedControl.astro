@@ -1,0 +1,47 @@
+---
+/**
+ * SegmentedControl: compact single-choice switch (e.g. density, font).
+ * Emits "choice-change" (see src/lib/ui/choice-group.ts).
+ */
+interface SegmentOption {
+  value: string;
+  label: string;
+  /** Optional CSS custom property with a font stack, used to preview fonts */
+  fontToken?: string;
+}
+
+interface Props {
+  group: string;
+  options: SegmentOption[];
+  value: string;
+  label?: string;
+  class?: string;
+}
+
+const { group, options, value, label, class: className } = Astro.props;
+---
+
+<div
+  class:list={['realm-segmented', className]}
+  role="radiogroup"
+  aria-label={label}
+  data-choice-group={group}
+>
+  {options.map((option) => (
+    <button
+      type="button"
+      role="radio"
+      class="realm-segmented__option"
+      aria-checked={option.value === value ? 'true' : 'false'}
+      data-choice-value={option.value}
+      style={option.fontToken ? `font-family: var(${option.fontToken});` : undefined}
+    >
+      {option.label}
+    </button>
+  ))}
+</div>
+
+<script>
+  import { installChoiceGroups } from '../../lib/ui/choice-group';
+  installChoiceGroups();
+</script>

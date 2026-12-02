@@ -1,0 +1,31 @@
+/**
+ * Presentation data for campaign roles (icon and i18n key).
+ * Permissions live in src/lib/rbac.ts.
+ */
+import type { CampaignRole, InviteRole } from '../../types/database.types';
+import type { IconName } from '../icons/registry.generated';
+
+export const CAMPAIGN_ROLE_ICONS: Record<CampaignRole, IconName> = {
+  owner: 'crown',
+  co_owner: 'swords',
+  dm: 'shield',
+  player: 'dices',
+  guest: 'eye',
+};
+
+/** i18n key of a role's display name, e.g. roles.co_owner */
+export const roleNameKey = (role: CampaignRole): string => `roles.${role}`;
+
+const CAMPAIGN_ROLES: readonly CampaignRole[] = ['owner', 'co_owner', 'dm', 'player', 'guest'];
+const INVITE_ROLE_VALUES: readonly InviteRole[] = ['dm', 'player', 'guest'];
+
+/**
+ * Narrows a role read from the database (text column with a CHECK constraint)
+ * to CampaignRole; returns null for anything unexpected.
+ */
+export const toCampaignRole = (value: string | null | undefined): CampaignRole | null =>
+  CAMPAIGN_ROLES.includes(value as CampaignRole) ? (value as CampaignRole) : null;
+
+/** Same as toCampaignRole for roles an invite can grant; falls back to 'player'. */
+export const toInviteRole = (value: string | null | undefined): InviteRole =>
+  INVITE_ROLE_VALUES.includes(value as InviteRole) ? (value as InviteRole) : 'player';

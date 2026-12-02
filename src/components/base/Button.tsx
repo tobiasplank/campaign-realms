@@ -1,0 +1,40 @@
+/**
+ * Button: React counterpart of Button.astro for interactive islands.
+ * Styled by the token-based .realm-btn classes in global.css.
+ */
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import Icon, { type IconName } from './Icon';
+
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  size?: 'sm' | 'md';
+  icon?: IconName;
+  /** Shows a spinner and disables the button. */
+  busy?: boolean;
+  fullWidth?: boolean;
+  children?: ReactNode;
+}
+
+export default function Button({
+  variant = 'secondary',
+  size = 'md',
+  icon,
+  busy = false,
+  fullWidth = false,
+  type = 'button',
+  className,
+  disabled,
+  children,
+  ...rest
+}: ButtonProps) {
+  const classes = ['realm-btn', `realm-btn--${variant}`, `realm-btn--${size}`, fullWidth && 'w-full', className]
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <button type={type} className={classes} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
+      {busy ? <Icon name="loader" className="animate-spin" /> : icon && <Icon name={icon} />}
+      {children}
+    </button>
+  );
+}

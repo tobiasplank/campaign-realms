@@ -1,11 +1,11 @@
 ---
-import Card from '../base/Card.astro';
-import Heading from '../base/Heading.astro';
-import Tag from '../base/Tag.astro';
 import Button from '../base/Button.astro';
-import Divider from '../base/Divider.astro';
+import Icon from '../base/Icon.astro';
+import Alert from '../base/Alert.astro';
+import Spinner from '../base/Spinner.astro';
 import Toggle from '../base/Toggle.astro';
-import { t } from '../../i18n';
+import SettingsSection from './SettingsSection.astro';
+import { t, type Locale } from '../../i18n';
 
 interface Props {
   user?: {
@@ -13,494 +13,387 @@ interface Props {
     email?: string;
     username?: string;
   } | null;
+  locale?: Locale;
 }
 
-const { user } = Astro.props;
+const { locale = Astro.locals.locale || 'en' } = Astro.props;
+const tr = (key: string, params?: Record<string, string | number>) => t(`settings.vault.${key}`, params, locale);
+
+// Strings the client script needs (templates keep their {placeholders}).
+const clientStrings = Object.fromEntries(
+  [
+    'copiedSeed',
+    'socialRecoveryNoCampaigns',
+    'socialRecoveryLoadError',
+    'socialRecoveryConnectionError',
+    'socialRecoveryErrorDetail',
+    'socialRecoveryParticipantsCount',
+    'socialRecoveryThresholdBadge',
+    'socialRecoveryActiveHint',
+    'socialRecoveryInactiveHint',
+    'socialRecoveryNotEligibleHint',
+    'updatingSocialRecovery',
+    'socialRecoveryUpdateError',
+    'initiatingHandshake',
+    'handshakeChannelActive',
+    'handshakeFailed',
+    'handshakeError',
+    'seedFileTitle',
+    'seedFileGenerated',
+    'seedFilePhraseLabel',
+    'seedFileNotice',
+  ].map((key) => [key, tr(key)])
+);
+const roleLabels = Object.fromEntries(
+  ['owner', 'co_owner', 'dm', 'player', 'guest'].map((role) => [role, t(`roles.${role}`, {}, locale)])
+);
 ---
 
-<div class="space-y-6" data-keyvault-tab>
-  <!-- 1. End-to-End Encryption & Post-Quantum Status -->
-  <Card variant="default" shape="rounded" padding="lg">
-    <div class="space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--realm-border-subtle)]">
-        <div>
-          <div class="flex items-center gap-2">
-            <Heading tagName="h3" tagSize="h4" variant="emerald" class="!mb-0">
-              {t('settings.vault.statusTitle')}
-            </Heading>
-            <Tag variant="primary" size="sm" shape="pill">
-              {t('settings.vault.statusActiveBadge')}
-            </Tag>
+<div class="space-y-6" data-keyvault-tab data-i18n={JSON.stringify({ ...clientStrings, roles: roleLabels })}>
+  <!-- 1. End-to-end encryption status -->
+  <SettingsSection
+    title={tr('statusTitle')}
+    subtitle={tr('subtitle')}
+    badge={tr('statusActiveBadge')}
+    icon="shield-check"
+    headingVariant="emerald"
+    divided
+  >
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+      <div class="p-3 rounded-lg bg-canvas/60 border border-line-subtle space-y-1">
+        <span class="text-fg-muted">{tr('hybridKemLabel')}</span>
+        <p class="font-mono text-fg-secondary font-semibold">{tr('hybridKemValue')}</p>
+      </div>
+      <div class="p-3 rounded-lg bg-canvas/60 border border-line-subtle space-y-1">
+        <span class="text-fg-muted">{tr('payloadCipherLabel')}</span>
+        <p class="font-mono text-fg-secondary font-semibold">{tr('payloadCipherValue')}</p>
+      </div>
+    </div>
+  </SettingsSection>
+
+  <!-- 2. Recovery seed (12-word mnemonic) -->
+  <SettingsSection
+    title={tr('recoverySeedTitle')}
+    subtitle={tr('recoverySeedSubtitle')}
+    icon="key"
+    iconTone="gold"
+    headingVariant="gold"
+  >
+    <div class="pt-2">
+      <Button id="reveal-seed-btn" variant="gold" size="sm" shape="octagon" class="cursor-pointer">
+        {tr('generateSeedButton')}
+      </Button>
+    </div>
+
+    <div id="seed-display-area" class="space-y-4 pt-3 border-t border-line-subtle" hidden>
+      <Alert tone="warning" class="text-xs leading-relaxed">{tr('seedWarning')}</Alert>
+
+      <div id="seed-words-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 font-mono text-xs"></div>
+
+      <template id="seed-word-template">
+        <div class="p-2 rounded bg-surface-sunken border border-line-subtle flex items-center justify-between text-fg-secondary">
+          <span class="text-fg-faint font-sans text-2xs" data-word-index></span>
+          <span class="font-bold text-gold" data-word></span>
+        </div>
+      </template>
+
+      <div class="flex flex-wrap items-center gap-2 pt-2">
+        <Button id="copy-seed-btn" variant="secondary" size="sm" shape="rounded" class="cursor-pointer">
+          <Icon name="copy" />
+          <span data-copy-label>{tr('copySeedButton')}</span>
+        </Button>
+        <Button id="download-seed-btn" variant="ghost" size="sm" shape="rounded" class="cursor-pointer">
+          <Icon name="download" />
+          <span>{tr('downloadSeedButton')}</span>
+        </Button>
+      </div>
+    </div>
+  </SettingsSection>
+
+  <!-- 3. Campaign-granular social recovery -->
+  <SettingsSection title={tr('socialRecoveryTitle')} subtitle={tr('socialRecoverySubtitle')} icon="users">
+    <div id="social-recovery-campaigns-container" class="space-y-3">
+      <div class="p-4 rounded-xl bg-canvas/60 border border-line-subtle text-xs text-fg-muted flex items-center gap-2">
+        <Spinner size={16} class="text-accent" />
+        <span>{tr('socialRecoveryLoading')}</span>
+      </div>
+    </div>
+
+    <!-- Card template, cloned per campaign by the script below -->
+    <template id="social-recovery-card-template">
+      <div class="p-4 rounded-xl bg-canvas/60 border border-line-subtle space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <h4 class="font-serif font-semibold text-sm text-fg" data-field="title"></h4>
+              <span class="px-2 py-0.5 rounded text-2xs font-sans font-medium border" data-field="role"></span>
+            </div>
+            <p class="text-xs text-fg-muted font-sans flex items-center gap-1.5">
+              <Icon name="users" />
+              <span data-field="participants"></span>
+            </p>
           </div>
-          <p class="text-xs text-slate-400 mt-1 font-sans">
-            {t('settings.vault.subtitle')}
-          </p>
-        </div>
-        <div class="w-10 h-10 rounded-xl bg-emerald-500/10 border border-[var(--realm-border-accent)] flex items-center justify-center text-lg shrink-0">
-          🛡️
-        </div>
-      </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-        <div class="p-3 rounded-lg bg-[var(--realm-bg-canvas)]/60 border border-[var(--realm-border-subtle)] space-y-1">
-          <span class="text-slate-400">{t('settings.vault.hybridKemLabel')}</span>
-          <p class="font-mono text-slate-200 font-semibold">{t('settings.vault.hybridKemValue')}</p>
+          <div class="flex items-center gap-3" data-when="eligible">
+            <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-success-surface text-success border border-success-line" data-field="threshold"></span>
+            <Toggle name="social-recovery-toggle" id="social-recovery-toggle" shape="chamfered" class="social-recovery-toggle" />
+          </div>
+
+          <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-medium bg-warning-surface text-warning border border-warning-line" data-when="ineligible">
+            {tr('socialRecoveryMinMembersRequired')}
+          </span>
         </div>
-        <div class="p-3 rounded-lg bg-[var(--realm-bg-canvas)]/60 border border-[var(--realm-border-subtle)] space-y-1">
-          <span class="text-slate-400">{t('settings.vault.payloadCipherLabel')}</span>
-          <p class="font-mono text-slate-200 font-semibold">{t('settings.vault.payloadCipherValue')}</p>
+
+        <div class="pt-2 border-t border-line-subtle text-2xs text-fg-muted font-sans">
+          <p class="flex items-start gap-1.5" data-field="status"></p>
         </div>
       </div>
+    </template>
+  </SettingsSection>
+
+  <!-- 4. Multi-device verification (session handshake) -->
+  <SettingsSection title={tr('handshakeTitle')} subtitle={tr('handshakeSubtitle')} icon="smartphone" iconTone="neutral">
+    <div class="pt-2 flex flex-wrap items-center gap-3">
+      <Button id="initiate-handshake-btn" variant="secondary" size="sm" shape="octagon" class="cursor-pointer">
+        {tr('initiateHandshakeButton')}
+      </Button>
+      <span id="handshake-status-badge" class="text-xs text-success" hidden></span>
     </div>
-  </Card>
-
-  <!-- 2. Cryptographic Recovery Seed (12-Word Mnemonic) -->
-  <Card variant="default" shape="rounded" padding="lg">
-    <div class="space-y-4">
-      <div class="flex items-start justify-between gap-3">
-        <div class="space-y-1">
-          <Heading tagName="h3" tagSize="h4" variant="gold" class="!mb-0">
-            {t('settings.vault.recoverySeedTitle')}
-          </Heading>
-          <p class="text-xs text-slate-400 leading-relaxed font-sans max-w-2xl">
-            {t('settings.vault.recoverySeedSubtitle')}
-          </p>
-        </div>
-        <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-[var(--realm-border-gold)] flex items-center justify-center text-lg shrink-0">
-          🔑
-        </div>
-      </div>
-
-      <div class="pt-2">
-        <Button
-          id="reveal-seed-btn"
-          variant="gold"
-          size="sm"
-          shape="octagon"
-          class="cursor-pointer"
-        >
-          {t('settings.vault.generateSeedButton')}
-        </Button>
-      </div>
-
-      <!-- Hidden container revealed upon clicking -->
-      <div id="seed-display-area" class="hidden space-y-4 pt-3 border-t border-[var(--realm-border-subtle)]">
-        <div class="p-3 rounded-lg bg-amber-950/20 border border-[var(--realm-border-gold)] text-xs text-amber-200/90 leading-relaxed">
-          ⚠️ {t('settings.vault.seedWarning')}
-        </div>
-
-        <div id="seed-words-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 font-mono text-xs">
-          <!-- Dynamically populated 12 words -->
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2 pt-2">
-          <Button
-            id="copy-seed-btn"
-            variant="secondary"
-            size="sm"
-            shape="rounded"
-            class="cursor-pointer"
-          >
-            📋 {t('settings.vault.copySeedButton')}
-          </Button>
-          <Button
-            id="download-seed-btn"
-            variant="ghost"
-            size="sm"
-            shape="rounded"
-            class="cursor-pointer"
-          >
-            💾 {t('settings.vault.downloadSeedButton')}
-          </Button>
-        </div>
-      </div>
-    </div>
-  </Card>
-
-  <!-- 3. Campaign-Granular Social Recovery -->
-  <Card variant="default" shape="rounded" padding="lg">
-    <div class="space-y-4">
-      <div class="flex items-start justify-between gap-3">
-        <div class="space-y-1">
-          <Heading tagName="h3" tagSize="h4" variant="default" class="!mb-0">
-            {t('settings.vault.socialRecoveryTitle')}
-          </Heading>
-          <p class="text-xs text-slate-400 leading-relaxed font-sans max-w-2xl">
-            {t('settings.vault.socialRecoverySubtitle')}
-          </p>
-        </div>
-        <div class="w-10 h-10 rounded-xl bg-emerald-500/10 border border-[var(--realm-border-accent)] flex items-center justify-center text-lg shrink-0">
-          👥
-        </div>
-      </div>
-
-      <!-- Dynamically populated campaign cards -->
-      <div id="social-recovery-campaigns-container" class="space-y-3">
-        <div class="p-4 rounded-xl bg-[var(--realm-bg-canvas)]/60 border border-[var(--realm-border-subtle)] text-xs text-slate-400 flex items-center gap-2">
-          <svg class="animate-spin w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-          </svg>
-          <span>{t('settings.vault.socialRecoveryLoading')}</span>
-        </div>
-      </div>
-    </div>
-  </Card>
-
-  <!-- 4. Multi-Device Verification (Session Handshake) -->
-  <Card variant="default" shape="rounded" padding="lg">
-    <div class="space-y-4">
-      <div class="flex items-start justify-between gap-3">
-        <div class="space-y-1">
-          <Heading tagName="h3" tagSize="h4" variant="default" class="!mb-0">
-            {t('settings.vault.handshakeTitle')}
-          </Heading>
-          <p class="text-xs text-slate-400 leading-relaxed font-sans max-w-2xl">
-            {t('settings.vault.handshakeSubtitle')}
-          </p>
-        </div>
-        <div class="w-10 h-10 rounded-xl bg-slate-800/60 border border-[var(--realm-border-subtle)] flex items-center justify-center text-lg shrink-0">
-          📱
-        </div>
-      </div>
-
-      <div class="pt-2 flex flex-wrap items-center gap-3">
-        <Button
-          id="initiate-handshake-btn"
-          variant="secondary"
-          size="sm"
-          shape="octagon"
-          class="cursor-pointer"
-        >
-          {t('settings.vault.initiateHandshakeButton')}
-        </Button>
-        <span id="handshake-status-badge" class="hidden text-xs text-emerald-400"></span>
-      </div>
-    </div>
-  </Card>
+  </SettingsSection>
 </div>
 
 <script>
   import { generateRecoveryMnemonic } from '../../lib/crypto/recoverySeed';
+  import { formatMessage } from '../../lib/ui/format';
+  import { isCampaignDm } from '../../lib/rbac';
+  import type { CampaignRole } from '../../types/database.types';
 
-  let currentMnemonic = '';
+  interface SocialRecoveryCampaign {
+    campaignId: string;
+    campaignTitle: string;
+    userRole: CampaignRole;
+    totalParticipants: number;
+    totalTrusteesN: number;
+    thresholdK: number;
+    thresholdPercentage: number;
+    isEligible: boolean;
+    isEnabled: boolean;
+  }
 
-  const revealBtn = document.getElementById('reveal-seed-btn');
-  const seedArea = document.getElementById('seed-display-area');
-  const wordsGrid = document.getElementById('seed-words-grid');
-  const copyBtn = document.getElementById('copy-seed-btn');
-  const downloadBtn = document.getElementById('download-seed-btn');
-  const handshakeBtn = document.getElementById('initiate-handshake-btn');
-  const handshakeBadge = document.getElementById('handshake-status-badge');
+  const MIN_PARTICIPANTS = 4;
+  const COPY_FEEDBACK_MS = 2000;
 
-  // Reveal / Generate Recovery Seed
-  if (revealBtn && seedArea && wordsGrid) {
-    revealBtn.addEventListener('click', () => {
-      if (!currentMnemonic) {
-        currentMnemonic = generateRecoveryMnemonic(128);
-      }
+  function setupKeyVaultTab() {
+    const tab = document.querySelector<HTMLElement>('[data-keyvault-tab]');
+    if (!tab) return;
+    const strings: Record<string, string> & { roles: Record<string, string> } = JSON.parse(tab.dataset.i18n || '{}');
+    const msg = (key: string, params?: Record<string, string | number>) => formatMessage(strings[key] ?? key, params);
 
-      const words = currentMnemonic.split(' ');
-      wordsGrid.innerHTML = '';
+    setupRecoverySeed(msg);
+    setupHandshake(msg);
+    loadSocialRecoveryCampaigns(msg, strings.roles ?? {});
+  }
 
-      words.forEach((word, index) => {
-        const item = document.createElement('div');
-        item.className = 'p-2 rounded bg-slate-900/80 border border-[var(--realm-border-subtle)] flex items-center justify-between text-slate-200';
-        item.innerHTML = `<span class="text-slate-500 font-sans text-[10px]">${index + 1}.</span> <span class="font-bold text-[var(--realm-text-gold)]">${word}</span>`;
-        wordsGrid.appendChild(item);
-      });
+  type Msg = (key: string, params?: Record<string, string | number>) => string;
 
-      seedArea.classList.remove('hidden');
+  // ---------------------------------------------------------------------------
+  // Recovery seed
+  // ---------------------------------------------------------------------------
+  function setupRecoverySeed(msg: Msg) {
+    let mnemonic = '';
+    const revealBtn = document.getElementById('reveal-seed-btn');
+    const seedArea = document.getElementById('seed-display-area');
+    const wordsGrid = document.getElementById('seed-words-grid');
+    const wordTemplate = document.getElementById('seed-word-template') as HTMLTemplateElement | null;
+    const copyBtn = document.getElementById('copy-seed-btn');
+    const downloadBtn = document.getElementById('download-seed-btn');
+
+    revealBtn?.addEventListener('click', () => {
+      if (!seedArea || !wordsGrid || !wordTemplate) return;
+      mnemonic ||= generateRecoveryMnemonic(128);
+
+      wordsGrid.replaceChildren(
+        ...mnemonic.split(' ').map((word, index) => {
+          const item = wordTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
+          item.querySelector('[data-word-index]')!.textContent = `${index + 1}.`;
+          item.querySelector('[data-word]')!.textContent = word;
+          return item;
+        })
+      );
+      seedArea.hidden = false;
+    });
+
+    copyBtn?.addEventListener('click', async () => {
+      if (!mnemonic) return;
+      await navigator.clipboard.writeText(mnemonic);
+      const label = copyBtn.querySelector<HTMLElement>('[data-copy-label]');
+      if (!label) return;
+      const original = label.textContent;
+      label.textContent = msg('copiedSeed');
+      window.setTimeout(() => (label.textContent = original), COPY_FEEDBACK_MS);
+    });
+
+    downloadBtn?.addEventListener('click', () => {
+      if (!mnemonic) return;
+      const content = [
+        msg('seedFileTitle'),
+        msg('seedFileGenerated', { date: new Date().toUTCString() }),
+        '',
+        msg('seedFilePhraseLabel'),
+        mnemonic,
+        '',
+        msg('seedFileNotice'),
+      ].join('\n');
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([content], { type: 'text/plain' }));
+      link.download = 'campaign-realms-recovery-seed.txt';
+      link.click();
+      URL.revokeObjectURL(link.href);
     });
   }
 
-  // Copy Seed Words
-  if (copyBtn) {
-    copyBtn.addEventListener('click', async () => {
-      if (currentMnemonic) {
-        await navigator.clipboard.writeText(currentMnemonic);
-        const originalText = copyBtn.innerText;
-        copyBtn.innerText = '✓ Copied!';
-        setTimeout(() => {
-          copyBtn.innerText = originalText;
-        }, 2000);
-      }
-    });
-  }
+  // ---------------------------------------------------------------------------
+  // Multi-device handshake
+  // ---------------------------------------------------------------------------
+  function setupHandshake(msg: Msg) {
+    const button = document.getElementById('initiate-handshake-btn') as HTMLButtonElement | null;
+    const badge = document.getElementById('handshake-status-badge');
+    if (!button || !badge) return;
 
-  // Download Seed Words
-  if (downloadBtn) {
-    downloadBtn.addEventListener('click', () => {
-      if (!currentMnemonic) return;
-      const element = document.createElement('a');
-      const file = new Blob([
-        `CampaignRealms - Emergency Recovery Key\n` +
-        `Generated: ${new Date().toUTCString()}\n\n` +
-        `12-Word Recovery Seed Phrase:\n${currentMnemonic}\n\n` +
-        `Keep this file safe and never share it.`
-      ], { type: 'text/plain' });
-      element.href = URL.createObjectURL(file);
-      element.download = `campaign-realms-recovery-seed.txt`;
-      document.body.appendChild(element);
-      element.click();
-      document.body.removeChild(element);
-    });
-  }
-
-  // Multi-Device Handshake Initiation
-  if (handshakeBtn && handshakeBadge) {
-    handshakeBtn.addEventListener('click', async () => {
-      handshakeBtn.setAttribute('disabled', 'true');
-      handshakeBadge.classList.remove('hidden');
-      handshakeBadge.innerText = 'Creating session channel...';
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      badge.hidden = false;
+      badge.textContent = msg('initiatingHandshake');
 
       try {
-        const dummyEphemeralPub = 'ephemeral-x25519-session-token';
         const res = await fetch('/api/crypto/handshake', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ephemeralPublicKey: dummyEphemeralPub }),
+          body: JSON.stringify({ ephemeralPublicKey: 'ephemeral-x25519-session-token' }),
         });
         const data = await res.json();
-        if (data.success) {
-          handshakeBadge.innerText = `Channel active (Token: ${data.requestId.slice(0, 8)}...)`;
-        } else {
-          handshakeBadge.innerText = 'Failed to create channel';
-        }
+        badge.textContent = data.success
+          ? msg('handshakeChannelActive', { token: String(data.requestId).slice(0, 8) })
+          : msg('handshakeFailed');
       } catch {
-        handshakeBadge.innerText = 'Handshake error';
+        badge.textContent = msg('handshakeError');
       } finally {
-        handshakeBtn.removeAttribute('disabled');
+        button.disabled = false;
       }
     });
   }
 
-  // Dynamic Campaign-Granular Social Recovery
-  async function loadSocialRecoveryCampaigns() {
+  // ---------------------------------------------------------------------------
+  // Campaign-granular social recovery
+  // ---------------------------------------------------------------------------
+  async function loadSocialRecoveryCampaigns(msg: Msg, roles: Record<string, string>) {
     const container = document.getElementById('social-recovery-campaigns-container');
-    if (!container) return;
+    const template = document.getElementById('social-recovery-card-template') as HTMLTemplateElement | null;
+    if (!container || !template) return;
 
+    const notice = (text: string, tone: 'muted' | 'danger' = 'muted') => {
+      const box = document.createElement('div');
+      box.className =
+        tone === 'danger'
+          ? 'p-4 rounded-xl bg-danger-surface border border-danger-line text-xs text-danger font-sans'
+          : 'p-4 rounded-xl bg-canvas/60 border border-line-subtle text-xs text-fg-muted font-sans';
+      box.textContent = text;
+      container.replaceChildren(box);
+    };
+
+    const statusText = (enabled: boolean, k: number | string, n: number | string) =>
+      enabled ? msg('socialRecoveryActiveHint', { k, n }) : msg('socialRecoveryInactiveHint');
+
+    let campaigns: SocialRecoveryCampaign[];
     try {
-      const res = await fetch('/api/crypto/social-recovery');
-      const data = await res.json();
+      const data = await (await fetch('/api/crypto/social-recovery')).json();
+      campaigns = data.success && Array.isArray(data.campaigns) ? data.campaigns : [];
+    } catch {
+      notice(msg('socialRecoveryLoadError'), 'danger');
+      return;
+    }
 
-      if (!data.success || !Array.isArray(data.campaigns) || data.campaigns.length === 0) {
-        container.innerHTML = `
-          <div class="p-4 rounded-xl bg-[var(--realm-bg-canvas)]/60 border border-[var(--realm-border-subtle)] text-xs text-slate-400 font-sans">
-            Du nimmst aktuell an keinen Kampagnen teil. Trete einer Spielgruppe bei, um Social Recovery zu nutzen.
-          </div>
-        `;
-        return;
-      }
+    if (campaigns.length === 0) {
+      notice(msg('socialRecoveryNoCampaigns'));
+      return;
+    }
 
-      container.innerHTML = '';
+    container.replaceChildren(
+      ...campaigns.map((camp) => {
+        const card = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+        const field = (name: string) => card.querySelector<HTMLElement>(`[data-field="${name}"]`)!;
 
-      data.campaigns.forEach((camp: any) => {
-        const card = document.createElement('div');
-        card.className = 'p-4 rounded-xl bg-[var(--realm-bg-canvas)]/60 border border-[var(--realm-border-subtle)] space-y-3';
+        field('title').textContent = camp.campaignTitle;
+        const role = field('role');
+        role.textContent = roles[camp.userRole] ?? camp.userRole;
+        role.classList.add(
+          ...(isCampaignDm(camp.userRole)
+            ? ['bg-gold/10', 'text-gold', 'border-line-gold']
+            : ['bg-surface-sunken', 'text-fg-secondary', 'border-line'])
+        );
+        field('participants').textContent = msg('socialRecoveryParticipantsCount', { count: camp.totalParticipants });
 
-        const isDm = camp.userRole === 'owner' || camp.userRole === 'dm' || camp.userRole === 'co_owner';
-        const roleLabel = camp.userRole === 'owner' ? 'Owner / DM' : camp.userRole === 'dm' ? 'Dungeon Master' : 'Spieler';
+        card.querySelector<HTMLElement>(camp.isEligible ? '[data-when="ineligible"]' : '[data-when="eligible"]')!.remove();
+        const status = field('status');
 
-        card.innerHTML = `
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="space-y-1">
-              <div class="flex items-center gap-2">
-                <h4 class="font-serif font-semibold text-sm text-slate-100">${escapeHtml(camp.campaignTitle)}</h4>
-                <span class="px-2 py-0.5 rounded text-[10px] font-sans font-medium ${isDm ? 'bg-amber-500/10 text-amber-300 border border-amber-500/20' : 'bg-slate-800 text-slate-300 border border-slate-700'}">
-                  ${roleLabel}
-                </span>
-              </div>
-              <p class="text-xs text-slate-400 font-sans">
-                👥 ${camp.totalParticipants} Teilnehmende (inkl. DM)
-              </p>
-            </div>
+        if (!camp.isEligible) {
+          status.classList.add('text-warning');
+          status.textContent = msg('socialRecoveryNotEligibleHint', {
+            current: camp.totalParticipants,
+            min: MIN_PARTICIPANTS,
+          });
+          return card;
+        }
 
-            ${camp.isEligible ? `
-              <div class="flex items-center gap-3">
-                <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  Schwellwert: ${camp.thresholdK} von ${camp.totalTrusteesN} (${camp.thresholdPercentage} %)
-                </span>
-                <label class="toggle-control relative inline-flex items-center cursor-pointer shrink-0 toggle--md toggle--default toggle--shape-chamfered">
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    class="sr-only toggle-input social-recovery-toggle-input"
-                    data-campaign-id="${camp.campaignId}"
-                    data-threshold-k="${camp.thresholdK}"
-                    data-trustees-n="${camp.totalTrusteesN}"
-                    ${camp.isEnabled ? 'checked' : ''}
-                  />
-                  <span class="toggle-track" aria-hidden="true"></span>
-                  <span class="toggle-thumb" aria-hidden="true">
-                    <span class="toggle-thumb-inner"></span>
-                  </span>
-                </label>
-              </div>
-            ` : `
-              <div class="flex items-center gap-2">
-                <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                  Nicht berechtigt (&lt; 4 Teilnehmende)
-                </span>
-              </div>
-            `}
-          </div>
+        field('threshold').textContent = msg('socialRecoveryThresholdBadge', {
+          k: camp.thresholdK,
+          n: camp.totalTrusteesN,
+          percent: camp.thresholdPercentage,
+        });
+        status.textContent = statusText(camp.isEnabled, camp.thresholdK, camp.totalTrusteesN);
 
-          <div class="pt-2 border-t border-[var(--realm-border-subtle)] text-[11px] text-slate-400 font-sans">
-            ${camp.isEligible ? `
-              <p class="campaign-status-msg" data-status-for="${camp.campaignId}">
-                ${camp.isEnabled
-                  ? `✓ Social Recovery aktiv: ${camp.thresholdK} von ${camp.totalTrusteesN} Gruppenbestätigungen erforderlich.`
-                  : `Social Recovery deaktiviert: Keine Shards bei dieser Spielgruppe hinterlegt.`}
-              </p>
-            ` : `
-              <p class="text-amber-300/80">
-                ⚠️ Mindestens 4 Teilnehmende (inkl. Spielleiter) erforderlich (aktuell: ${camp.totalParticipants} / 4). Social Recovery benötigt mindestens 3 Treuhänder, um Ihr Konto vor Einzelausfällen und unbefugtem Zugriff zu schützen.
-              </p>
-            `}
-          </div>
-        `;
+        // Unique id per clone so the toggle label stays connected to its input.
+        const input = card.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+        const toggleId = `social-recovery-${camp.campaignId}`;
+        card.querySelectorAll<HTMLLabelElement>('label[for="social-recovery-toggle"]').forEach((l) => (l.htmlFor = toggleId));
+        input.id = toggleId;
+        input.checked = camp.isEnabled;
+        input.setAttribute('aria-label', camp.campaignTitle);
 
-        container.appendChild(card);
-      });
-
-      // Attach change listeners to campaign toggles
-      container.querySelectorAll<HTMLInputElement>('.social-recovery-toggle-input').forEach((input) => {
         input.addEventListener('change', async () => {
-          const campaignId = input.dataset.campaignId;
-          const thresholdK = input.dataset.thresholdK;
-          const trusteesN = input.dataset.trusteesN;
-          const statusMsg = container.querySelector<HTMLElement>(`[data-status-for="${campaignId}"]`);
           const isEnabled = input.checked;
-
           input.disabled = true;
-          if (statusMsg) {
-            statusMsg.innerText = 'Aktualisiere Social Recovery Einstellungen...';
-          }
+          status.textContent = msg('updatingSocialRecovery');
 
           try {
             const res = await fetch('/api/crypto/social-recovery', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ campaignId, isEnabled }),
+              body: JSON.stringify({ campaignId: camp.campaignId, isEnabled }),
             });
             const result = await res.json();
-
             if (result.success) {
-              if (statusMsg) {
-                statusMsg.innerText = isEnabled
-                  ? `✓ Social Recovery aktiv: ${thresholdK} von ${trusteesN} Gruppenbestätigungen erforderlich.`
-                  : `Social Recovery deaktiviert: Keine Shards bei dieser Spielgruppe hinterlegt.`;
-              }
+              status.textContent = statusText(isEnabled, camp.thresholdK, camp.totalTrusteesN);
             } else {
               input.checked = !isEnabled;
-              if (statusMsg) {
-                statusMsg.innerText = `Fehler: ${result.error || 'Aktualisierung fehlgeschlagen'}`;
-              }
+              status.textContent = msg('socialRecoveryErrorDetail', { message: result.error || msg('socialRecoveryUpdateError') });
             }
           } catch {
             input.checked = !isEnabled;
-            if (statusMsg) {
-              statusMsg.innerText = 'Verbindungsfehler beim Aktualisieren von Social Recovery.';
-            }
+            status.textContent = msg('socialRecoveryConnectionError');
           } finally {
             input.disabled = false;
           }
         });
-      });
 
-    } catch {
-      container.innerHTML = `
-        <div class="p-4 rounded-xl bg-red-950/20 border border-red-500/30 text-xs text-red-300 font-sans">
-          Fehler beim Laden der Kampagnen für Social Recovery.
-        </div>
-      `;
-    }
-  }
-
-  function escapeHtml(str: string): string {
-    return (str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
+        return card;
+      })
+    );
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', loadSocialRecoveryCampaigns);
+    document.addEventListener('DOMContentLoaded', setupKeyVaultTab);
   } else {
-    loadSocialRecoveryCampaigns();
+    setupKeyVaultTab();
   }
 </script>
-
-<style>
-  .toggle-control {
-    overflow: visible;
-  }
-
-  .toggle-track {
-    position: relative;
-    display: block;
-    width: 100%;
-    height: 130%;
-    border-radius: 9999px;
-    background: var(--toggle-track-bg);
-    border: 1px solid var(--toggle-track-border);
-    box-shadow: var(--toggle-track-shadow);
-    transition: all 220ms cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
-  .toggle-thumb {
-    position: absolute;
-    top: 50%;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 3px;
-    background: var(--toggle-thumb-bg);
-    border: 1px solid var(--toggle-thumb-border);
-    box-shadow: var(--toggle-thumb-shadow);
-    transform: translateY(-50%) rotate(45deg);
-    transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1),
-                background 220ms ease,
-                border-color 220ms ease,
-                box-shadow 220ms ease;
-  }
-
-  .toggle-thumb-inner {
-    width: 36%;
-    height: 36%;
-    border-radius: 1px;
-    background: rgba(255, 255, 255, 0.35);
-    opacity: 0.7;
-    transition: opacity 200ms ease;
-  }
-
-  .toggle--md {
-    width: 2.75rem;
-    height: 0.875rem;
-  }
-  .toggle--md .toggle-thumb {
-    width: 1.25rem;
-    height: 1.25rem;
-    left: 1px;
-  }
-
-  .toggle--md .toggle-input:checked ~ .toggle-thumb {
-    transform: translateX(1.375rem) translateY(-50%) rotate(45deg);
-  }
-
-  .toggle--default .toggle-input:checked + .toggle-track {
-    background: var(--toggle-track-active-bg);
-    border-color: var(--toggle-track-active-border);
-    box-shadow: var(--toggle-track-active-shadow);
-  }
-
-  .toggle--default .toggle-input:checked ~ .toggle-thumb {
-    background: var(--toggle-thumb-active-bg);
-    border-color: var(--toggle-thumb-active-border);
-    box-shadow: var(--toggle-thumb-active-shadow);
-  }
-</style>

@@ -1,6 +1,8 @@
 ---
 import Layout from './Layout.astro';
 import Card from '../components/base/Card.astro';
+import BrandLogo from '../components/base/BrandLogo.astro';
+import SiteFooter from '../components/navigation/SiteFooter.astro';
 import { t } from '../i18n';
 
 interface Props {
@@ -18,16 +20,9 @@ const { title, subtitle } = Astro.props;
     <div class="absolute bottom-10 right-10 w-72 h-72 realm-ambient-glow-secondary rounded-full blur-2xl pointer-events-none"></div>
 
     <header class="mb-8 text-center relative z-10">
-      <a href="/" class="inline-flex items-center gap-2 group transition-transform hover:scale-105 duration-200">
-        <span class="w-10 h-10 rounded-lg realm-brand-badge flex items-center justify-center font-serif font-black text-xl">
-          ⚔
-        </span>
-        <span class="font-serif font-bold text-2xl tracking-wider realm-text-brand transition-colors">
-          {t('nav.brand')}
-        </span>
-      </a>
+      <BrandLogo href="/" size="md" class="transition-transform hover:scale-105 duration-200" />
       {subtitle && (
-        <p class="text-xs text-slate-400 font-sans tracking-wide uppercase mt-1">
+        <p class="text-xs text-fg-muted font-sans tracking-wide uppercase mt-1">
           {subtitle}
         </p>
       )}
@@ -39,8 +34,6 @@ const { title, subtitle } = Astro.props;
       </Card>
     </main>
 
-    <footer class="mt-8 text-center text-xs text-slate-500 relative z-10">
-      <p>© {new Date().getFullYear()} {t('nav.brand')}. All rights reserved.</p>
-    </footer>
+    <SiteFooter variant="plain" class="relative z-10" />
   </div>
 </Layout>

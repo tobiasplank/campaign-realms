@@ -1,358 +1,230 @@
 ---
-import { t } from '../../../i18n';
+import { t, type Locale } from '../../../i18n';
 import { isCampaignDm } from '../../../lib/rbac';
+import Icon from '../../base/Icon.astro';
+import TabButton from '../../base/TabButton.astro';
+import ChatMessage from './ChatMessage.astro';
 import type { CampaignRole } from '../../../types/database.types';
 
 interface Props {
   userRole?: CampaignRole;
-  locale?: 'de' | 'en';
+  locale?: Locale;
 }
 
-const { userRole = 'owner', locale = 'de' } = Astro.props;
+const { userRole = 'owner', locale = Astro.locals.locale || 'en' } = Astro.props;
 const isDm = isCampaignDm(userRole);
+const tr = (key: string, params?: Record<string, string | number>) => t(`dmWorkspace.sidebar.${key}`, params, locale);
+const dmName = t('roles.dm', {}, locale);
+
+const clientStrings = {
+  dmName,
+  diceRoll: tr('diceRoll'),
+  notesSaved: tr('notesSaved'),
+  notesSaving: tr('notesSaving'),
+};
+
+const initiativeOrder = [
+  { position: 1, name: tr('demo.paladinEntry'), initiative: 19, leading: true },
+  { position: 2, name: tr('demo.rogueEntry'), initiative: 18, leading: false },
+];
 ---
 
-<aside
-  id="dm-workspace-sidebar"
-  class="relative h-full transition-all duration-300 flex flex-col shrink-0 z-20 border-l select-none w-80 group/sidebar"
-  style="background-color: var(--realm-navbar-bg); border-color: var(--realm-navbar-border); backdrop-filter: var(--realm-navbar-backdrop);"
-  data-collapsed="false"
->
-  <!-- Sidebar Header / Collapse Toggle -->
-  <div class="px-4 py-3 border-b border-slate-800/80 flex items-center justify-between">
-    <div class="flex items-center gap-2 sidebar-content">
-      <span class="text-sm">🎲</span>
-      <h3
-        class="text-xs font-bold uppercase tracking-wider"
-        style="color: var(--realm-text-heading);"
-      >
-        {t('dmWorkspace.sidebar.title', {}, locale)}
-      </h3>
+<aside id="dm-workspace-sidebar" class="realm-sidebar realm-navbar" data-collapsed="false" data-i18n={JSON.stringify(clientStrings)}>
+  <!-- Header / collapse toggle -->
+  <div class="px-4 py-3 border-b border-line-subtle flex items-center justify-between">
+    <div class="realm-sidebar__content flex items-center gap-2">
+      <Icon name="dices" class="text-accent" />
+      <h3 class="text-xs font-bold uppercase tracking-wider text-heading">{tr('title')}</h3>
     </div>
 
     <button
       id="dm-sidebar-toggle"
       type="button"
-      title={t('dmWorkspace.sidebar.collapse', {}, locale)}
-      class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800/60 transition-colors"
+      title={tr('collapse')}
+      class="w-7 h-7 rounded-lg flex items-center justify-center text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors"
     >
-      <span id="dm-sidebar-toggle-icon" class="text-xs font-bold transition-transform">❯</span>
+      <Icon name="chevron-right" class="realm-sidebar__toggle-icon" />
     </button>
   </div>
 
-  <!-- Collapsible Content Wrapper -->
-  <div id="dm-sidebar-scroll-area" class="sidebar-content flex-1 flex flex-col overflow-y-auto">
-    <!-- Chat / Dice Stream Section -->
-    <div class="flex-1 flex flex-col min-h-[280px] p-3 border-b border-slate-800/80">
-      <!-- Tab Controls: All Chat vs Rolls Only -->
-      <div class="flex items-center gap-1 p-1 bg-slate-950/70 rounded-lg border border-slate-800/60 mb-2.5">
-        <button
-          id="tab-all-chat"
-          type="button"
-          class="flex-1 py-1 rounded text-[11px] font-semibold tracking-wider transition-all"
-          style="background-color: rgba(45, 106, 79, 0.45); color: var(--realm-text-brand-hover); border: 1px solid var(--realm-border-accent);"
-        >
-          {t('dmWorkspace.sidebar.tabs.allChat', {}, locale)}
-        </button>
-        <button
-          id="tab-rolls-only"
-          type="button"
-          class="flex-1 py-1 rounded text-[11px] font-semibold tracking-wider transition-all text-slate-400 hover:text-slate-200"
-          style="background-color: transparent; border: 1px solid transparent;"
-        >
-          {t('dmWorkspace.sidebar.tabs.rolls', {}, locale)}
-        </button>
+  <div class="realm-sidebar__content flex-1 flex flex-col overflow-y-auto">
+    <!-- Chat / dice stream -->
+    <div class="flex-1 flex flex-col min-h-[320px] p-3 border-b border-line-subtle">
+      <div class="flex items-center gap-1 p-1 bg-surface-sunken rounded-lg border border-line-subtle mb-2.5" role="tablist" data-chat-filter>
+        <TabButton tab="all" label={tr('tabs.allChat')} variant="pill" active class="flex-1 justify-center !py-1 !text-2xs" />
+        <TabButton tab="roll" label={tr('tabs.rolls')} variant="pill" class="flex-1 justify-center !py-1 !text-2xs" />
       </div>
 
-      <!-- Messages Stream Feed -->
-      <div
-        id="dm-chat-stream"
-        class="flex-1 overflow-y-auto space-y-2 pr-1 text-xs font-sans max-h-56"
-      >
-        <!-- Sample Entry 1: DM Narrative -->
-        <div class="chat-msg p-2 rounded-lg bg-slate-900/60 border border-slate-800/50" data-msg-type="chat">
-          <div class="flex items-center justify-between mb-1">
-            <span class="font-bold text-emerald-400 text-[11px] flex items-center gap-1">
-              <span>🛡️</span>
-              <span>{t('roles.dm', {}, locale)}</span>
-            </span>
-            <span class="text-[10px] text-slate-500">20:14</span>
-          </div>
-          <p class="text-slate-300 text-xs leading-relaxed">
-            Die alten Eichentore der Festung fallen mit einem tiefen Hall ins Schloss. Vor euch öffnet sich der dunkle Säulensaal.
-          </p>
-        </div>
+      <div id="dm-chat-stream" class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1 text-xs font-sans"></div>
 
-        <!-- Sample Entry 2: Dice Roll -->
-        <div class="chat-msg p-2 rounded-lg bg-emerald-950/20 border border-emerald-800/40" data-msg-type="roll">
-          <div class="flex items-center justify-between mb-1">
-            <span class="font-bold text-amber-300 text-[11px] flex items-center gap-1">
-              <span>🎲</span>
-              <span>Valerius • Initiative</span>
-            </span>
-            <span class="text-[10px] text-slate-500">20:15</span>
-          </div>
-          <div class="flex items-center justify-between font-mono">
-            <span class="text-slate-400 text-[11px]">1d20 (16) + 3</span>
-            <span
-              class="px-2 py-0.5 rounded font-bold text-xs"
-              style="background-color: rgba(197, 160, 89, 0.25); color: #faedcd; border: 1px solid rgba(197, 160, 89, 0.5);"
-            >
-              19
-            </span>
-          </div>
-        </div>
+      <!-- Templates for messages added on the client -->
+      <template id="dm-chat-template-chat"><ChatMessage type="chat" /></template>
+      <template id="dm-chat-template-roll"><ChatMessage type="roll" /></template>
 
-        <!-- Sample Entry 3: Player Whisper -->
-        <div class="chat-msg p-2 rounded-lg bg-slate-900/60 border border-slate-800/50" data-msg-type="chat">
-          <div class="flex items-center justify-between mb-1">
-            <span class="font-bold text-slate-200 text-[11px] flex items-center gap-1">
-              <span>🗡️</span>
-              <span>Sylas</span>
-            </span>
-            <span class="text-[10px] text-slate-500">20:15</span>
-          </div>
-          <p class="text-slate-300 text-xs leading-relaxed">
-            Ich ziehe mein Rapier und suche den Schatten nach Geräuschen ab.
-          </p>
-        </div>
-
-        <!-- Sample Entry 4: Dice Roll -->
-        <div class="chat-msg p-2 rounded-lg bg-emerald-950/20 border border-emerald-800/40" data-msg-type="roll">
-          <div class="flex items-center justify-between mb-1">
-            <span class="font-bold text-amber-300 text-[11px] flex items-center gap-1">
-              <span>🎲</span>
-              <span>Sylas • Wahrnehmung</span>
-            </span>
-            <span class="text-[10px] text-slate-500">20:16</span>
-          </div>
-          <div class="flex items-center justify-between font-mono">
-            <span class="text-slate-400 text-[11px]">1d20 (14) + 4</span>
-            <span
-              class="px-2 py-0.5 rounded font-bold text-xs"
-              style="background-color: rgba(45, 106, 79, 0.35); color: #74c69d; border: 1px solid rgba(82, 183, 136, 0.5);"
-            >
-              18
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Quick Chat Input -->
-      <form id="dm-quick-chat-form" class="mt-2.5 flex items-center gap-1.5">
+      <form id="dm-quick-chat-form" class="mt-auto pt-2.5 flex items-center gap-1.5">
         <input
           id="dm-quick-chat-input"
           type="text"
-          placeholder={t('dmWorkspace.sidebar.chatPlaceholder', {}, locale)}
-          class="flex-1 px-3 py-1.5 rounded-lg text-xs outline-none bg-slate-950/80 border border-slate-800 text-slate-200 focus:border-emerald-600 transition-colors"
+          placeholder={tr('chatPlaceholder')}
+          class="flex-1 px-3 py-1.5 rounded-lg text-xs outline-none bg-surface-sunken border border-line text-fg-secondary focus:border-line-accent transition-colors"
         />
         <button
           type="submit"
-          class="px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-100 bg-emerald-900/60 hover:bg-emerald-800/70 border border-emerald-700/50 transition-colors shrink-0"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold text-accent bg-brand/20 hover:bg-brand/30 border border-line-accent transition-colors shrink-0"
         >
-          {t('dmWorkspace.sidebar.send', {}, locale)}
+          {tr('send')}
         </button>
       </form>
     </div>
 
-    <!-- Combat Tracker Accordion -->
-    <div class="p-3 border-b border-slate-800/80">
+    <!-- Combat tracker -->
+    <div class="p-3 border-b border-line-subtle">
       <div class="flex items-center justify-between mb-2">
-        <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-          <span>⚔️</span>
-          <span>{t('dmWorkspace.sidebar.combatTracker', {}, locale)}</span>
+        <span class="text-xs font-bold uppercase tracking-wider text-fg-secondary flex items-center gap-1.5">
+          <Icon name="swords" />
+          <span>{tr('combatTracker')}</span>
         </span>
-        <span class="text-[10px] font-semibold text-slate-500 uppercase px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800">
-          {locale === 'de' ? 'Bereit' : 'Standby'}
+        <span class="text-2xs font-semibold text-fg-faint uppercase px-1.5 py-0.5 rounded bg-surface-sunken border border-line-subtle">
+          {tr('statusStandby')}
         </span>
       </div>
 
       <div class="space-y-1.5 text-xs">
-        <div class="p-2 rounded-lg bg-slate-900/50 border border-slate-800/60 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="w-5 h-5 rounded-full bg-emerald-900/60 text-emerald-300 border border-emerald-700/50 flex items-center justify-center text-[10px] font-bold">1</span>
-            <span class="font-medium text-slate-200">Valerius (Paladin)</span>
+        {initiativeOrder.map((entry) => (
+          <div class="p-2 rounded-lg bg-surface border border-line-subtle flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span
+                class:list={[
+                  'w-5 h-5 rounded-full border flex items-center justify-center text-2xs font-bold',
+                  entry.leading ? 'bg-brand/25 text-accent border-line-accent' : 'bg-surface-sunken text-fg-secondary border-line',
+                ]}
+              >
+                {entry.position}
+              </span>
+              <span class="font-medium text-fg-secondary">{entry.name}</span>
+            </div>
+            <span class="font-mono text-gold font-bold text-xs">{tr('demo.initiativeValue', { value: entry.initiative })}</span>
           </div>
-          <span class="font-mono text-amber-300 font-bold text-xs">Init 19</span>
-        </div>
-        <div class="p-2 rounded-lg bg-slate-900/50 border border-slate-800/60 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="w-5 h-5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 flex items-center justify-center text-[10px] font-bold">2</span>
-            <span class="font-medium text-slate-200">Sylas (Schurke)</span>
-          </div>
-          <span class="font-mono text-amber-300 font-bold text-xs">Init 18</span>
-        </div>
+        ))}
       </div>
     </div>
 
-    <!-- Quick Notes Scratchpad (DM vs Player Notes) -->
+    <!-- Quick notes -->
     <div class="p-3 flex-1 flex flex-col">
       <div class="flex items-center justify-between mb-2">
-        <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-          <span>📝</span>
-          <span>{isDm ? t('campaignWorkspace.sidebar.quickNotes', {}, locale) : t('campaignWorkspace.sidebar.quickNotesPlayer', {}, locale)}</span>
+        <span class="text-xs font-bold uppercase tracking-wider text-fg-secondary flex items-center gap-1.5">
+          <Icon name="notebook" />
+          {isDm ? t('campaignWorkspace.sidebar.quickNotes', {}, locale) : t('campaignWorkspace.sidebar.quickNotesPlayer', {}, locale)}
         </span>
-        <span id="notes-save-badge" class="text-[10px] text-slate-500">
-          {locale === 'de' ? 'Gespeichert' : 'Saved'}
-        </span>
+        <span id="notes-save-badge" class="text-2xs text-fg-faint">{tr('notesSaved')}</span>
       </div>
       <textarea
         id="dm-quick-notes"
         rows={4}
-        placeholder={isDm ? t('campaignWorkspace.sidebar.quickNotesPlaceholder', {}, locale) : t('campaignWorkspace.sidebar.quickNotesPlaceholderPlayer', {}, locale)}
-        class="w-full flex-1 p-2.5 rounded-lg text-xs outline-none resize-none bg-slate-950/80 border border-slate-800 text-slate-300 focus:border-amber-700/60 transition-colors leading-relaxed"
+        placeholder={isDm
+          ? t('campaignWorkspace.sidebar.quickNotesPlaceholder', {}, locale)
+          : t('campaignWorkspace.sidebar.quickNotesPlaceholderPlayer', {}, locale)}
+        class="w-full flex-1 p-2.5 rounded-lg text-xs outline-none resize-none bg-surface-sunken border border-line text-fg-secondary focus:border-line-gold transition-colors leading-relaxed"
       ></textarea>
     </div>
   </div>
 </aside>
 
 <script>
-  // Vanilla TS Controller for DM Widget Sidebar
+  import { switchTab } from '../../../lib/ui/tabs';
+
+  const COLLAPSED_KEY = 'realm_dm_sidebar_collapsed';
+  const NOTES_KEY = 'realm_dm_quick_notes';
+  const SAVE_FEEDBACK_MS = 500;
+
   const sidebar = document.getElementById('dm-workspace-sidebar');
   const toggleBtn = document.getElementById('dm-sidebar-toggle');
-  const toggleIcon = document.getElementById('dm-sidebar-toggle-icon');
-  const tabAllChat = document.getElementById('tab-all-chat');
-  const tabRollsOnly = document.getElementById('tab-rolls-only');
+  const filter = document.querySelector<HTMLElement>('[data-chat-filter]');
   const chatStream = document.getElementById('dm-chat-stream');
   const chatForm = document.getElementById('dm-quick-chat-form') as HTMLFormElement | null;
   const chatInput = document.getElementById('dm-quick-chat-input') as HTMLInputElement | null;
   const notesTextarea = document.getElementById('dm-quick-notes') as HTMLTextAreaElement | null;
   const notesBadge = document.getElementById('notes-save-badge');
+  const strings: Record<string, string> = JSON.parse(sidebar?.dataset.i18n || '{}');
 
-  // 1. Sidebar Collapse / Expand
+  // 1. Collapse / expand (styled through data-collapsed, see .realm-sidebar in global.css)
   if (sidebar && toggleBtn) {
-    const setSidebarCollapsed = (collapsed: boolean) => {
-      sidebar.setAttribute('data-collapsed', String(collapsed));
-      if (collapsed) {
-        sidebar.classList.remove('w-80');
-        sidebar.classList.add('w-12');
-        if (toggleIcon) toggleIcon.textContent = '❮';
-        sidebar.querySelectorAll('.sidebar-content').forEach((el) => el.classList.add('hidden'));
-      } else {
-        sidebar.classList.remove('w-12');
-        sidebar.classList.add('w-80');
-        if (toggleIcon) toggleIcon.textContent = '❯';
-        sidebar.querySelectorAll('.sidebar-content').forEach((el) => el.classList.remove('hidden'));
-      }
+    const setCollapsed = (collapsed: boolean) => {
+      sidebar.dataset.collapsed = String(collapsed);
       try {
-        localStorage.setItem('realm_dm_sidebar_collapsed', String(collapsed));
-      } catch (e) {}
+        localStorage.setItem(COLLAPSED_KEY, String(collapsed));
+      } catch {}
     };
-
-    toggleBtn.addEventListener('click', () => {
-      const isCurrentlyCollapsed = sidebar.getAttribute('data-collapsed') === 'true';
-      setSidebarCollapsed(!isCurrentlyCollapsed);
-    });
-
+    toggleBtn.addEventListener('click', () => setCollapsed(sidebar.dataset.collapsed !== 'true'));
     try {
-      const saved = localStorage.getItem('realm_dm_sidebar_collapsed');
-      if (saved === 'true') {
-        setSidebarCollapsed(true);
-      }
-    } catch (e) {}
+      if (localStorage.getItem(COLLAPSED_KEY) === 'true') setCollapsed(true);
+    } catch {}
   }
 
-  // 2. Chat / Rolls Filtering
-  if (tabAllChat && tabRollsOnly && chatStream) {
-    tabAllChat.addEventListener('click', () => {
-      tabAllChat.style.backgroundColor = 'rgba(45, 106, 79, 0.45)';
-      tabAllChat.style.color = 'var(--realm-text-brand-hover)';
-      tabAllChat.style.border = '1px solid var(--realm-border-accent)';
-
-      tabRollsOnly.style.backgroundColor = 'transparent';
-      tabRollsOnly.style.color = '#94a3b8';
-      tabRollsOnly.style.border = '1px solid transparent';
-
-      chatStream.querySelectorAll('.chat-msg').forEach((msg) => {
-        (msg as HTMLElement).style.display = 'block';
-      });
+  // 2. Filter: all messages vs. dice rolls only
+  let activeFilter = 'all';
+  const applyFilter = () => {
+    chatStream?.querySelectorAll<HTMLElement>('.chat-msg').forEach((msg) => {
+      msg.hidden = activeFilter === 'roll' && msg.dataset.msgType !== 'roll';
     });
-
-    tabRollsOnly.addEventListener('click', () => {
-      tabRollsOnly.style.backgroundColor = 'rgba(197, 160, 89, 0.35)';
-      tabRollsOnly.style.color = '#faedcd';
-      tabRollsOnly.style.border = '1px solid rgba(197, 160, 89, 0.6)';
-
-      tabAllChat.style.backgroundColor = 'transparent';
-      tabAllChat.style.color = '#94a3b8';
-      tabAllChat.style.border = '1px solid transparent';
-
-      chatStream.querySelectorAll('.chat-msg').forEach((msg) => {
-        const type = msg.getAttribute('data-msg-type');
-        (msg as HTMLElement).style.display = type === 'roll' ? 'block' : 'none';
-      });
+  };
+  filter?.querySelectorAll<HTMLElement>('[data-tab-btn]').forEach((button) => {
+    button.addEventListener('click', () => {
+      activeFilter = button.dataset.tabBtn || 'all';
+      switchTab(filter, activeFilter);
+      applyFilter();
     });
-  }
+  });
 
-  // 3. Quick Chat Submit
+  // 3. Quick chat: messages are built from templates and filled via textContent
   if (chatForm && chatInput && chatStream) {
-    chatForm.addEventListener('submit', (e) => {
-      e.preventDefault();
+    chatForm.addEventListener('submit', (event) => {
+      event.preventDefault();
       const text = chatInput.value.trim();
       if (!text) return;
 
-      const isRoll = text.startsWith('/r') || text.startsWith('/roll');
-      const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const isRoll = text.startsWith('/r');
+      const template = document.getElementById(`dm-chat-template-${isRoll ? 'roll' : 'chat'}`) as HTMLTemplateElement | null;
+      if (!template) return;
 
-      const msgDiv = document.createElement('div');
-      msgDiv.className = `chat-msg p-2 rounded-lg ${
-        isRoll ? 'bg-emerald-950/20 border border-emerald-800/40' : 'bg-slate-900/60 border border-slate-800/50'
-      }`;
-      msgDiv.setAttribute('data-msg-type', isRoll ? 'roll' : 'chat');
+      const message = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      const setField = (name: string, value: string) => {
+        const el = message.querySelector(`[data-field="${name}"]`);
+        if (el) el.textContent = value;
+      };
 
+      setField('time', new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
       if (isRoll) {
-        const rollResult = Math.floor(Math.random() * 20) + 1;
-        msgDiv.innerHTML = `
-          <div class="flex items-center justify-between mb-1">
-            <span class="font-bold text-amber-300 text-[11px] flex items-center gap-1">
-              <span>🎲</span>
-              <span>Spielleiter • Würfelwurf</span>
-            </span>
-            <span class="text-[10px] text-slate-500">${timeStr}</span>
-          </div>
-          <div class="flex items-center justify-between font-mono">
-            <span class="text-slate-400 text-[11px]">${text}</span>
-            <span class="px-2 py-0.5 rounded font-bold text-xs" style="background-color: rgba(197, 160, 89, 0.25); color: #faedcd; border: 1px solid rgba(197, 160, 89, 0.5);">
-              ${rollResult}
-            </span>
-          </div>
-        `;
+        setField('author', `${strings.dmName} · ${strings.diceRoll}`);
+        setField('formula', text);
+        setField('result', String(Math.floor(Math.random() * 20) + 1));
       } else {
-        msgDiv.innerHTML = `
-          <div class="flex items-center justify-between mb-1">
-            <span class="font-bold text-emerald-400 text-[11px] flex items-center gap-1">
-              <span>🛡️</span>
-              <span>Spielleiter</span>
-            </span>
-            <span class="text-[10px] text-slate-500">${timeStr}</span>
-          </div>
-          <p class="text-slate-300 text-xs leading-relaxed">${text}</p>
-        `;
+        setField('author', strings.dmName);
+        setField('text', text);
       }
 
-      chatStream.appendChild(msgDiv);
+      chatStream.appendChild(message);
+      applyFilter();
       chatStream.scrollTop = chatStream.scrollHeight;
       chatInput.value = '';
     });
   }
 
-  // 4. Quick Notes persistence
+  // 4. Quick notes persisted in localStorage
   if (notesTextarea) {
     try {
-      const savedNotes = localStorage.getItem('realm_dm_quick_notes');
-      if (savedNotes) notesTextarea.value = savedNotes;
-    } catch (e) {}
+      notesTextarea.value = localStorage.getItem(NOTES_KEY) ?? '';
+    } catch {}
 
+    let feedbackTimer: number | undefined;
     notesTextarea.addEventListener('input', () => {
       try {
-        localStorage.setItem('realm_dm_quick_notes', notesTextarea.value);
-        if (notesBadge) {
-          notesBadge.textContent = 'Saving...';
-          setTimeout(() => {
-            if (notesBadge) notesBadge.textContent = 'Saved';
-          }, 500);
-        }
-      } catch (e) {}
+        localStorage.setItem(NOTES_KEY, notesTextarea.value);
+      } catch {}
+      if (!notesBadge) return;
+      notesBadge.textContent = strings.notesSaving;
+      window.clearTimeout(feedbackTimer);
+      feedbackTimer = window.setTimeout(() => (notesBadge.textContent = strings.notesSaved), SAVE_FEEDBACK_MS);
     });
   }
 </script>
