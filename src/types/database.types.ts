@@ -124,7 +124,6 @@ export interface Campaign {
   description?: string | null;
   languages: string[];
   thumbnail_url?: string | null;
-  max_seats: number;
   message_retention_mode: MessageRetentionMode;
   message_retention_days: number;
   message_retention_sessions: number;

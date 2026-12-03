@@ -14,6 +14,7 @@ describe('parsePlanLimitsInput', () => {
     expect(parsePlanLimitsInput({ campaign_media_bytes: 99999 })).toEqual({ ok: false, field: 'campaign_media_bytes' });
     expect(parsePlanLimitsInput({ max_owned_characters: 2.5 })).toEqual({ ok: false, field: 'max_owned_characters' });
     expect(parsePlanLimitsInput({ max_owned_characters: '' })).toEqual({ ok: false, field: 'max_owned_characters' });
+    expect(parsePlanLimitsInput({ max_campaign_seats: 1 })).toEqual({ ok: false, field: 'max_campaign_seats' });
     expect(parsePlanLimitsInput({ plan: 'pro' })).toEqual({ ok: false, field: null });
     expect(parsePlanLimitsInput(null)).toEqual({ ok: false, field: null });
   });

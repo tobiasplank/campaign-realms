@@ -16,7 +16,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
   try {
     let query = db
       .from('campaigns')
-      .select('id, owner_id, title, description, max_seats, is_suspended, suspension_reason, is_archived, created_at, updated_at')
+      .select('id, owner_id, title, description, is_suspended, suspension_reason, is_archived, created_at, updated_at')
       .order('created_at', { ascending: false })
       .limit(100);
 

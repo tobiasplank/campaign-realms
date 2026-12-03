@@ -485,7 +485,7 @@ export const de: TranslationDictionary = {
       unavailable: "Die Limits konnten nicht geladen werden.",
       rangeMb: "In MB, {min} bis {max}",
       rangeCount: "{min} bis {max}",
-      lowerNote: "Ein niedrigeres Limit löscht nichts. Bestehende Inhalte bleiben; wer über dem neuen Limit liegt, kann weiter lesen, ändern und löschen, aber nichts mehr hinzufügen.",
+      lowerNote: "Ein niedrigeres Limit löscht nichts. Bestehende Inhalte bleiben; wer über dem neuen Limit liegt, kann weiter lesen, ändern und löschen, aber nichts mehr hinzufügen. Volle Kampagnen behalten ihre Mitglieder, nehmen aber niemanden mehr auf.",
       saveBtn: "Limits speichern",
       fields: {
         user_text_bytes: "Textspeicher pro Nutzer",
@@ -494,6 +494,7 @@ export const de: TranslationDictionary = {
         campaign_media_bytes: "Bildspeicher pro Kampagne",
         max_owned_campaigns: "Kampagnen pro Nutzer",
         max_owned_characters: "Charaktere pro Nutzer",
+        max_campaign_seats: "Plätze pro Kampagne (inklusive Owner)",
         max_rows_per_subject: "Einträge pro Nutzer oder Kampagne",
         max_revisions_per_item: "Gespeicherte Versionen pro Eintrag",
       },

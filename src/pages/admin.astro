@@ -66,7 +66,7 @@ let campaigns: any[] = [];
 try {
   const { data: campaignData } = await db
     .from('campaigns')
-    .select('id, owner_id, title, description, max_seats, modules, is_suspended, suspension_reason, is_archived, created_at')
+    .select('id, owner_id, title, description, modules, is_suspended, suspension_reason, is_archived, created_at')
     .order('created_at', { ascending: false })
     .limit(100);
 
@@ -151,7 +151,10 @@ const suspendedCampaigns = campaigns.filter((c) => c.is_suspended).length;
 const archivedCampaigns = campaigns.filter((c) => c.is_archived).length;
 
 const totalSeatsOccupied = campaigns.reduce((acc, c) => acc + (c.member_count || 1), 0);
-const totalSeatsMax = campaigns.reduce((acc, c) => acc + (c.max_seats || 6), 0);
+// Seats per campaign are a platform limit (plan_limits.max_campaign_seats)
+const { data: seatRow } = await db.from('plan_limits').select('max_campaign_seats').eq('plan', 'free').maybeSingle();
+const seatLimit = seatRow?.max_campaign_seats ?? 0;
+const totalSeatsMax = campaigns.length * seatLimit;
 const seatUtilizationPercent = totalSeatsMax > 0 ? Math.round((totalSeatsOccupied / totalSeatsMax) * 100) : 0;
 const totalStorageBytes = campaigns.reduce((acc, c) => acc + (c.storage_bytes || 0), 0);
 const totalStorageMB = (totalStorageBytes / (1024 * 1024)).toFixed(2);
@@ -769,7 +772,7 @@ const adminMessages = Object.fromEntries(
                     <div class="flex items-center gap-3 text-xs text-fg-muted font-sans flex-wrap">
                       <span>Owner: <strong class="text-fg-secondary font-mono">@{c.owner_username}</strong></span>
                       <span>•</span>
-                      <span>Seats: <strong class="text-fg-secondary">{c.member_count}/{c.max_seats}</strong></span>
+                      <span>Seats: <strong class="text-fg-secondary">{c.member_count}/{seatLimit}</strong></span>
                       <span>•</span>
                       <span>Storage: <strong class="text-fg-secondary">{(Number(c.storage_bytes) / (1024 * 1024)).toFixed(1)} MB</strong></span>
                     </div>

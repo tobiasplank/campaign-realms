@@ -483,7 +483,7 @@ export const en = {
       unavailable: "The limits could not be loaded.",
       rangeMb: "In MB, {min} to {max}",
       rangeCount: "{min} to {max}",
-      lowerNote: "Lowering a limit never deletes anything. Existing content stays; users who are above the new limit can still read, change and delete, but not add more.",
+      lowerNote: "Lowering a limit never deletes anything. Existing content stays; users who are above the new limit can still read, change and delete, but not add more. Full campaigns keep their members but accept no one new.",
       saveBtn: "Save Limits",
       fields: {
         user_text_bytes: "Text storage per user",
@@ -492,6 +492,7 @@ export const en = {
         campaign_media_bytes: "Image storage per campaign",
         max_owned_campaigns: "Campaigns per user",
         max_owned_characters: "Characters per user",
+        max_campaign_seats: "Seats per campaign (including the owner)",
         max_rows_per_subject: "Entries per user or campaign",
         max_revisions_per_item: "Saved versions per entry",
       },

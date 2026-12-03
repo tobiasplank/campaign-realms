@@ -423,7 +423,6 @@ export type Database = {
           is_archived: boolean
           is_suspended: boolean
           languages: string[]
-          max_seats: number
           message_retention_days: number
           message_retention_mode: string
           message_retention_sessions: number
@@ -443,7 +442,6 @@ export type Database = {
           is_archived?: boolean
           is_suspended?: boolean
           languages?: string[]
-          max_seats?: number
           message_retention_days?: number
           message_retention_mode?: string
           message_retention_sessions?: number
@@ -462,7 +460,6 @@ export type Database = {
           is_archived?: boolean
           is_suspended?: boolean
           languages?: string[]
-          max_seats?: number
           message_retention_days?: number
           message_retention_mode?: string
           message_retention_sessions?: number
@@ -730,6 +727,7 @@ export type Database = {
         Row: {
           campaign_media_bytes: number
           campaign_text_bytes: number
+          max_campaign_seats: number
           max_owned_campaigns: number
           max_owned_characters: number
           max_revisions_per_item: number
@@ -742,6 +740,7 @@ export type Database = {
         Insert: {
           campaign_media_bytes: number
           campaign_text_bytes: number
+          max_campaign_seats?: number
           max_owned_campaigns: number
           max_owned_characters?: number
           max_revisions_per_item: number
@@ -753,6 +752,7 @@ export type Database = {
         Update: {
           campaign_media_bytes?: number
           campaign_text_bytes?: number
+          max_campaign_seats?: number
           max_owned_campaigns?: number
           max_owned_characters?: number
           max_revisions_per_item?: number
