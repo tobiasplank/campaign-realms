@@ -1,0 +1,762 @@
+/**
+ * Mechanics stored in the `data` column of rules content.
+ *
+ * SRD rows and campaign content (homebrew) share these shapes, so the
+ * character wizard and the rules engine read both the same way. Text inside
+ * `data` (feature names, descriptions, option names) is localized text, like
+ * the `name` and `description` columns.
+ *
+ * Units are stored in the source units of the SRD and converted for display:
+ * distances in feet, weights in pounds, prices in copper pieces.
+ *
+ * Content references inside `data` are slugs of the same ruleset for SRD rows
+ * (e.g. `feat: 'alert'`). Campaign content uses full references
+ * (`srd:feat:alert`, `campaign:<id>@<revision>`); see content.ts.
+ *
+ * `validateContentData` returns a list of problems instead of throwing, so the
+ * import check can report every problem at once.
+ */
+import { CONTENT_KINDS, isSlug, parseLocalizedText, type ContentKind, type LocalizedText } from './content.ts';
+
+// ---------------------------------------------------------------------------
+// Shared vocabularies
+// ---------------------------------------------------------------------------
+
+export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
+export type Ability = (typeof ABILITIES)[number];
+
+export const SKILLS = [
+  'acrobatics',
+  'animal-handling',
+  'arcana',
+  'athletics',
+  'deception',
+  'history',
+  'insight',
+  'intimidation',
+  'investigation',
+  'medicine',
+  'nature',
+  'perception',
+  'performance',
+  'persuasion',
+  'religion',
+  'sleight-of-hand',
+  'stealth',
+  'survival',
+] as const;
+export type Skill = (typeof SKILLS)[number];
+
+/** Ability each skill uses */
+export const SKILL_ABILITY: Record<Skill, Ability> = {
+  acrobatics: 'dex',
+  'animal-handling': 'wis',
+  arcana: 'int',
+  athletics: 'str',
+  deception: 'cha',
+  history: 'int',
+  insight: 'wis',
+  intimidation: 'cha',
+  investigation: 'int',
+  medicine: 'wis',
+  nature: 'int',
+  perception: 'wis',
+  performance: 'cha',
+  persuasion: 'cha',
+  religion: 'int',
+  'sleight-of-hand': 'dex',
+  stealth: 'dex',
+  survival: 'wis',
+};
+
+export const DAMAGE_TYPES = [
+  'acid',
+  'bludgeoning',
+  'cold',
+  'fire',
+  'force',
+  'lightning',
+  'necrotic',
+  'piercing',
+  'poison',
+  'psychic',
+  'radiant',
+  'slashing',
+  'thunder',
+] as const;
+export type DamageType = (typeof DAMAGE_TYPES)[number];
+
+export const SIZES = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'] as const;
+export type Size = (typeof SIZES)[number];
+
+export const ARMOR_TRAINING = ['light', 'medium', 'heavy', 'shield'] as const;
+export type ArmorTraining = (typeof ARMOR_TRAINING)[number];
+
+export const WEAPON_CATEGORIES = ['simple', 'martial'] as const;
+export type WeaponCategory = (typeof WEAPON_CATEGORIES)[number];
+
+export const WEAPON_PROPERTIES = [
+  'ammunition',
+  'finesse',
+  'heavy',
+  'light',
+  'loading',
+  'reach',
+  'thrown',
+  'two-handed',
+  'versatile',
+] as const;
+export type WeaponProperty = (typeof WEAPON_PROPERTIES)[number];
+
+export const WEAPON_MASTERIES = ['cleave', 'graze', 'nick', 'push', 'sap', 'slow', 'topple', 'vex'] as const;
+export type WeaponMastery = (typeof WEAPON_MASTERIES)[number];
+
+/** Item groups a choice can draw from ("one Musical Instrument of your choice") */
+export const ITEM_GROUPS = [
+  'artisan-tools',
+  'musical-instrument',
+  'gaming-set',
+  'simple-weapon',
+  'martial-weapon',
+  'arcane-focus',
+  'druidic-focus',
+  'holy-symbol',
+] as const;
+export type ItemGroup = (typeof ITEM_GROUPS)[number];
+
+export const CREATURE_TYPES = [
+  'aberration',
+  'beast',
+  'celestial',
+  'construct',
+  'dragon',
+  'elemental',
+  'fey',
+  'fiend',
+  'giant',
+  'humanoid',
+  'monstrosity',
+  'ooze',
+  'plant',
+  'undead',
+] as const;
+export type CreatureType = (typeof CREATURE_TYPES)[number];
+
+// ---------------------------------------------------------------------------
+// Shared building blocks
+// ---------------------------------------------------------------------------
+
+/** A named rules text: class feature, species trait, feat benefit */
+export interface Feature {
+  /** Stable key within its parent, used by character builds */
+  key: string;
+  /** Character or class level the feature is gained at (1 for species traits) */
+  level: number;
+  name: LocalizedText;
+  description: LocalizedText;
+}
+
+/** Choose `count` entries from `from` */
+export interface Choice<T extends string> {
+  count: number;
+  from: readonly T[];
+}
+
+/** Tool proficiencies: fixed tools (item slugs) plus choices from groups */
+export interface ToolProficiencies {
+  fixed: readonly string[];
+  choices: readonly { count: number; groups: readonly ItemGroup[] }[];
+}
+
+/** One line of starting equipment */
+export type EquipmentEntry =
+  | { item: string; quantity: number; note?: LocalizedText }
+  /** Any item of these groups; `matchesToolChoice` reuses the tool picked as a proficiency */
+  | { groups: readonly ItemGroup[]; quantity: number; matchesToolChoice?: boolean };
+
+/** One starting equipment option ("(A) ... or (B) 50 GP") */
+export interface EquipmentOption {
+  key: string;
+  items: readonly EquipmentEntry[];
+  /** Coins in copper pieces */
+  coins: number;
+}
+
+// ---------------------------------------------------------------------------
+// Data per kind
+// ---------------------------------------------------------------------------
+
+export interface ClassCounter {
+  key: string;
+  name: LocalizedText;
+}
+
+export interface ClassLevel {
+  level: number;
+  proficiencyBonus: number;
+  /** Feature keys gained at this level */
+  features: readonly string[];
+  cantrips?: number;
+  preparedSpells?: number;
+  /** Spell slots per spell level, index 0 = level 1 */
+  spellSlots?: readonly number[];
+  /** Warlock Pact Magic */
+  pactSlots?: { count: number; level: number };
+  /** Values of the class counters (dice like `1d6` or numbers) */
+  counters?: Readonly<Record<string, number | string>>;
+}
+
+export interface ClassData {
+  hitDie: number;
+  /** `all`: every listed ability is primary; `any`: one of them */
+  primaryAbilities: { mode: 'all' | 'any'; abilities: readonly Ability[] };
+  savingThrows: readonly Ability[];
+  skills: Choice<Skill>;
+  weapons: { categories: readonly WeaponCategory[]; martialWithAnyProperty?: readonly WeaponProperty[] };
+  armor: readonly ArmorTraining[];
+  tools: ToolProficiencies;
+  startingEquipment: readonly EquipmentOption[];
+  /** Suggested standard array assignment */
+  standardArray: Readonly<Record<Ability, number>>;
+  spellcasting?: { ability: Ability; kind: 'prepared' | 'pact'; focus?: ItemGroup };
+  subclassLevel: number;
+  counters: readonly ClassCounter[];
+  levels: readonly ClassLevel[];
+  features: readonly Feature[];
+}
+
+/** A choice inside a species trait (Draconic Ancestry, Elven Lineage, ...) */
+export interface SpeciesOption {
+  key: string;
+  name: LocalizedText;
+  description?: LocalizedText;
+  damageType?: DamageType;
+  resistance?: DamageType;
+  darkvision?: number;
+  speed?: number;
+  /** Spells by character level: `{ level: 1, spell: 'dancing-lights' }` */
+  spells?: readonly { level: number; spell: string }[];
+}
+
+export interface SpeciesData {
+  creatureType: CreatureType;
+  sizes: readonly Size[];
+  /** Typical height, display only */
+  height: LocalizedText;
+  speed: number;
+  darkvision?: number;
+  traits: readonly Feature[];
+  /** Trait key -> options to choose from */
+  options?: Readonly<Record<string, readonly SpeciesOption[]>>;
+  /** Spellcasting ability can be chosen from these for trait spells */
+  spellcastingAbilities?: readonly Ability[];
+}
+
+export interface BackgroundData {
+  abilityScores: readonly Ability[];
+  feat: { feat: string; variant?: string };
+  skills: readonly Skill[];
+  tools: ToolProficiencies;
+  startingEquipment: readonly EquipmentOption[];
+}
+
+export interface FeatData {
+  repeatable: boolean;
+  prerequisite?: { level?: number; abilities?: readonly Ability[]; minimumScore?: number; feature?: string };
+  /** Variants of a feat (Magic Initiate: cleric, druid, wizard) */
+  variants?: readonly { key: string; name: LocalizedText }[];
+  benefits: readonly Feature[];
+}
+
+export interface LanguageData {
+  rarity: 'standard' | 'rare';
+  /** 1d12 range on the Standard Languages table */
+  roll?: readonly [number, number];
+  /** Dialects that understand each other (Primordial) */
+  dialects?: readonly LocalizedText[];
+}
+
+export interface ItemData {
+  /** Price in copper pieces */
+  cost?: number;
+  /** Weight in pounds */
+  weight?: number;
+  /** Groups the item belongs to (a Lute is a `musical-instrument`) */
+  groups?: readonly ItemGroup[];
+  weapon?: {
+    category: WeaponCategory;
+    range: 'melee' | 'ranged';
+    damage: { dice: string; type: DamageType };
+    properties: readonly WeaponProperty[];
+    versatileDice?: string;
+    /** Normal and long range in feet */
+    distance?: readonly [number, number];
+    ammunition?: string;
+    mastery: WeaponMastery;
+    /** Lance: Two-Handed unless mounted */
+    note?: LocalizedText;
+  };
+  armor?: {
+    training: ArmorTraining;
+    baseArmorClass: number;
+    /** Dex modifier: `full`, `max2`, `none` */
+    dexterity: 'full' | 'max2' | 'none';
+    strength?: number;
+    stealthDisadvantage: boolean;
+  };
+  tool?: { ability: Ability };
+  /** Contents of packs */
+  contents?: readonly { item: string; quantity: number }[];
+  /** Ammunition: amount per purchase and storage item */
+  bundle?: { quantity: number; storage?: string };
+}
+
+export interface ContentDataByKind {
+  class: ClassData;
+  subclass: { features: readonly Feature[] };
+  species: SpeciesData;
+  background: BackgroundData;
+  feat: FeatData;
+  spell: Record<string, unknown>;
+  item: ItemData;
+  language: LanguageData;
+  monster: Record<string, unknown>;
+}
+
+// ---------------------------------------------------------------------------
+// Validation
+// ---------------------------------------------------------------------------
+
+type Problems = string[];
+type Unknown = Record<string, unknown>;
+
+const isObject = (value: unknown): value is Unknown =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isInt = (value: unknown, min: number, max: number): value is number =>
+  Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+
+const isNumber = (value: unknown, min: number, max: number): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+
+const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T =>
+  typeof value === 'string' && (list as readonly string[]).includes(value);
+
+/** `1d6`, `2d6`, `d6` (a die without count, e.g. Bardic Inspiration) or a flat `1` */
+const DICE = /^([1-9][0-9]?)?d(4|6|8|10|12|20)$|^1$/;
+
+class Checker {
+  readonly problems: Problems = [];
+  private readonly languages: readonly string[];
+
+  constructor(languages: readonly string[]) {
+    this.languages = languages;
+  }
+
+  fail(path: string, message: string) {
+    this.problems.push(`${path}: ${message}`);
+  }
+
+  text(path: string, value: unknown) {
+    const text = parseLocalizedText(value as never);
+    if (!text) return this.fail(path, 'not a localized text');
+    for (const lang of this.languages) {
+      if (!text[lang]?.trim()) this.fail(path, `missing language ${lang}`);
+    }
+  }
+
+  optionalText(path: string, value: unknown) {
+    if (value !== undefined) this.text(path, value);
+  }
+
+  slug(path: string, value: unknown) {
+    if (!isSlug(value)) this.fail(path, 'not a slug');
+  }
+
+  int(path: string, value: unknown, min: number, max: number) {
+    if (!isInt(value, min, max)) this.fail(path, `not an integer in ${min}..${max}`);
+  }
+
+  oneOf<T extends string>(path: string, list: readonly T[], value: unknown) {
+    if (!oneOf(list, value)) this.fail(path, `not one of ${list.join(', ')}`);
+  }
+
+  listOf<T extends string>(path: string, list: readonly T[], value: unknown, { min = 0 } = {}) {
+    if (!Array.isArray(value) || value.length < min) return this.fail(path, `not a list (min ${min})`);
+    if (new Set(value).size !== value.length) this.fail(path, 'duplicate entries');
+    value.forEach((entry, i) => this.oneOf(`${path}[${i}]`, list, entry));
+  }
+
+  array(path: string, value: unknown, each: (path: string, entry: unknown) => void, { min = 0 } = {}) {
+    if (!Array.isArray(value) || value.length < min) return this.fail(path, `not a list (min ${min})`);
+    value.forEach((entry, i) => each(`${path}[${i}]`, entry));
+  }
+
+  object(path: string, value: unknown, each: (value: Unknown) => void) {
+    if (!isObject(value)) return this.fail(path, 'not an object');
+    each(value);
+  }
+
+  uniqueKeys(path: string, value: unknown) {
+    if (!Array.isArray(value)) return;
+    const keys = value.map((entry) => (isObject(entry) ? entry.key : undefined));
+    if (new Set(keys).size !== keys.length) this.fail(path, 'duplicate keys');
+  }
+
+  feature(path: string, value: unknown) {
+    this.object(path, value, (f) => {
+      this.slug(`${path}.key`, f.key);
+      this.int(`${path}.level`, f.level, 1, 20);
+      this.text(`${path}.name`, f.name);
+      this.text(`${path}.description`, f.description);
+    });
+  }
+
+  features(path: string, value: unknown) {
+    this.array(path, value, (p, f) => this.feature(p, f));
+    this.uniqueKeys(path, value);
+  }
+
+  tools(path: string, value: unknown) {
+    this.object(path, value, (t) => {
+      this.array(`${path}.fixed`, t.fixed, (p, slug) => this.slug(p, slug));
+      this.array(`${path}.choices`, t.choices, (p, c) =>
+        this.object(p, c, (choice) => {
+          this.int(`${p}.count`, choice.count, 1, 10);
+          this.listOf(`${p}.groups`, ITEM_GROUPS, choice.groups, { min: 1 });
+        }),
+      );
+    });
+  }
+
+  equipment(path: string, value: unknown) {
+    this.array(
+      path,
+      value,
+      (p, o) =>
+        this.object(p, o, (option) => {
+          this.slug(`${p}.key`, option.key);
+          this.int(`${p}.coins`, option.coins, 0, 10_000_000);
+          this.array(`${p}.items`, option.items, (ip, e) =>
+            this.object(ip, e, (entry) => {
+              this.int(`${ip}.quantity`, entry.quantity, 1, 100);
+              if ('item' in entry) {
+                this.slug(`${ip}.item`, entry.item);
+                this.optionalText(`${ip}.note`, entry.note);
+              } else {
+                this.listOf(`${ip}.groups`, ITEM_GROUPS, entry.groups, { min: 1 });
+                if (entry.matchesToolChoice !== undefined && typeof entry.matchesToolChoice !== 'boolean') {
+                  this.fail(`${ip}.matchesToolChoice`, 'not a boolean');
+                }
+              }
+            }),
+          );
+        }),
+      { min: 1 },
+    );
+    this.uniqueKeys(path, value);
+  }
+}
+
+function checkClass(c: Checker, d: Unknown) {
+  c.int('hitDie', d.hitDie, 4, 12);
+  c.object('primaryAbilities', d.primaryAbilities, (p) => {
+    c.oneOf('primaryAbilities.mode', ['all', 'any'], p.mode);
+    c.listOf('primaryAbilities.abilities', ABILITIES, p.abilities, { min: 1 });
+  });
+  c.listOf('savingThrows', ABILITIES, d.savingThrows, { min: 1 });
+  c.object('skills', d.skills, (s) => {
+    c.listOf('skills.from', SKILLS, s.from, { min: 1 });
+    c.int('skills.count', s.count, 0, Array.isArray(s.from) ? s.from.length : 0);
+  });
+  c.object('weapons', d.weapons, (w) => {
+    c.listOf('weapons.categories', WEAPON_CATEGORIES, w.categories);
+    if (w.martialWithAnyProperty !== undefined) {
+      c.listOf('weapons.martialWithAnyProperty', WEAPON_PROPERTIES, w.martialWithAnyProperty, { min: 1 });
+    }
+  });
+  c.listOf('armor', ARMOR_TRAINING, d.armor);
+  c.tools('tools', d.tools);
+  c.equipment('startingEquipment', d.startingEquipment);
+  c.object('standardArray', d.standardArray, (a) => {
+    for (const ability of ABILITIES) c.int(`standardArray.${ability}`, a[ability], 3, 20);
+    const values = ABILITIES.map((ability) => a[ability]).sort();
+    if (values.join() !== [8, 10, 12, 13, 14, 15].sort().join()) c.fail('standardArray', 'not the standard array');
+  });
+  if (d.spellcasting !== undefined) {
+    c.object('spellcasting', d.spellcasting, (s) => {
+      c.oneOf('spellcasting.ability', ABILITIES, s.ability);
+      c.oneOf('spellcasting.kind', ['prepared', 'pact'], s.kind);
+      if (s.focus !== undefined) c.oneOf('spellcasting.focus', ITEM_GROUPS, s.focus);
+    });
+  }
+  c.int('subclassLevel', d.subclassLevel, 1, 20);
+  c.array('counters', d.counters, (p, k) =>
+    c.object(p, k, (counter) => {
+      c.slug(`${p}.key`, counter.key);
+      c.text(`${p}.name`, counter.name);
+    }),
+  );
+  c.uniqueKeys('counters', d.counters);
+  c.features('features', d.features);
+
+  const featureKeys = new Set(Array.isArray(d.features) ? d.features.map((f) => (isObject(f) ? f.key : '')) : []);
+  const counterKeys = new Set(Array.isArray(d.counters) ? d.counters.map((k) => (isObject(k) ? k.key : '')) : []);
+  c.array(
+    'levels',
+    d.levels,
+    (p, l) =>
+      c.object(p, l, (level) => {
+        c.int(`${p}.level`, level.level, 1, 20);
+        c.int(`${p}.proficiencyBonus`, level.proficiencyBonus, 2, 6);
+        c.array(`${p}.features`, level.features, (fp, key) => {
+          if (!featureKeys.has(key)) c.fail(fp, `unknown feature ${String(key)}`);
+        });
+        if (level.cantrips !== undefined) c.int(`${p}.cantrips`, level.cantrips, 0, 10);
+        if (level.preparedSpells !== undefined) c.int(`${p}.preparedSpells`, level.preparedSpells, 0, 30);
+        if (level.spellSlots !== undefined) {
+          c.array(`${p}.spellSlots`, level.spellSlots, (sp, n) => c.int(sp, n, 0, 4), { min: 1 });
+        }
+        if (level.pactSlots !== undefined) {
+          c.object(`${p}.pactSlots`, level.pactSlots, (s) => {
+            c.int(`${p}.pactSlots.count`, s.count, 1, 4);
+            c.int(`${p}.pactSlots.level`, s.level, 1, 5);
+          });
+        }
+        if (level.counters !== undefined) {
+          c.object(`${p}.counters`, level.counters, (counters) => {
+            for (const [key, value] of Object.entries(counters)) {
+              if (!counterKeys.has(key)) c.fail(`${p}.counters.${key}`, 'unknown counter');
+              if (!(isInt(value, 0, 100) || (typeof value === 'string' && DICE.test(value)))) {
+                c.fail(`${p}.counters.${key}`, 'not a number or dice');
+              }
+            }
+          });
+        }
+      }),
+    { min: 1 },
+  );
+  if (Array.isArray(d.levels)) {
+    d.levels.forEach((l, i) => {
+      if (isObject(l) && l.level !== i + 1) c.fail(`levels[${i}]`, 'levels must be consecutive from 1');
+    });
+    // every feature appears in exactly one level
+    const listed = d.levels.flatMap((l) => (isObject(l) && Array.isArray(l.features) ? l.features : []));
+    for (const key of featureKeys) {
+      if (!listed.includes(key)) c.fail('levels', `feature ${String(key)} is not gained at any level`);
+    }
+  }
+}
+
+function checkSpecies(c: Checker, d: Unknown) {
+  c.oneOf('creatureType', CREATURE_TYPES, d.creatureType);
+  c.listOf('sizes', SIZES, d.sizes, { min: 1 });
+  c.text('height', d.height);
+  c.int('speed', d.speed, 0, 120);
+  if (d.darkvision !== undefined) c.int('darkvision', d.darkvision, 0, 300);
+  c.features('traits', d.traits);
+  const traitKeys = new Set(Array.isArray(d.traits) ? d.traits.map((t) => (isObject(t) ? t.key : '')) : []);
+  if (d.options !== undefined) {
+    c.object('options', d.options, (options) => {
+      for (const [trait, list] of Object.entries(options)) {
+        const path = `options.${trait}`;
+        if (!traitKeys.has(trait)) c.fail(path, 'unknown trait');
+        c.array(
+          path,
+          list,
+          (p, o) =>
+            c.object(p, o, (option) => {
+              c.slug(`${p}.key`, option.key);
+              c.text(`${p}.name`, option.name);
+              c.optionalText(`${p}.description`, option.description);
+              if (option.damageType !== undefined) c.oneOf(`${p}.damageType`, DAMAGE_TYPES, option.damageType);
+              if (option.resistance !== undefined) c.oneOf(`${p}.resistance`, DAMAGE_TYPES, option.resistance);
+              if (option.darkvision !== undefined) c.int(`${p}.darkvision`, option.darkvision, 0, 300);
+              if (option.speed !== undefined) c.int(`${p}.speed`, option.speed, 0, 120);
+              if (option.spells !== undefined) {
+                c.array(`${p}.spells`, option.spells, (sp, s) =>
+                  c.object(sp, s, (spell) => {
+                    c.int(`${sp}.level`, spell.level, 1, 20);
+                    c.slug(`${sp}.spell`, spell.spell);
+                  }),
+                );
+              }
+            }),
+          { min: 2 },
+        );
+        c.uniqueKeys(path, list);
+      }
+    });
+  }
+  if (d.spellcastingAbilities !== undefined) c.listOf('spellcastingAbilities', ABILITIES, d.spellcastingAbilities, { min: 1 });
+}
+
+function checkBackground(c: Checker, d: Unknown) {
+  c.listOf('abilityScores', ABILITIES, d.abilityScores, { min: 3 });
+  c.object('feat', d.feat, (f) => {
+    c.slug('feat.feat', f.feat);
+    if (f.variant !== undefined) c.slug('feat.variant', f.variant);
+  });
+  c.listOf('skills', SKILLS, d.skills, { min: 1 });
+  c.tools('tools', d.tools);
+  c.equipment('startingEquipment', d.startingEquipment);
+}
+
+function checkFeat(c: Checker, d: Unknown) {
+  if (typeof d.repeatable !== 'boolean') c.fail('repeatable', 'not a boolean');
+  if (d.prerequisite !== undefined) {
+    c.object('prerequisite', d.prerequisite, (p) => {
+      if (p.level !== undefined) c.int('prerequisite.level', p.level, 1, 20);
+      if (p.abilities !== undefined) c.listOf('prerequisite.abilities', ABILITIES, p.abilities, { min: 1 });
+      if (p.minimumScore !== undefined) c.int('prerequisite.minimumScore', p.minimumScore, 1, 30);
+      if (p.feature !== undefined) c.slug('prerequisite.feature', p.feature);
+    });
+  }
+  if (d.variants !== undefined) {
+    c.array(
+      'variants',
+      d.variants,
+      (p, v) =>
+        c.object(p, v, (variant) => {
+          c.slug(`${p}.key`, variant.key);
+          c.text(`${p}.name`, variant.name);
+        }),
+      { min: 2 },
+    );
+    c.uniqueKeys('variants', d.variants);
+  }
+  c.features('benefits', d.benefits);
+}
+
+function checkLanguage(c: Checker, d: Unknown) {
+  c.oneOf('rarity', ['standard', 'rare'], d.rarity);
+  if (d.roll !== undefined) {
+    if (!Array.isArray(d.roll) || d.roll.length !== 2 || !isInt(d.roll[0], 1, 12) || !isInt(d.roll[1], d.roll[0], 12)) {
+      c.fail('roll', 'not a 1d12 range');
+    }
+  }
+  if (d.dialects !== undefined) c.array('dialects', d.dialects, (p, t) => c.text(p, t), { min: 1 });
+}
+
+function checkItem(c: Checker, d: Unknown) {
+  if (d.cost !== undefined) c.int('cost', d.cost, 0, 100_000_000);
+  if (d.weight !== undefined && !isNumber(d.weight, 0, 10_000)) c.fail('weight', 'not a weight');
+  if (d.groups !== undefined) c.listOf('groups', ITEM_GROUPS, d.groups, { min: 1 });
+  if (d.weapon !== undefined) {
+    c.object('weapon', d.weapon, (w) => {
+      c.oneOf('weapon.category', WEAPON_CATEGORIES, w.category);
+      c.oneOf('weapon.range', ['melee', 'ranged'], w.range);
+      c.object('weapon.damage', w.damage, (dmg) => {
+        if (typeof dmg.dice !== 'string' || !DICE.test(dmg.dice)) c.fail('weapon.damage.dice', 'not dice');
+        c.oneOf('weapon.damage.type', DAMAGE_TYPES, dmg.type);
+      });
+      c.listOf('weapon.properties', WEAPON_PROPERTIES, w.properties);
+      const properties = Array.isArray(w.properties) ? w.properties : [];
+      if (properties.includes('versatile') !== (typeof w.versatileDice === 'string' && DICE.test(w.versatileDice))) {
+        c.fail('weapon.versatileDice', 'required exactly for Versatile weapons');
+      }
+      const ranged = properties.includes('thrown') || properties.includes('ammunition');
+      if (ranged) {
+        if (!Array.isArray(w.distance) || !isInt(w.distance[0], 5, 1000) || !isInt(w.distance[1], w.distance[0], 2000)) {
+          c.fail('weapon.distance', 'required for Thrown and Ammunition weapons');
+        }
+      } else if (w.distance !== undefined) c.fail('weapon.distance', 'only for Thrown and Ammunition weapons');
+      if (properties.includes('ammunition') !== (w.ammunition !== undefined)) {
+        c.fail('weapon.ammunition', 'required exactly for Ammunition weapons');
+      }
+      if (w.ammunition !== undefined) c.slug('weapon.ammunition', w.ammunition);
+      c.oneOf('weapon.mastery', WEAPON_MASTERIES, w.mastery);
+      c.optionalText('weapon.note', w.note);
+    });
+  }
+  if (d.armor !== undefined) {
+    c.object('armor', d.armor, (a) => {
+      c.oneOf('armor.training', ARMOR_TRAINING, a.training);
+      c.int('armor.baseArmorClass', a.baseArmorClass, 1, 30);
+      c.oneOf('armor.dexterity', ['full', 'max2', 'none'], a.dexterity);
+      if (a.strength !== undefined) c.int('armor.strength', a.strength, 1, 30);
+      if (typeof a.stealthDisadvantage !== 'boolean') c.fail('armor.stealthDisadvantage', 'not a boolean');
+    });
+  }
+  if (d.tool !== undefined) c.object('tool', d.tool, (t) => c.oneOf('tool.ability', ABILITIES, t.ability));
+  if (d.contents !== undefined) {
+    c.array(
+      'contents',
+      d.contents,
+      (p, e) =>
+        c.object(p, e, (entry) => {
+          c.slug(`${p}.item`, entry.item);
+          c.int(`${p}.quantity`, entry.quantity, 1, 100);
+        }),
+      { min: 1 },
+    );
+  }
+  if (d.bundle !== undefined) {
+    c.object('bundle', d.bundle, (b) => {
+      c.int('bundle.quantity', b.quantity, 1, 100);
+      if (b.storage !== undefined) c.slug('bundle.storage', b.storage);
+    });
+  }
+}
+
+const CHECKS: Partial<Record<ContentKind, (c: Checker, data: Unknown) => void>> = {
+  class: checkClass,
+  species: checkSpecies,
+  background: checkBackground,
+  feat: checkFeat,
+  language: checkLanguage,
+  item: checkItem,
+};
+
+/**
+ * Checks the `data` of a content entry. `languages` lists the languages every
+ * text must contain (the SRD import requires `['en', 'de']`; campaign content
+ * passes its own languages). Returns the problems found; empty means valid.
+ */
+export function validateContentData(kind: ContentKind, data: unknown, languages: readonly string[] = ['en']): string[] {
+  if (!oneOf(CONTENT_KINDS, kind)) return [`unknown kind ${String(kind)}`];
+  if (!isObject(data)) return ['data: not an object'];
+  const checker = new Checker(languages);
+  CHECKS[kind]?.(checker, data);
+  return checker.problems;
+}
+
+/**
+ * Content references found in `data`, as `[kind, slug]` pairs, so the import
+ * check can verify that every referenced entry exists.
+ */
+export function referencedSlugs(kind: ContentKind, data: unknown): [ContentKind, string][] {
+  if (!isObject(data)) return [];
+  const refs: [ContentKind, string][] = [];
+  const equipment = (options: unknown) => {
+    if (!Array.isArray(options)) return;
+    for (const option of options) {
+      if (!isObject(option) || !Array.isArray(option.items)) continue;
+      for (const entry of option.items) if (isObject(entry) && typeof entry.item === 'string') refs.push(['item', entry.item]);
+    }
+  };
+  const tools = (value: unknown) => {
+    if (isObject(value) && Array.isArray(value.fixed)) for (const slug of value.fixed) refs.push(['item', String(slug)]);
+  };
+  if (kind === 'class' || kind === 'background') {
+    equipment(data.startingEquipment);
+    tools(data.tools);
+  }
+  if (kind === 'background' && isObject(data.feat)) refs.push(['feat', String(data.feat.feat)]);
+  if (kind === 'species' && isObject(data.options)) {
+    for (const list of Object.values(data.options)) {
+      if (!Array.isArray(list)) continue;
+      for (const option of list) {
+        if (isObject(option) && Array.isArray(option.spells)) {
+          for (const s of option.spells) if (isObject(s)) refs.push(['spell', String(s.spell)]);
+        }
+      }
+    }
+  }
+  if (kind === 'item') {
+    if (Array.isArray(data.contents)) for (const e of data.contents) if (isObject(e)) refs.push(['item', String(e.item)]);
+    if (isObject(data.weapon) && typeof data.weapon.ammunition === 'string') refs.push(['item', data.weapon.ammunition]);
+    if (isObject(data.bundle) && typeof data.bundle.storage === 'string') refs.push(['item', data.bundle.storage]);
+  }
+  return refs;
+}

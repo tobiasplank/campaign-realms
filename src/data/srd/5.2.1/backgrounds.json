@@ -1,0 +1,286 @@
+[
+  {
+    "slug": "acolyte",
+    "name": {
+      "en": "Acolyte",
+      "de": "Akolyth"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "abilityScores": [
+        "int",
+        "wis",
+        "cha"
+      ],
+      "feat": {
+        "feat": "magic-initiate",
+        "variant": "cleric"
+      },
+      "skills": [
+        "insight",
+        "religion"
+      ],
+      "tools": {
+        "fixed": [
+          "calligraphers-supplies"
+        ],
+        "choices": []
+      },
+      "startingEquipment": [
+        {
+          "key": "a",
+          "items": [
+            {
+              "item": "calligraphers-supplies",
+              "quantity": 1
+            },
+            {
+              "item": "book",
+              "quantity": 1,
+              "note": {
+                "en": "prayers",
+                "de": "Gebete"
+              }
+            },
+            {
+              "groups": [
+                "holy-symbol"
+              ],
+              "quantity": 1
+            },
+            {
+              "item": "parchment",
+              "quantity": 10
+            },
+            {
+              "item": "robe",
+              "quantity": 1
+            }
+          ],
+          "coins": 800
+        },
+        {
+          "key": "b",
+          "items": [],
+          "coins": 5000
+        }
+      ]
+    }
+  },
+  {
+    "slug": "criminal",
+    "name": {
+      "en": "Criminal",
+      "de": "Krimineller"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "abilityScores": [
+        "dex",
+        "con",
+        "int"
+      ],
+      "feat": {
+        "feat": "alert"
+      },
+      "skills": [
+        "sleight-of-hand",
+        "stealth"
+      ],
+      "tools": {
+        "fixed": [
+          "thieves-tools"
+        ],
+        "choices": []
+      },
+      "startingEquipment": [
+        {
+          "key": "a",
+          "items": [
+            {
+              "item": "dagger",
+              "quantity": 2
+            },
+            {
+              "item": "thieves-tools",
+              "quantity": 1
+            },
+            {
+              "item": "crowbar",
+              "quantity": 1
+            },
+            {
+              "item": "pouch",
+              "quantity": 2
+            },
+            {
+              "item": "travelers-clothes",
+              "quantity": 1
+            }
+          ],
+          "coins": 1600
+        },
+        {
+          "key": "b",
+          "items": [],
+          "coins": 5000
+        }
+      ]
+    }
+  },
+  {
+    "slug": "sage",
+    "name": {
+      "en": "Sage",
+      "de": "Weiser"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "abilityScores": [
+        "con",
+        "int",
+        "wis"
+      ],
+      "feat": {
+        "feat": "magic-initiate",
+        "variant": "wizard"
+      },
+      "skills": [
+        "arcana",
+        "history"
+      ],
+      "tools": {
+        "fixed": [
+          "calligraphers-supplies"
+        ],
+        "choices": []
+      },
+      "startingEquipment": [
+        {
+          "key": "a",
+          "items": [
+            {
+              "item": "quarterstaff",
+              "quantity": 1
+            },
+            {
+              "item": "calligraphers-supplies",
+              "quantity": 1
+            },
+            {
+              "item": "book",
+              "quantity": 1,
+              "note": {
+                "en": "history",
+                "de": "Geschichte"
+              }
+            },
+            {
+              "item": "parchment",
+              "quantity": 8
+            },
+            {
+              "item": "robe",
+              "quantity": 1
+            }
+          ],
+          "coins": 800
+        },
+        {
+          "key": "b",
+          "items": [],
+          "coins": 5000
+        }
+      ]
+    }
+  },
+  {
+    "slug": "soldier",
+    "name": {
+      "en": "Soldier",
+      "de": "Soldat"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "abilityScores": [
+        "str",
+        "dex",
+        "con"
+      ],
+      "feat": {
+        "feat": "savage-attacker"
+      },
+      "skills": [
+        "athletics",
+        "intimidation"
+      ],
+      "tools": {
+        "fixed": [],
+        "choices": [
+          {
+            "count": 1,
+            "groups": [
+              "gaming-set"
+            ]
+          }
+        ]
+      },
+      "startingEquipment": [
+        {
+          "key": "a",
+          "items": [
+            {
+              "item": "spear",
+              "quantity": 1
+            },
+            {
+              "item": "shortbow",
+              "quantity": 1
+            },
+            {
+              "item": "arrows",
+              "quantity": 1
+            },
+            {
+              "groups": [
+                "gaming-set"
+              ],
+              "quantity": 1,
+              "matchesToolChoice": true
+            },
+            {
+              "item": "healers-kit",
+              "quantity": 1
+            },
+            {
+              "item": "quiver",
+              "quantity": 1
+            },
+            {
+              "item": "travelers-clothes",
+              "quantity": 1
+            }
+          ],
+          "coins": 1400
+        },
+        {
+          "key": "b",
+          "items": [],
+          "coins": 5000
+        }
+      ]
+    }
+  }
+]

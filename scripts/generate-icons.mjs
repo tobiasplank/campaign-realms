@@ -5,7 +5,8 @@
  * Reads icon data from the locally installed Iconify JSON packages
  * (@iconify-json/lucide, @iconify-json/game-icons) and writes:
  *   - src/lib/icons/registry.generated.ts  (SVG bodies used by Icon.astro / Icon.tsx)
- *   - THIRD_PARTY_LICENSES.md              (license notice incl. attribution)
+ *   - THIRD_PARTY_LICENSES.md              (license notice incl. attribution for
+ *                                           fonts, icons and the SRD rules content)
  *
  * Usage: pnpm icons
  */
@@ -130,6 +131,33 @@ const fontSections = fonts
   )
   .join('\n');
 
+// Rules content: verbatim attribution statements from page 1 of the SRD 5.2.1
+// (English and German editions), required by CC-BY-4.0.
+const rulesSection = [
+  '### System Reference Document 5.2.1',
+  '',
+  '- Author: Wizards of the Coast LLC (https://www.dndbeyond.com/srd)',
+  '- License: Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/)',
+  '- Used in: ' + code('src/data/srd/5.2.1/') + ' and the SRD content tables seeded from it',
+  '',
+  'Attribution (English edition):',
+  '',
+  '> This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the',
+  '> Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative',
+  '> Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.',
+  '',
+  'Namensnennung (deutsche Ausgabe):',
+  '',
+  '> Dieses Werk enthält Material aus dem Systemreferenzdokument 5.2.1 („SRD 5.2.1“) von Wizards of the',
+  '> Coast LLC, verfügbar unter https://www.dndbeyond.com/srd. Das SRD 5.2.1 ist lizenziert gemäß Creative',
+  '> Commons Namensnennung 4.0 International Public License (verfügbar unter https://creativecommons.org/licenses/by/4.0/legalcode.de).',
+  '',
+  'Changes: the texts were extracted from the PDF editions, line breaks, hyphenation and emphasis were',
+  'normalized, and the rules were split into structured data (names, mechanics, feature texts). The wording',
+  'of the texts is unchanged.',
+  '',
+].join('\n');
+
 const licenses = [
   '# Third-Party Licenses',
   '',
@@ -138,12 +166,18 @@ const licenses = [
   'All fonts and icons are bundled with the application and served from our own',
   'origin. No font or icon is loaded from an external service at runtime.',
   '',
+  'Rules content is limited to the System Reference Document 5.2.1 (CC-BY-4.0).',
+  'CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by Wizards of the Coast.',
+  '',
   '## Fonts',
   '',
   fontSections,
   '## Icons',
   '',
   iconSections,
+  '## Rules Content',
+  '',
+  rulesSection,
 ].join('\n');
 writeFileSync(resolve(root, 'THIRD_PARTY_LICENSES.md'), licenses);
 

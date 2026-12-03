@@ -14,9 +14,9 @@
  * mirror the database constraints, so a row that passes the database also
  * passes here; anything else is rejected (null) rather than guessed.
  *
- * The mechanics in `data` are described per table by the schemas of the rules
- * engine (src/lib/rules/srd521/, phase 4); this module only guarantees that
- * `data` is a JSON object.
+ * The mechanics in `data` are described per kind in schema.ts
+ * (`validateContentData`); this module only guarantees that `data` is a JSON
+ * object.
  */
 import type { Json, Tables } from '../../types/supabase.generated';
 

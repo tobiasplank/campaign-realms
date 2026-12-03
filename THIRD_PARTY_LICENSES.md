@@ -5,6 +5,9 @@
 All fonts and icons are bundled with the application and served from our own
 origin. No font or icon is loaded from an external service at runtime.
 
+Rules content is limited to the System Reference Document 5.2.1 (CC-BY-4.0).
+CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by Wizards of the Coast.
+
 ## Fonts
 
 ### Inter
@@ -42,3 +45,27 @@ Icons used: `castle`, `crossed-swords`, `shield`, `treasure-map`
 - License: ISC (https://github.com/lucide-icons/lucide/blob/main/LICENSE)
 
 Icons used: `armchair`, `arrow-left`, `arrow-right`, `ban`, `bell`, `book-open`, `castle`, `check`, `chevron-down`, `chevron-left`, `chevron-right`, `circle-alert`, `circle-check`, `clock`, `coins`, `copy`, `crown`, `database`, `dices`, `download`, `eye`, `fingerprint`, `globe`, `hard-drive`, `house`, `image`, `info`, `key-round`, `layers`, `layout-dashboard`, `link`, `link-2-off`, `loader-circle`, `lock`, `log-in`, `log-out`, `map`, `menu`, `message-square`, `moon`, `moon-star`, `music`, `notebook-pen`, `palette`, `plus`, `rotate-ccw`, `save`, `scroll-text`, `settings`, `shield`, `shield-alert`, `shield-check`, `smartphone`, `sparkle`, `sparkles`, `sun`, `swords`, `trash-2`, `trees`, `triangle-alert`, `type`, `user`, `user-check`, `user-plus`, `users`, `wrench`, `x`, `zap`
+
+## Rules Content
+
+### System Reference Document 5.2.1
+
+- Author: Wizards of the Coast LLC (https://www.dndbeyond.com/srd)
+- License: Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/)
+- Used in: `src/data/srd/5.2.1/` and the SRD content tables seeded from it
+
+Attribution (English edition):
+
+> This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the
+> Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative
+> Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+Namensnennung (deutsche Ausgabe):
+
+> Dieses Werk enthält Material aus dem Systemreferenzdokument 5.2.1 („SRD 5.2.1“) von Wizards of the
+> Coast LLC, verfügbar unter https://www.dndbeyond.com/srd. Das SRD 5.2.1 ist lizenziert gemäß Creative
+> Commons Namensnennung 4.0 International Public License (verfügbar unter https://creativecommons.org/licenses/by/4.0/legalcode.de).
+
+Changes: the texts were extracted from the PDF editions, line breaks, hyphenation and emphasis were
+normalized, and the rules were split into structured data (names, mechanics, feature texts). The wording
+of the texts is unchanged.

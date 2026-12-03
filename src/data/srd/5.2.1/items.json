@@ -1,0 +1,4195 @@
+[
+  {
+    "slug": "club",
+    "category": "weapon",
+    "name": {
+      "en": "Club",
+      "de": "Knüppel"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 10,
+      "weight": 2,
+      "groups": [
+        "simple-weapon"
+      ],
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d4",
+          "type": "bludgeoning"
+        },
+        "properties": [
+          "light"
+        ],
+        "mastery": "slow"
+      }
+    }
+  },
+  {
+    "slug": "dagger",
+    "category": "weapon",
+    "name": {
+      "en": "Dagger",
+      "de": "Dolch"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 200,
+      "weight": 1,
+      "groups": [
+        "simple-weapon"
+      ],
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d4",
+          "type": "piercing"
+        },
+        "properties": [
+          "finesse",
+          "light",
+          "thrown"
+        ],
+        "mastery": "nick",
+        "distance": [
+          20,
+          60
+        ]
+      }
+    }
+  },
+  {
+    "slug": "greatclub",
+    "category": "weapon",
+    "name": {
+      "en": "Greatclub",
+      "de": "Zweihandknüppel"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 20,
+      "weight": 10,
+      "groups": [
+        "simple-weapon"
+      ],
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d8",
+          "type": "bludgeoning"
+        },
+        "properties": [
+          "two-handed"
+        ],
+        "mastery": "push"
+      }
+    }
+  },
+  {
+    "slug": "handaxe",
+    "category": "weapon",
+    "name": {
+      "en": "Handaxe",
+      "de": "Beil"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 500,
+      "weight": 2,
+      "groups": [
+        "simple-weapon"
+      ],
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "slashing"
+        },
+        "properties": [
+          "light",
+          "thrown"
+        ],
+        "mastery": "vex",
+        "distance": [
+          20,
+          60
+        ]
+      }
+    }
+  },
+  {
+    "slug": "javelin",
+    "category": "weapon",
+    "name": {
+      "en": "Javelin",
+      "de": "Wurfspeer"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 50,
+      "weight": 2,
+      "groups": [
+        "simple-weapon"
+      ],
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "piercing"
+        },
+        "properties": [
+          "thrown"
+        ],
+        "mastery": "slow",
+        "distance": [
+          30,
+          120
+        ]
+      }
+    }
+  },
+  {
+    "slug": "light-hammer",
+    "category": "weapon",
+    "name": {
+      "en": "Light Hammer",
+      "de": "Leichter Hammer"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 200,
+      "weight": 2,
+      "groups": [
+        "simple-weapon"
+      ],
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d4",
+          "type": "bludgeoning"
+        },
+        "properties": [
+          "light",
+          "thrown"
+        ],
+        "mastery": "nick",
+        "distance": [
+          20,
+          60
+        ]
+      }
+    }
+  },
+  {
+    "slug": "mace",
+    "category": "weapon",
+    "name": {
+      "en": "Mace",
+      "de": "Streitkolben"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 500,
+      "weight": 4,
+      "groups": [
+        "simple-weapon"
+      ],
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "bludgeoning"
+        },
+        "properties": [],
+        "mastery": "sap"
+      }
+    }
+  },
+  {
+    "slug": "quarterstaff",
+    "category": "weapon",
+    "name": {
+      "en": "Quarterstaff",
+      "de": "Kampfstab"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 20,
+      "weight": 4,
+      "groups": [
+        "simple-weapon"
+      ],
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "bludgeoning"
+        },
+        "properties": [
+          "versatile"
+        ],
+        "mastery": "topple",
+        "versatileDice": "1d8"
+      }
+    }
+  },
+  {
+    "slug": "sickle",
+    "category": "weapon",
+    "name": {
+      "en": "Sickle",
+      "de": "Sichel"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 100,
+      "weight": 2,
+      "groups": [
+        "simple-weapon"
+      ],
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d4",
+          "type": "slashing"
+        },
+        "properties": [
+          "light"
+        ],
+        "mastery": "nick"
+      }
+    }
+  },
+  {
+    "slug": "spear",
+    "category": "weapon",
+    "name": {
+      "en": "Spear",
+      "de": "Speer"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 100,
+      "weight": 3,
+      "groups": [
+        "simple-weapon"
+      ],
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "piercing"
+        },
+        "properties": [
+          "thrown",
+          "versatile"
+        ],
+        "mastery": "sap",
+        "distance": [
+          20,
+          60
+        ],
+        "versatileDice": "1d8"
+      }
+    }
+  },
+  {
+    "slug": "dart",
+    "category": "weapon",
+    "name": {
+      "en": "Dart",
+      "de": "Wurfpfeil"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 5,
+      "weight": 0.25,
+      "groups": [
+        "simple-weapon"
+      ],
+      "weapon": {
+        "category": "simple",
+        "range": "ranged",
+        "damage": {
+          "dice": "1d4",
+          "type": "piercing"
+        },
+        "properties": [
+          "finesse",
+          "thrown"
+        ],
+        "mastery": "vex",
+        "distance": [
+          20,
+          60
+        ]
+      }
+    }
+  },
+  {
+    "slug": "light-crossbow",
+    "category": "weapon",
+    "name": {
+      "en": "Light Crossbow",
+      "de": "Leichte Armbrust"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 2500,
+      "weight": 5,
+      "groups": [
+        "simple-weapon"
+      ],
+      "weapon": {
+        "category": "simple",
+        "range": "ranged",
+        "damage": {
+          "dice": "1d8",
+          "type": "piercing"
+        },
+        "properties": [
+          "ammunition",
+          "loading",
+          "two-handed"
+        ],
+        "mastery": "slow",
+        "distance": [
+          80,
+          320
+        ],
+        "ammunition": "bolts"
+      }
+    }
+  },
+  {
+    "slug": "shortbow",
+    "category": "weapon",
+    "name": {
+      "en": "Shortbow",
+      "de": "Kurzbogen"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 2500,
+      "weight": 2,
+      "groups": [
+        "simple-weapon"
+      ],
+      "weapon": {
+        "category": "simple",
+        "range": "ranged",
+        "damage": {
+          "dice": "1d6",
+          "type": "piercing"
+        },
+        "properties": [
+          "ammunition",
+          "two-handed"
+        ],
+        "mastery": "vex",
+        "distance": [
+          80,
+          320
+        ],
+        "ammunition": "arrows"
+      }
+    }
+  },
+  {
+    "slug": "sling",
+    "category": "weapon",
+    "name": {
+      "en": "Sling",
+      "de": "Schleuder"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 10,
+      "groups": [
+        "simple-weapon"
+      ],
+      "weapon": {
+        "category": "simple",
+        "range": "ranged",
+        "damage": {
+          "dice": "1d4",
+          "type": "bludgeoning"
+        },
+        "properties": [
+          "ammunition"
+        ],
+        "mastery": "slow",
+        "distance": [
+          30,
+          120
+        ],
+        "ammunition": "sling-bullets"
+      }
+    }
+  },
+  {
+    "slug": "battleaxe",
+    "category": "weapon",
+    "name": {
+      "en": "Battleaxe",
+      "de": "Streitaxt"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 4,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d8",
+          "type": "slashing"
+        },
+        "properties": [
+          "versatile"
+        ],
+        "mastery": "topple",
+        "versatileDice": "1d10"
+      }
+    }
+  },
+  {
+    "slug": "flail",
+    "category": "weapon",
+    "name": {
+      "en": "Flail",
+      "de": "Flegel"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 2,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d8",
+          "type": "bludgeoning"
+        },
+        "properties": [],
+        "mastery": "sap"
+      }
+    }
+  },
+  {
+    "slug": "glaive",
+    "category": "weapon",
+    "name": {
+      "en": "Glaive",
+      "de": "Glefe"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 2000,
+      "weight": 6,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d10",
+          "type": "slashing"
+        },
+        "properties": [
+          "heavy",
+          "reach",
+          "two-handed"
+        ],
+        "mastery": "graze"
+      }
+    }
+  },
+  {
+    "slug": "greataxe",
+    "category": "weapon",
+    "name": {
+      "en": "Greataxe",
+      "de": "Zweihandaxt"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 3000,
+      "weight": 7,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d12",
+          "type": "slashing"
+        },
+        "properties": [
+          "heavy",
+          "two-handed"
+        ],
+        "mastery": "cleave"
+      }
+    }
+  },
+  {
+    "slug": "greatsword",
+    "category": "weapon",
+    "name": {
+      "en": "Greatsword",
+      "de": "Zweihandschwert"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 5000,
+      "weight": 6,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "2d6",
+          "type": "slashing"
+        },
+        "properties": [
+          "heavy",
+          "two-handed"
+        ],
+        "mastery": "graze"
+      }
+    }
+  },
+  {
+    "slug": "halberd",
+    "category": "weapon",
+    "name": {
+      "en": "Halberd",
+      "de": "Hellebarde"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 2000,
+      "weight": 6,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d10",
+          "type": "slashing"
+        },
+        "properties": [
+          "heavy",
+          "reach",
+          "two-handed"
+        ],
+        "mastery": "cleave"
+      }
+    }
+  },
+  {
+    "slug": "lance",
+    "category": "weapon",
+    "name": {
+      "en": "Lance",
+      "de": "Lanze"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 6,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d10",
+          "type": "piercing"
+        },
+        "properties": [
+          "heavy",
+          "reach",
+          "two-handed"
+        ],
+        "mastery": "topple",
+        "note": {
+          "en": "Two-Handed unless mounted",
+          "de": "Zweihändig, sofern nicht beritten"
+        }
+      }
+    }
+  },
+  {
+    "slug": "longsword",
+    "category": "weapon",
+    "name": {
+      "en": "Longsword",
+      "de": "Langschwert"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 1500,
+      "weight": 3,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d8",
+          "type": "slashing"
+        },
+        "properties": [
+          "versatile"
+        ],
+        "mastery": "sap",
+        "versatileDice": "1d10"
+      }
+    }
+  },
+  {
+    "slug": "maul",
+    "category": "weapon",
+    "name": {
+      "en": "Maul",
+      "de": "Zweihandhammer"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 10,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "2d6",
+          "type": "bludgeoning"
+        },
+        "properties": [
+          "heavy",
+          "two-handed"
+        ],
+        "mastery": "topple"
+      }
+    }
+  },
+  {
+    "slug": "morningstar",
+    "category": "weapon",
+    "name": {
+      "en": "Morningstar",
+      "de": "Morgenstern"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 1500,
+      "weight": 4,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d8",
+          "type": "piercing"
+        },
+        "properties": [],
+        "mastery": "sap"
+      }
+    }
+  },
+  {
+    "slug": "pike",
+    "category": "weapon",
+    "name": {
+      "en": "Pike",
+      "de": "Pike"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 500,
+      "weight": 18,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d10",
+          "type": "piercing"
+        },
+        "properties": [
+          "heavy",
+          "reach",
+          "two-handed"
+        ],
+        "mastery": "push"
+      }
+    }
+  },
+  {
+    "slug": "rapier",
+    "category": "weapon",
+    "name": {
+      "en": "Rapier",
+      "de": "Rapier"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 2500,
+      "weight": 2,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d8",
+          "type": "piercing"
+        },
+        "properties": [
+          "finesse"
+        ],
+        "mastery": "vex"
+      }
+    }
+  },
+  {
+    "slug": "scimitar",
+    "category": "weapon",
+    "name": {
+      "en": "Scimitar",
+      "de": "Krummsäbel"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 2500,
+      "weight": 3,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "slashing"
+        },
+        "properties": [
+          "finesse",
+          "light"
+        ],
+        "mastery": "nick"
+      }
+    }
+  },
+  {
+    "slug": "shortsword",
+    "category": "weapon",
+    "name": {
+      "en": "Shortsword",
+      "de": "Kurzschwert"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 2,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "piercing"
+        },
+        "properties": [
+          "finesse",
+          "light"
+        ],
+        "mastery": "vex"
+      }
+    }
+  },
+  {
+    "slug": "trident",
+    "category": "weapon",
+    "name": {
+      "en": "Trident",
+      "de": "Dreizack"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 500,
+      "weight": 4,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d8",
+          "type": "piercing"
+        },
+        "properties": [
+          "thrown",
+          "versatile"
+        ],
+        "mastery": "topple",
+        "distance": [
+          20,
+          60
+        ],
+        "versatileDice": "1d10"
+      }
+    }
+  },
+  {
+    "slug": "warhammer",
+    "category": "weapon",
+    "name": {
+      "en": "Warhammer",
+      "de": "Kriegshammer"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 1500,
+      "weight": 5,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d8",
+          "type": "bludgeoning"
+        },
+        "properties": [
+          "versatile"
+        ],
+        "mastery": "push",
+        "versatileDice": "1d10"
+      }
+    }
+  },
+  {
+    "slug": "war-pick",
+    "category": "weapon",
+    "name": {
+      "en": "War Pick",
+      "de": "Kriegspicke"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 500,
+      "weight": 2,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d8",
+          "type": "piercing"
+        },
+        "properties": [
+          "versatile"
+        ],
+        "mastery": "sap",
+        "versatileDice": "1d10"
+      }
+    }
+  },
+  {
+    "slug": "whip",
+    "category": "weapon",
+    "name": {
+      "en": "Whip",
+      "de": "Peitsche"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 200,
+      "weight": 3,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d4",
+          "type": "slashing"
+        },
+        "properties": [
+          "finesse",
+          "reach"
+        ],
+        "mastery": "slow"
+      }
+    }
+  },
+  {
+    "slug": "blowgun",
+    "category": "weapon",
+    "name": {
+      "en": "Blowgun",
+      "de": "Blasrohr"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 1,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "ranged",
+        "damage": {
+          "dice": "1",
+          "type": "piercing"
+        },
+        "properties": [
+          "ammunition",
+          "loading"
+        ],
+        "mastery": "vex",
+        "distance": [
+          25,
+          100
+        ],
+        "ammunition": "needles"
+      }
+    }
+  },
+  {
+    "slug": "hand-crossbow",
+    "category": "weapon",
+    "name": {
+      "en": "Hand Crossbow",
+      "de": "Handarmbrust"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 7500,
+      "weight": 3,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "ranged",
+        "damage": {
+          "dice": "1d6",
+          "type": "piercing"
+        },
+        "properties": [
+          "ammunition",
+          "light",
+          "loading"
+        ],
+        "mastery": "vex",
+        "distance": [
+          30,
+          120
+        ],
+        "ammunition": "bolts"
+      }
+    }
+  },
+  {
+    "slug": "heavy-crossbow",
+    "category": "weapon",
+    "name": {
+      "en": "Heavy Crossbow",
+      "de": "Schwere Armbrust"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 5000,
+      "weight": 18,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "ranged",
+        "damage": {
+          "dice": "1d10",
+          "type": "piercing"
+        },
+        "properties": [
+          "ammunition",
+          "heavy",
+          "loading",
+          "two-handed"
+        ],
+        "mastery": "push",
+        "distance": [
+          100,
+          400
+        ],
+        "ammunition": "bolts"
+      }
+    }
+  },
+  {
+    "slug": "longbow",
+    "category": "weapon",
+    "name": {
+      "en": "Longbow",
+      "de": "Langbogen"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 5000,
+      "weight": 2,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "ranged",
+        "damage": {
+          "dice": "1d8",
+          "type": "piercing"
+        },
+        "properties": [
+          "ammunition",
+          "heavy",
+          "two-handed"
+        ],
+        "mastery": "slow",
+        "distance": [
+          150,
+          600
+        ],
+        "ammunition": "arrows"
+      }
+    }
+  },
+  {
+    "slug": "musket",
+    "category": "weapon",
+    "name": {
+      "en": "Musket",
+      "de": "Muskete"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 50000,
+      "weight": 10,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "ranged",
+        "damage": {
+          "dice": "1d12",
+          "type": "piercing"
+        },
+        "properties": [
+          "ammunition",
+          "loading",
+          "two-handed"
+        ],
+        "mastery": "slow",
+        "distance": [
+          40,
+          120
+        ],
+        "ammunition": "firearm-bullets"
+      }
+    }
+  },
+  {
+    "slug": "pistol",
+    "category": "weapon",
+    "name": {
+      "en": "Pistol",
+      "de": "Pistole"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 25000,
+      "weight": 3,
+      "groups": [
+        "martial-weapon"
+      ],
+      "weapon": {
+        "category": "martial",
+        "range": "ranged",
+        "damage": {
+          "dice": "1d10",
+          "type": "piercing"
+        },
+        "properties": [
+          "ammunition",
+          "loading"
+        ],
+        "mastery": "vex",
+        "distance": [
+          30,
+          90
+        ],
+        "ammunition": "firearm-bullets"
+      }
+    }
+  },
+  {
+    "slug": "padded-armor",
+    "category": "armor",
+    "name": {
+      "en": "Padded Armor",
+      "de": "Gepolsterte Rüstung"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 500,
+      "weight": 8,
+      "armor": {
+        "training": "light",
+        "baseArmorClass": 11,
+        "dexterity": "full",
+        "stealthDisadvantage": true
+      }
+    }
+  },
+  {
+    "slug": "leather-armor",
+    "category": "armor",
+    "name": {
+      "en": "Leather Armor",
+      "de": "Lederrüstung"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 10,
+      "armor": {
+        "training": "light",
+        "baseArmorClass": 11,
+        "dexterity": "full",
+        "stealthDisadvantage": false
+      }
+    }
+  },
+  {
+    "slug": "studded-leather-armor",
+    "category": "armor",
+    "name": {
+      "en": "Studded Leather Armor",
+      "de": "Beschlagene Lederrüstung"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 4500,
+      "weight": 13,
+      "armor": {
+        "training": "light",
+        "baseArmorClass": 12,
+        "dexterity": "full",
+        "stealthDisadvantage": false
+      }
+    }
+  },
+  {
+    "slug": "hide-armor",
+    "category": "armor",
+    "name": {
+      "en": "Hide Armor",
+      "de": "Fellrüstung"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 12,
+      "armor": {
+        "training": "medium",
+        "baseArmorClass": 12,
+        "dexterity": "max2",
+        "stealthDisadvantage": false
+      }
+    }
+  },
+  {
+    "slug": "chain-shirt",
+    "category": "armor",
+    "name": {
+      "en": "Chain Shirt",
+      "de": "Kettenhemd"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 5000,
+      "weight": 20,
+      "armor": {
+        "training": "medium",
+        "baseArmorClass": 13,
+        "dexterity": "max2",
+        "stealthDisadvantage": false
+      }
+    }
+  },
+  {
+    "slug": "scale-mail",
+    "category": "armor",
+    "name": {
+      "en": "Scale Mail",
+      "de": "Schuppenpanzer"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 5000,
+      "weight": 45,
+      "armor": {
+        "training": "medium",
+        "baseArmorClass": 14,
+        "dexterity": "max2",
+        "stealthDisadvantage": true
+      }
+    }
+  },
+  {
+    "slug": "breastplate",
+    "category": "armor",
+    "name": {
+      "en": "Breastplate",
+      "de": "Brustplatte"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 40000,
+      "weight": 20,
+      "armor": {
+        "training": "medium",
+        "baseArmorClass": 14,
+        "dexterity": "max2",
+        "stealthDisadvantage": false
+      }
+    }
+  },
+  {
+    "slug": "half-plate-armor",
+    "category": "armor",
+    "name": {
+      "en": "Half Plate Armor",
+      "de": "Plattenpanzer"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 75000,
+      "weight": 40,
+      "armor": {
+        "training": "medium",
+        "baseArmorClass": 15,
+        "dexterity": "max2",
+        "stealthDisadvantage": true
+      }
+    }
+  },
+  {
+    "slug": "ring-mail",
+    "category": "armor",
+    "name": {
+      "en": "Ring Mail",
+      "de": "Ringpanzer"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 3000,
+      "weight": 40,
+      "armor": {
+        "training": "heavy",
+        "baseArmorClass": 14,
+        "dexterity": "none",
+        "stealthDisadvantage": true
+      }
+    }
+  },
+  {
+    "slug": "chain-mail",
+    "category": "armor",
+    "name": {
+      "en": "Chain Mail",
+      "de": "Kettenpanzer"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 7500,
+      "weight": 55,
+      "armor": {
+        "training": "heavy",
+        "baseArmorClass": 16,
+        "dexterity": "none",
+        "strength": 13,
+        "stealthDisadvantage": true
+      }
+    }
+  },
+  {
+    "slug": "splint-armor",
+    "category": "armor",
+    "name": {
+      "en": "Splint Armor",
+      "de": "Schienenpanzer"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 20000,
+      "weight": 60,
+      "armor": {
+        "training": "heavy",
+        "baseArmorClass": 17,
+        "dexterity": "none",
+        "strength": 15,
+        "stealthDisadvantage": true
+      }
+    }
+  },
+  {
+    "slug": "plate-armor",
+    "category": "armor",
+    "name": {
+      "en": "Plate Armor",
+      "de": "Ritterrüstung"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 150000,
+      "weight": 65,
+      "armor": {
+        "training": "heavy",
+        "baseArmorClass": 18,
+        "dexterity": "none",
+        "strength": 15,
+        "stealthDisadvantage": true
+      }
+    }
+  },
+  {
+    "slug": "shield",
+    "category": "armor",
+    "name": {
+      "en": "Shield",
+      "de": "Schild"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 6,
+      "armor": {
+        "training": "shield",
+        "baseArmorClass": 2,
+        "dexterity": "none",
+        "stealthDisadvantage": false
+      }
+    }
+  },
+  {
+    "slug": "alchemists-supplies",
+    "category": "tool",
+    "name": {
+      "en": "Alchemist’s Supplies",
+      "de": "Alchemistenausrüstung"
+    },
+    "description": {
+      "en": "**Ability:** Intelligence\n\n**Utilize:** Identify a substance (DC 15), or start a fire (DC 15)\n\n**Craft:** Acid, Alchemist’s Fire, Component Pouch, Oil, Paper, Perfume",
+      "de": "**Attribut:** Intelligenz\n\n**Verwenden:** Eine Substanz identifizieren (SG 15) oder ein Feuer entfachen (SG 15)\n\n**Herstellen:** Alchemistenfeuer, Materialkomponentenbeutel, Öl, Papier, Parfüm, Säure"
+    },
+    "data": {
+      "cost": 5000,
+      "weight": 8,
+      "groups": [
+        "artisan-tools"
+      ],
+      "tool": {
+        "ability": "int"
+      }
+    }
+  },
+  {
+    "slug": "brewers-supplies",
+    "category": "tool",
+    "name": {
+      "en": "Brewer’s Supplies",
+      "de": "Brauereizubehör"
+    },
+    "description": {
+      "en": "**Ability: Weight:** Intelligence 9 lb.\n\n**Utilize:** Detect poisoned drink (DC 15), or identify alco -hol (DC 10)\n\n**Craft:** Antitoxin",
+      "de": "**Attribut: Gewicht:** Intelligenz 4,5 kg\n\n**Verwenden:** Ein vergiftetes Getränk erkennen (SG 15) oder Alkohol identifizieren (SG 10)\n\n**Herstellen:** Gegengift"
+    },
+    "data": {
+      "cost": 2000,
+      "weight": 9,
+      "groups": [
+        "artisan-tools"
+      ],
+      "tool": {
+        "ability": "int"
+      }
+    }
+  },
+  {
+    "slug": "calligraphers-supplies",
+    "category": "tool",
+    "name": {
+      "en": "Calligrapher’s Supplies",
+      "de": "Kalligrafiewerkzeug"
+    },
+    "description": {
+      "en": "**Ability:** Dexterity\n\n**Utilize:** Write text with impressive flourishes that guard against forgery (DC 15)\n\n**Craft:** Ink, *Spell Scroll*",
+      "de": "**Attribut:** Geschicklichkeit\n\n**Verwenden:** Ästhetischen und fälschungssicheren Text notieren (SG 15)\n\n**Herstellen:** Tinte, *Zauberschriftrolle*"
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 5,
+      "groups": [
+        "artisan-tools"
+      ],
+      "tool": {
+        "ability": "dex"
+      }
+    }
+  },
+  {
+    "slug": "carpenters-tools",
+    "category": "tool",
+    "name": {
+      "en": "Carpenter’s Tools",
+      "de": "Schreinerwerkzeug"
+    },
+    "description": {
+      "en": "**Ability:** Strength\n\n**Utilize:** Seal or pry open a door or container (DC 20)\n\n**Craft:** Club, Greatclub, Quarterstaff, Barrel, Chest, Ladder, Pole, Portable Ram, Torch",
+      "de": "**Attribut:** Stärke\n\n**Verwenden:** Eine Tür oder einen Behälter versiegeln oder aufbrechen (SG 20)\n\n**Herstellen:** Kampfstab, Knüppel, Zweihandknüppel, Fackel, Fass, Leiter, Stange, tragbarer Rammbock, Truhe"
+    },
+    "data": {
+      "cost": 800,
+      "weight": 6,
+      "groups": [
+        "artisan-tools"
+      ],
+      "tool": {
+        "ability": "str"
+      }
+    }
+  },
+  {
+    "slug": "cartographers-tools",
+    "category": "tool",
+    "name": {
+      "en": "Cartographer’s Tools",
+      "de": "Kartografenwerkzeug"
+    },
+    "description": {
+      "en": "**Ability:** Wisdom\n\n**Utilize:** Draft a map of a small area (DC 15)\n\n**Craft:** Map",
+      "de": "**Attribut:** Weisheit\n\n**Verwenden:** Die Karte eines kleinen Gebiets zeichnen (SG 15)\n\n**Herstellen:** Karte"
+    },
+    "data": {
+      "cost": 1500,
+      "weight": 6,
+      "groups": [
+        "artisan-tools"
+      ],
+      "tool": {
+        "ability": "wis"
+      }
+    }
+  },
+  {
+    "slug": "cobblers-tools",
+    "category": "tool",
+    "name": {
+      "en": "Cobbler’s Tools",
+      "de": "Schusterwerkzeug"
+    },
+    "description": {
+      "en": "**Ability:** Dexterity\n\n**Utilize:** Modify footwear to give Advantage on the wearer’s next Dexterity (Acrobatics) check (DC 10)\n\n**Craft:** Climber’s Kit",
+      "de": "**Attribut:** Geschicklichkeit\n\n**Verwenden:** Schuhe bearbeiten, sodass der nächste Geschicklichkeitswurf (Akrobatik) des Trägers im Vorteil ist (SG 10)\n\n**Herstellen:** Kletterausrüstung"
+    },
+    "data": {
+      "cost": 500,
+      "weight": 5,
+      "groups": [
+        "artisan-tools"
+      ],
+      "tool": {
+        "ability": "dex"
+      }
+    }
+  },
+  {
+    "slug": "cooks-utensils",
+    "category": "tool",
+    "name": {
+      "en": "Cook’s Utensils",
+      "de": "Kochutensilien"
+    },
+    "description": {
+      "en": "**Ability: Weight:** Wisdom 8 lb.\n\n**Utilize:** Improve food’s flavor (DC 10), or detect spoiled or poisoned food (DC 15)\n\n**Craft:** Rations",
+      "de": "**Attribut:** Weisheit\n\n**Verwenden:** Geschmack von Nahrung verbessern (SG 10), verdorbene oder vergiftete Nahrung erkennen (SG 15)\n\n**Herstellen:** Rationen"
+    },
+    "data": {
+      "cost": 100,
+      "weight": 8,
+      "groups": [
+        "artisan-tools"
+      ],
+      "tool": {
+        "ability": "wis"
+      }
+    }
+  },
+  {
+    "slug": "glassblowers-tools",
+    "category": "tool",
+    "name": {
+      "en": "Glassblower’s Tools",
+      "de": "Glasbläserwerkzeug"
+    },
+    "description": {
+      "en": "**Ability:** Intelligence\n\n**Utilize:** Discern what a glass object held in the past 24 hours (DC 15)\n\n**Craft:** Glass Bottle, Magnifying Glass, Spyglass, Vial",
+      "de": "**Attribut:** Intelligenz\n\n**Verwenden:** Bestimmen, was ein Glasbehälter in den letzten 24 Stunden enthalten hat (SG 15)\n\n**Herstellen:** Fernrohr, Glasflasche, Lupe, Phiole"
+    },
+    "data": {
+      "cost": 3000,
+      "weight": 5,
+      "groups": [
+        "artisan-tools"
+      ],
+      "tool": {
+        "ability": "int"
+      }
+    }
+  },
+  {
+    "slug": "jewelers-tools",
+    "category": "tool",
+    "name": {
+      "en": "Jeweler’s Tools",
+      "de": "Juwelierwerkzeug"
+    },
+    "description": {
+      "en": "**Ability: Weight:** Intelligence 2 lb.\n\n**Utilize:** Discern a gem’s value (DC 15)\n\n**Craft:** Arcane Focus, Holy Symbol",
+      "de": "**Attribut:** Intelligenz\n\n**Verwenden:** Den Wert eines Edelsteins bestimmen (SG 15)\n\n**Herstellen:** Arkaner Fokus, Heiliges Symbol"
+    },
+    "data": {
+      "cost": 2500,
+      "weight": 2,
+      "groups": [
+        "artisan-tools"
+      ],
+      "tool": {
+        "ability": "int"
+      }
+    }
+  },
+  {
+    "slug": "leatherworkers-tools",
+    "category": "tool",
+    "name": {
+      "en": "Leatherworker’s Tools",
+      "de": "Ledererwerkzeug"
+    },
+    "description": {
+      "en": "**Ability: Weight:** Dexterity 5 lb.\n\n**Utilize:** Add a design to a leather item (DC 10)\n\n**Craft:** Sling, Whip, Hide Armor, Leather Armor, Studded Leather Armor, Backpack, Crossbow Bolt Case, Map or Scroll Case, Parchment, Pouch, Quiver, Waterskin",
+      "de": "**Attribut: Gewicht:** Geschicklichkeit 2,5 kg\n\n**Verwenden:** Einem Ledergegenstand Verzierungen hinzufügen (SG 10)\n\n**Herstellen:** Peitsche, Schleuder, Fellrüstung, beschlagene Lederrüstung, Lederrüstung, ArmbrustbolzenBeutel, Beutel, Karten oder Schriftrollenbehälter, Köcher, Pergament, Rucksack, Trinkschlauch"
+    },
+    "data": {
+      "cost": 500,
+      "weight": 5,
+      "groups": [
+        "artisan-tools"
+      ],
+      "tool": {
+        "ability": "dex"
+      }
+    }
+  },
+  {
+    "slug": "masons-tools",
+    "category": "tool",
+    "name": {
+      "en": "Mason’s Tools",
+      "de": "Maurerwerkzeug"
+    },
+    "description": {
+      "en": "**Ability:** Strength\n\n**Utilize:** Chisel a symbol or hole in stone (DC 10)\n\n**Craft:** Block and Tackle",
+      "de": "**Attribut:** Stärke\n\n**Verwenden:** Einen Stein mit einem Symbol oder einem Loch versehen (SG 10)\n\n**Herstellen:** Flaschenzug"
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 8,
+      "groups": [
+        "artisan-tools"
+      ],
+      "tool": {
+        "ability": "str"
+      }
+    }
+  },
+  {
+    "slug": "painters-supplies",
+    "category": "tool",
+    "name": {
+      "en": "Painter’s Supplies",
+      "de": "Malutensilien"
+    },
+    "description": {
+      "en": "**Ability: Weight:** Wisdom 5 lb.\n\n**Utilize:** Paint a recognizable image of something you’ve seen (DC 10)\n\n**Craft:** Druidic Focus, Holy Symbol",
+      "de": "**Attribut:** Weisheit\n\n**Verwenden:** Ein erkennbares Bild von etwas anfertigen, was du gesehen hast (SG 10)\n\n**Herstellen:** Druidischer Fokus, Heiliges Symbol"
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 5,
+      "groups": [
+        "artisan-tools"
+      ],
+      "tool": {
+        "ability": "wis"
+      }
+    }
+  },
+  {
+    "slug": "potters-tools",
+    "category": "tool",
+    "name": {
+      "en": "Potter’s Tools",
+      "de": "Töpferwerkzeug"
+    },
+    "description": {
+      "en": "**Ability:** Intelligence\n\n**Utilize:** Discern what a ceramic object held in the past 24 hours (DC 15)\n\n**Craft:** Jug, Lamp",
+      "de": "**Attribut:** Intelligenz\n\n**Verwenden:** Bestimmen, was ein Keramikbehälter in den letzten 24 Stunden enthalten hat (SG 15)\n\n**Herstellen:** Krug, Lampe"
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 3,
+      "groups": [
+        "artisan-tools"
+      ],
+      "tool": {
+        "ability": "int"
+      }
+    }
+  },
+  {
+    "slug": "smiths-tools",
+    "category": "tool",
+    "name": {
+      "en": "Smith’s Tools",
+      "de": "Schmiedewerkzeug"
+    },
+    "description": {
+      "en": "**Ability: Weight:** Strength 8 lb.\n\n**Utilize:** Pry open a door or container (DC 20)\n\n**Craft:** Any Melee weapon (except Club, Greatclub, Quarterstaff, and Whip), Medium armor (except Hide), Heavy armor, Ball Bearings, Bucket, Caltrops, Chain, Crowbar, Firearm Bullets, Grappling Hook, Iron Pot, Iron Spikes, Sling Bullets",
+      "de": "**Attribut:** Stärke\n\n**Verwenden:** Eine Tür oder einen Behälter aufbrechen (SG 20)\n\n**Herstellen:** Jede Nahkampfwaffe (außer Kampfstab, Knüppel, Peitsche und Zweihandknüppel), mittelschwere Rüstung (außer Fellrüstung), schwere Rüstung, Brechstange, Eimer, Eisenstachel, Eisentopf, Enterhaken, Feuerwaffenmunition, Kette, Krähenfüße, Metallkügelchen, Schleudermunition"
+    },
+    "data": {
+      "cost": 2000,
+      "weight": 8,
+      "groups": [
+        "artisan-tools"
+      ],
+      "tool": {
+        "ability": "str"
+      }
+    }
+  },
+  {
+    "slug": "tinkers-tools",
+    "category": "tool",
+    "name": {
+      "en": "Tinker’s Tools",
+      "de": "Tüftlerwerkzeug"
+    },
+    "description": {
+      "en": "**Ability:** Dexterity\n\n**Utilize:** Assemble a Tiny item composed of scrap, which falls apart in 1 minute (DC 20)\n\n**Craft:** Musket, Pistol, Bell, Bullseye Lantern, Flask, Hooded Lantern, Hunting Trap, Lock, Manacles, Mirror, Shovel, Signal Whistle, Tinderbox",
+      "de": "**Attribut:** Geschicklichkeit\n\n**Verwenden:** Einen winzigen Gegenstand aus Abfällen herstellen, der nach einer Minute zerfällt (SG 20)\n\n**Herstellen:** Muskete, Pistole, Glocke, abdeckbare Laterne, Blendlaterne, Flasche, Handschellen, Jagdfalle, Schaufel, Schloss, Signalpfeife, Spiegel, Zunderkästchen"
+    },
+    "data": {
+      "cost": 5000,
+      "weight": 10,
+      "groups": [
+        "artisan-tools"
+      ],
+      "tool": {
+        "ability": "dex"
+      }
+    }
+  },
+  {
+    "slug": "weavers-tools",
+    "category": "tool",
+    "name": {
+      "en": "Weaver’s Tools",
+      "de": "Weberwerkzeug"
+    },
+    "description": {
+      "en": "**Ability:** Dexterity\n\n**Utilize:** Mend a tear in clothing (DC 10), or sew a Tiny design (DC 10)\n\n**Craft:** Padded Armor, Basket, Bedroll, Blanket, Fine Clothes, Net, Robe, Rope, Sack, String, Tent, Traveler’s Clothes",
+      "de": "**Attribut:** Geschicklichkeit\n\n**Verwenden:** Einen Riss in Kleidung flicken (SG 10) oder eine winzige Näharbeit anfertigen (SG 10)\n\n**Herstellen:** Gepolsterte Rüstung, feine Kleidung, Decke, Netz, Korb, Reisekleidung, Robe, Sack, Seil, Schlafsack, Schnur, Zelt"
+    },
+    "data": {
+      "cost": 100,
+      "weight": 5,
+      "groups": [
+        "artisan-tools"
+      ],
+      "tool": {
+        "ability": "dex"
+      }
+    }
+  },
+  {
+    "slug": "woodcarvers-tools",
+    "category": "tool",
+    "name": {
+      "en": "Woodcarver’s Tools",
+      "de": "Holzschnitzwerkzeug"
+    },
+    "description": {
+      "en": "**Ability:** Dexterity\n\n**Utilize:** Carve a pattern in wood (DC 10)\n\n**Craft:** Club, Greatclub, Quarterstaff, Ranged weapons (except Pistol, Musket, and Sling), Arcane Focus, Arrows, Bolts, Druidic Focus, Ink Pen, Needles",
+      "de": "**Attribut:** Geschicklichkeit\n\n**Verwenden:** Muster in Holz schnitzen (SG 10)\n\n**Herstellen:** Fernkampfwaffen (außer Muskete, Pistole und Schleuder), Kampfstab, Knüppel, Zweihandknüppel, Arkaner Fokus, Blasrohrpfeile, Bolzen, Druidischer Fokus, Pfeile, Tintenfüller"
+    },
+    "data": {
+      "cost": 100,
+      "weight": 5,
+      "groups": [
+        "artisan-tools"
+      ],
+      "tool": {
+        "ability": "dex"
+      }
+    }
+  },
+  {
+    "slug": "disguise-kit",
+    "category": "tool",
+    "name": {
+      "en": "Disguise Kit",
+      "de": "Verkleidungsausrüstung"
+    },
+    "description": {
+      "en": "**Ability: Weight:** Charisma 3 lb.\n\n**Utilize:** Apply makeup (DC 10)\n\n**Craft:** Costume",
+      "de": "**Attribut:** Charisma\n\n**Verwenden:** Schminke auftragen (SG 10)\n\n**Herstellen:** Kostüm"
+    },
+    "data": {
+      "cost": 2500,
+      "weight": 3,
+      "tool": {
+        "ability": "cha"
+      }
+    }
+  },
+  {
+    "slug": "forgery-kit",
+    "category": "tool",
+    "name": {
+      "en": "Forgery Kit",
+      "de": "Fälscherausrüstung"
+    },
+    "description": {
+      "en": "**Ability:** Dexterity\n\n**Utilize:** Mimic 10 or fewer words of someone else’s handwriting (DC 15), or duplicate a wax seal (DC 20)",
+      "de": "**Attribut:** Geschicklichkeit\n\n**Verwenden:** Höchstens zehn Wörter in der Handschrift eines anderen verfassen (SG 15) oder ein Wachssiegel duplizieren (SG 20)"
+    },
+    "data": {
+      "cost": 1500,
+      "weight": 5,
+      "tool": {
+        "ability": "dex"
+      }
+    }
+  },
+  {
+    "slug": "herbalism-kit",
+    "category": "tool",
+    "name": {
+      "en": "Herbalism Kit",
+      "de": "Kräuterkundeausrüstung"
+    },
+    "description": {
+      "en": "**Ability:** Intelligence\n\n**Utilize:** Identify a plant (DC 10)\n\n**Craft:** Antitoxin, Candle, Healer’s Kit, *Potion of Healing*",
+      "de": "**Attribut:** Intelligenz\n\n**Verwenden:** Eine Pflanze identifizieren (SG 10)\n\n**Herstellen:** Gegengift, Heilerausrüstung, , *Heiltrank* Kerze"
+    },
+    "data": {
+      "cost": 500,
+      "weight": 3,
+      "tool": {
+        "ability": "int"
+      }
+    }
+  },
+  {
+    "slug": "navigators-tools",
+    "category": "tool",
+    "name": {
+      "en": "Navigator’s Tools",
+      "de": "Navigationswerkzeug"
+    },
+    "description": {
+      "en": "**Ability: Weight:** Wisdom 2 lb.\n\n**Utilize:** Plot a course (DC 10), or determine position by stargazing (DC 15)",
+      "de": "**Attribut:** Weisheit\n\n**Verwenden:** Einen Kurs festlegen (SG 10) oder die Position durch Sternbeobachtung bestimmen (SG 15)"
+    },
+    "data": {
+      "cost": 2500,
+      "weight": 2,
+      "tool": {
+        "ability": "wis"
+      }
+    }
+  },
+  {
+    "slug": "poisoners-kit",
+    "category": "tool",
+    "name": {
+      "en": "Poisoner’s Kit",
+      "de": "Giftmischerausrüstung"
+    },
+    "description": {
+      "en": "**Ability:** Intelligence\n\n**Utilize:** Detect a poisoned object (DC 10)\n\n**Craft:** Basic Poison",
+      "de": "**Attribut:** Intelligenz\n\n**Verwenden:** Einen vergifteten Gegenstand erkennen (SG 10)\n\n**Herstellen:** Einfaches Gift"
+    },
+    "data": {
+      "cost": 5000,
+      "weight": 2,
+      "tool": {
+        "ability": "int"
+      }
+    }
+  },
+  {
+    "slug": "thieves-tools",
+    "category": "tool",
+    "name": {
+      "en": "Thieves’ Tools",
+      "de": "Diebeswerkzeug"
+    },
+    "description": {
+      "en": "**Ability:** Dexterity\n\n**Utilize:** Pick a lock (DC 15), or disarm a trap (DC 15)",
+      "de": "**Attribut:** Geschicklichkeit\n\n**Verwenden:** Ein Schloss knacken (SG 15) oder eine Falle entschärfen (SG 15)"
+    },
+    "data": {
+      "cost": 2500,
+      "weight": 1,
+      "tool": {
+        "ability": "dex"
+      }
+    }
+  },
+  {
+    "slug": "dice",
+    "category": "tool",
+    "name": {
+      "en": "Dice",
+      "de": "Würfel"
+    },
+    "description": {
+      "en": "**Ability:** Wisdom\n\n**Utilize:** Discern whether someone is cheating (DC 10), or win the game (DC 20)",
+      "de": "**Attribut:** Weisheit\n\n**Verwenden:** Bestimmen, ob jemand mogelt (SG 10), oder das Spiel gewinnen (SG 20)"
+    },
+    "data": {
+      "cost": 10,
+      "groups": [
+        "gaming-set"
+      ],
+      "tool": {
+        "ability": "wis"
+      }
+    }
+  },
+  {
+    "slug": "dragonchess",
+    "category": "tool",
+    "name": {
+      "en": "Dragonchess",
+      "de": "Drachenschach"
+    },
+    "description": {
+      "en": "**Ability:** Wisdom\n\n**Utilize:** Discern whether someone is cheating (DC 10), or win the game (DC 20)",
+      "de": "**Attribut:** Weisheit\n\n**Verwenden:** Bestimmen, ob jemand mogelt (SG 10), oder das Spiel gewinnen (SG 20)"
+    },
+    "data": {
+      "cost": 100,
+      "groups": [
+        "gaming-set"
+      ],
+      "tool": {
+        "ability": "wis"
+      }
+    }
+  },
+  {
+    "slug": "playing-cards",
+    "category": "tool",
+    "name": {
+      "en": "Playing Cards",
+      "de": "Spielkarten"
+    },
+    "description": {
+      "en": "**Ability:** Wisdom\n\n**Utilize:** Discern whether someone is cheating (DC 10), or win the game (DC 20)",
+      "de": "**Attribut:** Weisheit\n\n**Verwenden:** Bestimmen, ob jemand mogelt (SG 10), oder das Spiel gewinnen (SG 20)"
+    },
+    "data": {
+      "cost": 50,
+      "groups": [
+        "gaming-set"
+      ],
+      "tool": {
+        "ability": "wis"
+      }
+    }
+  },
+  {
+    "slug": "three-dragon-ante",
+    "category": "tool",
+    "name": {
+      "en": "Three-Dragon Ante",
+      "de": "Drei-Drachen-Ante"
+    },
+    "description": {
+      "en": "**Ability:** Wisdom\n\n**Utilize:** Discern whether someone is cheating (DC 10), or win the game (DC 20)",
+      "de": "**Attribut:** Weisheit\n\n**Verwenden:** Bestimmen, ob jemand mogelt (SG 10), oder das Spiel gewinnen (SG 20)"
+    },
+    "data": {
+      "cost": 100,
+      "groups": [
+        "gaming-set"
+      ],
+      "tool": {
+        "ability": "wis"
+      }
+    }
+  },
+  {
+    "slug": "bagpipes",
+    "category": "tool",
+    "name": {
+      "en": "Bagpipes",
+      "de": "Dudelsack"
+    },
+    "description": {
+      "en": "**Ability:** Charisma\n\n**Utilize:** Play a known tune (DC 10), or improvise a song (DC 15)",
+      "de": "**Attribut:** Charisma\n\n**Verwenden:** Eine bekannte Melodie spielen (SG 10) oder eine Melodie improvisieren (SG 15)"
+    },
+    "data": {
+      "cost": 3000,
+      "weight": 6,
+      "groups": [
+        "musical-instrument"
+      ],
+      "tool": {
+        "ability": "cha"
+      }
+    }
+  },
+  {
+    "slug": "drum",
+    "category": "tool",
+    "name": {
+      "en": "Drum",
+      "de": "Trommel"
+    },
+    "description": {
+      "en": "**Ability:** Charisma\n\n**Utilize:** Play a known tune (DC 10), or improvise a song (DC 15)",
+      "de": "**Attribut:** Charisma\n\n**Verwenden:** Eine bekannte Melodie spielen (SG 10) oder eine Melodie improvisieren (SG 15)"
+    },
+    "data": {
+      "cost": 600,
+      "weight": 3,
+      "groups": [
+        "musical-instrument"
+      ],
+      "tool": {
+        "ability": "cha"
+      }
+    }
+  },
+  {
+    "slug": "dulcimer",
+    "category": "tool",
+    "name": {
+      "en": "Dulcimer",
+      "de": "Hackbrett"
+    },
+    "description": {
+      "en": "**Ability:** Charisma\n\n**Utilize:** Play a known tune (DC 10), or improvise a song (DC 15)",
+      "de": "**Attribut:** Charisma\n\n**Verwenden:** Eine bekannte Melodie spielen (SG 10) oder eine Melodie improvisieren (SG 15)"
+    },
+    "data": {
+      "cost": 2500,
+      "weight": 10,
+      "groups": [
+        "musical-instrument"
+      ],
+      "tool": {
+        "ability": "cha"
+      }
+    }
+  },
+  {
+    "slug": "flute",
+    "category": "tool",
+    "name": {
+      "en": "Flute",
+      "de": "Flöte"
+    },
+    "description": {
+      "en": "**Ability:** Charisma\n\n**Utilize:** Play a known tune (DC 10), or improvise a song (DC 15)",
+      "de": "**Attribut:** Charisma\n\n**Verwenden:** Eine bekannte Melodie spielen (SG 10) oder eine Melodie improvisieren (SG 15)"
+    },
+    "data": {
+      "cost": 200,
+      "weight": 1,
+      "groups": [
+        "musical-instrument"
+      ],
+      "tool": {
+        "ability": "cha"
+      }
+    }
+  },
+  {
+    "slug": "horn",
+    "category": "tool",
+    "name": {
+      "en": "Horn",
+      "de": "Horn"
+    },
+    "description": {
+      "en": "**Ability:** Charisma\n\n**Utilize:** Play a known tune (DC 10), or improvise a song (DC 15)",
+      "de": "**Attribut:** Charisma\n\n**Verwenden:** Eine bekannte Melodie spielen (SG 10) oder eine Melodie improvisieren (SG 15)"
+    },
+    "data": {
+      "cost": 300,
+      "weight": 2,
+      "groups": [
+        "musical-instrument"
+      ],
+      "tool": {
+        "ability": "cha"
+      }
+    }
+  },
+  {
+    "slug": "lute",
+    "category": "tool",
+    "name": {
+      "en": "Lute",
+      "de": "Laute"
+    },
+    "description": {
+      "en": "**Ability:** Charisma\n\n**Utilize:** Play a known tune (DC 10), or improvise a song (DC 15)",
+      "de": "**Attribut:** Charisma\n\n**Verwenden:** Eine bekannte Melodie spielen (SG 10) oder eine Melodie improvisieren (SG 15)"
+    },
+    "data": {
+      "cost": 3500,
+      "weight": 2,
+      "groups": [
+        "musical-instrument"
+      ],
+      "tool": {
+        "ability": "cha"
+      }
+    }
+  },
+  {
+    "slug": "lyre",
+    "category": "tool",
+    "name": {
+      "en": "Lyre",
+      "de": "Leier"
+    },
+    "description": {
+      "en": "**Ability:** Charisma\n\n**Utilize:** Play a known tune (DC 10), or improvise a song (DC 15)",
+      "de": "**Attribut:** Charisma\n\n**Verwenden:** Eine bekannte Melodie spielen (SG 10) oder eine Melodie improvisieren (SG 15)"
+    },
+    "data": {
+      "cost": 3000,
+      "weight": 2,
+      "groups": [
+        "musical-instrument"
+      ],
+      "tool": {
+        "ability": "cha"
+      }
+    }
+  },
+  {
+    "slug": "pan-flute",
+    "category": "tool",
+    "name": {
+      "en": "Pan Flute",
+      "de": "Panflöte"
+    },
+    "description": {
+      "en": "**Ability:** Charisma\n\n**Utilize:** Play a known tune (DC 10), or improvise a song (DC 15)",
+      "de": "**Attribut:** Charisma\n\n**Verwenden:** Eine bekannte Melodie spielen (SG 10) oder eine Melodie improvisieren (SG 15)"
+    },
+    "data": {
+      "cost": 1200,
+      "weight": 2,
+      "groups": [
+        "musical-instrument"
+      ],
+      "tool": {
+        "ability": "cha"
+      }
+    }
+  },
+  {
+    "slug": "shawm",
+    "category": "tool",
+    "name": {
+      "en": "Shawm",
+      "de": "Schalmei"
+    },
+    "description": {
+      "en": "**Ability:** Charisma\n\n**Utilize:** Play a known tune (DC 10), or improvise a song (DC 15)",
+      "de": "**Attribut:** Charisma\n\n**Verwenden:** Eine bekannte Melodie spielen (SG 10) oder eine Melodie improvisieren (SG 15)"
+    },
+    "data": {
+      "cost": 200,
+      "weight": 1,
+      "groups": [
+        "musical-instrument"
+      ],
+      "tool": {
+        "ability": "cha"
+      }
+    }
+  },
+  {
+    "slug": "viol",
+    "category": "tool",
+    "name": {
+      "en": "Viol",
+      "de": "Gambe"
+    },
+    "description": {
+      "en": "**Ability:** Charisma\n\n**Utilize:** Play a known tune (DC 10), or improvise a song (DC 15)",
+      "de": "**Attribut:** Charisma\n\n**Verwenden:** Eine bekannte Melodie spielen (SG 10) oder eine Melodie improvisieren (SG 15)"
+    },
+    "data": {
+      "cost": 3000,
+      "weight": 1,
+      "groups": [
+        "musical-instrument"
+      ],
+      "tool": {
+        "ability": "cha"
+      }
+    }
+  },
+  {
+    "slug": "acid",
+    "category": "gear",
+    "name": {
+      "en": "Acid",
+      "de": "Säure"
+    },
+    "description": {
+      "en": "When you take the Attack action, you can replace one of your attacks with throwing a vial of Acid. Target one creature or object you can see within 20 feet of yourself. The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or take 2d6 Acid damage.",
+      "de": "Wenn du die Angriffsaktion ausführst, kannst du einen deiner Angriffe dadurch ersetzen, dass du eine Phiole mit Säure wirfst. Wähle ein Ziel (Kreatur oder Gegenstand) im Abstand von bis zu sechs Metern von dir aus, das du sehen kannst. Das Ziel muss einen Geschicklichkeitsrettungswurf (SG 8 plus dein Geschicklichkeitsmodifikator plus dein Übungsbonus) bestehen, oder es erleidet 2W6 Säureschaden."
+    },
+    "data": {
+      "cost": 2500,
+      "weight": 1
+    }
+  },
+  {
+    "slug": "alchemists-fire",
+    "category": "gear",
+    "name": {
+      "en": "Alchemist’s Fire",
+      "de": "Alchemistenfeuer"
+    },
+    "description": {
+      "en": "When you take the Attack action, you can replace one of your attacks with throwing a flask of Alchemist’s Fire. Target one creature or object you can see within 20 feet of yourself. The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or take 1d4 Fire damage and start burning (see “Rules Glossary”).",
+      "de": "Wenn du die Angriffsaktion ausführst, kannst du einen deiner Angriffe dadurch ersetzen, dass du eine Flasche mit Alchemistenfeuer wirfst. Wähle ein Ziel (Kreatur oder Gegenstand) im Abstand von bis zu sechs Metern von dir aus, das du sehen kannst. Das Ziel muss einen Geschicklichkeitsrettungswurf (SG 8 plus dein Geschicklichkeitsmodifikator plus dein Übungsbonus) bestehen, oder es erleidet 1W4 Feuerschaden und beginnt zu brennen (siehe „Regelglossar“)."
+    },
+    "data": {
+      "cost": 5000,
+      "weight": 1
+    }
+  },
+  {
+    "slug": "antitoxin",
+    "category": "gear",
+    "name": {
+      "en": "Antitoxin",
+      "de": "Gegengift"
+    },
+    "description": {
+      "en": "As a Bonus Action, you can drink a vial of Antitoxin to gain Advantage on saving throws to avoid or end the Poisoned condition for 1 hour.",
+      "de": "Als Bonusaktion kannst du eine Phiole mit Gegengift zu dir nehmen, damit deine Rettungswürfe zum Vermeiden oder Beenden des Zustands Vergiftet eine Stunde lang im Vorteil sind."
+    },
+    "data": {
+      "cost": 5000
+    }
+  },
+  {
+    "slug": "backpack",
+    "category": "gear",
+    "name": {
+      "en": "Backpack",
+      "de": "Rucksack"
+    },
+    "description": {
+      "en": "A Backpack holds up to 30 pounds within 1 cubic foot. It can also serve as a saddlebag.",
+      "de": "Ein Rucksack fasst bis zu 15 Kilogramm in einem Volumen von 28 Litern. Kann auch als Satteltasche dienen."
+    },
+    "data": {
+      "cost": 200,
+      "weight": 5
+    }
+  },
+  {
+    "slug": "ball-bearings",
+    "category": "gear",
+    "name": {
+      "en": "Ball Bearings",
+      "de": "Metallkügelchen"
+    },
+    "description": {
+      "en": "As a Utilize action, you can spill Ball Bearings from their pouch. They spread to cover a level, 10-footsquare area within 10 feet of yourself. A creature that enters this area for the first time on a turn must succeed on a DC 10 Dexterity saving throw or have the Prone condition. It takes 10 minutes to recover the Ball Bearings.",
+      "de": "Als Verwenden-Aktion kannst du Metallkügelchen aus ihrem Beutel schütten. Sie verteilen sich und bedecken einen 1 Quadratmeter großen ebenen Bereich im Abstand von bis zu drei Metern von dir. Eine Kreatur, die diesen Bereich erstmals in einem Zug betritt, muss einen SG-10-Geschicklichkeitsrettungswurf bestehen, oder sie stürzt und hat den Zustand Liegend. Es dauert zehn Minuten, die Metallkügelchen wieder einzusammeln."
+    },
+    "data": {
+      "cost": 100,
+      "weight": 2
+    }
+  },
+  {
+    "slug": "barrel",
+    "category": "gear",
+    "name": {
+      "en": "Barrel",
+      "de": "Fass"
+    },
+    "description": {
+      "en": "A Barrel holds up to 40 gallons of liquid or up to 4 cubic feet of dry goods.",
+      "de": "Ein Fass bietet ein Volumen von 112 Litern und kann Flüssigkeiten oder trockene Güter fassen."
+    },
+    "data": {
+      "cost": 200,
+      "weight": 70
+    }
+  },
+  {
+    "slug": "basket",
+    "category": "gear",
+    "name": {
+      "en": "Basket",
+      "de": "Korb"
+    },
+    "description": {
+      "en": "A Basket holds up to 40 pounds within 2 cubic feet.",
+      "de": "Ein Korb fasst bis zu 20 Kilogramm in einem Volumen von 56 Litern."
+    },
+    "data": {
+      "cost": 40,
+      "weight": 2
+    }
+  },
+  {
+    "slug": "bedroll",
+    "category": "gear",
+    "name": {
+      "en": "Bedroll",
+      "de": "Schlafsack"
+    },
+    "description": {
+      "en": "A Bedroll sleeps one Small or Medium creature. While in a Bedroll, you automatically succeed on saving throws against extreme cold (see “Gameplay Toolbox”).",
+      "de": "In einem Schlafsack kann eine kleine oder mittelgroße Kreatur schlafen. Im Schlafsack bestehst du Rettungswürfe gegen extreme Kälte (siehe „Werkzeugkasten fürs Spiel“) automatisch."
+    },
+    "data": {
+      "cost": 100,
+      "weight": 7
+    }
+  },
+  {
+    "slug": "bell",
+    "category": "gear",
+    "name": {
+      "en": "Bell",
+      "de": "Glocke"
+    },
+    "description": {
+      "en": "When rung as a Utilize action, a Bell produces a sound that can be heard up to 60 feet away.",
+      "de": "Wenn eine Glocke mit der Verwenden-Aktion geläutet wird, ist ihr Läuten bis zu 18 Meter weit zu hören."
+    },
+    "data": {
+      "cost": 100
+    }
+  },
+  {
+    "slug": "blanket",
+    "category": "gear",
+    "name": {
+      "en": "Blanket",
+      "de": "Decke"
+    },
+    "description": {
+      "en": "While wrapped in a blanket, you have Advantage on saving throws against extreme cold (see “Gameplay Toolbox”).",
+      "de": "In eine Decke gewickelt bist du bei Rettungswürfen gegen extreme Kälte (siehe „Werkzeugkasten fürs Spiel“) im Vorteil."
+    },
+    "data": {
+      "cost": 50,
+      "weight": 3
+    }
+  },
+  {
+    "slug": "block-and-tackle",
+    "category": "gear",
+    "name": {
+      "en": "Block and Tackle",
+      "de": "Flaschenzug"
+    },
+    "description": {
+      "en": "A Block and Tackle allows you to hoist up to four times the weight you can normally lift.",
+      "de": "Mit einem Flaschenzug kannst du das Vierfache des Gewichts anheben, das du auf normale Weise heben könntest."
+    },
+    "data": {
+      "cost": 100,
+      "weight": 5
+    }
+  },
+  {
+    "slug": "book",
+    "category": "gear",
+    "name": {
+      "en": "Book",
+      "de": "Buch"
+    },
+    "description": {
+      "en": "A Book contains fiction or nonfiction. If you consult an accurate nonfiction Book about its topic, you gain a +5 bonus to Intelligence (Arcana, History, Nature, or Religion) checks you make about that topic.",
+      "de": "Ein Buch enthält Belletristik oder Sachtexte. Wenn du ein korrektes Sachbuch zu einem Thema liest, erhältst du einen Bonus von +5 auf Intelligenzwürfe (Arkane Kunde, Geschichte, Naturkunde oder Religion) zu diesem Thema."
+    },
+    "data": {
+      "cost": 2500,
+      "weight": 5
+    }
+  },
+  {
+    "slug": "glass-bottle",
+    "category": "gear",
+    "name": {
+      "en": "Bottle, Glass",
+      "de": "Flasche, Glas"
+    },
+    "description": {
+      "en": "A Glass Bottle holds up to 11/2 pints.",
+      "de": "Eine Glasflasche fasst bis zu 0,75 Liter."
+    },
+    "data": {
+      "cost": 200,
+      "weight": 2
+    }
+  },
+  {
+    "slug": "bucket",
+    "category": "gear",
+    "name": {
+      "en": "Bucket",
+      "de": "Eimer"
+    },
+    "description": {
+      "en": "A Bucket holds up to half a cubic foot of contents.",
+      "de": "Ein Eimer fasst bis zu 14 Liter."
+    },
+    "data": {
+      "cost": 5,
+      "weight": 2
+    }
+  },
+  {
+    "slug": "burglars-pack",
+    "category": "gear",
+    "name": {
+      "en": "Burglar’s Pack",
+      "de": "Einbrecherausrüstung"
+    },
+    "description": {
+      "en": "A Burglar’s Pack contains the following items: Backpack, Ball Bearings, Bell, 10 Candles, Crowbar, Hooded Lantern, 7 flasks of Oil, 5 days of Rations, Rope, Tinderbox, and Waterskin.",
+      "de": "Eine Einbrecherausrüstung enthält folgende Gegenstände: Abdeckbare Laterne, Brechstange, Glocke, zehn Kerzen, Metallkügelchen, sieben Flaschen Öl, Rucksack, Seil, fünf Tagesrationen, Trinkschlauch und Zunderkästchen."
+    },
+    "data": {
+      "cost": 1600,
+      "weight": 42,
+      "contents": [
+        {
+          "item": "backpack",
+          "quantity": 1
+        },
+        {
+          "item": "ball-bearings",
+          "quantity": 1
+        },
+        {
+          "item": "bell",
+          "quantity": 1
+        },
+        {
+          "item": "candle",
+          "quantity": 10
+        },
+        {
+          "item": "crowbar",
+          "quantity": 1
+        },
+        {
+          "item": "hooded-lantern",
+          "quantity": 1
+        },
+        {
+          "item": "oil",
+          "quantity": 7
+        },
+        {
+          "item": "rations",
+          "quantity": 5
+        },
+        {
+          "item": "rope",
+          "quantity": 1
+        },
+        {
+          "item": "tinderbox",
+          "quantity": 1
+        },
+        {
+          "item": "waterskin",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  {
+    "slug": "caltrops",
+    "category": "gear",
+    "name": {
+      "en": "Caltrops",
+      "de": "Krähenfüße"
+    },
+    "description": {
+      "en": "As a Utilize action, you can spread Caltrops from their bag to cover a 5-foot-square area within 5 feet of yourself. A creature that enters this area for the first time on a turn must succeed on a DC 15 Dexterity saving throw or take 1 Piercing damage and have its Speed reduced to 0 until the start of its next turn. It takes 10 minutes to recover the Caltrops.",
+      "de": "Als Verwenden-Aktion kannst du Krähenfüße aus ihrem Beutel nehmen und in einem Bereich von 2,3 Quadratmetern im Abstand von bis zu 1,5 Metern von dir auslegen. Eine Kreatur, die diesen Bereich erstmals in einem Zug betritt, muss einen SG-15-Geschicklichkeitsrettungswurf bestehen, oder sie erleidet 1 Stichschaden, und ihre Bewegungsrate ist bis zum Beginn ihres nächsten Zugs auf 0 verringert. Es dauert zehn Minuten, die Krähenfüße wieder einzusammeln."
+    },
+    "data": {
+      "cost": 100,
+      "weight": 2
+    }
+  },
+  {
+    "slug": "candle",
+    "category": "gear",
+    "name": {
+      "en": "Candle",
+      "de": "Kerze"
+    },
+    "description": {
+      "en": "For 1 hour, a lit Candle sheds Bright Light in a 5-foot radius and Dim Light for an additional 5 feet.",
+      "de": "Eine brennende Kerze spendet eine Stunde lang in einem Radius von 1,5 Metern helles Licht und in einem Radius von weiteren 1,5 Metern dämmriges Licht."
+    },
+    "data": {
+      "cost": 1
+    }
+  },
+  {
+    "slug": "crossbow-bolt-case",
+    "category": "gear",
+    "name": {
+      "en": "Case, Crossbow Bolt",
+      "de": "Behälter, Armbrustbolzen"
+    },
+    "description": {
+      "en": "A Crossbow Bolt Case holds up to 20 Bolts.",
+      "de": "Ein Behälter für Armbrustbolzen fasst bis zu 20 Bolzen."
+    },
+    "data": {
+      "cost": 100,
+      "weight": 1
+    }
+  },
+  {
+    "slug": "map-or-scroll-case",
+    "category": "gear",
+    "name": {
+      "en": "Case, Map or Scroll",
+      "de": "Behälter, Karten oder Schriftrollen"
+    },
+    "description": {
+      "en": "A Map or Scroll Case holds up to 10 sheets of paper or 5 sheets of parchment.",
+      "de": "Ein Karten- oder Schriftrollenbehälter fasst bis zu zehn Papierbögen oder fünf Pergamentbögen."
+    },
+    "data": {
+      "cost": 100,
+      "weight": 1
+    }
+  },
+  {
+    "slug": "chain",
+    "category": "gear",
+    "name": {
+      "en": "Chain",
+      "de": "Kette"
+    },
+    "description": {
+      "en": "As a Utilize action, you can wrap a Chain around an unwilling creature within 5 feet of yourself that has the Grappled, Incapacitated, or Restrained condition if you succeed on a DC 13 Strength (Athletics) check. If the creature’s legs are bound, the creature has the Restrained condition until it escapes. Escaping the Chain requires the creature to make a successful DC 18 Dexterity (Acrobatics) check as an action. Bursting the Chain requires a successful DC 20 Strength (Athletics) check as an action.",
+      "de": "Als Verwenden-Aktion kannst du eine Kette um eine nicht bereitwillige Kreatur im Abstand von bis zu 1,5 Metern von dir schlingen, die gepackt, kampfunfähig oder festgesetzt ist, sofern du einen SG-13-Stärkewurf (Athletik) bestehst. Werden die Beine der Kreatur gefesselt, so ist die Kreatur festgesetzt, bis sie entkommt. Um die Kette abzustreifen, muss die Kreatur als Aktion einen SG-18-Geschicklichkeitswurf (Akrobatik) bestehen. Die Kette zu sprengen erfordert einen erfolgreichen SG-20-Stärkewurf (Athletik) als Aktion."
+    },
+    "data": {
+      "cost": 500,
+      "weight": 10
+    }
+  },
+  {
+    "slug": "chest",
+    "category": "gear",
+    "name": {
+      "en": "Chest",
+      "de": "Truhe"
+    },
+    "description": {
+      "en": "A Chest holds up to 12 cubic feet of contents.",
+      "de": "Eine Truhe bietet ein Volumen von 324 Litern."
+    },
+    "data": {
+      "cost": 500,
+      "weight": 25
+    }
+  },
+  {
+    "slug": "climbers-kit",
+    "category": "gear",
+    "name": {
+      "en": "Climber’s Kit",
+      "de": "Kletterausrüstung"
+    },
+    "description": {
+      "en": "A Climber’s Kit includes boot tips, gloves, pitons, and a harness. As a Utilize action, you can use the Climber’s Kit to anchor yourself; when you do, you can’t fall more than 25 feet from the anchor point, and you can’t move more than 25 feet from there without undoing the anchor as a Bonus Action.",
+      "de": "Zur Kletterausrüstung gehören Gurtzeug, Handschuhe, Kletterhaken und Steigeisen. Als Verwenden-Aktion kannst du dich mit der Kletterausrüstung durch Verankern sichern, um vom Ankerpunkt nicht tiefer als 7,5 Meter stürzen zu können. In diesem Fall kannst du dich höchstens 7,5 Meter weit bewegen, ohne den Anker als Bonusaktion zu lösen."
+    },
+    "data": {
+      "cost": 2500,
+      "weight": 12
+    }
+  },
+  {
+    "slug": "fine-clothes",
+    "category": "gear",
+    "name": {
+      "en": "Clothes, Fine",
+      "de": "Kleidung, fein"
+    },
+    "description": {
+      "en": "Fine Clothes are made of expensive fabrics and adorned with expertly crafted details. Some events and locations admit only people wearing these clothes.",
+      "de": "Feine Kleidung besteht aus teuren Stoffen und ist mit kunstvollen Details verziert. Manche Veranstaltungen und Orte können nur in feiner Kleidung besucht werden."
+    },
+    "data": {
+      "cost": 1500,
+      "weight": 6
+    }
+  },
+  {
+    "slug": "travelers-clothes",
+    "category": "gear",
+    "name": {
+      "en": "Clothes, Traveler’s",
+      "de": "Kleidung, Reise"
+    },
+    "description": {
+      "en": "Traveler’s Clothes are resilient garments designed for travel in various environments.",
+      "de": "Reisekleidung besteht aus belastbarem Material und eignet sich zum Reisen durch verschiedene Umgebungen."
+    },
+    "data": {
+      "cost": 200,
+      "weight": 4
+    }
+  },
+  {
+    "slug": "component-pouch",
+    "category": "gear",
+    "name": {
+      "en": "Component Pouch",
+      "de": "Materialkomponentenbeutel"
+    },
+    "description": {
+      "en": "A Component Pouch is watertight and filled with compartments that hold all the free Material components of your spells.",
+      "de": "Ein Materialkomponentenbeutel ist wasserdicht und so unterteilt, dass er alle kostenlosen Materialkomponenten deiner Zauber aufnehmen kann."
+    },
+    "data": {
+      "cost": 2500,
+      "weight": 2
+    }
+  },
+  {
+    "slug": "costume",
+    "category": "gear",
+    "name": {
+      "en": "Costume",
+      "de": "Kostüm"
+    },
+    "description": {
+      "en": "While wearing a Costume, you have Advantage on any ability check you make to impersonate the person or type of person it represents.",
+      "de": "Wenn du ein Kostüm trägst, bist du bei allen Attributswürfen im Vorteil, die du ausführst, um dich als die entsprechende Person oder Art von Person zu tarnen."
+    },
+    "data": {
+      "cost": 500,
+      "weight": 4
+    }
+  },
+  {
+    "slug": "crowbar",
+    "category": "gear",
+    "name": {
+      "en": "Crowbar",
+      "de": "Brechstange"
+    },
+    "description": {
+      "en": "Using a Crowbar gives you Advantage on Strength checks where the Crowbar’s leverage can be applied.",
+      "de": "Wenn du eine Brechstange verwendest, bist du bei Stärkewürfen im Vorteil, bei denen sich die Hebelwirkung der Brechstange anwenden lässt."
+    },
+    "data": {
+      "cost": 200,
+      "weight": 5
+    }
+  },
+  {
+    "slug": "diplomats-pack",
+    "category": "gear",
+    "name": {
+      "en": "Diplomat’s Pack",
+      "de": "Diplomatenausrüstung"
+    },
+    "description": {
+      "en": "A Diplomat’s Pack contains the following items: Chest, Fine Clothes, Ink, 5 Ink Pens, Lamp, 2 Map or Scroll Cases, 4 flasks of Oil, 5 sheets of Paper, 5 sheets of Parchment, Perfume, and Tinderbox.",
+      "de": "Eine Diplomatenausrüstung enthält folgende Gegenstände: zwei Karten- oder Schriftrollenbehälter, feine Kleidung, Lampe, vier Flaschen Öl, fünf Bögen Papier, Parfüm, fünf Bögen Pergament, Tinte, fünf Tintenfüller, Truhe und Zunderkästchen."
+    },
+    "data": {
+      "cost": 3900,
+      "weight": 39,
+      "contents": [
+        {
+          "item": "chest",
+          "quantity": 1
+        },
+        {
+          "item": "fine-clothes",
+          "quantity": 1
+        },
+        {
+          "item": "ink",
+          "quantity": 1
+        },
+        {
+          "item": "ink-pen",
+          "quantity": 5
+        },
+        {
+          "item": "lamp",
+          "quantity": 1
+        },
+        {
+          "item": "map-or-scroll-case",
+          "quantity": 2
+        },
+        {
+          "item": "oil",
+          "quantity": 4
+        },
+        {
+          "item": "paper",
+          "quantity": 5
+        },
+        {
+          "item": "parchment",
+          "quantity": 5
+        },
+        {
+          "item": "perfume",
+          "quantity": 1
+        },
+        {
+          "item": "tinderbox",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  {
+    "slug": "dungeoneers-pack",
+    "category": "gear",
+    "name": {
+      "en": "Dungeoneer’s Pack",
+      "de": "Gewölbeforscherausrüstung"
+    },
+    "description": {
+      "en": "A Dungeoneer’s Pack contains the following items: Backpack, Caltrops, Crowbar, 2 flasks of Oil, 10 days of Rations, Rope, Tinderbox, 10 Torches, and Waterskin.",
+      "de": "Eine Gewölbeforscherausrüstung enthält folgende Gegenstände: Brechstange, zehn Fackeln, Krähenfüße, zwei Flaschen Öl, Rucksack, Seil, zehn Tagesrationen, Trinkschlauch und Zunderkästchen."
+    },
+    "data": {
+      "cost": 1200,
+      "weight": 55,
+      "contents": [
+        {
+          "item": "backpack",
+          "quantity": 1
+        },
+        {
+          "item": "caltrops",
+          "quantity": 1
+        },
+        {
+          "item": "crowbar",
+          "quantity": 1
+        },
+        {
+          "item": "oil",
+          "quantity": 2
+        },
+        {
+          "item": "rations",
+          "quantity": 10
+        },
+        {
+          "item": "rope",
+          "quantity": 1
+        },
+        {
+          "item": "tinderbox",
+          "quantity": 1
+        },
+        {
+          "item": "torch",
+          "quantity": 10
+        },
+        {
+          "item": "waterskin",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  {
+    "slug": "entertainers-pack",
+    "category": "gear",
+    "name": {
+      "en": "Entertainer’s Pack",
+      "de": "Unterhaltungskünstler-Ausrüstung"
+    },
+    "description": {
+      "en": "An Entertainer’s Pack contains the following items: Backpack, Bedroll, Bell, Bullseye Lantern, 3 Costumes, Mirror, 8 flasks of Oil, 9 days of Rations, Tinderbox, and Waterskin.",
+      "de": "Eine Unterhaltungskünstler-Ausrüstung enthält folgende Gegenstände: Blendlaterne, Glocke, drei Kostüme, acht Flaschen Öl, Rucksack, Schlafsack, Spiegel, neun Tagesrationen, Trinkschlauch und Zunderkästchen."
+    },
+    "data": {
+      "cost": 4000,
+      "weight": 58.5,
+      "contents": [
+        {
+          "item": "backpack",
+          "quantity": 1
+        },
+        {
+          "item": "bedroll",
+          "quantity": 1
+        },
+        {
+          "item": "bell",
+          "quantity": 1
+        },
+        {
+          "item": "bullseye-lantern",
+          "quantity": 1
+        },
+        {
+          "item": "costume",
+          "quantity": 3
+        },
+        {
+          "item": "mirror",
+          "quantity": 1
+        },
+        {
+          "item": "oil",
+          "quantity": 8
+        },
+        {
+          "item": "rations",
+          "quantity": 9
+        },
+        {
+          "item": "tinderbox",
+          "quantity": 1
+        },
+        {
+          "item": "waterskin",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  {
+    "slug": "explorers-pack",
+    "category": "gear",
+    "name": {
+      "en": "Explorer’s Pack",
+      "de": "Entdeckerausrüstung"
+    },
+    "description": {
+      "en": "An Explorer’s Pack contains the following items: Backpack, Bedroll, 2 flasks of Oil, 10 days of Rations, Rope, Tinderbox, 10 Torches, and Waterskin.",
+      "de": "Eine Entdeckerausrüstung enthält folgende Gegenstände: zehn Fackeln, zwei Flaschen Öl, Rucksack, Schlafsack, Seil, zehn Tagesrationen, Trinkschlauch und Zunderkästchen."
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 55,
+      "contents": [
+        {
+          "item": "backpack",
+          "quantity": 1
+        },
+        {
+          "item": "bedroll",
+          "quantity": 1
+        },
+        {
+          "item": "oil",
+          "quantity": 2
+        },
+        {
+          "item": "rations",
+          "quantity": 10
+        },
+        {
+          "item": "rope",
+          "quantity": 1
+        },
+        {
+          "item": "tinderbox",
+          "quantity": 1
+        },
+        {
+          "item": "torch",
+          "quantity": 10
+        },
+        {
+          "item": "waterskin",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  {
+    "slug": "flask",
+    "category": "gear",
+    "name": {
+      "en": "Flask",
+      "de": "Flasche"
+    },
+    "description": {
+      "en": "A Flask holds up to 1 pint.",
+      "de": "Eine Flasche fasst bis zu 0,5 Liter."
+    },
+    "data": {
+      "cost": 2,
+      "weight": 1
+    }
+  },
+  {
+    "slug": "grappling-hook",
+    "category": "gear",
+    "name": {
+      "en": "Grappling Hook",
+      "de": "Enterhaken"
+    },
+    "description": {
+      "en": "As a Utilize action, you can throw the Grappling Hook at a railing, a ledge, or another catch within 50 feet of yourself, and the hook catches on if you succeed on a DC 13 Dexterity (Acrobatics) check. If you tied a Rope to the hook, you can then climb it.",
+      "de": "Als Verwenden-Aktion kannst du den Enterhaken nach einer Reling, einem Sims oder einem anderen geeigneten Gegenstand im Abstand von bis zu 15 Metern von dir werfen. Er greift, wenn du einen SG-13-Geschicklichkeitswurf (Akrobatik) bestehst. Wenn du ein Seil am Haken befestigt hast, kannst du daran hochklettern."
+    },
+    "data": {
+      "cost": 200,
+      "weight": 4
+    }
+  },
+  {
+    "slug": "healers-kit",
+    "category": "gear",
+    "name": {
+      "en": "Healer’s Kit",
+      "de": "Heilerausrüstung"
+    },
+    "description": {
+      "en": "A Healer’s Kit has ten uses. As a Utilize action, you can expend one of its uses to stabilize an Unconscious creature that has 0 Hit Points without needing to make a Wisdom (Medicine) check.",
+      "de": "Eine Heilerausrüstung reicht für zehn Anwendungen. Als Verwenden-Aktion kannst du eine der Anwendungen verbrauchen, um eine bewusstlose Kreatur mit 0 Trefferpunkten zu stabilisieren, ohne dass du dazu einen Weisheitswurf (Heilkunde) ausführen musst."
+    },
+    "data": {
+      "cost": 500,
+      "weight": 3
+    }
+  },
+  {
+    "slug": "holy-water",
+    "category": "gear",
+    "name": {
+      "en": "Holy Water",
+      "de": "Weihwasser"
+    },
+    "description": {
+      "en": "When you take the Attack action, you can replace one of your attacks with throwing a flask of Holy Water. Target one creature you can see within 20 feet of yourself. The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or take 2d8 Radiant damage if it is a Fiend or an Undead.",
+      "de": "Wenn du die Angriffsaktion ausführst, kannst du einen deiner Angriffe dadurch ersetzen, dass du eine Flasche mit Weihwasser wirfst. Ziele auf eine Kreatur im Abstand von bis zu sechs Metern von dir, die du sehen kannst. Wenn das Ziel ein Unhold oder ein Untoter ist, muss es einen Geschicklichkeitsrettungswurf (SG 8 plus dein Geschicklichkeitsmodifikator plus dein Übungsbonus) bestehen, oder es erleidet 2W8 gleißenden Schaden."
+    },
+    "data": {
+      "cost": 2500,
+      "weight": 1
+    }
+  },
+  {
+    "slug": "hunting-trap",
+    "category": "gear",
+    "name": {
+      "en": "Hunting Trap",
+      "de": "Jagdfalle"
+    },
+    "description": {
+      "en": "As a Utilize action, you can set a Hunting Trap, which is a sawtooth steel ring that snaps shut when a creature steps on a pressure plate in the center.\n\nThe trap is affixed by a heavy chain to an immobile object, such as a tree or a spike driven into the ground. A creature that steps on the plate must succeed on a DC 13 Dexterity saving throw or take 1d4 Piercing damage and have its Speed reduced to 0 until the start of its next turn. Thereafter, until the creature breaks free of the trap, its movement is limited by the length of the chain (typically 3 feet). A creature can use its action to make a DC 13 Strength (Athletics) check, freeing itself or another creature within its reach on a success. Each failed check deals 1 Piercing damage to the trapped creature.",
+      "de": "Als Verwenden-Aktion kannst du eine Jagdfalle stellen – einen gezahnten Stahlring, der zuschnappt, wenn eine Kreatur auf die Druckplatte in der Mitte tritt. Die Falle ist mit einer schweren Kette an einem Fixpunkt wie einem Baum oder einem in den Boden gerammten Pfahl befestigt. Eine Kreatur, die auf die Platte tritt, muss einen SG-13-Geschicklichkeitsrettungswurf bestehen, oder sie erleidet 1W4 Stichschaden, und ihre Bewegungsrate ist bis zum Beginn ihres nächsten Zugs auf 0 verringert. Anschließend ist die Bewegung der Kreatur durch die Länge der Kette (üblicherweise ein Meter) begrenzt, bis die Kreatur sich aus der Falle befreien kann. Eine Kreatur kann ihre Aktion verwenden, um einen SG-13-Stärkewurf (Athletik) auszuführen. Bei einem Erfolg befreit es sich selbst oder eine andere Kreatur in Reichweite aus der Falle. Jeder misslungene Wurf fügt der Kreatur in der Falle 1 Stichschaden zu."
+    },
+    "data": {
+      "cost": 500,
+      "weight": 25
+    }
+  },
+  {
+    "slug": "ink",
+    "category": "gear",
+    "name": {
+      "en": "Ink",
+      "de": "Tinte"
+    },
+    "description": {
+      "en": "Ink comes in a 1-ounce bottle, which provides enough ink to write about 500 pages.",
+      "de": "Tinte gibt es in Flaschen zu je 30 ml (ausreichend für etwa 500 Seiten)."
+    },
+    "data": {
+      "cost": 1000
+    }
+  },
+  {
+    "slug": "ink-pen",
+    "category": "gear",
+    "name": {
+      "en": "Ink Pen",
+      "de": "Tintenfüller"
+    },
+    "description": {
+      "en": "Using Ink, an Ink Pen is used to write or draw.",
+      "de": "Um mit Tinte zu schreiben oder zu zeichnen, ist ein Tintenfüller erforderlich."
+    },
+    "data": {
+      "cost": 2
+    }
+  },
+  {
+    "slug": "jug",
+    "category": "gear",
+    "name": {
+      "en": "Jug",
+      "de": "Krug"
+    },
+    "description": {
+      "en": "A Jug holds up to 1 gallon.",
+      "de": "Ein Krug fasst bis zu 4 Liter."
+    },
+    "data": {
+      "cost": 2,
+      "weight": 4
+    }
+  },
+  {
+    "slug": "ladder",
+    "category": "gear",
+    "name": {
+      "en": "Ladder",
+      "de": "Leiter"
+    },
+    "description": {
+      "en": "A Ladder is 10 feet tall. You must climb to move up or down it.",
+      "de": "Eine Leiter ist drei Meter lang. Du musst klettern, um dich an ihr hinauf- oder hinabzubewegen."
+    },
+    "data": {
+      "cost": 10,
+      "weight": 25
+    }
+  },
+  {
+    "slug": "lamp",
+    "category": "gear",
+    "name": {
+      "en": "Lamp",
+      "de": "Lampe"
+    },
+    "description": {
+      "en": "A Lamp burns Oil as fuel to cast Bright Light in a 15-foot radius and Dim Light for an additional 30 feet.",
+      "de": "Eine Lampe brennt mit Öl und spendet in einem Radius von 4,5 Metern helles Licht und in einem Radius von weiteren neun Metern dämmriges Licht."
+    },
+    "data": {
+      "cost": 50,
+      "weight": 1
+    }
+  },
+  {
+    "slug": "bullseye-lantern",
+    "category": "gear",
+    "name": {
+      "en": "Lantern, Bullseye",
+      "de": "Blendlaterne"
+    },
+    "description": {
+      "en": "A Bullseye Lantern burns Oil as fuel to cast Bright Light in a 60-foot Cone and Dim Light for an additional 60 feet.",
+      "de": "Eine Blendlaterne spendet in einem Kegel von 18 Metern helles Licht und in weiteren 18 Metern dämmriges Licht."
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 2
+    }
+  },
+  {
+    "slug": "hooded-lantern",
+    "category": "gear",
+    "name": {
+      "en": "Lantern, Hooded",
+      "de": "Laterne, abdeckbar"
+    },
+    "description": {
+      "en": "A Hooded Lantern burns Oil as fuel to cast Bright Light in a 30-foot radius and Dim Light for an additional 30 feet. As a Bonus Action, you can lower the hood, reducing the light to Dim Light in a 5-foot radius, or raise it again.",
+      "de": "Eine abdeckbare Laterne spendet in einem Radius von neun Metern helles Licht und in einem Radius von weiteren neun Metern dämmriges Licht. Als Bonusaktion kannst du die Haube entweder absenken und so das Licht auf dämmriges Licht in einem Radius von 1,5 Metern verringern, oder du kannst die Haube wieder anheben."
+    },
+    "data": {
+      "cost": 500,
+      "weight": 2
+    }
+  },
+  {
+    "slug": "lock",
+    "category": "gear",
+    "name": {
+      "en": "Lock",
+      "de": "Schloss"
+    },
+    "description": {
+      "en": "A Lock comes with a key. Without the key, a creature can use Thieves’ Tools to pick this Lock with a successful DC 15 Dexterity (Sleight of Hand) check.",
+      "de": "Zu einem Schloss gehört ein Schlüssel. Ohne den Schlüssel kann eine Kreatur versuchen, das Schloss mit Diebeswerkzeug und einem erfolgreichen SG-15-Geschicklichkeitswurf (Fingerfertigkeit) zu knacken."
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 1
+    }
+  },
+  {
+    "slug": "magnifying-glass",
+    "category": "gear",
+    "name": {
+      "en": "Magnifying Glass",
+      "de": "Lupe"
+    },
+    "description": {
+      "en": "A Magnifying Glass grants Advantage on any ability check made to appraise or inspect a highly detailed item. Lighting a fire with a Magnifying Glass requires light as bright as sunlight to focus, tinder to ignite, and about 5 minutes for the fire to ignite.",
+      "de": "Mit einer Lupe bist du bei allen Attributswürfen zum Einschätzen oder Untersuchen kleiner oder detailreicher Gegenstände im Vorteil. Wenn du mit einer Lupe ein Feuer entfachen willst, benötigst du Sonnenlicht oder vergleichbar helles Licht zum Bündeln, Zunder zum Anzünden und etwa fünf Minuten Zeit."
+    },
+    "data": {
+      "cost": 10000
+    }
+  },
+  {
+    "slug": "manacles",
+    "category": "gear",
+    "name": {
+      "en": "Manacles",
+      "de": "Handschellen"
+    },
+    "description": {
+      "en": "As a Utilize action, you can use Manacles to bind an unwilling Small or Medium creature within 5 feet of yourself that has the Grappled, Incapacitated, or Restrained condition if you succeed on a DC 13 Dexterity (Sleight of Hand) check. While bound, a creature has Disadvantage on attack rolls, and the creature is Restrained if the Manacles are attached to a chain or hook that is fixed in place. Escaping the Manacles requires a successful DC 20 Dexterity (Sleight of Hand) check as an action. Bursting them requires a successful DC 25 Strength (Athletics) check as an action.\n\nEach set of Manacles comes with a key. Without the key, a creature can use Thieves’ Tools to pick the Manacles’ lock with a successful DC 15 Dexterity (Sleight of Hand) check.",
+      "de": "Als Verwenden-Aktion kannst du mit Handschellen eine nicht bereitwillige, kleine oder mittelgroße Kreatur im Abstand von bis zu 1,5 Metern von dir fesseln, die gepackt, kampfunfähig oder festgesetzt ist, sofern du einen SG-13-Geschicklichkeitswurf (Fingerfertigkeit) bestehst. Eine auf diese Art gefesselte Kreatur ist bei Angriffswürfen im Nachteil. Außerdem ist sie festgesetzt, sofern die Handschellen an einem fixierten Gegenstand wie einer Kette oder einem Haken befestigt sind. Aus den Handschellen zu entkommen erfordert einen erfolgreichen SG-20-Geschicklichkeitswurf (Fingerfertigkeit) als Aktion. Die Handschellen zu sprengen erfordert einen erfolgreichen SG-25-Stärkewurf (Athletik) als Aktion. Zu jedem Paar Handschellen gehört ein Schlüssel. Ohne den Schlüssel kann eine Kreatur versuchen, das Schloss der Handschellen mit Diebeswerkzeug und einem erfolgreichen SG-15-Geschicklichkeitswurf (Fingerfertigkeit) zu knacken."
+    },
+    "data": {
+      "cost": 200,
+      "weight": 6
+    }
+  },
+  {
+    "slug": "map",
+    "category": "gear",
+    "name": {
+      "en": "Map",
+      "de": "Karte"
+    },
+    "description": {
+      "en": "If you consult an accurate Map, you gain a +5 bonus to Wisdom (Survival) checks you make to find your way in the place represented on it.",
+      "de": "Wenn du eine korrekte Karte konsultierst, hast du einen Bonus von +5 auf Weisheitswürfe (Überlebenskunst), die du ausführst, um dich im auf der Karte dargestellten Gebiet zurechtzufinden."
+    },
+    "data": {
+      "cost": 100
+    }
+  },
+  {
+    "slug": "mirror",
+    "category": "gear",
+    "name": {
+      "en": "Mirror",
+      "de": "Spiegel"
+    },
+    "description": {
+      "en": "A handheld steel Mirror is useful for personal cosmetics but also for peeking around corners and reflecting light as a signal.",
+      "de": "Ein stählerner Handspiegel ist nicht nur zu kosmetischen Zwecken nützlich, sondern auch zum Spähen um Ecken und zum Übermitteln von Lichtsignalen."
+    },
+    "data": {
+      "cost": 500,
+      "weight": 0.5
+    }
+  },
+  {
+    "slug": "net",
+    "category": "gear",
+    "name": {
+      "en": "Net",
+      "de": "Netz"
+    },
+    "description": {
+      "en": "When you take the Attack action, you can replace one of your attacks with throwing a Net. Target a creature you can see within 15 feet of yourself. The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or have the Restrained condition until it escapes. The target succeeds automatically if it is Huge or larger.\n\nTo escape, the target or a creature within 5 feet of it must take an action to make a DC 10 Strength (Athletics) check, freeing the Restrained creature on a success. Destroying the Net (AC 10; 5 HP; Immunity to Bludgeoning, Poison, and Psychic damage) also frees the target, ending the effect.",
+      "de": "Wenn du die Angriffsaktion ausführst, kannst du einen deiner Angriffe dadurch ersetzen, dass du ein Netz wirfst. Ziele auf eine Kreatur im Abstand von bis zu 4,5 Metern von dir, die du sehen kannst. Das Ziel muss einen Geschicklichkeitsrettungswurf (SG 8 plus dein Geschicklichkeitsmodifikator plus dein Übungsbonus) bestehen, oder es ist festgesetzt, bis es entkommt. Es besteht den Rettungswurf automatisch, wenn es von mindestens riesiger Größe ist. Zum Entkommen muss das Ziel eine Aktion ausführen und einen SG-10-Stärkewurf (Athletik) bestehen. Alternativ kann eine andere Kreatur im Abstand von bis zu 1,5 Metern vom Ziel auf die gleiche Weise versuchen, das festgesetzte Ziel zu befreien. Durch Zerstören des Netzes (RK 10, 5 TP, Immunität gegen Gift-, psychischen und Wuchtschaden) wird das Ziel ebenfalls befreit, und der Effekt endet."
+    },
+    "data": {
+      "cost": 100,
+      "weight": 3
+    }
+  },
+  {
+    "slug": "oil",
+    "category": "gear",
+    "name": {
+      "en": "Oil",
+      "de": "Öl"
+    },
+    "description": {
+      "en": "You can douse a creature, object, or space with Oil or use it as fuel, as detailed below.\n\n**Dousing a Creature or an Object.** When you take the Attack action, you can replace one of your attacks with throwing an Oil flask. Target one creature or object within 20 feet of yourself. The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or be covered in oil. If the target takes Fire damage before the oil dries (after 1 minute), the target takes an extra 5 Fire damage from burning oil.\n\n**Dousing a Space.** You can take the Utilize action to pour an Oil flask on level ground to cover a 5-foot-square area within 5 feet of yourself. If lit, the oil burns until the end of the turn 2 rounds from when the oil was lit (or 12 seconds) and deals 5 Fire damage to any creature that enters the area or ends its turn there. A creature can take this damage only once per turn.\n\n**Fuel.** Oil serves as fuel for Lamps and Lanterns. Once lit, a flask of Oil burns for 6 hours in a Lamp or Lantern. That duration doesn’t need to be consecutive; you can extinguish the burning Oil (as a Utilize action) and rekindle it again until it has burned for a total of 6 hours.",
+      "de": "Du kannst eine Kreatur, einen Gegenstand oder einen Bereich mit Öl bedecken oder das Öl als Brennstoff verwenden wie unten beschrieben.\n\n**Eine Kreatur oder einen Gegenstand bedecken:** Wenn du die Angriffsaktion ausführst, kannst du einen deiner Angriffe dadurch ersetzen, dass du eine Flasche Öl wirfst. Wähle ein Ziel (Kreatur oder Gegenstand) im Abstand von bis zu sechs Metern von dir aus. Das Ziel muss einen Geschicklichkeitsrettungswurf (SG 8 plus dein Geschicklichkeits modifikator plus dein Übungsbonus) bestehen, oder es wird mit Öl bedeckt. Wenn das Ziel Feuerschaden erleidet, bevor das Öl (nach einer Minute) getrocknet ist, bewirkt das brennende Öl zusätzlich 5 Feuerschaden.\n\n**Einen Bereich bedecken:** Als Verwenden-Aktion kannst du eine Ölflasche auf ebenem Boden ausgießen. Das Öl bedeckt einen Bereich von 2,3 Quadratmetern im Abstand von bis zu 1,5 Metern von dir. Wenn das Öl angezündet wird, brennt es bis zum Ende des Zugs zwei Runden nach dem Entzünden (oder zwölf Sekunden lang) und fügt jeder Kreatur, die den Bereich betritt oder ihren Zug darin beendet, 5 Feuerschaden zu. Eine Kreatur kann diesen Schaden nur einmal pro Zug erleiden.\n\n**Brennstoff:** Öl dient als Brennstoff für Lampen und Laternen. Eine Flasche Öl brennt sechs Stunden lang in einer Lampe oder Laterne. Diese Brenndauer muss nicht am Stück erfolgen. Das brennende Öl kann (als Verwenden-Aktion) gelöscht und später erneut entzündet werden, bis es insgesamt sechs Stunden lang gebrannt hat."
+    },
+    "data": {
+      "cost": 10,
+      "weight": 1
+    }
+  },
+  {
+    "slug": "paper",
+    "category": "gear",
+    "name": {
+      "en": "Paper",
+      "de": "Papier"
+    },
+    "description": {
+      "en": "One sheet of Paper can hold about 250 handwritten words.",
+      "de": "Ein Bogen Papier bietet Platz für etwa 250 handgeschriebene Wörter."
+    },
+    "data": {
+      "cost": 20
+    }
+  },
+  {
+    "slug": "parchment",
+    "category": "gear",
+    "name": {
+      "en": "Parchment",
+      "de": "Pergament"
+    },
+    "description": {
+      "en": "One sheet of Parchment can hold about 250 handwritten words.",
+      "de": "Ein Bogen Pergament bietet Platz für etwa 250 handgeschriebene Wörter."
+    },
+    "data": {
+      "cost": 10
+    }
+  },
+  {
+    "slug": "perfume",
+    "category": "gear",
+    "name": {
+      "en": "Perfume",
+      "de": "Parfüm"
+    },
+    "description": {
+      "en": "Perfume comes in a 4-ounce vial. For 1 hour after applying Perfume to yourself, you have Advantage on Charisma (Persuasion) checks made to influence an Indifferent Humanoid within 5 feet of yourself.",
+      "de": "Parfüm gibt es in Phiolen zu je 120 ml. Wenn du dich parfümierst, bist du eine Stunde lang bei Charismawürfen (Überzeugen) zum Beeinflussen von Humanoiden im Vorteil, die sich im Abstand von bis zu 1,5 Metern von dir befinden und dir gegenüber gleichgültig sind."
+    },
+    "data": {
+      "cost": 500
+    }
+  },
+  {
+    "slug": "basic-poison",
+    "category": "gear",
+    "name": {
+      "en": "Poison, Basic",
+      "de": "Gift, einfach"
+    },
+    "description": {
+      "en": "As a Bonus Action, you can use a vial of Basic Poison to coat one weapon or up to three pieces of ammunition. A creature that takes Piercing or Slashing damage from the poisoned weapon or ammunition takes an extra 1d4 Poison damage. Once applied, the poison retains potency for 1 minute or until its damage is dealt, whichever comes first.",
+      "de": "Als Bonusaktion kannst du mit einer Phiole einfachen Gifts eine Waffe oder bis zu drei Geschosse behandeln. Eine Kreatur, die durch die vergiftete Waffe oder ein vergiftetes Geschoss Hieb- oder Stichschaden erleidet, erleidet zusätzlich 1W4 Giftschaden. Wenn das Gift aufgetragen wurde, bleibt es wirksam, bis eine Minute vergangen ist oder sein Schaden bewirkt wurde, je nachdem, was zuerst eintritt."
+    },
+    "data": {
+      "cost": 10000
+    }
+  },
+  {
+    "slug": "pole",
+    "category": "gear",
+    "name": {
+      "en": "Pole",
+      "de": "Stange"
+    },
+    "description": {
+      "en": "A Pole is 10 feet long. You can use it to touch something up to 10 feet away. If you must make a Strength (Athletics) check as part of a High or Long Jump, you can use the Pole to vault, giving yourself Advantage on the check.",
+      "de": "Eine Stange ist drei Meter lang. Du kannst sie verwenden, um etwas zu berühren, das bis zu drei Meter weit entfernt ist. Wenn du im Rahmen eines Hoch- oder Weitsprungs einen Stärkewurf (Athletik) ausführen musst und beim Springen die Stange verwenden kannst, bist du beim Wurf im Vorteil."
+    },
+    "data": {
+      "cost": 5,
+      "weight": 7
+    }
+  },
+  {
+    "slug": "iron-pot",
+    "category": "gear",
+    "name": {
+      "en": "Pot, Iron",
+      "de": "Topf, Eisen"
+    },
+    "description": {
+      "en": "An Iron Pot holds up to 1 gallon.",
+      "de": "Ein Eisentopf fasst bis zu 4 Liter."
+    },
+    "data": {
+      "cost": 200,
+      "weight": 10
+    }
+  },
+  {
+    "slug": "potion-of-healing",
+    "category": "gear",
+    "name": {
+      "en": "Potion of Healing",
+      "de": "Heiltrank"
+    },
+    "description": {
+      "en": "This potion is a magic item. As a Bonus Action, you can drink it or administer it to another creature within 5 feet of yourself. The creature that drinks the magical red fluid in this vial regains 2d4 + 2 Hit Points.",
+      "de": "Dieser Trank ist ein magischer Gegenstand. Als Bonusaktion kannst du ihn zu dir nehmen oder einer anderen Kreatur im Abstand von bis zu 1,5 Metern von dir verabreichen. Eine Kreatur, die die magische rote Flüssigkeit in dieser Phiole trinkt, erhält 2W4+2 Trefferpunkte zurück."
+    },
+    "data": {
+      "cost": 5000,
+      "weight": 0.5
+    }
+  },
+  {
+    "slug": "pouch",
+    "category": "gear",
+    "name": {
+      "en": "Pouch",
+      "de": "Beutel"
+    },
+    "description": {
+      "en": "A Pouch holds up to 6 pounds within one-fifth of a cubic foot.",
+      "de": "Ein Beutel fasst bis zu drei Kilogramm in einem Volumen von 5,6 Litern."
+    },
+    "data": {
+      "cost": 50,
+      "weight": 1
+    }
+  },
+  {
+    "slug": "priests-pack",
+    "category": "gear",
+    "name": {
+      "en": "Priest’s Pack",
+      "de": "Priesterausrüstung"
+    },
+    "description": {
+      "en": "A Priest’s Pack contains the following items: Backpack, Blanket, Holy Water, Lamp, 7 days of Rations, Robe, and Tinderbox.",
+      "de": "Eine Priesterausrüstung enthält folgende Gegenstände: Decke, Lampe, Rucksack, Robe, sieben Tagesrationen, Weihwasser und Zunderkästchen."
+    },
+    "data": {
+      "cost": 3300,
+      "weight": 29,
+      "contents": [
+        {
+          "item": "backpack",
+          "quantity": 1
+        },
+        {
+          "item": "blanket",
+          "quantity": 1
+        },
+        {
+          "item": "holy-water",
+          "quantity": 1
+        },
+        {
+          "item": "lamp",
+          "quantity": 1
+        },
+        {
+          "item": "rations",
+          "quantity": 7
+        },
+        {
+          "item": "robe",
+          "quantity": 1
+        },
+        {
+          "item": "tinderbox",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  {
+    "slug": "quiver",
+    "category": "gear",
+    "name": {
+      "en": "Quiver",
+      "de": "Köcher"
+    },
+    "description": {
+      "en": "A Quiver holds up to 20 Arrows.",
+      "de": "Ein Köcher fasst bis zu 20 Pfeile."
+    },
+    "data": {
+      "cost": 100,
+      "weight": 1
+    }
+  },
+  {
+    "slug": "portable-ram",
+    "category": "gear",
+    "name": {
+      "en": "Ram, Portable",
+      "de": "Rammbock, tragbar"
+    },
+    "description": {
+      "en": "You can use a Portable Ram to break down doors. When doing so, you gain a +4 bonus to the Strength check. One other character can help you use the ram, giving you Advantage on this check.",
+      "de": "Mit einem tragbaren Rammbock kannst du Türen aufbrechen. Dabei erhältst du einen Bonus von +4 auf den Stärkewurf. Wenn ein anderer Charakter dir hilft, den Rammbock zu verwenden, bist du bei diesem Wurf im Vorteil."
+    },
+    "data": {
+      "cost": 400,
+      "weight": 35
+    }
+  },
+  {
+    "slug": "rations",
+    "category": "gear",
+    "name": {
+      "en": "Rations",
+      "de": "Rationen"
+    },
+    "description": {
+      "en": "Rations consist of travel-ready food, including jerky, dried fruit, hardtack, and nuts. See “Malnutrition” in “Rules Glossary” for the risks of not eating.",
+      "de": "Rationen enthalten reisetaugliche Nahrung wie Trockenfleisch, Trockenfrüchte, Zwieback und Nüsse. Nahrungsmangel führt zu Risiken, die unter „Unterernährung“ unter „Regelglossar“ aufgeführt sind."
+    },
+    "data": {
+      "cost": 50,
+      "weight": 2
+    }
+  },
+  {
+    "slug": "robe",
+    "category": "gear",
+    "name": {
+      "en": "Robe",
+      "de": "Robe"
+    },
+    "description": {
+      "en": "A Robe has vocational or ceremonial significance. Some events and locations admit only people wearing a Robe bearing certain colors or symbols.",
+      "de": "Eine Robe hat eine berufliche oder zeremonielle Bedeutung. Manche Veranstaltungen und Orte können nur in Roben von bestimmter Farbe oder mit bestimmten Symbolen besucht werden."
+    },
+    "data": {
+      "cost": 100,
+      "weight": 4
+    }
+  },
+  {
+    "slug": "rope",
+    "category": "gear",
+    "name": {
+      "en": "Rope",
+      "de": "Seil"
+    },
+    "description": {
+      "en": "As a Utilize action, you can tie a knot with Rope if you succeed on a DC 10 Dexterity (Sleight of Hand) check. The Rope can be burst with a successful DC 20 Strength (Athletics) check.\n\nYou can bind an unwilling creature with the Rope only if the creature has the Grappled, Incapacitated, or Restrained condition. If the creature’s legs are bound, the creature has the Restrained condition until it escapes. Escaping the Rope requires the creature to make a successful DC 15 Dexterity (Acrobatics) check as an action.",
+      "de": "Als Verwenden-Aktion kannst du mit einem erfolgreichen SG-10-Geschicklichkeitswurf (Fingerfertigkeit) einen Knoten in ein Seil knüpfen.\n\nDas Seil kann mit einem erfolgreichen SG-20-Stärkewurf (Athletik) zerrissen werden. Du kannst eine Kreatur, die nicht bereitwillig ist, nur dann mit dem Seil fesseln, wenn die Kreatur gepackt, kampfunfähig oder festgesetzt ist. Werden die Beine der Kreatur gefesselt, so ist die Kreatur festgesetzt, bis sie entkommt. Um das Seil abzustreifen, muss die Kreatur als Aktion einen SG-15-Geschicklichkeitswurf (Akrobatik) bestehen."
+    },
+    "data": {
+      "cost": 100,
+      "weight": 5
+    }
+  },
+  {
+    "slug": "sack",
+    "category": "gear",
+    "name": {
+      "en": "Sack",
+      "de": "Sack"
+    },
+    "description": {
+      "en": "A Sack holds up to 30 pounds within 1 cubic foot.",
+      "de": "Ein Sack fasst bis zu 15 Kilogramm in einem Volumen von 28 Litern."
+    },
+    "data": {
+      "cost": 1,
+      "weight": 0.5
+    }
+  },
+  {
+    "slug": "scholars-pack",
+    "category": "gear",
+    "name": {
+      "en": "Scholar’s Pack",
+      "de": "Gelehrtenausrüstung"
+    },
+    "description": {
+      "en": "A Scholar’s Pack contains the following items: Backpack, Book, Ink, Ink Pen, Lamp, 10 flasks of Oil, 10 sheets of Parchment, and Tinderbox.",
+      "de": "Eine Gelehrtenausrüstung enthält folgende Gegenstände: Buch, Lampe, zehn Flaschen Öl, zehn Bögen Pergament, Rucksack, Tinte, Tintenfüller und Zunderkästchen."
+    },
+    "data": {
+      "cost": 4000,
+      "weight": 22,
+      "contents": [
+        {
+          "item": "backpack",
+          "quantity": 1
+        },
+        {
+          "item": "book",
+          "quantity": 1
+        },
+        {
+          "item": "ink",
+          "quantity": 1
+        },
+        {
+          "item": "ink-pen",
+          "quantity": 1
+        },
+        {
+          "item": "lamp",
+          "quantity": 1
+        },
+        {
+          "item": "oil",
+          "quantity": 10
+        },
+        {
+          "item": "parchment",
+          "quantity": 10
+        },
+        {
+          "item": "tinderbox",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  {
+    "slug": "shovel",
+    "category": "gear",
+    "name": {
+      "en": "Shovel",
+      "de": "Schaufel"
+    },
+    "description": {
+      "en": "Working for 1 hour, you can use a Shovel to dig a hole that is 5 feet on each side in soil or similar material.",
+      "de": "Mit der Schaufel kannst du in einer Stunde Arbeit ein Loch von 1,5 Metern Kantenlänge in die Erde (oder vergleichbares Material) graben."
+    },
+    "data": {
+      "cost": 200,
+      "weight": 5
+    }
+  },
+  {
+    "slug": "signal-whistle",
+    "category": "gear",
+    "name": {
+      "en": "Signal Whistle",
+      "de": "Signalpfeife"
+    },
+    "description": {
+      "en": "When blown as a Utilize action, a Signal Whistle produces a sound that can be heard up to 600 feet away.",
+      "de": "Wenn eine Signalpfeife mit der Verwenden-Aktion geblasen wird, erzeugt sie einen Ton, der 180 Meter weit zu hören ist."
+    },
+    "data": {
+      "cost": 5
+    }
+  },
+  {
+    "slug": "iron-spikes",
+    "category": "gear",
+    "name": {
+      "en": "Spikes, Iron",
+      "de": "Stachel, Eisen"
+    },
+    "description": {
+      "en": "Iron Spikes come in bundles of ten. As a Utilize action, you can use a blunt object, such as a Light Hammer, to hammer a spike into wood, earth, or a similar material. You can do so to jam a door shut or to then tie a Rope or Chain to the Spike.",
+      "de": "Eisenstachel gibt es in Bündeln zu je zehn Stück. Als Verwenden-Aktion kannst du einen Eisenstachel mit einem stumpfen Gegenstand wie einem leichten Hammer in Holz, Erde oder ähnliches Material treiben. So kannst du eine Tür verrammeln, oder du kannst ein Seil oder eine Kette am Stachel befestigen."
+    },
+    "data": {
+      "cost": 100,
+      "weight": 5
+    }
+  },
+  {
+    "slug": "spyglass",
+    "category": "gear",
+    "name": {
+      "en": "Spyglass",
+      "de": "Fernrohr"
+    },
+    "description": {
+      "en": "Objects viewed through a Spyglass are magnified to twice their size.",
+      "de": "Durch ein Fernrohr erscheint alles doppelt so groß."
+    },
+    "data": {
+      "cost": 100000,
+      "weight": 1
+    }
+  },
+  {
+    "slug": "string",
+    "category": "gear",
+    "name": {
+      "en": "String",
+      "de": "Schnur"
+    },
+    "description": {
+      "en": "String is 10 feet long. You can tie a knot in it as a Utilize action.",
+      "de": "Ein Stück Schnur misst drei Meter. Du kannst als Verwenden-Aktion einen Knoten in die Schnur knüpfen."
+    },
+    "data": {
+      "cost": 10
+    }
+  },
+  {
+    "slug": "tent",
+    "category": "gear",
+    "name": {
+      "en": "Tent",
+      "de": "Zelt"
+    },
+    "description": {
+      "en": "A Tent sleeps up to two Small or Medium creatures.",
+      "de": "In einem Zelt können bis zu zwei kleine oder mittelgroße Kreaturen schlafen."
+    },
+    "data": {
+      "cost": 200,
+      "weight": 20
+    }
+  },
+  {
+    "slug": "tinderbox",
+    "category": "gear",
+    "name": {
+      "en": "Tinderbox",
+      "de": "Zunderkästchen"
+    },
+    "description": {
+      "en": "A Tinderbox is a small container holding flint, fire steel, and tinder (usually dry cloth soaked in light oil) used to kindle a fire. Using it to light a Candle, Lamp, Lantern, or Torch—or anything else with exposed fuel—takes a Bonus Action. Lighting any other fire takes 1 minute.",
+      "de": "Ein Zunderkästchen ist ein kleiner Behälter mit Feuerstahl, Feuerstein und Zunder (meist ein ölgetränktes Stoffstück), um ein Feuer zu entfachen. Soll damit eine Fackel, eine Kerze, eine Lampe, eine Laterne oder ein anderer Gegenstand mit freiliegendem Brennstoff entzündet werden, so ist dafür eine Bonusaktion erforderlich. Das Entfachen jedes anderen Feuers dauert eine Minute."
+    },
+    "data": {
+      "cost": 50,
+      "weight": 1
+    }
+  },
+  {
+    "slug": "torch",
+    "category": "gear",
+    "name": {
+      "en": "Torch",
+      "de": "Fackel"
+    },
+    "description": {
+      "en": "A Torch burns for 1 hour, casting Bright Light in a 20-foot radius and Dim Light for an additional 20 feet. When you take the Attack action, you can attack with the Torch, using it as a Simple Melee weapon. On a hit, the target takes 1 Fire damage.",
+      "de": "Eine Fackel brennt eine Stunde lang. Sie spendet in einem Radius von sechs Metern helles Licht und in einem Radius von weiteren sechs Metern dämmriges Licht. Mithilfe der Angriffsaktion kannst du mit der Fackel angreifen, wobei du sie als einfache Nahkampfwaffe verwendest. Bei einem Treffer erleidet das Ziel 1 Feuerschaden."
+    },
+    "data": {
+      "cost": 1,
+      "weight": 1
+    }
+  },
+  {
+    "slug": "vial",
+    "category": "gear",
+    "name": {
+      "en": "Vial",
+      "de": "Phiole"
+    },
+    "description": {
+      "en": "A Vial holds up to 4 ounces.",
+      "de": "Eine Phiole fasst bis zu 120 Milliliter."
+    },
+    "data": {
+      "cost": 100
+    }
+  },
+  {
+    "slug": "waterskin",
+    "category": "gear",
+    "name": {
+      "en": "Waterskin",
+      "de": "Trinkschlauch"
+    },
+    "description": {
+      "en": "A Waterskin holds up to 4 pints. If you don’t drink sufficient water, you risk dehydration (see “Rules Glossary”).",
+      "de": "Ein Trinkschlauch fasst bis zu zwei Liter. Wenn du nicht genügend Wasser trinkst, riskierst du Dehydrierung (siehe „Regelglossar“)."
+    },
+    "data": {
+      "cost": 20,
+      "weight": 5
+    }
+  },
+  {
+    "slug": "crystal",
+    "category": "gear",
+    "name": {
+      "en": "Crystal",
+      "de": "Kristall"
+    },
+    "description": {
+      "en": "An Arcane Focus takes one of the forms in the Arcane Focuses table and is bejeweled or carved to channel arcane magic. A Sorcerer, Warlock, or Wizard can use such an item as a Spellcasting Focus.",
+      "de": "Ein Arkaner Fokus hat eine der Formen, die in der Tabelle „Arkane Fokusse“ aufgeführt sind. Er ist mit Juwelen besetzt oder mit Schnitzereien versehen, um arkane Magie zu kanalisieren. Hexenmeister, Magier und Zauberer können diese Gegenstände als Zauberfokus verwenden."
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 1,
+      "groups": [
+        "arcane-focus"
+      ]
+    }
+  },
+  {
+    "slug": "orb",
+    "category": "gear",
+    "name": {
+      "en": "Orb",
+      "de": "Kugel"
+    },
+    "description": {
+      "en": "An Arcane Focus takes one of the forms in the Arcane Focuses table and is bejeweled or carved to channel arcane magic. A Sorcerer, Warlock, or Wizard can use such an item as a Spellcasting Focus.",
+      "de": "Ein Arkaner Fokus hat eine der Formen, die in der Tabelle „Arkane Fokusse“ aufgeführt sind. Er ist mit Juwelen besetzt oder mit Schnitzereien versehen, um arkane Magie zu kanalisieren. Hexenmeister, Magier und Zauberer können diese Gegenstände als Zauberfokus verwenden."
+    },
+    "data": {
+      "cost": 2000,
+      "weight": 3,
+      "groups": [
+        "arcane-focus"
+      ]
+    }
+  },
+  {
+    "slug": "rod",
+    "category": "gear",
+    "name": {
+      "en": "Rod",
+      "de": "Rute"
+    },
+    "description": {
+      "en": "An Arcane Focus takes one of the forms in the Arcane Focuses table and is bejeweled or carved to channel arcane magic. A Sorcerer, Warlock, or Wizard can use such an item as a Spellcasting Focus.",
+      "de": "Ein Arkaner Fokus hat eine der Formen, die in der Tabelle „Arkane Fokusse“ aufgeführt sind. Er ist mit Juwelen besetzt oder mit Schnitzereien versehen, um arkane Magie zu kanalisieren. Hexenmeister, Magier und Zauberer können diese Gegenstände als Zauberfokus verwenden."
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 2,
+      "groups": [
+        "arcane-focus"
+      ]
+    }
+  },
+  {
+    "slug": "staff",
+    "category": "gear",
+    "name": {
+      "en": "Staff",
+      "de": "Stab"
+    },
+    "description": {
+      "en": "An Arcane Focus takes one of the forms in the Arcane Focuses table and is bejeweled or carved to channel arcane magic. A Sorcerer, Warlock, or Wizard can use such an item as a Spellcasting Focus.",
+      "de": "Ein Arkaner Fokus hat eine der Formen, die in der Tabelle „Arkane Fokusse“ aufgeführt sind. Er ist mit Juwelen besetzt oder mit Schnitzereien versehen, um arkane Magie zu kanalisieren. Hexenmeister, Magier und Zauberer können diese Gegenstände als Zauberfokus verwenden."
+    },
+    "data": {
+      "cost": 500,
+      "weight": 4,
+      "groups": [
+        "arcane-focus"
+      ]
+    }
+  },
+  {
+    "slug": "wand",
+    "category": "gear",
+    "name": {
+      "en": "Wand",
+      "de": "Zauberstab"
+    },
+    "description": {
+      "en": "An Arcane Focus takes one of the forms in the Arcane Focuses table and is bejeweled or carved to channel arcane magic. A Sorcerer, Warlock, or Wizard can use such an item as a Spellcasting Focus.",
+      "de": "Ein Arkaner Fokus hat eine der Formen, die in der Tabelle „Arkane Fokusse“ aufgeführt sind. Er ist mit Juwelen besetzt oder mit Schnitzereien versehen, um arkane Magie zu kanalisieren. Hexenmeister, Magier und Zauberer können diese Gegenstände als Zauberfokus verwenden."
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 1,
+      "groups": [
+        "arcane-focus"
+      ]
+    }
+  },
+  {
+    "slug": "sprig-of-mistletoe",
+    "category": "gear",
+    "name": {
+      "en": "Sprig of Mistletoe",
+      "de": "Mistelzweig"
+    },
+    "description": {
+      "en": "A Druidic Focus takes one of the forms in the Druidic Focuses table and is carved, tied with ribbon, or painted to channel primal magic. A Druid or Ranger can use such an object as a Spellcasting Focus.",
+      "de": "Ein Druidischer Fokus hat eine der Formen, die in der Tabelle „Druidische Fokusse“ aufgeführt sind. Er ist mit Schnitzereien, Bändern oder Malereien versehen, um Urmagie zu kanalisieren. Ein Druide oder Waldläufer kann einen solchen Gegenstand als Zauberfokus verwenden."
+    },
+    "data": {
+      "cost": 100,
+      "groups": [
+        "druidic-focus"
+      ]
+    }
+  },
+  {
+    "slug": "wooden-staff",
+    "category": "gear",
+    "name": {
+      "en": "Wooden Staff",
+      "de": "Holzstab"
+    },
+    "description": {
+      "en": "A Druidic Focus takes one of the forms in the Druidic Focuses table and is carved, tied with ribbon, or painted to channel primal magic. A Druid or Ranger can use such an object as a Spellcasting Focus.",
+      "de": "Ein Druidischer Fokus hat eine der Formen, die in der Tabelle „Druidische Fokusse“ aufgeführt sind. Er ist mit Schnitzereien, Bändern oder Malereien versehen, um Urmagie zu kanalisieren. Ein Druide oder Waldläufer kann einen solchen Gegenstand als Zauberfokus verwenden."
+    },
+    "data": {
+      "cost": 500,
+      "weight": 4,
+      "groups": [
+        "druidic-focus"
+      ]
+    }
+  },
+  {
+    "slug": "yew-wand",
+    "category": "gear",
+    "name": {
+      "en": "Yew Wand",
+      "de": "Zauberstab aus Eibe"
+    },
+    "description": {
+      "en": "A Druidic Focus takes one of the forms in the Druidic Focuses table and is carved, tied with ribbon, or painted to channel primal magic. A Druid or Ranger can use such an object as a Spellcasting Focus.",
+      "de": "Ein Druidischer Fokus hat eine der Formen, die in der Tabelle „Druidische Fokusse“ aufgeführt sind. Er ist mit Schnitzereien, Bändern oder Malereien versehen, um Urmagie zu kanalisieren. Ein Druide oder Waldläufer kann einen solchen Gegenstand als Zauberfokus verwenden."
+    },
+    "data": {
+      "cost": 1000,
+      "weight": 1,
+      "groups": [
+        "druidic-focus"
+      ]
+    }
+  },
+  {
+    "slug": "amulet",
+    "category": "gear",
+    "name": {
+      "en": "Amulet",
+      "de": "Amulett"
+    },
+    "description": {
+      "en": "A Holy Symbol takes one of the forms in the Holy Symbol table and is bejeweled or painted to channel divine magic. A Cleric or Paladin can use a Holy Symbol as a Spellcasting Focus.\n\nThe table indicates whether a Holy Symbol needs to be held, worn, or borne on fabric (such as a tabard or banner) or a Shield.",
+      "de": "Ein heiliges Symbol hat eine der Formen, die in der Tabelle „Heilige Symbole“ aufgeführt sind. Es ist mit Juwelen besetzt oder mit Malereien versehen, um göttliche Magie zu kanalisieren. Kleriker und Paladine können ein heiliges Symbol als Zauberfokus verwenden. In der Tabelle ist angegeben, ob ein heiliges Symbol gehalten oder getragen werden oder sich auf Stoff (wie ein Wappenrock oder Banner) oder einem Schild befinden muss."
+    },
+    "data": {
+      "cost": 500,
+      "weight": 1,
+      "groups": [
+        "holy-symbol"
+      ]
+    }
+  },
+  {
+    "slug": "emblem",
+    "category": "gear",
+    "name": {
+      "en": "Emblem",
+      "de": "Emblem"
+    },
+    "description": {
+      "en": "A Holy Symbol takes one of the forms in the Holy Symbol table and is bejeweled or painted to channel divine magic. A Cleric or Paladin can use a Holy Symbol as a Spellcasting Focus.\n\nThe table indicates whether a Holy Symbol needs to be held, worn, or borne on fabric (such as a tabard or banner) or a Shield.",
+      "de": "Ein heiliges Symbol hat eine der Formen, die in der Tabelle „Heilige Symbole“ aufgeführt sind. Es ist mit Juwelen besetzt oder mit Malereien versehen, um göttliche Magie zu kanalisieren. Kleriker und Paladine können ein heiliges Symbol als Zauberfokus verwenden. In der Tabelle ist angegeben, ob ein heiliges Symbol gehalten oder getragen werden oder sich auf Stoff (wie ein Wappenrock oder Banner) oder einem Schild befinden muss."
+    },
+    "data": {
+      "cost": 500,
+      "groups": [
+        "holy-symbol"
+      ]
+    }
+  },
+  {
+    "slug": "reliquary",
+    "category": "gear",
+    "name": {
+      "en": "Reliquary",
+      "de": "Reliquie"
+    },
+    "description": {
+      "en": "A Holy Symbol takes one of the forms in the Holy Symbol table and is bejeweled or painted to channel divine magic. A Cleric or Paladin can use a Holy Symbol as a Spellcasting Focus.\n\nThe table indicates whether a Holy Symbol needs to be held, worn, or borne on fabric (such as a tabard or banner) or a Shield.",
+      "de": "Ein heiliges Symbol hat eine der Formen, die in der Tabelle „Heilige Symbole“ aufgeführt sind. Es ist mit Juwelen besetzt oder mit Malereien versehen, um göttliche Magie zu kanalisieren. Kleriker und Paladine können ein heiliges Symbol als Zauberfokus verwenden. In der Tabelle ist angegeben, ob ein heiliges Symbol gehalten oder getragen werden oder sich auf Stoff (wie ein Wappenrock oder Banner) oder einem Schild befinden muss."
+    },
+    "data": {
+      "cost": 500,
+      "weight": 2,
+      "groups": [
+        "holy-symbol"
+      ]
+    }
+  },
+  {
+    "slug": "arrows",
+    "category": "gear",
+    "name": {
+      "en": "Arrows",
+      "de": "Pfeile"
+    },
+    "description": {
+      "en": "Ammunition is required by a weapon that has the Ammunition property. A weapon’s description specifies the type of ammunition used by the weapon. The Ammunition table lists the different types and the amount you get when you buy them. The table also lists the item that is typically used to store each type; storage must be bought separately.",
+      "de": "Geschosse werden für Waffen mit der Eigenschaft Geschosse benötigt. Die jeweils erforderliche Art der Geschosse ist in der Waffenbeschreibung angegeben. In der Tabelle „Geschosse“ sind die verschiedenen Arten sowie die Mengen aufgeführt, die du beim Kauf erhältst. Außerdem ist der Gegenstand genannt, der üblicherweise zur Aufbewahrung der Geschosse verwendet wird (er muss separat erworben werden)."
+    },
+    "data": {
+      "cost": 100,
+      "weight": 1,
+      "bundle": {
+        "quantity": 20,
+        "storage": "quiver"
+      }
+    }
+  },
+  {
+    "slug": "bolts",
+    "category": "gear",
+    "name": {
+      "en": "Bolts",
+      "de": "Bolzen"
+    },
+    "description": {
+      "en": "Ammunition is required by a weapon that has the Ammunition property. A weapon’s description specifies the type of ammunition used by the weapon. The Ammunition table lists the different types and the amount you get when you buy them. The table also lists the item that is typically used to store each type; storage must be bought separately.",
+      "de": "Geschosse werden für Waffen mit der Eigenschaft Geschosse benötigt. Die jeweils erforderliche Art der Geschosse ist in der Waffenbeschreibung angegeben. In der Tabelle „Geschosse“ sind die verschiedenen Arten sowie die Mengen aufgeführt, die du beim Kauf erhältst. Außerdem ist der Gegenstand genannt, der üblicherweise zur Aufbewahrung der Geschosse verwendet wird (er muss separat erworben werden)."
+    },
+    "data": {
+      "cost": 100,
+      "weight": 1.5,
+      "bundle": {
+        "quantity": 20,
+        "storage": "crossbow-bolt-case"
+      }
+    }
+  },
+  {
+    "slug": "firearm-bullets",
+    "category": "gear",
+    "name": {
+      "en": "Firearm Bullets",
+      "de": "Munition (Feuerwaffe)"
+    },
+    "description": {
+      "en": "Ammunition is required by a weapon that has the Ammunition property. A weapon’s description specifies the type of ammunition used by the weapon. The Ammunition table lists the different types and the amount you get when you buy them. The table also lists the item that is typically used to store each type; storage must be bought separately.",
+      "de": "Geschosse werden für Waffen mit der Eigenschaft Geschosse benötigt. Die jeweils erforderliche Art der Geschosse ist in der Waffenbeschreibung angegeben. In der Tabelle „Geschosse“ sind die verschiedenen Arten sowie die Mengen aufgeführt, die du beim Kauf erhältst. Außerdem ist der Gegenstand genannt, der üblicherweise zur Aufbewahrung der Geschosse verwendet wird (er muss separat erworben werden)."
+    },
+    "data": {
+      "cost": 300,
+      "weight": 2,
+      "bundle": {
+        "quantity": 10,
+        "storage": "pouch"
+      }
+    }
+  },
+  {
+    "slug": "sling-bullets",
+    "category": "gear",
+    "name": {
+      "en": "Sling Bullets",
+      "de": "Munition (Schleuder)"
+    },
+    "description": {
+      "en": "Ammunition is required by a weapon that has the Ammunition property. A weapon’s description specifies the type of ammunition used by the weapon. The Ammunition table lists the different types and the amount you get when you buy them. The table also lists the item that is typically used to store each type; storage must be bought separately.",
+      "de": "Geschosse werden für Waffen mit der Eigenschaft Geschosse benötigt. Die jeweils erforderliche Art der Geschosse ist in der Waffenbeschreibung angegeben. In der Tabelle „Geschosse“ sind die verschiedenen Arten sowie die Mengen aufgeführt, die du beim Kauf erhältst. Außerdem ist der Gegenstand genannt, der üblicherweise zur Aufbewahrung der Geschosse verwendet wird (er muss separat erworben werden)."
+    },
+    "data": {
+      "cost": 4,
+      "weight": 1.5,
+      "bundle": {
+        "quantity": 20,
+        "storage": "pouch"
+      }
+    }
+  },
+  {
+    "slug": "needles",
+    "category": "gear",
+    "name": {
+      "en": "Needles",
+      "de": "Pfeile (Blasrohr)"
+    },
+    "description": {
+      "en": "Ammunition is required by a weapon that has the Ammunition property. A weapon’s description specifies the type of ammunition used by the weapon. The Ammunition table lists the different types and the amount you get when you buy them. The table also lists the item that is typically used to store each type; storage must be bought separately.",
+      "de": "Geschosse werden für Waffen mit der Eigenschaft Geschosse benötigt. Die jeweils erforderliche Art der Geschosse ist in der Waffenbeschreibung angegeben. In der Tabelle „Geschosse“ sind die verschiedenen Arten sowie die Mengen aufgeführt, die du beim Kauf erhältst. Außerdem ist der Gegenstand genannt, der üblicherweise zur Aufbewahrung der Geschosse verwendet wird (er muss separat erworben werden)."
+    },
+    "data": {
+      "cost": 100,
+      "weight": 1,
+      "bundle": {
+        "quantity": 50,
+        "storage": "pouch"
+      }
+    }
+  },
+  {
+    "slug": "spellbook",
+    "category": "gear",
+    "name": {
+      "en": "Spellbook",
+      "de": "Zauberbuch"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {}
+  },
+  {
+    "slug": "spell-scroll-cantrip",
+    "category": "gear",
+    "name": {
+      "en": "Spell Scroll (Cantrip)",
+      "de": "Zauberschriftrolle (Zaubertrick)"
+    },
+    "description": {
+      "en": "A *Spell Scroll* (Cantrip) or *Spell Scroll* (Level 1) is a magic item that bears the words of a cantrip or level 1 spell, respectively, determined by the scroll’s creator. If the spell is on your class’s spell list, you can read the scroll and cast the spell using its normal casting time and without providing any Material components.\n\nIf the spell requires a saving throw or an attack roll, the spell save DC is 13, and the attack bonus is +5. The scroll disintegrates when the casting is completed.",
+      "de": "Eine *Zauberschriftrolle* (Zaubertrick) oder *Zauberschriftrolle* (1. Grad) ist ein magischer Gegenstand mit den Worten eines Zaubertricks beziehungsweise Zaubers des 1. Grades nach Wahl des Schöpfers der Schriftrolle. Wenn sich der Zauber in der Liste deiner Klasse befindet, kannst du die Schriftrolle lesen und den Zauber mit normalem Zeitaufwand wirken, ohne Materialkomponenten zu benötigen. Wenn der Zauber einen Rettungs- oder Angriffswurf erfordert, beträgt der Zauberrettungswurf-SG 13 und der Angriffsbonus +5. Die Schriftrolle löst sich auf, wenn der Zauber gewirkt wurde."
+    },
+    "data": {
+      "cost": 3000
+    }
+  },
+  {
+    "slug": "spell-scroll-level-1",
+    "category": "gear",
+    "name": {
+      "en": "Spell Scroll (Level 1)",
+      "de": "Zauberschriftrolle (1. Grad)"
+    },
+    "description": {
+      "en": "A *Spell Scroll* (Cantrip) or *Spell Scroll* (Level 1) is a magic item that bears the words of a cantrip or level 1 spell, respectively, determined by the scroll’s creator. If the spell is on your class’s spell list, you can read the scroll and cast the spell using its normal casting time and without providing any Material components.\n\nIf the spell requires a saving throw or an attack roll, the spell save DC is 13, and the attack bonus is +5. The scroll disintegrates when the casting is completed.",
+      "de": "Eine *Zauberschriftrolle* (Zaubertrick) oder *Zauberschriftrolle* (1. Grad) ist ein magischer Gegenstand mit den Worten eines Zaubertricks beziehungsweise Zaubers des 1. Grades nach Wahl des Schöpfers der Schriftrolle. Wenn sich der Zauber in der Liste deiner Klasse befindet, kannst du die Schriftrolle lesen und den Zauber mit normalem Zeitaufwand wirken, ohne Materialkomponenten zu benötigen. Wenn der Zauber einen Rettungs- oder Angriffswurf erfordert, beträgt der Zauberrettungswurf-SG 13 und der Angriffsbonus +5. Die Schriftrolle löst sich auf, wenn der Zauber gewirkt wurde."
+    },
+    "data": {
+      "cost": 5000
+    }
+  }
+]

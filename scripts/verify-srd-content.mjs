@@ -15,6 +15,8 @@ import {
   parseSrdSpell,
   toSpellSchool,
 } from '../src/lib/srd/content.ts';
+import { referencedSlugs, validateContentData } from '../src/lib/srd/schema.ts';
+import { joinText, toMarkdown } from './srd/lib/pdfxml.mjs';
 
 console.log('Starting SRD content parser verification...');
 
@@ -110,5 +112,42 @@ for (const bad of [
   assert.strictEqual(parseContentRef(bad), null, `rejects ${String(bad).slice(0, 40)}`);
 }
 console.log('  [ok] Content references verified.');
+
+// 5. Data schema shared by SRD and campaign content
+console.log('5. Verifying content data schema...');
+const dagger = {
+  cost: 200,
+  weight: 1,
+  groups: ['simple-weapon'],
+  weapon: {
+    category: 'simple',
+    range: 'melee',
+    damage: { dice: '1d4', type: 'piercing' },
+    properties: ['finesse', 'light', 'thrown'],
+    distance: [20, 60],
+    mastery: 'nick',
+  },
+};
+assert.deepStrictEqual(validateContentData('item', dagger), []);
+assert.ok(validateContentData('item', { ...dagger, weapon: { ...dagger.weapon, distance: undefined } }).length, 'thrown needs a range');
+assert.ok(validateContentData('item', { ...dagger, weapon: { ...dagger.weapon, mastery: 'smash' } }).length);
+assert.ok(validateContentData('item', { ...dagger, groups: ['laser-weapon'] }).length);
+assert.deepStrictEqual(validateContentData('item', []), ['data: not an object']);
+const language = { rarity: 'rare', dialects: [{ en: 'Aquan', de: 'Aqual' }] };
+assert.deepStrictEqual(validateContentData('language', language, ['en', 'de']), []);
+assert.ok(validateContentData('language', { ...language, dialects: [{ en: 'Aquan' }] }, ['en', 'de']).length, 'texts need every required language');
+assert.deepStrictEqual(validateContentData('language', { ...language, dialects: [{ de: 'Aqual' }] }, ['de']), [], 'campaign content may be German only');
+assert.ok(validateContentData('language', { rarity: 'standard', roll: [5, 2] }).length, 'roll range must be ordered');
+assert.deepStrictEqual(referencedSlugs('item', { contents: [{ item: 'rope', quantity: 1 }] }), [['item', 'rope']]);
+console.log('  [ok] Content data schema verified.');
+
+// 6. PDF text normalization used by the SRD import
+console.log('6. Verifying PDF text normalization...');
+assert.strictEqual(joinText('Mar-', 'tial'), 'Martial', 'removes hyphenation');
+assert.strictEqual(joinText('Half-', 'Orc'), 'Half-Orc', 'keeps compound hyphens');
+assert.strictEqual(joinText('Stich\u2011', 'und Wucht'), 'Stich- und Wucht', 'keeps German suspended hyphens');
+assert.strictEqual(toMarkdown(joinText('<i>Presti-</i>', '<i>digitation</i> cantrips')), '*Prestidigitation* cantrips');
+assert.strictEqual(toMarkdown('<b>Darkvision.</b> You'), '**Darkvision.** You');
+console.log('  [ok] PDF text normalization verified.');
 
 console.log('All SRD content verification tests passed successfully!');
