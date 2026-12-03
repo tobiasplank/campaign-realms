@@ -1,0 +1,177 @@
+/**
+ * Types of the SRD 5.2.1 rules engine.
+ *
+ * A character is stored as its decisions (`CharacterBuild`); every value on
+ * the character sheet is derived from the decisions and the rules content.
+ * The engine runs only in clients (characters are end-to-end encrypted), so
+ * it is pure TypeScript without UI or database access.
+ */
+import type { ContentKind, LocalizedText } from '../../srd/content.ts';
+import type { Ability, ChoiceKind, ContentDataByKind, Size, Skill } from '../../srd/schema.ts';
+
+export const BUILD_VERSION = 1;
+
+export const ABILITY_METHODS = ['standard-array', 'point-buy', 'rolled'] as const;
+export type AbilityMethod = (typeof ABILITY_METHODS)[number];
+
+export const HIT_POINT_METHODS = ['average', 'rolled'] as const;
+export type HitPointMethod = (typeof HIT_POINT_METHODS)[number];
+
+export const ALIGNMENTS = [
+  'lawful-good',
+  'neutral-good',
+  'chaotic-good',
+  'lawful-neutral',
+  'neutral',
+  'chaotic-neutral',
+  'lawful-evil',
+  'neutral-evil',
+  'chaotic-evil',
+] as const;
+export type Alignment = (typeof ALIGNMENTS)[number];
+
+export type AbilityScores = Record<Ability, number>;
+
+/** All rules decisions of a character (part of the encrypted `sheet` section) */
+export interface CharacterBuild {
+  version: typeof BUILD_VERSION;
+  /** Character level (single class until multiclassing is supported) */
+  level: number;
+  /** Content references (`srd:class:fighter`, `campaign:<id>@<rev>`) */
+  class: string | null;
+  background: string | null;
+  species: string | null;
+  abilities: {
+    method: AbilityMethod;
+    /** Scores before the background bonus */
+    base: AbilityScores;
+    /** `rolled`: six rolls of four d6 each */
+    rolls?: number[][];
+  } | null;
+  /** Background ability increases: +2/+1 or +1/+1/+1 */
+  backgroundBonus: Partial<Record<Ability, number>>;
+  /** Picks per choice slot id (see choices.ts) */
+  choices: Record<string, string[]>;
+  /** Hit points for levels 2 and up */
+  hitPoints: { method: HitPointMethod; rolls: number[] };
+  alignment: Alignment | null;
+  /** Items bought with starting coins */
+  purchases: { item: string; quantity: number }[];
+}
+
+/** A content entry with narrowed data, from the SRD tables or campaign content */
+export interface ContentEntry<K extends ContentKind = ContentKind> {
+  ref: string;
+  kind: K;
+  name: LocalizedText;
+  description: LocalizedText;
+  /** Feat and item category */
+  category?: string;
+  data: K extends keyof ContentDataByKind ? ContentDataByKind[K] : never;
+}
+
+/** What a choice slot picks; content kinds are stored as references */
+export type SlotKind = ChoiceKind | 'tool' | 'item' | 'equipment-option' | 'size' | 'species-option';
+
+export interface ChoiceSlot {
+  /** Stable id, the key in `build.choices` */
+  id: string;
+  kind: SlotKind;
+  count: number;
+  /** Allowed values; `null` while the needed content is not available (spells before phase 9) */
+  options: string[] | null;
+  /** Where the slot comes from, for grouping in the wizard */
+  source: 'class' | 'background' | 'species' | 'languages';
+  /** Name of the feature, trait or feat that asks for the choice */
+  label?: LocalizedText;
+  /** Spell choices: spell list (class slug) and level */
+  spellList?: string;
+  spellLevel?: number;
+  /** Weapon mastery: only weapons the character is proficient with */
+  proficientOnly?: boolean;
+}
+
+export type IssueSeverity = 'error' | 'incomplete' | 'warning';
+
+/**
+ * A rules problem. `code` is a stable identifier the UI translates; texts
+ * never come from the engine.
+ */
+export interface Issue {
+  severity: IssueSeverity;
+  code: string;
+  /** Build field or choice slot id the issue belongs to */
+  path: string;
+  params?: Record<string, string | number>;
+}
+
+export interface DerivedAbility {
+  base: number;
+  bonus: number;
+  score: number;
+  modifier: number;
+  save: number;
+  saveProficient: boolean;
+}
+
+export interface DerivedSkill {
+  ability: Ability;
+  proficient: boolean;
+  expertise: boolean;
+  bonus: number;
+}
+
+export interface InventoryEntry {
+  item: string;
+  quantity: number;
+  note?: LocalizedText;
+}
+
+export interface DerivedFeature {
+  source: 'class' | 'species' | 'feat';
+  /** Entry reference (class, species or feat) */
+  ref: string;
+  key: string;
+  level: number;
+}
+
+export interface SpellcastingInfo {
+  ability: Ability;
+  kind: 'prepared' | 'pact';
+  saveDc: number;
+  attackBonus: number;
+  cantrips: number;
+  preparedSpells: number;
+  spellSlots: number[];
+  pactSlots: { count: number; level: number } | null;
+}
+
+/** Everything the character sheet shows, derived from a build */
+export interface CharacterSheet {
+  level: number;
+  proficiencyBonus: number;
+  abilities: Record<Ability, DerivedAbility>;
+  skills: Record<Skill, DerivedSkill>;
+  passivePerception: number;
+  initiative: number;
+  hitPoints: { max: number; hitDie: number; hitDice: number };
+  armorClass: { value: number; armor: string | null; shield: string | null; unarmoredDefense: boolean };
+  speed: number;
+  size: Size | null;
+  darkvision: number;
+  proficiencies: {
+    armor: string[];
+    weaponCategories: string[];
+    /** Weapon items the character is proficient with (category or property rules applied) */
+    weapons: string[];
+    tools: string[];
+    languages: string[];
+  };
+  resistances: string[];
+  features: DerivedFeature[];
+  feats: string[];
+  counters: Record<string, number | string>;
+  weaponMasteries: string[];
+  spellcasting: SpellcastingInfo | null;
+  equipment: { items: InventoryEntry[]; coins: number };
+}

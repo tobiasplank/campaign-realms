@@ -169,7 +169,16 @@
           "description": {
             "en": "While you aren’t wearing any armor, your base Armor Class equals 10 plus your Dexterity and Constitution modifiers. You can use a Shield and still gain this benefit.",
             "de": "Wenn du keine Rüstung trägst, entspricht deine Basis-Rüstungsklasse 10 plus deinem Geschicklichkeitsmodifikator plus deinem Konstitutionsmodifikator. Von diesem Vorzug profitierst du auch, wenn du einen Schild verwendest."
-          }
+          },
+          "grants": [
+            {
+              "type": "unarmored-defense",
+              "abilities": [
+                "con"
+              ],
+              "allowShield": true
+            }
+          ]
         },
         {
           "key": "weapon-mastery",
@@ -181,7 +190,17 @@
           "description": {
             "en": "Your training with weapons allows you to use the mastery properties of two kinds of Simple or Martial Melee weapons of your choice, such as Greataxes and Handaxes. Whenever you finish a Long Rest, you can practice weapon drills and change one of those weapon choices.\n\nWhen you reach certain Barbarian levels, you gain the ability to use the mastery properties of more kinds of weapons, as shown in the Weapon Mastery column of the Barbarian Features table.",
             "de": "Deine Vertrautheit mit Waffen gestattet dir, die Meisterschaftseigenschaften zweier Arten von einfachen Nahkampfwaffen oder Nahkampf-Kriegswaffen deiner Wahl wie Zweihandäxten und Beilen zu verwenden. Wann immer du eine lange Rast beendest, kannst du Waffenübungen ausführen und eine dieser Waffenentscheidungen ändern.\n\nWenn du bestimmte Barbarenstufen erreichst, erhältst du das Attribut zum Verwenden der Meisterschaftseigenschaften von mehr Waffenarten, wie in der Spalte „Waffenbeherrschung“ der Tabelle „Barbarenmerkmale“ dargestellt."
-          }
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "weapons",
+              "choose": "weapon-mastery",
+              "count": 2,
+              "countFromCounter": "weapon-mastery",
+              "weaponRange": "melee"
+            }
+          ]
         },
         {
           "key": "danger-sense",
@@ -229,7 +248,23 @@
           "description": {
             "en": "You gain proficiency in another skill of your choice from the skill list available to Barbarians at level 1.\n\nIn addition, while your Rage is active, you can channel primal power when you attempt certain tasks; whenever you make an ability check using one of the following skills, you can make it as a Strength check even if it normally uses a different ability: Acrobatics, Intimidation, Perception, Stealth, or Survival. When you use this ability, your Strength represents primal power coursing through you, honing your agility, bearing, and senses.",
             "de": "Du erhältst Übung in einer weiteren Fertigkeit deiner Wahl aus der Liste von Fertigkeiten, die für Barbaren auf der 1. Stufe verfügbar sind. Außerdem kannst du während deines Kampfrauschs Urmacht kanalisieren, wenn du bestimmte Aufgaben auszuführen versuchst. Wann immer du einen Attributswurf unter Verwendung einer der folgenden Fertigkeiten ausführst, kannst du ihn auch dann als Stärkewurf ausführen, wenn er sonst ein anderes Attribut erfordert: Akrobatik, Einschüchtern, Heimlichkeit, Überlebenskunst oder Wahrnehmung. Wenn du dieses Attribut verwendest, repräsentiert deine Stärke die Urmacht, die in dir kreist, um deine Beweglichkeit, deine Haltung und deine Sinne zu optimieren."
-          }
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "skill",
+              "choose": "skill",
+              "count": 1,
+              "from": [
+                "animal-handling",
+                "athletics",
+                "intimidation",
+                "nature",
+                "perception",
+                "survival"
+              ]
+            }
+          ]
         }
       ]
     }
@@ -437,7 +472,15 @@
           "description": {
             "en": "You gain Expertise (see “Rules Glossary”) in two of your skill proficiencies of your choice. Performance and Persuasion are recommended if you have proficiency in them.\n\nAt Bard level 9, you gain Expertise in two more of your skill proficiencies of your choice.",
             "de": "Du erhältst Expertise (siehe „Regelglossar“) in zwei Fertigkeiten deiner Wahl, in denen du geübt bist. Auftreten und Überzeugen werden empfohlen, wenn du in ihnen geübt bist. Auf der 9. Stufe erhältst du Expertise in zwei weiteren Fertigkeiten deiner Wahl, in denen du geübt bist."
-          }
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "expertise",
+              "choose": "expertise",
+              "count": 2
+            }
+          ]
         },
         {
           "key": "jack-of-all-trades",
@@ -449,7 +492,12 @@
           "description": {
             "en": "You can add half your Proficiency Bonus (round down) to any ability check you make that uses a skill proficiency you lack and that doesn’t otherwise use your Proficiency Bonus.\n\nFor example, if you make a Strength (Athletics) check and lack Athletics proficiency, you can add half your Proficiency Bonus to the check.",
             "de": "Du kannst die Hälfte deines Übungsbonus (abgerundet) jedem Attributswurf hinzufügen, der eine Fertigkeit verwendet, in der du nicht geübt bist, und der folglich sonst nicht deinen Übungsbonus nutzen würde. Beispiel: Wenn du einen Stärkewurf (Athletik) ausführst und in Athletik nicht geübt bist, kannst du dem Ergebnis die Hälfte deines Übungsbonus hinzufügen."
-          }
+          },
+          "grants": [
+            {
+              "type": "jack-of-all-trades"
+            }
+          ]
         },
         {
           "key": "bard-subclass",
@@ -639,7 +687,60 @@
           "description": {
             "en": "You have dedicated yourself to one of the following sacred roles of your choice.\n\n**Protector.** Trained for battle, you gain proficiency with Martial weapons and training with Heavy armor.\n\n**Thaumaturge.** You know one extra cantrip from the Cleric spell list. In addition, your mystical connection to the divine gives you a bonus to your Intelligence (Arcana or Religion) checks. The bonus equals your Wisdom modifier (minimum of +1).",
             "de": "Du hast dich nach deiner Wahl einer der folgenden heiligen Rollen verschrieben.\n\n**Beschützer:** Du wurdest für den Kampf ausgebildet, daher hast du Übung im Umgang mit Kriegswaffen und Vertrautheit mit schwerer Rüstung.\n\n**Thaumaturg:** Du kennst einen zusätzlichen Zaubertrick aus der Zauberliste des Klerikers. Außerdem gibt dir deine mystische Verbindung mit dem Göttlichen einen Bonus auf deine Intelligenzwürfe (Arkane Kunde oder Religion). Dieser Bonus entspricht deinem Weisheitsmodifikator (mindestens +1)."
-          }
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "order",
+              "choose": "option",
+              "count": 1,
+              "options": [
+                {
+                  "key": "protector",
+                  "name": {
+                    "en": "Protector",
+                    "de": "Beschützer"
+                  },
+                  "grants": [
+                    {
+                      "type": "proficiency",
+                      "weapons": [
+                        "martial"
+                      ],
+                      "armor": [
+                        "heavy"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "key": "thaumaturge",
+                  "name": {
+                    "en": "Thaumaturge",
+                    "de": "Thaumaturg"
+                  },
+                  "grants": [
+                    {
+                      "type": "choice",
+                      "key": "cantrips",
+                      "choose": "cantrip",
+                      "count": 1,
+                      "spellList": "cleric"
+                    },
+                    {
+                      "type": "skill-bonus",
+                      "skills": [
+                        "arcana",
+                        "religion"
+                      ],
+                      "ability": "wis",
+                      "minimum": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         },
         {
           "key": "channel-divinity",
@@ -849,7 +950,15 @@
           "description": {
             "en": "You know Druidic, the secret language of Druids. While learning this ancient tongue, you also unlocked the magic of communicating with animals; you always have the *Speak with Animals* spell prepared.\n\nYou can use Druidic to leave hidden messages. You and others who know Druidic automatically spot such a message. Others spot the message’s presence with a successful DC 15 Intelligence (Investigation) check but can’t decipher it without magic.",
             "de": "Du beherrschst Druidisch, die Geheimsprache der Druiden. Beim Erlernen dieser uralten Sprache hast du auch die Magie erlangt, mit Tieren zu kommunizieren. Daher hast du den Zauber *Mit Tieren sprechen* stets vorbereitet. Du kannst Druidisch verwenden, um verborgene Botschaften zu hinterlassen. Jeder, der dieser Sprache mächtig ist, findet eine solche Botschaft automatisch. Andere erkennen sie nur, wenn sie einen SG-15-Intelligenzwurf (Nachforschungen) bestehen, und können den Inhalt nicht ohne magische Hilfe entschlüsseln."
-          }
+          },
+          "grants": [
+            {
+              "type": "proficiency",
+              "languages": [
+                "druidic"
+              ]
+            }
+          ]
         },
         {
           "key": "primal-order",
@@ -861,7 +970,60 @@
           "description": {
             "en": "You have dedicated yourself to one of the following sacred roles of your choice.\n\n**Magician.** You know one extra cantrip from the Druid spell list. In addition, your mystical connection to nature gives you a bonus to your Intelligence (Arcana or Nature) checks. The bonus equals your Wisdom modifier (minimum bonus of +1).\n\n**Warden.** Trained for battle, you gain proficiency with Martial weapons and training with Medium armor.",
             "de": "Du hast dich nach deiner Wahl einer der folgenden heiligen Rollen verschrieben.\n\n**Magier:** Du kennst einen zusätzlichen Zaubertrick aus der Zauberliste des Druiden. Außerdem gibt dir deine mystische Verbindung mit der Natur einen Bonus auf deine Intelligenzwürfe (Arkane Kunde oder Naturkunde). Dieser Bonus entspricht deinem Weisheitsmodifikator (mindestens +1).\n\n**Wächter:** Du wurdest für den Kampf ausgebildet, daher hast du Übung im Umgang mit Kriegswaffen und Vertrautheit mit mittelschwerer Rüstung."
-          }
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "order",
+              "choose": "option",
+              "count": 1,
+              "options": [
+                {
+                  "key": "magician",
+                  "name": {
+                    "en": "Magician",
+                    "de": "Magier"
+                  },
+                  "grants": [
+                    {
+                      "type": "choice",
+                      "key": "cantrips",
+                      "choose": "cantrip",
+                      "count": 1,
+                      "spellList": "druid"
+                    },
+                    {
+                      "type": "skill-bonus",
+                      "skills": [
+                        "arcana",
+                        "nature"
+                      ],
+                      "ability": "wis",
+                      "minimum": 1
+                    }
+                  ]
+                },
+                {
+                  "key": "warden",
+                  "name": {
+                    "en": "Warden",
+                    "de": "Wächter"
+                  },
+                  "grants": [
+                    {
+                      "type": "proficiency",
+                      "weapons": [
+                        "martial"
+                      ],
+                      "armor": [
+                        "medium"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         },
         {
           "key": "wild-shape",
@@ -1096,7 +1258,16 @@
           "description": {
             "en": "You have honed your martial prowess and gain a Fighting Style feat of your choice (see “Feats”). Defense is recommended.\n\nWhenever you gain a Fighter level, you can replace the feat you chose with a different Fighting Style feat.",
             "de": "Du hast deine Kampfkünste verfeinert und erhältst ein Kampfstil-Talent deiner Wahl (siehe „Talente“). Verteidigung wird empfohlen. Wann immer du eine Kämpferstufe erhältst, kannst du das ausgewählte Talent durch ein anderes Kampfstil-Talent ersetzen."
-          }
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "feat",
+              "choose": "feat",
+              "count": 1,
+              "featCategory": "fighting_style"
+            }
+          ]
         },
         {
           "key": "second-wind",
@@ -1120,7 +1291,16 @@
           "description": {
             "en": "Your training with weapons allows you to use the mastery properties of three kinds of Simple or Martial weapons of your choice. Whenever you finish a Long Rest, you can practice weapon drills and change one of those weapon choices.\n\nWhen you reach certain Fighter levels, you gain the ability to use the mastery properties of more kinds of weapons, as shown in the Weapon Mastery column of the Fighter Features table.",
             "de": "Deine Vertrautheit mit Waffen gestattet dir, die Meisterschaftseigenschaften dreier Arten von einfachen Waffen oder Kriegswaffen deiner Wahl zu verwenden. Wann immer du eine lange Rast beendest, kannst du Waffenübungen ausführen und eine dieser Waffenentscheidungen ändern. Wenn du bestimmte Kämpferstufen erreichst, erhältst du das Attribut zum Verwenden der Meisterschaftseigenschaften von mehr Waffenarten, wie in der Spalte „Waffenbeherrschung“ der Tabelle „Kämpfermerkmale“ dargestellt."
-          }
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "weapons",
+              "choose": "weapon-mastery",
+              "count": 3,
+              "countFromCounter": "weapon-mastery"
+            }
+          ]
         },
         {
           "key": "action-surge",
@@ -1344,7 +1524,16 @@
           "description": {
             "en": "While you aren’t wearing armor or wielding a Shield, your base Armor Class equals 10 plus your Dexterity and Wisdom modifiers.",
             "de": "Solange du weder Rüstung noch Schild trägst, entspricht deine Basis-Rüstungsklasse 10 plus deinem Geschicklichkeitsmodifikator plus deinem Weisheitsmodifikator."
-          }
+          },
+          "grants": [
+            {
+              "type": "unarmored-defense",
+              "abilities": [
+                "wis"
+              ],
+              "allowShield": false
+            }
+          ]
         },
         {
           "key": "monks-focus",
@@ -1368,7 +1557,13 @@
           "description": {
             "en": "Your speed increases by 10 feet while you aren’t wearing armor or wielding a Shield. This bonus increases when you reach certain Monk levels, as shown on the Monk Features table.",
             "de": "Deine Bewegungsrate erhöht sich um drei Meter, sofern du weder Rüstung noch Schild trägst. Dieser Bonus erhöht sich, wenn du bestimmte Mönchsstufen erreichst, wie in der Tabelle „Mönchsmerkmale“ angegeben."
-          }
+          },
+          "grants": [
+            {
+              "type": "unarmored-speed",
+              "counter": "unarmored-movement"
+            }
+          ]
         },
         {
           "key": "uncanny-metabolism",
@@ -1598,7 +1793,16 @@
           "description": {
             "en": "Your training with weapons allows you to use the mastery properties of two kinds of weapons of your choice with which you have proficiency, such as Longswords and Javelins.\n\nWhenever you finish a Long Rest, you can change the kinds of weapons you chose. For example, you could switch to using the mastery properties of Halberds and Flails.",
             "de": "Deine Vertrautheit mit Waffen erlaubt dir, die Meisterschaftseigenschaften zweier Waffenarten deiner Wahl zu verwenden, sofern du Übung im Umgang mit diesen hast, beispielsweise Langschwerter und Wurfspeere. Wann immer du eine lange Rast beendest, kannst du die Art der ausgewählten Waffen ändern. Beispiel: Du könntest beschließen, die Meisterschaftseigenschaft von Hellebarden und Flegeln zu verwenden."
-          }
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "weapons",
+              "choose": "weapon-mastery",
+              "count": 2,
+              "proficientOnly": true
+            }
+          ]
         },
         {
           "key": "fighting-style",
@@ -1610,7 +1814,49 @@
           "description": {
             "en": "You gain a Fighting Style feat of your choice (see “Feats” for feats). Instead of choosing one of those feats, you can choose the option below.\n\n**Blessed Warrior.** You learn two Cleric cantrips of your choice (see the Cleric class’s section for a list of Cleric spells). *Guidance* and *Sacred Flame* are recommended. The chosen cantrips count as Paladin spells for you, and Charisma is your spellcasting ability for them. Whenever you gain a Paladin level, you can replace one of these cantrips with another Cleric cantrip.",
             "de": "Du erhältst ein Kampfstil-Talent deiner Wahl (Talente siehe „Talente“). Anstatt eins dieser Talente auszuwählen, kannst du dich auch für die Option unten entscheiden.\n\n**Gesegneter Krieger:** Du erlernst zwei Klerikerzaubertricks deiner Wahl (eine Liste der Klerikerzauber findest du im Abschnitt zur Klerikerklasse). *Göttliche Führung* und *Heilige Flamme* werden empfohlen. Die ausgewählten Zaubertricks zählen für dich als Paladinzauber, und dein Attribut zum Wirken dieser Zauber ist Charisma. Wann immer du eine Paladinstufe erhältst, kannst du einen dieser Zaubertricks durch einen anderen Klerikerzaubertrick ersetzen."
-          }
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "style",
+              "choose": "option",
+              "count": 1,
+              "options": [
+                {
+                  "key": "feat",
+                  "name": {
+                    "en": "Fighting Style Feat",
+                    "de": "Kampfstil-Talent"
+                  },
+                  "grants": [
+                    {
+                      "type": "choice",
+                      "key": "feat",
+                      "choose": "feat",
+                      "count": 1,
+                      "featCategory": "fighting_style"
+                    }
+                  ]
+                },
+                {
+                  "key": "blessed-warrior",
+                  "name": {
+                    "en": "Blessed Warrior",
+                    "de": "Gesegneter Krieger"
+                  },
+                  "grants": [
+                    {
+                      "type": "choice",
+                      "key": "cantrips",
+                      "choose": "cantrip",
+                      "count": 2,
+                      "spellList": "cleric"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         },
         {
           "key": "paladins-smite",
@@ -1852,7 +2098,16 @@
           "description": {
             "en": "Your training with weapons allows you to use the mastery properties of two kinds of weapons of your choice with which you have proficiency, such as Longbows and Shortswords.\n\nWhenever you finish a Long Rest, you can change the kinds of weapons you chose. For example, you could switch to using the mastery properties of Scimitars and Longswords.",
             "de": "Deine Vertrautheit mit Waffen erlaubt dir, die Meisterschaftseigenschaften zweier Waffenarten deiner Wahl zu verwenden, sofern du Übung im Umgang mit diesen hast, beispielsweise Langbögen und Kurzschwerter. Wann immer du eine lange Rast beendest, kannst du die Art der ausgewählten Waffen ändern. Beispiel: Du könntest beschließen, die Meisterschaftseigenschaft von Krummsäbeln und Langschwertern zu verwenden."
-          }
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "weapons",
+              "choose": "weapon-mastery",
+              "count": 2,
+              "proficientOnly": true
+            }
+          ]
         },
         {
           "key": "deft-explorer",
@@ -1864,7 +2119,21 @@
           "description": {
             "en": "Thanks to your travels, you gain the following benefits.\n\n**Expertise.** Choose one of your skill proficiencies with which you lack Expertise. You gain Expertise in that skill.\n\n**Languages.** You know two languages of your choice from the language tables in “Character Creation.”",
             "de": "Dank deiner Reisen erhältst du die folgenden Vorzüge:\n\n**Expertise:** Wähle eine deiner Fertigkeiten aus, in denen du geübt bist, aber keine Expertise hast. Du erhältst Expertise in dieser Fertigkeit.\n\n**Sprachen:** Du kennst zwei Sprachen deiner Wahl aus den Sprachentabellen unter „Charaktererstellung“."
-          }
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "expertise",
+              "choose": "expertise",
+              "count": 1
+            },
+            {
+              "type": "choice",
+              "key": "languages",
+              "choose": "language",
+              "count": 2
+            }
+          ]
         },
         {
           "key": "fighting-style",
@@ -1876,7 +2145,49 @@
           "description": {
             "en": "You gain a Fighting Style feat of your choice (see “Feats”). Instead of choosing one of those feats, you can choose the option below.\n\n**Druidic Warrior.** You learn two Druid cantrips of your choice (see the Druid class’s section for a list of Druid spells). *Guidance* and *Starry Wisp* are recommended. The chosen cantrips count as Ranger spells for you, and Wisdom is your spellcasting ability for them. Whenever you gain a Ranger level, you can replace one of these cantrips with another Druid cantrip.",
             "de": "Du erhältst ein Kampfstil-Talent deiner Wahl (siehe „Talente“). Anstatt eins dieser Talente auszuwählen, kannst du dich auch für die Option unten entscheiden.\n\n**Druidischer Krieger:** Du erlernst zwei Druidenzaubertricks deiner Wahl (siehe Liste der Druidenzauber im Abschnitt zur Druidenklasse). *Göttliche Führung* und *Sternenfunke* werden empfohlen. Die ausgewählten Zaubertricks zählen für dich als Waldläuferzauber, und dein Attribut zum Wirken dieser Zauber ist Weisheit. Wann immer du eine Waldläuferstufe erhältst, kannst du einen dieser Zaubertricks durch einen anderen Waldläuferzaubertrick ersetzen."
-          }
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "style",
+              "choose": "option",
+              "count": 1,
+              "options": [
+                {
+                  "key": "feat",
+                  "name": {
+                    "en": "Fighting Style Feat",
+                    "de": "Kampfstil-Talent"
+                  },
+                  "grants": [
+                    {
+                      "type": "choice",
+                      "key": "feat",
+                      "choose": "feat",
+                      "count": 1,
+                      "featCategory": "fighting_style"
+                    }
+                  ]
+                },
+                {
+                  "key": "druidic-warrior",
+                  "name": {
+                    "en": "Druidic Warrior",
+                    "de": "Druidischer Krieger"
+                  },
+                  "grants": [
+                    {
+                      "type": "choice",
+                      "key": "cantrips",
+                      "choose": "cantrip",
+                      "count": 2,
+                      "spellList": "druid"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         },
         {
           "key": "ranger-subclass",
@@ -2058,7 +2369,15 @@
           "description": {
             "en": "You gain Expertise in two of your skill proficiencies of your choice. Sleight of Hand and Stealth are recommended if you have proficiency in them.\n\nAt Rogue level 6, you gain Expertise in two more of your skill proficiencies of your choice.",
             "de": "Du erhältst Expertise in zwei Fertigkeiten deiner Wahl, in denen du geübt bist. Fingerfertigkeit und Heimlichkeit werden empfohlen, wenn du in ihnen geübt bist. Auf der 6. Schurkenstufe erhältst du Expertise in zwei weiteren Fertigkeiten deiner Wahl, in denen du geübt bist."
-          }
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "expertise",
+              "choose": "expertise",
+              "count": 2
+            }
+          ]
         },
         {
           "key": "sneak-attack",
@@ -2082,7 +2401,21 @@
           "description": {
             "en": "You picked up various languages in the communities where you plied your roguish talents. You know Thieves’ Cant and one other language of your choice, which you choose from the language tables in “Character Creation.”",
             "de": "Du hast verschiedene Sprachen in den Gemeinschaften gelernt, in denen du dir deine Schurkentalente zugelegt hast. Du beherrschst die Diebessprache und eine andere Sprache deiner Wahl, die du aus den Sprachentabellen unter „Charaktererstellung“ auswählen kannst."
-          }
+          },
+          "grants": [
+            {
+              "type": "proficiency",
+              "languages": [
+                "thieves-cant"
+              ]
+            },
+            {
+              "type": "choice",
+              "key": "language",
+              "choose": "language",
+              "count": 1
+            }
+          ]
         },
         {
           "key": "weapon-mastery",
@@ -2094,7 +2427,16 @@
           "description": {
             "en": "Your training with weapons allows you to use the mastery properties of two kinds of weapons of your choice with which you have proficiency, such as Daggers and Shortbows.\n\nWhenever you finish a Long Rest, you can change the kinds of weapons you chose. For example, you could switch to using the mastery properties of Scimitars and Shortswords.",
             "de": "Deine Vertrautheit mit Waffen erlaubt dir, die Meisterschaftseigenschaften zweier Waffenarten deiner Wahl zu verwenden, sofern du Übung im Umgang mit diesen hast, beispielsweise Dolche und Kurzbögen. Wann immer du eine lange Rast beendest, kannst du die Art der ausgewählten Waffen ändern. Beispiel: Du könntest beschließen, die Meisterschaftseigenschaft von Krummsäbeln und Kurzschwertern zu verwenden."
-          }
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "weapons",
+              "choose": "weapon-mastery",
+              "count": 2,
+              "proficientOnly": true
+            }
+          ]
         },
         {
           "key": "cunning-action",
@@ -2734,7 +3076,23 @@
           "description": {
             "en": "While studying magic, you also specialized in another field of study. Choose one of the following skills in which you have proficiency: Arcana, History, Investigation, Medicine, Nature, or Religion. You have Expertise in the chosen skill.",
             "de": "Beim Studium der Magie hast du dich noch auf ein weiteres Fachgebiet spezialisiert. Wähle eine der folgenden Fertigkeiten aus, sofern du Übung darin hast: Arkane Kunde, Geschichte, Heilkunde, Nachforschungen, Naturkunde oder Religion. Du hast Expertise in der ausgewählten Fertigkeit."
-          }
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "expertise",
+              "choose": "expertise",
+              "count": 1,
+              "from": [
+                "arcana",
+                "history",
+                "investigation",
+                "medicine",
+                "nature",
+                "religion"
+              ]
+            }
+          ]
         },
         {
           "key": "wizard-subclass",

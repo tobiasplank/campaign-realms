@@ -1,0 +1,122 @@
+/**
+ * Ability scores: generation methods, background increases and modifiers
+ * (SRD 5.2.1, "Generate Your Ability Scores" and "Adjust Ability Scores").
+ */
+import { ABILITIES, type Ability } from '../../srd/schema.ts';
+import type { AbilityScores, CharacterBuild, Issue } from './types.ts';
+
+export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8] as const;
+
+export const POINT_BUY_BUDGET = 27;
+/** Point cost per score; point buy allows 8 to 15 */
+export const POINT_BUY_COST: Readonly<Record<number, number>> = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
+
+/** Scores can't exceed 20 through background increases */
+export const ABILITY_MAXIMUM = 20;
+/** Hard bounds of any score (game rules allow 1 to 30) */
+export const SCORE_MIN = 1;
+export const SCORE_MAX = 30;
+
+export const abilityModifier = (score: number): number => Math.floor((score - 10) / 2);
+
+/** Points spent for point buy scores; null if a score is outside 8 to 15 */
+export function pointBuyCost(scores: AbilityScores): number | null {
+  let total = 0;
+  for (const ability of ABILITIES) {
+    const cost = POINT_BUY_COST[scores[ability]];
+    if (cost === undefined) return null;
+    total += cost;
+  }
+  return total;
+}
+
+const isDie = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 6;
+
+/** Total of four d6 without the lowest die; null for anything but four d6 */
+export function rolledScore(dice: readonly number[]): number | null {
+  if (dice.length !== 4 || !dice.every(isDie)) return null;
+  return dice.reduce((sum, die) => sum + die, 0) - Math.min(...dice);
+}
+
+/** True if `values` is a permutation of `pool` */
+function isPermutation(values: readonly number[], pool: readonly number[]): boolean {
+  if (values.length !== pool.length) return false;
+  const a = [...values].sort((x, y) => x - y);
+  const b = [...pool].sort((x, y) => x - y);
+  return a.every((value, index) => value === b[index]);
+}
+
+export function validateAbilityScores(abilities: CharacterBuild['abilities'], issues: Issue[]): void {
+  const path = 'abilities';
+  if (!abilities) {
+    issues.push({ severity: 'incomplete', code: 'abilities.missing', path });
+    return;
+  }
+  const values = ABILITIES.map((ability) => abilities.base[ability]);
+  switch (abilities.method) {
+    case 'standard-array':
+      if (!isPermutation(values, STANDARD_ARRAY)) issues.push({ severity: 'error', code: 'abilities.not-standard-array', path });
+      break;
+    case 'point-buy': {
+      const cost = pointBuyCost(abilities.base);
+      if (cost === null) issues.push({ severity: 'error', code: 'abilities.point-buy-range', path, params: { min: 8, max: 15 } });
+      else if (cost > POINT_BUY_BUDGET) {
+        issues.push({ severity: 'error', code: 'abilities.point-buy-over-budget', path, params: { cost, budget: POINT_BUY_BUDGET } });
+      } else if (cost < POINT_BUY_BUDGET) {
+        issues.push({ severity: 'warning', code: 'abilities.point-buy-unspent', path, params: { cost, budget: POINT_BUY_BUDGET } });
+      }
+      break;
+    }
+    case 'rolled': {
+      const rolls = abilities.rolls ?? [];
+      const totals = rolls.map(rolledScore);
+      if (rolls.length !== 6 || totals.some((total) => total === null)) {
+        issues.push({ severity: 'error', code: 'abilities.rolls-invalid', path: 'abilities.rolls' });
+      } else if (!isPermutation(values, totals as number[])) {
+        issues.push({ severity: 'error', code: 'abilities.rolls-mismatch', path });
+      }
+      break;
+    }
+  }
+}
+
+/**
+ * Background increases: +2 and +1 to two different listed abilities, or +1 to
+ * all three listed abilities. Scores can't exceed 20.
+ */
+export function validateBackgroundBonus(
+  bonus: CharacterBuild['backgroundBonus'],
+  allowed: readonly Ability[],
+  base: AbilityScores | null,
+  issues: Issue[],
+): void {
+  const path = 'backgroundBonus';
+  const entries = Object.entries(bonus).filter(([, value]) => value !== 0) as [Ability, number][];
+  if (entries.length === 0) {
+    issues.push({ severity: 'incomplete', code: 'background-bonus.missing', path });
+    return;
+  }
+  for (const [ability] of entries) {
+    if (!allowed.includes(ability)) issues.push({ severity: 'error', code: 'background-bonus.ability-not-allowed', path, params: { ability } });
+  }
+  const values = entries.map(([, value]) => value).sort((a, b) => b - a);
+  const valid = (values.length === 2 && values[0] === 2 && values[1] === 1) || (values.length === 3 && values.every((v) => v === 1));
+  if (!valid) issues.push({ severity: 'error', code: 'background-bonus.invalid-distribution', path });
+  if (base) {
+    for (const [ability, value] of entries) {
+      if (base[ability] + value > ABILITY_MAXIMUM) {
+        issues.push({ severity: 'error', code: 'abilities.above-maximum', path, params: { ability, max: ABILITY_MAXIMUM } });
+      }
+    }
+  }
+}
+
+/** Final scores: base plus background increase */
+export function finalAbilityScores(build: CharacterBuild): AbilityScores {
+  const scores = {} as AbilityScores;
+  for (const ability of ABILITIES) {
+    const base = build.abilities?.base[ability] ?? 10;
+    scores[ability] = base + (build.backgroundBonus[ability] ?? 0);
+  }
+  return scores;
+}

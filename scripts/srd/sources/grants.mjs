@@ -1,0 +1,164 @@
+// @ts-check
+/**
+ * Mechanics of class features, species traits and feats as grants (see
+ * `Grant` in src/lib/srd/schema.ts). Only features with mechanics the rules
+ * engine applies or choices the player makes are listed; everything else is
+ * rules text the player applies at the table.
+ *
+ * Spell choices refer to spell lists by class slug. Spells are imported in
+ * phase 9; until then the engine marks these choices as pending.
+ */
+import { t } from './common.mjs';
+
+/** @typedef {Record<string, unknown>} Grant */
+
+/** @param {number} count @param {Record<string, unknown>} [extra] */
+const weaponMastery = (count, extra = {}) => ({ type: 'choice', key: 'weapons', choose: 'weapon-mastery', count, ...extra });
+/** @param {number} count @param {string[]} [from] */
+const expertise = (count, from) => ({ type: 'choice', key: 'expertise', choose: 'expertise', count, ...(from ? { from } : {}) });
+/** @param {string} spellList @param {number} count */
+const cantrips = (spellList, count) => ({ type: 'choice', key: 'cantrips', choose: 'cantrip', count, spellList });
+const fightingStyleFeat = { type: 'choice', key: 'feat', choose: 'feat', count: 1, featCategory: 'fighting_style' };
+
+/** @param {string} spellList @param {{ key: string, name: import('./common.mjs').Text }} alternative */
+const fightingStyleWithAlternative = (spellList, alternative) => ({
+  type: 'choice',
+  key: 'style',
+  choose: 'option',
+  count: 1,
+  options: [
+    { key: 'feat', name: t('Fighting Style Feat', 'Kampfstil-Talent'), grants: [fightingStyleFeat] },
+    { ...alternative, grants: [cantrips(spellList, 2)] },
+  ],
+});
+
+/** Class slug -> feature key -> grants */
+export const CLASS_GRANTS = {
+  barbarian: {
+    'unarmored-defense': [{ type: 'unarmored-defense', abilities: ['con'], allowShield: true }],
+    'weapon-mastery': [weaponMastery(2, { countFromCounter: 'weapon-mastery', weaponRange: 'melee' })],
+    'primal-knowledge': [
+      {
+        type: 'choice',
+        key: 'skill',
+        choose: 'skill',
+        count: 1,
+        from: ['animal-handling', 'athletics', 'intimidation', 'nature', 'perception', 'survival'],
+      },
+    ],
+  },
+  bard: {
+    expertise: [expertise(2)],
+    'jack-of-all-trades': [{ type: 'jack-of-all-trades' }],
+  },
+  cleric: {
+    'divine-order': [
+      {
+        type: 'choice',
+        key: 'order',
+        choose: 'option',
+        count: 1,
+        options: [
+          {
+            key: 'protector',
+            name: t('Protector', 'Beschützer'),
+            grants: [{ type: 'proficiency', weapons: ['martial'], armor: ['heavy'] }],
+          },
+          {
+            key: 'thaumaturge',
+            name: t('Thaumaturge', 'Thaumaturg'),
+            grants: [
+              cantrips('cleric', 1),
+              { type: 'skill-bonus', skills: ['arcana', 'religion'], ability: 'wis', minimum: 1 },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  druid: {
+    druidic: [{ type: 'proficiency', languages: ['druidic'] }],
+    'primal-order': [
+      {
+        type: 'choice',
+        key: 'order',
+        choose: 'option',
+        count: 1,
+        options: [
+          {
+            key: 'magician',
+            name: t('Magician', 'Magier'),
+            grants: [
+              cantrips('druid', 1),
+              { type: 'skill-bonus', skills: ['arcana', 'nature'], ability: 'wis', minimum: 1 },
+            ],
+          },
+          {
+            key: 'warden',
+            name: t('Warden', 'Wächter'),
+            grants: [{ type: 'proficiency', weapons: ['martial'], armor: ['medium'] }],
+          },
+        ],
+      },
+    ],
+  },
+  fighter: {
+    'fighting-style': [fightingStyleFeat],
+    'weapon-mastery': [weaponMastery(3, { countFromCounter: 'weapon-mastery' })],
+  },
+  monk: {
+    'unarmored-defense': [{ type: 'unarmored-defense', abilities: ['wis'], allowShield: false }],
+    'unarmored-movement': [{ type: 'unarmored-speed', counter: 'unarmored-movement' }],
+  },
+  paladin: {
+    'weapon-mastery': [weaponMastery(2, { proficientOnly: true })],
+    'fighting-style': [
+      fightingStyleWithAlternative('cleric', { key: 'blessed-warrior', name: t('Blessed Warrior', 'Gesegneter Krieger') }),
+    ],
+  },
+  ranger: {
+    'weapon-mastery': [weaponMastery(2, { proficientOnly: true })],
+    'deft-explorer': [expertise(1), { type: 'choice', key: 'languages', choose: 'language', count: 2 }],
+    'fighting-style': [
+      fightingStyleWithAlternative('druid', { key: 'druidic-warrior', name: t('Druidic Warrior', 'Druidischer Krieger') }),
+    ],
+  },
+  rogue: {
+    expertise: [expertise(2)],
+    'thieves-cant': [
+      { type: 'proficiency', languages: ['thieves-cant'] },
+      { type: 'choice', key: 'language', choose: 'language', count: 1 },
+    ],
+    'weapon-mastery': [weaponMastery(2, { proficientOnly: true })],
+  },
+  wizard: {
+    scholar: [expertise(1, ['arcana', 'history', 'investigation', 'medicine', 'nature', 'religion'])],
+  },
+};
+
+/** Species slug -> trait key -> grants */
+export const SPECIES_GRANTS = {
+  dwarf: {
+    'dwarven-resilience': [{ type: 'resistance', damageTypes: ['poison'] }],
+    'dwarven-toughness': [{ type: 'hit-points', perLevel: 1 }],
+  },
+  elf: {
+    'keen-senses': [{ type: 'choice', key: 'skill', choose: 'skill', count: 1, from: ['insight', 'perception', 'survival'] }],
+  },
+  human: {
+    skillful: [{ type: 'choice', key: 'skill', choose: 'skill', count: 1 }],
+    versatile: [{ type: 'choice', key: 'feat', choose: 'feat', count: 1, featCategory: 'origin' }],
+  },
+};
+
+/** Feat slug -> grants */
+export const FEAT_GRANTS = {
+  alert: [{ type: 'initiative-proficiency' }],
+  'magic-initiate': [
+    { type: 'choice', key: 'ability', choose: 'ability', count: 1, from: ['int', 'wis', 'cha'] },
+    { type: 'choice', key: 'cantrips', choose: 'cantrip', count: 2, spellListFromVariant: true },
+    { type: 'choice', key: 'spell', choose: 'spell', count: 1, spellLevel: 1, spellListFromVariant: true },
+  ],
+  skilled: [{ type: 'choice', key: 'proficiencies', choose: 'skill-or-tool', count: 3 }],
+  defense: [{ type: 'armor-class', bonus: 1, requiresArmor: true }],
+};

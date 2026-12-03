@@ -222,7 +222,15 @@
           "description": {
             "en": "You have Resistance to Poison damage. You also have Advantage on saving throws you make to avoid or end the Poisoned condition.",
             "de": "Du bist gegen Giftschaden resistent. Außerdem bist du bei Rettungswürfen zum Vermeiden oder Beenden des Zustands Vergiftet im Vorteil."
-          }
+          },
+          "grants": [
+            {
+              "type": "resistance",
+              "damageTypes": [
+                "poison"
+              ]
+            }
+          ]
         },
         {
           "key": "dwarven-toughness",
@@ -234,7 +242,13 @@
           "description": {
             "en": "Your Hit Point maximum increases by 1, and it increases by 1 again whenever you gain a level.",
             "de": "Dein Trefferpunktemaximum wird um 1 und bei jedem Stufenaufstieg um 1 weiteren Punkt erhöht."
-          }
+          },
+          "grants": [
+            {
+              "type": "hit-points",
+              "perLevel": 1
+            }
+          ]
         },
         {
           "key": "stonecunning",
@@ -324,7 +338,20 @@
           "description": {
             "en": "You have proficiency in the Insight, Perception, or Survival skill.",
             "de": "Du bist in einer der Fertigkeiten Motiv erkennen, Überlebenskunst oder Wahrnehmung geübt."
-          }
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "skill",
+              "choose": "skill",
+              "count": 1,
+              "from": [
+                "insight",
+                "perception",
+                "survival"
+              ]
+            }
+          ]
         },
         {
           "key": "trance",
@@ -780,7 +807,15 @@
           "description": {
             "en": "You gain proficiency in one skill of your choice.",
             "de": "Du bist in einer Fertigkeit deiner Wahl geübt."
-          }
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "skill",
+              "choose": "skill",
+              "count": 1
+            }
+          ]
         },
         {
           "key": "versatile",
@@ -792,7 +827,16 @@
           "description": {
             "en": "You gain an Origin feat of your choice (see “Feats”). Skilled is recommended.",
             "de": "Du erhältst ein Herkunftstalent deiner Wahl (siehe „Talente“). Begabt wird empfohlen."
-          }
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "feat",
+              "choose": "feat",
+              "count": 1,
+              "featCategory": "origin"
+            }
+          ]
         }
       ]
     }

@@ -37,6 +37,11 @@
             "de": "Sofort nach dem Auswürfeln der Initiative kannst du deine Initiative mit der eines bereitwilligen Verbündeten im selben Kampf tauschen. Der Tausch ist nicht möglich, wenn mindestens einer von euch beiden kampfunfähig ist."
           }
         }
+      ],
+      "grants": [
+        {
+          "type": "initiative-proficiency"
+        }
       ]
     }
   },
@@ -125,6 +130,34 @@
             "de": "Du kannst dieses Talent mehr als einmal verwenden, aber du musst jedes Mal eine andere Zauberliste auswählen."
           }
         }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "ability",
+          "choose": "ability",
+          "count": 1,
+          "from": [
+            "int",
+            "wis",
+            "cha"
+          ]
+        },
+        {
+          "type": "choice",
+          "key": "cantrips",
+          "choose": "cantrip",
+          "count": 2,
+          "spellListFromVariant": true
+        },
+        {
+          "type": "choice",
+          "key": "spell",
+          "choose": "spell",
+          "count": 1,
+          "spellLevel": 1,
+          "spellListFromVariant": true
+        }
       ]
     }
   },
@@ -169,6 +202,14 @@
             "en": "You can take this feat more than once.",
             "de": "Du kannst dieses Talent mehr als einmal verwenden."
           }
+        }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "proficiencies",
+          "choose": "skill-or-tool",
+          "count": 3
         }
       ]
     }
@@ -313,7 +354,14 @@
       "prerequisite": {
         "feature": "fighting-style"
       },
-      "benefits": []
+      "benefits": [],
+      "grants": [
+        {
+          "type": "armor-class",
+          "bonus": 1,
+          "requiresArmor": true
+        }
+      ]
     }
   },
   {

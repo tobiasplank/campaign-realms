@@ -25,6 +25,7 @@ import { itemSources } from './sources/items.mjs';
 import { BACKGROUNDS, FEATS, LANGUAGES } from './sources/origins.mjs';
 import { SPECIES } from './sources/species.mjs';
 import { slugify } from './sources/common.mjs';
+import { CLASS_GRANTS, FEAT_GRANTS, SPECIES_GRANTS } from './sources/grants.mjs';
 
 /** @typedef {'en'|'de'} Lang */
 /** @typedef {import('./lib/pdfxml.mjs').Block} Block */
@@ -116,6 +117,19 @@ function takeGroup(groups, name, context) {
 
 const empty = () => ({ en: '', de: '' });
 
+/**
+ * Grants of one entry by key; fails on keys that match no feature, so a typo
+ * in sources/grants.mjs cannot silently drop mechanics.
+ * @param {Record<string, Record<string, unknown[]>>} table
+ * @param {string} slug
+ * @param {string[]} keys
+ */
+function grantsFor(table, slug, keys) {
+  const entry = table[slug] ?? {};
+  for (const key of Object.keys(entry)) if (!keys.includes(key)) throw new Error(`grants for unknown ${slug}.${key}`);
+  return (/** @type {string} */ key) => (entry[key] ? { grants: entry[key] } : {});
+}
+
 // ---------------------------------------------------------------------------
 // Chapters
 // ---------------------------------------------------------------------------
@@ -142,13 +156,14 @@ function chapterRange(chapter, lang) {
 function buildClasses() {
   return CLASSES.map((source) => {
     const sections = perLangSections((lang) => section(lang, source.name[lang], { role: 'h2', within: chapterRange('classes', lang) }));
+    const grants = grantsFor(CLASS_GRANTS, source.slug, source.features.map((f) => f.key));
     const features = source.features.map((feature) => {
       const description = perLang((lang) => {
         const heading = lang === 'en' ? `Level ${feature.level}: ${feature.name.en}` : `${feature.level}. Stufe: ${feature.name.de}`;
         const { blocks } = section(lang, heading, { role: 'h5', within: sections[lang].range });
         return paragraphs(blocks).join('\n\n');
       });
-      return { key: feature.key, level: feature.level, name: feature.name, description };
+      return { key: feature.key, level: feature.level, name: feature.name, description, ...grants(feature.key) };
     });
     return {
       slug: source.slug,
@@ -181,11 +196,13 @@ function buildSpecies() {
       return runInGroups(blocks).groups;
     });
     const context = (/** @type {Lang} */ lang) => `[${lang}] ${source.slug}`;
+    const grants = grantsFor(SPECIES_GRANTS, source.slug, source.traits.map((t) => t.key));
     const traits = source.traits.map((trait) => ({
       key: trait.key,
       level: trait.level ?? 1,
       name: trait.name,
       description: perLang((lang) => takeGroup(groups[lang], trait.name[lang], context(lang))),
+      ...grants(trait.key),
     }));
     /** @type {Record<string, unknown[]>} */
     const options = {};
@@ -244,7 +261,7 @@ function buildFeats() {
       category: source.category,
       name: source.name,
       description: perLang((lang) => parsed[lang].text.join('\n\n')),
-      data: { ...source.data, benefits },
+      data: { ...source.data, benefits, ...(FEAT_GRANTS[/** @type {keyof typeof FEAT_GRANTS} */ (source.slug)] ? { grants: FEAT_GRANTS[/** @type {keyof typeof FEAT_GRANTS} */ (source.slug)] } : {}) },
     };
   });
 }
@@ -294,6 +311,9 @@ function buildLanguages() {
 
 // ---------------------------------------------------------------------------
 
+for (const slug of Object.keys(FEAT_GRANTS)) if (!FEATS.some((f) => f.slug === slug)) throw new Error(`grants for unknown feat ${slug}`);
+for (const slug of Object.keys(CLASS_GRANTS)) if (!CLASSES.some((c) => c.slug === slug)) throw new Error(`grants for unknown class ${slug}`);
+for (const slug of Object.keys(SPECIES_GRANTS)) if (!SPECIES.some((s) => s.slug === slug)) throw new Error(`grants for unknown species ${slug}`);
 convertPdfs();
 mkdirSync(OUT, { recursive: true });
 const outputs = {

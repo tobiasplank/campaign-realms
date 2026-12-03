@@ -14,7 +14,8 @@
     "srd:build": "node scripts/srd/build.mjs",
     "srd:check": "node scripts/srd/check.mjs",
     "srd:seed": "node scripts/srd/seed.mjs",
-    "check": "astro check"
+    "check": "astro check",
+    "test": "vitest run"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.13",
@@ -43,6 +44,7 @@
     "@types/node": "^24.19.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   }
 }

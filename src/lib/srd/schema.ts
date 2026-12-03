@@ -16,7 +16,15 @@
  * `validateContentData` returns a list of problems instead of throwing, so the
  * import check can report every problem at once.
  */
-import { CONTENT_KINDS, isSlug, parseLocalizedText, type ContentKind, type LocalizedText } from './content.ts';
+import {
+  CONTENT_KINDS,
+  FEAT_CATEGORIES,
+  isSlug,
+  parseLocalizedText,
+  type ContentKind,
+  type FeatCategory,
+  type LocalizedText,
+} from './content.ts';
 
 // ---------------------------------------------------------------------------
 // Shared vocabularies
@@ -154,7 +162,91 @@ export interface Feature {
   level: number;
   name: LocalizedText;
   description: LocalizedText;
+  /** Mechanics the rules engine applies; the description stays the rules text */
+  grants?: readonly Grant[];
 }
+
+/**
+ * What a player picks in a `choice` grant:
+ * - `skill`: skill proficiencies (from `from`, or any skill)
+ * - `expertise`: skills the character is proficient in (from `from`, or any)
+ * - `skill-or-tool`: skills or tools (Skilled)
+ * - `language`: languages (from `from`, or any)
+ * - `feat`: a feat of `featCategory`
+ * - `weapon-mastery`: kinds of weapons (item slugs)
+ * - `option`: one of `options`, each with its own grants
+ * - `ability`: an ability from `from`
+ * - `cantrip` / `spell`: spells of `spellList` (and `spellLevel`), or of the
+ *   spell list named by the feat variant (`spellListFromVariant`)
+ */
+export const CHOICE_KINDS = [
+  'skill',
+  'expertise',
+  'skill-or-tool',
+  'language',
+  'feat',
+  'weapon-mastery',
+  'option',
+  'ability',
+  'cantrip',
+  'spell',
+] as const;
+export type ChoiceKind = (typeof CHOICE_KINDS)[number];
+
+export interface GrantOption {
+  key: string;
+  name: LocalizedText;
+  grants: readonly Grant[];
+}
+
+/**
+ * Mechanical building blocks of features, traits and feats. Fixed grants
+ * apply directly; `choice` grants become choices the player makes in the
+ * character wizard.
+ */
+export type Grant =
+  | {
+      type: 'proficiency';
+      skills?: readonly Skill[];
+      tools?: readonly string[];
+      armor?: readonly ArmorTraining[];
+      weapons?: readonly WeaponCategory[];
+      languages?: readonly string[];
+    }
+  | {
+      type: 'choice';
+      key: string;
+      choose: ChoiceKind;
+      count: number;
+      /** Count comes from a class counter (Weapon Mastery column) */
+      countFromCounter?: string;
+      from?: readonly string[];
+      featCategory?: FeatCategory;
+      spellList?: string;
+      spellListFromVariant?: boolean;
+      spellLevel?: number;
+      /** weapon-mastery: only melee weapons, only proficient weapons */
+      weaponRange?: 'melee' | 'ranged';
+      proficientOnly?: boolean;
+      options?: readonly GrantOption[];
+    }
+  /** Base AC 10 + Dex + the listed abilities while not wearing armor */
+  | { type: 'unarmored-defense'; abilities: readonly Ability[]; allowShield: boolean }
+  /** Extra hit points per character level (Dwarven Toughness) */
+  | { type: 'hit-points'; perLevel: number }
+  /** Add the Proficiency Bonus to Initiative (Alert) */
+  | { type: 'initiative-proficiency' }
+  | { type: 'resistance'; damageTypes: readonly DamageType[] }
+  /** Flat AC bonus; `requiresArmor`: only while wearing armor (Defense) */
+  | { type: 'armor-class'; bonus: number; requiresArmor: boolean }
+  /** Speed bonus from a class counter while wearing neither armor nor a Shield */
+  | { type: 'unarmored-speed'; counter: string }
+  /** Bonus to checks with these skills equal to an ability modifier (Thaumaturge) */
+  | { type: 'skill-bonus'; skills: readonly Skill[]; ability: Ability; minimum: number }
+  /** Half the Proficiency Bonus on ability checks without proficiency */
+  | { type: 'jack-of-all-trades' };
+
+export type GrantType = Grant['type'];
 
 /** Choose `count` entries from `from` */
 export interface Choice<T extends string> {
@@ -266,6 +358,7 @@ export interface FeatData {
   /** Variants of a feat (Magic Initiate: cleric, druid, wizard) */
   variants?: readonly { key: string; name: LocalizedText }[];
   benefits: readonly Feature[];
+  grants?: readonly Grant[];
 }
 
 export interface LanguageData {
@@ -409,7 +502,93 @@ class Checker {
       this.int(`${path}.level`, f.level, 1, 20);
       this.text(`${path}.name`, f.name);
       this.text(`${path}.description`, f.description);
+      if (f.grants !== undefined) this.grants(`${path}.grants`, f.grants);
     });
+  }
+
+  grants(path: string, value: unknown, depth = 0) {
+    if (depth > 3) return this.fail(path, 'grants nested too deeply');
+    this.array(path, value, (p, g) => this.object(p, g, (grant) => this.grant(p, grant, depth)));
+    if (Array.isArray(value)) {
+      const keys = value.filter((g) => isObject(g) && g.type === 'choice').map((g) => (g as Unknown).key);
+      if (new Set(keys).size !== keys.length) this.fail(path, 'duplicate choice keys');
+    }
+  }
+
+  private grant(p: string, g: Unknown, depth: number) {
+    switch (g.type) {
+      case 'proficiency':
+        if (g.skills !== undefined) this.listOf(`${p}.skills`, SKILLS, g.skills, { min: 1 });
+        if (g.armor !== undefined) this.listOf(`${p}.armor`, ARMOR_TRAINING, g.armor, { min: 1 });
+        if (g.weapons !== undefined) this.listOf(`${p}.weapons`, WEAPON_CATEGORIES, g.weapons, { min: 1 });
+        for (const key of ['tools', 'languages'] as const) {
+          if (g[key] !== undefined) this.array(`${p}.${key}`, g[key], (sp, slug) => this.slug(sp, slug), { min: 1 });
+        }
+        return;
+      case 'choice': {
+        this.slug(`${p}.key`, g.key);
+        this.oneOf(`${p}.choose`, CHOICE_KINDS, g.choose);
+        this.int(`${p}.count`, g.count, 1, 20);
+        if (g.countFromCounter !== undefined) this.slug(`${p}.countFromCounter`, g.countFromCounter);
+        if (g.from !== undefined) {
+          if (g.choose === 'skill' || g.choose === 'expertise') this.listOf(`${p}.from`, SKILLS, g.from, { min: 1 });
+          else if (g.choose === 'ability') this.listOf(`${p}.from`, ABILITIES, g.from, { min: 1 });
+          else this.array(`${p}.from`, g.from, (sp, slug) => this.slug(sp, slug), { min: 1 });
+        }
+        if (g.choose === 'feat') this.oneOf(`${p}.featCategory`, FEAT_CATEGORIES, g.featCategory);
+        if (g.choose === 'ability' && g.from === undefined) this.fail(`${p}.from`, 'required for ability choices');
+        if (g.choose === 'cantrip' || g.choose === 'spell') {
+          if (g.spellList !== undefined) this.slug(`${p}.spellList`, g.spellList);
+          else if (g.spellListFromVariant !== true) this.fail(`${p}.spellList`, 'required for spell choices');
+          if (g.choose === 'spell') this.int(`${p}.spellLevel`, g.spellLevel, 1, 9);
+        }
+        if (g.weaponRange !== undefined) this.oneOf(`${p}.weaponRange`, ['melee', 'ranged'], g.weaponRange);
+        if (g.proficientOnly !== undefined && typeof g.proficientOnly !== 'boolean') this.fail(`${p}.proficientOnly`, 'not a boolean');
+        if (g.choose === 'option') {
+          this.array(
+            `${p}.options`,
+            g.options,
+            (op, o) =>
+              this.object(op, o, (option) => {
+                this.slug(`${op}.key`, option.key);
+                this.text(`${op}.name`, option.name);
+                this.grants(`${op}.grants`, option.grants, depth + 1);
+              }),
+            { min: 2 },
+          );
+          this.uniqueKeys(`${p}.options`, g.options);
+          if (g.count !== 1) this.fail(`${p}.count`, 'option choices pick exactly one');
+        } else if (g.options !== undefined) this.fail(`${p}.options`, 'only for option choices');
+        return;
+      }
+      case 'unarmored-defense':
+        this.listOf(`${p}.abilities`, ABILITIES, g.abilities, { min: 1 });
+        if (typeof g.allowShield !== 'boolean') this.fail(`${p}.allowShield`, 'not a boolean');
+        return;
+      case 'hit-points':
+        this.int(`${p}.perLevel`, g.perLevel, 1, 10);
+        return;
+      case 'resistance':
+        this.listOf(`${p}.damageTypes`, DAMAGE_TYPES, g.damageTypes, { min: 1 });
+        return;
+      case 'armor-class':
+        this.int(`${p}.bonus`, g.bonus, 1, 10);
+        if (typeof g.requiresArmor !== 'boolean') this.fail(`${p}.requiresArmor`, 'not a boolean');
+        return;
+      case 'unarmored-speed':
+        this.slug(`${p}.counter`, g.counter);
+        return;
+      case 'skill-bonus':
+        this.listOf(`${p}.skills`, SKILLS, g.skills, { min: 1 });
+        this.oneOf(`${p}.ability`, ABILITIES, g.ability);
+        this.int(`${p}.minimum`, g.minimum, 0, 10);
+        return;
+      case 'initiative-proficiency':
+      case 'jack-of-all-trades':
+        return;
+      default:
+        this.fail(`${p}.type`, `unknown grant type ${String(g.type)}`);
+    }
   }
 
   features(path: string, value: unknown) {
@@ -626,6 +805,7 @@ function checkFeat(c: Checker, d: Unknown) {
     c.uniqueKeys('variants', d.variants);
   }
   c.features('benefits', d.benefits);
+  if (d.grants !== undefined) c.grants('grants', d.grants);
 }
 
 function checkLanguage(c: Checker, d: Unknown) {
@@ -752,6 +932,32 @@ export function referencedSlugs(kind: ContentKind, data: unknown): [ContentKind,
         }
       }
     }
+  }
+  const grants = (value: unknown) => {
+    if (!Array.isArray(value)) return;
+    for (const g of value) {
+      if (!isObject(g)) continue;
+      if (g.type === 'proficiency') {
+        for (const slug of Array.isArray(g.tools) ? g.tools : []) refs.push(['item', String(slug)]);
+        for (const slug of Array.isArray(g.languages) ? g.languages : []) refs.push(['language', String(slug)]);
+      }
+      if (g.type === 'choice') {
+        const fromKind = g.choose === 'language' ? 'language' : g.choose === 'weapon-mastery' ? 'item' : null;
+        if (fromKind && Array.isArray(g.from)) for (const slug of g.from) refs.push([fromKind, String(slug)]);
+        // spell lists are named after classes
+        if (typeof g.spellList === 'string') refs.push(['class', g.spellList]);
+        if (Array.isArray(g.options)) for (const o of g.options) if (isObject(o)) grants(o.grants);
+      }
+    }
+  };
+  const featureGrants = (list: unknown) => {
+    if (Array.isArray(list)) for (const f of list) if (isObject(f)) grants(f.grants);
+  };
+  if (kind === 'class') featureGrants(data.features);
+  if (kind === 'species') featureGrants(data.traits);
+  if (kind === 'feat') {
+    featureGrants(data.benefits);
+    grants(data.grants);
   }
   if (kind === 'item') {
     if (Array.isArray(data.contents)) for (const e of data.contents) if (isObject(e)) refs.push(['item', String(e.item)]);
