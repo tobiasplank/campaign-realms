@@ -4,12 +4,11 @@ import BaseDocument from './BaseDocument.astro';
 import { t, type Locale } from '../i18n';
 import DmRibbon from '../components/campaign/workspace/DmRibbon.astro';
 import DmWidgetSidebar from '../components/campaign/workspace/DmWidgetSidebar.astro';
-import CampaignWizardModal from '../components/campaign/wizard/CampaignWizardModal';
 import CampaignInviteModal from '../components/campaign/invites/CampaignInviteModal';
-import { hasCampaignPermission } from '../lib/rbac';
+import { canManageCampaign, hasCampaignPermission } from '../lib/rbac';
+import { campaignPath } from '../lib/campaign/invites';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
 import SettingsModal from '../components/settings/SettingsModal.astro';
-import { toAssetProxyUrl } from '../lib/assets';
 import { DEFAULT_CAMPAIGN_MODULES } from '../lib/campaign/modules';
 import type { Campaign, CampaignRole } from '../types/database.types';
 
@@ -17,7 +16,6 @@ interface Props {
   campaign?: Partial<Campaign>;
   userRole?: CampaignRole;
   user?: any;
-  isCreationMode?: boolean;
   locale?: Locale;
 }
 
@@ -25,17 +23,17 @@ const {
   campaign = { languages: ['de', 'en'] },
   userRole = 'owner',
   user = Astro.locals.user,
-  isCreationMode = false,
   locale = Astro.locals.locale || 'en',
 } = Astro.props;
 
-const campaignTitle =
-  campaign.title ||
-  t(isCreationMode ? 'campaignWorkspace.topBar.newCampaign' : 'campaignWorkspace.topBar.untitledCampaign', {}, locale);
+const campaignTitle = campaign.title || t('campaignWorkspace.topBar.untitledCampaign', {}, locale);
 const modules = campaign.modules || DEFAULT_CAMPAIGN_MODULES;
 const boardTitle = t('campaignWorkspace.topBar.boardTitle', {}, locale);
 // Invites need a saved campaign and the same right the database checks (owner / co-owner).
-const canInvite = !isCreationMode && !!campaign.id && hasCampaignPermission(userRole, 'manage_members');
+const canInvite = !!campaign.id && hasCampaignPermission(userRole, 'manage_members');
+// Settings are a page of their own; same rule as the settings API.
+const settingsHref =
+  campaign.public_id && canManageCampaign(userRole) ? `${campaignPath(campaign.public_id)}/settings` : undefined;
 ---
 
 <BaseDocument
@@ -95,7 +93,7 @@ const canInvite = !isCreationMode && !!campaign.id && hasCampaignPermission(user
     <!-- Main Workspace Viewport -->
     <div class="flex-1 flex overflow-hidden relative">
       <!-- Left Navigation Ribbon -->
-      <DmRibbon modules={modules} userRole={userRole} locale={locale} />
+      <DmRibbon modules={modules} userRole={userRole} locale={locale} settingsHref={settingsHref} />
 
       <!-- Center Main Workspace / Stage -->
       <main class="flex-1 overflow-auto relative flex flex-col bg-surface-sunken">
@@ -109,57 +107,11 @@ const canInvite = !isCreationMode && !!campaign.id && hasCampaignPermission(user
     <!-- Account Settings Modal for Profile Dropdown -->
     {user && <SettingsModal user={user} />}
 
-    <!-- Campaign Creation / Settings Wizard Island -->
-    {isCreationMode ? (
-      <CampaignWizardModal
-        client:load
-        mode="create"
-        isOpen={true}
-        lang={locale}
-        userRole={userRole}
-      />
-    ) : (
-      <CampaignWizardModal
-        client:idle
-        mode="settings"
-        campaignId={campaign.id}
-        initialData={{
-          title: campaign.title || '',
-          description: campaign.description || '',
-          languages: campaign.languages || ['de', 'en'],
-          thumbnailUrl: toAssetProxyUrl(campaign.thumbnail_url) || '',
-          modules: modules,
-        }}
-        isOpen={false}
-        lang={locale}
-        userRole={userRole}
-      />
-    )}
-
     {canInvite && <CampaignInviteModal client:load campaignId={campaign.id!} lang={locale} />}
 
-    <!-- Global Client Script to Wire Settings Buttons -->
     <script>
-      function wireCampaignSettingsButtons() {
-        document.querySelectorAll('[data-open-campaign-invites]').forEach((btn) => {
-          btn.addEventListener('click', () => window.dispatchEvent(new CustomEvent('open-campaign-invites')));
-        });
-
-        const triggers = document.querySelectorAll(
-          '#dm-ribbon-settings-btn, #campaign-ribbon-settings-btn, [data-open-campaign-settings]'
-        );
-        triggers.forEach((btn) => {
-          btn.addEventListener('click', (e) => {
-            e.preventDefault();
-            window.dispatchEvent(new CustomEvent('open-campaign-settings'));
-          });
-        });
-      }
-
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', wireCampaignSettingsButtons);
-      } else {
-        wireCampaignSettingsButtons();
-      }
+      document.querySelectorAll('[data-open-campaign-invites]').forEach((btn) => {
+        btn.addEventListener('click', () => window.dispatchEvent(new CustomEvent('open-campaign-invites')));
+      });
     </script>
 </BaseDocument>

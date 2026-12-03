@@ -1,11 +1,12 @@
 ---
 import Icon from '../../../components/base/Icon.astro';
+import Action from '../../../components/base/Action.astro';
 import CampaignWorkspaceLayout from '../../../layouts/CampaignWorkspaceLayout.astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { t, resolveLocale } from '../../../i18n';
 import { canManageCampaign } from '../../../lib/rbac';
 import { toAssetProxyUrl } from '../../../lib/assets';
-import { isPublicId } from '../../../lib/campaign/invites';
+import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaign } from '../../../lib/campaign/campaign';
 import { toCampaignRole } from '../../../lib/campaign/roles';
 import type { CampaignRole } from '../../../types/database.types';
@@ -62,7 +63,6 @@ if (!isOwner && !member) {
 
 const locale = Astro.locals.locale || resolveLocale(Astro);
 const campaignData = toCampaign(campaign);
-const modules = campaignData.modules;
 const user = Astro.locals.user || currentUser;
 const canManage = canManageCampaign(userRole);
 ---
@@ -71,15 +71,13 @@ const canManage = canManageCampaign(userRole);
   campaign={campaignData}
   userRole={userRole}
   user={user}
-  isCreationMode={false}
   locale={locale}
 >
   <!-- Main Workspace Center Stage -->
   <div class="h-full w-full flex flex-col p-4 sm:p-6 overflow-y-auto">
     <!-- Hero / Stage Banner -->
     <div
-      class="relative w-full rounded-2xl overflow-hidden border shadow-xl shrink-0 min-h-[220px] flex flex-col justify-end p-6 mb-6"
-      style="background-color: var(--realm-bg-card); border-color: var(--realm-border-default);"
+      class="relative w-full rounded-2xl overflow-hidden border border-line bg-surface shadow-xl shrink-0 min-h-[220px] flex flex-col justify-end p-6 mb-6"
     >
       {campaign.thumbnail_url ? (
         <img
@@ -88,33 +86,27 @@ const canManage = canManageCampaign(userRole);
           class="absolute inset-0 w-full h-full object-cover filter brightness-[0.4]"
         />
       ) : (
-        <div class="absolute inset-0 bg-gradient-to-r from-slate-950 via-emerald-950/40 to-slate-950 opacity-60" />
+        <div class="absolute inset-0 realm-cover-placeholder" />
       )}
 
       <!-- Ambient Glow & Overlay -->
-      <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-transparent" />
+      <div class="absolute inset-0 realm-cover-shade" />
 
       <div class="relative z-10">
         <div class="flex flex-wrap items-center gap-2 mb-2">
-          <span
-            class="px-2.5 py-0.5 rounded text-2xs font-bold uppercase tracking-wider"
-            style="background-color: rgba(45, 106, 79, 0.45); color: var(--realm-text-accent); border: 1px solid var(--realm-border-accent);"
-          >
-            {locale === 'de' ? 'D&D 5e Kampagne' : 'D&D 5e Campaign'}
+          <span class="px-2.5 py-0.5 rounded text-2xs font-bold uppercase tracking-wider bg-brand/30 text-accent border border-line-accent">
+            {t('campaignWorkspace.topBar.rulesetBadge', {}, locale)}
           </span>
           {campaign.languages?.map((lang: string) => (
             <span
-              class="px-2 py-0.5 rounded text-2xs font-bold uppercase tracking-wider text-fg-secondary bg-slate-900/80 border border-slate-700/60"
+              class="px-2 py-0.5 rounded text-2xs font-bold uppercase tracking-wider text-fg-secondary bg-surface border border-line"
             >
               {lang}
             </span>
           ))}
         </div>
 
-        <h2
-          class="text-2xl sm:text-3xl font-serif font-bold tracking-wide"
-          style="color: var(--realm-text-heading);"
-        >
+        <h2 class="text-2xl sm:text-3xl font-serif font-bold tracking-wide text-heading">
           {campaign.title}
         </h2>
 
@@ -128,8 +120,7 @@ const canManage = canManageCampaign(userRole);
 
     <!-- Interactive Canvas & Scene Viewport Area -->
     <div
-      class="flex-1 min-h-[350px] rounded-2xl border flex flex-col items-center justify-center p-8 text-center relative overflow-hidden group"
-      style="background-color: rgba(10, 15, 22, 0.75); border-color: var(--realm-border-default);"
+      class="flex-1 min-h-[350px] rounded-2xl border border-line bg-surface-sunken flex flex-col items-center justify-center p-8 text-center relative overflow-hidden group"
     >
       <!-- Atmospheric Grid Pattern -->
       <div
@@ -152,15 +143,13 @@ const canManage = canManageCampaign(userRole);
 
         {canManage && (
           <div class="flex items-center gap-3 mt-5">
-            <button
-              type="button"
-              data-open-campaign-settings
-              class="px-4 py-2 rounded-xl text-xs font-bold tracking-wider uppercase transition-all flex items-center gap-2"
-              style="background: var(--btn-primary-bg); border: 1px solid var(--btn-primary-border); color: var(--btn-primary-color); box-shadow: var(--btn-primary-shadow);"
-            >
-              <Icon name="settings" />
-              <span>{t('campaignWorkspace.topBar.openSettings', {}, locale)}</span>
-            </button>
+            <Action
+              href={`${campaignPath(campaign.public_id)}/settings`}
+              variant="primary"
+              size="sm"
+              icon="settings"
+              label={t('campaignWorkspace.topBar.openSettings', {}, locale)}
+            />
           </div>
         )}
       </div>

@@ -1204,3 +1204,461 @@
 .realm-btn--danger:hover:not(:disabled) {
   background: var(--color-danger-surface);
 }
+
+/* ==========================================================================
+   Toggle (src/components/base/Toggle.astro and Toggle.tsx)
+   Shared by the Astro and React toggles, so both look identical.
+   ========================================================================== */
+.toggle-control {
+  overflow: visible;
+}
+
+/* Rounded Pill Track Rail */
+.toggle-track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 130%;
+  border-radius: 9999px;
+  background: var(--toggle-track-bg);
+  border: 1px solid var(--toggle-track-border);
+  box-shadow: var(--toggle-track-shadow);
+  transition: all 220ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* High Fantasy Diamond Thumb Base (45deg Rotation, Symmetrical Sliding) */
+.toggle-thumb {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  background: var(--toggle-thumb-bg);
+  border: 1px solid var(--toggle-thumb-border);
+  box-shadow: var(--toggle-thumb-shadow);
+  transform: translateY(-50%) rotate(45deg);
+  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1),
+              background 220ms ease,
+              border-color 220ms ease,
+              box-shadow 220ms ease;
+}
+
+.toggle-thumb-inner {
+  width: 36%;
+  height: 36%;
+  border-radius: 1px;
+  background: var(--toggle-thumb-inner);
+  opacity: 0.7;
+  transition: opacity 200ms ease;
+}
+
+/* Track Shapes */
+.toggle--shape-rounded .toggle-track,
+.toggle--shape-default .toggle-track {
+  border-radius: 9999px;
+}
+
+.toggle--shape-chamfered .toggle-track {
+  border-radius: 9999px;
+}
+
+/* Focus Ring */
+.toggle-input:focus-visible + .toggle-track {
+  outline: none;
+  box-shadow: var(--toggle-focus-ring);
+}
+
+/* Sizes: Precision calibrated so the diamond thumb comfortably covers the pill rail ends */
+/* SM */
+.toggle--sm {
+  width: 2.25rem; /* 36px */
+  height: 0.75rem; /* 12px */
+}
+.toggle--sm .toggle-thumb {
+  width: 1.05rem; /* 16.8px (diagonal ~23.8px) */
+  height: 1.05rem;
+  left: 0;
+}
+
+/* MD (Default) */
+.toggle--md {
+  width: 2.75rem; /* 44px */
+  height: 0.875rem; /* 14px */
+}
+.toggle--md .toggle-thumb {
+  width: 1.25rem; /* 20px (diagonal ~28.3px) */
+  height: 1.25rem;
+  left: 1px;
+}
+
+/* LG */
+.toggle--lg {
+  width: 3.5rem; /* 56px */
+  height: 1.125rem; /* 18px */
+}
+.toggle--lg .toggle-thumb {
+  width: 1.5rem; /* 24px (diagonal ~33.9px) */
+  height: 1.5rem;
+  left: 1px;
+}
+
+/* Checked Transformations (Glides smoothly to the right while maintaining upright 45deg diamond orientation) */
+.toggle--sm .toggle-input:checked ~ .toggle-thumb {
+  transform: translateX(1.1875rem) translateY(-50%) rotate(45deg);
+}
+
+.toggle--md .toggle-input:checked ~ .toggle-thumb {
+  transform: translateX(1.375rem) translateY(-50%) rotate(45deg);
+}
+
+.toggle--lg .toggle-input:checked ~ .toggle-thumb {
+  transform: translateX(1.875rem) translateY(-50%) rotate(45deg);
+}
+
+/* Checked Styles - Default (Forest Green / Active Theme Accent) */
+.toggle--default .toggle-input:checked + .toggle-track {
+  background: var(--toggle-default-active-track);
+  border-color: var(--toggle-default-active-border);
+}
+.toggle--default .toggle-input:checked ~ .toggle-thumb {
+  background: var(--toggle-default-active-thumb);
+  border-color: var(--toggle-default-active-thumb-border);
+  box-shadow: var(--toggle-default-active-glow);
+}
+.toggle--default .toggle-input:checked ~ .toggle-thumb .toggle-thumb-inner {
+  background: var(--toggle-thumb-inner-active);
+  opacity: 0.9;
+}
+
+/* Checked Styles - Gold */
+.toggle--gold .toggle-input:checked + .toggle-track {
+  background: var(--toggle-gold-active-track);
+  border-color: var(--toggle-gold-active-border);
+}
+.toggle--gold .toggle-input:checked ~ .toggle-thumb {
+  background: var(--toggle-gold-active-thumb);
+  border-color: var(--toggle-gold-active-thumb-border);
+  box-shadow: var(--toggle-gold-active-glow);
+}
+.toggle--gold .toggle-input:checked ~ .toggle-thumb .toggle-thumb-inner {
+  background: var(--toggle-thumb-inner-active);
+  opacity: 0.9;
+}
+
+/* Checked Styles - Subtle */
+.toggle--subtle .toggle-input:checked + .toggle-track {
+  background: var(--toggle-subtle-active-track);
+  border-color: var(--toggle-subtle-active-border);
+}
+.toggle--subtle .toggle-input:checked ~ .toggle-thumb {
+  background: var(--toggle-subtle-active-thumb);
+  border-color: var(--toggle-subtle-active-thumb-border);
+  box-shadow: var(--toggle-subtle-active-glow);
+}
+
+/* Hover States */
+.toggle-control:hover:not(.opacity-50) .toggle-track {
+  border-color: var(--realm-border-accent-strong);
+}
+.toggle-control:hover:not(.opacity-50) .toggle-thumb {
+  border-color: var(--toggle-thumb-border-hover);
+}
+
+.toggle-wrapper--disabled {
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+/* ==========================================================================
+   Text inputs for React islands (src/components/base/TextField.tsx)
+   ========================================================================== */
+.realm-input {
+  width: 100%;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--realm-border-default);
+  background-color: var(--realm-bg-sunken);
+  color: var(--realm-text-primary);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.25);
+  outline: none;
+  transition: border-color 150ms, box-shadow 150ms;
+}
+
+.realm-input::placeholder {
+  color: var(--realm-text-faint);
+}
+
+.realm-input:focus {
+  border-color: var(--input-focus-border);
+  box-shadow: 0 0 0 3px var(--input-focus-ring), inset 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+.realm-input[aria-invalid="true"] {
+  border-color: var(--realm-status-danger-border);
+}
+
+.realm-input[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px var(--realm-status-danger-bg), inset 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+.realm-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+textarea.realm-input {
+  resize: vertical;
+  min-height: 6rem;
+}
+
+/* ==========================================================================
+   Chip toggles (multi-select pills, e.g. campaign languages)
+   ========================================================================== */
+.realm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.875rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--realm-border-subtle);
+  background-color: var(--realm-bg-sunken);
+  color: var(--realm-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 150ms, background-color 150ms, border-color 150ms;
+}
+
+.realm-chip:hover {
+  border-color: var(--realm-border-accent);
+  color: var(--realm-text-primary);
+}
+
+.realm-chip[aria-pressed="true"] {
+  color: var(--realm-text-brand);
+  background-color: var(--realm-border-accent-glow);
+  border-color: var(--realm-border-accent-strong);
+}
+
+.realm-chip:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--realm-bg-canvas), 0 0 0 4px var(--realm-border-accent-strong);
+}
+
+/* ==========================================================================
+   Image upload drop zone (src/components/base/ImageUploadField.tsx)
+   ========================================================================== */
+.realm-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 1.5rem;
+  border-radius: 0.75rem;
+  border: 2px dashed var(--realm-border-default);
+  background-color: var(--realm-bg-sunken);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 150ms, background-color 150ms, box-shadow 150ms;
+}
+
+.realm-dropzone:hover,
+.realm-dropzone[data-dragging="true"] {
+  border-color: var(--realm-border-accent-strong);
+  background-color: var(--realm-border-accent-glow);
+}
+
+.realm-dropzone:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--realm-bg-canvas), 0 0 0 4px var(--realm-border-accent-strong);
+}
+
+/* ==========================================================================
+   Wizard (src/components/base/wizard/)
+   Page layout: navigation | step content | optional preview column.
+   ========================================================================== */
+.realm-wizard {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-radius: 1rem;
+  border: 1px solid var(--realm-border-accent);
+  background-color: var(--realm-bg-card);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6), 0 0 35px var(--realm-ambient-glow-1);
+  overflow: hidden;
+}
+
+.realm-wizard__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid var(--realm-border-subtle);
+}
+
+.realm-wizard__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+}
+
+@media (min-width: 768px) {
+  .realm-wizard__body {
+    grid-template-columns: 16rem minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1280px) {
+  .realm-wizard__body[data-has-aside="true"] {
+    grid-template-columns: 16rem minmax(0, 1fr) 20rem;
+  }
+}
+
+.realm-wizard__nav {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--realm-border-subtle);
+  background-color: var(--realm-bg-sunken);
+}
+
+@media (min-width: 768px) {
+  .realm-wizard__nav {
+    border-bottom: 0;
+    border-right: 1px solid var(--realm-border-subtle);
+  }
+}
+
+.realm-wizard__content {
+  min-width: 0;
+  padding: 1.5rem;
+}
+
+@media (min-width: 640px) {
+  .realm-wizard__content {
+    padding: 2rem;
+  }
+}
+
+.realm-wizard__aside {
+  display: none;
+  padding: 1.5rem;
+  border-left: 1px solid var(--realm-border-subtle);
+  background-color: var(--realm-bg-sunken);
+}
+
+@media (min-width: 1280px) {
+  .realm-wizard__aside {
+    display: block;
+  }
+}
+
+.realm-wizard__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--realm-border-subtle);
+  background-color: var(--realm-bg-sunken);
+}
+
+.realm-wizard-nav__item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid transparent;
+  text-align: left;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--realm-text-secondary);
+  cursor: pointer;
+  transition: color 150ms, background-color 150ms, border-color 150ms;
+}
+
+.realm-wizard-nav__item:hover {
+  color: var(--realm-text-primary);
+  background-color: var(--realm-bg-card-hover);
+}
+
+.realm-wizard-nav__item:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--realm-bg-canvas), 0 0 0 4px var(--realm-border-accent-strong);
+}
+
+.realm-wizard-nav__item[data-state="complete"] {
+  color: var(--realm-text-accent);
+}
+
+.realm-wizard-nav__item[aria-current="step"] {
+  color: var(--realm-text-brand);
+  background-color: var(--realm-border-accent-glow);
+  border-color: var(--realm-border-accent-strong);
+}
+
+.realm-wizard-nav__item--child {
+  padding-left: 2.25rem;
+}
+
+.realm-wizard-nav__item--danger {
+  border-color: var(--realm-border-subtle);
+  color: var(--realm-text-muted);
+}
+
+.realm-wizard-nav__item--danger:hover,
+.realm-wizard-nav__item--danger[aria-current="step"] {
+  color: var(--realm-status-danger-text);
+  background-color: var(--realm-status-danger-bg);
+  border-color: var(--realm-status-danger-border);
+}
+
+.realm-wizard-nav__marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  border: 1px solid var(--realm-border-default);
+  background-color: var(--realm-bg-card);
+  color: var(--realm-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.realm-wizard-nav__item[data-state="complete"] .realm-wizard-nav__marker {
+  border-color: var(--realm-border-accent);
+  color: var(--realm-text-accent);
+}
+
+.realm-wizard-nav__item[aria-current="step"] .realm-wizard-nav__marker {
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-border);
+  color: var(--btn-primary-color);
+}
+
+.realm-wizard-nav__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background-color: var(--realm-border-accent);
+}
+
+.realm-wizard-nav__item[aria-current="step"] .realm-wizard-nav__dot {
+  background-color: var(--realm-text-accent);
+  box-shadow: 0 0 6px var(--realm-text-accent);
+}

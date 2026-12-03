@@ -1,6 +1,6 @@
 ---
 import { t, type Locale } from '../../../i18n';
-import { canManageCampaign, isCampaignDm } from '../../../lib/rbac';
+import { isCampaignDm } from '../../../lib/rbac';
 import { CAMPAIGN_MODULE_ICONS, DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import Icon from '../../base/Icon.astro';
 import RibbonItem from './RibbonItem.astro';
@@ -10,11 +10,17 @@ interface Props {
   modules?: CampaignModules;
   userRole?: CampaignRole;
   locale?: Locale;
+  /** Link to the campaign settings page; omitted for roles without access */
+  settingsHref?: string;
 }
 
-const { modules = DEFAULT_CAMPAIGN_MODULES, userRole = 'owner', locale = Astro.locals.locale || 'en' } = Astro.props;
+const {
+  modules = DEFAULT_CAMPAIGN_MODULES,
+  userRole = 'owner',
+  locale = Astro.locals.locale || 'en',
+  settingsHref,
+} = Astro.props;
 
-const canManage = canManageCampaign(userRole);
 const isDm = isCampaignDm(userRole);
 const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
 ---
@@ -41,9 +47,9 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
     {modules.handouts && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.handouts} label={tr('handouts')} view="handouts" />}
   </div>
 
-  {canManage && (
+  {settingsHref && (
     <div class="p-2 border-t border-line-subtle flex flex-col gap-1">
-      <RibbonItem id="dm-ribbon-settings-btn" icon="settings" label={tr('settings')} tone="gold" />
+      <RibbonItem id="dm-ribbon-settings-btn" icon="settings" label={tr('settings')} tone="gold" href={settingsHref} />
     </div>
   )}
 </nav>

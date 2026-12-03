@@ -1,0 +1,62 @@
+/**
+ * OptionCard: React counterpart of OptionCard.astro (same .realm-option-card styling).
+ * role "radio" for single choice (classes, species), "checkbox" for multi-select
+ * (campaign modules). The parent provides the matching group role.
+ */
+import type { ReactNode } from 'react';
+import Icon, { type IconName } from './Icon';
+
+interface OptionCardProps {
+  title: string;
+  checked: boolean;
+  onSelect: () => void;
+  role?: 'radio' | 'checkbox';
+  description?: string;
+  icon?: IconName;
+  badge?: string;
+  /** Text shown while the option is active (replaces the check mark) */
+  activeLabel?: string;
+  disabled?: boolean;
+  className?: string;
+  /** Extra content below the description */
+  children?: ReactNode;
+}
+
+export default function OptionCard({
+  title,
+  checked,
+  onSelect,
+  role = 'radio',
+  description,
+  icon,
+  badge,
+  activeLabel,
+  disabled = false,
+  className,
+  children,
+}: OptionCardProps) {
+  return (
+    <button
+      type="button"
+      role={role}
+      aria-checked={checked ? 'true' : 'false'}
+      disabled={disabled}
+      onClick={onSelect}
+      className={className ? `realm-option-card group ${className}` : 'realm-option-card group'}
+    >
+      <span className="flex items-start justify-between gap-2 w-full">
+        <span className="flex items-center gap-2 min-w-0">
+          {icon && <Icon name={icon} className="text-accent text-lg" />}
+          <span className="font-serif font-bold text-sm text-fg truncate">{title}</span>
+        </span>
+        <span className="flex items-center gap-1.5 shrink-0">
+          {activeLabel && <span className="realm-option-card__active">{activeLabel}</span>}
+          {badge && <span className="realm-option-card__badge">{badge}</span>}
+          <Icon name="check" className="realm-option-card__check" />
+        </span>
+      </span>
+      {description && <span className="block text-xs text-fg-muted leading-relaxed">{description}</span>}
+      {children}
+    </button>
+  );
+}

@@ -47,7 +47,7 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole), {}, locale) : null;
     </span>
 
     <span class="flex items-center gap-1.5 min-w-0">
-      <span class="text-xs font-serif font-semibold text-fg-secondary group-hover:text-accent transition-colors max-w-[110px] sm:max-w-[150px] truncate">
+      <span class="hidden sm:inline text-xs font-serif font-semibold text-fg-secondary group-hover:text-accent transition-colors max-w-[150px] truncate">
         {displayName}
       </span>
       {roleText && (

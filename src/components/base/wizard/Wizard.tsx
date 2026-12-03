@@ -1,0 +1,198 @@
+/**
+ * Wizard: full-page multi-step form shared by every wizard in the app
+ * (campaign creation and settings, character creation, campaign content).
+ *
+ * Layout: header | navigation, step content, optional preview column | footer.
+ * The caller describes the steps as data (see types.ts) and owns the form
+ * data; this component owns navigation, validation flow, cancel handling
+ * and the guard against leaving with unsaved changes.
+ */
+import { useEffect, useRef, type ReactNode } from 'react';
+import Icon, { type IconName } from '../Icon';
+import Button from '../Button';
+import ConfirmButton from '../ConfirmButton';
+import Alert from '../Alert';
+import WizardNav from './WizardNav';
+import { useWizard } from './useWizard';
+import type { WizardStep } from './types';
+import type { AlertTone } from '../../../lib/ui/alert';
+import type { TranslationDictionary } from '../../../i18n/en';
+
+export interface WizardNotice {
+  tone: AlertTone;
+  message: string;
+}
+
+interface WizardProps<TData> {
+  title: string;
+  subtitle?: string;
+  icon: IconName;
+  steps: WizardStep<TData>[];
+  data: TData;
+  onUpdate: (patch: Partial<TData>) => void;
+  labels: TranslationDictionary['wizard'];
+  submitLabel: string;
+  submittingLabel: string;
+  isSubmitting: boolean;
+  /** Called after the whole flow validated successfully */
+  onSubmit: () => void;
+  /** Where Cancel leads (previous page) */
+  cancelHref: string;
+  /** Unsaved changes: Cancel asks for confirmation and leaving the page warns */
+  isDirty: boolean;
+  /** Result of the last submit, shown above the step content */
+  notice?: WizardNotice | null;
+  /** Preview column (wide screens only) */
+  aside?: ReactNode;
+  /** Shown at the bottom of the navigation when there are no footer steps */
+  navFooterNote?: ReactNode;
+}
+
+export default function Wizard<TData>({
+  title,
+  subtitle,
+  icon,
+  steps,
+  data,
+  onUpdate,
+  labels,
+  submitLabel,
+  submittingLabel,
+  isSubmitting,
+  onSubmit,
+  cancelHref,
+  isDirty,
+  notice,
+  aside,
+  navFooterNote,
+}: WizardProps<TData>) {
+  const wizard = useWizard(steps, data);
+  const step = wizard.currentStep;
+
+  // Warn before closing the tab or navigating away with unsaved changes.
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
+
+  const rootRef = useRef<HTMLElement>(null);
+  const messageRef = useRef<HTMLDivElement>(null);
+
+  // A new step starts at its top, even when it was opened from the footer.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (root && root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start' });
+  }, [wizard.currentKey]);
+
+  // Validation errors and notices sit above the step content; bring them
+  // into view when they are triggered from the footer buttons.
+  useEffect(() => {
+    if (wizard.error || notice) messageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [wizard.error, notice]);
+
+  const update = (patch: Partial<TData>) => {
+    wizard.clearError();
+    onUpdate(patch);
+  };
+
+  const leave = () => window.location.assign(cancelHref);
+
+  const handleSubmit = () => {
+    if (wizard.validateAll()) onSubmit();
+  };
+
+  if (!step) return null;
+
+  const showAside = Boolean(aside) && !step.hideAside;
+  const isFooterStep = step.placement === 'footer';
+
+  return (
+    <section ref={rootRef} className="realm-wizard scroll-mt-24" aria-labelledby="wizard-title">
+      <header className="realm-wizard__header">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-brand/15 border border-line-accent text-accent">
+            <Icon name={icon} size={20} />
+          </span>
+          <div className="min-w-0">
+            <h1 id="wizard-title" className="text-lg font-serif font-bold text-heading truncate">
+              {title}
+            </h1>
+            {subtitle && <p className="hidden sm:block text-xs text-fg-muted">{subtitle}</p>}
+          </div>
+        </div>
+
+        {isDirty ? (
+          <ConfirmButton icon="close" confirmLabel={labels.discardConfirm} onConfirm={leave} disabled={isSubmitting}>
+            {labels.cancel}
+          </ConfirmButton>
+        ) : (
+          <Button variant="ghost" size="sm" icon="close" onClick={leave} disabled={isSubmitting}>
+            {labels.cancel}
+          </Button>
+        )}
+      </header>
+
+      <div className="realm-wizard__body" data-has-aside={showAside ? 'true' : 'false'}>
+        <WizardNav
+          wizard={wizard}
+          title={labels.tocTitle}
+          counterTemplate={labels.stepCounter}
+          footerNote={navFooterNote}
+        />
+
+        <div className="realm-wizard__content">
+          <div ref={messageRef} className="scroll-mt-24" aria-live="polite">
+            {notice && (
+              <Alert tone={notice.tone} className="mb-5">
+                {notice.message}
+              </Alert>
+            )}
+            {wizard.error && (
+              <Alert tone="danger" className="mb-5">
+                {wizard.error}
+              </Alert>
+            )}
+          </div>
+          {step.render({ data, update, goTo: wizard.goTo })}
+        </div>
+
+        {showAside && (
+          <aside className="realm-wizard__aside" aria-label={labels.previewTitle}>
+            <span className="block text-2xs font-bold uppercase tracking-wider text-fg-muted mb-3">
+              {labels.previewTitle}
+            </span>
+            {aside}
+          </aside>
+        )}
+      </div>
+
+      <footer className="realm-wizard__footer">
+        <div>
+          {!wizard.isFirst && (
+            <Button variant="secondary" size="sm" icon="arrow-left" onClick={wizard.back} disabled={isSubmitting}>
+              {labels.back}
+            </Button>
+          )}
+        </div>
+
+        {!step.hideFooterActions && !isFooterStep && (
+          wizard.isLast ? (
+            <Button variant="primary" busy={isSubmitting} onClick={handleSubmit}>
+              {isSubmitting ? submittingLabel : submitLabel}
+            </Button>
+          ) : (
+            <Button variant="primary" onClick={wizard.next}>
+              <span>{labels.next}</span>
+              <Icon name="arrow-right" />
+            </Button>
+          )
+        )}
+      </footer>
+    </section>
+  );
+}

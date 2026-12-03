@@ -1,28 +1,37 @@
 import type { CampaignModules } from '../../../types/database.types';
+import type { ImageUploadValue } from '../../base/ImageUploadField';
+import type { TranslationDictionary } from '../../../i18n/en';
 
 export interface CampaignWizardFormData {
   title: string;
   description: string;
   languages: string[];
-  thumbnailUrl: string;
-  thumbnailFile?: File | null;
-  thumbnailStats?: {
-    originalSize: number;
-    compressedSize: number;
-    ratio: number;
-  } | null;
+  thumbnail: ImageUploadValue;
   modules: CampaignModules;
 }
 
 export type WizardMode = 'create' | 'settings';
 
+/** Translations of the campaign wizard section */
+export type CampaignWizardText = TranslationDictionary['campaignWizard'];
+
+/** Props shared by all campaign wizard steps */
+export interface CampaignStepProps {
+  data: CampaignWizardFormData;
+  update: (patch: Partial<CampaignWizardFormData>) => void;
+  t: CampaignWizardText;
+}
+
 export interface CampaignWizardProps {
-  mode?: WizardMode;
+  mode: WizardMode;
+  lang: 'de' | 'en';
+  /** Required in settings mode (internal UUID, used by the API) */
   campaignId?: string;
+  /** Public id for links back to the campaign (settings mode) */
+  publicId?: string;
   initialData?: Partial<CampaignWizardFormData>;
-  isOpen?: boolean;
-  onClose?: () => void;
-  onSuccess?: (campaign: any) => void;
-  lang?: 'de' | 'en';
-  userRole?: string;
+  /** Only the owner sees the deletion step */
+  canDelete?: boolean;
+  /** Where Cancel leads */
+  cancelHref: string;
 }

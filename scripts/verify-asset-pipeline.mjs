@@ -95,12 +95,14 @@ console.log('  [ok] Storage bucket limits and MIME whitelist verified.');
 
 // 5. Verify i18n completeness for Asset Pipeline
 console.log('5. Verifying i18n keys for Asset Pipeline...');
-assert(en.campaignWizard.assetPipeline, 'EN assetPipeline must exist');
-assert(de.campaignWizard.assetPipeline, 'DE assetPipeline must exist');
-assert.strictEqual(en.campaignWizard.assetPipeline.optimizedBadge, 'WebP optimized');
-assert.strictEqual(de.campaignWizard.assetPipeline.optimizedBadge, 'WebP optimiert');
-assert(en.campaignWizard.assetPipeline.compressing.length > 5);
-assert(de.campaignWizard.assetPipeline.compressing.length > 5);
+for (const dict of [en, de]) {
+  assert(dict.imageUpload, 'imageUpload translations must exist');
+  for (const [key, value] of Object.entries(dict.imageUpload)) {
+    assert(value.length > 3, `imageUpload.${key} must be translated`);
+  }
+}
+assert(en.imageUpload.formats.includes('{width}'));
+assert(de.imageUpload.formats.includes('{width}'));
 console.log('  [ok] Asset pipeline i18n keys verified.');
 
 // 6. Verify Authenticated Asset Proxy Helpers

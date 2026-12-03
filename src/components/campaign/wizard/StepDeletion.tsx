@@ -1,148 +1,99 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+import Alert from '../../base/Alert';
+import Button from '../../base/Button';
+import TextField from '../../base/TextField';
+import WizardStepHeader from '../../base/wizard/WizardStepHeader';
+import type { CampaignWizardText } from './types';
 
 interface StepDeletionProps {
-  campaignId?: string;
+  campaignId: string;
   campaignTitle: string;
-  i18n: any;
-  onSuccess?: () => void;
+  t: CampaignWizardText;
+  /** Called after a successful deletion, before the redirect */
+  onDeleted: () => void;
 }
 
-export const StepDeletion: React.FC<StepDeletionProps> = ({
-  campaignId,
-  campaignTitle,
-  i18n,
-  onSuccess,
-}) => {
-  const t = i18n.campaignWizard.deletion;
+export default function StepDeletion({ campaignId, campaignTitle, t, onDeleted }: StepDeletionProps) {
+  const text = t.deletion;
   const [typedTitle, setTypedTitle] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [deleted, setDeleted] = useState(false);
 
   const targetTitle = campaignTitle.trim();
   const isMatch = typedTitle.trim().toLowerCase() === targetTitle.toLowerCase();
 
   const handleDelete = async () => {
-    if (!isMatch || !campaignId || isDeleting) return;
-
+    if (!isMatch || isDeleting) return;
     setIsDeleting(true);
-    setErrorMessage(null);
+    setError(null);
 
     try {
-      const res = await fetch(`/api/campaigns/${campaignId}/settings`, {
+      const response = await fetch(`/api/campaigns/${campaignId}/settings`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ confirmTitle: typedTitle.trim() }),
       });
+      const json = await response.json().catch(() => null);
+      if (!response.ok || !json?.success) throw new Error(typeof json?.error === 'string' ? json.error : text.error);
 
-      const json = await res.json();
-
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || t.error);
-      }
-
-      setSuccessMessage(t.success);
-
-      if (onSuccess) {
-        onSuccess();
-      }
-
-      // Short pause so user sees feedback, then redirect to dashboard
-      setTimeout(() => {
-        window.location.href = '/dashboard';
-      }, 1000);
-    } catch (err: any) {
-      console.error('Campaign deletion error:', err);
-      setErrorMessage(err?.message || t.error);
+      setDeleted(true);
+      onDeleted();
+      // Short pause so the confirmation is visible, then leave the deleted campaign.
+      window.setTimeout(() => window.location.assign('/dashboard'), 1000);
+    } catch (err) {
+      console.error('Campaign deletion failed:', err);
+      setError(err instanceof Error ? err.message : text.error);
       setIsDeleting(false);
     }
   };
 
   return (
-    <div className="space-y-5 animate-in fade-in duration-200">
-      {/* Danger Zone Header - Subdued & Professional */}
-      <div className="pb-3 border-b border-slate-800/80">
-        <div className="flex items-center gap-2">
-          <h3 className="text-base font-serif font-bold text-fg tracking-wide">
-            {t.title}
-          </h3>
-          <span className="px-2 py-0.5 rounded text-2xs font-bold uppercase tracking-wider bg-red-950/40 border border-red-900/40 text-red-400">
-            {t.navLabel}
+    <div className="space-y-5">
+      <WizardStepHeader
+        title={text.title}
+        description={text.onlyOwnerWarning}
+        badge={
+          <span className="px-2 py-0.5 rounded text-2xs font-bold uppercase tracking-wider bg-danger-surface border border-danger-line text-danger">
+            {text.navLabel}
           </span>
+        }
+      />
+
+      <Alert tone="warning">{text.warning}</Alert>
+      {error && <Alert tone="danger">{error}</Alert>}
+      {deleted && <Alert tone="success">{text.success}</Alert>}
+
+      <div className="p-4 rounded-xl bg-surface border border-line-subtle space-y-3">
+        <p className="text-xs font-semibold text-fg-secondary">{text.confirmPrompt}</p>
+        <div className="p-2.5 rounded-lg bg-surface-sunken border border-line-subtle flex items-center justify-between gap-3">
+          <span className="text-xs text-fg-muted select-none">{text.targetLabel}</span>
+          <span className="text-xs font-bold font-mono text-gold select-all">{targetTitle}</span>
         </div>
-        <p className="text-xs text-fg-muted mt-0.5">
-          {t.onlyOwnerWarning}
-        </p>
-      </div>
-
-      {/* Warning Notice Card - Subtle Danger Accent */}
-      <div className="p-3.5 rounded-xl bg-slate-900/50 border border-red-950/60 text-fg-secondary text-xs leading-relaxed flex items-start gap-3 shadow-sm">
-        <span className="w-2 h-2 rounded-full bg-red-500/80 shrink-0 mt-1.5" />
-        <p className="text-fg-secondary/90">{t.warning}</p>
-      </div>
-
-      {/* Feedback Messages */}
-      {errorMessage && (
-        <div className="p-3 rounded-lg bg-red-950/50 border border-red-800/60 text-red-200 text-xs flex items-center gap-2">
-          <span>{errorMessage}</span>
-        </div>
-      )}
-
-      {successMessage && (
-        <div className="p-3 rounded-lg bg-emerald-950/50 border border-emerald-800/60 text-emerald-200 text-xs flex items-center gap-2">
-          <span>{successMessage}</span>
-        </div>
-      )}
-
-      {/* Confirmation Input Card */}
-      <div className="p-4 rounded-xl bg-slate-900/40 border border-slate-800 space-y-3">
-        <label className="block text-xs font-semibold text-fg-secondary">
-          {t.confirmPrompt}
-        </label>
-
-        <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800/80 flex items-center justify-between">
-          <span className="text-xs text-fg-muted font-mono select-none">{t.targetLabel}</span>
-          <span className="text-xs font-bold font-mono text-amber-200/90 tracking-wide select-all">
-            {targetTitle}
-          </span>
-        </div>
-
-        <input
-          type="text"
+        <TextField
+          label={text.inputPlaceholder}
           value={typedTitle}
-          onChange={(e) => {
-            setTypedTitle(e.target.value);
-            setErrorMessage(null);
+          onChange={(value) => {
+            setTypedTitle(value);
+            setError(null);
           }}
-          disabled={isDeleting || !!successMessage}
-          placeholder={t.inputPlaceholder}
-          className="w-full px-3.5 py-2.5 rounded-lg text-xs bg-slate-950 border border-slate-700/70 text-white placeholder-slate-500 focus:outline-none focus:border-red-500/60 transition-colors font-mono"
+          disabled={isDeleting || deleted}
+          error={typedTitle.length > 0 && !isMatch ? text.nameMismatch : null}
+          autoComplete="off"
         />
-
-        {typedTitle.length > 0 && !isMatch && (
-          <p className="text-2xs text-amber-400/80">
-            {t.nameMismatch}
-          </p>
-        )}
       </div>
 
-      {/* Deletion Action Button */}
-      <div className="pt-2 flex justify-end">
-        <button
-          type="button"
+      <div className="flex justify-end">
+        <Button
+          variant="danger"
+          icon="trash"
+          busy={isDeleting}
+          disabled={!isMatch || deleted}
           onClick={handleDelete}
-          disabled={!isMatch || isDeleting || !!successMessage}
-          className="px-5 py-2.5 rounded-xl text-xs font-bold tracking-wider uppercase transition-all flex items-center gap-2 shadow-md disabled:opacity-40 disabled:cursor-not-allowed bg-red-950/60 hover:bg-red-900/80 border border-red-800/60 text-red-200 hover:text-white hover:border-red-700"
         >
-          {isDeleting ? (
-            <span>{t.deletingButton}</span>
-          ) : (
-            <span>{t.deleteButton}</span>
-          )}
-        </button>
+          {isDeleting ? text.deletingButton : text.deleteButton}
+        </Button>
       </div>
     </div>
   );
-};
-
-export default StepDeletion;
+}

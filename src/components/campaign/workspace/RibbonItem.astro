@@ -12,19 +12,22 @@ interface Props {
   view?: string;
   id?: string;
   tone?: 'default' | 'gold';
+  /** Renders a link instead of a view switch button */
+  href?: string;
 }
 
-const { icon, label, view, id, tone = 'default' } = Astro.props;
+const { icon, label, view, id, tone = 'default', href } = Astro.props;
+const classes = ['realm-ribbon__item', { 'realm-ribbon__item--gold': tone === 'gold' }];
 ---
 
-<button
-  type="button"
-  id={id}
-  class:list={['realm-ribbon__item', { 'realm-ribbon__item--gold': tone === 'gold' }]}
-  title={label}
-  aria-label={label}
-  data-view={view}
->
-  <Icon name={icon} size="1.25rem" />
-  <span class="realm-ribbon__label">{label}</span>
-</button>
+{href ? (
+  <a href={href} id={id} class:list={classes} title={label} aria-label={label}>
+    <Icon name={icon} size="1.25rem" />
+    <span class="realm-ribbon__label">{label}</span>
+  </a>
+) : (
+  <button type="button" id={id} class:list={classes} title={label} aria-label={label} data-view={view}>
+    <Icon name={icon} size="1.25rem" />
+    <span class="realm-ribbon__label">{label}</span>
+  </button>
+)}

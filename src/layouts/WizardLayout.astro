@@ -1,0 +1,28 @@
+---
+/**
+ * WizardLayout: page shell for every wizard (campaign creation and
+ * settings, character creation). Navbar on top, wizard island below.
+ */
+import Layout from './Layout.astro';
+import AppNavbar from '../components/base/AppNavbar.astro';
+import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+const user = Astro.locals.user;
+---
+
+<Layout title={title}>
+  <div class="min-h-screen flex flex-col">
+    <AppNavbar sticky brandHref="/dashboard">
+      {user && <ProfileDropdown user={user} />}
+    </AppNavbar>
+
+    <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <slot />
+    </main>
+  </div>
+</Layout>
