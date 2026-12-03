@@ -2,7 +2,6 @@
 import Layout from '../layouts/Layout.astro';
 import Card from '../components/base/Card.astro';
 import Heading from '../components/base/Heading.astro';
-import Tag from '../components/base/Tag.astro';
 import Action from '../components/base/Action.astro';
 import AppNavbar from '../components/base/AppNavbar.astro';
 import EmptyState from '../components/base/EmptyState.astro';
@@ -10,12 +9,13 @@ import IconBadge from '../components/base/IconBadge.astro';
 import SectionHeader from '../components/base/SectionHeader.astro';
 import CampaignCard, { type CampaignCardData } from '../components/campaign/CampaignCard.astro';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
-import Icon from '../components/base/Icon.astro';
 import { isCampaignDm } from '../lib/rbac';
 import type { CampaignRole } from '../types/database.types';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../lib/supabase';
 import { toAssetProxyUrl } from '../lib/assets';
-import { t } from '../i18n';
+import { t, resolveLocale } from '../i18n';
+import CharacterCards, { type CampaignLink } from '../components/character/CharacterCards';
+import { loadOwnCharacters } from '../lib/characters/server';
 
 const user = Astro.locals.user;
 if (!user) {
@@ -65,18 +65,12 @@ try {
   console.error('Error fetching campaigns for dashboard:', e);
 }
 
-// Placeholder / future data layer for user characters
-interface CharacterSummary {
-  id: string;
-  name: string;
-  race: string;
-  class: string;
-  level: number;
-  campaignName?: string;
-  avatarUrl?: string;
-}
-
-const characters: CharacterSummary[] = [];
+// Characters: only ciphertext and metadata here; the cards decrypt in the browser.
+const locale = Astro.locals.locale || resolveLocale(Astro);
+const characters = user.isAdmin ? [] : await loadOwnCharacters(supabase, user.id, { sections: ['card', 'sheet', 'story'] });
+const campaignLinks: Record<string, CampaignLink> = Object.fromEntries(
+  campaigns.map((campaign) => [campaign.id, { title: campaign.name, publicId: campaign.publicId }]),
+);
 ---
 
 <Layout title={`${t('dashboard.title')} | ${t('nav.brand')}`}>
@@ -175,26 +169,7 @@ const characters: CharacterSummary[] = [];
               secondaryAction={{ label: t('dashboard.emptyUsePremadeBtn'), href: '/characters/premade', icon: 'user-check' }}
             />
           ) : (
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {characters.map((char) => (
-                <Card href={`/characters/${char.id}`} variant="interactive" shape="rounded" padding="md" class="group">
-                  <div class="flex items-start justify-between">
-                    <Tag variant="primary" size="sm" shape="pill">
-                      {t('dashboard.characterLevel', { level: char.level, className: char.class })}
-                    </Tag>
-                    <span class="text-xs text-fg-faint group-hover:text-accent transition-colors">
-                      <Icon name="arrow-right" />
-                    </span>
-                  </div>
-                  <div class="mt-4 space-y-1">
-                    <div class="font-serif font-bold text-fg group-hover:text-brand transition-colors text-lg">{char.name}</div>
-                    <p class="text-xs text-fg-muted">
-                      {char.race} · {char.campaignName || t('dashboard.unassignedCharacter')}
-                    </p>
-                  </div>
-                </Card>
-              ))}
-            </div>
+            <CharacterCards client:only="react" lang={locale} userId={user.id} records={characters} campaigns={campaignLinks} />
           )}
         </Card>
       </section>

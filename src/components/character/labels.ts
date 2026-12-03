@@ -1,0 +1,106 @@
+/**
+ * Display texts for rules values: content names in the user's language,
+ * vocabulary from the i18n dictionary, and descriptions of choice slots.
+ * The rules engine itself never returns texts (see Issue in types.ts).
+ */
+import type { TranslationDictionary } from '../../i18n/en';
+import { formatMessage } from '../../lib/ui/format';
+import { localize, type ContentKind, type LocalizedText } from '../../lib/srd/content';
+import { refKey, type RulesContent } from '../../lib/rules/srd521/content';
+import type { ResolvedBuild } from '../../lib/rules/srd521/choices';
+import type { ChoiceSlot, Issue } from '../../lib/rules/srd521/types';
+import type { EquipmentOption } from '../../lib/srd/schema';
+
+export interface RulesLabels {
+  text: (value: LocalizedText | undefined) => string;
+  entry: (kind: ContentKind, ref: string | null | undefined) => string;
+  ability: (key: string) => string;
+  abilityShort: (key: string) => string;
+  skill: (key: string) => string;
+  slotTitle: (slot: ChoiceSlot) => string;
+  pick: (slot: ChoiceSlot, value: string, resolved: ResolvedBuild) => string;
+  issue: (issue: Issue) => string;
+  modifier: (value: number) => string;
+  gp: (copper: number) => string;
+}
+
+const lookup = (table: Record<string, string>, key: string): string => table[key] ?? key;
+
+export function createRulesLabels(dictionary: TranslationDictionary, locale: string, content: RulesContent): RulesLabels {
+  const rules = dictionary.rules;
+  const choices = dictionary.characterWizard.choices;
+  const text = (value: LocalizedText | undefined) => (value ? localize(value, locale, ['en']) : '');
+  const entry = (kind: ContentKind, ref: string | null | undefined) => {
+    if (!ref) return '';
+    const found = content.get(kind, ref);
+    return found ? text(found.name) : refKey(ref);
+  };
+  const gp = (copper: number) => formatMessage(choices.equipmentCoins, { gp: Math.round(copper) / 100 });
+
+  const describeEquipment = (option: EquipmentOption): string => {
+    const parts = option.items.map((item) => {
+      if ('item' in item) {
+        const name = entry('item', content.resolve('item', item.item));
+        return item.quantity > 1 ? `${item.quantity} ${name}` : name;
+      }
+      if (item.matchesToolChoice) return choices.equipmentMatchesTool;
+      const groups = item.groups.map((group) => lookup(rules.itemGroups, group)).join(` ${choices.or} `);
+      return formatMessage(choices.equipmentAnyOf, { groups });
+    });
+    if (option.coins > 0) parts.push(gp(option.coins));
+    return parts.join(', ');
+  };
+
+  const pick = (slot: ChoiceSlot, value: string, resolved: ResolvedBuild): string => {
+    switch (slot.kind) {
+      case 'skill':
+      case 'expertise':
+        return lookup(rules.skills, value);
+      case 'skill-or-tool':
+        return rules.skills[value as keyof typeof rules.skills] ?? entry('item', value);
+      case 'ability':
+        return lookup(rules.abilities, value);
+      case 'size':
+        return lookup(rules.sizes, value);
+      case 'option':
+      case 'species-option':
+        return text(slot.optionLabels?.[value]) || value;
+      case 'language':
+        return entry('language', value);
+      case 'feat':
+        return entry('feat', value);
+      case 'cantrip':
+      case 'spell':
+        return entry('spell', value);
+      case 'tool':
+      case 'item':
+      case 'weapon-mastery':
+        return entry('item', value);
+      case 'equipment-option': {
+        const data = slot.source === 'class' ? resolved.classEntry?.data : resolved.background?.data;
+        const option = data?.startingEquipment.find((candidate) => candidate.key === value);
+        return option ? describeEquipment(option) : value;
+      }
+    }
+  };
+
+  return {
+    text,
+    entry,
+    ability: (key) => lookup(rules.abilities, key),
+    abilityShort: (key) => lookup(rules.abilityShort, key),
+    skill: (key) => lookup(rules.skills, key),
+    slotTitle: (slot) => {
+      const kind = lookup(rules.choiceKinds, slot.kind);
+      const label = text(slot.label);
+      return label && label !== kind ? `${label}: ${kind}` : kind;
+    },
+    pick,
+    issue: (issue) => {
+      const template = (rules.issues as Record<string, string>)[issue.code] ?? rules.issues.fallback;
+      return formatMessage(template, issue.params ?? {});
+    },
+    modifier: (value) => (value >= 0 ? `+${value}` : `${value}`),
+    gp,
+  };
+}

@@ -1,0 +1,64 @@
+/**
+ * Loads the global SRD content the character wizard needs from the
+ * read-only SRD tables (server side) and hands it to the browser as
+ * `ContentSource` entries for `createRulesContent`.
+ *
+ * Only the localized texts of the requested languages are sent, which
+ * roughly halves the payload. Rows that fail the narrowing in content.ts are
+ * dropped here; `createRulesContent` validates the `data` of the rest.
+ */
+import type { createSupabaseServerClient } from '../supabase';
+import type { ContentSource } from '../rules/srd521/content';
+import { parseRows, parseSrdEntry, SRD_RULESET, type ContentKind, type LocalizedText, type SrdEntry } from './content';
+
+type ServerClient = ReturnType<typeof createSupabaseServerClient>;
+
+/** Kinds the wizard needs until spells arrive (phase 9) */
+const WIZARD_TABLES = [
+  ['class', 'classes'],
+  ['species', 'species'],
+  ['background', 'backgrounds'],
+  ['feat', 'feats'],
+  ['item', 'items'],
+  ['language', 'languages'],
+] as const satisfies readonly (readonly [ContentKind, string])[];
+
+/** Keeps only the given languages in localized texts, recursively */
+export function pickLanguages(value: unknown, languages: readonly string[]): unknown {
+  if (Array.isArray(value)) return value.map((item) => pickLanguages(item, languages));
+  if (typeof value !== 'object' || value === null) return value;
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record);
+  const isLocalized = keys.length > 0 && keys.includes('en') && keys.every((key) => /^[a-z]{2}$/.test(key) && typeof record[key] === 'string');
+  if (isLocalized) return Object.fromEntries(keys.filter((key) => languages.includes(key)).map((key) => [key, record[key]]));
+  return Object.fromEntries(keys.map((key) => [key, pickLanguages(record[key], languages)]));
+}
+
+export async function loadWizardContent(supabase: ServerClient, locale: string): Promise<ContentSource[]> {
+  const languages = locale === 'en' ? ['en'] : [locale, 'en'];
+  const results = await Promise.all(
+    WIZARD_TABLES.map(async ([kind, table]) => {
+      const columns = table === 'feats' || table === 'items' ? 'id, ruleset, slug, name, description, data, category' : 'id, ruleset, slug, name, description, data';
+      const { data, error } = await supabase.from(table).select(columns).eq('ruleset', SRD_RULESET).order('slug');
+      if (error) {
+        console.error(`[srd] Loading ${table} failed:`, error.message);
+        return [];
+      }
+      const rows = (data ?? []) as unknown as (Parameters<typeof parseSrdEntry>[0] & { category?: string })[];
+      return parseRows(rows, (row) => {
+        const entry: SrdEntry | null = parseSrdEntry(row);
+        if (!entry) return null;
+        const source: ContentSource = {
+          kind,
+          slug: entry.slug,
+          name: pickLanguages(entry.name, languages) as LocalizedText,
+          description: pickLanguages(entry.description, languages) as LocalizedText,
+          data: pickLanguages(entry.data, languages),
+          ...(row.category ? { category: row.category } : {}),
+        };
+        return source;
+      });
+    }),
+  );
+  return results.flat();
+}

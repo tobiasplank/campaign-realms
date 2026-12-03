@@ -150,6 +150,9 @@ class Resolver {
         source: ctx.source,
         ...(ctx.label ? { label: ctx.label } : {}),
         ...(grant.proficientOnly ? { proficientOnly: true } : {}),
+        ...(grant.choose === 'option' && grant.options
+          ? { optionLabels: Object.fromEntries(grant.options.map((option) => [option.key, option.name])) }
+          : {}),
       };
       if (grant.choose === 'cantrip' || grant.choose === 'spell') {
         const list = grant.spellListFromVariant ? ctx.variant : grant.spellList;
@@ -182,6 +185,7 @@ class Resolver {
         options: variants.map((v) => v.key),
         source,
         label: entry.name,
+        optionLabels: Object.fromEntries(variants.map((v) => [v.key, v.name])),
       });
       chosenVariant = pick ?? null;
     }
@@ -332,6 +336,7 @@ export function resolveBuild(build: CharacterBuild, content: RulesContent): Reso
         kind: 'species-option',
         count: 1,
         options: options.map((option) => option.key),
+        optionLabels: Object.fromEntries(options.map((option) => [option.key, option.name])),
         source: 'species',
         ...(label ? { label } : {}),
       });

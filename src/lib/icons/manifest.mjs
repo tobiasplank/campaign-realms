@@ -22,6 +22,7 @@ export const ICON_MANIFEST = {
   'emblem-castle': 'game-icons:castle',
   'emblem-map': 'game-icons:treasure-map',
   'emblem-shield': 'game-icons:shield',
+  'emblem-character': 'game-icons:hood',
 
   // ---------------------------------------------------------------------------
   // Interface symbols (Lucide)
@@ -39,6 +40,11 @@ export const ICON_MANIFEST = {
   check: 'lucide:check',
   'check-circle': 'lucide:circle-check',
   plus: 'lucide:plus',
+  minus: 'lucide:minus',
+  pencil: 'lucide:pencil',
+  heart: 'lucide:heart',
+  'lock-open': 'lucide:lock-open',
+  files: 'lucide:files',
   close: 'lucide:x',
   'arrow-left': 'lucide:arrow-left',
   'arrow-right': 'lucide:arrow-right',

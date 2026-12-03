@@ -1,0 +1,228 @@
+/**
+ * Ability scores (SRD "Generate Your Ability Scores"): standard array, point
+ * buy or 4d6 drop lowest, then the background increases (+2/+1 or +1/+1/+1).
+ * The class suggestion is applied when a method is chosen.
+ */
+import Button from '../../base/Button';
+import SegmentedControl from '../../base/SegmentedControl';
+import WizardStepHeader from '../../base/wizard/WizardStepHeader';
+import { formatMessage } from '../../../lib/ui/format';
+import { ABILITIES, type Ability } from '../../../lib/srd/schema';
+import {
+  abilityModifier,
+  POINT_BUY_BUDGET,
+  POINT_BUY_COST,
+  pointBuyCost,
+  rolledScore,
+  STANDARD_ARRAY,
+} from '../../../lib/rules/srd521/abilities';
+import { ABILITY_METHODS, type AbilityMethod, type AbilityScores, type CharacterBuild } from '../../../lib/rules/srd521/types';
+import type { StepProps } from './types';
+
+const DEFAULT_SUGGESTION: AbilityScores = { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 };
+const POINT_BUY_MIN = 8;
+const POINT_BUY_MAX = 15;
+
+const rollD6 = () => {
+  const value = new Uint32Array(1);
+  crypto.getRandomValues(value);
+  return (value[0] % 6) + 1;
+};
+
+/** Abilities ordered by the class suggestion, highest first */
+function priority(suggestion: AbilityScores): Ability[] {
+  return [...ABILITIES].sort((a, b) => suggestion[b] - suggestion[a]);
+}
+
+/** Assigns scores (any order) to abilities by the class priority */
+function assignByPriority(scores: number[], suggestion: AbilityScores): AbilityScores {
+  const sorted = [...scores].sort((a, b) => b - a);
+  const result = { ...DEFAULT_SUGGESTION };
+  priority(suggestion).forEach((ability, index) => (result[ability] = sorted[index]));
+  return result;
+}
+
+/** Sets `ability` to `value` and gives its old value to the ability that held `value` */
+function swapAssign(base: AbilityScores, ability: Ability, value: number): AbilityScores {
+  const holder = ABILITIES.find((candidate) => candidate !== ability && base[candidate] === value);
+  const next = { ...base, [ability]: value };
+  if (holder) next[holder] = base[ability];
+  return next;
+}
+
+export default function StepAbilities({ data, update, resolved, labels, t: tw }: StepProps) {
+  const t = tw.abilitiesStep;
+  const build = data.build;
+  const suggestion = (resolved.classEntry?.data.standardArray as AbilityScores | undefined) ?? DEFAULT_SUGGESTION;
+  const abilities = build.abilities;
+  const method: AbilityMethod = abilities?.method ?? 'standard-array';
+
+  const setAbilities = (value: CharacterBuild['abilities']) => update({ build: { ...build, abilities: value } });
+
+  const chooseMethod = (next: AbilityMethod) => {
+    if (abilities && next === abilities.method) return;
+    if (next === 'standard-array') setAbilities({ method: next, base: { ...suggestion } });
+    else if (next === 'point-buy') setAbilities({ method: next, base: { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 } });
+    else roll();
+  };
+
+  const roll = () => {
+    const rolls = ABILITIES.map(() => [rollD6(), rollD6(), rollD6(), rollD6()]);
+    const scores = rolls.map((dice) => rolledScore(dice) ?? 3);
+    setAbilities({ method: 'rolled', base: assignByPriority(scores, suggestion), rolls });
+  };
+
+  const pool: number[] =
+    method === 'standard-array'
+      ? [...STANDARD_ARRAY]
+      : method === 'rolled' && abilities?.rolls
+        ? abilities.rolls.map((dice) => rolledScore(dice) ?? 3)
+        : [];
+  const poolOptions = [...new Set(pool)].sort((a, b) => b - a).map((value) => ({ value, label: String(value) }));
+  const spent = abilities?.method === 'point-buy' ? pointBuyCost(abilities.base) : null;
+
+  // Background increases
+  const allowed = resolved.background?.data.abilityScores ?? [];
+  const bonus = build.backgroundBonus;
+  const bonusMode: 'split' | 'even' = Object.values(bonus).includes(2) || allowed.length < 3 ? 'split' : 'even';
+  const plusTwo = allowed.find((ability) => bonus[ability] === 2) ?? null;
+  const plusOne = bonusMode === 'split' ? (allowed.find((ability) => bonus[ability] === 1) ?? null) : null;
+  const setBonus = (value: CharacterBuild['backgroundBonus']) => update({ build: { ...build, backgroundBonus: value } });
+  const setSplit = (two: Ability | null, one: Ability | null) => {
+    const value: CharacterBuild['backgroundBonus'] = {};
+    if (two) value[two] = 2;
+    if (one && one !== two) value[one] = 1;
+    setBonus(value);
+  };
+  const abilityOptions = allowed.map((ability) => ({ value: ability, label: labels.abilityShort(ability) }));
+
+  return (
+    <div className="space-y-6">
+      <WizardStepHeader title={t.title} description={t.text} />
+
+      <div className="space-y-3">
+        <span className="block text-xs font-semibold text-fg-secondary">{t.method}</span>
+        <SegmentedControl
+          label={t.method}
+          value={abilities ? method : null}
+          onChange={(value) => value && chooseMethod(value)}
+          options={ABILITY_METHODS.map((value) => ({ value, label: t.methods[value] }))}
+        />
+      </div>
+
+      {method === 'rolled' && abilities?.rolls && (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-xs text-fg-muted">{formatMessage(t.rolled, { values: pool.join(', ') })}</span>
+          <Button variant="ghost" size="sm" icon="dices" onClick={roll}>
+            {t.reroll}
+          </Button>
+        </div>
+      )}
+      {method === 'point-buy' && spent !== null && (
+        <p className="text-xs text-fg-muted" aria-live="polite">
+          {formatMessage(t.pointsLeft, { points: POINT_BUY_BUDGET - spent })}
+        </p>
+      )}
+      {abilities && method !== 'point-buy' && (
+        <Button variant="ghost" size="sm" icon="sparkles" onClick={() => setAbilities({ ...abilities, base: assignByPriority(Object.values(abilities.base), suggestion) })}>
+          {t.suggestion}
+        </Button>
+      )}
+
+      {abilities && (
+        <div className="divide-y divide-line-subtle border border-line-subtle rounded-xl bg-surface-sunken/40">
+          {ABILITIES.map((ability) => {
+            const base = abilities.base[ability];
+            const final = base + (bonus[ability] ?? 0);
+            return (
+              <div key={ability} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <span className="min-w-28 text-sm font-semibold text-fg">{labels.ability(ability)}</span>
+                {method === 'point-buy' ? (
+                  <span className="flex items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon="minus"
+                      aria-label={formatMessage(t.decrease, { ability: labels.ability(ability) })}
+                      disabled={base <= POINT_BUY_MIN}
+                      onClick={() => setAbilities({ ...abilities, base: { ...abilities.base, [ability]: base - 1 } })}
+                    />
+                    <span className="w-8 text-center font-mono text-sm text-fg">{base}</span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon="plus"
+                      aria-label={formatMessage(t.increase, { ability: labels.ability(ability) })}
+                      disabled={
+                        base >= POINT_BUY_MAX ||
+                        spent === null ||
+                        spent - POINT_BUY_COST[base] + POINT_BUY_COST[base + 1] > POINT_BUY_BUDGET
+                      }
+                      onClick={() => setAbilities({ ...abilities, base: { ...abilities.base, [ability]: base + 1 } })}
+                    />
+                  </span>
+                ) : (
+                  <SegmentedControl
+                    label={labels.ability(ability)}
+                    value={base}
+                    onChange={(value) => setAbilities({ ...abilities, base: swapAssign(abilities.base, ability, value) })}
+                    options={poolOptions}
+                  />
+                )}
+                <span className="text-xs text-fg-muted">
+                  {t.final} <span className="font-mono font-semibold text-fg">{final}</span> ({labels.modifier(abilityModifier(final))})
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="space-y-3 pt-4 border-t border-line-subtle">
+        <h3 className="font-serif font-bold text-heading">{t.bonusTitle}</h3>
+        {allowed.length === 0 ? (
+          <p className="text-xs text-fg-muted">{t.noBackground}</p>
+        ) : (
+          <>
+            <p className="text-xs text-fg-muted">
+              {formatMessage(t.bonusText, { abilities: allowed.map(labels.ability).join(', ') })}
+            </p>
+            <SegmentedControl
+              label={t.bonusTitle}
+              value={Object.keys(bonus).length === 0 ? null : bonusMode}
+              onChange={(mode) =>
+                mode === 'even' ? setBonus(Object.fromEntries(allowed.map((ability) => [ability, 1]))) : setSplit(allowed[0], allowed[1])
+              }
+              options={[
+                { value: 'split' as const, label: t.bonusModes.split },
+                ...(allowed.length >= 3 ? [{ value: 'even' as const, label: t.bonusModes.even }] : []),
+              ]}
+            />
+            {bonusMode === 'split' && Object.keys(bonus).length > 0 && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-semibold text-fg-secondary">{t.plusTwo}</span>
+                  <SegmentedControl
+                    label={t.plusTwo}
+                    value={plusTwo}
+                    onChange={(value) => setSplit(value, value === plusOne ? plusTwo : plusOne)}
+                    options={abilityOptions}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-semibold text-fg-secondary">{t.plusOne}</span>
+                  <SegmentedControl
+                    label={t.plusOne}
+                    value={plusOne}
+                    onChange={(value) => setSplit(value === plusTwo ? plusOne : plusTwo, value)}
+                    options={abilityOptions}
+                  />
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

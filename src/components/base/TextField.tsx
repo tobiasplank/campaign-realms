@@ -21,6 +21,8 @@ interface TextFieldProps {
   error?: string | null;
   disabled?: boolean;
   autoComplete?: string;
+  /** Single-line inputs only */
+  type?: 'text' | 'password';
   className?: string;
 }
 
@@ -37,6 +39,7 @@ export default function TextField({
   error,
   disabled = false,
   autoComplete,
+  type = 'text',
   className,
 }: TextFieldProps) {
   const id = useId();
@@ -75,7 +78,7 @@ export default function TextField({
         )}
       </div>
 
-      {rows ? <textarea rows={rows} {...sharedProps} /> : <input type="text" {...sharedProps} />}
+      {rows ? <textarea rows={rows} {...sharedProps} /> : <input type={type} {...sharedProps} />}
 
       {error ? (
         <p id={`${id}-error`} className="text-xs text-danger flex items-center gap-1.5">

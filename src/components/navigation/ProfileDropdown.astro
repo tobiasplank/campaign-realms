@@ -89,12 +89,26 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole), {}, locale) : null;
 
   <div class="h-px realm-dropdown-divider my-1 mx-1"></div>
 
-  <form action="/api/auth/logout" method="POST" class="w-full m-0">
+  <form action="/api/auth/logout" method="POST" class="w-full m-0" data-logout-form>
     <MenuItem type="submit" icon="log-out" tone="danger">{t('dashboard.logoutButton', {}, locale)}</MenuItem>
   </form>
 </Dropdown>
 
 <script>
+  import { clearIdentitySession } from '../../lib/crypto/identitySession';
+
+  // Logout forgets the unlocked identity of this tab before leaving.
+  function setupLogoutCleanup() {
+    document.querySelectorAll<HTMLFormElement>('[data-logout-form]').forEach((form) => {
+      form.addEventListener('submit', (event) => {
+        if (form.dataset.cleared) return;
+        event.preventDefault();
+        form.dataset.cleared = 'true';
+        clearIdentitySession().finally(() => form.submit());
+      });
+    });
+  }
+
   function setupProfileSettingsTrigger() {
     const triggers = document.querySelectorAll('[data-open-settings]');
     triggers.forEach((trigger) => {
@@ -113,8 +127,12 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole), {}, locale) : null;
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', setupProfileSettingsTrigger);
+    document.addEventListener('DOMContentLoaded', () => {
+      setupProfileSettingsTrigger();
+      setupLogoutCleanup();
+    });
   } else {
     setupProfileSettingsTrigger();
+    setupLogoutCleanup();
   }
 </script>

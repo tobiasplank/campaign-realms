@@ -473,6 +473,235 @@ export type Database = {
         }
         Relationships: []
       }
+      character_approvals: {
+        Row: {
+          approved_at: string
+          approver_id: string
+          campaign_id: string
+          character_id: string
+          id: string
+          revision: number
+          sheet_hash: string
+          signature: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string
+          approver_id: string
+          campaign_id: string
+          character_id: string
+          id?: string
+          revision: number
+          sheet_hash: string
+          signature: string
+        }
+        Update: {
+          approved_at?: string
+          approver_id?: string
+          campaign_id?: string
+          character_id?: string
+          id?: string
+          revision?: number
+          sheet_hash?: string
+          signature?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_approvals_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_approvals_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      character_key_grants: {
+        Row: {
+          character_id: string
+          created_at: string
+          id: string
+          key_version: number
+          owner_id: string
+          recipient_id: string
+          recipient_kind: string
+          section: string
+          wrapped_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          character_id: string
+          created_at?: string
+          id?: string
+          key_version: number
+          owner_id: string
+          recipient_id: string
+          recipient_kind: string
+          section: string
+          wrapped_key: string
+        }
+        Update: {
+          character_id?: string
+          created_at?: string
+          id?: string
+          key_version?: number
+          owner_id?: string
+          recipient_id?: string
+          recipient_kind?: string
+          section?: string
+          wrapped_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_key_grants_character_id_owner_id_fkey"
+            columns: ["character_id", "owner_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id", "owner_id"]
+          },
+        ]
+      }
+      character_section_revisions: {
+        Row: {
+          character_id: string
+          ciphertext: string
+          iv: string
+          key_version: number
+          owner_id: string
+          owner_signature: string
+          revision: number
+          saved_at: string
+          section: string
+        }
+        ComputedFields: never
+        Insert: {
+          character_id: string
+          ciphertext: string
+          iv: string
+          key_version: number
+          owner_id: string
+          owner_signature: string
+          revision: number
+          saved_at: string
+          section: string
+        }
+        Update: {
+          character_id?: string
+          ciphertext?: string
+          iv?: string
+          key_version?: number
+          owner_id?: string
+          owner_signature?: string
+          revision?: number
+          saved_at?: string
+          section?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_section_revisions_character_id_owner_id_fkey"
+            columns: ["character_id", "owner_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id", "owner_id"]
+          },
+        ]
+      }
+      character_sections: {
+        Row: {
+          character_id: string
+          ciphertext: string
+          iv: string
+          key_version: number
+          owner_id: string
+          owner_signature: string
+          revision: number
+          section: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          character_id: string
+          ciphertext: string
+          iv: string
+          key_version: number
+          owner_id: string
+          owner_signature: string
+          revision: number
+          section: string
+          updated_at?: string
+        }
+        Update: {
+          character_id?: string
+          ciphertext?: string
+          iv?: string
+          key_version?: number
+          owner_id?: string
+          owner_signature?: string
+          revision?: number
+          section?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_sections_character_id_owner_id_fkey"
+            columns: ["character_id", "owner_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id", "owner_id"]
+          },
+        ]
+      }
+      characters: {
+        Row: {
+          campaign_id: string | null
+          created_at: string
+          id: string
+          key_version: number
+          owner_id: string
+          public_id: string
+          rekey_required: boolean
+          revision: number
+          ruleset: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id?: string | null
+          created_at?: string
+          id?: string
+          key_version?: number
+          owner_id: string
+          public_id?: string
+          rekey_required?: boolean
+          revision?: number
+          ruleset?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string | null
+          created_at?: string
+          id?: string
+          key_version?: number
+          owner_id?: string
+          public_id?: string
+          rekey_required?: boolean
+          revision?: number
+          ruleset?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "characters_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       classes: {
         Row: {
           created_at: string

@@ -1,0 +1,156 @@
+/**
+ * Read-only character sheet derived by the rules engine
+ * (deriveCharacterSheet). Used by the wizard summary and the character page.
+ */
+import type { TranslationDictionary } from '../../i18n/en';
+import { ABILITIES, SKILLS } from '../../lib/srd/schema';
+import type { RulesContent } from '../../lib/rules/srd521/content';
+import type { CharacterSheet, DerivedFeature } from '../../lib/rules/srd521/types';
+import { formatMessage } from '../../lib/ui/format';
+import type { RulesLabels } from './labels';
+
+interface SheetProps {
+  sheet: CharacterSheet;
+  content: RulesContent;
+  labels: RulesLabels;
+  dictionary: TranslationDictionary;
+}
+
+export function featureName(feature: DerivedFeature, content: RulesContent, labels: RulesLabels): string {
+  if (feature.source === 'class') {
+    return labels.text(content.get('class', feature.ref)?.data.features.find((item) => item.key === feature.key)?.name) || feature.key;
+  }
+  if (feature.source === 'species') {
+    return labels.text(content.get('species', feature.ref)?.data.traits.find((item) => item.key === feature.key)?.name) || feature.key;
+  }
+  return labels.text(content.get('feat', feature.ref)?.data.benefits.find((item) => item.key === feature.key)?.name) || feature.key;
+}
+
+export function CombatStats({ sheet, labels, dictionary }: Omit<SheetProps, 'content'>) {
+  const t = dictionary.characterWizard.preview;
+  const stats: [string, string][] = [
+    [t.hitPoints, String(sheet.hitPoints.max)],
+    [t.armorClass, String(sheet.armorClass.value)],
+    [t.proficiency, labels.modifier(sheet.proficiencyBonus)],
+    [t.initiative, labels.modifier(sheet.initiative)],
+    [t.speed, `${sheet.speed} ft.`],
+    [t.passivePerception, String(sheet.passivePerception)],
+  ];
+  return (
+    <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+      {stats.map(([label, value]) => (
+        <div key={label} className="rounded-lg border border-line-subtle bg-surface-sunken/60 px-3 py-2">
+          <dt className="text-2xs text-fg-muted">{label}</dt>
+          <dd className="font-mono font-semibold text-fg">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function AbilityGrid({ sheet, labels }: { sheet: CharacterSheet; labels: RulesLabels }) {
+  return (
+    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+      {ABILITIES.map((ability) => {
+        const value = sheet.abilities[ability];
+        return (
+          <div key={ability} className="rounded-lg border border-line-subtle bg-surface-sunken/60 px-2 py-2 text-center">
+            <span className="block text-2xs font-bold tracking-wider text-fg-muted">{labels.abilityShort(ability)}</span>
+            <span className="block font-mono text-lg font-semibold text-fg">{labels.modifier(value.modifier)}</span>
+            <span className="block text-2xs text-fg-faint">{value.score}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function CharacterSheetView({ sheet, content, labels, dictionary }: SheetProps) {
+  const t = dictionary.characters.view;
+  const rules = dictionary.rules;
+  const heading = 'font-serif font-bold text-heading mb-2';
+  const proficiencies: [string, string[]][] = [
+    [t.armor, sheet.proficiencies.armor.map((value) => rules.armorTraining[value as keyof typeof rules.armorTraining] ?? value)],
+    [t.weapons, sheet.proficiencies.weaponCategories.map((value) => rules.weaponCategories[value as keyof typeof rules.weaponCategories] ?? value)],
+    [t.tools, sheet.proficiencies.tools.map((ref) => labels.entry('item', ref))],
+    [t.languages, sheet.proficiencies.languages.map((ref) => labels.entry('language', ref))],
+  ];
+
+  return (
+    <div className="space-y-6">
+      <CombatStats sheet={sheet} labels={labels} dictionary={dictionary} />
+
+      <section>
+        <h3 className={heading}>{t.abilitiesHeading}</h3>
+        <AbilityGrid sheet={sheet} labels={labels} />
+        <p className="mt-2 text-2xs text-fg-muted">
+          {t.savingThrow}:{' '}
+          {ABILITIES.map((ability) => {
+            const value = sheet.abilities[ability];
+            return `${labels.abilityShort(ability)} ${labels.modifier(value.save)}${value.saveProficient ? ' *' : ''}`;
+          }).join(' · ')}
+        </p>
+      </section>
+
+      <section>
+        <h3 className={heading}>{t.skillsHeading}</h3>
+        <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2 text-xs">
+          {SKILLS.map((skill) => {
+            const value = sheet.skills[skill];
+            return (
+              <li key={skill} className={`flex justify-between gap-2 ${value.proficient ? 'text-fg font-semibold' : 'text-fg-muted'}`}>
+                <span>
+                  {labels.skill(skill)} <span className="text-fg-faint font-normal">({labels.abilityShort(value.ability)})</span>
+                </span>
+                <span className="font-mono">{labels.modifier(value.bonus)}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section>
+        <h3 className={heading}>{t.proficienciesHeading}</h3>
+        <dl className="space-y-1 text-xs">
+          {proficiencies
+            .filter(([, values]) => values.length > 0)
+            .map(([label, values]) => (
+              <div key={label} className="flex flex-wrap gap-x-2">
+                <dt className="text-fg-muted">{label}:</dt>
+                <dd className="text-fg">{values.join(', ')}</dd>
+              </div>
+            ))}
+        </dl>
+      </section>
+
+      <section>
+        <h3 className={heading}>{t.featuresHeading}</h3>
+        <ul className="flex flex-wrap gap-2 text-xs">
+          {sheet.features.map((feature) => (
+            <li key={`${feature.source}:${feature.ref}:${feature.key}`} className="px-2 py-1 rounded-md border border-line-subtle bg-surface-sunken/60 text-fg-secondary">
+              {featureName(feature, content, labels)}
+            </li>
+          ))}
+          {sheet.feats.map((ref) => (
+            <li key={ref} className="px-2 py-1 rounded-md border border-line-gold text-gold">
+              {labels.entry('feat', ref)}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section>
+        <h3 className={heading}>{t.equipmentHeading}</h3>
+        <ul className="space-y-0.5 text-xs text-fg-secondary">
+          {sheet.equipment.items.map((item) => (
+            <li key={item.item}>
+              {item.quantity > 1 ? `${item.quantity} ` : ''}
+              {labels.entry('item', item.item)}
+            </li>
+          ))}
+          {sheet.equipment.coins > 0 && <li className="text-gold">{formatMessage(t.coins, { gp: sheet.equipment.coins / 100 })}</li>}
+        </ul>
+      </section>
+    </div>
+  );
+}

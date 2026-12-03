@@ -104,6 +104,24 @@ export const POST: APIRoute = async (context) => {
 
     // 1. Update public keys if provided
     if (publicKeys?.x25519PublicKey) {
+      // Replacing an existing identity would make every character and grant
+      // wrapped for it unreadable; only adding signing keys is allowed.
+      const { data: current } = await supabase
+        .from('profiles')
+        .select('public_key_x25519, public_key_mlkem, public_key_ed25519')
+        .eq('id', currentUser.id)
+        .maybeSingle();
+      const replacesKem =
+        current?.public_key_x25519 &&
+        (current.public_key_x25519 !== publicKeys.x25519PublicKey || current.public_key_mlkem !== publicKeys.mlkemPublicKey);
+      const replacesSigning = current?.public_key_ed25519 && signingKeys && current.public_key_ed25519 !== signingKeys.ed25519;
+      if (replacesKem || replacesSigning) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'An identity already exists for this account' }),
+          { status: 409, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
       const { error: profileUpdateError } = await supabase
         .from('profiles')
         .update({

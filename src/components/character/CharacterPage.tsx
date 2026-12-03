@@ -1,0 +1,239 @@
+/**
+ * Character page (/characters/<public_id>): decrypts all sections in the
+ * browser and shows card, sheet and story, with edit, duplicate, delete and
+ * "delete older versions".
+ */
+import { useEffect, useMemo, useState } from 'react';
+import Alert from '../base/Alert';
+import Button from '../base/Button';
+import ConfirmButton from '../base/ConfirmButton';
+import Icon from '../base/Icon';
+import IdentityGate from './IdentityGate';
+import CharacterSheetView from './CharacterSheetView';
+import { PortraitImage } from './wizard/StepDetails';
+import { createRulesLabels } from './labels';
+import { getTranslations, type Locale } from '../../i18n';
+import type { TranslationDictionary } from '../../i18n/en';
+import { formatMessage } from '../../lib/ui/format';
+import type { Identity } from '../../lib/characters/identity';
+import type { CharacterRecord } from '../../lib/characters/wire';
+import { characterEditPath, characterPath } from '../../lib/characters/paths';
+import {
+  CharacterApiError,
+  deleteCharacter,
+  deleteOlderVersions,
+  duplicateCharacter,
+  openOwnSection,
+  type SectionValues,
+} from '../../lib/characters/client';
+import { createRulesContent, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
+import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
+import { STORY_FIELDS } from '../../lib/rules/srd521/parse';
+
+interface CharacterPageProps {
+  lang: Locale;
+  userId: string;
+  sources: ContentSource[];
+  record: CharacterRecord;
+  revisionCount: number;
+}
+
+interface Opened {
+  card: SectionValues['card'] | null;
+  sheet: SectionValues['sheet'] | null;
+  story: SectionValues['story'] | null;
+  damaged: boolean;
+  rollback: boolean;
+}
+
+async function openAll(record: CharacterRecord, identity: Identity): Promise<Opened> {
+  const results = await Promise.all([
+    openOwnSection(record.id, 'card', record.sections.card, identity),
+    openOwnSection(record.id, 'sheet', record.sections.sheet, identity),
+    openOwnSection(record.id, 'story', record.sections.story, identity),
+  ]);
+  const [card, sheet, story] = results;
+  return {
+    card: card.ok ? card.value : null,
+    sheet: sheet.ok ? sheet.value : null,
+    story: story.ok ? story.value : null,
+    damaged: results.some((result) => !result.ok && result.reason === 'damaged'),
+    rollback: results.some((result) => result.ok && result.rollback),
+  };
+}
+
+function View({
+  record,
+  identity,
+  content,
+  dictionary,
+  lang,
+  revisionCount,
+}: {
+  record: CharacterRecord;
+  identity: Identity;
+  content: RulesContent;
+  dictionary: TranslationDictionary;
+  lang: Locale;
+  revisionCount: number;
+}) {
+  const t = dictionary.characters;
+  const labels = useMemo(() => createRulesLabels(dictionary, lang, content), [dictionary, lang, content]);
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
+  const [busy, setBusy] = useState<'duplicate' | 'delete' | 'versions' | null>(null);
+  const [versions, setVersions] = useState(revisionCount);
+
+  useEffect(() => {
+    void openAll(record, identity).then(setOpened);
+  }, [record, identity]);
+
+  const sheet = useMemo(() => (opened?.sheet ? deriveCharacterSheet(opened.sheet.build, content) : null), [opened, content]);
+
+  if (!opened) {
+    return (
+      <p className="flex items-center justify-center py-16 text-fg-muted">
+        <Icon name="loader" className="animate-spin text-accent" />
+      </p>
+    );
+  }
+
+  const name = opened.card?.name ?? t.card.unnamed;
+  const fail = (err: unknown, fallback: string) =>
+    setMessage({ tone: 'danger', text: err instanceof CharacterApiError && err.status !== 500 && err.status !== 422 ? err.message : fallback });
+
+  const duplicate = async () => {
+    setBusy('duplicate');
+    setMessage(null);
+    try {
+      const copy = await duplicateCharacter(record, identity, (value) => formatMessage(t.card.copyName, { name: value }));
+      window.location.assign(characterPath(copy.publicId));
+    } catch (err) {
+      fail(err, t.card.duplicateFailed);
+      setBusy(null);
+    }
+  };
+
+  const remove = async () => {
+    setBusy('delete');
+    setMessage(null);
+    try {
+      await deleteCharacter(record.id, opened.card?.portrait ? [opened.card.portrait.path] : []);
+      window.location.assign('/dashboard');
+    } catch (err) {
+      fail(err, t.card.deleteFailed);
+      setBusy(null);
+    }
+  };
+
+  const removeVersions = async () => {
+    setBusy('versions');
+    setMessage(null);
+    try {
+      await deleteOlderVersions(record.id);
+      setVersions(0);
+      setMessage({ tone: 'success', text: t.view.versionsDeleted });
+    } catch (err) {
+      fail(err, t.view.versionsFailed);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const story = opened.story;
+  const hasStory = story && STORY_FIELDS.some((field) => story.fields[field].trim());
+
+  return (
+    <div className="space-y-6">
+      <a href="/dashboard" className="inline-flex items-center gap-1.5 text-xs text-fg-muted hover:text-fg">
+        <Icon name="arrow-left" />
+        {t.view.back}
+      </a>
+
+      <header className="flex flex-col sm:flex-row sm:items-center gap-5 p-5 rounded-xl border border-line bg-surface">
+        <PortraitImage portrait={opened.card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
+        <div className="min-w-0 flex-1 space-y-1">
+          <h1 className="font-serif text-2xl font-bold text-heading truncate">{name}</h1>
+          {opened.card && (
+            <p className="text-sm text-fg-muted">
+              {[opened.card.speciesLabel, opened.card.classLabel, formatMessage(t.card.level, { level: opened.card.level })].filter(Boolean).join(' · ')}
+            </p>
+          )}
+          <span className={`inline-block text-2xs px-2 py-0.5 rounded border ${record.status === 'complete' ? 'border-success-line text-success bg-success-surface' : 'border-warning-line text-warning bg-warning-surface'}`}>
+            {record.status === 'complete' ? t.card.complete : t.card.draft}
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a className="realm-btn realm-btn--primary realm-btn--sm" href={characterEditPath(record.publicId)}>
+            <Icon name="pencil" />
+            {t.card.edit}
+          </a>
+          <Button variant="secondary" size="sm" icon="files" busy={busy === 'duplicate'} disabled={busy !== null || opened.damaged} onClick={() => void duplicate()}>
+            {busy === 'duplicate' ? t.card.duplicating : t.card.duplicate}
+          </Button>
+          <ConfirmButton variant="ghost" size="sm" icon="trash" confirmLabel={t.card.deleteConfirm} busy={busy === 'delete'} disabled={busy !== null} onConfirm={remove}>
+            {t.card.delete}
+          </ConfirmButton>
+        </div>
+      </header>
+
+      {message && <Alert tone={message.tone}>{message.text}</Alert>}
+      {opened.damaged && <Alert tone="danger">{t.card.damaged}</Alert>}
+      {opened.rollback && <Alert tone="warning">{t.card.rollback}</Alert>}
+      {record.rekeyRequired && <Alert tone="info">{t.view.rekeyRequired}</Alert>}
+
+      {versions > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl border border-line-subtle bg-surface-sunken/40 text-xs text-fg-muted">
+          <span className="flex items-center gap-2">
+            <Icon name="hard-drive" />
+            {formatMessage(t.view.versions, { count: versions })}
+          </span>
+          <ConfirmButton variant="ghost" size="sm" icon="trash" confirmLabel={t.view.deleteVersionsConfirm} busy={busy === 'versions'} disabled={busy !== null} onConfirm={removeVersions}>
+            {t.view.deleteVersions}
+          </ConfirmButton>
+        </div>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+        <section className="p-5 rounded-xl border border-line bg-surface">
+          {sheet ? <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} /> : <p className="text-sm text-fg-muted">{dictionary.characterWizard.preview.empty}</p>}
+        </section>
+        <aside className="space-y-6">
+          <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
+            <h2 className="font-serif font-bold text-heading">{t.view.storyHeading}</h2>
+            {hasStory ? (
+              <dl className="space-y-3">
+                {STORY_FIELDS.filter((field) => story.fields[field].trim()).map((field) => (
+                  <div key={field}>
+                    <dt className="text-2xs font-semibold text-fg-muted">{dictionary.characterWizard.detailsStep.fields[field]}</dt>
+                    <dd className="text-sm text-fg-secondary whitespace-pre-line">{story.fields[field]}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="text-sm text-fg-muted">{t.view.noStory}</p>
+            )}
+          </section>
+          {opened.sheet?.notes.trim() && (
+            <section className="p-5 rounded-xl border border-line bg-surface space-y-2">
+              <h2 className="font-serif font-bold text-heading">{t.view.notesHeading}</h2>
+              <p className="text-sm text-fg-secondary whitespace-pre-line">{opened.sheet.notes}</p>
+            </section>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+export default function CharacterPage({ lang, userId, sources, record, revisionCount }: CharacterPageProps) {
+  const dictionary = getTranslations(lang);
+  const content = useMemo(() => createRulesContent(sources), [sources]);
+  return (
+    <IdentityGate userId={userId} labels={dictionary.characters.identity}>
+      {(identity) => (
+        <View record={record} identity={identity} content={content} dictionary={dictionary} lang={lang} revisionCount={revisionCount} />
+      )}
+    </IdentityGate>
+  );
+}

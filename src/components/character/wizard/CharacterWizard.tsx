@@ -1,0 +1,449 @@
+/**
+ * CharacterWizard: creates or continues an end-to-end encrypted character
+ * (plan section 9; phase 7: level 1, no spells).
+ *
+ * - Runs behind IdentityGate; all crypto happens in the browser.
+ * - Drafts are saved automatically, at most once every 2 seconds
+ *   (plan section 6.9). Only sections whose content changed are written.
+ *   The character row is created with the first save; the URL then switches
+ *   to the edit page, so a reload continues the draft.
+ * - `card` is saved once the character has a name (the card parser requires
+ *   one); the dashboard shows nameless drafts as "Unnamed draft".
+ * - Completing requires `validateCharacterBuild` without errors or open
+ *   points; the DM approval follows in phase 8.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Alert from '../../base/Alert';
+import Icon from '../../base/Icon';
+import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
+import WizardStepHeader from '../../base/wizard/WizardStepHeader';
+import type { WizardStep } from '../../base/wizard/types';
+import IdentityGate from '../IdentityGate';
+import CharacterSheetView, { AbilityGrid, CombatStats } from '../CharacterSheetView';
+import { createRulesLabels, type RulesLabels } from '../labels';
+import { StepBackground, StepClass, StepClassOptions, StepLanguages, StepSpecies } from './StepContent';
+import StepAbilities from './StepAbilities';
+import { StepAlignment, StepDetails } from './StepDetails';
+import { isSlotOpen } from './ChoiceSlots';
+import type { CharacterDraft, StepProps } from './types';
+import { getTranslations, type Locale } from '../../../i18n';
+import type { TranslationDictionary } from '../../../i18n/en';
+import { formatMessage } from '../../../lib/ui/format';
+import type { Identity } from '../../../lib/characters/identity';
+import type { CharacterRecord } from '../../../lib/characters/wire';
+import { characterEditPath, characterPath } from '../../../lib/characters/paths';
+import {
+  CharacterApiError,
+  createCharacter,
+  newSectionHandle,
+  openOwnSection,
+  saveSection,
+  setCharacterStatus,
+  type SectionHandle,
+  type SectionValues,
+} from '../../../lib/characters/client';
+import { createRulesContent, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
+import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
+import { deriveFromResolved } from '../../../lib/rules/srd521/derive';
+import { isComplete, validateResolved } from '../../../lib/rules/srd521/validate';
+import { createEmptyBuild } from '../../../lib/rules/srd521/index';
+import { SECTION_VERSION, STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
+import type { CharacterSectionName } from '../../../lib/crypto/characterSections';
+import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
+
+const AUTOSAVE_INTERVAL_MS = 2000;
+
+interface CharacterWizardProps {
+  lang: Locale;
+  userId: string;
+  sources: ContentSource[];
+  /** Existing character (edit page), or null for a new one */
+  record: CharacterRecord | null;
+  cancelHref: string;
+}
+
+const emptyStory = (): Record<StoryField, string> =>
+  Object.fromEntries(STORY_FIELDS.map((field) => [field, ''])) as Record<StoryField, string>;
+
+const emptyDraft = (): CharacterDraft => ({ build: createEmptyBuild(), notes: '', name: '', portrait: null, story: emptyStory() });
+
+/** Section values of a draft; `card` is null while the character has no name */
+function toSections(draft: CharacterDraft, labels: RulesLabels, resolved: ResolvedBuild) {
+  const name = draft.name.trim();
+  const card: SectionValues['card'] | null = name
+    ? {
+        version: SECTION_VERSION,
+        name,
+        portrait: draft.portrait,
+        classLabel: resolved.classEntry ? labels.text(resolved.classEntry.name) : '',
+        speciesLabel: resolved.species ? labels.text(resolved.species.name) : '',
+        level: draft.build.level,
+      }
+    : null;
+  const sheet: SectionValues['sheet'] = { version: SECTION_VERSION, build: draft.build, notes: draft.notes };
+  const hasStory = STORY_FIELDS.some((field) => draft.story[field].trim() !== '');
+  const story: SectionValues['story'] | null = hasStory ? { version: SECTION_VERSION, fields: draft.story } : null;
+  return { card, sheet, story };
+}
+
+type SaveState = { kind: 'idle' | 'pending' | 'saving' | 'saved' } | { kind: 'failed'; message: string };
+
+interface Stored {
+  id: string;
+  publicId: string;
+  keyVersion: number;
+  handles: Partial<Record<CharacterSectionName, SectionHandle>>;
+  /** JSON of the last saved value per section, to skip unchanged sections */
+  saved: Partial<Record<CharacterSectionName, string>>;
+}
+
+function Editor({
+  lang,
+  identity,
+  content,
+  dictionary,
+  initial,
+  initialStored,
+  cancelHref,
+}: {
+  lang: Locale;
+  identity: Identity;
+  content: RulesContent;
+  dictionary: TranslationDictionary;
+  initial: CharacterDraft;
+  initialStored: Stored | null;
+  cancelHref: string;
+}) {
+  const t = dictionary.characterWizard;
+  const labels = useMemo(() => createRulesLabels(dictionary, lang, content), [dictionary, lang, content]);
+  const [data, setData] = useState<CharacterDraft>(initial);
+  const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
+  const [notice, setNotice] = useState<WizardNotice | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const stored = useRef<Stored | null>(initialStored);
+  const latest = useRef(data);
+  latest.current = data;
+  const saving = useRef<Promise<void> | null>(null);
+  const lastSaveAt = useRef(0);
+  const blocked = useRef(false);
+
+  const resolved = useMemo(() => resolveBuild(data.build, content), [data.build, content]);
+  const sheet = useMemo(() => deriveFromResolved(resolved, content), [resolved, content]);
+  const issues = useMemo(() => validateResolved(resolved, content), [resolved, content]);
+
+  const savedSnapshot = useRef(JSON.stringify(initial));
+  const dirty = JSON.stringify(data) !== savedSnapshot.current;
+
+  /** Writes every changed section of the latest draft */
+  const persist = useCallback(async () => {
+    const draft = latest.current;
+    const snapshot = JSON.stringify(draft);
+    if (snapshot === savedSnapshot.current || blocked.current) return;
+    if (!draft.build.class && !stored.current) return; // nothing worth saving yet
+    setSaveState({ kind: 'saving' });
+    try {
+      if (!stored.current) {
+        const created = await createCharacter();
+        stored.current = { ...created, handles: {}, saved: {} };
+        window.history.replaceState(window.history.state, '', characterEditPath(created.publicId) + window.location.search);
+      }
+      const target = stored.current;
+      const sections = toSections(draft, labels, resolveBuild(draft.build, content));
+      for (const section of ['sheet', 'card', 'story'] as const) {
+        const value = sections[section];
+        if (!value) continue;
+        const json = JSON.stringify(value);
+        if (target.saved[section] === json) continue;
+        const handle = target.handles[section] ?? newSectionHandle(target.keyVersion);
+        target.handles[section] = await saveSection(target.id, section, value as SectionValues[typeof section], handle, identity);
+        target.saved[section] = json;
+      }
+      savedSnapshot.current = snapshot;
+      setSaveState({ kind: JSON.stringify(latest.current) === snapshot ? 'saved' : 'pending' });
+    } catch (err) {
+      const message = err instanceof CharacterApiError ? err.message : dictionary.characters.errors.saveFailed;
+      // A conflict means another tab wrote newer revisions; stop instead of overwriting.
+      if (err instanceof CharacterApiError && err.status === 409) blocked.current = true;
+      setSaveState({ kind: 'failed', message });
+    } finally {
+      lastSaveAt.current = Date.now();
+    }
+  }, [content, identity, labels, dictionary]);
+
+  const runSave = useCallback(() => {
+    if (saving.current) return saving.current;
+    const run = persist().finally(() => (saving.current = null));
+    saving.current = run;
+    return run;
+  }, [persist]);
+
+  // Throttled autosave: at most one save every AUTOSAVE_INTERVAL_MS
+  useEffect(() => {
+    if (!dirty || blocked.current) return;
+    setSaveState((state) => (state.kind === 'saving' ? state : { kind: 'pending' }));
+    const wait = Math.max(AUTOSAVE_INTERVAL_MS - (Date.now() - lastSaveAt.current), 300);
+    const timer = window.setTimeout(() => void runSave(), wait);
+    return () => window.clearTimeout(timer);
+  }, [data, dirty, runSave]);
+
+  const update = (patch: Partial<CharacterDraft>) => {
+    setNotice(null);
+    setData((previous) => ({ ...previous, ...patch }));
+  };
+
+  const stepProps: StepProps = { data, update, content, resolved, labels, t, dictionary };
+
+  const openSlots = (filter: (slot: ChoiceSlot) => boolean) =>
+    resolved.slots.filter(filter).some((slot) => isSlotOpen(slot, resolved.picks));
+
+  const classSlots = resolved.slots.filter((slot) => slot.source === 'class');
+  const steps: WizardStep<CharacterDraft>[] = [
+    {
+      key: 'class',
+      label: t.steps.class,
+      validate: (draft) => (draft.build.class ? null : t.validation.classRequired),
+      children: classSlots.length
+        ? [
+            {
+              key: 'class-options',
+              label: t.steps.classOptions,
+              validate: () => (openSlots((slot) => slot.source === 'class') ? t.validation.choicesOpen : null),
+              render: () => <StepClassOptions {...stepProps} />,
+            },
+          ]
+        : [],
+      render: () => <StepClass {...stepProps} />,
+    },
+    {
+      key: 'origin',
+      label: t.steps.origin,
+      validate: (draft) =>
+        !draft.build.background
+          ? t.validation.backgroundRequired
+          : openSlots((slot) => slot.source === 'background')
+            ? t.validation.choicesOpen
+            : null,
+      children: [
+        {
+          key: 'species',
+          label: t.steps.species,
+          validate: (draft) =>
+            !draft.build.species
+              ? t.validation.speciesRequired
+              : openSlots((slot) => slot.source === 'species')
+                ? t.validation.choicesOpen
+                : null,
+          render: () => <StepSpecies {...stepProps} />,
+        },
+        {
+          key: 'languages',
+          label: t.steps.languages,
+          validate: () => (openSlots((slot) => slot.source === 'languages') ? t.validation.choicesOpen : null),
+          render: () => <StepLanguages {...stepProps} />,
+        },
+      ],
+      render: () => <StepBackground {...stepProps} />,
+    },
+    {
+      key: 'abilities',
+      label: t.steps.abilities,
+      validate: () =>
+        issues.some(
+          (issue) => issue.severity !== 'warning' && (issue.code.startsWith('abilities.') || issue.code.startsWith('background-bonus.')),
+        )
+          ? t.validation.abilitiesRequired
+          : null,
+      render: () => <StepAbilities {...stepProps} />,
+    },
+    { key: 'alignment', label: t.steps.alignment, render: () => <StepAlignment {...stepProps} /> },
+    {
+      key: 'details',
+      label: t.steps.details,
+      validate: (draft) => (draft.name.trim() ? null : t.validation.nameRequired),
+      render: () => <StepDetails {...stepProps} />,
+    },
+    {
+      key: 'summary',
+      label: t.steps.summary,
+      hideAside: true,
+      validate: () => (isComplete(issues) ? null : t.validation.incomplete),
+      render: () => renderSummary(),
+    },
+  ];
+
+  function renderSummary() {
+    const open = issues.filter((issue) => issue.severity !== 'warning');
+    const warnings = issues.filter((issue) => issue.severity === 'warning');
+    return (
+      <div className="space-y-6">
+        <WizardStepHeader title={t.summaryStep.title} description={t.summaryStep.text} />
+        {open.length === 0 ? (
+          <Alert tone="success">{t.summaryStep.ready}</Alert>
+        ) : (
+          <Alert tone="warning">
+            <span className="block font-semibold mb-1">{t.summaryStep.issuesTitle}</span>
+            <ul className="list-disc pl-5 space-y-0.5">
+              {[...new Set(open.map(labels.issue))].map((message) => (
+                <li key={message}>{message}</li>
+              ))}
+            </ul>
+          </Alert>
+        )}
+        {warnings.length > 0 && (
+          <Alert tone="info">
+            <span className="block font-semibold mb-1">{t.summaryStep.warningsTitle}</span>
+            <ul className="list-disc pl-5 space-y-0.5">
+              {[...new Set(warnings.map(labels.issue))].map((message) => (
+                <li key={message}>{message}</li>
+              ))}
+            </ul>
+          </Alert>
+        )}
+        <h3 className="font-serif text-xl font-bold text-heading">{data.name || dictionary.characters.card.unnamed}</h3>
+        <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} />
+      </div>
+    );
+  }
+
+  const handleSubmit = async () => {
+    setSubmitting(true);
+    setNotice(null);
+    try {
+      await saving.current;
+      await runSave();
+      if (blocked.current || !stored.current) throw new CharacterApiError(409, dictionary.characters.errors.revisionConflict);
+      if (JSON.stringify(latest.current) !== savedSnapshot.current) await runSave();
+      await setCharacterStatus(stored.current.id, 'complete');
+      savedSnapshot.current = JSON.stringify(latest.current);
+      window.location.assign(characterPath(stored.current.publicId));
+    } catch (err) {
+      setNotice({ tone: 'danger', message: err instanceof CharacterApiError ? err.message : dictionary.characters.errors.saveFailed });
+      setSubmitting(false);
+    }
+  };
+
+  const statusText =
+    saveState.kind === 'failed'
+      ? formatMessage(t.autosave.failed, { error: saveState.message })
+      : t.autosave[saveState.kind === 'idle' && dirty ? 'pending' : saveState.kind];
+
+  const aside = resolved.classEntry ? (
+    <div className="space-y-4">
+      <div>
+        <span className="block font-serif font-bold text-heading truncate">{data.name || dictionary.characters.card.unnamed}</span>
+        <span className="block text-2xs text-fg-muted">
+          {[labels.text(resolved.species?.name), labels.text(resolved.classEntry.name), formatMessage(t.preview.level, { level: data.build.level })]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+      </div>
+      <AbilityGrid sheet={sheet} labels={labels} />
+      <CombatStats sheet={sheet} labels={labels} dictionary={dictionary} />
+    </div>
+  ) : (
+    <p className="text-xs text-fg-muted">{t.preview.empty}</p>
+  );
+
+  return (
+    <Wizard
+      title={initialStored ? t.editTitle : t.createTitle}
+      subtitle={t.subtitle}
+      icon="user-plus"
+      steps={steps}
+      data={data}
+      onUpdate={update}
+      labels={dictionary.wizard}
+      submitLabel={t.submit}
+      submittingLabel={t.submitting}
+      isSubmitting={submitting}
+      onSubmit={() => void handleSubmit()}
+      cancelHref={cancelHref}
+      isDirty={dirty && !submitting}
+      notice={notice}
+      aside={aside}
+      navFooterNote={
+        <p className={`flex items-center gap-1.5 text-2xs ${saveState.kind === 'failed' ? 'text-danger' : 'text-fg-muted'}`} aria-live="polite">
+          <Icon name={saveState.kind === 'saving' ? 'loader' : saveState.kind === 'failed' ? 'alert-circle' : 'save'} className={saveState.kind === 'saving' ? 'animate-spin' : undefined} />
+          {statusText}
+        </p>
+      }
+    />
+  );
+}
+
+/** Decrypts an existing character into a draft */
+async function openRecord(record: CharacterRecord, identity: Identity): Promise<{ draft: CharacterDraft; stored: Stored } | null> {
+  const [card, sheet, story] = await Promise.all([
+    openOwnSection(record.id, 'card', record.sections.card, identity),
+    openOwnSection(record.id, 'sheet', record.sections.sheet, identity),
+    openOwnSection(record.id, 'story', record.sections.story, identity),
+  ]);
+  if ((!card.ok && card.reason === 'damaged') || (!sheet.ok && sheet.reason === 'damaged') || (!story.ok && story.reason === 'damaged')) {
+    return null;
+  }
+  const draft = emptyDraft();
+  const stored: Stored = { id: record.id, publicId: record.publicId, keyVersion: record.keyVersion, handles: {}, saved: {} };
+  if (sheet.ok) {
+    draft.build = sheet.value.build;
+    draft.notes = sheet.value.notes;
+    stored.handles.sheet = sheet.handle;
+    stored.saved.sheet = JSON.stringify(sheet.value);
+  }
+  if (card.ok) {
+    draft.name = card.value.name;
+    draft.portrait = card.value.portrait;
+    stored.handles.card = card.handle;
+    stored.saved.card = JSON.stringify(card.value);
+  }
+  if (story.ok) {
+    draft.story = { ...emptyStory(), ...story.value.fields };
+    stored.handles.story = story.handle;
+    stored.saved.story = JSON.stringify(story.value);
+  }
+  return { draft, stored };
+}
+
+function Loader({
+  identity,
+  record,
+  ...rest
+}: Omit<Parameters<typeof Editor>[0], 'initial' | 'initialStored'> & { record: CharacterRecord | null }) {
+  const [state, setState] = useState<{ kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; draft: CharacterDraft; stored: Stored | null }>(
+    record ? { kind: 'loading' } : { kind: 'ready', draft: emptyDraft(), stored: null },
+  );
+  useEffect(() => {
+    if (!record) return;
+    void openRecord(record, identity).then((result) =>
+      setState(result ? { kind: 'ready', draft: result.draft, stored: result.stored } : { kind: 'failed' }),
+    );
+  }, [record, identity]);
+
+  if (state.kind === 'loading') {
+    return (
+      <p className="flex items-center justify-center gap-2 py-16 text-sm text-fg-muted">
+        <Icon name="loader" className="animate-spin text-accent" />
+      </p>
+    );
+  }
+  if (state.kind === 'failed') {
+    return (
+      <div className="max-w-xl mx-auto my-10">
+        <Alert tone="danger">{rest.dictionary.characterWizard.loadFailed}</Alert>
+      </div>
+    );
+  }
+  return <Editor {...rest} identity={identity} initial={state.draft} initialStored={state.stored} />;
+}
+
+export default function CharacterWizard({ lang, userId, sources, record, cancelHref }: CharacterWizardProps) {
+  const dictionary = getTranslations(lang);
+  const content = useMemo(() => createRulesContent(sources), [sources]);
+  return (
+    <IdentityGate userId={userId} labels={dictionary.characters.identity}>
+      {(identity) => (
+        <Loader lang={lang} identity={identity} content={content} dictionary={dictionary} record={record} cancelHref={cancelHref} />
+      )}
+    </IdentityGate>
+  );
+}

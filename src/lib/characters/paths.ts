@@ -1,0 +1,15 @@
+/**
+ * Browser URLs of characters (plan section 6.9). Characters are addressed by
+ * their `public_id` (10 characters Crockford Base32); UUIDs stay internal.
+ */
+import { isPublicId } from '../campaign/invites';
+
+export const NEW_CHARACTER_PATH = '/characters/new';
+
+export const characterPath = (publicId: string): string => `/characters/${publicId}`;
+
+/** Wizard for an existing character (drafts continue here) */
+export const characterEditPath = (publicId: string): string => `${characterPath(publicId)}/edit`;
+
+/** Same format as campaign public ids (private.random_code) */
+export const isCharacterPublicId = isPublicId;

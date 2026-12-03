@@ -84,6 +84,8 @@ export interface ChoiceSlot {
   source: 'class' | 'background' | 'species' | 'languages';
   /** Name of the feature, trait or feat that asks for the choice */
   label?: LocalizedText;
+  /** Names of `option` and `species-option` picks, keyed by option key */
+  optionLabels?: Record<string, LocalizedText>;
   /** Spell choices: spell list (class slug) and level */
   spellList?: string;
   spellLevel?: number;

@@ -37,14 +37,14 @@ CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by
 
 Attribution (required by CC BY 3.0): Icons by Lorc, Delapouite and contributors, from https://game-icons.net, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Icons are used unmodified except for color (currentColor) and size.
 
-Icons used: `castle`, `crossed-swords`, `shield`, `treasure-map`
+Icons used: `castle`, `crossed-swords`, `hood`, `shield`, `treasure-map`
 
 ### Lucide
 
 - Author: Lucide Contributors (https://github.com/lucide-icons/lucide)
 - License: ISC (https://github.com/lucide-icons/lucide/blob/main/LICENSE)
 
-Icons used: `armchair`, `arrow-left`, `arrow-right`, `ban`, `bell`, `book-open`, `castle`, `check`, `chevron-down`, `chevron-left`, `chevron-right`, `circle-alert`, `circle-check`, `clock`, `coins`, `copy`, `crown`, `database`, `dices`, `download`, `eye`, `fingerprint`, `globe`, `hard-drive`, `house`, `image`, `info`, `key-round`, `layers`, `layout-dashboard`, `link`, `link-2-off`, `loader-circle`, `lock`, `log-in`, `log-out`, `map`, `menu`, `message-square`, `moon`, `moon-star`, `music`, `notebook-pen`, `palette`, `plus`, `rotate-ccw`, `save`, `scroll-text`, `settings`, `shield`, `shield-alert`, `shield-check`, `smartphone`, `sparkle`, `sparkles`, `sun`, `swords`, `trash-2`, `trees`, `triangle-alert`, `type`, `user`, `user-check`, `user-plus`, `users`, `wrench`, `x`, `zap`
+Icons used: `armchair`, `arrow-left`, `arrow-right`, `ban`, `bell`, `book-open`, `castle`, `check`, `chevron-down`, `chevron-left`, `chevron-right`, `circle-alert`, `circle-check`, `clock`, `coins`, `copy`, `crown`, `database`, `dices`, `download`, `eye`, `files`, `fingerprint`, `globe`, `hard-drive`, `heart`, `house`, `image`, `info`, `key-round`, `layers`, `layout-dashboard`, `link`, `link-2-off`, `loader-circle`, `lock`, `lock-open`, `log-in`, `log-out`, `map`, `menu`, `message-square`, `minus`, `moon`, `moon-star`, `music`, `notebook-pen`, `palette`, `pencil`, `plus`, `rotate-ccw`, `save`, `scroll-text`, `settings`, `shield`, `shield-alert`, `shield-check`, `smartphone`, `sparkle`, `sparkles`, `sun`, `swords`, `trash-2`, `trees`, `triangle-alert`, `type`, `user`, `user-check`, `user-plus`, `users`, `wrench`, `x`, `zap`
 
 ## Rules Content
 

@@ -1,0 +1,17 @@
+---
+import WizardLayout from '../../layouts/WizardLayout.astro';
+import CharacterWizard from '../../components/character/wizard/CharacterWizard';
+import { characterPage } from '../../lib/characters/server';
+import { loadWizardContent } from '../../lib/srd/load';
+import { t, resolveLocale } from '../../i18n';
+
+const page = await characterPage(Astro);
+if (page instanceof Response) return page;
+
+const locale = Astro.locals.locale || resolveLocale(Astro);
+const sources = await loadWizardContent(page.supabase, locale);
+---
+
+<WizardLayout title={`${t('characterWizard.createTitle', {}, locale)} | ${t('nav.brand', {}, locale)}`}>
+  <CharacterWizard client:only="react" lang={locale} userId={page.userId} sources={sources} record={null} cancelHref="/dashboard" />
+</WizardLayout>
