@@ -1,6 +1,8 @@
 import type { CampaignModules } from '../../../types/database.types';
 import type { ImageUploadValue } from '../../base/ImageUploadField';
 import type { TranslationDictionary } from '../../../i18n/en';
+import type { MessageRetention } from '../../../lib/campaign/messages';
+import type { CampaignStorageInfo } from './StepStorage';
 
 export interface CampaignWizardFormData {
   title: string;
@@ -8,6 +10,7 @@ export interface CampaignWizardFormData {
   languages: string[];
   thumbnail: ImageUploadValue;
   modules: CampaignModules;
+  retention: MessageRetention;
 }
 
 export type WizardMode = 'create' | 'settings';
@@ -34,4 +37,6 @@ export interface CampaignWizardProps {
   canDelete?: boolean;
   /** Where Cancel leads */
   cancelHref: string;
+  /** Quota overview (settings mode) */
+  storage?: CampaignStorageInfo;
 }

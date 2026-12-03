@@ -4,7 +4,8 @@ import Action from '../../../components/base/Action.astro';
 import CampaignWorkspaceLayout from '../../../layouts/CampaignWorkspaceLayout.astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { t, resolveLocale } from '../../../i18n';
-import { canManageCampaign } from '../../../lib/rbac';
+import { canManageCampaign, isCampaignDm } from '../../../lib/rbac';
+import SessionControl from '../../../components/campaign/workspace/SessionControl.astro';
 import { toAssetProxyUrl } from '../../../lib/assets';
 import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaign } from '../../../lib/campaign/campaign';
@@ -65,6 +66,12 @@ const locale = Astro.locals.locale || resolveLocale(Astro);
 const campaignData = toCampaign(campaign);
 const user = Astro.locals.user || currentUser;
 const canManage = canManageCampaign(userRole);
+const isDm = isCampaignDm(userRole);
+
+// Running play session (DM roles start and end it)
+const { data: runningSession } = isDm
+  ? await db.from('campaign_sessions').select('started_at').eq('campaign_id', campaignId).is('ended_at', null).maybeSingle()
+  : { data: null };
 ---
 
 <CampaignWorkspaceLayout
@@ -140,6 +147,8 @@ const canManage = canManageCampaign(userRole);
         <p class="text-xs text-fg-muted mt-2 leading-relaxed">
           {t('campaignWorkspace.mainArea.emptySubtitle', {}, locale)}
         </p>
+
+        {isDm && <SessionControl campaignId={campaignId} runningSince={runningSession?.started_at ?? null} locale={locale} />}
 
         {canManage && (
           <div class="flex items-center gap-3 mt-5">

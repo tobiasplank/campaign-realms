@@ -12,6 +12,7 @@ import MfaSettingsTab from './MfaSettingsTab.astro';
 import MfaRecoveryCodesModal from './MfaRecoveryCodesModal.astro';
 import KeyVaultSettingsTab from './KeyVaultSettingsTab.astro';
 import AppearanceSettingsTab from './AppearanceSettingsTab.astro';
+import StorageUsageSection from './StorageUsageSection.astro';
 import type { IconName } from '../../lib/icons/registry.generated';
 
 type SettingsTab = 'account' | 'appearance' | 'vault' | 'notifications';
@@ -102,6 +103,7 @@ const tabs: { id: SettingsTab; icon: IconName }[] = [
           <AccountSettingsTab user={user} />
           <PasswordSettingsTab user={user} />
           <MfaSettingsTab user={user} />
+          {user && <StorageUsageSection userId={user.id} locale={locale} />}
           <slot />
         </slot>
       </div>

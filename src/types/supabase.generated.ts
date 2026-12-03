@@ -234,6 +234,7 @@ export type Database = {
           iv: string
           message_type: string | null
           sender_id: string
+          session_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -244,6 +245,7 @@ export type Database = {
           iv: string
           message_type?: string | null
           sender_id: string
+          session_id?: string | null
         }
         Update: {
           campaign_id?: string
@@ -253,12 +255,19 @@ export type Database = {
           iv?: string
           message_type?: string | null
           sender_id?: string
+          session_id?: string | null
         }
         Relationships: [
           {
             foreignKeyName: "campaign_messages_campaign_id_fkey"
             columns: ["campaign_id"]
             referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_messages_session_id_fkey"
+            columns: ["session_id"]
+            referencedRelation: "campaign_sessions"
             referencedColumns: ["id"]
           },
         ]
@@ -298,6 +307,35 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "campaign_secrets_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_sessions: {
+        Row: {
+          campaign_id: string
+          ended_at: string | null
+          id: string
+          started_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          ended_at?: string | null
+          id?: string
+          started_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          ended_at?: string | null
+          id?: string
+          started_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_sessions_campaign_id_fkey"
             columns: ["campaign_id"]
             referencedRelation: "campaigns"
             referencedColumns: ["id"]
@@ -386,10 +424,12 @@ export type Database = {
           is_suspended: boolean
           languages: string[]
           max_seats: number
+          message_retention_days: number
+          message_retention_mode: string
+          message_retention_sessions: number
           modules: NonNullable<Json>
           owner_id: string
           public_id: string
-          storage_bytes_used: number
           suspension_reason: string | null
           thumbnail_url: string | null
           title: string
@@ -404,10 +444,12 @@ export type Database = {
           is_suspended?: boolean
           languages?: string[]
           max_seats?: number
+          message_retention_days?: number
+          message_retention_mode?: string
+          message_retention_sessions?: number
           modules?: NonNullable<Json>
           owner_id: string
           public_id?: string
-          storage_bytes_used?: number
           suspension_reason?: string | null
           thumbnail_url?: string | null
           title: string
@@ -421,10 +463,12 @@ export type Database = {
           is_suspended?: boolean
           languages?: string[]
           max_seats?: number
+          message_retention_days?: number
+          message_retention_mode?: string
+          message_retention_sessions?: number
           modules?: NonNullable<Json>
           owner_id?: string
           public_id?: string
-          storage_bytes_used?: number
           suspension_reason?: string | null
           thumbnail_url?: string | null
           title?: string
@@ -605,6 +649,46 @@ export type Database = {
         }
         Relationships: []
       }
+      media_objects: {
+        Row: {
+          bucket_id: string
+          byte_size: number
+          created_at: string
+          id: string
+          object_path: string
+          status: string
+          subject_id: string
+          subject_type: string
+          updated_at: string
+          uploaded_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bucket_id: string
+          byte_size: number
+          created_at?: string
+          id?: string
+          object_path: string
+          status?: string
+          subject_id: string
+          subject_type: string
+          updated_at?: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          bucket_id?: string
+          byte_size?: number
+          created_at?: string
+          id?: string
+          object_path?: string
+          status?: string
+          subject_id?: string
+          subject_type?: string
+          updated_at?: string
+          uploaded_by?: string | null
+        }
+        Relationships: []
+      }
       monsters: {
         Row: {
           challenge_rating: number
@@ -639,6 +723,40 @@ export type Database = {
           ruleset?: string
           slug?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      plan_limits: {
+        Row: {
+          campaign_media_bytes: number
+          campaign_text_bytes: number
+          max_owned_campaigns: number
+          max_revisions_per_item: number
+          max_rows_per_subject: number
+          plan: string
+          user_media_bytes: number
+          user_text_bytes: number
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_media_bytes: number
+          campaign_text_bytes: number
+          max_owned_campaigns: number
+          max_revisions_per_item: number
+          max_rows_per_subject: number
+          plan: string
+          user_media_bytes: number
+          user_text_bytes: number
+        }
+        Update: {
+          campaign_media_bytes?: number
+          campaign_text_bytes?: number
+          max_owned_campaigns?: number
+          max_revisions_per_item?: number
+          max_rows_per_subject?: number
+          plan?: string
+          user_media_bytes?: number
+          user_text_bytes?: number
         }
         Relationships: []
       }
@@ -767,6 +885,34 @@ export type Database = {
           ruleset?: string
           school?: string
           slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      storage_usage: {
+        Row: {
+          media_bytes: number
+          row_count: number
+          subject_id: string
+          subject_type: string
+          text_bytes: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          media_bytes?: number
+          row_count?: number
+          subject_id: string
+          subject_type: string
+          text_bytes?: number
+          updated_at?: string
+        }
+        Update: {
+          media_bytes?: number
+          row_count?: number
+          subject_id?: string
+          subject_type?: string
+          text_bytes?: number
           updated_at?: string
         }
         Relationships: []
@@ -934,6 +1080,27 @@ export type Database = {
           username: string
         }[]
       }
+      assign_media_to_campaign: {
+        Args: {
+          p_bucket_id: string
+          p_campaign_id: string
+          p_object_path: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
+      can_delete_media: {
+        Args: { p_bucket_id: string; p_object_path: string; p_user_id: string }
+        Returns: boolean
+      }
+      can_read_media: {
+        Args: { p_bucket_id: string; p_object_path: string; p_user_id: string }
+        Returns: boolean
+      }
+      confirm_media: {
+        Args: { p_bucket_id: string; p_object_path: string }
+        Returns: undefined
+      }
       find_user_by_identifier: {
         Args: { p_identifier: string }
         Returns: {
@@ -953,6 +1120,20 @@ export type Database = {
         }[]
       }
       redeem_campaign_invite: { Args: { p_code: string }; Returns: string }
+      release_media: {
+        Args: { p_bucket_id: string; p_object_path: string }
+        Returns: undefined
+      }
+      reserve_media: {
+        Args: {
+          p_bucket_id: string
+          p_byte_size: number
+          p_campaign_id?: string
+          p_object_path: string
+          p_user_id: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

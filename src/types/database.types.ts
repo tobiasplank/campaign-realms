@@ -22,6 +22,15 @@ export interface UserKeyVault {
  * `campaign`: the campaign key every member holds.
  * `dm`: the DM key, only for owner, co-owner and DM (DM secrets, DM grants of characters).
  */
+/** How long campaign messages are kept (never longer than 30 days) */
+export type MessageRetentionMode = 'days' | 'sessions';
+export const MESSAGE_RETENTION_MODES: readonly MessageRetentionMode[] = ['days', 'sessions'];
+export const toMessageRetentionMode = (value: unknown): MessageRetentionMode =>
+  MESSAGE_RETENTION_MODES.includes(value as MessageRetentionMode) ? (value as MessageRetentionMode) : 'days';
+
+/** Who a quota charge belongs to */
+export type StorageSubjectType = 'user' | 'campaign';
+
 export type CampaignKeyKind = 'campaign' | 'dm';
 export const CAMPAIGN_KEY_KINDS: readonly CampaignKeyKind[] = ['campaign', 'dm'];
 
@@ -116,7 +125,9 @@ export interface Campaign {
   languages: string[];
   thumbnail_url?: string | null;
   max_seats: number;
-  storage_bytes_used: number;
+  message_retention_mode: MessageRetentionMode;
+  message_retention_days: number;
+  message_retention_sessions: number;
   modules: CampaignModules;
   is_suspended: boolean;
   suspension_reason?: string | null;

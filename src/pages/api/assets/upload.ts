@@ -1,167 +1,108 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
+import { json } from '../../../lib/http';
+import { t, resolveLocale } from '../../../i18n';
+import { isAllowedAssetBucket, type AllowedAssetBucket } from '../../../lib/assets';
+import {
+  mediaUnavailableResponse,
+  newMediaPath,
+  quotaExceededResponse,
+  uploadMedia,
+} from '../../../lib/storage/media';
 
 interface BucketConfig {
   maxBytes: number;
   allowedMimes: string[];
-  isPublic: boolean;
+  /** Files in this bucket always belong to a campaign */
+  campaignRequired: boolean;
 }
 
-const BUCKET_CONFIGS: Record<string, BucketConfig> = {
+const BUCKET_CONFIGS: Record<AllowedAssetBucket, BucketConfig> = {
   'campaign-thumbnails': {
-    maxBytes: 1024 * 1024, // 1 MB
+    maxBytes: 1024 * 1024,
     allowedMimes: ['image/webp', 'image/jpeg'],
-    isPublic: false,
+    campaignRequired: false,
   },
+  // Encrypted portraits are opaque bytes (application/octet-stream).
   'character-avatars': {
-    maxBytes: 512 * 1024, // 512 KB
-    allowedMimes: ['image/webp', 'image/jpeg'],
-    isPublic: false,
+    maxBytes: 512 * 1024,
+    allowedMimes: ['image/webp', 'image/jpeg', 'application/octet-stream'],
+    campaignRequired: false,
   },
   'campaign-assets-secure': {
-    maxBytes: 10 * 1024 * 1024, // 10 MB
+    maxBytes: 10 * 1024 * 1024,
     allowedMimes: ['image/webp', 'image/jpeg', 'application/octet-stream'],
-    isPublic: false,
+    campaignRequired: true,
   },
 };
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+const EXTENSIONS: Record<string, string> = {
+  'image/webp': 'webp',
+  'image/jpeg': 'jpg',
+  'application/octet-stream': 'bin',
+};
+
+/**
+ * Generic upload into one of the asset buckets. Form fields: `file`,
+ * `bucket`, optional `campaignId` (charges the file to that campaign; only
+ * owner, co-owner and DM may add campaign media).
+ */
 export const POST: APIRoute = async (context) => {
+  const locale = context.locals.locale || resolveLocale(context);
   const supabase = createSupabaseServerClient(context);
-
-  // 1. Authenticate user
   const {
-    data: { user: currentUser },
-    error: authError,
+    data: { user },
   } = await supabase.auth.getUser();
+  if (!user) return json({ success: false, error: t('storage.signInRequired', {}, locale) }, 401);
 
-  if (authError || !currentUser) {
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: 'Unauthenticated. Please sign in to upload assets.',
-      }),
-      { status: 401, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
+  const service = createSupabaseServiceClient();
+  if (!service) return mediaUnavailableResponse(locale);
 
   try {
     const formData = await context.request.formData();
     const file = formData.get('file');
-    const bucket = (formData.get('bucket')?.toString() || 'campaign-thumbnails') as string;
+    const bucket = formData.get('bucket')?.toString() ?? '';
+    const campaignField = formData.get('campaignId')?.toString() ?? '';
+    const campaignId = UUID.test(campaignField) ? campaignField : null;
 
-    if (!file || !(file instanceof File)) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: 'No valid file provided in request.',
-        }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
+    if (!(file instanceof File)) return json({ success: false, error: t('storage.noFile', {}, locale) }, 400);
+    if (!isAllowedAssetBucket(bucket)) return json({ success: false, error: t('storage.invalidBucket', {}, locale) }, 400);
 
-    // 2. Validate target bucket configuration
     const config = BUCKET_CONFIGS[bucket];
-    if (!config) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: `Unsupported bucket '${bucket}'. Allowed buckets: ${Object.keys(BUCKET_CONFIGS).join(', ')}`,
-        }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
+    if (config.campaignRequired && !campaignId) {
+      return json({ success: false, error: t('storage.campaignRequired', {}, locale) }, 400);
+    }
+    if (!config.allowedMimes.includes(file.type)) return json({ success: false, error: t('storage.invalidType', {}, locale) }, 400);
+    if (file.size > config.maxBytes) return json({ success: false, error: t('storage.fileTooLarge', {}, locale) }, 400);
+
+    const path = newMediaPath(user.id, EXTENSIONS[file.type]);
+    const result = await uploadMedia(service, {
+      userId: user.id,
+      bucket,
+      path,
+      body: new Uint8Array(await file.arrayBuffer()),
+      contentType: file.type,
+      campaignId,
+    });
+    if (!result.ok) {
+      if (result.reason === 'quota') return quotaExceededResponse(result.quota, locale);
+      if (result.reason === 'forbidden') return json({ success: false, error: t('storage.forbidden', {}, locale) }, 403);
+      console.warn(`[assets/upload] Upload to '${bucket}' failed:`, result.message);
+      return json({ success: false, error: t('storage.uploadFailed', {}, locale) }, 500);
     }
 
-    // 3. Validate MIME type
-    if (!config.allowedMimes.includes(file.type)) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: `Invalid file type '${file.type}'. Allowed types: ${config.allowedMimes.join(', ')}`,
-        }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // 4. Validate size limit
-    if (file.size > config.maxBytes) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: `File size (${(file.size / 1024).toFixed(0)} KB) exceeds bucket limit of ${(config.maxBytes / 1024).toFixed(0)} KB.`,
-        }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // 5. Determine storage path
-    const extension = file.type === 'image/webp' ? 'webp' : file.type === 'application/octet-stream' ? 'enc' : 'jpg';
-    const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-    const storagePath = `${currentUser.id}/${uniqueSuffix}.${extension}`;
-
-    // 6. Upload to Supabase Storage
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const serviceClient = createSupabaseServiceClient();
-    const storageClient = serviceClient || supabase;
-
-    let { error: uploadError } = await storageClient.storage
-      .from(bucket)
-      .upload(storagePath, buffer, {
-        contentType: file.type,
-        upsert: true,
-      });
-
-    // Fallback: If bucket does not exist and service client is available, attempt auto-creation and retry
-    if (uploadError && uploadError.message?.toLowerCase().includes('not found') && serviceClient) {
-      try {
-        await serviceClient.storage.createBucket(bucket, {
-          public: config.isPublic,
-          fileSizeLimit: config.maxBytes,
-          allowedMimeTypes: config.allowedMimes,
-        });
-        const retryResult = await serviceClient.storage
-          .from(bucket)
-          .upload(storagePath, buffer, {
-            contentType: file.type,
-            upsert: true,
-          });
-        uploadError = retryResult.error;
-      } catch (bucketCreateErr) {
-        console.warn(`Auto-create bucket '${bucket}' attempt failed:`, bucketCreateErr);
-      }
-    }
-
-    if (uploadError) {
-      console.warn(`Supabase storage upload error in bucket '${bucket}':`, uploadError.message);
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: `Storage upload failed: ${uploadError.message}`,
-        }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Return authenticated asset proxy URL
-    const fileUrl = `/api/assets/${bucket}/${storagePath}`;
-
-    return new Response(
-      JSON.stringify({
-        success: true,
-        bucket,
-        path: storagePath,
-        url: fileUrl,
-        size: file.size,
-        contentType: file.type,
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
-  } catch (err: any) {
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: err?.message || 'Failed to process asset upload.',
-      }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+    return json({
+      success: true,
+      bucket,
+      path,
+      url: `/api/assets/${bucket}/${path}`,
+      size: file.size,
+      contentType: file.type,
+    });
+  } catch (err) {
+    console.error('[assets/upload] Request failed:', err);
+    return json({ success: false, error: t('storage.uploadFailed', {}, locale) }, 500);
   }
 };

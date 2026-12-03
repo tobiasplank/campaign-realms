@@ -14,6 +14,8 @@ import type { TranslationDictionary } from '../../../i18n/en';
 
 interface StepBasicInfoProps extends CampaignStepProps {
   imageLabels: TranslationDictionary['imageUpload'];
+  /** Settings mode: new covers are charged to this campaign right away */
+  campaignId?: string;
 }
 
 const LANGUAGE_LABEL_KEYS = {
@@ -24,7 +26,7 @@ const LANGUAGE_LABEL_KEYS = {
   it: 'languagesIt',
 } as const;
 
-export default function StepBasicInfo({ data, update, t, imageLabels }: StepBasicInfoProps) {
+export default function StepBasicInfo({ data, update, t, imageLabels, campaignId }: StepBasicInfoProps) {
   const titleLength = data.title.trim().length;
   const titleError =
     data.title.length > 0 && titleLength < CAMPAIGN_TITLE_MIN
@@ -94,7 +96,7 @@ export default function StepBasicInfo({ data, update, t, imageLabels }: StepBasi
         help={t.fields.thumbnailHelp}
         value={data.thumbnail}
         onChange={(thumbnail) => update({ thumbnail })}
-        uploadUrl="/api/campaigns/upload-thumbnail"
+        uploadUrl={campaignId ? `/api/campaigns/upload-thumbnail?campaign=${campaignId}` : '/api/campaigns/upload-thumbnail'}
         preset={CAMPAIGN_THUMBNAIL_PRESET}
         previewPreset={PREVIEW_THUMBNAIL_PRESET}
         labels={imageLabels}

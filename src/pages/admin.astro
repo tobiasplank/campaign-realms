@@ -65,7 +65,7 @@ let campaigns: any[] = [];
 try {
   const { data: campaignData } = await db
     .from('campaigns')
-    .select('id, owner_id, title, description, max_seats, storage_bytes_used, modules, is_suspended, suspension_reason, is_archived, created_at')
+    .select('id, owner_id, title, description, max_seats, modules, is_suspended, suspension_reason, is_archived, created_at')
     .order('created_at', { ascending: false })
     .limit(100);
 
@@ -88,10 +88,19 @@ try {
       });
     }
 
+    // Text and media bytes from the quota table (plan section 8)
+    const { data: usageRows } = await db
+      .from('storage_usage')
+      .select('subject_id, text_bytes, media_bytes')
+      .eq('subject_type', 'campaign')
+      .in('subject_id', campaignData.map((c) => c.id));
+    const usage = new Map((usageRows ?? []).map((u) => [u.subject_id, u.text_bytes + u.media_bytes]));
+
     campaigns = campaignData.map((c) => ({
       ...c,
       owner_username: ownersMap.get(c.owner_id) || 'Unknown Owner',
       member_count: memberCounts.get(c.id) || 1,
+      storage_bytes: usage.get(c.id) ?? 0,
     }));
   }
 } catch {
@@ -143,7 +152,7 @@ const archivedCampaigns = campaigns.filter((c) => c.is_archived).length;
 const totalSeatsOccupied = campaigns.reduce((acc, c) => acc + (c.member_count || 1), 0);
 const totalSeatsMax = campaigns.reduce((acc, c) => acc + (c.max_seats || 6), 0);
 const seatUtilizationPercent = totalSeatsMax > 0 ? Math.round((totalSeatsOccupied / totalSeatsMax) * 100) : 0;
-const totalStorageBytes = campaigns.reduce((acc, c) => acc + (c.storage_bytes_used || 0), 0);
+const totalStorageBytes = campaigns.reduce((acc, c) => acc + (c.storage_bytes || 0), 0);
 const totalStorageMB = (totalStorageBytes / (1024 * 1024)).toFixed(2);
 
 // Modules count as enabled unless explicitly switched off.
@@ -704,7 +713,7 @@ const adminMessages = Object.fromEntries(
                       <span>•</span>
                       <span>Seats: <strong class="text-fg-secondary">{c.member_count}/{c.max_seats}</strong></span>
                       <span>•</span>
-                      <span>Storage: <strong class="text-fg-secondary">{(Number(c.storage_bytes_used) / (1024 * 1024)).toFixed(1)} MB</strong></span>
+                      <span>Storage: <strong class="text-fg-secondary">{(Number(c.storage_bytes) / (1024 * 1024)).toFixed(1)} MB</strong></span>
                     </div>
 
                     {c.suspension_reason && (

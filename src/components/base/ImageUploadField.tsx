@@ -82,7 +82,9 @@ export default function ImageUploadField({
       const json = await response.json().catch(() => null);
 
       if (!response.ok || !json?.success || typeof json.url !== 'string') {
-        setError(labels.uploadFailed);
+        // Quota and rate limits come with a translated message from the server.
+        const limitHit = response.status === 413 || response.status === 429;
+        setError(limitHit && typeof json?.error === 'string' ? json.error : labels.uploadFailed);
         return;
       }
 

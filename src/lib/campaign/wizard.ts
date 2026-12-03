@@ -3,6 +3,7 @@
  */
 import type { CampaignModules } from '../../types/database.types';
 import type { TranslationDictionary } from '../../i18n/en';
+import type { MessageRetention } from './messages';
 
 export const CAMPAIGN_TITLE_MIN = 3;
 export const CAMPAIGN_TITLE_MAX = 60;
@@ -35,6 +36,7 @@ export interface CampaignPayload {
   languages: string[];
   thumbnail_url: string | null;
   modules: CampaignModules;
+  message_retention: MessageRetention;
 }
 
 export type SaveCampaignResult =

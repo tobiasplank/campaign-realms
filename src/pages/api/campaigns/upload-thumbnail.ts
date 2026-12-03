@@ -1,151 +1,84 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
+import { json } from '../../../lib/http';
+import { t, resolveLocale } from '../../../i18n';
+import {
+  mediaUnavailableResponse,
+  newMediaPath,
+  quotaExceededResponse,
+  uploadMedia,
+} from '../../../lib/storage/media';
 
+const BUCKET = 'campaign-thumbnails';
+const VALID_MIMES = ['image/webp', 'image/jpeg'];
+const MAX_THUMBNAIL_BYTES = 1024 * 1024;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+const extensionOf = (mime: string) => (mime === 'image/webp' ? 'webp' : 'jpg');
+
+/**
+ * Campaign cover upload (full size plus optional preview variant).
+ * `?campaign=<uuid>` charges the files to that campaign (settings mode);
+ * without it they are charged to the user until the campaign is created.
+ */
 export const POST: APIRoute = async (context) => {
+  const locale = context.locals.locale || resolveLocale(context);
   const supabase = createSupabaseServerClient(context);
-
-  // 1. Authenticate user
   const {
-    data: { user: currentUser },
-    error: authError,
+    data: { user },
   } = await supabase.auth.getUser();
+  if (!user) return json({ success: false, error: t('storage.signInRequired', {}, locale) }, 401);
 
-  if (authError || !currentUser) {
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: 'Unauthenticated. Please sign in to upload campaign media.',
-      }),
-      { status: 401, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
+  const service = createSupabaseServiceClient();
+  if (!service) return mediaUnavailableResponse(locale);
+
+  const campaignParam = context.url.searchParams.get('campaign');
+  const campaignId = campaignParam && UUID.test(campaignParam) ? campaignParam : null;
 
   try {
     const formData = await context.request.formData();
     const file = formData.get('file') || formData.get('thumbnail');
+    if (!(file instanceof File)) return json({ success: false, error: t('storage.noFile', {}, locale) }, 400);
+    if (!VALID_MIMES.includes(file.type)) return json({ success: false, error: t('storage.invalidType', {}, locale) }, 400);
+    if (file.size > MAX_THUMBNAIL_BYTES) return json({ success: false, error: t('storage.fileTooLarge', {}, locale) }, 400);
 
-    if (!file || !(file instanceof File)) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: 'No image file provided in request.',
-        }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
+    const path = newMediaPath(user.id, extensionOf(file.type));
+    const result = await uploadMedia(service, {
+      userId: user.id,
+      bucket: BUCKET,
+      path,
+      body: new Uint8Array(await file.arrayBuffer()),
+      contentType: file.type,
+      campaignId,
+    });
+    if (!result.ok) {
+      if (result.reason === 'quota') return quotaExceededResponse(result.quota, locale);
+      if (result.reason === 'forbidden') return json({ success: false, error: t('storage.forbidden', {}, locale) }, 403);
+      console.warn('[upload-thumbnail] Upload failed:', result.message);
+      return json({ success: false, error: t('storage.uploadFailed', {}, locale) }, 500);
     }
 
-    // 2. Validate MIME type (WebP preferred, JPEG supported as legacy fallback)
-    const validMimes = ['image/webp', 'image/jpeg'];
-    if (!validMimes.includes(file.type)) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: 'Invalid file type. Only WebP and JPEG images are allowed.',
-        }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
+    const url = `/api/assets/${BUCKET}/${path}`;
+    let thumbnailUrl = url;
 
-    // 3. Validate size limit (max 1 MB according to Planning 004 storage spec)
-    const MAX_THUMBNAIL_BYTES = 1024 * 1024; // 1 MB
-    if (file.size > MAX_THUMBNAIL_BYTES) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: 'File size exceeds 1MB limit for campaign thumbnails.',
-        }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // 4. Determine storage path
-    const extension = file.type === 'image/webp' ? 'webp' : 'jpg';
-    const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-    const storagePath = `${currentUser.id}/${uniqueSuffix}.${extension}`;
-
-    // 5. Upload main image to Supabase Storage
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const serviceClient = createSupabaseServiceClient();
-    const storageClient = serviceClient || supabase;
-
-    let { error: uploadError } = await storageClient.storage
-      .from('campaign-thumbnails')
-      .upload(storagePath, buffer, {
-        contentType: file.type,
-        upsert: true,
+    // Optional preview variant next to the main file: `<stem>-thumb.<ext>`
+    const preview = formData.get('preview') || formData.get('thumb');
+    if (preview instanceof File && VALID_MIMES.includes(preview.type) && preview.size <= MAX_THUMBNAIL_BYTES) {
+      const previewPath = `${path.replace(/\.[a-z0-9]+$/, '')}-thumb.${extensionOf(preview.type)}`;
+      const previewResult = await uploadMedia(service, {
+        userId: user.id,
+        bucket: BUCKET,
+        path: previewPath,
+        body: new Uint8Array(await preview.arrayBuffer()),
+        contentType: preview.type,
+        campaignId,
       });
-
-    // Fallback: If bucket does not exist and service client is available, attempt auto-creation and retry
-    if (uploadError && uploadError.message?.toLowerCase().includes('not found') && serviceClient) {
-      try {
-        await serviceClient.storage.createBucket('campaign-thumbnails', {
-          public: false,
-          fileSizeLimit: MAX_THUMBNAIL_BYTES,
-          allowedMimeTypes: validMimes,
-        });
-        const retryResult = await serviceClient.storage
-          .from('campaign-thumbnails')
-          .upload(storagePath, buffer, {
-            contentType: file.type,
-            upsert: true,
-          });
-        uploadError = retryResult.error;
-      } catch (bucketCreateErr) {
-        console.warn('Auto-create bucket attempt failed:', bucketCreateErr);
-      }
+      if (previewResult.ok) thumbnailUrl = `/api/assets/${BUCKET}/${previewPath}`;
     }
 
-    if (uploadError) {
-      // In dev or mocked environments where storage bucket might not be pre-created,
-      // return a graceful fallback data URL or informative error
-      console.warn('Supabase storage upload error:', uploadError.message);
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: `Storage upload failed: ${uploadError.message}`,
-        }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    const assetUrl = `/api/assets/campaign-thumbnails/${storagePath}`;
-
-    // Optional 6: Check for optional dual-variant preview thumbnail in payload
-    let previewAssetUrl: string | undefined = undefined;
-    const previewFile = formData.get('preview') || formData.get('thumb');
-    if (previewFile && previewFile instanceof File && validMimes.includes(previewFile.type)) {
-      const previewExt = previewFile.type === 'image/webp' ? 'webp' : 'jpg';
-      const previewPath = `${currentUser.id}/${uniqueSuffix}-thumb.${previewExt}`;
-      const previewBuffer = Buffer.from(await previewFile.arrayBuffer());
-      
-      const { error: previewUploadError } = await storageClient.storage
-        .from('campaign-thumbnails')
-        .upload(previewPath, previewBuffer, {
-          contentType: previewFile.type,
-          upsert: true,
-        });
-
-      if (!previewUploadError) {
-        previewAssetUrl = `/api/assets/campaign-thumbnails/${previewPath}`;
-      }
-    }
-
-    return new Response(
-      JSON.stringify({
-        success: true,
-        url: assetUrl,
-        thumbnailUrl: previewAssetUrl || assetUrl,
-        path: storagePath,
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
-  } catch (err: any) {
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: err?.message || 'Failed to process image upload.',
-      }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+    return json({ success: true, url, thumbnailUrl, path });
+  } catch (err) {
+    console.error('[upload-thumbnail] Request failed:', err);
+    return json({ success: false, error: t('storage.uploadFailed', {}, locale) }, 500);
   }
 };

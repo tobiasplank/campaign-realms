@@ -5,6 +5,10 @@ import type { CampaignModules, CampaignRole, TablesUpdate } from '../../../../ty
 import { parseCampaignModules } from '../../../../lib/campaign/modules';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { toCampaign } from '../../../../lib/campaign/campaign';
+import { parseAssetProxyUrl } from '../../../../lib/assets';
+import { parseMessageRetention } from '../../../../lib/campaign/messages';
+import { deleteCampaignMedia, deleteMedia, limitErrorResponse, mediaWithPreview } from '../../../../lib/storage/media';
+import { t, resolveLocale } from '../../../../i18n';
 
 export const GET: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -199,11 +203,53 @@ export const PATCH: APIRoute = async (context) => {
         .map((l: string) => l.trim().toLowerCase());
     }
 
+    // Thumbnail: only covers uploaded for this campaign or by this user; the
+    // file moves to the campaign's quota, the previous cover is deleted.
+    const locale = context.locals.locale || resolveLocale(context);
+    let replacedThumbnail: ReturnType<typeof parseAssetProxyUrl> = null;
     if (body.thumbnail_url !== undefined) {
-      updates.thumbnail_url =
-        typeof body.thumbnail_url === 'string' && body.thumbnail_url.trim().length > 0
-          ? body.thumbnail_url.trim()
-          : null;
+      const requested = typeof body.thumbnail_url === 'string' ? body.thumbnail_url.trim() : '';
+      const previous = existingCampaign.thumbnail_url ? parseAssetProxyUrl(existingCampaign.thumbnail_url) : null;
+      if (requested !== (existingCampaign.thumbnail_url ?? '')) {
+        if (requested) {
+          const ref = parseAssetProxyUrl(requested);
+          if (!serviceClient || ref?.bucket !== 'campaign-thumbnails') {
+            return new Response(
+              JSON.stringify({ success: false, error: t('storage.invalidThumbnail', {}, locale) }),
+              { status: 400, headers: { 'Content-Type': 'application/json' } }
+            );
+          }
+          const { data: assigned, error: assignError } = await serviceClient.rpc('assign_media_to_campaign', {
+            p_user_id: currentUser.id,
+            p_bucket_id: ref.bucket,
+            p_object_path: ref.path,
+            p_campaign_id: campaignId,
+          });
+          const limitResponse = limitErrorResponse(assignError, locale);
+          if (limitResponse) return limitResponse;
+          if (assignError || !assigned) {
+            return new Response(
+              JSON.stringify({ success: false, error: t('storage.invalidThumbnail', {}, locale) }),
+              { status: 400, headers: { 'Content-Type': 'application/json' } }
+            );
+          }
+        }
+        updates.thumbnail_url = requested || null;
+        replacedThumbnail = previous;
+      }
+    }
+
+    if (body.message_retention !== undefined) {
+      const retention = parseMessageRetention(body.message_retention);
+      if (!retention) {
+        return new Response(
+          JSON.stringify({ success: false, error: t('campaignWizard.validation.retentionInvalid', {}, locale) }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      updates.message_retention_mode = retention.mode;
+      updates.message_retention_days = retention.days;
+      updates.message_retention_sessions = retention.sessions;
     }
 
     if (body.modules !== undefined && typeof body.modules === 'object') {
@@ -247,6 +293,14 @@ export const PATCH: APIRoute = async (context) => {
           error: updateError?.message || 'Failed to update campaign settings.',
         }),
         { status: 500, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (replacedThumbnail && serviceClient) {
+      await deleteMedia(
+        serviceClient,
+        replacedThumbnail.bucket,
+        await mediaWithPreview(serviceClient, replacedThumbnail.bucket, replacedThumbnail.path)
       );
     }
 
@@ -343,7 +397,10 @@ export const DELETE: APIRoute = async (context) => {
       );
     }
 
-    // 5. Delete campaign record (cascade deletes campaign_members)
+    // 5. Files first (the storage API can't be reached from the database),
+    //    then the record (cascade deletes members, messages, usage rows).
+    if (serviceClient) await deleteCampaignMedia(serviceClient, campaignId);
+
     const { error: deleteError } = await db
       .from('campaigns')
       .delete()

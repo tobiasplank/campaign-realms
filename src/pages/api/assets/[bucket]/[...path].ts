@@ -3,6 +3,9 @@ export const prerender = false;
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { isAllowedAssetBucket } from '../../../../lib/assets';
+import { json } from '../../../../lib/http';
+import { t, resolveLocale } from '../../../../i18n';
+import { deleteMedia, mediaUnavailableResponse, mediaWithPreview } from '../../../../lib/storage/media';
 
 /**
  * Authenticated Asset Proxy endpoint.
@@ -97,9 +100,28 @@ export const GET: APIRoute = async (context) => {
   }
 
   try {
-    // 4. Download object from private storage
+    // 4. Access check: thumbnails for every signed-in user, other files only
+    //    for their uploader, owning user or owning campaign's members. Without
+    //    the service role the storage policies apply the same rule.
     const serviceClient = createSupabaseServiceClient();
     const storageClient = serviceClient || supabase;
+
+    if (serviceClient) {
+      const { data: allowed } = await serviceClient.rpc('can_read_media', {
+        p_user_id: user.id,
+        p_bucket_id: bucket,
+        p_object_path: normalizedPath,
+      });
+      if (!allowed) {
+        return new Response(
+          JSON.stringify({
+            error: 'not_found',
+            message: 'The requested asset does not exist or could not be retrieved.',
+          }),
+          { status: 404, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+    }
 
     const { data: blob, error: downloadError } = await storageClient.storage
       .from(bucket)
@@ -162,4 +184,36 @@ export const HEAD: APIRoute = async (context) => {
     status: getResponse.status,
     headers: getResponse.headers,
   });
+};
+
+/**
+ * Deletes a file (and its preview variant) and releases its quota. Allowed
+ * for the uploader, the owning user and DM roles of the owning campaign.
+ */
+export const DELETE: APIRoute = async (context) => {
+  const locale = context.locals.locale || resolveLocale(context);
+  const supabase = createSupabaseServerClient(context);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return json({ success: false, error: t('storage.signInRequired', {}, locale) }, 401);
+
+  const service = createSupabaseServiceClient();
+  if (!service) return mediaUnavailableResponse(locale);
+
+  const { bucket, path: rawPath } = context.params;
+  const path = (rawPath ?? '').replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!bucket || !isAllowedAssetBucket(bucket) || !path || path.includes('..')) {
+    return json({ success: false, error: t('storage.notFound', {}, locale) }, 404);
+  }
+
+  const { data: allowed } = await service.rpc('can_delete_media', {
+    p_user_id: user.id,
+    p_bucket_id: bucket,
+    p_object_path: path,
+  });
+  if (!allowed) return json({ success: false, error: t('storage.notFound', {}, locale) }, 404);
+
+  await deleteMedia(service, bucket, await mediaWithPreview(service, bucket, path));
+  return json({ success: true });
 };

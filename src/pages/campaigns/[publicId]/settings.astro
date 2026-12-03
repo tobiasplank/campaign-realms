@@ -9,6 +9,7 @@ import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaign } from '../../../lib/campaign/campaign';
 import { toCampaignRole } from '../../../lib/campaign/roles';
 import type { CampaignRole } from '../../../types/database.types';
+import { limitsFor } from '../../../lib/storage/quota';
 
 // Browser URLs use the compact public_id; the UUID stays internal.
 const publicId = Astro.params.publicId?.toLowerCase();
@@ -48,6 +49,18 @@ if (!canManageCampaign(userRole)) {
 }
 
 const campaign = toCampaign(row);
+
+// Quota overview (plan section 8.6)
+const [{ data: usageRow }, { data: planLimits }] = await Promise.all([
+  db.from('storage_usage').select('text_bytes, media_bytes').eq('subject_type', 'campaign').eq('subject_id', row.id).maybeSingle(),
+  db.from('plan_limits').select('*').eq('plan', 'free').maybeSingle(),
+]);
+const storage = planLimits
+  ? {
+      usage: { textBytes: usageRow?.text_bytes ?? 0, mediaBytes: usageRow?.media_bytes ?? 0 },
+      limits: limitsFor('campaign', planLimits),
+    }
+  : undefined;
 const locale = Astro.locals.locale || resolveLocale(Astro);
 ---
 
@@ -60,12 +73,18 @@ const locale = Astro.locals.locale || resolveLocale(Astro);
     publicId={campaign.public_id}
     canDelete={hasCampaignPermission(userRole, 'delete_campaign')}
     cancelHref={campaignPath(campaign.public_id)}
+    storage={storage}
     initialData={{
       title: campaign.title,
       description: campaign.description ?? '',
       languages: campaign.languages ?? ['de', 'en'],
       thumbnail: { url: toAssetProxyUrl(campaign.thumbnail_url) ?? '', stats: null },
       modules: campaign.modules,
+      retention: {
+        mode: campaign.message_retention_mode,
+        days: campaign.message_retention_days,
+        sessions: campaign.message_retention_sessions,
+      },
     }}
   />
 </WizardLayout>

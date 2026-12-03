@@ -1,0 +1,69 @@
+/**
+ * Storage quotas (plan section 8): error mapping and display helpers.
+ * The database enforces the limits; this module only interprets its answers.
+ */
+import type { StorageSubjectType } from '../../types/database.types';
+
+/** Which quota a write exceeded (detail of the database error) */
+export const QUOTA_KINDS = [
+  'user_text',
+  'user_media',
+  'user_rows',
+  'campaign_text',
+  'campaign_media',
+  'campaign_rows',
+  'owned_campaigns',
+] as const;
+export type QuotaKind = (typeof QUOTA_KINDS)[number];
+
+interface DatabaseError {
+  code?: string | null;
+  message?: string | null;
+  details?: string | null;
+}
+
+/** The exceeded quota, or null when the error is something else */
+export function parseQuotaError(error: DatabaseError | null | undefined): QuotaKind | null {
+  if (!error || (error.code !== 'PT413' && error.message !== 'quota_exceeded')) return null;
+  const detail = error.details ?? '';
+  return (QUOTA_KINDS as readonly string[]).includes(detail) ? (detail as QuotaKind) : 'user_text';
+}
+
+export const isRateLimitError = (error: DatabaseError | null | undefined): boolean =>
+  Boolean(error && (error.code === 'PT429' || error.message === 'rate_limited'));
+
+export interface StorageUsage {
+  textBytes: number;
+  mediaBytes: number;
+}
+
+export interface StorageLimits {
+  textBytes: number;
+  mediaBytes: number;
+}
+
+export interface PlanLimitsRow {
+  user_text_bytes: number;
+  user_media_bytes: number;
+  campaign_text_bytes: number;
+  campaign_media_bytes: number;
+}
+
+export const limitsFor = (subject: StorageSubjectType, limits: PlanLimitsRow): StorageLimits =>
+  subject === 'user'
+    ? { textBytes: limits.user_text_bytes, mediaBytes: limits.user_media_bytes }
+    : { textBytes: limits.campaign_text_bytes, mediaBytes: limits.campaign_media_bytes };
+
+const UNITS = ['B', 'KB', 'MB', 'GB'] as const;
+
+/** Human-readable size with the locale's decimal separator, e.g. "3,2 MB" */
+export function formatBytes(bytes: number, locale: string): string {
+  let value = Math.max(0, bytes);
+  let unit = 0;
+  while (value >= 1024 && unit < UNITS.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  const digits = unit === 0 || value >= 100 ? 0 : 1;
+  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: digits, minimumFractionDigits: 0 }).format(value)} ${UNITS[unit]}`;
+}
