@@ -1152,11 +1152,13 @@ export const de: TranslationDictionary = {
       unlock: "Schlüssel entsperren",
       reasons: {
         create: "Für diese Kampagne gibt es noch keine Schlüssel. Entsperre deine Schlüssel, um sie anzulegen, damit Mitglieder verschlüsselte Inhalte erhalten können.",
+        rotate: "Ein Mitglied hat die Kampagne verlassen oder die DM-Rolle verloren. Entsperre deine Schlüssel, um die Kampagnenschlüssel zu ersetzen, damit neue Inhalte für diese Person nicht mehr lesbar sind.",
         deliver: "Mitglieder warten auf den Kampagnenschlüssel. Entsperre deine Schlüssel, um ihn weiterzugeben.",
         receive: "Du hast den Kampagnenschlüssel noch nicht. Entsperre oder richte deine Schlüssel ein, damit ein anderes Mitglied ihn dir übergeben kann.",
       },
       waiting: "Du wartest auf den Kampagnenschlüssel. Er wird automatisch übergeben, sobald ein Mitglied, das ihn besitzt, die Kampagne öffnet.",
       delivered: "Kampagnenschlüssel an {count} Mitglied(er) übergeben.",
+      rotated: "Die Kampagnenschlüssel wurden ersetzt. Mitglieder erhalten die neuen Schlüssel automatisch.",
       failed: "Die Kampagnenschlüssel konnten nicht geprüft werden. Lade die Seite neu, um es erneut zu versuchen.",
     },
   },

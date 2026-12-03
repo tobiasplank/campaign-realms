@@ -235,6 +235,7 @@ export type Database = {
           encrypted_content: string
           id: string
           iv: string
+          key_version: number
           message_type: string | null
           sender_id: string
           session_id: string | null
@@ -246,6 +247,7 @@ export type Database = {
           encrypted_content: string
           id?: string
           iv: string
+          key_version: number
           message_type?: string | null
           sender_id: string
           session_id?: string | null
@@ -256,6 +258,7 @@ export type Database = {
           encrypted_content?: string
           id?: string
           iv?: string
+          key_version?: number
           message_type?: string | null
           sender_id?: string
           session_id?: string | null
@@ -421,10 +424,12 @@ export type Database = {
       campaigns: {
         Row: {
           campaign_key_check: string | null
+          campaign_key_rotation_required: boolean
           campaign_key_version: number
           created_at: string
           description: string | null
           dm_key_check: string | null
+          dm_key_rotation_required: boolean
           dm_key_version: number
           dm_public_key_mlkem: string | null
           dm_public_key_x25519: string | null
@@ -446,10 +451,12 @@ export type Database = {
         ComputedFields: never
         Insert: {
           campaign_key_check?: string | null
+          campaign_key_rotation_required?: boolean
           campaign_key_version?: number
           created_at?: string
           description?: string | null
           dm_key_check?: string | null
+          dm_key_rotation_required?: boolean
           dm_key_version?: number
           dm_public_key_mlkem?: string | null
           dm_public_key_x25519?: string | null
@@ -470,10 +477,12 @@ export type Database = {
         }
         Update: {
           campaign_key_check?: string | null
+          campaign_key_rotation_required?: boolean
           campaign_key_version?: number
           created_at?: string
           description?: string | null
           dm_key_check?: string | null
+          dm_key_rotation_required?: boolean
           dm_key_version?: number
           dm_public_key_mlkem?: string | null
           dm_public_key_x25519?: string | null
@@ -1428,6 +1437,7 @@ export type Database = {
           p_from_version: number
           p_key_check: string
           p_key_kind: string
+          p_rewrapped?: Json
           p_wrapped_key: string
         }
         Returns: number

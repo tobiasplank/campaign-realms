@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { base64ToBytes } from '../encoding';
 import { generateHybridKeypair, serializePrivateKeys, serializePublicKeys } from '../hybridKem';
-import { HYBRID_WRAPPED_BYTES, KeyWrapError } from '../keyWrap';
+import {
+  HYBRID_WRAPPED_BYTES,
+  KeyWrapError,
+  unwrapKeyForDm,
+  unwrapKeyWithCampaignKey,
+  wrapKeyForDm,
+  wrapKeyWithCampaignKey,
+  type KeyWrapContext,
+} from '../keyWrap';
 import { campaignKeyCheck, deriveDmKeypair, generateCampaignKey, unwrapCampaignKey, wrapCampaignKey, type CampaignKeyContext } from '../campaignKeys';
 
 const member = generateHybridKeypair();
@@ -50,5 +58,30 @@ describe('campaign keys', () => {
     expect(first.publicKeys.mlkemPublicKey).toHaveLength(1580);
     expect((await deriveDmKeypair(dmKey, ctx.campaignId, 2)).publicKeys).not.toEqual(first.publicKeys);
     expect((await deriveDmKeypair(generateCampaignKey(), ctx.campaignId, 1)).publicKeys).not.toEqual(first.publicKeys);
+  });
+
+  it('re-wraps character grants for a rotated key', async () => {
+    const sectionKey = crypto.getRandomValues(new Uint8Array(32));
+    const grant: KeyWrapContext = {
+      characterId: '0193a1b2-0000-7000-8000-0000000000c1',
+      section: 'sheet',
+      keyVersion: 2,
+      recipientKind: 'campaign_gm',
+      recipientId: ctx.campaignId,
+    };
+    const oldDm = await deriveDmKeypair(generateCampaignKey(), ctx.campaignId, 1);
+    const newDm = await deriveDmKeypair(generateCampaignKey(), ctx.campaignId, 2);
+    const opened = await unwrapKeyForDm(await wrapKeyForDm(sectionKey, grant, oldDm.publicKeys), grant, oldDm.privateKeys);
+    const moved = await wrapKeyForDm(opened, grant, newDm.publicKeys);
+    expect(await unwrapKeyForDm(moved, grant, newDm.privateKeys)).toEqual(sectionKey);
+    await expect(unwrapKeyForDm(moved, grant, oldDm.privateKeys)).rejects.toBeInstanceOf(KeyWrapError);
+
+    const card: KeyWrapContext = { ...grant, section: 'card', recipientKind: 'campaign' };
+    const oldKey = generateCampaignKey();
+    const newKey = generateCampaignKey();
+    const openedCard = await unwrapKeyWithCampaignKey(await wrapKeyWithCampaignKey(sectionKey, card, oldKey), card, oldKey);
+    const movedCard = await wrapKeyWithCampaignKey(openedCard, card, newKey);
+    expect(await unwrapKeyWithCampaignKey(movedCard, card, newKey)).toEqual(sectionKey);
+    await expect(unwrapKeyWithCampaignKey(movedCard, card, oldKey)).rejects.toBeInstanceOf(KeyWrapError);
   });
 });

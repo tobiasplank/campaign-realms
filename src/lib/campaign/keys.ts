@@ -13,7 +13,15 @@
 import type { Identity } from '../crypto/identity';
 import { campaignKeyCheck, deriveDmKeypair, generateCampaignKey, unwrapCampaignKey, wrapCampaignKey, type DmKeypair } from '../crypto/campaignKeys';
 import type { HybridPublicKeys } from '../crypto/types';
-import { KeyWrapError } from '../crypto/keyWrap';
+import {
+  KeyWrapError,
+  unwrapKeyForDm,
+  unwrapKeyWithCampaignKey,
+  wrapKeyForDm,
+  wrapKeyWithCampaignKey,
+  type KeyWrapContext,
+} from '../crypto/keyWrap';
+import type { CharacterSectionName } from '../crypto/characterSections';
 import { CAMPAIGN_KEY_KINDS, type CampaignKeyKind } from '../../types/database.types';
 
 export interface CampaignKeyRecipient {
@@ -23,10 +31,25 @@ export interface CampaignKeyRecipient {
   publicKeys: { x25519PublicKey: string; mlkemPublicKey: string };
 }
 
+/** A character section key granted to the campaign ('campaign') or its DM roles ('campaign_gm') */
+export interface CampaignGrant {
+  id: string;
+  characterId: string;
+  section: CharacterSectionName;
+  /** Section key version of the character */
+  keyVersion: number;
+  recipientKind: 'campaign' | 'campaign_gm';
+  wrappedKey: string;
+}
+
 /** Response of GET /api/campaigns/<id>/keys */
 export interface CampaignKeyState {
   campaignId: string;
   isDm: boolean;
+  /** Set when a member left or lost a DM role; the next DM client rotates */
+  rotation: Record<CampaignKeyKind, boolean>;
+  /** Campaign grants to re-wrap (DM roles, only while a rotation is due) */
+  grants: CampaignGrant[];
   versions: Record<CampaignKeyKind, number>;
   checks: Record<CampaignKeyKind, string | null>;
   /** Public half of the DM keypair; players wrap their sheet key for it */
@@ -46,6 +69,8 @@ export interface CampaignKeys {
   waiting: CampaignKeyKind[];
   /** Copies delivered to other members in this run */
   delivered: number;
+  /** Keys rotated in this run */
+  rotated: CampaignKeyKind[];
 }
 
 export class CampaignKeyError extends Error {
@@ -76,12 +101,27 @@ export async function fetchCampaignKeyState(campaignId: string): Promise<Campaig
   return (await request<{ state: CampaignKeyState }>(keysUrl(campaignId))).state;
 }
 
-/** Creates version `from + 1` of a key and keeps the caller's own copy */
-async function createKey(state: CampaignKeyState, keyKind: CampaignKeyKind, identity: Identity): Promise<void> {
+interface RewrappedGrant {
+  grantId: string;
+  wrappedKey: string;
+}
+
+/**
+ * Creates version `from + 1` of a key and keeps the caller's own copy. For a
+ * rotation, `rewrap` re-wraps every campaign grant of that kind for the new
+ * key; the server moves them in the same transaction.
+ */
+async function createKey(
+  state: CampaignKeyState,
+  keyKind: CampaignKeyKind,
+  identity: Identity,
+  rewrap?: (newKey: Uint8Array, newDmKeypair: DmKeypair | null) => Promise<RewrappedGrant[]>,
+): Promise<void> {
   const fromVersion = state.versions[keyKind];
   const ctx = { campaignId: state.campaignId, keyKind, keyVersion: fromVersion + 1 };
   const key = generateCampaignKey();
-  const dmPublicKeys = keyKind === 'dm' ? (await deriveDmKeypair(key, state.campaignId, ctx.keyVersion)).publicKeys : undefined;
+  const dmKeypair = keyKind === 'dm' ? await deriveDmKeypair(key, state.campaignId, ctx.keyVersion) : null;
+  const rewrapped = rewrap ? await rewrap(key, dmKeypair) : [];
   await request(keysUrl(state.campaignId), {
     method: 'POST',
     body: JSON.stringify({
@@ -90,9 +130,64 @@ async function createKey(state: CampaignKeyState, keyKind: CampaignKeyKind, iden
       fromVersion,
       keyCheck: await campaignKeyCheck(key, ctx),
       wrappedKey: await wrapCampaignKey(key, ctx, identity.userId, identity.publicKeys),
-      ...(dmPublicKeys ? { dmPublicKeys } : {}),
+      ...(dmKeypair ? { dmPublicKeys: dmKeypair.publicKeys } : {}),
+      rewrapped,
     }),
   });
+}
+
+/**
+ * Rotates a key after a member left or lost a DM role. The caller needs the
+ * current key to re-wrap the character grants; without it (and with grants
+ * to move) another DM has to rotate. Returns whether the key was rotated.
+ */
+async function rotateKey(
+  state: CampaignKeyState,
+  keyKind: CampaignKeyKind,
+  identity: Identity,
+  keys: CampaignKeys['keys'],
+  dmKeypair: DmKeypair | null,
+): Promise<boolean> {
+  const recipientKind = keyKind === 'dm' ? 'campaign_gm' : 'campaign';
+  const grants = state.grants.filter((grant) => grant.recipientKind === recipientKind);
+  const current = keys[keyKind];
+  if (grants.length > 0 && (!current || (keyKind === 'dm' && !dmKeypair))) return false;
+
+  // Open every section key before anything is sent; a damaged grant stops the rotation.
+  const sectionKeys: { grant: CampaignGrant; ctx: KeyWrapContext; key: Uint8Array }[] = [];
+  for (const grant of grants) {
+    const ctx: KeyWrapContext = {
+      characterId: grant.characterId,
+      section: grant.section,
+      keyVersion: grant.keyVersion,
+      recipientKind,
+      recipientId: state.campaignId,
+    };
+    try {
+      const key =
+        keyKind === 'dm'
+          ? await unwrapKeyForDm(grant.wrappedKey, ctx, (dmKeypair as DmKeypair).privateKeys)
+          : await unwrapKeyWithCampaignKey(grant.wrappedKey, ctx, (current as { key: Uint8Array }).key);
+      sectionKeys.push({ grant, ctx, key });
+    } catch (err) {
+      if (!(err instanceof KeyWrapError)) throw err;
+      console.error('[campaign-keys] A character grant can not be opened; the key is not rotated.');
+      return false;
+    }
+  }
+
+  await createKey(state, keyKind, identity, async (newKey, newDmKeypair) =>
+    Promise.all(
+      sectionKeys.map(async ({ grant, ctx, key }) => ({
+        grantId: grant.id,
+        wrappedKey:
+          keyKind === 'dm'
+            ? await wrapKeyForDm(key, ctx, (newDmKeypair as DmKeypair).publicKeys)
+            : await wrapKeyWithCampaignKey(key, ctx, newKey),
+      })),
+    ),
+  );
+  return true;
 }
 
 async function openOwnKeys(state: CampaignKeyState, identity: Identity): Promise<Pick<CampaignKeys, 'keys' | 'waiting'>> {
@@ -180,10 +275,33 @@ export async function ensureCampaignKeys(campaignId: string, identity: Identity)
     state = await fetchCampaignKeyState(campaignId);
   }
 
+  const rotated: CampaignKeyKind[] = [];
+  for (let attempt = 0; attempt < MAX_ROTATE_ATTEMPTS && state.isDm; attempt += 1) {
+    const due = CAMPAIGN_KEY_KINDS.filter((keyKind) => state.rotation[keyKind] && state.versions[keyKind] > 0 && !rotated.includes(keyKind));
+    if (due.length === 0) break;
+    const current = await openOwnKeys(state, identity);
+    const currentDm = await openDmKeypair(state, current.keys, current.waiting);
+    let progressed = false;
+    try {
+      for (const keyKind of due) {
+        if (await rotateKey(state, keyKind, identity, current.keys, currentDm)) {
+          rotated.push(keyKind);
+          progressed = true;
+        }
+      }
+    } catch (err) {
+      // Another DM rotated, or a character joined in between: fetch and retry.
+      if (!(err instanceof CampaignKeyError) || err.status !== 409) throw err;
+      progressed = true;
+    }
+    if (!progressed) break;
+    state = await fetchCampaignKeyState(campaignId);
+  }
+
   const { keys, waiting } = await openOwnKeys(state, identity);
   const dmKeypair = await openDmKeypair(state, keys, waiting);
   const delivered = await deliverKeys(state, keys);
-  const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, delivered };
+  const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, delivered, rotated };
   cache.set(campaignId, result);
   return result;
 }

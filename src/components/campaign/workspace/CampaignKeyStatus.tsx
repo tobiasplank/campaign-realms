@@ -1,8 +1,9 @@
 /**
- * Key status of a campaign in the workspace (plan section 6.3, phase 8a).
+ * Key status of a campaign in the workspace (plan section 6.3, phases 8a and 8c).
  *
  * With keys already unlocked in this tab it works silently: it creates
- * missing keys (DM roles), checks the member's own copies and delivers keys
+ * missing keys and rotates keys after a member left or lost a DM role (DM
+ * roles), checks the member's own copies and delivers keys
  * to members still waiting. It only shows something when the member has to
  * act (unlock or set up encryption) or is still waiting for a key.
  */
@@ -25,10 +26,11 @@ interface CampaignKeyStatusProps {
 type Labels = TranslationDictionary['campaignKeys']['status'];
 
 /** Why a locked member should unlock now, if at all */
-type Reason = 'create' | 'deliver' | 'receive' | null;
+type Reason = 'create' | 'rotate' | 'deliver' | 'receive' | null;
 
 function reasonFor(state: CampaignKeyState): Reason {
   if (state.isDm && (state.versions.campaign === 0 || state.versions.dm === 0)) return 'create';
+  if (state.isDm && (state.rotation.campaign || state.rotation.dm)) return 'rotate';
   if (state.recipients.length > 0) return 'deliver';
   if (!state.own.campaign) return 'receive';
   return null;
@@ -55,6 +57,7 @@ function Runner({ campaignId, identity, labels }: { campaignId: string; identity
   if (!result) return null;
   return (
     <>
+      {result.rotated.length > 0 && <Alert tone="success">{labels.rotated}</Alert>}
       {result.delivered > 0 && <Alert tone="success">{formatMessage(labels.delivered, { count: result.delivered })}</Alert>}
       {result.waiting.length > 0 && <Alert tone="info">{labels.waiting}</Alert>}
     </>

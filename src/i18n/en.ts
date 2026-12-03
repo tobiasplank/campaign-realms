@@ -1150,11 +1150,13 @@ export const en = {
       unlock: "Unlock keys",
       reasons: {
         create: "This campaign has no encryption keys yet. Unlock your keys to create them, so members can receive encrypted content.",
+        rotate: "A member left the campaign or lost a DM role. Unlock your keys to replace the campaign keys, so they can no longer read new content.",
         deliver: "Members are waiting for the campaign key. Unlock your keys to hand it on.",
         receive: "You don't have the campaign key yet. Unlock or set up your keys so another member can hand it to you.",
       },
       waiting: "You are waiting for the campaign key. It is handed over automatically as soon as a member who holds it opens the campaign.",
       delivered: "Campaign key handed to {count} member(s).",
+      rotated: "The campaign keys were replaced. Members receive the new keys automatically.",
       failed: "The campaign keys could not be checked. Reload the page to try again.",
     },
   },
