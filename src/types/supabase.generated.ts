@@ -161,6 +161,7 @@ export type Database = {
           created_at: string | null
           encrypted_campaign_key: string
           id: string
+          key_kind: string
           key_version: number | null
           user_id: string
         }
@@ -170,6 +171,7 @@ export type Database = {
           created_at?: string | null
           encrypted_campaign_key: string
           id?: string
+          key_kind?: string
           key_version?: number | null
           user_id: string
         }
@@ -178,6 +180,7 @@ export type Database = {
           created_at?: string | null
           encrypted_campaign_key?: string
           id?: string
+          key_kind?: string
           key_version?: number | null
           user_id?: string
         }
@@ -651,6 +654,8 @@ export type Database = {
           key_version: number | null
           last_password_change: string | null
           mfa_enabled: boolean | null
+          public_key_ed25519: string | null
+          public_key_mldsa: string | null
           public_key_mlkem: string | null
           public_key_x25519: string | null
           updated_at: string
@@ -668,6 +673,8 @@ export type Database = {
           key_version?: number | null
           last_password_change?: string | null
           mfa_enabled?: boolean | null
+          public_key_ed25519?: string | null
+          public_key_mldsa?: string | null
           public_key_mlkem?: string | null
           public_key_x25519?: string | null
           updated_at?: string
@@ -684,6 +691,8 @@ export type Database = {
           key_version?: number | null
           last_password_change?: string | null
           mfa_enabled?: boolean | null
+          public_key_ed25519?: string | null
+          public_key_mldsa?: string | null
           public_key_mlkem?: string | null
           public_key_x25519?: string | null
           updated_at?: string

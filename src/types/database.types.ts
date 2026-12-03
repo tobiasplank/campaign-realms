@@ -18,11 +18,23 @@ export interface UserKeyVault {
   updated_at: string;
 }
 
+/**
+ * `campaign`: the campaign key every member holds.
+ * `dm`: the DM key, only for owner, co-owner and DM (DM secrets, DM grants of characters).
+ */
+export type CampaignKeyKind = 'campaign' | 'dm';
+export const CAMPAIGN_KEY_KINDS: readonly CampaignKeyKind[] = ['campaign', 'dm'];
+
+/** Narrows `campaign_keys.key_kind`; null for anything unexpected. */
+export const toCampaignKeyKind = (value: unknown): CampaignKeyKind | null =>
+  CAMPAIGN_KEY_KINDS.includes(value as CampaignKeyKind) ? (value as CampaignKeyKind) : null;
+
 export interface CampaignKey {
   id: string;
   campaign_id: string;
   user_id: string;
   encrypted_campaign_key: string;
+  key_kind: CampaignKeyKind;
   key_version: number;
   created_at: string;
 }

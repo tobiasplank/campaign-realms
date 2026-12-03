@@ -6,7 +6,7 @@
  */
 
 import { argon2id } from 'hash-wasm';
-import { utf8ToBytes } from './encoding';
+import { toBufferSource, utf8ToBytes } from './encoding';
 
 const HKDF_ALGORITHM = 'HKDF';
 const SHA256 = 'SHA-256';
@@ -20,14 +20,14 @@ export async function hkdfSha256(
   info: Uint8Array,
   outputLengthBytes: number = 32
 ): Promise<Uint8Array> {
-  const importedKey = await crypto.subtle.importKey('raw', ikm, HKDF_ALGORITHM, false, ['deriveBits']);
+  const importedKey = await crypto.subtle.importKey('raw', toBufferSource(ikm), HKDF_ALGORITHM, false, ['deriveBits']);
 
   const derivedBits = await crypto.subtle.deriveBits(
     {
       name: HKDF_ALGORITHM,
       hash: SHA256,
-      salt: salt.length > 0 ? salt : new Uint8Array(32),
-      info,
+      salt: salt.length > 0 ? toBufferSource(salt) : new Uint8Array(32),
+      info: toBufferSource(info),
     },
     importedKey,
     outputLengthBytes * 8
@@ -92,7 +92,7 @@ export async function deriveVaultKeyPbkdf2(
 ): Promise<Uint8Array> {
   const keyMaterial = await crypto.subtle.importKey(
     'raw',
-    utf8ToBytes(password),
+    toBufferSource(utf8ToBytes(password)),
     { name: 'PBKDF2' },
     false,
     ['deriveBits']
@@ -101,7 +101,7 @@ export async function deriveVaultKeyPbkdf2(
   const derivedBits = await crypto.subtle.deriveBits(
     {
       name: 'PBKDF2',
-      salt,
+      salt: toBufferSource(salt),
       iterations,
       hash: SHA256,
     },

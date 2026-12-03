@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../lib/supabase';
+import { toCampaignKeyKind } from '../../../types/database.types';
 
 export const GET: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -17,6 +18,15 @@ export const GET: APIRoute = async (context) => {
 
   const url = new URL(context.request.url);
   const campaignId = url.searchParams.get('campaignId');
+  // 'campaign' (default) or 'dm'; RLS only returns DM keys to DM roles
+  const keyKind = toCampaignKeyKind(url.searchParams.get('keyKind') ?? 'campaign');
+
+  if (!keyKind) {
+    return new Response(
+      JSON.stringify({ success: false, error: 'keyKind must be campaign or dm' }),
+      { status: 400, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
 
   if (!campaignId) {
     return new Response(
@@ -28,9 +38,12 @@ export const GET: APIRoute = async (context) => {
   try {
     const { data: keyRecord, error: keyError } = await supabase
       .from('campaign_keys')
-      .select('campaign_id, user_id, encrypted_campaign_key, key_version, created_at')
+      .select('campaign_id, user_id, encrypted_campaign_key, key_kind, key_version, created_at')
       .eq('campaign_id', campaignId)
       .eq('user_id', currentUser.id)
+      .eq('key_kind', keyKind)
+      .order('key_version', { ascending: false })
+      .limit(1)
       .maybeSingle();
 
     if (keyError) {
@@ -69,6 +82,14 @@ export const POST: APIRoute = async (context) => {
   try {
     const body = await context.request.json();
     const { campaignId, targetUserId, encryptedCampaignKey, keyVersion = 1 } = body;
+    const keyKind = toCampaignKeyKind(body.keyKind ?? 'campaign');
+
+    if (!keyKind) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'keyKind must be campaign or dm' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
 
     if (!campaignId || !targetUserId || !encryptedCampaignKey) {
       return new Response(
@@ -99,9 +120,10 @@ export const POST: APIRoute = async (context) => {
           campaign_id: campaignId,
           user_id: targetUserId,
           encrypted_campaign_key: encryptedCampaignKey,
+          key_kind: keyKind,
           key_version: keyVersion,
         },
-        { onConflict: 'campaign_id,user_id,key_version' }
+        { onConflict: 'campaign_id,user_id,key_kind,key_version' }
       );
 
     if (upsertError) {

@@ -1,8 +1,12 @@
 /**
  * Hardware-accelerated AES-256-GCM Symmetrical Encryption (SubtleCrypto)
+ *
+ * `aad` (additional authenticated data) binds a ciphertext to its context,
+ * e.g. the row it belongs to. Decryption fails if the context differs, so a
+ * server can't swap ciphertexts between rows unnoticed.
  */
 
-import { base64ToBytes, bytesToBase64, bytesToUtf8, utf8ToBytes } from './encoding';
+import { base64ToBytes, bytesToBase64, bytesToUtf8, toBufferSource, utf8ToBytes } from './encoding';
 import type { AesEncryptedPayload } from './types';
 
 const AES_ALGORITHM = 'AES-GCM';
@@ -24,29 +28,30 @@ export function generateRandomIv(): Uint8Array {
 export async function importAesKey(rawKey: Uint8Array): Promise<CryptoKey> {
   return await crypto.subtle.importKey(
     'raw',
-    rawKey,
+    toBufferSource(rawKey),
     { name: AES_ALGORITHM, length: KEY_LENGTH_BITS },
     false,
     ['encrypt', 'decrypt']
   );
 }
 
+/** GCM parameters; `additionalData` only when a context is given */
+function gcmParams(iv: Uint8Array, aad?: Uint8Array): AesGcmParams {
+  const params: AesGcmParams = { name: AES_ALGORITHM, iv: toBufferSource(iv) };
+  if (aad) params.additionalData = toBufferSource(aad);
+  return params;
+}
+
 export async function encryptAesGcm(
   keyInput: Uint8Array | CryptoKey,
-  plaintextInput: Uint8Array | string
+  plaintextInput: Uint8Array | string,
+  aad?: Uint8Array
 ): Promise<AesEncryptedPayload> {
   const cryptoKey = keyInput instanceof Uint8Array ? await importAesKey(keyInput) : keyInput;
   const plaintext = typeof plaintextInput === 'string' ? utf8ToBytes(plaintextInput) : plaintextInput;
   const iv = generateRandomIv();
 
-  const ciphertextBuffer = await crypto.subtle.encrypt(
-    {
-      name: AES_ALGORITHM,
-      iv,
-    },
-    cryptoKey,
-    plaintext
-  );
+  const ciphertextBuffer = await crypto.subtle.encrypt(gcmParams(iv, aad), cryptoKey, toBufferSource(plaintext));
 
   return {
     ciphertext: bytesToBase64(new Uint8Array(ciphertextBuffer)),
@@ -56,44 +61,41 @@ export async function encryptAesGcm(
 
 export async function decryptAesGcm(
   keyInput: Uint8Array | CryptoKey,
-  payload: AesEncryptedPayload
+  payload: AesEncryptedPayload,
+  aad?: Uint8Array
 ): Promise<Uint8Array> {
   const cryptoKey = keyInput instanceof Uint8Array ? await importAesKey(keyInput) : keyInput;
   const iv = base64ToBytes(payload.iv);
   const ciphertext = base64ToBytes(payload.ciphertext);
 
-  const decryptedBuffer = await crypto.subtle.decrypt(
-    {
-      name: AES_ALGORITHM,
-      iv,
-    },
-    cryptoKey,
-    ciphertext
-  );
+  const decryptedBuffer = await crypto.subtle.decrypt(gcmParams(iv, aad), cryptoKey, toBufferSource(ciphertext));
 
   return new Uint8Array(decryptedBuffer);
 }
 
 export async function decryptAesGcmUtf8(
   keyInput: Uint8Array | CryptoKey,
-  payload: AesEncryptedPayload
+  payload: AesEncryptedPayload,
+  aad?: Uint8Array
 ): Promise<string> {
-  const decryptedBytes = await decryptAesGcm(keyInput, payload);
+  const decryptedBytes = await decryptAesGcm(keyInput, payload, aad);
   return bytesToUtf8(decryptedBytes);
 }
 
 export async function encryptJson(
   keyInput: Uint8Array | CryptoKey,
-  data: unknown
+  data: unknown,
+  aad?: Uint8Array
 ): Promise<AesEncryptedPayload> {
   const jsonString = JSON.stringify(data);
-  return encryptAesGcm(keyInput, jsonString);
+  return encryptAesGcm(keyInput, jsonString, aad);
 }
 
 export async function decryptJson<T = unknown>(
   keyInput: Uint8Array | CryptoKey,
-  payload: AesEncryptedPayload
+  payload: AesEncryptedPayload,
+  aad?: Uint8Array
 ): Promise<T> {
-  const jsonString = await decryptAesGcmUtf8(keyInput, payload);
+  const jsonString = await decryptAesGcmUtf8(keyInput, payload, aad);
   return JSON.parse(jsonString) as T;
 }

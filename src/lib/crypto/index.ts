@@ -12,3 +12,7 @@ export * from './shamir';
 export * from './memoryStore';
 export * from './vault';
 export * from './campaignCrypto';
+export * from './signing';
+export * from './padding';
+export * from './characterSections';
+export * from './revisionGuard';

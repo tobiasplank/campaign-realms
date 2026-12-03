@@ -14,6 +14,7 @@ import {
   serializePublicKeys,
 } from './hybridKem';
 import { deriveVaultKeyArgon2id } from './kdf';
+import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys } from './signing';
 import { cryptoMemoryStore } from './memoryStore';
 import { deriveVaultKeyFromMnemonic, generateRecoveryMnemonic } from './recoverySeed';
 import type {
@@ -21,6 +22,7 @@ import type {
   HybridKeypair,
   HybridPrivateKeys,
   HybridPublicKeys,
+  SigningPublicKeys,
 } from './types';
 
 export interface GeneratedVaultBundle {
@@ -47,8 +49,15 @@ export async function createNewIdentityVault(
   iterations: number = 3
 ): Promise<GeneratedVaultBundle> {
   const hybridKeypair = generateHybridKeypair();
-  const publicKeys = serializePublicKeys(hybridKeypair);
-  const privateKeys = serializePrivateKeys(hybridKeypair);
+  const signingKeypair = generateSigningKeypair();
+  const publicKeys: HybridPublicKeys = {
+    ...serializePublicKeys(hybridKeypair),
+    ...serializeSigningPublicKeys(signingKeypair),
+  };
+  const privateKeys: HybridPrivateKeys = {
+    ...serializePrivateKeys(hybridKeypair),
+    ...serializeSigningPrivateKeys(signingKeypair),
+  };
 
   // 1. Password Vault (Argon2id)
   const passwordSalt = crypto.getRandomValues(new Uint8Array(32));
@@ -144,5 +153,22 @@ export async function reencryptPasswordVault(
     encryptedPrivateKey: JSON.stringify(encrypted),
     kdfSalt: bytesToBase64(newSalt),
     iterations,
+  };
+}
+
+/**
+ * Adds a hybrid signing keypair to private keys from a vault created before
+ * signing keys existed. Returns `null` if the keys already have one. The
+ * caller re-encrypts every vault with the returned private keys and stores
+ * the returned public keys in `profiles` (see /api/crypto/vault).
+ */
+export function ensureSigningKeys(
+  privateKeys: HybridPrivateKeys
+): { privateKeys: HybridPrivateKeys; signingPublicKeys: SigningPublicKeys } | null {
+  if (privateKeys.ed25519PrivateKey && privateKeys.mldsaSecretKey) return null;
+  const keypair = generateSigningKeypair();
+  return {
+    privateKeys: { ...privateKeys, ...serializeSigningPrivateKeys(keypair) },
+    signingPublicKeys: serializeSigningPublicKeys(keypair),
   };
 }
