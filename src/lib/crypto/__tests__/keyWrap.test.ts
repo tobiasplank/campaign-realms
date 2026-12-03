@@ -8,8 +8,10 @@ import {
   HYBRID_WRAPPED_BYTES,
   KeyWrapError,
   SYMMETRIC_WRAPPED_BYTES,
+  unwrapKeyForDm,
   unwrapKeyForOwner,
   unwrapKeyWithCampaignKey,
+  wrapKeyForDm,
   wrapKeyForOwner,
   wrapKeyWithCampaignKey,
   type KeyWrapContext,
@@ -80,6 +82,23 @@ describe('campaign grants', () => {
       unwrapKeyWithCampaignKey(wrapped, { ...campaignCtx, recipientKind: 'campaign_gm' }, campaignKey),
     ).rejects.toBeInstanceOf(KeyWrapError);
     await expect(unwrapKeyWithCampaignKey(wrapped, campaignCtx, generateRawAesKey())).rejects.toBeInstanceOf(KeyWrapError);
+  });
+});
+
+describe('DM grants', () => {
+  const dm = serializePrivateKeys(generateHybridKeypair());
+  const dmPair = generateHybridKeypair();
+  const dmCtx: KeyWrapContext = { ...ctx, recipientKind: 'campaign_gm', recipientId: '0193a1b2-0000-7000-8000-0000000000cc' };
+
+  it('round-trips with the DM keypair and rejects other recipient kinds', async () => {
+    const key = generateRawAesKey();
+    const wrapped = await wrapKeyForDm(key, dmCtx, serializePublicKeys(dmPair));
+    expect(base64ToBytes(wrapped).length).toBe(HYBRID_WRAPPED_BYTES);
+    expect(await unwrapKeyForDm(wrapped, dmCtx, serializePrivateKeys(dmPair))).toEqual(key);
+    await expect(unwrapKeyForDm(wrapped, dmCtx, dm)).rejects.toBeInstanceOf(KeyWrapError);
+    await expect(unwrapKeyForDm(wrapped, { ...dmCtx, section: 'story' }, serializePrivateKeys(dmPair))).rejects.toBeInstanceOf(KeyWrapError);
+    await expect(wrapKeyForDm(key, { ...dmCtx, recipientKind: 'campaign' }, serializePublicKeys(dmPair))).rejects.toBeInstanceOf(KeyWrapError);
+    await expect(wrapKeyWithCampaignKey(key, dmCtx, generateRawAesKey())).rejects.toBeInstanceOf(KeyWrapError);
   });
 });
 

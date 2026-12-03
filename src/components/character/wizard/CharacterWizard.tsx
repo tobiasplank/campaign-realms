@@ -19,6 +19,7 @@ import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
 import IdentityGate from '../../identity/IdentityGate';
+import RekeyNotice from '../RekeyNotice';
 import CharacterSheetView, { AbilityGrid, CombatStats } from '../CharacterSheetView';
 import { createRulesLabels, type RulesLabels } from '../labels';
 import { StepBackground, StepClass, StepClassOptions, StepLanguages, StepSpecies } from './StepContent';
@@ -413,12 +414,20 @@ function Loader({
     record ? { kind: 'loading' } : { kind: 'ready', draft: emptyDraft(), stored: null },
   );
   useEffect(() => {
-    if (!record) return;
+    if (!record || record.rekeyRequired) return;
     void openRecord(record, identity).then((result) =>
       setState(result ? { kind: 'ready', draft: result.draft, stored: result.stored } : { kind: 'failed' }),
     );
   }, [record, identity]);
 
+  // Edits must not be saved with keys the former campaign still holds.
+  if (record?.rekeyRequired) {
+    return (
+      <div className="max-w-xl mx-auto my-10">
+        <RekeyNotice record={record} identity={identity} labels={rest.dictionary.characters.campaign} />
+      </div>
+    );
+  }
   if (state.kind === 'loading') {
     return (
       <p className="flex items-center justify-center gap-2 py-16 text-sm text-fg-muted">

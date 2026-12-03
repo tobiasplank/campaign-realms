@@ -5,7 +5,8 @@
  * - `owner`: hybrid KEM (X25519 + ML-KEM-768) to the owner's public keys.
  *   Layout: version 1 | ephemeral X25519 key (32) | ML-KEM ciphertext (1088)
  *   | IV (12) | wrapped key with GCM tag (48) = 1181 bytes.
- * - `campaign` / `campaign_gm`: AES-256-GCM with the campaign or DM key.
+ * - `campaign_gm`: hybrid KEM to the campaign's DM public key, same layout.
+ * - `campaign`: AES-256-GCM with the campaign key.
  *   Layout: version 2 | IV (12) | wrapped key with GCM tag (48) = 61 bytes.
  *
  * The AAD binds every wrapped key to character, section, key version and
@@ -111,10 +112,20 @@ export async function unwrapKeyForOwner(wrapped: string, ctx: KeyWrapContext, ow
   return openKeyHybrid(wrapped, wrapAad(ctx), owner);
 }
 
-/** Wraps a section key with a campaign or DM key; returns base64 */
+/** Wraps a section key for the DM roles of a campaign (DM public key); returns base64 */
+export async function wrapKeyForDm(key: Uint8Array, ctx: KeyWrapContext, dmPublicKeys: HybridPublicKeys): Promise<string> {
+  if (ctx.recipientKind !== 'campaign_gm') throw new KeyWrapError('DM wrapping is for campaign_gm grants');
+  return sealKeyHybrid(key, wrapAad(ctx), dmPublicKeys);
+}
+
+export async function unwrapKeyForDm(wrapped: string, ctx: KeyWrapContext, dmPrivateKeys: HybridPrivateKeys): Promise<Uint8Array> {
+  return openKeyHybrid(wrapped, wrapAad(ctx), dmPrivateKeys);
+}
+
+/** Wraps a section key with the campaign key; returns base64 */
 export async function wrapKeyWithCampaignKey(key: Uint8Array, ctx: KeyWrapContext, campaignKey: Uint8Array): Promise<string> {
   assertKey(key);
-  if (ctx.recipientKind === 'owner') throw new KeyWrapError('Symmetric wrapping is for campaign grants');
+  if (ctx.recipientKind !== 'campaign') throw new KeyWrapError('Symmetric wrapping is for campaign grants');
   const { iv, ciphertext } = await encryptAesGcm(campaignKey, key, wrapAad(ctx));
   return bytesToBase64(concat([Uint8Array.of(SYMMETRIC_VERSION), base64ToBytes(iv), base64ToBytes(ciphertext)]));
 }

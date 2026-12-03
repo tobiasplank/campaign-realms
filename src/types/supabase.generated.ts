@@ -426,6 +426,8 @@ export type Database = {
           description: string | null
           dm_key_check: string | null
           dm_key_version: number
+          dm_public_key_mlkem: string | null
+          dm_public_key_x25519: string | null
           id: string
           is_archived: boolean
           is_suspended: boolean
@@ -449,6 +451,8 @@ export type Database = {
           description?: string | null
           dm_key_check?: string | null
           dm_key_version?: number
+          dm_public_key_mlkem?: string | null
+          dm_public_key_x25519?: string | null
           id?: string
           is_archived?: boolean
           is_suspended?: boolean
@@ -471,6 +475,8 @@ export type Database = {
           description?: string | null
           dm_key_check?: string | null
           dm_key_version?: number
+          dm_public_key_mlkem?: string | null
+          dm_public_key_x25519?: string | null
           id?: string
           is_archived?: boolean
           is_suspended?: boolean
@@ -537,6 +543,7 @@ export type Database = {
       }
       character_key_grants: {
         Row: {
+          campaign_key_version: number | null
           character_id: string
           created_at: string
           id: string
@@ -549,6 +556,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          campaign_key_version?: number | null
           character_id: string
           created_at?: string
           id?: string
@@ -560,6 +568,7 @@ export type Database = {
           wrapped_key: string
         }
         Update: {
+          campaign_key_version?: number | null
           character_id?: string
           created_at?: string
           id?: string
@@ -1327,6 +1336,14 @@ export type Database = {
           username: string
         }[]
       }
+      assign_character: {
+        Args: {
+          p_campaign_id: string
+          p_character_id: string
+          p_grants: Json
+        }
+        Returns: undefined
+      }
       assign_media_to_campaign: {
         Args: {
           p_bucket_id: string
@@ -1377,6 +1394,18 @@ export type Database = {
         }[]
       }
       redeem_campaign_invite: { Args: { p_code: string }; Returns: string }
+      rekey_character: {
+        Args: {
+          p_character_id: string
+          p_owner_grants: Json
+          p_sections: Json
+        }
+        Returns: number
+      }
+      release_character: {
+        Args: { p_character_id: string }
+        Returns: undefined
+      }
       release_media: {
         Args: { p_bucket_id: string; p_object_path: string }
         Returns: undefined
@@ -1394,6 +1423,8 @@ export type Database = {
       rotate_campaign_key: {
         Args: {
           p_campaign_id: string
+          p_dm_public_key_mlkem?: string
+          p_dm_public_key_x25519?: string
           p_from_version: number
           p_key_check: string
           p_key_kind: string

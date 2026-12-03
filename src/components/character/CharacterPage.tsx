@@ -11,6 +11,7 @@ import Icon from '../base/Icon';
 import IdentityGate from '../identity/IdentityGate';
 import CharacterSheetView from './CharacterSheetView';
 import { PortraitImage } from './wizard/StepDetails';
+import RekeyNotice from './RekeyNotice';
 import { createRulesLabels } from './labels';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -180,7 +181,7 @@ function View({
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
       {opened.damaged && <Alert tone="danger">{t.card.damaged}</Alert>}
       {opened.rollback && <Alert tone="warning">{t.card.rollback}</Alert>}
-      {record.rekeyRequired && <Alert tone="info">{t.view.rekeyRequired}</Alert>}
+      <RekeyNotice record={record} identity={identity} labels={t.campaign} />
 
       {versions > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl border border-line-subtle bg-surface-sunken/40 text-xs text-fg-muted">

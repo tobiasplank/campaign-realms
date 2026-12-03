@@ -36,6 +36,19 @@ export async function characterRequest(context: APIContext): Promise<CharacterRe
 export const errorResponse = (key: string, status: number, locale: Locale): Response =>
   json({ success: false, error: t(`characters.errors.${key}`, {}, locale) }, status);
 
+/** Reasons the campaign functions (assign, rekey, release) report in `detail` */
+const CAMPAIGN_ERROR_DETAILS: Record<string, [key: string, status: number]> = {
+  already_assigned: ['alreadyAssigned', 409],
+  not_complete: ['notComplete', 400],
+  rekey_required: ['rekeyRequired', 409],
+  campaign_inactive: ['campaignInactive', 409],
+  campaign_keys_missing: ['campaignKeysMissing', 409],
+  key_version_conflict: ['keyVersionConflict', 409],
+  grants_missing: ['invalidRequest', 400],
+  sections_incomplete: ['sectionsIncomplete', 409],
+  not_assigned: ['notAssigned', 409],
+};
+
 /** Maps database errors of character writes to HTTP responses */
 export function characterWriteError(
   error: { code?: string | null; message?: string | null; details?: string | null },
@@ -43,6 +56,8 @@ export function characterWriteError(
 ): Response {
   const limit = limitErrorResponse(error, locale);
   if (limit) return limit;
+  const known = error.details ? CAMPAIGN_ERROR_DETAILS[error.details] : undefined;
+  if (known) return errorResponse(known[0], known[1], locale);
   if (error.code === '40001') return errorResponse('revisionConflict', 409, locale);
   if (error.code === '42501') return errorResponse('forbidden', 403, locale);
   if (error.code === '23505') return errorResponse('revisionConflict', 409, locale);

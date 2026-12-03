@@ -68,9 +68,12 @@ try {
 // Characters: only ciphertext and metadata here; the cards decrypt in the browser.
 const locale = Astro.locals.locale || resolveLocale(Astro);
 const characters = user.isAdmin ? [] : await loadOwnCharacters(supabase, user.id, { sections: ['card', 'sheet', 'story'] });
-const campaignLinks: Record<string, CampaignLink> = Object.fromEntries(
-  campaigns.map((campaign) => [campaign.id, { title: campaign.name, publicId: campaign.publicId }]),
-);
+const campaignLinks: CampaignLink[] = campaigns.map((campaign) => ({
+  id: campaign.id,
+  title: campaign.name,
+  publicId: campaign.publicId,
+  canBringCharacters: campaign.role !== 'guest',
+}));
 ---
 
 <Layout title={`${t('dashboard.title')} | ${t('nav.brand')}`}>

@@ -4,7 +4,7 @@
  * GET     key state for the caller: current versions and key checks, the
  *         caller's own wrapped copies and the members still waiting for a
  *         key the caller holds.
- * POST    { action: 'rotate', keyKind, fromVersion, keyCheck, wrappedKey }
+ * POST    { action: 'rotate', keyKind, fromVersion, keyCheck, wrappedKey, dmPublicKeys? }
  *         creates version 1 (new campaign) or the next version; DM roles only.
  * POST    { action: 'distribute', keys: [{ userId, keyKind, keyVersion, wrappedKey }] }
  *         hands copies to waiting members. Copies someone else delivered
@@ -66,7 +66,7 @@ export const GET: APIRoute = async (context) => {
   const { supabase, userId, locale, campaignId } = request;
 
   const [{ data: campaign }, { data: member }] = await Promise.all([
-    supabase.from('campaigns').select('id, campaign_key_version, dm_key_version, campaign_key_check, dm_key_check').eq('id', campaignId).maybeSingle(),
+    supabase.from('campaigns').select('id, campaign_key_version, dm_key_version, campaign_key_check, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem').eq('id', campaignId).maybeSingle(),
     supabase.from('campaign_members').select('role').eq('campaign_id', campaignId).eq('user_id', userId).maybeSingle(),
   ]);
   if (!campaign || !member) return fail('notFound', 404, locale);
@@ -107,6 +107,10 @@ export const GET: APIRoute = async (context) => {
     isDm: isCampaignDm(role),
     versions,
     checks: { campaign: byteaToBase64(campaign.campaign_key_check), dm: byteaToBase64(campaign.dm_key_check) },
+    dmPublicKeys:
+      campaign.dm_public_key_x25519 && campaign.dm_public_key_mlkem
+        ? { x25519PublicKey: campaign.dm_public_key_x25519, mlkemPublicKey: campaign.dm_public_key_mlkem }
+        : null,
     own,
     recipients,
   };
@@ -135,12 +139,17 @@ export const POST: APIRoute = async (context) => {
     ) {
       return fail('invalidRequest', 400, locale);
     }
+    const dmPublicKeys = input.dmPublicKeys as Record<string, unknown> | null | undefined;
+    const x25519 = dmPublicKeys?.x25519PublicKey;
+    const mlkem = dmPublicKeys?.mlkemPublicKey;
+    if ((keyKind === 'dm') !== (typeof x25519 === 'string' && typeof mlkem === 'string')) return fail('invalidRequest', 400, locale);
     const { data, error } = await supabase.rpc('rotate_campaign_key', {
       p_campaign_id: campaignId,
       p_key_kind: keyKind,
       p_from_version: fromVersion as number,
       p_key_check: base64ToBytea(input.keyCheck as string),
       p_wrapped_key: base64ToBytea(input.wrappedKey),
+      ...(keyKind === 'dm' ? { p_dm_public_key_x25519: x25519 as string, p_dm_public_key_mlkem: mlkem as string } : {}),
     });
     if (error) return writeError(error, locale);
     return json({ success: true, keyVersion: data });

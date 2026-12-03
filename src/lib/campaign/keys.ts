@@ -11,7 +11,8 @@
  * Keys stay in memory for the tab; nothing is stored unencrypted.
  */
 import type { Identity } from '../crypto/identity';
-import { campaignKeyCheck, generateCampaignKey, unwrapCampaignKey, wrapCampaignKey } from '../crypto/campaignKeys';
+import { campaignKeyCheck, deriveDmKeypair, generateCampaignKey, unwrapCampaignKey, wrapCampaignKey, type DmKeypair } from '../crypto/campaignKeys';
+import type { HybridPublicKeys } from '../crypto/types';
 import { KeyWrapError } from '../crypto/keyWrap';
 import { CAMPAIGN_KEY_KINDS, type CampaignKeyKind } from '../../types/database.types';
 
@@ -28,6 +29,8 @@ export interface CampaignKeyState {
   isDm: boolean;
   versions: Record<CampaignKeyKind, number>;
   checks: Record<CampaignKeyKind, string | null>;
+  /** Public half of the DM keypair; players wrap their sheet key for it */
+  dmPublicKeys: HybridPublicKeys | null;
   own: Record<CampaignKeyKind, string | null>;
   recipients: CampaignKeyRecipient[];
 }
@@ -35,6 +38,10 @@ export interface CampaignKeyState {
 export interface CampaignKeys {
   campaignId: string;
   keys: Partial<Record<CampaignKeyKind, { key: Uint8Array; version: number }>>;
+  /** Derived from the DM key (DM roles only) */
+  dmKeypair: DmKeypair | null;
+  /** The campaign's current versions and DM public key, as the server reported them */
+  state: CampaignKeyState;
   /** Kinds the caller may hold but has no usable copy of yet */
   waiting: CampaignKeyKind[];
   /** Copies delivered to other members in this run */
@@ -74,6 +81,7 @@ async function createKey(state: CampaignKeyState, keyKind: CampaignKeyKind, iden
   const fromVersion = state.versions[keyKind];
   const ctx = { campaignId: state.campaignId, keyKind, keyVersion: fromVersion + 1 };
   const key = generateCampaignKey();
+  const dmPublicKeys = keyKind === 'dm' ? (await deriveDmKeypair(key, state.campaignId, ctx.keyVersion)).publicKeys : undefined;
   await request(keysUrl(state.campaignId), {
     method: 'POST',
     body: JSON.stringify({
@@ -82,6 +90,7 @@ async function createKey(state: CampaignKeyState, keyKind: CampaignKeyKind, iden
       fromVersion,
       keyCheck: await campaignKeyCheck(key, ctx),
       wrappedKey: await wrapCampaignKey(key, ctx, identity.userId, identity.publicKeys),
+      ...(dmPublicKeys ? { dmPublicKeys } : {}),
     }),
   });
 }
@@ -109,6 +118,25 @@ async function openOwnKeys(state: CampaignKeyState, identity: Identity): Promise
     }
   }
   return { keys, waiting };
+}
+
+/**
+ * Derives the DM keypair and compares its public half with the one the
+ * server stores. A mismatch means the stored public key was replaced; the DM
+ * key is then not used, so nothing new is granted to a foreign key.
+ */
+async function openDmKeypair(state: CampaignKeyState, keys: CampaignKeys['keys'], waiting: CampaignKeyKind[]): Promise<DmKeypair | null> {
+  const dm = keys.dm;
+  if (!dm) return null;
+  const keypair = await deriveDmKeypair(dm.key, state.campaignId, dm.version);
+  const stored = state.dmPublicKeys;
+  if (stored && stored.x25519PublicKey === keypair.publicKeys.x25519PublicKey && stored.mlkemPublicKey === keypair.publicKeys.mlkemPublicKey) {
+    return keypair;
+  }
+  console.error('[campaign-keys] The stored DM public key does not match the DM key');
+  delete keys.dm;
+  waiting.push('dm');
+  return null;
 }
 
 async function deliverKeys(state: CampaignKeyState, keys: CampaignKeys['keys']): Promise<number> {
@@ -153,8 +181,9 @@ export async function ensureCampaignKeys(campaignId: string, identity: Identity)
   }
 
   const { keys, waiting } = await openOwnKeys(state, identity);
+  const dmKeypair = await openDmKeypair(state, keys, waiting);
   const delivered = await deliverKeys(state, keys);
-  const result: CampaignKeys = { campaignId, keys, waiting, delivered };
+  const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, delivered };
   cache.set(campaignId, result);
   return result;
 }

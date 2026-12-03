@@ -11,9 +11,14 @@
  * that created the version. A member checks every unwrapped key against it,
  * which catches a member handing out a wrong key. (A malicious server could
  * replace both; key fingerprints in a later phase cover that.)
+ *
+ * The DM key is a seed. The hybrid keypair derived from it (`deriveDmKeypair`)
+ * has its public half on `campaigns`, so players can wrap their sheet key for
+ * the DM roles (`campaign_gm` grants) without holding the DM key.
  */
 import { generateRawAesKey } from './aes';
 import { base64ToBytes, bytesToBase64, utf8ToBytes } from './encoding';
+import { deriveHybridKeypair, serializePrivateKeys, serializePublicKeys } from './hybridKem';
 import { KeyWrapError, openKeyHybrid, sealKeyHybrid } from './keyWrap';
 import type { HybridPrivateKeys, HybridPublicKeys } from './types';
 import type { CampaignKeyKind } from '../../types/database.types';
@@ -69,4 +74,16 @@ function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
   let diff = 0;
   for (let i = 0; i < a.length; i += 1) diff |= a[i] ^ b[i];
   return diff === 0;
+}
+
+export interface DmKeypair {
+  publicKeys: HybridPublicKeys;
+  privateKeys: HybridPrivateKeys;
+}
+
+/** The DM keypair of one campaign and DM key version, derived from the DM key */
+export async function deriveDmKeypair(dmKey: Uint8Array, campaignId: string, keyVersion: number): Promise<DmKeypair> {
+  const keypair = await deriveHybridKeypair(dmKey, `campaign-realms/campaign-dm-keypair/v1|${campaignId}|${keyVersion}`);
+  const { x25519PublicKey, mlkemPublicKey } = serializePublicKeys(keypair);
+  return { publicKeys: { x25519PublicKey, mlkemPublicKey }, privateKeys: serializePrivateKeys(keypair) };
 }

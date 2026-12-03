@@ -11,7 +11,17 @@ import { generateRawAesKey } from '../crypto/aes';
 import { base64ToBytes, bytesToBase64 } from '../crypto/encoding';
 import { openSection, sealSection, type CharacterSectionName, type SectionEnvelope } from '../crypto/characterSections';
 import { checkRevision, localStorageRevisionStore } from '../crypto/revisionGuard';
-import { decryptPortrait, encryptPortrait, unwrapKeyForOwner, wrapKeyForOwner, type KeyWrapContext } from '../crypto/keyWrap';
+import {
+  decryptPortrait,
+  encryptPortrait,
+  unwrapKeyForOwner,
+  wrapKeyForDm,
+  wrapKeyForOwner,
+  wrapKeyWithCampaignKey,
+  type KeyWrapContext,
+} from '../crypto/keyWrap';
+import { CHARACTER_SECTIONS } from '../crypto/characterSections';
+import type { CampaignKeys } from '../campaign/keys';
 import { LIMITS, parseCharacterCard, parseCharacterSheet, parseCharacterStory } from '../rules/srd521/parse';
 import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection } from '../rules/srd521/parse';
 import type { Identity } from '../crypto/identity';
@@ -143,6 +153,88 @@ export async function deleteCharacter(characterId: string, media: string[]): Pro
 export async function deleteOlderVersions(characterId: string): Promise<number> {
   const body = await request<{ deleted: number }>(`/api/characters/${characterId}/revisions`, { method: 'DELETE' });
   return body.deleted;
+}
+
+// ---------------------------------------------------------------------------
+// Campaigns (plan section 6.10): a character belongs to at most one campaign.
+// ---------------------------------------------------------------------------
+
+/**
+ * Assigns a complete character to a campaign. The card key is wrapped with
+ * the campaign key (all members), the sheet key for the DM public key (DM
+ * roles). The story stays private until the player shares it (phase 8d).
+ */
+export async function assignCharacter(record: CharacterRecord, campaign: CampaignKeys, identity: Identity): Promise<void> {
+  const campaignKey = campaign.keys.campaign;
+  const dmPublicKeys = campaign.state.dmPublicKeys;
+  const dmVersion = campaign.state.versions.dm;
+  // Callers check the keys first; reaching this is a programming error.
+  if (!campaignKey || !dmPublicKeys || dmVersion === 0) throw new CharacterApiError(422, 'campaign keys missing');
+
+  const [card, sheet] = await Promise.all([
+    openOwnSection(record.id, 'card', record.sections.card, identity),
+    openOwnSection(record.id, 'sheet', record.sections.sheet, identity),
+  ]);
+  if (!card.ok || !sheet.ok) throw new CharacterApiError(422, 'damaged');
+
+  const base = { characterId: record.id, recipientId: campaign.campaignId };
+  const grants = [
+    {
+      section: 'card',
+      recipientKind: 'campaign',
+      campaignKeyVersion: campaignKey.version,
+      wrappedKey: await wrapKeyWithCampaignKey(
+        card.handle.key,
+        { ...base, section: 'card', keyVersion: card.handle.keyVersion, recipientKind: 'campaign' },
+        campaignKey.key,
+      ),
+    },
+    {
+      section: 'sheet',
+      recipientKind: 'campaign_gm',
+      campaignKeyVersion: dmVersion,
+      wrappedKey: await wrapKeyForDm(
+        sheet.handle.key,
+        { ...base, section: 'sheet', keyVersion: sheet.handle.keyVersion, recipientKind: 'campaign_gm' },
+        dmPublicKeys,
+      ),
+    },
+  ];
+  await request(`/api/characters/${record.id}/assign`, {
+    method: 'POST',
+    body: JSON.stringify({ campaignId: campaign.campaignId, grants }),
+  });
+}
+
+/**
+ * Re-encrypts every section with new keys (key version + 1) and leaves the
+ * campaign. Used when the owner removes the character and after a DM
+ * released it. `record` must carry all stored sections.
+ */
+export async function rekeyCharacter(record: CharacterRecord, identity: Identity): Promise<void> {
+  const nextVersion = record.keyVersion + 1;
+  const present = CHARACTER_SECTIONS.filter((section) => record.sections[section]);
+  const sections = [];
+  const ownerGrants = [];
+  for (const section of present) {
+    const opened = await openOwnSection(record.id, section, record.sections[section], identity);
+    if (!opened.ok) throw new CharacterApiError(422, 'damaged');
+    const key = generateRawAesKey();
+    const revision = opened.handle.revision + 1;
+    const envelope = await sealSection(key, { characterId: record.id, section, keyVersion: nextVersion, revision }, opened.value, identity.signingKeys);
+    sections.push({ section, envelope });
+    ownerGrants.push({
+      section,
+      wrappedKey: await wrapKeyForOwner(key, ownerContext(record.id, section, nextVersion, identity), identity.publicKeys),
+    });
+  }
+  await request(`/api/characters/${record.id}/rekey`, { method: 'POST', body: JSON.stringify({ sections, ownerGrants }) });
+  for (const { section, envelope } of sections) checkRevision(revisionStore, record.id, section, envelope.revision);
+}
+
+/** A DM role removes someone else's character from their campaign */
+export async function releaseCharacter(characterId: string): Promise<void> {
+  await request(`/api/characters/${characterId}/release`, { method: 'POST', body: '{}' });
 }
 
 // ---------------------------------------------------------------------------

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { base64ToBytes } from '../encoding';
 import { generateHybridKeypair, serializePrivateKeys, serializePublicKeys } from '../hybridKem';
 import { HYBRID_WRAPPED_BYTES, KeyWrapError } from '../keyWrap';
-import { campaignKeyCheck, generateCampaignKey, unwrapCampaignKey, wrapCampaignKey, type CampaignKeyContext } from '../campaignKeys';
+import { campaignKeyCheck, deriveDmKeypair, generateCampaignKey, unwrapCampaignKey, wrapCampaignKey, type CampaignKeyContext } from '../campaignKeys';
 
 const member = generateHybridKeypair();
 const memberPublic = serializePublicKeys(member);
@@ -38,5 +38,17 @@ describe('campaign keys', () => {
   it('derives different checks per version', async () => {
     const key = generateCampaignKey();
     expect(await campaignKeyCheck(key, ctx)).not.toBe(await campaignKeyCheck(key, { ...ctx, keyVersion: 2 }));
+  });
+
+  it('derives the same DM keypair from the same DM key and version only', async () => {
+    const dmKey = generateCampaignKey();
+    const first = await deriveDmKeypair(dmKey, ctx.campaignId, 1);
+    const again = await deriveDmKeypair(dmKey, ctx.campaignId, 1);
+    expect(again).toEqual(first);
+    expect(base64ToBytes(first.publicKeys.mlkemPublicKey).length).toBe(1184);
+    expect(first.publicKeys.x25519PublicKey).toMatch(/^[A-Za-z0-9+/]{43}=$/);
+    expect(first.publicKeys.mlkemPublicKey).toHaveLength(1580);
+    expect((await deriveDmKeypair(dmKey, ctx.campaignId, 2)).publicKeys).not.toEqual(first.publicKeys);
+    expect((await deriveDmKeypair(generateCampaignKey(), ctx.campaignId, 1)).publicKeys).not.toEqual(first.publicKeys);
   });
 });

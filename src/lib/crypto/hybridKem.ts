@@ -37,6 +37,29 @@ export function generateHybridKeypair(): HybridKeypair {
 }
 
 /**
+ * Derives a hybrid keypair deterministically from a 32-byte seed (HKDF-SHA256
+ * to an X25519 secret and the 64-byte ML-KEM-768 key generation seed).
+ * `info` binds the keypair to its use, e.g. one campaign DM key version.
+ */
+export async function deriveHybridKeypair(seed: Uint8Array, info: string): Promise<HybridKeypair> {
+  if (seed.length !== 32) throw new Error('Hybrid keypair seeds are 32 bytes');
+  const material = await crypto.subtle.importKey('raw', seed.slice().buffer, 'HKDF', false, ['deriveBits']);
+  const bits = new Uint8Array(
+    await crypto.subtle.deriveBits(
+      { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: new TextEncoder().encode(info) },
+      material,
+      (32 + 64) * 8,
+    ),
+  );
+  const xPrivate = bits.slice(0, 32);
+  const mlKemKeys = ml_kem768.keygen(bits.slice(32));
+  return {
+    x25519: { publicKey: x25519.getPublicKey(xPrivate), privateKey: xPrivate },
+    mlkem: { publicKey: mlKemKeys.publicKey, secretKey: mlKemKeys.secretKey },
+  };
+}
+
+/**
  * Serializes public keys to base64 strings for profile storage
  */
 export function serializePublicKeys(keypair: HybridKeypair): HybridPublicKeys {
