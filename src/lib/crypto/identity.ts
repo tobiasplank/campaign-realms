@@ -7,10 +7,10 @@
  * and the tab session (identitySession.ts). The server stores ciphertext and
  * public keys only.
  */
-import { cryptoMemoryStore } from '../crypto/memoryStore';
-import { clearIdentitySession, restoreIdentitySession, saveIdentitySession } from '../crypto/identitySession';
-import { createNewIdentityVault, ensureSigningKeys, reencryptPasswordVault, unlockVaultWithPassword } from '../crypto/vault';
-import type { HybridPrivateKeys, HybridPublicKeys, SigningPrivateKeys, SigningPublicKeys } from '../crypto/types';
+import { cryptoMemoryStore } from './memoryStore';
+import { clearIdentitySession, restoreIdentitySession, saveIdentitySession } from './identitySession';
+import { createNewIdentityVault, ensureSigningKeys, reencryptPasswordVault, unlockVaultWithPassword } from './vault';
+import type { HybridPrivateKeys, HybridPublicKeys, SigningPrivateKeys, SigningPublicKeys } from './types';
 
 const VAULT_URL = '/api/crypto/vault';
 const PASSWORD_VAULT = 'password_argon2id';

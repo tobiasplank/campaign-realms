@@ -14,7 +14,7 @@ import { checkRevision, localStorageRevisionStore } from '../crypto/revisionGuar
 import { decryptPortrait, encryptPortrait, unwrapKeyForOwner, wrapKeyForOwner, type KeyWrapContext } from '../crypto/keyWrap';
 import { LIMITS, parseCharacterCard, parseCharacterSheet, parseCharacterStory } from '../rules/srd521/parse';
 import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection } from '../rules/srd521/parse';
-import type { Identity } from './identity';
+import type { Identity } from '../crypto/identity';
 import type { CharacterRecord, CharacterStatus, StoredSection } from './wire';
 
 export interface SectionValues {

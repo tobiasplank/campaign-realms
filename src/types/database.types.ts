@@ -38,16 +38,6 @@ export const CAMPAIGN_KEY_KINDS: readonly CampaignKeyKind[] = ['campaign', 'dm']
 export const toCampaignKeyKind = (value: unknown): CampaignKeyKind | null =>
   CAMPAIGN_KEY_KINDS.includes(value as CampaignKeyKind) ? (value as CampaignKeyKind) : null;
 
-export interface CampaignKey {
-  id: string;
-  campaign_id: string;
-  user_id: string;
-  encrypted_campaign_key: string;
-  key_kind: CampaignKeyKind;
-  key_version: number;
-  created_at: string;
-}
-
 export interface CampaignSocialRecoverySettings {
   id: string;
   campaign_id: string;

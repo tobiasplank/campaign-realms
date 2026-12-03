@@ -19,11 +19,11 @@ import {
   unlockIdentity,
   type Identity,
   type IdentityState,
-} from '../../lib/characters/identity';
+} from '../../lib/crypto/identity';
 
 interface IdentityGateProps {
   userId: string;
-  labels: TranslationDictionary['characters']['identity'];
+  labels: TranslationDictionary['identity'];
   /** Compact panel (dashboard) instead of the full-width card */
   compact?: boolean;
   children: (identity: Identity) => ReactNode;

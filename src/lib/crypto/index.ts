@@ -17,3 +17,4 @@ export * from './padding';
 export * from './characterSections';
 export * from './revisionGuard';
 export * from './keyWrap';
+export * from './campaignKeys';

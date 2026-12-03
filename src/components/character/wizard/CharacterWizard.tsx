@@ -18,7 +18,7 @@ import Icon from '../../base/Icon';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
-import IdentityGate from '../IdentityGate';
+import IdentityGate from '../../identity/IdentityGate';
 import CharacterSheetView, { AbilityGrid, CombatStats } from '../CharacterSheetView';
 import { createRulesLabels, type RulesLabels } from '../labels';
 import { StepBackground, StepClass, StepClassOptions, StepLanguages, StepSpecies } from './StepContent';
@@ -29,7 +29,7 @@ import type { CharacterDraft, StepProps } from './types';
 import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
-import type { Identity } from '../../../lib/characters/identity';
+import type { Identity } from '../../../lib/crypto/identity';
 import type { CharacterRecord } from '../../../lib/characters/wire';
 import { characterEditPath, characterPath } from '../../../lib/characters/paths';
 import {
@@ -440,7 +440,7 @@ export default function CharacterWizard({ lang, userId, sources, record, cancelH
   const dictionary = getTranslations(lang);
   const content = useMemo(() => createRulesContent(sources), [sources]);
   return (
-    <IdentityGate userId={userId} labels={dictionary.characters.identity}>
+    <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
         <Loader lang={lang} identity={identity} content={content} dictionary={dictionary} record={record} cancelHref={cancelHref} />
       )}

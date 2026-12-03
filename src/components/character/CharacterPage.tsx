@@ -8,14 +8,14 @@ import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
-import IdentityGate from './IdentityGate';
+import IdentityGate from '../identity/IdentityGate';
 import CharacterSheetView from './CharacterSheetView';
 import { PortraitImage } from './wizard/StepDetails';
 import { createRulesLabels } from './labels';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
-import type { Identity } from '../../lib/characters/identity';
+import type { Identity } from '../../lib/crypto/identity';
 import type { CharacterRecord } from '../../lib/characters/wire';
 import { characterEditPath, characterPath } from '../../lib/characters/paths';
 import {
@@ -230,7 +230,7 @@ export default function CharacterPage({ lang, userId, sources, record, revisionC
   const dictionary = getTranslations(lang);
   const content = useMemo(() => createRulesContent(sources), [sources]);
   return (
-    <IdentityGate userId={userId} labels={dictionary.characters.identity}>
+    <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
         <View record={record} identity={identity} content={content} dictionary={dictionary} lang={lang} revisionCount={revisionCount} />
       )}

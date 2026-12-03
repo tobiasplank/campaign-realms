@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
-import IdentityGate from './IdentityGate';
+import IdentityGate from '../identity/IdentityGate';
 import { PortraitImage } from './wizard/StepDetails';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -15,7 +15,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { campaignPath } from '../../lib/campaign/invites';
 import { characterEditPath, characterPath } from '../../lib/characters/paths';
 import { CharacterApiError, duplicateCharacter, openOwnSection, type SectionValues } from '../../lib/characters/client';
-import type { Identity } from '../../lib/characters/identity';
+import type { Identity } from '../../lib/crypto/identity';
 import type { CharacterRecord } from '../../lib/characters/wire';
 
 export interface CampaignLink {
@@ -117,7 +117,7 @@ export default function CharacterCards({ lang, userId, records, campaigns }: Cha
   const dictionary = getTranslations(lang);
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   return (
-    <IdentityGate userId={userId} labels={dictionary.characters.identity} compact>
+    <IdentityGate userId={userId} labels={dictionary.identity} compact>
       {(identity) => (
         <div className="space-y-4">
           {message && <Alert tone={message.tone}>{message.text}</Alert>}

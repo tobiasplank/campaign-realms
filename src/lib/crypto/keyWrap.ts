@@ -61,12 +61,14 @@ function assertKey(key: Uint8Array): void {
   if (key.length !== 32) throw new KeyWrapError('Section keys are 32 bytes');
 }
 
-/** Wraps a section key for the owner; returns base64 */
-export async function wrapKeyForOwner(key: Uint8Array, ctx: KeyWrapContext, owner: HybridPublicKeys): Promise<string> {
+/**
+ * Hybrid wrapping of a 32-byte key to someone's public keys, bound to `aad`.
+ * Shared by owner grants and campaign keys (campaignKeys.ts); returns base64.
+ */
+export async function sealKeyHybrid(key: Uint8Array, aad: Uint8Array, recipient: HybridPublicKeys): Promise<string> {
   assertKey(key);
-  if (ctx.recipientKind !== 'owner') throw new KeyWrapError('Hybrid wrapping is for owner grants');
-  const { sharedSecret, encapsulation } = await encapsulateHybrid(owner);
-  const { iv, ciphertext } = await encryptAesGcm(sharedSecret, key, wrapAad(ctx));
+  const { sharedSecret, encapsulation } = await encapsulateHybrid(recipient);
+  const { iv, ciphertext } = await encryptAesGcm(sharedSecret, key, aad);
   return bytesToBase64(
     concat([
       Uint8Array.of(HYBRID_VERSION),
@@ -78,9 +80,10 @@ export async function wrapKeyForOwner(key: Uint8Array, ctx: KeyWrapContext, owne
   );
 }
 
-export async function unwrapKeyForOwner(wrapped: string, ctx: KeyWrapContext, owner: HybridPrivateKeys): Promise<Uint8Array> {
+/** Opens a key from `sealKeyHybrid`; throws KeyWrapError on any mismatch */
+export async function openKeyHybrid(wrapped: string, aad: Uint8Array, recipient: HybridPrivateKeys): Promise<Uint8Array> {
   const bytes = base64ToBytes(wrapped);
-  if (bytes.length !== HYBRID_WRAPPED_BYTES || bytes[0] !== HYBRID_VERSION) throw new KeyWrapError('Malformed owner grant');
+  if (bytes.length !== HYBRID_WRAPPED_BYTES || bytes[0] !== HYBRID_VERSION) throw new KeyWrapError('Malformed hybrid key');
   let offset = 1;
   const take = (length: number) => bytes.slice(offset, (offset += length));
   const ephemeral = take(X25519_BYTES);
@@ -88,14 +91,24 @@ export async function unwrapKeyForOwner(wrapped: string, ctx: KeyWrapContext, ow
   const iv = take(IV_BYTES);
   const ciphertext = take(WRAPPED_KEY_BYTES);
   try {
-    const sharedSecret = await decapsulateHybrid(owner, {
+    const sharedSecret = await decapsulateHybrid(recipient, {
       ephemeralX25519PublicKey: bytesToBase64(ephemeral),
       mlkemCiphertext: bytesToBase64(mlkemCiphertext),
     });
-    return await decryptAesGcm(sharedSecret, { iv: bytesToBase64(iv), ciphertext: bytesToBase64(ciphertext) }, wrapAad(ctx));
+    return await decryptAesGcm(sharedSecret, { iv: bytesToBase64(iv), ciphertext: bytesToBase64(ciphertext) }, aad);
   } catch {
-    throw new KeyWrapError('Owner grant can not be opened');
+    throw new KeyWrapError('Hybrid key can not be opened');
   }
+}
+
+/** Wraps a section key for the owner; returns base64 */
+export async function wrapKeyForOwner(key: Uint8Array, ctx: KeyWrapContext, owner: HybridPublicKeys): Promise<string> {
+  if (ctx.recipientKind !== 'owner') throw new KeyWrapError('Hybrid wrapping is for owner grants');
+  return sealKeyHybrid(key, wrapAad(ctx), owner);
+}
+
+export async function unwrapKeyForOwner(wrapped: string, ctx: KeyWrapContext, owner: HybridPrivateKeys): Promise<Uint8Array> {
+  return openKeyHybrid(wrapped, wrapAad(ctx), owner);
 }
 
 /** Wraps a section key with a campaign or DM key; returns base64 */

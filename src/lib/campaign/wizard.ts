@@ -40,7 +40,7 @@ export interface CampaignPayload {
 }
 
 export type SaveCampaignResult =
-  | { ok: true; publicId?: string }
+  | { ok: true; publicId?: string; campaignId?: string }
   | { ok: false; error: string | null };
 
 /**
@@ -67,7 +67,12 @@ export async function saveCampaign(
     }
 
     const publicId = mode === 'create' ? json.publicId : json.campaign?.public_id;
-    return { ok: true, publicId: typeof publicId === 'string' ? publicId : undefined };
+    const savedId = mode === 'create' ? json.campaignId : campaignId;
+    return {
+      ok: true,
+      publicId: typeof publicId === 'string' ? publicId : undefined,
+      campaignId: typeof savedId === 'string' ? savedId : undefined,
+    };
   } catch (err) {
     console.error('Saving campaign failed:', err);
     return { ok: false, error: null };

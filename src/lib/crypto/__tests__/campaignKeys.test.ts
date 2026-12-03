@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { base64ToBytes } from '../encoding';
+import { generateHybridKeypair, serializePrivateKeys, serializePublicKeys } from '../hybridKem';
+import { HYBRID_WRAPPED_BYTES, KeyWrapError } from '../keyWrap';
+import { campaignKeyCheck, generateCampaignKey, unwrapCampaignKey, wrapCampaignKey, type CampaignKeyContext } from '../campaignKeys';
+
+const member = generateHybridKeypair();
+const memberPublic = serializePublicKeys(member);
+const memberPrivate = serializePrivateKeys(member);
+const memberId = '0193a1b2-0000-7000-8000-0000000000aa';
+const ctx: CampaignKeyContext = { campaignId: '0193a1b2-0000-7000-8000-000000000001', keyKind: 'campaign', keyVersion: 1 };
+
+describe('campaign keys', () => {
+  it('round-trips a key and checks it', async () => {
+    const key = generateCampaignKey();
+    const check = await campaignKeyCheck(key, ctx);
+    const wrapped = await wrapCampaignKey(key, ctx, memberId, memberPublic);
+    expect(base64ToBytes(wrapped).length).toBe(HYBRID_WRAPPED_BYTES);
+    expect(base64ToBytes(check).length).toBe(32);
+    expect(await unwrapCampaignKey(wrapped, ctx, memberId, memberPrivate, check)).toEqual(key);
+  });
+
+  it('binds the copy to member, kind and version', async () => {
+    const key = generateCampaignKey();
+    const check = await campaignKeyCheck(key, ctx);
+    const wrapped = await wrapCampaignKey(key, ctx, memberId, memberPublic);
+    await expect(unwrapCampaignKey(wrapped, ctx, '0193a1b2-0000-7000-8000-0000000000bb', memberPrivate, check)).rejects.toBeInstanceOf(KeyWrapError);
+    await expect(unwrapCampaignKey(wrapped, { ...ctx, keyKind: 'dm' }, memberId, memberPrivate, check)).rejects.toBeInstanceOf(KeyWrapError);
+    await expect(unwrapCampaignKey(wrapped, { ...ctx, keyVersion: 2 }, memberId, memberPrivate, check)).rejects.toBeInstanceOf(KeyWrapError);
+  });
+
+  it('rejects a key that does not match the key check', async () => {
+    const check = await campaignKeyCheck(generateCampaignKey(), ctx);
+    const wrapped = await wrapCampaignKey(generateCampaignKey(), ctx, memberId, memberPublic);
+    await expect(unwrapCampaignKey(wrapped, ctx, memberId, memberPrivate, check)).rejects.toBeInstanceOf(KeyWrapError);
+  });
+
+  it('derives different checks per version', async () => {
+    const key = generateCampaignKey();
+    expect(await campaignKeyCheck(key, ctx)).not.toBe(await campaignKeyCheck(key, { ...ctx, keyVersion: 2 }));
+  });
+});

@@ -18,6 +18,7 @@ import { campaignPath } from '../../../lib/campaign/invites';
 import { CAMPAIGN_MODULES, DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import { saveCampaign, validateCampaignBasics } from '../../../lib/campaign/wizard';
 import { DEFAULT_MESSAGE_RETENTION } from '../../../lib/campaign/messages';
+import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import type { CampaignWizardFormData, CampaignWizardProps } from './types';
 
 type Data = CampaignWizardFormData;
@@ -44,6 +45,7 @@ export default function CampaignWizard({
   canDelete = false,
   cancelHref,
   storage,
+  identity,
 }: CampaignWizardProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.campaignWizard;
@@ -158,6 +160,12 @@ export default function CampaignWizard({
       setNotice({ tone: 'danger', message: result.error || t.notifications.genericError });
       setIsSubmitting(false);
       return;
+    }
+
+    // A new campaign gets its campaign and DM keys right away. If that fails,
+    // the workspace creates them on the owner's next visit.
+    if (mode === 'create' && identity && result.campaignId) {
+      await ensureCampaignKeys(result.campaignId, identity).catch((err) => console.error('[campaign] Creating keys failed:', err));
     }
 
     setNotice({

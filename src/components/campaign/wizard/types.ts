@@ -1,3 +1,4 @@
+import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignModules } from '../../../types/database.types';
 import type { ImageUploadValue } from '../../base/ImageUploadField';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -39,4 +40,6 @@ export interface CampaignWizardProps {
   cancelHref: string;
   /** Quota overview (settings mode) */
   storage?: CampaignStorageInfo;
+  /** Unlocked identity (create mode): the new campaign's keys are created with it */
+  identity?: Identity;
 }

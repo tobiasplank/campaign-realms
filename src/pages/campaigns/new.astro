@@ -1,6 +1,6 @@
 ---
 import WizardLayout from '../../layouts/WizardLayout.astro';
-import CampaignWizard from '../../components/campaign/wizard/CampaignWizard';
+import CampaignCreateWizard from '../../components/campaign/wizard/CampaignCreateWizard';
 import { createSupabaseServerClient } from '../../lib/supabase';
 import { t, resolveLocale } from '../../i18n';
 
@@ -22,5 +22,5 @@ const locale = Astro.locals.locale || resolveLocale(Astro);
 ---
 
 <WizardLayout title={`${t('campaignWizard.createTitle', {}, locale)} | ${t('nav.brand', {}, locale)}`}>
-  <CampaignWizard client:load mode="create" lang={locale} cancelHref="/dashboard" />
+  <CampaignCreateWizard client:only="react" lang={locale} userId={currentUser.id} cancelHref="/dashboard" />
 </WizardLayout>

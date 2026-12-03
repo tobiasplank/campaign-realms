@@ -158,31 +158,34 @@ export type Database = {
       campaign_keys: {
         Row: {
           campaign_id: string
-          created_at: string | null
-          encrypted_campaign_key: string
+          created_at: string
+          distributed_by: string | null
           id: string
           key_kind: string
-          key_version: number | null
+          key_version: number
           user_id: string
+          wrapped_key: string
         }
         ComputedFields: never
         Insert: {
           campaign_id: string
-          created_at?: string | null
-          encrypted_campaign_key: string
+          created_at?: string
+          distributed_by?: string | null
           id?: string
           key_kind?: string
-          key_version?: number | null
+          key_version?: number
           user_id: string
+          wrapped_key: string
         }
         Update: {
           campaign_id?: string
-          created_at?: string | null
-          encrypted_campaign_key?: string
+          created_at?: string
+          distributed_by?: string | null
           id?: string
           key_kind?: string
-          key_version?: number | null
+          key_version?: number
           user_id?: string
+          wrapped_key?: string
         }
         Relationships: [
           {
@@ -417,8 +420,12 @@ export type Database = {
       }
       campaigns: {
         Row: {
+          campaign_key_check: string | null
+          campaign_key_version: number
           created_at: string
           description: string | null
+          dm_key_check: string | null
+          dm_key_version: number
           id: string
           is_archived: boolean
           is_suspended: boolean
@@ -436,8 +443,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          campaign_key_check?: string | null
+          campaign_key_version?: number
           created_at?: string
           description?: string | null
+          dm_key_check?: string | null
+          dm_key_version?: number
           id?: string
           is_archived?: boolean
           is_suspended?: boolean
@@ -454,8 +465,12 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          campaign_key_check?: string | null
+          campaign_key_version?: number
           created_at?: string
           description?: string | null
+          dm_key_check?: string | null
+          dm_key_version?: number
           id?: string
           is_archived?: boolean
           is_suspended?: boolean
@@ -1321,6 +1336,16 @@ export type Database = {
         }
         Returns: boolean
       }
+      campaign_key_recipients: {
+        Args: { p_campaign_id: string }
+        Returns: {
+          key_kind: string
+          key_version: number
+          public_key_mlkem: string
+          public_key_x25519: string
+          user_id: string
+        }[]
+      }
       can_delete_media: {
         Args: { p_bucket_id: string; p_object_path: string; p_user_id: string }
         Returns: boolean
@@ -1365,6 +1390,16 @@ export type Database = {
           p_user_id: string
         }
         Returns: string
+      }
+      rotate_campaign_key: {
+        Args: {
+          p_campaign_id: string
+          p_from_version: number
+          p_key_check: string
+          p_key_kind: string
+          p_wrapped_key: string
+        }
+        Returns: number
       }
     }
     Enums: {
