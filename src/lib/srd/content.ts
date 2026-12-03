@@ -1,7 +1,14 @@
 /**
- * Global SRD content: shared types and parse functions for the plaintext,
- * read-only tables (classes, subclasses, species, backgrounds, feats, spells,
- * items, languages, monsters). See supabase/migrations/*_srd_content_tables.sql.
+ * Rules content: shared types and parse functions.
+ *
+ * - Global SRD content lives in plaintext, read-only tables (classes,
+ *   subclasses, species, backgrounds, feats, spells, items, languages,
+ *   monsters). See supabase/migrations/*_srd_content_tables.sql.
+ * - Campaign content (homebrew) uses the same kinds and the same `data`
+ *   format, but lives encrypted in campaign tables.
+ * - Characters point to content with references: `srd:<kind>:<slug>` or
+ *   `campaign:<content_id>@<revision>`. SRD references use slugs, not ids,
+ *   because seeded ids differ between environments.
  *
  * Database columns are narrowed here instead of with `as` casts. The checks
  * mirror the database constraints, so a row that passes the database also
@@ -16,18 +23,34 @@ import type { Json, Tables } from '../../types/supabase.generated';
 /** Ruleset of the bundled SRD 5.2.1 content */
 export const SRD_RULESET = 'srd-5.2.1';
 
-export const SRD_CONTENT_TABLES = [
-  'classes',
-  'subclasses',
+/** Content kinds shared by SRD tables and campaign content */
+export const CONTENT_KINDS = [
+  'class',
+  'subclass',
   'species',
-  'backgrounds',
-  'feats',
-  'spells',
-  'items',
-  'languages',
-  'monsters',
+  'background',
+  'feat',
+  'spell',
+  'item',
+  'language',
+  'monster',
 ] as const;
-export type SrdContentTable = (typeof SRD_CONTENT_TABLES)[number];
+export type ContentKind = (typeof CONTENT_KINDS)[number];
+
+/** SRD table of each content kind */
+export const SRD_TABLE_BY_KIND = {
+  class: 'classes',
+  subclass: 'subclasses',
+  species: 'species',
+  background: 'backgrounds',
+  feat: 'feats',
+  spell: 'spells',
+  item: 'items',
+  language: 'languages',
+  monster: 'monsters',
+} as const satisfies Record<ContentKind, string>;
+export type SrdContentTable = (typeof SRD_TABLE_BY_KIND)[ContentKind];
+export const SRD_CONTENT_TABLES = Object.values(SRD_TABLE_BY_KIND) as SrdContentTable[];
 
 export const SPELL_SCHOOLS = [
   'abjuration',
@@ -51,6 +74,7 @@ function includes<T extends string>(list: readonly T[], value: unknown): value i
   return typeof value === 'string' && (list as readonly string[]).includes(value);
 }
 
+export const toContentKind = (value: unknown): ContentKind | null => (includes(CONTENT_KINDS, value) ? value : null);
 export const toSpellSchool = (value: unknown): SpellSchool | null => (includes(SPELL_SCHOOLS, value) ? value : null);
 export const toFeatCategory = (value: unknown): FeatCategory | null => (includes(FEAT_CATEGORIES, value) ? value : null);
 export const toItemCategory = (value: unknown): ItemCategory | null => (includes(ITEM_CATEGORIES, value) ? value : null);
@@ -59,24 +83,40 @@ export const toItemCategory = (value: unknown): ItemCategory | null => (includes
 // Localized text
 // ---------------------------------------------------------------------------
 
-/** Text per two-letter language code; English (the SRD source) is always present. */
-export type LocalizedText = { en: string } & { readonly [lang: string]: string };
+/**
+ * Text per two-letter language code with at least one language. Campaign
+ * content may exist in any language (a German DM may never write English).
+ */
+export type LocalizedText = { readonly [lang: string]: string };
+
+/** SRD text: English (the source language) is always present. */
+export type SrdLocalizedText = LocalizedText & { readonly en: string };
 
 const LANGUAGE_CODE = /^[a-z]{2}$/;
+/** Upper bound of languages per text, so malformed input cannot grow unbounded */
+const MAX_LANGUAGES = 16;
 
 function isJsonObject(value: Json | undefined): value is { [key: string]: Json | undefined } {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Same rule as private.is_localized_text in the database. */
+/** Localized text with at least one language; null if malformed. */
 export function parseLocalizedText(value: Json | undefined): LocalizedText | null {
-  if (!isJsonObject(value) || typeof value.en !== 'string') return null;
+  if (!isJsonObject(value)) return null;
+  const entries = Object.entries(value);
+  if (entries.length === 0 || entries.length > MAX_LANGUAGES) return null;
   const text: Record<string, string> = {};
-  for (const [lang, entry] of Object.entries(value)) {
+  for (const [lang, entry] of entries) {
     if (!LANGUAGE_CODE.test(lang) || typeof entry !== 'string') return null;
     text[lang] = entry;
   }
-  return text as LocalizedText;
+  return text;
+}
+
+/** Same rule as private.is_localized_text in the database: English required. */
+export function parseSrdLocalizedText(value: Json | undefined): SrdLocalizedText | null {
+  const text = parseLocalizedText(value);
+  return text && typeof text.en === 'string' ? (text as SrdLocalizedText) : null;
 }
 
 /**
@@ -86,10 +126,46 @@ export function parseLocalizedText(value: Json | undefined): LocalizedText | nul
  */
 export function localize(text: LocalizedText, locale: string, fallbacks: readonly string[] = []): string {
   for (const lang of [locale, ...fallbacks, 'en']) {
-    const entry = text[lang];
+    const entry = Object.hasOwn(text, lang) ? text[lang] : undefined;
     if (entry) return entry;
   }
   return Object.values(text).find(Boolean) ?? '';
+}
+
+// ---------------------------------------------------------------------------
+// References
+// ---------------------------------------------------------------------------
+
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export const isSlug = (value: unknown): value is string =>
+  typeof value === 'string' && value.length <= 64 && SLUG.test(value);
+
+export type ContentRef =
+  | { source: 'srd'; kind: ContentKind; slug: string }
+  | { source: 'campaign'; contentId: string; revision: number };
+
+/** `srd:spell:fire-bolt` */
+export const srdRef = (kind: ContentKind, slug: string): string => `srd:${kind}:${slug}`;
+
+/** `campaign:<content_id>@<revision>` */
+export const campaignRef = (contentId: string, revision: number): string => `campaign:${contentId}@${revision}`;
+
+export function parseContentRef(value: unknown): ContentRef | null {
+  if (typeof value !== 'string' || value.length > 128) return null;
+  const [source, ...rest] = value.split(':');
+  if (source === 'srd' && rest.length === 2) {
+    const kind = toContentKind(rest[0]);
+    return kind && isSlug(rest[1]) ? { source, kind, slug: rest[1] } : null;
+  }
+  if (source === 'campaign' && rest.length === 1) {
+    const [contentId, revisionText] = rest[0].split('@');
+    const revision = Number(revisionText);
+    const valid = UUID.test(contentId ?? '') && /^[1-9][0-9]{0,8}$/.test(revisionText ?? '');
+    return valid ? { source, contentId, revision } : null;
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -103,8 +179,8 @@ export interface SrdEntry {
   id: string;
   ruleset: string;
   slug: string;
-  name: LocalizedText;
-  description: LocalizedText;
+  name: SrdLocalizedText;
+  description: SrdLocalizedText;
   data: SrdData;
 }
 
@@ -112,8 +188,8 @@ type SharedRow = Pick<Tables<'classes'>, 'id' | 'ruleset' | 'slug' | 'name' | 'd
 
 /** Narrows the shared columns of any SRD content row; null if malformed. */
 export function parseSrdEntry(row: SharedRow): SrdEntry | null {
-  const name = parseLocalizedText(row.name);
-  const description = parseLocalizedText(row.description);
+  const name = parseSrdLocalizedText(row.name);
+  const description = parseSrdLocalizedText(row.description);
   if (!name || !description || !isJsonObject(row.data)) return null;
   return { id: row.id, ruleset: row.ruleset, slug: row.slug, name, description, data: row.data };
 }

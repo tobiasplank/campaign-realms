@@ -1,8 +1,12 @@
 // @ts-check
 import assert from 'node:assert';
 import {
+  campaignRef,
   localize,
+  parseContentRef,
   parseLocalizedText,
+  parseSrdLocalizedText,
+  srdRef,
   parseRows,
   parseSrdEntry,
   parseSrdFeat,
@@ -14,10 +18,15 @@ import {
 
 console.log('Starting SRD content parser verification...');
 
-// 1. Localized text mirrors private.is_localized_text
+// 1. Localized text; SRD text mirrors private.is_localized_text
 console.log('1. Verifying localized text parsing...');
 assert.deepStrictEqual(parseLocalizedText({ en: 'Fighter', de: 'Kämpfer' }), { en: 'Fighter', de: 'Kämpfer' });
-assert.strictEqual(parseLocalizedText({ de: 'Kämpfer' }), null, 'English is required');
+assert.deepStrictEqual(parseLocalizedText({ de: 'Schattenklinge' }), { de: 'Schattenklinge' }, 'campaign text needs no English');
+assert.strictEqual(parseLocalizedText({}), null, 'at least one language');
+assert.strictEqual(parseSrdLocalizedText({ de: 'Kämpfer' }), null, 'SRD text requires English');
+assert.ok(parseSrdLocalizedText({ en: 'Fighter' }));
+const manyLanguages = Object.fromEntries('abcdefghijklmnopq'.split('').map((c) => [`a${c}`, 'x']));
+assert.strictEqual(parseLocalizedText(manyLanguages), null, 'language count is bounded');
 assert.strictEqual(parseLocalizedText({ en: 'Fighter', DE: 'x' }), null, 'language codes are lowercase');
 assert.strictEqual(parseLocalizedText({ en: 'Fighter', deu: 'x' }), null, 'language codes have two letters');
 assert.strictEqual(parseLocalizedText({ en: 'Fighter', de: 5 }), null, 'values are strings');
@@ -36,6 +45,7 @@ assert.strictEqual(localize(text, 'es', ['fr']), 'Guerrier');
 assert.strictEqual(localize(text, 'es'), 'Fighter');
 assert.strictEqual(localize({ en: '', de: 'Nur Deutsch' }, 'fr'), 'Nur Deutsch');
 assert.strictEqual(localize({ en: '' }, 'de'), '');
+assert.strictEqual(localize({ de: 'Nur Deutsch' }, '__proto__'), 'Nur Deutsch');
 console.log('  [ok] Language selection verified.');
 
 // 3. Rows
@@ -76,5 +86,29 @@ const parsed = parseRows([base, { ...base, data: 'broken' }], parseSrdEntry);
 assert.strictEqual(parsed.length, 1, 'malformed rows are dropped');
 assert.deepStrictEqual(parseRows(null, parseSrdEntry), []);
 console.log('  [ok] Row parsing verified.');
+
+// 4. References
+console.log('4. Verifying content references...');
+assert.strictEqual(srdRef('spell', 'fire-bolt'), 'srd:spell:fire-bolt');
+assert.deepStrictEqual(parseContentRef('srd:spell:fire-bolt'), { source: 'srd', kind: 'spell', slug: 'fire-bolt' });
+const id = '01900000-0000-7000-8000-000000000000';
+assert.deepStrictEqual(parseContentRef(campaignRef(id, 3)), { source: 'campaign', contentId: id, revision: 3 });
+for (const bad of [
+  'srd:spellbook:fire-bolt',
+  'srd:spell:Fire Bolt',
+  'srd:spell',
+  'srd:spell:a:b',
+  `campaign:${id}`,
+  `campaign:${id}@0`,
+  `campaign:${id}@-1`,
+  'campaign:not-a-uuid@1',
+  'other:spell:x',
+  'x'.repeat(200),
+  42,
+  null,
+]) {
+  assert.strictEqual(parseContentRef(bad), null, `rejects ${String(bad).slice(0, 40)}`);
+}
+console.log('  [ok] Content references verified.');
 
 console.log('All SRD content verification tests passed successfully!');

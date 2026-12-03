@@ -429,35 +429,6 @@ export type Database = {
         }
         Relationships: []
       }
-      class_spells: {
-        Row: {
-          class_id: string
-          spell_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          class_id: string
-          spell_id: string
-        }
-        Update: {
-          class_id?: string
-          spell_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "class_spells_class_id_fkey"
-            columns: ["class_id"]
-            referencedRelation: "classes"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "class_spells_spell_id_fkey"
-            columns: ["spell_id"]
-            referencedRelation: "spells"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       classes: {
         Row: {
           created_at: string
