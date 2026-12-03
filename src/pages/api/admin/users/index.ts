@@ -15,17 +15,14 @@ export const GET: APIRoute = async ({ locals, url }) => {
   const searchQuery = url.searchParams.get('q')?.trim() || '';
 
   try {
-    let query = db
-      .from('profiles')
-      .select('id, username, display_name, email, avatar_url, is_admin, is_banned, mfa_enabled, created_at, updated_at')
-      .order('created_at', { ascending: false })
-      .limit(100);
-
-    if (searchQuery) {
-      query = query.or(`username.ilike.%${searchQuery}%,email.ilike.%${searchQuery}%,display_name.ilike.%${searchQuery}%`);
-    }
-
-    const { data: users, error } = await query;
+    // Email addresses live only in auth.users; admin_list_users joins them for the service role.
+    const { data: users, error } = serviceClient
+      ? await serviceClient.rpc('admin_list_users', { p_query: searchQuery || undefined, p_limit: 100 })
+      : await db
+          .from('profiles')
+          .select('id, username, display_name, avatar_url, is_admin, is_banned, mfa_enabled, created_at, updated_at')
+          .order('created_at', { ascending: false })
+          .limit(100);
 
     if (error) {
       return new Response(

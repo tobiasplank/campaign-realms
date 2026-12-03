@@ -35,16 +35,16 @@ export const GET: APIRoute = async ({ locals, url }) => {
 
     // Enrich with owner information and member counts (Zero-Knowledge: counts only, no member identity leakage)
     const ownerIds = Array.from(new Set((campaigns || []).map((c) => c.owner_id)));
-    const ownersMap = new Map<string, { username: string; email: string }>();
+    const ownersMap = new Map<string, { username: string }>();
 
     if (ownerIds.length > 0) {
       const { data: owners } = await db
         .from('profiles')
-        .select('id, username, email')
+        .select('id, username')
         .in('id', ownerIds);
 
       if (owners) {
-        owners.forEach((o) => ownersMap.set(o.id, { username: o.username, email: o.email }));
+        owners.forEach((o) => ownersMap.set(o.id, { username: o.username }));
       }
     }
 
@@ -68,7 +68,6 @@ export const GET: APIRoute = async ({ locals, url }) => {
     const enrichedCampaigns = (campaigns || []).map((c) => ({
       ...c,
       owner_username: ownersMap.get(c.owner_id)?.username || 'Unknown',
-      owner_email: ownersMap.get(c.owner_id)?.email || '',
       member_count: memberCountsMap.get(c.id) || 1, // at least owner
     }));
 

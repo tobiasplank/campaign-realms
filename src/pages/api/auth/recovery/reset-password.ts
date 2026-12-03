@@ -41,12 +41,9 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
-    // 1. Locate user profile by username or email
-    const trimmedIdentifier = identifier.trim().toLowerCase();
+    // 1. Locate the account by username or email (auth.users holds the address)
     const { data: profile, error: profileError } = await serviceClient
-      .from('profiles')
-      .select('id, email, username')
-      .or(`email.ilike.${trimmedIdentifier},username.ilike.${trimmedIdentifier}`)
+      .rpc('find_user_by_identifier', { p_identifier: identifier })
       .maybeSingle();
 
     if (profileError || !profile) {

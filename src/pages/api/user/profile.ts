@@ -128,49 +128,26 @@ export const POST: APIRoute = async (context) => {
         }
       }
 
-      // Check if email already used
+      // Update email in Auth. auth.users is the only place for email addresses
+      // and enforces uniqueness itself.
       const serviceClient = createSupabaseServiceClient();
-      const clientToCheck = serviceClient || supabase;
+      const { error: emailError } = serviceClient
+        ? // Direct update in dev/SSR mode without confirmation link delays
+          await serviceClient.auth.admin.updateUserById(currentUser.id, { email: trimmedEmail, email_confirm: true })
+        : await supabase.auth.updateUser({ email: trimmedEmail });
 
-      const { data: existingEmailUser } = await clientToCheck
-        .from('profiles')
-        .select('id')
-        .eq('email', trimmedEmail)
-        .neq('id', currentUser.id)
-        .maybeSingle();
-
-      if (existingEmailUser) {
+      if (emailError) {
+        const taken = emailError.code === 'email_exists' || /already (been )?registered/i.test(emailError.message);
+        console.error('[Profile API] Email update error:', emailError.message);
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'This email address is already registered to another account.',
+            error: taken
+              ? 'This email address is already registered to another account.'
+              : 'Email address could not be changed.',
           }),
-          { status: 409, headers: { 'Content-Type': 'application/json' } }
+          { status: taken ? 409 : 500, headers: { 'Content-Type': 'application/json' } }
         );
-      }
-
-      // Update email in Auth
-      if (serviceClient) {
-        // Direct update in dev/SSR mode without confirmation link delays
-        const { error: adminUpdateError } = await serviceClient.auth.admin.updateUserById(
-          currentUser.id,
-          {
-            email: trimmedEmail,
-            email_confirm: true,
-          }
-        );
-
-        if (adminUpdateError) {
-          console.error('[Profile API] Admin email update error:', adminUpdateError);
-        }
-      } else {
-        const { error: userUpdateError } = await supabase.auth.updateUser({
-          email: trimmedEmail,
-        });
-
-        if (userUpdateError) {
-          console.error('[Profile API] User email update error:', userUpdateError);
-        }
       }
     }
 
@@ -181,7 +158,6 @@ export const POST: APIRoute = async (context) => {
 
     if (trimmedUsername !== undefined) profileUpdates.username = trimmedUsername;
     if (trimmedDisplayName !== undefined) profileUpdates.display_name = trimmedDisplayName;
-    if (isEmailChanging && trimmedEmail) profileUpdates.email = trimmedEmail;
 
     const serviceClient = createSupabaseServiceClient();
     const updateClient = serviceClient || supabase;

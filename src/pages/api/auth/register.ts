@@ -121,7 +121,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
       await dbClient.from('profiles').upsert({
         id: data.user.id,
         username,
-        email,
       });
     } catch (profileErr) {
       // Fallback: try via locals.supabase if serviceClient wasn't used
@@ -130,7 +129,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
           await locals.supabase.from('profiles').upsert({
             id: data.user.id,
             username,
-            email,
           });
         } catch {
           // Profile creation handled by triggers or non-blocking

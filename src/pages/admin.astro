@@ -47,11 +47,14 @@ const settings = await getSystemSettings(db, true);
 // 2. Preload Users
 let users: any[] = [];
 try {
-  const { data: userData } = await db
-    .from('profiles')
-    .select('id, username, display_name, email, avatar_url, is_admin, is_banned, mfa_enabled, created_at')
-    .order('created_at', { ascending: false })
-    .limit(100);
+  // Email addresses live only in auth.users; admin_list_users joins them for the service role.
+  const { data: userData } = serviceClient
+    ? await serviceClient.rpc('admin_list_users', { p_limit: 100 })
+    : await db
+        .from('profiles')
+        .select('id, username, display_name, avatar_url, is_admin, is_banned, mfa_enabled, created_at')
+        .order('created_at', { ascending: false })
+        .limit(100);
   if (userData) users = userData;
 } catch {
   // fallback empty

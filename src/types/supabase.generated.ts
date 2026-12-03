@@ -647,7 +647,6 @@ export type Database = {
           avatar_url: string | null
           created_at: string
           display_name: string | null
-          email: string
           id: string
           is_admin: boolean | null
           is_banned: boolean | null
@@ -666,7 +665,6 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           display_name?: string | null
-          email: string
           id: string
           is_admin?: boolean | null
           is_banned?: boolean | null
@@ -684,7 +682,6 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           display_name?: string | null
-          email?: string
           id?: string
           is_admin?: boolean | null
           is_banned?: boolean | null
@@ -922,6 +919,28 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_list_users: {
+        Args: { p_limit?: number; p_query?: string }
+        Returns: {
+          avatar_url: string
+          created_at: string
+          display_name: string
+          email: string
+          id: string
+          is_admin: boolean
+          is_banned: boolean
+          mfa_enabled: boolean
+          updated_at: string
+          username: string
+        }[]
+      }
+      find_user_by_identifier: {
+        Args: { p_identifier: string }
+        Returns: {
+          email: string
+          id: string
+        }[]
+      }
       get_campaign_invite: {
         Args: { p_code: string }
         Returns: {
@@ -933,7 +952,6 @@ export type Database = {
           role: string
         }[]
       }
-      get_email_by_username: { Args: { p_username: string }; Returns: string }
       redeem_campaign_invite: { Args: { p_code: string }; Returns: string }
     }
     Enums: {

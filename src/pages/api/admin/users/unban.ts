@@ -26,7 +26,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     const { data: targetProfile, error: profileErr } = await db
       .from('profiles')
-      .select('id, username, email, is_admin, is_banned')
+      .select('id, username, is_admin, is_banned')
       .eq('id', targetUserId)
       .maybeSingle();
 
@@ -60,7 +60,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
       targetId: targetUserId,
       metadata: {
         target_username: targetProfile.username,
-        target_email: targetProfile.email,
       },
       ipAddress: getClientIp(request),
       client: serviceClient,
