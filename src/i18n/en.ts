@@ -593,7 +593,10 @@ export const en = {
       campaign_text: "This campaign's text storage is full. Delete content you no longer need, or check the campaign's storage settings.",
       campaign_media: "This campaign's image storage is full. Delete images you no longer need, or check the campaign's storage settings.",
       campaign_rows: "This campaign has reached the maximum number of entries.",
-      owned_campaigns: "You already own the maximum number of campaigns (3). Delete or hand over a campaign to create a new one.",
+      owned_campaigns: "You already own the maximum number of campaigns. Delete or hand over a campaign to create a new one.",
+      owned_campaigns_transfer: "The new owner already owns the maximum number of campaigns and can't take over this one.",
+      owned_characters: "You already own the maximum number of characters. Delete a character to create or duplicate another one.",
+      owned_characters_transfer: "The new owner already owns the maximum number of characters and can't take over this one.",
     },
   },
   campaignSessions: {

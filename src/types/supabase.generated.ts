@@ -731,6 +731,7 @@ export type Database = {
           campaign_media_bytes: number
           campaign_text_bytes: number
           max_owned_campaigns: number
+          max_owned_characters: number
           max_revisions_per_item: number
           max_rows_per_subject: number
           plan: string
@@ -742,6 +743,7 @@ export type Database = {
           campaign_media_bytes: number
           campaign_text_bytes: number
           max_owned_campaigns: number
+          max_owned_characters?: number
           max_revisions_per_item: number
           max_rows_per_subject: number
           plan: string
@@ -752,6 +754,7 @@ export type Database = {
           campaign_media_bytes?: number
           campaign_text_bytes?: number
           max_owned_campaigns?: number
+          max_owned_characters?: number
           max_revisions_per_item?: number
           max_rows_per_subject?: number
           plan?: string

@@ -13,6 +13,9 @@ export const QUOTA_KINDS = [
   'campaign_media',
   'campaign_rows',
   'owned_campaigns',
+  'owned_campaigns_transfer',
+  'owned_characters',
+  'owned_characters_transfer',
 ] as const;
 export type QuotaKind = (typeof QUOTA_KINDS)[number];
 

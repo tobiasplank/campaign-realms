@@ -595,7 +595,10 @@ export const de: TranslationDictionary = {
       campaign_text: "Der Textspeicher dieser Kampagne ist voll. Lösche Inhalte, die ihr nicht mehr braucht, oder sieh in den Speicher-Einstellungen der Kampagne nach.",
       campaign_media: "Der Bildspeicher dieser Kampagne ist voll. Lösche Bilder, die ihr nicht mehr braucht, oder sieh in den Speicher-Einstellungen der Kampagne nach.",
       campaign_rows: "Diese Kampagne hat die maximale Anzahl an Einträgen erreicht.",
-      owned_campaigns: "Du besitzt bereits die maximale Anzahl an Kampagnen (3). Lösche eine Kampagne oder gib sie ab, um eine neue zu erstellen.",
+      owned_campaigns: "Du besitzt bereits die maximale Anzahl an Kampagnen. Lösche eine Kampagne oder gib sie ab, um eine neue zu erstellen.",
+      owned_campaigns_transfer: "Der neue Owner besitzt bereits die maximale Anzahl an Kampagnen und kann diese nicht übernehmen.",
+      owned_characters: "Du besitzt bereits die maximale Anzahl an Charakteren. Lösche einen Charakter, um einen neuen zu erstellen oder zu duplizieren.",
+      owned_characters_transfer: "Der neue Besitzer hat bereits die maximale Anzahl an Charakteren und kann diesen nicht übernehmen.",
     },
   },
   campaignSessions: {

@@ -5,6 +5,10 @@ describe('parseQuotaError', () => {
   it('reads the exceeded quota from the database error', () => {
     expect(parseQuotaError({ code: 'PT413', message: 'quota_exceeded', details: 'campaign_media' })).toBe('campaign_media');
     expect(parseQuotaError({ code: 'PT413', message: 'quota_exceeded', details: 'owned_campaigns' })).toBe('owned_campaigns');
+    expect(parseQuotaError({ code: 'PT413', message: 'quota_exceeded', details: 'owned_campaigns_transfer' })).toBe(
+      'owned_campaigns_transfer',
+    );
+    expect(parseQuotaError({ code: 'PT413', message: 'quota_exceeded', details: 'owned_characters' })).toBe('owned_characters');
   });
 
   it('ignores other errors', () => {
