@@ -74,6 +74,40 @@ export type Database = {
         }
         Relationships: []
       }
+      backgrounds: {
+        Row: {
+          created_at: string
+          data: NonNullable<Json>
+          description: NonNullable<Json>
+          id: string
+          name: NonNullable<Json>
+          ruleset: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name: NonNullable<Json>
+          ruleset?: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name?: NonNullable<Json>
+          ruleset?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       campaign_invites: {
         Row: {
           campaign_id: string
@@ -395,6 +429,69 @@ export type Database = {
         }
         Relationships: []
       }
+      class_spells: {
+        Row: {
+          class_id: string
+          spell_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id: string
+          spell_id: string
+        }
+        Update: {
+          class_id?: string
+          spell_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_spells_class_id_fkey"
+            columns: ["class_id"]
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_spells_spell_id_fkey"
+            columns: ["spell_id"]
+            referencedRelation: "spells"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      classes: {
+        Row: {
+          created_at: string
+          data: NonNullable<Json>
+          description: NonNullable<Json>
+          id: string
+          name: NonNullable<Json>
+          ruleset: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name: NonNullable<Json>
+          ruleset?: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name?: NonNullable<Json>
+          ruleset?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       device_handshake_requests: {
         Row: {
           created_at: string | null
@@ -423,6 +520,151 @@ export type Database = {
           id?: string
           status?: string | null
           user_id?: string
+        }
+        Relationships: []
+      }
+      feats: {
+        Row: {
+          category: string
+          created_at: string
+          data: NonNullable<Json>
+          description: NonNullable<Json>
+          id: string
+          name: NonNullable<Json>
+          ruleset: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name: NonNullable<Json>
+          ruleset?: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name?: NonNullable<Json>
+          ruleset?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      items: {
+        Row: {
+          category: string
+          created_at: string
+          data: NonNullable<Json>
+          description: NonNullable<Json>
+          id: string
+          name: NonNullable<Json>
+          ruleset: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name: NonNullable<Json>
+          ruleset?: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name?: NonNullable<Json>
+          ruleset?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      languages: {
+        Row: {
+          created_at: string
+          data: NonNullable<Json>
+          description: NonNullable<Json>
+          id: string
+          name: NonNullable<Json>
+          ruleset: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name: NonNullable<Json>
+          ruleset?: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name?: NonNullable<Json>
+          ruleset?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      monsters: {
+        Row: {
+          challenge_rating: number
+          created_at: string
+          data: NonNullable<Json>
+          description: NonNullable<Json>
+          id: string
+          name: NonNullable<Json>
+          ruleset: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          challenge_rating: number
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name: NonNullable<Json>
+          ruleset?: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          challenge_rating?: number
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name?: NonNullable<Json>
+          ruleset?: string
+          slug?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -477,6 +719,124 @@ export type Database = {
           username?: string
         }
         Relationships: []
+      }
+      species: {
+        Row: {
+          created_at: string
+          data: NonNullable<Json>
+          description: NonNullable<Json>
+          id: string
+          name: NonNullable<Json>
+          ruleset: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name: NonNullable<Json>
+          ruleset?: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name?: NonNullable<Json>
+          ruleset?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      spells: {
+        Row: {
+          created_at: string
+          data: NonNullable<Json>
+          description: NonNullable<Json>
+          id: string
+          level: number
+          name: NonNullable<Json>
+          ruleset: string
+          school: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          level: number
+          name: NonNullable<Json>
+          ruleset?: string
+          school: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          level?: number
+          name?: NonNullable<Json>
+          ruleset?: string
+          school?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      subclasses: {
+        Row: {
+          class_id: string
+          created_at: string
+          data: NonNullable<Json>
+          description: NonNullable<Json>
+          id: string
+          name: NonNullable<Json>
+          ruleset: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id: string
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name: NonNullable<Json>
+          ruleset?: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name?: NonNullable<Json>
+          ruleset?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subclasses_class_id_fkey"
+            columns: ["class_id"]
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       system_settings: {
         Row: {
@@ -687,3 +1047,46 @@ export type TablesUpdate<
       ? U
       : never
     : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
+  public: {
+    Enums: {},
+  },
+} as const
