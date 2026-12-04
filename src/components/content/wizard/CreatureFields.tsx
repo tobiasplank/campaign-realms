@@ -1,21 +1,16 @@
 /**
  * Form parts of a stat block (CreatureForm, src/lib/campaignContent/drafts.ts),
  * shared by the creature wizard and the stat block of NPCs: type, vitals,
- * abilities and details, traits and actions, plus the SRD template picker.
+ * abilities and details, traits and actions.
  */
-import { useMemo, useState } from 'react';
-import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
-import Icon from '../../base/Icon';
 import NumberField from '../../base/NumberField';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
 import { formatChallengeRating } from '../StatBlock';
-import { searchable } from '../workspace';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
-import { localize, type LocalizedText } from '../../../lib/srd/content';
 import {
   ABILITIES,
   ALIGNMENTS,
@@ -25,7 +20,6 @@ import {
   SIZES,
   SPEED_MODES,
   type Alignment,
-  type MonsterData,
   type MonsterSection,
   type Size,
 } from '../../../lib/srd/schema';
@@ -38,7 +32,6 @@ import {
   speedLine,
   type CreatureForm,
 } from '../../../lib/campaignContent/drafts';
-import type { SrdIndexEntry } from '../../../lib/campaignContent/resolve';
 
 export interface CreatureFieldsProps {
   form: CreatureForm;
@@ -272,97 +265,4 @@ export function creatureProblem(form: CreatureForm, part: 'type' | 'vitals' | 's
     if (incomplete) return t.entryIncomplete;
   }
   return null;
-}
-
-// ---------------------------------------------------------------------------
-// SRD templates
-// ---------------------------------------------------------------------------
-
-export interface MonsterTemplate {
-  slug: string;
-  name: LocalizedText;
-  description: LocalizedText;
-  data: MonsterData;
-}
-
-export async function fetchMonster(slug: string): Promise<MonsterTemplate> {
-  const response = await fetch(`/api/srd/monster/${slug}`, { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error(`SRD monster: ${response.status}`);
-  const body = (await response.json()) as { entry: Omit<MonsterTemplate, 'slug'> };
-  return { slug, ...body.entry };
-}
-
-const RESULT_LIMIT = 24;
-
-interface TemplatePickerProps {
-  monsters: readonly SrdIndexEntry[];
-  selected: string | null;
-  locale: string;
-  dictionary: TranslationDictionary;
-  onApply: (template: MonsterTemplate) => void;
-}
-
-/** Search over the SRD monsters; picking one loads its stat block */
-export function TemplatePicker({ monsters, selected, locale, dictionary, onApply }: TemplatePickerProps) {
-  const t = dictionary.contentWizard.template;
-  const [query, setQuery] = useState('');
-  const [loading, setLoading] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  const collator = useMemo(() => new Intl.Collator(locale), [locale]);
-
-  const results = useMemo(() => {
-    const needle = searchable(query.trim());
-    return monsters
-      .filter((entry) => !needle || Object.values(entry.name).some((value) => searchable(value).includes(needle)))
-      .sort((a, b) => collator.compare(localize(a.name, locale), localize(b.name, locale)))
-      .slice(0, RESULT_LIMIT);
-  }, [monsters, query, collator, locale]);
-
-  const pick = async (slug: string) => {
-    setLoading(slug);
-    setFailed(false);
-    try {
-      onApply(await fetchMonster(slug));
-    } catch (err) {
-      console.error('[content] Loading the template failed:', err);
-      setFailed(true);
-    } finally {
-      setLoading(null);
-    }
-  };
-
-  return (
-    <div className="space-y-3">
-      <TextField label={t.search} value={query} onChange={setQuery} />
-      {failed && <Alert tone="danger">{dictionary.contentManager.detailsFailed}</Alert>}
-      {results.length === 0 ? (
-        <p className="text-xs text-fg-muted">{t.noResults}</p>
-      ) : (
-        <ul className="grid gap-2 sm:grid-cols-2" aria-label={t.results}>
-          {results.map((entry) => {
-            const active = entry.slug === selected;
-            return (
-              <li key={entry.slug}>
-                <button
-                  type="button"
-                  className={`flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-sm ${
-                    active ? 'border-line-accent bg-brand/10 text-fg' : 'border-line-subtle bg-surface text-fg-secondary hover:bg-surface-hover'
-                  }`}
-                  aria-pressed={active}
-                  disabled={loading !== null}
-                  onClick={() => void pick(entry.slug)}
-                >
-                  <span className="min-w-0 truncate">{localize(entry.name, locale)}</span>
-                  <span className="flex shrink-0 items-center gap-2 text-2xs text-fg-muted">
-                    {loading === entry.slug ? <Icon name="loader" className="animate-spin text-accent" /> : active && <Icon name="check" className="text-accent" />}
-                    {formatMessage(dictionary.contentManager.challengeRating, { cr: formatChallengeRating(entry.facts.challengeRating ?? 0) })}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
-  );
 }

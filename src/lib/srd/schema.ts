@@ -20,6 +20,7 @@ import {
   CONTENT_KINDS,
   FEAT_CATEGORIES,
   isSlug,
+  parseContentRef,
   parseLocalizedText,
   type ContentKind,
   type FeatCategory,
@@ -440,6 +441,8 @@ export interface BackgroundData {
 }
 
 export interface FeatData {
+  /** Campaign feats only; SRD feats keep their category in the table column */
+  category?: FeatCategory;
   repeatable: boolean;
   prerequisite?: { level?: number; abilities?: readonly Ability[]; minimumScore?: number; feature?: string };
   /** Variants of a feat (Magic Initiate: cleric, druid, wizard) */
@@ -660,6 +663,11 @@ class Checker {
 
   slug(path: string, value: unknown) {
     if (!isSlug(value)) this.fail(path, 'not a slug');
+  }
+
+  /** An SRD slug or a reference to campaign content (`campaign:<id>@<revision>`) */
+  ref(path: string, value: unknown) {
+    if (!isSlug(value) && parseContentRef(value)?.source !== 'campaign') this.fail(path, 'not a slug or campaign reference');
   }
 
   int(path: string, value: unknown, min: number, max: number) {
@@ -981,7 +989,7 @@ function checkClass(c: Checker, d: Unknown) {
 }
 
 function checkSubclass(c: Checker, d: Unknown) {
-  c.slug('class', d.class);
+  c.ref('class', d.class);
   c.features('features', d.features);
   if (Array.isArray(d.features) && d.features.length === 0) c.fail('features', 'at least one feature');
 }
@@ -1032,7 +1040,7 @@ function checkSpecies(c: Checker, d: Unknown) {
 function checkBackground(c: Checker, d: Unknown) {
   c.listOf('abilityScores', ABILITIES, d.abilityScores, { min: 3 });
   c.object('feat', d.feat, (f) => {
-    c.slug('feat.feat', f.feat);
+    c.ref('feat.feat', f.feat);
     if (f.variant !== undefined) c.slug('feat.variant', f.variant);
   });
   c.listOf('skills', SKILLS, d.skills, { min: 1 });
@@ -1041,6 +1049,7 @@ function checkBackground(c: Checker, d: Unknown) {
 }
 
 function checkFeat(c: Checker, d: Unknown) {
+  if (d.category !== undefined) c.oneOf('category', FEAT_CATEGORIES, d.category);
   if (typeof d.repeatable !== 'boolean') c.fail('repeatable', 'not a boolean');
   if (d.prerequisite !== undefined) {
     c.object('prerequisite', d.prerequisite, (p) => {

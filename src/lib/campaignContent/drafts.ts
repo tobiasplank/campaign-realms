@@ -93,12 +93,12 @@ export function speedLine(speed: MonsterData['speed'], lang: string): string {
 // ---------------------------------------------------------------------------
 
 /** The text of `value` in `lang`, falling back to any language (templates) */
-const textIn = (value: LocalizedText | undefined, lang: string): string => (value ? localize(value, lang, ['en']) : '');
+export const textIn = (value: LocalizedText | undefined, lang: string): string => (value ? localize(value, lang, ['en']) : '');
 
-const wrap = (text: string, lang: string): LocalizedText => ({ [lang]: text.trim() });
+export const wrap = (text: string, lang: string): LocalizedText => ({ [lang]: text.trim() });
 
 /** A localized text, or nothing when blank */
-const optional = (text: string, lang: string): LocalizedText | undefined => (text.trim() ? wrap(text, lang) : undefined);
+export const optional = (text: string, lang: string): LocalizedText | undefined => (text.trim() ? wrap(text, lang) : undefined);
 
 /** The language an existing payload was written in */
 export const payloadLanguage = (payload: Pick<EntryPayload, 'name'>, preferred: string): string =>
@@ -353,6 +353,8 @@ export interface ItemForm {
   rarity: ItemRarity;
   attunement: boolean;
   attunementNote: string;
+  /** Fields the wizard does not edit, kept from a template or the stored item */
+  kept: Pick<ItemData, 'groups' | 'tool' | 'contents' | 'bundle'>;
 }
 
 export const blankItem = (): ItemForm => ({
@@ -377,6 +379,7 @@ export const blankItem = (): ItemForm => ({
   rarity: 'uncommon',
   attunement: false,
   attunementNote: '',
+  kept: {},
 });
 
 export function itemFromData(data: ItemData, lang: string): ItemForm {
@@ -384,6 +387,12 @@ export function itemFromData(data: ItemData, lang: string): ItemForm {
   form.itemKind = data.weapon ? 'weapon' : data.armor ? 'armor' : 'gear';
   form.costGp = data.cost !== undefined ? data.cost / 100 : null;
   form.weight = data.weight ?? null;
+  form.kept = {
+    ...(data.groups ? { groups: [...data.groups] } : {}),
+    ...(data.tool ? { tool: { ...data.tool } } : {}),
+    ...(data.contents ? { contents: data.contents.map((entry) => ({ ...entry })) } : {}),
+    ...(data.bundle ? { bundle: { ...data.bundle } } : {}),
+  };
   if (data.weapon) {
     const w = data.weapon;
     form.weapon = {
@@ -414,6 +423,7 @@ export function itemToData(form: ItemForm, lang: string): ItemData {
   const data: { -readonly [K in keyof ItemData]: ItemData[K] } = {};
   if (form.costGp !== null) data.cost = Math.round(form.costGp * 100);
   if (form.weight !== null) data.weight = form.weight;
+  if (form.kept.groups) data.groups = form.kept.groups;
   if (form.itemKind === 'weapon') {
     const w = form.weapon;
     const ranged = w.properties.includes('thrown') || w.properties.includes('ammunition');
@@ -439,6 +449,9 @@ export function itemToData(form: ItemForm, lang: string): ItemData {
       stealthDisadvantage: a.stealthDisadvantage,
     };
   }
+  if (form.kept.tool) data.tool = form.kept.tool;
+  if (form.kept.contents) data.contents = form.kept.contents;
+  if (form.kept.bundle) data.bundle = form.kept.bundle;
   if (form.magic) {
     const note = form.attunement ? optional(form.attunementNote, lang) : undefined;
     data.magic = { rarity: form.rarity, attunement: form.attunement, ...(note ? { attunementNote: note } : {}) };
@@ -503,6 +516,13 @@ export const entryPayload = (lineageId: string, name: string, description: strin
   data: data as Record<string, unknown>,
 });
 
-/** Content kinds with a wizard (phase 10.4) */
-export const WIZARD_KINDS = ['npc', 'creature', 'spell', 'item'] as const;
+/** Content kinds with a wizard (phases 10.4 and 10.5) */
+export const WIZARD_KINDS = ['npc', 'creature', 'spell', 'item', 'class', 'subclass', 'species', 'background', 'feat'] as const;
 export type WizardKind = (typeof WIZARD_KINDS)[number];
+
+/** Kinds a DM can use for player characters (plan section 7.9) */
+export const OPTION_WIZARD_KINDS = ['class', 'subclass', 'species', 'background', 'feat'] as const satisfies readonly WizardKind[];
+
+/** SRD kind of a wizard kind's templates and variants (creatures start from monsters); null for NPCs */
+export const templateKindOf = (kind: WizardKind): Exclude<WizardKind, 'npc' | 'creature'> | 'monster' | null =>
+  kind === 'npc' ? null : kind === 'creature' ? 'monster' : kind;

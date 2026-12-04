@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
-import Icon from '../base/Icon';
+import Icon, { type IconName } from '../base/Icon';
 import ConfirmButton from '../base/ConfirmButton';
 import Tag from '../base/Tag';
 import TextField from '../base/TextField';
@@ -18,7 +18,7 @@ import { searchable, type ContentWorkspace } from './workspace';
 import { formatMessage } from '../../lib/ui/format';
 import { localize } from '../../lib/srd/content';
 import { deleteCampaignContent } from '../../lib/campaignContent/client';
-import { WIZARD_KINDS } from '../../lib/campaignContent/drafts';
+import { WIZARD_KINDS, type WizardKind } from '../../lib/campaignContent/drafts';
 import { excludeSrdEntries, forgetContent, LIBRARY_KINDS, type LibraryKind, type ResolvedEntry, type ResolvedSource } from '../../lib/campaignContent/resolve';
 
 const PAGE_SIZE = 50;
@@ -32,10 +32,20 @@ interface LibraryTabProps {
 
 const SOURCE_VARIANT = { srd: 'neutral', campaign: 'primary', variant: 'gold' } as const;
 
-const CREATE_ICONS = { npc: 'user', creature: 'skull', spell: 'wand', item: 'package' } as const;
+const CREATE_ICONS: Record<WizardKind, IconName> = {
+  npc: 'user',
+  creature: 'skull',
+  spell: 'wand',
+  item: 'package',
+  class: 'swords',
+  subclass: 'layers',
+  species: 'trees',
+  background: 'scroll-text',
+  feat: 'sparkles',
+};
 
-/** Library kinds the wizard of phase 10.4 edits (monsters are campaign creatures) */
-const EDITABLE_KINDS: readonly LibraryKind[] = ['npc', 'monster', 'spell', 'item'];
+/** Wizard kind that edits a library kind (monsters are campaign creatures) */
+const wizardKindOf = (kind: LibraryKind): WizardKind => (kind === 'monster' ? 'creature' : kind);
 
 export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
   const { dictionary, locale, library } = workspace;
@@ -112,7 +122,8 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
     setEditTarget({ campaignId: workspace.campaignId, contentId });
     window.location.assign(`${base}/edit`);
   };
-  const templateHref = (slug: string, variant: boolean) => `${base}/new?kind=creature&template=${encodeURIComponent(slug)}${variant ? '&variant=1' : ''}`;
+  const templateHref = (kind: LibraryKind, slug: string, variant: boolean) =>
+    `${base}/new?kind=${wizardKindOf(kind)}&template=${encodeURIComponent(slug)}${variant ? '&variant=1' : ''}`;
 
   const kindOptions = LIBRARY_KINDS.filter((value) => counts.has(value));
   const shown = filtered.slice(0, limit);
@@ -129,7 +140,6 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
             </a>
           ))}
         </div>
-        <p className="text-2xs text-fg-faint">{t.createLater}</p>
       </div>
       {error && <Alert tone="danger">{t.actionFailed}</Alert>}
 
@@ -184,7 +194,7 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
             const expanded = open === entry.key;
             const payload = entry.contentId ? library.entries.find((row) => row.id === entry.contentId)?.payload : undefined;
             const gmPayload = entry.gmContentId ? library.entries.find((row) => row.id === entry.gmContentId)?.payload : undefined;
-            const slug = entry.source === 'srd' && entry.kind === 'monster' ? entry.srdKey?.split(':')[2] : undefined;
+            const slug = entry.source === 'srd' ? entry.srdKey?.split(':')[2] : undefined;
             const detailId = `content-detail-${entry.key.replace(/[^a-z0-9-]/gi, '-')}`;
             return (
               <li key={entry.key}>
@@ -206,18 +216,18 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
                   <div id={detailId} className="space-y-4 border-t border-line-subtle bg-surface-sunken/40 px-4 py-4">
                     <EntryDetail entry={entry} payload={payload} gmPayload={gmPayload} locale={locale} dictionary={dictionary} />
                     <div className="flex flex-wrap items-center gap-3 border-t border-line-subtle pt-3">
-                      {entry.contentId && entry.source !== 'srd' && EDITABLE_KINDS.includes(entry.kind) && (
+                      {entry.contentId && entry.source !== 'srd' && (
                         <Button type="button" size="sm" variant="secondary" icon="pencil" disabled={busy !== null} onClick={() => edit(entry.contentId as string)}>
                           {t.edit}
                         </Button>
                       )}
                       {slug && (
                         <>
-                          <a href={templateHref(slug, false)} className="realm-btn realm-btn--secondary realm-btn--sm">
+                          <a href={templateHref(entry.kind, slug, false)} className="realm-btn realm-btn--secondary realm-btn--sm">
                             <Icon name="files" />
                             <span>{t.useTemplate}</span>
                           </a>
-                          <a href={templateHref(slug, true)} className="realm-btn realm-btn--secondary realm-btn--sm" title={t.variantHint}>
+                          <a href={templateHref(entry.kind, slug, true)} className="realm-btn realm-btn--secondary realm-btn--sm" title={t.variantHint}>
                             <Icon name="wrench" />
                             <span>{t.createVariant}</span>
                           </a>

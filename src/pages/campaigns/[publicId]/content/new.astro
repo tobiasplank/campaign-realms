@@ -1,14 +1,14 @@
 ---
 /**
- * Wizard for new campaign content (phase 10.4): NPCs, creatures (blank or
- * from an SRD template, optionally as a variant), spells and items.
- * `?kind=npc|creature|spell|item`, optional `&template=<monster slug>` and
- * `&variant=1`. DM roles only.
+ * Wizard for new campaign content (phases 10.4 and 10.5): every wizard kind,
+ * blank or from an SRD template, optionally as a variant of it.
+ * `?kind=<wizard kind>`, optional `&template=<SRD slug>` and `&variant=1`.
+ * DM roles only.
  */
 import WizardLayout from '../../../../layouts/WizardLayout.astro';
 import ContentWizard from '../../../../components/content/wizard/ContentWizard';
 import { contentAreaPath, contentPage } from '../../../../lib/campaignContent/pages';
-import { WIZARD_KINDS, type WizardKind } from '../../../../lib/campaignContent/drafts';
+import { templateKindOf, WIZARD_KINDS, type WizardKind } from '../../../../lib/campaignContent/drafts';
 import { isSlug } from '../../../../lib/srd/content';
 import { loadSrdIndex } from '../../../../lib/srd/load';
 import { t } from '../../../../i18n';
@@ -21,11 +21,13 @@ const kindParam = Astro.url.searchParams.get('kind');
 if (!(WIZARD_KINDS as readonly string[]).includes(kindParam ?? '')) return Astro.redirect(contentAreaPath(publicId));
 const kind = kindParam as WizardKind;
 const templateParam = Astro.url.searchParams.get('template');
-const template = kind === 'creature' && isSlug(templateParam) ? templateParam : null;
+const templateKind = templateKindOf(kind);
+const template = templateKind && isSlug(templateParam) ? templateParam : null;
 const variant = template !== null && Astro.url.searchParams.get('variant') === '1';
 
-// Monsters for templates, classes for spell lists
-const srd = (await loadSrdIndex(page.supabase, locale)).filter((entry) => entry.kind === 'monster' || entry.kind === 'class');
+// Templates of the kind, monsters for NPC stat blocks, classes for spell lists and subclasses, feats for backgrounds
+const needed = new Set<string>([...(templateKind ? [templateKind] : []), 'class', 'feat', ...(kind === 'npc' ? ['monster'] : [])]);
+const srd = (await loadSrdIndex(page.supabase, locale)).filter((entry) => needed.has(entry.kind));
 ---
 
 <WizardLayout title={`${t(`contentWizard.titles.new.${kind}`, {}, locale)} | ${campaign.title}`}>

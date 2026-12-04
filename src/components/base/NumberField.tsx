@@ -18,10 +18,12 @@ interface NumberFieldProps {
   optional?: boolean;
   hint?: string;
   disabled?: boolean;
+  /** Keeps the label for screen readers only (table cells with a column header) */
+  hideLabel?: boolean;
   className?: string;
 }
 
-export default function NumberField({ label, value, onChange, min, max, step = 1, optional = false, hint, disabled = false, className }: NumberFieldProps) {
+export default function NumberField({ label, value, onChange, min, max, step = 1, optional = false, hint, disabled = false, hideLabel = false, className }: NumberFieldProps) {
   const id = useId();
   const [text, setText] = useState(value === null ? '' : String(value));
   const [invalid, setInvalid] = useState(false);
@@ -56,7 +58,7 @@ export default function NumberField({ label, value, onChange, min, max, step = 1
 
   return (
     <div className={className ? `space-y-1.5 ${className}` : 'space-y-1.5'}>
-      <label htmlFor={id} className="block text-sm font-medium text-fg">
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'block text-sm font-medium text-fg'}>
         {label}
       </label>
       <input

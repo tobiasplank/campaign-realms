@@ -1,13 +1,14 @@
 /**
- * ContentWizard (phase 10.4): creates and edits campaign content of the
- * kinds NPC, creature, spell and item. Everything is encrypted in the
- * browser; the server only sees kind, visibility, sizes and timestamps.
+ * ContentWizard (phases 10.4 and 10.5): creates and edits campaign content
+ * of the kinds NPC, creature, spell, item, class, subclass, species,
+ * background and feat. Everything is encrypted in the browser; the server
+ * only sees kind, visibility, sizes and timestamps.
  *
  * - The wizard writes in one language: the user's language for new content,
  *   the language an entry was written in when editing it.
- * - Creatures can start from an SRD monster. As a variant they take the
- *   original's place in the campaign (lineage `srd:monster:<slug>` plus a
- *   manifest override).
+ * - Every kind except NPCs can start from an SRD entry. As a variant the new
+ *   entry takes the original's place in the campaign (lineage
+ *   `srd:<kind>:<slug>` plus a manifest override).
  * - NPCs are two rows of one lineage: the profile (party once revealed) and
  *   the DM part (always DM roles only) with motives, secrets, notes and an
  *   optional stat block.
@@ -26,18 +27,28 @@ import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
 import IdentityGate from '../../identity/IdentityGate';
-import StatBlock from '../StatBlock';
-import {
-  CreatureAbilityFields,
-  creatureProblem,
-  CreatureSectionFields,
-  CreatureTypeFields,
-  CreatureVitalsFields,
-  fetchMonster,
-  TemplatePicker,
-  type MonsterTemplate,
-} from './CreatureFields';
+import StatBlock, { formatChallengeRating } from '../StatBlock';
+import { CreatureAbilityFields, creatureProblem, CreatureSectionFields, CreatureTypeFields, CreatureVitalsFields } from './CreatureFields';
 import { ItemBasicsFields, itemProblem, ItemPropertiesFields, SpellBasicsFields, SpellMechanicsFields, spellProblem } from './SpellItemFields';
+import {
+  BackgroundFields,
+  backgroundProblem,
+  ClassCoreFields,
+  classProblem,
+  ClassProficiencyFields,
+  ClassProgressionFields,
+  ClassSpellcastingFields,
+  FeatFields,
+  FeatureListFields,
+  featureProblem,
+  SpeciesFields,
+  speciesProblem,
+  SubclassClassField,
+  type ClassChoice,
+  type FeatChoice,
+} from './OptionFields';
+import TemplatePicker, { fetchSrdEntry, type SrdTemplate } from './TemplatePicker';
+import { blankDraft, draftData, textOf, withData, type ContentDraft } from './draft';
 import { clearEditTarget, getEditTarget } from './handoff';
 import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -45,8 +56,8 @@ import { formatMessage } from '../../../lib/ui/format';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import type { Identity } from '../../../lib/crypto/identity';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
-import { localize, type LocalizedText } from '../../../lib/srd/content';
-import type { ItemData, MonsterData, NpcGmData, NpcProfileData, SpellData } from '../../../lib/srd/schema';
+import { localize, parseContentRef, type ContentKind } from '../../../lib/srd/content';
+import type { ClassData, FeatData, NpcGmData, NpcProfileData } from '../../../lib/srd/schema';
 import type { CampaignContentVisibility } from '../../../types/database.types';
 import { saveCampaignContent, type ContentHandle } from '../../../lib/campaignContent/client';
 import { loadCampaignLibrary, saveWithRetry, updateRulesetManifest, type CampaignLibrary } from '../../../lib/campaignContent/library';
@@ -54,27 +65,19 @@ import { parseContentPayload, type EntryPayload } from '../../../lib/campaignCon
 import { restoreSrdEntries, srdKey, type SrdIndexEntry } from '../../../lib/campaignContent/resolve';
 import {
   blankCreature,
-  blankItem,
-  blankNpc,
-  blankSpell,
   creatureFromMonster,
   creatureToMonster,
   entryPayload,
-  itemFromData,
-  itemToData,
   npcFromData,
   npcGmData,
   npcProfileData,
   payloadLanguage,
-  spellFromData,
-  spellToData,
+  templateKindOf,
   WIZARD_KINDS,
   type CreatureForm,
-  type ItemForm,
-  type NpcForm,
-  type SpellForm,
   type WizardKind,
 } from '../../../lib/campaignContent/drafts';
+import type { MonsterData } from '../../../lib/srd/schema';
 
 export type WizardMode = { type: 'new'; template: string | null; variant: boolean } | { type: 'edit' };
 
@@ -85,23 +88,9 @@ interface ContentWizardProps {
   /** Kind of new content; null on the edit page (the stored row decides) */
   kind: WizardKind | null;
   mode: WizardMode;
-  /** SRD monsters (templates) and classes (spell lists) */
+  /** SRD index: templates, spell lists, classes of subclasses, origin feats */
   srd: SrdIndexEntry[];
   cancelHref: string;
-}
-
-interface ContentDraft {
-  name: string;
-  description: string;
-  visibility: CampaignContentVisibility;
-  /** Slug of the SRD monster the stat block started from */
-  template: string | null;
-  /** New creatures: replace the template in this campaign */
-  variant: boolean;
-  creature: CreatureForm;
-  spell: SpellForm;
-  item: ItemForm;
-  npc: NpcForm;
 }
 
 /** Stored rows of the content being edited */
@@ -122,38 +111,33 @@ interface Session {
   initial: ContentDraft;
 }
 
-const KIND_ICONS: Record<WizardKind, IconName> = { npc: 'user', creature: 'skull', spell: 'wand', item: 'package' };
+const KIND_ICONS: Record<WizardKind, IconName> = {
+  npc: 'user',
+  creature: 'skull',
+  spell: 'wand',
+  item: 'package',
+  class: 'swords',
+  subclass: 'layers',
+  species: 'trees',
+  background: 'scroll-text',
+  feat: 'sparkles',
+};
 
-const text = (value: LocalizedText | undefined, lang: string): string => (value ? localize(value, lang, ['en']) : '');
-
-function blankDraft(kind: WizardKind, lang: string): ContentDraft {
+/** Draft from an SRD template: name, description and the kind's form */
+function withTemplate(draft: ContentDraft, kind: WizardKind, template: SrdTemplate, lang: string, srd: readonly SrdIndexEntry[]): ContentDraft {
+  const category = srd.find((entry) => entry.kind === template.kind && entry.slug === template.slug)?.facts.category;
   return {
-    name: '',
-    description: '',
-    visibility: kind === 'creature' ? 'gm' : 'party',
-    template: null,
-    variant: false,
-    creature: blankCreature(lang),
-    spell: blankSpell(),
-    item: blankItem(),
-    npc: blankNpc(),
+    ...withData(draft, kind, template.data, lang, category),
+    template: template.slug,
+    name: textOf(template.name, lang),
+    description: textOf(template.description, lang),
   };
 }
 
-const withTemplate = (draft: ContentDraft, template: MonsterTemplate, lang: string): ContentDraft => ({
-  ...draft,
-  template: template.slug,
-  name: text(template.name, lang),
-  description: text(template.description, lang),
-  creature: creatureFromMonster(template.data, lang),
-});
+const hasVariant = (library: CampaignLibrary, kind: ContentKind, slug: string | null): boolean =>
+  slug !== null && Object.hasOwn(library.ruleset.manifest.overrides, srdKey(kind, slug));
 
-type LoadState =
-  | { kind: 'loading' }
-  | { kind: 'failed' }
-  | { kind: 'missing' }
-  | { kind: 'not-found' }
-  | { kind: 'ready'; session: Session };
+type LoadState = { kind: 'loading' } | { kind: 'failed' } | { kind: 'missing' } | { kind: 'not-found' } | { kind: 'ready'; session: Session };
 
 /** Opens the campaign and, when editing, the content named by the content area */
 async function openSession(props: ContentWizardProps, identity: Identity): Promise<LoadState> {
@@ -162,12 +146,13 @@ async function openSession(props: ContentWizardProps, identity: Identity): Promi
 
   if (props.mode.type === 'new') {
     const kind = props.kind ?? 'creature';
+    const templateKind = templateKindOf(kind);
     let initial = blankDraft(kind, props.lang);
-    if (kind === 'creature' && props.mode.template) {
+    if (templateKind && props.mode.template) {
       try {
+        const template = await fetchSrdEntry(templateKind, props.mode.template);
         // A second variant of the same SRD entry would push the first one out of the manifest
-        const hasVariant = Object.hasOwn(library.ruleset.manifest.overrides, srdKey('monster', props.mode.template));
-        initial = { ...withTemplate(initial, await fetchMonster(props.mode.template), props.lang), variant: props.mode.variant && !hasVariant };
+        initial = { ...withTemplate(initial, kind, template, props.lang, props.srd), variant: props.mode.variant && !hasVariant(library, templateKind, props.mode.template) };
       } catch (err) {
         // The template step stays open to pick another one
         console.error('[content] Loading the template failed:', err);
@@ -195,8 +180,8 @@ async function openSession(props: ContentWizardProps, identity: Identity): Promi
     );
     const initial: ContentDraft = {
       ...blankDraft(kind, lang),
-      name: text(profile.payload.name, lang),
-      description: text(profile.payload.description, lang),
+      name: textOf(profile.payload.name, lang),
+      description: textOf(profile.payload.description, lang),
       npc: { ...npc, revealed: profile.visibility === 'party' },
     };
     return {
@@ -206,17 +191,50 @@ async function openSession(props: ContentWizardProps, identity: Identity): Promi
   }
 
   const lang = payloadLanguage(row.payload, props.lang);
-  const data = row.payload.data;
   const initial: ContentDraft = {
-    ...blankDraft(kind, lang),
-    name: text(row.payload.name, lang),
-    description: text(row.payload.description, lang),
+    ...withData(blankDraft(kind, lang), kind, row.payload.data, lang),
+    name: textOf(row.payload.name, lang),
+    description: textOf(row.payload.description, lang),
     visibility: row.visibility,
-    ...(kind === 'creature' ? { creature: creatureFromMonster(data as unknown as MonsterData, lang) } : {}),
-    ...(kind === 'spell' ? { spell: spellFromData(data as unknown as SpellData, lang) } : {}),
-    ...(kind === 'item' ? { item: itemFromData(data as unknown as ItemData, lang) } : {}),
   };
   return { kind: 'ready', session: { kind, lang, keys, library, stored: { lineageId: row.payload.lineageId, main: row.handle, gm: null }, initial } };
+}
+
+// ---------------------------------------------------------------------------
+// Data of other entries (classes of subclasses, origin feats of backgrounds)
+// ---------------------------------------------------------------------------
+
+/** Campaign reference of a stored row, as data of other entries names it */
+const campaignRef = (handle: ContentHandle): string => `campaign:${handle.id}@${handle.revision}`;
+
+/** Data of an SRD entry or campaign entry, loaded on demand; variants replace their SRD original */
+function useEntryData<T>(library: CampaignLibrary, kind: ContentKind, value: string | null): T | null | undefined {
+  const [loaded, setLoaded] = useState<Record<string, T | null>>({});
+  const local = useMemo(() => {
+    if (!value) return null;
+    const ref = parseContentRef(value);
+    const id = ref?.source === 'campaign' ? ref.contentId : library.ruleset.manifest.overrides[srdKey(kind, value)];
+    const row = id ? library.entries.find((entry) => entry.id === id) : undefined;
+    return row ? (row.payload.data as T) : null;
+  }, [library, kind, value]);
+
+  useEffect(() => {
+    if (!value || local || parseContentRef(value) || Object.hasOwn(loaded, value)) return;
+    let active = true;
+    fetchSrdEntry(kind, value)
+      .then((entry) => active && setLoaded((current) => ({ ...current, [value]: entry.data as T })))
+      .catch((err) => {
+        console.error('[content] Loading an SRD entry failed:', err);
+        if (active) setLoaded((current) => ({ ...current, [value]: null }));
+      });
+    return () => {
+      active = false;
+    };
+  }, [kind, value, local, loaded]);
+
+  if (!value) return null;
+  if (local) return local;
+  return Object.hasOwn(loaded, value) ? loaded[value] : undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -240,9 +258,12 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const stored = useRef<Stored | null>(session.stored);
   const initialJson = useMemo(() => JSON.stringify(session.initial), [session.initial]);
   const isNew = props.mode.type === 'new';
+  const templateKind = templateKindOf(kind);
+  const excluded = useMemo(() => new Set(library.ruleset.manifest.excluded), [library]);
 
+  const srdOf = (of: ContentKind) => props.srd.filter((entry) => entry.kind === of);
   const monsters = useMemo(() => props.srd.filter((entry) => entry.kind === 'monster'), [props.srd]);
-  const classes = useMemo(() => props.srd.filter((entry) => entry.kind === 'class'), [props.srd]);
+  const srdClasses = useMemo(() => props.srd.filter((entry) => entry.kind === 'class'), [props.srd]);
 
   useEffect(() => {
     if (done) window.location.assign(props.cancelHref);
@@ -252,18 +273,58 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
     setNotice(null);
     setData((current) => ({ ...current, ...patch }));
   };
-  const setCreature = (patch: Partial<CreatureForm>) => setData((current) => ({ ...current, creature: { ...current.creature, ...patch } }));
+  /** Changes one kind's form */
+  const setForm =
+    <K extends 'creature' | 'npc' | 'spell' | 'item' | 'class' | 'subclass' | 'species' | 'background' | 'feat'>(key: K) =>
+    (patch: Partial<ContentDraft[K]>) => {
+      setNotice(null);
+      setData((current) => ({ ...current, [key]: { ...current[key], ...patch } }));
+    };
+  const setCreature = setForm('creature');
+  const setNpc = setForm('npc');
   const setStatBlock = (patch: Partial<CreatureForm>) =>
     setData((current) => (current.npc.statBlock ? { ...current, npc: { ...current.npc, statBlock: { ...current.npc.statBlock, ...patch } } } : current));
-  const setNpc = (patch: Partial<NpcForm>) => setData((current) => ({ ...current, npc: { ...current.npc, ...patch } }));
-  const setSpell = (patch: Partial<SpellForm>) => setData((current) => ({ ...current, spell: { ...current.spell, ...patch } }));
-  const setItem = (patch: Partial<ItemForm>) => setData((current) => ({ ...current, item: { ...current.item, ...patch } }));
 
-  const variantKey = isNew && kind === 'creature' && data.variant && data.template ? srdKey('monster', data.template) : null;
-  const templateHasVariant = (slug: string | null) => slug !== null && Object.hasOwn(library.ruleset.manifest.overrides, srdKey('monster', slug));
+  const variantKey = isNew && templateKind && data.variant && data.template ? srdKey(templateKind, data.template) : null;
 
   const required = (field: string) => formatMessage(t.required, { field });
   const nameProblem = (draft: ContentDraft) => (draft.name.trim() ? null : required(t.fields.name));
+  const name = (entry: { name: Parameters<typeof localize>[0] }) => localize(entry.name, lang);
+
+  // -------------------------------------------------------------------------
+  // Choices that come from other entries
+  // -------------------------------------------------------------------------
+
+  const classChoices: ClassChoice[] = useMemo(
+    () => [
+      ...srdClasses.filter((entry) => !excluded.has(srdKey('class', entry.slug))).map((entry) => ({ value: entry.slug, label: name(entry) })),
+      ...library.entries
+        .filter((entry) => entry.kind === 'class' && !parseContentRef(entry.payload.lineageId))
+        .map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload) })),
+    ],
+    // eslint-free: labels only depend on the language
+    [srdClasses, library, excluded, lang],
+  );
+  const subclassClass = useEntryData<ClassData>(library, 'class', kind === 'subclass' ? data.subclass.classRef || null : null);
+  const subclassLevels = subclassClass ? subclassClass.subclassFeatureLevels : null;
+
+  const featChoices: FeatChoice[] = useMemo(
+    () => [
+      ...srdOf('feat')
+        .filter((entry) => entry.facts.category === 'origin' && !excluded.has(srdKey('feat', entry.slug)))
+        .map((entry) => ({ value: entry.slug, label: name(entry), variants: null })),
+      ...library.entries
+        .filter((entry) => entry.kind === 'feat' && !parseContentRef(entry.payload.lineageId) && (entry.payload.data as unknown as FeatData).category === 'origin')
+        .map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload), variants: null })),
+    ],
+    [props.srd, library, excluded, lang],
+  );
+  const backgroundFeat = useEntryData<FeatData>(library, 'feat', kind === 'background' ? data.background.feat || null : null);
+  const featsWithVariants: FeatChoice[] = featChoices.map((choice) =>
+    choice.value === data.background.feat && backgroundFeat?.variants
+      ? { ...choice, variants: backgroundFeat.variants.map((variant) => ({ key: variant.key, label: localize(variant.name, lang) })) }
+      : choice,
+  );
 
   // -------------------------------------------------------------------------
   // Shared fields
@@ -271,7 +332,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
 
   const nameAndDescription = (descriptionLabel = t.fields.description) => (
     <>
-      <TextField label={t.fields.name} value={data.name} onChange={(name) => update({ name })} required maxLength={200} />
+      <TextField label={t.fields.name} value={data.name} onChange={(value) => update({ name: value })} required maxLength={200} />
       <TextField label={descriptionLabel} value={data.description} onChange={(description) => update({ description })} hint={t.fields.descriptionHint} rows={6} maxLength={20000} />
     </>
   );
@@ -293,6 +354,92 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
 
   const header = (title: string, description?: string) => <WizardStepHeader title={title} description={description} />;
 
+  /** Basics step: name, description, visibility and the kind's own fields */
+  const basicsStep = (fields: React.ReactNode, validate?: (draft: ContentDraft) => string | null): WizardStep<ContentDraft> => ({
+    key: 'basics',
+    label: t.steps.basics,
+    validate: (draft) => nameProblem(draft) ?? validate?.(draft) ?? null,
+    render: () => (
+      <div className="space-y-5">
+        {header(t.steps.basics)}
+        {nameAndDescription()}
+        {visibilityField()}
+        {fields}
+      </div>
+    ),
+  });
+
+  const step = (key: string, label: string, body: React.ReactNode, validate?: (draft: ContentDraft) => string | null, description?: string): WizardStep<ContentDraft> => ({
+    key,
+    label,
+    ...(validate ? { validate } : {}),
+    render: () => (
+      <div className="space-y-5">
+        {header(label, description)}
+        {body}
+      </div>
+    ),
+  });
+
+  // -------------------------------------------------------------------------
+  // Template step (every kind except NPCs, new content only)
+  // -------------------------------------------------------------------------
+
+  const factsOf = (entry: SrdIndexEntry): string => {
+    if (entry.facts.challengeRating !== undefined) return formatMessage(dictionary.contentManager.challengeRating, { cr: formatChallengeRating(entry.facts.challengeRating) });
+    if (entry.facts.level !== undefined) return entry.facts.level === 0 ? dictionary.rules.cantrip : formatMessage(dictionary.rules.spellLevel, { level: entry.facts.level });
+    if (entry.kind === 'feat' && entry.facts.category) return t.feat.categories[entry.facts.category as keyof typeof t.feat.categories] ?? '';
+    return '';
+  };
+
+  const templateStep = (): WizardStep<ContentDraft> | null => {
+    if (!isNew || !templateKind) return null;
+    const creature = kind === 'creature';
+    const exists = hasVariant(library, templateKind, data.template);
+    return step(
+      'template',
+      t.steps.template,
+      <>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            size="sm"
+            variant={data.template === null ? 'primary' : 'secondary'}
+            icon="plus"
+            onClick={() => setData((current) => ({ ...blankDraft(kind, lang), visibility: current.visibility }))}
+          >
+            {creature ? t.template.blank : t.template.blankEntry}
+          </Button>
+          {data.template && <span className="text-xs text-fg-muted">{formatMessage(t.template.selected, { name: data.name })}</span>}
+        </div>
+        <TemplatePicker
+          entries={srdOf(templateKind)}
+          selected={data.template}
+          locale={lang}
+          dictionary={dictionary}
+          facts={factsOf}
+          onApply={(template) =>
+            setData((current) => ({ ...withTemplate(current, kind, template, lang, props.srd), variant: current.variant && !hasVariant(library, templateKind, template.slug) }))
+          }
+        />
+        {data.template && (
+          <div className="space-y-2 rounded-xl border border-line-subtle bg-surface p-4">
+            <Checkbox
+              checked={data.variant}
+              onChange={(variant) => update({ variant })}
+              label={t.template.variant}
+              description={creature ? t.template.variantHint : t.template.variantHintEntry}
+              disabled={exists}
+            />
+            {exists && <p className="text-2xs text-warning">{creature ? t.template.variantExists : t.template.variantExistsEntry}</p>}
+          </div>
+        )}
+      </>,
+      undefined,
+      creature ? t.template.intro : t.template.introEntry,
+    );
+  };
+
   // -------------------------------------------------------------------------
   // Stat block steps (creatures and NPC stat blocks)
   // -------------------------------------------------------------------------
@@ -300,11 +447,15 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const statBlockSteps = (form: CreatureForm, onChange: (patch: Partial<CreatureForm>) => void, prefix: string, withEntryFields: boolean): WizardStep<ContentDraft>[] => {
     const fields = { form, onChange, lang, dictionary };
     const pick = (draft: ContentDraft) => (prefix ? draft.npc.statBlock : draft.creature);
+    const check = (part: 'type' | 'vitals' | 'sections') => (draft: ContentDraft) => {
+      const current = pick(draft);
+      return current ? creatureProblem(current, part, dictionary) : null;
+    };
     return [
       {
         key: `${prefix}basics`,
         label: t.steps.basics,
-        validate: (draft) => (withEntryFields ? nameProblem(draft) : null) ?? (pick(draft) ? creatureProblem(pick(draft) as CreatureForm, 'type', dictionary) : null),
+        validate: (draft) => (withEntryFields ? nameProblem(draft) : null) ?? check('type')(draft),
         render: () => (
           <div className="space-y-5">
             {header(t.steps.basics)}
@@ -318,38 +469,9 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
           </div>
         ),
       },
-      {
-        key: `${prefix}statistics`,
-        label: t.steps.statistics,
-        validate: (draft) => (pick(draft) ? creatureProblem(pick(draft) as CreatureForm, 'vitals', dictionary) : null),
-        render: () => (
-          <div className="space-y-5">
-            {header(t.steps.statistics)}
-            <CreatureVitalsFields {...fields} />
-          </div>
-        ),
-      },
-      {
-        key: `${prefix}abilities`,
-        label: t.steps.abilities,
-        render: () => (
-          <div className="space-y-5">
-            {header(t.steps.abilities)}
-            <CreatureAbilityFields {...fields} />
-          </div>
-        ),
-      },
-      {
-        key: `${prefix}actions`,
-        label: t.steps.actions,
-        validate: (draft) => (pick(draft) ? creatureProblem(pick(draft) as CreatureForm, 'sections', dictionary) : null),
-        render: () => (
-          <div className="space-y-5">
-            {header(t.steps.actions)}
-            <CreatureSectionFields {...fields} />
-          </div>
-        ),
-      },
+      step(`${prefix}statistics`, t.steps.statistics, <CreatureVitalsFields {...fields} />, check('vitals')),
+      step(`${prefix}abilities`, t.steps.abilities, <CreatureAbilityFields {...fields} />),
+      step(`${prefix}actions`, t.steps.actions, <CreatureSectionFields {...fields} />, check('sections')),
     ];
   };
 
@@ -358,52 +480,10 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   // -------------------------------------------------------------------------
 
   const steps: WizardStep<ContentDraft>[] = [];
+  const template = templateStep();
+  if (template) steps.push(template);
 
-  if (kind === 'creature') {
-    if (isNew) {
-      steps.push({
-        key: 'template',
-        label: t.steps.template,
-        render: () => (
-          <div className="space-y-5">
-            {header(t.steps.template, t.template.intro)}
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                type="button"
-                size="sm"
-                variant={data.template === null ? 'primary' : 'secondary'}
-                icon="plus"
-                onClick={() => update({ template: null, variant: false, name: '', description: '', creature: blankCreature(lang) })}
-              >
-                {t.template.blank}
-              </Button>
-              {data.template && <span className="text-xs text-fg-muted">{formatMessage(t.template.selected, { name: data.name })}</span>}
-            </div>
-            <TemplatePicker
-              monsters={monsters}
-              selected={data.template}
-              locale={lang}
-              dictionary={dictionary}
-              onApply={(template) => setData((current) => ({ ...withTemplate(current, template, lang), variant: current.variant && !templateHasVariant(template.slug) }))}
-            />
-            {data.template && (
-              <div className="space-y-2 rounded-xl border border-line-subtle bg-surface p-4">
-                <Checkbox
-                  checked={data.variant}
-                  onChange={(variant) => update({ variant })}
-                  label={t.template.variant}
-                  description={t.template.variantHint}
-                  disabled={templateHasVariant(data.template)}
-                />
-                {templateHasVariant(data.template) && <p className="text-2xs text-warning">{t.template.variantExists}</p>}
-              </div>
-            )}
-          </div>
-        ),
-      });
-    }
-    steps.push(...statBlockSteps(data.creature, setCreature, '', true));
-  }
+  if (kind === 'creature') steps.push(...statBlockSteps(data.creature, setCreature, '', true));
 
   if (kind === 'npc') {
     const statBlock = data.npc.statBlock;
@@ -415,7 +495,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         render: () => (
           <div className="space-y-5">
             {header(t.steps.profile, t.npc.intro)}
-            <TextField label={t.fields.name} value={data.name} onChange={(name) => update({ name })} required maxLength={200} />
+            <TextField label={t.fields.name} value={data.name} onChange={(value) => update({ name: value })} required maxLength={200} />
             <TextField label={t.npc.role} value={data.npc.role} onChange={(role) => setNpc({ role })} hint={t.npc.roleHint} maxLength={200} />
             <TextField label={t.npc.appearance} value={data.npc.appearance} onChange={(appearance) => setNpc({ appearance })} rows={3} maxLength={4000} />
             <TextField label={t.npc.publicDescription} value={data.description} onChange={(description) => update({ description })} hint={t.fields.descriptionHint} rows={6} maxLength={20000} />
@@ -423,106 +503,142 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
           </div>
         ),
       },
+      step(
+        'gm',
+        t.steps.gm,
+        <>
+          <TextField label={t.npc.motives} value={data.npc.motives} onChange={(motives) => setNpc({ motives })} rows={3} maxLength={4000} />
+          <TextField label={t.npc.secrets} value={data.npc.secrets} onChange={(secrets) => setNpc({ secrets })} rows={3} maxLength={4000} />
+          <TextField label={t.npc.gmNotes} value={data.npc.gmNotes} onChange={(gmNotes) => setNpc({ gmNotes })} hint={t.fields.descriptionHint} rows={6} maxLength={20000} />
+        </>,
+      ),
       {
-        key: 'gm',
-        label: t.steps.gm,
-        render: () => (
-          <div className="space-y-5">
-            {header(t.steps.gm)}
-            <TextField label={t.npc.motives} value={data.npc.motives} onChange={(motives) => setNpc({ motives })} rows={3} maxLength={4000} />
-            <TextField label={t.npc.secrets} value={data.npc.secrets} onChange={(secrets) => setNpc({ secrets })} rows={3} maxLength={4000} />
-            <TextField label={t.npc.gmNotes} value={data.npc.gmNotes} onChange={(gmNotes) => setNpc({ gmNotes })} hint={t.fields.descriptionHint} rows={6} maxLength={20000} />
-          </div>
-        ),
-      },
-      {
-        key: 'statBlock',
-        label: t.steps.statBlock,
-        children: statBlock ? statBlockSteps(statBlock, setStatBlock, 'statBlock-', false) : undefined,
-        render: () => (
-          <div className="space-y-5">
-            {header(t.steps.statBlock, t.npc.statBlockIntro)}
+        ...step(
+          'statBlock',
+          t.steps.statBlock,
+          <>
             <div className="flex flex-wrap gap-3">
               {statBlock ? (
                 <Button type="button" size="sm" variant="danger" icon="trash" onClick={() => update({ template: null, npc: { ...data.npc, statBlock: null } })}>
                   {t.npc.removeStatBlock}
                 </Button>
               ) : (
-                <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => setNpc({ statBlock: { ...blankCreature(lang), typeLine: '' } })}>
+                <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => setNpc({ statBlock: blankCreature(lang) })}>
                   {t.npc.blankStatBlock}
                 </Button>
               )}
             </div>
             <h3 className="text-sm font-semibold text-heading">{t.npc.fromTemplate}</h3>
             <TemplatePicker
-              monsters={monsters}
+              entries={monsters}
               selected={data.template}
               locale={lang}
               dictionary={dictionary}
-              onApply={(template) => setData((current) => ({ ...current, template: template.slug, npc: { ...current.npc, statBlock: creatureFromMonster(template.data, lang) } }))}
+              facts={factsOf}
+              onApply={(picked) =>
+                setData((current) => ({ ...current, template: picked.slug, npc: { ...current.npc, statBlock: creatureFromMonster(picked.data as unknown as MonsterData, lang) } }))
+              }
             />
-          </div>
+          </>,
+          undefined,
+          t.npc.statBlockIntro,
         ),
+        children: statBlock ? statBlockSteps(statBlock, setStatBlock, 'statBlock-', false) : undefined,
       },
     );
   }
 
   if (kind === 'spell') {
+    const setSpell = setForm('spell');
     steps.push(
-      {
-        key: 'basics',
-        label: t.steps.basics,
-        validate: (draft) => nameProblem(draft) ?? spellProblem(draft.spell, 'basics', dictionary),
-        render: () => (
-          <div className="space-y-5">
-            {header(t.steps.basics)}
-            {nameAndDescription()}
-            {visibilityField()}
-            <SpellBasicsFields form={data.spell} onChange={setSpell} dictionary={dictionary} classes={classes} locale={lang} />
-          </div>
-        ),
-      },
-      {
-        key: 'mechanics',
-        label: t.steps.mechanics,
-        validate: (draft) => spellProblem(draft.spell, 'mechanics', dictionary),
-        render: () => (
-          <div className="space-y-5">
-            {header(t.steps.mechanics)}
-            <SpellMechanicsFields form={data.spell} onChange={setSpell} dictionary={dictionary} />
-          </div>
-        ),
-      },
+      basicsStep(
+        <SpellBasicsFields form={data.spell} onChange={setSpell} dictionary={dictionary} classes={srdClasses} locale={lang} />,
+        (draft) => spellProblem(draft.spell, 'basics', dictionary),
+      ),
+      step('mechanics', t.steps.mechanics, <SpellMechanicsFields form={data.spell} onChange={setSpell} dictionary={dictionary} />, (draft) =>
+        spellProblem(draft.spell, 'mechanics', dictionary),
+      ),
     );
   }
 
   if (kind === 'item') {
-    steps.push({
-      key: 'basics',
-      label: t.steps.basics,
-      validate: nameProblem,
-      render: () => (
-        <div className="space-y-5">
-          {header(t.steps.basics)}
-          {nameAndDescription()}
-          {visibilityField()}
-          <ItemBasicsFields form={data.item} onChange={setItem} dictionary={dictionary} />
-        </div>
-      ),
-    });
+    const setItem = setForm('item');
+    steps.push(basicsStep(<ItemBasicsFields form={data.item} onChange={setItem} dictionary={dictionary} />));
     if (data.item.itemKind !== 'gear') {
-      steps.push({
-        key: 'properties',
-        label: t.steps.properties,
-        validate: (draft) => itemProblem(draft.item, dictionary),
-        render: () => (
-          <div className="space-y-5">
-            {header(t.steps.properties)}
-            <ItemPropertiesFields form={data.item} onChange={setItem} dictionary={dictionary} />
-          </div>
-        ),
-      });
+      steps.push(step('properties', t.steps.properties, <ItemPropertiesFields form={data.item} onChange={setItem} dictionary={dictionary} />, (draft) => itemProblem(draft.item, dictionary)));
     }
+  }
+
+  if (kind === 'class') {
+    const setClass = setForm('class');
+    const fields = { form: data.class, onChange: setClass, dictionary };
+    steps.push(
+      basicsStep(<ClassCoreFields {...fields} />, (draft) => classProblem(draft.class, 'core', dictionary)),
+      step('proficiencies', t.steps.proficiencies, <ClassProficiencyFields {...fields} />, (draft) => classProblem(draft.class, 'proficiencies', dictionary)),
+      step('spellcasting', t.steps.spellcasting, <ClassSpellcastingFields {...fields} />, (draft) => classProblem(draft.class, 'spellcasting', dictionary)),
+      step('progression', t.steps.progression, <ClassProgressionFields {...fields} />, (draft) => classProblem(draft.class, 'progression', dictionary)),
+      step(
+        'features',
+        t.steps.features,
+        <FeatureListFields features={data.class.features} onChange={(features) => setClass({ features })} levelMode={{ type: 'multi' }} dictionary={dictionary} />,
+        (draft) => featureProblem(draft.class.features, dictionary),
+      ),
+    );
+  }
+
+  if (kind === 'subclass') {
+    const setSubclass = setForm('subclass');
+    steps.push(
+      basicsStep(
+        <SubclassClassField form={data.subclass} onChange={setSubclass} dictionary={dictionary} classes={classChoices} classLevels={subclassLevels} />,
+        (draft) => (draft.subclass.classRef ? null : t.subclass.classRequired),
+      ),
+      step(
+        'features',
+        t.steps.features,
+        <FeatureListFields
+          features={data.subclass.features}
+          onChange={(features) => setSubclass({ features })}
+          levelMode={subclassLevels ? { type: 'select', levels: subclassLevels } : { type: 'single' }}
+          dictionary={dictionary}
+        />,
+        (draft) => featureProblem(draft.subclass.features, dictionary, subclassLevels ?? undefined),
+      ),
+    );
+  }
+
+  if (kind === 'species') {
+    const setSpecies = setForm('species');
+    steps.push(
+      basicsStep(<SpeciesFields form={data.species} onChange={setSpecies} dictionary={dictionary} />, (draft) => speciesProblem(draft.species, dictionary)),
+      step(
+        'traits',
+        t.steps.traits,
+        <FeatureListFields features={data.species.traits} onChange={(traits) => setSpecies({ traits })} levelMode={{ type: 'single' }} dictionary={dictionary} />,
+        (draft) => featureProblem(draft.species.traits, dictionary),
+      ),
+    );
+  }
+
+  if (kind === 'background') {
+    steps.push(
+      basicsStep(<BackgroundFields form={data.background} onChange={setForm('background')} dictionary={dictionary} feats={featsWithVariants} />, (draft) =>
+        backgroundProblem(draft.background, dictionary, featsWithVariants),
+      ),
+    );
+  }
+
+  if (kind === 'feat') {
+    const setFeat = setForm('feat');
+    steps.push(
+      basicsStep(<FeatFields form={data.feat} onChange={setFeat} dictionary={dictionary} />),
+      step(
+        'benefits',
+        t.steps.benefits,
+        <FeatureListFields features={data.feat.benefits} onChange={(benefits) => setFeat({ benefits })} levelMode={{ type: 'none' }} dictionary={dictionary} />,
+        (draft) => featureProblem(draft.feat.benefits, dictionary),
+      ),
+    );
   }
 
   // -------------------------------------------------------------------------
@@ -537,8 +653,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       main = entryPayload(lineageId, data.name, data.description, npcProfileData(data.npc, lang), lang);
       gm = entryPayload(lineageId, data.name, data.npc.gmNotes, npcGmData(data.npc, profileId, lang), lang);
     } else {
-      const content = kind === 'creature' ? creatureToMonster(data.creature, lang) : kind === 'spell' ? spellToData(data.spell, lang) : itemToData(data.item, lang);
-      main = entryPayload(lineageId, data.name, data.description, content, lang);
+      main = entryPayload(lineageId, data.name, data.description, draftData(kind, data, lang), lang);
     }
     const problems = [main, ...(gm ? [gm] : [])].flatMap((payload) => {
       const result = parseContentPayload(kind, payload);

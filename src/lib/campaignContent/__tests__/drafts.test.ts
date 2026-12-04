@@ -89,12 +89,10 @@ describe('spell and item forms', () => {
     }
   });
 
-  it('round-trips SRD weapons and armor', () => {
-    for (const { slug, data } of items.filter((item) => item.data.weapon || item.data.armor)) {
+  it('round-trips every SRD item, keeping the fields the wizard does not edit', () => {
+    for (const { slug, data } of items) {
       const single = only(data, 'en');
-      // The item form only covers price, weight, weapon, armor and magic
-      const { groups: _groups, ...covered } = single;
-      expect(itemToData(itemFromData(single, 'en'), 'en'), slug).toEqual(covered);
+      expect(itemToData(itemFromData(single, 'en'), 'en'), slug).toEqual(single);
     }
   });
 
