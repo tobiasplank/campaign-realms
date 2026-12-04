@@ -11,6 +11,7 @@ import { limitErrorResponse } from '../storage/media';
 import { isPublicId } from '../campaign/invites';
 import { toCampaignRole } from '../campaign/roles';
 import { canBringCharacters } from '../rbac';
+import { parseCharacterRules } from '../campaign/rules';
 import type { CharacterSectionName } from '../crypto/characterSections';
 import {
   sectionRowToEnvelope,
@@ -22,7 +23,7 @@ import {
   type CampaignCharacterRecord,
   type CharacterPerson,
   type CharacterRecord,
-  type WizardCampaignLink,
+  type WizardCampaign,
 } from './wire';
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -292,7 +293,7 @@ export async function countRevisions(supabase: ServerClient, characterId: string
 }
 
 /** Campaign a new character joins when the wizard completes (plan section 6.11) */
-export type WizardCampaign = WizardCampaignLink;
+export type { WizardCampaign };
 
 /**
  * The campaign of `?campaign=<public_id>`, when the user is a member who may
@@ -301,7 +302,7 @@ export type WizardCampaign = WizardCampaignLink;
 export async function loadWizardCampaign(supabase: ServerClient, userId: string, publicId: string | null): Promise<WizardCampaign | null> {
   const normalized = publicId?.toLowerCase() ?? null;
   if (!isPublicId(normalized)) return null;
-  const { data: campaign } = await supabase.from('campaigns').select('id, public_id, title').eq('public_id', normalized).maybeSingle();
+  const { data: campaign } = await supabase.from('campaigns').select('id, public_id, title, character_rules').eq('public_id', normalized).maybeSingle();
   if (!campaign) return null;
   const { data: member } = await supabase
     .from('campaign_members')
@@ -310,7 +311,7 @@ export async function loadWizardCampaign(supabase: ServerClient, userId: string,
     .eq('user_id', userId)
     .maybeSingle();
   if (!canBringCharacters(toCampaignRole(member?.role))) return null;
-  return { id: campaign.id, publicId: campaign.public_id, title: campaign.title };
+  return { id: campaign.id, publicId: campaign.public_id, title: campaign.title, rules: parseCharacterRules(campaign.character_rules) };
 }
 
 /** Page preamble: the signed-in user or a redirect */

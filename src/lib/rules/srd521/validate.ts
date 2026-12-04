@@ -23,10 +23,30 @@ import type { AbilityMethod, CharacterBuild, ChoiceSlot, Issue } from './types.t
 export const MIN_LEVEL = 1;
 export const MAX_LEVEL = 20;
 
-/** Limits set by the campaign (plan section 9) */
+/** Limits set by the campaign (plan section 6.5, `campaigns.character_rules`) */
 export interface RulesOptions {
   maxStartingLevel?: number;
   abilityMethods?: readonly AbilityMethod[];
+  /** false: no campaign content (`campaign:` references) in the build */
+  homebrew?: boolean;
+  /**
+   * Rolled scores count only when rolled in the campaign's dice stream. Builds
+   * carry no proof of that yet, so rolled scores get a warning for the DM.
+   */
+  rollsInStream?: boolean;
+}
+
+const CAMPAIGN_REF_PREFIX = 'campaign:';
+
+/** All content references a build stores */
+function buildReferences(build: CharacterBuild): string[] {
+  return [
+    build.class,
+    build.background,
+    build.species,
+    ...Object.values(build.choices).flat(),
+    ...build.purchases.map((purchase) => purchase.item),
+  ].filter((ref): ref is string => typeof ref === 'string');
 }
 
 export function validateCharacterBuild(build: CharacterBuild, content: RulesContent, options: RulesOptions = {}): Issue[] {
@@ -54,6 +74,11 @@ export function validateResolved(resolved: ResolvedBuild, content: RulesContent,
   validateAbilityScores(build.abilities, issues);
   if (build.abilities && options.abilityMethods && !options.abilityMethods.includes(build.abilities.method)) {
     issues.push({ severity: 'error', code: 'abilities.method-not-allowed', path: 'abilities', params: { method: build.abilities.method } });
+  } else if (build.abilities?.method === 'rolled' && options.rollsInStream) {
+    issues.push({ severity: 'warning', code: 'abilities.rolls-unverified', path: 'abilities' });
+  }
+  if (options.homebrew === false && buildReferences(build).some((ref) => ref.startsWith(CAMPAIGN_REF_PREFIX))) {
+    issues.push({ severity: 'error', code: 'content.homebrew-not-allowed', path: 'class' });
   }
   if (resolved.background) {
     validateBackgroundBonus(build.backgroundBonus, resolved.background.data.abilityScores, build.abilities?.base ?? null, issues);

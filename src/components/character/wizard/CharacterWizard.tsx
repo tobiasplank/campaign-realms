@@ -31,7 +31,8 @@ import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Identity } from '../../../lib/crypto/identity';
-import type { CharacterRecord, WizardCampaignLink as WizardCampaign } from '../../../lib/characters/wire';
+import type { CharacterRecord, WizardCampaign } from '../../../lib/characters/wire';
+import { wizardRulesOptions } from '../../../lib/campaign/rules';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { characterEditPath, characterPath } from '../../../lib/characters/paths';
@@ -138,7 +139,9 @@ function Editor({
 
   const resolved = useMemo(() => resolveBuild(data.build, content), [data.build, content]);
   const sheet = useMemo(() => deriveFromResolved(resolved, content), [resolved, content]);
-  const issues = useMemo(() => validateResolved(resolved, content), [resolved, content]);
+  // In a campaign the wizard applies its rules (plan section 6.5).
+  const rulesOptions = useMemo(() => (campaign ? wizardRulesOptions(campaign.rules) : {}), [campaign]);
+  const issues = useMemo(() => validateResolved(resolved, content, rulesOptions), [resolved, content, rulesOptions]);
 
   const savedSnapshot = useRef(JSON.stringify(initial));
   const dirty = JSON.stringify(data) !== savedSnapshot.current;
@@ -262,7 +265,7 @@ function Editor({
         )
           ? t.validation.abilitiesRequired
           : null,
-      render: () => <StepAbilities {...stepProps} />,
+      render: () => <StepAbilities {...stepProps} methods={rulesOptions.abilityMethods} />,
     },
     { key: 'alignment', label: t.steps.alignment, render: () => <StepAlignment {...stepProps} /> },
     {

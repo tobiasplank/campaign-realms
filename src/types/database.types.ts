@@ -1,4 +1,5 @@
 import type { Json } from './supabase.generated';
+import type { CampaignCharacterRules } from '../lib/campaign/rules';
 export type { Json };
 
 export type CampaignRole = 'owner' | 'co_owner' | 'dm' | 'player' | 'guest';
@@ -118,6 +119,7 @@ export interface Campaign {
   message_retention_days: number;
   message_retention_sessions: number;
   modules: CampaignModules;
+  character_rules: CampaignCharacterRules;
   is_suspended: boolean;
   suspension_reason?: string | null;
   is_archived: boolean;

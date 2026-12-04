@@ -7,7 +7,8 @@ import { canManageCampaign, hasCampaignPermission } from '../../../lib/rbac';
 import { toAssetProxyUrl } from '../../../lib/assets';
 import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaign } from '../../../lib/campaign/campaign';
-import { toCampaignRole } from '../../../lib/campaign/roles';
+import { toCampaignRole, TRANSFER_TARGET_ROLES } from '../../../lib/campaign/roles';
+import type { TransferCandidate } from '../../../components/campaign/wizard/StepTransfer';
 import type { CampaignRole } from '../../../types/database.types';
 import { limitsFor } from '../../../lib/storage/quota';
 
@@ -62,6 +63,25 @@ const storage = planLimits
     }
   : undefined;
 const locale = Astro.locals.locale || resolveLocale(Astro);
+
+// Ownership transfer (owner only): co-owners and DMs can take over.
+let transferCandidates: TransferCandidate[] | undefined;
+if (isOwner) {
+  const { data: members } = await db
+    .from('campaign_members')
+    .select('user_id, role')
+    .eq('campaign_id', row.id)
+    .neq('user_id', currentUser.id)
+    .in('role', [...TRANSFER_TARGET_ROLES]);
+  const ids = (members ?? []).map((member) => member.user_id);
+  const { data: profiles } = ids.length ? await db.from('profiles').select('id, display_name, username').in('id', ids) : { data: [] };
+  transferCandidates = (members ?? []).flatMap((member) => {
+    const role = toCampaignRole(member.role);
+    if (!role) return [];
+    const profile = profiles?.find((candidate) => candidate.id === member.user_id);
+    return [{ userId: member.user_id, role, name: profile?.display_name || profile?.username || '' }];
+  });
+}
 ---
 
 <WizardLayout title={`${t('campaignWizard.settingsTitle', {}, locale)} | ${campaign.title}`}>
@@ -74,6 +94,7 @@ const locale = Astro.locals.locale || resolveLocale(Astro);
     canDelete={hasCampaignPermission(userRole, 'delete_campaign')}
     cancelHref={campaignPath(campaign.public_id)}
     storage={storage}
+    transferCandidates={transferCandidates}
     initialData={{
       title: campaign.title,
       description: campaign.description ?? '',
@@ -85,6 +106,7 @@ const locale = Astro.locals.locale || resolveLocale(Astro);
         days: campaign.message_retention_days,
         sessions: campaign.message_retention_sessions,
       },
+      rules: campaign.character_rules,
     }}
   />
 </WizardLayout>

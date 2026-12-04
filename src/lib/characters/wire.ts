@@ -9,6 +9,7 @@
  * The functions here convert between both and are shared by the API routes
  * and the server-side page loaders. They never see plaintext.
  */
+import type { CampaignCharacterRules } from '../campaign/rules';
 import { CHARACTER_SECTIONS, parseSectionEnvelope, type CharacterSectionName, type SectionEnvelope } from '../crypto/characterSections';
 
 /** Request bodies of section writes (plan section 6.6): 256 KiB ciphertext in base64 plus signature and key */
@@ -255,4 +256,9 @@ export interface WizardCampaignLink {
   id: string;
   publicId: string;
   title: string;
+}
+
+/** Campaign context of the character wizard, with the campaign's rules */
+export interface WizardCampaign extends WizardCampaignLink {
+  rules: CampaignCharacterRules;
 }

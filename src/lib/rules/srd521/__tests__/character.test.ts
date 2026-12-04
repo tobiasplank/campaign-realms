@@ -131,6 +131,18 @@ describe('fighter (human soldier)', () => {
     );
   });
 
+  it('applies the campaign rules for homebrew and rolled scores', () => {
+    const homebrew = { ...build, species: 'campaign:0193a1b2-0000-7000-8000-000000000001@1' };
+    expect(summary(validateCharacterBuild(homebrew, srd, { homebrew: false }))).toContain('error:content.homebrew-not-allowed@class');
+    expect(summary(validateCharacterBuild(homebrew, srd, { homebrew: true }))).not.toContain('error:content.homebrew-not-allowed@class');
+
+    const rolled = { ...build, abilities: { method: 'rolled' as const, base: build.abilities!.base, rolls: [] } };
+    expect(summary(validateCharacterBuild(rolled, srd, { rollsInStream: true }))).toContain('warning:abilities.rolls-unverified@abilities');
+    expect(summary(validateCharacterBuild(rolled, srd, { abilityMethods: ['point-buy'], rollsInStream: true }))).not.toContain(
+      'warning:abilities.rolls-unverified@abilities',
+    );
+  });
+
   it('buys items with the starting coins', () => {
     const shopping = { ...build, purchases: [{ item: ref('item', 'shield'), quantity: 1 }] };
     expect(summary(validateCharacterBuild(shopping, srd))).toEqual([]);

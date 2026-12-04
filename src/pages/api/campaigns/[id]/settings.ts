@@ -7,6 +7,7 @@ import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { toCampaign } from '../../../../lib/campaign/campaign';
 import { parseAssetProxyUrl } from '../../../../lib/assets';
 import { parseMessageRetention } from '../../../../lib/campaign/messages';
+import { parseCharacterRulesInput } from '../../../../lib/campaign/rules';
 import { deleteCampaignMedia, deleteMedia, limitErrorResponse, mediaWithPreview } from '../../../../lib/storage/media';
 import { t, resolveLocale } from '../../../../i18n';
 
@@ -250,6 +251,17 @@ export const PATCH: APIRoute = async (context) => {
       updates.message_retention_mode = retention.mode;
       updates.message_retention_days = retention.days;
       updates.message_retention_sessions = retention.sessions;
+    }
+
+    if (body.character_rules !== undefined) {
+      const rules = parseCharacterRulesInput(body.character_rules);
+      if (!rules) {
+        return new Response(
+          JSON.stringify({ success: false, error: t('campaignWizard.validation.rulesInvalid', {}, locale) }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      updates.character_rules = { ...rules };
     }
 
     if (body.modules !== undefined && typeof body.modules === 'object') {

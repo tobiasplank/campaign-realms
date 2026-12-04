@@ -426,6 +426,7 @@ export type Database = {
           campaign_key_check: string | null
           campaign_key_rotation_required: boolean
           campaign_key_version: number
+          character_rules: Json
           created_at: string
           description: string | null
           dm_key_check: string | null
@@ -453,6 +454,7 @@ export type Database = {
           campaign_key_check?: string | null
           campaign_key_rotation_required?: boolean
           campaign_key_version?: number
+          character_rules?: Json
           created_at?: string
           description?: string | null
           dm_key_check?: string | null
@@ -479,6 +481,7 @@ export type Database = {
           campaign_key_check?: string | null
           campaign_key_rotation_required?: boolean
           campaign_key_version?: number
+          character_rules?: Json
           created_at?: string
           description?: string | null
           dm_key_check?: string | null
@@ -1465,6 +1468,14 @@ export type Database = {
           p_wrapped_key: string
         }
         Returns: number
+      }
+      transfer_campaign_ownership: {
+        Args: {
+          p_campaign_id: string
+          p_new_owner_id: string
+          p_previous_role: string
+        }
+        Returns: undefined
       }
     }
     Enums: {

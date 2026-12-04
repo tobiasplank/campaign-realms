@@ -37,6 +37,7 @@ import { createRulesContent, refKey, type ContentSource, type RulesContent } fro
 import { resolveBuild, type ResolvedBuild } from '../../lib/rules/srd521/choices';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { validateCharacterBuild } from '../../lib/rules/srd521/validate';
+import { toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
 import type { SheetChange } from '../../lib/rules/srd521/diff';
 import { STORY_FIELDS } from '../../lib/rules/srd521/parse';
 
@@ -49,7 +50,12 @@ interface CharacterReviewProps {
   isDm: boolean;
   /** Another DM role exists, so the owner may not approve their own character */
   otherDmExists: boolean;
+  /** The campaign's rules for characters (plan section 6.5) */
+  rules: CampaignCharacterRules;
 }
+
+/** Warnings the review shows besides errors: they need the DM's judgment */
+const REVIEW_WARNINGS = new Set(['abilities.rolls-unverified']);
 
 type Section<S extends 'card' | 'sheet' | 'story'> = OpenResult<S, 'missing' | 'damaged' | 'locked'>;
 
@@ -163,6 +169,7 @@ function Review({
   campaignPublicId,
   isDm,
   otherDmExists,
+  rules,
 }: Omit<CharacterReviewProps, 'userId' | 'sources'> & { identity: Identity; content: RulesContent; dictionary: TranslationDictionary }) {
   const t = dictionary.characters.review;
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content), [dictionary, lang, content]);
@@ -203,10 +210,9 @@ function Review({
   const sheetValue = opened?.sheet.ok ? opened.sheet.value : null;
   const derived = useMemo(() => (sheetValue ? deriveCharacterSheet(sheetValue.build, content) : null), [sheetValue, content]);
   const resolved = useMemo(() => (sheetValue ? resolveBuild(sheetValue.build, content) : null), [sheetValue, content]);
-  const issues = useMemo(
-    () => (sheetValue ? validateCharacterBuild(sheetValue.build, content).filter((issue) => issue.severity === 'error') : []),
-    [sheetValue, content],
-  );
+  const checked = useMemo(() => (sheetValue ? validateCharacterBuild(sheetValue.build, content, toRulesOptions(rules)) : []), [sheetValue, content, rules]);
+  const issues = checked.filter((issue) => issue.severity === 'error');
+  const warnings = checked.filter((issue) => issue.severity === 'warning' && REVIEW_WARNINGS.has(issue.code));
 
   if (failed) return <Alert tone="danger">{t.locked}</Alert>;
   if (!opened) {
@@ -330,6 +336,16 @@ function Review({
           {sheetValue && (
             <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
               <h2 className="font-serif font-bold text-heading">{t.rulesHeading}</h2>
+              {warnings.length > 0 && (
+                <ul className="space-y-2">
+                  {warnings.map((issue, index) => (
+                    <li key={index} className="flex gap-2 text-xs text-warning">
+                      <Icon name="warning" className="shrink-0 mt-0.5" />
+                      {labels.issue(issue)}
+                    </li>
+                  ))}
+                </ul>
+              )}
               {issues.length === 0 ? (
                 <Alert tone="success">{t.rulesOk}</Alert>
               ) : (

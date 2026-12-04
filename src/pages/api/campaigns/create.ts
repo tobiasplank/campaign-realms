@@ -5,6 +5,7 @@ import type { TablesInsert } from '../../../types/database.types';
 import { parseAssetProxyUrl } from '../../../lib/assets';
 import { DEFAULT_MESSAGE_RETENTION, parseMessageRetention } from '../../../lib/campaign/messages';
 import { limitErrorResponse } from '../../../lib/storage/media';
+import { DEFAULT_CHARACTER_RULES, parseCharacterRulesInput } from '../../../lib/campaign/rules';
 import { t, resolveLocale } from '../../../i18n';
 
 export const POST: APIRoute = async (context) => {
@@ -48,7 +49,7 @@ export const POST: APIRoute = async (context) => {
 
   try {
     const body = await context.request.json();
-    const { title, description, languages, thumbnail_url, modules, message_retention } = body;
+    const { title, description, languages, thumbnail_url, modules, message_retention, character_rules } = body;
     const locale = context.locals.locale || resolveLocale(context);
 
     // 2. Validate title (3 - 60 chars)
@@ -120,6 +121,15 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
+    // 6c. Rules for characters (the database enforces the same shape)
+    const characterRules = character_rules === undefined ? DEFAULT_CHARACTER_RULES : parseCharacterRulesInput(character_rules);
+    if (!characterRules) {
+      return new Response(
+        JSON.stringify({ success: false, error: t('campaignWizard.validation.rulesInvalid', {}, locale) }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
     // 7. Insert campaign record into Supabase
     const serviceClient = createSupabaseServiceClient();
     const db = serviceClient || supabase;
@@ -134,6 +144,7 @@ export const POST: APIRoute = async (context) => {
       message_retention_mode: retention.mode,
       message_retention_days: retention.days,
       message_retention_sessions: retention.sessions,
+      character_rules: { ...characterRules },
       is_suspended: false,
       is_archived: false,
     };

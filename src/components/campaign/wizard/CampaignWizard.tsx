@@ -12,12 +12,15 @@ import StepSummary from './StepSummary';
 import StepDeletion from './StepDeletion';
 import StepMessages from './StepMessages';
 import StepStorage from './StepStorage';
+import StepRules from './StepRules';
+import StepTransfer from './StepTransfer';
 import CampaignPreviewCard from './CampaignPreviewCard';
 import { getTranslations } from '../../../i18n';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { CAMPAIGN_MODULES, DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import { saveCampaign, validateCampaignBasics } from '../../../lib/campaign/wizard';
 import { DEFAULT_MESSAGE_RETENTION } from '../../../lib/campaign/messages';
+import { DEFAULT_CHARACTER_RULES, LOCAL_ABILITY_METHODS } from '../../../lib/campaign/rules';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import type { CampaignWizardFormData, CampaignWizardProps } from './types';
 
@@ -33,6 +36,7 @@ function toInitialData(initial?: Partial<Data>): Data {
     thumbnail: initial?.thumbnail ?? { url: '', stats: null },
     modules: initial?.modules ?? { ...DEFAULT_CAMPAIGN_MODULES },
     retention: initial?.retention ?? { ...DEFAULT_MESSAGE_RETENTION },
+    rules: initial?.rules ?? { ...DEFAULT_CHARACTER_RULES, abilityMethods: [...DEFAULT_CHARACTER_RULES.abilityMethods] },
   };
 }
 
@@ -45,6 +49,7 @@ export default function CampaignWizard({
   canDelete = false,
   cancelHref,
   storage,
+  transferCandidates,
   identity,
 }: CampaignWizardProps) {
   const dictionary = getTranslations(lang);
@@ -96,6 +101,14 @@ export default function CampaignWizard({
         render: ({ data, update }) => <StepMessages data={data} update={update} t={t} />,
       },
       {
+        key: 'rules',
+        label: t.steps.rules,
+        // Rolling in the dice stream isn't available in the character wizard yet.
+        validate: (data) =>
+          data.rules.abilityMethods.some((method) => LOCAL_ABILITY_METHODS.includes(method)) ? null : t.validation.rulesNeedLocalMethod,
+        render: ({ data, update }) => <StepRules data={data} update={update} t={t} />,
+      },
+      {
         key: 'summary',
         label: t.steps.summary,
         hideAside: true,
@@ -112,6 +125,27 @@ export default function CampaignWizard({
         hideAside: true,
         hideFooterActions: true,
         render: () => <StepStorage storage={storage} lang={lang} t={t} />,
+      });
+    }
+
+    if (mode === 'settings' && transferCandidates && campaignId) {
+      list.push({
+        key: 'transfer',
+        label: t.steps.transfer,
+        placement: 'footer',
+        icon: 'crown',
+        hideAside: true,
+        hideFooterActions: true,
+        render: () => (
+          <StepTransfer
+            campaignId={campaignId}
+            candidates={transferCandidates}
+            roleNames={dictionary.roles}
+            t={t}
+            onTransferred={() => setIsLeaving(true)}
+            redirectHref={publicId ? campaignPath(publicId) : '/dashboard'}
+          />
+        ),
       });
     }
 
@@ -137,7 +171,7 @@ export default function CampaignWizard({
 
     return list;
     // Only the set of active modules changes the step list.
-  }, [data.modules, mode, canDelete, campaignId, initial.title, t, dictionary.imageUpload, storage, lang]);
+  }, [data.modules, mode, canDelete, campaignId, publicId, initial.title, t, dictionary.imageUpload, dictionary.roles, storage, transferCandidates, lang]);
 
   const handleSubmit = async () => {
     setIsSubmitting(true);
@@ -152,6 +186,7 @@ export default function CampaignWizard({
         thumbnail_url: data.thumbnail.url || null,
         modules: data.modules,
         message_retention: data.retention,
+        character_rules: data.rules,
       },
       campaignId
     );

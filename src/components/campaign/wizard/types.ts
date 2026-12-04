@@ -4,6 +4,8 @@ import type { ImageUploadValue } from '../../base/ImageUploadField';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { MessageRetention } from '../../../lib/campaign/messages';
 import type { CampaignStorageInfo } from './StepStorage';
+import type { TransferCandidate } from './StepTransfer';
+import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 
 export interface CampaignWizardFormData {
   title: string;
@@ -12,6 +14,7 @@ export interface CampaignWizardFormData {
   thumbnail: ImageUploadValue;
   modules: CampaignModules;
   retention: MessageRetention;
+  rules: CampaignCharacterRules;
 }
 
 export type WizardMode = 'create' | 'settings';
@@ -40,6 +43,8 @@ export interface CampaignWizardProps {
   cancelHref: string;
   /** Quota overview (settings mode) */
   storage?: CampaignStorageInfo;
+  /** Members who can take over the campaign; set only for the owner (settings mode) */
+  transferCandidates?: TransferCandidate[];
   /** Unlocked identity (create mode): the new campaign's keys are created with it */
   identity?: Identity;
 }

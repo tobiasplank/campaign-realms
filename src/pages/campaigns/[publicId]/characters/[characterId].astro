@@ -10,6 +10,7 @@ import { characterPage, loadCampaignCharacters } from '../../../../lib/character
 import { isCharacterPublicId } from '../../../../lib/characters/paths';
 import { isPublicId } from '../../../../lib/campaign/invites';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
+import { parseCharacterRules } from '../../../../lib/campaign/rules';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { loadWizardContent } from '../../../../lib/srd/load';
 import { t, resolveLocale } from '../../../../i18n';
@@ -22,7 +23,7 @@ const characterPublicId = Astro.params.characterId?.toLowerCase();
 if (!isPublicId(campaignPublicId) || !isCharacterPublicId(characterPublicId)) return new Response(null, { status: 404 });
 
 // RLS: only members see the campaign and its characters.
-const { data: campaign } = await page.supabase.from('campaigns').select('id, title').eq('public_id', campaignPublicId).maybeSingle();
+const { data: campaign } = await page.supabase.from('campaigns').select('id, title, character_rules').eq('public_id', campaignPublicId).maybeSingle();
 if (!campaign) return new Response(null, { status: 404 });
 
 const { data: members } = await page.supabase
@@ -50,5 +51,6 @@ const sources = await loadWizardContent(page.supabase, locale);
     campaignPublicId={campaignPublicId}
     isDm={isCampaignDm(ownRole)}
     otherDmExists={otherDmExists}
+    rules={parseCharacterRules(campaign.character_rules)}
   />
 </WizardLayout>

@@ -50,7 +50,14 @@ function swapAssign(base: AbilityScores, ability: Ability, value: number): Abili
   return next;
 }
 
-export default function StepAbilities({ data, update, resolved, labels, t: tw }: StepProps) {
+export default function StepAbilities({
+  data,
+  update,
+  resolved,
+  labels,
+  t: tw,
+  methods = ABILITY_METHODS,
+}: StepProps & { /** Methods the campaign allows (all outside a campaign) */ methods?: readonly AbilityMethod[] }) {
   const t = tw.abilitiesStep;
   const build = data.build;
   const suggestion = (resolved.classEntry?.data.standardArray as AbilityScores | undefined) ?? DEFAULT_SUGGESTION;
@@ -106,7 +113,7 @@ export default function StepAbilities({ data, update, resolved, labels, t: tw }:
           label={t.method}
           value={abilities ? method : null}
           onChange={(value) => value && chooseMethod(value)}
-          options={ABILITY_METHODS.map((value) => ({ value, label: t.methods[value] }))}
+          options={methods.map((value) => ({ value, label: t.methods[value] }))}
         />
       </div>
 
