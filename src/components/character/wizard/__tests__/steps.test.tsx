@@ -12,6 +12,7 @@ import type { CharacterBuild } from '../../../../lib/rules/srd521/types';
 import { makeBuild, ref, srd } from '../../../../lib/rules/srd521/__tests__/fixtures';
 import RulesText from '../../../base/RulesText';
 import { StepClass, StepClassOptions, StepSpells, StepSubclass } from '../StepContent';
+import { SpellDetails } from '../SpellPicker';
 import type { CharacterDraft, StepProps } from '../types';
 
 const dictionary = getTranslations('de');
@@ -59,7 +60,17 @@ describe('wizard steps', () => {
     expect(html).toContain(labels.entry('spell', ref('spell', 'spirit-guardians')));
     // Bless is always prepared: locked in the picker
     expect(html).toContain(dictionary.characterWizard.spellPicker.alwaysPrepared);
+    // Spell texts open in the detail drawer, not inline (phase F4).
+    expect(html).toContain('realm-details-link');
+    expect(html).not.toContain('<details');
+  });
+
+  it('spell details render the full text with tables', () => {
+    const withTable = srd.list('spell').find((spell) => labels.text(spell.description).includes('|'));
+    expect(withTable).toBeDefined();
+    const html = renderToStaticMarkup(<SpellDetails spell={withTable!} labels={labels} dictionary={dictionary} />);
     expect(html).toContain('<table');
+    expect(html).toContain(dictionary.characterWizard.spellPicker.castingTime);
   });
 
   it('class options step renders invocations and ability points', () => {

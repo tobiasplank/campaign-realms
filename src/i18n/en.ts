@@ -14,6 +14,11 @@ export const en = {
   footer: {
     copyright: "© {year} {brand}. All rights reserved.",
   },
+  ui: {
+    clearSearch: "Clear search",
+    close: "Close",
+    details: "Details",
+  },
   toast: {
     region: "Notifications",
     dismiss: "Dismiss",
@@ -2173,6 +2178,13 @@ export const en = {
     },
     spellPicker: {
       search: "Search spells",
+      searchPlaceholder: "Name, e.g. Fire Bolt",
+      details: "Spell details",
+      castingTime: "Casting time",
+      range: "Range",
+      duration: "Duration",
+      select: "Choose spell",
+      deselect: "Remove spell",
       allLevels: "All",
       noResults: "No spells match your search.",
       alwaysPrepared: "Always prepared",
@@ -2205,6 +2217,7 @@ export const en = {
       text: "You know Common and two more languages.",
     },
     choices: {
+      equipmentOption: "Option {key}",
       count: "Choose {count}",
       progress: "{picked} of {count} chosen",
       pending: "Choose the spell list of this feat first.",

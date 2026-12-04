@@ -178,10 +178,12 @@ export default function Wizard<TData>({
 
         {showAside && (
           <aside className="realm-wizard__aside" aria-label={labels.previewTitle}>
-            <span className="block text-2xs font-bold uppercase tracking-wider text-fg-muted mb-3">
-              {labels.previewTitle}
-            </span>
-            {aside}
+            <div className="realm-wizard__aside-inner">
+              <span className="block text-2xs font-bold uppercase tracking-wider text-fg-muted mb-3">
+                {labels.previewTitle}
+              </span>
+              {aside}
+            </div>
           </aside>
         )}
       </div>

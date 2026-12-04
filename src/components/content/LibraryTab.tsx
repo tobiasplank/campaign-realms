@@ -9,7 +9,7 @@ import Button from '../base/Button';
 import Icon, { type IconName } from '../base/Icon';
 import ConfirmButton from '../base/ConfirmButton';
 import Tag from '../base/Tag';
-import TextField from '../base/TextField';
+import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
 import Toggle from '../base/Toggle';
 import EntryDetail from './EntryDetail';
@@ -159,7 +159,7 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
       {error && <Alert tone="danger">{t.actionFailed}</Alert>}
 
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-        <TextField
+        <SearchField
           label={t.search}
           value={query}
           onChange={(value) => {
@@ -167,6 +167,7 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
             setLimit(PAGE_SIZE);
           }}
           placeholder={t.searchPlaceholder}
+          clearLabel={dictionary.ui.clearSearch}
         />
         <SegmentedControl<SourceFilter>
           label={t.sourceFilter}

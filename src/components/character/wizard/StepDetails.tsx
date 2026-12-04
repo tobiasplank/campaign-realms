@@ -111,7 +111,20 @@ export function StepDetails({ data, update, t: tw }: StepProps) {
       <div className="space-y-2">
         <span className="block text-xs font-semibold text-fg-secondary">{t.portrait}</span>
         <div className="flex flex-wrap items-center gap-4">
-          <PortraitImage portrait={data.portrait} alt={formatMessage(t.portraitAlt, { name: data.name })} />
+          {/* The portrait itself opens the file dialog, like the button (feedback 3.2). */}
+          <button
+            type="button"
+            className="realm-portrait-picker"
+            onClick={() => inputRef.current?.click()}
+            disabled={uploading}
+            aria-label={t.portraitChoose}
+          >
+            <PortraitImage portrait={data.portrait} alt={formatMessage(t.portraitAlt, { name: data.name })} />
+            <span className="realm-portrait-picker__overlay" aria-hidden="true">
+              <Icon name={uploading ? 'loader' : 'image'} className={uploading ? 'animate-spin' : undefined} />
+              <span>{uploading ? t.portraitUploading : t.portraitChoose}</span>
+            </span>
+          </button>
           <div className="space-y-2">
             <input
               ref={inputRef}

@@ -1,14 +1,17 @@
 /**
  * SpellPicker: chooses spells for a cantrip or spell slot. Filters by name
  * and spell level, shows casting time, range, duration and flags, and the
- * full spell text on demand. Spells a feature always prepares are shown as
+ * full spell text in a side drawer, so the list keeps its place. Spells a feature always prepares are shown as
  * locked instead of selectable.
  */
 import { useMemo, useState } from 'react';
 import OptionCard from '../../base/OptionCard';
+import Icon from '../../base/Icon';
 import RulesText from '../../base/RulesText';
 import SegmentedControl from '../../base/SegmentedControl';
-import TextField from '../../base/TextField';
+import SearchField from '../../base/SearchField';
+import DetailDrawer from '../../base/DetailDrawer';
+import Button from '../../base/Button';
 import { formatMessage } from '../../../lib/ui/format';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { ChoiceSlot, ContentEntry } from '../../../lib/rules/srd521/types';
@@ -32,18 +35,29 @@ export function spellLevelLabel(level: number, dictionary: TranslationDictionary
   return level === 0 ? dictionary.rules.cantrip : formatMessage(dictionary.rules.spellLevel, { level });
 }
 
+/** Full spell text for the detail drawer. */
 export function SpellDetails({ spell, labels, dictionary }: { spell: ContentEntry<'spell'>; labels: RulesLabels; dictionary: TranslationDictionary }) {
-  const t = dictionary.characterWizard;
+  const t = dictionary.characterWizard.spellPicker;
   const data = spell.data;
   const components = data.components.join(', ') + (data.material ? ` (${labels.text(data.material)})` : '');
+  const facts: Array<[string, string]> = [
+    [t.castingTime, labels.text(data.castingTime)],
+    [t.range, labels.text(data.range)],
+    [t.duration, labels.text(data.duration)],
+  ];
   return (
-    <details className="group rounded-md border border-line-subtle bg-surface-sunken/40 px-3 py-2">
-      <summary className="cursor-pointer text-2xs font-semibold text-fg-muted hover:text-fg">{t.choices.details}</summary>
-      <div className="mt-2 space-y-2">
-        <p className="text-2xs text-fg-muted">{formatMessage(t.spellPicker.components, { components })}</p>
-        <RulesText text={labels.text(spell.description)} />
-      </div>
-    </details>
+    <div className="space-y-4">
+      <dl className="grid grid-cols-3 gap-3">
+        {facts.map(([term, value]) => (
+          <div key={term} className="rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2">
+            <dt className="text-2xs uppercase tracking-wide text-fg-muted">{term}</dt>
+            <dd className="text-xs font-semibold text-fg">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-2xs text-fg-muted">{formatMessage(t.components, { components })}</p>
+      <RulesText text={labels.text(spell.description)} />
+    </div>
   );
 }
 
@@ -51,6 +65,7 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
   const t = dictionary.characterWizard.spellPicker;
   const [query, setQuery] = useState('');
   const [level, setLevel] = useState<LevelFilter>('all');
+  const [detailRef, setDetailRef] = useState<string | null>(null);
 
   const spells = useMemo(
     () =>
@@ -66,6 +81,7 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
     (spell) => (level === 'all' || spell.data.level === level) && (!needle || labels.text(spell.name).toLocaleLowerCase().includes(needle)),
   );
   const full = picks.length >= slot.count;
+  const detail = detailRef ? (spells.find((spell) => spell.ref === detailRef) ?? null) : null;
 
   const toggle = (ref: string) => {
     if (picks.includes(ref)) onChange(picks.filter((pick) => pick !== ref));
@@ -76,7 +92,14 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
   return (
     <div className="space-y-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <TextField label={t.search} value={query} onChange={setQuery} className="sm:flex-1" />
+        <SearchField
+          label={t.search}
+          value={query}
+          onChange={setQuery}
+          placeholder={t.searchPlaceholder}
+          clearLabel={dictionary.ui.clearSearch}
+          className="sm:flex-1"
+        />
         {levels.length > 1 && (
           <SegmentedControl<LevelFilter>
             label={dictionary.rules.choiceKinds.spell}
@@ -111,11 +134,36 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
                     {[dictionary.rules.spellSchools[data.school], ...flags].join(' · ')}
                   </span>
                 </OptionCard>
-                <SpellDetails spell={spell} labels={labels} dictionary={dictionary} />
+                <button type="button" className="realm-details-link" onClick={() => setDetailRef(spell.ref)}>
+                  <Icon name="info" />
+                  {dictionary.ui.details}
+                </button>
               </li>
             );
           })}
         </ul>
+      )}
+      {detail && (
+        <DetailDrawer
+          open
+          title={labels.text(detail.name)}
+          subtitle={[spellLevelLabel(detail.data.level, dictionary), dictionary.rules.spellSchools[detail.data.school]].join(' · ')}
+          onClose={() => setDetailRef(null)}
+          closeLabel={dictionary.ui.close}
+          footer={
+            locked?.has(detail.ref) ? undefined : picks.includes(detail.ref) ? (
+              <Button variant="secondary" icon="close" onClick={() => toggle(detail.ref)}>
+                {t.deselect}
+              </Button>
+            ) : (
+              <Button variant="primary" icon="check" disabled={full && slot.count !== 1} onClick={() => toggle(detail.ref)}>
+                {t.select}
+              </Button>
+            )
+          }
+        >
+          <SpellDetails spell={detail} labels={labels} dictionary={dictionary} />
+        </DetailDrawer>
       )}
     </div>
   );

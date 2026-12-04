@@ -16,6 +16,11 @@ export const de: TranslationDictionary = {
   footer: {
     copyright: "© {year} {brand}. Alle Rechte vorbehalten.",
   },
+  ui: {
+    clearSearch: "Suche leeren",
+    close: "Schließen",
+    details: "Details",
+  },
   toast: {
     region: "Benachrichtigungen",
     dismiss: "Schließen",
@@ -2175,6 +2180,13 @@ export const de: TranslationDictionary = {
     },
     spellPicker: {
       search: "Zauber suchen",
+      searchPlaceholder: "Name, z. B. Feuerpfeil",
+      details: "Zauberdetails",
+      castingTime: "Zeitaufwand",
+      range: "Reichweite",
+      duration: "Wirkungsdauer",
+      select: "Zauber wählen",
+      deselect: "Zauber abwählen",
       allLevels: "Alle",
       noResults: "Keine Zauber passen zu deiner Suche.",
       alwaysPrepared: "Immer vorbereitet",
@@ -2207,6 +2219,7 @@ export const de: TranslationDictionary = {
       text: "Du beherrschst die Gemeinsprache und zwei weitere Sprachen.",
     },
     choices: {
+      equipmentOption: "Variante {key}",
       count: "Wähle {count}",
       progress: "{picked} von {count} gewählt",
       pending: "Wähle zuerst die Zauberliste dieses Talents.",

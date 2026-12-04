@@ -19,6 +19,8 @@ export interface RulesLabels {
   skill: (key: string) => string;
   slotTitle: (slot: ChoiceSlot) => string;
   pick: (slot: ChoiceSlot, value: string, resolved: ResolvedBuild) => string;
+  /** Lines of a starting equipment option (items, then coins); empty for other slots */
+  equipmentLines: (slot: ChoiceSlot, value: string, resolved: ResolvedBuild) => string[];
   issue: (issue: Issue) => string;
   modifier: (value: number) => string;
   gp: (copper: number) => string;
@@ -37,7 +39,7 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
   };
   const gp = (copper: number) => formatMessage(choices.equipmentCoins, { gp: Math.round(copper) / 100 });
 
-  const describeEquipment = (option: EquipmentOption): string => {
+  const equipmentParts = (option: EquipmentOption): string[] => {
     const parts = option.items.map((item) => {
       if ('item' in item) {
         const name = entry('item', content.resolve('item', item.item));
@@ -48,7 +50,15 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
       return formatMessage(choices.equipmentAnyOf, { groups });
     });
     if (option.coins > 0) parts.push(gp(option.coins));
-    return parts.join(', ');
+    return parts;
+  };
+  const describeEquipment = (option: EquipmentOption): string => equipmentParts(option).join(', ');
+
+  const equipmentLines = (slot: ChoiceSlot, value: string, resolved: ResolvedBuild): string[] => {
+    if (slot.kind !== 'equipment-option') return [];
+    const data = slot.source === 'class' ? resolved.classEntry?.data : resolved.background?.data;
+    const option = data?.startingEquipment.find((candidate) => candidate.key === value);
+    return option ? equipmentParts(option) : [];
   };
 
   const pick = (slot: ChoiceSlot, value: string, resolved: ResolvedBuild): string => {
@@ -100,6 +110,7 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
       return label && label !== kind ? `${label}: ${kind}` : kind;
     },
     pick,
+    equipmentLines,
     issue: (issue) => {
       const template = (rules.issues as Record<string, string>)[issue.code] ?? rules.issues.fallback;
       return formatMessage(template, issue.params ?? {});

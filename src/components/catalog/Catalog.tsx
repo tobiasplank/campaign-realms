@@ -13,7 +13,7 @@ import Icon from '../base/Icon';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
-import TextField from '../base/TextField';
+import SearchField from '../base/SearchField';
 import Toggle from '../base/Toggle';
 import IdentityGate from '../identity/IdentityGate';
 import { searchable } from '../content/workspace';
@@ -210,7 +210,7 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
       <CollectionManager dictionary={dictionary} index={index} changeIndex={changeIndex} />
 
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-        <TextField label={t.search} value={query} onChange={resetPage(setQuery)} placeholder={t.searchPlaceholder} />
+        <SearchField label={t.search} value={query} onChange={resetPage(setQuery)} placeholder={t.searchPlaceholder} clearLabel={dictionary.ui.clearSearch} />
         <SegmentedControl<SourceFilter>
           label={t.sourceFilter}
           value={source}

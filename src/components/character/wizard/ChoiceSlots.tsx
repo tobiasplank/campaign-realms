@@ -9,6 +9,9 @@
  * - Feats, subclasses and class options show their rules text on demand;
  *   repeatable class options can be taken several times.
  */
+import { useState } from 'react';
+import DetailDrawer from '../../base/DetailDrawer';
+import Icon from '../../base/Icon';
 import NumberStepper from '../../base/NumberStepper';
 import OptionCard from '../../base/OptionCard';
 import RulesText from '../../base/RulesText';
@@ -54,7 +57,10 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
     setPicks(slot, [...others, ...Array.from({ length: times }, () => value)]);
   };
 
-  const details = (slot: ChoiceSlot, value: string): LocalizedText | undefined => {
+  const [detail, setDetail] = useState<{ slot: ChoiceSlot; value: string } | null>(null);
+  const detailText = detail ? details(detail.slot, detail.value) : undefined;
+
+  function details(slot: ChoiceSlot, value: string): LocalizedText | undefined {
     switch (slot.kind) {
       case 'feat':
         return content.get('feat', value)?.description;
@@ -65,7 +71,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
       default:
         return undefined;
     }
-  };
+  }
 
   return (
     <div className="space-y-6">
@@ -165,15 +171,26 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
                   <div key={value} className="space-y-1.5">
                     <OptionCard
                       role={single ? 'radio' : 'checkbox'}
-                      title={slot.kind === 'equipment-option' ? value.toUpperCase() : labels.pick(slot, value, resolved)}
-                      description={slot.kind === 'equipment-option' ? labels.pick(slot, value, resolved) : note || undefined}
+                      title={slot.kind === 'equipment-option' ? formatMessage(t.choices.equipmentOption, { key: value.toUpperCase() }) : labels.pick(slot, value, resolved)}
+                      description={slot.kind === 'equipment-option' ? undefined : note || undefined}
                       checked={checked}
                       disabled={!checked && full && !single}
                       onSelect={() => {
                         if (single) setPicks(slot, checked ? [] : [value]);
                         else setPicks(slot, checked ? picks.filter((pick) => pick !== value) : [...picks, value]);
                       }}
-                    />
+                    >
+                      {slot.kind === 'equipment-option' && (
+                        <span className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+                          {labels.equipmentLines(slot, value, resolved).map((line, index) => (
+                            <span key={index} className="flex items-start gap-1.5 text-xs text-fg-secondary">
+                              <Icon name="package" className="mt-0.5 shrink-0 text-fg-faint" />
+                              {line}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </OptionCard>
                     {repeatable && checked && (
                       <NumberStepper
                         value={times}
@@ -187,10 +204,10 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
                       />
                     )}
                     {text && labels.text(text) && (
-                      <details className="rounded-md border border-line-subtle bg-surface-sunken/40 px-3 py-2">
-                        <summary className="cursor-pointer text-2xs font-semibold text-fg-muted hover:text-fg">{t.choices.details}</summary>
-                        <RulesText text={labels.text(text)} className="mt-2" />
-                      </details>
+                      <button type="button" className="realm-details-link" onClick={() => setDetail({ slot, value })}>
+                        <Icon name="info" />
+                        {dictionary.ui.details}
+                      </button>
                     )}
                   </div>
                 );
@@ -199,6 +216,11 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
           </section>
         );
       })}
+      {detail && detailText && (
+        <DetailDrawer open title={labels.pick(detail.slot, detail.value, resolved)} onClose={() => setDetail(null)} closeLabel={dictionary.ui.close}>
+          <RulesText text={labels.text(detailText)} />
+        </DetailDrawer>
+      )}
     </div>
   );
 }

@@ -5,6 +5,9 @@
  * that belonged to the previous one; changing the level drops picks of
  * slots the new level doesn't have.
  */
+import { useState } from 'react';
+import DetailDrawer from '../../base/DetailDrawer';
+import Icon from '../../base/Icon';
 import Button from '../../base/Button';
 import NumberStepper from '../../base/NumberStepper';
 import OptionCard from '../../base/OptionCard';
@@ -138,7 +141,9 @@ export function StepClass(props: StepClassProps) {
 }
 
 export function StepSubclass(props: StepProps) {
-  const { data, update, content, resolved, labels, t } = props;
+  const { data, update, content, resolved, labels, t, dictionary } = props;
+  const [detailRef, setDetailRef] = useState<string | null>(null);
+  const detailEntry = detailRef ? content.get('subclass', detailRef) : null;
   const classEntry = resolved.classEntry;
   const slot = resolved.slots.find(isSubclassSlot);
   if (!classEntry || !slot) return null;
@@ -167,25 +172,30 @@ export function StepSubclass(props: StepProps) {
                   .map((feature) => labels.text(feature.name))
                   .join(' · ')}
               />
-              <details className="rounded-md border border-line-subtle bg-surface-sunken/40 px-3 py-2">
-                <summary className="cursor-pointer text-2xs font-semibold text-fg-muted hover:text-fg">{t.choices.details}</summary>
-                <div className="mt-2 space-y-3">
-                  <RulesText text={labels.text(entry.description)} />
-                  <h4 className="text-2xs font-semibold uppercase tracking-wide text-fg-muted">{t.subclassStep.features}</h4>
-                  {entry.data.features.map((feature) => (
-                    <div key={feature.key} className="space-y-1">
-                      <p className="text-xs font-semibold text-fg">
-                        {labels.text(feature.name)} <span className="font-normal text-fg-faint">({formatMessage(t.preview.level, { level: feature.level })})</span>
-                      </p>
-                      <RulesText text={labels.text(feature.description)} />
-                    </div>
-                  ))}
-                </div>
-              </details>
+              <button type="button" className="realm-details-link" onClick={() => setDetailRef(ref)}>
+                <Icon name="info" />
+                {dictionary.ui.details}
+              </button>
             </div>
           );
         })}
       </div>
+      {detailEntry && (
+        <DetailDrawer open title={labels.text(detailEntry.name)} onClose={() => setDetailRef(null)} closeLabel={dictionary.ui.close}>
+          <div className="space-y-4">
+            <RulesText text={labels.text(detailEntry.description)} />
+            <h3 className="text-2xs font-semibold uppercase tracking-wide text-fg-muted">{t.subclassStep.features}</h3>
+            {detailEntry.data.features.map((feature) => (
+              <div key={feature.key} className="space-y-1">
+                <p className="text-xs font-semibold text-fg">
+                  {labels.text(feature.name)} <span className="font-normal text-fg-faint">({formatMessage(t.preview.level, { level: feature.level })})</span>
+                </p>
+                <RulesText text={labels.text(feature.description)} />
+              </div>
+            ))}
+          </div>
+        </DetailDrawer>
+      )}
     </div>
   );
 }
