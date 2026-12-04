@@ -166,6 +166,32 @@ export const CREATURE_TYPES = [
 ] as const;
 export type CreatureType = (typeof CREATURE_TYPES)[number];
 
+export const ALIGNMENTS = [
+  'lawful-good',
+  'neutral-good',
+  'chaotic-good',
+  'lawful-neutral',
+  'neutral',
+  'chaotic-neutral',
+  'lawful-evil',
+  'neutral-evil',
+  'chaotic-evil',
+  'unaligned',
+] as const;
+export type Alignment = (typeof ALIGNMENTS)[number];
+
+/** Movement modes of a stat block besides walking */
+export const SPEED_MODES = ['burrow', 'climb', 'fly', 'swim'] as const;
+export type SpeedMode = (typeof SPEED_MODES)[number];
+
+/** Stat block lines between the ability table and the challenge rating, in print order */
+export const MONSTER_DETAILS = ['skills', 'resistances', 'vulnerabilities', 'immunities', 'gear', 'senses', 'languages'] as const;
+export type MonsterDetail = (typeof MONSTER_DETAILS)[number];
+
+/** Sections of a stat block, in print order */
+export const MONSTER_SECTIONS = ['traits', 'actions', 'bonusActions', 'reactions', 'legendaryActions'] as const;
+export type MonsterSection = (typeof MONSTER_SECTIONS)[number];
+
 // ---------------------------------------------------------------------------
 // Shared building blocks
 // ---------------------------------------------------------------------------
@@ -491,6 +517,52 @@ export interface SubclassData {
   features: readonly Feature[];
 }
 
+export interface MonsterEntry {
+  name: LocalizedText;
+  /** Rules text as printed (Markdown) */
+  text: LocalizedText;
+}
+
+export interface MonsterSectionData {
+  /** Text before the first entry, e.g. the uses of legendary actions */
+  intro?: LocalizedText;
+  entries: readonly MonsterEntry[];
+}
+
+/**
+ * A stat block (SRD monsters, and campaign creatures with the same schema).
+ * The numbers the rules and the encounter tools need are structured; lines
+ * that stay rules text (skills, senses, languages, ...) are kept as printed.
+ * Ability modifiers are derived from the scores; saves are stored because
+ * they include proficiency.
+ */
+export interface MonsterData {
+  /** One size, or two for "Medium or Small" */
+  sizes: readonly Size[];
+  creatureType: CreatureType;
+  /** Size of the members of a swarm ("Medium Swarm of Tiny Beasts") */
+  swarmOf?: Size;
+  alignment: Alignment;
+  /** The type line as printed, with tags such as "(Devil)" */
+  typeLine: LocalizedText;
+  armorClass: number;
+  initiative: number;
+  hitPoints: { average: number; formula: string };
+  speed: { walk: number; hover?: boolean } & Partial<Record<SpeedMode, number>>;
+  /** The speed line as printed (forms, conditions) */
+  speedText: LocalizedText;
+  abilities: Record<Ability, { score: number; save: number }>;
+  details: Partial<Record<MonsterDetail, LocalizedText>>;
+  passivePerception: number;
+  /** 0, 0.125, 0.25, 0.5 or 1..30 */
+  challengeRating: number;
+  xp: number;
+  /** XP when fought in its lair */
+  xpLair?: number;
+  proficiencyBonus: number;
+  sections: Partial<Record<MonsterSection, MonsterSectionData>>;
+}
+
 export interface ContentDataByKind {
   class: ClassData;
   subclass: SubclassData;
@@ -500,7 +572,7 @@ export interface ContentDataByKind {
   spell: SpellData;
   item: ItemData;
   language: LanguageData;
-  monster: Record<string, unknown>;
+  monster: MonsterData;
 }
 
 // ---------------------------------------------------------------------------
@@ -1049,6 +1121,76 @@ function checkItem(c: Checker, d: Unknown) {
   }
 }
 
+const CHALLENGE_RATINGS = [0, 0.125, 0.25, 0.5, ...Array.from({ length: 30 }, (_, i) => i + 1)];
+/** Hit dice of a stat block: "18d12+126", "2d8", "1d4-1" */
+const HIT_DICE = /^([1-9][0-9]?)d(4|6|8|10|12|20)([+-][1-9][0-9]{0,2})?$/;
+const MAX_MONSTER_ENTRIES = 40;
+
+function checkMonster(c: Checker, d: Unknown) {
+  c.listOf('sizes', SIZES, d.sizes, { min: 1 });
+  if (Array.isArray(d.sizes) && d.sizes.length > 2) c.fail('sizes', 'at most two sizes');
+  c.oneOf('creatureType', CREATURE_TYPES, d.creatureType);
+  if (d.swarmOf !== undefined) c.oneOf('swarmOf', SIZES, d.swarmOf);
+  c.oneOf('alignment', ALIGNMENTS, d.alignment);
+  c.text('typeLine', d.typeLine);
+  c.int('armorClass', d.armorClass, 1, 40);
+  c.int('initiative', d.initiative, -10, 30);
+  c.object('hitPoints', d.hitPoints, (hp) => {
+    c.int('hitPoints.average', hp.average, 1, 10_000);
+    if (typeof hp.formula !== 'string' || !HIT_DICE.test(hp.formula)) c.fail('hitPoints.formula', 'not hit dice');
+  });
+  c.object('speed', d.speed, (speed) => {
+    c.int('speed.walk', speed.walk, 0, 1000);
+    for (const mode of SPEED_MODES) if (speed[mode] !== undefined) c.int(`speed.${mode}`, speed[mode], 0, 1000);
+    if (speed.hover !== undefined && speed.hover !== true) c.fail('speed.hover', 'only true');
+    if (speed.hover && speed.fly === undefined) c.fail('speed.hover', 'only with a fly speed');
+    for (const key of Object.keys(speed)) if (!['walk', 'hover', ...SPEED_MODES].includes(key)) c.fail(`speed.${key}`, 'unknown mode');
+  });
+  c.text('speedText', d.speedText);
+  c.object('abilities', d.abilities, (abilities) => {
+    for (const ability of ABILITIES) {
+      c.object(`abilities.${ability}`, abilities[ability], (a) => {
+        c.int(`abilities.${ability}.score`, a.score, 1, 30);
+        c.int(`abilities.${ability}.save`, a.save, -5, 30);
+      });
+    }
+    if (Object.keys(abilities).length !== ABILITIES.length) c.fail('abilities', 'unknown ability');
+  });
+  c.object('details', d.details, (details) => {
+    for (const [key, value] of Object.entries(details)) {
+      if (!oneOf(MONSTER_DETAILS, key)) c.fail(`details.${key}`, 'unknown detail');
+      else c.text(`details.${key}`, value);
+    }
+  });
+  c.int('passivePerception', d.passivePerception, 0, 50);
+  if (!CHALLENGE_RATINGS.includes(d.challengeRating as number)) c.fail('challengeRating', 'not a challenge rating');
+  c.int('xp', d.xp, 0, 1_000_000);
+  if (d.xpLair !== undefined) c.int('xpLair', d.xpLair, 0, 1_000_000);
+  c.int('proficiencyBonus', d.proficiencyBonus, 2, 9);
+  c.object('sections', d.sections, (sections) => {
+    for (const [key, value] of Object.entries(sections)) {
+      if (!oneOf(MONSTER_SECTIONS, key)) {
+        c.fail(`sections.${key}`, 'unknown section');
+        continue;
+      }
+      c.object(`sections.${key}`, value, (section) => {
+        c.optionalText(`sections.${key}.intro`, section.intro);
+        c.array(
+          `sections.${key}.entries`,
+          section.entries,
+          (p, e) =>
+            c.object(p, e, (entry) => {
+              c.text(`${p}.name`, entry.name);
+              c.text(`${p}.text`, entry.text);
+            }),
+          { min: 1 },
+        );
+        if (Array.isArray(section.entries) && section.entries.length > MAX_MONSTER_ENTRIES) c.fail(`sections.${key}.entries`, 'too many entries');
+      });
+    }
+  });
+}
+
 const CHECKS: Partial<Record<ContentKind, (c: Checker, data: Unknown) => void>> = {
   class: checkClass,
   subclass: checkSubclass,
@@ -1058,6 +1200,7 @@ const CHECKS: Partial<Record<ContentKind, (c: Checker, data: Unknown) => void>> 
   language: checkLanguage,
   item: checkItem,
   spell: checkSpell,
+  monster: checkMonster,
 };
 
 /**

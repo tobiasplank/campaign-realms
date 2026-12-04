@@ -12,6 +12,7 @@
  *   feats and feat variants, ammunition, pack contents)
  *
  * - spells: the `level` and `school` columns match `data`
+ * - monsters: the `challenge_rating` column matches `data`
  * - subclasses: feature levels are subclass levels of their class
  */
 import { readFileSync } from 'node:fs';
@@ -30,6 +31,7 @@ export const TABLES = /** @type {const} */ ({
   items: 'item',
   languages: 'language',
   spells: 'spell',
+  monsters: 'monster',
 });
 
 /** @param {string} table */
@@ -68,6 +70,7 @@ export function checkAll() {
       if (kind === 'spell' && (row.level !== row.data?.level || row.school !== row.data?.school)) {
         problems.push(`${at}: level or school column differs from data`);
       }
+      if (kind === 'monster' && row.challenge_rating !== row.data?.challengeRating) problems.push(`${at}: challenge_rating column differs from data`);
       for (const problem of validateContentData(kind, row.data, ['en', 'de'])) problems.push(`${at}: ${problem}`);
     }
     slugs.set(kind, seen);

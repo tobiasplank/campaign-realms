@@ -36,6 +36,7 @@ import { HEADING_FIXES, SPELL_MATCHES, SPELL_TABLES } from './sources/spells.mjs
 import { FEATURE_TABLES, SPELL_ALIASES } from './sources/featuretables.mjs';
 import { parseSpellTables, spellTableMarkdown } from './lib/spelltable.mjs';
 import { parseTable, tableMarkdown } from './lib/tables.mjs';
+import { crValue, DETAIL_KEYS, matchEntries, matchMonsters, parseMonsters, parseSpeed, parseTypeLine, passivePerception, SECTION_KEYS } from './lib/monsters.mjs';
 
 /** @typedef {'en'|'de'} Lang */
 /** @typedef {import('./lib/pdfxml.mjs').Block} Block */
@@ -597,6 +598,63 @@ function buildSpells() {
     .sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
+/**
+ * Monsters and animals: stat blocks parsed from both PDFs, paired by their
+ * numbers, their entries paired by mechanics (lib/monsters.mjs). Numbers come
+ * from the English PDF (both agree; the match key compares them); sizes,
+ * type, alignment and movement modes from the English text lines.
+ */
+function buildMonsters() {
+  const ABILITY_KEYS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+  const pairs = matchMonsters(parseMonsters('en'), parseMonsters('de'), {});
+  return pairs
+    .map(({ en, de }) => {
+      const context = `monster ${en.name}`;
+      /** @type {Record<string, unknown>} */
+      const sections = {};
+      for (const key of SECTION_KEYS) {
+        const a = en.sections[key];
+        const b = de.sections[key];
+        if (!a && !b) continue;
+        if (!a || !b) throw new Error(`${context}: ${key} only in one language`);
+        if (!a.intro !== !b.intro) throw new Error(`${context}: ${key} intro only in one language`);
+        const entries = matchEntries(a.entries, b.entries, {}, `${context} ${key}`).map(([x, y]) => ({
+          name: t(x.name, y.name),
+          text: t(x.text, y.text),
+        }));
+        sections[key] = { ...(a.intro && b.intro ? { intro: t(a.intro, b.intro) } : {}), entries };
+      }
+      /** @type {Record<string, unknown>} */
+      const details = {};
+      for (const key of DETAIL_KEYS) {
+        const a = en.details[key];
+        const b = de.details[key];
+        if (a === undefined && b === undefined) continue;
+        if (a === undefined || b === undefined) throw new Error(`${context}: ${key} only in one language`);
+        details[key] = t(a, b);
+      }
+      const data = {
+        ...parseTypeLine(en.typeLine),
+        typeLine: t(en.typeLine, de.typeLine),
+        armorClass: en.ac,
+        initiative: en.initiative,
+        hitPoints: { average: en.hp, formula: en.hpFormula },
+        speed: parseSpeed(en.speed),
+        speedText: t(en.speed, de.speed),
+        abilities: Object.fromEntries(ABILITY_KEYS.map((key, i) => [key, { score: en.abilities[i].score, save: en.abilities[i].save }])),
+        details,
+        passivePerception: passivePerception(en.details.senses ?? ''),
+        challengeRating: crValue(en.cr),
+        xp: en.xp,
+        ...(en.xpLair !== null && en.xpLair !== undefined ? { xpLair: en.xpLair } : {}),
+        proficiencyBonus: en.pb,
+        sections,
+      };
+      return { slug: slugify(en.name), challenge_rating: crValue(en.cr), name: t(en.name, de.name), description: empty(), data };
+    })
+    .sort((a, b) => a.slug.localeCompare(b.slug));
+}
+
 // ---------------------------------------------------------------------------
 
 for (const slug of Object.keys(FEAT_GRANTS)) if (!FEATS.some((f) => f.slug === slug)) throw new Error(`grants for unknown feat ${slug}`);
@@ -617,6 +675,7 @@ const outputs = {
   items: buildItems(),
   languages: buildLanguages(),
   spells: spellRows,
+  monsters: buildMonsters(),
 };
 for (const key of Object.keys(FEATURE_TABLES)) if (!usedFeatureTables.has(key)) throw new Error(`feature tables for unknown ${key}`);
 for (const [table, rows] of Object.entries(outputs)) {

@@ -15,8 +15,9 @@
  * Notes: { v: 1, lineageId, name, body } (plan section 7.4).
  * Ruleset manifest: { v: 1, ruleset, excluded, overrides, characterOptions }.
  *
- * NPCs and creatures get their data schema with the stat block import
- * (phase 10.2); until then their payloads are rejected.
+ * Creatures use the stat block schema of SRD monsters (phase 10.2). NPCs get
+ * their schema with the NPC wizard (phase 10.4); until then their payloads
+ * are rejected.
  */
 import { CONTENT_KINDS, parseContentRef, parseLocalizedText, SRD_RULESET, type ContentKind, type LocalizedText } from '../srd/content';
 import { validateContentData } from '../srd/schema';
@@ -34,9 +35,11 @@ const MAX_MANIFEST_ENTRIES = 5000;
 const MAX_SCOPE_ENTRIES = 200;
 
 /** Kinds whose entries share the SRD data schema */
-export const ENTRY_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item'] as const satisfies readonly (CampaignContentKind &
-  ContentKind)[];
+export const ENTRY_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'creature'] as const satisfies readonly CampaignContentKind[];
 export type EntryKind = (typeof ENTRY_KINDS)[number];
+
+/** SRD schema of an entry kind's `data` (creatures are stat blocks like SRD monsters) */
+const schemaKindOf = (kind: EntryKind): ContentKind => (kind === 'creature' ? 'monster' : kind);
 
 export interface EntryPayload {
   v: typeof PAYLOAD_VERSION;
@@ -120,12 +123,15 @@ function parseEntry(kind: EntryKind, value: Unknown): ParseResult<EntryPayload> 
   const problems: string[] = [];
   if (!hasExactly(value, ['v', 'lineageId', 'name', 'description', 'data'])) problems.push('payload: unexpected fields');
   if (!isLineageId(value.lineageId)) problems.push('lineageId: invalid');
+  // A variant keeps the lineage of its SRD entry, which must be of the same kind
+  const lineage = parseContentRef(value.lineageId);
+  if (lineage?.source === 'srd' && lineage.kind !== schemaKindOf(kind)) problems.push('lineageId: SRD entry of another kind');
   const name = text(problems, 'name', value.name, MAX_NAME_CHARS);
   const languages = name ? Object.keys(name) : [];
   for (const lang of languages) if (!name![lang].trim()) problems.push(`name.${lang}: empty`);
   const description = text(problems, 'description', value.description, MAX_DESCRIPTION_CHARS, languages);
   if (!isObject(value.data)) problems.push('data: not an object');
-  else problems.push(...validateContentData(kind, value.data, languages));
+  else problems.push(...validateContentData(schemaKindOf(kind), value.data, languages));
   if (problems.length > 0 || !name || !description) return { ok: false, problems };
   return { ok: true, value: { v: PAYLOAD_VERSION, lineageId: value.lineageId as string, name, description, data: value.data as Unknown } };
 }

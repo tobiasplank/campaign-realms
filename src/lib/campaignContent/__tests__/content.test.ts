@@ -107,8 +107,17 @@ describe('payload parsers', () => {
     expect(parseContentPayload('feat', variant).ok).toBe(false);
   });
 
+  it('checks creatures with the monster stat block schema', () => {
+    const monsters = JSON.parse(readFileSync(new URL('../../../data/srd/5.2.1/monsters.json', import.meta.url), 'utf8'));
+    const goblin = monsters.find((monster: { slug: string }) => monster.slug === 'goblin-warrior');
+    const creature = { v: 1, lineageId: 'srd:monster:goblin-warrior', name: goblin.name, description: goblin.description, data: goblin.data };
+    expect(parseContentPayload('creature', creature).ok).toBe(true);
+    expect(parseContentPayload('creature', { ...creature, data: { ...goblin.data, challengeRating: 0.3 } }).ok).toBe(false);
+    expect(parseContentPayload('item', creature).ok).toBe(false);
+  });
+
   it('rejects kinds without a schema yet', () => {
-    expect(parseContentPayload('creature', { v: 1 })).toEqual({ ok: false, problems: ['creature: not supported yet'] });
+    expect(parseContentPayload('npc', { v: 1 })).toEqual({ ok: false, problems: ['npc: not supported yet'] });
   });
 
   it('parses the ruleset manifest strictly', () => {
