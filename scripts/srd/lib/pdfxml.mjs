@@ -170,11 +170,20 @@ export function toMarkdown(raw) {
  * @property {string} text      plain text
  * @property {string} markdown  text with **bold** and *italic*
  * @property {string} raw       internal: joined markup
+ * @property {Line[]} lines     source lines (positions, for tables)
  */
+
+/** Horizontal offset (px) of an indented first line */
+const INDENT = 8;
+/** Minimum offset (px) of a list item's continuation lines from its bullet */
+const HANG = 15;
+/** First line of a list item */
+const BULLET = /^\s*•/;
 
 /**
  * Merges consecutive lines of the same role into paragraphs. Body paragraphs
- * also break at indented lines.
+ * also break at indented lines; every list item ("•") becomes a block of
+ * its own whose Markdown starts with "- ".
  * @param {Line[]} lines
  * @returns {Block[]}
  */
@@ -183,7 +192,53 @@ export function toBlocks(lines) {
   const blocks = [];
   /** @type {Line | null} */
   let previous = null;
-  for (const line of lines) {
+  /** @type {Line | null} */
+  let previousBody = null;
+  /** @type {number | null} left edge of the current list's bullets */
+  let bulletLeft = null;
+  for (const [index, line] of lines.entries()) {
+    const next = lines[index + 1];
+    if (line.role === 'body') {
+      const sameColumn = previousBody && previousBody.page === line.page && previousBody.column === line.column;
+      const finished = previousBody && /[.:!?)“”"]\s*(<\/[bi]>)*\s*$/.test(previousBody.raw);
+      // Bold words that continue a sentence ("the <b>Otherworldly Steed</b>
+      // stat block") are no run-in heading; labels end with "." or ":".
+      if (line.runIn && previousBody && previous === previousBody && /[a-zäöüß,]$/.test(previousBody.text) &&
+        !/^\s*(<i>)?<b>[^<]*[.:]\s*<\/b>/.test(line.raw)) {
+        line.runIn = false;
+      }
+      if (BULLET.test(line.text)) {
+        // Every list item is a block of its own.
+        line.indent = true;
+        bulletLeft = line.left;
+      } else if (bulletLeft !== null) {
+        // Item lines hang about 18px right of the bullet; a line at the
+        // margin or at paragraph indent (12px) ends the list.
+        if (sameColumn && line.left < bulletLeft + HANG) {
+          line.indent = true;
+          bulletLeft = null;
+        } else if (!sameColumn) {
+          bulletLeft = finished ? null : line.left - HANG - 2;
+        }
+      } else if (
+        // The German PDF indents the first line of a paragraph by position
+        // instead of leading spaces. Only lines after a finished sentence
+        // count; a hanging indent follows an unfinished line.
+        sameColumn &&
+        previousBody &&
+        line.left - previousBody.left >= INDENT &&
+        finished &&
+        !/^\s*[a-zäöüß]/.test(line.text) &&
+        // A run-in heading alone on its line ("Verwenden von ... Grades:")
+        !/^\s*(<i>)?<b>[\s\S]*<\/b>(<\/i>)?\s*$/.test(previousBody.raw) &&
+        // In a hanging indent the following lines stay indented too.
+        !(next && next.role === 'body' && next.page === line.page && next.column === line.column &&
+          Math.abs(next.left - line.left) < INDENT / 2)
+      ) {
+        line.indent = true;
+      }
+    }
+    if (line.role === 'body') previousBody = line;
     const current = blocks[blocks.length - 1];
     const sameFlow =
       current &&
@@ -205,14 +260,20 @@ export function toBlocks(lines) {
     if (current && (sameFlow || continuesAcrossColumn)) {
       current.text = joinText(current.text, line.text);
       current.raw = joinText(current.raw, line.raw);
+      current.lines.push(line);
     } else {
-      blocks.push({ role: line.role, page: line.page, text: line.text.trim(), raw: line.raw.trim(), markdown: '' });
+      blocks.push({ role: line.role, page: line.page, text: line.text.trim(), raw: line.raw.trim(), markdown: '', lines: [line] });
     }
     previous = line;
   }
   for (const block of blocks) {
     block.text = toMarkdown(block.text);
     block.markdown = toMarkdown(block.raw);
+    if (block.role === 'body' && BULLET.test(block.text)) {
+      // List items become Markdown list items.
+      block.text = block.text.replace(BULLET, '-').replace(/^-\s+/, '- ');
+      block.markdown = block.markdown.replace(/^((?:\*+)?)\s*•\s*/, '- $1');
+    }
   }
   return blocks;
 }

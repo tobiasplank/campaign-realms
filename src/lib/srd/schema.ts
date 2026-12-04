@@ -132,6 +132,22 @@ export const ITEM_GROUPS = [
 ] as const;
 export type ItemGroup = (typeof ITEM_GROUPS)[number];
 
+export const SPELL_SCHOOLS = [
+  'abjuration',
+  'conjuration',
+  'divination',
+  'enchantment',
+  'evocation',
+  'illusion',
+  'necromancy',
+  'transmutation',
+] as const;
+export type SpellSchool = (typeof SPELL_SCHOOLS)[number];
+
+/** Verbal, Somatic, Material */
+export const SPELL_COMPONENTS = ['V', 'S', 'M'] as const;
+export type SpellComponent = (typeof SPELL_COMPONENTS)[number];
+
 export const CREATURE_TYPES = [
   'aberration',
   'beast',
@@ -404,13 +420,35 @@ export interface ItemData {
   bundle?: { quantity: number; storage?: string };
 }
 
+/**
+ * A spell. Casting time, range and duration stay rules text (localized, as
+ * printed); the flags the rules need (ritual, concentration, components)
+ * are separate. The description holds the spell text with tables as GFM
+ * Markdown.
+ */
+export interface SpellData {
+  /** 0 = cantrip */
+  level: number;
+  school: SpellSchool;
+  /** Spell lists of these classes (class slugs) */
+  classes: readonly string[];
+  castingTime: LocalizedText;
+  ritual: boolean;
+  range: LocalizedText;
+  components: readonly SpellComponent[];
+  /** Material component as printed, when `components` contains M */
+  material?: LocalizedText;
+  concentration: boolean;
+  duration: LocalizedText;
+}
+
 export interface ContentDataByKind {
   class: ClassData;
   subclass: { features: readonly Feature[] };
   species: SpeciesData;
   background: BackgroundData;
   feat: FeatData;
-  spell: Record<string, unknown>;
+  spell: SpellData;
   item: ItemData;
   language: LanguageData;
   monster: Record<string, unknown>;
@@ -818,6 +856,26 @@ function checkLanguage(c: Checker, d: Unknown) {
   if (d.dialects !== undefined) c.array('dialects', d.dialects, (p, t) => c.text(p, t), { min: 1 });
 }
 
+function checkSpell(c: Checker, d: Unknown) {
+  c.int('level', d.level, 0, 9);
+  c.oneOf('school', SPELL_SCHOOLS, d.school);
+  if (!Array.isArray(d.classes) || d.classes.length < 1) c.fail('classes', 'not a list (min 1)');
+  else {
+    d.classes.forEach((slug, i) => c.slug(`classes[${i}]`, slug));
+    if (new Set(d.classes).size !== d.classes.length) c.fail('classes', 'duplicate entries');
+  }
+  c.text('castingTime', d.castingTime);
+  c.text('range', d.range);
+  c.text('duration', d.duration);
+  for (const flag of ['ritual', 'concentration'] as const) {
+    if (typeof d[flag] !== 'boolean') c.fail(flag, 'not a boolean');
+  }
+  c.listOf('components', SPELL_COMPONENTS, d.components, { min: 1 });
+  const material = Array.isArray(d.components) && d.components.includes('M');
+  if (material) c.text('material', d.material);
+  else if (d.material !== undefined) c.fail('material', 'only with the M component');
+}
+
 function checkItem(c: Checker, d: Unknown) {
   if (d.cost !== undefined) c.int('cost', d.cost, 0, 100_000_000);
   if (d.weight !== undefined && !isNumber(d.weight, 0, 10_000)) c.fail('weight', 'not a weight');
@@ -886,6 +944,7 @@ const CHECKS: Partial<Record<ContentKind, (c: Checker, data: Unknown) => void>> 
   feat: checkFeat,
   language: checkLanguage,
   item: checkItem,
+  spell: checkSpell,
 };
 
 /**
@@ -959,6 +1018,7 @@ export function referencedSlugs(kind: ContentKind, data: unknown): [ContentKind,
     featureGrants(data.benefits);
     grants(data.grants);
   }
+  if (kind === 'spell' && Array.isArray(data.classes)) for (const slug of data.classes) refs.push(['class', String(slug)]);
   if (kind === 'item') {
     if (Array.isArray(data.contents)) for (const e of data.contents) if (isObject(e)) refs.push(['item', String(e.item)]);
     if (isObject(data.weapon) && typeof data.weapon.ammunition === 'string') refs.push(['item', data.weapon.ammunition]);

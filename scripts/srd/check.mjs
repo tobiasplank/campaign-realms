@@ -11,8 +11,7 @@
  * - references between entries (items in starting equipment, background
  *   feats and feat variants, ammunition, pack contents)
  *
- * Spells are imported in phase 9; references to spells are listed as pending
- * instead of failing.
+ * - spells: the `level` and `school` columns match `data`
  */
 import { readFileSync } from 'node:fs';
 import { FEAT_CATEGORIES, ITEM_CATEGORIES, isSlug, parseSrdLocalizedText } from '../../src/lib/srd/content.ts';
@@ -28,6 +27,7 @@ export const TABLES = /** @type {const} */ ({
   feats: 'feat',
   items: 'item',
   languages: 'language',
+  spells: 'spell',
 });
 
 /** @param {string} table */
@@ -63,6 +63,9 @@ export function checkAll() {
       else if (!description.en.trim() !== !description.de.trim()) problems.push(`${at}: description only in one language`);
       if (kind === 'feat' && !FEAT_CATEGORIES.includes(row.category)) problems.push(`${at}: invalid category`);
       if (kind === 'item' && !ITEM_CATEGORIES.includes(row.category)) problems.push(`${at}: invalid category`);
+      if (kind === 'spell' && (row.level !== row.data?.level || row.school !== row.data?.school)) {
+        problems.push(`${at}: level or school column differs from data`);
+      }
       for (const problem of validateContentData(kind, row.data, ['en', 'de'])) problems.push(`${at}: ${problem}`);
     }
     slugs.set(kind, seen);

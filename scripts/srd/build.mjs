@@ -26,6 +26,8 @@ import { BACKGROUNDS, FEATS, LANGUAGES } from './sources/origins.mjs';
 import { SPECIES } from './sources/species.mjs';
 import { slugify } from './sources/common.mjs';
 import { CLASS_GRANTS, FEAT_GRANTS, SPECIES_GRANTS } from './sources/grants.mjs';
+import { matchSpells, parseSpells, spellParagraphs } from './lib/spells.mjs';
+import { HEADING_FIXES, SPELL_MATCHES, SPELL_TABLES } from './sources/spells.mjs';
 
 /** @typedef {'en'|'de'} Lang */
 /** @typedef {import('./lib/pdfxml.mjs').Block} Block */
@@ -309,6 +311,44 @@ function buildLanguages() {
   }));
 }
 
+/**
+ * Spells: parsed from both PDFs and matched by mechanics (lib/spells.mjs).
+ * Level, school, class lists and flags come from the English PDF; where the
+ * German one differs (components of Hypnotic Pattern), English wins.
+ */
+function buildSpells() {
+  const fix = (/** @type {Lang} */ lang) => (/** @type {import('./lib/spells.mjs').ParsedSpell} */ spell) => ({
+    ...spell,
+    name: /** @type {Record<string, string>} */ (HEADING_FIXES[lang])[spell.name] ?? spell.name,
+  });
+  const pairs = matchSpells(parseSpells('en').map(fix('en')), parseSpells('de').map(fix('de')), SPELL_MATCHES);
+  for (const name of Object.keys(SPELL_TABLES)) if (!pairs.some((pair) => pair.en.name === name)) throw new Error(`tables for unknown spell ${name}`);
+  return pairs
+    .map(({ en, de }) => {
+      const slug = slugify(en.name);
+      const tables = SPELL_TABLES[en.name] ?? { en: [], de: [] };
+      const description = {
+        en: spellParagraphs(en, tables.en, `[en] ${en.name}`).join('\n\n'),
+        de: spellParagraphs(de, tables.de, `[de] ${de.name}`).join('\n\n'),
+      };
+      if (en.material !== null && de.material === null) throw new Error(`${slug}: material only in English`);
+      const data = {
+        level: en.level,
+        school: en.school,
+        classes: en.classes,
+        castingTime: { en: en.castingTime, de: de.castingTime },
+        ritual: en.ritual,
+        range: { en: en.range, de: de.range },
+        components: en.componentLetters,
+        ...(en.material !== null ? { material: { en: en.material, de: /** @type {string} */ (de.material) } } : {}),
+        concentration: en.concentration,
+        duration: { en: en.duration, de: de.duration },
+      };
+      return { slug, level: en.level, school: en.school, name: { en: en.name, de: de.name }, description, data };
+    })
+    .sort((a, b) => a.slug.localeCompare(b.slug));
+}
+
 // ---------------------------------------------------------------------------
 
 for (const slug of Object.keys(FEAT_GRANTS)) if (!FEATS.some((f) => f.slug === slug)) throw new Error(`grants for unknown feat ${slug}`);
@@ -323,6 +363,7 @@ const outputs = {
   feats: buildFeats(),
   items: buildItems(),
   languages: buildLanguages(),
+  spells: buildSpells(),
 };
 for (const [table, rows] of Object.entries(outputs)) {
   const path = join(OUT, `${table}.json`);
