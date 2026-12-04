@@ -227,7 +227,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
       return context.redirect('/login');
     }
     if (aalLevel === 'aal2' || !user.mfaEnabled) {
-      return context.redirect('/dashboard');
+      return context.redirect(safeRedirectPath(context.url.searchParams.get('redirect')));
     }
     return next();
   }
@@ -249,7 +249,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // Redirect authenticated users away from login/register
   if (isAuthRoute && user) {
     if (user.mfaEnabled && aalLevel !== 'aal2') {
-      return context.redirect('/login/mfa');
+      const target = safeRedirectPath(context.url.searchParams.get('redirect'));
+      return context.redirect(`/login/mfa?redirect=${encodeURIComponent(target)}`);
     }
 
     return context.redirect(safeRedirectPath(context.url.searchParams.get('redirect')));

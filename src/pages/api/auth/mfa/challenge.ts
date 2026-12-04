@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { hashRecoveryCode } from '../../../../lib/mfa/recoveryCodes';
+import { safeRedirectPath } from '../../../../lib/http';
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -23,6 +24,7 @@ export const POST: APIRoute = async (context) => {
   try {
     const body = await context.request.json();
     const { code, type = 'totp' } = body;
+    const redirectTarget = safeRedirectPath(typeof body.redirect === 'string' ? body.redirect : null);
 
     if (!code || typeof code !== 'string') {
       return new Response(
@@ -114,7 +116,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          redirect: '/dashboard',
+          redirect: redirectTarget,
           message: 'Authenticated with emergency recovery code. Multi-factor authentication has been reset.',
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -153,7 +155,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          redirect: '/dashboard',
+          redirect: redirectTarget,
           message: 'Two-factor authentication verified successfully.',
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }

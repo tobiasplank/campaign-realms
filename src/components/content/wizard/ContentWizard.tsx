@@ -282,6 +282,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
     };
   const setCreature = setForm('creature');
   const setNpc = setForm('npc');
+  const [requestedStep, setRequestedStep] = useState<{ key: string; nonce: number } | null>(null);
   const setStatBlock = (patch: Partial<CreatureForm>) =>
     setData((current) => (current.npc.statBlock ? { ...current, npc: { ...current.npc, statBlock: { ...current.npc.statBlock, ...patch } } } : current));
 
@@ -523,7 +524,10 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
                   {t.npc.removeStatBlock}
                 </Button>
               ) : (
-                <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => setNpc({ statBlock: blankCreature(lang) })}>
+                <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => {
+                    setNpc({ statBlock: blankCreature(lang) });
+                    setRequestedStep({ key: 'statBlock-basics', nonce: Date.now() });
+                  }}>
                   {t.npc.blankStatBlock}
                 </Button>
               )}
@@ -744,6 +748,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       notice={notice}
       aside={aside}
       navFooterNote={<p className="text-2xs text-fg-faint">{t.navNote}</p>}
+      requestedStep={requestedStep}
     />
   );
 }

@@ -1,12 +1,14 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServiceClient } from '../../../lib/supabase';
 import { getSystemSettings } from '../../../lib/settings';
+import { safeRedirectPath } from '../../../lib/http';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   try {
     let email = '';
     let username = '';
     let password = '';
+    let redirectTarget: string | null = null;
 
     const contentType = request.headers.get('content-type') || '';
     if (contentType.includes('application/json')) {
@@ -14,11 +16,13 @@ export const POST: APIRoute = async ({ request, locals }) => {
       email = (body.email || '').trim().toLowerCase();
       username = (body.username || '').trim();
       password = body.password || '';
+      redirectTarget = typeof body.redirect === 'string' ? body.redirect : null;
     } else if (contentType.includes('application/x-www-form-urlencoded') || contentType.includes('multipart/form-data')) {
       const formData = await request.formData();
       email = (formData.get('email')?.toString() || '').trim().toLowerCase();
       username = (formData.get('username')?.toString() || '').trim();
       password = formData.get('password')?.toString() || '';
+      redirectTarget = formData.get('redirect')?.toString() ?? null;
     }
 
     if (!email || !username || !password) {
@@ -139,7 +143,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return new Response(
       JSON.stringify({
         success: true,
-        redirect: '/dashboard',
+        redirect: safeRedirectPath(redirectTarget),
         user: {
           id: data.user.id,
           email: data.user.email,

@@ -106,6 +106,7 @@ console.log('  [ok] RBAC hierarchy, admin restrictions, and permission gates ver
 // 3. Verify Campaign Title & Module Validation logic
 console.log('3. Verifying payload validation boundary tests...');
 
+/** @param {unknown} title */
 function validateTitle(title) {
   const trimmed = typeof title === 'string' ? title.trim() : '';
   if (!trimmed || trimmed.length < 3 || trimmed.length > 60) {
@@ -120,6 +121,7 @@ assert.strictEqual(validateTitle('The Lost Mine'), true, 'Valid title passes');
 assert.strictEqual(validateTitle('A'.repeat(60)), true, '60 char title passes');
 assert.strictEqual(validateTitle('A'.repeat(61)), false, '61 char title fails');
 
+/** @param {any} input */
 function normalizeModules(input) {
   return {
     battlemaps: typeof input?.battlemaps === 'boolean' ? input.battlemaps : true,

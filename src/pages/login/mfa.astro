@@ -199,6 +199,7 @@ if (!user) {
           body: JSON.stringify({
             code,
             type: isRecoveryMode ? 'recovery' : 'totp',
+            redirect: new URLSearchParams(window.location.search).get('redirect'),
           }),
         });
 

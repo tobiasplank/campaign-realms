@@ -114,7 +114,7 @@ const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ identifier, password }),
+          body: JSON.stringify({ identifier, password, redirect }),
         });
 
         const data = await response.json();
