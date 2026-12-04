@@ -8,12 +8,14 @@
  *   keep naming `srd:<kind>:<slug>`.
  * - Unlocked campaign content joins as `campaign:<id>@<revision>`.
  *
- * Only content the whole party can read counts: players, DMs and the
- * review must see the same options, or the rules check would differ
- * between them.
+ * Only content the character's player and the DM roles both read counts:
+ * 'party' content, and 'selected' content unlocked for parties or single
+ * characters (its key goes to the players of those characters). DM-only
+ * content never counts, or the review would differ from the wizard.
  */
 import { parseContentRef, type ContentKind } from '../srd/content';
-import type { ContentSource } from '../rules/srd521/content';
+import type { ContentSource, RulesContent } from '../rules/srd521/content';
+import type { CharacterBuild, ContentEntry } from '../rules/srd521/types';
 import type { CampaignContentKind } from '../../types/database.types';
 import type { CharacterOptionRule, RulesetManifest } from './payload';
 import { srdKey, type OpenEntry } from './resolve';
@@ -67,7 +69,8 @@ export function characterContentSources(
   scope: CharacterScope,
 ): ContentSource[] {
   const excluded = new Set(manifest.excluded);
-  const readable = new Map(rows.filter((row) => row.visibility === 'party').map((row) => [row.id, row]));
+  const party = new Map(rows.filter((row) => row.visibility === 'party').map((row) => [row.id, row]));
+  const unlockable = new Map(rows.filter((row) => row.visibility === 'party' || row.visibility === 'selected').map((row) => [row.id, row]));
   const result: ContentSource[] = [];
 
   for (const source of srd) {
@@ -78,18 +81,18 @@ export function characterContentSources(
     }
     if (excluded.has(key) && REMOVABLE_KINDS.has(source.kind)) continue;
     const overrideId = manifest.overrides[key];
-    const variant = overrideId ? readable.get(overrideId) : undefined;
+    const variant = overrideId ? party.get(overrideId) : undefined;
     // A variant the party can't read leaves the original in place
     result.push(variant && variant.kind === source.kind && isCharacterOptionKind(variant.kind) ? { ...toSource(variant, variant.kind, source), slug: source.slug } : source);
   }
 
   for (const [id, rule] of Object.entries(manifest.characterOptions)) {
-    const row = readable.get(id);
+    const row = unlockable.get(id);
     const revision = revisions.get(id);
     if (!row || !revision || !isCharacterOptionKind(row.kind) || !ruleApplies(rule, scope)) continue;
     // Variants already stand in for their original
     if (parseContentRef(row.payload.lineageId)?.source === 'srd') continue;
-    result.push({ ...toSource(row, row.kind), ref: campaignRef(row, revision) });
+    result.push({ ...toSource(row, row.kind), ref: campaignRef(row, revision), ...(rule.requiresApproval ? { requiresApproval: true } : {}) });
   }
   return result;
 }
@@ -119,4 +122,57 @@ export function unlockForCharacters(manifest: RulesetManifest, ids: readonly str
 
 export function lockForCharacters(manifest: RulesetManifest, id: string): RulesetManifest {
   return { ...manifest, characterOptions: Object.fromEntries(Object.entries(manifest.characterOptions).filter(([key]) => key !== id)) };
+}
+
+/** Sets the unlock rule of entries (and their dependencies); null locks them */
+export function setCharacterOption(manifest: RulesetManifest, ids: readonly string[], rule: CharacterOptionRule | null): RulesetManifest {
+  const characterOptions = { ...manifest.characterOptions };
+  for (const id of ids) {
+    if (rule) characterOptions[id] = rule;
+    else delete characterOptions[id];
+  }
+  return { ...manifest, characterOptions };
+}
+
+/** A character of the campaign and its player */
+export interface CampaignCharacterOwner {
+  characterId: string;
+  ownerId: string;
+}
+
+/**
+ * Players who need the key of content unlocked for parties or single
+ * characters: the owners of the named characters and of the accepted members
+ * of the named parties. DM roles get the key through the DM key.
+ */
+export function unlockRecipients(
+  rule: CharacterOptionRule,
+  characters: readonly CampaignCharacterOwner[],
+  memberships: readonly { partyId: string; characterId: string; status: string }[],
+): Set<string> {
+  if (rule.scope === 'all') return new Set();
+  const { parties, characters: named } = rule.scope;
+  const inScope = new Set(named);
+  for (const row of memberships) if (row.status === 'active' && parties.includes(row.partyId)) inScope.add(row.characterId);
+  return new Set(characters.filter((character) => inScope.has(character.characterId)).map((character) => character.ownerId));
+}
+
+/** The visibility unlocked content needs: 'party' for everyone, 'selected' for parties or characters */
+export const unlockVisibility = (rule: CharacterOptionRule): 'party' | 'selected' => (rule.scope === 'all' ? 'party' : 'selected');
+
+/**
+ * Campaign content in a build that the DM wants to approve explicitly
+ * (`requiresApproval`), for the review. Scans every reference of the build.
+ */
+export function approvalRequiredPicks(build: CharacterBuild, content: RulesContent): ContentEntry[] {
+  const refs = new Set<string>([build.class, build.background, build.species, ...Object.values(build.choices).flat()].filter((value): value is string => typeof value === 'string'));
+  const found = new Map<string, ContentEntry>();
+  for (const ref of refs) {
+    if (parseContentRef(ref)?.source !== 'campaign') continue;
+    for (const kind of CHARACTER_OPTION_KINDS) {
+      const entry = content.get(kind, ref);
+      if (entry?.requiresApproval) found.set(entry.ref, entry);
+    }
+  }
+  return [...found.values()];
 }

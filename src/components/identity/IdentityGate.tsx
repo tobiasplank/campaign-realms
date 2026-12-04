@@ -11,6 +11,7 @@ import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
+import { notifyIdentityUnlocked } from '../../lib/realtime/events';
 import {
   createIdentity,
   IdentityError,
@@ -91,6 +92,7 @@ export default function IdentityGate({ userId, labels, compact = false, children
     try {
       const identity = await unlockIdentity(userId, password, view.state);
       setView({ kind: 'ready', identity });
+      notifyIdentityUnlocked();
     } catch (err) {
       const code = err instanceof IdentityError ? err.code : 'request-failed';
       setError(code === 'wrong-password' ? labels.wrongPassword : code === 'no-password-vault' ? labels.noPasswordVault : labels.loadFailed);
@@ -159,7 +161,10 @@ export default function IdentityGate({ userId, labels, compact = false, children
             {labels.seedCopy}
           </Button>
           {/* The button names what the user confirms (feedback 1.2). */}
-          <Button variant="primary" icon="check" onClick={() => setView({ kind: 'ready', identity: view.identity })}>
+          <Button variant="primary" icon="check" onClick={() => {
+              setView({ kind: 'ready', identity: view.identity });
+              notifyIdentityUnlocked();
+            }}>
             {labels.seedSaved}
           </Button>
         </div>

@@ -11,7 +11,7 @@ import ConfirmButton from '../base/ConfirmButton';
 import Tag from '../base/Tag';
 import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
-import Toggle from '../base/Toggle';
+import UnlockEditor, { useUnlockTargets } from './UnlockEditor';
 import EntryDetail from './EntryDetail';
 import HistoryPanel from './HistoryPanel';
 import { setEditTarget } from './wizard/handoff';
@@ -21,7 +21,11 @@ import { formatMessage } from '../../lib/ui/format';
 import { localize } from '../../lib/srd/content';
 import { deleteCampaignContent } from '../../lib/campaignContent/client';
 import { WIZARD_KINDS, type WizardKind } from '../../lib/campaignContent/drafts';
-import { contentDependencies, isCharacterOptionKind, lockForCharacters, unlockForCharacters } from '../../lib/campaignContent/characterContent';
+import { contentDependencies, isCharacterOptionKind, setCharacterOption } from '../../lib/campaignContent/characterContent';
+import { reconcileUnlocks } from '../../lib/campaignContent/unlocks';
+import { loadCampaignLibrary } from '../../lib/campaignContent/library';
+import { showToast } from '../../lib/ui/toast';
+import type { CharacterOptionRule } from '../../lib/campaignContent/payload';
 import { excludeSrdEntries, forgetContent, LIBRARY_KINDS, type LibraryKind, type ResolvedEntry, type ResolvedSource } from '../../lib/campaignContent/resolve';
 
 const PAGE_SIZE = 50;
@@ -122,14 +126,20 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
     });
 
   const unlocked = library.ruleset.manifest.characterOptions;
-  // Unlocking also unlocks the campaign content the entry needs, as far as the party can see it
-  const setUnlocked = (entry: ResolvedEntry, value: boolean) =>
+  const targets = useUnlockTargets(workspace.campaignId, workspace.keys, workspace.identity, locale, dictionary.characters.card.unnamed);
+  // Unlocking also unlocks the campaign content the entry needs with the same rule;
+  // then the content is encrypted for the players in scope (phase 10b).
+  const setUnlockRule = (entry: ResolvedEntry, rule: CharacterOptionRule | null) =>
     run(entry.key, async () => {
       const id = entry.contentId;
       const row = id ? library.entries.find((candidate) => candidate.id === id) : undefined;
       if (!id || !row) return;
-      const needed = contentDependencies(row).filter((dependency) => library.entries.some((candidate) => candidate.id === dependency && candidate.visibility === 'party'));
-      await workspace.changeManifest((manifest) => (value ? unlockForCharacters(manifest, [id, ...needed]) : lockForCharacters(manifest, id)));
+      const needed = rule ? contentDependencies(row).filter((dependency) => library.entries.some((candidate) => candidate.id === dependency)) : [];
+      await workspace.changeManifest((manifest) => setCharacterOption(manifest, [id, ...needed], rule));
+      await reconcileUnlocks(workspace.campaignId, workspace.keys, workspace.identity);
+      const fresh = await loadCampaignLibrary(workspace.campaignId, workspace.keys, workspace.identity);
+      workspace.setLibrary(() => fresh);
+      showToast(t.unlockScope.saved);
     });
 
   const base = `/campaigns/${workspace.publicId}/content`;
@@ -233,17 +243,16 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
                   <div id={detailId} className="space-y-4 border-t border-line-subtle bg-surface-sunken/40 px-4 py-4">
                     <EntryDetail entry={entry} payload={payload} gmPayload={gmPayload} locale={locale} dictionary={dictionary} />
                     {entry.source === 'campaign' && entry.contentId && isCharacterOptionKind(entry.kind) && (
-                      <div className="space-y-1.5 border-t border-line-subtle pt-3">
-                        <Toggle
-                          checked={Object.hasOwn(unlocked, entry.contentId)}
-                          onChange={(value) => void setUnlocked(entry, value)}
-                          label={t.unlock}
-                          description={t.unlockHint}
-                          disabled={busy !== null || (entry.visibility !== 'party' && !Object.hasOwn(unlocked, entry.contentId))}
+                      <div className="border-t border-line-subtle pt-3">
+                        <UnlockEditor
+                          key={`${entry.contentId}:${JSON.stringify(unlocked[entry.contentId] ?? null)}`}
+                          rule={unlocked[entry.contentId]}
+                          targets={targets}
+                          locale={locale}
+                          busy={busy === entry.key}
+                          labels={t.unlockScope}
+                          onSave={(rule) => void setUnlockRule(entry, rule)}
                         />
-                        {entry.visibility !== 'party' && (
-                          <p className="text-2xs text-warning">{Object.hasOwn(unlocked, entry.contentId) ? t.unlockedHidden : t.unlockNeedsParty}</p>
-                        )}
                       </div>
                     )}
                     {entry.contentId && history === entry.contentId && <HistoryPanel workspace={workspace} contentId={entry.contentId} />}

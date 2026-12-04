@@ -177,6 +177,8 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
                 // Already granted elsewhere (feedback 3.4): grey out and name the source.
                 const blocked = blockingSource(taken, slot, value);
                 const blockedLabel = blocked ? labels.takenSource(blocked, resolved) : undefined;
+                const entryKind = slot.kind === 'feat' ? 'feat' : slot.kind === 'subclass' ? 'subclass' : null;
+                const approvalHint = entryKind && content.get(entryKind, value)?.requiresApproval ? t.choices.needsApproval : undefined;
                 return (
                   <div key={value} className="space-y-1.5">
                     <OptionCard
@@ -185,7 +187,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
                       description={slot.kind === 'equipment-option' ? undefined : note || undefined}
                       checked={checked}
                       disabled={(!checked && full && !single) || (!checked && blocked !== null)}
-                      hint={blockedLabel && checked ? `${t.choices.takenConflict} ${blockedLabel}` : blockedLabel}
+                      hint={blockedLabel && checked ? `${t.choices.takenConflict} ${blockedLabel}` : (blockedLabel ?? approvalHint)}
                       hintTone={blocked && checked ? 'warning' : 'muted'}
                       onSelect={() => {
                         if (single) setPicks(slot, checked ? [] : [value]);

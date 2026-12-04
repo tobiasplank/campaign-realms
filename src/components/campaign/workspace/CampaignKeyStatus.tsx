@@ -18,7 +18,8 @@ import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys, fetchCampaignKeyState, type CampaignKeys, type CampaignKeyState } from '../../../lib/campaign/keys';
 import { showToast } from '../../../lib/ui/toast';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
-import { notifyCampaignKeysChanged } from '../../../lib/realtime/events';
+import { notifyCampaignKeysChanged, onIdentityUnlocked } from '../../../lib/realtime/events';
+import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 
 interface CampaignKeyStatusProps {
   lang: Locale;
@@ -46,6 +47,38 @@ function keysChanged(before: CampaignKeys | null, after: CampaignKeys): boolean 
   if (!before) return false;
   if (after.rotated.length > 0) return true;
   return (['campaign', 'dm'] as const).some((kind) => after.keys[kind]?.version !== before.keys[kind]?.version);
+}
+
+const UNLOCK_TABLES = ['campaign_party_members', 'characters', 'campaign_content'] as const;
+
+/**
+ * DM roles only (phase 10b): content unlocked for parties or single
+ * characters follows party changes. When a character joins, leaves or a
+ * scope changes, the content is re-encrypted for the right players.
+ */
+function UnlockReconciler({ campaignId, keys, identity }: { campaignId: string; keys: CampaignKeys; identity: Identity }) {
+  const [run, setRun] = useState(0);
+  const running = useRef(false);
+  const again = useRef(false);
+  useRealtime(campaignId, UNLOCK_TABLES, () => setRun((count) => count + 1), { throttleMs: 3000 });
+
+  useEffect(() => {
+    if (running.current) {
+      again.current = true;
+      return;
+    }
+    running.current = true;
+    reconcileUnlocks(campaignId, keys, identity)
+      .catch((err) => console.error('[campaign-keys] Updating unlocked content failed:', err))
+      .finally(() => {
+        running.current = false;
+        if (again.current) {
+          again.current = false;
+          setRun((count) => count + 1);
+        }
+      });
+  }, [campaignId, keys, identity, run]);
+  return null;
 }
 
 function Runner({ campaignId, identity, labels }: { campaignId: string; identity: Identity; labels: Labels }) {
@@ -84,6 +117,7 @@ function Runner({ campaignId, identity, labels }: { campaignId: string; identity
   return (
     <>
       {result.waiting.length > 0 && <Alert tone="info">{labels.waiting}</Alert>}
+      {result.state.isDm && result.keys.dm && <UnlockReconciler campaignId={campaignId} keys={result} identity={identity} />}
     </>
   );
 }
@@ -98,6 +132,8 @@ export default function CampaignKeyStatus({ lang, userId, campaignId }: Campaign
 
   // While locked, keep the reason current (e.g. a key arrived to receive).
   useRealtime(campaignId, KEY_TABLES, () => setStateRun((count) => count + 1), { enabled: identity === null });
+  // Another island unlocked the keys: run silently from now on.
+  useEffect(() => (identity === null ? onIdentityUnlocked(() => setStateRun((count) => count + 1)) : undefined), [identity]);
 
   useEffect(() => {
     let active = true;

@@ -1,0 +1,105 @@
+/**
+ * Keys of unlocked character options (plan section 7.9, phase 10b).
+ *
+ * Content unlocked for all characters is 'party' content (campaign key).
+ * Content unlocked for parties or single characters is 'selected' content:
+ * its key goes to the DM key and to the players of the characters in scope.
+ * When the scope or a party changes, a DM client re-encrypts the content
+ * with the right visibility and recipients. Removing a recipient always
+ * means a new content key, so a player who left a party can't read later
+ * revisions.
+ */
+import type { CampaignKeys } from '../campaign/keys';
+import type { Identity } from '../crypto/identity';
+import { saveCampaignContent, type ContentRecipient } from './client';
+import { loadCampaignLibrary, saveWithRetry, type CampaignLibrary } from './library';
+import type { RulesetManifest } from './payload';
+import { isCharacterOptionKind, unlockRecipients, unlockVisibility } from './characterContent';
+import { parseContentRef } from '../srd/content';
+
+/** Response of GET /api/campaigns/<id>/unlock-recipients (DM roles) */
+export interface UnlockRecipientsResponse {
+  characters: { characterId: string; ownerId: string }[];
+  memberships: { partyId: string; characterId: string; status: string }[];
+  publicKeys: { userId: string; publicKeys: { x25519PublicKey: string; mlkemPublicKey: string } }[];
+}
+
+export interface UnlockChange {
+  id: string;
+  visibility: 'party' | 'selected';
+  recipients: string[];
+}
+
+export async function fetchUnlockRecipients(campaignId: string): Promise<UnlockRecipientsResponse> {
+  const response = await fetch(`/api/campaigns/${campaignId}/unlock-recipients`, { headers: { Accept: 'application/json' } });
+  const body = (await response.json().catch(() => ({}))) as { success?: boolean; error?: string } & Partial<UnlockRecipientsResponse>;
+  if (!response.ok || !body.success) throw new Error(body.error ?? response.statusText);
+  return { characters: body.characters ?? [], memberships: body.memberships ?? [], publicKeys: body.publicKeys ?? [] };
+}
+
+const sameSet = (a: readonly string[], b: ReadonlySet<string>) => a.length === b.size && a.every((value) => b.has(value));
+
+/** Unlocked entries whose visibility or recipients don't match their rule (pure) */
+export function planUnlockChanges(entries: CampaignLibrary['entries'], manifest: RulesetManifest, recipients: UnlockRecipientsResponse): UnlockChange[] {
+  const changes: UnlockChange[] = [];
+  for (const [id, rule] of Object.entries(manifest.characterOptions)) {
+    const entry = entries.find((candidate) => candidate.id === id);
+    if (!entry || !isCharacterOptionKind(entry.kind)) continue;
+    // Variants take their original's place for everyone; they are not unlocked per character
+    if (parseContentRef(entry.payload.lineageId)?.source === 'srd') continue;
+    const visibility = unlockVisibility(rule);
+    const required = unlockRecipients(rule, recipients.characters, recipients.memberships);
+    const stale = entry.visibility !== visibility || (visibility === 'selected' && !sameSet(entry.recipients, required)) || entry.rekeyRequired;
+    if (stale) changes.push({ id, visibility, recipients: [...required].sort() });
+  }
+  return changes;
+}
+
+/** Re-encrypts the planned entries; returns how many were stored */
+export async function applyUnlockChanges(
+  campaignId: string,
+  library: CampaignLibrary,
+  changes: readonly UnlockChange[],
+  publicKeys: UnlockRecipientsResponse['publicKeys'],
+  keys: CampaignKeys,
+  identity: Identity,
+): Promise<number> {
+  const keysByUser = new Map(publicKeys.map((row) => [row.userId, row.publicKeys]));
+  let stored = 0;
+  for (const change of changes) {
+    const entry = library.entries.find((candidate) => candidate.id === change.id);
+    if (!entry) continue;
+    // Players without encryption keys can't receive a copy yet; the next run adds them
+    const recipients: ContentRecipient[] = change.recipients.flatMap((userId) => {
+      const found = keysByUser.get(userId);
+      return found ? [{ userId, publicKeys: found }] : [];
+    });
+    await saveWithRetry(() =>
+      saveCampaignContent(
+        {
+          campaignId,
+          kind: entry.kind,
+          visibility: change.visibility,
+          payload: entry.payload,
+          previous: entry.handle,
+          rekey: true,
+          ...(change.visibility === 'selected' ? { recipients } : {}),
+        },
+        keys,
+        identity,
+      ),
+    );
+    stored += 1;
+  }
+  return stored;
+}
+
+/** Loads library and recipients and brings every unlocked entry in line (DM roles) */
+export async function reconcileUnlocks(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
+  const library = await loadCampaignLibrary(campaignId, keys, identity);
+  if (Object.keys(library.ruleset.manifest.characterOptions).length === 0) return 0;
+  const recipients = await fetchUnlockRecipients(campaignId);
+  const changes = planUnlockChanges(library.entries, library.ruleset.manifest, recipients);
+  if (changes.length === 0) return 0;
+  return applyUnlockChanges(campaignId, library, changes, recipients.publicKeys, keys, identity);
+}

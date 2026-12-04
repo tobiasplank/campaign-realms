@@ -126,7 +126,7 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
                   title={labels.text(spell.name)}
                   checked={checked}
                   disabled={isLocked || (!checked && full && slot.count !== 1)}
-                  hint={takenReason && checked ? `${dictionary.characterWizard.choices.takenConflict} ${takenReason}` : takenReason}
+                  hint={takenReason && checked ? `${dictionary.characterWizard.choices.takenConflict} ${takenReason}` : (takenReason ?? (spell.requiresApproval ? dictionary.characterWizard.choices.needsApproval : undefined))}
                   hintTone={takenReason && checked ? 'warning' : 'muted'}
                   badge={spellLevelLabel(data.level, dictionary)}
                   description={[labels.text(data.castingTime), labels.text(data.range), labels.text(data.duration)].join(' · ')}

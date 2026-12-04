@@ -93,6 +93,7 @@ export function StepClass(props: StepClassProps) {
               title={labels.text(entry.name)}
               checked={props.data.build.class === entry.ref}
               onSelect={() => select(entry.ref)}
+              hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
               badge={formatMessage(t.classStep.hitDie, { die: data.hitDie })}
               description={formatMessage(t.classStep.primary, { abilities: primary })}
             >
@@ -167,6 +168,7 @@ export function StepSubclass(props: StepProps) {
                 title={labels.text(entry.name)}
                 checked={picked === ref}
                 onSelect={() => select(ref)}
+                hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
                 description={entry.data.features
                   .filter((feature) => feature.level <= data.build.level)
                   .map((feature) => labels.text(feature.name))
@@ -272,6 +274,7 @@ export function StepBackground(props: StepProps) {
             title={labels.text(entry.name)}
             checked={data.build.background === entry.ref}
             onSelect={() => select(entry.ref)}
+            hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
             description={formatMessage(t.originStep.feat, { feat: labels.entry('feat', content.resolve('feat', entry.data.feat.feat)) })}
           >
             <span className="block text-2xs text-fg-faint">
@@ -310,6 +313,7 @@ export function StepSpecies(props: StepProps) {
             title={labels.text(entry.name)}
             checked={data.build.species === entry.ref}
             onSelect={() => select(entry.ref)}
+            hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
             description={[
               entry.data.sizes.map((size) => props.dictionary.rules.sizes[size]).join(' / '),
               formatMessage(t.speciesStep.speed, { speed: entry.data.speed }),

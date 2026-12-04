@@ -39,6 +39,7 @@ import { CHARACTER_OPTION_KINDS } from '../../lib/campaignContent/characterConte
 import { resolveBuild, type ResolvedBuild } from '../../lib/rules/srd521/choices';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { validateCharacterBuild } from '../../lib/rules/srd521/validate';
+import { approvalRequiredPicks } from '../../lib/campaignContent/characterContent';
 import { toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
 import type { SheetChange } from '../../lib/rules/srd521/diff';
 import { STORY_FIELDS } from '../../lib/rules/srd521/parse';
@@ -228,6 +229,7 @@ function Review({
   const resolved = useMemo(() => (sheetValue ? resolveBuild(sheetValue.build, content) : null), [sheetValue, content]);
   const checked = useMemo(() => (sheetValue ? validateCharacterBuild(sheetValue.build, content, toRulesOptions(rules)) : []), [sheetValue, content, rules]);
   const issues = checked.filter((issue) => issue.severity === 'error');
+  const needsApproval = useMemo(() => (sheetValue ? approvalRequiredPicks(sheetValue.build, content) : []), [sheetValue, content]);
   const warnings = checked.filter((issue) => issue.severity === 'warning' && REVIEW_WARNINGS.has(issue.code));
 
   if (failed) return <Alert tone="danger">{t.locked}</Alert>;
@@ -361,6 +363,9 @@ function Review({
                     </li>
                   ))}
                 </ul>
+              )}
+              {needsApproval.length > 0 && (
+                <Alert tone="info">{formatMessage(t.needsApproval, { names: needsApproval.map((entry) => labels.text(entry.name)).join(', ') })}</Alert>
               )}
               {issues.length === 0 ? (
                 <Alert tone="success">{t.rulesOk}</Alert>

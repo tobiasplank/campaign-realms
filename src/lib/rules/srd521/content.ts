@@ -25,6 +25,8 @@ export interface ContentSource {
   name: LocalizedText;
   description?: LocalizedText;
   category?: string;
+  /** Campaign content the DM wants to approve explicitly (plan section 7.9) */
+  requiresApproval?: boolean;
   data: unknown;
 }
 
@@ -77,6 +79,7 @@ export function createRulesContent(sources: Iterable<ContentSource>): RulesConte
       name: source.name,
       description: source.description ?? {},
       ...(source.category ? { category: source.category } : {}),
+      ...(source.requiresApproval ? { requiresApproval: true } : {}),
       data: source.data,
     } as ContentEntry;
     byRef.set(ref, entry);

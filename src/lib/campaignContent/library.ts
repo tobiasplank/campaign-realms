@@ -40,7 +40,8 @@ export interface UnreadableContent {
 }
 
 export interface CampaignLibrary {
-  entries: (OpenEntry & { handle: ContentHandle; rekeyRequired: boolean })[];
+  /** `recipients`: members with a 'selected' grant of the current key (visible to DM roles) */
+  entries: (OpenEntry & { handle: ContentHandle; rekeyRequired: boolean; recipients: string[] })[];
   notes: OpenNote[];
   ruleset: OpenRuleset;
   unreadable: UnreadableContent[];
@@ -86,7 +87,7 @@ export async function loadCampaignLibrary(campaignId: string, keys: CampaignKeys
     if (value.kind === 'note') {
       library.notes.push({ id: record.id, visibility: record.visibility, payload: value.payload, handle: result.handle, updatedAt: record.updatedAt, rekeyRequired: record.rekeyRequired });
     } else if (value.kind !== 'ruleset' && value.kind !== 'party') {
-      library.entries.push({ id: record.id, kind: record.kind, visibility: record.visibility, payload: value.payload, handle: result.handle, updatedAt: record.updatedAt, rekeyRequired: record.rekeyRequired });
+      library.entries.push({ id: record.id, kind: record.kind, visibility: record.visibility, payload: value.payload, handle: result.handle, updatedAt: record.updatedAt, rekeyRequired: record.rekeyRequired, recipients: record.grants.filter((grant) => grant.recipientKind === 'user').map((grant) => grant.recipientId) });
     }
   }
   return library;

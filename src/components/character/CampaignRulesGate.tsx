@@ -14,6 +14,7 @@ import { loadCampaignLibrary } from '../../lib/campaignContent/library';
 import { characterContentSources } from '../../lib/campaignContent/characterContent';
 import { createRulesContent, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
 import { useRealtime } from '../../lib/realtime/useRealtime';
+import { fetchMemberships, partiesOf } from '../../lib/campaign/parties';
 import { onCampaignKeysChanged } from '../../lib/realtime/events';
 
 interface CampaignRulesGateProps {
@@ -28,7 +29,7 @@ interface CampaignRulesGateProps {
 
 type State = { kind: 'loading' } | { kind: 'ready'; sources: ContentSource[]; failed: boolean };
 
-const GATE_TABLES = ['campaign_keys', 'campaign_content'] as const;
+const GATE_TABLES = ['campaign_keys', 'campaign_content', 'campaign_party_members'] as const;
 
 export default function CampaignRulesGate({ sources, campaignId, characterId, identity, dictionary, children }: CampaignRulesGateProps) {
   const t = dictionary.characterWizard.campaignContent;
@@ -49,9 +50,11 @@ export default function CampaignRulesGate({ sources, campaignId, characterId, id
     if (run === 0) setState({ kind: 'loading' });
     (async () => {
       const keys = await ensureCampaignKeys(campaignId, identity);
-      const library = await loadCampaignLibrary(campaignId, keys, identity);
+      const [library, memberships] = await Promise.all([loadCampaignLibrary(campaignId, keys, identity), characterId ? fetchMemberships(campaignId) : []]);
       const revisions = new Map(library.entries.map((entry) => [entry.id, entry.handle.revision]));
-      return characterContentSources(sources, library.ruleset.manifest, library.entries, revisions, { characterId });
+      // Unlocks for a party count once the DM accepted the membership
+      const partyIds = characterId ? partiesOf(characterId, memberships, true) : [];
+      return characterContentSources(sources, library.ruleset.manifest, library.entries, revisions, { characterId, partyIds });
     })()
       .then((next) => active && setState({ kind: 'ready', sources: next, failed: false }))
       .catch((err) => {

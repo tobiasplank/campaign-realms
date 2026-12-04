@@ -67,6 +67,8 @@ export interface ContentEntry<K extends ContentKind = ContentKind> {
   description: LocalizedText;
   /** Feat and item category */
   category?: string;
+  /** Campaign content the DM wants to approve explicitly (plan section 7.9) */
+  requiresApproval?: boolean;
   data: K extends keyof ContentDataByKind ? ContentDataByKind[K] : never;
 }
 
