@@ -9,7 +9,7 @@
  * Names and status need keys, so the lists decrypt in the browser once the
  * member's keys are unlocked.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
 import IdentityGate from '../../identity/IdentityGate';
@@ -27,6 +27,8 @@ import type { CharacterCardSection } from '../../../lib/rules/srd521/parse';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { onCampaignKeysChanged } from '../../../lib/realtime/events';
 import type { CampaignCharacterLists } from '../../../lib/characters/server';
+import { membersOf } from '../../../lib/campaign/parties';
+import { PartyAssign, PartyFilter, PartyLine, PartyManager, usePartyData } from './CampaignParties';
 
 interface CampaignCharactersProps {
   lang: Locale;
@@ -100,29 +102,36 @@ async function openRows(props: CampaignCharactersProps, identity: Identity): Pro
   return { own, others };
 }
 
-function List({ rows, action, dictionary }: { rows: Row[]; action: string; dictionary: TranslationDictionary }) {
+function List({ rows, action, dictionary, extra }: { rows: Row[]; action: string; dictionary: TranslationDictionary; extra?: (row: Row) => { line: ReactNode; button: ReactNode; panel: ReactNode } }) {
   const t = dictionary.characters.review;
   return (
     <ul className="divide-y divide-line-subtle">
-      {rows.map(({ id, href, card, ownerName, status }) => (
+      {rows.map((row) => {
+        const { id, href, card, ownerName, status } = row;
+        const more = extra?.(row);
+        return (
         <li key={id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-          <div className="min-w-0">
+          <div className="min-w-0 space-y-0.5">
             <p className="font-semibold text-sm text-fg truncate">{card?.name ?? dictionary.characters.card.unnamed}</p>
             <p className="text-xs text-fg-muted">
               {[card?.classLabel, card ? formatMessage(dictionary.characters.card.level, { level: card.level }) : null, ownerName ? formatMessage(t.playedBy, { name: ownerName }) : null]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
+            {more?.line}
           </div>
           <div className="flex items-center gap-3">
+            {more?.button}
             {status && status !== 'approved' && status !== 'selfApproved' && <span className={`text-2xs px-2 py-0.5 rounded border ${STATUS_STYLE[status]}`}>{t.status[status]}</span>}
             <a className="realm-btn realm-btn--secondary realm-btn--sm" href={href}>
               <Icon name="eye" />
               {action}
             </a>
           </div>
+          {more?.panel && <div className="basis-full">{more.panel}</div>}
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
@@ -145,20 +154,67 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
     };
   }, [props, identity]);
 
+  const p = dictionary.parties;
+  const parties = usePartyData(props.campaignId, identity, props.lang);
+  const [filter, setFilter] = useState<string | null>(null);
+  const [managing, setManaging] = useState(false);
+  const [assigning, setAssigning] = useState<string | null>(null);
+  // A dissolved party can't stay selected
+  const activeFilter = filter && parties.parties.some((party) => party.id === filter) ? filter : null;
+
   if (failed) return <p className="text-xs text-fg-muted">{t.locked}</p>;
   if (!rows) return <Icon name="loader" className="animate-spin text-accent" />;
+
+  const members = activeFilter ? membersOf(activeFilter, parties.memberships) : null;
+  const visible = (list: Row[]) => (members ? list.filter((row) => members.has(row.id)) : list);
+  const own = visible(rows.own);
+  const others = visible(rows.others);
+
+  /** Party line and controls; DM roles manage every character, players their own */
+  const extra = (mine: boolean) => (row: Row) => {
+    const canAssign = parties.ready && (props.isDm || mine);
+    const open = assigning === row.id;
+    return {
+      line: <PartyLine characterId={row.id} data={parties} labels={p} />,
+      button: canAssign ? (
+        <Button variant="ghost" size="sm" icon="flag" aria-expanded={open} onClick={() => setAssigning(open ? null : row.id)}>
+          {p.assign}
+        </Button>
+      ) : null,
+      panel: canAssign && open ? (
+        <div className="mt-1 rounded-lg border border-line-subtle bg-surface-sunken p-3">
+          <PartyAssign campaignId={props.campaignId} characterId={row.id} isDm={props.isDm} data={parties} labels={p} />
+        </div>
+      ) : null,
+    };
+  };
+
   return (
     <div className="space-y-5">
-      {props.canBring && rows.own.length > 0 && (
-        <div>
-          <h4 className="text-xs font-semibold text-fg-muted">{t.myHeading}</h4>
-          <List rows={rows.own} action={dictionary.characters.card.open} dictionary={dictionary} />
+      {(parties.parties.length > 0 || props.isDm) && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <PartyFilter data={parties} value={activeFilter} onChange={setFilter} labels={p} />
+            {props.isDm && parties.ready && (
+              <Button variant="ghost" size="sm" icon="flag" aria-expanded={managing} onClick={() => setManaging(!managing)}>
+                {p.manage}
+              </Button>
+            )}
+          </div>
+          {managing && <PartyManager campaignId={props.campaignId} identity={identity} locale={props.lang} data={parties} labels={p} />}
         </div>
       )}
-      {rows.others.length > 0 && (
+      {members && own.length + others.length === 0 && <p className="text-xs text-fg-muted">{p.filterEmpty}</p>}
+      {props.canBring && own.length > 0 && (
+        <div>
+          <h4 className="text-xs font-semibold text-fg-muted">{t.myHeading}</h4>
+          <List rows={own} action={dictionary.characters.card.open} dictionary={dictionary} extra={extra(true)} />
+        </div>
+      )}
+      {others.length > 0 && (
         <div>
           <h4 className="text-xs font-semibold text-fg-muted">{t.othersHeading}</h4>
-          <List rows={rows.others} action={props.isDm ? t.open : t.view} dictionary={dictionary} />
+          <List rows={others} action={props.isDm ? t.open : t.view} dictionary={dictionary} extra={extra(false)} />
         </div>
       )}
     </div>

@@ -104,13 +104,13 @@ export async function saveIndex(index: CatalogIndex, identity: Identity, revisio
 
 interface OpenedRow {
   record: ContentRecord;
-  payload: ContentPayload & { kind: Exclude<ContentPayload['kind'], 'ruleset'> };
+  payload: ContentPayload & { kind: Exclude<ContentPayload['kind'], 'ruleset' | 'party'> };
   readonly: boolean;
 }
 
-/** Opened rows the catalog lists: no ruleset, and the DM part of an NPC belongs to its profile */
+/** Opened rows the catalog lists: no ruleset or party, and the DM part of an NPC belongs to its profile */
 function listed(record: ContentRecord, value: ContentPayload): value is OpenedRow['payload'] {
-  if (value.kind === 'ruleset' || record.kind === 'ruleset') return false;
+  if (value.kind === 'ruleset' || record.kind === 'ruleset' || value.kind === 'party' || record.kind === 'party') return false;
   return !(value.kind !== 'note' && record.kind === 'npc' && value.payload.data.part === 'gm');
 }
 

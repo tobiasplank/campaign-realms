@@ -80,6 +80,8 @@ export interface RulesetManifest {
 export type ContentPayload =
   | { kind: EntryKind; payload: EntryPayload }
   | { kind: 'note'; payload: NotePayload }
+  /** Adventuring party (plan section 7.10): name and description (`body`), shaped like a note */
+  | { kind: 'party'; payload: NotePayload }
   | { kind: 'ruleset'; payload: RulesetManifest };
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: string[] };
@@ -237,7 +239,7 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
     const result = parseRulesetManifest(value);
     return result.ok ? { ok: true, value: { kind, payload: result.value } } : result;
   }
-  if (kind === 'note') {
+  if (kind === 'note' || kind === 'party') {
     const result = parseNote(value);
     return result.ok ? { ok: true, value: { kind, payload: result.value } } : result;
   }

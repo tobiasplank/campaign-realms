@@ -428,6 +428,50 @@ export type Database = {
           },
         ]
       }
+      campaign_party_members: {
+        Row: {
+          campaign_id: string
+          character_id: string
+          created_at: string
+          party_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          character_id: string
+          created_at?: string
+          party_id: string
+          status?: string
+        }
+        Update: {
+          campaign_id?: string
+          character_id?: string
+          created_at?: string
+          party_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_party_members_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_party_members_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_party_members_party_id_campaign_id_fkey"
+            columns: ["party_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
       campaign_sessions: {
         Row: {
           campaign_id: string

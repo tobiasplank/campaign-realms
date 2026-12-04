@@ -52,8 +52,15 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'feat',
   'note',
   'ruleset',
+  'party',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
+
+/** `campaign_party_members.status`: a player's request or an accepted membership (plan section 7.10) */
+export const PARTY_MEMBER_STATUSES = ['requested', 'active'] as const;
+export type PartyMemberStatus = (typeof PARTY_MEMBER_STATUSES)[number];
+export const toPartyMemberStatus = (value: unknown): PartyMemberStatus | null =>
+  (PARTY_MEMBER_STATUSES as readonly unknown[]).includes(value) ? (value as PartyMemberStatus) : null;
 
 /** Kinds a DM may unlock as character options (plan section 7.9) */
 export const CHARACTER_OPTION_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item'] as const satisfies readonly CampaignContentKind[];
