@@ -9,18 +9,20 @@
  * - Feats, subclasses and class options show their rules text on demand;
  *   repeatable class options can be taken several times.
  */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import DetailDrawer from '../../base/DetailDrawer';
 import Icon from '../../base/Icon';
 import NumberStepper from '../../base/NumberStepper';
 import OptionCard from '../../base/OptionCard';
 import RulesText from '../../base/RulesText';
 import { formatMessage } from '../../../lib/ui/format';
-import { alwaysPreparedSpells, maxPicksOf, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
+import { maxPicksOf, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import type { LocalizedText } from '../../../lib/srd/content';
 import type { ClassOption } from '../../../lib/srd/schema';
 import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
 import SpellPicker from './SpellPicker';
+import { blockingSource, takenOptions } from '../../../lib/rules/srd521/sources';
+import { slotAnchorId } from '../../../lib/ui/focusTarget';
 import type { StepProps } from './types';
 
 interface ChoiceSlotsProps extends StepProps {
@@ -58,6 +60,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
   };
 
   const [detail, setDetail] = useState<{ slot: ChoiceSlot; value: string } | null>(null);
+  const taken = useMemo(() => takenOptions(resolved, content), [resolved, content]);
   const detailText = detail ? details(detail.slot, detail.value) : undefined;
 
   function details(slot: ChoiceSlot, value: string): LocalizedText | undefined {
@@ -80,7 +83,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
         const title = labels.slotTitle(slot);
         if (slot.options === null) {
           return (
-            <section key={slot.id} className="space-y-2">
+            <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="space-y-2">
               <h3 className="text-sm font-semibold text-fg">{title}</h3>
               <p className="text-xs text-fg-muted">{t.choices.pending}</p>
             </section>
@@ -94,9 +97,13 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
         );
 
         if (slot.kind === 'cantrip' || slot.kind === 'spell') {
-          const locked = slot.id === 'class.spells' ? new Set(alwaysPreparedSpells(resolved, content)) : undefined;
+          const takenBy = new Map<string, string>();
+          for (const option of slot.options ?? []) {
+            const source = blockingSource(taken, slot, option);
+            if (source) takenBy.set(option, labels.takenSource(source, resolved));
+          }
           return (
-            <section key={slot.id} className="space-y-3" aria-label={title}>
+            <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="space-y-3" aria-label={title}>
               {header}
               <SpellPicker
                 slot={slot}
@@ -105,7 +112,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
                 content={content}
                 labels={labels}
                 dictionary={dictionary}
-                locked={locked}
+                takenBy={takenBy}
               />
             </section>
           );
@@ -114,7 +121,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
         if (slot.kind === 'ability-increase') {
           const scores = resolved.build.abilities?.base;
           return (
-            <section key={slot.id} className="space-y-3" aria-label={title}>
+            <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="space-y-3" aria-label={title}>
               {header}
               <ul className="grid gap-2 sm:grid-cols-2">
                 {slot.options.map((ability) => {
@@ -148,7 +155,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
         const full = picks.length >= slot.count;
         const wide = slot.kind === 'equipment-option' || slot.kind === 'class-option' || slot.kind === 'feat' || slot.kind === 'subclass';
         return (
-          <section key={slot.id} className="space-y-3" aria-label={title}>
+          <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="space-y-3" aria-label={title}>
             {header}
             <div
               role={single ? 'radiogroup' : 'group'}
@@ -167,6 +174,9 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
                   .join(' · ');
                 const text = details(slot, value);
                 const repeatable = maxPicksOf(slot, value) > 1;
+                // Already granted elsewhere (feedback 3.4): grey out and name the source.
+                const blocked = blockingSource(taken, slot, value);
+                const blockedLabel = blocked ? labels.takenSource(blocked, resolved) : undefined;
                 return (
                   <div key={value} className="space-y-1.5">
                     <OptionCard
@@ -174,7 +184,9 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
                       title={slot.kind === 'equipment-option' ? formatMessage(t.choices.equipmentOption, { key: value.toUpperCase() }) : labels.pick(slot, value, resolved)}
                       description={slot.kind === 'equipment-option' ? undefined : note || undefined}
                       checked={checked}
-                      disabled={!checked && full && !single}
+                      disabled={(!checked && full && !single) || (!checked && blocked !== null)}
+                      hint={blockedLabel && checked ? `${t.choices.takenConflict} ${blockedLabel}` : blockedLabel}
+                      hintTone={blocked && checked ? 'warning' : 'muted'}
                       onSelect={() => {
                         if (single) setPicks(slot, checked ? [] : [value]);
                         else setPicks(slot, checked ? picks.filter((pick) => pick !== value) : [...picks, value]);

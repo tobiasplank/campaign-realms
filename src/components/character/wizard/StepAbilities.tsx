@@ -5,6 +5,8 @@
  */
 import Button from '../../base/Button';
 import SegmentedControl from '../../base/SegmentedControl';
+import OptionCard from '../../base/OptionCard';
+import type { IconName } from '../../base/Icon';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import { formatMessage } from '../../../lib/ui/format';
 import { ABILITIES, type Ability } from '../../../lib/srd/schema';
@@ -22,6 +24,7 @@ import type { StepProps } from './types';
 const DEFAULT_SUGGESTION: AbilityScores = { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 };
 const POINT_BUY_MIN = 8;
 const POINT_BUY_MAX = 15;
+const METHOD_ICONS: Record<AbilityMethod, IconName> = { 'standard-array': 'list-ordered', 'point-buy': 'calculator', rolled: 'dices' };
 
 const rollD6 = () => {
   const value = new Uint32Array(1);
@@ -107,14 +110,21 @@ export default function StepAbilities({
     <div className="space-y-6">
       <WizardStepHeader title={t.title} description={t.text} />
 
+      {/* Methods as explained cards instead of bare labels (feedback 3.1). */}
       <div className="space-y-3">
-        <span className="block text-xs font-semibold text-fg-secondary">{t.method}</span>
-        <SegmentedControl
-          label={t.method}
-          value={abilities ? method : null}
-          onChange={(value) => value && chooseMethod(value)}
-          options={methods.map((value) => ({ value, label: t.methods[value] }))}
-        />
+        <span id="ability-method-label" className="block text-xs font-semibold text-fg-secondary">{t.method}</span>
+        <div role="radiogroup" aria-labelledby="ability-method-label" className={`grid gap-3 ${methods.length > 2 ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+          {methods.map((value) => (
+            <OptionCard
+              key={value}
+              title={t.methods[value]}
+              icon={METHOD_ICONS[value]}
+              description={t.methodHints[value]}
+              checked={abilities !== null && method === value}
+              onSelect={() => chooseMethod(value)}
+            />
+          ))}
+        </div>
       </div>
 
       {method === 'rolled' && abilities?.rolls && (

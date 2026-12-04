@@ -15,6 +15,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
+import Button from '../../base/Button';
 import Icon from '../../base/Icon';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
@@ -67,7 +68,8 @@ import { isComplete, MAX_LEVEL, validateResolved } from '../../../lib/rules/srd5
 import { createEmptyBuild } from '../../../lib/rules/srd521/index';
 import { SECTION_VERSION, STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
 import type { CharacterSectionName } from '../../../lib/crypto/characterSections';
-import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
+import type { ChoiceSlot, Issue } from '../../../lib/rules/srd521/types';
+import { focusTarget, slotAnchorId } from '../../../lib/ui/focusTarget';
 
 const AUTOSAVE_INTERVAL_MS = 2000;
 
@@ -318,27 +320,86 @@ function Editor({
       label: t.steps.summary,
       hideAside: true,
       validate: () => (isComplete(issues) ? null : t.validation.incomplete),
-      render: () => renderSummary(),
+      render: ({ goTo }) => renderSummary(goTo),
     },
   ];
 
-  function renderSummary() {
+  /** Step and element where an issue is fixed (feedback 3.4). */
+  const issueTarget = (issue: Issue): { step: string; selector: string | null } => {
+    const path = issue.path ?? '';
+    // The slot the path belongs to: exact id or the longest prefix.
+    const slot = resolved.slots
+      .filter((candidate) => path === candidate.id || path.startsWith(`${candidate.id}.`))
+      .sort((a, b) => b.id.length - a.id.length)[0];
+    if (slot) {
+      const step = isSubclassSlot(slot)
+        ? 'subclass'
+        : isClassSpellSlot(slot)
+          ? 'spells'
+          : isClassOptionSlot(slot)
+            ? 'class-options'
+            : slot.source === 'background'
+              ? 'origin'
+              : slot.source === 'species'
+                ? 'species'
+                : slot.source === 'languages'
+                  ? 'languages'
+                  : 'class';
+      return { step, selector: `#${slotAnchorId(slot.id)}` };
+    }
+    if (path.startsWith('abilities') || path.startsWith('backgroundBonus') || issue.code.startsWith('background-bonus.')) return { step: 'abilities', selector: null };
+    if (path === 'background') return { step: 'origin', selector: null };
+    if (path === 'species') return { step: 'species', selector: null };
+    return { step: 'class', selector: null };
+  };
+
+  const stepLabels = new Map(steps.flatMap((step) => [step, ...(step.children ?? [])]).map((step) => [step.key, step.label]));
+
+  function renderSummary(goTo: (key: string) => void) {
     const open = issues.filter((issue) => issue.severity !== 'warning');
     const warnings = issues.filter((issue) => issue.severity === 'warning');
+    // One entry per message and place; the same problem in one slot counts once.
+    const todos = [...new Map(open.map((issue) => {
+      const target = issueTarget(issue);
+      const message = labels.issue(issue);
+      return [`${message}|${target.selector ?? target.step}`, { message, target }] as const;
+    })).values()];
     return (
       <div className="space-y-6">
         <WizardStepHeader title={t.summaryStep.title} description={t.summaryStep.text} />
-        {open.length === 0 ? (
+        {todos.length === 0 ? (
           <Alert tone="success">{t.summaryStep.ready}</Alert>
         ) : (
-          <Alert tone="warning">
-            <span className="block font-semibold mb-1">{t.summaryStep.issuesTitle}</span>
-            <ul className="list-disc pl-5 space-y-0.5">
-              {[...new Set(open.map(labels.issue))].map((message) => (
-                <li key={message}>{message}</li>
+          <section className="rounded-xl border border-warning-line bg-warning-surface p-4 space-y-3" aria-labelledby="summary-issues">
+            <div>
+              <h3 id="summary-issues" className="flex items-center gap-2 text-sm font-semibold text-warning">
+                <Icon name="warning" />
+                {t.summaryStep.issuesTitle}
+              </h3>
+              <p className="text-xs text-fg-secondary mt-1">{t.summaryStep.issuesText}</p>
+            </div>
+            <ol className="space-y-2">
+              {todos.map(({ message, target }) => (
+                <li key={`${message}|${target.selector ?? target.step}`} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="text-sm text-fg">{message}</p>
+                    <p className="text-2xs text-fg-muted">{formatMessage(t.summaryStep.inStep, { step: stepLabels.get(target.step) ?? target.step })}</p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      goTo(target.step);
+                      if (target.selector) focusTarget(target.selector);
+                    }}
+                  >
+                    <span>{t.summaryStep.fix}</span>
+                    <Icon name="arrow-right" />
+                  </Button>
+                </li>
               ))}
-            </ul>
-          </Alert>
+            </ol>
+          </section>
         )}
         {warnings.length > 0 && (
           <Alert tone="info">

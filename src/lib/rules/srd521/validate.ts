@@ -156,6 +156,15 @@ function validateDuplicates(resolved: ResolvedBuild, content: RulesContent, issu
       seen.add(value);
     }
   }
+  // The same spell from two slots (e.g. a species cantrip and a class cantrip)
+  const spells = new Set<string>();
+  for (const slot of resolved.slots) {
+    if (slot.kind !== 'cantrip' && slot.kind !== 'spell') continue;
+    for (const value of resolved.picks.get(slot.id) ?? []) {
+      if (spells.has(value)) issues.push({ severity: 'error', code: 'spell.already-known', path: slot.id, params: { value } });
+      spells.add(value);
+    }
+  }
   const masteries = new Set<string>();
   for (const slot of resolved.slots) {
     if (slot.kind !== 'weapon-mastery') continue;

@@ -18,6 +18,10 @@ interface OptionCardProps {
   activeLabel?: string;
   disabled?: boolean;
   className?: string;
+  /** Short line at the bottom, e.g. why the option is unavailable */
+  hint?: string;
+  /** 'warning' marks a conflict the player has to resolve */
+  hintTone?: 'muted' | 'warning';
   /** Extra content below the description */
   children?: ReactNode;
 }
@@ -33,6 +37,8 @@ export default function OptionCard({
   activeLabel,
   disabled = false,
   className,
+  hint,
+  hintTone = 'muted',
   children,
 }: OptionCardProps) {
   return (
@@ -57,6 +63,12 @@ export default function OptionCard({
       </span>
       {description && <span className="block text-xs text-fg-muted leading-relaxed">{description}</span>}
       {children}
+      {hint && (
+        <span className="realm-option-card__hint" data-tone={hintTone}>
+          <Icon name={hintTone === 'warning' ? 'warning' : 'info'} />
+          {hint}
+        </span>
+      )}
     </button>
   );
 }

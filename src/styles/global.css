@@ -853,6 +853,43 @@
   box-shadow: 0 0 0 2px var(--realm-bg-canvas), 0 0 0 4px var(--realm-border-accent-strong);
 }
 
+/* Hint line in option cards (taken options, conflicts) */
+.realm-option-card__hint {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.375rem;
+  font-size: var(--text-2xs);
+  color: var(--realm-text-muted);
+}
+
+.realm-option-card__hint[data-tone="warning"] {
+  color: var(--realm-status-warning-text);
+}
+
+/* Brief highlight of a jump target (src/lib/ui/focusTarget.ts) */
+[data-flash="true"] {
+  border-radius: 0.75rem;
+  animation: realm-flash 1.5s ease-out;
+}
+
+@keyframes realm-flash {
+  0%,
+  40% {
+    box-shadow: 0 0 0 3px var(--realm-border-accent-strong), 0 0 24px var(--realm-border-accent-glow);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-flash="true"] {
+    animation: none;
+    box-shadow: 0 0 0 3px var(--realm-border-accent-strong);
+  }
+}
+
 /* Detail drawer (src/components/base/DetailDrawer.tsx) */
 .realm-drawer {
   position: fixed;

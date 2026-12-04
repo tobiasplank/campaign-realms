@@ -5,7 +5,8 @@
  */
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
-import { localize, type ContentKind, type LocalizedText } from '../../lib/srd/content';
+import { localize, parseContentRef, type ContentKind, type LocalizedText } from '../../lib/srd/content';
+import type { TakenSource } from '../../lib/rules/srd521/sources';
 import { refKey, type RulesContent } from '../../lib/rules/srd521/content';
 import type { ResolvedBuild } from '../../lib/rules/srd521/choices';
 import type { ChoiceSlot, Issue } from '../../lib/rules/srd521/types';
@@ -19,6 +20,8 @@ export interface RulesLabels {
   skill: (key: string) => string;
   slotTitle: (slot: ChoiceSlot) => string;
   pick: (slot: ChoiceSlot, value: string, resolved: ResolvedBuild) => string;
+  /** Why an option is taken: "From background: Criminal", "Already chosen: Skills" */
+  takenSource: (source: TakenSource, resolved: ResolvedBuild) => string;
   /** Lines of a starting equipment option (items, then coins); empty for other slots */
   equipmentLines: (slot: ChoiceSlot, value: string, resolved: ResolvedBuild) => string[];
   issue: (issue: Issue) => string;
@@ -98,17 +101,38 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
     }
   };
 
+  const slotTitle = (slot: ChoiceSlot): string => {
+    const kind = lookup(rules.choiceKinds, slot.kind);
+    const label = text(slot.label);
+    return label && label !== kind ? `${label}: ${kind}` : kind;
+  };
+
+  const takenSource = (source: TakenSource, resolved: ResolvedBuild): string => {
+    if (source.kind === 'always-prepared') return choices.takenAlwaysPrepared;
+    if (source.kind === 'slot') {
+      const slot = resolved.slots.find((candidate) => candidate.id === source.slotId);
+      return formatMessage(choices.takenInSlot, { slot: slot ? slotTitle(slot) : source.slotId });
+    }
+    // Campaign references carry no kind; the resolved build knows it.
+    const owners: Array<[keyof typeof choices.sourceKinds, string | undefined]> = [
+      ['class', resolved.classEntry?.ref],
+      ['subclass', resolved.subclass?.ref],
+      ['species', resolved.species?.ref],
+      ['background', resolved.background?.ref],
+    ];
+    const owner = owners.find(([, ref]) => ref === source.ref)?.[0] ?? (resolved.feats.some((feat) => feat.ref === source.ref) ? 'feat' : null);
+    if (!owner) return entry(parseContentRef(source.ref)?.source === 'srd' ? (parseContentRef(source.ref) as { kind: ContentKind }).kind : 'feat', source.ref);
+    return formatMessage(choices.takenFrom, { kind: choices.sourceKinds[owner], name: entry(owner, source.ref) });
+  };
+
   return {
     text,
     entry,
+    takenSource,
     ability: (key) => lookup(rules.abilities, key),
     abilityShort: (key) => lookup(rules.abilityShort, key),
     skill: (key) => lookup(rules.skills, key),
-    slotTitle: (slot) => {
-      const kind = lookup(rules.choiceKinds, slot.kind);
-      const label = text(slot.label);
-      return label && label !== kind ? `${label}: ${kind}` : kind;
-    },
+    slotTitle,
     pick,
     equipmentLines,
     issue: (issue) => {

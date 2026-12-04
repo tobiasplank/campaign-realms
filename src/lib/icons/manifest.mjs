@@ -32,6 +32,8 @@ export const ICON_MANIFEST = {
   swords: 'lucide:swords',
   shield: 'lucide:shield',
   dices: 'lucide:dices',
+  calculator: 'lucide:calculator',
+  'list-ordered': 'lucide:list-ordered',
   trees: 'lucide:trees',
   coins: 'lucide:coins',
   'moon-star': 'lucide:moon-star',

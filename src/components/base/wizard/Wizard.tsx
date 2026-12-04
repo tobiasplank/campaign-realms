@@ -17,6 +17,7 @@ import { useWizard } from './useWizard';
 import type { WizardStep } from './types';
 import type { AlertTone } from '../../../lib/ui/alert';
 import type { TranslationDictionary } from '../../../i18n/en';
+import { flashElement } from '../../../lib/ui/focusTarget';
 
 export interface WizardNotice {
   tone: AlertTone;
@@ -106,8 +107,19 @@ export default function Wizard<TData>({
 
   // Validation errors and notices sit above the step content; bring them
   // into view when they are triggered from the footer buttons.
+  // A validation error jumps to the first open field of the step and flashes
+  // it (feedback 3.4); without such a field the message comes into view.
+  const contentRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (wizard.error || notice) messageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (!wizard.error && !notice) return;
+    const frame = requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const target = wizard.error ? contentRef.current?.querySelector('[data-open-choice="true"], [aria-invalid="true"]') : null;
+        if (target) flashElement(target);
+        else messageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }),
+    );
+    return () => cancelAnimationFrame(frame);
   }, [wizard.error, notice]);
 
   const update = (patch: Partial<TData>) => {
@@ -160,7 +172,7 @@ export default function Wizard<TData>({
           footerNote={navFooterNote}
         />
 
-        <div className="realm-wizard__content">
+        <div ref={contentRef} className="realm-wizard__content">
           <div ref={messageRef} className="scroll-mt-24" aria-live="polite">
             {notice && (
               <Alert tone={notice.tone} className="mb-5">

@@ -2,7 +2,7 @@
  * SpellPicker: chooses spells for a cantrip or spell slot. Filters by name
  * and spell level, shows casting time, range, duration and flags, and the
  * full spell text in a side drawer, so the list keeps its place. Spells a feature always prepares are shown as
- * locked instead of selectable.
+ * greyed out with their source (always prepared, other choices).
  */
 import { useMemo, useState } from 'react';
 import OptionCard from '../../base/OptionCard';
@@ -25,8 +25,8 @@ interface SpellPickerProps {
   content: RulesContent;
   labels: RulesLabels;
   dictionary: TranslationDictionary;
-  /** Spells that are always prepared and can't be picked here */
-  locked?: ReadonlySet<string>;
+  /** Spells the character already has elsewhere, with the reason shown on the card */
+  takenBy?: ReadonlyMap<string, string>;
 }
 
 type LevelFilter = number | 'all';
@@ -61,7 +61,7 @@ export function SpellDetails({ spell, labels, dictionary }: { spell: ContentEntr
   );
 }
 
-export default function SpellPicker({ slot, picks, onChange, content, labels, dictionary, locked }: SpellPickerProps) {
+export default function SpellPicker({ slot, picks, onChange, content, labels, dictionary, takenBy }: SpellPickerProps) {
   const t = dictionary.characterWizard.spellPicker;
   const [query, setQuery] = useState('');
   const [level, setLevel] = useState<LevelFilter>('all');
@@ -115,7 +115,8 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
         <ul className="grid gap-3 lg:grid-cols-2" aria-label={labels.slotTitle(slot)}>
           {visible.map((spell) => {
             const checked = picks.includes(spell.ref);
-            const isLocked = locked?.has(spell.ref) ?? false;
+            const takenReason = takenBy?.get(spell.ref);
+            const isLocked = takenReason !== undefined && !checked;
             const data = spell.data;
             const flags = [data.concentration ? t.concentration : null, data.ritual ? t.ritual : null].filter(Boolean);
             return (
@@ -125,7 +126,8 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
                   title={labels.text(spell.name)}
                   checked={checked}
                   disabled={isLocked || (!checked && full && slot.count !== 1)}
-                  activeLabel={isLocked ? t.alwaysPrepared : undefined}
+                  hint={takenReason && checked ? `${dictionary.characterWizard.choices.takenConflict} ${takenReason}` : takenReason}
+                  hintTone={takenReason && checked ? 'warning' : 'muted'}
                   badge={spellLevelLabel(data.level, dictionary)}
                   description={[labels.text(data.castingTime), labels.text(data.range), labels.text(data.duration)].join(' · ')}
                   onSelect={() => toggle(spell.ref)}
@@ -151,7 +153,7 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
           onClose={() => setDetailRef(null)}
           closeLabel={dictionary.ui.close}
           footer={
-            locked?.has(detail.ref) ? undefined : picks.includes(detail.ref) ? (
+            takenBy?.has(detail.ref) && !picks.includes(detail.ref) ? undefined : picks.includes(detail.ref) ? (
               <Button variant="secondary" icon="close" onClick={() => toggle(detail.ref)}>
                 {t.deselect}
               </Button>
