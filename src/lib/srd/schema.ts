@@ -511,7 +511,7 @@ export interface SpellData {
   /** 0 = cantrip */
   level: number;
   school: SpellSchool;
-  /** Spell lists of these classes (class slugs) */
+  /** Spell lists of these classes (SRD class slugs or campaign class references) */
   classes: readonly string[];
   castingTime: LocalizedText;
   ritual: boolean;
@@ -599,6 +599,12 @@ export interface NpcGmData {
   secrets?: LocalizedText;
   /** Combat statistics, the same schema as monsters */
   statBlock?: MonsterData;
+  /**
+   * Class levels instead of a stat block: the build format of player
+   * characters (plan section 7.2). Checked strictly by the payload parser
+   * with `parseCharacterBuild`; here only its shape.
+   */
+  build?: Record<string, unknown>;
 }
 
 export type NpcData = NpcProfileData | NpcGmData;
@@ -1091,7 +1097,7 @@ function checkSpell(c: Checker, d: Unknown) {
   c.oneOf('school', SPELL_SCHOOLS, d.school);
   if (!Array.isArray(d.classes) || d.classes.length < 1) c.fail('classes', 'not a list (min 1)');
   else {
-    d.classes.forEach((slug, i) => c.slug(`classes[${i}]`, slug));
+    d.classes.forEach((slug, i) => c.ref(`classes[${i}]`, slug));
     if (new Set(d.classes).size !== d.classes.length) c.fail('classes', 'duplicate entries');
   }
   c.text('castingTime', d.castingTime);
@@ -1265,7 +1271,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 export function validateNpcData(data: unknown, languages: readonly string[] = ['en']): string[] {
   if (!isObject(data)) return ['data: not an object'];
   const c = new Checker(languages);
-  const allowed = data.part === 'profile' ? ['part', 'role', 'appearance'] : ['part', 'profile', 'motives', 'secrets', 'statBlock'];
+  const allowed = data.part === 'profile' ? ['part', 'role', 'appearance'] : ['part', 'profile', 'motives', 'secrets', 'statBlock', 'build'];
   for (const key of Object.keys(data)) if (!allowed.includes(key)) c.fail(key, 'unknown field');
   if (data.part === 'profile') {
     c.optionalText('role', data.role);
@@ -1282,6 +1288,8 @@ export function validateNpcData(data: unknown, languages: readonly string[] = ['
         for (const problem of inner.problems) c.problems.push(`statBlock.${problem}`);
       }
     }
+    if (data.build !== undefined && !isObject(data.build)) c.fail('build', 'not an object');
+    if (data.build !== undefined && data.statBlock !== undefined) c.fail('build', 'a stat block or class levels, not both');
   } else c.fail('part', 'not profile or gm');
   return c.problems;
 }

@@ -10,7 +10,7 @@ import TextField from '../../base/TextField';
 import Toggle from '../../base/Toggle';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
-import { localize } from '../../../lib/srd/content';
+import { refKey } from '../../../lib/rules/srd521/content';
 import {
   ARMOR_TRAINING,
   DAMAGE_TYPES,
@@ -22,7 +22,7 @@ import {
   type WeaponProperty,
 } from '../../../lib/srd/schema';
 import { AMMUNITION_SLUGS, averageOfDice, ITEM_FORM_KINDS, type ItemForm, type SpellForm } from '../../../lib/campaignContent/drafts';
-import type { SrdIndexEntry } from '../../../lib/campaignContent/resolve';
+import type { ClassChoice } from './OptionFields';
 
 const SPELL_LEVELS = Array.from({ length: 10 }, (_, level) => level);
 
@@ -32,10 +32,13 @@ interface SpellFieldsProps {
   dictionary: TranslationDictionary;
 }
 
-export function SpellBasicsFields({ form, onChange, dictionary, classes, locale }: SpellFieldsProps & { classes: readonly SrdIndexEntry[]; locale: string }) {
+export function SpellBasicsFields({ form, onChange, dictionary, classes }: SpellFieldsProps & { classes: readonly ClassChoice[] }) {
   const t = dictionary.contentWizard.spell;
   const rules = dictionary.rules;
-  const toggleClass = (slug: string, on: boolean) => onChange({ classes: on ? [...form.classes, slug] : form.classes.filter((other) => other !== slug) });
+  // Campaign classes are stored by reference; any revision names the same class
+  const isListed = (value: string) => form.classes.some((other) => refKey(other) === refKey(value));
+  const toggleClass = (value: string, on: boolean) =>
+    onChange({ classes: on ? [...form.classes, value] : form.classes.filter((other) => refKey(other) !== refKey(value)) });
   return (
     <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -57,7 +60,7 @@ export function SpellBasicsFields({ form, onChange, dictionary, classes, locale 
         <p className="text-2xs text-fg-faint">{t.classesHint}</p>
         <div className="grid gap-2 sm:grid-cols-3">
           {classes.map((entry) => (
-            <Checkbox key={entry.slug} checked={form.classes.includes(entry.slug)} onChange={(on) => toggleClass(entry.slug, on)} label={localize(entry.name, locale)} />
+            <Checkbox key={entry.value} checked={isListed(entry.value)} onChange={(on) => toggleClass(entry.value, on)} label={entry.label} />
           ))}
         </div>
       </fieldset>

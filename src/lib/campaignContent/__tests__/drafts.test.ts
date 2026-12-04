@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { LocalizedText } from '../../srd/content';
 import { validateContentData, type ItemData, type MonsterData, type SpellData } from '../../srd/schema';
+import { createEmptyBuild } from '../../rules/srd521/index';
+import { parseContentPayload } from '../payload';
 import {
   averageOfDice,
   blankCreature,
@@ -12,6 +14,7 @@ import {
   creatureToMonster,
   itemFromData,
   itemToData,
+  npcFromData,
   npcGmData,
   npcProfileData,
   speedLine,
@@ -110,5 +113,17 @@ describe('NPC forms', () => {
     const form = { ...blankNpc(), role: 'Wirtin', secrets: '  ' };
     expect(npcProfileData(form, 'de')).toEqual({ part: 'profile', role: { de: 'Wirtin' } });
     expect(npcGmData(form, '0193a1b2-0000-7000-8000-0000000000b1', 'de')).toEqual({ part: 'gm', profile: '0193a1b2-0000-7000-8000-0000000000b1' });
+  });
+
+  it('stores class levels with the strict build parser', () => {
+    const profile = '0193a1b2-0000-7000-8000-0000000000b1';
+    const build = { ...createEmptyBuild(3), class: 'srd:class:fighter' };
+    const data = npcGmData({ ...blankNpc(), build }, profile, 'en');
+    expect(data.build).toEqual(build);
+    expect(npcFromData(null, data, null, 'en').build).toEqual(build);
+    const payload = (gm: object) => parseContentPayload('npc', { v: 1, lineageId: profile, name: { en: 'Sergeant' }, description: { en: '' }, data: gm });
+    expect(payload(data).ok).toBe(true);
+    expect(payload({ ...data, build: { ...build, level: 99 } }).ok).toBe(false);
+    expect(payload({ ...data, statBlock: {} }).ok).toBe(false);
   });
 });

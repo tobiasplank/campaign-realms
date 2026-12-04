@@ -21,6 +21,7 @@
  */
 import { CONTENT_KINDS, parseContentRef, parseLocalizedText, SRD_RULESET, type ContentKind, type LocalizedText } from '../srd/content';
 import { validateContentData, validateNpcData } from '../srd/schema';
+import { parseCharacterBuild } from '../rules/srd521/parse';
 import type { Json } from '../../types/supabase.generated';
 import { CHARACTER_OPTION_KINDS, type CampaignContentKind, type CharacterOptionKind } from '../../types/database.types';
 
@@ -135,6 +136,8 @@ function parseEntry(kind: EntryKind, value: Unknown): ParseResult<EntryPayload> 
   const description = text(problems, 'description', value.description, MAX_DESCRIPTION_CHARS, languages);
   if (!isObject(value.data)) problems.push('data: not an object');
   else problems.push(...(schemaKind ? validateContentData(schemaKind, value.data, languages) : validateNpcData(value.data, languages)));
+  // NPC class levels use the strict build parser of player characters
+  if (!schemaKind && isObject(value.data) && value.data.build !== undefined && !parseCharacterBuild(value.data.build)) problems.push('data.build: invalid');
   if (problems.length > 0 || !name || !description) return { ok: false, problems };
   return { ok: true, value: { v: PAYLOAD_VERSION, lineageId: value.lineageId as string, name, description, data: value.data as Unknown } };
 }

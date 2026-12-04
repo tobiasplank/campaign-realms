@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRulesContent, refKey, resolveRef } from '../content.ts';
 import { pickLanguages } from '../../../srd/load.ts';
 import { loadSrdSources, srd } from './fixtures.ts';
+import { spellRefs } from '../choices.ts';
 
 describe('rules content', () => {
   it('accepts every SRD entry', () => {
@@ -53,5 +54,19 @@ describe('rules content', () => {
       'Bad Slug',
     ]);
     expect(content.get('class', 'campaign:0190f5f4-1c2b-7cde-8f00-0123456789ab@1')).toBeNull();
+  });
+
+  it('lists campaign spells on campaign class spell lists, any class revision', () => {
+    const classId = '0190f5f4-1c2b-7cde-8f00-0123456789ab';
+    const guidance = srd.get('spell', 'guidance')!;
+    const spellRef = 'campaign:0190f5f4-1c2b-7cde-8f00-0123456789ac@1';
+    const content = createRulesContent([
+      ...loadSrdSources(),
+      { kind: 'spell', ref: spellRef, name: { en: 'Hearth Light' }, data: { ...guidance.data, classes: ['cleric', `campaign:${classId}@1`] } },
+    ]);
+    expect(content.rejected).toEqual([]);
+    expect(spellRefs(content, classId, 0, 0)).toEqual([spellRef]);
+    expect(spellRefs(content, 'cleric', 0, 0)).toContain(spellRef);
+    expect(spellRefs(content, 'wizard', 0, 0)).not.toContain(spellRef);
   });
 });

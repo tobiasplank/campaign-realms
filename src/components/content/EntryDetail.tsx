@@ -15,6 +15,9 @@ import { validateContentData, type ItemData, type MonsterData, type NpcGmData, t
 import type { Json } from '../../types/supabase.generated';
 import type { ResolvedEntry } from '../../lib/campaignContent/resolve';
 import type { EntryPayload } from '../../lib/campaignContent/payload';
+import type { CampaignLibrary } from '../../lib/campaignContent/library';
+import { parseCharacterBuild } from '../../lib/rules/srd521/parse';
+import { NpcSheet } from './wizard/npcBuild';
 
 interface DetailContent {
   name: LocalizedText;
@@ -30,6 +33,8 @@ interface EntryDetailProps {
   gmPayload?: EntryPayload;
   locale: string;
   dictionary: TranslationDictionary;
+  /** For the sheet of NPCs with class levels */
+  library?: CampaignLibrary;
 }
 
 /** Lists of named rules texts inside `data` (class features, species traits, feat benefits) */
@@ -59,7 +64,7 @@ async function fetchSrdEntry(srdKey: string): Promise<DetailContent> {
   return body.entry;
 }
 
-export default function EntryDetail({ entry, payload, gmPayload, locale, dictionary }: EntryDetailProps) {
+export default function EntryDetail({ entry, payload, gmPayload, locale, dictionary, library }: EntryDetailProps) {
   const t = dictionary.contentManager;
   const [content, setContent] = useState<DetailContent | null>(payload ? { name: payload.name, description: payload.description, data: payload.data } : null);
   const [failed, setFailed] = useState(false);
@@ -87,7 +92,7 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
     return <StatBlock name={content.name} data={content.data as unknown as MonsterData} locale={locale} dictionary={dictionary} />;
   }
 
-  if (entry.kind === 'npc' && payload) return <NpcDetail payload={payload} gmPayload={gmPayload} locale={locale} dictionary={dictionary} />;
+  if (entry.kind === 'npc' && payload) return <NpcDetail payload={payload} gmPayload={gmPayload} locale={locale} dictionary={dictionary} library={library} />;
 
   const description = text(content.description);
   const named = namedTexts(content.data);
@@ -114,13 +119,26 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
 }
 
 /** Both parts of an NPC: what the party knows, and the DM part */
-function NpcDetail({ payload, gmPayload, locale, dictionary }: { payload: EntryPayload; gmPayload?: EntryPayload; locale: string; dictionary: TranslationDictionary }) {
+function NpcDetail({
+  payload,
+  gmPayload,
+  locale,
+  dictionary,
+  library,
+}: {
+  payload: EntryPayload;
+  gmPayload?: EntryPayload;
+  locale: string;
+  dictionary: TranslationDictionary;
+  library?: CampaignLibrary;
+}) {
   const t = dictionary.contentWizard.npc;
   const text = (value: LocalizedText | undefined) => (value ? localize(value, locale, ['en']) : '');
   // A DM part without its profile is listed alone
   const own = payload.data.part === 'gm' ? null : (payload.data as unknown as NpcProfileData);
   const gmSource = payload.data.part === 'gm' ? payload : gmPayload;
   const gm = gmSource ? (gmSource.data as unknown as NpcGmData) : null;
+  const npcBuild = gm?.build ? parseCharacterBuild(gm.build) : null;
   const block = (label: string, value: string) =>
     value ? (
       <div className="space-y-1">
@@ -144,6 +162,7 @@ function NpcDetail({ payload, gmPayload, locale, dictionary }: { payload: EntryP
           {block(t.secrets, text(gm.secrets))}
           {block(t.gmNotes, text(gmSource.description))}
           {gm.statBlock && <StatBlock name={payload.name} data={gm.statBlock} locale={locale} dictionary={dictionary} />}
+          {npcBuild && library && <NpcSheet build={npcBuild} library={library} lang={locale} dictionary={dictionary} />}
         </div>
       )}
     </div>

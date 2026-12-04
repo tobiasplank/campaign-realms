@@ -34,6 +34,8 @@ import {
   type WeaponProperty,
 } from '../srd/schema';
 import type { EntryPayload } from './payload';
+import { parseCharacterBuild } from '../rules/srd521/parse';
+import type { CharacterBuild } from '../rules/srd521/types';
 
 // ---------------------------------------------------------------------------
 // Rules tables
@@ -473,9 +475,11 @@ export interface NpcForm {
   /** Private DM description */
   gmNotes: string;
   statBlock: CreatureForm | null;
+  /** Class levels instead of a stat block (the build format of player characters) */
+  build: CharacterBuild | null;
 }
 
-export const blankNpc = (): NpcForm => ({ role: '', appearance: '', revealed: false, motives: '', secrets: '', gmNotes: '', statBlock: null });
+export const blankNpc = (): NpcForm => ({ role: '', appearance: '', revealed: false, motives: '', secrets: '', gmNotes: '', statBlock: null, build: null });
 
 export function npcProfileData(form: NpcForm, lang: string): NpcProfileData {
   const role = optional(form.role, lang);
@@ -492,6 +496,7 @@ export function npcGmData(form: NpcForm, profileId: string, lang: string): NpcGm
     ...(motives ? { motives } : {}),
     ...(secrets ? { secrets } : {}),
     ...(form.statBlock ? { statBlock: creatureToMonster(form.statBlock, lang) } : {}),
+    ...(form.build && !form.statBlock ? { build: form.build as unknown as Record<string, unknown> } : {}),
   };
 }
 
@@ -504,6 +509,7 @@ export function npcFromData(profile: NpcProfileData | null, gm: NpcGmData | null
     secrets: textIn(gm?.secrets, lang),
     gmNotes: textIn(gmDescription ?? undefined, lang),
     statBlock: gm?.statBlock ? creatureFromMonster(gm.statBlock, lang) : null,
+    build: gm?.build ? parseCharacterBuild(gm.build) : null,
   };
 }
 

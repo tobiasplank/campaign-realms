@@ -241,7 +241,7 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
                 </button>
                 {expanded && (
                   <div id={detailId} className="space-y-4 border-t border-line-subtle bg-surface-sunken/40 px-4 py-4">
-                    <EntryDetail entry={entry} payload={payload} gmPayload={gmPayload} locale={locale} dictionary={dictionary} />
+                    <EntryDetail entry={entry} payload={payload} gmPayload={gmPayload} locale={locale} dictionary={dictionary} library={library} />
                     {entry.source === 'campaign' && entry.contentId && isCharacterOptionKind(entry.kind) && (
                       <div className="border-t border-line-subtle pt-3">
                         <UnlockEditor

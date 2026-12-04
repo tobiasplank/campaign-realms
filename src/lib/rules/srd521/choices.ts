@@ -318,11 +318,15 @@ class Resolver {
 /** How often a slot allows one value (repeatable options, ability points) */
 export const maxPicksOf = (slot: ChoiceSlot, value: string): number => slot.multiples?.[value] ?? 1;
 
-/** Spells of a class spell list (class slug) between two spell levels */
+/**
+ * Spells of a class spell list between two spell levels. `list` is the class
+ * slug or the content id of a campaign class; spells name campaign classes by
+ * reference, any revision.
+ */
 export function spellRefs(content: RulesContent, list: string, minLevel: number, maxLevel: number): string[] {
   return content
     .list('spell')
-    .filter((spell) => spell.data.level >= minLevel && spell.data.level <= maxLevel && spell.data.classes.includes(list))
+    .filter((spell) => spell.data.level >= minLevel && spell.data.level <= maxLevel && spell.data.classes.some((entry) => refKey(entry) === list))
     .map((spell) => spell.ref);
 }
 

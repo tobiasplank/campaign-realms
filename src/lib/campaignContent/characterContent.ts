@@ -181,3 +181,23 @@ export function approvalRequiredPicks(build: CharacterBuild, content: RulesConte
   }
   return [...found.values()];
 }
+
+/**
+ * Sources for an NPC with class levels (plan section 7.2): NPCs are DM
+ * content, so every campaign option counts as unlocked, whatever its
+ * visibility, and no unlock is stored.
+ */
+export function npcContentSources(
+  srd: readonly ContentSource[],
+  manifest: RulesetManifest,
+  rows: readonly OpenEntry[],
+  revisions: ReadonlyMap<string, number>,
+): ContentSource[] {
+  const characterOptions: RulesetManifest['characterOptions'] = {};
+  for (const row of rows) {
+    // Variants stand in for their SRD original already
+    if (isCharacterOptionKind(row.kind) && parseContentRef(row.payload.lineageId)?.source !== 'srd') characterOptions[row.id] = { scope: 'all' };
+  }
+  const visible = rows.map((row) => ({ ...row, visibility: 'party' as const }));
+  return characterContentSources(srd, { ...manifest, characterOptions }, visible, revisions, { characterId: null });
+}

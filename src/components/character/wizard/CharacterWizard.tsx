@@ -15,7 +15,6 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
-import Button from '../../base/Button';
 import Icon from '../../base/Icon';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
@@ -24,21 +23,7 @@ import IdentityGate from '../../identity/IdentityGate';
 import RekeyNotice from '../RekeyNotice';
 import CharacterSheetView, { AbilityGrid, CombatStats } from '../CharacterSheetView';
 import { createRulesLabels, type RulesLabels } from '../labels';
-import {
-  isClassOptionSlot,
-  isClassSpellSlot,
-  isSubclassSlot,
-  StepBackground,
-  StepClass,
-  StepClassOptions,
-  StepLanguages,
-  StepSpecies,
-  StepSpells,
-  StepSubclass,
-} from './StepContent';
-import StepAbilities from './StepAbilities';
-import { StepAlignment, StepDetails } from './StepDetails';
-import { isSlotOpen } from './ChoiceSlots';
+import { StepDetails } from './StepDetails';
 import type { CharacterDraft, StepProps } from './types';
 import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -64,17 +49,15 @@ import { withCurrentRefs, type ContentSource, type RulesContent } from '../../..
 import { collectReferences, relinkFormerRefs } from '../../../lib/rules/srd521/references';
 import CampaignRulesGate from '../CampaignRulesGate';
 import StepParty, { type WizardParties } from './StepParty';
+import { BuildIssues, stepLabelsOf, useBuildSteps } from './buildSteps';
 import { usePartyData } from '../../campaign/workspace/CampaignParties';
 import { joinParty, partiesOf } from '../../../lib/campaign/parties';
 import { queueToast } from '../../../lib/ui/toast';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
-import { deriveFromResolved } from '../../../lib/rules/srd521/derive';
-import { isComplete, MAX_LEVEL, validateResolved } from '../../../lib/rules/srd521/validate';
+import { isComplete } from '../../../lib/rules/srd521/validate';
 import { createEmptyBuild } from '../../../lib/rules/srd521/index';
 import { SECTION_VERSION, STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
 import type { CharacterSectionName } from '../../../lib/crypto/characterSections';
-import type { ChoiceSlot, Issue } from '../../../lib/rules/srd521/types';
-import { focusTarget, slotAnchorId } from '../../../lib/ui/focusTarget';
 
 const AUTOSAVE_INTERVAL_MS = 2000;
 
@@ -178,11 +161,14 @@ function Editor({
   const lastSaveAt = useRef(0);
   const blocked = useRef(false);
 
-  const resolved = useMemo(() => resolveBuild(data.build, content), [data.build, content]);
-  const sheet = useMemo(() => deriveFromResolved(resolved, content), [resolved, content]);
   // In a campaign the wizard applies its rules (plan section 6.5).
   const rulesOptions = useMemo(() => (campaign ? wizardRulesOptions(campaign.rules) : {}), [campaign]);
-  const issues = useMemo(() => validateResolved(resolved, content, rulesOptions), [resolved, content, rulesOptions]);
+  const update = (patch: Partial<CharacterDraft>) => {
+    setNotice(null);
+    setData((previous) => ({ ...previous, ...patch }));
+  };
+  const build = useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, allowRolledHitPoints: !campaign });
+  const { resolved, sheet, issues } = build;
 
   const savedSnapshot = useRef(JSON.stringify(initial));
   const dirty = JSON.stringify(data) !== savedSnapshot.current;
@@ -239,105 +225,16 @@ function Editor({
     return () => window.clearTimeout(timer);
   }, [data, dirty, runSave]);
 
-  const update = (patch: Partial<CharacterDraft>) => {
-    setNotice(null);
-    setData((previous) => ({ ...previous, ...patch }));
-  };
-
   const stepProps: StepProps = { data, update, content, resolved, labels, t, dictionary };
 
-  const openSlots = (filter: (slot: ChoiceSlot) => boolean) =>
-    resolved.slots.filter(filter).some((slot) => isSlotOpen(slot, resolved.picks));
-
-  const classChildren: WizardStep<CharacterDraft>[] = [];
-  if (resolved.slots.some(isSubclassSlot)) {
-    classChildren.push({
-      key: 'subclass',
-      label: t.steps.subclass,
-      validate: () => (openSlots(isSubclassSlot) ? t.validation.subclassRequired : null),
-      render: () => <StepSubclass {...stepProps} />,
-    });
-  }
-  if (resolved.slots.some(isClassOptionSlot)) {
-    classChildren.push({
-      key: 'class-options',
-      label: t.steps.classOptions,
-      validate: () => (openSlots(isClassOptionSlot) ? t.validation.choicesOpen : null),
-      render: () => <StepClassOptions {...stepProps} />,
-    });
-  }
-  if (resolved.slots.some(isClassSpellSlot)) {
-    classChildren.push({
-      key: 'spells',
-      label: t.steps.spells,
-      validate: () => (openSlots(isClassSpellSlot) ? t.validation.choicesOpen : null),
-      render: () => <StepSpells {...stepProps} spellcasting={sheet.spellcasting} />,
-    });
-  }
-  // Level and hit point problems block the class step with the engine's own message.
-  const classIssue = issues.find(
-    (issue) => issue.severity !== 'warning' && (issue.code.startsWith('level.') || issue.code.startsWith('hit-points.')),
-  );
   const steps: WizardStep<CharacterDraft>[] = [
     ...(parties && parties.data.parties.length > 0
       ? [{ key: 'party', label: t.steps.party, render: () => <StepParty parties={parties} t={t.partyStep} labels={dictionary.parties} /> }]
       : []),
-    {
-      key: 'class',
-      label: t.steps.class,
-      validate: (draft) => (!draft.build.class ? t.validation.classRequired : classIssue ? labels.issue(classIssue) : null),
-      children: classChildren,
-      render: () => (
-        <StepClass
-          {...stepProps}
-          maxLevel={rulesOptions.maxStartingLevel ?? MAX_LEVEL}
-          campaignLimit={rulesOptions.maxStartingLevel !== undefined}
-          allowRolledHitPoints={!campaign}
-        />
-      ),
-    },
-    {
-      key: 'origin',
-      label: t.steps.origin,
-      validate: (draft) =>
-        !draft.build.background
-          ? t.validation.backgroundRequired
-          : openSlots((slot) => slot.source === 'background')
-            ? t.validation.choicesOpen
-            : null,
-      children: [
-        {
-          key: 'species',
-          label: t.steps.species,
-          validate: (draft) =>
-            !draft.build.species
-              ? t.validation.speciesRequired
-              : openSlots((slot) => slot.source === 'species')
-                ? t.validation.choicesOpen
-                : null,
-          render: () => <StepSpecies {...stepProps} />,
-        },
-        {
-          key: 'languages',
-          label: t.steps.languages,
-          validate: () => (openSlots((slot) => slot.source === 'languages') ? t.validation.choicesOpen : null),
-          render: () => <StepLanguages {...stepProps} />,
-        },
-      ],
-      render: () => <StepBackground {...stepProps} />,
-    },
-    {
-      key: 'abilities',
-      label: t.steps.abilities,
-      validate: () =>
-        issues.some(
-          (issue) => issue.severity !== 'warning' && (issue.code.startsWith('abilities.') || issue.code.startsWith('background-bonus.')),
-        )
-          ? t.validation.abilitiesRequired
-          : null,
-      render: () => <StepAbilities {...stepProps} methods={rulesOptions.abilityMethods} />,
-    },
-    { key: 'alignment', label: t.steps.alignment, render: () => <StepAlignment {...stepProps} /> },
+    build.classStep,
+    build.originStep,
+    build.abilitiesStep,
+    build.alignmentStep,
     {
       key: 'details',
       label: t.steps.details,
@@ -353,93 +250,13 @@ function Editor({
     },
   ];
 
-  /** Step and element where an issue is fixed (feedback 3.4). */
-  const issueTarget = (issue: Issue): { step: string; selector: string | null } => {
-    const path = issue.path ?? '';
-    // The slot the path belongs to: exact id or the longest prefix.
-    const slot = resolved.slots
-      .filter((candidate) => path === candidate.id || path.startsWith(`${candidate.id}.`))
-      .sort((a, b) => b.id.length - a.id.length)[0];
-    if (slot) {
-      const step = isSubclassSlot(slot)
-        ? 'subclass'
-        : isClassSpellSlot(slot)
-          ? 'spells'
-          : isClassOptionSlot(slot)
-            ? 'class-options'
-            : slot.source === 'background'
-              ? 'origin'
-              : slot.source === 'species'
-                ? 'species'
-                : slot.source === 'languages'
-                  ? 'languages'
-                  : 'class';
-      return { step, selector: `#${slotAnchorId(slot.id)}` };
-    }
-    if (path.startsWith('abilities') || path.startsWith('backgroundBonus') || issue.code.startsWith('background-bonus.')) return { step: 'abilities', selector: null };
-    if (path === 'background') return { step: 'origin', selector: null };
-    if (path === 'species') return { step: 'species', selector: null };
-    return { step: 'class', selector: null };
-  };
-
-  const stepLabels = new Map(steps.flatMap((step) => [step, ...(step.children ?? [])]).map((step) => [step.key, step.label]));
+  const stepLabels = stepLabelsOf(steps);
 
   function renderSummary(goTo: (key: string) => void) {
-    const open = issues.filter((issue) => issue.severity !== 'warning');
-    const warnings = issues.filter((issue) => issue.severity === 'warning');
-    // One entry per message and place; the same problem in one slot counts once.
-    const todos = [...new Map(open.map((issue) => {
-      const target = issueTarget(issue);
-      const message = labels.issue(issue);
-      return [`${message}|${target.selector ?? target.step}`, { message, target }] as const;
-    })).values()];
     return (
       <div className="space-y-6">
         <WizardStepHeader title={t.summaryStep.title} description={t.summaryStep.text} />
-        {todos.length === 0 ? (
-          <Alert tone="success">{t.summaryStep.ready}</Alert>
-        ) : (
-          <section className="rounded-xl border border-warning-line bg-warning-surface p-4 space-y-3" aria-labelledby="summary-issues">
-            <div>
-              <h3 id="summary-issues" className="flex items-center gap-2 text-sm font-semibold text-warning">
-                <Icon name="warning" />
-                {t.summaryStep.issuesTitle}
-              </h3>
-              <p className="text-xs text-fg-secondary mt-1">{t.summaryStep.issuesText}</p>
-            </div>
-            <ol className="space-y-2">
-              {todos.map(({ message, target }) => (
-                <li key={`${message}|${target.selector ?? target.step}`} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-3 py-2">
-                  <div className="min-w-0">
-                    <p className="text-sm text-fg">{message}</p>
-                    <p className="text-2xs text-fg-muted">{formatMessage(t.summaryStep.inStep, { step: stepLabels.get(target.step) ?? target.step })}</p>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      goTo(target.step);
-                      if (target.selector) focusTarget(target.selector);
-                    }}
-                  >
-                    <span>{t.summaryStep.fix}</span>
-                    <Icon name="arrow-right" />
-                  </Button>
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
-        {warnings.length > 0 && (
-          <Alert tone="info">
-            <span className="block font-semibold mb-1">{t.summaryStep.warningsTitle}</span>
-            <ul className="list-disc pl-5 space-y-0.5">
-              {[...new Set(warnings.map(labels.issue))].map((message) => (
-                <li key={message}>{message}</li>
-              ))}
-            </ul>
-          </Alert>
-        )}
+        <BuildIssues issues={issues} labels={labels} t={t.summaryStep} issueTarget={build.issueTarget} stepLabels={stepLabels} goTo={goTo} />
         <h3 className="font-serif text-xl font-bold text-heading">{data.name || dictionary.characters.card.unnamed}</h3>
         <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} />
       </div>

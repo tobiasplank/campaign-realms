@@ -28,6 +28,8 @@ import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
 import IdentityGate from '../../identity/IdentityGate';
 import StatBlock, { formatChallengeRating } from '../StatBlock';
+import { useNpcBuild } from './npcBuild';
+import { createEmptyBuild } from '../../../lib/rules/srd521/index';
 import { CreatureAbilityFields, creatureProblem, CreatureSectionFields, CreatureTypeFields, CreatureVitalsFields } from './CreatureFields';
 import { ItemBasicsFields, itemProblem, ItemPropertiesFields, SpellBasicsFields, SpellMechanicsFields, spellProblem } from './SpellItemFields';
 import {
@@ -295,6 +297,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
     };
   const setCreature = setForm('creature');
   const setNpc = setForm('npc');
+  const npcBuild = useNpcBuild({ data, setBuild: (build) => setNpc({ build }), library, lang, dictionary });
   const [requestedStep, setRequestedStep] = useState<{ key: string; nonce: number } | null>(null);
   const setStatBlock = (patch: Partial<CreatureForm>) =>
     setData((current) => (current.npc.statBlock ? { ...current, npc: { ...current.npc, statBlock: { ...current.npc.statBlock, ...patch } } } : current));
@@ -529,8 +532,33 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       {
         ...step(
           'statBlock',
-          t.steps.statBlock,
+          t.steps.combat,
           <>
+            <section className="space-y-2 rounded-lg border border-line-subtle bg-surface-sunken p-4">
+              <h3 className="text-sm font-semibold text-heading">{t.npc.classLevels}</h3>
+              <p className="text-xs text-fg-muted">{t.npc.classLevelsHint}</p>
+              {data.npc.build ? (
+                <Button type="button" size="sm" variant="danger" icon="trash" onClick={() => setNpc({ build: null })}>
+                  {t.npc.removeClassLevels}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  icon="plus"
+                  onClick={() => {
+                    update({ template: null, npc: { ...data.npc, statBlock: null, build: createEmptyBuild() } });
+                    setRequestedStep({ key: 'npc-class', nonce: Date.now() });
+                  }}
+                >
+                  {t.npc.useClassLevels}
+                </Button>
+              )}
+              {npcBuild.status}
+            </section>
+            {!data.npc.build && (
+            <>
             <div className="flex flex-wrap gap-3">
               {statBlock ? (
                 <Button type="button" size="sm" variant="danger" icon="trash" onClick={() => update({ template: null, npc: { ...data.npc, statBlock: null } })}>
@@ -556,11 +584,13 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
                 setData((current) => ({ ...current, template: picked.slug, npc: { ...current.npc, statBlock: creatureFromMonster(picked.data as unknown as MonsterData, lang) } }))
               }
             />
+            </>
+            )}
           </>,
           undefined,
           t.npc.statBlockIntro,
         ),
-        children: statBlock ? statBlockSteps(statBlock, setStatBlock, 'statBlock-', false) : undefined,
+        children: statBlock ? statBlockSteps(statBlock, setStatBlock, 'statBlock-', false) : data.npc.build ? npcBuild.steps : undefined,
       },
     );
   }
@@ -569,7 +599,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
     const setSpell = setForm('spell');
     steps.push(
       basicsStep(
-        <SpellBasicsFields form={data.spell} onChange={setSpell} dictionary={dictionary} classes={srdClasses} locale={lang} />,
+        <SpellBasicsFields form={data.spell} onChange={setSpell} dictionary={dictionary} classes={classChoices} />,
         (draft) => spellProblem(draft.spell, 'basics', dictionary),
       ),
       step('mechanics', t.steps.mechanics, <SpellMechanicsFields form={data.spell} onChange={setSpell} dictionary={dictionary} />, (draft) =>
@@ -732,7 +762,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   // -------------------------------------------------------------------------
 
   const previewForm = kind === 'creature' ? data.creature : kind === 'npc' ? data.npc.statBlock : null;
-  const aside = previewForm ? (
+  const aside = kind === 'npc' && npcBuild.aside ? npcBuild.aside : previewForm ? (
     data.name.trim() ? (
       <StatBlock name={{ [lang]: data.name.trim() }} data={creatureToMonster(previewForm, lang)} locale={lang} dictionary={dictionary} />
     ) : (
