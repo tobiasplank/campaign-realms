@@ -1,0 +1,253 @@
+/**
+ * Browser side of campaign content (phase 10.1): opening rows with the
+ * caller's keys, sealing new revisions, re-keying and the API calls.
+ *
+ * Opening verifies the author's signature before decrypting, then the strict
+ * payload parser runs; a row that fails any step is reported as damaged,
+ * never shown in part.
+ */
+import type { CampaignKeys } from '../campaign/keys';
+import type { Identity } from '../crypto/identity';
+import type { HybridPublicKeys } from '../crypto/types';
+import {
+  ContentError,
+  generateContentKey,
+  openContent,
+  sealContent,
+  unwrapContentKey,
+  uuidV7,
+  wrapContentKey,
+  type ContentContext,
+  type ContentKeyContext,
+} from '../crypto/campaignContent';
+import { KeyWrapError } from '../crypto/keyWrap';
+import { localStorageRevisionStore, type RevisionStore } from '../crypto/revisionGuard';
+import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
+import { parseContentPayload, type ContentPayload } from './payload';
+import type { ContentGrant, ContentGrantInput, ContentRecord, SaveContentBody } from './wire';
+
+export class ContentRequestError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const contentUrl = (campaignId: string, contentId?: string) =>
+  `/api/campaigns/${campaignId}/content${contentId ? `/${contentId}` : ''}`;
+
+async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(url, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers },
+  });
+  const body = (await response.json().catch(() => ({}))) as { error?: string } & T;
+  if (!response.ok) throw new ContentRequestError(response.status, body.error ?? response.statusText);
+  return body;
+}
+
+export async function fetchCampaignContent(campaignId: string, kinds: readonly CampaignContentKind[] = []): Promise<ContentRecord[]> {
+  const query = kinds.length ? `?kind=${kinds.join(',')}` : '';
+  return (await request<{ content: ContentRecord[] }>(contentUrl(campaignId) + query)).content;
+}
+
+export async function deleteCampaignContent(campaignId: string, contentId: string): Promise<void> {
+  await request(contentUrl(campaignId, contentId), { method: 'DELETE' });
+}
+
+// ---------------------------------------------------------------------------
+// Opening
+// ---------------------------------------------------------------------------
+
+/** Key and counters of a row the browser holds open */
+export interface ContentHandle {
+  id: string;
+  campaignId: string;
+  kind: CampaignContentKind;
+  visibility: CampaignContentVisibility;
+  key: Uint8Array;
+  keyVersion: number;
+  revision: number;
+}
+
+export type OpenContentResult =
+  | { ok: true; value: ContentPayload; handle: ContentHandle; rollback: boolean }
+  | { ok: false; reason: 'no-key' | 'unsigned' | 'damaged' };
+
+const revisionStore: RevisionStore = localStorageRevisionStore('campaign-realms.content-revision.');
+
+/** Remembers the highest verified revision; a lower one later is a rollback */
+function checkContentRevision(contentId: string, revision: number): boolean {
+  const seen = revisionStore.get(contentId);
+  if (seen !== null && revision < seen) return true;
+  if (seen !== revision) revisionStore.set(contentId, revision);
+  return false;
+}
+
+/** The first grant of the record the caller can open, with what opens it */
+async function openContentKey(record: ContentRecord, keys: CampaignKeys, identity: Identity): Promise<Uint8Array | null> {
+  const keyVersion = record.envelope.keyVersion;
+  const attempts: [ContentGrant, Parameters<typeof unwrapContentKey>[2]][] = [];
+  for (const grant of record.grants) {
+    if (grant.keyVersion !== keyVersion) continue;
+    if (grant.recipientKind === 'campaign' && keys.keys.campaign && grant.campaignKeyVersion === keys.keys.campaign.version) {
+      attempts.push([grant, { campaignKey: keys.keys.campaign.key }]);
+    } else if (grant.recipientKind === 'campaign_gm' && keys.dmKeypair && grant.campaignKeyVersion === keys.keys.dm?.version) {
+      attempts.push([grant, { privateKeys: keys.dmKeypair.privateKeys }]);
+    } else if (grant.recipientKind === 'user' && grant.recipientId === identity.userId) {
+      attempts.push([grant, { privateKeys: identity.privateKeys }]);
+    }
+  }
+  for (const [grant, unwrapper] of attempts) {
+    const ctx: ContentKeyContext = { contentId: record.id, keyVersion, recipientKind: grant.recipientKind, recipientId: grant.recipientId };
+    try {
+      return await unwrapContentKey(grant.wrappedKey, ctx, unwrapper);
+    } catch (err) {
+      if (!(err instanceof KeyWrapError)) throw err;
+    }
+  }
+  return null;
+}
+
+const contextOf = (record: ContentRecord): ContentContext => ({
+  campaignId: record.campaignId,
+  contentId: record.id,
+  kind: record.kind,
+  visibility: record.visibility,
+  keyVersion: record.envelope.keyVersion,
+  revision: record.envelope.revision,
+});
+
+export async function openCampaignContent(record: ContentRecord, keys: CampaignKeys, identity: Identity): Promise<OpenContentResult> {
+  const signingKeys = record.author?.signingKeys;
+  if (!signingKeys) return { ok: false, reason: 'unsigned' };
+  const key = await openContentKey(record, keys, identity);
+  if (!key) return { ok: false, reason: 'no-key' };
+  let raw: unknown;
+  try {
+    raw = await openContent(key, contextOf(record), record.envelope, signingKeys);
+  } catch (err) {
+    if (err instanceof ContentError) return { ok: false, reason: 'damaged' };
+    throw err;
+  }
+  const parsed = parseContentPayload(record.kind, raw);
+  if (!parsed.ok) return { ok: false, reason: 'damaged' };
+  // Recorded only after the signature was verified
+  const rollback = checkContentRevision(record.id, record.envelope.revision);
+  return {
+    ok: true,
+    value: parsed.value,
+    rollback,
+    handle: {
+      id: record.id,
+      campaignId: record.campaignId,
+      kind: record.kind,
+      visibility: record.visibility,
+      key,
+      keyVersion: record.envelope.keyVersion,
+      revision: record.envelope.revision,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Saving
+// ---------------------------------------------------------------------------
+
+/** A member who receives a 'selected' content key */
+export interface ContentRecipient {
+  userId: string;
+  publicKeys: HybridPublicKeys;
+}
+
+export interface SaveContentInput {
+  campaignId: string;
+  kind: CampaignContentKind;
+  visibility: CampaignContentVisibility;
+  /** Checked with the strict parser before anything is sealed */
+  payload: unknown;
+  /** The open row for updates; omitted for new content */
+  previous?: ContentHandle;
+  /** Members of 'selected' content (DM roles get the key through the DM key) */
+  recipients?: ContentRecipient[];
+  /** Forces a new content key, e.g. after a member left (rekey_required) */
+  rekey?: boolean;
+}
+
+export class ContentSaveError extends Error {
+  readonly code: 'invalid-payload' | 'keys-missing';
+
+  constructor(code: ContentSaveError['code']) {
+    super(`Campaign content: ${code}`);
+    this.code = code;
+  }
+}
+
+/**
+ * Grants of a content key: 'party' content for the campaign key; 'gm' and
+ * 'selected' content for the DM key, 'selected' content also for each
+ * recipient.
+ */
+export async function buildContentGrants(
+  key: Uint8Array,
+  contentId: string,
+  keyVersion: number,
+  visibility: CampaignContentVisibility,
+  keys: CampaignKeys,
+  recipients: readonly ContentRecipient[] = [],
+): Promise<ContentGrantInput[]> {
+  const campaignId = keys.campaignId;
+  if (visibility === 'party') {
+    const campaign = keys.keys.campaign;
+    if (!campaign) throw new ContentSaveError('keys-missing');
+    const ctx: ContentKeyContext = { contentId, keyVersion, recipientKind: 'campaign', recipientId: campaignId };
+    return [{ recipientKind: 'campaign', recipientId: campaignId, campaignKeyVersion: campaign.version, wrappedKey: await wrapContentKey(key, ctx, { campaignKey: campaign.key }) }];
+  }
+  const dmPublicKeys = keys.state.dmPublicKeys;
+  const dmVersion = keys.state.versions.dm;
+  if (!dmPublicKeys || dmVersion === 0) throw new ContentSaveError('keys-missing');
+  const grants: ContentGrantInput[] = [
+    {
+      recipientKind: 'campaign_gm',
+      recipientId: campaignId,
+      campaignKeyVersion: dmVersion,
+      wrappedKey: await wrapContentKey(key, { contentId, keyVersion, recipientKind: 'campaign_gm', recipientId: campaignId }, { publicKeys: dmPublicKeys }),
+    },
+  ];
+  if (visibility === 'selected') {
+    const seen = new Set<string>();
+    for (const recipient of recipients) {
+      if (seen.has(recipient.userId)) continue;
+      seen.add(recipient.userId);
+      const ctx: ContentKeyContext = { contentId, keyVersion, recipientKind: 'user', recipientId: recipient.userId };
+      grants.push({ recipientKind: 'user', recipientId: recipient.userId, wrappedKey: await wrapContentKey(key, ctx, { publicKeys: recipient.publicKeys }) });
+    }
+  }
+  return grants;
+}
+
+/**
+ * Seals and stores a new revision. New content gets a fresh id and key; a
+ * visibility change, a change of recipients or `rekey` gets a new key
+ * version with a complete grant set; anything else keeps the key.
+ * Returns the handle of the stored revision.
+ */
+export async function saveCampaignContent(input: SaveContentInput, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
+  if (!parseContentPayload(input.kind, input.payload).ok) throw new ContentSaveError('invalid-payload');
+  const previous = input.previous;
+  const needsNewKey = !previous || input.rekey || previous.visibility !== input.visibility || (input.visibility === 'selected' && input.recipients !== undefined);
+  const id = previous?.id ?? uuidV7();
+  const key = needsNewKey ? generateContentKey() : previous.key;
+  const keyVersion = !previous ? 1 : needsNewKey ? previous.keyVersion + 1 : previous.keyVersion;
+  const revision = previous ? previous.revision + 1 : 1;
+
+  const ctx: ContentContext = { campaignId: input.campaignId, contentId: id, kind: input.kind, visibility: input.visibility, keyVersion, revision };
+  const envelope = await sealContent(key, ctx, input.payload, identity.signingKeys);
+  const grants = needsNewKey ? await buildContentGrants(key, id, keyVersion, input.visibility, keys, input.recipients) : [];
+  const body: SaveContentBody = { kind: input.kind, visibility: input.visibility, envelope, grants };
+  await request(contentUrl(input.campaignId, id), { method: 'PUT', body: JSON.stringify(body) });
+  checkContentRevision(id, revision);
+  return { id, campaignId: input.campaignId, kind: input.kind, visibility: input.visibility, key, keyVersion, revision };
+}

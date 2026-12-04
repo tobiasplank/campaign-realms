@@ -156,7 +156,7 @@ export async function loadOwnCharacters(
 }
 
 /** Display names and public signing keys of the given users */
-async function loadPeople(supabase: ServerClient, ids: string[]): Promise<Map<string, CharacterPerson>> {
+export async function loadPeople(supabase: ServerClient, ids: string[]): Promise<Map<string, CharacterPerson>> {
   const people = new Map<string, CharacterPerson>();
   const unique = [...new Set(ids)];
   if (unique.length === 0) return people;
@@ -177,7 +177,7 @@ async function loadPeople(supabase: ServerClient, ids: string[]): Promise<Map<st
   return people;
 }
 
-const unknownPerson = (id: string): CharacterPerson => ({ id, name: '', signingKeys: null });
+export const unknownPerson = (id: string): CharacterPerson => ({ id, name: '', signingKeys: null });
 
 /**
  * Approvals of the given characters, newest first. RLS returns them to the

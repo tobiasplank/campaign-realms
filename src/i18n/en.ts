@@ -1203,6 +1203,23 @@ export const en = {
     noPasswordVault: "Your keys have no password vault. Restore them with your recovery seed in the settings.",
     lockButton: "Lock",
   },
+  campaignContent: {
+    errors: {
+      signInRequired: "Please sign in to use campaign content.",
+      notFound: "This content does not exist or you can't open it.",
+      forbidden: "Only the owner, co-owners and DMs can change campaign content.",
+      invalidRequest: "The request is not valid.",
+      invalidEnvelope: "The encrypted content is not valid.",
+      bodyTooLarge: "The content is too large.",
+      revisionConflict: "The content was changed at the same time. Reload it and try again.",
+      keyVersionConflict: "The campaign keys were replaced in the meantime. Reload the page and try again.",
+      grantsMissing: "The content key is missing for the campaign.",
+      campaignInactive: "The campaign is archived or suspended.",
+      campaignKeysMissing: "The campaign has no encryption keys yet.",
+      saveFailed: "The content could not be saved.",
+      loadFailed: "The content could not be loaded.",
+    },
+  },
   campaignKeys: {
     errors: {
       signInRequired: "Please sign in to use campaign keys.",

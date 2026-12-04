@@ -122,26 +122,39 @@ export async function unwrapKeyForDm(wrapped: string, ctx: KeyWrapContext, dmPri
   return openKeyHybrid(wrapped, wrapAad(ctx), dmPrivateKeys);
 }
 
-/** Wraps a section key with the campaign key; returns base64 */
-export async function wrapKeyWithCampaignKey(key: Uint8Array, ctx: KeyWrapContext, campaignKey: Uint8Array): Promise<string> {
+/**
+ * AES-256-GCM wrapping of a 32-byte key with another symmetric key, bound to
+ * `aad`. Shared by character and campaign content grants; returns base64.
+ */
+export async function sealKeySymmetric(key: Uint8Array, aad: Uint8Array, wrappingKey: Uint8Array): Promise<string> {
   assertKey(key);
-  if (ctx.recipientKind !== 'campaign') throw new KeyWrapError('Symmetric wrapping is for campaign grants');
-  const { iv, ciphertext } = await encryptAesGcm(campaignKey, key, wrapAad(ctx));
+  const { iv, ciphertext } = await encryptAesGcm(wrappingKey, key, aad);
   return bytesToBase64(concat([Uint8Array.of(SYMMETRIC_VERSION), base64ToBytes(iv), base64ToBytes(ciphertext)]));
 }
 
-export async function unwrapKeyWithCampaignKey(wrapped: string, ctx: KeyWrapContext, campaignKey: Uint8Array): Promise<Uint8Array> {
+/** Opens a key from `sealKeySymmetric`; throws KeyWrapError on any mismatch */
+export async function openKeySymmetric(wrapped: string, aad: Uint8Array, wrappingKey: Uint8Array): Promise<Uint8Array> {
   const bytes = base64ToBytes(wrapped);
-  if (bytes.length !== SYMMETRIC_WRAPPED_BYTES || bytes[0] !== SYMMETRIC_VERSION) throw new KeyWrapError('Malformed campaign grant');
+  if (bytes.length !== SYMMETRIC_WRAPPED_BYTES || bytes[0] !== SYMMETRIC_VERSION) throw new KeyWrapError('Malformed symmetric grant');
   try {
     return await decryptAesGcm(
-      campaignKey,
+      wrappingKey,
       { iv: bytesToBase64(bytes.slice(1, 1 + IV_BYTES)), ciphertext: bytesToBase64(bytes.slice(1 + IV_BYTES)) },
-      wrapAad(ctx),
+      aad,
     );
   } catch {
-    throw new KeyWrapError('Campaign grant can not be opened');
+    throw new KeyWrapError('Symmetric grant can not be opened');
   }
+}
+
+/** Wraps a section key with the campaign key; returns base64 */
+export async function wrapKeyWithCampaignKey(key: Uint8Array, ctx: KeyWrapContext, campaignKey: Uint8Array): Promise<string> {
+  if (ctx.recipientKind !== 'campaign') throw new KeyWrapError('Symmetric wrapping is for campaign grants');
+  return sealKeySymmetric(key, wrapAad(ctx), campaignKey);
+}
+
+export async function unwrapKeyWithCampaignKey(wrapped: string, ctx: KeyWrapContext, campaignKey: Uint8Array): Promise<Uint8Array> {
+  return openKeySymmetric(wrapped, wrapAad(ctx), campaignKey);
 }
 
 // ---------------------------------------------------------------------------

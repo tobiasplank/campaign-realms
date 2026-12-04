@@ -1,0 +1,64 @@
+/**
+ * One content row of a campaign (phase 10.1).
+ *
+ * GET     the row with the caller's usable grants (RLS decides who sees it).
+ * PUT     { kind, visibility, envelope, grants } creates (revision 1), updates
+ *         (next revision, no grants) or re-keys (next key version with the
+ *         complete grant set) in one transaction: public.save_campaign_content.
+ *         The database enforces DM roles, the revision chain, the key
+ *         versions of every grant, size tiers, quotas and the rate limit; the
+ *         route checks shape and sizes only.
+ * DELETE  removes the row with its history and grants (DM roles).
+ */
+import type { APIRoute } from 'astro';
+import { json } from '../../../../../lib/http';
+import { UUID } from '../../../../../lib/characters/server';
+import { readJsonBody } from '../../../../../lib/characters/wire';
+import { contentError, contentRequest, contentWriteError, loadCampaignContent } from '../../../../../lib/campaignContent/server';
+import { MAX_CONTENT_BODY_BYTES, parseSaveContentBody, toSaveArgs } from '../../../../../lib/campaignContent/wire';
+
+export const GET: APIRoute = async (context) => {
+  const request = await contentRequest(context);
+  if (request instanceof Response) return request;
+  const { supabase, locale, campaignId } = request;
+  const contentId = context.params.contentId ?? '';
+  if (!UUID.test(contentId)) return contentError('notFound', 404, locale);
+
+  const content = await loadCampaignContent(supabase, campaignId, { id: contentId });
+  if (!content) return contentError('loadFailed', 500, locale);
+  if (content.length === 0) return contentError('notFound', 404, locale);
+  return json({ success: true, content: content[0] });
+};
+
+export const PUT: APIRoute = async (context) => {
+  const request = await contentRequest(context);
+  if (request instanceof Response) return request;
+  const { supabase, locale, campaignId } = request;
+  const contentId = context.params.contentId ?? '';
+  if (!UUID.test(contentId)) return contentError('invalidRequest', 400, locale);
+
+  const body = await readJsonBody(context.request, MAX_CONTENT_BODY_BYTES);
+  if (!body.ok) return contentError(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
+  const input = parseSaveContentBody(body.value);
+  if (!input) return contentError('invalidEnvelope', 400, locale);
+  if (input.envelope.revision === 1 && (input.envelope.keyVersion !== 1 || input.grants.length === 0)) {
+    return contentError('invalidRequest', 400, locale);
+  }
+
+  const { data, error } = await supabase.rpc('save_campaign_content', toSaveArgs(campaignId, contentId, input));
+  if (error) return contentWriteError(error, locale);
+  return json({ success: true, revision: data });
+};
+
+export const DELETE: APIRoute = async (context) => {
+  const request = await contentRequest(context);
+  if (request instanceof Response) return request;
+  const { supabase, locale, campaignId } = request;
+  const contentId = context.params.contentId ?? '';
+  if (!UUID.test(contentId)) return contentError('invalidRequest', 400, locale);
+
+  const { data, error } = await supabase.from('campaign_content').delete().eq('campaign_id', campaignId).eq('id', contentId).select('id');
+  if (error) return contentWriteError(error, locale);
+  if (!data?.length) return contentError('notFound', 404, locale);
+  return json({ success: true });
+};

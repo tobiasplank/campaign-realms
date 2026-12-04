@@ -1,0 +1,179 @@
+/**
+ * Transport format of campaign content between browser, API routes and
+ * PostgREST (phase 10.1). Ciphertext only; decryption happens in the browser.
+ */
+import { base64ByteLength, base64ToBytea, byteaToBase64 } from '../characters/wire';
+import type { CharacterPerson } from '../characters/wire';
+import { parseContentEnvelope, toContentRecipientKind, type ContentEnvelope, type ContentRecipientKind } from '../crypto/campaignContent';
+import { HYBRID_WRAPPED_BYTES, SYMMETRIC_WRAPPED_BYTES } from '../crypto/keyWrap';
+import {
+  toCampaignContentKind,
+  toCampaignContentVisibility,
+  type CampaignContentKind,
+  type CampaignContentVisibility,
+} from '../../types/database.types';
+
+/** 256 KiB ciphertext in base64 plus signature and up to 200 grants of 1.2 KB */
+export const MAX_CONTENT_BODY_BYTES = 700_000;
+export const MAX_CONTENT_GRANTS = 200;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** A content key grant the caller may use */
+export interface ContentGrant {
+  id: string;
+  recipientKind: ContentRecipientKind;
+  recipientId: string;
+  keyVersion: number;
+  /** Campaign or DM key version for campaign grants, null for member grants */
+  campaignKeyVersion: number | null;
+  wrappedKey: string;
+}
+
+/** One content row as the browser receives it */
+export interface ContentRecord {
+  id: string;
+  campaignId: string;
+  kind: CampaignContentKind;
+  visibility: CampaignContentVisibility;
+  envelope: ContentEnvelope;
+  author: CharacterPerson | null;
+  creatorId: string | null;
+  rekeyRequired: boolean;
+  createdAt: string;
+  updatedAt: string;
+  /** Grants of the current key version that RLS shows the caller */
+  grants: ContentGrant[];
+}
+
+/** An older version (DM roles only) */
+export interface ContentRevisionRecord {
+  revision: number;
+  visibility: CampaignContentVisibility;
+  envelope: ContentEnvelope;
+  author: CharacterPerson | null;
+  savedAt: string;
+}
+
+export interface ContentRow {
+  id: string;
+  campaign_id: string;
+  kind: string;
+  visibility: string;
+  key_version: number;
+  revision: number;
+  iv: string;
+  ciphertext: string;
+  signature: string;
+  author_id: string | null;
+  creator_id: string | null;
+  rekey_required: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ContentGrantRow {
+  id: string;
+  content_id: string;
+  key_version: number;
+  recipient_kind: string;
+  recipient_id: string;
+  campaign_key_version: number | null;
+  wrapped_key: string;
+}
+
+export function rowToEnvelope(row: { key_version: number; revision: number; iv: string; ciphertext: string; signature: string }): ContentEnvelope | null {
+  const iv = byteaToBase64(row.iv);
+  const ct = byteaToBase64(row.ciphertext);
+  const sig = byteaToBase64(row.signature);
+  if (!iv || !ct || !sig) return null;
+  return parseContentEnvelope({ v: 1, iv, ct, sig, keyVersion: row.key_version, revision: row.revision });
+}
+
+export function rowToGrant(row: ContentGrantRow): ContentGrant | null {
+  const recipientKind = toContentRecipientKind(row.recipient_kind);
+  const wrappedKey = byteaToBase64(row.wrapped_key);
+  if (!recipientKind || !wrappedKey) return null;
+  return {
+    id: row.id,
+    recipientKind,
+    recipientId: row.recipient_id,
+    keyVersion: row.key_version,
+    campaignKeyVersion: row.campaign_key_version,
+    wrappedKey,
+  };
+}
+
+/** A grant as the browser sends it with a save */
+export interface ContentGrantInput {
+  recipientKind: ContentRecipientKind;
+  recipientId: string;
+  campaignKeyVersion?: number;
+  wrappedKey: string;
+}
+
+/** Body of `PUT /api/campaigns/<id>/content/<content id>` */
+export interface SaveContentBody {
+  kind: CampaignContentKind;
+  visibility: CampaignContentVisibility;
+  envelope: ContentEnvelope;
+  grants: ContentGrantInput[];
+}
+
+const isPositiveInt = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
+
+/**
+ * Strict check of a grant list: known recipient kinds, wrapped keys of the
+ * exact size of their wrapping, campaign key versions only on campaign
+ * grants, no recipient twice. Null when malformed.
+ */
+export function parseGrantInputs(value: unknown): ContentGrantInput[] | null {
+  if (!Array.isArray(value) || value.length > MAX_CONTENT_GRANTS) return null;
+  const grants: ContentGrantInput[] = [];
+  for (const entry of value as unknown[]) {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return null;
+    const item = entry as Record<string, unknown>;
+    const recipientKind = toContentRecipientKind(item.recipientKind);
+    if (!recipientKind || typeof item.recipientId !== 'string' || !UUID.test(item.recipientId)) return null;
+    const expectedBytes = recipientKind === 'campaign' ? SYMMETRIC_WRAPPED_BYTES : HYBRID_WRAPPED_BYTES;
+    if (base64ByteLength(item.wrappedKey, expectedBytes) !== expectedBytes) return null;
+    const isCampaignGrant = recipientKind !== 'user';
+    if (isCampaignGrant !== isPositiveInt(item.campaignKeyVersion)) return null;
+    if (grants.some((other) => other.recipientKind === recipientKind && other.recipientId === item.recipientId)) return null;
+    grants.push({
+      recipientKind,
+      recipientId: item.recipientId,
+      ...(isCampaignGrant ? { campaignKeyVersion: item.campaignKeyVersion as number } : {}),
+      wrappedKey: item.wrappedKey as string,
+    });
+  }
+  return grants;
+}
+
+export function parseSaveContentBody(value: unknown): SaveContentBody | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const kind = toCampaignContentKind(record.kind);
+  const visibility = toCampaignContentVisibility(record.visibility);
+  const envelope = parseContentEnvelope(record.envelope);
+  const grants = parseGrantInputs(record.grants ?? []);
+  if (!kind || !visibility || !envelope || !grants) return null;
+  if (kind === 'ruleset' && visibility !== 'party') return null;
+  return { kind, visibility, envelope, grants };
+}
+
+/** Arguments of public.save_campaign_content */
+export function toSaveArgs(campaignId: string, contentId: string, body: SaveContentBody) {
+  return {
+    p_campaign_id: campaignId,
+    p_content_id: contentId,
+    p_kind: body.kind,
+    p_visibility: body.visibility,
+    p_key_version: body.envelope.keyVersion,
+    p_revision: body.envelope.revision,
+    p_iv: base64ToBytea(body.envelope.iv),
+    p_ciphertext: base64ToBytea(body.envelope.ct),
+    p_signature: base64ToBytea(body.envelope.sig),
+    p_grants: body.grants.map((grant) => ({ ...grant })),
+  };
+}

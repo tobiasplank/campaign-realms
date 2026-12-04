@@ -1205,6 +1205,23 @@ export const de: TranslationDictionary = {
     noPasswordVault: "Für deine Schlüssel gibt es keinen Passwort-Tresor. Stelle sie in den Einstellungen mit deiner Wiederherstellungsphrase wieder her.",
     lockButton: "Sperren",
   },
+  campaignContent: {
+    errors: {
+      signInRequired: "Bitte melde dich an, um Kampagneninhalte zu nutzen.",
+      notFound: "Diesen Inhalt gibt es nicht oder du kannst ihn nicht öffnen.",
+      forbidden: "Nur Owner, Co-Owner und DM können Kampagneninhalte ändern.",
+      invalidRequest: "Die Anfrage ist ungültig.",
+      invalidEnvelope: "Der verschlüsselte Inhalt ist ungültig.",
+      bodyTooLarge: "Der Inhalt ist zu groß.",
+      revisionConflict: "Der Inhalt wurde gleichzeitig geändert. Lade ihn neu und versuche es noch einmal.",
+      keyVersionConflict: "Die Kampagnenschlüssel wurden inzwischen ersetzt. Lade die Seite neu und versuche es noch einmal.",
+      grantsMissing: "Der Inhaltsschlüssel fehlt für die Kampagne.",
+      campaignInactive: "Die Kampagne ist archiviert oder gesperrt.",
+      campaignKeysMissing: "Die Kampagne hat noch keine Schlüssel.",
+      saveFailed: "Der Inhalt konnte nicht gespeichert werden.",
+      loadFailed: "Der Inhalt konnte nicht geladen werden.",
+    },
+  },
   campaignKeys: {
     errors: {
       signInRequired: "Bitte melde dich an, um Kampagnenschlüssel zu nutzen.",

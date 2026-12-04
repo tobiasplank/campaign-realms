@@ -39,6 +39,38 @@ export const CAMPAIGN_KEY_KINDS: readonly CampaignKeyKind[] = ['campaign', 'dm']
 export const toCampaignKeyKind = (value: unknown): CampaignKeyKind | null =>
   CAMPAIGN_KEY_KINDS.includes(value as CampaignKeyKind) ? (value as CampaignKeyKind) : null;
 
+/** `campaign_content.kind`: what a content row holds (plaintext, so lists can filter) */
+export const CAMPAIGN_CONTENT_KINDS = [
+  'npc',
+  'creature',
+  'spell',
+  'item',
+  'class',
+  'subclass',
+  'species',
+  'background',
+  'feat',
+  'note',
+  'ruleset',
+] as const;
+export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
+
+/** Kinds a DM may unlock as character options (plan section 7.9) */
+export const CHARACTER_OPTION_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item'] as const satisfies readonly CampaignContentKind[];
+export type CharacterOptionKind = (typeof CHARACTER_OPTION_KINDS)[number];
+
+/** `campaign_content.visibility`: 'party' all members, 'gm' DM roles, 'selected' DM roles and chosen members */
+export const CAMPAIGN_CONTENT_VISIBILITIES = ['party', 'gm', 'selected'] as const;
+export type CampaignContentVisibility = (typeof CAMPAIGN_CONTENT_VISIBILITIES)[number];
+
+/** Narrows `campaign_content.kind`; null for anything unexpected. */
+export const toCampaignContentKind = (value: unknown): CampaignContentKind | null =>
+  (CAMPAIGN_CONTENT_KINDS as readonly unknown[]).includes(value) ? (value as CampaignContentKind) : null;
+
+/** Narrows `campaign_content.visibility`; null for anything unexpected. */
+export const toCampaignContentVisibility = (value: unknown): CampaignContentVisibility | null =>
+  (CAMPAIGN_CONTENT_VISIBILITIES as readonly unknown[]).includes(value) ? (value as CampaignContentVisibility) : null;
+
 export interface CampaignSocialRecoverySettings {
   id: string;
   campaign_id: string;

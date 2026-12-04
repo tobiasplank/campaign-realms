@@ -22,6 +22,7 @@ import {
   type KeyWrapContext,
 } from '../crypto/keyWrap';
 import type { CharacterSectionName } from '../crypto/characterSections';
+import { unwrapContentKey, wrapContentKey, type ContentKeyContext } from '../crypto/campaignContent';
 import { CAMPAIGN_KEY_KINDS, type CampaignKeyKind } from '../../types/database.types';
 
 export interface CampaignKeyRecipient {
@@ -42,6 +43,16 @@ export interface CampaignGrant {
   wrappedKey: string;
 }
 
+/** A campaign content key granted to the campaign ('campaign') or its DM roles ('campaign_gm') */
+export interface CampaignContentGrant {
+  id: string;
+  contentId: string;
+  /** Content key version */
+  keyVersion: number;
+  recipientKind: 'campaign' | 'campaign_gm';
+  wrappedKey: string;
+}
+
 /** Response of GET /api/campaigns/<id>/keys */
 export interface CampaignKeyState {
   campaignId: string;
@@ -50,6 +61,8 @@ export interface CampaignKeyState {
   rotation: Record<CampaignKeyKind, boolean>;
   /** Campaign grants to re-wrap (DM roles, only while a rotation is due) */
   grants: CampaignGrant[];
+  /** Content grants to re-wrap (DM roles, only while a rotation is due) */
+  contentGrants: CampaignContentGrant[];
   versions: Record<CampaignKeyKind, number>;
   checks: Record<CampaignKeyKind, string | null>;
   /** Public half of the DM keypair; players wrap their sheet key for it */
@@ -106,6 +119,11 @@ interface RewrappedGrant {
   wrappedKey: string;
 }
 
+interface RewrappedGrants {
+  rewrapped: RewrappedGrant[];
+  rewrappedContent: RewrappedGrant[];
+}
+
 /**
  * Creates version `from + 1` of a key and keeps the caller's own copy. For a
  * rotation, `rewrap` re-wraps every campaign grant of that kind for the new
@@ -115,13 +133,13 @@ async function createKey(
   state: CampaignKeyState,
   keyKind: CampaignKeyKind,
   identity: Identity,
-  rewrap?: (newKey: Uint8Array, newDmKeypair: DmKeypair | null) => Promise<RewrappedGrant[]>,
+  rewrap?: (newKey: Uint8Array, newDmKeypair: DmKeypair | null) => Promise<RewrappedGrants>,
 ): Promise<void> {
   const fromVersion = state.versions[keyKind];
   const ctx = { campaignId: state.campaignId, keyKind, keyVersion: fromVersion + 1 };
   const key = generateCampaignKey();
   const dmKeypair = keyKind === 'dm' ? await deriveDmKeypair(key, state.campaignId, ctx.keyVersion) : null;
-  const rewrapped = rewrap ? await rewrap(key, dmKeypair) : [];
+  const { rewrapped, rewrappedContent } = rewrap ? await rewrap(key, dmKeypair) : { rewrapped: [], rewrappedContent: [] };
   await request(keysUrl(state.campaignId), {
     method: 'POST',
     body: JSON.stringify({
@@ -132,6 +150,7 @@ async function createKey(
       wrappedKey: await wrapCampaignKey(key, ctx, identity.userId, identity.publicKeys),
       ...(dmKeypair ? { dmPublicKeys: dmKeypair.publicKeys } : {}),
       rewrapped,
+      rewrappedContent,
     }),
   });
 }
@@ -150,34 +169,45 @@ async function rotateKey(
 ): Promise<boolean> {
   const recipientKind = keyKind === 'dm' ? 'campaign_gm' : 'campaign';
   const grants = state.grants.filter((grant) => grant.recipientKind === recipientKind);
+  const contentGrants = state.contentGrants.filter((grant) => grant.recipientKind === recipientKind);
   const current = keys[keyKind];
-  if (grants.length > 0 && (!current || (keyKind === 'dm' && !dmKeypair))) return false;
+  if (grants.length + contentGrants.length > 0 && (!current || (keyKind === 'dm' && !dmKeypair))) return false;
 
-  // Open every section key before anything is sent; a damaged grant stops the rotation.
+  // Open every section and content key before anything is sent; a damaged grant stops the rotation.
   const sectionKeys: { grant: CampaignGrant; ctx: KeyWrapContext; key: Uint8Array }[] = [];
-  for (const grant of grants) {
-    const ctx: KeyWrapContext = {
-      characterId: grant.characterId,
-      section: grant.section,
-      keyVersion: grant.keyVersion,
-      recipientKind,
-      recipientId: state.campaignId,
-    };
-    try {
+  const contentKeys: { grant: CampaignContentGrant; ctx: ContentKeyContext; key: Uint8Array }[] = [];
+  try {
+    for (const grant of grants) {
+      const ctx: KeyWrapContext = {
+        characterId: grant.characterId,
+        section: grant.section,
+        keyVersion: grant.keyVersion,
+        recipientKind,
+        recipientId: state.campaignId,
+      };
       const key =
         keyKind === 'dm'
           ? await unwrapKeyForDm(grant.wrappedKey, ctx, (dmKeypair as DmKeypair).privateKeys)
           : await unwrapKeyWithCampaignKey(grant.wrappedKey, ctx, (current as { key: Uint8Array }).key);
       sectionKeys.push({ grant, ctx, key });
-    } catch (err) {
-      if (!(err instanceof KeyWrapError)) throw err;
-      console.error('[campaign-keys] A character grant can not be opened; the key is not rotated.');
-      return false;
     }
+    for (const grant of contentGrants) {
+      const ctx: ContentKeyContext = { contentId: grant.contentId, keyVersion: grant.keyVersion, recipientKind, recipientId: state.campaignId };
+      const key = await unwrapContentKey(
+        grant.wrappedKey,
+        ctx,
+        keyKind === 'dm' ? { privateKeys: (dmKeypair as DmKeypair).privateKeys } : { campaignKey: (current as { key: Uint8Array }).key },
+      );
+      contentKeys.push({ grant, ctx, key });
+    }
+  } catch (err) {
+    if (!(err instanceof KeyWrapError)) throw err;
+    console.error('[campaign-keys] A character or content grant can not be opened; the key is not rotated.');
+    return false;
   }
 
-  await createKey(state, keyKind, identity, async (newKey, newDmKeypair) =>
-    Promise.all(
+  await createKey(state, keyKind, identity, async (newKey, newDmKeypair) => ({
+    rewrapped: await Promise.all(
       sectionKeys.map(async ({ grant, ctx, key }) => ({
         grantId: grant.id,
         wrappedKey:
@@ -186,7 +216,17 @@ async function rotateKey(
             : await wrapKeyWithCampaignKey(key, ctx, newKey),
       })),
     ),
-  );
+    rewrappedContent: await Promise.all(
+      contentKeys.map(async ({ grant, ctx, key }) => ({
+        grantId: grant.id,
+        wrappedKey: await wrapContentKey(
+          key,
+          ctx,
+          keyKind === 'dm' ? { publicKeys: (newDmKeypair as DmKeypair).publicKeys } : { campaignKey: newKey },
+        ),
+      })),
+    ),
+  }));
   return true;
 }
 

@@ -73,7 +73,7 @@ export function sectionAad(ctx: SectionContext): Uint8Array {
 }
 
 /** Fields joined with a 4-byte length before each, so no two field lists give the same bytes */
-function joinFields(fields: readonly Uint8Array[]): Uint8Array {
+export function joinFields(fields: readonly Uint8Array[]): Uint8Array {
   const total = fields.reduce((sum, field) => sum + 4 + field.length, 0);
   const result = new Uint8Array(total);
   const view = new DataView(result.buffer);

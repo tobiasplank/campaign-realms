@@ -4,9 +4,11 @@
  * GET     key state for the caller: current versions and key checks, the
  *         caller's own wrapped copies and the members still waiting for a
  *         key the caller holds.
- * POST    { action: 'rotate', keyKind, fromVersion, keyCheck, wrappedKey, dmPublicKeys?, rewrapped? }
+ * POST    { action: 'rotate', keyKind, fromVersion, keyCheck, wrappedKey, dmPublicKeys?, rewrapped?, rewrappedContent? }
  *         creates version 1 (new campaign) or the next version with every
- *         campaign grant of that kind re-wrapped (rotation); DM roles only.
+ *         campaign grant of that kind re-wrapped (rotation): character grants
+ *         in `rewrapped`, campaign content grants in `rewrappedContent`;
+ *         DM roles only.
  * POST    { action: 'distribute', keys: [{ userId, keyKind, keyVersion, wrappedKey }] }
  *         hands copies to waiting members. Copies someone else delivered
  *         first are skipped.
@@ -26,10 +28,10 @@ import { HYBRID_WRAPPED_BYTES, SYMMETRIC_WRAPPED_BYTES } from '../../../../lib/c
 import { isCampaignDm } from '../../../../lib/rbac';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { toCampaignKeyKind } from '../../../../types/database.types';
-import type { CampaignGrant, CampaignKeyRecipient, CampaignKeyState } from '../../../../lib/campaign/keys';
+import type { CampaignContentGrant, CampaignGrant, CampaignKeyRecipient, CampaignKeyState } from '../../../../lib/campaign/keys';
 
-/** A rotation carries every re-wrapped campaign grant (1181 bytes each for the DM key) */
-const MAX_BODY_BYTES = 1_200_000;
+/** A rotation carries every re-wrapped character and content grant (1181 bytes each for the DM key) */
+const MAX_BODY_BYTES = 2_400_000;
 const MAX_KEYS_PER_REQUEST = 50;
 const MAX_REWRAPPED_GRANTS = 600;
 const KEY_CHECK_BYTES = 32;
@@ -62,6 +64,19 @@ async function keyRequest(context: APIContext) {
 
 const isWrappedKey = (value: unknown): value is string => base64ByteLength(value, HYBRID_WRAPPED_BYTES) === HYBRID_WRAPPED_BYTES;
 const isPositiveInt = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
+
+/** `[{ grantId, wrappedKey }]` with wrapped keys of the expected size; null when malformed */
+function parseRewrapped(value: unknown, grantBytes: number): { grantId: string; wrappedKey: string }[] | null {
+  const list = value ?? [];
+  if (!Array.isArray(list) || list.length > MAX_REWRAPPED_GRANTS) return null;
+  const cleaned: { grantId: string; wrappedKey: string }[] = [];
+  for (const entry of list as unknown[]) {
+    const item = (entry ?? {}) as Record<string, unknown>;
+    if (typeof item.grantId !== 'string' || !UUID.test(item.grantId) || base64ByteLength(item.wrappedKey, grantBytes) !== grantBytes) return null;
+    cleaned.push({ grantId: item.grantId, wrappedKey: item.wrappedKey as string });
+  }
+  return cleaned;
+}
 
 export const GET: APIRoute = async (context) => {
   const request = await keyRequest(context);
@@ -134,11 +149,37 @@ export const GET: APIRoute = async (context) => {
     }
   }
 
+  // Content grants are re-wrapped in the same rotation.
+  const contentGrants: CampaignContentGrant[] = [];
+  if (isDm && (rotation.campaign || rotation.dm)) {
+    const kinds = [...(rotation.campaign ? ['campaign'] : []), ...(rotation.dm ? ['campaign_gm'] : [])];
+    const { data: grantRows, error: grantError } = await supabase
+      .from('campaign_content_key_grants')
+      .select('id, content_id, key_version, recipient_kind, campaign_key_version, wrapped_key')
+      .eq('campaign_id', campaignId)
+      .in('recipient_kind', kinds)
+      .limit(MAX_REWRAPPED_GRANTS * 2);
+    if (grantError) console.error('[campaign-keys] Content grants failed:', grantError.message);
+    for (const row of grantRows ?? []) {
+      const wrappedKey = byteaToBase64(row.wrapped_key);
+      const keyKind = row.recipient_kind === 'campaign_gm' ? 'dm' : 'campaign';
+      if (!wrappedKey || row.campaign_key_version !== versions[keyKind]) continue;
+      contentGrants.push({
+        id: row.id,
+        contentId: row.content_id,
+        keyVersion: row.key_version,
+        recipientKind: row.recipient_kind === 'campaign_gm' ? 'campaign_gm' : 'campaign',
+        wrappedKey,
+      });
+    }
+  }
+
   const state: CampaignKeyState = {
     campaignId,
     isDm,
     rotation,
     grants,
+    contentGrants,
     versions,
     checks: { campaign: byteaToBase64(campaign.campaign_key_check), dm: byteaToBase64(campaign.dm_key_check) },
     dmPublicKeys:
@@ -177,17 +218,10 @@ export const POST: APIRoute = async (context) => {
     const x25519 = dmPublicKeys?.x25519PublicKey;
     const mlkem = dmPublicKeys?.mlkemPublicKey;
     if ((keyKind === 'dm') !== (typeof x25519 === 'string' && typeof mlkem === 'string')) return fail('invalidRequest', 400, locale);
-    const rewrapped = input.rewrapped ?? [];
-    if (!Array.isArray(rewrapped) || rewrapped.length > MAX_REWRAPPED_GRANTS) return fail('invalidRequest', 400, locale);
     const grantBytes = keyKind === 'dm' ? HYBRID_WRAPPED_BYTES : SYMMETRIC_WRAPPED_BYTES;
-    const cleaned: { grantId: string; wrappedKey: string }[] = [];
-    for (const entry of rewrapped as unknown[]) {
-      const item = (entry ?? {}) as Record<string, unknown>;
-      if (typeof item.grantId !== 'string' || !UUID.test(item.grantId) || base64ByteLength(item.wrappedKey, grantBytes) !== grantBytes) {
-        return fail('invalidRequest', 400, locale);
-      }
-      cleaned.push({ grantId: item.grantId, wrappedKey: item.wrappedKey as string });
-    }
+    const cleaned = parseRewrapped(input.rewrapped, grantBytes);
+    const cleanedContent = parseRewrapped(input.rewrappedContent, grantBytes);
+    if (!cleaned || !cleanedContent) return fail('invalidRequest', 400, locale);
     const { data, error } = await supabase.rpc('rotate_campaign_key', {
       p_campaign_id: campaignId,
       p_key_kind: keyKind,
@@ -196,6 +230,7 @@ export const POST: APIRoute = async (context) => {
       p_wrapped_key: base64ToBytea(input.wrappedKey),
       ...(keyKind === 'dm' ? { p_dm_public_key_x25519: x25519 as string, p_dm_public_key_mlkem: mlkem as string } : {}),
       p_rewrapped: cleaned,
+      p_rewrapped_content: cleanedContent,
     });
     if (error) return writeError(error, locale);
     return json({ success: true, keyVersion: data });

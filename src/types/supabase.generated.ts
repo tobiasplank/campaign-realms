@@ -108,6 +108,156 @@ export type Database = {
         }
         Relationships: []
       }
+      campaign_content: {
+        Row: {
+          author_id: string | null
+          campaign_id: string
+          ciphertext: string
+          created_at: string
+          creator_id: string | null
+          id: string
+          iv: string
+          key_version: number
+          kind: string
+          rekey_required: boolean
+          revision: number
+          signature: string
+          updated_at: string
+          visibility: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          campaign_id: string
+          ciphertext: string
+          created_at?: string
+          creator_id?: string | null
+          id?: string
+          iv: string
+          key_version: number
+          kind: string
+          rekey_required?: boolean
+          revision: number
+          signature: string
+          updated_at?: string
+          visibility: string
+        }
+        Update: {
+          author_id?: string | null
+          campaign_id?: string
+          ciphertext?: string
+          created_at?: string
+          creator_id?: string | null
+          id?: string
+          iv?: string
+          key_version?: number
+          kind?: string
+          rekey_required?: boolean
+          revision?: number
+          signature?: string
+          updated_at?: string
+          visibility?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_content_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_content_key_grants: {
+        Row: {
+          campaign_id: string
+          campaign_key_version: number | null
+          content_id: string
+          created_at: string
+          id: string
+          key_version: number
+          recipient_id: string
+          recipient_kind: string
+          wrapped_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          campaign_key_version?: number | null
+          content_id: string
+          created_at?: string
+          id?: string
+          key_version: number
+          recipient_id: string
+          recipient_kind: string
+          wrapped_key: string
+        }
+        Update: {
+          campaign_id?: string
+          campaign_key_version?: number | null
+          content_id?: string
+          created_at?: string
+          id?: string
+          key_version?: number
+          recipient_id?: string
+          recipient_kind?: string
+          wrapped_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_content_key_grants_content_id_campaign_id_fkey"
+            columns: ["content_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
+      campaign_content_revisions: {
+        Row: {
+          author_id: string | null
+          campaign_id: string
+          ciphertext: string
+          content_id: string
+          iv: string
+          key_version: number
+          revision: number
+          saved_at: string
+          signature: string
+          visibility: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          campaign_id: string
+          ciphertext: string
+          content_id: string
+          iv: string
+          key_version: number
+          revision: number
+          saved_at: string
+          signature: string
+          visibility: string
+        }
+        Update: {
+          author_id?: string | null
+          campaign_id?: string
+          ciphertext?: string
+          content_id?: string
+          iv?: string
+          key_version?: number
+          revision?: number
+          saved_at?: string
+          signature?: string
+          visibility?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_content_revisions_content_id_campaign_id_fkey"
+            columns: ["content_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
       campaign_invites: {
         Row: {
           campaign_id: string
@@ -278,47 +428,6 @@ export type Database = {
           },
         ]
       }
-      campaign_secrets: {
-        Row: {
-          campaign_id: string
-          created_at: string | null
-          creator_id: string
-          encrypted_content: string
-          id: string
-          iv: string
-          title: string
-          updated_at: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          campaign_id: string
-          created_at?: string | null
-          creator_id: string
-          encrypted_content: string
-          id?: string
-          iv: string
-          title: string
-          updated_at?: string | null
-        }
-        Update: {
-          campaign_id?: string
-          created_at?: string | null
-          creator_id?: string
-          encrypted_content?: string
-          id?: string
-          iv?: string
-          title?: string
-          updated_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "campaign_secrets_campaign_id_fkey"
-            columns: ["campaign_id"]
-            referencedRelation: "campaigns"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       campaign_sessions: {
         Row: {
           campaign_id: string
@@ -426,7 +535,7 @@ export type Database = {
           campaign_key_check: string | null
           campaign_key_rotation_required: boolean
           campaign_key_version: number
-          character_rules: Json
+          character_rules: NonNullable<Json>
           created_at: string
           description: string | null
           dm_key_check: string | null
@@ -454,7 +563,7 @@ export type Database = {
           campaign_key_check?: string | null
           campaign_key_rotation_required?: boolean
           campaign_key_version?: number
-          character_rules?: Json
+          character_rules?: NonNullable<Json>
           created_at?: string
           description?: string | null
           dm_key_check?: string | null
@@ -481,7 +590,7 @@ export type Database = {
           campaign_key_check?: string | null
           campaign_key_rotation_required?: boolean
           campaign_key_version?: number
-          character_rules?: Json
+          character_rules?: NonNullable<Json>
           created_at?: string
           description?: string | null
           dm_key_check?: string | null
@@ -1369,11 +1478,7 @@ export type Database = {
         Returns: string
       }
       assign_character: {
-        Args: {
-          p_campaign_id: string
-          p_character_id: string
-          p_grants: Json
-        }
+        Args: { p_campaign_id: string; p_character_id: string; p_grants: Json }
         Returns: undefined
       }
       assign_media_to_campaign: {
@@ -1427,11 +1532,7 @@ export type Database = {
       }
       redeem_campaign_invite: { Args: { p_code: string }; Returns: string }
       rekey_character: {
-        Args: {
-          p_character_id: string
-          p_owner_grants: Json
-          p_sections: Json
-        }
+        Args: { p_character_id: string; p_owner_grants: Json; p_sections: Json }
         Returns: number
       }
       release_character: {
@@ -1465,7 +1566,23 @@ export type Database = {
           p_key_check: string
           p_key_kind: string
           p_rewrapped?: Json
+          p_rewrapped_content?: Json
           p_wrapped_key: string
+        }
+        Returns: number
+      }
+      save_campaign_content: {
+        Args: {
+          p_campaign_id: string
+          p_ciphertext: string
+          p_content_id: string
+          p_grants?: Json
+          p_iv: string
+          p_key_version: number
+          p_kind: string
+          p_revision: number
+          p_signature: string
+          p_visibility: string
         }
         Returns: number
       }
