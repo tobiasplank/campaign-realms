@@ -47,4 +47,6 @@ export interface CampaignWizardProps {
   transferCandidates?: TransferCandidate[];
   /** Unlocked identity (create mode): the new campaign's keys are created with it */
   identity?: Identity;
+  /** localStorage key for the create draft (create mode), scoped to the user */
+  draftKey?: string;
 }

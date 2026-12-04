@@ -2,14 +2,14 @@ import Alert from '../../base/Alert';
 import Checkbox from '../../base/Checkbox';
 import SegmentedControl from '../../base/SegmentedControl';
 import Toggle from '../../base/Toggle';
-import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import { ABILITY_METHODS, type AbilityMethod } from '../../../lib/rules/srd521/types';
 import type { CampaignStepProps } from './types';
 
-/** Offered starting levels; the database accepts 1 to 20 */
-const LEVEL_OPTIONS = [1, 3, 5, 10, 20] as const;
+/** Offered higher starting levels; the database accepts 1 to 20 */
+const LEVEL_OPTIONS = [3, 5, 10, 20] as const;
+const HIGHER_LEVEL_DEFAULT = 3;
 
-/** Rules for characters in this campaign (plan section 6.5) */
+/** Rules for characters in this campaign (plan section 6.5), a section of the settings step */
 export default function StepRules({ data, update, t }: CampaignStepProps) {
   const r = t.rules;
   const rules = data.rules;
@@ -22,11 +22,16 @@ export default function StepRules({ data, update, t }: CampaignStepProps) {
     set({ abilityMethods: ABILITY_METHODS.filter((candidate) => next.has(candidate)) });
   };
 
-  const levels = [...new Set([...LEVEL_OPTIONS, rules.maxStartingLevel])].sort((a, b) => a - b);
+  // Level 1 is the normal case; a higher starting level is an explicit option.
+  const higherLevel = rules.maxStartingLevel > 1;
+  const levels = [...new Set([...LEVEL_OPTIONS, ...(higherLevel ? [rules.maxStartingLevel] : [])])].sort((a, b) => a - b);
 
   return (
     <div className="space-y-6">
-      <WizardStepHeader title={r.title} description={r.description} />
+      <div>
+        <h4 className="text-sm font-serif font-bold text-heading">{r.title}</h4>
+        <p className="text-xs text-fg-muted mt-1 max-w-2xl leading-relaxed">{r.description}</p>
+      </div>
 
       <fieldset className="space-y-2.5">
         <legend className="text-sm font-medium text-fg">{r.methodsLabel}</legend>
@@ -42,16 +47,22 @@ export default function StepRules({ data, update, t }: CampaignStepProps) {
         {rules.abilityMethods.includes('rolled') && <Alert tone="info">{r.rolledNote}</Alert>}
       </fieldset>
 
-      <fieldset className="space-y-2.5">
-        <legend className="text-sm font-medium text-fg">{r.levelLabel}</legend>
-        <SegmentedControl<number>
+      <div className="space-y-2.5">
+        <Toggle
+          checked={higherLevel}
+          onChange={(on) => set({ maxStartingLevel: on ? HIGHER_LEVEL_DEFAULT : 1 })}
           label={r.levelLabel}
-          value={rules.maxStartingLevel}
-          onChange={(maxStartingLevel) => set({ maxStartingLevel })}
-          options={levels.map((value) => ({ value, label: String(value) }))}
+          description={r.levelHint}
         />
-        <p className="text-xs text-fg-muted">{r.levelHint}</p>
-      </fieldset>
+        {higherLevel && (
+          <SegmentedControl<number>
+            label={r.levelValueLabel}
+            value={rules.maxStartingLevel}
+            onChange={(maxStartingLevel) => set({ maxStartingLevel })}
+            options={levels.map((value) => ({ value, label: String(value) }))}
+          />
+        )}
+      </div>
 
       <Toggle checked={rules.homebrew} onChange={(homebrew) => set({ homebrew })} label={r.homebrewLabel} description={r.homebrewHint} />
     </div>

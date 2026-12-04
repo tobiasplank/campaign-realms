@@ -1,9 +1,19 @@
 import { useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
+import Icon, { type IconName } from '../../base/Icon';
 import TextField from '../../base/TextField';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
+import { formatMessage } from '../../../lib/ui/format';
 import type { CampaignWizardText } from './types';
+
+/** What deleting removes, matching the foreign keys on `campaigns` */
+const CONSEQUENCES: { key: keyof CampaignWizardText['deletion']['consequences']; icon: IconName }[] = [
+  { key: 'content', icon: 'book-open' },
+  { key: 'messages', icon: 'message-square' },
+  { key: 'members', icon: 'users' },
+  { key: 'characters', icon: 'user' },
+];
 
 interface StepDeletionProps {
   campaignId: string;
@@ -49,29 +59,35 @@ export default function StepDeletion({ campaignId, campaignTitle, t, onDeleted }
   };
 
   return (
-    <div className="space-y-5">
-      <WizardStepHeader
-        title={text.title}
-        description={text.onlyOwnerWarning}
-        badge={
-          <span className="px-2 py-0.5 rounded text-2xs font-bold uppercase tracking-wider bg-danger-surface border border-danger-line text-danger">
-            {text.navLabel}
-          </span>
-        }
-      />
+    <div className="space-y-6">
+      <WizardStepHeader title={text.title} description={text.onlyOwnerWarning} />
 
-      <Alert tone="warning">{text.warning}</Alert>
+      {/* The campaign in plain text, large and first: no doubt which one goes (feedback 2.2). */}
+      <div className="rounded-xl border border-danger-line bg-danger-surface p-5 space-y-4">
+        <div className="space-y-1">
+          <p className="text-xs font-semibold uppercase tracking-wider text-danger">{text.targetLabel}</p>
+          <p className="text-2xl font-serif font-bold text-heading break-words">{targetTitle}</p>
+        </div>
+        <div className="space-y-2">
+          <p className="text-sm font-semibold text-fg">{text.consequencesTitle}</p>
+          <ul className="space-y-2">
+            {CONSEQUENCES.map(({ key, icon }) => (
+              <li key={key} className="flex items-start gap-2.5 text-sm text-fg-secondary">
+                <Icon name={icon} className="mt-0.5 shrink-0 text-danger" />
+                <span>{text.consequences[key]}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="text-sm font-semibold text-danger">{text.warning}</p>
+      </div>
+
       {error && <Alert tone="danger">{error}</Alert>}
       {deleted && <Alert tone="success">{text.success}</Alert>}
 
-      <div className="p-4 rounded-xl bg-surface border border-line-subtle space-y-3">
-        <p className="text-xs font-semibold text-fg-secondary">{text.confirmPrompt}</p>
-        <div className="p-2.5 rounded-lg bg-surface-sunken border border-line-subtle flex items-center justify-between gap-3">
-          <span className="text-xs text-fg-muted select-none">{text.targetLabel}</span>
-          <span className="text-xs font-bold font-mono text-gold select-all">{targetTitle}</span>
-        </div>
+      <div className="space-y-3">
         <TextField
-          label={text.inputPlaceholder}
+          label={formatMessage(text.confirmPrompt, { title: targetTitle })}
           value={typedTitle}
           onChange={(value) => {
             setTypedTitle(value);
@@ -81,18 +97,11 @@ export default function StepDeletion({ campaignId, campaignTitle, t, onDeleted }
           error={typedTitle.length > 0 && !isMatch ? text.nameMismatch : null}
           autoComplete="off"
         />
-      </div>
-
-      <div className="flex justify-end">
-        <Button
-          variant="danger"
-          icon="trash"
-          busy={isDeleting}
-          disabled={!isMatch || deleted}
-          onClick={handleDelete}
-        >
-          {isDeleting ? text.deletingButton : text.deleteButton}
-        </Button>
+        <div className="flex justify-end">
+          <Button variant="danger" icon="trash" busy={isDeleting} disabled={!isMatch || deleted} onClick={handleDelete}>
+            {isDeleting ? text.deletingButton : text.deleteButton}
+          </Button>
+        </div>
       </div>
     </div>
   );

@@ -1,5 +1,4 @@
 import SegmentedControl from '../../base/SegmentedControl';
-import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import Alert from '../../base/Alert';
 import type { MessageRetentionMode } from '../../../types/database.types';
 import type { CampaignStepProps } from './types';
@@ -12,7 +11,7 @@ const SESSION_OPTIONS = [1, 2, 3, 5, 10] as const;
 const withCurrent = (options: readonly number[], current: number) =>
   [...new Set([...options, current])].sort((a, b) => a - b);
 
-/** Retention of chat, roll and handout messages (plan section 8.8) */
+/** Retention of chat, roll and handout messages (plan section 8.8), a section of the settings step */
 export default function StepMessages({ data, update, t }: CampaignStepProps) {
   const r = t.retention;
   const retention = data.retention;
@@ -20,7 +19,10 @@ export default function StepMessages({ data, update, t }: CampaignStepProps) {
 
   return (
     <div className="space-y-6">
-      <WizardStepHeader title={r.title} description={r.description} />
+      <div>
+        <h4 className="text-sm font-serif font-bold text-heading">{r.title}</h4>
+        <p className="text-xs text-fg-muted mt-1 max-w-2xl leading-relaxed">{r.description}</p>
+      </div>
 
       <fieldset className="space-y-2.5">
         <legend className="text-sm font-medium text-fg">{r.modeLabel}</legend>

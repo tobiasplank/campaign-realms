@@ -56,8 +56,7 @@ assert.strictEqual(de.campaignWorkspace.moduleStatus.pendingLaunch, 'In Vorberei
 // Wizard Deletion & TOC i18n
 assert.strictEqual(en.campaignWizard.steps.deletion, 'Delete Campaign');
 assert.strictEqual(de.campaignWizard.steps.deletion, 'Kampagne löschen');
-assert.strictEqual(en.campaignWizard.deletion.navLabel, 'Deletion');
-assert.strictEqual(de.campaignWizard.deletion.navLabel, 'Löschung');
+assert.deepStrictEqual(Object.keys(en.campaignWizard.deletion.consequences), Object.keys(de.campaignWizard.deletion.consequences));
 assert(en.campaignWizard.deletion.warning.length > 20);
 assert(de.campaignWizard.deletion.warning.length > 20);
 assert(en.campaignWizard.deletion.confirmPrompt.length > 10);

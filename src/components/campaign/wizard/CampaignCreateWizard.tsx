@@ -17,7 +17,7 @@ export default function CampaignCreateWizard({ lang, userId, cancelHref }: Campa
   const dictionary = getTranslations(lang);
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
-      {(identity) => <CampaignWizard mode="create" lang={lang} cancelHref={cancelHref} identity={identity} />}
+      {(identity) => <CampaignWizard mode="create" lang={lang} cancelHref={cancelHref} identity={identity} draftKey={`realm-campaign-draft:${userId}`} />}
     </IdentityGate>
   );
 }

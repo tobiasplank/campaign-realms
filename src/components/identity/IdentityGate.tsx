@@ -6,11 +6,11 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
-import Checkbox from '../base/Checkbox';
 import Icon from '../base/Icon';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
+import { showToast } from '../../lib/ui/toast';
 import {
   createIdentity,
   IdentityError,
@@ -42,7 +42,6 @@ export default function IdentityGate({ userId, labels, compact = false, children
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [seedConfirmed, setSeedConfirmed] = useState(false);
 
   const load = useCallback(async () => {
     setView({ kind: 'loading' });
@@ -145,14 +144,25 @@ export default function IdentityGate({ userId, labels, compact = false, children
             </li>
           ))}
         </ol>
-        <Checkbox checked={seedConfirmed} onChange={setSeedConfirmed} label={labels.seedConfirm} />
-        <Button
-          variant="primary"
-          disabled={!seedConfirmed}
-          onClick={() => setView({ kind: 'ready', identity: view.identity })}
-        >
-          {labels.continueButton}
-        </Button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="copy"
+            onClick={() => {
+              navigator.clipboard
+                .writeText(view.mnemonic)
+                .then(() => showToast(labels.seedCopied))
+                .catch(() => showToast(labels.seedCopyFailed, 'danger'));
+            }}
+          >
+            {labels.seedCopy}
+          </Button>
+          {/* The button names what the user confirms (feedback 1.2). */}
+          <Button variant="primary" icon="check" onClick={() => setView({ kind: 'ready', identity: view.identity })}>
+            {labels.seedSaved}
+          </Button>
+        </div>
       </>,
     );
   }

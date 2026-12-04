@@ -2,7 +2,8 @@
  * CampaignWizard: create a campaign or edit its settings.
  * Describes its steps as data for the shared Wizard (src/components/base/wizard).
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import Button from '../../base/Button';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import type { WizardStep } from '../../base/wizard/types';
 import StepBasicInfo from './StepBasicInfo';
@@ -10,9 +11,8 @@ import StepModules from './StepModules';
 import StepModuleConfig from './StepModuleConfig';
 import StepSummary from './StepSummary';
 import StepDeletion from './StepDeletion';
-import StepMessages from './StepMessages';
 import StepStorage from './StepStorage';
-import StepRules from './StepRules';
+import StepSettings from './StepSettings';
 import StepTransfer from './StepTransfer';
 import CampaignPreviewCard from './CampaignPreviewCard';
 import { getTranslations } from '../../../i18n';
@@ -29,16 +29,44 @@ type Data = CampaignWizardFormData;
 
 const moduleStepKey = (id: string) => `module:${id}`;
 
-function toInitialData(initial?: Partial<Data>): Data {
+function toInitialData(lang: string, initial?: Partial<Data>): Data {
   return {
     title: initial?.title ?? '',
     description: initial?.description ?? '',
-    languages: initial?.languages?.length ? initial.languages : ['de', 'en'],
+    // A new campaign starts with the creator's language (feedback 2.1).
+    languages: initial?.languages?.length ? initial.languages : [lang],
     thumbnail: initial?.thumbnail ?? { url: '', stats: null },
     modules: initial?.modules ?? { ...DEFAULT_CAMPAIGN_MODULES },
     retention: initial?.retention ?? { ...DEFAULT_MESSAGE_RETENTION },
     rules: initial?.rules ?? { ...DEFAULT_CHARACTER_RULES, abilityMethods: [...DEFAULT_CHARACTER_RULES.abilityMethods] },
   };
+}
+
+/**
+ * Reads a create draft from localStorage. Only the shape is checked here;
+ * the API validates everything again on submit.
+ */
+function readDraft(key: string | undefined, defaults: Data): Data | null {
+  if (!key) return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+    const draft = parsed as Partial<Data>;
+    return {
+      ...defaults,
+      ...(typeof draft.title === 'string' ? { title: draft.title } : {}),
+      ...(typeof draft.description === 'string' ? { description: draft.description } : {}),
+      ...(Array.isArray(draft.languages) && draft.languages.every((value) => typeof value === 'string') ? { languages: draft.languages } : {}),
+      ...(draft.thumbnail && typeof draft.thumbnail.url === 'string' ? { thumbnail: draft.thumbnail } : {}),
+      ...(draft.modules && typeof draft.modules === 'object' ? { modules: { ...defaults.modules, ...draft.modules } } : {}),
+      ...(draft.retention && typeof draft.retention === 'object' ? { retention: { ...defaults.retention, ...draft.retention } } : {}),
+      ...(draft.rules && typeof draft.rules === 'object' ? { rules: { ...defaults.rules, ...draft.rules } } : {}),
+    };
+  } catch {
+    return null;
+  }
 }
 
 export default function CampaignWizard({
@@ -52,18 +80,38 @@ export default function CampaignWizard({
   storage,
   transferCandidates,
   identity,
+  draftKey,
 }: CampaignWizardProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.campaignWizard;
 
-  const [initial] = useState(() => toInitialData(initialData));
-  const [data, setData] = useState<Data>(initial);
+  const [initial] = useState(() => toInitialData(lang, initialData));
+  // Create mode keeps a draft in this browser, so leaving loses nothing (feedback 2.1).
+  const draftStorage = mode === 'create' ? draftKey : undefined;
+  const [data, setData] = useState<Data>(() => readDraft(draftStorage, initial) ?? initial);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [notice, setNotice] = useState<WizardNotice | null>(null);
   // Set after saving or deleting, so the unsaved-changes guard lets the redirect through.
   const [isLeaving, setIsLeaving] = useState(false);
 
-  const isDirty = !isLeaving && JSON.stringify(data) !== JSON.stringify(initial);
+  const changed = JSON.stringify(data) !== JSON.stringify(initial);
+  // Only settings mode can lose work: a create draft is stored locally.
+  const isDirty = !isLeaving && changed && !draftStorage;
+
+  useEffect(() => {
+    if (!draftStorage || isLeaving) return;
+    try {
+      if (changed) window.localStorage.setItem(draftStorage, JSON.stringify(data));
+      else window.localStorage.removeItem(draftStorage);
+    } catch (err) {
+      console.error('[campaign] Storing the draft failed:', err);
+    }
+  }, [draftStorage, data, changed, isLeaving]);
+
+  const discardDraft = () => {
+    setNotice(null);
+    setData(initial);
+  };
 
   const update = (patch: Partial<Data>) => {
     setNotice(null);
@@ -97,17 +145,12 @@ export default function CampaignWizard({
         ),
       },
       {
-        key: 'messages',
-        label: t.steps.messages,
-        render: ({ data, update }) => <StepMessages data={data} update={update} t={t} />,
-      },
-      {
         key: 'rules',
-        label: t.steps.rules,
+        label: t.steps.settings,
         // Rolling in the dice stream isn't available in the character wizard yet.
         validate: (data) =>
           data.rules.abilityMethods.some((method) => LOCAL_ABILITY_METHODS.includes(method)) ? null : t.validation.rulesNeedLocalMethod,
-        render: ({ data, update }) => <StepRules data={data} update={update} t={t} />,
+        render: ({ data, update }) => <StepSettings data={data} update={update} t={t} />,
       },
       {
         key: 'summary',
@@ -206,6 +249,7 @@ export default function CampaignWizard({
 
     queueToast(mode === 'create' ? t.notifications.createSuccess : t.notifications.updateSuccess);
     setIsLeaving(true);
+    if (draftStorage) window.localStorage.removeItem(draftStorage);
     const targetPublicId = result.publicId ?? publicId;
     window.location.assign(targetPublicId ? campaignPath(targetPublicId) : '/dashboard');
   };
@@ -227,7 +271,18 @@ export default function CampaignWizard({
       isDirty={isDirty}
       notice={notice}
       aside={<CampaignPreviewCard data={data} mode={mode} t={t} compact />}
-      navFooterNote={mode === 'create' ? t.draftNote : undefined}
+      navFooterNote={
+        mode === 'create' ? (
+          <span className="space-y-2 block">
+            <span className="block">{t.draftNote}</span>
+            {changed && (
+              <Button variant="ghost" size="sm" icon="rotate-ccw" onClick={discardDraft}>
+                {t.actions.discardDraft}
+              </Button>
+            )}
+          </span>
+        ) : undefined
+      }
     />
   );
 }
