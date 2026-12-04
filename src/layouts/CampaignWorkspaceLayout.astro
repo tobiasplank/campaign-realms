@@ -7,6 +7,8 @@ import DmWidgetSidebar from '../components/campaign/workspace/DmWidgetSidebar.as
 import CampaignInviteModal from '../components/campaign/invites/CampaignInviteModal';
 import { canManageCampaign, hasCampaignPermission, isCampaignDm } from '../lib/rbac';
 import { campaignPath } from '../lib/campaign/invites';
+import { countPlayerAttention } from '../lib/campaign/players';
+import { createSupabaseServerClient } from '../lib/supabase';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
 import SettingsModal from '../components/settings/SettingsModal.astro';
 import { DEFAULT_CAMPAIGN_MODULES } from '../lib/campaign/modules';
@@ -36,6 +38,9 @@ const settingsHref =
   campaign.public_id && canManageCampaign(userRole) ? `${campaignPath(campaign.public_id)}/settings` : undefined;
 // The content area is for DM roles (same rule as writing campaign content)
 const contentHref = campaign.public_id && isCampaignDm(userRole) ? `${campaignPath(campaign.public_id)}/content` : undefined;
+// Player management: a fixed area for DM roles, with a counter of open items
+const playersHref = campaign.public_id && isCampaignDm(userRole) ? `${campaignPath(campaign.public_id)}/players` : undefined;
+const playersAttention = playersHref && campaign.id ? await countPlayerAttention(createSupabaseServerClient(Astro), campaign.id).catch(() => 0) : 0;
 ---
 
 <BaseDocument
@@ -95,7 +100,7 @@ const contentHref = campaign.public_id && isCampaignDm(userRole) ? `${campaignPa
     <!-- Main Workspace Viewport -->
     <div class="flex-1 flex overflow-hidden relative">
       <!-- Left Navigation Ribbon -->
-      <DmRibbon modules={modules} userRole={userRole} locale={locale} settingsHref={settingsHref} contentHref={contentHref} />
+      <DmRibbon modules={modules} userRole={userRole} locale={locale} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} />
 
       <!-- Center Main Workspace / Stage -->
       <main class="flex-1 overflow-auto relative flex flex-col bg-surface-sunken">

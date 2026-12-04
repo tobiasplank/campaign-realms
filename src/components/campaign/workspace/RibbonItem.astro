@@ -14,16 +14,22 @@ interface Props {
   tone?: 'default' | 'gold';
   /** Renders a link instead of a view switch button */
   href?: string;
+  /** Number of open items; hidden at 0 */
+  badge?: number;
+  /** Accessible text for the badge, e.g. "3 open items" */
+  badgeLabel?: string;
 }
 
-const { icon, label, view, id, tone = 'default', href } = Astro.props;
+const { icon, label, view, id, tone = 'default', href, badge = 0, badgeLabel } = Astro.props;
+const title = badge > 0 && badgeLabel ? `${label} (${badgeLabel})` : label;
 const classes = ['realm-ribbon__item', { 'realm-ribbon__item--gold': tone === 'gold' }];
 ---
 
 {href ? (
-  <a href={href} id={id} class:list={classes} title={label} aria-label={label}>
+  <a href={href} id={id} class:list={classes} title={title} aria-label={title}>
     <Icon name={icon} size="1.25rem" />
     <span class="realm-ribbon__label">{label}</span>
+    {badge > 0 && <span class="realm-ribbon__badge" aria-hidden="true">{badge > 99 ? '99+' : badge}</span>}
   </a>
 ) : (
   <button type="button" id={id} class:list={classes} title={label} aria-label={label} data-view={view}>

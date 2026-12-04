@@ -10,6 +10,7 @@ import { createSupabaseServerClient } from '../supabase';
 import { limitErrorResponse } from '../storage/media';
 import { isPublicId } from '../campaign/invites';
 import { toCampaignRole } from '../campaign/roles';
+import type { CampaignRole } from '../../types/database.types';
 import { canBringCharacters } from '../rbac';
 import { parseCharacterRules } from '../campaign/rules';
 import type { CharacterSectionName } from '../crypto/characterSections';
@@ -281,6 +282,27 @@ export async function loadCampaignCharacters(
     }
     return [record];
   });
+}
+
+/** A member of the campaign for player management */
+export interface CampaignPlayer {
+  id: string;
+  name: string;
+  role: CampaignRole;
+}
+
+/** Members (with names and roles) and every character of the campaign (sections as RLS allows) */
+export async function loadCampaignPlayers(supabase: ServerClient, campaignId: string): Promise<{ members: CampaignPlayer[]; records: CampaignCharacterRecord[] }> {
+  const [{ data: rows }, records] = await Promise.all([
+    supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
+    loadCampaignCharacters(supabase, campaignId),
+  ]);
+  const people = await loadPeople(supabase, (rows ?? []).map((row) => row.user_id));
+  const members = (rows ?? []).flatMap((row) => {
+    const role = toCampaignRole(row.role);
+    return role ? [{ id: row.user_id, name: people.get(row.user_id)?.name ?? '', role }] : [];
+  });
+  return { members, records };
 }
 
 /** Number of older section versions the owner keeps (for "delete older versions") */

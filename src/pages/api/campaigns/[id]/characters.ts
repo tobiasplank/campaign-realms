@@ -1,13 +1,15 @@
 import type { APIRoute } from 'astro';
 import { json } from '../../../../lib/http';
-import { canBringCharacters } from '../../../../lib/rbac';
+import { canBringCharacters, isCampaignDm } from '../../../../lib/rbac';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
-import { characterRequest, errorResponse, loadCampaignCharacterLists, loadCampaignCharacters, UUID } from '../../../../lib/characters/server';
+import { characterRequest, errorResponse, loadCampaignCharacterLists, loadCampaignCharacters, loadCampaignPlayers, UUID } from '../../../../lib/characters/server';
 import { isCharacterPublicId } from '../../../../lib/characters/paths';
 
 /**
  * GET: the character lists of the campaign workspace, as the page renders
- * them; with `?character=<publicId>` the one character of the review page. Used to reload after change signals (phase F3). RLS decides what
+ * them; with `?character=<publicId>` the one character of the review page;
+ * with `?players=1` (DM roles) members and every character for player
+ * management. Used to reload after change signals (phase F3). RLS decides what
  * the caller sees; non-members get 404.
  */
 export const GET: APIRoute = async (context) => {
@@ -32,6 +34,10 @@ export const GET: APIRoute = async (context) => {
   }
 
   const role = campaign.owner_id === userId ? 'owner' : toCampaignRole(member?.role);
+  if (context.url.searchParams.get('players') === '1') {
+    if (!isCampaignDm(role)) return errorResponse('notFound', 404, locale);
+    return json({ success: true, ...(await loadCampaignPlayers(supabase, campaignId)) });
+  }
   const lists = await loadCampaignCharacterLists(supabase, userId, campaignId, canBringCharacters(role));
   return json({ success: true, ...lists });
 };

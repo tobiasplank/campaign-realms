@@ -1297,6 +1297,32 @@
   display: none;
 }
 
+/* Open items of a ribbon entry (player management) */
+.realm-ribbon__item {
+  position: relative;
+}
+
+.realm-ribbon__badge {
+  margin-left: auto;
+  min-width: 1.375rem;
+  padding: 0 0.375rem;
+  border-radius: 9999px;
+  border: 1px solid var(--realm-status-warning-border);
+  background-color: var(--realm-status-warning-bg);
+  color: var(--realm-status-warning-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.375rem;
+  text-align: center;
+}
+
+.realm-ribbon[data-collapsed="true"] .realm-ribbon__badge {
+  position: absolute;
+  top: 0.125rem;
+  right: 0.125rem;
+  margin-left: 0;
+}
+
 .realm-ribbon__toggle {
   color: var(--realm-text-muted);
 }

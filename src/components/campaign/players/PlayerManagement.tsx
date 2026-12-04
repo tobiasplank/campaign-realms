@@ -1,0 +1,279 @@
+/**
+ * Player management (plan section 7.11, phase 10c): a fixed area of every
+ * campaign for DM roles. Members with their role and characters, approval
+ * state, problems of each sheet sorted by dependency, party requests and
+ * party management.
+ *
+ * Sheets are opened with the DM key and checked against the content the
+ * character may use (SRD as the campaign changed it plus its unlocks), all
+ * in the browser.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import Alert from '../../base/Alert';
+import Icon from '../../base/Icon';
+import Tag from '../../base/Tag';
+import IdentityGate from '../../identity/IdentityGate';
+import { getTranslations, type Locale } from '../../../i18n';
+import type { TranslationDictionary } from '../../../i18n/en';
+import type { Identity } from '../../../lib/crypto/identity';
+import { formatMessage } from '../../../lib/ui/format';
+import { ensureCampaignKeys } from '../../../lib/campaign/keys';
+import { loadCampaignLibrary } from '../../../lib/campaignContent/library';
+import { characterContentSources } from '../../../lib/campaignContent/characterContent';
+import { createRulesContent, type ContentSource } from '../../../lib/rules/srd521/content';
+import { resolveBuild } from '../../../lib/rules/srd521/choices';
+import { validateCharacterBuild } from '../../../lib/rules/srd521/validate';
+import { characterProblems, type Problem } from '../../../lib/rules/srd521/problems';
+import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
+import { campaignCharacterPath } from '../../../lib/characters/paths';
+import { toRulesOptions, type CampaignCharacterRules } from '../../../lib/campaign/rules';
+import { fetchMemberships, partiesOf } from '../../../lib/campaign/parties';
+import { useRealtime } from '../../../lib/realtime/useRealtime';
+import { createRulesLabels } from '../../character/labels';
+import { PartyAssign, PartyLine, PartyManager, usePartyData } from '../workspace/CampaignParties';
+import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
+import type { CampaignPlayer } from '../../../lib/characters/server';
+import type { CharacterCardSection, CharacterSheetSection } from '../../../lib/rules/srd521/parse';
+
+interface PlayerManagementProps {
+  lang: Locale;
+  userId: string;
+  campaignId: string;
+  campaignPublicId: string;
+  sources: ContentSource[];
+  rules: CampaignCharacterRules;
+  members: CampaignPlayer[];
+  records: CampaignCharacterRecord[];
+}
+
+type Status = 'draft' | 'pending' | 'changed' | 'approved';
+
+interface CharacterRow {
+  record: CampaignCharacterRecord;
+  card: CharacterCardSection | null;
+  status: Status;
+  /** null when the sheet can't be opened */
+  problems: { list: Problem[]; messages: string[] } | null;
+}
+
+const LIVE_TABLES = ['characters', 'character_approvals', 'character_key_grants', 'campaign_content', 'campaign_party_members', 'campaign_members'] as const;
+
+async function openRows(
+  props: PlayerManagementProps,
+  records: CampaignCharacterRecord[],
+  identity: Identity,
+  dictionary: TranslationDictionary,
+): Promise<CharacterRow[]> {
+  const keys = await ensureCampaignKeys(props.campaignId, identity);
+  const [library, memberships] = await Promise.all([loadCampaignLibrary(props.campaignId, keys, identity), fetchMemberships(props.campaignId)]);
+  const revisions = new Map(library.entries.map((entry) => [entry.id, entry.handle.revision]));
+  const options = toRulesOptions(props.rules);
+  return Promise.all(
+    records.map(async (record): Promise<CharacterRow> => {
+      const ownerKeys = record.owner.signingKeys;
+      const [card, sheet] = await Promise.all([
+        openGrantedSection(record.id, 'card', record.sections.card, ownerKeys, keys),
+        openGrantedSection(record.id, 'sheet', record.sections.sheet, ownerKeys, keys),
+      ]);
+      let status: Status = 'draft';
+      let problems: CharacterRow['problems'] = null;
+      if (sheet.ok) {
+        if (record.status === 'complete') {
+          const state = await approvalState(approvalTarget(record), sheet.plaintext);
+          status = state.kind;
+        }
+        const value: CharacterSheetSection = sheet.value;
+        const partyIds = partiesOf(record.id, memberships, true);
+        const content = createRulesContent(characterContentSources(props.sources, library.ruleset.manifest, library.entries, revisions, { characterId: record.id, partyIds }));
+        const issues = validateCharacterBuild(value.build, content, options);
+        const list = characterProblems(resolveBuild(value.build, content), issues);
+        const labels = createRulesLabels(dictionary, props.lang, content, value.references);
+        problems = { list, messages: list.map((problem) => labels.issue(problem.issue)) };
+      }
+      return { record, card: card.ok ? card.value : null, status, problems };
+    }),
+  );
+}
+
+function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { identity: Identity; dictionary: TranslationDictionary }) {
+  const t = dictionary.players;
+  const [members, setMembers] = useState(props.members);
+  const [records, setRecords] = useState(props.records);
+  const [rows, setRows] = useState<CharacterRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const parties = usePartyData(props.campaignId, identity, props.lang);
+
+  const reload = useCallback(async () => {
+    try {
+      const response = await fetch(`/api/campaigns/${props.campaignId}/characters?players=1`);
+      if (!response.ok) return;
+      const body = (await response.json()) as { members: CampaignPlayer[]; records: CampaignCharacterRecord[] };
+      setMembers(body.members);
+      setRecords(body.records);
+    } catch (err) {
+      console.error('[players] Reloading failed:', err);
+    }
+  }, [props.campaignId]);
+  useRealtime(props.campaignId, LIVE_TABLES, () => void reload(), { throttleMs: 1500 });
+
+  useEffect(() => {
+    let active = true;
+    openRows(props, records, identity, dictionary)
+      .then((next) => {
+        if (!active) return;
+        setRows(next);
+        setFailed(false);
+      })
+      .catch((err) => {
+        console.error('[players] Opening the characters failed:', err);
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+    // `props` only changes with the page
+  }, [records, identity, dictionary]);
+
+  const requests = parties.memberships.filter((row) => row.status === 'requested').length;
+  const byOwner = new Map<string, CharacterRow[]>();
+  for (const row of rows ?? []) byOwner.set(row.record.owner.id, [...(byOwner.get(row.record.owner.id) ?? []), row]);
+  const roleOrder = ['owner', 'co_owner', 'dm', 'player', 'guest'];
+  const sorted = [...members].sort((a, b) => roleOrder.indexOf(a.role) - roleOrder.indexOf(b.role) || a.name.localeCompare(b.name));
+
+  return (
+    <div className="space-y-8">
+      {failed && <Alert tone="danger">{t.failed}</Alert>}
+      {requests > 0 && (
+        <Alert tone="warning">{formatMessage(t.requestsOpen, { count: requests })}</Alert>
+      )}
+
+      <section className="space-y-3" aria-labelledby="players-members">
+        <h2 id="players-members" className="font-serif text-lg font-bold text-heading">
+          {t.membersHeading}
+        </h2>
+        {!rows && !failed ? (
+          <p className="flex items-center gap-2 text-sm text-fg-muted">
+            <Icon name="loader" className="animate-spin text-accent" />
+            {t.loading}
+          </p>
+        ) : (
+          <ul className="space-y-3">
+            {sorted.map((member) => {
+              const characters = byOwner.get(member.id) ?? [];
+              return (
+                <li key={member.id} className="rounded-xl border border-line bg-surface p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-fg">{member.name || t.unnamedMember}</p>
+                    <span className="text-xs text-fg-muted">{dictionary.roles[member.role]}</span>
+                  </div>
+                  {characters.length === 0 ? (
+                    <p className="text-xs text-fg-muted">{t.noCharacter}</p>
+                  ) : (
+                    <ul className="divide-y divide-line-subtle">
+                      {characters.map((row) => (
+                        <CharacterLine
+                          key={row.record.id}
+                          row={row}
+                          href={campaignCharacterPath(props.campaignPublicId, row.record.publicId)}
+                          expanded={open === row.record.id}
+                          onToggle={() => setOpen(open === row.record.id ? null : row.record.id)}
+                          parties={parties}
+                          campaignId={props.campaignId}
+                          dictionary={dictionary}
+                        />
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section className="space-y-3" aria-labelledby="players-parties">
+        <h2 id="players-parties" className="font-serif text-lg font-bold text-heading">
+          {dictionary.parties.heading}
+        </h2>
+        <PartyManager campaignId={props.campaignId} identity={identity} locale={props.lang} data={parties} labels={dictionary.parties} />
+      </section>
+    </div>
+  );
+}
+
+function CharacterLine({
+  row,
+  href,
+  expanded,
+  onToggle,
+  parties,
+  campaignId,
+  dictionary,
+}: {
+  row: CharacterRow;
+  href: string;
+  expanded: boolean;
+  onToggle: () => void;
+  parties: ReturnType<typeof usePartyData>;
+  campaignId: string;
+  dictionary: TranslationDictionary;
+}) {
+  const t = dictionary.players;
+  const review = dictionary.characters.review;
+  const { card, status, problems } = row;
+  const count = problems?.list.length ?? 0;
+  return (
+    <li className="py-3 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 space-y-0.5">
+          <p className="font-semibold text-sm text-fg truncate">{card?.name ?? dictionary.characters.card.unnamed}</p>
+          <p className="text-xs text-fg-muted">
+            {[card?.classLabel, card ? formatMessage(dictionary.characters.card.level, { level: card.level }) : null].filter(Boolean).join(' · ')}
+          </p>
+          <PartyLine characterId={row.record.id} data={parties} labels={dictionary.parties} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Tags only for states that need action */}
+          {(status === 'pending' || status === 'changed') && <Tag variant="warning">{review.status[status]}</Tag>}
+          {problems === null && <span className="text-xs text-fg-muted">{t.sheetLocked}</span>}
+          <button type="button" className="realm-details-link" aria-expanded={expanded} onClick={onToggle}>
+            {count > 0 ? formatMessage(t.problemCount, { count }) : t.more}
+          </button>
+          <a className="realm-btn realm-btn--secondary realm-btn--sm" href={href}>
+            <Icon name="eye" />
+            {t.review}
+          </a>
+        </div>
+      </div>
+      {expanded && (
+        <div className="rounded-lg border border-line-subtle bg-surface-sunken p-3 space-y-3">
+          {problems && count > 0 && (
+          <ol className="space-y-1.5">
+            {problems.list.map((problem, index) => (
+              <li key={`${problem.issue.code}|${problem.issue.path ?? ''}`} className="flex flex-wrap items-baseline gap-2 text-sm">
+                <span className="text-2xs font-semibold uppercase tracking-wider text-fg-faint">{t.stages[problem.stage]}</span>
+                <span className="text-fg">{problems.messages[index]}</span>
+              </li>
+            ))}
+          </ol>
+          )}
+          {problems && count === 0 && <p className="text-xs text-fg-muted">{t.noProblems}</p>}
+          <div>
+            <p className="text-xs font-semibold text-fg-secondary mb-2">{dictionary.parties.assign}</p>
+            <PartyAssign campaignId={campaignId} characterId={row.record.id} isDm data={parties} labels={dictionary.parties} />
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+export default function PlayerManagement(props: PlayerManagementProps) {
+  const dictionary = getTranslations(props.lang);
+  return (
+    <IdentityGate userId={props.userId} labels={dictionary.identity}>
+      {(identity) => <Manager {...props} identity={identity} dictionary={dictionary} />}
+    </IdentityGate>
+  );
+}

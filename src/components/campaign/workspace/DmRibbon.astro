@@ -14,6 +14,9 @@ interface Props {
   settingsHref?: string;
   /** Link to the content area (DM roles) */
   contentHref?: string;
+  /** Link to player management (DM roles) and its open items */
+  playersHref?: string;
+  playersAttention?: number;
 }
 
 const {
@@ -22,6 +25,8 @@ const {
   locale = Astro.locals.locale || 'en',
   settingsHref,
   contentHref,
+  playersHref,
+  playersAttention = 0,
 } = Astro.props;
 
 const isDm = isCampaignDm(userRole);
@@ -50,8 +55,17 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
     {modules.handouts && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.handouts} label={tr('handouts')} view="handouts" />}
   </div>
 
-  {(settingsHref || contentHref) && (
+  {(settingsHref || contentHref || playersHref) && (
     <div class="p-2 border-t border-line-subtle flex flex-col gap-1">
+      {playersHref && (
+        <RibbonItem
+          icon="users"
+          label={tr('players')}
+          href={playersHref}
+          badge={playersAttention}
+          badgeLabel={t('campaignWorkspace.ribbon.playersOpen', { count: playersAttention }, locale)}
+        />
+      )}
       {contentHref && <RibbonItem icon="book-open" label={tr('content')} href={contentHref} />}
       {settingsHref && <RibbonItem id="dm-ribbon-settings-btn" icon="settings" label={tr('settings')} tone="gold" href={settingsHref} />}
     </div>
