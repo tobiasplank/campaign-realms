@@ -59,16 +59,20 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
       case 'skill-or-tool':
         return rules.skills[value as keyof typeof rules.skills] ?? entry('item', value);
       case 'ability':
+      case 'ability-increase':
         return lookup(rules.abilities, value);
       case 'size':
         return lookup(rules.sizes, value);
       case 'option':
       case 'species-option':
+      case 'class-option':
         return text(slot.optionLabels?.[value]) || value;
       case 'language':
         return entry('language', value);
       case 'feat':
         return entry('feat', value);
+      case 'subclass':
+        return entry('subclass', value);
       case 'cantrip':
       case 'spell':
         return entry('spell', value);

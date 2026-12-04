@@ -13,9 +13,11 @@ import { parseRows, parseSrdEntry, SRD_RULESET, type ContentKind, type Localized
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 
-/** Kinds the wizard needs until spells arrive (phase 9) */
+/** Kinds the wizard needs */
 const WIZARD_TABLES = [
   ['class', 'classes'],
+  ['subclass', 'subclasses'],
+  ['spell', 'spells'],
   ['species', 'species'],
   ['background', 'backgrounds'],
   ['feat', 'feats'],

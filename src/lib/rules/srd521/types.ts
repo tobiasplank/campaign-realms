@@ -71,14 +71,14 @@ export interface ContentEntry<K extends ContentKind = ContentKind> {
 }
 
 /** What a choice slot picks; content kinds are stored as references */
-export type SlotKind = ChoiceKind | 'tool' | 'item' | 'equipment-option' | 'size' | 'species-option';
+export type SlotKind = ChoiceKind | 'tool' | 'item' | 'equipment-option' | 'size' | 'species-option' | 'subclass' | 'class-option';
 
 export interface ChoiceSlot {
   /** Stable id, the key in `build.choices` */
   id: string;
   kind: SlotKind;
   count: number;
-  /** Allowed values; `null` while the needed content is not available (spells before phase 9) */
+  /** Allowed values; `null` while they depend on a decision not made yet (spell list of a feat variant) */
   options: string[] | null;
   /** Where the slot comes from, for grouping in the wizard */
   source: 'class' | 'background' | 'species' | 'languages';
@@ -86,9 +86,14 @@ export interface ChoiceSlot {
   label?: LocalizedText;
   /** Names of `option` and `species-option` picks, keyed by option key */
   optionLabels?: Record<string, LocalizedText>;
-  /** Spell choices: spell list (class slug) and level */
+  /** Spell choices: spell list (class slug) and exact level, or the highest level for class spells */
   spellList?: string;
   spellLevel?: number;
+  maxSpellLevel?: number;
+  /** How often a value may be picked (default once): repeatable class options, ability points */
+  multiples?: Record<string, number>;
+  /** ability-increase: score limit */
+  maximum?: number;
   /** Weapon mastery: only weapons the character is proficient with */
   proficientOnly?: boolean;
 }
@@ -130,8 +135,8 @@ export interface InventoryEntry {
 }
 
 export interface DerivedFeature {
-  source: 'class' | 'species' | 'feat';
-  /** Entry reference (class, species or feat) */
+  source: 'class' | 'subclass' | 'species' | 'feat';
+  /** Entry reference (class, subclass, species or feat) */
   ref: string;
   key: string;
   level: number;
@@ -146,6 +151,13 @@ export interface SpellcastingInfo {
   preparedSpells: number;
   spellSlots: number[];
   pactSlots: { count: number; level: number } | null;
+  /** Highest spell level the character can prepare */
+  maxSpellLevel: number;
+  /** Picked cantrips and prepared spells (references) */
+  knownCantrips: string[];
+  preparedList: string[];
+  /** Spells always prepared by features (subclass spell lists), not counted against `preparedSpells` */
+  alwaysPrepared: string[];
 }
 
 /** Everything the character sheet shows, derived from a build */

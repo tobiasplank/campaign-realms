@@ -16,6 +16,7 @@ import { t } from './common.mjs';
  * @typedef {object} OptionListSource
  * @property {string} key       option list key, also the class counter or feature it belongs to
  * @property {string} feature   class feature key that grants the options
+ * @property {number} [count]   options gained each time the feature appears in the class table (no class counter)
  * @property {import('./common.mjs').Text} heading  h4 heading
  * @property {[string, string][]} options  English and German names
  */
@@ -63,6 +64,7 @@ export const CLASS_OPTIONS = {
     {
       key: 'metamagic',
       feature: 'metamagic',
+      count: 2,
       heading: t('Metamagic Options', 'Metamagie-Optionen'),
       options: [
         ['Careful Spell', 'Bedachter Zauber'],

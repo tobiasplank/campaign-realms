@@ -6679,6 +6679,7 @@
         {
           "key": "metamagic",
           "feature": "metamagic",
+          "count": 2,
           "name": {
             "en": "Metamagic Options",
             "de": "Metamagie-Optionen"

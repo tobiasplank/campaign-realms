@@ -3,6 +3,7 @@
  * (SRD 5.2.1, "Generate Your Ability Scores" and "Adjust Ability Scores").
  */
 import { ABILITIES, type Ability } from '../../srd/schema.ts';
+import type { ResolvedBuild } from './choices.ts';
 import type { AbilityScores, CharacterBuild, Issue } from './types.ts';
 
 export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8] as const;
@@ -111,7 +112,41 @@ export function validateBackgroundBonus(
   }
 }
 
-/** Final scores: base plus background increase */
+const isAbility = (value: string): value is Ability => (ABILITIES as readonly string[]).includes(value);
+
+/**
+ * Final scores of a resolved build: base, background increase, then the
+ * ability points of feats (Ability Score Improvement, Epic Boons), each up to
+ * the limit of its feat.
+ */
+export function resolvedAbilityScores(resolved: ResolvedBuild): AbilityScores {
+  const scores = finalAbilityScores(resolved.build);
+  for (const slot of resolved.slots) {
+    if (slot.kind !== 'ability-increase') continue;
+    for (const ability of resolved.picks.get(slot.id) ?? []) {
+      if (isAbility(ability)) scores[ability] = Math.min(slot.maximum ?? SCORE_MAX, scores[ability] + 1);
+    }
+  }
+  return scores;
+}
+
+/** Ability points that would raise a score above the limit of their feat */
+export function validateAbilityIncreases(resolved: ResolvedBuild, issues: Issue[]): void {
+  const scores = finalAbilityScores(resolved.build);
+  for (const slot of resolved.slots) {
+    if (slot.kind !== 'ability-increase') continue;
+    const max = slot.maximum ?? SCORE_MAX;
+    for (const ability of resolved.picks.get(slot.id) ?? []) {
+      if (!isAbility(ability)) continue;
+      if (scores[ability] + 1 > max) {
+        issues.push({ severity: 'error', code: 'abilities.above-maximum', path: slot.id, params: { ability, max } });
+      }
+      scores[ability] = Math.min(max, scores[ability] + 1);
+    }
+  }
+}
+
+/** Final scores: base plus background increase (without feats; see resolvedAbilityScores) */
 export function finalAbilityScores(build: CharacterBuild): AbilityScores {
   const scores = {} as AbilityScores;
   for (const ability of ABILITIES) {

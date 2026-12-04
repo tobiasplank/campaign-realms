@@ -13,8 +13,8 @@
  */
 import type { ContentKind } from '../../srd/content.ts';
 import { ABILITIES } from '../../srd/schema.ts';
-import { finalAbilityScores, validateAbilityScores, validateBackgroundBonus } from './abilities.ts';
-import { resolveBuild, type ResolvedBuild } from './choices.ts';
+import { resolvedAbilityScores, validateAbilityIncreases, validateAbilityScores, validateBackgroundBonus } from './abilities.ts';
+import { alwaysPreparedSpells, maxPicksOf, resolveBuild, type ResolvedBuild } from './choices.ts';
 import type { RulesContent } from './content.ts';
 import { validatePurchases } from './equipment.ts';
 import { validateHitPoints } from './hitPoints.ts';
@@ -86,7 +86,10 @@ export function validateResolved(resolved: ResolvedBuild, content: RulesContent,
 
   validateSlots(resolved, issues);
   validateDuplicates(resolved, content, issues);
+  validateAbilityIncreases(resolved, issues);
   validateFeats(resolved, issues);
+  validateClassOptions(resolved, issues);
+  validateSpells(resolved, content, issues);
   validateHitPoints(build, resolved.classEntry?.data.hitDie ?? null, issues);
   validatePurchases(resolved, content, issues);
   return issues;
@@ -106,7 +109,9 @@ function validateSlots(resolved: ResolvedBuild, issues: Issue[]): void {
   for (const slot of resolved.slots) {
     const raw = resolved.build.choices[slot.id] ?? [];
     const path = slot.id;
-    if (new Set(raw).size !== raw.length) issues.push({ severity: 'error', code: 'choice.duplicate', path });
+    const times = new Map<string, number>();
+    for (const value of raw) times.set(value, (times.get(value) ?? 0) + 1);
+    if ([...times].some(([value, n]) => n > maxPicksOf(slot, value))) issues.push({ severity: 'error', code: 'choice.duplicate', path });
     if (slot.options === null) {
       if (raw.length < slot.count) issues.push({ severity: 'warning', code: 'choice.pending', path, params: { count: slot.count } });
       continue;
@@ -162,7 +167,7 @@ function validateDuplicates(resolved: ResolvedBuild, content: RulesContent, issu
 }
 
 function validateFeats(resolved: ResolvedBuild, issues: Issue[]): void {
-  const scores = finalAbilityScores(resolved.build);
+  const scores = resolvedAbilityScores(resolved);
   const seen = new Set<string>();
   for (const feat of resolved.feats) {
     const path = feat.via;
@@ -183,5 +188,24 @@ function validateFeats(resolved: ResolvedBuild, issues: Issue[]): void {
     if (prerequisite.feature && !resolved.features.some((feature) => feature.key === prerequisite.feature)) {
       issues.push({ severity: 'error', code: 'feat.prerequisite-feature', path, params: { ref: feat.ref, feature: prerequisite.feature } });
     }
+  }
+}
+
+/** Class options that need another option of the same list (Thirsting Blade needs Pact of the Blade) */
+function validateClassOptions(resolved: ResolvedBuild, issues: Issue[]): void {
+  for (const { list, option, via } of resolved.classOptions) {
+    const required = option.prerequisite?.option;
+    if (!required) continue;
+    if (!resolved.classOptions.some((other) => other.list.key === list.key && other.option.key === required)) {
+      issues.push({ severity: 'error', code: 'class-option.prerequisite', path: via, params: { option: option.key, required } });
+    }
+  }
+}
+
+/** A spell that a feature always prepares doesn't need one of the prepared spells */
+function validateSpells(resolved: ResolvedBuild, content: RulesContent, issues: Issue[]): void {
+  const always = new Set(alwaysPreparedSpells(resolved, content));
+  for (const value of resolved.picks.get('class.spells') ?? []) {
+    if (always.has(value)) issues.push({ severity: 'warning', code: 'spell.always-prepared', path: 'class.spells', params: { value } });
   }
 }

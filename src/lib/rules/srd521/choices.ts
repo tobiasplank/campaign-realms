@@ -9,8 +9,17 @@
  *
  * Slot ids (keys of `build.choices`):
  * - `class.skills`, `class.tools.<i>`, `class.equipment`, `class.equipment.<option>.<i>`
+ * - `class.subclass` from the class's `subclassLevel` on
  * - `class.feature.<feature>.<choice>`; picked options and feats nest below:
- *   `<slot>.<option>.<choice>`, `<slot>.<feat>.<choice>`, `<slot>.<feat>.variant`
+ *   `<slot>.<option>.<choice>`, `<slot>.<feat>.<choice>`, `<slot>.<feat>.variant`.
+ *   A feature listed again at a later level of the class table repeats its
+ *   choices there: `class.feature.<feature>@<level>.<choice>` (Ability Score
+ *   Improvement at levels 8, 12, 16; Expertise again at Bard level 9).
+ * - `subclass.feature.<feature>.<choice>`
+ * - `class.options.<list>`: Eldritch Invocations, Metamagic; grants of picked
+ *   options nest below as `class.options.<list>.<option>[@<n>].<choice>`
+ *   (`@<n>` for the second and later pick of a repeatable option)
+ * - `class.cantrips`, `class.spells`: cantrips and prepared spells of the class
  * - `background.tools.<i>`, `background.equipment`, `background.equipment.<option>.<i>`,
  *   `background.feat.<feat>.<choice>`
  * - `species.size`, `species.option.<trait>`, `species.spellcasting-ability`,
@@ -18,7 +27,9 @@
  * - `languages`: the two languages besides Common
  *
  * Picks are skill and ability keys, option keys and sizes as plain strings;
- * content (tools, items, feats, languages, spells) as full references.
+ * content (tools, items, feats, languages, spells, subclasses) as full
+ * references. An `ability-increase` slot lists one ability per point
+ * (`['str', 'str']` for +2 Strength).
  */
 import type { LocalizedText } from '../../srd/content.ts';
 import {
@@ -26,6 +37,8 @@ import {
   SKILLS,
   type ClassData,
   type ClassLevel,
+  type ClassOption,
+  type ClassOptionList,
   type EquipmentOption,
   type Grant,
   type ItemGroup,
@@ -50,9 +63,18 @@ export interface ActiveFeat {
   via: string;
 }
 
+/** A picked class option (an Eldritch Invocation, a Metamagic option) */
+export interface ActiveClassOption {
+  list: ClassOptionList;
+  option: ClassOption;
+  /** Slot id of the option list */
+  via: string;
+}
+
 export interface ResolvedBuild {
   build: CharacterBuild;
   classEntry: ContentEntry<'class'> | null;
+  subclass: ContentEntry<'subclass'> | null;
   background: ContentEntry<'background'> | null;
   species: ContentEntry<'species'> | null;
   /** Row of the class table at the character level */
@@ -63,6 +85,7 @@ export interface ResolvedBuild {
   picks: Map<string, string[]>;
   grants: ActiveGrant[];
   feats: ActiveFeat[];
+  classOptions: ActiveClassOption[];
   features: DerivedFeature[];
   /** Chosen starting equipment options */
   equipment: { source: 'class' | 'background'; option: EquipmentOption }[];
@@ -106,10 +129,18 @@ class Resolver {
   private readonly content: RulesContent;
   private readonly counters: Readonly<Record<string, number | string>>;
 
-  constructor(build: CharacterBuild, content: RulesContent, counters: Readonly<Record<string, number | string>>) {
+  /** Reference of the class, for grants of class options */
+  readonly classRef: string;
+
+  constructor(build: CharacterBuild, content: RulesContent, counters: Readonly<Record<string, number | string>>, classRef: string) {
     this.build = build;
     this.content = content;
     this.counters = counters;
+    this.classRef = classRef;
+  }
+
+  counter(key: string): number | string | undefined {
+    return this.counters[key];
   }
 
   /** Adds a slot and returns its usable picks */
@@ -122,8 +153,14 @@ class Resolver {
 
   usablePicks(slot: ChoiceSlot): string[] {
     const raw = this.build.choices[slot.id] ?? [];
-    const unique = [...new Set(raw)].filter((value) => slot.options === null || slot.options.includes(value));
-    return unique.slice(0, slot.count);
+    const seen = new Map<string, number>();
+    const usable = raw.filter((value) => {
+      if (slot.options !== null && !slot.options.includes(value)) return false;
+      const times = (seen.get(value) ?? 0) + 1;
+      seen.set(value, times);
+      return times <= maxPicksOf(slot, value);
+    });
+    return usable.slice(0, slot.count);
   }
 
   /** Re-applies option filters that need the finished proficiency list */
@@ -142,11 +179,12 @@ class Resolver {
       const id = `${prefix}.${grant.key}`;
       const counter = grant.countFromCounter ? this.counters[grant.countFromCounter] : undefined;
       const count = typeof counter === 'number' ? counter : grant.count;
+      const spellList = grant.spellListFromVariant ? (ctx.variant ?? undefined) : grant.spellList;
       const slot: ChoiceSlot = {
         id,
         kind: grant.choose,
         count,
-        options: this.choiceOptions(grant),
+        options: this.choiceOptions(grant, spellList),
         source: ctx.source,
         ...(ctx.label ? { label: ctx.label } : {}),
         ...(grant.proficientOnly ? { proficientOnly: true } : {}),
@@ -155,9 +193,13 @@ class Resolver {
           : {}),
       };
       if (grant.choose === 'cantrip' || grant.choose === 'spell') {
-        const list = grant.spellListFromVariant ? ctx.variant : grant.spellList;
-        if (list) slot.spellList = list;
+        if (spellList) slot.spellList = spellList;
         slot.spellLevel = grant.choose === 'cantrip' ? 0 : (grant.spellLevel ?? 1);
+      }
+      if (grant.choose === 'ability-increase') {
+        const perAbility = grant.perAbility ?? 1;
+        slot.multiples = Object.fromEntries((slot.options ?? []).map((ability) => [ability, perAbility]));
+        if (grant.maximum !== undefined) slot.maximum = grant.maximum;
       }
       const picks = this.slot(slot);
       if (grant.choose === 'option') {
@@ -195,7 +237,7 @@ class Resolver {
     for (const benefit of entry.data.benefits) this.grantList(benefit.grants, `${prefix}.${benefit.key}`, ctx, depth);
   }
 
-  choiceOptions(grant: Extract<Grant, { type: 'choice' }>): string[] | null {
+  choiceOptions(grant: Extract<Grant, { type: 'choice' }>, spellList: string | undefined): string[] | null {
     const content = this.content;
     switch (grant.choose) {
       case 'skill':
@@ -219,11 +261,15 @@ class Resolver {
       case 'option':
         return (grant.options ?? []).map((option) => option.key);
       case 'ability':
+      case 'ability-increase':
         return [...(grant.from ?? ABILITIES)];
       case 'cantrip':
-      case 'spell':
-        // Spells are imported in phase 9; until then the choice stays pending.
-        return null;
+      case 'spell': {
+        // A feat variant names the spell list; until it is picked the choice waits.
+        if (!spellList) return null;
+        const level = grant.choose === 'cantrip' ? 0 : (grant.spellLevel ?? 1);
+        return spellRefs(content, spellList, level, level);
+      }
     }
   }
 
@@ -269,6 +315,36 @@ class Resolver {
   }
 }
 
+/** How often a slot allows one value (repeatable options, ability points) */
+export const maxPicksOf = (slot: ChoiceSlot, value: string): number => slot.multiples?.[value] ?? 1;
+
+/** Spells of a class spell list (class slug) between two spell levels */
+export function spellRefs(content: RulesContent, list: string, minLevel: number, maxLevel: number): string[] {
+  return content
+    .list('spell')
+    .filter((spell) => spell.data.level >= minLevel && spell.data.level <= maxLevel && spell.data.classes.includes(list))
+    .map((spell) => spell.ref);
+}
+
+/** Highest spell level of a class table row: the pact slot level, or the highest level with spell slots */
+export function maxSpellLevel(row: ClassLevel | null): number {
+  if (!row) return 0;
+  if (row.pactSlots) return row.pactSlots.level;
+  const slots = row.spellSlots ?? [];
+  for (let index = slots.length - 1; index >= 0; index--) if (slots[index] > 0) return index + 1;
+  return 0;
+}
+
+/**
+ * Class levels up to `max` at which a feature applies: its own level plus
+ * every later row of the class table that lists it again.
+ */
+export function featureLevels(data: ClassData, key: string, first: number, max: number): number[] {
+  const levels = new Set([first]);
+  for (const row of data.levels) if (row.features.includes(key) && row.level > first) levels.add(row.level);
+  return [...levels].filter((level) => level <= max).sort((a, b) => a - b);
+}
+
 interface GrantContext {
   ref: string;
   source: ChoiceSlot['source'];
@@ -282,10 +358,12 @@ export function resolveBuild(build: CharacterBuild, content: RulesContent): Reso
   const background = content.get('background', build.background);
   const species = content.get('species', build.species);
   const classLevel = classEntry?.data.levels.find((row) => row.level === build.level) ?? null;
-  const resolver = new Resolver(build, content, classLevel?.counters ?? {});
+  const resolver = new Resolver(build, content, classLevel?.counters ?? {}, classEntry?.ref ?? '');
   const features: DerivedFeature[] = [];
   const equipment: ResolvedBuild['equipment'] = [];
   const speciesOptions: SpeciesOption[] = [];
+  const classOptions: ActiveClassOption[] = [];
+  let subclass: ContentEntry<'subclass'> | null = null;
 
   // Background first: its fixed skills are known when the class skills are picked.
   if (background) {
@@ -317,11 +395,26 @@ export function resolveBuild(build: CharacterBuild, content: RulesContent): Reso
     const toolPicks = resolver.tools('class', data.tools.choices);
     const option = resolver.equipment('class', data.startingEquipment, toolPicks[0]);
     if (option) equipment.push({ source: 'class', option });
+    if (build.level >= data.subclassLevel) subclass = resolveSubclass(resolver, content, classEntry);
     for (const feature of data.features) {
       if (feature.level > build.level) continue;
       features.push({ source: 'class', ref: classEntry.ref, key: feature.key, level: feature.level });
-      resolver.grantList(feature.grants, `class.feature.${feature.key}`, { ref: classEntry.ref, source: 'class', label: feature.name }, 1);
+      const ctx: GrantContext = { ref: classEntry.ref, source: 'class', label: feature.name };
+      const [, ...later] = featureLevels(data, feature.key, feature.level, build.level);
+      resolver.grantList(feature.grants, `class.feature.${feature.key}`, ctx, 1);
+      // Fixed grants apply once; only the choices come again.
+      const choices = feature.grants?.filter((grant) => grant.type === 'choice');
+      for (const level of later) resolver.grantList(choices, `class.feature.${feature.key}@${level}`, ctx, 1);
     }
+    if (subclass) {
+      for (const feature of subclass.data.features) {
+        if (feature.level > build.level) continue;
+        features.push({ source: 'subclass', ref: subclass.ref, key: feature.key, level: feature.level });
+        resolver.grantList(feature.grants, `subclass.feature.${feature.key}`, { ref: subclass.ref, source: 'class', label: feature.name }, 1);
+      }
+    }
+    for (const list of data.optionLists ?? []) classOptions.push(...resolveOptionList(resolver, data, list, build.level));
+    classSpells(resolver, content, classEntry, classLevel);
   }
 
   if (species) {
@@ -371,6 +464,7 @@ export function resolveBuild(build: CharacterBuild, content: RulesContent): Reso
   const resolved: ResolvedBuild = {
     build,
     classEntry,
+    subclass,
     background,
     species,
     classLevel,
@@ -379,11 +473,103 @@ export function resolveBuild(build: CharacterBuild, content: RulesContent): Reso
     picks: resolver.picks,
     grants: resolver.grants,
     feats: resolver.feats,
+    classOptions,
     features,
     equipment,
   };
   narrowByProficiency(resolved, resolver, content);
   return resolved;
+}
+
+/** The subclass slot; returns the picked subclass */
+function resolveSubclass(resolver: Resolver, content: RulesContent, classEntry: ContentEntry<'class'>): ContentEntry<'subclass'> | null {
+  const options = content
+    .list('subclass')
+    .filter((entry) => content.resolve('class', entry.data.class) === classEntry.ref)
+    .map((entry) => entry.ref);
+  const [pick] = resolver.slot({ id: 'class.subclass', kind: 'subclass', count: 1, options, source: 'class', label: classEntry.name });
+  return pick ? content.get('subclass', pick) : null;
+}
+
+/**
+ * One slot per option list. The count comes from the class counter of the
+ * list's key, or from `count` per level the feature appears at. Options with
+ * a higher level prerequisite are not offered yet.
+ */
+function resolveOptionList(resolver: Resolver, data: ClassData, list: ClassOptionList, level: number): ActiveClassOption[] {
+  const feature = data.features.find((candidate) => candidate.key === list.feature);
+  if (!feature || feature.level > level) return [];
+  const counter = resolver.counter(list.key);
+  const count = typeof counter === 'number' ? counter : (list.count ?? 0) * featureLevels(data, feature.key, feature.level, level).length;
+  if (count <= 0) return [];
+  const offered = list.options.filter((option) => (option.prerequisite?.level ?? 0) <= level);
+  const id = `class.options.${list.key}`;
+  const picks = resolver.slot({
+    id,
+    kind: 'class-option',
+    count,
+    options: offered.map((option) => option.key),
+    optionLabels: Object.fromEntries(offered.map((option) => [option.key, option.name])),
+    multiples: Object.fromEntries(offered.filter((option) => option.repeatable).map((option) => [option.key, count])),
+    source: 'class',
+    label: list.name,
+  });
+  const active: ActiveClassOption[] = [];
+  const times = new Map<string, number>();
+  for (const key of picks) {
+    const option = list.options.find((candidate) => candidate.key === key);
+    if (!option) continue;
+    const n = (times.get(key) ?? 0) + 1;
+    times.set(key, n);
+    active.push({ list, option, via: id });
+    const prefix = n === 1 ? `${id}.${key}` : `${id}.${key}@${n}`;
+    resolver.grantList(option.grants, prefix, { ref: resolver.classRef, source: 'class', label: option.name }, 2);
+  }
+  return active;
+}
+
+/** Cantrips and prepared spells of a spellcasting class at the character level */
+function classSpells(resolver: Resolver, content: RulesContent, classEntry: ContentEntry<'class'>, row: ClassLevel | null): void {
+  if (!classEntry.data.spellcasting || !row) return;
+  const list = refKey(classEntry.ref);
+  if ((row.cantrips ?? 0) > 0) {
+    resolver.slot({
+      id: 'class.cantrips',
+      kind: 'cantrip',
+      count: row.cantrips!,
+      options: spellRefs(content, list, 0, 0),
+      source: 'class',
+      label: classEntry.name,
+      spellList: list,
+      spellLevel: 0,
+    });
+  }
+  const highest = maxSpellLevel(row);
+  if ((row.preparedSpells ?? 0) > 0 && highest > 0) {
+    resolver.slot({
+      id: 'class.spells',
+      kind: 'spell',
+      count: row.preparedSpells!,
+      options: spellRefs(content, list, 1, highest),
+      source: 'class',
+      label: classEntry.name,
+      spellList: list,
+      maxSpellLevel: highest,
+    });
+  }
+}
+
+/** Spells always prepared through `prepared-spells` grants up to the character level */
+export function alwaysPreparedSpells(resolved: ResolvedBuild, content: RulesContent): string[] {
+  const refs = new Set<string>();
+  for (const { grant } of resolved.grants) {
+    if (grant.type !== 'prepared-spells') continue;
+    for (const entry of grant.spells) {
+      const ref = entry.level <= resolved.build.level ? content.resolve('spell', entry.spell) : null;
+      if (ref) refs.add(ref);
+    }
+  }
+  return [...refs];
 }
 
 /**

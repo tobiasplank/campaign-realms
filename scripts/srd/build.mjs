@@ -384,7 +384,7 @@ function buildOptionLists(source, sections) {
       return entry;
     });
     for (const key of Object.keys(grants)) if (!options.some((o) => o.key === key)) throw new Error(`grants for unknown option ${key}`);
-    return { key: list.key, feature: list.feature, name: list.heading, description: intro, options };
+    return { key: list.key, feature: list.feature, ...(list.count ? { count: list.count } : {}), name: list.heading, description: intro, options };
   });
 }
 

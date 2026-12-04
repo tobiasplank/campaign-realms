@@ -3,7 +3,7 @@
  * the build and the rules content. Works on incomplete builds too (wizard
  * preview); missing decisions fall back to neutral values.
  */
-import { finalAbilityScores, abilityModifier } from './abilities.ts';
+import { finalAbilityScores, abilityModifier, resolvedAbilityScores } from './abilities.ts';
 import { armorClass } from './armorClass.ts';
 import { resolveBuild, type ResolvedBuild } from './choices.ts';
 import type { RulesContent } from './content.ts';
@@ -22,7 +22,7 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
   const { build } = resolved;
   const bonus = resolved.classLevel?.proficiencyBonus ?? proficiencyBonus(build.level);
   const base = (build.abilities?.base ?? finalAbilityScores({ ...build, backgroundBonus: {} })) as AbilityScores;
-  const scores = finalAbilityScores(build);
+  const scores = resolvedAbilityScores(resolved);
   const proficiencies = collectProficiencies(resolved, content);
   const abilities = deriveAbilities(base, scores, proficiencies, bonus);
   const skills = deriveSkills(resolved, scores, proficiencies, bonus);
@@ -83,7 +83,7 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
     feats: resolved.feats.map((feat) => feat.ref),
     counters: { ...(resolved.classLevel?.counters ?? {}) },
     weaponMasteries: proficiencies.weaponMasteries,
-    spellcasting: spellcasting(resolved, scores, bonus),
+    spellcasting: spellcasting(resolved, content, scores, bonus),
     equipment: { items: equipment.items, coins: equipment.coins },
   };
 }

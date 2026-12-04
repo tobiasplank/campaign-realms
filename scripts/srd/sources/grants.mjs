@@ -181,6 +181,22 @@ export const SPECIES_GRANTS = {
   },
 };
 
+/**
+ * Ability score increases of feats: `count` points, at most `perAbility` on
+ * one ability, up to `maximum` (20 for general feats, 30 for Epic Boons).
+ * @param {number} count @param {number} perAbility @param {number} maximum @param {string[]} [from]
+ */
+const abilityIncrease = (count, perAbility, maximum, from) => ({
+  type: 'choice',
+  key: 'abilities',
+  choose: 'ability-increase',
+  count,
+  perAbility,
+  maximum,
+  ...(from ? { from } : {}),
+});
+const anyBoon = [abilityIncrease(1, 1, 30)];
+
 /** Feat slug -> grants */
 export const FEAT_GRANTS = {
   alert: [{ type: 'initiative-proficiency' }],
@@ -191,4 +207,13 @@ export const FEAT_GRANTS = {
   ],
   skilled: [{ type: 'choice', key: 'proficiencies', choose: 'skill-or-tool', count: 3 }],
   defense: [{ type: 'armor-class', bonus: 1, requiresArmor: true }],
+  'ability-score-improvement': [abilityIncrease(2, 2, 20)],
+  grappler: [abilityIncrease(1, 1, 20, ['str', 'dex'])],
+  'boon-of-combat-prowess': anyBoon,
+  'boon-of-dimensional-travel': anyBoon,
+  'boon-of-fate': anyBoon,
+  'boon-of-irresistible-offense': [abilityIncrease(1, 1, 30, ['str', 'dex'])],
+  'boon-of-spell-recall': [abilityIncrease(1, 1, 30, ['int', 'wis', 'cha'])],
+  'boon-of-the-night-spirit': anyBoon,
+  'boon-of-truesight': anyBoon,
 };

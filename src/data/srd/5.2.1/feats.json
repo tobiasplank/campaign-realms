@@ -243,6 +243,16 @@
             "de": "Du kannst dieses Talent mehr als einmal verwenden."
           }
         }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "abilities",
+          "choose": "ability-increase",
+          "count": 2,
+          "perAbility": 2,
+          "maximum": 20
+        }
       ]
     }
   },
@@ -315,6 +325,20 @@
             "en": "You don’t have to spend extra movement to move a creature Grappled by you if the creature is your size or smaller.",
             "de": "Du musst keine zusätzliche Bewegung verbrauchen, wenn du eine Kreatur bewegst, die du gepackt hältst, sofern die Kreatur höchstens so groß ist wie du."
           }
+        }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "abilities",
+          "choose": "ability-increase",
+          "count": 1,
+          "perAbility": 1,
+          "maximum": 20,
+          "from": [
+            "str",
+            "dex"
+          ]
         }
       ]
     }
@@ -443,6 +467,16 @@
             "de": "Wenn du bei einem Angriffswurf nicht triffst, kannst du den Wurf in einen Treffer verwandeln. Wenn du diesen Vorzug angewendet hast, ist dies erst nach Beginn deines nächsten Zugs erneut möglich."
           }
         }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "abilities",
+          "choose": "ability-increase",
+          "count": 1,
+          "perAbility": 1,
+          "maximum": 30
+        }
       ]
     }
   },
@@ -487,6 +521,16 @@
             "de": "Sofort, nachdem du die Angriffsaktion oder die magische Aktion ausgeführt hast, kannst du dich bis zu neun Meter weit in einen freien Bereich teleportieren, den du sehen kannst."
           }
         }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "abilities",
+          "choose": "ability-increase",
+          "count": 1,
+          "perAbility": 1,
+          "maximum": 30
+        }
       ]
     }
   },
@@ -530,6 +574,16 @@
             "en": "When you or another creature within 60 feet of you succeeds on or fails a D20 Test, you can roll 2d4 and apply the total rolled as a bonus or penalty to the d20 roll. Once you use this benefit, you can’t use it again until you roll Initiative or finish a Short or Long Rest.",
             "de": "Wenn du oder eine andere Kreatur im Abstand von bis zu 18 Metern von dir eine W20-Prüfung ausführt, kannst du mit 2W4 würfeln und der W20-Prüfung das Gesamtergebnis als Bonus oder Malus hinzufügen. Du kannst diesen Vorzug erst nach einem Initiativewurf oder einer kurzen oder langen Rast erneut verwenden."
           }
+        }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "abilities",
+          "choose": "ability-increase",
+          "count": 1,
+          "perAbility": 1,
+          "maximum": 30
         }
       ]
     }
@@ -587,6 +641,20 @@
             "de": "Wenn du bei einem Angriffswurf mit dem W20 eine 20 würfelst, kannst du dem Ziel zusätzlichen Schaden in Höhe des durch dieses Talent erhöhten Attributswerts zufügen. Der zusätzliche Schaden ist von der gleichen Art wie der Schaden des Angriffs."
           }
         }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "abilities",
+          "choose": "ability-increase",
+          "count": 1,
+          "perAbility": 1,
+          "maximum": 30,
+          "from": [
+            "str",
+            "dex"
+          ]
+        }
       ]
     }
   },
@@ -631,6 +699,21 @@
             "en": "Whenever you cast a spell with a level 1–4 spell slot, roll 1d4. If the number you roll is the same as the slot’s level, the slot isn’t expended.",
             "de": "Wann immer du einen Zauber mit einem Zauberplatz des 1. bis 4. Grades wirkst, würfle mit 1W4. Wenn das Würfelergebnis dem Grad des Zauberplatzes entspricht, so wird dieser nicht verbraucht."
           }
+        }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "abilities",
+          "choose": "ability-increase",
+          "count": 1,
+          "perAbility": 1,
+          "maximum": 30,
+          "from": [
+            "int",
+            "wis",
+            "cha"
+          ]
         }
       ]
     }
@@ -688,6 +771,16 @@
             "de": "In dämmrigem Licht oder Dunkelheit bist du gegen alle Schadensarten außer Gleißend und Psychisch resistent."
           }
         }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "abilities",
+          "choose": "ability-increase",
+          "count": 1,
+          "perAbility": 1,
+          "maximum": 30
+        }
       ]
     }
   },
@@ -731,6 +824,16 @@
             "en": "You have Truesight with a range of 60 feet.",
             "de": "Du hast Wahrer Blick mit einer Reichweite von 18 Metern."
           }
+        }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "abilities",
+          "choose": "ability-increase",
+          "count": 1,
+          "perAbility": 1,
+          "maximum": 30
         }
       ]
     }

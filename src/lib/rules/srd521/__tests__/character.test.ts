@@ -221,6 +221,10 @@ describe('class features', () => {
       preparedSpells: 6,
       spellSlots: [4, 2],
       pactSlots: null,
+      maxSpellLevel: 2,
+      knownCantrips: [],
+      preparedList: [],
+      alwaysPrepared: [],
     });
     // 6 + 2, then rolls 6 and 1 plus CON +2
     expect(sheet.hitPoints.max).toBe(8 + 8 + 3);
@@ -244,7 +248,7 @@ describe('class features', () => {
     expect(deriveCharacterSheet(build, srd).spellcasting).toMatchObject({ kind: 'pact', spellSlots: [], pactSlots: { count: 2, level: 2 } });
   });
 
-  it('cleric: Divine Order opens nested choices; spell choices stay pending', () => {
+  it('cleric: Divine Order opens nested choices with spell options', () => {
     const build = makeBuild({
       class: ref('class', 'cleric'),
       abilities: { method: 'standard-array', base: { str: 14, dex: 8, con: 13, int: 10, wis: 15, cha: 12 } },
@@ -252,8 +256,10 @@ describe('class features', () => {
     });
     const resolved = resolveBuild(build, srd);
     const cantrips = resolved.slots.find((s) => s.id === 'class.feature.divine-order.order.thaumaturge.cantrips');
-    expect(cantrips).toMatchObject({ kind: 'cantrip', count: 1, options: null, spellList: 'cleric', spellLevel: 0 });
-    expect(summary(validateCharacterBuild(build, srd))).toContain('warning:choice.pending@class.feature.divine-order.order.thaumaturge.cantrips');
+    expect(cantrips).toMatchObject({ kind: 'cantrip', count: 1, spellList: 'cleric', spellLevel: 0 });
+    expect(cantrips?.options).toContain(ref('spell', 'sacred-flame'));
+    expect(cantrips?.options).not.toContain(ref('spell', 'fire-bolt'));
+    expect(summary(validateCharacterBuild(build, srd))).toContain('incomplete:choice.incomplete@class.feature.divine-order.order.thaumaturge.cantrips');
     const sheet = deriveCharacterSheet(build, srd);
     // Religion (INT 0) gains WIS +2 from Thaumaturge; History is proficient (+2)
     expect(sheet.skills.religion.bonus).toBe(2);
@@ -321,7 +327,8 @@ describe('species and origin feats', () => {
   it('magic initiate takes the spell list from the background variant', () => {
     const resolved = resolveBuild(makeBuild({ background: ref('background', 'acolyte') }), srd);
     const cantrips = resolved.slots.find((s) => s.id === 'background.feat.magic-initiate.cantrips');
-    expect(cantrips).toMatchObject({ count: 2, spellList: 'cleric', options: null });
+    expect(cantrips).toMatchObject({ count: 2, spellList: 'cleric' });
+    expect(cantrips?.options).toContain(ref('spell', 'guidance'));
     expect(resolved.slots.find((s) => s.id === 'background.feat.magic-initiate.ability')?.options).toEqual(['int', 'wis', 'cha']);
   });
 

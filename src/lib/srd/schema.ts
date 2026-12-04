@@ -194,6 +194,9 @@ export interface Feature {
  * - `ability`: an ability from `from`
  * - `cantrip` / `spell`: spells of `spellList` (and `spellLevel`), or of the
  *   spell list named by the feat variant (`spellListFromVariant`)
+ * - `ability-increase`: `count` points to spend on abilities from `from` (or
+ *   any), at most `perAbility` on one ability, never above `maximum`
+ *   (Ability Score Improvement: 2 points, 2 per ability, maximum 20)
  */
 export const CHOICE_KINDS = [
   'skill',
@@ -206,6 +209,7 @@ export const CHOICE_KINDS = [
   'ability',
   'cantrip',
   'spell',
+  'ability-increase',
 ] as const;
 export type ChoiceKind = (typeof CHOICE_KINDS)[number];
 
@@ -245,6 +249,9 @@ export type Grant =
       weaponRange?: 'melee' | 'ranged';
       proficientOnly?: boolean;
       options?: readonly GrantOption[];
+      /** ability-increase: points one ability may receive and the score limit */
+      perAbility?: number;
+      maximum?: number;
     }
   /** Base AC 10 + Dex + the listed abilities while not wearing armor */
   | { type: 'unarmored-defense'; abilities: readonly Ability[]; allowShield: boolean }
@@ -330,11 +337,17 @@ export interface ClassOption {
   grants?: readonly Grant[];
 }
 
-/** Options a class feature lets the player pick from; the count comes from the class counter of the same key */
+/**
+ * Options a class feature lets the player pick from. The number of options
+ * comes from the class counter of the same key (Eldritch Invocations) or,
+ * without one, `count` each time the feature appears in the class table
+ * (Metamagic: two at levels 2, 10 and 17).
+ */
 export interface ClassOptionList {
   key: string;
   /** Feature that grants the options */
   feature: string;
+  count?: number;
   name: LocalizedText;
   description: LocalizedText;
   options: readonly ClassOption[];
@@ -606,7 +619,7 @@ class Checker {
         if (g.countFromCounter !== undefined) this.slug(`${p}.countFromCounter`, g.countFromCounter);
         if (g.from !== undefined) {
           if (g.choose === 'skill' || g.choose === 'expertise') this.listOf(`${p}.from`, SKILLS, g.from, { min: 1 });
-          else if (g.choose === 'ability') this.listOf(`${p}.from`, ABILITIES, g.from, { min: 1 });
+          else if (g.choose === 'ability' || g.choose === 'ability-increase') this.listOf(`${p}.from`, ABILITIES, g.from, { min: 1 });
           else this.array(`${p}.from`, g.from, (sp, slug) => this.slug(sp, slug), { min: 1 });
         }
         if (g.choose === 'feat') this.oneOf(`${p}.featCategory`, FEAT_CATEGORIES, g.featCategory);
@@ -616,6 +629,10 @@ class Checker {
           else if (g.spellListFromVariant !== true) this.fail(`${p}.spellList`, 'required for spell choices');
           if (g.choose === 'spell') this.int(`${p}.spellLevel`, g.spellLevel, 1, 9);
         }
+        if (g.choose === 'ability-increase') {
+          this.int(`${p}.perAbility`, g.perAbility, 1, 20);
+          this.int(`${p}.maximum`, g.maximum, 1, 30);
+        } else if (g.perAbility !== undefined || g.maximum !== undefined) this.fail(`${p}.perAbility`, 'only for ability-increase choices');
         if (g.weaponRange !== undefined) this.oneOf(`${p}.weaponRange`, ['melee', 'ranged'], g.weaponRange);
         if (g.proficientOnly !== undefined && typeof g.proficientOnly !== 'boolean') this.fail(`${p}.proficientOnly`, 'not a boolean');
         if (g.choose === 'option') {
@@ -777,6 +794,7 @@ function checkClass(c: Checker, d: Unknown) {
       c.object(p, l, (list) => {
         c.slug(`${p}.key`, list.key);
         if (!featureKeys.has(list.feature)) c.fail(`${p}.feature`, `unknown feature ${String(list.feature)}`);
+        if (list.count !== undefined) c.int(`${p}.count`, list.count, 1, 20);
         c.text(`${p}.name`, list.name);
         c.text(`${p}.description`, list.description);
         const optionKeys = new Set(Array.isArray(list.options) ? list.options.map((o) => (isObject(o) ? o.key : '')) : []);

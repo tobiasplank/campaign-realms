@@ -15,6 +15,7 @@ export {
   pointBuyCost,
   rolledScore,
   finalAbilityScores,
+  resolvedAbilityScores,
 } from './abilities.ts';
 export { resolveBuild, type ResolvedBuild } from './choices.ts';
 export { proficiencyBonus } from './proficiency.ts';
