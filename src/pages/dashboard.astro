@@ -114,6 +114,7 @@ const campaignLinks: CampaignLink[] = campaigns.map((campaign) => ({
         <SectionHeader title={t('dashboard.campaignsHeading')} subtitle={t('dashboard.campaignsSubtitle')} count={campaigns.length}>
           {!user.isAdmin && (
             <Fragment slot="actions">
+              <Action href="/catalog" variant="secondary" size="sm" icon="layers" label={t('catalog.navLink')} />
               <Action href="/campaigns/join" variant="secondary" size="sm" icon="log-in" label={t('dashboard.joinCampaign')} />
               <Action href="/campaigns/new" variant="primary" size="sm" icon="plus" label={t('dashboard.createCampaign')} />
             </Fragment>

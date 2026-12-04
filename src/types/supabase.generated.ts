@@ -1384,6 +1384,37 @@ export type Database = {
         }
         Relationships: []
       }
+      user_catalog_index: {
+        Row: {
+          ciphertext: string
+          id: string
+          iv: string
+          revision: number
+          updated_at: string
+          user_id: string
+          wrapped_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          ciphertext: string
+          id?: string
+          iv: string
+          revision?: number
+          updated_at?: string
+          user_id: string
+          wrapped_key: string
+        }
+        Update: {
+          ciphertext?: string
+          id?: string
+          iv?: string
+          revision?: number
+          updated_at?: string
+          user_id?: string
+          wrapped_key?: string
+        }
+        Relationships: []
+      }
       user_key_vaults: {
         Row: {
           created_at: string | null

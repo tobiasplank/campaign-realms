@@ -44,7 +44,11 @@ export function flattenFields(value: unknown, path: FieldPath = [], into = new M
   return into;
 }
 
-const same = (a: FieldValue | undefined, b: FieldValue | undefined) => JSON.stringify(a) === JSON.stringify(b);
+/** Missing fields, null, empty texts and empty lists all read as "nothing" */
+const isEmpty = (value: FieldValue | undefined) =>
+  value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0) || (typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0);
+
+const same = (a: FieldValue | undefined, b: FieldValue | undefined) => (isEmpty(a) && isEmpty(b)) || JSON.stringify(a) === JSON.stringify(b);
 
 export interface FieldChange {
   path: FieldPath;
@@ -62,7 +66,7 @@ export function diffFields(before: unknown, after: unknown): FieldChange[] {
     const old = a.get(key);
     if (!same(old?.value, field.value)) changes.push({ path: field.path, before: old?.value, after: field.value });
   }
-  for (const [key, field] of a) if (!b.has(key)) changes.push({ path: field.path, before: field.value, after: undefined });
+  for (const [key, field] of a) if (!b.has(key) && !isEmpty(field.value)) changes.push({ path: field.path, before: field.value, after: undefined });
   return changes;
 }
 

@@ -62,4 +62,10 @@ describe('compareFields', () => {
     expect(rows.find((row) => row.path.join('/') === 'data/repeatable')).toMatchObject({ values: [false, true, false], differs: true });
     expect(rows.find((row) => row.path.join('/') === 'name/en')?.differs).toBe(false);
   });
+
+  it('treats missing, empty texts and empty lists as equal', () => {
+    const rows = compareFields([{ description: { de: '' }, data: { tags: [] } }, { data: {} }]);
+    expect(rows.every((row) => !row.differs)).toBe(true);
+    expect(diffFields({ description: { de: '' } }, {})).toEqual([]);
+  });
 });

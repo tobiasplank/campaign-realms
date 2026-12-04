@@ -82,6 +82,7 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole), {}, locale) : null;
   <div class="h-px realm-dropdown-divider my-1 mx-1"></div>
 
   <MenuItem href="/dashboard" icon="home">{t('nav.dashboard', {}, locale)}</MenuItem>
+  {!isAdmin && <MenuItem href="/catalog" icon="layers">{t('catalog.navLink', {}, locale)}</MenuItem>}
   {isAdmin && (
     <MenuItem href="/admin" icon="shield-check" tone="gold" emphasis>{t('nav.adminConsole', {}, locale)}</MenuItem>
   )}
