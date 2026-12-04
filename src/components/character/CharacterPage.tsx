@@ -28,7 +28,8 @@ import {
   openOwnSection,
   type SectionValues,
 } from '../../lib/characters/client';
-import { createRulesContent, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
+import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content';
+import CampaignRulesGate from './CampaignRulesGate';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { STORY_FIELDS } from '../../lib/rules/srd521/parse';
 
@@ -250,10 +251,11 @@ function View({
 
 export default function CharacterPage({ lang, userId, sources, record, revisionCount, campaign, approvals }: CharacterPageProps) {
   const dictionary = getTranslations(lang);
-  const content = useMemo(() => createRulesContent(sources), [sources]);
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
+        <CampaignRulesGate sources={sources} campaignId={record.campaignId} characterId={record.id} identity={identity} dictionary={dictionary}>
+          {(content) => (
         <View
           record={record}
           identity={identity}
@@ -264,6 +266,8 @@ export default function CharacterPage({ lang, userId, sources, record, revisionC
           campaign={campaign}
           approvals={approvals}
         />
+          )}
+        </CampaignRulesGate>
       )}
     </IdentityGate>
   );

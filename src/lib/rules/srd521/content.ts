@@ -5,6 +5,8 @@
  * Every entry is addressed by its full reference (`srd:class:fighter`,
  * `campaign:<id>@<revision>`). References inside SRD `data` are plain slugs
  * of the same ruleset; `resolve` turns both forms into full references.
+ * Campaign references resolve by content id: a build or a subclass that
+ * names an older revision finds the current one.
  *
  * Entries are checked with `validateContentData` when the index is built, so
  * the engine can rely on the shapes from schema.ts. Malformed entries (for
@@ -12,7 +14,7 @@
  */
 import { isSlug, parseContentRef, srdRef, type ContentKind, type LocalizedText } from '../../srd/content.ts';
 import { validateContentData } from '../../srd/schema.ts';
-import type { ContentEntry } from './types.ts';
+import type { CharacterBuild, ContentEntry } from './types.ts';
 
 /** Input for the index: an SRD row (slug) or campaign content (full reference) */
 export interface ContentSource {
@@ -31,6 +33,8 @@ export interface RulesContent {
   list<K extends ContentKind>(kind: K): ContentEntry<K>[];
   /** Full reference for a slug or reference found in content data */
   resolve(kind: ContentKind, value: string): string | null;
+  /** A campaign reference moved to the revision in the index; anything else unchanged */
+  current(value: string): string;
   readonly rejected: { ref: string; problems: string[] }[];
 }
 
@@ -50,6 +54,8 @@ export function refKey(ref: string): string {
 
 export function createRulesContent(sources: Iterable<ContentSource>): RulesContent {
   const byRef = new Map<string, ContentEntry>();
+  /** Campaign entries by content id, for references to older revisions */
+  const byContentId = new Map<string, ContentEntry>();
   const byKind = new Map<ContentKind, ContentEntry[]>();
   const rejected: { ref: string; problems: string[] }[] = [];
 
@@ -74,22 +80,63 @@ export function createRulesContent(sources: Iterable<ContentSource>): RulesConte
       data: source.data,
     } as ContentEntry;
     byRef.set(ref, entry);
+    const parsed = parseContentRef(ref);
+    if (parsed?.source === 'campaign') byContentId.set(parsed.contentId, entry);
     const list = byKind.get(source.kind) ?? [];
     list.push(entry);
     byKind.set(source.kind, list);
   }
 
+  /** Full reference, with campaign references moved to the revision in the index */
+  const resolve = (kind: ContentKind, value: string): string | null => {
+    const ref = resolveRef(kind, value);
+    const parsed = ref ? parseContentRef(ref) : null;
+    if (parsed?.source !== 'campaign') return ref;
+    const current = byContentId.get(parsed.contentId);
+    return current && current.kind === kind ? current.ref : ref;
+  };
+
   return {
     get<K extends ContentKind>(kind: K, value: string | null | undefined) {
       if (!value) return null;
-      const ref = resolveRef(kind, value);
+      const ref = resolve(kind, value);
       const entry = ref ? byRef.get(ref) : undefined;
       return entry && entry.kind === kind ? (entry as ContentEntry<K>) : null;
     },
     list<K extends ContentKind>(kind: K) {
       return (byKind.get(kind) ?? []) as ContentEntry<K>[];
     },
-    resolve: resolveRef,
+    resolve,
+    current(value: string) {
+      const parsed = parseContentRef(value);
+      return parsed?.source === 'campaign' ? (byContentId.get(parsed.contentId)?.ref ?? value) : value;
+    },
     rejected,
   };
+}
+
+/**
+ * The build with every campaign reference moved to the revision in the
+ * index, so picks compare equal to the options the engine offers. Returns
+ * the same object when nothing changes.
+ */
+export function withCurrentRefs(build: CharacterBuild, content: RulesContent): CharacterBuild {
+  const move = (value: string | null): string | null => (value === null ? null : content.current(value));
+  let changed = false;
+  const choices: Record<string, string[]> = {};
+  for (const [slot, picks] of Object.entries(build.choices)) {
+    choices[slot] = picks.map((pick) => {
+      const next = content.current(pick);
+      if (next !== pick) changed = true;
+      return next;
+    });
+  }
+  const purchases = build.purchases.map((purchase) => {
+    const item = content.current(purchase.item);
+    if (item !== purchase.item) changed = true;
+    return item === purchase.item ? purchase : { ...purchase, item };
+  });
+  const top = { class: move(build.class), background: move(build.background), species: move(build.species) };
+  if (top.class !== build.class || top.background !== build.background || top.species !== build.species) changed = true;
+  return changed ? { ...build, ...top, choices, purchases } : build;
 }

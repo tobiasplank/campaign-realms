@@ -44,7 +44,7 @@ import {
   type ItemGroup,
   type SpeciesOption,
 } from '../../srd/schema.ts';
-import { refKey, type RulesContent } from './content.ts';
+import { refKey, withCurrentRefs, type RulesContent } from './content.ts';
 import type { CharacterBuild, ChoiceSlot, ContentEntry, DerivedFeature } from './types.ts';
 
 /** A fixed grant that applies to the character */
@@ -353,7 +353,9 @@ interface GrantContext {
   variant?: string | null;
 }
 
-export function resolveBuild(build: CharacterBuild, content: RulesContent): ResolvedBuild {
+export function resolveBuild(stored: CharacterBuild, content: RulesContent): ResolvedBuild {
+  // A build may name an older revision of campaign content
+  const build = withCurrentRefs(stored, content);
   const classEntry = content.get('class', build.class);
   const background = content.get('background', build.background);
   const species = content.get('species', build.species);

@@ -33,7 +33,9 @@ import {
   type ApprovalState,
 } from '../../lib/characters/sharing';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
-import { createRulesContent, refKey, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
+import { refKey, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
+import CampaignRulesGate from './CampaignRulesGate';
+import { CHARACTER_OPTION_KINDS } from '../../lib/campaignContent/characterContent';
 import { resolveBuild, type ResolvedBuild } from '../../lib/rules/srd521/choices';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { validateCharacterBuild } from '../../lib/rules/srd521/validate';
@@ -71,12 +73,23 @@ interface Opened {
 const SRD_REF = /^srd:([a-z-]+):/;
 
 /** Display text of a changed value: content names, rules vocabulary, or the raw key */
-function valueLabel(value: string, slotId: string | null, resolved: ResolvedBuild, labels: RulesLabels, dictionary: TranslationDictionary): string {
+function valueLabel(
+  value: string,
+  slotId: string | null,
+  resolved: ResolvedBuild,
+  labels: RulesLabels,
+  dictionary: TranslationDictionary,
+  content: RulesContent,
+): string {
   const slot = slotId ? resolved.slots.find((candidate) => candidate.id === slotId) : undefined;
   if (slot) return labels.pick(slot, value, resolved);
   const kind = SRD_REF.exec(value)?.[1];
   if (kind) return labels.entry(kind as ContentKind, value);
-  if (value.startsWith('campaign:')) return refKey(value);
+  if (value.startsWith('campaign:')) {
+    // Campaign references carry no kind: the entry of whichever kind has this id
+    const found = CHARACTER_OPTION_KINDS.find((candidate) => content.get(candidate, value));
+    return found ? labels.entry(found, value) : refKey(value);
+  }
   const rules = dictionary.rules as unknown as Record<string, Record<string, string>>;
   return rules.skills[value] ?? rules.abilities[value] ?? rules.sizes[value] ?? value;
 }
@@ -88,11 +101,13 @@ function ChangeList({
   resolved,
   labels,
   dictionary,
+  content,
 }: {
   changes: SheetChange[];
   resolved: ResolvedBuild;
   labels: RulesLabels;
   dictionary: TranslationDictionary;
+  content: RulesContent;
 }) {
   const t = dictionary.characters.review;
   const fields = t.fields;
@@ -118,7 +133,7 @@ function ChangeList({
       case 'choice': {
         const slot = resolved.slots.find((candidate) => candidate.id === change.slot);
         const name = slot ? labels.slotTitle(slot) : change.slot;
-        const show = (values: string[]) => values.map((value) => valueLabel(value, change.slot, resolved, labels, dictionary)).join(', ');
+        const show = (values: string[]) => values.map((value) => valueLabel(value, change.slot, resolved, labels, dictionary, content)).join(', ');
         const parts = [];
         if (change.added.length) parts.push(formatMessage(t.added, { values: show(change.added) }));
         if (change.removed.length) parts.push(formatMessage(t.removed, { values: show(change.removed) }));
@@ -326,7 +341,7 @@ function Review({
                   ) : opened.changes.length === 0 || (resolved === null) ? (
                     <p className="text-xs text-fg-muted">{t.noChanges}</p>
                   ) : (
-                    <ChangeList changes={opened.changes} resolved={resolved} labels={labels} dictionary={dictionary} />
+                    <ChangeList changes={opened.changes} resolved={resolved} labels={labels} dictionary={dictionary} content={content} />
                   )}
                 </div>
               )}
@@ -389,10 +404,13 @@ function Review({
 
 export default function CharacterReview({ lang, userId, sources, ...props }: CharacterReviewProps) {
   const dictionary = getTranslations(lang);
-  const content = useMemo(() => createRulesContent(sources), [sources]);
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
-      {(identity) => <Review {...props} lang={lang} identity={identity} content={content} dictionary={dictionary} />}
+      {(identity) => (
+        <CampaignRulesGate sources={sources} campaignId={props.record.campaignId} characterId={props.record.id} identity={identity} dictionary={dictionary}>
+          {(content) => <Review {...props} lang={lang} identity={identity} content={content} dictionary={dictionary} />}
+        </CampaignRulesGate>
+      )}
     </IdentityGate>
   );
 }

@@ -59,7 +59,8 @@ import {
   type SectionHandle,
   type SectionValues,
 } from '../../../lib/characters/client';
-import { createRulesContent, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
+import { withCurrentRefs, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
+import CampaignRulesGate from '../CampaignRulesGate';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import { deriveFromResolved } from '../../../lib/rules/srd521/derive';
 import { isComplete, MAX_LEVEL, validateResolved } from '../../../lib/rules/srd521/validate';
@@ -487,8 +488,14 @@ function Loader({
   useEffect(() => {
     if (!record || record.rekeyRequired) return;
     void openRecord(record, identity).then((result) =>
-      setState(result ? { kind: 'ready', draft: result.draft, stored: result.stored } : { kind: 'failed' }),
+      setState(
+        result
+          ? // Campaign content may have changed since the last save: picks name its current revision
+            { kind: 'ready', draft: { ...result.draft, build: withCurrentRefs(result.draft.build, rest.content) }, stored: result.stored }
+          : { kind: 'failed' },
+      ),
     );
+    // The content is fixed while the wizard is open
   }, [record, identity]);
 
   // Edits must not be saved with keys the former campaign still holds.
@@ -518,11 +525,12 @@ function Loader({
 
 export default function CharacterWizard({ lang, userId, sources, record, campaign, cancelHref }: CharacterWizardProps) {
   const dictionary = getTranslations(lang);
-  const content = useMemo(() => createRulesContent(sources), [sources]);
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
-        <Loader lang={lang} identity={identity} content={content} dictionary={dictionary} record={record} campaign={campaign} cancelHref={cancelHref} />
+        <CampaignRulesGate sources={sources} campaignId={campaign?.id ?? record?.campaignId ?? null} characterId={record?.id ?? null} identity={identity} dictionary={dictionary}>
+          {(content) => <Loader lang={lang} identity={identity} content={content} dictionary={dictionary} record={record} campaign={campaign} cancelHref={cancelHref} />}
+        </CampaignRulesGate>
       )}
     </IdentityGate>
   );

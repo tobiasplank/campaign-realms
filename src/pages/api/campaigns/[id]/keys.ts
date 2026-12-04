@@ -255,11 +255,15 @@ export const POST: APIRoute = async (context) => {
         wrapped_key: base64ToBytea(item.wrappedKey),
       });
     }
-    const { error } = await supabase
-      .from('campaign_keys')
-      .upsert(rows, { onConflict: 'campaign_id,user_id,key_kind,key_version', ignoreDuplicates: true });
-    if (error) return writeError(error, locale);
-    return json({ success: true, delivered: rows.length });
+    // No upsert: ON CONFLICT also checks the SELECT policy, and the caller can't read other members' keys.
+    // A row another DM delivered in the meantime is a unique violation and counts as delivered.
+    let delivered = 0;
+    for (const row of rows) {
+      const { error } = await supabase.from('campaign_keys').insert(row);
+      if (error && error.code !== '23505') return writeError(error, locale);
+      if (!error) delivered += 1;
+    }
+    return json({ success: true, delivered });
   }
 
   return fail('invalidRequest', 400, locale);

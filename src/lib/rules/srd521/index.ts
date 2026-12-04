@@ -6,7 +6,7 @@
 import { BUILD_VERSION, type CharacterBuild } from './types.ts';
 
 export * from './types.ts';
-export { createRulesContent, resolveRef, refKey, type ContentSource, type RulesContent } from './content.ts';
+export { createRulesContent, resolveRef, refKey, withCurrentRefs, type ContentSource, type RulesContent } from './content.ts';
 export {
   STANDARD_ARRAY,
   POINT_BUY_BUDGET,

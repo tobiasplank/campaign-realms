@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { loadSrdSources, makeBuild, ref } from '../../rules/srd521/__tests__/fixtures';
+import { createRulesContent } from '../../rules/srd521/content';
+import { resolveBuild } from '../../rules/srd521/choices';
+import { emptyRulesetManifest, type EntryPayload, type RulesetManifest } from '../payload';
+import type { OpenEntry } from '../resolve';
+import { characterContentSources, contentDependencies, lockForCharacters, ruleApplies, unlockForCharacters } from '../characterContent';
+
+const sources = loadSrdSources();
+const srdData = (kind: string, slug: string) => sources.find((source) => source.kind === kind && source.slug === slug)!.data as Record<string, unknown>;
+
+const SUBCLASS = '0193a1b2-0000-7000-8000-0000000000b1';
+const VARIANT = '0193a1b2-0000-7000-8000-0000000000b2';
+const HIDDEN = '0193a1b2-0000-7000-8000-0000000000b3';
+const FEAT = '0193a1b2-0000-7000-8000-0000000000b4';
+const CHARACTER = '0193a1b2-0000-7000-8000-0000000000c1';
+
+const payload = (name: string, data: Record<string, unknown>, lineageId = '0193a1b2-0000-7000-8000-0000000000f1'): EntryPayload => ({
+  v: 1,
+  lineageId,
+  name: { de: name },
+  description: { de: '' },
+  data,
+});
+
+const rows: OpenEntry[] = [
+  { id: SUBCLASS, kind: 'subclass', visibility: 'party', updatedAt: '', payload: payload('Riffkämpfer', { ...srdData('subclass', 'champion'), class: 'fighter' }) },
+  { id: VARIANT, kind: 'species', visibility: 'party', updatedAt: '', payload: payload('Mensch der Küste', { ...srdData('species', 'human'), speed: 35 }, 'srd:species:human') },
+  { id: HIDDEN, kind: 'feat', visibility: 'gm', updatedAt: '', payload: payload('Geheimtalent', { ...srdData('feat', 'alert'), category: 'origin' }) },
+  { id: FEAT, kind: 'feat', visibility: 'party', updatedAt: '', payload: payload('Seebeine', { ...srdData('feat', 'alert'), category: 'origin' }) },
+];
+const revisions = new Map([
+  [SUBCLASS, 2],
+  [VARIANT, 1],
+  [HIDDEN, 1],
+  [FEAT, 1],
+]);
+
+const manifest = (patch: Partial<RulesetManifest>): RulesetManifest => ({ ...emptyRulesetManifest(), ...patch });
+const build = (value: RulesetManifest, characterId: string | null = CHARACTER) =>
+  createRulesContent(characterContentSources(sources, value, rows, revisions, { characterId }));
+
+describe('characterContentSources', () => {
+  it('leaves out removed SRD options and spells, but keeps items for equipment', () => {
+    const content = build(manifest({ excluded: ['srd:class:wizard', 'srd:spell:fireball', 'srd:item:longsword'] }));
+    expect(content.get('class', 'wizard')).toBeNull();
+    expect(content.get('spell', 'fireball')).toBeNull();
+    expect(content.get('item', 'longsword')).not.toBeNull();
+    expect(content.get('class', 'fighter')).not.toBeNull();
+  });
+
+  it('puts variants the party can read in place of their original', () => {
+    const content = build(manifest({ overrides: { 'srd:species:human': VARIANT } }));
+    const human = content.get('species', ref('species', 'human'));
+    expect(human?.ref).toBe('srd:species:human');
+    expect(human?.name).toEqual({ de: 'Mensch der Küste' });
+    expect(human?.data.speed).toBe(35);
+
+    const hidden = build(manifest({ overrides: { 'srd:feat:alert': HIDDEN } }));
+    expect(hidden.get('feat', 'alert')?.name.en).toBe('Alert');
+  });
+
+  it('adds unlocked campaign content the party can read, with the feat category from the data', () => {
+    const locked = build(manifest({}));
+    expect(locked.list('subclass').some((entry) => entry.ref.startsWith('campaign:'))).toBe(false);
+    expect(locked.get('subclass', `campaign:${SUBCLASS}@2`)).toBeNull();
+
+    const content = build(manifest({ characterOptions: { [SUBCLASS]: { scope: 'all' }, [FEAT]: { scope: 'all' }, [HIDDEN]: { scope: 'all' } } }));
+    expect(content.get('subclass', `campaign:${SUBCLASS}@2`)?.name).toEqual({ de: 'Riffkämpfer' });
+    expect(content.get('feat', `campaign:${FEAT}@1`)?.category).toBe('origin');
+    expect(content.get('feat', `campaign:${HIDDEN}@1`)).toBeNull();
+    expect(content.rejected).toEqual([]);
+  });
+
+  it('applies rules for single characters only to them', () => {
+    const value = manifest({ characterOptions: { [FEAT]: { scope: { parties: [], characters: [CHARACTER] } } } });
+    expect(build(value).get('feat', `campaign:${FEAT}@1`)).not.toBeNull();
+    expect(build(value, null).get('feat', `campaign:${FEAT}@1`)).toBeNull();
+    expect(ruleApplies({ scope: { parties: ['p1'], characters: [] } }, { characterId: null, partyIds: ['p1'] })).toBe(true);
+  });
+});
+
+describe('campaign references in builds', () => {
+  it('find the current revision and offer unlocked subclasses of SRD classes', () => {
+    const content = build(manifest({ characterOptions: { [SUBCLASS]: { scope: 'all' } } }));
+    // The build was saved when the subclass had revision 1
+    const stored = makeBuild({ level: 3, class: ref('class', 'fighter'), choices: { 'class.subclass': [`campaign:${SUBCLASS}@1`] } });
+    const resolved = resolveBuild(stored, content);
+    const slot = resolved.slots.find((candidate) => candidate.id === 'class.subclass');
+    expect(slot?.options).toContain(`campaign:${SUBCLASS}@2`);
+    expect(resolved.build.choices['class.subclass']).toEqual([`campaign:${SUBCLASS}@2`]);
+    expect(resolved.subclass?.name).toEqual({ de: 'Riffkämpfer' });
+    expect(content.current(`campaign:${SUBCLASS}@1`)).toBe(`campaign:${SUBCLASS}@2`);
+    expect(content.current('srd:class:fighter')).toBe('srd:class:fighter');
+  });
+});
+
+describe('unlocking', () => {
+  it('names the campaign content an entry needs', () => {
+    expect(contentDependencies({ kind: 'subclass', payload: payload('x', { class: `campaign:${SUBCLASS}@3` }) })).toEqual([SUBCLASS]);
+    expect(contentDependencies({ kind: 'subclass', payload: payload('x', { class: 'fighter' }) })).toEqual([]);
+    expect(contentDependencies({ kind: 'background', payload: payload('x', { feat: { feat: `campaign:${FEAT}@1` } }) })).toEqual([FEAT]);
+  });
+
+  it('keeps existing rules and removes one entry', () => {
+    const start = manifest({ characterOptions: { [FEAT]: { scope: { parties: [], characters: [CHARACTER] } } } });
+    const next = unlockForCharacters(start, [SUBCLASS, FEAT]);
+    expect(next.characterOptions).toEqual({ [FEAT]: { scope: { parties: [], characters: [CHARACTER] } }, [SUBCLASS]: { scope: 'all' } });
+    expect(Object.keys(lockForCharacters(next, FEAT).characterOptions)).toEqual([SUBCLASS]);
+  });
+});
