@@ -33,6 +33,7 @@ import CampaignRulesGate from './CampaignRulesGate';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { STORY_FIELDS } from '../../lib/rules/srd521/parse';
 import { showToast } from '../../lib/ui/toast';
+import { useRealtime } from '../../lib/realtime/useRealtime';
 
 interface CharacterPageProps {
   lang: Locale;
@@ -250,8 +251,19 @@ function View({
   );
 }
 
-export default function CharacterPage({ lang, userId, sources, record, revisionCount, campaign, approvals }: CharacterPageProps) {
+const APPROVAL_TABLES = ['character_approvals'] as const;
+
+export default function CharacterPage({ lang, userId, sources, record, revisionCount, campaign, approvals: initialApprovals }: CharacterPageProps) {
   const dictionary = getTranslations(lang);
+  const [approvals, setApprovals] = useState(initialApprovals);
+
+  // A DM approves while the owner looks at the page (phase F3).
+  useRealtime(record.campaignId, APPROVAL_TABLES, () => {
+    fetch(`/api/characters/${record.id}/approvals`)
+      .then((response) => (response.ok ? (response.json() as Promise<{ success: boolean; approvals: ApprovalRecord[] }>) : null))
+      .then((body) => body?.success && setApprovals(body.approvals))
+      .catch((err) => console.error('[characters] Reloading approvals failed:', err));
+  }, { enabled: record.campaignId !== null });
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (

@@ -23,6 +23,8 @@ import { LibraryError, loadCampaignLibrary, updateRulesetManifest, type Campaign
 import { resolveCampaignContent, type SrdIndexEntry } from '../../lib/campaignContent/resolve';
 import type { RulesetManifest } from '../../lib/campaignContent/payload';
 import type { ContentWorkspace } from './workspace';
+import { useRealtime } from '../../lib/realtime/useRealtime';
+import { onCampaignKeysChanged } from '../../lib/realtime/events';
 
 interface ContentManagerProps {
   lang: Locale;
@@ -36,27 +38,34 @@ type Tab = 'library' | 'notes' | 'removed';
 
 type LoadState = { kind: 'loading' } | { kind: 'failed'; reason: 'load' | 'ruleset' } | { kind: 'ready'; workspace: Omit<ContentWorkspace, 'library' | 'setLibrary' | 'changeManifest'>; library: CampaignLibrary };
 
+const CONTENT_TABLES = ['campaign_content'] as const;
+
 function Manager({ lang, campaignId, publicId, srd, identity }: Omit<ContentManagerProps, 'userId'> & { identity: Identity }) {
   const dictionary = getTranslations(lang);
   const t = dictionary.contentManager;
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [tab, setTab] = useState<Tab>('library');
 
-  const load = useCallback(async () => {
-    setState({ kind: 'loading' });
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setState({ kind: 'loading' });
     try {
       const keys = await ensureCampaignKeys(campaignId, identity);
       const library = await loadCampaignLibrary(campaignId, keys, identity);
       setState({ kind: 'ready', workspace: { campaignId, publicId, keys, identity, locale: lang, dictionary }, library });
     } catch (err) {
       console.error('[content] Loading the campaign content failed:', err);
-      setState({ kind: 'failed', reason: err instanceof LibraryError ? 'ruleset' : 'load' });
+      // A failed background reload keeps what is on screen.
+      if (!quiet) setState({ kind: 'failed', reason: err instanceof LibraryError ? 'ruleset' : 'load' });
     }
   }, [campaignId, publicId, identity, lang, dictionary]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Other DM roles add, edit or remove content (phase F3).
+  useRealtime(campaignId, CONTENT_TABLES, () => void load(true), { throttleMs: 2000 });
+  useEffect(() => onCampaignKeysChanged(campaignId, () => void load(true)), [campaignId, load]);
 
   const setLibrary = useCallback((change: (library: CampaignLibrary) => CampaignLibrary) => {
     setState((current) => (current.kind === 'ready' ? { ...current, library: change(current.library) } : current));

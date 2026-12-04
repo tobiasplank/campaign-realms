@@ -9,7 +9,7 @@
  * Names and status need keys, so the lists decrypt in the browser once the
  * member's keys are unlocked.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
 import IdentityGate from '../../identity/IdentityGate';
@@ -24,6 +24,9 @@ import { openOwnSection } from '../../../lib/characters/client';
 import { approvalState, approvalTarget, openGrantedSection, type ApprovalState } from '../../../lib/characters/sharing';
 import type { ApprovalRecord, CampaignCharacterRecord, CharacterRecord } from '../../../lib/characters/wire';
 import type { CharacterCardSection } from '../../../lib/rules/srd521/parse';
+import { useRealtime } from '../../../lib/realtime/useRealtime';
+import { onCampaignKeysChanged } from '../../../lib/realtime/events';
+import type { CampaignCharacterLists } from '../../../lib/characters/server';
 
 interface CampaignCharactersProps {
   lang: Locale;
@@ -162,7 +165,7 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
   );
 }
 
-export default function CampaignCharacters(props: CampaignCharactersProps) {
+function CampaignCharactersView(props: CampaignCharactersProps) {
   const { lang, userId, campaignPublicId, canBring, own, others } = props;
   const dictionary = getTranslations(lang);
   const t = dictionary.characters.review;
@@ -229,4 +232,30 @@ export default function CampaignCharacters(props: CampaignCharactersProps) {
       )}
     </section>
   );
+}
+
+const LIST_TABLES = ['characters', 'character_approvals', 'character_key_grants', 'campaign_members'] as const;
+
+/**
+ * Keeps the lists current (phase F3): change signals of the campaign reload
+ * them through the API, new campaign keys reopen them.
+ */
+export default function CampaignCharacters(props: CampaignCharactersProps) {
+  const [lists, setLists] = useState<CampaignCharacterLists>({ own: props.own, ownApprovals: props.ownApprovals, others: props.others });
+
+  const reload = useCallback(async () => {
+    try {
+      const response = await fetch(`/api/campaigns/${props.campaignId}/characters`);
+      if (!response.ok) return;
+      const body = (await response.json()) as { success: boolean } & CampaignCharacterLists;
+      if (body.success) setLists({ own: body.own, ownApprovals: body.ownApprovals, others: body.others });
+    } catch (err) {
+      console.error('[characters] Reloading the campaign characters failed:', err);
+    }
+  }, [props.campaignId]);
+
+  useRealtime(props.campaignId, LIST_TABLES, () => void reload(), { throttleMs: 1500 });
+  useEffect(() => onCampaignKeysChanged(props.campaignId, () => setLists((current) => ({ ...current }))), [props.campaignId]);
+
+  return <CampaignCharactersView {...props} {...lists} />;
 }

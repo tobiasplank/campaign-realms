@@ -284,6 +284,33 @@ export async function loadCampaignCharacters(
 }
 
 /** Number of older section versions the owner keeps (for "delete older versions") */
+/** Character lists of the campaign workspace (page and live reload). */
+export interface CampaignCharacterLists {
+  own: CharacterRecord[];
+  ownApprovals: Record<string, ApprovalRecord[]>;
+  others: CampaignCharacterRecord[];
+}
+
+/**
+ * Own characters in the campaign (with owner grants and approvals) and
+ * everyone else's (sections as RLS allows). `canBring` is false for guests.
+ */
+export async function loadCampaignCharacterLists(
+  supabase: ServerClient,
+  userId: string,
+  campaignId: string,
+  canBring: boolean
+): Promise<CampaignCharacterLists> {
+  const [own, campaignCharacters] = await Promise.all([
+    canBring
+      ? loadOwnCharacters(supabase, userId, { sections: ['card', 'sheet'] }).then((records) => records.filter((record) => record.campaignId === campaignId))
+      : Promise.resolve([]),
+    loadCampaignCharacters(supabase, campaignId),
+  ]);
+  const ownApprovals = Object.fromEntries(await loadApprovals(supabase, own.map((record) => record.id)));
+  return { own, ownApprovals, others: campaignCharacters.filter((record) => record.owner.id !== userId) };
+}
+
 export async function countRevisions(supabase: ServerClient, characterId: string): Promise<number> {
   const { count } = await supabase
     .from('character_section_revisions')

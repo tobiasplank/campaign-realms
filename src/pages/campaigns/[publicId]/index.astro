@@ -8,7 +8,7 @@ import { canBringCharacters, canManageCampaign, isCampaignDm } from '../../../li
 import SessionControl from '../../../components/campaign/workspace/SessionControl.astro';
 import CampaignKeyStatus from '../../../components/campaign/workspace/CampaignKeyStatus';
 import CampaignCharacters from '../../../components/campaign/workspace/CampaignCharacters';
-import { loadApprovals, loadCampaignCharacters, loadOwnCharacters } from '../../../lib/characters/server';
+import { loadCampaignCharacterLists } from '../../../lib/characters/server';
 import { toAssetProxyUrl } from '../../../lib/assets';
 import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaign } from '../../../lib/campaign/campaign';
@@ -80,16 +80,9 @@ const { data: runningSession } = isDm
 // characters come with their owner grants, the others with campaign grants.
 const isAdmin = Astro.locals.user?.isAdmin === true;
 const canBring = canBringCharacters(userRole);
-const [ownCharacters, campaignCharacters] = isAdmin
-  ? [[], []]
-  : await Promise.all([
-      canBring
-        ? loadOwnCharacters(supabase, currentUser.id, { sections: ['card', 'sheet'] }).then((records) => records.filter((record) => record.campaignId === campaignId))
-        : Promise.resolve([]),
-      loadCampaignCharacters(supabase, campaignId),
-    ]);
-const ownApprovals = Object.fromEntries(await loadApprovals(supabase, ownCharacters.map((record) => record.id)));
-const otherCharacters = campaignCharacters.filter((record) => record.owner.id !== currentUser.id);
+const { own: ownCharacters, ownApprovals, others: otherCharacters } = isAdmin
+  ? { own: [], ownApprovals: {}, others: [] }
+  : await loadCampaignCharacterLists(supabase, currentUser.id, campaignId, canBring);
 ---
 
 <CampaignWorkspaceLayout

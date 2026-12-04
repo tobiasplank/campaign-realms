@@ -21,6 +21,7 @@ import { assignCharacter, CharacterApiError, duplicateCharacter, openOwnSection,
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CharacterRecord } from '../../lib/characters/wire';
+import { useRealtime } from '../../lib/realtime/useRealtime';
 
 export interface CampaignLink {
   id: string;
@@ -210,9 +211,20 @@ function CharacterCard({
   );
 }
 
-export default function CharacterCards({ lang, userId, records, campaigns }: CharacterCardsProps) {
+const CARD_TABLES = ['characters', 'character_key_grants', 'campaign_members'] as const;
+
+export default function CharacterCards({ lang, userId, records: initialRecords, campaigns }: CharacterCardsProps) {
   const dictionary = getTranslations(lang);
   const [message, setMessage] = useState<Message | null>(null);
+  const [records, setRecords] = useState(initialRecords);
+
+  // Assignments, removals and re-encryption from other devices or DMs (phase F3).
+  useRealtime(null, CARD_TABLES, () => {
+    fetch('/api/characters')
+      .then((response) => (response.ok ? (response.json() as Promise<{ success: boolean; records: CharacterRecord[] }>) : null))
+      .then((body) => body?.success && setRecords(body.records))
+      .catch((err) => console.error('[characters] Reloading characters failed:', err));
+  }, { throttleMs: 1500 });
   const byId = new Map(campaigns.map((campaign) => [campaign.id, campaign]));
   return (
     <IdentityGate userId={userId} labels={dictionary.identity} compact>

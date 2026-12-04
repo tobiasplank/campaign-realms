@@ -42,6 +42,7 @@ import { validateCharacterBuild } from '../../lib/rules/srd521/validate';
 import { toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
 import type { SheetChange } from '../../lib/rules/srd521/diff';
 import { STORY_FIELDS } from '../../lib/rules/srd521/parse';
+import { useRealtime } from '../../lib/realtime/useRealtime';
 
 interface CharacterReviewProps {
   lang: Locale;
@@ -402,8 +403,21 @@ function Review({
   );
 }
 
-export default function CharacterReview({ lang, userId, sources, ...props }: CharacterReviewProps) {
+const REVIEW_TABLES = ['characters', 'character_approvals', 'character_key_grants'] as const;
+
+export default function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterReviewProps) {
   const dictionary = getTranslations(lang);
+  const [record, setRecord] = useState(initialProps.record);
+  const props = { ...initialProps, record };
+
+  // The player edits, shares or the character gets approved (phase F3).
+  useRealtime(record.campaignId, REVIEW_TABLES, () => {
+    if (!record.campaignId) return;
+    fetch(`/api/campaigns/${record.campaignId}/characters?character=${encodeURIComponent(record.publicId)}`)
+      .then((response) => (response.ok ? (response.json() as Promise<{ success: boolean; record: CampaignCharacterRecord }>) : null))
+      .then((body) => body?.success && setRecord(body.record))
+      .catch((err) => console.error('[characters] Reloading the character failed:', err));
+  }, { throttleMs: 1500 });
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (

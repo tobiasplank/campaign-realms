@@ -7,7 +7,7 @@
  * to members still waiting. It only shows something when the member has to
  * act (unlock or set up encryption) or is still waiting for a key.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import IdentityGate from '../../identity/IdentityGate';
@@ -17,6 +17,8 @@ import { formatMessage } from '../../../lib/ui/format';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys, fetchCampaignKeyState, type CampaignKeys, type CampaignKeyState } from '../../../lib/campaign/keys';
 import { showToast } from '../../../lib/ui/toast';
+import { useRealtime } from '../../../lib/realtime/useRealtime';
+import { notifyCampaignKeysChanged } from '../../../lib/realtime/events';
 
 interface CampaignKeyStatusProps {
   lang: Locale;
@@ -37,9 +39,23 @@ function reasonFor(state: CampaignKeyState): Reason {
   return null;
 }
 
+const KEY_TABLES = ['campaign_keys', 'campaign_members', 'campaigns'] as const;
+
+/** True when this run made keys usable that weren't before (received or rotated). */
+function keysChanged(before: CampaignKeys | null, after: CampaignKeys): boolean {
+  if (!before) return false;
+  if (after.rotated.length > 0) return true;
+  return (['campaign', 'dm'] as const).some((kind) => after.keys[kind]?.version !== before.keys[kind]?.version);
+}
+
 function Runner({ campaignId, identity, labels }: { campaignId: string; identity: Identity; labels: Labels }) {
   const [result, setResult] = useState<CampaignKeys | null>(null);
   const [failed, setFailed] = useState(false);
+  const [run, setRun] = useState(0);
+  const previous = useRef<CampaignKeys | null>(null);
+
+  // New members, delivered copies and rotations elsewhere: check again.
+  useRealtime(campaignId, KEY_TABLES, () => setRun((count) => count + 1));
 
   useEffect(() => {
     let active = true;
@@ -47,6 +63,9 @@ function Runner({ campaignId, identity, labels }: { campaignId: string; identity
       .then((keys) => {
         if (!active) return;
         setResult(keys);
+        setFailed(false);
+        if (keysChanged(previous.current, keys)) notifyCampaignKeysChanged(campaignId);
+        previous.current = keys;
         // Completed background work is feedback, not a lasting status.
         if (keys.rotated.length > 0) showToast(labels.rotated);
         if (keys.delivered > 0) showToast(formatMessage(labels.delivered, { count: keys.delivered }));
@@ -58,7 +77,7 @@ function Runner({ campaignId, identity, labels }: { campaignId: string; identity
     return () => {
       active = false;
     };
-  }, [campaignId, identity]);
+  }, [campaignId, identity, run]);
 
   if (failed) return <Alert tone="danger">{labels.failed}</Alert>;
   if (!result) return null;
@@ -75,6 +94,10 @@ export default function CampaignKeyStatus({ lang, userId, campaignId }: Campaign
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [reason, setReason] = useState<Reason>(null);
   const [unlocking, setUnlocking] = useState(false);
+  const [stateRun, setStateRun] = useState(0);
+
+  // While locked, keep the reason current (e.g. a key arrived to receive).
+  useRealtime(campaignId, KEY_TABLES, () => setStateRun((count) => count + 1), { enabled: identity === null });
 
   useEffect(() => {
     let active = true;
@@ -95,7 +118,7 @@ export default function CampaignKeyStatus({ lang, userId, campaignId }: Campaign
     return () => {
       active = false;
     };
-  }, [userId, campaignId]);
+  }, [userId, campaignId, stateRun]);
 
   if (identity) {
     return (

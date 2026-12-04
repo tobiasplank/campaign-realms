@@ -13,6 +13,8 @@ import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { loadCampaignLibrary } from '../../lib/campaignContent/library';
 import { characterContentSources } from '../../lib/campaignContent/characterContent';
 import { createRulesContent, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
+import { useRealtime } from '../../lib/realtime/useRealtime';
+import { onCampaignKeysChanged } from '../../lib/realtime/events';
 
 interface CampaignRulesGateProps {
   sources: ContentSource[];
@@ -26,9 +28,17 @@ interface CampaignRulesGateProps {
 
 type State = { kind: 'loading' } | { kind: 'ready'; sources: ContentSource[]; failed: boolean };
 
+const GATE_TABLES = ['campaign_keys', 'campaign_content'] as const;
+
 export default function CampaignRulesGate({ sources, campaignId, characterId, identity, dictionary, children }: CampaignRulesGateProps) {
   const t = dictionary.characterWizard.campaignContent;
   const [state, setState] = useState<State>(campaignId ? { kind: 'loading' } : { kind: 'ready', sources, failed: false });
+  const [run, setRun] = useState(0);
+
+  // New keys or changed campaign content (phase F3): load again in the
+  // background. The children keep their state; only the content changes.
+  useRealtime(campaignId, GATE_TABLES, () => setRun((count) => count + 1), { throttleMs: 2000 });
+  useEffect(() => (campaignId ? onCampaignKeysChanged(campaignId, () => setRun((count) => count + 1)) : undefined), [campaignId]);
 
   useEffect(() => {
     if (!campaignId) {
@@ -36,7 +46,7 @@ export default function CampaignRulesGate({ sources, campaignId, characterId, id
       return;
     }
     let active = true;
-    setState({ kind: 'loading' });
+    if (run === 0) setState({ kind: 'loading' });
     (async () => {
       const keys = await ensureCampaignKeys(campaignId, identity);
       const library = await loadCampaignLibrary(campaignId, keys, identity);
@@ -51,7 +61,7 @@ export default function CampaignRulesGate({ sources, campaignId, characterId, id
     return () => {
       active = false;
     };
-  }, [sources, campaignId, characterId, identity]);
+  }, [sources, campaignId, characterId, identity, run]);
 
   const content = useMemo(() => (state.kind === 'ready' ? createRulesContent(state.sources) : null), [state]);
 
