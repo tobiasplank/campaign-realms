@@ -510,9 +510,12 @@ export type Database = {
           campaign_id: string
           character_id: string
           id: string
+          key_version: number
           revision: number
           sheet_hash: string
           signature: string
+          snapshot: string
+          snapshot_iv: string
         }
         ComputedFields: never
         Insert: {
@@ -521,9 +524,12 @@ export type Database = {
           campaign_id: string
           character_id: string
           id?: string
+          key_version: number
           revision: number
           sheet_hash: string
           signature: string
+          snapshot: string
+          snapshot_iv: string
         }
         Update: {
           approved_at?: string
@@ -531,9 +537,12 @@ export type Database = {
           campaign_id?: string
           character_id?: string
           id?: string
+          key_version?: number
           revision?: number
           sheet_hash?: string
           signature?: string
+          snapshot?: string
+          snapshot_iv?: string
         }
         Relationships: [
           {
@@ -1345,6 +1354,17 @@ export type Database = {
           username: string
         }[]
       }
+      approve_character: {
+        Args: {
+          p_character_id: string
+          p_revision: number
+          p_sheet_hash: string
+          p_signature: string
+          p_snapshot: string
+          p_snapshot_iv: string
+        }
+        Returns: string
+      }
       assign_character: {
         Args: {
           p_campaign_id: string
@@ -1428,6 +1448,10 @@ export type Database = {
           p_user_id: string
         }
         Returns: string
+      }
+      reshare_character: {
+        Args: { p_character_id: string; p_grants: Json; p_sections: Json }
+        Returns: number
       }
       rotate_campaign_key: {
         Args: {

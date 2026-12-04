@@ -215,3 +215,47 @@ export function verifyApproval(statement: ApprovalStatement, signature: Uint8Arr
     return false;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Approval snapshot: the approved sheet plaintext, encrypted with the sheet
+// key of the approved key version. DM roles decrypt it later to show what
+// changed since the approval; the server only stores ciphertext.
+// ---------------------------------------------------------------------------
+
+export interface SnapshotContext {
+  characterId: string;
+  campaignId: string;
+  keyVersion: number;
+  revision: number;
+}
+
+export interface SealedSnapshot {
+  iv: string;
+  ct: string;
+}
+
+function snapshotAad(ctx: SnapshotContext): Uint8Array {
+  const valid = UUID.test(ctx.characterId) && UUID.test(ctx.campaignId) && isCounter(ctx.keyVersion) && isCounter(ctx.revision);
+  if (!valid) throw new SectionError('context-invalid');
+  return utf8ToBytes(`campaign-realms/character-approval-snapshot/v1|${ctx.characterId}|${ctx.campaignId}|${ctx.keyVersion}|${ctx.revision}`);
+}
+
+export async function sealApprovalSnapshot(key: Uint8Array | CryptoKey, ctx: SnapshotContext, plaintext: Uint8Array): Promise<SealedSnapshot> {
+  const { iv, ciphertext } = await encryptAesGcm(key, padPlaintext(plaintext), snapshotAad(ctx));
+  return { iv, ct: ciphertext };
+}
+
+/** Unpadded sheet plaintext of the snapshot; compare its hash with the approval before using it */
+export async function openApprovalSnapshot(key: Uint8Array | CryptoKey, ctx: SnapshotContext, snapshot: SealedSnapshot): Promise<Uint8Array> {
+  let padded: Uint8Array;
+  try {
+    padded = await decryptAesGcm(key, { iv: snapshot.iv, ciphertext: snapshot.ct }, snapshotAad(ctx));
+  } catch {
+    throw new SectionError('decrypt-failed');
+  }
+  try {
+    return unpadPlaintext(padded);
+  } catch {
+    throw new SectionError('malformed');
+  }
+}

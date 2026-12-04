@@ -80,8 +80,80 @@ export interface CharacterRecord {
   keyVersion: number;
   campaignId: string | null;
   rekeyRequired: boolean;
+  ruleset: string;
   updatedAt: string;
   sections: Partial<Record<CharacterSectionName, StoredSection>>;
+  /** Campaign grants of the current key version (what the owner shares) */
+  shares: CharacterShare[];
+}
+
+export const CAMPAIGN_RECIPIENT_KINDS = ['campaign', 'campaign_gm'] as const;
+/** 'campaign': all members (campaign key); 'campaign_gm': DM roles (DM public key) */
+export type CampaignRecipientKind = (typeof CAMPAIGN_RECIPIENT_KINDS)[number];
+
+export const toCampaignRecipientKind = (value: unknown): CampaignRecipientKind | null =>
+  (CAMPAIGN_RECIPIENT_KINDS as readonly unknown[]).includes(value) ? (value as CampaignRecipientKind) : null;
+
+export interface CharacterShare {
+  section: CharacterSectionName;
+  recipientKind: CampaignRecipientKind;
+}
+
+/** Shares the player switches; card -> campaign and sheet -> campaign_gm always exist in a campaign */
+export const OPTIONAL_SHARES = [
+  { section: 'sheet', recipientKind: 'campaign' },
+  { section: 'story', recipientKind: 'campaign_gm' },
+] as const satisfies readonly CharacterShare[];
+
+export const REQUIRED_SHARES = [
+  { section: 'card', recipientKind: 'campaign' },
+  { section: 'sheet', recipientKind: 'campaign_gm' },
+] as const satisfies readonly CharacterShare[];
+
+/** A section key granted to the campaign or its DM roles */
+export interface CampaignGrantKey {
+  recipientKind: CampaignRecipientKind;
+  campaignKeyVersion: number;
+  wrappedKey: string;
+}
+
+/** A stored section as campaign members receive it, with the campaign grants they may use */
+export interface GrantedSection {
+  envelope: SectionEnvelope;
+  grants: CampaignGrantKey[];
+}
+
+/** Public signing keys and display name of a user (owner or approver) */
+export interface CharacterPerson {
+  id: string;
+  name: string;
+  signingKeys: { ed25519PublicKey: string; mldsaPublicKey: string } | null;
+}
+
+/** A DM approval as stored; clients verify signature and hash themselves */
+export interface ApprovalRecord {
+  id: string;
+  approver: CharacterPerson;
+  revision: number;
+  keyVersion: number;
+  sheetHash: string;
+  signature: string;
+  snapshot: { iv: string; ct: string };
+  approvedAt: string;
+}
+
+/** A character of a campaign as members see it (only the sections they may read) */
+export interface CampaignCharacterRecord {
+  id: string;
+  publicId: string;
+  status: CharacterStatus;
+  keyVersion: number;
+  campaignId: string;
+  ruleset: string;
+  owner: CharacterPerson;
+  updatedAt: string;
+  sections: Partial<Record<CharacterSectionName, GrantedSection>>;
+  approvals: ApprovalRecord[];
 }
 
 /** Row of character_sections (bytea columns as PostgREST returns them) */
@@ -147,3 +219,33 @@ export async function readJsonBody(request: Request, maxBytes: number): Promise<
     return { ok: false, status: 400 };
   }
 }
+
+/** A section sealed for a new key version, as the rekey functions take it */
+export interface SealedSectionInput {
+  section: CharacterSectionName;
+  revision: number;
+  keyVersion: number;
+  iv: string;
+  ciphertext: string;
+  signature: string;
+}
+
+/**
+ * `[{ section, envelope }]` of a re-encryption: valid envelopes, each
+ * section once, one shared key version. Null when malformed.
+ */
+export function parseSealedSections(value: unknown): SealedSectionInput[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > CHARACTER_SECTIONS.length) return null;
+  const sealed: SealedSectionInput[] = [];
+  for (const entry of value as unknown[]) {
+    const item = (entry ?? {}) as Record<string, unknown>;
+    const section = toCharacterSection(item.section);
+    const envelope = parseSectionEnvelope(item.envelope);
+    if (!section || !envelope || sealed.some((other) => other.section === section)) return null;
+    sealed.push({ section, revision: envelope.revision, keyVersion: envelope.keyVersion, iv: envelope.iv, ciphertext: envelope.ct, signature: envelope.sig });
+  }
+  return new Set(sealed.map((item) => item.keyVersion)).size === 1 ? sealed : null;
+}
+
+/** Sections in the shape of the database functions (key version comes from the character) */
+export const toSectionArgs = (sealed: SealedSectionInput[]) => sealed.map(({ keyVersion: _keyVersion, ...rest }) => rest);

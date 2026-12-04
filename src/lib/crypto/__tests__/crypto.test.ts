@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { decryptAesGcm, encryptAesGcm, generateRawAesKey } from '../aes';
 import {
   hashSheetPlaintext,
+  openApprovalSnapshot,
+  sealApprovalSnapshot,
   openSection,
   parseSectionEnvelope,
   sealSection,
@@ -284,5 +286,16 @@ describe('DM approvals', () => {
     const statement = { characterId: CHARACTER, campaignId: CAMPAIGN, revision: 1, ruleset: 'srd-5.2.1', sheetHash };
     const signature = signApproval(statement, dmPrivate);
     expect(verifyHybrid('character-section', utf8ToBytes('anything'), signature, dmPublic)).toBe(false);
+  });
+
+  it('round-trips the approval snapshot and binds it to its context', async () => {
+    const key = crypto.getRandomValues(new Uint8Array(32));
+    const ctx = { characterId: CHARACTER, campaignId: CAMPAIGN, keyVersion: 2, revision: 7 };
+    const plaintext = utf8ToBytes('{"version":1,"build":{},"notes":""}');
+    const sealed = await sealApprovalSnapshot(key, ctx, plaintext);
+    expect(base64ToBytes(sealed.ct).length).toBe(1024);
+    expect(await openApprovalSnapshot(key, ctx, sealed)).toEqual(plaintext);
+    await expect(openApprovalSnapshot(key, { ...ctx, revision: 8 }, sealed)).rejects.toBeInstanceOf(SectionError);
+    await expect(openApprovalSnapshot(key, { ...ctx, campaignId: OTHER_CHARACTER }, sealed)).rejects.toBeInstanceOf(SectionError);
   });
 });

@@ -25,7 +25,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import { LIMITS, parseCharacterCard, parseCharacterSheet, parseCharacterStory } from '../rules/srd521/parse';
 import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection } from '../rules/srd521/parse';
 import type { Identity } from '../crypto/identity';
-import type { CharacterRecord, CharacterStatus, StoredSection } from './wire';
+import type { CampaignRecipientKind, CharacterRecord, CharacterStatus, StoredSection } from './wire';
 
 export interface SectionValues {
   card: CharacterCardSection;
@@ -47,9 +47,18 @@ export interface SectionHandle {
   revision: number;
 }
 
-export type OpenResult<S extends CharacterSectionName> =
-  | { ok: true; value: SectionValues[S]; handle: SectionHandle; rollback: boolean }
-  | { ok: false; reason: 'missing' | 'damaged' };
+export type OpenResult<S extends CharacterSectionName, Failure extends string = 'missing' | 'damaged'> =
+  | {
+      ok: true;
+      value: SectionValues[S];
+      handle: SectionHandle;
+      rollback: boolean;
+      /** Decrypted JSON as stored, for re-encrypting without changing a byte */
+      raw: unknown;
+      /** Unpadded plaintext, for approval hashes */
+      plaintext: Uint8Array;
+    }
+  | { ok: false; reason: Failure };
 
 /** Error with the server's translated message (413 quota, 429 rate limit, 409 conflict) */
 export class CharacterApiError extends Error {
@@ -63,7 +72,14 @@ export class CharacterApiError extends Error {
 
 const revisionStore = localStorageRevisionStore();
 
-function ownerContext(characterId: string, section: CharacterSectionName, keyVersion: number, identity: Identity): KeyWrapContext {
+/** Remembers the highest verified revision of a section (rollback warning) */
+export const recordRevision = (characterId: string, section: CharacterSectionName, revision: number) =>
+  checkRevision(revisionStore, characterId, section, revision);
+
+/** Strict parser of a decrypted section value */
+export const parseSectionValue = <S extends CharacterSectionName>(section: S, value: unknown): SectionValues[S] | null => PARSERS[section](value);
+
+export function ownerContext(characterId: string, section: CharacterSectionName, keyVersion: number, identity: Identity): KeyWrapContext {
   return { characterId, section, keyVersion, recipientKind: 'owner', recipientId: identity.userId };
 }
 
@@ -92,13 +108,20 @@ export async function openOwnSection<S extends CharacterSectionName>(
     if (!value) return { ok: false, reason: 'damaged' };
     // Recorded only after the signature was verified (revisionGuard.ts)
     const rollback = checkRevision(revisionStore, characterId, section, envelope.revision) === 'rollback';
-    return { ok: true, value, handle: { key, keyVersion: envelope.keyVersion, revision: envelope.revision }, rollback };
+    return {
+      ok: true,
+      value,
+      handle: { key, keyVersion: envelope.keyVersion, revision: envelope.revision },
+      rollback,
+      raw: opened.value,
+      plaintext: opened.plaintext,
+    };
   } catch {
     return { ok: false, reason: 'damaged' };
   }
 }
 
-async function request<T>(url: string, init: RequestInit): Promise<T> {
+export async function request<T>(url: string, init: RequestInit): Promise<T> {
   const response = await fetch(url, {
     ...init,
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers },
@@ -160,16 +183,38 @@ export async function deleteOlderVersions(characterId: string): Promise<number> 
 // ---------------------------------------------------------------------------
 
 /**
+ * Wraps a section key for the campaign key ('campaign', all members) or the
+ * DM public key ('campaign_gm', DM roles), with the key version it used.
+ */
+export async function wrapForCampaign(
+  key: Uint8Array,
+  characterId: string,
+  section: CharacterSectionName,
+  keyVersion: number,
+  recipientKind: CampaignRecipientKind,
+  campaign: CampaignKeys,
+): Promise<{ campaignKeyVersion: number; wrappedKey: string }> {
+  const ctx: KeyWrapContext = { characterId, section, keyVersion, recipientKind, recipientId: campaign.campaignId };
+  if (recipientKind === 'campaign') {
+    const campaignKey = campaign.keys.campaign;
+    if (!campaignKey) throw new CharacterApiError(422, 'campaign keys missing');
+    return { campaignKeyVersion: campaignKey.version, wrappedKey: await wrapKeyWithCampaignKey(key, ctx, campaignKey.key) };
+  }
+  const dmPublicKeys = campaign.state.dmPublicKeys;
+  if (!dmPublicKeys || campaign.state.versions.dm === 0) throw new CharacterApiError(422, 'campaign keys missing');
+  return { campaignKeyVersion: campaign.state.versions.dm, wrappedKey: await wrapKeyForDm(key, ctx, dmPublicKeys) };
+}
+
+/**
  * Assigns a complete character to a campaign. The card key is wrapped with
  * the campaign key (all members), the sheet key for the DM public key (DM
  * roles). The story stays private until the player shares it (phase 8d).
  */
 export async function assignCharacter(record: CharacterRecord, campaign: CampaignKeys, identity: Identity): Promise<void> {
-  const campaignKey = campaign.keys.campaign;
-  const dmPublicKeys = campaign.state.dmPublicKeys;
-  const dmVersion = campaign.state.versions.dm;
   // Callers check the keys first; reaching this is a programming error.
-  if (!campaignKey || !dmPublicKeys || dmVersion === 0) throw new CharacterApiError(422, 'campaign keys missing');
+  if (!campaign.keys.campaign || !campaign.state.dmPublicKeys || campaign.state.versions.dm === 0) {
+    throw new CharacterApiError(422, 'campaign keys missing');
+  }
 
   const [card, sheet] = await Promise.all([
     openOwnSection(record.id, 'card', record.sections.card, identity),
@@ -177,28 +222,9 @@ export async function assignCharacter(record: CharacterRecord, campaign: Campaig
   ]);
   if (!card.ok || !sheet.ok) throw new CharacterApiError(422, 'damaged');
 
-  const base = { characterId: record.id, recipientId: campaign.campaignId };
   const grants = [
-    {
-      section: 'card',
-      recipientKind: 'campaign',
-      campaignKeyVersion: campaignKey.version,
-      wrappedKey: await wrapKeyWithCampaignKey(
-        card.handle.key,
-        { ...base, section: 'card', keyVersion: card.handle.keyVersion, recipientKind: 'campaign' },
-        campaignKey.key,
-      ),
-    },
-    {
-      section: 'sheet',
-      recipientKind: 'campaign_gm',
-      campaignKeyVersion: dmVersion,
-      wrappedKey: await wrapKeyForDm(
-        sheet.handle.key,
-        { ...base, section: 'sheet', keyVersion: sheet.handle.keyVersion, recipientKind: 'campaign_gm' },
-        dmPublicKeys,
-      ),
-    },
+    { section: 'card', recipientKind: 'campaign', ...(await wrapForCampaign(card.handle.key, record.id, 'card', card.handle.keyVersion, 'campaign', campaign)) },
+    { section: 'sheet', recipientKind: 'campaign_gm', ...(await wrapForCampaign(sheet.handle.key, record.id, 'sheet', sheet.handle.keyVersion, 'campaign_gm', campaign)) },
   ];
   await request(`/api/characters/${record.id}/assign`, {
     method: 'POST',

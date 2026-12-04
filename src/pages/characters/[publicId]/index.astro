@@ -1,7 +1,7 @@
 ---
 import WizardLayout from '../../../layouts/WizardLayout.astro';
 import CharacterPage from '../../../components/character/CharacterPage';
-import { characterPage, countRevisions, loadOwnCharacters } from '../../../lib/characters/server';
+import { characterPage, countRevisions, loadApprovals, loadOwnCharacters } from '../../../lib/characters/server';
 import { isCharacterPublicId } from '../../../lib/characters/paths';
 import { loadWizardContent } from '../../../lib/srd/load';
 import { t, resolveLocale } from '../../../i18n';
@@ -12,14 +12,22 @@ if (page instanceof Response) return page;
 const { publicId } = Astro.params;
 if (!isCharacterPublicId(publicId)) return new Response(null, { status: 404 });
 
-// Phase 7: owners only. Campaign members follow with assignment in phase 8.
+// Owners only; campaign members review characters under /campaigns/<id>/characters/<id>.
 const [record] = await loadOwnCharacters(page.supabase, page.userId, { sections: ['card', 'sheet', 'story'], publicId });
 if (!record) return new Response(null, { status: 404 });
 
 const locale = Astro.locals.locale || resolveLocale(Astro);
-const [sources, revisionCount] = await Promise.all([loadWizardContent(page.supabase, locale), countRevisions(page.supabase, record.id)]);
+const [sources, revisionCount, campaignRow, approvals] = await Promise.all([
+  loadWizardContent(page.supabase, locale),
+  countRevisions(page.supabase, record.id),
+  record.campaignId
+    ? page.supabase.from('campaigns').select('id, title').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
+    : Promise.resolve(null),
+  record.campaignId ? loadApprovals(page.supabase, [record.id]) : Promise.resolve(new Map()),
+]);
+const campaign = campaignRow ? { id: campaignRow.id, title: campaignRow.title } : null;
 ---
 
 <WizardLayout title={`${t('dashboard.charactersHeading', {}, locale)} | ${t('nav.brand', {}, locale)}`}>
-  <CharacterPage client:only="react" lang={locale} userId={page.userId} sources={sources} record={record} revisionCount={revisionCount} />
+  <CharacterPage client:only="react" lang={locale} userId={page.userId} sources={sources} record={record} revisionCount={revisionCount} campaign={campaign} approvals={approvals.get(record.id) ?? []} />
 </WizardLayout>

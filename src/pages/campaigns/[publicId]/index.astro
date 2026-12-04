@@ -7,6 +7,8 @@ import { t, resolveLocale } from '../../../i18n';
 import { canManageCampaign, isCampaignDm } from '../../../lib/rbac';
 import SessionControl from '../../../components/campaign/workspace/SessionControl.astro';
 import CampaignKeyStatus from '../../../components/campaign/workspace/CampaignKeyStatus';
+import CampaignCharacters from '../../../components/campaign/workspace/CampaignCharacters';
+import { loadCampaignCharacters } from '../../../lib/characters/server';
 import { toAssetProxyUrl } from '../../../lib/assets';
 import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaign } from '../../../lib/campaign/campaign';
@@ -73,6 +75,10 @@ const isDm = isCampaignDm(userRole);
 const { data: runningSession } = isDm
   ? await db.from('campaign_sessions').select('started_at').eq('campaign_id', campaignId).is('ended_at', null).maybeSingle()
   : { data: null };
+
+// Characters and their approvals for DM roles (RLS client: only readable sections)
+const isAdmin = Astro.locals.user?.isAdmin === true;
+const campaignCharacters = isDm && !isAdmin ? await loadCampaignCharacters(supabase, campaignId) : [];
 ---
 
 <CampaignWorkspaceLayout
@@ -127,7 +133,18 @@ const { data: runningSession } = isDm
     </div>
 
     <!-- Campaign keys: created, checked and handed on in the browser -->
-    {!Astro.locals.user?.isAdmin && <CampaignKeyStatus client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} />}
+    {!isAdmin && <CampaignKeyStatus client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} />}
+
+    {isDm && !isAdmin && (
+      <CampaignCharacters
+        client:only="react"
+        lang={locale}
+        userId={currentUser.id}
+        campaignId={campaignId}
+        campaignPublicId={campaign.public_id}
+        records={campaignCharacters}
+      />
+    )}
 
     <!-- Interactive Canvas & Scene Viewport Area -->
     <div

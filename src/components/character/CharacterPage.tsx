@@ -12,12 +12,13 @@ import IdentityGate from '../identity/IdentityGate';
 import CharacterSheetView from './CharacterSheetView';
 import { PortraitImage } from './wizard/StepDetails';
 import RekeyNotice from './RekeyNotice';
+import CampaignSharing from './CampaignSharing';
 import { createRulesLabels } from './labels';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
-import type { CharacterRecord } from '../../lib/characters/wire';
+import type { ApprovalRecord, CharacterRecord } from '../../lib/characters/wire';
 import { characterEditPath, characterPath } from '../../lib/characters/paths';
 import {
   CharacterApiError,
@@ -37,12 +38,16 @@ interface CharacterPageProps {
   sources: ContentSource[];
   record: CharacterRecord;
   revisionCount: number;
+  /** The character's campaign, when it plays in one */
+  campaign: { id: string; title: string } | null;
+  approvals: ApprovalRecord[];
 }
 
 interface Opened {
   card: SectionValues['card'] | null;
   sheet: SectionValues['sheet'] | null;
   story: SectionValues['story'] | null;
+  sheetPlaintext: Uint8Array | null;
   damaged: boolean;
   rollback: boolean;
 }
@@ -58,6 +63,7 @@ async function openAll(record: CharacterRecord, identity: Identity): Promise<Ope
     card: card.ok ? card.value : null,
     sheet: sheet.ok ? sheet.value : null,
     story: story.ok ? story.value : null,
+    sheetPlaintext: sheet.ok ? sheet.plaintext : null,
     damaged: results.some((result) => !result.ok && result.reason === 'damaged'),
     rollback: results.some((result) => result.ok && result.rollback),
   };
@@ -70,7 +76,11 @@ function View({
   dictionary,
   lang,
   revisionCount,
+  campaign,
+  approvals,
 }: {
+  campaign: CharacterPageProps['campaign'];
+  approvals: ApprovalRecord[];
   record: CharacterRecord;
   identity: Identity;
   content: RulesContent;
@@ -200,6 +210,17 @@ function View({
           {sheet ? <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} /> : <p className="text-sm text-fg-muted">{dictionary.characterWizard.preview.empty}</p>}
         </section>
         <aside className="space-y-6">
+          {campaign && record.campaignId === campaign.id && !record.rekeyRequired && (
+            <CampaignSharing
+              record={record}
+              identity={identity}
+              campaign={campaign}
+              approvals={approvals}
+              sheetPlaintext={opened.sheetPlaintext}
+              dictionary={dictionary}
+              lang={lang}
+            />
+          )}
           <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
             <h2 className="font-serif font-bold text-heading">{t.view.storyHeading}</h2>
             {hasStory ? (
@@ -227,13 +248,22 @@ function View({
   );
 }
 
-export default function CharacterPage({ lang, userId, sources, record, revisionCount }: CharacterPageProps) {
+export default function CharacterPage({ lang, userId, sources, record, revisionCount, campaign, approvals }: CharacterPageProps) {
   const dictionary = getTranslations(lang);
   const content = useMemo(() => createRulesContent(sources), [sources]);
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
-        <View record={record} identity={identity} content={content} dictionary={dictionary} lang={lang} revisionCount={revisionCount} />
+        <View
+          record={record}
+          identity={identity}
+          content={content}
+          dictionary={dictionary}
+          lang={lang}
+          revisionCount={revisionCount}
+          campaign={campaign}
+          approvals={approvals}
+        />
       )}
     </IdentityGate>
   );

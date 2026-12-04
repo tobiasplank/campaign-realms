@@ -49,3 +49,4 @@ export function createEmptyBuild(level = 1): CharacterBuild {
     purchases: [],
   };
 }
+export { diffBuilds, diffSheets, type SheetChange } from './diff.ts';

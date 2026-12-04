@@ -13,3 +13,7 @@ export const characterEditPath = (publicId: string): string => `${characterPath(
 
 /** Same format as campaign public ids (private.random_code) */
 export const isCharacterPublicId = isPublicId;
+
+/** A character as members of its campaign see it (review and approval) */
+export const campaignCharacterPath = (campaignPublicId: string, characterPublicId: string): string =>
+  `/campaigns/${campaignPublicId}/characters/${characterPublicId}`;

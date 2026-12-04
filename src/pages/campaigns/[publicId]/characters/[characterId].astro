@@ -1,0 +1,54 @@
+---
+/**
+ * A character as members of its campaign see it: sheet, rules check and
+ * approval (plan section 6.5). RLS returns only the sections the caller may
+ * read; decryption happens in the browser.
+ */
+import WizardLayout from '../../../../layouts/WizardLayout.astro';
+import CharacterReview from '../../../../components/character/CharacterReview';
+import { characterPage, loadCampaignCharacters } from '../../../../lib/characters/server';
+import { isCharacterPublicId } from '../../../../lib/characters/paths';
+import { isPublicId } from '../../../../lib/campaign/invites';
+import { toCampaignRole } from '../../../../lib/campaign/roles';
+import { isCampaignDm } from '../../../../lib/rbac';
+import { loadWizardContent } from '../../../../lib/srd/load';
+import { t, resolveLocale } from '../../../../i18n';
+
+const page = await characterPage(Astro);
+if (page instanceof Response) return page;
+
+const campaignPublicId = Astro.params.publicId?.toLowerCase();
+const characterPublicId = Astro.params.characterId?.toLowerCase();
+if (!isPublicId(campaignPublicId) || !isCharacterPublicId(characterPublicId)) return new Response(null, { status: 404 });
+
+// RLS: only members see the campaign and its characters.
+const { data: campaign } = await page.supabase.from('campaigns').select('id, title').eq('public_id', campaignPublicId).maybeSingle();
+if (!campaign) return new Response(null, { status: 404 });
+
+const { data: members } = await page.supabase
+  .from('campaign_members')
+  .select('user_id, role')
+  .eq('campaign_id', campaign.id);
+const ownRole = toCampaignRole(members?.find((member) => member.user_id === page.userId)?.role);
+if (!ownRole) return new Response(null, { status: 404 });
+const otherDmExists = (members ?? []).some((member) => member.user_id !== page.userId && isCampaignDm(toCampaignRole(member.role)));
+
+const [record] = await loadCampaignCharacters(page.supabase, campaign.id, { publicId: characterPublicId });
+if (!record) return new Response(null, { status: 404 });
+
+const locale = Astro.locals.locale || resolveLocale(Astro);
+const sources = await loadWizardContent(page.supabase, locale);
+---
+
+<WizardLayout title={`${t('characters.review.heading', {}, locale)} | ${campaign.title}`}>
+  <CharacterReview
+    client:only="react"
+    lang={locale}
+    userId={page.userId}
+    sources={sources}
+    record={record}
+    campaignPublicId={campaignPublicId}
+    isDm={isCampaignDm(ownRole)}
+    otherDmExists={otherDmExists}
+  />
+</WizardLayout>

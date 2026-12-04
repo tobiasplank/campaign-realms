@@ -1,0 +1,364 @@
+/**
+ * Review of a character by members of its campaign
+ * (/campaigns/<id>/characters/<id>, plan section 6.5).
+ *
+ * The browser opens the sections through the campaign grants, checks the
+ * sheet with the rules engine and shows what changed since the last
+ * approval. DM roles approve the current revision with their signature.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import Alert from '../base/Alert';
+import Button from '../base/Button';
+import Icon from '../base/Icon';
+import IdentityGate from '../identity/IdentityGate';
+import CharacterSheetView from './CharacterSheetView';
+import { ApprovalLine } from './CampaignSharing';
+import { PortraitImage } from './wizard/StepDetails';
+import { createRulesLabels, type RulesLabels } from './labels';
+import { getTranslations, type Locale } from '../../i18n';
+import type { TranslationDictionary } from '../../i18n/en';
+import { formatMessage } from '../../lib/ui/format';
+import type { Identity } from '../../lib/crypto/identity';
+import type { ContentKind } from '../../lib/srd/content';
+import { ensureCampaignKeys } from '../../lib/campaign/keys';
+import { campaignPath } from '../../lib/campaign/invites';
+import { CharacterApiError, type OpenResult } from '../../lib/characters/client';
+import {
+  approvalDiff,
+  approvalState,
+  approvalTarget,
+  approveCharacter,
+  openGrantedSection,
+  type ApprovalState,
+} from '../../lib/characters/sharing';
+import type { CampaignCharacterRecord } from '../../lib/characters/wire';
+import { createRulesContent, refKey, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
+import { resolveBuild, type ResolvedBuild } from '../../lib/rules/srd521/choices';
+import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
+import { validateCharacterBuild } from '../../lib/rules/srd521/validate';
+import type { SheetChange } from '../../lib/rules/srd521/diff';
+import { STORY_FIELDS } from '../../lib/rules/srd521/parse';
+
+interface CharacterReviewProps {
+  lang: Locale;
+  userId: string;
+  sources: ContentSource[];
+  record: CampaignCharacterRecord;
+  campaignPublicId: string;
+  isDm: boolean;
+  /** Another DM role exists, so the owner may not approve their own character */
+  otherDmExists: boolean;
+}
+
+type Section<S extends 'card' | 'sheet' | 'story'> = OpenResult<S, 'missing' | 'damaged' | 'locked'>;
+
+interface Opened {
+  card: Section<'card'>;
+  sheet: Section<'sheet'>;
+  story: Section<'story'>;
+  approval: ApprovalState | null;
+  /** null: no earlier approval or no comparable snapshot */
+  changes: SheetChange[] | null;
+}
+
+const SRD_REF = /^srd:([a-z-]+):/;
+
+/** Display text of a changed value: content names, rules vocabulary, or the raw key */
+function valueLabel(value: string, slotId: string | null, resolved: ResolvedBuild, labels: RulesLabels, dictionary: TranslationDictionary): string {
+  const slot = slotId ? resolved.slots.find((candidate) => candidate.id === slotId) : undefined;
+  if (slot) return labels.pick(slot, value, resolved);
+  const kind = SRD_REF.exec(value)?.[1];
+  if (kind) return labels.entry(kind as ContentKind, value);
+  if (value.startsWith('campaign:')) return refKey(value);
+  const rules = dictionary.rules as unknown as Record<string, Record<string, string>>;
+  return rules.skills[value] ?? rules.abilities[value] ?? rules.sizes[value] ?? value;
+}
+
+type Change = { before: string; after: string } | { text: string };
+
+function ChangeList({
+  changes,
+  resolved,
+  labels,
+  dictionary,
+}: {
+  changes: SheetChange[];
+  resolved: ResolvedBuild;
+  labels: RulesLabels;
+  dictionary: TranslationDictionary;
+}) {
+  const t = dictionary.characters.review;
+  const fields = t.fields;
+  const none = (value: string | number | null) => (value === null || value === '' ? t.none : String(value));
+  const entry = (kind: ContentKind, value: string | null) => (value ? labels.entry(kind, value) : t.none);
+  const methods = dictionary.characterWizard.abilitiesStep.methods;
+  const pair = (before: string | number, after: string | number): Change => ({ before: String(before), after: String(after) });
+
+  const rows = changes.map((change): [string, Change] => {
+    switch (change.field) {
+      case 'level':
+        return [fields.level, pair(change.before, change.after)];
+      case 'class':
+      case 'background':
+      case 'species':
+        return [fields[change.field], pair(entry(change.field, change.before), entry(change.field, change.after))];
+      case 'abilityMethod':
+        return [fields.abilityMethod, pair(change.before ? methods[change.before] : t.none, change.after ? methods[change.after] : t.none)];
+      case 'ability':
+        return [formatMessage(fields.ability, { ability: labels.ability(change.ability) }), pair(none(change.before), none(change.after))];
+      case 'backgroundBonus':
+        return [formatMessage(fields.backgroundBonus, { ability: labels.abilityShort(change.ability) }), pair(labels.modifier(change.before), labels.modifier(change.after))];
+      case 'choice': {
+        const slot = resolved.slots.find((candidate) => candidate.id === change.slot);
+        const name = slot ? labels.slotTitle(slot) : change.slot;
+        const show = (values: string[]) => values.map((value) => valueLabel(value, change.slot, resolved, labels, dictionary)).join(', ');
+        const parts = [];
+        if (change.added.length) parts.push(formatMessage(t.added, { values: show(change.added) }));
+        if (change.removed.length) parts.push(formatMessage(t.removed, { values: show(change.removed) }));
+        return [formatMessage(fields.choice, { slot: name }), { text: parts.join('; ') }];
+      }
+      case 'hitPoints':
+        return [fields.hitPoints, pair(change.before.join(', ') || t.none, change.after.join(', ') || t.none)];
+      case 'alignment':
+        return [
+          fields.alignment,
+          pair(change.before ? dictionary.rules.alignments[change.before] : t.none, change.after ? dictionary.rules.alignments[change.after] : t.none),
+        ];
+      case 'purchase':
+        return [formatMessage(fields.purchase, { item: labels.entry('item', change.item) }), pair(change.before, change.after)];
+      case 'notes':
+        return [fields.notes, { text: '' }];
+    }
+  });
+
+  return (
+    <dl className="divide-y divide-line-subtle">
+      {rows.map(([label, value], index) => (
+        <div key={index} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
+          <dt className="text-xs font-semibold text-fg-secondary">{label}</dt>
+          <dd className="flex items-center gap-1.5 text-xs text-fg-muted">
+            {'text' in value ? (
+              value.text
+            ) : (
+              <>
+                {value.before}
+                <Icon name="arrow-right" />
+                {value.after}
+              </>
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Review({
+  record,
+  identity,
+  content,
+  dictionary,
+  lang,
+  campaignPublicId,
+  isDm,
+  otherDmExists,
+}: Omit<CharacterReviewProps, 'userId' | 'sources'> & { identity: Identity; content: RulesContent; dictionary: TranslationDictionary }) {
+  const t = dictionary.characters.review;
+  const labels = useMemo(() => createRulesLabels(dictionary, lang, content), [dictionary, lang, content]);
+  const target = useMemo(() => approvalTarget(record), [record]);
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const keys = await ensureCampaignKeys(record.campaignId, identity);
+        const ownerKeys = record.owner.signingKeys;
+        const [card, sheet, story] = await Promise.all([
+          openGrantedSection(record.id, 'card', record.sections.card, ownerKeys, keys),
+          openGrantedSection(record.id, 'sheet', record.sections.sheet, ownerKeys, keys),
+          openGrantedSection(record.id, 'story', record.sections.story, ownerKeys, keys),
+        ]);
+        let approval: ApprovalState | null = null;
+        let changes: SheetChange[] | null = null;
+        if (sheet.ok) {
+          approval = await approvalState(target, sheet.plaintext);
+          if (approval.kind === 'changed') changes = await approvalDiff(target, approval.approval, sheet.handle, sheet.value);
+        }
+        if (active) setOpened({ card, sheet, story, approval, changes });
+      } catch (err) {
+        console.error('[characters] Opening the character failed:', err);
+        if (active) setFailed(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [record, identity, target]);
+
+  const sheetValue = opened?.sheet.ok ? opened.sheet.value : null;
+  const derived = useMemo(() => (sheetValue ? deriveCharacterSheet(sheetValue.build, content) : null), [sheetValue, content]);
+  const resolved = useMemo(() => (sheetValue ? resolveBuild(sheetValue.build, content) : null), [sheetValue, content]);
+  const issues = useMemo(
+    () => (sheetValue ? validateCharacterBuild(sheetValue.build, content).filter((issue) => issue.severity === 'error') : []),
+    [sheetValue, content],
+  );
+
+  if (failed) return <Alert tone="danger">{t.locked}</Alert>;
+  if (!opened) {
+    return (
+      <p className="flex items-center justify-center py-16 text-fg-muted">
+        <Icon name="loader" className="animate-spin text-accent" />
+      </p>
+    );
+  }
+
+  const card = opened.card.ok ? opened.card.value : null;
+  const name = card?.name ?? dictionary.characters.card.unnamed;
+  const story = opened.story.ok ? opened.story.value : null;
+  const ownCharacter = record.owner.id === identity.userId;
+  const selfBlocked = ownCharacter && otherDmExists;
+  const approved = opened.approval?.kind === 'approved';
+  const canApprove = isDm && record.status === 'complete' && opened.sheet.ok && !approved && !selfBlocked;
+
+  const approve = async () => {
+    if (!opened.sheet.ok) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await approveCharacter(target, { handle: opened.sheet.handle, plaintext: opened.sheet.plaintext }, identity);
+      window.location.reload();
+    } catch (err) {
+      setMessage({ tone: 'danger', text: err instanceof CharacterApiError && err.status !== 500 ? err.message : t.approveFailed });
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <a href={campaignPath(campaignPublicId)} className="inline-flex items-center gap-1.5 text-xs text-fg-muted hover:text-fg">
+        <Icon name="arrow-left" />
+        {t.back}
+      </a>
+
+      <header className="flex flex-col sm:flex-row sm:items-center gap-5 p-5 rounded-xl border border-line bg-surface">
+        <PortraitImage portrait={card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
+        <div className="min-w-0 flex-1 space-y-1">
+          <h1 className="font-serif text-2xl font-bold text-heading truncate">{name}</h1>
+          {card && (
+            <p className="text-sm text-fg-muted">
+              {[card.speciesLabel, card.classLabel, formatMessage(dictionary.characters.card.level, { level: card.level })].filter(Boolean).join(' · ')}
+            </p>
+          )}
+          <p className="text-xs text-fg-muted">{formatMessage(t.playedBy, { name: record.owner.name })}</p>
+        </div>
+        {isDm && (
+          <div className="flex flex-col items-start sm:items-end gap-2">
+            <Button
+              variant={issues.length > 0 ? 'secondary' : 'primary'}
+              size="sm"
+              icon="shield-check"
+              busy={busy}
+              disabled={!canApprove || busy}
+              onClick={() => void approve()}
+            >
+              {busy ? t.approving : issues.length > 0 ? t.approveWithIssues : t.approve}
+            </Button>
+            {selfBlocked && <span className="text-2xs text-fg-muted">{t.selfApprovalBlocked}</span>}
+            {record.status !== 'complete' && <span className="text-2xs text-fg-muted">{t.notComplete}</span>}
+          </div>
+        )}
+      </header>
+
+      {message && <Alert tone={message.tone}>{message.text}</Alert>}
+      {(opened.card.ok ? opened.card.rollback : false) || (opened.sheet.ok && opened.sheet.rollback) ? (
+        <Alert tone="warning">{dictionary.characters.card.rollback}</Alert>
+      ) : null}
+      {[opened.card, opened.sheet, opened.story].some((section) => !section.ok && section.reason === 'damaged') && (
+        <Alert tone="danger">{dictionary.characters.card.damaged}</Alert>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+        <section className="p-5 rounded-xl border border-line bg-surface">
+          {derived ? (
+            <CharacterSheetView sheet={derived} content={content} labels={labels} dictionary={dictionary} />
+          ) : (
+            <p className="text-sm text-fg-muted">{t.sheetLocked}</p>
+          )}
+        </section>
+        <aside className="space-y-6">
+          {opened.approval && (
+            <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
+              <h2 className="font-serif font-bold text-heading">{dictionary.characters.approval.heading}</h2>
+              <ApprovalLine state={opened.approval} dictionary={dictionary} lang={lang} />
+              {opened.approval.kind === 'changed' && (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold text-fg-muted">{t.diffHeading}</h3>
+                  {opened.changes === null ? (
+                    <p className="text-xs text-fg-muted">{t.diffUnavailable}</p>
+                  ) : opened.changes.length === 0 || (resolved === null) ? (
+                    <p className="text-xs text-fg-muted">{t.noChanges}</p>
+                  ) : (
+                    <ChangeList changes={opened.changes} resolved={resolved} labels={labels} dictionary={dictionary} />
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+
+          {sheetValue && (
+            <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
+              <h2 className="font-serif font-bold text-heading">{t.rulesHeading}</h2>
+              {issues.length === 0 ? (
+                <Alert tone="success">{t.rulesOk}</Alert>
+              ) : (
+                <ul className="space-y-2">
+                  {issues.map((issue, index) => (
+                    <li key={index} className="flex gap-2 text-xs text-danger">
+                      <Icon name="alert-circle" className="shrink-0 mt-0.5" />
+                      {labels.issue(issue)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {story && STORY_FIELDS.some((field) => story.fields[field].trim()) && (
+            <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
+              <h2 className="font-serif font-bold text-heading">{dictionary.characters.view.storyHeading}</h2>
+              <dl className="space-y-3">
+                {STORY_FIELDS.filter((field) => story.fields[field].trim()).map((field) => (
+                  <div key={field}>
+                    <dt className="text-2xs font-semibold text-fg-muted">{dictionary.characterWizard.detailsStep.fields[field]}</dt>
+                    <dd className="text-sm text-fg-secondary whitespace-pre-line">{story.fields[field]}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+
+          {sheetValue?.notes.trim() && (
+            <section className="p-5 rounded-xl border border-line bg-surface space-y-2">
+              <h2 className="font-serif font-bold text-heading">{dictionary.characters.view.notesHeading}</h2>
+              <p className="text-sm text-fg-secondary whitespace-pre-line">{sheetValue.notes}</p>
+            </section>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+export default function CharacterReview({ lang, userId, sources, ...props }: CharacterReviewProps) {
+  const dictionary = getTranslations(lang);
+  const content = useMemo(() => createRulesContent(sources), [sources]);
+  return (
+    <IdentityGate userId={userId} labels={dictionary.identity}>
+      {(identity) => <Review {...props} lang={lang} identity={identity} content={content} dictionary={dictionary} />}
+    </IdentityGate>
+  );
+}
