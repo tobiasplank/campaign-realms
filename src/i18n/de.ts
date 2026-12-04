@@ -2190,6 +2190,7 @@ export const de: TranslationDictionary = {
       abilities: "Attributswerte",
       alignment: "Gesinnung",
       details: "Details",
+      party: "Gruppe",
       summary: "Zusammenfassung",
     },
     autosave: {
@@ -2351,6 +2352,14 @@ export const de: TranslationDictionary = {
         secrets: "Geheimnisse",
       },
       notes: "Notizen zum Charakterbogen",
+    },
+    partyStep: {
+      title: "Abenteurergruppe",
+      text: "Wähle die Gruppen, in denen dein Charakter spielt. Optionen, die dein DM für diese Gruppen freigegeben hat, stehen dann zur Wahl.",
+      loading: "Gruppen werden geladen ...",
+      newHint: "Dein Charakter fragt den Beitritt an, sobald er der Kampagne beitritt. Der DM entscheidet; bis dahin warten Auswahlen aus diesen Gruppen auf die Freigabe.",
+      memberHint: "Anfragen gehen sofort an den DM.",
+      joinFailed: "Der Beitritt zu {party} konnte nicht angefragt werden. Versuche es auf der Kampagnenseite erneut.",
     },
     relink: {
       text: "{count} Auswahlen aus einer früheren Kampagne gibt es auch in dieser Kampagne.",

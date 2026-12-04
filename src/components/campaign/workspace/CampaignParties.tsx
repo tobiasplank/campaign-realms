@@ -43,6 +43,8 @@ export interface PartyData {
   memberships: PartyMembership[];
   /** null while loading or when the parties can't be opened */
   ready: boolean;
+  /** Loading failed; `reload` tries again */
+  failed: boolean;
   reload: () => void;
   nameOf: (text: LocalizedText) => string;
 }
@@ -54,6 +56,7 @@ export function usePartyData(campaignId: string, identity: Identity, locale: str
   const [parties, setParties] = useState<OpenParty[]>([]);
   const [memberships, setMemberships] = useState<PartyMembership[]>([]);
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [run, setRun] = useState(0);
   const nameOf = useCallback((text: LocalizedText) => localize(text, locale, ['en']), [locale]);
 
@@ -67,8 +70,10 @@ export function usePartyData(campaignId: string, identity: Identity, locale: str
         setParties(loaded);
         setMemberships(rows);
         setReady(true);
+        setFailed(false);
       } catch (err) {
         console.error('[parties] Loading the parties failed:', err);
+        if (active) setFailed(true);
       }
     })();
     return () => {
@@ -78,7 +83,7 @@ export function usePartyData(campaignId: string, identity: Identity, locale: str
 
   const reload = useCallback(() => setRun((count) => count + 1), []);
   useRealtime(campaignId, PARTY_TABLES, reload, { throttleMs: 1000 });
-  return { parties, memberships, ready, reload, nameOf };
+  return { parties, memberships, ready, failed, reload, nameOf };
 }
 
 /** Filter chips: all characters or one party */
@@ -258,11 +263,11 @@ export function PartyAssign({ campaignId, characterId, isDm, data, labels }: { c
   const [busy, setBusy] = useState<string | null>(null);
   const status = new Map(data.memberships.filter((row) => row.characterId === characterId).map((row) => [row.partyId, row.status]));
 
-  const run = async (partyId: string, action: () => Promise<unknown>, message: string) => {
+  const run = async <T,>(partyId: string, action: () => Promise<T>, message: string | ((result: T) => string)) => {
     setBusy(partyId);
     try {
-      await action();
-      showToast(message);
+      const result = await action();
+      showToast(typeof message === 'string' ? message : message(result));
       data.reload();
     } catch (err) {
       console.error('[parties] Changing a membership failed:', err);
@@ -286,7 +291,7 @@ export function PartyAssign({ campaignId, characterId, isDm, data, labels }: { c
               label={name}
               onChange={(checked) =>
                 checked
-                  ? void run(party.id, () => joinParty(campaignId, party.id, characterId), isDm ? formatMessage(labels.added, { party: name }) : formatMessage(labels.requestSent, { party: name }))
+                  ? void run(party.id, () => joinParty(campaignId, party.id, characterId), (row) => formatMessage(row.status === 'active' ? labels.added : labels.requestSent, { party: name }))
                   : void run(party.id, () => leaveParty(campaignId, party.id, characterId), formatMessage(labels.left, { party: name }))
               }
             />

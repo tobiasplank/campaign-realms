@@ -63,6 +63,10 @@ import {
 import { withCurrentRefs, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { collectReferences, relinkFormerRefs } from '../../../lib/rules/srd521/references';
 import CampaignRulesGate from '../CampaignRulesGate';
+import StepParty, { type WizardParties } from './StepParty';
+import { usePartyData } from '../../campaign/workspace/CampaignParties';
+import { joinParty, partiesOf } from '../../../lib/campaign/parties';
+import { queueToast } from '../../../lib/ui/toast';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import { deriveFromResolved } from '../../../lib/rules/srd521/derive';
 import { isComplete, MAX_LEVEL, validateResolved } from '../../../lib/rules/srd521/validate';
@@ -131,8 +135,11 @@ function Editor({
   initialStored,
   campaign,
   cancelHref,
+  parties,
 }: {
   campaign: WizardCampaign | null;
+  /** Party choice in a campaign that has parties */
+  parties?: WizardParties;
   lang: Locale;
   identity: Identity;
   content: RulesContent;
@@ -272,6 +279,9 @@ function Editor({
     (issue) => issue.severity !== 'warning' && (issue.code.startsWith('level.') || issue.code.startsWith('hit-points.')),
   );
   const steps: WizardStep<CharacterDraft>[] = [
+    ...(parties && parties.data.parties.length > 0
+      ? [{ key: 'party', label: t.steps.party, render: () => <StepParty parties={parties} t={t.partyStep} labels={dictionary.parties} /> }]
+      : []),
     {
       key: 'class',
       label: t.steps.class,
@@ -444,6 +454,16 @@ function Editor({
       const keys = await ensureCampaignKeys(context.id, identity);
       if (!keys.keys.campaign || !keys.state.dmPublicKeys) throw new CharacterApiError(409, dictionary.characters.campaign.waitingForKey);
       await assignSections(target.id, { card, sheet }, keys);
+      // Parties chosen before the character was in the campaign
+      if (parties && !parties.memberId) {
+        for (const partyId of parties.chosen) {
+          await joinParty(context.id, partyId, target.id).catch((err) => {
+            console.error('[characters] Asking to join a party failed:', err);
+            const party = parties.data.parties.find((entry) => entry.id === partyId);
+            queueToast(formatMessage(t.partyStep.joinFailed, { party: party ? parties.data.nameOf(party.name) : dictionary.parties.unknownParty }), 'warning');
+          });
+        }
+      }
       return true;
     } catch (err) {
       const reason = err instanceof CharacterApiError && err.status !== 500 && err.status !== 422 ? err.message : dictionary.characters.campaign.assignFailed;
@@ -604,15 +624,58 @@ function Loader({
   return <Editor {...rest} identity={identity} initial={state.draft} initialStored={state.stored} />;
 }
 
-export default function CharacterWizard({ lang, userId, sources, record, campaign, cancelHref }: CharacterWizardProps) {
-  const dictionary = getTranslations(lang);
+type BodyProps = Omit<CharacterWizardProps, 'userId'> & { identity: Identity; dictionary: TranslationDictionary };
+
+/** In a campaign: parties first, so the options follow the chosen parties */
+function CampaignBody({ campaignId, ...props }: BodyProps & { campaignId: string }) {
+  const data = usePartyData(campaignId, props.identity, props.lang);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const memberId = props.record?.campaignId === campaignId ? props.record.id : null;
+  // Requested memberships count in the wizard; the DM review counts accepted ones
+  const partyIds = useMemo(() => (memberId ? partiesOf(memberId, data.memberships) : chosen), [memberId, data.memberships, chosen]);
+  if (!data.ready && !data.failed) {
+    return (
+      <p className="flex items-center justify-center gap-2 py-16 text-sm text-fg-muted">
+        <Icon name="loader" className="animate-spin text-accent" />
+      </p>
+    );
+  }
+  return <Body {...props} campaignId={campaignId} partyIds={partyIds} parties={{ campaignId, data, memberId, chosen, setChosen }} />;
+}
+
+function Body({
+  lang,
+  identity,
+  dictionary,
+  sources,
+  record,
+  campaign,
+  cancelHref,
+  campaignId,
+  partyIds,
+  parties,
+}: BodyProps & { campaignId: string | null; partyIds?: readonly string[]; parties?: WizardParties }) {
+  return (
+    <CampaignRulesGate sources={sources} campaignId={campaignId} characterId={record?.id ?? null} partyIds={partyIds} identity={identity} dictionary={dictionary}>
+      {(content) => (
+        <Loader lang={lang} identity={identity} content={content} dictionary={dictionary} record={record} campaign={campaign} cancelHref={cancelHref} parties={parties} />
+      )}
+    </CampaignRulesGate>
+  );
+}
+
+export default function CharacterWizard({ userId, ...props }: CharacterWizardProps) {
+  const dictionary = getTranslations(props.lang);
+  const campaignId = props.campaign?.id ?? props.record?.campaignId ?? null;
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
-      {(identity) => (
-        <CampaignRulesGate sources={sources} campaignId={campaign?.id ?? record?.campaignId ?? null} characterId={record?.id ?? null} identity={identity} dictionary={dictionary}>
-          {(content) => <Loader lang={lang} identity={identity} content={content} dictionary={dictionary} record={record} campaign={campaign} cancelHref={cancelHref} />}
-        </CampaignRulesGate>
-      )}
+      {(identity) =>
+        campaignId ? (
+          <CampaignBody {...props} identity={identity} dictionary={dictionary} campaignId={campaignId} />
+        ) : (
+          <Body {...props} identity={identity} dictionary={dictionary} campaignId={null} />
+        )
+      }
     </IdentityGate>
   );
 }

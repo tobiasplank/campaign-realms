@@ -22,18 +22,28 @@ interface CampaignRulesGateProps {
   campaignId: string | null;
   /** The character the content is for; null while it is being created */
   characterId: string | null;
+  /**
+   * Parties whose unlocks count (the wizard: chosen or requested parties).
+   * Without it, the character's accepted memberships count.
+   */
+  partyIds?: readonly string[];
   identity: Identity;
   dictionary: TranslationDictionary;
   children: (content: RulesContent) => ReactNode;
 }
 
-type State = { kind: 'loading' } | { kind: 'ready'; sources: ContentSource[]; failed: boolean };
+interface Loaded {
+  library: Awaited<ReturnType<typeof loadCampaignLibrary>>;
+  memberships: Awaited<ReturnType<typeof fetchMemberships>>;
+}
+
+type State = { kind: 'loading' } | { kind: 'ready'; loaded: Loaded | null; failed: boolean };
 
 const GATE_TABLES = ['campaign_keys', 'campaign_content', 'campaign_party_members'] as const;
 
-export default function CampaignRulesGate({ sources, campaignId, characterId, identity, dictionary, children }: CampaignRulesGateProps) {
+export default function CampaignRulesGate({ sources, campaignId, characterId, partyIds, identity, dictionary, children }: CampaignRulesGateProps) {
   const t = dictionary.characterWizard.campaignContent;
-  const [state, setState] = useState<State>(campaignId ? { kind: 'loading' } : { kind: 'ready', sources, failed: false });
+  const [state, setState] = useState<State>(campaignId ? { kind: 'loading' } : { kind: 'ready', loaded: null, failed: false });
   const [run, setRun] = useState(0);
 
   // New keys or changed campaign content (phase F3): load again in the
@@ -43,7 +53,7 @@ export default function CampaignRulesGate({ sources, campaignId, characterId, id
 
   useEffect(() => {
     if (!campaignId) {
-      setState({ kind: 'ready', sources, failed: false });
+      setState({ kind: 'ready', loaded: null, failed: false });
       return;
     }
     let active = true;
@@ -51,22 +61,29 @@ export default function CampaignRulesGate({ sources, campaignId, characterId, id
     (async () => {
       const keys = await ensureCampaignKeys(campaignId, identity);
       const [library, memberships] = await Promise.all([loadCampaignLibrary(campaignId, keys, identity), characterId ? fetchMemberships(campaignId) : []]);
-      const revisions = new Map(library.entries.map((entry) => [entry.id, entry.handle.revision]));
-      // Unlocks for a party count once the DM accepted the membership
-      const partyIds = characterId ? partiesOf(characterId, memberships, true) : [];
-      return characterContentSources(sources, library.ruleset.manifest, library.entries, revisions, { characterId, partyIds });
+      return { library, memberships };
     })()
-      .then((next) => active && setState({ kind: 'ready', sources: next, failed: false }))
+      .then((loaded) => active && setState({ kind: 'ready', loaded, failed: false }))
       .catch((err) => {
         console.error('[characters] Loading the campaign content failed:', err);
-        if (active) setState({ kind: 'ready', sources, failed: true });
+        if (active) setState({ kind: 'ready', loaded: null, failed: true });
       });
     return () => {
       active = false;
     };
-  }, [sources, campaignId, characterId, identity, run]);
+  }, [campaignId, characterId, identity, run]);
 
-  const content = useMemo(() => (state.kind === 'ready' ? createRulesContent(state.sources) : null), [state]);
+  // Party choices change the options without loading the library again
+  const partyKey = partyIds ? [...partyIds].sort().join(',') : null;
+  const content = useMemo(() => {
+    if (state.kind !== 'ready') return null;
+    if (!state.loaded) return createRulesContent(sources);
+    const { library, memberships } = state.loaded;
+    const revisions = new Map(library.entries.map((entry) => [entry.id, entry.handle.revision]));
+    // Unlocks for a party count once the DM accepted the membership
+    const parties = partyKey !== null ? (partyKey ? partyKey.split(',') : []) : characterId ? partiesOf(characterId, memberships, true) : [];
+    return createRulesContent(characterContentSources(sources, library.ruleset.manifest, library.entries, revisions, { characterId, partyIds: parties }));
+  }, [state, sources, characterId, partyKey]);
 
   if (!content || state.kind !== 'ready') {
     return (

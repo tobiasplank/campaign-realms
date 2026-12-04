@@ -2188,6 +2188,7 @@ export const en = {
       abilities: "Ability Scores",
       alignment: "Alignment",
       details: "Details",
+      party: "Party",
       summary: "Summary",
     },
     autosave: {
@@ -2349,6 +2350,14 @@ export const en = {
         secrets: "Secrets",
       },
       notes: "Notes on the character sheet",
+    },
+    partyStep: {
+      title: "Adventuring party",
+      text: "Choose the parties your character plays in. Options your DM unlocked for these parties become available.",
+      loading: "Loading parties...",
+      newHint: "Your character asks to join when it joins the campaign. The DM decides; until then, choices from these parties wait for approval.",
+      memberHint: "Requests go to the DM right away.",
+      joinFailed: "Joining {party} could not be requested. Try again from the campaign page.",
     },
     relink: {
       text: "{count} choices from a previous campaign are also available in this campaign.",
