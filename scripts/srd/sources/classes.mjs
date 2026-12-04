@@ -1,14 +1,16 @@
 // @ts-check
 /**
- * Classes of SRD 5.2.1 up to level 3 (subclasses follow in phase 9).
+ * Classes of SRD 5.2.1, levels 1 to 20.
  *
- * Mechanics come from the "Core <Class> Traits" and "<Class> Features" tables
- * (EN pages 28 to 79). Feature descriptions are extracted from the PDFs by
+ * Traits come from the "Core <Class> Traits" tables (EN pages 28 to 79). The
+ * per-level values (proficiency bonus, features, counters, spell slots) are
+ * read from the "<Class> Features" tables by scripts/srd/lib/classtable.mjs;
+ * `table` names their value columns. Feature descriptions are extracted from the PDFs by
  * build.mjs from the h5 headings "Level N: <name>" / "N. Stufe: <name>"; the
  * German PDF sorts features within a level alphabetically, so features are
  * matched by name, never by position.
  */
-import { gp, proficiencyBonus, t } from './common.mjs';
+import { gp, t } from './common.mjs';
 
 /** @typedef {import('./common.mjs').Text} Text */
 
@@ -25,7 +27,7 @@ import { gp, proficiencyBonus, t } from './common.mjs';
  * @property {Text} name
  * @property {FeatureSource[]} features
  * @property {Record<string, unknown>} data  everything but `features` and `levels`
- * @property {Record<number, Record<string, unknown>>} levels  per level: counters, spell progression
+ * @property {import('../lib/classtable.mjs').TableColumns} table  value columns of the class table
  */
 
 /** @param {string} item @param {number} [quantity] @param {Text} [note] */
@@ -71,12 +73,21 @@ export const CLASSES = [
       { key: 'reckless-attack', level: 2, name: t('Reckless Attack', 'Rücksichtsloser Angriff') },
       { key: 'barbarian-subclass', level: 3, name: t('Barbarian Subclass', 'Barbaren-Unterklasse') },
       { key: 'primal-knowledge', level: 3, name: t('Primal Knowledge', 'Urwissen') },
+      { key: 'ability-score-improvement', level: 4, name: t('Ability Score Improvement', 'Attributswerterhöhung') },
+      { key: 'extra-attack', level: 5, name: t('Extra Attack', 'Zusätzlicher Angriff') },
+      { key: 'fast-movement', level: 5, name: t('Fast Movement', 'Schnelle Bewegung') },
+      { key: 'feral-instinct', level: 7, name: t('Feral Instinct', 'Wilder Instinkt') },
+      { key: 'instinctive-pounce', level: 7, name: t('Instinctive Pounce', 'Instinktiver Sprung') },
+      { key: 'brutal-strike', level: 9, name: t('Brutal Strike', 'Brutaler Hieb') },
+      { key: 'relentless-rage', level: 11, name: t('Relentless Rage', 'Unerbittlicher Kampfrausch') },
+      { key: 'improved-brutal-strike', level: 13, name: t('Improved Brutal Strike', 'Verbesserter Brutaler Hieb') },
+      { key: 'persistent-rage', level: 15, name: t('Persistent Rage', 'Anhaltender Kampfrausch') },
+      { key: 'improved-brutal-strike-17', level: 17, name: t('Improved Brutal Strike', 'Verbesserter Brutaler Hieb') },
+      { key: 'indomitable-might', level: 18, name: t('Indomitable Might', 'Unbändige Stärke') },
+      { key: 'epic-boon', level: 19, name: t('Epic Boon', 'Epische Gabe') },
+      { key: 'primal-champion', level: 20, name: t('Primal Champion', 'Meister der Wildnis') },
     ],
-    levels: {
-      1: { counters: { rages: 2, 'rage-damage': 2, 'weapon-mastery': 2 } },
-      2: { counters: { rages: 2, 'rage-damage': 2, 'weapon-mastery': 2 } },
-      3: { counters: { rages: 3, 'rage-damage': 2, 'weapon-mastery': 2 } },
-    },
+    table: ['rages', 'rage-damage', 'weapon-mastery'],
   },
   {
     slug: 'bard',
@@ -115,12 +126,15 @@ export const CLASSES = [
       { key: 'expertise', level: 2, name: t('Expertise', 'Expertise') },
       { key: 'jack-of-all-trades', level: 2, name: t('Jack of All Trades', 'Alleskönner') },
       { key: 'bard-subclass', level: 3, name: t('Bard Subclass', 'Barden-Unterklasse') },
+      { key: 'ability-score-improvement', level: 4, name: t('Ability Score Improvement', 'Attributswerterhöhung') },
+      { key: 'font-of-inspiration', level: 5, name: t('Font of Inspiration', 'Quelle der Inspiration') },
+      { key: 'countercharm', level: 7, name: t('Countercharm', 'Bannlied') },
+      { key: 'magical-secrets', level: 10, name: t('Magical Secrets', 'Magische Geheimnisse') },
+      { key: 'superior-inspiration', level: 18, name: t('Superior Inspiration', 'Überlegene Inspiration') },
+      { key: 'epic-boon', level: 19, name: t('Epic Boon', 'Epische Gabe') },
+      { key: 'words-of-creation', level: 20, name: t('Words of Creation', 'Worte der Schöpfung') },
     ],
-    levels: {
-      1: { counters: { 'bardic-die': 'd6' }, cantrips: 2, preparedSpells: 4, spellSlots: [2] },
-      2: { counters: { 'bardic-die': 'd6' }, cantrips: 2, preparedSpells: 5, spellSlots: [3] },
-      3: { counters: { 'bardic-die': 'd6' }, cantrips: 2, preparedSpells: 6, spellSlots: [4, 2] },
-    },
+    table: ['bardic-die', 'cantrips', 'preparedSpells', 'slots'],
   },
   {
     slug: 'cleric',
@@ -151,12 +165,15 @@ export const CLASSES = [
       { key: 'divine-order', level: 1, name: t('Divine Order', 'Göttliche Ordnung') },
       { key: 'channel-divinity', level: 2, name: t('Channel Divinity', 'Göttliche Macht fokussieren') },
       { key: 'cleric-subclass', level: 3, name: t('Cleric Subclass', 'Kleriker-Unterklasse') },
+      { key: 'ability-score-improvement', level: 4, name: t('Ability Score Improvement', 'Attributswerterhöhung') },
+      { key: 'sear-undead', level: 5, name: t('Sear Undead', 'Untote versengen') },
+      { key: 'blessed-strikes', level: 7, name: t('Blessed Strikes', 'Gesegnete Schläge') },
+      { key: 'divine-intervention', level: 10, name: t('Divine Intervention', 'Göttliche Intervention') },
+      { key: 'improved-blessed-strikes', level: 14, name: t('Improved Blessed Strikes', 'Verbesserte Gesegnete Schläge') },
+      { key: 'epic-boon', level: 19, name: t('Epic Boon', 'Epische Gabe') },
+      { key: 'greater-divine-intervention', level: 20, name: t('Greater Divine Intervention', 'Mächtige Göttliche Intervention') },
     ],
-    levels: {
-      1: { cantrips: 3, preparedSpells: 4, spellSlots: [2] },
-      2: { counters: { 'channel-divinity': 2 }, cantrips: 3, preparedSpells: 5, spellSlots: [3] },
-      3: { counters: { 'channel-divinity': 2 }, cantrips: 3, preparedSpells: 6, spellSlots: [4, 2] },
-    },
+    table: ['channel-divinity', 'cantrips', 'preparedSpells', 'slots'],
   },
   {
     slug: 'druid',
@@ -199,12 +216,15 @@ export const CLASSES = [
       { key: 'wild-shape', level: 2, name: t('Wild Shape', 'Tiergestalt') },
       { key: 'wild-companion', level: 2, name: t('Wild Companion', 'Wilder Gefährte') },
       { key: 'druid-subclass', level: 3, name: t('Druid Subclass', 'Druiden-Unterklasse') },
+      { key: 'ability-score-improvement', level: 4, name: t('Ability Score Improvement', 'Attributswerterhöhung') },
+      { key: 'wild-resurgence', level: 5, name: t('Wild Resurgence', 'Wilde Wiederkehr') },
+      { key: 'elemental-fury', level: 7, name: t('Elemental Fury', 'Elementare Wut') },
+      { key: 'improved-elemental-fury', level: 15, name: t('Improved Elemental Fury', 'Verbesserte Elementare Wut') },
+      { key: 'beast-spells', level: 18, name: t('Beast Spells', 'In Tiergestalt zaubern') },
+      { key: 'epic-boon', level: 19, name: t('Epic Boon', 'Epische Gabe') },
+      { key: 'archdruid', level: 20, name: t('Archdruid', 'Erzdruide') },
     ],
-    levels: {
-      1: { cantrips: 2, preparedSpells: 4, spellSlots: [2] },
-      2: { counters: { 'wild-shape': 2 }, cantrips: 2, preparedSpells: 5, spellSlots: [3] },
-      3: { counters: { 'wild-shape': 2 }, cantrips: 2, preparedSpells: 6, spellSlots: [4, 2] },
-    },
+    table: ['wild-shape', 'cantrips', 'preparedSpells', 'slots'],
   },
   {
     slug: 'fighter',
@@ -258,12 +278,17 @@ export const CLASSES = [
       { key: 'action-surge', level: 2, name: t('Action Surge', 'Tatendrang') },
       { key: 'tactical-mind', level: 2, name: t('Tactical Mind', 'Taktisches Verständnis') },
       { key: 'fighter-subclass', level: 3, name: t('Fighter Subclass', 'Kämpfer-Unterklasse') },
+      { key: 'ability-score-improvement', level: 4, name: t('Ability Score Improvement', 'Attributswerterhöhung') },
+      { key: 'extra-attack', level: 5, name: t('Extra Attack', 'Zusätzlicher Angriff') },
+      { key: 'tactical-shift', level: 5, name: t('Tactical Shift', 'Taktikwechsel') },
+      { key: 'indomitable', level: 9, name: t('Indomitable', 'Unbeugsamkeit') },
+      { key: 'tactical-master', level: 9, name: t('Tactical Master', 'Taktischer Meister') },
+      { key: 'two-extra-attacks', level: 11, name: t('Two Extra Attacks', 'Zwei zusätzliche Angriffe') },
+      { key: 'studied-attacks', level: 13, name: t('Studied Attacks', 'Angriffsstudien') },
+      { key: 'epic-boon', level: 19, name: t('Epic Boon', 'Epische Gabe') },
+      { key: 'three-extra-attacks', level: 20, name: t('Three Extra Attacks', 'Drei zusätzliche Angriffe') },
     ],
-    levels: {
-      1: { counters: { 'second-wind': 2, 'weapon-mastery': 3 } },
-      2: { counters: { 'second-wind': 2, 'weapon-mastery': 3 } },
-      3: { counters: { 'second-wind': 2, 'weapon-mastery': 3 } },
-    },
+    table: ['second-wind', 'weapon-mastery'],
   },
   {
     slug: 'monk',
@@ -305,12 +330,23 @@ export const CLASSES = [
       { key: 'uncanny-metabolism', level: 2, name: t('Uncanny Metabolism', 'Unglaublicher Stoffwechsel') },
       { key: 'deflect-attacks', level: 3, name: t('Deflect Attacks', 'Angriffe umleiten') },
       { key: 'monk-subclass', level: 3, name: t('Monk Subclass', 'Mönch-Unterklasse') },
+      { key: 'ability-score-improvement', level: 4, name: t('Ability Score Improvement', 'Attributswerterhöhung') },
+      { key: 'slow-fall', level: 4, name: t('Slow Fall', 'Sturz abfedern') },
+      { key: 'extra-attack', level: 5, name: t('Extra Attack', 'Zusätzlicher Angriff') },
+      { key: 'stunning-strike', level: 5, name: t('Stunning Strike', 'Betäubender Schlag') },
+      { key: 'empowered-strikes', level: 6, name: t('Empowered Strikes', 'Mächtige Schläge') },
+      { key: 'evasion', level: 7, name: t('Evasion', 'Entrinnen') },
+      { key: 'acrobatic-movement', level: 9, name: t('Acrobatic Movement', 'Akrobatische Bewegung') },
+      { key: 'heightened-focus', level: 10, name: t('Heightened Focus', 'Erhöhter Fokus') },
+      { key: 'self-restoration', level: 10, name: t('Self-Restoration', 'Selbstwiederherstellung') },
+      { key: 'deflect-energy', level: 13, name: t('Deflect Energy', 'Energie umleiten') },
+      { key: 'disciplined-survivor', level: 14, name: t('Disciplined Survivor', 'Der disziplinierte Überlebende') },
+      { key: 'perfect-focus', level: 15, name: t('Perfect Focus', 'Perfekter Fokus') },
+      { key: 'superior-defense', level: 18, name: t('Superior Defense', 'Überlegene Verteidigung') },
+      { key: 'epic-boon', level: 19, name: t('Epic Boon', 'Epische Gabe') },
+      { key: 'body-and-mind', level: 20, name: t('Body and Mind', 'Körper und Geist') },
     ],
-    levels: {
-      1: { counters: { 'martial-arts': '1d6' } },
-      2: { counters: { 'martial-arts': '1d6', 'focus-points': 2, 'unarmored-movement': 10 } },
-      3: { counters: { 'martial-arts': '1d6', 'focus-points': 3, 'unarmored-movement': 10 } },
-    },
+    table: ['martial-arts', 'focus-points', 'unarmored-movement'],
   },
   {
     slug: 'paladin',
@@ -351,12 +387,18 @@ export const CLASSES = [
       { key: 'paladins-smite', level: 2, name: t('Paladin’s Smite', 'Paladin-Niederstrecken') },
       { key: 'channel-divinity', level: 3, name: t('Channel Divinity', 'Göttliche Macht fokussieren') },
       { key: 'paladin-subclass', level: 3, name: t('Paladin Subclass', 'Paladin-Unterklasse') },
+      { key: 'ability-score-improvement', level: 4, name: t('Ability Score Improvement', 'Attributswerterhöhung') },
+      { key: 'extra-attack', level: 5, name: t('Extra Attack', 'Zusätzlicher Angriff') },
+      { key: 'faithful-steed', level: 5, name: t('Faithful Steed', 'Treues Reittier') },
+      { key: 'aura-of-protection', level: 6, name: t('Aura of Protection', 'Aura des Schutzes') },
+      { key: 'abjure-foes', level: 9, name: t('Abjure Foes', 'Gegner verdammen') },
+      { key: 'aura-of-courage', level: 10, name: t('Aura of Courage', 'Aura der Tapferkeit') },
+      { key: 'radiant-strikes', level: 11, name: t('Radiant Strikes', 'Gleißende Schläge') },
+      { key: 'restoring-touch', level: 14, name: t('Restoring Touch', 'Erquickende Berührung') },
+      { key: 'aura-expansion', level: 18, name: t('Aura Expansion', 'Aura-Ausdehnung') },
+      { key: 'epic-boon', level: 19, name: t('Epic Boon', 'Epische Gabe') },
     ],
-    levels: {
-      1: { preparedSpells: 2, spellSlots: [2] },
-      2: { preparedSpells: 3, spellSlots: [2] },
-      3: { counters: { 'channel-divinity': 2 }, preparedSpells: 4, spellSlots: [3] },
-    },
+    table: ['channel-divinity', 'preparedSpells', 'slots'],
   },
   {
     slug: 'ranger',
@@ -401,12 +443,19 @@ export const CLASSES = [
       { key: 'deft-explorer', level: 2, name: t('Deft Explorer', 'Geschickte Erkundung') },
       { key: 'fighting-style', level: 2, name: t('Fighting Style', 'Kampfstil') },
       { key: 'ranger-subclass', level: 3, name: t('Ranger Subclass', 'Waldläufer-Unterklasse') },
+      { key: 'ability-score-improvement', level: 4, name: t('Ability Score Improvement', 'Attributswerterhöhung') },
+      { key: 'extra-attack', level: 5, name: t('Extra Attack', 'Zusätzlicher Angriff') },
+      { key: 'roving', level: 6, name: t('Roving', 'Vagabund') },
+      { key: 'expertise', level: 9, name: t('Expertise', 'Expertise') },
+      { key: 'tireless', level: 10, name: t('Tireless', 'Unermüdlichkeit') },
+      { key: 'relentless-hunter', level: 13, name: t('Relentless Hunter', 'Unermüdlicher Jäger') },
+      { key: 'natures-veil', level: 14, name: t('Nature’s Veil', 'Naturschleier') },
+      { key: 'precise-hunter', level: 17, name: t('Precise Hunter', 'Präziser Jäger') },
+      { key: 'feral-senses', level: 18, name: t('Feral Senses', 'Wildes Gespür') },
+      { key: 'epic-boon', level: 19, name: t('Epic Boon', 'Epische Gabe') },
+      { key: 'foe-slayer', level: 20, name: t('Foe Slayer', 'Feindestöter') },
     ],
-    levels: {
-      1: { counters: { 'favored-enemy': 2 }, preparedSpells: 2, spellSlots: [2] },
-      2: { counters: { 'favored-enemy': 2 }, preparedSpells: 3, spellSlots: [2] },
-      3: { counters: { 'favored-enemy': 2 }, preparedSpells: 4, spellSlots: [3] },
-    },
+    table: ['favored-enemy', 'preparedSpells', 'slots'],
   },
   {
     slug: 'rogue',
@@ -454,12 +503,19 @@ export const CLASSES = [
       { key: 'cunning-action', level: 2, name: t('Cunning Action', 'Raffinierte Aktion') },
       { key: 'rogue-subclass', level: 3, name: t('Rogue Subclass', 'Schurken-Unterklasse') },
       { key: 'steady-aim', level: 3, name: t('Steady Aim', 'Zielsicher') },
+      { key: 'ability-score-improvement', level: 4, name: t('Ability Score Improvement', 'Attributswerterhöhung') },
+      { key: 'cunning-strike', level: 5, name: t('Cunning Strike', 'Raffinierter Schlag') },
+      { key: 'uncanny-dodge', level: 5, name: t('Uncanny Dodge', 'Unglaubliches Ausweichen') },
+      { key: 'evasion', level: 7, name: t('Evasion', 'Entrinnen') },
+      { key: 'reliable-talent', level: 7, name: t('Reliable Talent', 'Verlässliches Talent') },
+      { key: 'improved-cunning-strike', level: 11, name: t('Improved Cunning Strike', 'Verbesserter Raffinierter Schlag') },
+      { key: 'devious-strikes', level: 14, name: t('Devious Strikes', 'Hinterhältige Schläge') },
+      { key: 'slippery-mind', level: 15, name: t('Slippery Mind', 'Entschlüpfender Geist') },
+      { key: 'elusive', level: 18, name: t('Elusive', 'Schwer zu fassen') },
+      { key: 'epic-boon', level: 19, name: t('Epic Boon', 'Epische Gabe') },
+      { key: 'stroke-of-luck', level: 20, name: t('Stroke of Luck', 'Glückstreffer') },
     ],
-    levels: {
-      1: { counters: { 'sneak-attack': '1d6' } },
-      2: { counters: { 'sneak-attack': '1d6' } },
-      3: { counters: { 'sneak-attack': '2d6' } },
-    },
+    table: ['sneak-attack'],
   },
   {
     slug: 'sorcerer',
@@ -487,12 +543,13 @@ export const CLASSES = [
       { key: 'font-of-magic', level: 2, name: t('Font of Magic', 'Quelle der Magie') },
       { key: 'metamagic', level: 2, name: t('Metamagic', 'Metamagie') },
       { key: 'sorcerer-subclass', level: 3, name: t('Sorcerer Subclass', 'Zauberer-Unterklasse') },
+      { key: 'ability-score-improvement', level: 4, name: t('Ability Score Improvement', 'Attributswerterhöhung') },
+      { key: 'sorcerous-restoration', level: 5, name: t('Sorcerous Restoration', 'Zaubereiauffrischung') },
+      { key: 'sorcery-incarnate', level: 7, name: t('Sorcery Incarnate', 'Zauberei-Inkarnat') },
+      { key: 'epic-boon', level: 19, name: t('Epic Boon', 'Epische Gabe') },
+      { key: 'arcane-apotheosis', level: 20, name: t('Arcane Apotheosis', 'Arkane Vergöttlichung') },
     ],
-    levels: {
-      1: { cantrips: 4, preparedSpells: 2, spellSlots: [2] },
-      2: { counters: { 'sorcery-points': 2 }, cantrips: 4, preparedSpells: 4, spellSlots: [3] },
-      3: { counters: { 'sorcery-points': 3 }, cantrips: 4, preparedSpells: 6, spellSlots: [4, 2] },
-    },
+    table: ['sorcery-points', 'cantrips', 'preparedSpells', 'slots'],
   },
   {
     slug: 'warlock',
@@ -533,12 +590,13 @@ export const CLASSES = [
       { key: 'pact-magic', level: 1, name: t('Pact Magic', 'Paktmagie') },
       { key: 'magical-cunning', level: 2, name: t('Magical Cunning', 'Magische Raffinesse') },
       { key: 'warlock-subclass', level: 3, name: t('Warlock Subclass', 'Hexenmeister-Unterklasse') },
+      { key: 'ability-score-improvement', level: 4, name: t('Ability Score Improvement', 'Attributswerterhöhung') },
+      { key: 'contact-patron', level: 9, name: t('Contact Patron', 'Schutzherrn kontaktieren') },
+      { key: 'mystic-arcanum', level: 11, name: t('Mystic Arcanum', 'Mystisches Arkanum') },
+      { key: 'epic-boon', level: 19, name: t('Epic Boon', 'Epische Gabe') },
+      { key: 'eldritch-master', level: 20, name: t('Eldritch Master', 'Mystischer Meister') },
     ],
-    levels: {
-      1: { counters: { 'eldritch-invocations': 1 }, cantrips: 2, preparedSpells: 2, pactSlots: { count: 1, level: 1 } },
-      2: { counters: { 'eldritch-invocations': 3 }, cantrips: 2, preparedSpells: 3, pactSlots: { count: 2, level: 1 } },
-      3: { counters: { 'eldritch-invocations': 3 }, cantrips: 2, preparedSpells: 4, pactSlots: { count: 2, level: 2 } },
-    },
+    table: ['eldritch-invocations', 'cantrips', 'preparedSpells', 'pact-count', 'pact-level'],
   },
   {
     slug: 'wizard',
@@ -570,31 +628,28 @@ export const CLASSES = [
       { key: 'arcane-recovery', level: 1, name: t('Arcane Recovery', 'Arkane Erholung') },
       { key: 'scholar', level: 2, name: t('Scholar', 'Gelehrter') },
       { key: 'wizard-subclass', level: 3, name: t('Wizard Subclass', 'Magier-Unterklasse') },
+      { key: 'ability-score-improvement', level: 4, name: t('Ability Score Improvement', 'Attributswerterhöhung') },
+      { key: 'memorize-spell', level: 5, name: t('Memorize Spell', 'Zauber auswendig lernen') },
+      { key: 'spell-mastery', level: 18, name: t('Spell Mastery', 'Zaubermeisterschaft') },
+      { key: 'epic-boon', level: 19, name: t('Epic Boon', 'Epische Gabe') },
+      { key: 'signature-spells', level: 20, name: t('Signature Spells', 'Lieblingszauber') },
     ],
-    levels: {
-      1: { cantrips: 3, preparedSpells: 4, spellSlots: [2] },
-      2: { cantrips: 3, preparedSpells: 5, spellSlots: [3] },
-      3: { cantrips: 3, preparedSpells: 6, spellSlots: [4, 2] },
-    },
+    table: ['cantrips', 'preparedSpells', 'slots'],
   },
 ];
 
-/** Highest class level covered by this import */
-export const MAX_LEVEL = 3;
-
 /**
- * Builds the `levels` array of a class: proficiency bonus and feature keys
- * per level, merged with the per-level values of the source.
+ * Feature key for a feature name of the class table at a level: the feature
+ * of that name gained at the highest level up to `level`. Parenthesized
+ * notes ("Action Surge (two uses)", "Mystic Arcanum (level 7 spell)") mark
+ * improvements of an earlier feature.
  * @param {ClassSource} source
+ * @param {string} printed
+ * @param {number} level
  */
-export function classLevels(source) {
-  return Array.from({ length: MAX_LEVEL }, (_, i) => {
-    const level = i + 1;
-    return {
-      level,
-      proficiencyBonus: proficiencyBonus(level),
-      features: source.features.filter((f) => f.level === level).map((f) => f.key),
-      ...source.levels[level],
-    };
-  });
+export function featureKeyAt(source, printed, level) {
+  const name = printed.replace(/\s*\([^)]*\)$/, '');
+  const candidates = source.features.filter((f) => f.name.en === name && f.level <= level);
+  if (!candidates.length) throw new Error(`${source.slug} level ${level}: no feature "${printed}"`);
+  return candidates.reduce((a, b) => (b.level > a.level ? b : a)).key;
 }

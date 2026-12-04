@@ -3,7 +3,8 @@ import { resolveBuild } from '../choices.ts';
 import { deriveCharacterSheet } from '../derive.ts';
 import { isComplete, validateCharacterBuild } from '../validate.ts';
 import type { CharacterBuild, Issue } from '../types.ts';
-import { fighterBuild, makeBuild, ref, srd } from './fixtures.ts';
+import { createRulesContent } from '../content.ts';
+import { fighterBuild, loadSrdSources, makeBuild, ref, srd } from './fixtures.ts';
 
 const summary = (issues: Issue[]) => issues.map((i) => `${i.severity}:${i.code}@${i.path}`);
 const withChoices = (build: CharacterBuild, choices: Record<string, string[]>): CharacterBuild => ({
@@ -123,12 +124,24 @@ describe('fighter (human soldier)', () => {
     expect(summary(issues)).toEqual(
       expect.arrayContaining([
         'error:level.not-allowed@level',
-        'error:level.not-supported@level',
         'error:content.unknown@species',
         'error:abilities.method-not-allowed@abilities',
         'error:purchase.insufficient-coins@purchases',
       ]),
     );
+  });
+
+  it('accepts every SRD level and rejects levels a class does not define', () => {
+    expect(summary(validateCharacterBuild({ ...build, level: 20 }, srd))).not.toContain('error:level.not-supported@level');
+
+    // A class (for example homebrew) with fewer levels than the build
+    const sources = loadSrdSources().map((source) => {
+      if (source.kind !== 'class' || source.slug !== 'fighter') return source;
+      const data = source.data as { levels: unknown[]; features: { level: number }[] };
+      return { ...source, data: { ...data, levels: data.levels.slice(0, 3), features: data.features.filter((f) => f.level <= 3) } };
+    });
+    const truncated = createRulesContent(sources);
+    expect(summary(validateCharacterBuild({ ...build, level: 4 }, truncated))).toContain('error:level.not-supported@level');
   });
 
   it('applies the campaign rules for homebrew and rolled scores', () => {

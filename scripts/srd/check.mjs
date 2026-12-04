@@ -12,6 +12,7 @@
  *   feats and feat variants, ammunition, pack contents)
  *
  * - spells: the `level` and `school` columns match `data`
+ * - subclasses: feature levels are subclass levels of their class
  */
 import { readFileSync } from 'node:fs';
 import { FEAT_CATEGORIES, ITEM_CATEGORIES, isSlug, parseSrdLocalizedText } from '../../src/lib/srd/content.ts';
@@ -22,6 +23,7 @@ import { referencedSlugs, validateContentData } from '../../src/lib/srd/schema.t
 /** Table file -> content kind */
 export const TABLES = /** @type {const} */ ({
   classes: 'class',
+  subclasses: 'subclass',
   species: 'species',
   backgrounds: 'background',
   feats: 'feat',
@@ -99,6 +101,19 @@ export function checkAll() {
       problems.push(`backgrounds/${background.slug}: ${feat} has no variant ${variant}`);
     }
     if (variant === undefined && variants.length) problems.push(`backgrounds/${background.slug}: ${feat} needs a variant`);
+  }
+
+  // Subclass features at the class's subclass levels, starting with the first
+  const classes = new Map((rowsByTable.get('classes') ?? []).map((c) => [c.slug, c]));
+  for (const subclass of rowsByTable.get('subclasses') ?? []) {
+    const cls = classes.get(subclass.data.class);
+    if (!cls) continue;
+    const levels = [...new Set(subclass.data.features.map((/** @type {{ level: number }} */ f) => f.level))];
+    const allowed = cls.data.subclassFeatureLevels ?? [];
+    if (!levels.includes(cls.data.subclassLevel)) problems.push(`subclasses/${subclass.slug}: no feature at level ${cls.data.subclassLevel}`);
+    for (const level of levels) {
+      if (!allowed.includes(level)) problems.push(`subclasses/${subclass.slug}: level ${level} is no subclass level of ${cls.slug}`);
+    }
   }
 
   // Item groups used by choices must contain at least one item

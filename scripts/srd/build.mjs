@@ -20,14 +20,22 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { documentBlocks, findHeading, section, sectionRange } from './lib/sections.mjs';
-import { CLASSES, classLevels } from './sources/classes.mjs';
+import { CLASSES, featureKeyAt } from './sources/classes.mjs';
+import { SUBCLASSES } from './sources/subclasses.mjs';
+import { CLASS_OPTIONS, OPTION_GRANTS } from './sources/classoptions.mjs';
+import { parseClassTable } from './lib/classtable.mjs';
+import { readLines } from './lib/pdfxml.mjs';
+import { proficiencyBonus } from './sources/common.mjs';
 import { itemSources } from './sources/items.mjs';
 import { BACKGROUNDS, FEATS, LANGUAGES } from './sources/origins.mjs';
 import { SPECIES } from './sources/species.mjs';
-import { slugify } from './sources/common.mjs';
-import { CLASS_GRANTS, FEAT_GRANTS, SPECIES_GRANTS } from './sources/grants.mjs';
+import { slugify, t } from './sources/common.mjs';
+import { CLASS_GRANTS, FEAT_GRANTS, SPECIES_GRANTS, SUBCLASS_GRANTS } from './sources/grants.mjs';
 import { matchSpells, parseSpells, spellParagraphs } from './lib/spells.mjs';
 import { HEADING_FIXES, SPELL_MATCHES, SPELL_TABLES } from './sources/spells.mjs';
+import { FEATURE_TABLES, SPELL_ALIASES } from './sources/featuretables.mjs';
+import { parseSpellTables, spellTableMarkdown } from './lib/spelltable.mjs';
+import { parseTable, tableMarkdown } from './lib/tables.mjs';
 
 /** @typedef {'en'|'de'} Lang */
 /** @typedef {import('./lib/pdfxml.mjs').Block} Block */
@@ -68,17 +76,34 @@ const startsLowercase = (/** @type {string} */ text) => /^[a-zäöüß]/.test(te
 
 /**
  * Body paragraphs as Markdown. Paragraphs that continue after a table or
- * column break (starting with a lowercase letter) are joined to the previous.
+ * column break (starting with a lowercase letter, or following a paragraph
+ * without final punctuation) are joined to the previous. `tableFor` renders
+ * non-body blocks that are tables; they are placed after the paragraph they
+ * interrupt.
  * @param {Block[]} blocks
  */
-function paragraphs(blocks) {
+function paragraphs(blocks, tableFor = (/** @type {Block} */ _block) => /** @type {string | null} */ (null)) {
   /** @type {string[]} */
   const out = [];
+  // Tables follow the paragraph they interrupt.
+  /** @type {string[]} */
+  let pending = [];
   for (const block of blocks) {
-    if (block.role !== 'body') continue;
-    if (out.length && startsLowercase(block.markdown)) out[out.length - 1] += ` ${block.markdown}`;
-    else out.push(block.markdown);
+    if (block.role !== 'body') {
+      const table = tableFor(block);
+      if (table) pending.push(table);
+      continue;
+    }
+    // German nouns start uppercase: an unfinished previous paragraph continues too.
+    const last = out[out.length - 1];
+    const unfinished = last !== undefined && !/[.:!?)“”"*|]$/.test(last) && !block.markdown.startsWith('- ');
+    if (last !== undefined && (startsLowercase(block.markdown) || unfinished)) out[out.length - 1] += ` ${block.markdown}`;
+    else {
+      out.push(...pending, block.markdown);
+      pending = [];
+    }
   }
+  out.push(...pending);
   return out;
 }
 
@@ -155,24 +180,247 @@ function chapterRange(chapter, lang) {
 // Kinds
 // ---------------------------------------------------------------------------
 
+/** Feature heading of a class or subclass feature */
+const featureHeading = (/** @type {Lang} */ lang, /** @type {{ level: number, name: Text }} */ feature) =>
+  lang === 'en' ? `Level ${feature.level}: ${feature.name.en}` : `${feature.level}. Stufe: ${feature.name.de}`;
+
+/** Spell slugs by name in one language (built after the spells) */
+const spellSlugs = (/** @type {Lang} */ lang) =>
+  new Map([...spellRows.map((row) => /** @type {[string, string]} */ ([row.name[lang], row.slug])), ...Object.entries(SPELL_ALIASES[lang])]);
+
+/**
+ * Description of a class or subclass feature, searched within the class
+ * section, with the tables configured in sources/featuretables.mjs.
+ * Returns the spell tables too (for `prepared-spells` grants).
+ * @param {Record<Lang, { range: readonly [number, number] }>} sections
+ * @param {{ key: string, level: number, name: Text }} feature
+ * @param {string} owner  class or subclass slug
+ */
+function featureDescription(sections, feature, owner) {
+  const config = FEATURE_TABLES[`${owner}/${feature.key}`];
+  usedFeatureTables.add(`${owner}/${feature.key}`);
+  /** @type {Record<Lang, import('./lib/spelltable.mjs').SpellTable[]>} */
+  const spellTables = { en: [], de: [] };
+  const description = perLang((lang) => {
+    const { blocks } = section(lang, featureHeading(lang, feature), { role: 'h5', within: sections[lang].range });
+    const tableBlocks = blocks.filter((block) => block.role !== 'body');
+    if (config && config[lang].length !== tableBlocks.length) {
+      throw new Error(`[${lang}] ${owner}/${feature.key}: ${tableBlocks.length} table blocks, ${config[lang].length} configured`);
+    }
+    const context = `[${lang}] ${owner}/${feature.key}`;
+    return paragraphs(blocks, (block) => {
+      const entry = config?.[lang][tableBlocks.indexOf(block)];
+      if (!entry) return null;
+      if ('table' in entry) return tableMarkdown(parseTable(block.lines, entry.table, context), entry.table);
+      const tables = parseSpellTables(block.lines, entry.spells, spellSlugs(lang), context);
+      spellTables[lang].push(...tables);
+      return tables.map((table) => spellTableMarkdown(table, entry.spells)).join('\n\n');
+    }).join('\n\n');
+  });
+  return { description, grants: spellGrants(spellTables, config?.options, `${owner}/${feature.key}`) };
+}
+
+/**
+ * `prepared-spells` grants from the spell tables of a feature; with options,
+ * a choice with one option per table. English and German tables must list
+ * the same spells.
+ * @param {Record<Lang, import('./lib/spelltable.mjs').SpellTable[]>} tables
+ * @param {Record<string, string> | undefined} options  English title -> option key
+ * @param {string} context
+ */
+function spellGrants(tables, options, context) {
+  if (!tables.en.length && !tables.de.length) return [];
+  const spellsOf = (/** @type {import('./lib/spelltable.mjs').SpellTable} */ table) =>
+    table.rows.flatMap((row) => row.spells.map((spell) => ({ level: row.level, spell })));
+  const signature = (/** @type {import('./lib/spelltable.mjs').SpellTable} */ table) =>
+    JSON.stringify(spellsOf(table).map(({ level, spell }) => `${level}:${spell}`).sort());
+  if (tables.en.length !== tables.de.length) throw new Error(`${context}: spell tables differ between languages`);
+  const pairs = tables.en.map((en) => {
+    const de = tables.de.find((candidate) => signature(candidate) === signature(en));
+    if (!de) throw new Error(`${context}: no German table with the spells of "${en.title}"`);
+    return { en, de };
+  });
+  if (!options) {
+    if (pairs.length !== 1) throw new Error(`${context}: ${pairs.length} spell tables without options`);
+    return [{ type: 'prepared-spells', spells: spellsOf(pairs[0].en) }];
+  }
+  return [
+    {
+      type: 'choice',
+      key: 'spells',
+      choose: 'option',
+      count: 1,
+      options: pairs.map(({ en, de }) => {
+        const key = options[en.title];
+        if (!key) throw new Error(`${context}: no option key for "${en.title}"`);
+        return { key, name: { en: en.title, de: de.title }, grants: [{ type: 'prepared-spells', spells: spellsOf(en) }] };
+      }),
+    },
+  ];
+}
+
+/** Class sections (h2) per language, by class slug */
+const classSections = (/** @type {import('./sources/classes.mjs').ClassSource} */ source) =>
+  perLangSections((lang) => section(lang, source.name[lang], { role: 'h2', within: chapterRange('classes', lang) }));
+
+/** Class levels that grant subclass features, by class slug (from the class tables) */
+const subclassLevels = new Map();
+
 function buildClasses() {
+  const englishLines = readLines(join(CACHE, 'en.xml'));
   return CLASSES.map((source) => {
-    const sections = perLangSections((lang) => section(lang, source.name[lang], { role: 'h2', within: chapterRange('classes', lang) }));
+    const sections = classSections(source);
     const grants = grantsFor(CLASS_GRANTS, source.slug, source.features.map((f) => f.key));
     const features = source.features.map((feature) => {
-      const description = perLang((lang) => {
-        const heading = lang === 'en' ? `Level ${feature.level}: ${feature.name.en}` : `${feature.level}. Stufe: ${feature.name.de}`;
-        const { blocks } = section(lang, heading, { role: 'h5', within: sections[lang].range });
-        return paragraphs(blocks).join('\n\n');
-      });
+      const { description } = featureDescription(sections, feature, source.slug);
       return { key: feature.key, level: feature.level, name: feature.name, description, ...grants(feature.key) };
     });
+
+    const rows = parseClassTable(englishLines, `${source.name.en} Features`, source.table);
+    /** @type {number[]} */
+    const subclassAt = [];
+    const levels = rows.map(({ features: printed, counters, ...row }) => {
+      if (row.proficiencyBonus !== proficiencyBonus(row.level)) throw new Error(`${source.slug} level ${row.level}: proficiency bonus`);
+      const keys = [];
+      for (const name of printed) {
+        if (name === 'Subclass feature') subclassAt.push(row.level);
+        else keys.push(featureKeyAt(source, name, row.level));
+      }
+      return { ...row, features: keys, ...(Object.keys(counters).length ? { counters } : {}) };
+    });
+    // Every feature heading must be listed in the table at its level.
+    for (const feature of source.features) {
+      if (!levels[feature.level - 1].features.includes(feature.key)) {
+        throw new Error(`${source.slug}: ${feature.key} missing from the table at level ${feature.level}`);
+      }
+    }
+    subclassLevels.set(source.slug, [source.data.subclassLevel, ...subclassAt]);
     return {
       slug: source.slug,
       name: source.name,
       description: empty(),
-      data: { ...source.data, levels: classLevels(source), features },
+      data: {
+        ...source.data,
+        subclassFeatureLevels: [source.data.subclassLevel, ...subclassAt],
+        levels,
+        features,
+        ...(CLASS_OPTIONS[source.slug] ? { optionLists: buildOptionLists(source, sections) } : {}),
+      },
     };
+  });
+}
+
+const OPTION_META = /^\*(Prerequisite|Voraussetzung|Cost|Kosten): ([^*]+)\*\s*/;
+
+/**
+ * Prerequisite of an option, parsed per language: minimum class level and a
+ * required option ("Pact of the Blade Invocation" / "Anrufung Pakt der Klinge").
+ * @param {Lang} lang
+ * @param {string} text
+ * @param {Map<string, string>} keysByName  option name in this language -> key
+ * @param {string} context
+ */
+function parsePrerequisite(lang, text, keysByName, context) {
+  /** @type {{ level?: number, option?: string }} */
+  const parsed = {};
+  for (const part of text.split(/,\s*/)) {
+    const level = lang === 'en' ? part.match(/^Level (\d+)\+ \w+$/) : part.match(/^Ab (\d+)\. \w+stufe$/);
+    const option = lang === 'en' ? part.match(/^(.+) Invocation$/) : part.match(/^Anrufung (.+)$/);
+    if (level) parsed.level = Number(level[1]);
+    else if (option) {
+      const key = keysByName.get(option[1]);
+      if (!key) throw new Error(`${context}: unknown option in prerequisite "${part}"`);
+      parsed.option = key;
+    }
+  }
+  return parsed;
+}
+
+/**
+ * Option lists of a class (Eldritch Invocations, Metamagic).
+ * @param {import('./sources/classes.mjs').ClassSource} source
+ * @param {Record<Lang, { range: readonly [number, number] }>} sections
+ */
+function buildOptionLists(source, sections) {
+  return (CLASS_OPTIONS[source.slug] ?? []).map((list) => {
+    if (!source.features.some((f) => f.key === list.feature)) throw new Error(`${source.slug}: options for unknown feature ${list.feature}`);
+    const lists = perLangSections((lang) => section(lang, list.heading[lang], { role: 'h4', within: sections[lang].range }));
+    const intro = perLang((lang) => {
+      const end = lists[lang].blocks.findIndex((block) => block.role === 'h5');
+      return paragraphs(lists[lang].blocks.slice(0, end)).join('\n\n');
+    });
+    const slugOf = (/** @type {string} */ en) => slugify(en);
+    const keysByName = perLangSections((lang) => new Map(list.options.map(([en, de]) => [lang === 'en' ? en : de, slugOf(en)])));
+    const grants = /** @type {Record<string, Record<string, unknown[]>>} */ (OPTION_GRANTS)[list.key] ?? {};
+    const options = list.options.map(([en, de]) => {
+      const key = slugOf(en);
+      const context = `${source.slug}/${list.key}/${key}`;
+      /** @type {Record<Lang, string>} */
+      const meta = { en: '', de: '' };
+      const description = perLang((lang) => {
+        const { blocks } = section(lang, lang === 'en' ? en : de, { role: 'h5', within: lists[lang].range });
+        const parts = paragraphs(blocks);
+        const match = parts[0]?.match(OPTION_META);
+        if (match) {
+          meta[lang] = match[2].trim();
+          parts[0] = parts[0].slice(match[0].length);
+        }
+        return parts.join('\n\n');
+      });
+      /** @type {Record<string, unknown>} */
+      const entry = { key, name: t(en, de), description };
+      if (list.key === 'metamagic') {
+        const cost = perLang((lang) => meta[lang].match(/^(\d+) /)?.[1] ?? '');
+        if (!cost.en || cost.en !== cost.de) throw new Error(`${context}: cost "${meta.en}" / "${meta.de}"`);
+        entry.cost = Number(cost.en);
+      } else if (meta.en || meta.de) {
+        const en = parsePrerequisite('en', meta.en, keysByName.en, context);
+        const de = parsePrerequisite('de', meta.de, keysByName.de, context);
+        if (JSON.stringify(en) !== JSON.stringify(de)) throw new Error(`${context}: prerequisites differ (${JSON.stringify(en)} / ${JSON.stringify(de)})`);
+        entry.prerequisite = { ...en, text: { en: meta.en, de: meta.de } };
+      }
+      if (/more than once/i.test(description.en)) entry.repeatable = true;
+      if (grants[key]) entry.grants = grants[key];
+      return entry;
+    });
+    for (const key of Object.keys(grants)) if (!options.some((o) => o.key === key)) throw new Error(`grants for unknown option ${key}`);
+    return { key: list.key, feature: list.feature, name: list.heading, description: intro, options };
+  });
+}
+
+/** Subclass name from its heading ("Barbarian Subclass: Path of the Berserker") */
+const subclassHeading = (/** @type {Lang} */ lang, /** @type {import('./sources/classes.mjs').ClassSource} */ cls, /** @type {Text} */ name) =>
+  lang === 'en' ? `${cls.name.en} Subclass: ${name.en}` : `${SUBCLASS_PREFIX[cls.slug]}-Unterklasse: ${name.de}`;
+
+/** German compound prefix of "<Klasse>-Unterklasse" per class */
+const SUBCLASS_PREFIX = /** @type {Record<string, string>} */ ({
+  barbarian: 'Barbaren', bard: 'Barden', cleric: 'Kleriker', druid: 'Druiden', fighter: 'Kämpfer', monk: 'Mönch',
+  paladin: 'Paladin', ranger: 'Waldläufer', rogue: 'Schurken', sorcerer: 'Zauberer', warlock: 'Hexenmeister', wizard: 'Magier',
+});
+
+function buildSubclasses() {
+  return SUBCLASSES.map((source) => {
+    const cls = CLASSES.find((c) => c.slug === source.class);
+    if (!cls) throw new Error(`subclass ${source.slug}: unknown class ${source.class}`);
+    const sections = classSections(cls);
+    const description = perLang((lang) => {
+      const { blocks } = section(lang, subclassHeading(lang, cls, source.name), { role: 'h4', within: sections[lang].range });
+      // Intro: the paragraphs before the first feature heading
+      const end = blocks.findIndex((block) => block.role === 'h5');
+      return paragraphs(end === -1 ? blocks : blocks.slice(0, end)).join('\n\n');
+    });
+    const levels = [...new Set(source.features.map((feature) => feature.level))];
+    const expected = subclassLevels.get(cls.slug);
+    if (JSON.stringify(levels) !== JSON.stringify(expected)) {
+      throw new Error(`subclass ${source.slug}: feature levels ${levels} don't match the class table (${expected})`);
+    }
+    const fixed = grantsFor(SUBCLASS_GRANTS, source.slug, source.features.map((f) => f.key));
+    const features = source.features.map((feature) => {
+      const { description, grants } = featureDescription(sections, feature, source.slug);
+      const all = [...(fixed(feature.key).grants ?? []), ...grants];
+      return { key: feature.key, level: feature.level, name: feature.name, description, ...(all.length ? { grants: all } : {}) };
+    });
+    return { slug: source.slug, name: source.name, description, data: { class: cls.slug, features } };
   });
 }
 
@@ -353,18 +601,24 @@ function buildSpells() {
 
 for (const slug of Object.keys(FEAT_GRANTS)) if (!FEATS.some((f) => f.slug === slug)) throw new Error(`grants for unknown feat ${slug}`);
 for (const slug of Object.keys(CLASS_GRANTS)) if (!CLASSES.some((c) => c.slug === slug)) throw new Error(`grants for unknown class ${slug}`);
+for (const slug of Object.keys(SUBCLASS_GRANTS)) if (!SUBCLASSES.some((s) => s.slug === slug)) throw new Error(`grants for unknown subclass ${slug}`);
 for (const slug of Object.keys(SPECIES_GRANTS)) if (!SPECIES.some((s) => s.slug === slug)) throw new Error(`grants for unknown species ${slug}`);
 convertPdfs();
 mkdirSync(OUT, { recursive: true });
+const spellRows = buildSpells();
+/** Feature table configs that were used, to catch typos in their keys */
+const usedFeatureTables = new Set();
 const outputs = {
   classes: buildClasses(),
+  subclasses: buildSubclasses(),
   species: buildSpecies(),
   backgrounds: buildBackgrounds(),
   feats: buildFeats(),
   items: buildItems(),
   languages: buildLanguages(),
-  spells: buildSpells(),
+  spells: spellRows,
 };
+for (const key of Object.keys(FEATURE_TABLES)) if (!usedFeatureTables.has(key)) throw new Error(`feature tables for unknown ${key}`);
 for (const [table, rows] of Object.entries(outputs)) {
   const path = join(OUT, `${table}.json`);
   writeFileSync(path, `${JSON.stringify(rows, null, 2)}\n`);

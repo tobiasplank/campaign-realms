@@ -260,7 +260,9 @@ export type Grant =
   /** Bonus to checks with these skills equal to an ability modifier (Thaumaturge) */
   | { type: 'skill-bonus'; skills: readonly Skill[]; ability: Ability; minimum: number }
   /** Half the Proficiency Bonus on ability checks without proficiency */
-  | { type: 'jack-of-all-trades' };
+  | { type: 'jack-of-all-trades' }
+  /** Spells that are always prepared from a class level on (subclass spell lists) */
+  | { type: 'prepared-spells'; spells: readonly { level: number; spell: string }[] };
 
 export type GrantType = Grant['type'];
 
@@ -302,7 +304,7 @@ export interface ClassCounter {
 export interface ClassLevel {
   level: number;
   proficiencyBonus: number;
-  /** Feature keys gained at this level */
+  /** Feature keys gained or improved at this level; a feature can appear again later (Ability Score Improvement) */
   features: readonly string[];
   cantrips?: number;
   preparedSpells?: number;
@@ -312,6 +314,30 @@ export interface ClassLevel {
   pactSlots?: { count: number; level: number };
   /** Values of the class counters (dice like `1d6` or numbers) */
   counters?: Readonly<Record<string, number | string>>;
+}
+
+/** One option of a class option list (an Eldritch Invocation, a Metamagic option) */
+export interface ClassOption {
+  key: string;
+  name: LocalizedText;
+  description: LocalizedText;
+  /** Minimum class level and another option of the same list that must be taken first */
+  prerequisite?: { level?: number; option?: string; text: LocalizedText };
+  /** Resource cost (Sorcery Points for Metamagic) */
+  cost?: number;
+  /** Can be taken more than once (with different choices) */
+  repeatable?: boolean;
+  grants?: readonly Grant[];
+}
+
+/** Options a class feature lets the player pick from; the count comes from the class counter of the same key */
+export interface ClassOptionList {
+  key: string;
+  /** Feature that grants the options */
+  feature: string;
+  name: LocalizedText;
+  description: LocalizedText;
+  options: readonly ClassOption[];
 }
 
 export interface ClassData {
@@ -328,9 +354,12 @@ export interface ClassData {
   standardArray: Readonly<Record<Ability, number>>;
   spellcasting?: { ability: Ability; kind: 'prepared' | 'pact'; focus?: ItemGroup };
   subclassLevel: number;
+  /** Class levels that grant subclass features, starting with `subclassLevel` */
+  subclassFeatureLevels: readonly number[];
   counters: readonly ClassCounter[];
   levels: readonly ClassLevel[];
   features: readonly Feature[];
+  optionLists?: readonly ClassOptionList[];
 }
 
 /** A choice inside a species trait (Draconic Ancestry, Elven Lineage, ...) */
@@ -442,9 +471,16 @@ export interface SpellData {
   duration: LocalizedText;
 }
 
+export interface SubclassData {
+  /** Slug of the class this subclass belongs to */
+  class: string;
+  /** Features by class level; their levels match the class's subclass levels */
+  features: readonly Feature[];
+}
+
 export interface ContentDataByKind {
   class: ClassData;
-  subclass: { features: readonly Feature[] };
+  subclass: SubclassData;
   species: SpeciesData;
   background: BackgroundData;
   feat: FeatData;
@@ -624,6 +660,18 @@ class Checker {
       case 'initiative-proficiency':
       case 'jack-of-all-trades':
         return;
+      case 'prepared-spells':
+        this.array(
+          `${p}.spells`,
+          g.spells,
+          (sp, entry) =>
+            this.object(sp, entry, (e) => {
+              this.int(`${sp}.level`, e.level, 1, 20);
+              this.slug(`${sp}.spell`, e.spell);
+            }),
+          { min: 1 },
+        );
+        return;
       default:
         this.fail(`${p}.type`, `unknown grant type ${String(g.type)}`);
     }
@@ -708,6 +756,12 @@ function checkClass(c: Checker, d: Unknown) {
     });
   }
   c.int('subclassLevel', d.subclassLevel, 1, 20);
+  c.array('subclassFeatureLevels', d.subclassFeatureLevels, (p, n) => c.int(p, n, 1, 20), { min: 1 });
+  if (Array.isArray(d.subclassFeatureLevels)) {
+    const levels = d.subclassFeatureLevels;
+    if (levels[0] !== d.subclassLevel) c.fail('subclassFeatureLevels', 'must start with subclassLevel');
+    if (levels.some((n, i) => i > 0 && !(Number(n) > Number(levels[i - 1])))) c.fail('subclassFeatureLevels', 'must ascend');
+  }
   c.array('counters', d.counters, (p, k) =>
     c.object(p, k, (counter) => {
       c.slug(`${p}.key`, counter.key);
@@ -718,6 +772,40 @@ function checkClass(c: Checker, d: Unknown) {
   c.features('features', d.features);
 
   const featureKeys = new Set(Array.isArray(d.features) ? d.features.map((f) => (isObject(f) ? f.key : '')) : []);
+  if (d.optionLists !== undefined) {
+    c.array('optionLists', d.optionLists, (p, l) =>
+      c.object(p, l, (list) => {
+        c.slug(`${p}.key`, list.key);
+        if (!featureKeys.has(list.feature)) c.fail(`${p}.feature`, `unknown feature ${String(list.feature)}`);
+        c.text(`${p}.name`, list.name);
+        c.text(`${p}.description`, list.description);
+        const optionKeys = new Set(Array.isArray(list.options) ? list.options.map((o) => (isObject(o) ? o.key : '')) : []);
+        c.array(
+          `${p}.options`,
+          list.options,
+          (op, o) =>
+            c.object(op, o, (option) => {
+              c.slug(`${op}.key`, option.key);
+              c.text(`${op}.name`, option.name);
+              c.text(`${op}.description`, option.description);
+              if (option.prerequisite !== undefined) {
+                c.object(`${op}.prerequisite`, option.prerequisite, (pre) => {
+                  if (pre.level !== undefined) c.int(`${op}.prerequisite.level`, pre.level, 1, 20);
+                  if (pre.option !== undefined && !optionKeys.has(pre.option)) c.fail(`${op}.prerequisite.option`, 'unknown option');
+                  c.text(`${op}.prerequisite.text`, pre.text);
+                });
+              }
+              if (option.cost !== undefined) c.int(`${op}.cost`, option.cost, 0, 20);
+              if (option.repeatable !== undefined && typeof option.repeatable !== 'boolean') c.fail(`${op}.repeatable`, 'not a boolean');
+              if (option.grants !== undefined) c.grants(`${op}.grants`, option.grants);
+            }),
+          { min: 1 },
+        );
+        c.uniqueKeys(`${p}.options`, list.options);
+      }),
+    );
+    c.uniqueKeys('optionLists', d.optionLists);
+  }
   const counterKeys = new Set(Array.isArray(d.counters) ? d.counters.map((k) => (isObject(k) ? k.key : '')) : []);
   c.array(
     'levels',
@@ -757,12 +845,18 @@ function checkClass(c: Checker, d: Unknown) {
     d.levels.forEach((l, i) => {
       if (isObject(l) && l.level !== i + 1) c.fail(`levels[${i}]`, 'levels must be consecutive from 1');
     });
-    // every feature appears in exactly one level
+    // every feature appears at a level
     const listed = d.levels.flatMap((l) => (isObject(l) && Array.isArray(l.features) ? l.features : []));
     for (const key of featureKeys) {
       if (!listed.includes(key)) c.fail('levels', `feature ${String(key)} is not gained at any level`);
     }
   }
+}
+
+function checkSubclass(c: Checker, d: Unknown) {
+  c.slug('class', d.class);
+  c.features('features', d.features);
+  if (Array.isArray(d.features) && d.features.length === 0) c.fail('features', 'at least one feature');
 }
 
 function checkSpecies(c: Checker, d: Unknown) {
@@ -939,6 +1033,7 @@ function checkItem(c: Checker, d: Unknown) {
 
 const CHECKS: Partial<Record<ContentKind, (c: Checker, data: Unknown) => void>> = {
   class: checkClass,
+  subclass: checkSubclass,
   species: checkSpecies,
   background: checkBackground,
   feat: checkFeat,
@@ -1007,12 +1102,19 @@ export function referencedSlugs(kind: ContentKind, data: unknown): [ContentKind,
         if (typeof g.spellList === 'string') refs.push(['class', g.spellList]);
         if (Array.isArray(g.options)) for (const o of g.options) if (isObject(o)) grants(o.grants);
       }
+      if (g.type === 'prepared-spells' && Array.isArray(g.spells)) {
+        for (const s of g.spells) if (isObject(s)) refs.push(['spell', String(s.spell)]);
+      }
     }
   };
   const featureGrants = (list: unknown) => {
     if (Array.isArray(list)) for (const f of list) if (isObject(f)) grants(f.grants);
   };
   if (kind === 'class') featureGrants(data.features);
+  if (kind === 'subclass') {
+    if (typeof data.class === 'string') refs.push(['class', data.class]);
+    featureGrants(data.features);
+  }
   if (kind === 'species') featureGrants(data.traits);
   if (kind === 'feat') {
     featureGrants(data.benefits);

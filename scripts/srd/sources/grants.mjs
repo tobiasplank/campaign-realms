@@ -136,6 +136,36 @@ export const CLASS_GRANTS = {
   },
 };
 
+/**
+ * Feat choices every class gains: Ability Score Improvement (level 4, again
+ * at the levels of the class table) and Epic Boon (level 19). The engine
+ * offers the recommended category; the description allows other feats the
+ * character qualifies for.
+ */
+const featChoice = (/** @type {string} */ featCategory) => [{ type: 'choice', key: 'feat', choose: 'feat', count: 1, featCategory }];
+for (const slug of ['barbarian', 'bard', 'cleric', 'druid', 'fighter', 'monk', 'paladin', 'ranger', 'rogue', 'sorcerer', 'warlock', 'wizard']) {
+  const grants = /** @type {Record<string, Record<string, unknown[]>>} */ (CLASS_GRANTS);
+  grants[slug] = { ...grants[slug], 'ability-score-improvement': featChoice('general'), 'epic-boon': featChoice('epic_boon') };
+}
+/** @type {Record<string, unknown[]>} */ (CLASS_GRANTS.ranger).expertise = [expertise(2)];
+
+/** Subclass slug -> feature key -> grants (subclass spell lists come from the PDF tables) */
+export const SUBCLASS_GRANTS = {
+  'college-of-lore': {
+    'bonus-proficiencies': [{ type: 'choice', key: 'skills', choose: 'skill', count: 3 }],
+  },
+  champion: {
+    'additional-fighting-style': [fightingStyleFeat],
+  },
+  'draconic-sorcery': {
+    'draconic-resilience': [
+      // +3 at Sorcerer level 3 and +1 per further level: one per level
+      { type: 'hit-points', perLevel: 1 },
+      { type: 'unarmored-defense', abilities: ['cha'], allowShield: true },
+    ],
+  },
+};
+
 /** Species slug -> trait key -> grants */
 export const SPECIES_GRANTS = {
   dwarf: {

@@ -82,7 +82,8 @@ export function readLines(path) {
     for (const m of page[3].matchAll(/<text top="(\d+)" left="(\d+)" width="(\d+)" height="\d+" font="(\d+)">([\s\S]*?)<\/text>/g)) {
       const role = fonts.get(m[4]) ?? 'other';
       if (role === 'footer') continue;
-      const raw = decodeEntities(m[5].replace(/<(?!\/?[bi]>)[^>]+>/g, ''));
+      // NFC: the German PDF has a few combining diaereses ("u\u0308")
+      const raw = decodeEntities(m[5].replace(/<(?!\/?[bi]>)[^>]+>/g, '')).normalize('NFC');
       const text = raw.replace(/<[^>]+>/g, '');
       if (!text.trim()) continue;
       const left = Number(m[2]);
@@ -239,6 +240,8 @@ export function toBlocks(lines) {
       }
     }
     if (line.role === 'body') previousBody = line;
+    // A heading or table ends any list.
+    else bulletLeft = null;
     const current = blocks[blocks.length - 1];
     const sameFlow =
       current &&

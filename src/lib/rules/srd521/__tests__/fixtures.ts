@@ -7,11 +7,13 @@ import type { CharacterBuild } from '../types.ts';
 
 const FILES: [ContentKind, string][] = [
   ['class', 'classes'],
+  ['subclass', 'subclasses'],
   ['species', 'species'],
   ['background', 'backgrounds'],
   ['feat', 'feats'],
   ['item', 'items'],
   ['language', 'languages'],
+  ['spell', 'spells'],
 ];
 
 export function loadSrdSources(): ContentSource[] {

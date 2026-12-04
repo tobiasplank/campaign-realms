@@ -6,6 +6,9 @@ describe('rules content', () => {
   it('accepts every SRD entry', () => {
     expect(srd.rejected).toEqual([]);
     expect(srd.list('class')).toHaveLength(12);
+    expect(srd.list('subclass')).toHaveLength(12);
+    expect(srd.list('spell')).toHaveLength(339);
+    for (const entry of srd.list('class')) expect(entry.data.levels).toHaveLength(20);
     expect(srd.list('item').length).toBeGreaterThan(150);
   });
 
