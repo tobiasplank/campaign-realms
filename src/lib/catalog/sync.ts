@@ -17,7 +17,7 @@ import { openCatalogIndex, sealCatalogIndex, type SealedCatalogIndex } from '../
 import { PaddingError } from '../crypto/padding';
 import { isCampaignDm } from '../rbac';
 import type { CampaignRole } from '../../types/database.types';
-import { CATALOG_VERSION, contentHash, emptyCatalogIndex, parseCatalogIndex, type CatalogEntry, type CatalogIndex } from './model';
+import { CATALOG_VERSION, HASH_SCHEME, contentHash, emptyCatalogIndex, parseCatalogIndex, type CatalogEntry, type CatalogIndex } from './model';
 
 export interface CatalogCampaign {
   id: string;
@@ -102,20 +102,28 @@ export async function saveIndex(index: CatalogIndex, identity: Identity, revisio
 // Syncing
 // ---------------------------------------------------------------------------
 
-async function toEntry(record: ContentRecord, value: ContentPayload, readonly: boolean): Promise<CatalogEntry | null> {
-  if (value.kind === 'ruleset' || record.kind === 'ruleset') return null;
-  // The DM part of an NPC belongs to its profile and travels with it
-  if (value.kind !== 'note' && record.kind === 'npc' && value.payload.data.part === 'gm') return null;
-  const payload = value.payload as unknown as Record<string, unknown>;
+interface OpenedRow {
+  record: ContentRecord;
+  payload: ContentPayload & { kind: Exclude<ContentPayload['kind'], 'ruleset'> };
+  readonly: boolean;
+}
+
+/** Opened rows the catalog lists: no ruleset, and the DM part of an NPC belongs to its profile */
+function listed(record: ContentRecord, value: ContentPayload): value is OpenedRow['payload'] {
+  if (value.kind === 'ruleset' || record.kind === 'ruleset') return false;
+  return !(value.kind !== 'note' && record.kind === 'npc' && value.payload.data.part === 'gm');
+}
+
+async function toEntry({ record, payload, readonly }: OpenedRow, lineages: ReadonlyMap<string, string>): Promise<CatalogEntry> {
   return {
     contentId: record.id,
     campaignId: record.campaignId,
-    kind: record.kind,
-    lineageId: value.payload.lineageId,
-    name: value.payload.name,
+    kind: record.kind as CatalogEntry['kind'],
+    lineageId: payload.payload.lineageId,
+    name: payload.payload.name,
     revision: record.envelope.revision,
     keyVersion: record.envelope.keyVersion,
-    hash: await contentHash(payload),
+    hash: await contentHash(payload.payload as unknown as Record<string, unknown>, lineages),
     readonly,
   };
 }
@@ -144,9 +152,12 @@ export interface SyncResult {
 }
 
 export async function syncCatalog(campaigns: readonly CatalogCampaign[], identity: Identity, cached: CatalogIndex): Promise<SyncResult> {
+  // Cached hashes of an older scheme are computed again
+  const reusable = cached.hashScheme === HASH_SCHEME;
   const byId = new Map(cached.entries.map((entry) => [entry.contentId, entry]));
   const sources = new Map<string, CampaignSource>();
   const entries: CatalogEntry[] = [];
+  const opened: OpenedRow[] = [];
 
   await Promise.all(
     campaigns.map(async (campaign) => {
@@ -165,22 +176,25 @@ export async function syncCatalog(campaigns: readonly CatalogCampaign[], identit
       const scope = await rowsInScope(campaign, records, keys, identity);
       for (const { record, readonly } of scope) {
         const known = byId.get(record.id);
-        if (known && known.revision === record.envelope.revision && known.keyVersion === record.envelope.keyVersion) {
+        if (reusable && known && known.revision === record.envelope.revision && known.keyVersion === record.envelope.keyVersion) {
           entries.push({ ...known, readonly });
           continue;
         }
-        const opened = await openCampaignContent(record, keys, identity);
-        if (!opened.ok) continue;
-        const entry = await toEntry(record, opened.value, readonly);
-        if (entry) entries.push(entry);
+        const result = await openCampaignContent(record, keys, identity);
+        if (result.ok && listed(record, result.value)) opened.push({ record, payload: result.value, readonly });
       }
     }),
   );
 
+  // Hashes need the lineage of every referenced row, so they come last
+  const lineages = new Map<string, string>([...cached.entries, ...entries].map((entry) => [entry.contentId, entry.lineageId]));
+  for (const row of opened) lineages.set(row.record.id, row.payload.payload.lineageId);
+  entries.push(...(await Promise.all(opened.map((row) => toEntry(row, lineages)))));
+
   // Stable order, so an unchanged catalog gives an unchanged index
-  entries.sort((a, b) => a.contentId.localeCompare(b.contentId));
-  const index: CatalogIndex = { v: CATALOG_VERSION, entries, collections: cached.collections };
-  return { index, sources, changed: JSON.stringify(index) !== JSON.stringify({ ...cached, entries: [...cached.entries].sort((a, b) => a.contentId.localeCompare(b.contentId)) }) };
+  const order = (list: readonly CatalogEntry[]) => [...list].sort((a, b) => a.contentId.localeCompare(b.contentId));
+  const index: CatalogIndex = { v: CATALOG_VERSION, hashScheme: HASH_SCHEME, entries: order(entries), collections: cached.collections };
+  return { index, sources, changed: JSON.stringify(index) !== JSON.stringify({ ...cached, entries: order(cached.entries) }) };
 }
 
 /** Full payload of a catalog entry, for the detail view and copying */

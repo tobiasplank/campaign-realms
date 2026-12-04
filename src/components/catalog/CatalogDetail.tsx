@@ -19,7 +19,8 @@ import { isCampaignDm } from '../../lib/rbac';
 import { compareFields, fieldText, type FieldPath, type FieldValue } from '../../lib/campaignContent/diff';
 import type { SrdIndexEntry } from '../../lib/campaignContent/resolve';
 import { referenceKind, referenceName, setInCollection, type CatalogGroup, type CatalogIndex } from '../../lib/catalog/model';
-import { openCatalogEntry, type CampaignSource } from '../../lib/catalog/sync';
+import { openCatalogEntry, type CampaignSource, type CatalogCampaign } from '../../lib/catalog/sync';
+import ReusePanel from './ReusePanel';
 
 interface CatalogDetailProps {
   group: CatalogGroup;
@@ -30,6 +31,8 @@ interface CatalogDetailProps {
   campaignTitles: Map<string, string>;
   index: CatalogIndex;
   srd: readonly SrdIndexEntry[];
+  campaigns: readonly CatalogCampaign[];
+  onChanged: () => void;
   changeIndex: (change: (value: CatalogIndex) => CatalogIndex) => void;
 }
 
@@ -43,7 +46,7 @@ interface Column {
 const comparable = (payload: object): Record<string, unknown> =>
   Object.fromEntries(Object.entries(payload).filter(([key]) => key !== 'v' && key !== 'lineageId'));
 
-export default function CatalogDetail({ group, dictionary, locale, identity, sources, campaignTitles, index, srd, changeIndex }: CatalogDetailProps) {
+export default function CatalogDetail({ group, dictionary, locale, identity, sources, campaignTitles, index, srd, campaigns, onChanged, changeIndex }: CatalogDetailProps) {
   const t = dictionary.catalog;
   const [columns, setColumns] = useState<Column[] | null>(null);
   const [onlyDifferences, setOnlyDifferences] = useState(true);
@@ -96,7 +99,11 @@ export default function CatalogDetail({ group, dictionary, locale, identity, sou
   }, [group.lineageId, group.members.map((member) => `${member.contentId}@${member.revision}`).join(','), sources, identity]);
 
   const readable = columns?.filter((column) => column.value !== null) ?? [];
-  const rows = readable.length > 1 ? compareFields(readable.map((column) => column.value)) : [];
+  // Differences count as shown: references to copies of the same content read alike
+  const rows = (readable.length > 1 ? compareFields(readable.map((column) => column.value)) : []).map((row) => ({
+    ...row,
+    differs: row.differs && new Set(row.values.map((value) => valueText(value, row.path))).size > 1,
+  }));
   const visible = onlyDifferences ? rows.filter((row) => row.differs) : rows;
 
   return (
@@ -141,6 +148,17 @@ export default function CatalogDetail({ group, dictionary, locale, identity, sou
           </div>
         )}
       </section>
+
+      <ReusePanel
+        group={group}
+        dictionary={dictionary}
+        identity={identity}
+        campaigns={campaigns}
+        sources={sources}
+        campaignTitles={campaignTitles}
+        valueText={valueText}
+        onChanged={onChanged}
+      />
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">

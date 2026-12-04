@@ -86,15 +86,11 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
     [identity],
   );
 
-  const load = useCallback(async () => {
-    setStatus('loading');
-    try {
-      const stored = await loadStoredIndex(identity);
-      revisionRef.current = stored.revision;
-      indexRef.current = stored.index;
-      setIndex(stored.index);
+  /** Brings the shown index up to date; the list stays visible meanwhile */
+  const sync = useCallback(
+    async (cached: CatalogIndex) => {
       setStatus('syncing');
-      const result = await syncCatalog(campaigns, identity, stored.index);
+      const result = await syncCatalog(campaigns, identity, cached);
       // Collections may have changed while the sync ran
       const next = { ...result.index, collections: indexRef.current?.collections ?? result.index.collections };
       indexRef.current = next;
@@ -102,11 +98,32 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
       setSources(result.sources);
       setStatus('ready');
       if (result.changed) persist(next);
+    },
+    [campaigns, identity, persist],
+  );
+
+  const load = useCallback(async () => {
+    setStatus('loading');
+    try {
+      const stored = await loadStoredIndex(identity);
+      revisionRef.current = stored.revision;
+      indexRef.current = stored.index;
+      setIndex(stored.index);
+      await sync(stored.index);
     } catch (err) {
       console.error('[catalog] Loading the catalog failed:', err);
       setStatus('failed');
     }
-  }, [campaigns, identity, persist]);
+  }, [identity, sync]);
+
+  // After copying or transferring: the changed rows are decrypted again
+  const refresh = useCallback(() => {
+    if (!indexRef.current) return;
+    sync(indexRef.current).catch((err) => {
+      console.error('[catalog] Syncing the catalog failed:', err);
+      setStatus('ready');
+    });
+  }, [sync]);
 
   useEffect(() => {
     void load();
@@ -277,6 +294,8 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
                       campaignTitles={campaignTitles}
                       index={index}
                       srd={srd}
+                      campaigns={campaigns}
+                      onChanged={refresh}
                       changeIndex={changeIndex}
                     />
                   </div>

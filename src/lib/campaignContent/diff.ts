@@ -48,7 +48,7 @@ export function flattenFields(value: unknown, path: FieldPath = [], into = new M
 const isEmpty = (value: FieldValue | undefined) =>
   value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0) || (typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0);
 
-const same = (a: FieldValue | undefined, b: FieldValue | undefined) => (isEmpty(a) && isEmpty(b)) || JSON.stringify(a) === JSON.stringify(b);
+export const sameValue = (a: FieldValue | undefined, b: FieldValue | undefined): boolean => (isEmpty(a) && isEmpty(b)) || JSON.stringify(a) === JSON.stringify(b);
 
 export interface FieldChange {
   path: FieldPath;
@@ -64,7 +64,7 @@ export function diffFields(before: unknown, after: unknown): FieldChange[] {
   const changes: FieldChange[] = [];
   for (const [key, field] of b) {
     const old = a.get(key);
-    if (!same(old?.value, field.value)) changes.push({ path: field.path, before: old?.value, after: field.value });
+    if (!sameValue(old?.value, field.value)) changes.push({ path: field.path, before: old?.value, after: field.value });
   }
   for (const [key, field] of a) if (!b.has(key) && !isEmpty(field.value)) changes.push({ path: field.path, before: field.value, after: undefined });
   return changes;
@@ -84,7 +84,7 @@ export function compareFields(versions: readonly unknown[]): FieldRow[] {
   for (const fields of flat) for (const [key, field] of fields) if (!order.has(key)) order.set(key, field.path);
   return [...order].map(([key, path]) => {
     const values = flat.map((fields) => fields.get(key)?.value);
-    return { path, values, differs: values.some((value) => !same(value, values[0])) };
+    return { path, values, differs: values.some((value) => !sameValue(value, values[0])) };
   });
 }
 

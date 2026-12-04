@@ -47,6 +47,19 @@ describe('contentHash', () => {
     expect(a).toMatch(/^[0-9a-f]{64}$/);
     expect(canonicalJson({ b: [1, { d: 1, c: 2 }], a: undefined })).toBe('{"b":[1,{"c":2,"d":1}]}');
   });
+
+  it('counts campaign references by the lineage they point to', async () => {
+    const original = '0193a1b2-0000-7000-8000-0000000000d1';
+    const copy = '0193a1b2-0000-7000-8000-0000000000d2';
+    const lineages = new Map([
+      [original, 'lineage-class'],
+      [copy, 'lineage-class'],
+    ]);
+    const a = await contentHash({ data: { class: `campaign:${original}@4` } }, lineages);
+    const b = await contentHash({ data: { class: `campaign:${copy}@1` } }, lineages);
+    expect(a).toBe(b);
+    expect(await contentHash({ data: { class: `campaign:${copy}@1` } })).not.toBe(a);
+  });
 });
 
 describe('groupCatalog', () => {
@@ -115,7 +128,7 @@ describe('sealed catalog index', () => {
 });
 
 describe('referenceName', () => {
-  const feats: SrdIndexEntry[] = [...srd, { kind: 'feat', slug: 'alert', name: { en: 'Alert', de: 'Aufmerksam' } }];
+  const feats: SrdIndexEntry[] = [...srd, { kind: 'feat', slug: 'alert', name: { en: 'Alert', de: 'Aufmerksam' }, facts: {} }];
   const own = entry('7', CAMPAIGN_A, '0193a1b2-0000-7000-8000-0000000000f7', 'a', { kind: 'feat', name: { en: 'Sea Legs' } });
 
   it('names SRD refs, bare slugs in kind fields and known campaign content', () => {

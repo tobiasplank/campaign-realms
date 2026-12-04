@@ -14,8 +14,12 @@ import type { Json } from '../../types/supabase.generated';
 import { toCampaignContentKind, type CampaignContentKind } from '../../types/database.types';
 import { libraryKindOf, type LibraryKind, type SrdIndexEntry } from '../campaignContent/resolve';
 import { bytesToHex, utf8ToBytes } from '../crypto/encoding';
+import { remapCampaignRefs } from './transfer';
 
 export const CATALOG_VERSION = 1;
+
+/** How entry hashes are computed; cached hashes of another scheme are computed again */
+export const HASH_SCHEME = 2;
 
 /** Catalog kinds: the library kinds plus notes */
 export type CatalogKind = LibraryKind | 'note';
@@ -43,11 +47,12 @@ export interface CatalogCollection {
 
 export interface CatalogIndex {
   v: typeof CATALOG_VERSION;
+  hashScheme: number;
   entries: CatalogEntry[];
   collections: CatalogCollection[];
 }
 
-export const emptyCatalogIndex = (): CatalogIndex => ({ v: CATALOG_VERSION, entries: [], collections: [] });
+export const emptyCatalogIndex = (): CatalogIndex => ({ v: CATALOG_VERSION, hashScheme: HASH_SCHEME, entries: [], collections: [] });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -101,6 +106,7 @@ export function parseCatalogIndex(value: unknown): CatalogIndex | null {
   if (!isObject(value) || value.v !== CATALOG_VERSION || !Array.isArray(value.entries) || !Array.isArray(value.collections)) return null;
   return {
     v: CATALOG_VERSION,
+    hashScheme: typeof value.hashScheme === 'number' ? value.hashScheme : 1,
     entries: value.entries.map(parseEntry).filter((entry): entry is CatalogEntry => entry !== null),
     collections: value.collections.map(parseCollection).filter((collection): collection is CatalogCollection => collection !== null),
   };
@@ -122,9 +128,15 @@ export function canonicalJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** Hash of what a version says: everything but the format version and the lineage */
-export async function contentHash(payload: Record<string, unknown>): Promise<string> {
-  const rest = Object.fromEntries(Object.entries(payload).filter(([key]) => key !== 'v' && key !== 'lineageId'));
+/**
+ * Hash of what a version says: everything but the format version and the
+ * lineage. Campaign references count by the lineage they point to (`lineages`:
+ * content id -> lineage id), so a copy that points at the copies of its
+ * dependencies hashes like its original.
+ */
+export async function contentHash(payload: Record<string, unknown>, lineages: ReadonlyMap<string, string> = new Map()): Promise<string> {
+  const refs = new Map([...lineages].map(([id, lineage]) => [id, `lineage:${lineage}`]));
+  const rest = remapCampaignRefs(Object.fromEntries(Object.entries(payload).filter(([key]) => key !== 'v' && key !== 'lineageId')), refs);
   const digest = await crypto.subtle.digest('SHA-256', utf8ToBytes(canonicalJson(rest)) as Uint8Array<ArrayBuffer>);
   return bytesToHex(new Uint8Array(digest));
 }
