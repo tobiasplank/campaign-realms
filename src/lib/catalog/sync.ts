@@ -8,7 +8,7 @@
  * cached entries; a campaign the user left drops out.
  */
 import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
-import { fetchCampaignContent, openCampaignContent, ContentRequestError } from '../campaignContent/client';
+import { fetchCampaignContent, openCampaignContent, ContentRequestError, type ContentHandle } from '../campaignContent/client';
 import { isCharacterOptionKind } from '../campaignContent/characterContent';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { ContentPayload } from '../campaignContent/payload';
@@ -198,9 +198,9 @@ export async function syncCatalog(campaigns: readonly CatalogCampaign[], identit
 }
 
 /** Full payload of a catalog entry, for the detail view and copying */
-export async function openCatalogEntry(source: CampaignSource, contentId: string, identity: Identity): Promise<ContentPayload | null> {
+export async function openCatalogEntry(source: CampaignSource, contentId: string, identity: Identity): Promise<{ value: ContentPayload; handle: ContentHandle } | null> {
   const record = source.records.find((candidate) => candidate.id === contentId);
   if (!record || !source.keys) return null;
   const opened = await openCampaignContent(record, source.keys, identity);
-  return opened.ok ? opened.value : null;
+  return opened.ok ? { value: opened.value, handle: opened.handle } : null;
 }

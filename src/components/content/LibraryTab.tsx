@@ -255,7 +255,26 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
                         />
                       </div>
                     )}
-                    {entry.contentId && history === entry.contentId && <HistoryPanel workspace={workspace} contentId={entry.contentId} />}
+                    {entry.contentId && history === entry.contentId && payload && (() => {
+                      const row = library.entries.find((candidate) => candidate.id === entry.contentId);
+                      return row ? (
+                        <HistoryPanel
+                          campaignId={workspace.campaignId}
+                          handle={row.handle}
+                          current={row.payload}
+                          keys={workspace.keys}
+                          identity={workspace.identity}
+                          dictionary={dictionary}
+                          locale={locale}
+                          onRestored={(restored, next) =>
+                            workspace.setLibrary((current) => ({
+                              ...current,
+                              entries: current.entries.map((candidate) => (candidate.id === row.id ? { ...candidate, payload: restored, handle: next, updatedAt: new Date().toISOString() } : candidate)),
+                            }))
+                          }
+                        />
+                      ) : null;
+                    })()}
                     {entry.source === 'variant' && entry.visibility !== 'party' && isCharacterOptionKind(entry.kind) && (
                       <p className="text-2xs text-warning">{t.variantHidden}</p>
                     )}

@@ -51,6 +51,13 @@ import type { ContentSource, RulesContent } from '../../../lib/rules/srd521/cont
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CharacterSheetSection } from '../../../lib/rules/srd521/parse';
 import type { Problem } from '../../../lib/rules/srd521/problems';
+import type { CatalogCampaign } from '../../../lib/catalog/sync';
+import { loadStoredIndex } from '../../../lib/catalog/sync';
+import type { CatalogEntry } from '../../../lib/catalog/model';
+import { catalogSuggestions, copyIntoCampaign } from '../../../lib/catalog/copy';
+import { isCampaignDm } from '../../../lib/rbac';
+import { loadCampaignLibrary } from '../../../lib/campaignContent/library';
+import { fetchCampaignContent } from '../../../lib/campaignContent/client';
 
 interface CharacterTakeoverProps {
   lang: Locale;
@@ -61,6 +68,8 @@ interface CharacterTakeoverProps {
   sources: ContentSource[];
   rules: CampaignCharacterRules;
   record: CampaignCharacterRecord;
+  /** The user's other campaigns, for catalog suggestions */
+  catalogCampaigns: CatalogCampaign[];
 }
 
 interface Session {
@@ -171,7 +180,10 @@ function ProblemStep({
   t,
   clearSearch,
   onChange,
+  catalog,
 }: {
+  /** Catalog suggestions for a choice from a previous campaign */
+  catalog: { entries: { entry: CatalogEntry; same: boolean; campaign: string }[]; copying: string | null; onCopy: (entry: CatalogEntry) => void } | null;
   clearSearch: string;
   target: ProblemTarget;
   item: ProposalItem | undefined;
@@ -263,6 +275,32 @@ function ProblemStep({
           )}
         </section>
       )}
+      {catalog && catalog.entries.length > 0 && (
+        <section className="space-y-2 rounded-lg border border-line-subtle bg-surface-sunken p-3">
+          <h3 className="text-sm font-semibold text-fg">{t.catalogTitle}</h3>
+          <p className="text-xs text-fg-muted">{t.catalogHint}</p>
+          <ul className="space-y-2">
+            {catalog.entries.map(({ entry, same, campaign }) => (
+              <li key={entry.contentId} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-3 py-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-fg">{labels.text(entry.name)}</p>
+                  <p className="text-2xs text-fg-muted">{[formatMessage(t.catalogFrom, { campaign }), same ? t.catalogSame : null].filter(Boolean).join(' · ')}</p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon="copy"
+                  busy={catalog.copying === entry.contentId}
+                  disabled={catalog.copying !== null}
+                  onClick={() => catalog.onCopy(entry)}
+                >
+                  {t.catalogCopy}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <Button variant={selected?.kind === 'note' ? 'primary' : 'secondary'} size="sm" icon="user" onClick={() => onChange({ kind: 'note' }, comment)}>
           {t.leaveToPlayer}
@@ -315,6 +353,60 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
     () => new Map(problems.map((problem) => [problemKey(problem), problemTarget(problem, session.sheet.build, session.offer, props.rules)])),
     [problems, session, props.rules],
   );
+
+  // Catalog suggestions for choices from a previous campaign (phase 10e)
+  const [catalogEntries, setCatalogEntries] = useState<CatalogEntry[] | null>(null);
+  const [copying, setCopying] = useState<string | null>(null);
+  const hasFormer = problems.some((problem) => problem.issue.code === 'content.former');
+  useEffect(() => {
+    if (!hasFormer) return;
+    let active = true;
+    loadStoredIndex(identity)
+      .then((stored) => active && setCatalogEntries(stored.index.entries))
+      .catch((err) => {
+        console.error('[takeover] Loading the catalog failed:', err);
+        if (active) setCatalogEntries([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [hasFormer, identity]);
+
+  const catalogFor = (problem: Problem) => {
+    const ref = problem.issue.params?.ref;
+    if (problem.issue.code !== 'content.former' || !catalogEntries || typeof ref !== 'string') return [];
+    const campaigns = new Map(props.catalogCampaigns.filter((campaign) => isCampaignDm(campaign.role)).map((campaign) => [campaign.id, campaign.title]));
+    return catalogSuggestions(ref, session.sheet.references ?? {}, catalogEntries, campaigns, labels.text).map((found) => ({ ...found, campaign: campaigns.get(found.entry.campaignId) ?? '' }));
+  };
+
+  const copyFromCatalog = async (entry: CatalogEntry, problemIndex: number) => {
+    setCopying(entry.contentId);
+    setNotice(null);
+    try {
+      // Keep the decisions made so far; the page opens again with the copy chosen
+      if (JSON.stringify(draft) !== savedJson.current) await write(draft, 'draft');
+      const sourceKeys = await ensureCampaignKeys(entry.campaignId, identity);
+      const [from, records, to] = await Promise.all([
+        loadCampaignLibrary(entry.campaignId, sourceKeys, identity),
+        fetchCampaignContent(entry.campaignId),
+        loadCampaignLibrary(props.campaignId, session.keys, identity),
+      ]);
+      const result = await copyIntoCampaign({ contentId: entry.contentId, from: { library: from, records }, to: { campaignId: props.campaignId, library: to, keys: session.keys }, identity });
+      if (!result.ok) {
+        setNotice({
+          tone: 'warning',
+          message: result.reason === 'foreign-dependency' ? formatMessage(t.catalogForeign, { names: result.names.join(', ') }) : result.reason === 'already-there' ? t.catalogAlready : t.catalogFailed,
+        });
+        return;
+      }
+      window.location.assign(`${window.location.pathname}?step=p${problemIndex}&created=${result.newId}`);
+    } catch (err) {
+      console.error('[takeover] Copying from the catalog failed:', err);
+      setNotice({ tone: 'danger', message: t.catalogFailed });
+    } finally {
+      setCopying(null);
+    }
+  };
 
   const toProposal = useCallback(
     (value: Draft): DmProposal => ({
@@ -444,6 +536,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
             t={t}
             clearSearch={dictionary.ui.clearSearch}
             onChange={(change, comment) => setItem(problem, change, comment)}
+            catalog={problem.issue.code === 'content.former' ? { entries: catalogFor(problem), copying, onCopy: (entry) => void copyFromCatalog(entry, index) } : null}
           />
         ),
       };

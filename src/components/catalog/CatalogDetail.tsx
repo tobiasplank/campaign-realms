@@ -21,6 +21,9 @@ import type { SrdIndexEntry } from '../../lib/campaignContent/resolve';
 import { referenceKind, referenceName, setInCollection, type CatalogGroup, type CatalogIndex } from '../../lib/catalog/model';
 import { openCatalogEntry, type CampaignSource, type CatalogCampaign } from '../../lib/catalog/sync';
 import ReusePanel from './ReusePanel';
+import HistoryPanel from '../content/HistoryPanel';
+import type { ContentHandle } from '../../lib/campaignContent/client';
+import type { EntryPayload } from '../../lib/campaignContent/payload';
 
 interface CatalogDetailProps {
   group: CatalogGroup;
@@ -41,6 +44,8 @@ interface Column {
   heading: string;
   /** Compared content: name, texts and data, without format version and lineage */
   value: Record<string, unknown> | null;
+  /** Campaign versions: what the version history needs */
+  opened?: { campaignId: string; payload: EntryPayload; handle: ContentHandle };
 }
 
 const comparable = (payload: object): Record<string, unknown> =>
@@ -50,6 +55,7 @@ export default function CatalogDetail({ group, dictionary, locale, identity, sou
   const t = dictionary.catalog;
   const [columns, setColumns] = useState<Column[] | null>(null);
   const [onlyDifferences, setOnlyDifferences] = useState(true);
+  const [history, setHistory] = useState<string | null>(null);
 
   // References read as names; unknown campaign content never shows its id
   const valueText = (value: FieldValue | undefined, path: FieldPath): string => {
@@ -73,10 +79,12 @@ export default function CatalogDetail({ group, dictionary, locale, identity, sou
         group.members.map(async (member): Promise<Column> => {
           const source = sources.get(member.campaignId);
           const opened = source ? await openCatalogEntry(source, member.contentId, identity).catch(() => null) : null;
+          const entry = opened && 'payload' in opened.value && 'description' in opened.value.payload ? (opened.value.payload as EntryPayload) : null;
           return {
             key: member.contentId,
             heading: `${title(member.campaignId)} · ${formatMessage(t.detail.revision, { revision: member.revision })}`,
-            value: opened && opened.kind !== 'ruleset' ? comparable(opened.payload) : null,
+            value: opened && opened.value.kind !== 'ruleset' ? comparable(opened.value.payload) : null,
+            ...(opened && entry ? { opened: { campaignId: member.campaignId, payload: entry, handle: opened.handle } } : {}),
           };
         }),
       );
@@ -97,6 +105,31 @@ export default function CatalogDetail({ group, dictionary, locale, identity, sou
     };
     // Reload when a version changes
   }, [group.lineageId, group.members.map((member) => `${member.contentId}@${member.revision}`).join(','), sources, identity]);
+
+  // Version history: DM roles of the campaign, where the version is readable
+  const historyOf = (contentId: string) => {
+    const column = columns?.find((candidate) => candidate.key === contentId);
+    const source = column?.opened ? sources.get(column.opened.campaignId) : undefined;
+    return column?.opened && source?.keys && isCampaignDm(source.campaign.role) ? { opened: column.opened, keys: source.keys } : null;
+  };
+  const historyPanel = (contentId: string) => {
+    const found = historyOf(contentId);
+    if (!found) return null;
+    return (
+      <div className="basis-full">
+        <HistoryPanel
+          campaignId={found.opened.campaignId}
+          handle={found.opened.handle}
+          current={found.opened.payload}
+          keys={found.keys}
+          identity={identity}
+          dictionary={dictionary}
+          locale={locale}
+          onRestored={() => onChanged()}
+        />
+      </div>
+    );
+  };
 
   const readable = columns?.filter((column) => column.value !== null) ?? [];
   // Differences count as shown: references to copies of the same content read alike
@@ -125,6 +158,18 @@ export default function CatalogDetail({ group, dictionary, locale, identity, sou
                     {campaign && isCampaignDm(campaign.role) ? t.detail.openContent : t.detail.openCampaign}
                   </a>
                 )}
+                {historyOf(member.contentId) && (
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 text-accent hover:underline"
+                    aria-expanded={history === member.contentId}
+                    onClick={() => setHistory((current) => (current === member.contentId ? null : member.contentId))}
+                  >
+                    <Icon name="clock" />
+                    {history === member.contentId ? dictionary.contentHistory.close : dictionary.contentHistory.open}
+                  </button>
+                )}
+                {history === member.contentId && historyPanel(member.contentId)}
               </li>
             );
           })}

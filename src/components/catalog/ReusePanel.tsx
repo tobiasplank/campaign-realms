@@ -11,19 +11,19 @@ import Checkbox from '../base/Checkbox';
 import Icon from '../base/Icon';
 import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
+import TextField from '../base/TextField';
 import { fieldLabel } from '../content/fieldLabels';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
 import { isCampaignDm } from '../../lib/rbac';
-import { ContentRequestError, ContentSaveError, fetchContentRevisions, openContentRevision, saveCampaignContent, type ContentHandle } from '../../lib/campaignContent/client';
-import { loadCampaignLibrary, saveWithRetry, updateRulesetManifest, type CampaignLibrary } from '../../lib/campaignContent/library';
-import { uuidV7 } from '../../lib/crypto/campaignContent';
+import { ContentRequestError, ContentSaveError, fetchContentRevisions, openContentRevision, saveCampaignContent } from '../../lib/campaignContent/client';
+import { loadCampaignLibrary, saveWithRetry, type CampaignLibrary } from '../../lib/campaignContent/library';
 import type { FieldPath, FieldValue } from '../../lib/campaignContent/diff';
 import type { CatalogEntry, CatalogGroup } from '../../lib/catalog/model';
 import type { CampaignSource, CatalogCampaign } from '../../lib/catalog/sync';
-import { applyFields, planCopy, planTransfer, type CopyRow, type PlannedField } from '../../lib/catalog/transfer';
-import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
+import { applyFields, planTransfer, type PlannedField } from '../../lib/catalog/transfer';
+import { copyIntoCampaign, rowsOf, type LibraryRow } from '../../lib/catalog/copy';
 import { showToast } from '../../lib/ui/toast';
 
 interface ReusePanelProps {
@@ -37,20 +37,6 @@ interface ReusePanelProps {
   /** Called after content was saved, so the catalog syncs again */
   onChanged: () => void;
 }
-
-/** A decrypted row with what saving needs */
-interface LibraryRow {
-  id: string;
-  kind: Exclude<CampaignContentKind, 'ruleset'>;
-  visibility: CampaignContentVisibility;
-  payload: CopyRow['payload'];
-  handle: ContentHandle;
-}
-
-const rowsOf = (library: CampaignLibrary): LibraryRow[] => [
-  ...library.entries.map((entry) => ({ id: entry.id, kind: entry.kind as LibraryRow['kind'], visibility: entry.visibility, payload: entry.payload as unknown as CopyRow['payload'], handle: entry.handle })),
-  ...library.notes.map((note) => ({ id: note.id, kind: 'note' as const, visibility: note.visibility, payload: note.payload as unknown as CopyRow['payload'], handle: note.handle })),
-];
 
 const comparable = (payload: object): Record<string, unknown> => Object.fromEntries(Object.entries(payload).filter(([key]) => key !== 'v' && key !== 'lineageId'));
 
@@ -126,30 +112,24 @@ function CopySection({ group, dictionary, identity, campaigns, sources, own, lib
     let total = 0;
     try {
       const [from, to] = await Promise.all([library(member.campaignId), library(target)]);
-      const records = sources.get(member.campaignId)?.records ?? [];
-      const sourceRows: CopyRow[] = rowsOf(from).map((row) => ({ ...row, creatorId: records.find((record) => record.id === row.id)?.creatorId ?? null }));
-      const targetRows = rowsOf(to).map((row) => ({ id: row.id, kind: row.kind, lineageId: row.payload.lineageId, revision: row.handle.revision }));
-      const plan = planCopy(member.contentId, sourceRows, targetRows, identity.userId, () => uuidV7());
-      if (!plan.ok) {
-        const text = plan.reason === 'foreign-dependency' ? formatMessage(t.copyForeign, { names: plan.names.join(', ') }) : plan.reason === 'already-there' ? t.copyAlready : t.copyMissing;
+      const keys = sources.get(target)?.keys;
+      if (!keys) throw new Error('campaign keys missing');
+      const result = await copyIntoCampaign({
+        contentId: member.contentId,
+        from: { library: from, records: sources.get(member.campaignId)?.records ?? [] },
+        to: { campaignId: target, library: to, keys },
+        identity,
+        onStored: (stored, of) => {
+          done = stored;
+          total = of;
+        },
+      });
+      if (!result.ok) {
+        const text = result.reason === 'foreign-dependency' ? formatMessage(t.copyForeign, { names: result.names.join(', ') }) : result.reason === 'already-there' ? t.copyAlready : t.copyMissing;
         setMessage({ tone: 'warning', text });
         return;
       }
-      total = plan.steps.length;
-      const keys = sources.get(target)?.keys;
-      if (!keys) throw new Error('campaign keys missing');
-      for (const step of plan.steps) {
-        await saveWithRetry(() => saveCampaignContent({ campaignId: target, kind: step.kind, visibility: step.visibility, payload: step.payload, id: step.newId }, keys, identity));
-        done += 1;
-      }
-      // A copied SRD variant takes the place of its original, unless the target already has a variant there
-      const variants = Object.entries(plan.variants).filter(([key]) => !Object.hasOwn(to.ruleset.manifest.overrides, key));
-      if (variants.length > 0) {
-        await updateRulesetManifest(target, keys, identity, to.ruleset, (manifest) => ({
-          ...manifest,
-          overrides: { ...Object.fromEntries(variants), ...manifest.overrides },
-        }));
-      }
+      total = result.total;
       showToast(formatMessage(t.copied, { campaign: title(target), count: total }));
       onChanged();
     } catch (err) {
@@ -213,6 +193,8 @@ function TransferSection({ dictionary, identity, sources, own, library, title, m
   const [base, setBase] = useState<number | null>(null);
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const [taken, setTaken] = useState<Set<string>>(new Set());
+  /** Conflicts adjusted by hand: the text to store, by field key */
+  const [manual, setManual] = useState<Map<string, string>>(new Map());
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<{ summary: string; lines: { ok: boolean; text: string }[] } | null>(null);
   const member = own.find((candidate) => candidate.contentId === sourceId) ?? own[0];
@@ -281,7 +263,23 @@ function TransferSection({ dictionary, identity, sources, own, library, title, m
   }, [state, base]);
 
   const fieldKey = (target: TargetPlan, field: PlannedField) => `${target.member.contentId}:${field.path.join('/')}`;
-  const chosen = (target: TargetPlan) => target.fields.filter((field) => field.state === 'apply' || (field.state === 'conflict' && taken.has(fieldKey(target, field))));
+  const chosen = (target: TargetPlan): { path: FieldPath; value: FieldValue | undefined }[] =>
+    target.fields.flatMap((field) => {
+      const key = fieldKey(target, field);
+      if (field.state === 'apply') return [{ path: field.path, value: field.after }];
+      if (field.state !== 'conflict') return [];
+      if (manual.has(key)) return [{ path: field.path, value: manual.get(key) as string }];
+      return taken.has(key) ? [{ path: field.path, value: field.after }] : [];
+    });
+  /** Only texts can be adjusted by hand; other values are kept or taken over */
+  const editable = (field: PlannedField) => typeof (field.target ?? field.after) === 'string' && (field.after === undefined || typeof field.after === 'string');
+  const setManualValue = (key: string, value: string | null) =>
+    setManual((current) => {
+      const next = new Map(current);
+      if (value === null) next.delete(key);
+      else next.set(key, value);
+      return next;
+    });
   const selected = plans.filter((target) => target.row && !excluded.has(target.member.contentId) && chosen(target).length > 0);
 
   const transfer = async () => {
@@ -295,7 +293,7 @@ function TransferSection({ dictionary, identity, sources, own, library, title, m
       const keys = sources.get(target.member.campaignId)?.keys;
       try {
         if (!keys) throw new Error('campaign keys missing');
-        const payload = applyFields(row.payload, chosen(target).map((field) => ({ path: field.path, value: field.after })));
+        const payload = applyFields(row.payload, chosen(target));
         const handle = await saveWithRetry(() => saveCampaignContent({ campaignId: target.member.campaignId, kind: row.kind, visibility: row.visibility, payload, previous: row.handle }, keys, identity));
         done += 1;
         lines.push({ ok: true, text: formatMessage(t.resultSaved, { campaign, revision: handle.revision }) });
@@ -307,6 +305,7 @@ function TransferSection({ dictionary, identity, sources, own, library, title, m
     setResults({ summary: formatMessage(t.transferResult, { done, total: selected.length }), lines });
     setBusy(false);
     setTaken(new Set());
+    setManual(new Map());
     if (done > 0) onChanged();
   };
 
@@ -400,7 +399,7 @@ function TransferSection({ dictionary, identity, sources, own, library, title, m
                                 <td className="whitespace-pre-line px-3 py-2 text-fg-secondary">{valueText(field.target, field.path) || dictionary.contentHistory.emptyValue}</td>
                                 <td className="space-y-1.5 px-3 py-2">
                                   <Tag variant={STATE_TAG[field.state]}>{t.states[field.state]}</Tag>
-                                  {field.state === 'conflict' && (
+                                  {field.state === 'conflict' && !manual.has(key) && (
                                     <Checkbox
                                       label={t.takeConflict}
                                       checked={taken.has(key)}
@@ -413,6 +412,24 @@ function TransferSection({ dictionary, identity, sources, own, library, title, m
                                         })
                                       }
                                     />
+                                  )}
+                                  {field.state === 'conflict' && editable(field) && !manual.has(key) && (
+                                    <Button size="sm" variant="ghost" icon="pencil" onClick={() => setManualValue(key, String(field.target ?? field.after ?? ''))}>
+                                      {t.adjustConflict}
+                                    </Button>
+                                  )}
+                                  {manual.has(key) && (
+                                    <div className="min-w-56 space-y-1.5">
+                                      <TextField
+                                        label={t.adjustedValue}
+                                        value={manual.get(key) as string}
+                                        rows={String(field.target ?? field.after ?? '').length > 30 ? 3 : undefined}
+                                        onChange={(value) => setManualValue(key, value)}
+                                      />
+                                      <Button size="sm" variant="ghost" icon="close" onClick={() => setManualValue(key, null)}>
+                                        {t.adjustUndo}
+                                      </Button>
+                                    </div>
                                   )}
                                 </td>
                               </tr>

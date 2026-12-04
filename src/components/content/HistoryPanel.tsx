@@ -8,9 +8,11 @@ import Alert from '../base/Alert';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
 import { fieldLabel } from './fieldLabels';
-import type { ContentWorkspace } from './workspace';
+import type { TranslationDictionary } from '../../i18n/en';
+import type { CampaignKeys } from '../../lib/campaign/keys';
+import type { Identity } from '../../lib/crypto/identity';
 import { formatMessage } from '../../lib/ui/format';
-import { fetchContentRevisions, openContentRevision, saveCampaignContent, type OpenRevisionResult } from '../../lib/campaignContent/client';
+import { fetchContentRevisions, openContentRevision, saveCampaignContent, type ContentHandle, type OpenRevisionResult } from '../../lib/campaignContent/client';
 import { saveWithRetry } from '../../lib/campaignContent/library';
 import { diffFields, fieldText, type FieldValue } from '../../lib/campaignContent/diff';
 import type { EntryPayload } from '../../lib/campaignContent/payload';
@@ -20,28 +22,32 @@ import { showToast } from '../../lib/ui/toast';
 const KEPT_REVISIONS = 5;
 
 interface HistoryPanelProps {
-  workspace: ContentWorkspace;
-  contentId: string;
+  campaignId: string;
+  /** Handle and payload of the current revision */
+  handle: ContentHandle;
+  current: EntryPayload;
+  keys: CampaignKeys;
+  identity: Identity;
+  dictionary: TranslationDictionary;
+  locale: string;
+  /** After a restore: the stored payload and its new handle */
+  onRestored: (payload: EntryPayload, handle: ContentHandle) => void;
 }
 
 type State = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; versions: OpenRevisionResult[] };
 
-export default function HistoryPanel({ workspace, contentId }: HistoryPanelProps) {
-  const { dictionary, locale, library } = workspace;
+export default function HistoryPanel({ campaignId, handle, current, keys, identity, dictionary, locale, onRestored }: HistoryPanelProps) {
   const t = dictionary.contentHistory;
-  const row = library.entries.find((entry) => entry.id === contentId);
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
-  const handle = row?.handle;
   const dateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }), [locale]);
 
   useEffect(() => {
-    if (!handle) return;
     let active = true;
     setState({ kind: 'loading' });
-    fetchContentRevisions(workspace.campaignId, handle.id)
+    fetchContentRevisions(campaignId, handle.id)
       .then((records) => Promise.all(records.map((record) => openContentRevision(record, handle))))
       .then((versions) => {
         if (!active) return;
@@ -56,22 +62,16 @@ export default function HistoryPanel({ workspace, contentId }: HistoryPanelProps
       active = false;
     };
     // Reload after every new revision of the row
-  }, [workspace.campaignId, handle?.id, handle?.revision]);
-
-  if (!row || !handle) return null;
-  const current = row.payload;
+  }, [campaignId, handle.id, handle.revision]);
 
   const restore = async (payload: EntryPayload, revision: number) => {
     setBusy(true);
     setMessage(null);
     try {
       const next = await saveWithRetry(() =>
-        saveCampaignContent({ campaignId: workspace.campaignId, kind: handle.kind, visibility: handle.visibility, payload, previous: handle }, workspace.keys, workspace.identity),
+        saveCampaignContent({ campaignId, kind: handle.kind, visibility: handle.visibility, payload, previous: handle }, keys, identity),
       );
-      workspace.setLibrary((library) => ({
-        ...library,
-        entries: library.entries.map((entry) => (entry.id === contentId ? { ...entry, payload, handle: next, updatedAt: new Date().toISOString() } : entry)),
-      }));
+      onRestored(payload, next);
       showToast(formatMessage(t.restored, { revision, current: next.revision }));
     } catch (err) {
       console.error('[content] Restoring a version failed:', err);

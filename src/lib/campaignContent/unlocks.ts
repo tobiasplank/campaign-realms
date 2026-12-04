@@ -8,6 +8,11 @@
  * with the right visibility and recipients. Removing a recipient always
  * means a new content key, so a player who left a party can't read later
  * revisions.
+ *
+ * 'selected' content exists only through unlocks: once its unlock is turned
+ * off, it goes back to DM roles ('gm') with a new key. That also clears
+ * `rekey_required`, which the server sets on 'selected' content when a
+ * member with a key leaves (phase 10e).
  */
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
@@ -26,7 +31,7 @@ export interface UnlockRecipientsResponse {
 
 export interface UnlockChange {
   id: string;
-  visibility: 'party' | 'selected';
+  visibility: 'party' | 'selected' | 'gm';
   recipients: string[];
 }
 
@@ -51,6 +56,10 @@ export function planUnlockChanges(entries: CampaignLibrary['entries'], manifest:
     const required = unlockRecipients(rule, recipients.characters, recipients.memberships);
     const stale = entry.visibility !== visibility || (visibility === 'selected' && !sameSet(entry.recipients, required)) || entry.rekeyRequired;
     if (stale) changes.push({ id, visibility, recipients: [...required].sort() });
+  }
+  for (const entry of entries) {
+    if (entry.visibility !== 'selected' || manifest.characterOptions[entry.id]) continue;
+    changes.push({ id: entry.id, visibility: 'gm', recipients: [] });
   }
   return changes;
 }
@@ -97,7 +106,8 @@ export async function applyUnlockChanges(
 /** Loads library and recipients and brings every unlocked entry in line (DM roles) */
 export async function reconcileUnlocks(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
   const library = await loadCampaignLibrary(campaignId, keys, identity);
-  if (Object.keys(library.ruleset.manifest.characterOptions).length === 0) return 0;
+  const leftovers = library.entries.some((entry) => entry.visibility === 'selected' && !library.ruleset.manifest.characterOptions[entry.id]);
+  if (Object.keys(library.ruleset.manifest.characterOptions).length === 0 && !leftovers) return 0;
   const recipients = await fetchUnlockRecipients(campaignId);
   const changes = planUnlockChanges(library.entries, library.ruleset.manifest, recipients);
   if (changes.length === 0) return 0;

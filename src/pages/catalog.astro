@@ -8,9 +8,8 @@ import WizardLayout from '../layouts/WizardLayout.astro';
 import Icon from '../components/base/Icon.astro';
 import Catalog from '../components/catalog/Catalog';
 import { createSupabaseServerClient } from '../lib/supabase';
-import { toCampaignRole } from '../lib/campaign/roles';
 import { loadSrdIndex } from '../lib/srd/load';
-import type { CatalogCampaign } from '../lib/catalog/sync';
+import { loadCatalogCampaigns } from '../lib/catalog/server';
 import { t, resolveLocale, type Locale } from '../i18n';
 
 const user = Astro.locals.user;
@@ -19,23 +18,7 @@ if (!user) return Astro.redirect('/login?redirect=' + encodeURIComponent(Astro.u
 const locale = (Astro.locals.locale || resolveLocale(Astro)) as Locale;
 const supabase = createSupabaseServerClient(Astro);
 
-// RLS limits both queries to the caller's own memberships and campaigns
-const { data: memberRows } = await supabase.from('campaign_members').select('campaign_id, role').eq('user_id', user.id);
-const memberIds = (memberRows ?? []).map((row) => row.campaign_id);
-const { data: campaignRows } = await supabase
-  .from('campaigns')
-  .select('id, public_id, title, owner_id')
-  .or(`owner_id.eq.${user.id}${memberIds.length > 0 ? `,id.in.(${memberIds.join(',')})` : ''}`)
-  .order('title');
-
-const campaigns: CatalogCampaign[] = [];
-for (const row of campaignRows ?? []) {
-  const role = row.owner_id === user.id ? 'owner' : toCampaignRole(memberRows?.find((member) => member.campaign_id === row.id)?.role);
-  // Guests hold no content keys
-  if (!role || role === 'guest') continue;
-  campaigns.push({ id: row.id, publicId: row.public_id, title: row.title, role });
-}
-
+const campaigns = await loadCatalogCampaigns(supabase, user.id);
 const srd = await loadSrdIndex(supabase, locale);
 ---
 

@@ -57,6 +57,13 @@ describe('scoped unlocks', () => {
     expect(planUnlockChanges([entry('party')], manifest({ scope: 'all' }), recipients)).toEqual([]);
   });
 
+  it('takes selected content back to DM roles once its unlock is off, and re-keys after a member left', () => {
+    expect(planUnlockChanges([entry('selected', ['user-b'])], emptyRulesetManifest(), recipients)).toEqual([{ id: FEAT, visibility: 'gm', recipients: [] }]);
+    expect(planUnlockChanges([entry('gm'), entry('party')], emptyRulesetManifest(), recipients)).toEqual([]);
+    const forParty = manifest({ scope: { parties: [PARTY], characters: [] } });
+    expect(planUnlockChanges([{ ...entry('selected', ['user-b']), rekeyRequired: true }], forParty, recipients)).toEqual([{ id: FEAT, visibility: 'selected', recipients: ['user-b'] }]);
+  });
+
   it('offers selected content to characters in scope, through a party or by name', () => {
     const value = manifest({ scope: { parties: [PARTY], characters: [] } });
     const content = (characterId: string, partyIds: string[]) =>
