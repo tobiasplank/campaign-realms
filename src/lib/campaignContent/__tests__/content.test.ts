@@ -116,8 +116,23 @@ describe('payload parsers', () => {
     expect(parseContentPayload('item', creature).ok).toBe(false);
   });
 
-  it('rejects kinds without a schema yet', () => {
-    expect(parseContentPayload('npc', { v: 1 })).toEqual({ ok: false, problems: ['npc: not supported yet'] });
+  it('checks the two parts of an NPC', () => {
+    const lineageId = '0193a1b2-0000-7000-8000-0000000000e2';
+    const profile = { v: 1, lineageId, name: { de: 'Wirtin Hanna' }, description: { de: 'Freundlich.' }, data: { part: 'profile', role: { de: 'Wirtin' } } };
+    expect(parseContentPayload('npc', profile).ok).toBe(true);
+    // Texts in another language than the name, unknown fields
+    expect(parseContentPayload('npc', { ...profile, data: { part: 'profile', role: { en: 'Innkeeper' } } }).ok).toBe(false);
+    expect(parseContentPayload('npc', { ...profile, data: { part: 'profile', secrets: { de: 'x' } } }).ok).toBe(false);
+
+    const monsters = JSON.parse(readFileSync(new URL('../../../data/srd/5.2.1/monsters.json', import.meta.url), 'utf8'));
+    const guard = monsters.find((monster: { slug: string }) => monster.slug === 'guard');
+    const german = JSON.parse(JSON.stringify(guard.data), (key, value) =>
+      value && typeof value === 'object' && typeof value.en === 'string' && typeof value.de === 'string' ? { de: value.de } : value,
+    );
+    const gm = { ...profile, data: { part: 'gm', profile: CONTENT, secrets: { de: 'Spioniert für den Baron.' }, statBlock: german } };
+    expect(parseContentPayload('npc', gm).ok).toBe(true);
+    expect(parseContentPayload('npc', { ...gm, data: { ...gm.data, profile: 'not-an-id' } }).ok).toBe(false);
+    expect(parseContentPayload('npc', { ...gm, data: { ...gm.data, statBlock: { ...german, armorClass: 0 } } }).ok).toBe(false);
   });
 
   it('parses the ruleset manifest strictly', () => {

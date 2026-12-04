@@ -12,11 +12,13 @@ import Tag from '../base/Tag';
 import TextField from '../base/TextField';
 import SegmentedControl from '../base/SegmentedControl';
 import EntryDetail from './EntryDetail';
+import { setEditTarget } from './wizard/handoff';
 import { formatChallengeRating } from './StatBlock';
 import { searchable, type ContentWorkspace } from './workspace';
 import { formatMessage } from '../../lib/ui/format';
 import { localize } from '../../lib/srd/content';
 import { deleteCampaignContent } from '../../lib/campaignContent/client';
+import { WIZARD_KINDS } from '../../lib/campaignContent/drafts';
 import { excludeSrdEntries, forgetContent, LIBRARY_KINDS, type LibraryKind, type ResolvedEntry, type ResolvedSource } from '../../lib/campaignContent/resolve';
 
 const PAGE_SIZE = 50;
@@ -29,6 +31,11 @@ interface LibraryTabProps {
 }
 
 const SOURCE_VARIANT = { srd: 'neutral', campaign: 'primary', variant: 'gold' } as const;
+
+const CREATE_ICONS = { npc: 'user', creature: 'skull', spell: 'wand', item: 'package' } as const;
+
+/** Library kinds the wizard of phase 10.4 edits (monsters are campaign creatures) */
+const EDITABLE_KINDS: readonly LibraryKind[] = ['npc', 'monster', 'spell', 'item'];
 
 export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
   const { dictionary, locale, library } = workspace;
@@ -86,22 +93,44 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
       if (entry.srdKey) await workspace.changeManifest((manifest) => excludeSrdEntries(manifest, [entry.srdKey as string]));
     });
 
-  // The manifest forgets the row first: if deleting fails, the row shows up again as own content
+  // The manifest forgets the row first: if deleting fails, the row shows up again as own content.
+  // An NPC loses its DM part first, so a failure never leaves the DM part without its profile.
   const deleteEntry = (entry: ResolvedEntry) =>
     run(entry.key, async () => {
       const id = entry.contentId;
       if (!id) return;
-      await workspace.changeManifest((manifest) => forgetContent(manifest, id));
-      await deleteCampaignContent(workspace.campaignId, id);
-      workspace.setLibrary((current) => ({ ...current, entries: current.entries.filter((row) => row.id !== id) }));
+      const ids = [...(entry.gmContentId ? [entry.gmContentId] : []), id];
+      await workspace.changeManifest((manifest) => ids.reduce(forgetContent, manifest));
+      for (const rowId of ids) {
+        await deleteCampaignContent(workspace.campaignId, rowId);
+        workspace.setLibrary((current) => ({ ...current, entries: current.entries.filter((row) => row.id !== rowId) }));
+      }
     });
+
+  const base = `/campaigns/${workspace.publicId}/content`;
+  const edit = (contentId: string) => {
+    setEditTarget({ campaignId: workspace.campaignId, contentId });
+    window.location.assign(`${base}/edit`);
+  };
+  const templateHref = (slug: string, variant: boolean) => `${base}/new?kind=creature&template=${encodeURIComponent(slug)}${variant ? '&variant=1' : ''}`;
 
   const kindOptions = LIBRARY_KINDS.filter((value) => counts.has(value));
   const shown = filtered.slice(0, limit);
 
   return (
     <div className="space-y-4">
-      <Alert tone="info">{t.createLater}</Alert>
+      <div className="space-y-2">
+        <p className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{t.createLabel}</p>
+        <div className="flex flex-wrap gap-2">
+          {WIZARD_KINDS.map((value) => (
+            <a key={value} href={`${base}/new?kind=${value}`} className="realm-btn realm-btn--secondary realm-btn--sm">
+              <Icon name={CREATE_ICONS[value]} />
+              <span>{dictionary.contentWizard.titles.new[value]}</span>
+            </a>
+          ))}
+        </div>
+        <p className="text-2xs text-fg-faint">{t.createLater}</p>
+      </div>
       {error && <Alert tone="danger">{t.actionFailed}</Alert>}
 
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
@@ -154,6 +183,8 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
           {shown.map((entry) => {
             const expanded = open === entry.key;
             const payload = entry.contentId ? library.entries.find((row) => row.id === entry.contentId)?.payload : undefined;
+            const gmPayload = entry.gmContentId ? library.entries.find((row) => row.id === entry.gmContentId)?.payload : undefined;
+            const slug = entry.source === 'srd' && entry.kind === 'monster' ? entry.srdKey?.split(':')[2] : undefined;
             const detailId = `content-detail-${entry.key.replace(/[^a-z0-9-]/gi, '-')}`;
             return (
               <li key={entry.key}>
@@ -173,8 +204,25 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
                 </button>
                 {expanded && (
                   <div id={detailId} className="space-y-4 border-t border-line-subtle bg-surface-sunken/40 px-4 py-4">
-                    <EntryDetail entry={entry} payload={payload} locale={locale} dictionary={dictionary} />
+                    <EntryDetail entry={entry} payload={payload} gmPayload={gmPayload} locale={locale} dictionary={dictionary} />
                     <div className="flex flex-wrap items-center gap-3 border-t border-line-subtle pt-3">
+                      {entry.contentId && entry.source !== 'srd' && EDITABLE_KINDS.includes(entry.kind) && (
+                        <Button type="button" size="sm" variant="secondary" icon="pencil" disabled={busy !== null} onClick={() => edit(entry.contentId as string)}>
+                          {t.edit}
+                        </Button>
+                      )}
+                      {slug && (
+                        <>
+                          <a href={templateHref(slug, false)} className="realm-btn realm-btn--secondary realm-btn--sm">
+                            <Icon name="files" />
+                            <span>{t.useTemplate}</span>
+                          </a>
+                          <a href={templateHref(slug, true)} className="realm-btn realm-btn--secondary realm-btn--sm" title={t.variantHint}>
+                            <Icon name="wrench" />
+                            <span>{t.createVariant}</span>
+                          </a>
+                        </>
+                      )}
                       {entry.source === 'srd' && (
                         <>
                           <ConfirmButton

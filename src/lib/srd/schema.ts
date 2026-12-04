@@ -132,6 +132,9 @@ export const ITEM_GROUPS = [
 ] as const;
 export type ItemGroup = (typeof ITEM_GROUPS)[number];
 
+export const ITEM_RARITIES = ['common', 'uncommon', 'rare', 'very-rare', 'legendary', 'artifact'] as const;
+export type ItemRarity = (typeof ITEM_RARITIES)[number];
+
 export const SPELL_SCHOOLS = [
   'abjuration',
   'conjuration',
@@ -486,6 +489,13 @@ export interface ItemData {
   contents?: readonly { item: string; quantity: number }[];
   /** Ammunition: amount per purchase and storage item */
   bundle?: { quantity: number; storage?: string };
+  /** Magic items (campaign homebrew; the SRD 5.2.1 import has none) */
+  magic?: {
+    rarity: ItemRarity;
+    /** Requires attunement; `attunementNote` names who can attune ("by a Wizard") */
+    attunement: boolean;
+    attunementNote?: LocalizedText;
+  };
 }
 
 /**
@@ -562,6 +572,33 @@ export interface MonsterData {
   proficiencyBonus: number;
   sections: Partial<Record<MonsterSection, MonsterSectionData>>;
 }
+
+/**
+ * A campaign NPC is two rows of kind `npc` with the same lineage
+ * (plan section 7.1): the profile the party may learn (`part: 'profile'`,
+ * visibility party once revealed, gm before) and the DM part (`part: 'gm'`,
+ * always visibility gm) with motives, secrets and an optional stat block.
+ * The DM part names its profile, so revealing the profile never reveals
+ * anything else.
+ */
+export interface NpcProfileData {
+  part: 'profile';
+  /** Role or title as the party knows it ("Innkeeper of the Gilded Goose") */
+  role?: LocalizedText;
+  appearance?: LocalizedText;
+}
+
+export interface NpcGmData {
+  part: 'gm';
+  /** campaign_content id of the profile */
+  profile: string;
+  motives?: LocalizedText;
+  secrets?: LocalizedText;
+  /** Combat statistics, the same schema as monsters */
+  statBlock?: MonsterData;
+}
+
+export type NpcData = NpcProfileData | NpcGmData;
 
 export interface ContentDataByKind {
   class: ClassData;
@@ -1119,6 +1156,16 @@ function checkItem(c: Checker, d: Unknown) {
       if (b.storage !== undefined) c.slug('bundle.storage', b.storage);
     });
   }
+  if (d.magic !== undefined) {
+    c.object('magic', d.magic, (m) => {
+      c.oneOf('magic.rarity', ITEM_RARITIES, m.rarity);
+      if (typeof m.attunement !== 'boolean') c.fail('magic.attunement', 'not a boolean');
+      if (m.attunementNote !== undefined) {
+        if (m.attunement !== true) c.fail('magic.attunementNote', 'only with attunement');
+        c.text('magic.attunementNote', m.attunementNote);
+      }
+    });
+  }
 }
 
 const CHALLENGE_RATINGS = [0, 0.125, 0.25, 0.5, ...Array.from({ length: 30 }, (_, i) => i + 1)];
@@ -1202,6 +1249,33 @@ const CHECKS: Partial<Record<ContentKind, (c: Checker, data: Unknown) => void>> 
   spell: checkSpell,
   monster: checkMonster,
 };
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Checks the `data` of a campaign NPC row (NpcData); returns the problems found */
+export function validateNpcData(data: unknown, languages: readonly string[] = ['en']): string[] {
+  if (!isObject(data)) return ['data: not an object'];
+  const c = new Checker(languages);
+  const allowed = data.part === 'profile' ? ['part', 'role', 'appearance'] : ['part', 'profile', 'motives', 'secrets', 'statBlock'];
+  for (const key of Object.keys(data)) if (!allowed.includes(key)) c.fail(key, 'unknown field');
+  if (data.part === 'profile') {
+    c.optionalText('role', data.role);
+    c.optionalText('appearance', data.appearance);
+  } else if (data.part === 'gm') {
+    if (typeof data.profile !== 'string' || !UUID_PATTERN.test(data.profile)) c.fail('profile', 'not a content id');
+    c.optionalText('motives', data.motives);
+    c.optionalText('secrets', data.secrets);
+    if (data.statBlock !== undefined) {
+      if (!isObject(data.statBlock)) c.fail('statBlock', 'not an object');
+      else {
+        const inner = new Checker(languages);
+        checkMonster(inner, data.statBlock);
+        for (const problem of inner.problems) c.problems.push(`statBlock.${problem}`);
+      }
+    }
+  } else c.fail('part', 'not profile or gm');
+  return c.problems;
+}
 
 /**
  * Checks the `data` of a content entry. `languages` lists the languages every

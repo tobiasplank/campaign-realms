@@ -170,6 +170,8 @@ export interface SaveContentInput {
   payload: unknown;
   /** The open row for updates; omitted for new content */
   previous?: ContentHandle;
+  /** Id of new content when another row must name it first (the DM part of an NPC names its profile) */
+  id?: string;
   /** Members of 'selected' content (DM roles get the key through the DM key) */
   recipients?: ContentRecipient[];
   /** Forces a new content key, e.g. after a member left (rekey_required) */
@@ -238,7 +240,7 @@ export async function saveCampaignContent(input: SaveContentInput, keys: Campaig
   if (!parseContentPayload(input.kind, input.payload).ok) throw new ContentSaveError('invalid-payload');
   const previous = input.previous;
   const needsNewKey = !previous || input.rekey || previous.visibility !== input.visibility || (input.visibility === 'selected' && input.recipients !== undefined);
-  const id = previous?.id ?? uuidV7();
+  const id = previous?.id ?? input.id ?? uuidV7();
   const key = needsNewKey ? generateContentKey() : previous.key;
   const keyVersion = !previous ? 1 : needsNewKey ? previous.keyVersion + 1 : previous.keyVersion;
   const revision = previous ? previous.revision + 1 : 1;

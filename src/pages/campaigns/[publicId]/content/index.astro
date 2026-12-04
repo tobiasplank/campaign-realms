@@ -1,0 +1,35 @@
+---
+/**
+ * DM content area of a campaign (plan section 7.5, phase 10.3): SRD
+ * entries, own content and variants, notes, removed SRD entries. Only DM
+ * roles (owner, co-owner, DM) open it; the content itself is decrypted in
+ * the browser.
+ */
+import WizardLayout from '../../../../layouts/WizardLayout.astro';
+import Icon from '../../../../components/base/Icon.astro';
+import ContentManager from '../../../../components/content/ContentManager';
+import { contentPage } from '../../../../lib/campaignContent/pages';
+import { campaignPath } from '../../../../lib/campaign/invites';
+import { loadSrdIndex } from '../../../../lib/srd/load';
+import { t } from '../../../../i18n';
+
+const page = await contentPage(Astro);
+if (page instanceof Response) return page;
+const { campaign, locale, publicId } = page;
+const srd = await loadSrdIndex(page.supabase, locale);
+---
+
+<WizardLayout title={`${t('contentManager.pageTitle', {}, locale)} | ${campaign.title}`}>
+  <div class="space-y-6">
+    <a href={campaignPath(publicId)} class="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-accent">
+      <Icon name="arrow-left" />
+      {t('contentManager.back', {}, locale)}
+    </a>
+    <header class="space-y-2">
+      <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('contentManager.heading', {}, locale)}</h1>
+      <p class="max-w-3xl text-sm text-fg-secondary">{t('contentManager.intro', {}, locale)}</p>
+    </header>
+    <ContentManager client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} publicId={publicId} srd={srd} />
+  </div>
+</WizardLayout>

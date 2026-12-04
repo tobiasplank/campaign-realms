@@ -10,6 +10,8 @@ import type { RulesetManifest } from '../../lib/campaignContent/payload';
 
 export interface ContentWorkspace {
   campaignId: string;
+  /** Public id for links (browser URLs never show the UUID) */
+  publicId: string;
   keys: CampaignKeys;
   identity: Identity;
   locale: Locale;

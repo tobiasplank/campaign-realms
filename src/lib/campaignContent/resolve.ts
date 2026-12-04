@@ -64,6 +64,8 @@ export interface ResolvedEntry {
   contentId?: string;
   visibility?: CampaignContentVisibility;
   updatedAt?: string;
+  /** NPCs: the DM part that belongs to this profile, if the caller can open it */
+  gmContentId?: string;
 }
 
 export interface ResolvedContent {
@@ -127,11 +129,25 @@ export function resolveCampaignContent(srd: readonly SrdIndexEntry[], manifest: 
     entries.push({ key, kind: entry.kind, source: 'srd', name: entry.name, facts: entry.facts, srdKey: key });
   }
 
+  // NPCs: the DM part is listed with its profile; without a readable profile it stands alone
+  const gmParts = new Map<string, OpenEntry>();
   for (const row of content) {
-    if (variantIds.has(row.id)) continue;
+    if (row.kind === 'npc' && row.payload.data.part === 'gm' && typeof row.payload.data.profile === 'string') gmParts.set(row.payload.data.profile, row);
+  }
+  const attached = new Set<string>();
+  for (const row of content) {
+    if (row.kind !== 'npc' || row.payload.data.part !== 'profile') continue;
+    const gm = gmParts.get(row.id);
+    if (gm) attached.add(gm.id);
+  }
+
+  for (const row of content) {
+    if (variantIds.has(row.id) || attached.has(row.id)) continue;
     const kind = libraryKindOf(row.kind);
     if (!kind) continue;
-    entries.push(toEntry(row, kind, 'campaign'));
+    const entry = toEntry(row, kind, 'campaign');
+    const gm = row.kind === 'npc' ? gmParts.get(row.id) : undefined;
+    entries.push(gm ? { ...entry, gmContentId: gm.id } : entry);
   }
 
   return { entries, removed, missingOverrides };

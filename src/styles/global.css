@@ -1415,6 +1415,17 @@ textarea.realm-input {
   min-height: 6rem;
 }
 
+/* Native select: theme colors for the closed control and the option list */
+.realm-select {
+  cursor: pointer;
+  color-scheme: dark;
+}
+
+.realm-select option {
+  background-color: var(--realm-bg-sunken);
+  color: var(--realm-text-primary);
+}
+
 /* ==========================================================================
    Chip toggles (multi-select pills, e.g. campaign languages)
    ========================================================================== */

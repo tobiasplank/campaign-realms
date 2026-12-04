@@ -28,6 +28,7 @@ interface ContentManagerProps {
   lang: Locale;
   userId: string;
   campaignId: string;
+  publicId: string;
   srd: SrdIndexEntry[];
 }
 
@@ -35,7 +36,7 @@ type Tab = 'library' | 'notes' | 'removed';
 
 type LoadState = { kind: 'loading' } | { kind: 'failed'; reason: 'load' | 'ruleset' } | { kind: 'ready'; workspace: Omit<ContentWorkspace, 'library' | 'setLibrary' | 'changeManifest'>; library: CampaignLibrary };
 
-function Manager({ lang, campaignId, srd, identity }: Omit<ContentManagerProps, 'userId'> & { identity: Identity }) {
+function Manager({ lang, campaignId, publicId, srd, identity }: Omit<ContentManagerProps, 'userId'> & { identity: Identity }) {
   const dictionary = getTranslations(lang);
   const t = dictionary.contentManager;
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
@@ -46,12 +47,12 @@ function Manager({ lang, campaignId, srd, identity }: Omit<ContentManagerProps, 
     try {
       const keys = await ensureCampaignKeys(campaignId, identity);
       const library = await loadCampaignLibrary(campaignId, keys, identity);
-      setState({ kind: 'ready', workspace: { campaignId, keys, identity, locale: lang, dictionary }, library });
+      setState({ kind: 'ready', workspace: { campaignId, publicId, keys, identity, locale: lang, dictionary }, library });
     } catch (err) {
       console.error('[content] Loading the campaign content failed:', err);
       setState({ kind: 'failed', reason: err instanceof LibraryError ? 'ruleset' : 'load' });
     }
-  }, [campaignId, identity, lang, dictionary]);
+  }, [campaignId, publicId, identity, lang, dictionary]);
 
   useEffect(() => {
     void load();
@@ -122,7 +123,7 @@ export default function ContentManager(props: ContentManagerProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
-      {(identity) => <Manager lang={props.lang} campaignId={props.campaignId} srd={props.srd} identity={identity} />}
+      {(identity) => <Manager lang={props.lang} campaignId={props.campaignId} publicId={props.publicId} srd={props.srd} identity={identity} />}
     </IdentityGate>
   );
 }

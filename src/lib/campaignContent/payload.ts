@@ -15,12 +15,12 @@
  * Notes: { v: 1, lineageId, name, body } (plan section 7.4).
  * Ruleset manifest: { v: 1, ruleset, excluded, overrides, characterOptions }.
  *
- * Creatures use the stat block schema of SRD monsters (phase 10.2). NPCs get
- * their schema with the NPC wizard (phase 10.4); until then their payloads
- * are rejected.
+ * Creatures use the stat block schema of SRD monsters (phase 10.2). NPCs
+ * are two rows with the same lineage, the profile and the DM part
+ * (NpcData in src/lib/srd/schema.ts, phase 10.4).
  */
 import { CONTENT_KINDS, parseContentRef, parseLocalizedText, SRD_RULESET, type ContentKind, type LocalizedText } from '../srd/content';
-import { validateContentData } from '../srd/schema';
+import { validateContentData, validateNpcData } from '../srd/schema';
 import type { Json } from '../../types/supabase.generated';
 import { CHARACTER_OPTION_KINDS, type CampaignContentKind, type CharacterOptionKind } from '../../types/database.types';
 
@@ -35,11 +35,11 @@ const MAX_MANIFEST_ENTRIES = 5000;
 const MAX_SCOPE_ENTRIES = 200;
 
 /** Kinds whose entries share the SRD data schema */
-export const ENTRY_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'creature'] as const satisfies readonly CampaignContentKind[];
+export const ENTRY_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'creature', 'npc'] as const satisfies readonly CampaignContentKind[];
 export type EntryKind = (typeof ENTRY_KINDS)[number];
 
-/** SRD schema of an entry kind's `data` (creatures are stat blocks like SRD monsters) */
-const schemaKindOf = (kind: EntryKind): ContentKind => (kind === 'creature' ? 'monster' : kind);
+/** SRD schema of an entry kind's `data` (creatures are stat blocks like SRD monsters); null for NPCs */
+const schemaKindOf = (kind: EntryKind): ContentKind | null => (kind === 'creature' ? 'monster' : kind === 'npc' ? null : kind);
 
 export interface EntryPayload {
   v: typeof PAYLOAD_VERSION;
@@ -126,12 +126,13 @@ function parseEntry(kind: EntryKind, value: Unknown): ParseResult<EntryPayload> 
   // A variant keeps the lineage of its SRD entry, which must be of the same kind
   const lineage = parseContentRef(value.lineageId);
   if (lineage?.source === 'srd' && lineage.kind !== schemaKindOf(kind)) problems.push('lineageId: SRD entry of another kind');
+  const schemaKind = schemaKindOf(kind);
   const name = text(problems, 'name', value.name, MAX_NAME_CHARS);
   const languages = name ? Object.keys(name) : [];
   for (const lang of languages) if (!name![lang].trim()) problems.push(`name.${lang}: empty`);
   const description = text(problems, 'description', value.description, MAX_DESCRIPTION_CHARS, languages);
   if (!isObject(value.data)) problems.push('data: not an object');
-  else problems.push(...validateContentData(schemaKindOf(kind), value.data, languages));
+  else problems.push(...(schemaKind ? validateContentData(schemaKind, value.data, languages) : validateNpcData(value.data, languages)));
   if (problems.length > 0 || !name || !description) return { ok: false, problems };
   return { ok: true, value: { v: PAYLOAD_VERSION, lineageId: value.lineageId as string, name, description, data: value.data as Unknown } };
 }

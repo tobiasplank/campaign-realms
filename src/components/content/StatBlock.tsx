@@ -48,13 +48,13 @@ export default function StatBlock({ name, data, locale, dictionary, className }:
   });
 
   return (
-    <article className={`rounded-xl border border-line bg-surface p-4 sm:p-5 space-y-4 ${className ?? ''}`}>
+    <article className={`@container rounded-xl border border-line bg-surface p-4 sm:p-5 space-y-4 ${className ?? ''}`}>
       <header className="space-y-1">
         <h3 className="font-serif text-xl font-semibold text-heading">{text(name)}</h3>
         <p className="text-xs italic text-fg-muted">{text(data.typeLine)}</p>
       </header>
 
-      <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 border-t border-line-gold pt-3">
+      <dl className="grid grid-cols-2 @md:grid-cols-4 gap-2 border-t border-line-gold pt-3">
         {vitals.map(([label, value]) => (
           <div key={label} className="min-w-0">
             <dt className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{label}</dt>
@@ -70,7 +70,7 @@ export default function StatBlock({ name, data, locale, dictionary, className }:
               {t.abilitiesLabel}
             </th>
             {ABILITIES.map((ability) => (
-              <th key={ability} scope="col" className="px-1 pb-1 font-bold tracking-wider">
+              <th key={ability} scope="col" className="px-0.5 @md:px-1 pb-1 font-bold @md:tracking-wider">
                 {dictionary.rules.abilityShort[ability]}
               </th>
             ))}
@@ -82,7 +82,7 @@ export default function StatBlock({ name, data, locale, dictionary, className }:
               {t.abilitiesLabel}
             </th>
             {ABILITIES.map((ability) => (
-              <td key={ability} className="px-1 py-1 font-semibold">
+              <td key={ability} className="px-0.5 @md:px-1 py-1 font-semibold">
                 {data.abilities[ability].score}
               </td>
             ))}
@@ -92,7 +92,7 @@ export default function StatBlock({ name, data, locale, dictionary, className }:
               {t.modifier}
             </th>
             {ABILITIES.map((ability) => (
-              <td key={ability} className="px-1 py-1">
+              <td key={ability} className="px-0.5 @md:px-1 py-1">
                 {signed(abilityModifier(data.abilities[ability].score))}
               </td>
             ))}
@@ -102,7 +102,7 @@ export default function StatBlock({ name, data, locale, dictionary, className }:
               {t.save}
             </th>
             {ABILITIES.map((ability) => (
-              <td key={ability} className="px-1 py-1">
+              <td key={ability} className="px-0.5 @md:px-1 py-1">
                 {signed(data.abilities[ability].save)}
               </td>
             ))}

@@ -11,7 +11,7 @@ import Icon from '../base/Icon';
 import StatBlock from './StatBlock';
 import type { TranslationDictionary } from '../../i18n/en';
 import { localize, parseContentRef, parseLocalizedText, type LocalizedText } from '../../lib/srd/content';
-import { validateContentData, type MonsterData } from '../../lib/srd/schema';
+import { validateContentData, type ItemData, type MonsterData, type NpcGmData, type NpcProfileData } from '../../lib/srd/schema';
 import type { Json } from '../../types/supabase.generated';
 import type { ResolvedEntry } from '../../lib/campaignContent/resolve';
 import type { EntryPayload } from '../../lib/campaignContent/payload';
@@ -26,6 +26,8 @@ interface EntryDetailProps {
   entry: ResolvedEntry;
   /** Decrypted payload of campaign entries and variants */
   payload?: EntryPayload;
+  /** NPCs: the decrypted DM part */
+  gmPayload?: EntryPayload;
   locale: string;
   dictionary: TranslationDictionary;
 }
@@ -57,7 +59,7 @@ async function fetchSrdEntry(srdKey: string): Promise<DetailContent> {
   return body.entry;
 }
 
-export default function EntryDetail({ entry, payload, locale, dictionary }: EntryDetailProps) {
+export default function EntryDetail({ entry, payload, gmPayload, locale, dictionary }: EntryDetailProps) {
   const t = dictionary.contentManager;
   const [content, setContent] = useState<DetailContent | null>(payload ? { name: payload.name, description: payload.description, data: payload.data } : null);
   const [failed, setFailed] = useState(false);
@@ -85,14 +87,65 @@ export default function EntryDetail({ entry, payload, locale, dictionary }: Entr
     return <StatBlock name={content.name} data={content.data as unknown as MonsterData} locale={locale} dictionary={dictionary} />;
   }
 
+  if (entry.kind === 'npc' && payload) return <NpcDetail payload={payload} gmPayload={gmPayload} locale={locale} dictionary={dictionary} />;
+
   const description = text(content.description);
   const named = namedTexts(content.data);
+  const magic = entry.kind === 'item' ? (content.data as ItemData).magic : undefined;
+  const vocabulary = dictionary.contentWizard.vocabulary;
   return (
     <div className="space-y-3">
+      {magic && (
+        <p className="text-xs italic text-fg-secondary">
+          {[
+            vocabulary.rarities[magic.rarity],
+            magic.attunement && [dictionary.contentWizard.item.attunement, magic.attunementNote ? text(magic.attunementNote) : ''].filter(Boolean).join(' '),
+          ]
+            .filter(Boolean)
+            .join(', ')}
+        </p>
+      )}
       {description ? <RulesText text={description} /> : named.length === 0 && <p className="text-xs text-fg-muted">{t.noDescription}</p>}
       {named.map((item, index) => (
         <RulesText key={index} text={`**${text(item.name)}.** ${text(item.description)}`} />
       ))}
+    </div>
+  );
+}
+
+/** Both parts of an NPC: what the party knows, and the DM part */
+function NpcDetail({ payload, gmPayload, locale, dictionary }: { payload: EntryPayload; gmPayload?: EntryPayload; locale: string; dictionary: TranslationDictionary }) {
+  const t = dictionary.contentWizard.npc;
+  const text = (value: LocalizedText | undefined) => (value ? localize(value, locale, ['en']) : '');
+  // A DM part without its profile is listed alone
+  const own = payload.data.part === 'gm' ? null : (payload.data as unknown as NpcProfileData);
+  const gmSource = payload.data.part === 'gm' ? payload : gmPayload;
+  const gm = gmSource ? (gmSource.data as unknown as NpcGmData) : null;
+  const block = (label: string, value: string) =>
+    value ? (
+      <div className="space-y-1">
+        <p className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{label}</p>
+        <RulesText text={value} />
+      </div>
+    ) : null;
+  return (
+    <div className="space-y-4">
+      {own && (
+        <div className="space-y-3">
+          {own.role && <p className="text-sm italic text-fg-secondary">{text(own.role)}</p>}
+          {block(t.appearance, text(own.appearance))}
+          {block(t.publicDescription, text(payload.description))}
+        </div>
+      )}
+      {gm && gmSource && (
+        <div className="space-y-3 rounded-xl border border-line-gold bg-surface p-4">
+          <p className="text-xs font-semibold text-gold">{dictionary.contentWizard.steps.gm}</p>
+          {block(t.motives, text(gm.motives))}
+          {block(t.secrets, text(gm.secrets))}
+          {block(t.gmNotes, text(gmSource.description))}
+          {gm.statBlock && <StatBlock name={payload.name} data={gm.statBlock} locale={locale} dictionary={dictionary} />}
+        </div>
+      )}
     </div>
   );
 }

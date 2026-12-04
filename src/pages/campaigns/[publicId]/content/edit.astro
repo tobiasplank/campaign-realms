@@ -1,0 +1,30 @@
+---
+/**
+ * Wizard for editing campaign content (phase 10.4). The content area hands
+ * the content id over in sessionStorage, so the URL never shows it.
+ * DM roles only.
+ */
+import WizardLayout from '../../../../layouts/WizardLayout.astro';
+import ContentWizard from '../../../../components/content/wizard/ContentWizard';
+import { contentAreaPath, contentPage } from '../../../../lib/campaignContent/pages';
+import { loadSrdIndex } from '../../../../lib/srd/load';
+import { t } from '../../../../i18n';
+
+const page = await contentPage(Astro);
+if (page instanceof Response) return page;
+const { campaign, locale, publicId } = page;
+const srd = (await loadSrdIndex(page.supabase, locale)).filter((entry) => entry.kind === 'monster' || entry.kind === 'class');
+---
+
+<WizardLayout title={`${t('contentManager.pageTitle', {}, locale)} | ${campaign.title}`}>
+  <ContentWizard
+    client:only="react"
+    lang={locale}
+    userId={page.userId}
+    campaignId={campaign.id}
+    kind={null}
+    mode={{ type: 'edit' }}
+    srd={srd}
+    cancelHref={contentAreaPath(publicId)}
+  />
+</WizardLayout>
