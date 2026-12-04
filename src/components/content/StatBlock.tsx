@@ -39,7 +39,7 @@ export default function StatBlock({ name, data, locale, dictionary, className }:
   const vitals: [string, string][] = [
     [t.armorClass, String(data.armorClass)],
     [t.initiative, `${signed(data.initiative)} (${10 + data.initiative})`],
-    [t.hitPoints, `${data.hitPoints.average} (${data.hitPoints.formula.replace(/([+-])/, ' $1 ')})`],
+    [t.hitPoints, `${data.hitPoints.average} (${data.hitPoints.formula.replace('d', t.die).replace(/([+-])/, ' $1 ')})`],
     [t.speed, text(data.speedText)],
   ];
   const details = MONSTER_DETAILS.flatMap((key) => {

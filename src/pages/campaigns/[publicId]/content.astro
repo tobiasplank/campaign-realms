@@ -1,0 +1,56 @@
+---
+/**
+ * DM content area of a campaign (plan section 7.5, phase 10.3): SRD
+ * entries, own content and variants, notes, removed SRD entries. Only DM
+ * roles (owner, co-owner, DM) open it; the content itself is decrypted in
+ * the browser.
+ */
+import WizardLayout from '../../../layouts/WizardLayout.astro';
+import Icon from '../../../components/base/Icon.astro';
+import ContentManager from '../../../components/content/ContentManager';
+import { createSupabaseServerClient } from '../../../lib/supabase';
+import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
+import { toCampaignRole } from '../../../lib/campaign/roles';
+import { isCampaignDm } from '../../../lib/rbac';
+import { loadSrdIndex } from '../../../lib/srd/load';
+import { t, resolveLocale } from '../../../i18n';
+
+const publicId = Astro.params.publicId?.toLowerCase();
+if (!isPublicId(publicId)) return Astro.redirect('/dashboard');
+
+const supabase = createSupabaseServerClient(Astro);
+const {
+  data: { user },
+} = await supabase.auth.getUser();
+if (!user) return Astro.redirect('/login?redirect=' + encodeURIComponent(Astro.url.pathname));
+
+// RLS: only members see the campaign
+const { data: campaign } = await supabase.from('campaigns').select('id, title, owner_id').eq('public_id', publicId).maybeSingle();
+if (!campaign) return Astro.redirect('/dashboard');
+const { data: member } = await supabase
+  .from('campaign_members')
+  .select('role')
+  .eq('campaign_id', campaign.id)
+  .eq('user_id', user.id)
+  .maybeSingle();
+const role = campaign.owner_id === user.id ? 'owner' : toCampaignRole(member?.role);
+if (!isCampaignDm(role)) return Astro.redirect(campaignPath(publicId));
+
+const locale = Astro.locals.locale || resolveLocale(Astro);
+const srd = await loadSrdIndex(supabase, locale);
+---
+
+<WizardLayout title={`${t('contentManager.pageTitle', {}, locale)} | ${campaign.title}`}>
+  <div class="space-y-6">
+    <a href={campaignPath(publicId)} class="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-accent">
+      <Icon name="arrow-left" />
+      {t('contentManager.back', {}, locale)}
+    </a>
+    <header class="space-y-2">
+      <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('contentManager.heading', {}, locale)}</h1>
+      <p class="max-w-3xl text-sm text-fg-secondary">{t('contentManager.intro', {}, locale)}</p>
+    </header>
+    <ContentManager client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} srd={srd} />
+  </div>
+</WizardLayout>

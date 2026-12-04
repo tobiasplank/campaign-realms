@@ -33,7 +33,7 @@ describe('StatBlock', () => {
     expect(html).toContain('Ausgewachsener Golddrache');
     expect(html).toContain('17 (EP 18.000 oder 20.000 im Hort; ÜB +6)');
     expect(html).toContain('Legendäre Aktionen');
-    expect(html).toContain('243 (18d12 + 126)');
+    expect(html).toContain('243 (18W12 + 126)');
   });
 
   it('renders every SRD monster in both languages', () => {

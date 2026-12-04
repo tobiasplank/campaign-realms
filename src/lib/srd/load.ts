@@ -8,7 +8,9 @@
  */
 import type { createSupabaseServerClient } from '../supabase';
 import type { ContentSource } from '../rules/srd521/content';
-import { parseRows, parseSrdEntry, SRD_RULESET, type ContentKind, type LocalizedText, type SrdEntry } from './content';
+import { isSlug, parseRows, parseSrdEntry, parseSrdLocalizedText, SRD_RULESET, type ContentKind, type LocalizedText, type SrdEntry } from './content';
+import type { Json } from '../../types/supabase.generated';
+import type { SrdIndexEntry, SrdLibraryKind } from '../campaignContent/resolve';
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 
@@ -65,6 +67,56 @@ export async function loadWizardContent(supabase: ServerClient, locale: string):
           ...(row.category ? { category: row.category } : {}),
         };
         return source;
+      });
+    }),
+  );
+  return results.flat();
+}
+
+/** Columns of each SRD table the content list needs, beyond slug and name */
+const INDEX_TABLES = [
+  ['class', 'classes', ''],
+  ['subclass', 'subclasses', ''],
+  ['species', 'species', ''],
+  ['background', 'backgrounds', ''],
+  ['feat', 'feats', ', category'],
+  ['spell', 'spells', ', level, school'],
+  ['item', 'items', ', category'],
+  ['monster', 'monsters', ', challenge_rating'],
+] as const satisfies readonly (readonly [SrdLibraryKind, string, string])[];
+
+interface IndexRow {
+  slug: string;
+  name: Json;
+  category?: string;
+  level?: number;
+  school?: string;
+  challenge_rating?: number | string;
+}
+
+/**
+ * Names and list facts of all SRD entries a campaign can remove or
+ * override (the DM content area). Names keep the user's language and English.
+ */
+export async function loadSrdIndex(supabase: ServerClient, locale: string): Promise<SrdIndexEntry[]> {
+  const languages = locale === 'en' ? ['en'] : [locale, 'en'];
+  const results = await Promise.all(
+    INDEX_TABLES.map(async ([kind, table, extra]) => {
+      const { data, error } = await supabase.from(table).select(`slug, name${extra}`).eq('ruleset', SRD_RULESET).order('slug');
+      if (error) {
+        console.error(`[srd] Loading the ${table} index failed:`, error.message);
+        return [];
+      }
+      return ((data ?? []) as unknown as IndexRow[]).flatMap((row): SrdIndexEntry[] => {
+        const name = parseSrdLocalizedText(row.name);
+        if (!name || !isSlug(row.slug)) return [];
+        const facts: SrdIndexEntry['facts'] = {};
+        if (row.category) facts.category = row.category;
+        if (typeof row.level === 'number') facts.level = row.level;
+        if (row.school) facts.school = row.school;
+        if (row.challenge_rating !== undefined) facts.challengeRating = Number(row.challenge_rating);
+        const picked = Object.fromEntries(languages.filter((lang) => name[lang]).map((lang) => [lang, name[lang]])) as LocalizedText;
+        return [{ kind, slug: row.slug, name: { ...picked, en: name.en }, facts }];
       });
     }),
   );

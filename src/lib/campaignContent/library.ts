@@ -1,0 +1,139 @@
+/**
+ * Browser side of the DM content area (phase 10.3): loads and opens all
+ * content of a campaign the caller may read, and changes the ruleset
+ * manifest with optimistic concurrency.
+ */
+import type { CampaignKeys } from '../campaign/keys';
+import type { Identity } from '../crypto/identity';
+import type { CampaignContentKind } from '../../types/database.types';
+import {
+  ContentRequestError,
+  fetchCampaignContent,
+  openCampaignContent,
+  saveCampaignContent,
+  type ContentHandle,
+} from './client';
+import { emptyRulesetManifest, type NotePayload, type RulesetManifest } from './payload';
+import { manifestEquals, type OpenEntry } from './resolve';
+import type { ContentRecord } from './wire';
+
+export interface OpenNote {
+  id: string;
+  visibility: ContentRecord['visibility'];
+  payload: NotePayload;
+  handle: ContentHandle;
+  updatedAt: string;
+  /** A member lost access since the last key: the next save needs a new key */
+  rekeyRequired: boolean;
+}
+
+export interface OpenRuleset {
+  manifest: RulesetManifest;
+  /** null while the campaign has no manifest row yet */
+  handle: ContentHandle | null;
+}
+
+export interface UnreadableContent {
+  id: string;
+  kind: CampaignContentKind;
+  reason: 'no-key' | 'unsigned' | 'damaged';
+}
+
+export interface CampaignLibrary {
+  entries: (OpenEntry & { handle: ContentHandle; rekeyRequired: boolean })[];
+  notes: OpenNote[];
+  ruleset: OpenRuleset;
+  unreadable: UnreadableContent[];
+  /** Rows whose revision is lower than one seen before in this browser */
+  rollbacks: string[];
+}
+
+async function openRuleset(records: readonly ContentRecord[], keys: CampaignKeys, identity: Identity, unreadable: UnreadableContent[]): Promise<OpenRuleset> {
+  const record = records.find((row) => row.kind === 'ruleset');
+  if (!record) return { manifest: emptyRulesetManifest(), handle: null };
+  const opened = await openCampaignContent(record, keys, identity);
+  if (!opened.ok || opened.value.kind !== 'ruleset') {
+    unreadable.push({ id: record.id, kind: 'ruleset', reason: opened.ok ? 'damaged' : opened.reason });
+    // An unreadable manifest must not be overwritten with an empty one
+    throw new LibraryError('ruleset-unreadable');
+  }
+  return { manifest: opened.value.payload, handle: opened.handle };
+}
+
+export class LibraryError extends Error {
+  readonly code: 'ruleset-unreadable';
+
+  constructor(code: LibraryError['code']) {
+    super(`Campaign library: ${code}`);
+    this.code = code;
+  }
+}
+
+export async function loadCampaignLibrary(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<CampaignLibrary> {
+  const records = await fetchCampaignContent(campaignId);
+  const library: CampaignLibrary = { entries: [], notes: [], ruleset: { manifest: emptyRulesetManifest(), handle: null }, unreadable: [], rollbacks: [] };
+  library.ruleset = await openRuleset(records, keys, identity, library.unreadable);
+  const opened = await Promise.all(
+    records.filter((record) => record.kind !== 'ruleset').map(async (record) => [record, await openCampaignContent(record, keys, identity)] as const),
+  );
+  for (const [record, result] of opened) {
+    if (!result.ok) {
+      library.unreadable.push({ id: record.id, kind: record.kind, reason: result.reason });
+      continue;
+    }
+    if (result.rollback) library.rollbacks.push(record.id);
+    const value = result.value;
+    if (value.kind === 'note') {
+      library.notes.push({ id: record.id, visibility: record.visibility, payload: value.payload, handle: result.handle, updatedAt: record.updatedAt, rekeyRequired: record.rekeyRequired });
+    } else if (value.kind !== 'ruleset') {
+      library.entries.push({ id: record.id, kind: record.kind, visibility: record.visibility, payload: value.payload, handle: result.handle, updatedAt: record.updatedAt, rekeyRequired: record.rekeyRequired });
+    }
+  }
+  return library;
+}
+
+/** The server accepts one change per row and second (trigger protect_campaign_content) */
+const ROW_CHANGE_INTERVAL_MS = 1100;
+
+/**
+ * Runs a save; when the same row was changed less than a second ago (429),
+ * waits a moment and tries once more.
+ */
+export async function saveWithRetry<T>(save: () => Promise<T>, wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms))): Promise<T> {
+  try {
+    return await save();
+  } catch (err) {
+    if (!(err instanceof ContentRequestError) || err.status !== 429) throw err;
+    await wait(ROW_CHANGE_INTERVAL_MS);
+    return save();
+  }
+}
+
+/**
+ * Applies `change` to the current manifest and stores it. When another DM
+ * saved the manifest in the meantime (409), the newest manifest is loaded
+ * and `change` is applied to it again, so no change of either DM is lost.
+ */
+export async function updateRulesetManifest(
+  campaignId: string,
+  keys: CampaignKeys,
+  identity: Identity,
+  current: OpenRuleset,
+  change: (manifest: RulesetManifest) => RulesetManifest,
+): Promise<OpenRuleset> {
+  let base = current;
+  for (let attempt = 0; ; attempt += 1) {
+    const next = change(base.manifest);
+    if (base.handle && manifestEquals(next, base.manifest)) return base;
+    try {
+      const previous = base.handle;
+      const handle = await saveWithRetry(() =>
+        saveCampaignContent({ campaignId, kind: 'ruleset', visibility: 'party', payload: next, ...(previous ? { previous } : {}) }, keys, identity),
+      );
+      return { manifest: next, handle };
+    } catch (err) {
+      if (!(err instanceof ContentRequestError) || err.status !== 409 || attempt >= 2) throw err;
+      base = await openRuleset(await fetchCampaignContent(campaignId, ['ruleset']), keys, identity, []);
+    }
+  }
+}
