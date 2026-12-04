@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
+import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
 import IdentityGate from '../identity/IdentityGate';
 import CharacterSheetView from './CharacterSheetView';
@@ -22,7 +23,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { ContentKind } from '../../lib/srd/content';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { campaignPath } from '../../lib/campaign/invites';
-import { CharacterApiError, type OpenResult } from '../../lib/characters/client';
+import { CharacterApiError, releaseCharacter, type OpenResult } from '../../lib/characters/client';
 import {
   approvalDiff,
   approvalState,
@@ -237,6 +238,18 @@ function Review({
     }
   };
 
+  const release = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await releaseCharacter(record.id);
+      window.location.assign(campaignPath(campaignPublicId));
+    } catch (err) {
+      setMessage({ tone: 'danger', text: err instanceof CharacterApiError && err.status !== 500 ? err.message : t.releaseFailed });
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <a href={campaignPath(campaignPublicId)} className="inline-flex items-center gap-1.5 text-xs text-fg-muted hover:text-fg">
@@ -267,6 +280,11 @@ function Review({
             >
               {busy ? t.approving : issues.length > 0 ? t.approveWithIssues : t.approve}
             </Button>
+            {!ownCharacter && (
+              <ConfirmButton variant="ghost" size="sm" icon="log-out" confirmLabel={t.releaseConfirm} busy={busy} disabled={busy} onConfirm={release}>
+                {t.release}
+              </ConfirmButton>
+            )}
             {selfBlocked && <span className="text-2xs text-fg-muted">{t.selfApprovalBlocked}</span>}
             {record.status !== 'complete' && <span className="text-2xs text-fg-muted">{t.notComplete}</span>}
           </div>

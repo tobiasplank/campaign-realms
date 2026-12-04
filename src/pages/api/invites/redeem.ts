@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../lib/supabase';
 import { json } from '../../../lib/http';
-import { campaignPath, isInviteCode, normalizeInviteCode, toInviteErrorKey } from '../../../lib/campaign/invites';
+import { campaignWelcomePath, isInviteCode, normalizeInviteCode, toInviteErrorKey } from '../../../lib/campaign/invites';
 
 /*
  * Redeems an invite code for the signed-in user. All checks (expiry, revocation,
@@ -31,5 +31,5 @@ export const POST: APIRoute = async (context) => {
     const key = toInviteErrorKey(error?.message);
     return json({ success: false, error: key }, key === 'invite_unknown' ? 500 : 409);
   }
-  return json({ success: true, redirect: campaignPath(publicId) });
+  return json({ success: true, redirect: campaignWelcomePath(publicId) });
 };

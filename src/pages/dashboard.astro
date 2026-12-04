@@ -9,7 +9,7 @@ import IconBadge from '../components/base/IconBadge.astro';
 import SectionHeader from '../components/base/SectionHeader.astro';
 import CampaignCard, { type CampaignCardData } from '../components/campaign/CampaignCard.astro';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
-import { isCampaignDm } from '../lib/rbac';
+import { canBringCharacters, isCampaignDm } from '../lib/rbac';
 import type { CampaignRole } from '../types/database.types';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../lib/supabase';
 import { toAssetProxyUrl } from '../lib/assets';
@@ -72,7 +72,7 @@ const campaignLinks: CampaignLink[] = campaigns.map((campaign) => ({
   id: campaign.id,
   title: campaign.name,
   publicId: campaign.publicId,
-  canBringCharacters: campaign.role !== 'guest',
+  canBringCharacters: canBringCharacters(campaign.role),
 }));
 ---
 

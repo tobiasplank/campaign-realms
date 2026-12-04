@@ -31,9 +31,12 @@ import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Identity } from '../../../lib/crypto/identity';
-import type { CharacterRecord } from '../../../lib/characters/wire';
+import type { CharacterRecord, WizardCampaignLink as WizardCampaign } from '../../../lib/characters/wire';
+import { ensureCampaignKeys } from '../../../lib/campaign/keys';
+import { campaignPath } from '../../../lib/campaign/invites';
 import { characterEditPath, characterPath } from '../../../lib/characters/paths';
 import {
+  assignSections,
   CharacterApiError,
   createCharacter,
   newSectionHandle,
@@ -60,6 +63,8 @@ interface CharacterWizardProps {
   sources: ContentSource[];
   /** Existing character (edit page), or null for a new one */
   record: CharacterRecord | null;
+  /** Campaign the character joins when completed (`?campaign=`) */
+  campaign: WizardCampaign | null;
   cancelHref: string;
 }
 
@@ -105,8 +110,10 @@ function Editor({
   dictionary,
   initial,
   initialStored,
+  campaign,
   cancelHref,
 }: {
+  campaign: WizardCampaign | null;
   lang: Locale;
   identity: Identity;
   content: RulesContent;
@@ -307,6 +314,23 @@ function Editor({
     );
   }
 
+  /** Assigns the completed character; on failure it stays complete and can be brought later */
+  const joinCampaign = async (target: Stored, context: WizardCampaign): Promise<boolean> => {
+    const { card, sheet } = target.handles;
+    try {
+      if (!card || !sheet) throw new CharacterApiError(422, dictionary.characters.errors.sectionsMissing);
+      const keys = await ensureCampaignKeys(context.id, identity);
+      if (!keys.keys.campaign || !keys.state.dmPublicKeys) throw new CharacterApiError(409, dictionary.characters.campaign.waitingForKey);
+      await assignSections(target.id, { card, sheet }, keys);
+      return true;
+    } catch (err) {
+      const reason = err instanceof CharacterApiError && err.status !== 500 && err.status !== 422 ? err.message : dictionary.characters.campaign.assignFailed;
+      setNotice({ tone: 'warning', message: formatMessage(t.campaignContext.notJoined, { campaign: context.title, reason }) });
+      setSubmitting(false);
+      return false;
+    }
+  };
+
   const handleSubmit = async () => {
     setSubmitting(true);
     setNotice(null);
@@ -317,6 +341,12 @@ function Editor({
       if (JSON.stringify(latest.current) !== savedSnapshot.current) await runSave();
       await setCharacterStatus(stored.current.id, 'complete');
       savedSnapshot.current = JSON.stringify(latest.current);
+      if (campaign) {
+        const joined = await joinCampaign(stored.current, campaign);
+        if (!joined) return;
+        window.location.assign(campaignPath(campaign.publicId));
+        return;
+      }
       window.location.assign(characterPath(stored.current.publicId));
     } catch (err) {
       setNotice({ tone: 'danger', message: err instanceof CharacterApiError ? err.message : dictionary.characters.errors.saveFailed });
@@ -349,7 +379,7 @@ function Editor({
   return (
     <Wizard
       title={initialStored ? t.editTitle : t.createTitle}
-      subtitle={t.subtitle}
+      subtitle={campaign ? formatMessage(t.campaignContext.subtitle, { campaign: campaign.title }) : t.subtitle}
       icon="user-plus"
       steps={steps}
       data={data}
@@ -445,13 +475,13 @@ function Loader({
   return <Editor {...rest} identity={identity} initial={state.draft} initialStored={state.stored} />;
 }
 
-export default function CharacterWizard({ lang, userId, sources, record, cancelHref }: CharacterWizardProps) {
+export default function CharacterWizard({ lang, userId, sources, record, campaign, cancelHref }: CharacterWizardProps) {
   const dictionary = getTranslations(lang);
   const content = useMemo(() => createRulesContent(sources), [sources]);
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
-        <Loader lang={lang} identity={identity} content={content} dictionary={dictionary} record={record} cancelHref={cancelHref} />
+        <Loader lang={lang} identity={identity} content={content} dictionary={dictionary} record={record} campaign={campaign} cancelHref={cancelHref} />
       )}
     </IdentityGate>
   );

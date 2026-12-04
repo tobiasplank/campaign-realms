@@ -1,0 +1,77 @@
+---
+/**
+ * Welcome page after joining a campaign (plan section 6.11): create a
+ * character, bring one, or continue without. A choice, never a requirement;
+ * members can come back at any time.
+ */
+import WizardLayout from '../../../layouts/WizardLayout.astro';
+import Action from '../../../components/base/Action.astro';
+import Heading from '../../../components/base/Heading.astro';
+import IconBadge from '../../../components/base/IconBadge.astro';
+import BringCharacter from '../../../components/campaign/welcome/BringCharacter';
+import { characterPage, loadOwnCharacters } from '../../../lib/characters/server';
+import { NEW_CHARACTER_PATH } from '../../../lib/characters/paths';
+import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
+import { toCampaignRole } from '../../../lib/campaign/roles';
+import { canBringCharacters } from '../../../lib/rbac';
+import { t, resolveLocale } from '../../../i18n';
+
+const page = await characterPage(Astro);
+if (page instanceof Response) return page;
+
+const publicId = Astro.params.publicId?.toLowerCase();
+if (!isPublicId(publicId)) return Astro.redirect('/dashboard');
+
+// RLS: only members see the campaign.
+const { data: campaign } = await page.supabase.from('campaigns').select('id, public_id, title').eq('public_id', publicId).maybeSingle();
+if (!campaign) return Astro.redirect('/dashboard');
+const { data: member } = await page.supabase
+  .from('campaign_members')
+  .select('role')
+  .eq('campaign_id', campaign.id)
+  .eq('user_id', page.userId)
+  .maybeSingle();
+const role = toCampaignRole(member?.role);
+if (!role) return Astro.redirect('/dashboard');
+
+const canBring = canBringCharacters(role);
+const records = canBring ? await loadOwnCharacters(page.supabase, page.userId, { sections: ['card', 'sheet', 'story'] }) : [];
+const link = { id: campaign.id, publicId: campaign.public_id, title: campaign.title };
+const locale = Astro.locals.locale || resolveLocale(Astro);
+const home = campaignPath(campaign.public_id);
+---
+
+<WizardLayout title={`${t('campaignWelcome.pageTitle', {}, locale)} | ${campaign.title}`}>
+  <div class="max-w-4xl mx-auto w-full space-y-6">
+    <header class="space-y-2">
+      <Heading tagName="h1" tagSize="h2">{t('campaignWelcome.title', { campaign: campaign.title }, locale)}</Heading>
+      <p class="text-sm text-fg-muted">{canBring ? t('campaignWelcome.text', {}, locale) : t('campaignWelcome.guest', {}, locale)}</p>
+    </header>
+
+    {canBring && (
+      <div class="grid gap-4 md:grid-cols-2">
+        <section class="p-5 rounded-xl border border-line bg-surface space-y-3">
+          <IconBadge icon="user-plus" />
+          <h2 class="font-serif font-bold text-heading">{t('campaignWelcome.create.title', {}, locale)}</h2>
+          <p class="text-xs text-fg-muted">{t('campaignWelcome.create.text', {}, locale)}</p>
+          <Action href={`${NEW_CHARACTER_PATH}?campaign=${campaign.public_id}`} variant="primary" size="sm" icon="plus" label={t('campaignWelcome.create.action', {}, locale)} />
+        </section>
+
+        <section class="p-5 rounded-xl border border-line bg-surface space-y-3">
+          <IconBadge icon="users" />
+          <h2 class="font-serif font-bold text-heading">{t('campaignWelcome.bring.title', {}, locale)}</h2>
+          <p class="text-xs text-fg-muted">{t('campaignWelcome.bring.text', {}, locale)}</p>
+          <BringCharacter client:only="react" lang={locale} userId={page.userId} campaign={link} records={records} />
+        </section>
+      </div>
+    )}
+
+    <section class="flex flex-wrap items-center justify-between gap-4 p-5 rounded-xl border border-line-subtle bg-surface-sunken">
+      <div class="space-y-1">
+        <h2 class="font-serif font-bold text-heading">{t('campaignWelcome.later.title', {}, locale)}</h2>
+        <p class="text-xs text-fg-muted max-w-xl">{t('campaignWelcome.later.text', {}, locale)}</p>
+      </div>
+      <Action href={home} variant="secondary" size="sm" icon="arrow-right" label={t('campaignWelcome.later.action', {}, locale)} />
+    </section>
+  </div>
+</WizardLayout>

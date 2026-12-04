@@ -249,3 +249,10 @@ export function parseSealedSections(value: unknown): SealedSectionInput[] | null
 
 /** Sections in the shape of the database functions (key version comes from the character) */
 export const toSectionArgs = (sealed: SealedSectionInput[]) => sealed.map(({ keyVersion: _keyVersion, ...rest }) => rest);
+
+/** A campaign a character is created for or brought into (plan section 6.11) */
+export interface WizardCampaignLink {
+  id: string;
+  publicId: string;
+  title: string;
+}

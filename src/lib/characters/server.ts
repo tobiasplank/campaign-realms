@@ -8,6 +8,9 @@ import { t, resolveLocale, type Locale } from '../../i18n';
 import { json } from '../http';
 import { createSupabaseServerClient } from '../supabase';
 import { limitErrorResponse } from '../storage/media';
+import { isPublicId } from '../campaign/invites';
+import { toCampaignRole } from '../campaign/roles';
+import { canBringCharacters } from '../rbac';
 import type { CharacterSectionName } from '../crypto/characterSections';
 import {
   sectionRowToEnvelope,
@@ -19,6 +22,7 @@ import {
   type CampaignCharacterRecord,
   type CharacterPerson,
   type CharacterRecord,
+  type WizardCampaignLink,
 } from './wire';
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -285,6 +289,28 @@ export async function countRevisions(supabase: ServerClient, characterId: string
     .select('revision', { count: 'exact', head: true })
     .eq('character_id', characterId);
   return count ?? 0;
+}
+
+/** Campaign a new character joins when the wizard completes (plan section 6.11) */
+export type WizardCampaign = WizardCampaignLink;
+
+/**
+ * The campaign of `?campaign=<public_id>`, when the user is a member who may
+ * bring characters; null otherwise (the wizard then runs without context).
+ */
+export async function loadWizardCampaign(supabase: ServerClient, userId: string, publicId: string | null): Promise<WizardCampaign | null> {
+  const normalized = publicId?.toLowerCase() ?? null;
+  if (!isPublicId(normalized)) return null;
+  const { data: campaign } = await supabase.from('campaigns').select('id, public_id, title').eq('public_id', normalized).maybeSingle();
+  if (!campaign) return null;
+  const { data: member } = await supabase
+    .from('campaign_members')
+    .select('role')
+    .eq('campaign_id', campaign.id)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (!canBringCharacters(toCampaignRole(member?.role))) return null;
+  return { id: campaign.id, publicId: campaign.public_id, title: campaign.title };
 }
 
 /** Page preamble: the signed-in user or a redirect */

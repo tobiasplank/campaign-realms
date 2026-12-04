@@ -211,22 +211,29 @@ export async function wrapForCampaign(
  * roles). The story stays private until the player shares it (phase 8d).
  */
 export async function assignCharacter(record: CharacterRecord, campaign: CampaignKeys, identity: Identity): Promise<void> {
-  // Callers check the keys first; reaching this is a programming error.
-  if (!campaign.keys.campaign || !campaign.state.dmPublicKeys || campaign.state.versions.dm === 0) {
-    throw new CharacterApiError(422, 'campaign keys missing');
-  }
-
   const [card, sheet] = await Promise.all([
     openOwnSection(record.id, 'card', record.sections.card, identity),
     openOwnSection(record.id, 'sheet', record.sections.sheet, identity),
   ]);
   if (!card.ok || !sheet.ok) throw new CharacterApiError(422, 'damaged');
+  await assignSections(record.id, { card: card.handle, sheet: sheet.handle }, campaign);
+}
 
+/** Assigns with section keys the caller already holds (the wizard after completing) */
+export async function assignSections(
+  characterId: string,
+  handles: { card: SectionHandle; sheet: SectionHandle },
+  campaign: CampaignKeys,
+): Promise<void> {
+  // Callers check the keys first; reaching this is a programming error.
+  if (!campaign.keys.campaign || !campaign.state.dmPublicKeys || campaign.state.versions.dm === 0) {
+    throw new CharacterApiError(422, 'campaign keys missing');
+  }
   const grants = [
-    { section: 'card', recipientKind: 'campaign', ...(await wrapForCampaign(card.handle.key, record.id, 'card', card.handle.keyVersion, 'campaign', campaign)) },
-    { section: 'sheet', recipientKind: 'campaign_gm', ...(await wrapForCampaign(sheet.handle.key, record.id, 'sheet', sheet.handle.keyVersion, 'campaign_gm', campaign)) },
+    { section: 'card', recipientKind: 'campaign', ...(await wrapForCampaign(handles.card.key, characterId, 'card', handles.card.keyVersion, 'campaign', campaign)) },
+    { section: 'sheet', recipientKind: 'campaign_gm', ...(await wrapForCampaign(handles.sheet.key, characterId, 'sheet', handles.sheet.keyVersion, 'campaign_gm', campaign)) },
   ];
-  await request(`/api/characters/${record.id}/assign`, {
+  await request(`/api/characters/${characterId}/assign`, {
     method: 'POST',
     body: JSON.stringify({ campaignId: campaign.campaignId, grants }),
   });
@@ -331,7 +338,7 @@ export async function duplicateCharacter(
   source: CharacterRecord,
   identity: Identity,
   copySuffix: (name: string) => string,
-): Promise<{ id: string; publicId: string }> {
+): Promise<{ id: string; publicId: string; handles: Partial<Record<CharacterSectionName, SectionHandle>> }> {
   const [card, sheet, story] = await Promise.all([
     openOwnSection(source.id, 'card', source.sections.card, identity),
     openOwnSection(source.id, 'sheet', source.sections.sheet, identity),
@@ -342,13 +349,14 @@ export async function duplicateCharacter(
   }
 
   const created = await createCharacter();
+  const handles: Partial<Record<CharacterSectionName, SectionHandle>> = {};
   if (card.ok) {
     const portrait = card.value.portrait ? await copyPortrait(card.value.portrait) : null;
     const value: CharacterCardSection = { ...card.value, name: copySuffix(card.value.name).slice(0, LIMITS.name), portrait };
-    await saveSection(created.id, 'card', value, newSectionHandle(created.keyVersion), identity);
+    handles.card = await saveSection(created.id, 'card', value, newSectionHandle(created.keyVersion), identity);
   }
-  if (sheet.ok) await saveSection(created.id, 'sheet', sheet.value, newSectionHandle(created.keyVersion), identity);
-  if (story.ok) await saveSection(created.id, 'story', story.value, newSectionHandle(created.keyVersion), identity);
+  if (sheet.ok) handles.sheet = await saveSection(created.id, 'sheet', sheet.value, newSectionHandle(created.keyVersion), identity);
+  if (story.ok) handles.story = await saveSection(created.id, 'story', story.value, newSectionHandle(created.keyVersion), identity);
   if (source.status === 'complete' && card.ok && sheet.ok) await setCharacterStatus(created.id, 'complete');
-  return created;
+  return { id: created.id, publicId: created.publicId, handles };
 }
