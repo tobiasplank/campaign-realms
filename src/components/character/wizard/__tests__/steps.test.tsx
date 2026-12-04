@@ -19,7 +19,7 @@ const dictionary = getTranslations('de');
 const labels = createRulesLabels(dictionary, 'de', srd);
 
 function props(build: CharacterBuild): StepProps {
-  const data: CharacterDraft = { build, notes: '', name: '', portrait: null, story: {} as CharacterDraft['story'] };
+  const data: CharacterDraft = { build, notes: '', name: '', portrait: null, story: {} as CharacterDraft['story'], references: {} };
   return { data, update: () => undefined, content: srd, resolved: resolveBuild(build, srd), labels, t: dictionary.characterWizard, dictionary };
 }
 

@@ -1158,6 +1158,7 @@ export const de: TranslationDictionary = {
       "background.missing": "Wähle einen Hintergrund.",
       "species.missing": "Wähle eine Spezies.",
       "content.unknown": "Ein gewählter Eintrag ist nicht mehr verfügbar.",
+      "content.former": "{name} stammt aus einer früheren Kampagne. Wähle einen Ersatz.",
       "content.homebrew-not-allowed": "Diese Kampagne erlaubt keine Kampagneninhalte für Charaktere.",
       "level.out-of-range": "Die Stufe muss zwischen {min} und {max} liegen.",
       "level.not-allowed": "Diese Kampagne erlaubt Startstufen bis {max}.",
@@ -2280,6 +2281,7 @@ export const de: TranslationDictionary = {
       takenAlwaysPrepared: "Immer vorbereitet",
       takenConflict: "Doppelt. Wähle etwas anderes.",
       needsApproval: "Dein DM gibt diese Wahl persönlich frei.",
+      formerCampaign: "aus einer früheren Kampagne",
       sourceKinds: { class: "Klasse", subclass: "Unterklasse", species: "Spezies", background: "Hintergrund", feat: "Talent" },
       equipmentOption: "Variante {key}",
       count: "Wähle {count}",
@@ -2349,6 +2351,10 @@ export const de: TranslationDictionary = {
         secrets: "Geheimnisse",
       },
       notes: "Notizen zum Charakterbogen",
+    },
+    relink: {
+      text: "{count} Auswahlen aus einer früheren Kampagne gibt es auch in dieser Kampagne.",
+      apply: "Die Fassungen dieser Kampagne verwenden",
     },
     summaryStep: {
       title: "Zusammenfassung",

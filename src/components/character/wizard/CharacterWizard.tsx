@@ -61,6 +61,7 @@ import {
   type SectionValues,
 } from '../../../lib/characters/client';
 import { withCurrentRefs, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
+import { collectReferences, relinkFormerRefs } from '../../../lib/rules/srd521/references';
 import CampaignRulesGate from '../CampaignRulesGate';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import { deriveFromResolved } from '../../../lib/rules/srd521/derive';
@@ -87,10 +88,10 @@ interface CharacterWizardProps {
 const emptyStory = (): Record<StoryField, string> =>
   Object.fromEntries(STORY_FIELDS.map((field) => [field, ''])) as Record<StoryField, string>;
 
-const emptyDraft = (): CharacterDraft => ({ build: createEmptyBuild(), notes: '', name: '', portrait: null, story: emptyStory() });
+const emptyDraft = (): CharacterDraft => ({ build: createEmptyBuild(), notes: '', name: '', portrait: null, story: emptyStory(), references: {} });
 
 /** Section values of a draft; `card` is null while the character has no name */
-function toSections(draft: CharacterDraft, labels: RulesLabels, resolved: ResolvedBuild) {
+function toSections(draft: CharacterDraft, labels: RulesLabels, resolved: ResolvedBuild, content: RulesContent) {
   const name = draft.name.trim();
   const card: SectionValues['card'] | null = name
     ? {
@@ -103,6 +104,8 @@ function toSections(draft: CharacterDraft, labels: RulesLabels, resolved: Resolv
       }
     : null;
   const sheet: SectionValues['sheet'] = { version: SECTION_VERSION, build: draft.build, notes: draft.notes };
+  const references = collectReferences(draft.build, content, draft.references);
+  if (Object.keys(references).length > 0) sheet.references = references;
   const hasStory = STORY_FIELDS.some((field) => draft.story[field].trim() !== '');
   const story: SectionValues['story'] | null = hasStory ? { version: SECTION_VERSION, fields: draft.story } : null;
   return { card, sheet, story };
@@ -139,10 +142,26 @@ function Editor({
   cancelHref: string;
 }) {
   const t = dictionary.characterWizard;
-  const labels = useMemo(() => createRulesLabels(dictionary, lang, content), [dictionary, lang, content]);
   const [data, setData] = useState<CharacterDraft>(initial);
+  const labels = useMemo(() => createRulesLabels(dictionary, lang, content, data.references), [dictionary, lang, content, data.references]);
   const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
-  const [notice, setNotice] = useState<WizardNotice | null>(null);
+  // Choices from a previous campaign that this campaign has a copy of: the
+  // player decides whether to use it (plan section 7.9).
+  const [notice, setNotice] = useState<WizardNotice | null>(() => {
+    const { relinked } = relinkFormerRefs(initial.build, content);
+    if (relinked === 0) return null;
+    return {
+      tone: 'info',
+      message: formatMessage(dictionary.characterWizard.relink.text, { count: relinked }),
+      action: {
+        label: dictionary.characterWizard.relink.apply,
+        onClick: () => {
+          setNotice(null);
+          setData((previous) => ({ ...previous, build: relinkFormerRefs(previous.build, content).build }));
+        },
+      },
+    };
+  });
   const [submitting, setSubmitting] = useState(false);
 
   const stored = useRef<Stored | null>(initialStored);
@@ -175,7 +194,7 @@ function Editor({
         window.history.replaceState(window.history.state, '', characterEditPath(created.publicId) + window.location.search);
       }
       const target = stored.current;
-      const sections = toSections(draft, labels, resolveBuild(draft.build, content));
+      const sections = toSections(draft, labels, resolveBuild(draft.build, content), content);
       for (const section of ['sheet', 'card', 'story'] as const) {
         const value = sections[section];
         if (!value) continue;
@@ -521,6 +540,7 @@ async function openRecord(record: CharacterRecord, identity: Identity): Promise<
   if (sheet.ok) {
     draft.build = sheet.value.build;
     draft.notes = sheet.value.notes;
+    draft.references = sheet.value.references ?? {};
     stored.handles.sheet = sheet.handle;
     stored.saved.sheet = JSON.stringify(sheet.value);
   }

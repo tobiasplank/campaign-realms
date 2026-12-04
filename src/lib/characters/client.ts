@@ -25,6 +25,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import { LIMITS, parseCharacterCard, parseCharacterSheet, parseCharacterStory } from '../rules/srd521/parse';
 import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection } from '../rules/srd521/parse';
 import type { Identity } from '../crypto/identity';
+import { buildRefs, isFormerRef, reduceReferences } from '../rules/srd521/references';
 import type { CampaignRecipientKind, CharacterRecord, CharacterStatus, StoredSection } from './wire';
 
 export interface SectionValues {
@@ -240,21 +241,43 @@ export async function assignSections(
 }
 
 /**
+ * Plan section 7.9: outside its campaign, a sheet names campaign content only
+ * as `former:<lineageId>` with kind and name. Returns whether the build now
+ * contains such references (the character is then incomplete).
+ */
+export function reduceSheet(sheet: CharacterSheetSection): { sheet: CharacterSheetSection; hasFormer: boolean } {
+  const { build, references } = reduceReferences(sheet.build, sheet.references);
+  const hasFormer = buildRefs(build).some(isFormerRef);
+  const next: CharacterSheetSection = { ...sheet, build };
+  if (Object.keys(references).length > 0) next.references = references;
+  else delete next.references;
+  return { sheet: next, hasFormer };
+}
+
+/**
  * Re-encrypts every section with new keys (key version + 1) and leaves the
  * campaign. Used when the owner removes the character and after a DM
- * released it. `record` must carry all stored sections.
+ * released it. `record` must carry all stored sections. Campaign references
+ * in the sheet are reduced (plan section 7.9).
  */
 export async function rekeyCharacter(record: CharacterRecord, identity: Identity): Promise<void> {
   const nextVersion = record.keyVersion + 1;
   const present = CHARACTER_SECTIONS.filter((section) => record.sections[section]);
   const sections = [];
   const ownerGrants = [];
+  let hasFormer = false;
   for (const section of present) {
     const opened = await openOwnSection(record.id, section, record.sections[section], identity);
     if (!opened.ok) throw new CharacterApiError(422, 'damaged');
+    let value: SectionValues[CharacterSectionName] = opened.value;
+    if (section === 'sheet') {
+      const reduced = reduceSheet(opened.value as CharacterSheetSection);
+      value = reduced.sheet;
+      hasFormer = reduced.hasFormer;
+    }
     const key = generateRawAesKey();
     const revision = opened.handle.revision + 1;
-    const envelope = await sealSection(key, { characterId: record.id, section, keyVersion: nextVersion, revision }, opened.value, identity.signingKeys);
+    const envelope = await sealSection(key, { characterId: record.id, section, keyVersion: nextVersion, revision }, value, identity.signingKeys);
     sections.push({ section, envelope });
     ownerGrants.push({
       section,
@@ -263,6 +286,7 @@ export async function rekeyCharacter(record: CharacterRecord, identity: Identity
   }
   await request(`/api/characters/${record.id}/rekey`, { method: 'POST', body: JSON.stringify({ sections, ownerGrants }) });
   for (const { section, envelope } of sections) checkRevision(revisionStore, record.id, section, envelope.revision);
+  if (hasFormer && record.status === 'complete') await setCharacterStatus(record.id, 'draft');
 }
 
 /** A DM role removes someone else's character from their campaign */
@@ -355,8 +379,10 @@ export async function duplicateCharacter(
     const value: CharacterCardSection = { ...card.value, name: copySuffix(card.value.name).slice(0, LIMITS.name), portrait };
     handles.card = await saveSection(created.id, 'card', value, newSectionHandle(created.keyVersion), identity);
   }
-  if (sheet.ok) handles.sheet = await saveSection(created.id, 'sheet', sheet.value, newSectionHandle(created.keyVersion), identity);
+  // The copy belongs to no campaign: campaign references are reduced
+  const reduced = sheet.ok ? reduceSheet(sheet.value) : null;
+  if (reduced) handles.sheet = await saveSection(created.id, 'sheet', reduced.sheet, newSectionHandle(created.keyVersion), identity);
   if (story.ok) handles.story = await saveSection(created.id, 'story', story.value, newSectionHandle(created.keyVersion), identity);
-  if (source.status === 'complete' && card.ok && sheet.ok) await setCharacterStatus(created.id, 'complete');
+  if (source.status === 'complete' && card.ok && reduced && !reduced.hasFormer) await setCharacterStatus(created.id, 'complete');
   return { id: created.id, publicId: created.publicId, handles };
 }

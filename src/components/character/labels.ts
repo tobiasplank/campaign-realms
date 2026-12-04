@@ -10,6 +10,7 @@ import type { TakenSource } from '../../lib/rules/srd521/sources';
 import { refKey, type RulesContent } from '../../lib/rules/srd521/content';
 import type { ResolvedBuild } from '../../lib/rules/srd521/choices';
 import type { ChoiceSlot, Issue } from '../../lib/rules/srd521/types';
+import { formerLineage, type CharacterReferences } from '../../lib/rules/srd521/references';
 import type { EquipmentOption } from '../../lib/srd/schema';
 
 export interface RulesLabels {
@@ -31,12 +32,23 @@ export interface RulesLabels {
 
 const lookup = (table: Record<string, string>, key: string): string => table[key] ?? key;
 
-export function createRulesLabels(dictionary: TranslationDictionary, locale: string, content: RulesContent): RulesLabels {
+/**
+ * `references` (from the sheet) names choices from a previous campaign
+ * (`former:<lineageId>`), which no content resolves.
+ */
+export function createRulesLabels(dictionary: TranslationDictionary, locale: string, content: RulesContent, references: CharacterReferences = {}): RulesLabels {
   const rules = dictionary.rules;
   const choices = dictionary.characterWizard.choices;
   const text = (value: LocalizedText | undefined) => (value ? localize(value, locale, ['en']) : '');
+  const formerName = (ref: string): string | null => {
+    const lineage = formerLineage(ref);
+    if (!lineage) return null;
+    return references[lineage] ? text(references[lineage].name) : choices.formerCampaign;
+  };
   const entry = (kind: ContentKind, ref: string | null | undefined) => {
     if (!ref) return '';
+    const former = formerName(ref);
+    if (former !== null) return references[formerLineage(ref) ?? ''] ? `${former} (${choices.formerCampaign})` : former;
     const found = content.get(kind, ref);
     return found ? text(found.name) : refKey(ref);
   };
@@ -137,7 +149,9 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
     equipmentLines,
     issue: (issue) => {
       const template = (rules.issues as Record<string, string>)[issue.code] ?? rules.issues.fallback;
-      return formatMessage(template, issue.params ?? {});
+      const ref = issue.params?.ref;
+      const name = typeof ref === 'string' ? formerName(ref) : null;
+      return formatMessage(template, { ...issue.params, ...(name !== null ? { name } : {}) });
     },
     modifier: (value) => (value >= 0 ? `+${value}` : `${value}`),
     gp,

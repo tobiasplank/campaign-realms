@@ -92,7 +92,12 @@ export function characterContentSources(
     if (!row || !revision || !isCharacterOptionKind(row.kind) || !ruleApplies(rule, scope)) continue;
     // Variants already stand in for their original
     if (parseContentRef(row.payload.lineageId)?.source === 'srd') continue;
-    result.push({ ...toSource(row, row.kind), ref: campaignRef(row, revision), ...(rule.requiresApproval ? { requiresApproval: true } : {}) });
+    result.push({
+      ...toSource(row, row.kind),
+      ref: campaignRef(row, revision),
+      lineageId: row.payload.lineageId,
+      ...(rule.requiresApproval ? { requiresApproval: true } : {}),
+    });
   }
   return result;
 }

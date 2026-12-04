@@ -1156,6 +1156,7 @@ export const en = {
       "background.missing": "Choose a background.",
       "species.missing": "Choose a species.",
       "content.unknown": "A chosen entry is no longer available.",
+      "content.former": "{name} is from a previous campaign. Choose a replacement.",
       "content.homebrew-not-allowed": "This campaign doesn't allow campaign content for characters.",
       "level.out-of-range": "The level must be between {min} and {max}.",
       "level.not-allowed": "This campaign allows starting levels up to {max}.",
@@ -2278,6 +2279,7 @@ export const en = {
       takenAlwaysPrepared: "Always prepared",
       takenConflict: "Duplicate. Pick something else.",
       needsApproval: "Your DM approves this choice personally.",
+      formerCampaign: "from a previous campaign",
       sourceKinds: { class: "class", subclass: "subclass", species: "species", background: "background", feat: "feat" },
       equipmentOption: "Option {key}",
       count: "Choose {count}",
@@ -2347,6 +2349,10 @@ export const en = {
         secrets: "Secrets",
       },
       notes: "Notes on the character sheet",
+    },
+    relink: {
+      text: "{count} choices from a previous campaign are also available in this campaign.",
+      apply: "Use the versions of this campaign",
     },
     summaryStep: {
       title: "Summary",

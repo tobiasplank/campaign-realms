@@ -22,6 +22,8 @@ import { flashElement } from '../../../lib/ui/focusTarget';
 export interface WizardNotice {
   tone: AlertTone;
   message: string;
+  /** Optional button below the message */
+  action?: { label: string; onClick: () => void };
 }
 
 interface WizardProps<TData> {
@@ -177,6 +179,13 @@ export default function Wizard<TData>({
             {notice && (
               <Alert tone={notice.tone} className="mb-5">
                 {notice.message}
+                {notice.action && (
+                  <span className="block mt-2">
+                    <Button variant="secondary" size="sm" onClick={notice.action.onClick}>
+                      {notice.action.label}
+                    </Button>
+                  </span>
+                )}
               </Alert>
             )}
             {wizard.error && (

@@ -27,6 +27,8 @@ export interface ContentSource {
   category?: string;
   /** Campaign content the DM wants to approve explicitly (plan section 7.9) */
   requiresApproval?: boolean;
+  /** Campaign content: lineage across campaigns and copies (plan section 7.9) */
+  lineageId?: string;
   data: unknown;
 }
 
@@ -80,6 +82,7 @@ export function createRulesContent(sources: Iterable<ContentSource>): RulesConte
       description: source.description ?? {},
       ...(source.category ? { category: source.category } : {}),
       ...(source.requiresApproval ? { requiresApproval: true } : {}),
+      ...(source.lineageId ? { lineageId: source.lineageId } : {}),
       data: source.data,
     } as ContentEntry;
     byRef.set(ref, entry);

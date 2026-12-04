@@ -69,6 +69,8 @@ export interface ContentEntry<K extends ContentKind = ContentKind> {
   category?: string;
   /** Campaign content the DM wants to approve explicitly (plan section 7.9) */
   requiresApproval?: boolean;
+  /** Campaign content: lineage across campaigns and copies (plan section 7.9) */
+  lineageId?: string;
   data: K extends keyof ContentDataByKind ? ContentDataByKind[K] : never;
 }
 

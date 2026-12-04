@@ -19,6 +19,7 @@ import type { RulesContent } from './content.ts';
 import { validatePurchases } from './equipment.ts';
 import { validateHitPoints } from './hitPoints.ts';
 import type { AbilityMethod, CharacterBuild, ChoiceSlot, Issue } from './types.ts';
+import { isFormerRef } from './references.ts';
 
 export const MIN_LEVEL = 1;
 export const MAX_LEVEL = 20;
@@ -101,6 +102,8 @@ export const isComplete = (issues: readonly Issue[]): boolean =>
 
 function checkReference(issues: Issue[], kind: ContentKind, value: string | null, found: boolean): void {
   if (!value) issues.push({ severity: 'incomplete', code: `${kind}.missing`, path: kind });
+  // A choice from a previous campaign: the player picks a replacement (plan section 7.9)
+  else if (isFormerRef(value)) issues.push({ severity: 'incomplete', code: 'content.former', path: kind, params: { ref: value } });
   else if (!found) issues.push({ severity: 'error', code: 'content.unknown', path: kind, params: { ref: value } });
 }
 
@@ -117,7 +120,8 @@ function validateSlots(resolved: ResolvedBuild, issues: Issue[]): void {
       continue;
     }
     for (const value of raw) {
-      if (!slot.options.includes(value)) issues.push({ severity: 'error', code: 'choice.invalid', path, params: { value } });
+      if (isFormerRef(value)) issues.push({ severity: 'incomplete', code: 'content.former', path, params: { ref: value } });
+      else if (!slot.options.includes(value)) issues.push({ severity: 'error', code: 'choice.invalid', path, params: { value } });
     }
     if (raw.length > slot.count) issues.push({ severity: 'error', code: 'choice.too-many', path, params: { count: slot.count } });
     else if (raw.length < slot.count) {

@@ -92,8 +92,9 @@ function View({
   revisionCount: number;
 }) {
   const t = dictionary.characters;
-  const labels = useMemo(() => createRulesLabels(dictionary, lang, content), [dictionary, lang, content]);
   const [opened, setOpened] = useState<Opened | null>(null);
+  const references = opened?.sheet?.references;
+  const labels = useMemo(() => createRulesLabels(dictionary, lang, content, references), [dictionary, lang, content, references]);
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [busy, setBusy] = useState<'duplicate' | 'delete' | 'versions' | null>(null);
   const [versions, setVersions] = useState(revisionCount);

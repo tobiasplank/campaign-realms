@@ -189,7 +189,6 @@ function Review({
   rules,
 }: Omit<CharacterReviewProps, 'userId' | 'sources'> & { identity: Identity; content: RulesContent; dictionary: TranslationDictionary }) {
   const t = dictionary.characters.review;
-  const labels = useMemo(() => createRulesLabels(dictionary, lang, content), [dictionary, lang, content]);
   const target = useMemo(() => approvalTarget(record), [record]);
   const [opened, setOpened] = useState<Opened | null>(null);
   const [failed, setFailed] = useState(false);
@@ -225,6 +224,7 @@ function Review({
   }, [record, identity, target]);
 
   const sheetValue = opened?.sheet.ok ? opened.sheet.value : null;
+  const labels = useMemo(() => createRulesLabels(dictionary, lang, content, sheetValue?.references), [dictionary, lang, content, sheetValue]);
   const derived = useMemo(() => (sheetValue ? deriveCharacterSheet(sheetValue.build, content) : null), [sheetValue, content]);
   const resolved = useMemo(() => (sheetValue ? resolveBuild(sheetValue.build, content) : null), [sheetValue, content]);
   const checked = useMemo(() => (sheetValue ? validateCharacterBuild(sheetValue.build, content, toRulesOptions(rules)) : []), [sheetValue, content, rules]);

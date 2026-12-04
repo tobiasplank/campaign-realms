@@ -21,6 +21,7 @@ import {
   type CharacterBuild,
 } from './types.ts';
 import { MAX_LEVEL, MIN_LEVEL } from './validate.ts';
+import { isFormerRef, MAX_REFERENCES, type CharacterReferences } from './references.ts';
 
 export const SECTION_VERSION = 1;
 
@@ -63,7 +64,9 @@ function isText(value: unknown, max: number, multiline = false): value is string
 const PICK_KEY = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const CHOICE_ID = /^[a-z0-9]+([.-][a-z0-9]+)*$/;
 
+/** A content reference, or a choice from a previous campaign (`former:<lineageId>`) */
 function isRef(value: unknown, kind?: ContentKind): value is string {
+  if (isFormerRef(value)) return true;
   const ref = parseContentRef(value);
   return ref !== null && (!kind || ref.source === 'campaign' || ref.kind === kind);
 }
@@ -185,6 +188,8 @@ export interface CharacterSheetSection {
   version: typeof SECTION_VERSION;
   build: CharacterBuild;
   notes: string;
+  /** Kind and name of the campaign content the build names, per lineage (plan section 7.9) */
+  references?: CharacterReferences;
 }
 
 /** `card`: what every campaign member sees on the character card */
@@ -208,11 +213,40 @@ export interface CharacterStorySection {
   fields: Record<StoryField, string>;
 }
 
+const REFERENCE_KIND_SET: ReadonlySet<string> = new Set(['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item']);
+const LINEAGE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const LANGUAGE = /^[a-z]{2}(-[A-Z]{2})?$/;
+
+/** Kind, name (per language) and optional content id per lineage; null when malformed */
+function parseReferences(value: unknown): CharacterReferences | null {
+  if (!isObject(value)) return null;
+  const entries = Object.entries(value);
+  if (entries.length > MAX_REFERENCES) return null;
+  const result: CharacterReferences = {};
+  for (const [lineage, entry] of entries) {
+    if (!LINEAGE.test(lineage) || !isObject(entry) || !hasKeys(entry, ['kind', 'name', 'contentId'], ['kind', 'name'])) return null;
+    if (typeof entry.kind !== 'string' || !REFERENCE_KIND_SET.has(entry.kind)) return null;
+    if (!isObject(entry.name)) return null;
+    const names = Object.entries(entry.name);
+    if (names.length > 10 || !names.every(([lang, text]) => LANGUAGE.test(lang) && isText(text, LIMITS.name))) return null;
+    if (entry.contentId !== undefined && (typeof entry.contentId !== 'string' || !LINEAGE.test(entry.contentId))) return null;
+    result[lineage] = {
+      kind: entry.kind as ContentKind,
+      name: Object.fromEntries(names) as Record<string, string>,
+      ...(entry.contentId !== undefined ? { contentId: entry.contentId as string } : {}),
+    };
+  }
+  return result;
+}
+
 export function parseCharacterSheet(value: unknown): CharacterSheetSection | null {
-  if (!isObject(value) || !hasKeys(value, ['version', 'build', 'notes'])) return null;
+  if (!isObject(value) || !hasKeys(value, ['version', 'build', 'notes', 'references'], ['version', 'build', 'notes'])) return null;
   if (value.version !== SECTION_VERSION || !isText(value.notes, LIMITS.notes, true)) return null;
   const build = parseCharacterBuild(value.build);
-  return build ? { version: SECTION_VERSION, build, notes: value.notes } : null;
+  if (!build) return null;
+  if (value.references === undefined) return { version: SECTION_VERSION, build, notes: value.notes };
+  const references = parseReferences(value.references);
+  return references ? { version: SECTION_VERSION, build, notes: value.notes, references } : null;
 }
 
 const PORTRAIT_PATH = /^[a-z0-9-]+(\/[a-z0-9-]+)*\.bin$/;

@@ -4,6 +4,7 @@ import type { ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { StoryField } from '../../../lib/rules/srd521/parse';
 import type { RulesLabels } from '../labels';
+import type { CharacterReferences } from '../../../lib/rules/srd521/references';
 
 /** Everything the wizard edits; split into the card, sheet and story sections when saved */
 export interface CharacterDraft {
@@ -12,6 +13,8 @@ export interface CharacterDraft {
   name: string;
   portrait: { path: string; key: string } | null;
   story: Record<StoryField, string>;
+  /** Kind and name of the campaign content the build names (plan section 7.9) */
+  references: CharacterReferences;
 }
 
 /** Shared props of every step */

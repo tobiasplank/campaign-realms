@@ -6,6 +6,7 @@
 import type { LocalizedText } from '../../srd/content.ts';
 import type { ResolvedBuild } from './choices.ts';
 import type { RulesContent } from './content.ts';
+import { isFormerRef } from './references.ts';
 import type { InventoryEntry, Issue } from './types.ts';
 
 export const MAX_PURCHASE_QUANTITY = 999;
@@ -70,7 +71,8 @@ export function validatePurchases(resolved: ResolvedBuild, content: RulesContent
   resolved.build.purchases.forEach((purchase, index) => {
     const path = `purchases.${index}`;
     const item = content.get('item', purchase.item);
-    if (!item) issues.push({ severity: 'error', code: 'content.unknown', path, params: { ref: purchase.item } });
+    if (isFormerRef(purchase.item)) issues.push({ severity: 'incomplete', code: 'content.former', path, params: { ref: purchase.item } });
+    else if (!item) issues.push({ severity: 'error', code: 'content.unknown', path, params: { ref: purchase.item } });
     else if (item.data.cost === undefined) issues.push({ severity: 'error', code: 'purchase.not-for-sale', path, params: { ref: item.ref } });
     if (!Number.isInteger(purchase.quantity) || purchase.quantity < 1 || purchase.quantity > MAX_PURCHASE_QUANTITY) {
       issues.push({ severity: 'error', code: 'purchase.quantity-invalid', path, params: { max: MAX_PURCHASE_QUANTITY } });
