@@ -100,4 +100,6 @@ export const ICON_MANIFEST = {
   'rotate-ccw': 'lucide:rotate-ccw',
   wrench: 'lucide:wrench',
   'scroll-text': 'lucide:scroll-text',
+  search: 'lucide:search',
+  wand: 'lucide:wand-sparkles',
 };

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { pickLanguages } from '../load';
 
 describe('pickLanguages', () => {
-  it('keeps only the requested languages in localized texts', () => {
-    expect(pickLanguages({ en: 'Fighter', de: 'Kaempfer', fr: 'Guerrier' }, ['de', 'en'])).toEqual({ en: 'Fighter', de: 'Kaempfer' });
+  it('keeps the first requested language a text has', () => {
+    expect(pickLanguages({ en: 'Fighter', de: 'Kaempfer', fr: 'Guerrier' }, ['de', 'en'])).toEqual({ de: 'Kaempfer' });
+    expect(pickLanguages({ en: 'Fighter', fr: 'Guerrier' }, ['de', 'en'])).toEqual({ en: 'Fighter' });
+    expect(pickLanguages({ en: 'Fighter', de: '' }, ['de', 'en'])).toEqual({ en: 'Fighter' });
   });
 
   it('recurses into nested objects and arrays', () => {

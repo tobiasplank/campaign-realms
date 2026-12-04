@@ -1,26 +1,70 @@
 /**
  * Renders the choice slots of the rules engine (choices.ts) generically:
- * skills, tools, languages, equipment options, species options, feats.
- * Slots come from the content, so homebrew needs no extra UI.
+ * skills, tools, languages, equipment options, species options, feats,
+ * class options, ability points and spells. Slots come from the content, so
+ * homebrew needs no extra UI.
+ *
+ * - Spell slots use the SpellPicker (filters and spell texts).
+ * - Ability points (`ability-increase`) are distributed with steppers.
+ * - Feats, subclasses and class options show their rules text on demand;
+ *   repeatable class options can be taken several times.
  */
+import NumberStepper from '../../base/NumberStepper';
 import OptionCard from '../../base/OptionCard';
+import RulesText from '../../base/RulesText';
 import { formatMessage } from '../../../lib/ui/format';
+import { alwaysPreparedSpells, maxPicksOf, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
+import type { LocalizedText } from '../../../lib/srd/content';
+import type { ClassOption } from '../../../lib/srd/schema';
 import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
+import SpellPicker from './SpellPicker';
 import type { StepProps } from './types';
 
 interface ChoiceSlotsProps extends StepProps {
   slots: ChoiceSlot[];
 }
 
-export const isSlotOpen = (slot: ChoiceSlot, picks: Map<string, string[]>): boolean =>
-  slot.options !== null && (picks.get(slot.id)?.length ?? 0) < Math.min(slot.count, slot.options.length);
+export const isSlotOpen = (slot: ChoiceSlot, picks: Map<string, string[]>): boolean => {
+  if (slot.options === null) return false;
+  const available = slot.options.reduce((sum, value) => sum + maxPicksOf(slot, value), 0);
+  return (picks.get(slot.id)?.length ?? 0) < Math.min(slot.count, available);
+};
 
-export default function ChoiceSlots({ slots, data, update, resolved, labels, t }: ChoiceSlotsProps) {
+/** The class option behind a value of a `class.options.<list>` slot */
+function classOption(resolved: ResolvedBuild, slot: ChoiceSlot, value: string): ClassOption | undefined {
+  const list = resolved.classEntry?.data.optionLists?.find((candidate) => `class.options.${candidate.key}` === slot.id);
+  return list?.options.find((option) => option.key === value);
+}
+
+const count = (picks: string[], value: string) => picks.filter((pick) => pick === value).length;
+
+export default function ChoiceSlots(props: ChoiceSlotsProps) {
+  const { slots, data, update, resolved, content, labels, t, dictionary } = props;
+
   const setPicks = (slot: ChoiceSlot, picks: string[]) => {
     const choices = { ...data.build.choices };
     if (picks.length === 0) delete choices[slot.id];
     else choices[slot.id] = picks;
     update({ build: { ...data.build, choices } });
+  };
+
+  /** Sets how often `value` is picked, keeping the order of the other picks */
+  const setTimes = (slot: ChoiceSlot, picks: string[], value: string, times: number) => {
+    const others = picks.filter((pick) => pick !== value);
+    setPicks(slot, [...others, ...Array.from({ length: times }, () => value)]);
+  };
+
+  const details = (slot: ChoiceSlot, value: string): LocalizedText | undefined => {
+    switch (slot.kind) {
+      case 'feat':
+        return content.get('feat', value)?.description;
+      case 'subclass':
+        return content.get('subclass', value)?.description;
+      case 'class-option':
+        return classOption(resolved, slot, value)?.description;
+      default:
+        return undefined;
+    }
   };
 
   return (
@@ -36,36 +80,119 @@ export default function ChoiceSlots({ slots, data, update, resolved, labels, t }
             </section>
           );
         }
+        const header = (
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-sm font-semibold text-fg">{title}</h3>
+            <span className="text-2xs text-fg-muted">{formatMessage(t.choices.progress, { picked: picks.length, count: slot.count })}</span>
+          </div>
+        );
+
+        if (slot.kind === 'cantrip' || slot.kind === 'spell') {
+          const locked = slot.id === 'class.spells' ? new Set(alwaysPreparedSpells(resolved, content)) : undefined;
+          return (
+            <section key={slot.id} className="space-y-3" aria-label={title}>
+              {header}
+              <SpellPicker
+                slot={slot}
+                picks={picks}
+                onChange={(next) => setPicks(slot, next)}
+                content={content}
+                labels={labels}
+                dictionary={dictionary}
+                locked={locked}
+              />
+            </section>
+          );
+        }
+
+        if (slot.kind === 'ability-increase') {
+          const scores = resolved.build.abilities?.base;
+          return (
+            <section key={slot.id} className="space-y-3" aria-label={title}>
+              {header}
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {slot.options.map((ability) => {
+                  const times = count(picks, ability);
+                  const free = slot.count - picks.length;
+                  return (
+                    <li key={ability} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-line-subtle bg-surface px-3 py-2">
+                      <span className="min-w-0 text-sm text-fg">
+                        {labels.ability(ability)}
+                        {scores && <span className="ml-1 text-2xs text-fg-faint">({scores[ability as keyof typeof scores]})</span>}
+                      </span>
+                      <NumberStepper
+                        value={times}
+                        min={0}
+                        max={Math.min(maxPicksOf(slot, ability), times + free)}
+                        onChange={(next) => setTimes(slot, picks, ability, next)}
+                        label={labels.ability(ability)}
+                        decreaseLabel={`${labels.ability(ability)}: ${t.choices.remove}`}
+                        increaseLabel={`${labels.ability(ability)}: ${t.choices.add}`}
+                        format={(value) => `+${value}`}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        }
+
         const single = slot.count === 1;
         const full = picks.length >= slot.count;
+        const wide = slot.kind === 'equipment-option' || slot.kind === 'class-option' || slot.kind === 'feat' || slot.kind === 'subclass';
         return (
           <section key={slot.id} className="space-y-3" aria-label={title}>
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="text-sm font-semibold text-fg">{title}</h3>
-              <span className="text-2xs text-fg-muted">
-                {formatMessage(t.choices.progress, { picked: picks.length, count: slot.count })}
-              </span>
-            </div>
+            {header}
             <div
               role={single ? 'radiogroup' : 'group'}
               aria-label={title}
-              className={slot.kind === 'equipment-option' ? 'grid gap-2' : 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3'}
+              className={slot.kind === 'equipment-option' ? 'grid gap-2' : wide ? 'grid gap-3 lg:grid-cols-2' : 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3'}
             >
               {slot.options.map((value) => {
-                const checked = picks.includes(value);
+                const times = count(picks, value);
+                const checked = times > 0;
+                const option = slot.kind === 'class-option' ? classOption(resolved, slot, value) : undefined;
+                const note = [
+                  option?.prerequisite ? formatMessage(t.choices.prerequisite, { text: labels.text(option.prerequisite.text) }) : null,
+                  option?.cost !== undefined ? formatMessage(t.choices.cost, { cost: option.cost }) : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
+                const text = details(slot, value);
+                const repeatable = maxPicksOf(slot, value) > 1;
                 return (
-                  <OptionCard
-                    key={value}
-                    role={single ? 'radio' : 'checkbox'}
-                    title={slot.kind === 'equipment-option' ? value.toUpperCase() : labels.pick(slot, value, resolved)}
-                    description={slot.kind === 'equipment-option' ? labels.pick(slot, value, resolved) : undefined}
-                    checked={checked}
-                    disabled={!checked && full && !single}
-                    onSelect={() => {
-                      if (single) setPicks(slot, checked ? [] : [value]);
-                      else setPicks(slot, checked ? picks.filter((pick) => pick !== value) : [...picks, value]);
-                    }}
-                  />
+                  <div key={value} className="space-y-1.5">
+                    <OptionCard
+                      role={single ? 'radio' : 'checkbox'}
+                      title={slot.kind === 'equipment-option' ? value.toUpperCase() : labels.pick(slot, value, resolved)}
+                      description={slot.kind === 'equipment-option' ? labels.pick(slot, value, resolved) : note || undefined}
+                      checked={checked}
+                      disabled={!checked && full && !single}
+                      onSelect={() => {
+                        if (single) setPicks(slot, checked ? [] : [value]);
+                        else setPicks(slot, checked ? picks.filter((pick) => pick !== value) : [...picks, value]);
+                      }}
+                    />
+                    {repeatable && checked && (
+                      <NumberStepper
+                        value={times}
+                        min={1}
+                        max={Math.min(maxPicksOf(slot, value), times + slot.count - picks.length)}
+                        onChange={(next) => setTimes(slot, picks, value, next)}
+                        label={labels.pick(slot, value, resolved)}
+                        decreaseLabel={t.choices.remove}
+                        increaseLabel={t.choices.add}
+                        format={(n) => formatMessage(t.choices.times, { count: n })}
+                      />
+                    )}
+                    {text && labels.text(text) && (
+                      <details className="rounded-md border border-line-subtle bg-surface-sunken/40 px-3 py-2">
+                        <summary className="cursor-pointer text-2xs font-semibold text-fg-muted hover:text-fg">{t.choices.details}</summary>
+                        <RulesText text={labels.text(text)} className="mt-2" />
+                      </details>
+                    )}
+                  </div>
                 );
               })}
             </div>

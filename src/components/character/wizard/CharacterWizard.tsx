@@ -1,6 +1,7 @@
 /**
  * CharacterWizard: creates or continues an end-to-end encrypted character
- * (plan section 9; phase 7: level 1, no spells).
+ * (plan section 9). Starting levels 1 to 20 (or the campaign's limit) with
+ * subclass, class options and spells as sub-steps of the class.
  *
  * - Runs behind IdentityGate; all crypto happens in the browser.
  * - Drafts are saved automatically, at most once every 2 seconds
@@ -22,7 +23,18 @@ import IdentityGate from '../../identity/IdentityGate';
 import RekeyNotice from '../RekeyNotice';
 import CharacterSheetView, { AbilityGrid, CombatStats } from '../CharacterSheetView';
 import { createRulesLabels, type RulesLabels } from '../labels';
-import { StepBackground, StepClass, StepClassOptions, StepLanguages, StepSpecies } from './StepContent';
+import {
+  isClassOptionSlot,
+  isClassSpellSlot,
+  isSubclassSlot,
+  StepBackground,
+  StepClass,
+  StepClassOptions,
+  StepLanguages,
+  StepSpecies,
+  StepSpells,
+  StepSubclass,
+} from './StepContent';
 import StepAbilities from './StepAbilities';
 import { StepAlignment, StepDetails } from './StepDetails';
 import { isSlotOpen } from './ChoiceSlots';
@@ -50,7 +62,7 @@ import {
 import { createRulesContent, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import { deriveFromResolved } from '../../../lib/rules/srd521/derive';
-import { isComplete, validateResolved } from '../../../lib/rules/srd521/validate';
+import { isComplete, MAX_LEVEL, validateResolved } from '../../../lib/rules/srd521/validate';
 import { createEmptyBuild } from '../../../lib/rules/srd521/index';
 import { SECTION_VERSION, STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
 import type { CharacterSectionName } from '../../../lib/crypto/characterSections';
@@ -208,23 +220,49 @@ function Editor({
   const openSlots = (filter: (slot: ChoiceSlot) => boolean) =>
     resolved.slots.filter(filter).some((slot) => isSlotOpen(slot, resolved.picks));
 
-  const classSlots = resolved.slots.filter((slot) => slot.source === 'class');
+  const classChildren: WizardStep<CharacterDraft>[] = [];
+  if (resolved.slots.some(isSubclassSlot)) {
+    classChildren.push({
+      key: 'subclass',
+      label: t.steps.subclass,
+      validate: () => (openSlots(isSubclassSlot) ? t.validation.subclassRequired : null),
+      render: () => <StepSubclass {...stepProps} />,
+    });
+  }
+  if (resolved.slots.some(isClassOptionSlot)) {
+    classChildren.push({
+      key: 'class-options',
+      label: t.steps.classOptions,
+      validate: () => (openSlots(isClassOptionSlot) ? t.validation.choicesOpen : null),
+      render: () => <StepClassOptions {...stepProps} />,
+    });
+  }
+  if (resolved.slots.some(isClassSpellSlot)) {
+    classChildren.push({
+      key: 'spells',
+      label: t.steps.spells,
+      validate: () => (openSlots(isClassSpellSlot) ? t.validation.choicesOpen : null),
+      render: () => <StepSpells {...stepProps} spellcasting={sheet.spellcasting} />,
+    });
+  }
+  // Level and hit point problems block the class step with the engine's own message.
+  const classIssue = issues.find(
+    (issue) => issue.severity !== 'warning' && (issue.code.startsWith('level.') || issue.code.startsWith('hit-points.')),
+  );
   const steps: WizardStep<CharacterDraft>[] = [
     {
       key: 'class',
       label: t.steps.class,
-      validate: (draft) => (draft.build.class ? null : t.validation.classRequired),
-      children: classSlots.length
-        ? [
-            {
-              key: 'class-options',
-              label: t.steps.classOptions,
-              validate: () => (openSlots((slot) => slot.source === 'class') ? t.validation.choicesOpen : null),
-              render: () => <StepClassOptions {...stepProps} />,
-            },
-          ]
-        : [],
-      render: () => <StepClass {...stepProps} />,
+      validate: (draft) => (!draft.build.class ? t.validation.classRequired : classIssue ? labels.issue(classIssue) : null),
+      children: classChildren,
+      render: () => (
+        <StepClass
+          {...stepProps}
+          maxLevel={rulesOptions.maxStartingLevel ?? MAX_LEVEL}
+          campaignLimit={rulesOptions.maxStartingLevel !== undefined}
+          allowRolledHitPoints={!campaign}
+        />
+      ),
     },
     {
       key: 'origin',

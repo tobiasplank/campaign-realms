@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRulesContent, refKey, resolveRef } from '../content.ts';
+import { pickLanguages } from '../../../srd/load.ts';
 import { loadSrdSources, srd } from './fixtures.ts';
 
 describe('rules content', () => {
@@ -10,6 +11,18 @@ describe('rules content', () => {
     expect(srd.list('spell')).toHaveLength(339);
     for (const entry of srd.list('class')) expect(entry.data.levels).toHaveLength(20);
     expect(srd.list('item').length).toBeGreaterThan(150);
+  });
+
+  it('accepts content reduced to one language per text (wizard payload)', () => {
+    const german = createRulesContent(
+      loadSrdSources().map((source) => ({
+        ...source,
+        name: pickLanguages(source.name, ['de', 'en']) as typeof source.name,
+        data: pickLanguages(source.data, ['de', 'en']),
+      })),
+    );
+    expect(german.rejected).toEqual([]);
+    expect(german.get('spell', 'fireball')?.data.range).toEqual({ de: '45 Meter' });
   });
 
   it('resolves slugs and references', () => {

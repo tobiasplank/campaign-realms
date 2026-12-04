@@ -20,6 +20,9 @@ export function featureName(feature: DerivedFeature, content: RulesContent, labe
   if (feature.source === 'class') {
     return labels.text(content.get('class', feature.ref)?.data.features.find((item) => item.key === feature.key)?.name) || feature.key;
   }
+  if (feature.source === 'subclass') {
+    return labels.text(content.get('subclass', feature.ref)?.data.features.find((item) => item.key === feature.key)?.name) || feature.key;
+  }
   if (feature.source === 'species') {
     return labels.text(content.get('species', feature.ref)?.data.traits.find((item) => item.key === feature.key)?.name) || feature.key;
   }
@@ -62,6 +65,60 @@ export function AbilityGrid({ sheet, labels }: { sheet: CharacterSheet; labels: 
         );
       })}
     </div>
+  );
+}
+
+function SpellcastingSection({
+  spellcasting,
+  labels,
+  dictionary,
+  heading,
+}: {
+  spellcasting: NonNullable<CharacterSheet['spellcasting']>;
+  labels: RulesLabels;
+  dictionary: TranslationDictionary;
+  heading: string;
+}) {
+  const t = dictionary.characters.view;
+  const steps = dictionary.characterWizard.spellsStep;
+  const slots = spellcasting.pactSlots
+    ? formatMessage(steps.pactSlots, spellcasting.pactSlots)
+    : spellcasting.spellSlots.map((count, index) => formatMessage(steps.slotLevel, { level: index + 1, count })).join(' · ');
+  const lists: [string, string[], string][] = [
+    [t.cantrips, spellcasting.knownCantrips, 'border-line-subtle text-fg-secondary'],
+    [t.preparedSpells, spellcasting.preparedList, 'border-line-subtle text-fg-secondary'],
+    [t.alwaysPrepared, spellcasting.alwaysPrepared, 'border-line-gold text-gold'],
+  ];
+  return (
+    <section>
+      <h3 className={heading}>{t.spellcastingHeading}</h3>
+      <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs mb-3">
+        {[
+          [steps.saveDc, String(spellcasting.saveDc)],
+          [steps.attack, labels.modifier(spellcasting.attackBonus)],
+          [steps.slots, slots || '-'],
+        ].map(([term, value]) => (
+          <div key={term} className="rounded-md border border-line-subtle bg-surface-sunken/60 px-2 py-1">
+            <dt className="text-2xs text-fg-muted">{term}</dt>
+            <dd className="text-fg font-semibold">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {lists
+        .filter(([, refs]) => refs.length > 0)
+        .map(([title, refs, tone]) => (
+          <div key={title} className="mb-2">
+            <h4 className="text-2xs font-semibold text-fg-muted mb-1">{title}</h4>
+            <ul className="flex flex-wrap gap-2 text-xs">
+              {refs.map((ref) => (
+                <li key={ref} className={`px-2 py-1 rounded-md border ${tone}`}>
+                  {labels.entry('spell', ref)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+    </section>
   );
 }
 
@@ -138,6 +195,8 @@ export default function CharacterSheetView({ sheet, content, labels, dictionary 
           ))}
         </ul>
       </section>
+
+      {sheet.spellcasting && <SpellcastingSection spellcasting={sheet.spellcasting} labels={labels} dictionary={dictionary} heading={heading} />}
 
       <section>
         <h3 className={heading}>{t.equipmentHeading}</h3>

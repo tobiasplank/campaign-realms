@@ -217,3 +217,24 @@ describe('spells', () => {
     );
   });
 });
+
+describe('pruneChoices', () => {
+  it('drops picks of slots above the new level', async () => {
+    const { pruneChoices } = await import('../choices.ts');
+    const build = makeBuild({
+      level: 8,
+      class: ref('class', 'fighter'),
+      choices: {
+        'class.subclass': [ref('subclass', 'champion')],
+        [`${ASI}.feat`]: [asiFeat],
+        [`${ASI}.feat.ability-score-improvement.abilities`]: ['str', 'str'],
+        [`${ASI}@8.feat`]: [asiFeat],
+        'class.feature.fighting-style.feat': [ref('feat', 'defense')],
+      },
+    });
+    expect(Object.keys(pruneChoices({ ...build, level: 6 }, srd).choices).sort()).toEqual(
+      ['class.feature.fighting-style.feat', 'class.subclass', `${ASI}.feat`, `${ASI}.feat.ability-score-improvement.abilities`].sort(),
+    );
+    expect(Object.keys(pruneChoices({ ...build, level: 2 }, srd).choices)).toEqual(['class.feature.fighting-style.feat']);
+  });
+});

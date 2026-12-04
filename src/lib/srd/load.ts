@@ -3,8 +3,7 @@
  * read-only SRD tables (server side) and hands it to the browser as
  * `ContentSource` entries for `createRulesContent`.
  *
- * Only the localized texts of the requested languages are sent, which
- * roughly halves the payload. Rows that fail the narrowing in content.ts are
+ * Only one language per text is sent (the user's, English as fallback). Rows that fail the narrowing in content.ts are
  * dropped here; `createRulesContent` validates the `data` of the rest.
  */
 import type { createSupabaseServerClient } from '../supabase';
@@ -25,14 +24,21 @@ const WIZARD_TABLES = [
   ['language', 'languages'],
 ] as const satisfies readonly (readonly [ContentKind, string])[];
 
-/** Keeps only the given languages in localized texts, recursively */
+/**
+ * Keeps one language per localized text, recursively: the first of
+ * `languages` the text has (the user's language, then the fallback). With
+ * spells this roughly halves the payload for non-English users.
+ */
 export function pickLanguages(value: unknown, languages: readonly string[]): unknown {
   if (Array.isArray(value)) return value.map((item) => pickLanguages(item, languages));
   if (typeof value !== 'object' || value === null) return value;
   const record = value as Record<string, unknown>;
   const keys = Object.keys(record);
   const isLocalized = keys.length > 0 && keys.includes('en') && keys.every((key) => /^[a-z]{2}$/.test(key) && typeof record[key] === 'string');
-  if (isLocalized) return Object.fromEntries(keys.filter((key) => languages.includes(key)).map((key) => [key, record[key]]));
+  if (isLocalized) {
+    const language = languages.find((candidate) => typeof record[candidate] === 'string' && record[candidate] !== '');
+    return language ? { [language]: record[language] } : record;
+  }
   return Object.fromEntries(keys.map((key) => [key, pickLanguages(record[key], languages)]));
 }
 

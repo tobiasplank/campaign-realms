@@ -628,3 +628,19 @@ export function proficientWeapons(resolved: ResolvedBuild, content: RulesContent
     })
     .map((item) => item.ref);
 }
+
+/**
+ * Drops picks of slots the build no longer has, e.g. after lowering the
+ * level or changing the class. Nested slots disappear together with the
+ * pick that opened them, so this repeats until nothing changes.
+ */
+export function pruneChoices(build: CharacterBuild, content: RulesContent): CharacterBuild {
+  let current = build;
+  for (let round = 0; round < MAX_DEPTH + 1; round++) {
+    const known = new Set(resolveBuild(current, content).slots.map((slot) => slot.id));
+    const kept = Object.entries(current.choices).filter(([id]) => known.has(id));
+    if (kept.length === Object.keys(current.choices).length) return current;
+    current = { ...current, choices: Object.fromEntries(kept) };
+  }
+  return current;
+}
