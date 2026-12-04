@@ -18,16 +18,12 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import { formatMessage } from '../../../lib/ui/format';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
-import { loadCampaignLibrary } from '../../../lib/campaignContent/library';
-import { characterContentSources } from '../../../lib/campaignContent/characterContent';
-import { createRulesContent, type ContentSource } from '../../../lib/rules/srd521/content';
-import { resolveBuild } from '../../../lib/rules/srd521/choices';
-import { validateCharacterBuild } from '../../../lib/rules/srd521/validate';
-import { characterProblems, type Problem } from '../../../lib/rules/srd521/problems';
+import type { ContentSource } from '../../../lib/rules/srd521/content';
+import type { Problem } from '../../../lib/rules/srd521/problems';
+import { checkCharacter, contentForCharacter, loadCampaignContext } from '../../../lib/characters/campaignCheck';
 import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
 import { campaignCharacterPath } from '../../../lib/characters/paths';
-import { toRulesOptions, type CampaignCharacterRules } from '../../../lib/campaign/rules';
-import { fetchMemberships, partiesOf } from '../../../lib/campaign/parties';
+import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { createRulesLabels } from '../../character/labels';
 import { PartyAssign, PartyLine, PartyManager, usePartyData } from '../workspace/CampaignParties';
@@ -65,9 +61,7 @@ async function openRows(
   dictionary: TranslationDictionary,
 ): Promise<CharacterRow[]> {
   const keys = await ensureCampaignKeys(props.campaignId, identity);
-  const [library, memberships] = await Promise.all([loadCampaignLibrary(props.campaignId, keys, identity), fetchMemberships(props.campaignId)]);
-  const revisions = new Map(library.entries.map((entry) => [entry.id, entry.handle.revision]));
-  const options = toRulesOptions(props.rules);
+  const context = await loadCampaignContext(props.campaignId, keys, identity);
   return Promise.all(
     records.map(async (record): Promise<CharacterRow> => {
       const ownerKeys = record.owner.signingKeys;
@@ -83,10 +77,8 @@ async function openRows(
           status = state.kind;
         }
         const value: CharacterSheetSection = sheet.value;
-        const partyIds = partiesOf(record.id, memberships, true);
-        const content = createRulesContent(characterContentSources(props.sources, library.ruleset.manifest, library.entries, revisions, { characterId: record.id, partyIds }));
-        const issues = validateCharacterBuild(value.build, content, options);
-        const list = characterProblems(resolveBuild(value.build, content), issues);
+        const content = contentForCharacter(props.sources, context, record.id);
+        const list = checkCharacter(value.build, content, props.rules).problems;
         const labels = createRulesLabels(dictionary, props.lang, content, value.references);
         problems = { list, messages: list.map((problem) => labels.issue(problem.issue)) };
       }
@@ -176,6 +168,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
                           key={row.record.id}
                           row={row}
                           href={campaignCharacterPath(props.campaignPublicId, row.record.publicId)}
+                          takeoverHref={`/campaigns/${props.campaignPublicId}/players/${row.record.publicId}/review`}
                           expanded={open === row.record.id}
                           onToggle={() => setOpen(open === row.record.id ? null : row.record.id)}
                           parties={parties}
@@ -205,6 +198,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
 function CharacterLine({
   row,
   href,
+  takeoverHref,
   expanded,
   onToggle,
   parties,
@@ -213,6 +207,7 @@ function CharacterLine({
 }: {
   row: CharacterRow;
   href: string;
+  takeoverHref: string;
   expanded: boolean;
   onToggle: () => void;
   parties: ReturnType<typeof usePartyData>;
@@ -240,6 +235,12 @@ function CharacterLine({
           <button type="button" className="realm-details-link" aria-expanded={expanded} onClick={onToggle}>
             {count > 0 ? formatMessage(t.problemCount, { count }) : t.more}
           </button>
+          {count > 0 && (
+            <a className="realm-btn realm-btn--primary realm-btn--sm" href={takeoverHref}>
+              <Icon name="list-checks" />
+              {t.takeOver}
+            </a>
+          )}
           <a className="realm-btn realm-btn--secondary realm-btn--sm" href={href}>
             <Icon name="eye" />
             {t.review}

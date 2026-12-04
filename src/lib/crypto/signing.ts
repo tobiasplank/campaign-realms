@@ -25,7 +25,7 @@ const ED25519_SECRET_KEY_BYTES = 32;
 const MLDSA_SECRET_KEY_BYTES = 4032;
 
 /** What a signature is about; part of the signed message */
-export const SIGNATURE_DOMAINS = ['character-section', 'character-approval', 'campaign-content'] as const;
+export const SIGNATURE_DOMAINS = ['character-section', 'character-approval', 'campaign-content', 'character-proposal'] as const;
 export type SignatureDomain = (typeof SIGNATURE_DOMAINS)[number];
 
 export interface SigningKeypair {

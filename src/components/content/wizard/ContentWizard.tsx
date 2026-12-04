@@ -91,6 +91,10 @@ interface ContentWizardProps {
   /** SRD index: templates, spell lists, classes of subclasses, origin feats */
   srd: SrdIndexEntry[];
   cancelHref: string;
+  /** New content: name to start with (character takeover, phase 10c) */
+  prefillName?: string;
+  /** New content: page to return to after saving; gets `created=<content id>` */
+  returnHref?: string;
 }
 
 /** Stored rows of the content being edited */
@@ -148,6 +152,7 @@ async function openSession(props: ContentWizardProps, identity: Identity): Promi
     const kind = props.kind ?? 'creature';
     const templateKind = templateKindOf(kind);
     let initial = blankDraft(kind, props.lang);
+    if (props.prefillName) initial = { ...initial, name: props.prefillName };
     if (templateKind && props.mode.template) {
       try {
         const template = await fetchSrdEntry(templateKind, props.mode.template);
@@ -266,8 +271,16 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const srdClasses = useMemo(() => props.srd.filter((entry) => entry.kind === 'class'), [props.srd]);
 
   useEffect(() => {
-    if (done) window.location.assign(props.cancelHref);
-  }, [done, props.cancelHref]);
+    if (!done) return;
+    const created = stored.current?.main?.id;
+    if (props.returnHref && created) {
+      const target = new URL(props.returnHref, window.location.origin);
+      target.searchParams.set('created', created);
+      window.location.assign(target.pathname + target.search);
+      return;
+    }
+    window.location.assign(props.cancelHref);
+  }, [done, props.cancelHref, props.returnHref]);
 
   const update = (patch: Partial<ContentDraft>) => {
     setNotice(null);

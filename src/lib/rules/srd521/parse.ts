@@ -71,6 +71,15 @@ function isRef(value: unknown, kind?: ContentKind): value is string {
   return ref !== null && (!kind || ref.source === 'campaign' || ref.kind === kind);
 }
 
+/** A value a choice slot may hold: a plain key or a reference */
+export const isPickValue = (value: unknown): value is string =>
+  (typeof value === 'string' && value.length <= 64 && PICK_KEY.test(value)) || isRef(value);
+
+/** A choice slot id */
+export const isChoiceId = (value: unknown): value is string => typeof value === 'string' && value.length <= LIMITS.choiceId && CHOICE_ID.test(value);
+
+export { isRef as isBuildRef };
+
 const isRefOrNull = (value: unknown, kind: ContentKind): value is string | null => value === null || isRef(value, kind);
 
 function parseScores(value: unknown): AbilityScores | null {

@@ -1,0 +1,135 @@
+/**
+ * Browser side of character proposals (plan section 7.11, phase 10c):
+ * loading, opening, writing and answering. See characterProposals.ts for the
+ * encryption and srd521/proposals.ts for the content.
+ */
+import { generateRawAesKey } from '../crypto/aes';
+import {
+  openProposalPart,
+  sealProposalPart,
+  unwrapProposalKey,
+  wrapProposalKey,
+  type ProposalContext,
+} from '../crypto/characterProposals';
+import type { CampaignKeys } from '../campaign/keys';
+import type { Identity } from '../crypto/identity';
+import { parseDmProposal, parsePlayerAnswers, type DmProposal, type PlayerAnswers } from '../rules/srd521/proposals';
+import type { ProposalAnswerWrite, ProposalResponse, ProposalStatus, ProposalWrite } from './proposalWire';
+
+export class ProposalError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const url = (campaignId: string, characterId?: string) =>
+  `/api/campaigns/${campaignId}/proposals${characterId ? `?character=${characterId}` : ''}`;
+
+async function request<T>(target: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(target, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers } });
+  const body = (await response.json().catch(() => ({}))) as { error?: string } & T;
+  if (!response.ok) throw new ProposalError(response.status, body.error ?? response.statusText);
+  return body;
+}
+
+export function fetchProposal(campaignId: string, characterId: string): Promise<ProposalResponse> {
+  return request<ProposalResponse>(url(campaignId, characterId));
+}
+
+/** An opened proposal; `answers` only when they refer to the current revision */
+export interface OpenProposal {
+  status: ProposalStatus;
+  revision: number;
+  proposal: DmProposal;
+  answers: PlayerAnswers | null;
+  /** Answers to an older revision (the DM changed the proposal since) */
+  staleAnswers: PlayerAnswers | null;
+  key: Uint8Array;
+}
+
+async function openParts(response: ProposalResponse, ctx: ProposalContext, key: Uint8Array): Promise<OpenProposal> {
+  const stored = response.proposal;
+  if (!stored || !response.author) throw new ProposalError(422, 'damaged');
+  const proposal = parseDmProposal(await openProposalPart(key, ctx, 'dm', stored.revision, stored.dm, response.author));
+  if (!proposal) throw new ProposalError(422, 'damaged');
+  let answers: PlayerAnswers | null = null;
+  if (stored.player && response.owner.signingKeys) {
+    try {
+      answers = parsePlayerAnswers(await openProposalPart(key, ctx, 'player', stored.playerRevision, stored.player, response.owner.signingKeys));
+    } catch {
+      answers = null;
+    }
+  }
+  const current = stored.playerRevision === stored.revision;
+  return { status: stored.status, revision: stored.revision, proposal, answers: current ? answers : null, staleAnswers: current ? null : answers, key };
+}
+
+/** DM roles: opens with the DM keypair of the version it was wrapped for */
+export async function openProposalAsDm(response: ProposalResponse, ctx: ProposalContext, keys: CampaignKeys): Promise<OpenProposal | null> {
+  const stored = response.proposal;
+  if (!stored) return null;
+  if (!keys.dmKeypair || keys.keys.dm?.version !== stored.dmKeyVersion) throw new ProposalError(409, 'dm-key-version');
+  const key = await unwrapProposalKey(stored.dmWrappedKey, ctx, 'dm', stored.dmKeyVersion, keys.dmKeypair.privateKeys);
+  return openParts(response, ctx, key);
+}
+
+/** The owner: opens a sent proposal of their own character */
+export async function openProposalAsOwner(response: ProposalResponse, ctx: ProposalContext, identity: Identity): Promise<OpenProposal | null> {
+  const stored = response.proposal;
+  if (!stored) return null;
+  const key = await unwrapProposalKey(stored.ownerWrappedKey, ctx, 'owner', stored.dmKeyVersion, identity.privateKeys);
+  return openParts(response, ctx, key);
+}
+
+/**
+ * DM roles: stores the DM part as a draft or sends it. The key stays while
+ * the DM key version is the same, so earlier answers stay readable.
+ */
+export async function saveProposal(
+  response: ProposalResponse,
+  ctx: ProposalContext,
+  keys: CampaignKeys,
+  identity: Identity,
+  proposal: DmProposal,
+  status: 'draft' | 'sent',
+  existingKey: Uint8Array | null,
+): Promise<{ key: Uint8Array; revision: number }> {
+  const dm = keys.keys.dm;
+  if (!dm || !keys.dmKeypair) throw new ProposalError(409, 'dm-key-missing');
+  if (!response.owner.publicKeys) throw new ProposalError(409, 'owner-keys-missing');
+  const stored = response.proposal;
+  const keepKey = existingKey && stored && stored.dmKeyVersion === dm.version;
+  const key = keepKey ? existingKey : generateRawAesKey();
+  const wraps = keepKey
+    ? { dmWrappedKey: stored.dmWrappedKey, ownerWrappedKey: stored.ownerWrappedKey }
+    : await wrapProposalKey(key, ctx, dm.version, keys.dmKeypair.publicKeys, response.owner.publicKeys);
+  const current = stored?.revision ?? 0;
+  const body: ProposalWrite = {
+    characterId: ctx.characterId,
+    status,
+    revision: current,
+    dmKeyVersion: dm.version,
+    ...wraps,
+    dm: await sealProposalPart(key, ctx, 'dm', current + 1, proposal, identity.signingKeys),
+  };
+  const result = await request<{ revision: number }>(url(ctx.campaignId), { method: 'PUT', body: JSON.stringify(body) });
+  return { key, revision: result.revision };
+}
+
+/** The owner answers the current revision */
+export async function answerProposal(ctx: ProposalContext, opened: OpenProposal, answers: PlayerAnswers, identity: Identity): Promise<void> {
+  const body: ProposalAnswerWrite = {
+    characterId: ctx.characterId,
+    revision: opened.revision,
+    player: await sealProposalPart(opened.key, ctx, 'player', opened.revision, answers, identity.signingKeys),
+  };
+  await request(url(ctx.campaignId), { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** DM roles end the takeover */
+export async function closeProposal(ctx: ProposalContext): Promise<void> {
+  await request(url(ctx.campaignId, ctx.characterId), { method: 'DELETE' });
+}

@@ -1,0 +1,277 @@
+/**
+ * The DM's proposal for one's own character (plan section 7.11, phase 10c).
+ * Every point shows what changes on the sheet (before and after, from the
+ * rules engine), the player accepts or declines it with an optional
+ * comment. Sending applies the accepted points as a new revision of the
+ * sheet, written and signed by the player's own client, and returns the
+ * answers to the DM. Then the normal DM approval follows.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Alert from '../base/Alert';
+import Button from '../base/Button';
+import Icon from '../base/Icon';
+import SegmentedControl from '../base/SegmentedControl';
+import TextField from '../base/TextField';
+import type { TranslationDictionary } from '../../i18n/en';
+import type { Identity } from '../../lib/crypto/identity';
+import { answerProposal, fetchProposal, openProposalAsOwner, type OpenProposal } from '../../lib/characters/proposals';
+import { openOwnSection, saveSection, CharacterApiError } from '../../lib/characters/client';
+import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
+import { applyAccepted, applyChange, PROPOSAL_LIMITS, PROPOSAL_VERSION, type ProposalItem } from '../../lib/rules/srd521/proposals';
+import { collectReferences } from '../../lib/rules/srd521/references';
+import { resolveBuild } from '../../lib/rules/srd521/choices';
+import type { RulesContent } from '../../lib/rules/srd521/content';
+import type { CharacterBuild, CharacterSheet } from '../../lib/rules/srd521/types';
+import type { CharacterSheetSection } from '../../lib/rules/srd521/parse';
+import type { CharacterRecord } from '../../lib/characters/wire';
+import { useRealtime } from '../../lib/realtime/useRealtime';
+import { formatMessage } from '../../lib/ui/format';
+import { showToast } from '../../lib/ui/toast';
+import type { RulesLabels } from './labels';
+
+interface ProposalPanelProps {
+  characterId: string;
+  campaignId: string;
+  identity: Identity;
+  content: RulesContent;
+  labels: RulesLabels;
+  dictionary: TranslationDictionary;
+  /** Called after the accepted points were written */
+  onApplied: () => void;
+}
+
+interface Difference {
+  label: string;
+  before: string;
+  after: string;
+}
+
+/** What a change does to the derived sheet */
+export function sheetDifferences(before: CharacterSheet, after: CharacterSheet, labels: RulesLabels, t: TranslationDictionary['proposals']['fields']): Difference[] {
+  const result: Difference[] = [];
+  const add = (label: string, a: string | number, b: string | number) => {
+    if (String(a) !== String(b)) result.push({ label, before: String(a), after: String(b) });
+  };
+  add(t.level, before.level, after.level);
+  add(t.hitPoints, before.hitPoints.max, after.hitPoints.max);
+  add(t.armorClass, before.armorClass.value, after.armorClass.value);
+  add(t.speed, before.speed, after.speed);
+  for (const ability of Object.keys(before.abilities) as (keyof CharacterSheet['abilities'])[]) {
+    add(formatMessage(t.save, { ability: labels.abilityShort(ability) }), labels.modifier(before.abilities[ability].save), labels.modifier(after.abilities[ability].save));
+  }
+  add(t.spellSaveDc, before.spellcasting?.saveDc ?? '-', after.spellcasting?.saveDc ?? '-');
+  const names = (sheet: CharacterSheet) => [...(sheet.spellcasting?.knownCantrips ?? []), ...(sheet.spellcasting?.preparedList ?? [])].map((ref) => labels.entry('spell', ref)).sort();
+  add(t.spells, names(before).join(', ') || '-', names(after).join(', ') || '-');
+  add(t.feats, before.feats.map((ref) => labels.entry('feat', ref)).sort().join(', ') || '-', after.feats.map((ref) => labels.entry('feat', ref)).sort().join(', ') || '-');
+  return result;
+}
+
+type Answer = { accepted: boolean | null; comment: string };
+
+/** A stored section with its handle (the sheet is the base the accepted points apply to) */
+async function loadOwnSection<S extends 'sheet' | 'card'>(characterId: string, section: S, identity: Identity) {
+  const response = await fetch('/api/characters', { headers: { Accept: 'application/json' } });
+  const body = (await response.json().catch(() => ({}))) as { records?: CharacterRecord[] };
+  const record = body.records?.find((candidate) => candidate.id === characterId);
+  const stored = record?.sections[section];
+  if (!stored) return null;
+  const opened = await openOwnSection(characterId, section, stored, identity);
+  return opened.ok ? opened : null;
+}
+
+export default function ProposalPanel({ characterId, campaignId, identity, content, labels, dictionary, onApplied }: ProposalPanelProps) {
+  const t = dictionary.proposals;
+  const ctx = useMemo(() => ({ characterId, campaignId }), [characterId, campaignId]);
+  const [opened, setOpened] = useState<OpenProposal | null>(null);
+  const [sheet, setSheet] = useState<CharacterSheetSection | null>(null);
+  const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const response = await fetchProposal(campaignId, characterId);
+      const next = response.proposal && response.proposal.status !== 'draft' ? await openProposalAsOwner(response, ctx, identity) : null;
+      setOpened(next);
+      if (next) {
+        const previous = new Map((next.answers?.answers ?? []).map((answer) => [answer.id, answer]));
+        setAnswers(Object.fromEntries(next.proposal.items.map((item) => [item.id, { accepted: previous.get(item.id)?.accepted ?? null, comment: previous.get(item.id)?.comment ?? '' }])));
+      }
+    } catch (err) {
+      console.error('[proposals] Loading the proposal failed:', err);
+      setOpened(null);
+    }
+  }, [campaignId, characterId, ctx, identity]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+  useRealtime(campaignId, ['character_proposals'], () => void load(), { throttleMs: 1500 });
+
+  const base: CharacterBuild | null = sheet?.build ?? null;
+  const beforeSheet = useMemo(() => (base ? deriveCharacterSheet(base, content) : null), [base, content]);
+
+  useEffect(() => {
+    if (!opened) return;
+    let active = true;
+    loadOwnSection(characterId, 'sheet', identity)
+      .then((result) => active && result && setSheet(result.value))
+      .catch((err) => console.error('[proposals] Opening the sheet failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [opened, characterId, identity]);
+
+  if (!opened || opened.status === 'draft') return null;
+  const answered = opened.status === 'answered';
+  const allDecided = opened.proposal.items.every((item) => answers[item.id]?.accepted !== null && answers[item.id]?.accepted !== undefined);
+
+  const differencesOf = (item: ProposalItem): Difference[] => {
+    if (!base || !beforeSheet || item.change.kind === 'note') return [];
+    return sheetDifferences(beforeSheet, deriveCharacterSheet(applyChange(base, item.change), content), labels, t.fields);
+  };
+
+  const changeText = (item: ProposalItem): string => {
+    const change = item.change;
+    if (change.kind === 'note') return t.noChange;
+    if (change.kind === 'level') return formatMessage(t.levelTo, { level: change.to });
+    if (change.kind === 'field') return labels.entry(change.field, change.to);
+    const resolved = base ? resolveBuild(base, content) : null;
+    const slot = resolved?.slots.find((candidate) => candidate.id === change.slotId);
+    if (change.kind === 'remove') {
+      return formatMessage(t.remove, { names: change.picks.map((pick) => (slot && resolved ? labels.pick(slot, pick, resolved) : pick)).join(', ') });
+    }
+    if (!resolved) return change.to;
+    const to = slot ? labels.pick(slot, change.to, resolved) : change.to;
+    const from = change.from && slot ? labels.pick(slot, change.from, resolved) : null;
+    return from ? formatMessage(t.replace, { from, to }) : to;
+  };
+
+  const submit = async () => {
+    if (!sheet) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const accepted = new Set(Object.entries(answers).flatMap(([id, answer]) => (answer.accepted ? [id] : [])));
+      const build = applyAccepted(sheet.build, opened.proposal, accepted);
+      if (accepted.size > 0 && opened.proposal.items.some((item) => accepted.has(item.id) && item.change.kind !== 'note')) {
+        // The latest stored revision, in case the player edited meanwhile
+        const current = await loadOwnSection(characterId, 'sheet', identity);
+        if (!current) throw new CharacterApiError(422, t.applyFailed);
+        const references = collectReferences(build, content, current.value.references);
+        const { references: _previous, ...rest } = current.value;
+        const value: CharacterSheetSection = { ...rest, build, ...(Object.keys(references).length > 0 ? { references } : {}) };
+        await saveSection(characterId, 'sheet', value, current.handle, identity);
+        // The card shows class, species and level in lists
+        const card = await loadOwnSection(characterId, 'card', identity);
+        if (card) {
+          const resolved = resolveBuild(build, content);
+          const summary = {
+            ...card.value,
+            classLabel: resolved.classEntry ? labels.text(resolved.classEntry.name) : '',
+            speciesLabel: resolved.species ? labels.text(resolved.species.name) : '',
+            level: build.level,
+          };
+          if (JSON.stringify(summary) !== JSON.stringify(card.value)) await saveSection(characterId, 'card', summary, card.handle, identity);
+        }
+      }
+      await answerProposal(
+        ctx,
+        opened,
+        { version: PROPOSAL_VERSION, answers: opened.proposal.items.map((item) => ({ id: item.id, accepted: answers[item.id]?.accepted === true, comment: answers[item.id]?.comment ?? '' })) },
+        identity,
+      );
+      showToast(t.answered);
+      onApplied();
+      await load();
+    } catch (err) {
+      console.error('[proposals] Answering failed:', err);
+      setError(err instanceof CharacterApiError && err.status !== 500 ? err.message : t.applyFailed);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="space-y-4 p-5 rounded-xl border border-line-gold bg-surface" aria-labelledby="proposal-heading">
+      <div className="space-y-1">
+        <h2 id="proposal-heading" className="flex items-center gap-2 font-serif text-lg font-bold text-heading">
+          <Icon name="message-square" className="text-gold" />
+          {t.heading}
+        </h2>
+        <p className="text-sm text-fg-secondary">{answered ? t.answeredText : t.text}</p>
+      </div>
+      {opened.proposal.message && <p className="text-sm text-fg whitespace-pre-line rounded-lg bg-surface-sunken p-3">{opened.proposal.message}</p>}
+      {error && <Alert tone="danger">{error}</Alert>}
+      <ol className="space-y-3">
+        {opened.proposal.items.map((item) => {
+          const answer = answers[item.id] ?? { accepted: null, comment: '' };
+          const differences = differencesOf(item);
+          return (
+            <li key={item.id} className="rounded-lg border border-line-subtle bg-surface-sunken p-3 space-y-3">
+              <div className="space-y-1">
+                <p className="text-xs text-fg-muted">{item.label}</p>
+                <p className="text-sm font-semibold text-fg">{changeText(item)}</p>
+                {item.comment && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.comment}</p>}
+              </div>
+              {differences.length > 0 && (
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="text-left text-fg-muted">
+                      <th className="font-medium py-1">{t.effect}</th>
+                      <th className="font-medium py-1">{t.before}</th>
+                      <th className="font-medium py-1">{t.after}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {differences.map((difference) => (
+                      <tr key={difference.label} className="border-t border-line-subtle">
+                        <td className="py-1 pr-2 text-fg-secondary">{difference.label}</td>
+                        <td className="py-1 pr-2 text-fg-muted">{difference.before}</td>
+                        <td className="py-1 text-fg">{difference.after}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              {!answered ? (
+                <div className="flex flex-wrap items-end gap-3">
+                  <SegmentedControl<'accept' | 'decline' | null>
+                    label={t.decision}
+                    value={answer.accepted === null ? null : answer.accepted ? 'accept' : 'decline'}
+                    onChange={(value) => setAnswers((current) => ({ ...current, [item.id]: { ...answer, accepted: value === 'accept' } }))}
+                    options={[
+                      { value: 'accept', label: t.accept },
+                      { value: 'decline', label: t.decline },
+                    ]}
+                  />
+                  <div className="flex-1 min-w-48">
+                    <TextField
+                      label={t.comment}
+                      value={answer.comment}
+                      maxLength={PROPOSAL_LIMITS.comment}
+                      onChange={(comment) => setAnswers((current) => ({ ...current, [item.id]: { ...answer, comment } }))}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <p className={`flex items-center gap-1.5 text-xs ${answer.accepted ? 'text-success' : 'text-warning'}`}>
+                  <Icon name={answer.accepted ? 'check' : 'close'} />
+                  {answer.accepted ? t.accepted : t.declined}
+                  {answer.comment && <span className="text-fg-secondary">: {answer.comment}</span>}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {!answered && (
+        <div className="flex justify-end">
+          <Button variant="primary" icon="check" busy={busy} disabled={!allDecided || !sheet} onClick={() => void submit()}>
+            {t.submit}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}

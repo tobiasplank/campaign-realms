@@ -762,6 +762,83 @@ export type Database = {
           },
         ]
       }
+      character_proposals: {
+        Row: {
+          author_id: string
+          campaign_id: string
+          character_id: string
+          created_at: string
+          dm_ciphertext: string
+          dm_iv: string
+          dm_key_version: number
+          dm_signature: string
+          dm_wrapped_key: string
+          id: string
+          owner_wrapped_key: string
+          player_ciphertext: string | null
+          player_iv: string | null
+          player_revision: number
+          player_signature: string | null
+          revision: number
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          campaign_id: string
+          character_id: string
+          created_at?: string
+          dm_ciphertext: string
+          dm_iv: string
+          dm_key_version: number
+          dm_signature: string
+          dm_wrapped_key: string
+          id?: string
+          owner_wrapped_key: string
+          player_ciphertext?: string | null
+          player_iv?: string | null
+          player_revision?: number
+          player_signature?: string | null
+          revision?: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          campaign_id?: string
+          character_id?: string
+          created_at?: string
+          dm_ciphertext?: string
+          dm_iv?: string
+          dm_key_version?: number
+          dm_signature?: string
+          dm_wrapped_key?: string
+          id?: string
+          owner_wrapped_key?: string
+          player_ciphertext?: string | null
+          player_iv?: string | null
+          player_revision?: number
+          player_signature?: string | null
+          revision?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_proposals_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_proposals_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       character_section_revisions: {
         Row: {
           character_id: string

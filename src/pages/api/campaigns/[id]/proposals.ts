@@ -1,0 +1,189 @@
+/**
+ * Character proposals of the takeover (plan section 7.11, phase 10c).
+ *
+ * GET    ?character=<id>  the proposal (RLS: DM roles always, the owner once
+ *                         sent) with the keys the browser needs to verify
+ * PUT    DM roles write the DM part (create or next revision) and the status
+ * POST   the owner answers the current revision
+ * DELETE ?character=<id>  DM roles close the takeover
+ *
+ * Contents are end-to-end encrypted; the server checks sizes only.
+ */
+import type { APIRoute } from 'astro';
+import { json } from '../../../../lib/http';
+import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';
+import { base64ByteLength, base64ToBytea, byteaToBase64, readJsonBody } from '../../../../lib/characters/wire';
+import { CIPHERTEXT_TIERS } from '../../../../lib/crypto/padding';
+import { HYBRID_WRAPPED_BYTES } from '../../../../lib/crypto/keyWrap';
+import { HYBRID_SIGNATURE_BYTES } from '../../../../lib/crypto/signing';
+import { toProposalStatus, type ProposalResponse, type StoredProposal } from '../../../../lib/characters/proposalWire';
+import type { SealedProposalPart } from '../../../../lib/crypto/characterProposals';
+
+const MAX_BODY_BYTES = 400_000;
+const COLUMNS =
+  'status, revision, author_id, dm_key_version, dm_wrapped_key, owner_wrapped_key, dm_iv, dm_ciphertext, dm_signature, player_revision, player_iv, player_ciphertext, player_signature, updated_at';
+
+const isCounter = (value: unknown, min = 1): value is number => typeof value === 'number' && Number.isInteger(value) && value >= min && value < 2 ** 31;
+
+function isSealedPart(value: unknown): value is SealedProposalPart {
+  if (typeof value !== 'object' || value === null) return false;
+  const part = value as Record<string, unknown>;
+  const maxTier = CIPHERTEXT_TIERS[CIPHERTEXT_TIERS.length - 1];
+  return (
+    Object.keys(part).length === 3 &&
+    base64ByteLength(part.iv, 12) === 12 &&
+    (CIPHERTEXT_TIERS as readonly number[]).includes(base64ByteLength(part.ciphertext, maxTier) ?? -1) &&
+    base64ByteLength(part.signature, HYBRID_SIGNATURE_BYTES) === HYBRID_SIGNATURE_BYTES
+  );
+}
+
+const isWrapped = (value: unknown): value is string => base64ByteLength(value, HYBRID_WRAPPED_BYTES) === HYBRID_WRAPPED_BYTES;
+const dmRow = (part: SealedProposalPart) => ({
+  dm_iv: base64ToBytea(part.iv),
+  dm_ciphertext: base64ToBytea(part.ciphertext),
+  dm_signature: base64ToBytea(part.signature),
+});
+const playerRow = (part: SealedProposalPart) => ({
+  player_iv: base64ToBytea(part.iv),
+  player_ciphertext: base64ToBytea(part.ciphertext),
+  player_signature: base64ToBytea(part.signature),
+});
+
+function rowToProposal(row: Record<string, unknown>): StoredProposal | null {
+  const status = toProposalStatus(row.status);
+  const read = (column: string) => byteaToBase64(row[column]);
+  const dm = { iv: read('dm_iv'), ciphertext: read('dm_ciphertext'), signature: read('dm_signature') };
+  const player = { iv: read('player_iv'), ciphertext: read('player_ciphertext'), signature: read('player_signature') };
+  const dmWrappedKey = read('dm_wrapped_key');
+  const ownerWrappedKey = read('owner_wrapped_key');
+  if (!status || !dm.iv || !dm.ciphertext || !dm.signature || !dmWrappedKey || !ownerWrappedKey) return null;
+  return {
+    status,
+    revision: row.revision as number,
+    authorId: row.author_id as string,
+    dmKeyVersion: row.dm_key_version as number,
+    dmWrappedKey,
+    ownerWrappedKey,
+    dm: { iv: dm.iv, ciphertext: dm.ciphertext, signature: dm.signature },
+    playerRevision: row.player_revision as number,
+    player: player.iv && player.ciphertext && player.signature ? { iv: player.iv, ciphertext: player.ciphertext, signature: player.signature } : null,
+    updatedAt: row.updated_at as string,
+  };
+}
+
+export const GET: APIRoute = async (context) => {
+  const request = await characterRequest(context);
+  if (request instanceof Response) return request;
+  const { supabase, locale } = request;
+  const campaignId = context.params.id ?? '';
+  const characterId = context.url.searchParams.get('character') ?? '';
+  if (!UUID.test(campaignId) || !UUID.test(characterId)) return errorResponse('notFound', 404, locale);
+
+  // RLS: members see the character row; others get nothing
+  const { data: character } = await supabase.from('characters').select('owner_id').eq('id', characterId).eq('campaign_id', campaignId).maybeSingle();
+  if (!character) return errorResponse('notFound', 404, locale);
+  const { data: row } = await supabase.from('character_proposals').select(COLUMNS).eq('character_id', characterId).eq('campaign_id', campaignId).maybeSingle();
+  const proposal = row ? rowToProposal(row) : null;
+  const ids = [character.owner_id, ...(proposal ? [proposal.authorId] : [])];
+  const { data: profiles } = await supabase.from('profiles').select('id, public_key_ed25519, public_key_mldsa, public_key_x25519, public_key_mlkem').in('id', ids);
+  const signing = (id: string) => {
+    const profile = profiles?.find((entry) => entry.id === id);
+    return profile?.public_key_ed25519 && profile.public_key_mldsa ? { ed25519PublicKey: profile.public_key_ed25519, mldsaPublicKey: profile.public_key_mldsa } : null;
+  };
+  const ownerProfile = profiles?.find((entry) => entry.id === character.owner_id);
+  const body: ProposalResponse = {
+    proposal,
+    owner: {
+      id: character.owner_id,
+      signingKeys: signing(character.owner_id),
+      publicKeys:
+        ownerProfile?.public_key_x25519 && ownerProfile.public_key_mlkem
+          ? { x25519PublicKey: ownerProfile.public_key_x25519, mlkemPublicKey: ownerProfile.public_key_mlkem }
+          : null,
+    },
+    author: proposal ? signing(proposal.authorId) : null,
+  };
+  return json({ success: true, ...body });
+};
+
+export const PUT: APIRoute = async (context) => {
+  const request = await characterRequest(context);
+  if (request instanceof Response) return request;
+  const { supabase, locale } = request;
+  const campaignId = context.params.id ?? '';
+  if (!UUID.test(campaignId)) return errorResponse('notFound', 404, locale);
+  const body = await readJsonBody(context.request, MAX_BODY_BYTES);
+  if (!body.ok) return errorResponse('invalidRequest', body.status, locale);
+  const input = body.value as Record<string, unknown> | null;
+  if (
+    !input ||
+    typeof input.characterId !== 'string' ||
+    !UUID.test(input.characterId) ||
+    (input.status !== 'draft' && input.status !== 'sent') ||
+    !isCounter(input.revision, 0) ||
+    !isCounter(input.dmKeyVersion) ||
+    !isWrapped(input.dmWrappedKey) ||
+    !isWrapped(input.ownerWrappedKey) ||
+    !isSealedPart(input.dm)
+  ) {
+    return errorResponse('invalidRequest', 400, locale);
+  }
+  const row = {
+    status: input.status as 'draft' | 'sent',
+    dm_key_version: input.dmKeyVersion,
+    dm_wrapped_key: base64ToBytea(input.dmWrappedKey),
+    owner_wrapped_key: base64ToBytea(input.ownerWrappedKey),
+    ...dmRow(input.dm),
+  };
+  // The trigger counts the revision; the filter on the current one detects concurrent writes
+  const { error, count } =
+    input.revision === 0
+      ? await supabase
+          .from('character_proposals')
+          .insert({ campaign_id: campaignId, character_id: input.characterId, author_id: request.userId, ...row }, { count: 'exact' })
+      : await supabase
+          .from('character_proposals')
+          .update(row, { count: 'exact' })
+          .eq('character_id', input.characterId)
+          .eq('campaign_id', campaignId)
+          .eq('revision', input.revision);
+  if (error) return characterWriteError(error, locale);
+  if (count === 0) return errorResponse('revisionConflict', 409, locale);
+  return json({ success: true, revision: input.revision + 1 });
+};
+
+export const POST: APIRoute = async (context) => {
+  const request = await characterRequest(context);
+  if (request instanceof Response) return request;
+  const { supabase, locale } = request;
+  const campaignId = context.params.id ?? '';
+  if (!UUID.test(campaignId)) return errorResponse('notFound', 404, locale);
+  const body = await readJsonBody(context.request, MAX_BODY_BYTES);
+  if (!body.ok) return errorResponse('invalidRequest', body.status, locale);
+  const input = body.value as Record<string, unknown> | null;
+  if (!input || typeof input.characterId !== 'string' || !UUID.test(input.characterId) || !isCounter(input.revision) || !isSealedPart(input.player)) {
+    return errorResponse('invalidRequest', 400, locale);
+  }
+  const { error, count } = await supabase
+    .from('character_proposals')
+    .update({ player_revision: input.revision, ...playerRow(input.player) }, { count: 'exact' })
+    .eq('character_id', input.characterId)
+    .eq('campaign_id', campaignId)
+    .eq('revision', input.revision);
+  if (error) return characterWriteError(error, locale);
+  if (count === 0) return errorResponse('revisionConflict', 409, locale);
+  return json({ success: true });
+};
+
+export const DELETE: APIRoute = async (context) => {
+  const request = await characterRequest(context);
+  if (request instanceof Response) return request;
+  const { supabase, locale } = request;
+  const campaignId = context.params.id ?? '';
+  const characterId = context.url.searchParams.get('character') ?? '';
+  if (!UUID.test(campaignId) || !UUID.test(characterId)) return errorResponse('notFound', 404, locale);
+  const { error, count } = await supabase.from('character_proposals').delete({ count: 'exact' }).eq('character_id', characterId).eq('campaign_id', campaignId);
+  if (error) return characterWriteError(error, locale);
+  if (count === 0) return errorResponse('notFound', 404, locale);
+  return json({ success: true });
+};

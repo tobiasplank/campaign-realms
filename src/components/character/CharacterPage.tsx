@@ -30,6 +30,7 @@ import {
 } from '../../lib/characters/client';
 import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content';
 import CampaignRulesGate from './CampaignRulesGate';
+import ProposalPanel from './ProposalPanel';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { STORY_FIELDS } from '../../lib/rules/srd521/parse';
 import { showToast } from '../../lib/ui/toast';
@@ -196,6 +197,17 @@ function View({
       {opened.damaged && <Alert tone="danger">{t.card.damaged}</Alert>}
       {opened.rollback && <Alert tone="warning">{t.card.rollback}</Alert>}
       <RekeyNotice record={record} identity={identity} labels={t.campaign} />
+      {record.campaignId && !record.rekeyRequired && (
+        <ProposalPanel
+          characterId={record.id}
+          campaignId={record.campaignId}
+          identity={identity}
+          content={content}
+          labels={labels}
+          dictionary={dictionary}
+          onApplied={() => window.location.reload()}
+        />
+      )}
 
       {versions > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl border border-line-subtle bg-surface-sunken/40 text-xs text-fg-muted">

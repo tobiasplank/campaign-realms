@@ -5,15 +5,15 @@
  * problems of each sheet and adventuring parties. Sheets are decrypted and
  * checked in the browser.
  */
-import WizardLayout from '../../../layouts/WizardLayout.astro';
-import Icon from '../../../components/base/Icon.astro';
-import PlayerManagement from '../../../components/campaign/players/PlayerManagement';
-import { contentPage } from '../../../lib/campaignContent/pages';
-import { campaignPath } from '../../../lib/campaign/invites';
-import { loadCampaignPlayers } from '../../../lib/characters/server';
-import { parseCharacterRules } from '../../../lib/campaign/rules';
-import { loadWizardContent } from '../../../lib/srd/load';
-import { t } from '../../../i18n';
+import WizardLayout from '../../../../layouts/WizardLayout.astro';
+import Icon from '../../../../components/base/Icon.astro';
+import PlayerManagement from '../../../../components/campaign/players/PlayerManagement';
+import { contentPage } from '../../../../lib/campaignContent/pages';
+import { campaignPath } from '../../../../lib/campaign/invites';
+import { loadCampaignPlayers } from '../../../../lib/characters/server';
+import { parseCharacterRules } from '../../../../lib/campaign/rules';
+import { loadWizardContent } from '../../../../lib/srd/load';
+import { t } from '../../../../i18n';
 
 const page = await contentPage(Astro);
 if (page instanceof Response) return page;
