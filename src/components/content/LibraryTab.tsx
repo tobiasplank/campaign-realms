@@ -13,6 +13,7 @@ import TextField from '../base/TextField';
 import SegmentedControl from '../base/SegmentedControl';
 import Toggle from '../base/Toggle';
 import EntryDetail from './EntryDetail';
+import HistoryPanel from './HistoryPanel';
 import { setEditTarget } from './wizard/handoff';
 import { formatChallengeRating } from './StatBlock';
 import { searchable, type ContentWorkspace } from './workspace';
@@ -59,6 +60,7 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [history, setHistory] = useState<string | null>(null);
   const [error, setError] = useState(false);
 
   const collator = useMemo(() => new Intl.Collator(locale), [locale]);
@@ -243,6 +245,7 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
                         )}
                       </div>
                     )}
+                    {entry.contentId && history === entry.contentId && <HistoryPanel workspace={workspace} contentId={entry.contentId} />}
                     {entry.source === 'variant' && entry.visibility !== 'party' && isCharacterOptionKind(entry.kind) && (
                       <p className="text-2xs text-warning">{t.variantHidden}</p>
                     )}
@@ -250,6 +253,18 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
                       {entry.contentId && entry.source !== 'srd' && (
                         <Button type="button" size="sm" variant="secondary" icon="pencil" disabled={busy !== null} onClick={() => edit(entry.contentId as string)}>
                           {t.edit}
+                        </Button>
+                      )}
+                      {entry.contentId && entry.source !== 'srd' && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          icon="clock"
+                          aria-expanded={history === entry.contentId}
+                          onClick={() => setHistory(history === entry.contentId ? null : (entry.contentId as string))}
+                        >
+                          {history === entry.contentId ? dictionary.contentHistory.close : dictionary.contentHistory.open}
                         </Button>
                       )}
                       {slug && (

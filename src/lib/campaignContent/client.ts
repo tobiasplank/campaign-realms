@@ -24,7 +24,7 @@ import { KeyWrapError } from '../crypto/keyWrap';
 import { localStorageRevisionStore, type RevisionStore } from '../crypto/revisionGuard';
 import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
 import { parseContentPayload, type ContentPayload } from './payload';
-import type { ContentGrant, ContentGrantInput, ContentRecord, SaveContentBody } from './wire';
+import type { ContentGrant, ContentGrantInput, ContentRecord, ContentRevisionRecord, SaveContentBody } from './wire';
 
 export class ContentRequestError extends Error {
   readonly status: number;
@@ -252,4 +252,43 @@ export async function saveCampaignContent(input: SaveContentInput, keys: Campaig
   await request(contentUrl(input.campaignId, id), { method: 'PUT', body: JSON.stringify(body) });
   checkContentRevision(id, revision);
   return { id, campaignId: input.campaignId, kind: input.kind, visibility: input.visibility, key, keyVersion, revision };
+}
+
+// ---------------------------------------------------------------------------
+// History (plan section 7.8)
+// ---------------------------------------------------------------------------
+
+export async function fetchContentRevisions(campaignId: string, contentId: string): Promise<ContentRevisionRecord[]> {
+  return (await request<{ revisions: ContentRevisionRecord[] }>(`${contentUrl(campaignId, contentId)}/revisions`)).revisions;
+}
+
+export type OpenRevisionResult = { ok: true; revision: number; savedAt: string; authorName: string | null; value: ContentPayload } | { ok: false; revision: number; reason: 'no-key' | 'unsigned' | 'damaged' };
+
+/**
+ * Opens an older version with the key of the current one. Versions of an
+ * older key version can't be opened: their grants are gone (and the server
+ * deletes them with the grants).
+ */
+export async function openContentRevision(record: ContentRevisionRecord, current: ContentHandle): Promise<OpenRevisionResult> {
+  const signingKeys = record.author?.signingKeys;
+  if (!signingKeys) return { ok: false, revision: record.revision, reason: 'unsigned' };
+  if (record.envelope.keyVersion !== current.keyVersion) return { ok: false, revision: record.revision, reason: 'no-key' };
+  const ctx: ContentContext = {
+    campaignId: current.campaignId,
+    contentId: current.id,
+    kind: current.kind,
+    visibility: record.visibility,
+    keyVersion: record.envelope.keyVersion,
+    revision: record.revision,
+  };
+  let raw: unknown;
+  try {
+    raw = await openContent(current.key, ctx, record.envelope, signingKeys);
+  } catch (err) {
+    if (err instanceof ContentError) return { ok: false, revision: record.revision, reason: 'damaged' };
+    throw err;
+  }
+  const parsed = parseContentPayload(current.kind, raw);
+  if (!parsed.ok) return { ok: false, revision: record.revision, reason: 'damaged' };
+  return { ok: true, revision: record.revision, savedAt: record.savedAt, authorName: record.author?.name ?? null, value: parsed.value };
 }
