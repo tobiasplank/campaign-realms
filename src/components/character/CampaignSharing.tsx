@@ -39,7 +39,13 @@ export function ApprovalLine({ state, dictionary, lang }: { state: ApprovalState
     date: new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(state.approval.approvedAt)),
   };
   if (state.kind === 'changed') return <Alert tone="warning">{formatMessage(labels.changed, values)}</Alert>;
-  return <Alert tone="success">{state.selfApproved ? labels.selfApproved : formatMessage(labels.approved, values)}</Alert>;
+  // Approved needs no action: a quiet line instead of a status banner.
+  return (
+    <p className="flex items-center gap-1.5 text-2xs text-fg-muted">
+      <Icon name="check-circle" className="text-success" />
+      {state.selfApproved ? labels.selfApproved : formatMessage(labels.approved, values)}
+    </p>
+  );
 }
 
 export default function CampaignSharing({ record, identity, campaign, approvals, sheetPlaintext, dictionary, lang }: CampaignSharingProps) {

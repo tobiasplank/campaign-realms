@@ -1,0 +1,36 @@
+---
+/**
+ * Toaster: the single toast stack of a page, rendered by BaseDocument.
+ * Messages come from showToast() / queueToast() in src/lib/ui/toast.ts.
+ */
+import Icon from './Icon.astro';
+import { t } from '../../i18n';
+
+const locale = Astro.locals.locale || 'en';
+---
+
+<section class="realm-toaster" data-toaster aria-label={t('toast.region', {}, locale)} aria-live="polite">
+  <template data-toast-template>
+    <div class="realm-alert realm-toast" data-tone="info" role="status">
+      <span class="realm-alert__icon" data-alert-icon="success"><Icon name="check-circle" /></span>
+      <span class="realm-alert__icon" data-alert-icon="warning"><Icon name="warning" /></span>
+      <span class="realm-alert__icon" data-alert-icon="danger"><Icon name="alert-circle" /></span>
+      <span class="realm-alert__icon" data-alert-icon="info"><Icon name="info" /></span>
+      <span class="realm-alert__message" data-alert-message></span>
+      <button type="button" class="realm-toast__close" data-toast-close aria-label={t('toast.dismiss', {}, locale)}>
+        <Icon name="close" />
+      </button>
+    </div>
+  </template>
+</section>
+
+<script>
+  import { initToaster } from '../../lib/ui/toast';
+
+  const root = document.querySelector<HTMLElement>('[data-toaster]');
+  const template = root?.querySelector<HTMLTemplateElement>('[data-toast-template]');
+  if (root && template) {
+    template.remove();
+    initToaster(root, template);
+  }
+</script>

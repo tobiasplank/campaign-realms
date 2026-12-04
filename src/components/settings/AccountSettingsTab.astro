@@ -121,6 +121,7 @@ const clientStrings = Object.fromEntries(
 
 <script>
   import { hideAlert, showAlert } from '../../lib/ui/alert';
+  import { showToast } from '../../lib/ui/toast';
   function setupAccountSettings() {
     const form = document.getElementById('account-profile-form') as HTMLFormElement | null;
     if (!form) return;
@@ -175,7 +176,8 @@ const clientStrings = Object.fromEntries(
 
         if (alertBox) {
           if (res.ok && data.success) {
-            showAlert(alertBox, data.message || msg.profileSuccessMessage, 'success');
+            hideAlert(alertBox);
+            showToast(data.message || msg.profileSuccessMessage);
 
             // Dispatch global event for updated profile
             window.dispatchEvent(

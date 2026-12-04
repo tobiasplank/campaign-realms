@@ -135,9 +135,9 @@ function CharacterCard({
             </p>
           )}
         </div>
-        <span className={`shrink-0 text-2xs px-2 py-0.5 rounded border ${record.status === 'complete' ? 'border-success-line text-success bg-success-surface' : 'border-warning-line text-warning bg-warning-surface'}`}>
-          {record.status === 'complete' ? t.complete : t.draft}
-        </span>
+        {record.status !== 'complete' && (
+          <span className="shrink-0 text-2xs px-2 py-0.5 rounded border border-warning-line text-warning bg-warning-surface">{t.draft}</span>
+        )}
       </div>
 
       {state.kind === 'damaged' && <p className="text-2xs text-danger">{t.damaged}</p>}

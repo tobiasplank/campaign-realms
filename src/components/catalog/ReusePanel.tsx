@@ -24,6 +24,7 @@ import type { CatalogEntry, CatalogGroup } from '../../lib/catalog/model';
 import type { CampaignSource, CatalogCampaign } from '../../lib/catalog/sync';
 import { applyFields, planCopy, planTransfer, type CopyRow, type PlannedField } from '../../lib/catalog/transfer';
 import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
+import { showToast } from '../../lib/ui/toast';
 
 interface ReusePanelProps {
   group: CatalogGroup;
@@ -149,7 +150,7 @@ function CopySection({ group, dictionary, identity, campaigns, sources, own, lib
           overrides: { ...Object.fromEntries(variants), ...manifest.overrides },
         }));
       }
-      setMessage({ tone: 'success', text: formatMessage(t.copied, { campaign: title(target), count: total }) });
+      showToast(formatMessage(t.copied, { campaign: title(target), count: total }));
       onChanged();
     } catch (err) {
       console.error('[catalog] Copying failed:', err);

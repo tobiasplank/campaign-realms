@@ -119,9 +119,6 @@ const otherCharacters = campaignCharacters.filter((record) => record.owner.id !=
 
       <div class="relative z-10">
         <div class="flex flex-wrap items-center gap-2 mb-2">
-          <span class="px-2.5 py-0.5 rounded text-2xs font-bold uppercase tracking-wider bg-brand/30 text-accent border border-line-accent">
-            {t('campaignWorkspace.topBar.rulesetBadge', {}, locale)}
-          </span>
           {campaign.languages?.map((lang: string) => (
             <span
               class="px-2 py-0.5 rounded text-2xs font-bold uppercase tracking-wider text-fg-secondary bg-surface border border-line"

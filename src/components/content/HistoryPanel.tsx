@@ -14,6 +14,7 @@ import { fetchContentRevisions, openContentRevision, saveCampaignContent, type O
 import { saveWithRetry } from '../../lib/campaignContent/library';
 import { diffFields, fieldText, type FieldValue } from '../../lib/campaignContent/diff';
 import type { EntryPayload } from '../../lib/campaignContent/payload';
+import { showToast } from '../../lib/ui/toast';
 
 /** `plan_limits.max_revisions_per_item` of the free plan */
 const KEPT_REVISIONS = 5;
@@ -71,7 +72,7 @@ export default function HistoryPanel({ workspace, contentId }: HistoryPanelProps
         ...library,
         entries: library.entries.map((entry) => (entry.id === contentId ? { ...entry, payload, handle: next, updatedAt: new Date().toISOString() } : entry)),
       }));
-      setMessage({ tone: 'success', text: formatMessage(t.restored, { revision, current: next.revision }) });
+      showToast(formatMessage(t.restored, { revision, current: next.revision }));
     } catch (err) {
       console.error('[content] Restoring a version failed:', err);
       setMessage({ tone: 'danger', text: t.restoreFailed });

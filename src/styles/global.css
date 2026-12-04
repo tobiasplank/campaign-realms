@@ -750,6 +750,75 @@
   display: inline-flex;
 }
 
+/* Toasts (src/components/base/Toaster.astro, showToast in src/lib/ui/toast.ts) */
+.realm-toaster {
+  position: fixed;
+  z-index: 60;
+  right: 1rem;
+  bottom: 1rem;
+  left: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.realm-toast {
+  width: min(26rem, 100%);
+  align-items: center;
+  pointer-events: auto;
+  box-shadow: var(--realm-dropdown-shadow);
+  backdrop-filter: blur(12px);
+  animation: realm-toast-in 180ms ease-out;
+}
+
+.realm-toast[data-leaving] {
+  opacity: 0;
+  transform: translateY(0.5rem);
+  transition: opacity 180ms ease-in, transform 180ms ease-in;
+}
+
+.realm-toast .realm-alert__message {
+  flex: 1;
+}
+
+.realm-toast__close {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 0.25rem;
+  border-radius: 0.5rem;
+  color: inherit;
+  opacity: 0.75;
+  cursor: pointer;
+}
+
+.realm-toast__close:hover,
+.realm-toast__close:focus-visible {
+  opacity: 1;
+  background-color: var(--realm-bg-card-hover);
+}
+
+@keyframes realm-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .realm-toast {
+    animation: none;
+  }
+  .realm-toast[data-leaving] {
+    transition: none;
+  }
+}
+
 /* ==========================================================================
    Choice controls (SegmentedControl, OptionCard)
    Active state follows aria-checked, set by src/lib/ui/choice-group.ts.

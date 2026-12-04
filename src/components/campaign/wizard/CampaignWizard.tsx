@@ -23,6 +23,7 @@ import { DEFAULT_MESSAGE_RETENTION } from '../../../lib/campaign/messages';
 import { DEFAULT_CHARACTER_RULES, LOCAL_ABILITY_METHODS } from '../../../lib/campaign/rules';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import type { CampaignWizardFormData, CampaignWizardProps } from './types';
+import { queueToast } from '../../../lib/ui/toast';
 
 type Data = CampaignWizardFormData;
 
@@ -203,10 +204,7 @@ export default function CampaignWizard({
       await ensureCampaignKeys(result.campaignId, identity).catch((err) => console.error('[campaign] Creating keys failed:', err));
     }
 
-    setNotice({
-      tone: 'success',
-      message: mode === 'create' ? t.notifications.createSuccess : t.notifications.updateSuccess,
-    });
+    queueToast(mode === 'create' ? t.notifications.createSuccess : t.notifications.updateSuccess);
     setIsLeaving(true);
     const targetPublicId = result.publicId ?? publicId;
     window.location.assign(targetPublicId ? campaignPath(targetPublicId) : '/dashboard');

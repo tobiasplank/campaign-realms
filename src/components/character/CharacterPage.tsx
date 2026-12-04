@@ -32,6 +32,7 @@ import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content
 import CampaignRulesGate from './CampaignRulesGate';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { STORY_FIELDS } from '../../lib/rules/srd521/parse';
+import { showToast } from '../../lib/ui/toast';
 
 interface CharacterPageProps {
   lang: Locale;
@@ -144,7 +145,7 @@ function View({
     try {
       await deleteOlderVersions(record.id);
       setVersions(0);
-      setMessage({ tone: 'success', text: t.view.versionsDeleted });
+      showToast(t.view.versionsDeleted);
     } catch (err) {
       fail(err, t.view.versionsFailed);
     } finally {
@@ -171,9 +172,9 @@ function View({
               {[opened.card.speciesLabel, opened.card.classLabel, formatMessage(t.card.level, { level: opened.card.level })].filter(Boolean).join(' · ')}
             </p>
           )}
-          <span className={`inline-block text-2xs px-2 py-0.5 rounded border ${record.status === 'complete' ? 'border-success-line text-success bg-success-surface' : 'border-warning-line text-warning bg-warning-surface'}`}>
-            {record.status === 'complete' ? t.card.complete : t.card.draft}
-          </span>
+          {record.status !== 'complete' && (
+            <span className="inline-block text-2xs px-2 py-0.5 rounded border border-warning-line text-warning bg-warning-surface">{t.card.draft}</span>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <a className="realm-btn realm-btn--primary realm-btn--sm" href={characterEditPath(record.publicId)}>

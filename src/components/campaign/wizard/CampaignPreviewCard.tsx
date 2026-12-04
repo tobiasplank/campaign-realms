@@ -14,7 +14,7 @@ interface CampaignPreviewCardProps {
   compact?: boolean;
 }
 
-export default function CampaignPreviewCard({ data, mode, t, compact = false }: CampaignPreviewCardProps) {
+export default function CampaignPreviewCard({ data, t, compact = false }: CampaignPreviewCardProps) {
   const activeModules = CAMPAIGN_MODULES.filter(({ id }) => data.modules[id]);
   const title = data.title.trim() || t.summary.untitledCampaign;
 
@@ -32,9 +32,6 @@ export default function CampaignPreviewCard({ data, mode, t, compact = false }: 
         )}
         <div className="absolute inset-0 realm-cover-shade pointer-events-none" />
         <div className="absolute bottom-3 left-4 right-4">
-          <span className="inline-block max-w-full truncate align-bottom text-2xs font-bold tracking-widest uppercase px-2.5 py-0.5 rounded mb-1 bg-brand/30 text-accent border border-line-accent">
-            {mode === 'create' ? t.summary.newRealmBadge : t.summary.configurationBadge}
-          </span>
           <h3 className="text-lg font-serif font-bold truncate text-heading">{title}</h3>
         </div>
       </div>

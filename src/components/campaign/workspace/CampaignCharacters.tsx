@@ -112,7 +112,7 @@ function List({ rows, action, dictionary }: { rows: Row[]; action: string; dicti
             </p>
           </div>
           <div className="flex items-center gap-3">
-            {status && <span className={`text-2xs px-2 py-0.5 rounded border ${STATUS_STYLE[status]}`}>{t.status[status]}</span>}
+            {status && status !== 'approved' && status !== 'selfApproved' && <span className={`text-2xs px-2 py-0.5 rounded border ${STATUS_STYLE[status]}`}>{t.status[status]}</span>}
             <a className="realm-btn realm-btn--secondary realm-btn--sm" href={href}>
               <Icon name="eye" />
               {action}

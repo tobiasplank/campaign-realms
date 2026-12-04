@@ -14,6 +14,10 @@ export const en = {
   footer: {
     copyright: "© {year} {brand}. All rights reserved.",
   },
+  toast: {
+    region: "Notifications",
+    dismiss: "Dismiss",
+  },
   roles: {
     owner: "Owner",
     co_owner: "Co-Owner",
@@ -248,7 +252,6 @@ export const en = {
       title: "Post-Quantum Key Vault & Security",
       subtitle: "Zero-Knowledge client architecture powered by ML-KEM-768 and X25519.",
       statusTitle: "End-to-End Encryption Status",
-      statusActiveBadge: "Zero-Knowledge Active",
       hybridKemLabel: "Hybrid KEM Engine:",
       hybridKemValue: "Classical X25519 + Post-Quantum ML-KEM-768 (FIPS 203)",
       payloadCipherLabel: "Payload Encryption:",
@@ -337,7 +340,6 @@ export const en = {
       syncSuccessNotice: "Appearance updated successfully.",
       syncErrorNotice: "Failed to update appearance.",
       savingNotice: "Applying appearance...",
-      themeEngineBadge: "Theme Engine",
       themeChanged: "Theme changed: {theme}",
       headingFontDesc: "Font used for titles, headings and buttons.",
       bodyFontLabel: "Body Typography",
@@ -747,8 +749,6 @@ export const en = {
       },
     },
     summary: {
-      newRealmBadge: "New Realm",
-      configurationBadge: "Campaign Configuration",
       untitledCampaign: "Untitled Campaign",
       title: "Campaign Review",
       description: "Check everything before you continue. You can change all of it later in the campaign settings.",
@@ -998,7 +998,6 @@ export const en = {
       statusSuspended: "Suspended",
       statusDraftPreview: "Draft Preview",
       openSettings: "Campaign Settings",
-      rulesetBadge: "5E compatible campaign",
       invitePlayers: "Invite Party",
       previewNotice: "Campaign Creation Mode — Previewing Campaign Board",
       boardTitle: "Campaign Board",
@@ -1944,7 +1943,6 @@ export const en = {
     card: {
       unnamed: "Unnamed draft",
       draft: "Draft",
-      complete: "Complete",
       level: "Level {level}",
       damaged: "This character can't be decrypted. It may be damaged or was changed without your key.",
       rollback: "The server delivered an older version of this character than this browser has seen.",

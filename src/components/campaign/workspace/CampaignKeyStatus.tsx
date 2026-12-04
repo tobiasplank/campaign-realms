@@ -16,6 +16,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys, fetchCampaignKeyState, type CampaignKeys, type CampaignKeyState } from '../../../lib/campaign/keys';
+import { showToast } from '../../../lib/ui/toast';
 
 interface CampaignKeyStatusProps {
   lang: Locale;
@@ -43,7 +44,13 @@ function Runner({ campaignId, identity, labels }: { campaignId: string; identity
   useEffect(() => {
     let active = true;
     ensureCampaignKeys(campaignId, identity)
-      .then((keys) => active && setResult(keys))
+      .then((keys) => {
+        if (!active) return;
+        setResult(keys);
+        // Completed background work is feedback, not a lasting status.
+        if (keys.rotated.length > 0) showToast(labels.rotated);
+        if (keys.delivered > 0) showToast(formatMessage(labels.delivered, { count: keys.delivered }));
+      })
       .catch((err) => {
         console.error('[campaign-keys] Key check failed:', err);
         if (active) setFailed(true);
@@ -57,8 +64,6 @@ function Runner({ campaignId, identity, labels }: { campaignId: string; identity
   if (!result) return null;
   return (
     <>
-      {result.rotated.length > 0 && <Alert tone="success">{labels.rotated}</Alert>}
-      {result.delivered > 0 && <Alert tone="success">{formatMessage(labels.delivered, { count: result.delivered })}</Alert>}
       {result.waiting.length > 0 && <Alert tone="info">{labels.waiting}</Alert>}
     </>
   );

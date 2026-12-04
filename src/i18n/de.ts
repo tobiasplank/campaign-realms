@@ -16,6 +16,10 @@ export const de: TranslationDictionary = {
   footer: {
     copyright: "© {year} {brand}. Alle Rechte vorbehalten.",
   },
+  toast: {
+    region: "Benachrichtigungen",
+    dismiss: "Schließen",
+  },
   roles: {
     owner: "Eigentümer",
     co_owner: "Miteigentümer",
@@ -250,7 +254,6 @@ export const de: TranslationDictionary = {
       title: "Post-Quantum Key Vault & Krypto-Sicherheit",
       subtitle: "Zero-Knowledge-Client-Architektur basierend auf ML-KEM-768 und X25519.",
       statusTitle: "Ende-zu-Ende-Verschlüsselungsstatus",
-      statusActiveBadge: "Zero-Knowledge Aktiv",
       hybridKemLabel: "Hybride KEM-Engine:",
       hybridKemValue: "Klassisches X25519 + Post-Quantum ML-KEM-768 (FIPS 203)",
       payloadCipherLabel: "Nutzdaten-Krypto:",
@@ -339,7 +342,6 @@ export const de: TranslationDictionary = {
       syncSuccessNotice: "Erscheinungsbild erfolgreich aktualisiert.",
       syncErrorNotice: "Fehler beim Synchronisieren des Erscheinungsbilds.",
       savingNotice: "Wende Erscheinungsbild an...",
-      themeEngineBadge: "Theme Engine",
       themeChanged: "Theme gewechselt: {theme}",
       headingFontDesc: "Schrift für Titel, Überschriften und Buttons.",
       bodyFontLabel: "Schrift für Fließtext",
@@ -749,8 +751,6 @@ export const de: TranslationDictionary = {
       },
     },
     summary: {
-      newRealmBadge: "Neues Reich",
-      configurationBadge: "Kampagnenkonfiguration",
       untitledCampaign: "Unbenannte Kampagne",
       title: "Zusammenfassung der Kampagne",
       description: "Prüfe alles, bevor du fortfährst. Du kannst später alles in den Kampagnen-Einstellungen ändern.",
@@ -1000,7 +1000,6 @@ export const de: TranslationDictionary = {
       statusSuspended: "Gesperrt",
       statusDraftPreview: "Entwurfs-Vorschau",
       openSettings: "Kampagnen-Einstellungen",
-      rulesetBadge: "5E-kompatible Kampagne",
       invitePlayers: "Spieler einladen",
       previewNotice: "Kampagnen-Erstellungsmodus — Vorschau des Kampagnen-Boards",
       boardTitle: "Kampagnen-Board",
@@ -1946,7 +1945,6 @@ export const de: TranslationDictionary = {
     card: {
       unnamed: "Unbenannter Entwurf",
       draft: "Entwurf",
-      complete: "Fertig",
       level: "Stufe {level}",
       damaged: "Dieser Charakter lässt sich nicht entschlüsseln. Er ist möglicherweise beschädigt oder wurde ohne deinen Schlüssel verändert.",
       rollback: "Der Server hat eine ältere Fassung dieses Charakters geliefert, als dieser Browser schon gesehen hat.",
