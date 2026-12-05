@@ -4,14 +4,13 @@
  * trackers. Works on a `CharacterPlayState` (src/lib/play/state.ts); the page
  * stores every change encrypted in the `state` section.
  */
-import { useState, type FormEvent } from 'react';
+import { useState, type CSSProperties, type FormEvent } from 'react';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
-import Tag from '../base/Tag';
 import Toggle from '../base/Toggle';
 import type { TranslationDictionary } from '../../i18n/en';
 import {
@@ -72,14 +71,12 @@ function Uses({
   spent,
   onSpent,
   t,
-  tone = 'accent',
 }: {
   name: string;
   count: number;
   spent: number;
   onSpent: (spent: number) => void;
   t: PlayLabels;
-  tone?: 'accent' | 'danger';
 }) {
   const available = count - spent;
   if (count > PIP_LIMIT) {
@@ -104,11 +101,67 @@ function Uses({
           <button
             key={index}
             type="button"
-            className={tone === 'danger' ? 'realm-pip realm-pip--danger' : 'realm-pip'}
+            className="realm-pip"
             aria-pressed={filled}
             aria-label={formatMessage(t.slotPip, { name, index: index + 1, count })}
             onClick={() => onSpent(filled ? spent + 1 : spent - 1)}
           />
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Hit points as a compact pill with a ring that shrinks clockwise and
+ * blends from the accent to the danger color as `ratio` drops (CSS
+ * `.realm-hp-ring`). Temporary hit points use the same pill in their own
+ * color, with a full ring while any are left.
+ */
+function HitPointPill({ label, ratio, value, max, temp = false }: { label: string; ratio: number; value: number; max?: number; temp?: boolean }) {
+  const loss = 100 - Math.round(Math.min(1, Math.max(0, ratio)) * 1000) / 10;
+  return (
+    <div className={temp ? 'realm-hp-ring realm-hp-ring--temp' : 'realm-hp-ring'} style={{ '--realm-hp-loss': `${loss}%` } as CSSProperties}>
+      <div className="realm-hp-ring__face px-4 py-1.5 min-w-28">
+        <p className="text-2xs text-fg-muted">{label}</p>
+        <p className="font-mono text-2xl font-bold leading-tight" aria-live="polite">
+          <span className="realm-hp-ring__value">{value}</span>
+          {max !== undefined && <span className="text-sm text-fg-muted font-normal"> / {max}</span>}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** Three death save marks: hearts for successes, skulls for failures */
+function DeathMarks({
+  kind,
+  name,
+  marked,
+  onMarked,
+  t,
+}: {
+  kind: 'success' | 'failure';
+  name: string;
+  marked: number;
+  onMarked: (marked: number) => void;
+  t: PlayLabels;
+}) {
+  return (
+    <div className="flex gap-1" role="group" aria-label={name}>
+      {[0, 1, 2].map((index) => {
+        const on = index < marked;
+        return (
+          <button
+            key={index}
+            type="button"
+            className={`realm-death-mark realm-death-mark--${kind}`}
+            aria-pressed={on}
+            aria-label={formatMessage(t.slotPip, { name, index: index + 1, count: 3 })}
+            onClick={() => onMarked(on ? marked - 1 : marked + 1)}
+          >
+            <Icon name={kind === 'success' ? 'heart-pulse' : 'skull'} />
+          </button>
         );
       })}
     </div>
@@ -234,25 +287,10 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
       </header>
 
       {/* Hit points */}
-      <div className="grid gap-4 md:grid-cols-[auto_1fr]">
-        <div className="rounded-lg border border-line-subtle bg-surface-sunken/60 px-4 py-3 min-w-44">
-          <p className="text-2xs text-fg-muted">{t.hitPoints}</p>
-          <p className="font-mono text-3xl font-bold text-heading" aria-live="polite">
-            {hp}
-            <span className="text-base text-fg-muted font-normal"> / {limits.maxHp}</span>
-          </p>
-          {state.tempHp > 0 && (
-            <p className="text-xs text-accent font-semibold">
-              +{state.tempHp} {t.tempHp}
-            </p>
-          )}
-          {dead ? (
-            <Tag variant="danger" className="mt-2">{t.dead}</Tag>
-          ) : stable && dying ? (
-            <Tag variant="warning" className="mt-2">{t.stable}</Tag>
-          ) : dying ? (
-            <Tag variant="danger" className="mt-2">{t.dying}</Tag>
-          ) : null}
+      <div className="grid gap-4 md:grid-cols-[auto_1fr] items-start">
+        <div className="flex gap-3">
+          <HitPointPill label={t.hitPoints} ratio={limits.maxHp > 0 ? hp / limits.maxHp : 0} value={hp} max={limits.maxHp} />
+          <HitPointPill label={t.tempHp} ratio={state.tempHp > 0 ? 1 : 0} value={state.tempHp} temp />
         </div>
         <div className="space-y-2">
           <label className="flex flex-col gap-1.5 text-sm font-medium text-fg">
@@ -291,23 +329,22 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
           <div className="flex flex-wrap items-center gap-6">
             <div className="space-y-1">
               <p className="text-2xs text-fg-muted">{t.successes}</p>
-              <Uses
+              <DeathMarks
+                kind="success"
                 name={t.successes}
-                count={3}
-                spent={3 - state.deathSaves.successes}
-                onSpent={(spent) => onChange(setDeathSaves(state, 3 - spent, state.deathSaves.failures))}
+                marked={state.deathSaves.successes}
+                onMarked={(marked) => onChange(setDeathSaves(state, marked, state.deathSaves.failures))}
                 t={t}
               />
             </div>
             <div className="space-y-1">
               <p className="text-2xs text-fg-muted">{t.failures}</p>
-              <Uses
+              <DeathMarks
+                kind="failure"
                 name={t.failures}
-                count={3}
-                spent={3 - state.deathSaves.failures}
-                onSpent={(spent) => onChange(setDeathSaves(state, state.deathSaves.successes, 3 - spent))}
+                marked={state.deathSaves.failures}
+                onMarked={(marked) => onChange(setDeathSaves(state, state.deathSaves.successes, marked))}
                 t={t}
-                tone="danger"
               />
             </div>
             <Button variant="secondary" size="sm" icon="dices" disabled={dead || stable} onClick={rollDeathSave}>

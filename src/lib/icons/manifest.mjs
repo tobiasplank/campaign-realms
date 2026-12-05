@@ -56,6 +56,7 @@ export const ICON_MANIFEST = {
   pencil: 'lucide:pencil',
   flag: 'lucide:flag',
   heart: 'lucide:heart',
+  'heart-pulse': 'lucide:heart-pulse',
   'lock-open': 'lucide:lock-open',
   files: 'lucide:files',
   close: 'lucide:x',

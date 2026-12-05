@@ -209,6 +209,11 @@
     --alert-success-text: #d8f3dc;
     --alert-success-icon: #74c69d;
 
+    /* Hit point ring: the ring blends from the accent to this color as
+       hit points drop (red by default, violet in themes whose accent is red) */
+    --realm-hp-empty: #dc2626;
+    --realm-hp-temp: var(--realm-text-gold);
+
     /* Toggles / Switches (High-Fantasy Relic Style)
        Derived from the theme palette, so every data-theme recolors them
        without its own toggle tokens. */
@@ -460,6 +465,7 @@
      ========================================================================== */
   :root[data-theme="crimson-dungeon"],
   [data-theme-preview="crimson-dungeon"] {
+    --realm-hp-empty: #8b5cf6;
     --realm-forest-deep: #280a0a;
     --realm-forest-dark: #440d0d;
     --realm-forest: #7f1d1d;
@@ -1682,6 +1688,82 @@
   height: 1.5rem;
 }
 
+/* Hit point pill: a ring around the value that shrinks clockwise as hit
+   points drop and blends from the accent to --realm-hp-empty. The share of
+   lost hit points comes from the component as --realm-hp-loss (0%..100%). */
+@property --realm-hp-loss {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+
+.realm-hp-ring {
+  --realm-hp-color: color-mix(in oklab, var(--realm-text-accent), var(--realm-hp-empty) var(--realm-hp-loss));
+  border-radius: 0.75rem;
+  padding: 3px;
+  background: conic-gradient(var(--realm-border-subtle) 0% var(--realm-hp-loss), var(--realm-hp-color) var(--realm-hp-loss) 100%);
+  transition: --realm-hp-loss 600ms ease;
+}
+
+.realm-hp-ring--temp {
+  --realm-hp-color: var(--realm-hp-temp);
+}
+
+.realm-hp-ring__face {
+  height: 100%;
+  border-radius: calc(0.75rem - 3px);
+  /* The sunken tint is translucent; the canvas below keeps the ring out of the face */
+  background: linear-gradient(var(--realm-bg-sunken), var(--realm-bg-sunken)), var(--realm-bg-canvas);
+}
+
+.realm-hp-ring__value {
+  color: var(--realm-hp-color);
+  transition: color 600ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .realm-hp-ring,
+  .realm-hp-ring__value {
+    transition: none;
+  }
+}
+
+/* Death save marks: heart for successes, skull for failures */
+.realm-death-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  color: var(--realm-text-faint);
+  opacity: 0.55;
+  cursor: pointer;
+  transition: color 120ms, opacity 120ms, background 120ms;
+}
+
+.realm-death-mark:hover {
+  background: var(--realm-bg-card-hover);
+  opacity: 1;
+}
+
+.realm-death-mark[aria-pressed='true'] {
+  opacity: 1;
+}
+
+.realm-death-mark--success[aria-pressed='true'] {
+  color: var(--realm-status-success-text);
+}
+
+.realm-death-mark--failure[aria-pressed='true'] {
+  color: var(--realm-status-danger-text);
+}
+
+.realm-death-mark:focus-visible {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: 1px;
+}
+
 /* Floating panels anchored to a button (roll log) */
 .realm-popover {
   box-shadow: var(--realm-dropdown-shadow);
@@ -1710,7 +1792,7 @@
 }
 
 .realm-pip[aria-pressed='true']::before {
-  background: var(--realm-accent);
+  background: var(--realm-text-accent);
 }
 
 .realm-pip:hover::before {
@@ -1718,20 +1800,12 @@
 }
 
 .realm-pip[aria-pressed='true']:hover::before {
-  background: var(--realm-accent-hover);
+  background: var(--realm-text-accent-hover);
 }
 
 .realm-pip:focus-visible {
   outline: 2px solid var(--realm-border-accent-strong);
   outline-offset: 2px;
-}
-
-.realm-pip--danger {
-  background: var(--realm-status-danger-border);
-}
-
-.realm-pip--danger[aria-pressed='true']::before {
-  background: var(--realm-status-danger-text);
 }
 
 /* A value on the sheet that rolls when clicked */
