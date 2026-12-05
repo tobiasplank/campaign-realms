@@ -82,6 +82,26 @@ describe('hit points', () => {
     expect(currentHp(state, limits)).toBe(17);
   });
 
+  it('remembers the highest temporary hit points until they run out', () => {
+    let state = setTempHp(emptyPlayState(), 5);
+    expect(state.tempMax).toBe(5);
+    state = setTempHp(state, 3);
+    expect([state.tempHp, state.tempMax]).toEqual([3, 5]);
+    state = setTempHp(state, 8);
+    expect(state.tempMax).toBe(8);
+    state = applyDamage(state, limits, 2);
+    expect([state.tempHp, state.tempMax]).toEqual([6, 8]);
+    state = applyDamage(state, limits, 6);
+    expect([state.tempHp, state.tempMax]).toEqual([0, 0]);
+    expect(setTempHp(emptyPlayState(), 4).tempMax).toBe(4);
+  });
+
+  it('reads play states stored before tempMax existed', () => {
+    const { tempMax: _unused, ...old } = setTempHp(emptyPlayState(), 3);
+    expect(parsePlayState(JSON.parse(JSON.stringify(old)))?.tempMax).toBe(3);
+    expect(parsePlayState({ ...setTempHp(emptyPlayState(), 3), tempMax: 2 })).toBeNull();
+  });
+
   it('drops to 0, fails death saves on damage and dies from massive damage', () => {
     let state = applyDamage(emptyPlayState(), limits, 25);
     expect(isDying(state, limits)).toBe(true);

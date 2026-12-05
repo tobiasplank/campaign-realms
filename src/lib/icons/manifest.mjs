@@ -65,6 +65,7 @@ export const ICON_MANIFEST = {
   'chevron-left': 'lucide:chevron-left',
   'chevron-right': 'lucide:chevron-right',
   'chevron-down': 'lucide:chevron-down',
+  'chevron-up': 'lucide:chevron-up',
   'arrow-up': 'lucide:arrow-up',
   'arrow-down': 'lucide:arrow-down',
   skull: 'lucide:skull',

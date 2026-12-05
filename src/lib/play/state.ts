@@ -36,6 +36,11 @@ export interface CharacterPlayState {
   /** Hit points lost; current hit points are `max - damage` */
   damage: number;
   tempHp: number;
+  /**
+   * Highest temporary hit points since they last ran out: the 100% of the
+   * temporary hit point ring. Resets when they reach 0.
+   */
+  tempMax: number;
   deathSaves: { successes: number; failures: number };
   /** Expended spell slots per spell level, index 0 = level 1 */
   spentSlots: number[];
@@ -54,6 +59,7 @@ export function emptyPlayState(): CharacterPlayState {
     version: PLAY_STATE_VERSION,
     damage: 0,
     tempHp: 0,
+    tempMax: 0,
     deathSaves: { successes: 0, failures: 0 },
     spentSlots: Array.from({ length: SPELL_LEVELS }, () => 0),
     spentPact: 0,
@@ -158,7 +164,8 @@ export function applyDamage(state: CharacterPlayState, limits: PlayLimits, amoun
   if (value === 0) return state;
   const absorbed = Math.min(state.tempHp, value);
   const rest = value - absorbed;
-  const next = { ...state, tempHp: state.tempHp - absorbed };
+  const tempHp = state.tempHp - absorbed;
+  const next = { ...state, tempHp, tempMax: tempHp === 0 ? 0 : state.tempMax };
   if (rest === 0) return next;
   if (isDying(state, limits)) {
     const failures = rest >= limits.maxHp ? 3 : Math.min(3, state.deathSaves.failures + (critical ? 2 : 1));
@@ -181,7 +188,8 @@ export function heal(state: CharacterPlayState, limits: PlayLimits, amount: numb
 
 /** Temporary hit points don't stack: the new value replaces the old one */
 export function setTempHp(state: CharacterPlayState, amount: number): CharacterPlayState {
-  return { ...state, tempHp: clamp(amount, 0, PLAY_LIMITS.hitPoints) };
+  const tempHp = clamp(amount, 0, PLAY_LIMITS.hitPoints);
+  return { ...state, tempHp, tempMax: tempHp === 0 ? 0 : Math.max(state.tempMax, tempHp) };
 }
 
 export function setDeathSaves(state: CharacterPlayState, successes: number, failures: number): CharacterPlayState {
@@ -285,6 +293,7 @@ export function longRest(state: CharacterPlayState, limits: PlayLimits): Charact
     ...state,
     damage: 0,
     tempHp: 0,
+    tempMax: 0,
     deathSaves: { successes: 0, failures: 0 },
     spentSlots: limits.slots.map(() => 0),
     spentPact: 0,
@@ -302,6 +311,8 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
 const COUNT_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const TRACKER_ID = /^[a-z0-9-]{1,40}$/;
+/** `tempMax` came later; states stored before it are still read */
+const OPTIONAL_STATE_KEYS = ['tempMax'];
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'trackers', 'inspiration'];
 
 function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
@@ -331,9 +342,13 @@ function parseTracker(value: unknown): PlayTracker | null {
 
 /** Strict parser of the decrypted `state` section */
 export function parsePlayState(value: unknown): CharacterPlayState | null {
-  if (!isObject(value) || !hasExactKeys(value, STATE_KEYS) || value.version !== PLAY_STATE_VERSION) return null;
+  if (!isObject(value) || value.version !== PLAY_STATE_VERSION) return null;
+  const keys = Object.keys(value);
+  if (!STATE_KEYS.every((key) => Object.hasOwn(value, key)) || !keys.every((key) => STATE_KEYS.includes(key) || OPTIONAL_STATE_KEYS.includes(key))) return null;
   const { damage, tempHp, deathSaves, spentSlots, spentPact, inspiration } = value;
   if (!isCount(damage, PLAY_LIMITS.hitPoints) || !isCount(tempHp, PLAY_LIMITS.hitPoints) || typeof inspiration !== 'boolean') return null;
+  const tempMax = value.tempMax ?? tempHp;
+  if (!isCount(tempMax, PLAY_LIMITS.hitPoints) || tempMax < tempHp) return null;
   if (!isObject(deathSaves) || !hasExactKeys(deathSaves, ['successes', 'failures'])) return null;
   if (!isCount(deathSaves.successes, 3) || !isCount(deathSaves.failures, 3)) return null;
   if (!Array.isArray(spentSlots) || spentSlots.length !== SPELL_LEVELS || !spentSlots.every((count) => isCount(count, 10))) return null;
@@ -348,6 +363,7 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     version: PLAY_STATE_VERSION,
     damage,
     tempHp,
+    tempMax,
     deathSaves: { successes: deathSaves.successes, failures: deathSaves.failures },
     spentSlots: spentSlots as number[],
     spentPact,

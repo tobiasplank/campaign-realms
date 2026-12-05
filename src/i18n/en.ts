@@ -2257,7 +2257,9 @@ export const en = {
       alwaysPrepared: "Always prepared",
     },
     play: {
-      heading: "In play",
+      current: "Current",
+      amountUp: "Increase amount",
+      amountDown: "Decrease amount",
       hitPoints: "Hit points",
       tempHp: "Temporary",
       amount: "Amount",

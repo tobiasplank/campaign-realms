@@ -2259,7 +2259,9 @@ export const de: TranslationDictionary = {
       alwaysPrepared: "Immer vorbereitet",
     },
     play: {
-      heading: "Im Spiel",
+      current: "Aktuell",
+      amountUp: "Menge erhöhen",
+      amountDown: "Menge verringern",
       hitPoints: "Trefferpunkte",
       tempHp: "Temporär",
       amount: "Menge",

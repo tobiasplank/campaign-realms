@@ -4,7 +4,7 @@
  * trackers. Works on a `CharacterPlayState` (src/lib/play/state.ts); the page
  * stores every change encrypted in the `state` section.
  */
-import { useState, type CSSProperties, type FormEvent } from 'react';
+import { useRef, useState, type CSSProperties, type FormEvent, type RefObject } from 'react';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
@@ -118,17 +118,105 @@ function Uses({
  * `.realm-hp-ring`). Temporary hit points use the same pill in their own
  * color, with a full ring while any are left.
  */
-function HitPointPill({ label, ratio, value, max, temp = false }: { label: string; ratio: number; value: number; max?: number; temp?: boolean }) {
+function HitPointPill({
+  label,
+  ratio,
+  value,
+  max,
+  temp = false,
+  onClick,
+  actionLabel,
+  disabled = false,
+}: {
+  label: string;
+  ratio: number;
+  value: number;
+  max?: number;
+  temp?: boolean;
+  /** Makes the pill a button (temporary hit points: set from the amount) */
+  onClick?: () => void;
+  actionLabel?: string;
+  disabled?: boolean;
+}) {
   const loss = 100 - Math.round(Math.min(1, Math.max(0, ratio)) * 1000) / 10;
+  const className = `${temp ? 'realm-hp-ring realm-hp-ring--temp' : 'realm-hp-ring'}${onClick ? ' realm-hp-ring--action' : ''}`;
+  const face = (
+    <span className="realm-hp-ring__face flex flex-col justify-center px-4 min-w-28 text-left">
+      <span className="block text-2xs text-fg-muted">{label}</span>
+      <span className="block font-mono text-2xl font-bold leading-tight" aria-live="polite">
+        <span className="realm-hp-ring__value">{value}</span>
+        {max !== undefined && <span className="text-sm text-fg-muted font-normal"> / {max}</span>}
+      </span>
+    </span>
+  );
+  const style = { '--realm-hp-loss': `${loss}%` } as CSSProperties;
+  if (onClick) {
+    return (
+      <button type="button" className={className} style={style} onClick={onClick} disabled={disabled} aria-label={`${actionLabel ?? label}: ${value}`} title={actionLabel}>
+        {face}
+      </button>
+    );
+  }
   return (
-    <div className={temp ? 'realm-hp-ring realm-hp-ring--temp' : 'realm-hp-ring'} style={{ '--realm-hp-loss': `${loss}%` } as CSSProperties}>
-      <div className="realm-hp-ring__face px-4 py-1.5 min-w-28">
-        <p className="text-2xs text-fg-muted">{label}</p>
-        <p className="font-mono text-2xl font-bold leading-tight" aria-live="polite">
-          <span className="realm-hp-ring__value">{value}</span>
-          {max !== undefined && <span className="text-sm text-fg-muted font-normal"> / {max}</span>}
-        </p>
-      </div>
+    <div className={className} style={style}>
+      {face}
+    </div>
+  );
+}
+
+/** Whole positive numbers with themed up and down buttons inside the field */
+function AmountField({
+  value,
+  onChange,
+  onEnter,
+  inputRef,
+  t,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onEnter: () => void;
+  inputRef: RefObject<HTMLInputElement | null>;
+  t: PlayLabels;
+}) {
+  const current = Number.parseInt(value, 10);
+  const step = (delta: number) => {
+    const base = Number.isInteger(current) ? current : 0;
+    const next = Math.min(PLAY_LIMITS.hitPoints, Math.max(1, base + delta));
+    onChange(String(next));
+    inputRef.current?.focus();
+  };
+  return (
+    <div className="realm-amount col-span-2">
+      <input
+        ref={inputRef}
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        maxLength={4}
+        className="realm-input"
+        placeholder={t.amount}
+        aria-label={t.amount}
+        value={value}
+        onChange={(event) => onChange(event.target.value.replace(/[^0-9]/g, ''))}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') onEnter();
+          else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            step(1);
+          } else if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            step(-1);
+          }
+        }}
+      />
+      <span className="realm-amount__steps">
+        <button type="button" tabIndex={-1} className="realm-amount__step" aria-label={t.amountUp} onClick={() => step(1)}>
+          <Icon name="chevron-up" />
+        </button>
+        <button type="button" tabIndex={-1} className="realm-amount__step" aria-label={t.amountDown} onClick={() => step(-1)}>
+          <Icon name="chevron-down" />
+        </button>
+      </span>
     </div>
   );
 }
@@ -219,6 +307,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
   const rolls = dictionary.characters.rolls;
   const [amount, setAmount] = useState('');
   const [critical, setCritical] = useState(false);
+  const amountRef = useRef<HTMLInputElement>(null);
   const hp = currentHp(state, limits);
   const dying = isDying(state, limits);
   const dead = isDead(state);
@@ -262,7 +351,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
     <section className="p-5 rounded-xl border border-line bg-surface space-y-6" aria-labelledby="play-heading">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="play-heading" className={`${heading} text-lg`}>
-          {t.heading}
+          {t.hitPoints}
         </h2>
         <div className="flex flex-wrap items-center gap-3">
           {saving && (
@@ -286,41 +375,30 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
         </div>
       </header>
 
-      {/* Hit points */}
-      <div className="grid gap-4 md:grid-cols-[auto_1fr] items-start">
-        <div className="flex gap-3">
-          <HitPointPill label={t.hitPoints} ratio={limits.maxHp > 0 ? hp / limits.maxHp : 0} value={hp} max={limits.maxHp} />
-          <HitPointPill label={t.tempHp} ratio={state.tempHp > 0 ? 1 : 0} value={state.tempHp} temp />
-        </div>
-        <div className="space-y-2">
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-fg">
-            <span>{t.amount}</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={PLAY_LIMITS.hitPoints}
-              className="realm-input max-w-40"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') applyAmount('damage');
-              }}
-            />
-          </label>
-          <div className="flex flex-wrap gap-2">
+      {/* Hit points: the pills match the height of the amount field with its buttons */}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-stretch gap-3">
+          <HitPointPill label={t.current} ratio={limits.maxHp > 0 ? hp / limits.maxHp : 0} value={hp} max={limits.maxHp} />
+          <HitPointPill
+            label={t.tempHp}
+            ratio={state.tempMax > 0 ? state.tempHp / state.tempMax : 0}
+            value={state.tempHp}
+            temp
+            actionLabel={t.setTemp}
+            disabled={dead}
+            onClick={() => (validAmount ? applyAmount('temp') : amountRef.current?.focus())}
+          />
+          <div className="inline-grid grid-cols-2 gap-2">
+            <AmountField value={amount} onChange={setAmount} onEnter={() => applyAmount('damage')} inputRef={amountRef} t={t} />
             <Button variant="danger" size="sm" icon="swords" disabled={!validAmount || dead} onClick={() => applyAmount('damage')}>
               {t.damage}
             </Button>
             <Button variant="primary" size="sm" icon="heart" disabled={!validAmount || dead} onClick={() => applyAmount('heal')}>
               {t.heal}
             </Button>
-            <Button variant="secondary" size="sm" icon="shield" disabled={!validAmount || dead} onClick={() => applyAmount('temp')}>
-              {t.setTemp}
-            </Button>
           </div>
-          {dying && !dead && <Toggle checked={critical} onChange={setCritical} label={t.critical} size="sm" />}
         </div>
+        {dying && !dead && <Toggle checked={critical} onChange={setCritical} label={t.critical} size="sm" />}
       </div>
 
       {dying && (
