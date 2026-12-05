@@ -1332,6 +1332,43 @@ export type Database = {
         }
         Relationships: []
       }
+      premade_characters: {
+        Row: {
+          build: NonNullable<Json>
+          created_at: string
+          id: string
+          name: NonNullable<Json>
+          slug: string
+          sort_order: number
+          story: NonNullable<Json>
+          summary: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          build: NonNullable<Json>
+          created_at?: string
+          id?: string
+          name: NonNullable<Json>
+          slug: string
+          sort_order?: number
+          story?: NonNullable<Json>
+          summary: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          build?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          name?: NonNullable<Json>
+          slug?: string
+          sort_order?: number
+          story?: NonNullable<Json>
+          summary?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null

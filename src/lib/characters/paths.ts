@@ -6,6 +6,9 @@ import { isPublicId } from '../campaign/invites';
 
 export const NEW_CHARACTER_PATH = '/characters/new';
 
+/** Premade templates (phase 12) */
+export const PREMADE_CHARACTERS_PATH = '/characters/premade';
+
 export const characterPath = (publicId: string): string => `/characters/${publicId}`;
 
 /** Wizard for an existing character (drafts continue here) */

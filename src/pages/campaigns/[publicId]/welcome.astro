@@ -12,7 +12,7 @@ import IconBadge from '../../../components/base/IconBadge.astro';
 import Icon from '../../../components/base/Icon.astro';
 import BringCharacter from '../../../components/campaign/welcome/BringCharacter';
 import { characterPage, loadOwnCharacters } from '../../../lib/characters/server';
-import { NEW_CHARACTER_PATH } from '../../../lib/characters/paths';
+import { NEW_CHARACTER_PATH, PREMADE_CHARACTERS_PATH } from '../../../lib/characters/paths';
 import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaignRole } from '../../../lib/campaign/roles';
 import { canBringCharacters } from '../../../lib/rbac';
@@ -76,7 +76,10 @@ const home = campaignPath(campaign.public_id);
           <IconBadge icon="user-plus" />
           <h2 class="font-serif font-bold text-heading">{t('campaignWelcome.create.title', {}, locale)}</h2>
           <p class="text-xs text-fg-muted">{t('campaignWelcome.create.text', {}, locale)}</p>
-          <Action href={`${NEW_CHARACTER_PATH}?campaign=${campaign.public_id}`} variant="primary" size="sm" icon="plus" label={t('campaignWelcome.create.action', {}, locale)} />
+          <div class="flex flex-wrap gap-2">
+            <Action href={`${NEW_CHARACTER_PATH}?campaign=${campaign.public_id}`} variant="primary" size="sm" icon="plus" label={t('campaignWelcome.create.action', {}, locale)} />
+            <Action href={`${PREMADE_CHARACTERS_PATH}?campaign=${campaign.public_id}`} variant="secondary" size="sm" icon="user-check" label={t('campaignWelcome.create.premade', {}, locale)} />
+          </div>
         </section>
 
         <section class="p-5 rounded-xl border border-line bg-surface space-y-3">

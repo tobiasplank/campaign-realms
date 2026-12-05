@@ -31,6 +31,9 @@ import { formatMessage } from '../../../lib/ui/format';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CharacterRecord, WizardCampaign } from '../../../lib/characters/wire';
 import { wizardRulesOptions } from '../../../lib/campaign/rules';
+import { showToast } from '../../../lib/ui/toast';
+import { localize } from '../../../lib/srd/content';
+import { premadeDraftValues, type PremadeCharacter } from '../../../lib/premade/premade';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { characterEditPath, characterPath } from '../../../lib/characters/paths';
@@ -70,12 +73,22 @@ interface CharacterWizardProps {
   /** Campaign the character joins when completed (`?campaign=`) */
   campaign: WizardCampaign | null;
   cancelHref: string;
+  /** Premade template to start from (`?premade=`); null if none or unknown */
+  premade?: PremadeCharacter | null;
+  /** True if `?premade=` named a template that doesn't exist (anymore) */
+  premadeMissing?: boolean;
 }
 
 const emptyStory = (): Record<StoryField, string> =>
   Object.fromEntries(STORY_FIELDS.map((field) => [field, ''])) as Record<StoryField, string>;
 
 const emptyDraft = (): CharacterDraft => ({ build: createEmptyBuild(), notes: '', name: '', portrait: null, story: emptyStory(), references: {} });
+
+/** A new draft from a premade template, adapted to the campaign's ability methods */
+function premadeDraft(premade: PremadeCharacter, lang: Locale, campaign: WizardCampaign | null): CharacterDraft {
+  const values = premadeDraftValues(premade, lang, campaign ? wizardRulesOptions(campaign.rules).abilityMethods : undefined);
+  return { ...emptyDraft(), ...values };
+}
 
 /** Section values of a draft; `card` is null while the character has no name */
 function toSections(draft: CharacterDraft, labels: RulesLabels, resolved: ResolvedBuild, content: RulesContent) {
@@ -170,7 +183,9 @@ function Editor({
   const build = useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, allowRolledHitPoints: !campaign });
   const { resolved, sheet, issues } = build;
 
-  const savedSnapshot = useRef(JSON.stringify(initial));
+  // A new character has nothing saved yet: a draft prefilled from a premade
+  // template counts as changed, so autosave and finishing store it.
+  const savedSnapshot = useRef(JSON.stringify(initialStored ? initial : emptyDraft()));
   const dirty = JSON.stringify(data) !== savedSnapshot.current;
 
   /** Writes every changed section of the latest draft */
@@ -184,7 +199,11 @@ function Editor({
       if (!stored.current) {
         const created = await createCharacter();
         stored.current = { ...created, handles: {}, saved: {} };
-        window.history.replaceState(window.history.state, '', characterEditPath(created.publicId) + window.location.search);
+        // The template only seeds a new character; the edit page doesn't need it.
+        const search = new URLSearchParams(window.location.search);
+        search.delete('premade');
+        const query = search.toString();
+        window.history.replaceState(window.history.state, '', characterEditPath(created.publicId) + (query ? `?${query}` : ''));
       }
       const target = stored.current;
       const sections = toSections(draft, labels, resolveBuild(draft.build, content), content);
@@ -398,11 +417,26 @@ async function openRecord(record: CharacterRecord, identity: Identity): Promise<
 function Loader({
   identity,
   record,
+  premade,
+  premadeMissing,
   ...rest
-}: Omit<Parameters<typeof Editor>[0], 'initial' | 'initialStored'> & { record: CharacterRecord | null }) {
-  const [state, setState] = useState<{ kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; draft: CharacterDraft; stored: Stored | null }>(
-    record ? { kind: 'loading' } : { kind: 'ready', draft: emptyDraft(), stored: null },
+}: Omit<Parameters<typeof Editor>[0], 'initial' | 'initialStored'> & {
+  record: CharacterRecord | null;
+  premade?: PremadeCharacter | null;
+  premadeMissing?: boolean;
+}) {
+  const [state, setState] = useState<{ kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; draft: CharacterDraft; stored: Stored | null }>(() =>
+    record
+      ? { kind: 'loading' }
+      : { kind: 'ready', draft: premade ? premadeDraft(premade, rest.lang, rest.campaign) : emptyDraft(), stored: null },
   );
+  // Tell the player where the values come from, once per page load.
+  useEffect(() => {
+    if (record) return;
+    const t = rest.dictionary.premade;
+    if (premade) showToast(formatMessage(t.wizardNotice, { name: localize(premade.name, rest.lang) }), 'info', 8000);
+    else if (premadeMissing) showToast(t.wizardUnavailable, 'warning', 8000);
+  }, []);
   useEffect(() => {
     if (!record || record.rekeyRequired) return;
     void openRecord(record, identity).then((result) =>
@@ -471,11 +505,24 @@ function Body({
   campaignId,
   partyIds,
   parties,
+  premade,
+  premadeMissing,
 }: BodyProps & { campaignId: string | null; partyIds?: readonly string[]; parties?: WizardParties }) {
   return (
     <CampaignRulesGate sources={sources} campaignId={campaignId} characterId={record?.id ?? null} partyIds={partyIds} identity={identity} dictionary={dictionary}>
       {(content) => (
-        <Loader lang={lang} identity={identity} content={content} dictionary={dictionary} record={record} campaign={campaign} cancelHref={cancelHref} parties={parties} />
+        <Loader
+          lang={lang}
+          identity={identity}
+          content={content}
+          dictionary={dictionary}
+          record={record}
+          campaign={campaign}
+          cancelHref={cancelHref}
+          parties={parties}
+          premade={premade}
+          premadeMissing={premadeMissing}
+        />
       )}
     </CampaignRulesGate>
   );

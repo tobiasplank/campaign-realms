@@ -8,6 +8,7 @@ import { t, resolveLocale } from '../../../i18n';
 import { canBringCharacters, canManageCampaign, isCampaignDm } from '../../../lib/rbac';
 import SessionControl from '../../../components/campaign/workspace/SessionControl.astro';
 import CampaignKeyStatus from '../../../components/campaign/workspace/CampaignKeyStatus';
+import KeyFingerprints from '../../../components/campaign/workspace/KeyFingerprints';
 import CampaignCharacters from '../../../components/campaign/workspace/CampaignCharacters';
 import { loadCampaignCharacterLists } from '../../../lib/characters/server';
 import { toAssetProxyUrl } from '../../../lib/assets';
@@ -152,6 +153,9 @@ const { own: ownCharacters, ownApprovals, others: otherCharacters } = isAdmin
         others={otherCharacters}
       />
     )}
+
+    <!-- Key fingerprints: compare once to rule out swapped keys (phase 12) -->
+    {!isAdmin && <KeyFingerprints client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} />}
 
     <!-- Interactive Canvas & Scene Viewport Area -->
     <div

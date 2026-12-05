@@ -11,6 +11,7 @@
  * Keys stay in memory for the tab; nothing is stored unencrypted.
  */
 import type { Identity } from '../crypto/identity';
+import { keyTrust } from '../crypto/keyTrust';
 import { campaignKeyCheck, deriveDmKeypair, generateCampaignKey, unwrapCampaignKey, wrapCampaignKey, type DmKeypair } from '../crypto/campaignKeys';
 import type { HybridPublicKeys } from '../crypto/types';
 import {
@@ -84,6 +85,11 @@ export interface CampaignKeys {
   delivered: number;
   /** Keys rotated in this run */
   rotated: CampaignKeyKind[];
+  /**
+   * Members whose public keys differ from the ones this browser pinned
+   * (keyTrust.ts); they get no copies until the change is accepted.
+   */
+  keyChanges: string[];
 }
 
 export class CampaignKeyError extends Error {
@@ -274,9 +280,11 @@ async function openDmKeypair(state: CampaignKeyState, keys: CampaignKeys['keys']
   return null;
 }
 
-async function deliverKeys(state: CampaignKeyState, keys: CampaignKeys['keys']): Promise<number> {
+async function deliverKeys(state: CampaignKeyState, keys: CampaignKeys['keys'], identity: Identity): Promise<{ delivered: number; keyChanges: string[] }> {
   const deliveries = [];
-  for (const recipient of state.recipients) {
+  // Never hand keys to public keys that changed since this browser pinned them.
+  const { trusted, changed } = keyTrust(identity.userId).screen(state.recipients);
+  for (const recipient of trusted) {
     const held = keys[recipient.keyKind];
     if (!held || held.version !== recipient.keyVersion) continue;
     const ctx = { campaignId: state.campaignId, keyKind: recipient.keyKind, keyVersion: held.version };
@@ -293,7 +301,7 @@ async function deliverKeys(state: CampaignKeyState, keys: CampaignKeys['keys']):
       body: JSON.stringify({ action: 'distribute', keys: deliveries.slice(index, index + MAX_KEYS_PER_REQUEST) }),
     });
   }
-  return deliveries.length;
+  return { delivered: deliveries.length, keyChanges: changed };
 }
 
 /**
@@ -340,8 +348,8 @@ export async function ensureCampaignKeys(campaignId: string, identity: Identity)
 
   const { keys, waiting } = await openOwnKeys(state, identity);
   const dmKeypair = await openDmKeypair(state, keys, waiting);
-  const delivered = await deliverKeys(state, keys);
-  const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, delivered, rotated };
+  const { delivered, keyChanges } = await deliverKeys(state, keys, identity);
+  const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, delivered, rotated, keyChanges };
   cache.set(campaignId, result);
   return result;
 }

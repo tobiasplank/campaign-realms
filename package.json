@@ -14,6 +14,7 @@
     "srd:build": "node scripts/srd/build.mjs",
     "srd:check": "node scripts/srd/check.mjs",
     "srd:seed": "node scripts/srd/seed.mjs",
+    "premade:seed": "node scripts/premade/seed.mjs",
     "check": "astro check",
     "test": "vitest run"
   },

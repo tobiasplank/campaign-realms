@@ -20,6 +20,7 @@ import { showToast } from '../../../lib/ui/toast';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { notifyCampaignKeysChanged, onIdentityUnlocked } from '../../../lib/realtime/events';
 import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
+import { KEY_FINGERPRINTS_ANCHOR } from './KeyFingerprints';
 
 interface CampaignKeyStatusProps {
   lang: Locale;
@@ -117,6 +118,14 @@ function Runner({ campaignId, identity, labels }: { campaignId: string; identity
   return (
     <>
       {result.waiting.length > 0 && <Alert tone="info">{labels.waiting}</Alert>}
+      {result.keyChanges.length > 0 && (
+        <Alert tone="warning">
+          {formatMessage(labels.keyChanges, { count: result.keyChanges.length })}{' '}
+          <a href={`#${KEY_FINGERPRINTS_ANCHOR}`} className="underline">
+            {labels.compareFingerprints}
+          </a>
+        </Alert>
+      )}
       {result.state.isDm && result.keys.dm && <UnlockReconciler campaignId={campaignId} keys={result} identity={identity} />}
     </>
   );

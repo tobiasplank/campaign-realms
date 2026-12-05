@@ -17,6 +17,7 @@ import { toAssetProxyUrl } from '../lib/assets';
 import { t, resolveLocale } from '../i18n';
 import CharacterCards, { type CampaignLink } from '../components/character/CharacterCards';
 import { loadOwnCharacters } from '../lib/characters/server';
+import { PREMADE_CHARACTERS_PATH } from '../lib/characters/paths';
 
 const user = Astro.locals.user;
 if (!user) {
@@ -152,7 +153,7 @@ const campaignLinks: CampaignLink[] = campaigns.map((campaign) => ({
         <SectionHeader title={t('dashboard.charactersHeading')} subtitle={t('dashboard.charactersSubtitle')} count={characters.length}>
           {!user.isAdmin && (
             <Fragment slot="actions">
-              <Action href="/characters/premade" variant="secondary" size="sm" icon="user-check" label={t('dashboard.usePremade')} />
+              <Action href={PREMADE_CHARACTERS_PATH} variant="secondary" size="sm" icon="user-check" label={t('dashboard.usePremade')} />
               <Action href="/characters/new" variant="primary" size="sm" icon="plus" label={t('dashboard.createCharacter')} />
             </Fragment>
           )}
@@ -172,7 +173,7 @@ const campaignLinks: CampaignLink[] = campaigns.map((campaign) => ({
               title={t('dashboard.emptyCharactersTitle')}
               description={t('dashboard.emptyCharactersText')}
               primaryAction={{ label: t('dashboard.emptyCreateCharacterBtn'), href: '/characters/new' }}
-              secondaryAction={{ label: t('dashboard.emptyUsePremadeBtn'), href: '/characters/premade', icon: 'user-check' }}
+              secondaryAction={{ label: t('dashboard.emptyUsePremadeBtn'), href: PREMADE_CHARACTERS_PATH, icon: 'user-check' }}
             />
           ) : (
             <CharacterCards client:only="react" lang={locale} userId={user.id} records={characters} campaigns={campaignLinks} />

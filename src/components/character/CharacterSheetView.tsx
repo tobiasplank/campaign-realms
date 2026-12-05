@@ -239,8 +239,8 @@ export default function CharacterSheetView({ sheet, content, labels, dictionary 
       <section>
         <h3 className={heading}>{t.equipmentHeading}</h3>
         <ul className="space-y-0.5 text-xs text-fg-secondary">
-          {sheet.equipment.items.map((item) => (
-            <li key={item.item}>
+          {sheet.equipment.items.map((item, index) => (
+            <li key={`${item.item}:${index}`}>
               {item.quantity > 1 ? `${item.quantity} ` : ''}
               {labels.entry('item', item.item)}
             </li>

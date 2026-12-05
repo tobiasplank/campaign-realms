@@ -17,6 +17,7 @@
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { saveCampaignContent, type ContentRecipient } from './client';
+import { keyTrust } from '../crypto/keyTrust';
 import { loadCampaignLibrary, saveWithRetry, type CampaignLibrary } from './library';
 import type { RulesetManifest } from './payload';
 import { isCharacterOptionKind, unlockRecipients, unlockVisibility } from './characterContent';
@@ -111,5 +112,7 @@ export async function reconcileUnlocks(campaignId: string, keys: CampaignKeys, i
   const recipients = await fetchUnlockRecipients(campaignId);
   const changes = planUnlockChanges(library.entries, library.ruleset.manifest, recipients);
   if (changes.length === 0) return 0;
-  return applyUnlockChanges(campaignId, library, changes, recipients.publicKeys, keys, identity);
+  // Players whose public keys changed since this browser pinned them count as players without keys.
+  const { trusted } = keyTrust(identity.userId).screen(recipients.publicKeys);
+  return applyUnlockChanges(campaignId, library, changes, trusted, keys, identity);
 }
