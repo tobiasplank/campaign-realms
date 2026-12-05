@@ -1,0 +1,161 @@
+/**
+ * ImageCropEditor: chooses the visible part of an image per use (phase F8)
+ * without changing the file. The frame keeps the use's aspect ratio; drag
+ * to move, buttons or the mouse wheel to zoom, arrow keys and +/- on the
+ * focused frame. Crops are fractions of the original (src/lib/images/crop.ts).
+ */
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import Button from './Button';
+import SegmentedControl from './SegmentedControl';
+import {
+  clampCrop,
+  cropStyle,
+  cropZoom,
+  defaultCrop,
+  IMAGE_USE_ASPECTS,
+  moveCrop,
+  zoomCrop,
+  type ImageCrop,
+  type ImageCrops,
+  type ImageUse,
+} from '../../lib/images/crop';
+import type { TranslationDictionary } from '../../i18n/en';
+
+interface ImageCropEditorProps<U extends ImageUse> {
+  src: string;
+  alt: string;
+  uses: readonly U[];
+  value: ImageCrops<U>;
+  onChange: (value: ImageCrops<U>) => void;
+  labels: TranslationDictionary['imageUpload'];
+}
+
+const ZOOM_STEP = 1.15;
+const MOVE_STEP = 0.01;
+
+export default function ImageCropEditor<U extends ImageUse>({ src, alt, uses, value, onChange, labels }: ImageCropEditorProps<U>) {
+  const [use, setUse] = useState<U>(uses[0]);
+  const [imageAspect, setImageAspect] = useState<number | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; crop: ImageCrop } | null>(null);
+
+  const aspect = IMAGE_USE_ASPECTS[use];
+  const crop = imageAspect ? (value[use] ?? defaultCrop(imageAspect, aspect)) : null;
+  const set = (next: ImageCrop) => onChange({ ...value, [use]: clampCrop(next) });
+  const zoom = (factor: number) => crop && imageAspect && set(zoomCrop(crop, factor, imageAspect, aspect));
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!crop) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { x: event.clientX, y: event.clientY, crop };
+  };
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = drag.current;
+    const box = stage.current?.getBoundingClientRect();
+    if (!start || !box) return;
+    set(moveCrop(start.crop, (event.clientX - start.x) / box.width, (event.clientY - start.y) / box.height));
+  };
+  const onPointerUp = () => {
+    drag.current = null;
+  };
+
+  const zoomed = crop && imageAspect ? cropZoom(crop, imageAspect, aspect) : 1;
+  const canZoomIn = Boolean(crop && imageAspect && zoomCrop(crop, ZOOM_STEP, imageAspect, aspect).width < crop.width - 1e-6);
+
+  // React wheel listeners are passive; zooming must keep the page from scrolling
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  useEffect(() => {
+    const element = stage.current;
+    if (!element) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      zoomRef.current(event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
+    };
+    element.addEventListener('wheel', onWheel, { passive: false });
+    return () => element.removeEventListener('wheel', onWheel);
+  }, []);
+  const percent = (fraction: number) => `${fraction * 100}%`;
+
+  return (
+    <div className="space-y-3">
+      {uses.length > 1 && (
+        <SegmentedControl<U> label={labels.cropUse} options={uses.map((entry) => ({ value: entry, label: labels.uses[entry] }))} value={use} onChange={setUse} />
+      )}
+      <p className="text-2xs text-fg-muted">{labels.cropHint}</p>
+      <div className="flex flex-wrap items-start gap-4">
+        <div
+          ref={stage}
+          className="realm-crop-stage bg-surface-sunken"
+        >
+          <img
+            src={src}
+            alt={alt}
+            draggable={false}
+            onLoad={(event) => {
+              const image = event.currentTarget;
+              if (image.naturalWidth > 0 && image.naturalHeight > 0) setImageAspect(image.naturalWidth / image.naturalHeight);
+            }}
+          />
+          {crop && (
+            <div
+              role="group"
+              tabIndex={0}
+              aria-label={labels.cropFrame}
+              className={`realm-crop-frame ${use === 'avatar' ? 'realm-crop-frame--round' : ''}`}
+              style={{ left: percent(crop.x), top: percent(crop.y), width: percent(crop.width), height: percent(crop.height) }}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+              onKeyDown={(event) => {
+                const moves: Record<string, [number, number]> = { ArrowLeft: [-MOVE_STEP, 0], ArrowRight: [MOVE_STEP, 0], ArrowUp: [0, -MOVE_STEP], ArrowDown: [0, MOVE_STEP] };
+                if (moves[event.key]) {
+                  event.preventDefault();
+                  set(moveCrop(crop, ...moves[event.key]));
+                } else if (event.key === '+' || event.key === '=') {
+                  event.preventDefault();
+                  zoom(ZOOM_STEP);
+                } else if (event.key === '-') {
+                  event.preventDefault();
+                  zoom(1 / ZOOM_STEP);
+                }
+              }}
+            />
+          )}
+        </div>
+        <div className="space-y-2">
+          <span className="block text-2xs font-semibold text-fg-secondary">{labels.cropPreview}</span>
+          <div
+            className={`overflow-hidden border border-line-subtle bg-surface-sunken ${use === 'avatar' ? 'h-24 w-24 rounded-xl' : 'w-48 rounded-lg'}`}
+            style={{ aspectRatio: String(aspect) }}
+          >
+            <img src={src} alt="" className="h-full w-full object-cover" style={cropStyle(crop)} />
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" variant="secondary" icon="minus" disabled={!crop || zoomed <= 1.001} onClick={() => zoom(1 / ZOOM_STEP)}>
+          {labels.zoomOut}
+        </Button>
+        <Button type="button" size="sm" variant="secondary" icon="plus" disabled={!canZoomIn} onClick={() => zoom(ZOOM_STEP)}>
+          {labels.zoomIn}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          icon="rotate-ccw"
+          disabled={!value[use]}
+          onClick={() => {
+            const next = { ...value };
+            delete next[use];
+            onChange(next);
+          }}
+        >
+          {labels.resetCrop}
+        </Button>
+      </div>
+    </div>
+  );
+}

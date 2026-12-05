@@ -1,4 +1,5 @@
 import type { Json } from './supabase.generated';
+import type { CampaignImageUse, ImageCrops } from '../lib/images/crop';
 import type { CampaignCharacterRules } from '../lib/campaign/rules';
 export type { Json };
 
@@ -154,6 +155,8 @@ export interface Campaign {
   description?: string | null;
   languages: string[];
   thumbnail_url?: string | null;
+  /** Crops of the image per use (phase F8) */
+  thumbnail_crops: ImageCrops<CampaignImageUse>;
   message_retention_mode: MessageRetentionMode;
   message_retention_days: number;
   message_retention_sessions: number;
@@ -186,6 +189,8 @@ export interface CampaignInvite {
 export interface CampaignInvitePreview {
   campaign_title: string;
   campaign_thumbnail_url: string | null;
+  /** Raw crops; narrow with parseImageCrops */
+  campaign_thumbnail_crops: Json;
   role: InviteRole;
   expires_at: string;
   already_member: boolean;

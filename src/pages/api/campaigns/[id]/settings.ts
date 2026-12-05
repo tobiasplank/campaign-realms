@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { CAMPAIGN_IMAGE_USES, cropsToJson, parseImageCrops } from '../../../../lib/images/crop';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { canManageCampaign } from '../../../../lib/rbac';
 import type { CampaignModules, CampaignRole, TablesUpdate } from '../../../../types/database.types';
@@ -236,8 +237,13 @@ export const PATCH: APIRoute = async (context) => {
           }
         }
         updates.thumbnail_url = requested || null;
+        // A new image starts without crops unless the request brings them
+        if (body.thumbnail_crops === undefined) updates.thumbnail_crops = {};
         replacedThumbnail = previous;
       }
+    }
+    if (body.thumbnail_crops !== undefined) {
+      updates.thumbnail_crops = cropsToJson(parseImageCrops(body.thumbnail_crops, CAMPAIGN_IMAGE_USES));
     }
 
     if (body.message_retention !== undefined) {

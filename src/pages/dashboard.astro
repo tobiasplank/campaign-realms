@@ -1,4 +1,5 @@
 ---
+import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../lib/images/crop';
 import Layout from '../layouts/Layout.astro';
 import Card from '../components/base/Card.astro';
 import Heading from '../components/base/Heading.astro';
@@ -55,6 +56,7 @@ try {
         name: c.title,
         description: c.description,
         thumbnailUrl: toAssetProxyUrl(c.thumbnail_url),
+        thumbnailCrop: parseImageCrops(c.thumbnail_crops, CAMPAIGN_IMAGE_USES).card ?? null,
         languages: c.languages,
         role,
         isGameMaster: isCampaignDm(role),

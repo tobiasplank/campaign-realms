@@ -1,4 +1,5 @@
 import Icon from '../../base/Icon';
+import { CAMPAIGN_IMAGE_USES } from '../../../lib/images/crop';
 import TextField from '../../base/TextField';
 import ImageUploadField from '../../base/ImageUploadField';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
@@ -100,6 +101,7 @@ export default function StepBasicInfo({ data, update, t, imageLabels, campaignId
         preset={CAMPAIGN_THUMBNAIL_PRESET}
         previewPreset={PREVIEW_THUMBNAIL_PRESET}
         labels={imageLabels}
+        cropUses={CAMPAIGN_IMAGE_USES}
       />
     </div>
   );

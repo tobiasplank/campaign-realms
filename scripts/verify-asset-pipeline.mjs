@@ -98,7 +98,9 @@ console.log('5. Verifying i18n keys for Asset Pipeline...');
 for (const dict of [en, de]) {
   assert(dict.imageUpload, 'imageUpload translations must exist');
   for (const [key, value] of Object.entries(dict.imageUpload)) {
-    assert(value.length > 3, `imageUpload.${key} must be translated`);
+    // Nested groups (crop uses) are checked entry by entry
+    const texts = typeof value === 'string' ? [value] : Object.values(value);
+    for (const text of texts) assert(text.length > 3, `imageUpload.${key} must be translated`);
   }
 }
 assert(en.imageUpload.formats.includes('{width}'));

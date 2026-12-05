@@ -91,6 +91,12 @@ describe('section parsers', () => {
     expect(parseCharacterCard({ ...card, portrait: { ...card.portrait, path: 'https://evil.example/p.bin' } })).toBeNull();
     expect(parseCharacterCard({ ...card, portrait: { ...card.portrait, key: 'short' } })).toBeNull();
     expect(parseCharacterCard({ ...card, level: 0 })).toBeNull();
+    // Phase F8: the chosen square of the portrait
+    const cropped = { ...card, portrait: { ...card.portrait, crop: { x: 0.1, y: 0.2, width: 0.5, height: 0.5 } } };
+    expect(parseCharacterCard(clone(cropped))).toEqual(cropped);
+    expect(parseCharacterCard({ ...card, portrait: { ...card.portrait, crop: { x: 0.8, y: 0, width: 0.5, height: 0.5 } } })).toBeNull();
+    expect(parseCharacterCard({ ...card, portrait: { ...card.portrait, crop: 'center' } })).toBeNull();
+    expect(parseCharacterCard({ ...card, portrait: { ...card.portrait, extra: 1 } })).toBeNull();
   });
 
   it('story: known fields only, missing fields are empty', () => {

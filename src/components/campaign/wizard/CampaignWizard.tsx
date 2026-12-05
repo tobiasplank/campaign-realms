@@ -2,6 +2,7 @@
  * CampaignWizard: create a campaign or edit its settings.
  * Describes its steps as data for the shared Wizard (src/components/base/wizard).
  */
+import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../../../lib/images/crop';
 import { useEffect, useMemo, useState } from 'react';
 import Button from '../../base/Button';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
@@ -228,6 +229,7 @@ export default function CampaignWizard({
         description: data.description.trim() || null,
         languages: data.languages,
         thumbnail_url: data.thumbnail.url || null,
+        thumbnail_crops: data.thumbnail.url ? parseImageCrops(data.thumbnail.crops, CAMPAIGN_IMAGE_USES) : {},
         modules: data.modules,
         message_retention: data.retention,
         character_rules: data.rules,

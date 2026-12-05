@@ -4,6 +4,7 @@
  * character, bring one, or continue without. A choice, never a requirement;
  * members can come back at any time.
  */
+import { CAMPAIGN_IMAGE_USES, cropStyleAttribute, parseImageCrops } from '../../../lib/images/crop';
 import WizardLayout from '../../../layouts/WizardLayout.astro';
 import Action from '../../../components/base/Action.astro';
 import Heading from '../../../components/base/Heading.astro';
@@ -24,7 +25,7 @@ const publicId = Astro.params.publicId?.toLowerCase();
 if (!isPublicId(publicId)) return Astro.redirect('/dashboard');
 
 // RLS: only members see the campaign.
-const { data: campaign } = await page.supabase.from('campaigns').select('id, public_id, title, description, thumbnail_url').eq('public_id', publicId).maybeSingle();
+const { data: campaign } = await page.supabase.from('campaigns').select('id, public_id, title, description, thumbnail_url, thumbnail_crops').eq('public_id', publicId).maybeSingle();
 if (!campaign) return Astro.redirect('/dashboard');
 const { data: member } = await page.supabase
   .from('campaign_members')
@@ -48,7 +49,7 @@ const home = campaignPath(campaign.public_id);
     <header class="relative overflow-hidden rounded-2xl border border-line bg-surface-sunken">
       <div class="relative aspect-[21/9] min-h-56 w-full">
         {campaign.thumbnail_url ? (
-          <img src={campaign.thumbnail_url} alt="" class="absolute inset-0 w-full h-full object-cover" />
+          <img src={campaign.thumbnail_url} alt="" class="absolute inset-0 w-full h-full object-cover" style={cropStyleAttribute(parseImageCrops(campaign.thumbnail_crops, CAMPAIGN_IMAGE_USES).banner)} />
         ) : (
           <div class="absolute inset-0 realm-cover-placeholder flex items-center justify-end p-8 text-fg-faint">
             <Icon name="emblem-castle" size={96} />

@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { CAMPAIGN_IMAGE_USES, cropsToJson, parseImageCrops } from '../../../lib/images/crop';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import type { CampaignModules } from '../../../types/database.types';
 import type { TablesInsert } from '../../../types/database.types';
@@ -49,7 +50,7 @@ export const POST: APIRoute = async (context) => {
 
   try {
     const body = await context.request.json();
-    const { title, description, languages, thumbnail_url, modules, message_retention, character_rules } = body;
+    const { title, description, languages, thumbnail_url, thumbnail_crops, modules, message_retention, character_rules } = body;
     const locale = context.locals.locale || resolveLocale(context);
 
     // 2. Validate title (3 - 60 chars)
@@ -140,6 +141,7 @@ export const POST: APIRoute = async (context) => {
       description: trimmedDescription,
       languages: cleanedLanguages,
       thumbnail_url: validThumbnail,
+      thumbnail_crops: validThumbnail ? cropsToJson(parseImageCrops(thumbnail_crops, CAMPAIGN_IMAGE_USES)) : {},
       modules: campaignModules,
       message_retention_mode: retention.mode,
       message_retention_days: retention.days,

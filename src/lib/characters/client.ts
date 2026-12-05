@@ -375,7 +375,9 @@ export async function duplicateCharacter(
   const created = await createCharacter();
   const handles: Partial<Record<CharacterSectionName, SectionHandle>> = {};
   if (card.ok) {
-    const portrait = card.value.portrait ? await copyPortrait(card.value.portrait) : null;
+    const copied = card.value.portrait ? await copyPortrait(card.value.portrait) : null;
+    // The copy keeps the chosen square
+    const portrait = copied && card.value.portrait?.crop ? { ...copied, crop: card.value.portrait.crop } : copied;
     const value: CharacterCardSection = { ...card.value, name: copySuffix(card.value.name).slice(0, LIMITS.name), portrait };
     handles.card = await saveSection(created.id, 'card', value, newSectionHandle(created.keyVersion), identity);
   }

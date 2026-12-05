@@ -99,7 +99,7 @@ if (isOwner) {
       title: campaign.title,
       description: campaign.description ?? '',
       languages: campaign.languages ?? ['de', 'en'],
-      thumbnail: { url: toAssetProxyUrl(campaign.thumbnail_url) ?? '', stats: null },
+      thumbnail: { url: toAssetProxyUrl(campaign.thumbnail_url) ?? '', stats: null, crops: campaign.thumbnail_crops },
       modules: campaign.modules,
       retention: {
         mode: campaign.message_retention_mode,

@@ -1,4 +1,5 @@
 import type { TranslationDictionary } from '../../../i18n/en';
+import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import type { CharacterBuild } from '../../../lib/rules/srd521/types';
 import type { ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
@@ -11,7 +12,7 @@ export interface CharacterDraft {
   build: CharacterBuild;
   notes: string;
   name: string;
-  portrait: { path: string; key: string } | null;
+  portrait: PortraitRef | null;
   story: Record<StoryField, string>;
   /** Kind and name of the campaign content the build names (plan section 7.9) */
   references: CharacterReferences;

@@ -2,6 +2,7 @@
  * CampaignPreviewCard: how the campaign will look, shown in the wizard's
  * preview column on every step and inside the summary step.
  */
+import { cropStyle } from '../../../lib/images/crop';
 import Icon from '../../base/Icon';
 import { CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import type { CampaignWizardFormData, CampaignWizardText, WizardMode } from './types';
@@ -24,7 +25,7 @@ export default function CampaignPreviewCard({ data, t, compact = false }: Campai
         className={`relative ${compact ? 'aspect-video' : 'aspect-[21/9]'} w-full overflow-hidden bg-surface-sunken flex items-center justify-center`}
       >
         {data.thumbnail.url ? (
-          <img src={data.thumbnail.url} alt="" className="w-full h-full object-cover" />
+          <img src={data.thumbnail.url} alt="" className="w-full h-full object-cover" style={cropStyle(data.thumbnail.crops?.[compact ? 'card' : 'banner'])} />
         ) : (
           <div className="w-full h-full realm-cover-placeholder flex items-start justify-start p-3 text-4xl text-fg-faint">
             <Icon name="emblem-castle" />

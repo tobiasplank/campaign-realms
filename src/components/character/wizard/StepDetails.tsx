@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
+import ImageCropEditor from '../../base/ImageCropEditor';
 import OptionCard from '../../base/OptionCard';
 import TextField from '../../base/TextField';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
@@ -12,7 +13,8 @@ import { formatMessage } from '../../../lib/ui/format';
 import { CHARACTER_AVATAR_PRESET, compressImageToWebP } from '../../../lib/images/compressor';
 import { deletePortrait, loadPortraitUrl, uploadPortrait, CharacterApiError } from '../../../lib/characters/client';
 import { ALIGNMENTS } from '../../../lib/rules/srd521/types';
-import { LIMITS, STORY_FIELDS } from '../../../lib/rules/srd521/parse';
+import { LIMITS, STORY_FIELDS, type PortraitRef } from '../../../lib/rules/srd521/parse';
+import { cropStyle } from '../../../lib/images/crop';
 import type { StepProps } from './types';
 
 export function StepAlignment({ data, update, dictionary, t }: StepProps) {
@@ -39,8 +41,8 @@ export function StepAlignment({ data, update, dictionary, t }: StepProps) {
   );
 }
 
-/** Shows a decrypted portrait; the object URL is released on change */
-export function PortraitImage({ portrait, alt, className }: { portrait: { path: string; key: string } | null; alt: string; className?: string }) {
+/** Object URL of a decrypted portrait, released on change; a new crop does not reload it */
+function usePortraitUrl(portrait: PortraitRef | null): string | null {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
@@ -58,16 +60,23 @@ export function PortraitImage({ portrait, alt, className }: { portrait: { path: 
       if (created) URL.revokeObjectURL(created);
     };
   }, [portrait?.path, portrait?.key]);
+  return url;
+}
 
+/** Shows a decrypted portrait in its chosen square (phase F8) */
+export function PortraitImage({ portrait, alt, className }: { portrait: PortraitRef | null; alt: string; className?: string }) {
+  const url = usePortraitUrl(portrait);
   return (
     <span className={`flex items-center justify-center overflow-hidden rounded-xl border border-line bg-surface-sunken ${className ?? 'w-24 h-24'}`}>
-      {url ? <img src={url} alt={alt} className="w-full h-full object-cover" /> : <Icon name="emblem-character" size={40} className="text-fg-faint" />}
+      {url ? <img src={url} alt={alt} className="w-full h-full object-cover" style={cropStyle(portrait?.crop)} /> : <Icon name="emblem-character" size={40} className="text-fg-faint" />}
     </span>
   );
 }
 
-export function StepDetails({ data, update, t: tw }: StepProps) {
+export function StepDetails({ data, update, dictionary, t: tw }: StepProps) {
   const t = tw.detailsStep;
+  const [cropping, setCropping] = useState(false);
+  const cropUrl = usePortraitUrl(cropping ? data.portrait : null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,6 +88,7 @@ export function StepDetails({ data, update, t: tw }: StepProps) {
     try {
       const compressed = await compressImageToWebP(file, CHARACTER_AVATAR_PRESET);
       const portrait = await uploadPortrait(compressed.blob);
+      setCropping(false);
       const previous = data.portrait;
       update({ portrait });
       if (previous) void deletePortrait(previous.path);
@@ -92,6 +102,7 @@ export function StepDetails({ data, update, t: tw }: StepProps) {
 
   const removePortrait = () => {
     if (data.portrait) void deletePortrait(data.portrait.path);
+    setCropping(false);
     update({ portrait: null });
   };
 
@@ -138,6 +149,11 @@ export function StepDetails({ data, update, t: tw }: StepProps) {
                 {uploading ? t.portraitUploading : t.portraitChoose}
               </Button>
               {data.portrait && !uploading && (
+                <Button variant="secondary" size="sm" icon={cropping ? 'check' : 'image'} onClick={() => setCropping((open) => !open)} aria-expanded={cropping}>
+                  {cropping ? dictionary.imageUpload.doneCrop : dictionary.imageUpload.adjustCrop}
+                </Button>
+              )}
+              {data.portrait && !uploading && (
                 <Button variant="ghost" size="sm" icon="trash" onClick={removePortrait}>
                   {t.portraitRemove}
                 </Button>
@@ -146,6 +162,20 @@ export function StepDetails({ data, update, t: tw }: StepProps) {
             <p className="text-2xs text-fg-muted max-w-sm">{t.portraitHint}</p>
           </div>
         </div>
+        {cropping && data.portrait && cropUrl && (
+          <ImageCropEditor
+            src={cropUrl}
+            alt={formatMessage(t.portraitAlt, { name: data.name })}
+            uses={['avatar'] as const}
+            value={data.portrait.crop ? { avatar: data.portrait.crop } : {}}
+            onChange={(crops) => {
+              if (!data.portrait) return;
+              const { crop: _previous, ...rest } = data.portrait;
+              update({ portrait: crops.avatar ? { ...rest, crop: crops.avatar } : rest });
+            }}
+            labels={dictionary.imageUpload}
+          />
+        )}
         {error && <Alert tone="danger">{error}</Alert>}
       </div>
 

@@ -22,6 +22,7 @@ import {
 } from './types.ts';
 import { MAX_LEVEL, MIN_LEVEL } from './validate.ts';
 import { isFormerRef, MAX_REFERENCES, type CharacterReferences } from './references.ts';
+import { parseImageCrop, type ImageCrop } from '../../images/crop.ts';
 
 export const SECTION_VERSION = 1;
 
@@ -201,12 +202,21 @@ export interface CharacterSheetSection {
   references?: CharacterReferences;
 }
 
+/**
+ * An encrypted portrait in the `character-portraits` bucket, its AES-256 key
+ * (base64) and the visible square (phase F8, fractions of the image)
+ */
+export interface PortraitRef {
+  path: string;
+  key: string;
+  crop?: ImageCrop;
+}
+
 /** `card`: what every campaign member sees on the character card */
 export interface CharacterCardSection {
   version: typeof SECTION_VERSION;
   name: string;
-  /** Encrypted portrait in the `character-portraits` bucket and its AES-256 key (base64) */
-  portrait: { path: string; key: string } | null;
+  portrait: PortraitRef | null;
   /** Display texts, so members without access to the sheet see class and species */
   classLabel: string;
   speciesLabel: string;
@@ -270,10 +280,12 @@ export function parseCharacterCard(value: unknown): CharacterCardSection | null 
   let portrait: CharacterCardSection['portrait'] = null;
   if (value.portrait !== null) {
     const p = value.portrait;
-    if (!isObject(p) || !hasKeys(p, ['path', 'key'])) return null;
+    if (!isObject(p) || !hasKeys(p, ['path', 'key', 'crop'], ['path', 'key'])) return null;
     const validPath = typeof p.path === 'string' && p.path.length <= LIMITS.portraitPath && PORTRAIT_PATH.test(p.path);
     if (!validPath || typeof p.key !== 'string' || !AES_KEY.test(p.key)) return null;
-    portrait = { path: p.path as string, key: p.key };
+    const crop = p.crop === undefined ? null : parseImageCrop(p.crop);
+    if (p.crop !== undefined && !crop) return null;
+    portrait = { path: p.path as string, key: p.key, ...(crop ? { crop } : {}) };
   }
   return {
     version: SECTION_VERSION,

@@ -1,4 +1,5 @@
 ---
+import { CAMPAIGN_IMAGE_USES, cropStyleAttribute, parseImageCrops } from '../../../lib/images/crop';
 import Icon from '../../../components/base/Icon.astro';
 import Action from '../../../components/base/Action.astro';
 import CampaignWorkspaceLayout from '../../../layouts/CampaignWorkspaceLayout.astro';
@@ -101,6 +102,7 @@ const { own: ownCharacters, ownApprovals, others: otherCharacters } = isAdmin
         <img
           src={toAssetProxyUrl(campaign.thumbnail_url)}
           alt={campaign.title}
+          style={cropStyleAttribute(parseImageCrops(campaign.thumbnail_crops, CAMPAIGN_IMAGE_USES).banner)}
           class="absolute inset-0 w-full h-full object-cover filter brightness-[0.4]"
         />
       ) : (

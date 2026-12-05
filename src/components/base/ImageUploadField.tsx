@@ -5,11 +5,15 @@
  * Used for campaign covers; character portraits will reuse it with another
  * preset. The stored value is only ever the URL returned by the server, never
  * a local blob URL, so a failed upload cannot leave a broken image behind.
+ * With `cropUses`, the visible part per use is chosen without changing the
+ * file (phase F8); a new upload starts without crops.
  */
 import { useId, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import Icon from './Icon';
 import Button from './Button';
 import Alert from './Alert';
+import ImageCropEditor from './ImageCropEditor';
+import { cropStyle, type ImageCrops, type ImageUse } from '../../lib/images/crop';
 import {
   compressWithDualVariants,
   formatBytes,
@@ -25,6 +29,8 @@ export interface ImageUploadValue {
     compressedSize: number;
     ratio: number;
   } | null;
+  /** Visible part per use, as fractions of the uploaded image */
+  crops?: ImageCrops;
 }
 
 interface ImageUploadFieldProps {
@@ -37,6 +43,8 @@ interface ImageUploadFieldProps {
   previewPreset: CompressionOptions;
   labels: TranslationDictionary['imageUpload'];
   aspect?: 'video' | 'square';
+  /** Uses whose crop can be adjusted; the preview shows the first */
+  cropUses?: readonly ImageUse[];
 }
 
 export default function ImageUploadField({
@@ -49,7 +57,9 @@ export default function ImageUploadField({
   previewPreset,
   labels,
   aspect = 'video',
+  cropUses,
 }: ImageUploadFieldProps) {
+  const [cropping, setCropping] = useState(false);
   const id = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -88,8 +98,10 @@ export default function ImageUploadField({
         return;
       }
 
+      setCropping(false);
       onChange({
         url: json.url,
+        crops: {},
         stats: {
           originalSize: result.full.originalSize,
           compressedSize: result.full.compressedSize,
@@ -133,7 +145,7 @@ export default function ImageUploadField({
       {value.url ? (
         <div className="rounded-xl p-3 border border-line-accent bg-surface space-y-3">
           <div className={`relative w-full rounded-lg overflow-hidden border border-line-subtle bg-surface-sunken ${aspectClass}`}>
-            <img src={value.url} alt={labels.previewAlt} className="w-full h-full object-cover" />
+            <img src={value.url} alt={labels.previewAlt} className="w-full h-full object-cover" style={cropUses ? cropStyle(value.crops?.[cropUses[0]]) : undefined} />
             {value.stats && (
               <span className="absolute bottom-2 left-2 px-2.5 py-1 rounded text-2xs font-semibold flex items-center gap-1.5 bg-surface border border-line-accent text-accent">
                 <Icon name="zap" />
@@ -149,10 +161,28 @@ export default function ImageUploadField({
               <Icon name="check" />
               {labels.optimized}
             </span>
-            <Button variant="danger" size="sm" icon="trash" onClick={() => onChange({ url: '', stats: null })}>
-              {labels.remove}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {cropUses && cropUses.length > 0 && (
+                <Button variant="secondary" size="sm" icon={cropping ? 'check' : 'image'} onClick={() => setCropping((open) => !open)} aria-expanded={cropping}>
+                  {cropping ? labels.doneCrop : labels.adjustCrop}
+                </Button>
+              )}
+              <Button
+                variant="danger"
+                size="sm"
+                icon="trash"
+                onClick={() => {
+                  setCropping(false);
+                  onChange({ url: '', stats: null, crops: {} });
+                }}
+              >
+                {labels.remove}
+              </Button>
+            </div>
           </div>
+          {cropping && cropUses && (
+            <ImageCropEditor src={value.url} alt={labels.previewAlt} uses={cropUses} value={value.crops ?? {}} onChange={(crops) => onChange({ ...value, crops })} labels={labels} />
+          )}
         </div>
       ) : (
         <div

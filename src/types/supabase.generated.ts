@@ -598,6 +598,7 @@ export type Database = {
           owner_id: string
           public_id: string
           suspension_reason: string | null
+          thumbnail_crops: Json
           thumbnail_url: string | null
           title: string
           updated_at: string
@@ -626,6 +627,7 @@ export type Database = {
           owner_id: string
           public_id?: string
           suspension_reason?: string | null
+          thumbnail_crops?: Json
           thumbnail_url?: string | null
           title: string
           updated_at?: string
@@ -653,6 +655,7 @@ export type Database = {
           owner_id?: string
           public_id?: string
           suspension_reason?: string | null
+          thumbnail_crops?: Json
           thumbnail_url?: string | null
           title?: string
           updated_at?: string
@@ -1676,6 +1679,7 @@ export type Database = {
         Returns: {
           already_member: boolean
           campaign_public_id: string
+          campaign_thumbnail_crops: Json
           campaign_thumbnail_url: string
           campaign_title: string
           expires_at: string

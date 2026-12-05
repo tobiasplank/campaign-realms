@@ -1,6 +1,7 @@
 /**
  * Campaign wizard logic without UI: validation and saving.
  */
+import type { CampaignImageUse, ImageCrops } from '../images/crop';
 import type { CampaignModules } from '../../types/database.types';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { MessageRetention } from './messages';
@@ -36,6 +37,8 @@ export interface CampaignPayload {
   description: string | null;
   languages: string[];
   thumbnail_url: string | null;
+  /** Crops of the image per use (phase F8) */
+  thumbnail_crops: ImageCrops<CampaignImageUse>;
   modules: CampaignModules;
   message_retention: MessageRetention;
   character_rules: CampaignCharacterRules;
