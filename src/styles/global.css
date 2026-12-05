@@ -212,7 +212,6 @@
     /* Hit point ring: the ring blends from the accent to this color as
        hit points drop (red by default, violet in themes whose accent is red) */
     --realm-hp-empty: #dc2626;
-    --realm-hp-temp: var(--realm-text-gold);
 
     /* Toggles / Switches (High-Fantasy Relic Style)
        Derived from the theme palette, so every data-theme recolors them
@@ -1689,41 +1688,37 @@
 }
 
 /* Hit point pill: a ring around the value that shrinks clockwise as hit
-   points drop and blends from the accent to --realm-hp-empty. The share of
-   lost hit points comes from the component as --realm-hp-loss (0%..100%). */
+   points drop and blends from the accent to --realm-hp-empty. The component
+   sets the lost share of the ring as --realm-hp-loss and the color blend as
+   --realm-hp-shade (both 0%..100%; temporary hit points reach full red
+   already at 1 left). */
 @property --realm-hp-loss {
   syntax: '<percentage>';
   inherits: true;
   initial-value: 0%;
 }
 
+@property --realm-hp-shade {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+
 .realm-hp-ring {
-  --realm-hp-color: color-mix(in oklab, var(--realm-text-accent), var(--realm-hp-empty) var(--realm-hp-loss));
+  --realm-hp-color: color-mix(in oklab, var(--realm-text-accent), var(--realm-hp-empty) var(--realm-hp-shade));
   border-radius: 0.75rem;
   padding: 3px;
   background: conic-gradient(var(--realm-border-subtle) 0% var(--realm-hp-loss), var(--realm-hp-color) var(--realm-hp-loss) 100%);
-  transition: --realm-hp-loss 600ms ease;
+  transition: --realm-hp-loss 600ms ease, --realm-hp-shade 600ms ease;
 }
 
-.realm-hp-ring--action {
-  border: none;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
+/* Nothing left (temporary hit points at 0): grey value, bare track */
+.realm-hp-ring--empty {
+  --realm-hp-color: var(--realm-text-faint);
 }
 
-.realm-hp-ring--action:hover .realm-hp-ring__face {
+.realm-hp-ring--input:hover .realm-hp-ring__face {
   background: linear-gradient(var(--realm-bg-card-hover), var(--realm-bg-card-hover)), var(--realm-bg-canvas);
-}
-
-.realm-hp-ring--action:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.realm-hp-ring--action:focus-visible {
-  outline: 2px solid var(--realm-border-accent-strong);
-  outline-offset: 2px;
 }
 
 /* Amount field of the hit point controls: themed up and down buttons
@@ -1777,8 +1772,23 @@
   height: 1rem;
 }
 
-.realm-hp-ring--temp {
-  --realm-hp-color: var(--realm-hp-temp);
+/* The value of temporary hit points is an input inside the pill */
+.realm-hp-ring--input {
+  cursor: text;
+}
+
+.realm-hp-ring--input:focus-within {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: 2px;
+}
+
+.realm-hp-ring__input {
+  width: 4ch;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  outline: none;
 }
 
 .realm-hp-ring__face {

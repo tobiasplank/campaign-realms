@@ -2265,7 +2265,6 @@ export const en = {
       amount: "Amount",
       damage: "Damage",
       heal: "Heal",
-      setTemp: "Set temporary hit points",
       critical: "Critical hit",
       hpLine: "{current} of {max}",
       deathSaves: "Death saving throws",

@@ -2267,7 +2267,6 @@ export const de: TranslationDictionary = {
       amount: "Menge",
       damage: "Schaden",
       heal: "Heilen",
-      setTemp: "Temporäre Trefferpunkte setzen",
       critical: "Kritischer Treffer",
       hpLine: "{current} von {max}",
       deathSaves: "Todesrettungswürfe",

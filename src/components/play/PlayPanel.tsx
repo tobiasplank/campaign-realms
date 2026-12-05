@@ -118,49 +118,73 @@ function Uses({
  * `.realm-hp-ring`). Temporary hit points use the same pill in their own
  * color, with a full ring while any are left.
  */
-function HitPointPill({
-  label,
-  ratio,
-  value,
-  max,
-  temp = false,
-  onClick,
-  actionLabel,
-  disabled = false,
-}: {
-  label: string;
-  ratio: number;
-  value: number;
-  max?: number;
-  temp?: boolean;
-  /** Makes the pill a button (temporary hit points: set from the amount) */
-  onClick?: () => void;
-  actionLabel?: string;
-  disabled?: boolean;
-}) {
-  const loss = 100 - Math.round(Math.min(1, Math.max(0, ratio)) * 1000) / 10;
-  const className = `${temp ? 'realm-hp-ring realm-hp-ring--temp' : 'realm-hp-ring'}${onClick ? ' realm-hp-ring--action' : ''}`;
-  const face = (
-    <span className="realm-hp-ring__face flex flex-col justify-center px-4 min-w-28 text-left">
-      <span className="block text-2xs text-fg-muted">{label}</span>
-      <span className="block font-mono text-2xl font-bold leading-tight" aria-live="polite">
-        <span className="realm-hp-ring__value">{value}</span>
-        {max !== undefined && <span className="text-sm text-fg-muted font-normal"> / {max}</span>}
-      </span>
-    </span>
-  );
-  const style = { '--realm-hp-loss': `${loss}%` } as CSSProperties;
-  if (onClick) {
-    return (
-      <button type="button" className={className} style={style} onClick={onClick} disabled={disabled} aria-label={`${actionLabel ?? label}: ${value}`} title={actionLabel}>
-        {face}
-      </button>
-    );
-  }
+function HitPointPill({ label, loss, shade, value, max, empty = false }: { label: string; loss: number; shade: number; value: number; max: number; empty?: boolean }) {
   return (
-    <div className={className} style={style}>
-      {face}
+    <div className={empty ? 'realm-hp-ring realm-hp-ring--empty' : 'realm-hp-ring'} style={ringStyle(loss, shade)}>
+      <span className="realm-hp-ring__face flex flex-col justify-center px-4 min-w-28">
+        <span className="block text-2xs text-fg-muted">{label}</span>
+        <span className="block font-mono text-2xl font-bold leading-tight" aria-live="polite">
+          <span className="realm-hp-ring__value">{value}</span>
+          <span className="text-sm text-fg-muted font-normal"> / {max}</span>
+        </span>
+      </span>
     </div>
+  );
+}
+
+/** Ring variables: lost share of the ring and color blend, as 0..1 */
+function ringStyle(loss: number, shade: number): CSSProperties {
+  const percent = (value: number) => `${Math.round(Math.min(1, Math.max(0, value)) * 1000) / 10}%`;
+  return { '--realm-hp-loss': percent(loss), '--realm-hp-shade': percent(shade) } as CSSProperties;
+}
+
+/**
+ * Temporary hit points: the value is a number field inside the pill and
+ * applies while typing. The ring is the share of the highest value since
+ * they last ran out; the color reaches the danger color at 1 left and turns
+ * grey at 0 (a maximum of 1 stays green until it is gone).
+ */
+function TempHitPointPill({ label, value, max, onChange, disabled }: { label: string; value: number; max: number; onChange: (value: number) => void; disabled: boolean }) {
+  const [text, setText] = useState<string | null>(null);
+  const empty = value === 0;
+  const loss = max > 0 ? 1 - value / max : 1;
+  const shade = max > 1 ? (max - value) / (max - 1) : 0;
+  return (
+    <label className={`realm-hp-ring realm-hp-ring--input${empty ? ' realm-hp-ring--empty' : ''}`} style={ringStyle(loss, empty ? 0 : shade)}>
+      <span className="realm-hp-ring__face flex flex-col justify-center px-4 min-w-28">
+        <span className="block text-2xs text-fg-muted">{label}</span>
+        <span className="block font-mono text-2xl font-bold leading-tight">
+          <input
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={4}
+            disabled={disabled}
+            className="realm-hp-ring__input realm-hp-ring__value"
+            value={text ?? String(value)}
+            onFocus={(event) => {
+              setText(String(value));
+              event.target.select();
+            }}
+            onChange={(event) => {
+              const next = event.target.value.replace(/[^0-9]/g, '');
+              setText(next);
+              if (next !== '') onChange(Math.min(PLAY_LIMITS.hitPoints, Number(next)));
+            }}
+            onBlur={() => setText(null)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
+              else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                event.preventDefault();
+                const next = Math.min(PLAY_LIMITS.hitPoints, Math.max(0, value + (event.key === 'ArrowUp' ? 1 : -1)));
+                setText(String(next));
+                onChange(next);
+              }
+            }}
+          />
+        </span>
+      </span>
+    </label>
   );
 }
 
@@ -317,11 +341,10 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
   const heading = 'font-serif font-bold text-heading';
   const hasSlots = limits.slots.some((count) => count > 0) || limits.pact !== null;
 
-  const applyAmount = (kind: 'damage' | 'heal' | 'temp') => {
+  const applyAmount = (kind: 'damage' | 'heal') => {
     if (!validAmount) return;
     if (kind === 'damage') onChange(applyDamage(state, limits, value, dying && critical));
-    else if (kind === 'heal') onChange(heal(state, limits, value));
-    else onChange(setTempHp(state, value));
+    else onChange(heal(state, limits, value));
     setAmount('');
     setCritical(false);
   };
@@ -378,16 +401,8 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
       {/* Hit points: the pills match the height of the amount field with its buttons */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-stretch gap-3">
-          <HitPointPill label={t.current} ratio={limits.maxHp > 0 ? hp / limits.maxHp : 0} value={hp} max={limits.maxHp} />
-          <HitPointPill
-            label={t.tempHp}
-            ratio={state.tempMax > 0 ? state.tempHp / state.tempMax : 0}
-            value={state.tempHp}
-            temp
-            actionLabel={t.setTemp}
-            disabled={dead}
-            onClick={() => (validAmount ? applyAmount('temp') : amountRef.current?.focus())}
-          />
+          <HitPointPill label={t.current} loss={limits.maxHp > 0 ? 1 - hp / limits.maxHp : 1} shade={limits.maxHp > 0 ? 1 - hp / limits.maxHp : 1} value={hp} max={limits.maxHp} />
+          <TempHitPointPill label={t.tempHp} value={state.tempHp} max={state.tempMax} onChange={(value) => onChange(setTempHp(state, value))} disabled={dead} />
           <div className="inline-grid grid-cols-2 gap-2">
             <AmountField value={amount} onChange={setAmount} onEnter={() => applyAmount('damage')} inputRef={amountRef} t={t} />
             <Button variant="danger" size="sm" icon="swords" disabled={!validAmount || dead} onClick={() => applyAmount('damage')}>
