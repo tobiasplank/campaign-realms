@@ -13,6 +13,7 @@ export const REALTIME_TABLES = [
   'campaign_content',
   'campaign_party_members',
   'character_proposals',
+  'notifications',
 ] as const;
 
 export type RealtimeTable = (typeof REALTIME_TABLES)[number];

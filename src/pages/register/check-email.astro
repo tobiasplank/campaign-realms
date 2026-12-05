@@ -1,0 +1,89 @@
+---
+/**
+ * After sign-up (or a login with an unconfirmed address): explains the
+ * confirmation mail and sends it again on request (phase 13).
+ */
+import AuthLayout from '../../layouts/AuthLayout.astro';
+import IconBadge from '../../components/base/IconBadge.astro';
+import Heading from '../../components/base/Heading.astro';
+import Input from '../../components/base/Input.astro';
+import Button from '../../components/base/Button.astro';
+import Link from '../../components/base/Link.astro';
+import Icon from '../../components/base/Icon.astro';
+import { safeRedirectPath } from '../../lib/http';
+import { t } from '../../i18n';
+
+const locale = Astro.locals.locale || 'en';
+const redirect = safeRedirectPath(Astro.url.searchParams.get('redirect'));
+const strings = {
+  sent: t('auth.confirm.resent', {}, locale),
+  rateLimited: t('auth.errors.rateLimited', {}, locale),
+  failed: t('auth.errors.unknownError', {}, locale),
+};
+---
+
+<AuthLayout title={t('auth.confirm.title', {}, locale)}>
+  <div class="space-y-5" data-check-email data-redirect={redirect} data-strings={JSON.stringify(strings)}>
+    <div class="flex flex-col items-center gap-3 text-center">
+      <IconBadge icon="mail-check" tone="accent" />
+      <Heading tagName="h1" tagSize="h3" variant="default" class="!mb-0">{t('auth.confirm.title', {}, locale)}</Heading>
+      <p class="text-sm text-fg-secondary" data-known-email hidden>
+        {t('auth.confirm.sentTo', {}, locale)} <strong class="text-fg" data-email-label></strong>
+      </p>
+      <p class="text-sm text-fg-secondary">{t('auth.confirm.text', {}, locale)}</p>
+    </div>
+    <form class="space-y-3" data-resend-form>
+      <div data-email-field>
+        <Input label={t('auth.register.emailLabel', {}, locale)} name="email" type="email" autocomplete="email" required={true} />
+      </div>
+      <Button type="submit" variant="secondary" class="w-full" loadingLabel={t('auth.confirm.resending', {}, locale)}>
+        <Icon name="mail" />
+        {t('auth.confirm.resend', {}, locale)}
+      </Button>
+      <p class="text-2xs text-fg-muted">{t('auth.confirm.hint', {}, locale)}</p>
+    </form>
+    <div class="text-center">
+      <Link href={`/login?redirect=${encodeURIComponent(redirect)}`} variant="ghost" size="sm">{t('auth.confirm.backToLogin', {}, locale)}</Link>
+    </div>
+  </div>
+</AuthLayout>
+
+<script>
+  import { pendingEmail } from '../../lib/auth/pendingEmail';
+  import { showToast } from '../../lib/ui/toast';
+  import { setButtonBusy } from '../../lib/ui/button';
+
+  const root = document.querySelector<HTMLElement>('[data-check-email]');
+  const form = root?.querySelector<HTMLFormElement>('[data-resend-form]');
+  if (root && form) {
+    const strings: { sent: string; rateLimited: string; failed: string } = JSON.parse(root.dataset.strings || '{}');
+    const input = form.querySelector<HTMLInputElement>('input[name="email"]');
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const known = pendingEmail();
+    if (known && input) {
+      input.value = known;
+      root.querySelector<HTMLElement>('[data-email-field]')?.setAttribute('hidden', '');
+      const label = root.querySelector<HTMLElement>('[data-email-label]');
+      if (label) label.textContent = known;
+      root.querySelector<HTMLElement>('[data-known-email]')?.removeAttribute('hidden');
+    }
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!input?.value) return;
+      setButtonBusy(button, true);
+      try {
+        const response = await fetch('/api/auth/resend', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: input.value, redirect: root.dataset.redirect }),
+        });
+        if (response.ok) showToast(strings.sent);
+        else showToast(response.status === 429 ? strings.rateLimited : strings.failed, 'danger');
+      } catch {
+        showToast(strings.failed, 'danger');
+      } finally {
+        setButtonBusy(button, false);
+      }
+    });
+  }
+</script>

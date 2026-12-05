@@ -4,7 +4,8 @@ import Icon from '../base/Icon.astro';
 import MenuItem from '../base/MenuItem.astro';
 import { toAssetProxyUrl } from '../../lib/assets';
 import { CAMPAIGN_ROLE_ICONS, roleNameKey } from '../../lib/campaign/roles';
-import { t, type Locale } from '../../i18n';
+import { t, getTranslations, type Locale } from '../../i18n';
+import NotificationBell from './NotificationBell';
 import type { CampaignRole } from '../../types/database.types';
 
 interface Props {
@@ -29,6 +30,8 @@ const avatarUrl = toAssetProxyUrl(user.avatarUrl);
 const isAdmin = Boolean(user.isAdmin);
 const roleText = campaignRole ? t(roleNameKey(campaignRole), {}, locale) : null;
 ---
+
+<NotificationBell client:idle labels={getTranslations(locale).notifications} locale={locale} />
 
 <Dropdown align="right" shape="rounded" width="md" class={className}>
   <!-- Profile trigger -->

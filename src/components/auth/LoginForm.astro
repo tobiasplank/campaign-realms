@@ -10,6 +10,9 @@ interface Props {
 }
 
 const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
+// Only known error codes from the URL; free text there could be anything
+const errorKey = `auth.errors.${errorMessage}`;
+const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
 ---
 
 <Form
@@ -22,7 +25,7 @@ const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
   loadingText={t('auth.login.loadingButton')}
   submitVariant="primary"
   submitShape="octagon"
-  errorMessage={errorMessage ? t(`auth.errors.${errorMessage}`) || errorMessage : ''}
+  errorMessage={urlError}
   footerText={t('auth.login.noAccountPrompt')}
   footerLinkText={t('auth.login.registerLink')}
   footerLinkHref={`/register${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`}
@@ -58,6 +61,7 @@ const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
 
 <script>
   import { t } from '../../i18n';
+  import { rememberPendingEmail } from '../../lib/auth/pendingEmail';
 
   const form = document.getElementById('login-form') as HTMLFormElement | null;
   const submitBtn = document.getElementById('login-form-submit-btn') as HTMLButtonElement | null;
@@ -119,6 +123,11 @@ const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
 
         const data = await response.json();
 
+        if (data.error === 'emailNotConfirmed' && typeof data.email === 'string') {
+          rememberPendingEmail(data.email);
+          window.location.href = `/register/check-email?redirect=${encodeURIComponent(redirect)}`;
+          return;
+        }
         if (!response.ok || data.error) {
           showError(data.error || 'invalidCredentials');
           setLoading(false);

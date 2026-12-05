@@ -39,12 +39,19 @@ Attribution (required by CC BY 3.0): Icons by Lorc, Delapouite and contributors,
 
 Icons used: `castle`, `crossed-swords`, `hood`, `shield`, `treasure-map`
 
+### Simple Icons
+
+- Author: Simple Icons Collaborators (https://github.com/simple-icons/simple-icons)
+- License: CC0 1.0 (https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md)
+
+Icons used: `github`, `google`
+
 ### Lucide
 
 - Author: Lucide Contributors (https://github.com/lucide-icons/lucide)
 - License: ISC (https://github.com/lucide-icons/lucide/blob/main/LICENSE)
 
-Icons used: `armchair`, `arrow-down`, `arrow-left`, `arrow-right`, `arrow-up`, `ban`, `bell`, `book-open`, `calculator`, `castle`, `check`, `chevron-down`, `chevron-left`, `chevron-right`, `circle-alert`, `circle-check`, `clock`, `coins`, `copy`, `crown`, `database`, `dices`, `download`, `eye`, `files`, `fingerprint`, `flag`, `globe`, `hard-drive`, `heart`, `house`, `image`, `info`, `key-round`, `layers`, `layout-dashboard`, `link`, `link-2-off`, `list-checks`, `list-ordered`, `loader-circle`, `lock`, `lock-open`, `log-in`, `log-out`, `map`, `menu`, `message-square`, `minus`, `moon`, `moon-star`, `music`, `notebook-pen`, `package`, `palette`, `pencil`, `plus`, `rotate-ccw`, `save`, `scroll-text`, `search`, `settings`, `shield`, `shield-alert`, `shield-check`, `skull`, `smartphone`, `sparkle`, `sparkles`, `sun`, `swords`, `trash-2`, `trees`, `triangle-alert`, `type`, `user`, `user-check`, `user-plus`, `users`, `wand-sparkles`, `wrench`, `x`, `zap`
+Icons used: `armchair`, `arrow-down`, `arrow-left`, `arrow-right`, `arrow-up`, `ban`, `bell`, `book-open`, `calculator`, `castle`, `check`, `check-check`, `chevron-down`, `chevron-left`, `chevron-right`, `circle-alert`, `circle-check`, `clock`, `coins`, `copy`, `crown`, `database`, `dices`, `download`, `eye`, `files`, `fingerprint`, `flag`, `globe`, `hard-drive`, `heart`, `house`, `image`, `info`, `key-round`, `layers`, `layout-dashboard`, `link`, `link-2-off`, `list-checks`, `list-ordered`, `loader-circle`, `lock`, `lock-open`, `log-in`, `log-out`, `mail`, `mail-check`, `map`, `menu`, `message-square`, `minus`, `moon`, `moon-star`, `music`, `notebook-pen`, `package`, `palette`, `pencil`, `plus`, `rotate-ccw`, `save`, `scroll-text`, `search`, `settings`, `shield`, `shield-alert`, `shield-check`, `skull`, `smartphone`, `sparkle`, `sparkles`, `sun`, `swords`, `trash-2`, `trees`, `triangle-alert`, `type`, `user`, `user-check`, `user-plus`, `users`, `wand-sparkles`, `wrench`, `x`, `zap`
 
 ## Rules Content
 

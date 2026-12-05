@@ -5,11 +5,13 @@
  */
 import Icon from './Icon.astro';
 import { t } from '../../i18n';
+import { NOTICES } from '../../lib/ui/notice';
 
 const locale = Astro.locals.locale || 'en';
+const notices = Object.fromEntries(Object.keys(NOTICES).map((key) => [key, t(`auth.confirm.${key}`, {}, locale)]));
 ---
 
-<section class="realm-toaster" data-toaster aria-label={t('toast.region', {}, locale)} aria-live="polite">
+<section class="realm-toaster" data-toaster data-notices={JSON.stringify(notices)} aria-label={t('toast.region', {}, locale)} aria-live="polite">
   <template data-toast-template>
     <div class="realm-alert realm-toast" data-tone="info" role="status">
       <span class="realm-alert__icon" data-alert-icon="success"><Icon name="check-circle" /></span>
@@ -25,12 +27,26 @@ const locale = Astro.locals.locale || 'en';
 </section>
 
 <script>
-  import { initToaster } from '../../lib/ui/toast';
+  import { initToaster, showToast } from '../../lib/ui/toast';
+  import { isNotice, NOTICES } from '../../lib/ui/notice';
 
   const root = document.querySelector<HTMLElement>('[data-toaster]');
   const template = root?.querySelector<HTMLTemplateElement>('[data-toast-template]');
   if (root && template) {
     template.remove();
     initToaster(root, template);
+    showUrlNotice(root);
+  }
+
+  /** Turns ?notice=<key> into a toast once and drops it from the URL */
+  function showUrlNotice(element: HTMLElement) {
+    const url = new URL(window.location.href);
+    const notice = url.searchParams.get('notice');
+    if (!notice) return;
+    url.searchParams.delete('notice');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    if (!isNotice(notice)) return;
+    const texts: Record<string, string> = JSON.parse(element.dataset.notices || '{}');
+    if (texts[notice]) showToast(texts[notice], NOTICES[notice]);
   }
 </script>

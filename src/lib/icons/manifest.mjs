@@ -6,6 +6,7 @@
  * Values reference an icon in a locally installed Iconify JSON package:
  *   - lucide:*      Lucide (ISC license)          -> UI and interface symbols
  *   - game-icons:*  Game Icons (CC BY 3.0)        -> fantasy and tabletop motifs
+ *   - simple-icons:* Simple Icons (CC0 1.0)       -> sign-in provider logos only
  *
  * After changing this file run `pnpm icons` to regenerate
  * src/lib/icons/registry.generated.ts and THIRD_PARTY_LICENSES.md.
@@ -23,6 +24,12 @@ export const ICON_MANIFEST = {
   'emblem-map': 'game-icons:treasure-map',
   'emblem-shield': 'game-icons:shield',
   'emblem-character': 'game-icons:hood',
+
+  // ---------------------------------------------------------------------------
+  // Sign-in provider logos (Simple Icons): only on the SSO buttons
+  // ---------------------------------------------------------------------------
+  'provider-google': 'simple-icons:google',
+  'provider-github': 'simple-icons:github',
 
   // ---------------------------------------------------------------------------
   // Interface symbols (Lucide)
@@ -61,6 +68,9 @@ export const ICON_MANIFEST = {
   package: 'lucide:package',
   settings: 'lucide:settings',
   bell: 'lucide:bell',
+  mail: 'lucide:mail',
+  'mail-check': 'lucide:mail-check',
+  'check-check': 'lucide:check-check',
   user: 'lucide:user',
   users: 'lucide:users',
   eye: 'lucide:eye',

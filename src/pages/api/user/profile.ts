@@ -1,6 +1,11 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
+import { json } from '../../../lib/http';
+import { confirmRedirectUrl } from '../../../lib/auth/confirm';
 import type { TablesUpdate } from '../../../types/database.types';
+
+/** Error codes map to settings.account.profileErrors in the i18n dictionaries */
+const fail = (error: string, status: number) => json({ success: false, error }, status);
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -12,13 +17,7 @@ export const POST: APIRoute = async (context) => {
   } = await supabase.auth.getUser();
 
   if (authError || !currentUser) {
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: 'Unauthenticated. Please sign in to update your profile.',
-      }),
-      { status: 401, headers: { 'Content-Type': 'application/json' } }
-    );
+    return fail('unauthenticated', 401);
   }
 
   try {
@@ -32,23 +31,11 @@ export const POST: APIRoute = async (context) => {
     // 1. Validate Username if provided
     if (trimmedUsername !== undefined) {
       if (trimmedUsername.length < 3 || trimmedUsername.length > 24) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: 'Username must be between 3 and 24 characters.',
-          }),
-          { status: 400, headers: { 'Content-Type': 'application/json' } }
-        );
+        return fail('usernameLength', 400);
       }
 
       if (!/^[a-zA-Z0-9_-]+$/.test(trimmedUsername)) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: 'Username may only contain letters, numbers, hyphens, and underscores.',
-          }),
-          { status: 400, headers: { 'Content-Type': 'application/json' } }
-        );
+        return fail('usernameCharacters', 400);
       }
 
       // Check username uniqueness
@@ -63,26 +50,14 @@ export const POST: APIRoute = async (context) => {
         .maybeSingle();
 
       if (!checkError && existingUser) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: 'This adventurer username is already taken.',
-          }),
-          { status: 409, headers: { 'Content-Type': 'application/json' } }
-        );
+        return fail('usernameTaken', 409);
       }
     }
 
     // 2. Validate Display Name if provided
     if (trimmedDisplayName !== undefined) {
       if (trimmedDisplayName.length < 1 || trimmedDisplayName.length > 32) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: 'Display name must be between 1 and 32 characters.',
-          }),
-          { status: 400, headers: { 'Content-Type': 'application/json' } }
-        );
+        return fail('displayNameLength', 400);
       }
     }
 
@@ -91,23 +66,11 @@ export const POST: APIRoute = async (context) => {
     if (isEmailChanging) {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(trimmedEmail)) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: 'Please enter a valid email address.',
-          }),
-          { status: 400, headers: { 'Content-Type': 'application/json' } }
-        );
+        return fail('emailInvalid', 400);
       }
 
       if (!currentPassword) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: 'Current password is required to change your email address.',
-          }),
-          { status: 400, headers: { 'Content-Type': 'application/json' } }
-        );
+        return fail('passwordRequired', 400);
       }
 
       // Verify current password by attempting a credential check
@@ -118,36 +81,24 @@ export const POST: APIRoute = async (context) => {
         });
 
         if (verifyPassError) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: 'Invalid current password. Email change aborted.',
-            }),
-            { status: 403, headers: { 'Content-Type': 'application/json' } }
-          );
+          return fail('passwordInvalid', 403);
         }
       }
 
-      // Update email in Auth. auth.users is the only place for email addresses
-      // and enforces uniqueness itself.
-      const serviceClient = createSupabaseServiceClient();
-      const { error: emailError } = serviceClient
-        ? // Direct update in dev/SSR mode without confirmation link delays
-          await serviceClient.auth.admin.updateUserById(currentUser.id, { email: trimmedEmail, email_confirm: true })
-        : await supabase.auth.updateUser({ email: trimmedEmail });
+      // Update email in Auth (phase 13): Supabase sends confirmation links to
+      // the old and the new address; the change takes effect once both are
+      // confirmed. auth.users enforces uniqueness itself.
+      const next = '/dashboard';
+      const { error: emailError } = await supabase.auth.updateUser(
+        { email: trimmedEmail },
+        { emailRedirectTo: confirmRedirectUrl(context.url.origin, next) }
+      );
 
       if (emailError) {
         const taken = emailError.code === 'email_exists' || /already (been )?registered/i.test(emailError.message);
         console.error('[Profile API] Email update error:', emailError.message);
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: taken
-              ? 'This email address is already registered to another account.'
-              : 'Email address could not be changed.',
-          }),
-          { status: taken ? 409 : 500, headers: { 'Content-Type': 'application/json' } }
-        );
+        if (emailError.status === 429) return fail('rateLimited', 429);
+        return fail(taken ? 'emailTaken' : 'emailFailed', taken ? 409 : 500);
       }
     }
 
@@ -192,12 +143,13 @@ export const POST: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Profile updated successfully.',
+        emailPending: Boolean(isEmailChanging),
         user: {
           id: currentUser.id,
           username: trimmedUsername || currentUser.user_metadata?.username,
           displayName: trimmedDisplayName || currentUser.user_metadata?.display_name,
-          email: isEmailChanging && trimmedEmail ? trimmedEmail : currentUser.email,
+          // A changed address only counts once it is confirmed
+          email: currentUser.email,
         },
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -207,7 +159,7 @@ export const POST: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: err?.message || 'An unexpected error occurred while updating your profile.',
+        error: 'failed',
       }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );

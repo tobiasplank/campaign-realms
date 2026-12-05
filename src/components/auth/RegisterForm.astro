@@ -9,6 +9,9 @@ interface Props {
 }
 
 const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
+// Only known error codes from the URL; free text there could be anything
+const errorKey = `auth.errors.${errorMessage}`;
+const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
 ---
 
 <Form
@@ -21,7 +24,7 @@ const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
   loadingText={t('auth.register.loadingButton')}
   submitVariant="primary"
   submitShape="octagon"
-  errorMessage={errorMessage ? t(`auth.errors.${errorMessage}`) || errorMessage : ''}
+  errorMessage={urlError}
   footerText={t('auth.register.hasAccountPrompt')}
   footerLinkText={t('auth.register.loginLink')}
   footerLinkHref={`/login${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`}
@@ -75,6 +78,7 @@ const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
 
 <script>
   import { t } from '../../i18n';
+  import { rememberPendingEmail } from '../../lib/auth/pendingEmail';
 
   const form = document.getElementById('register-form') as HTMLFormElement | null;
   const submitBtn = document.getElementById('register-form-submit-btn') as HTMLButtonElement | null;
@@ -155,6 +159,11 @@ const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
           return;
         }
 
+        if (data.confirmationRequired) {
+          rememberPendingEmail(email.trim().toLowerCase());
+          window.location.href = `/register/check-email?redirect=${encodeURIComponent(data.redirect || redirect)}`;
+          return;
+        }
         window.location.href = data.redirect || redirect || '/dashboard';
       } catch (err) {
         showError('serverError');

@@ -76,11 +76,15 @@ export const POST: APIRoute = async ({ request, locals }) => {
     });
 
     if (error || !data.user) {
+      // Only reported after a correct password, so it reveals nothing new
+      if (error?.code === 'email_not_confirmed') {
+        return new Response(JSON.stringify({ error: 'emailNotConfirmed', email: emailToUse }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
       return new Response(
-        JSON.stringify({
-          error: 'invalidCredentials',
-          details: error?.message,
-        }),
+        JSON.stringify({ error: 'invalidCredentials' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
