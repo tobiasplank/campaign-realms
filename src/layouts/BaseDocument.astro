@@ -48,6 +48,11 @@ const appearanceFields = Object.values(APPEARANCE_FIELDS);
             value = legacyHeadingFonts[value];
           }
           if (field.attribute === 'data-body-font' && value === 'garamond') value = 'system';
+          // The red theme was replaced by the violet one
+          if (field.attribute === 'data-theme' && value === 'crimson-dungeon') {
+            value = 'amethyst-sanctum';
+            localStorage.setItem(field.storageKey, value);
+          }
           if (value) document.documentElement.setAttribute(field.attribute, value);
         }
       } catch (e) {}

@@ -10,7 +10,7 @@
 import type { AstroCookies } from 'astro';
 import type { IconName } from './icons/registry.generated';
 
-export const THEMES = ['deep-forest', 'ancient-gold', 'midnight-realm', 'crimson-dungeon'] as const;
+export const THEMES = ['deep-forest', 'ancient-gold', 'midnight-realm', 'amethyst-sanctum'] as const;
 export type RealmTheme = (typeof THEMES)[number];
 
 export const AMBIENT_GLOWS = ['rich', 'subtle', 'none'] as const;
@@ -63,6 +63,11 @@ const LEGACY_HEADING_FONTS: Record<string, HeadingFontSetting> = {
   sans: 'inter',
 };
 
+/** The red Crimson Dungeon theme was replaced by the violet Amethyst Sanctum. */
+const LEGACY_THEMES: Record<string, RealmTheme> = {
+  'crimson-dungeon': 'amethyst-sanctum',
+};
+
 const ALLOWED_VALUES: Record<Exclude<AppearanceKey, 'reducedMotion'>, readonly string[]> = {
   theme: THEMES,
   ambientGlow: AMBIENT_GLOWS,
@@ -81,6 +86,8 @@ function parseValue<K extends AppearanceKey>(key: K, raw: unknown): AppearanceSe
   const value =
     key === 'headingFont'
       ? (LEGACY_HEADING_FONTS[raw] ?? raw)
+      : key === 'theme'
+        ? (LEGACY_THEMES[raw] ?? raw)
       : key === 'bodyFont' && raw === 'garamond'
         ? 'system'
         : raw;
@@ -156,7 +163,7 @@ export const THEME_OPTIONS: ThemeOption[] = [
   { id: 'deep-forest', icon: 'trees', i18nKey: 'themeDeepForest' },
   { id: 'ancient-gold', icon: 'coins', i18nKey: 'themeAncientGold' },
   { id: 'midnight-realm', icon: 'moon-star', i18nKey: 'themeMidnightRealm' },
-  { id: 'crimson-dungeon', icon: 'swords', i18nKey: 'themeCrimsonDungeon' },
+  { id: 'amethyst-sanctum', icon: 'wand', i18nKey: 'themeAmethystSanctum' },
 ];
 
 /** Theme tokens shown as color swatches in the theme picker. */
