@@ -12,7 +12,7 @@ import ContentWizard from '../../../../components/content/wizard/ContentWizard';
 import { contentAreaPath, contentPage } from '../../../../lib/campaignContent/pages';
 import { templateKindOf, WIZARD_KINDS, type WizardKind } from '../../../../lib/campaignContent/drafts';
 import { isSlug } from '../../../../lib/srd/content';
-import { loadSrdIndex } from '../../../../lib/srd/load';
+import { loadSrdIndex, loadSrdLanguageNames } from '../../../../lib/srd/load';
 import { t } from '../../../../i18n';
 import { safeRedirectPath } from '../../../../lib/http';
 
@@ -32,8 +32,11 @@ const returnParam = Astro.url.searchParams.get('return');
 const returnHref = returnParam ? safeRedirectPath(returnParam, '') || undefined : undefined;
 
 // Templates of the kind, monsters for NPC stat blocks, classes for spell lists and subclasses, feats for backgrounds
-const needed = new Set<string>([...(templateKind ? [templateKind] : []), 'class', 'feat', ...(kind === 'npc' ? ['monster'] : [])]);
-const srd = (await loadSrdIndex(page.supabase, locale)).filter((entry) => needed.has(entry.kind));
+// Items and languages for the gear and languages of stat blocks (phase F7)
+const statBlocks = kind === 'npc' || kind === 'creature';
+const needed = new Set<string>([...(templateKind ? [templateKind] : []), 'class', 'feat', ...(kind === 'npc' ? ['monster'] : []), ...(statBlocks ? ['item'] : [])]);
+const [index, srdLanguages] = await Promise.all([loadSrdIndex(page.supabase, locale), statBlocks ? loadSrdLanguageNames(page.supabase, locale) : Promise.resolve([])]);
+const srd = index.filter((entry) => needed.has(entry.kind));
 ---
 
 <WizardLayout title={`${t(`contentWizard.titles.new.${kind}`, {}, locale)} | ${campaign.title}`}>
@@ -45,6 +48,7 @@ const srd = (await loadSrdIndex(page.supabase, locale)).filter((entry) => needed
     kind={kind}
     mode={{ type: 'new', template, variant }}
     srd={srd}
+    srdLanguages={srdLanguages}
     cancelHref={returnHref ?? contentAreaPath(publicId)}
     prefillName={prefillName}
     returnHref={returnHref}

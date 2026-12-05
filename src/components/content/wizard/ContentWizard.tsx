@@ -51,7 +51,9 @@ import {
 } from './OptionFields';
 import TemplatePicker, { fetchSrdEntry, type SrdTemplate } from './TemplatePicker';
 import { blankDraft, draftData, textOf, withData, type ContentDraft } from './draft';
-import { clearEditTarget, getEditTarget } from './handoff';
+import { clearEditTarget, getEditTarget, setEditTarget, stashDraft, takeStashedDraft, type StashedDraft } from './handoff';
+import { statBlockChoices } from './statBlockRefs';
+import type { SrdName } from '../../../lib/srd/load';
 import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
@@ -74,9 +76,11 @@ import {
   npcGmData,
   npcProfileData,
   payloadLanguage,
+  syncCreature,
   templateKindOf,
   WIZARD_KINDS,
   type CreatureForm,
+  type StatBlockNames,
   type WizardKind,
 } from '../../../lib/campaignContent/drafts';
 import type { MonsterData } from '../../../lib/srd/schema';
@@ -90,8 +94,10 @@ interface ContentWizardProps {
   /** Kind of new content; null on the edit page (the stored row decides) */
   kind: WizardKind | null;
   mode: WizardMode;
-  /** SRD index: templates, spell lists, classes of subclasses, origin feats */
+  /** SRD index: templates, spell lists, classes of subclasses, origin feats, items for stat blocks */
   srd: SrdIndexEntry[];
+  /** SRD languages for stat blocks (phase F7) */
+  srdLanguages: SrdName[];
   cancelHref: string;
   /** New content: name to start with (character takeover, phase 10c) */
   prefillName?: string;
@@ -115,6 +121,8 @@ interface Session {
   library: CampaignLibrary;
   stored: Stored | null;
   initial: ContentDraft;
+  /** Step to open after returning from another wizard (phase F7) */
+  resumeStep?: string;
 }
 
 const KIND_ICONS: Record<WizardKind, IconName> = {
@@ -130,10 +138,10 @@ const KIND_ICONS: Record<WizardKind, IconName> = {
 };
 
 /** Draft from an SRD template: name, description and the kind's form */
-function withTemplate(draft: ContentDraft, kind: WizardKind, template: SrdTemplate, lang: string, srd: readonly SrdIndexEntry[]): ContentDraft {
+function withTemplate(draft: ContentDraft, kind: WizardKind, template: SrdTemplate, lang: string, srd: readonly SrdIndexEntry[], names: StatBlockNames): ContentDraft {
   const category = srd.find((entry) => entry.kind === template.kind && entry.slug === template.slug)?.facts.category;
   return {
-    ...withData(draft, kind, template.data, lang, category),
+    ...withData(draft, kind, template.data, lang, category, names),
     template: template.slug,
     name: textOf(template.name, lang),
     description: textOf(template.description, lang),
@@ -145,10 +153,42 @@ const hasVariant = (library: CampaignLibrary, kind: ContentKind, slug: string | 
 
 type LoadState = { kind: 'loading' } | { kind: 'failed' } | { kind: 'missing' } | { kind: 'not-found' } | { kind: 'ready'; session: Session };
 
-/** Opens the campaign and, when editing, the content named by the content area */
+/**
+ * Opens the campaign and, when editing, the content named by the content
+ * area. Back from creating a referenced entry (`resume=1`), the stashed
+ * draft replaces the stored state and gets the new entry (`created`).
+ */
 async function openSession(props: ContentWizardProps, identity: Identity): Promise<LoadState> {
+  const params = new URLSearchParams(window.location.search);
+  const stash = params.get('resume') === '1' ? takeStashedDraft<ContentDraft>(props.campaignId) : null;
+  if (stash?.contentId) setEditTarget({ campaignId: props.campaignId, contentId: stash.contentId });
+  const state = await openStored(props, identity);
+  if (params.has('resume') || params.has('created')) {
+    const clean = new URL(window.location.href);
+    clean.searchParams.delete('resume');
+    clean.searchParams.delete('created');
+    window.history.replaceState(null, '', clean.pathname + clean.search);
+  }
+  if (!stash || state.kind !== 'ready') return state;
+  const { session } = state;
+  const names = statBlockChoices(props.srd, props.srdLanguages, session.library, session.lang).names;
+  const created = session.library.entries.find((entry) => entry.id === params.get('created') && entry.kind === 'item');
+  const ref = created ? `campaign:${created.handle.id}@${created.handle.revision}` : null;
+  return { kind: 'ready', session: { ...session, initial: withCreatedGear(stash, ref, names, session.lang), resumeStep: stash.step } };
+}
+
+/** The stashed draft with the created item in the gear it was created for */
+function withCreatedGear(stash: StashedDraft<ContentDraft>, ref: string | null, names: StatBlockNames, lang: string): ContentDraft {
+  const draft = stash.data;
+  const add = (form: CreatureForm): CreatureForm => (!ref || form.gear.includes(ref) ? form : syncCreature({ ...form, gear: [...form.gear, ref] }, lang, names));
+  if (stash.field === 'creature.gear') return { ...draft, creature: add(draft.creature) };
+  return draft.npc.statBlock ? { ...draft, npc: { ...draft.npc, statBlock: add(draft.npc.statBlock) } } : draft;
+}
+
+async function openStored(props: ContentWizardProps, identity: Identity): Promise<LoadState> {
   const keys = await ensureCampaignKeys(props.campaignId, identity);
   const library = await loadCampaignLibrary(props.campaignId, keys, identity);
+  const namesIn = (lang: string) => statBlockChoices(props.srd, props.srdLanguages, library, lang).names;
 
   if (props.mode.type === 'new') {
     const kind = props.kind ?? 'creature';
@@ -159,7 +199,7 @@ async function openSession(props: ContentWizardProps, identity: Identity): Promi
       try {
         const template = await fetchSrdEntry(templateKind, props.mode.template);
         // A second variant of the same SRD entry would push the first one out of the manifest
-        initial = { ...withTemplate(initial, kind, template, props.lang, props.srd), variant: props.mode.variant && !hasVariant(library, templateKind, props.mode.template) };
+        initial = { ...withTemplate(initial, kind, template, props.lang, props.srd, namesIn(props.lang)), variant: props.mode.variant && !hasVariant(library, templateKind, props.mode.template) };
       } catch (err) {
         // The template step stays open to pick another one
         console.error('[content] Loading the template failed:', err);
@@ -184,6 +224,7 @@ async function openSession(props: ContentWizardProps, identity: Identity): Promi
       gm ? (gm.payload.data as unknown as NpcGmData) : null,
       gm ? gm.payload.description : null,
       lang,
+      namesIn(lang),
     );
     const initial: ContentDraft = {
       ...blankDraft(kind, lang),
@@ -199,7 +240,7 @@ async function openSession(props: ContentWizardProps, identity: Identity): Promi
 
   const lang = payloadLanguage(row.payload, props.lang);
   const initial: ContentDraft = {
-    ...withData(blankDraft(kind, lang), kind, row.payload.data, lang),
+    ...withData(blankDraft(kind, lang), kind, row.payload.data, lang, undefined, namesIn(lang)),
     name: textOf(row.payload.name, lang),
     description: textOf(row.payload.description, lang),
     visibility: row.visibility,
@@ -298,7 +339,31 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const setCreature = setForm('creature');
   const setNpc = setForm('npc');
   const npcBuild = useNpcBuild({ data, setBuild: (build) => setNpc({ build }), library, lang, dictionary });
-  const [requestedStep, setRequestedStep] = useState<{ key: string; nonce: number } | null>(null);
+  const [requestedStep, setRequestedStep] = useState<{ key: string; nonce: number } | null>(() =>
+    session.resumeStep ? { key: session.resumeStep, nonce: Date.now() } : null,
+  );
+  const refs = useMemo(() => statBlockChoices(props.srd, props.srdLanguages, library, lang), [props.srd, props.srdLanguages, library, lang]);
+  /** Leaving for another wizard; unsaved changes are stashed, so no warning */
+  const [leaveTo, setLeaveTo] = useState<string | null>(null);
+  useEffect(() => {
+    if (leaveTo) window.location.assign(leaveTo);
+  }, [leaveTo]);
+  /** Creates an item for a stat block's gear in the item wizard, then returns here with the draft */
+  const createItem = (field: StashedDraft<ContentDraft>['field'], step: string) => (name: string) => {
+    const contentId = props.mode.type === 'edit' ? (stored.current?.main?.id ?? null) : null;
+    if (!stashDraft({ campaignId: props.campaignId, contentId, data, step, field })) {
+      setNotice({ tone: 'danger', message: t.saveFailed });
+      return;
+    }
+    const back = new URL(window.location.href);
+    back.searchParams.set('resume', '1');
+    back.searchParams.delete('created');
+    const target = new URL(window.location.pathname.replace(/\/(new|edit)$/, '/new'), window.location.origin);
+    target.searchParams.set('kind', 'item');
+    target.searchParams.set('name', name);
+    target.searchParams.set('return', back.pathname + back.search);
+    setLeaveTo(target.pathname + target.search);
+  };
   const setStatBlock = (patch: Partial<CreatureForm>) =>
     setData((current) => (current.npc.statBlock ? { ...current, npc: { ...current.npc, statBlock: { ...current.npc.statBlock, ...patch } } } : current));
 
@@ -423,7 +488,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
             size="sm"
             variant={data.template === null ? 'primary' : 'secondary'}
             icon="plus"
-            onClick={() => setData((current) => ({ ...blankDraft(kind, lang), visibility: current.visibility }))}
+            onClick={() => setData((current) => ({ ...blankDraft(kind, lang), visibility: current.visibility, name: props.prefillName ?? '' }))}
           >
             {creature ? t.template.blank : t.template.blankEntry}
           </Button>
@@ -436,7 +501,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
           dictionary={dictionary}
           facts={factsOf}
           onApply={(template) =>
-            setData((current) => ({ ...withTemplate(current, kind, template, lang, props.srd), variant: current.variant && !hasVariant(library, templateKind, template.slug) }))
+            setData((current) => ({ ...withTemplate(current, kind, template, lang, props.srd, refs.names), variant: current.variant && !hasVariant(library, templateKind, template.slug) }))
           }
         />
         {data.template && (
@@ -462,7 +527,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   // -------------------------------------------------------------------------
 
   const statBlockSteps = (form: CreatureForm, onChange: (patch: Partial<CreatureForm>) => void, prefix: string, withEntryFields: boolean): WizardStep<ContentDraft>[] => {
-    const fields = { form, onChange, lang, dictionary };
+    const fields = { form, onChange, lang, dictionary, refs, onCreateItem: createItem(prefix ? 'npc.gear' : 'creature.gear', `${prefix}abilities`) };
     const pick = (draft: ContentDraft) => (prefix ? draft.npc.statBlock : draft.creature);
     const check = (part: 'type' | 'vitals' | 'sections') => (draft: ContentDraft) => {
       const current = pick(draft);
@@ -566,7 +631,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
                 </Button>
               ) : (
                 <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => {
-                    setNpc({ statBlock: blankCreature(lang) });
+                    setNpc({ statBlock: syncCreature(blankCreature(lang), lang, refs.names) });
                     setRequestedStep({ key: 'statBlock-basics', nonce: Date.now() });
                   }}>
                   {t.npc.blankStatBlock}
@@ -581,7 +646,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
               dictionary={dictionary}
               facts={factsOf}
               onApply={(picked) =>
-                setData((current) => ({ ...current, template: picked.slug, npc: { ...current.npc, statBlock: creatureFromMonster(picked.data as unknown as MonsterData, lang) } }))
+                setData((current) => ({ ...current, template: picked.slug, npc: { ...current.npc, statBlock: creatureFromMonster(picked.data as unknown as MonsterData, lang, refs.names) } }))
               }
             />
             </>
@@ -787,7 +852,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       isSubmitting={submitting || done}
       onSubmit={() => void submit()}
       cancelHref={props.cancelHref}
-      isDirty={!done && JSON.stringify(data) !== initialJson}
+      isDirty={!done && !leaveTo && JSON.stringify(data) !== initialJson}
       notice={notice}
       aside={aside}
       navFooterNote={<p className="text-2xs text-fg-faint">{t.navNote}</p>}

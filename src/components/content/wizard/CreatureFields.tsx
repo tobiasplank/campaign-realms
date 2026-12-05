@@ -5,6 +5,7 @@
  */
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
+import ComboboxField, { type ComboboxOption } from '../../base/ComboboxField';
 import NumberField from '../../base/NumberField';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
@@ -14,12 +15,15 @@ import { formatMessage } from '../../../lib/ui/format';
 import {
   ABILITIES,
   ALIGNMENTS,
+  CONDITIONS,
   CREATURE_TYPES,
-  MONSTER_DETAILS,
+  DAMAGE_TYPES,
   MONSTER_SECTIONS,
   SIZES,
   SPEED_MODES,
   type Alignment,
+  type Condition,
+  type DamageType,
   type MonsterSection,
   type Size,
 } from '../../../lib/srd/schema';
@@ -29,16 +33,28 @@ import {
   CHALLENGE_RATINGS,
   challengeDefaults,
   formSpeed,
+  generatedDetail,
+  generatedTypeLine,
   speedLine,
+  syncCreature,
   type CreatureForm,
+  type GeneratedDetail,
 } from '../../../lib/campaignContent/drafts';
+import type { StatBlockChoices } from './statBlockRefs';
 
 export interface CreatureFieldsProps {
   form: CreatureForm;
   onChange: (patch: Partial<CreatureForm>) => void;
   lang: string;
   dictionary: TranslationDictionary;
+  /** Languages and items the stat block can name */
+  refs: StatBlockChoices;
+  /** Creates an item in the content wizard and returns here (phase F7) */
+  onCreateItem?: (name: string) => void;
 }
+
+/** Applies a change and regenerates every printed line the DM has not edited */
+const useSync = ({ form, onChange, lang, refs }: CreatureFieldsProps) => (patch: Partial<CreatureForm>) => onChange(syncCreature({ ...form, ...patch }, lang, refs.names));
 
 const signed = (value: number) => (value >= 0 ? `+${value}` : `−${Math.abs(value)}`);
 
@@ -47,7 +63,9 @@ export function alignmentLabel(dictionary: TranslationDictionary, alignment: Ali
 }
 
 /** Size, creature type, alignment and the printed type line */
-export function CreatureTypeFields({ form, onChange, dictionary }: CreatureFieldsProps) {
+export function CreatureTypeFields(props: CreatureFieldsProps) {
+  const { form, lang, dictionary } = props;
+  const onChange = useSync(props);
   const t = dictionary.contentWizard.creature;
   const rules = dictionary.rules;
   const sizeOptions = SIZES.map((size) => ({ value: size, label: rules.sizes[size] }));
@@ -80,7 +98,22 @@ export function CreatureTypeFields({ form, onChange, dictionary }: CreatureField
           onChange={(alignment) => onChange({ alignment })}
         />
       </div>
-      <TextField label={t.typeLine} value={form.typeLine} onChange={(typeLine) => onChange({ typeLine })} hint={t.typeLineHint} required maxLength={200} />
+      <TextField label={t.typeTags} value={form.typeTags} onChange={(typeTags) => onChange({ typeTags })} hint={t.typeTagsHint} maxLength={80} />
+      <div className="space-y-2">
+        <TextField
+          label={t.typeLine}
+          value={form.typeLine}
+          onChange={(typeLine) => props.onChange({ typeLine, typeLineEdited: true })}
+          hint={t.typeLineHint}
+          required
+          maxLength={200}
+        />
+        {form.typeLineEdited && (
+          <Button type="button" size="sm" variant="ghost" icon="rotate-ccw" onClick={() => props.onChange({ typeLineEdited: false, typeLine: generatedTypeLine(form, lang) })}>
+            {t.resetTypeLine}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -134,7 +167,8 @@ export function CreatureVitalsFields({ form, onChange, lang, dictionary }: Creat
 }
 
 /** Ability scores with saves, detail lines and challenge */
-export function CreatureAbilityFields({ form, onChange, dictionary }: CreatureFieldsProps) {
+export function CreatureAbilityFields(props: CreatureFieldsProps) {
+  const { form, onChange, dictionary } = props;
   const t = dictionary.contentWizard.creature;
   const rules = dictionary.rules;
   const setAbility = (ability: (typeof ABILITIES)[number], patch: Partial<CreatureForm['abilities'][typeof ability]>) =>
@@ -158,18 +192,20 @@ export function CreatureAbilityFields({ form, onChange, dictionary }: CreatureFi
       <p className="text-2xs text-fg-muted">{t.saveHint}</p>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        {MONSTER_DETAILS.map((detail) => (
+        {(['skills', 'senses'] as const).map((detail) => (
           <TextField
             key={detail}
             label={t.details[detail]}
             value={form.details[detail]}
             onChange={(value) => onChange({ details: { ...form.details, [detail]: value } })}
-            hint={(t.detailHints as Partial<Record<string, string>>)[detail]}
+            hint={t.detailHints[detail]}
             maxLength={400}
           />
         ))}
         <NumberField label={t.passivePerception} value={form.passivePerception} min={0} max={50} onChange={(value) => value !== null && onChange({ passivePerception: value })} />
       </div>
+
+      <CreatureDetailLines {...props} />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <SelectField
@@ -185,6 +221,117 @@ export function CreatureAbilityFields({ form, onChange, dictionary }: CreatureFi
         <NumberField label={t.xp} value={form.xp} min={0} max={1000000} onChange={(value) => value !== null && onChange({ xp: value })} />
         <NumberField label={t.xpLair} value={form.xpLair} min={0} max={1000000} optional onChange={(xpLair) => onChange({ xpLair })} />
       </div>
+    </div>
+  );
+}
+
+/**
+ * Defenses, languages and gear (phase F7): chosen from the keys of the
+ * rules engine and the languages and items of the SRD and the campaign;
+ * each printed line follows the choice until the DM edits it.
+ */
+function CreatureDetailLines(props: CreatureFieldsProps) {
+  const { form, lang, dictionary, refs, onCreateItem } = props;
+  const sync = useSync(props);
+  const t = dictionary.contentWizard.creature;
+  const vocabulary = dictionary.contentWizard.vocabulary;
+  const damageOptions: ComboboxOption[] = DAMAGE_TYPES.map((type) => ({ value: type, label: vocabulary.damageTypes[type] })).sort((a, b) => a.label.localeCompare(b.label));
+  const conditionOptions: ComboboxOption[] = CONDITIONS.map((condition) => ({ value: condition, label: vocabulary.conditions[condition] })).sort((a, b) => a.label.localeCompare(b.label));
+
+  const combobox = (field: string, options: readonly ComboboxOption[], value: readonly string[], onChange: (value: string[]) => void, extra?: Partial<React.ComponentProps<typeof ComboboxField>>) => (
+    <ComboboxField
+      label={field}
+      options={options}
+      value={value}
+      onChange={onChange}
+      labelOf={refs.names.name}
+      searchLabel={formatMessage(t.choose, { field })}
+      placeholder={t.searchPlaceholder}
+      clearLabel={t.clearSearch}
+      removeLabel={t.removeValue}
+      noMatches={t.noMatches}
+      max={40}
+      {...extra}
+    />
+  );
+  const setDefense = (key: keyof CreatureForm['defenses'], value: string[]) => sync({ defenses: { ...form.defenses, [key]: value } });
+
+  const printed = (detail: GeneratedDetail) => (
+    <div className="space-y-2">
+      <TextField
+        label={formatMessage(t.printed, { field: t.details[detail] })}
+        value={form.details[detail]}
+        onChange={(value) => props.onChange({ details: { ...form.details, [detail]: value }, detailsEdited: { ...form.detailsEdited, [detail]: true } })}
+        hint={detail === 'languages' ? t.languagesPrintedHint : t.printedHint}
+        maxLength={400}
+      />
+      {form.detailsEdited[detail] && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          icon="rotate-ccw"
+          onClick={() =>
+            props.onChange({
+              details: { ...form.details, [detail]: generatedDetail(form, detail, lang, refs.names) },
+              detailsEdited: { ...form.detailsEdited, [detail]: false },
+            })
+          }
+        >
+          {t.resetPrinted}
+        </Button>
+      )}
+    </div>
+  );
+  const group = (title: string, children: React.ReactNode) => (
+    <section className="space-y-4 rounded-xl border border-line-subtle bg-surface p-4" aria-label={title}>
+      <h3 className="text-sm font-semibold text-heading">{title}</h3>
+      {children}
+    </section>
+  );
+
+  return (
+    <div className="space-y-4">
+      <p className="text-2xs text-fg-muted">{t.defensesHint}</p>
+      {(['resistances', 'vulnerabilities'] as const).map((key) => (
+        <div key={key}>
+          {group(
+            t.details[key],
+            <>
+              {combobox(t.damageTypes, damageOptions, form.defenses[key], (value) => setDefense(key, value as DamageType[]))}
+              {printed(key)}
+            </>,
+          )}
+        </div>
+      ))}
+      {group(
+        t.details.immunities,
+        <>
+          {combobox(t.damageTypes, damageOptions, form.defenses.immunities, (value) => setDefense('immunities', value as DamageType[]))}
+          {combobox(t.conditionImmunities, conditionOptions, form.defenses.conditionImmunities, (value) => setDefense('conditionImmunities', value as Condition[]))}
+          {printed('immunities')}
+        </>,
+      )}
+      {group(
+        t.details.languages,
+        <>
+          {combobox(t.details.languages, refs.languages, form.languages, (languages) => sync({ languages }))}
+          {printed('languages')}
+        </>,
+      )}
+      {group(
+        t.details.gear,
+        <>
+          {combobox(
+            t.details.gear,
+            refs.items,
+            form.gear,
+            (gear) => sync({ gear }),
+            onCreateItem ? { create: { label: t.createItem, onCreate: onCreateItem }, hint: t.createHint } : undefined,
+          )}
+          {printed('gear')}
+        </>,
+      )}
     </div>
   );
 }

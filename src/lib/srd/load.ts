@@ -122,3 +122,25 @@ export async function loadSrdIndex(supabase: ServerClient, locale: string): Prom
   );
   return results.flat();
 }
+
+/** An SRD entry by slug and name, for choices (languages of stat blocks, phase F7) */
+export interface SrdName {
+  slug: string;
+  name: LocalizedText;
+}
+
+/** Slugs and names of the SRD languages, in the user's language with English */
+export async function loadSrdLanguageNames(supabase: ServerClient, locale: string): Promise<SrdName[]> {
+  const languages = locale === 'en' ? ['en'] : [locale, 'en'];
+  const { data, error } = await supabase.from('languages').select('slug, name').eq('ruleset', SRD_RULESET).order('slug');
+  if (error) {
+    console.error('[srd] Loading the language names failed:', error.message);
+    return [];
+  }
+  return ((data ?? []) as unknown as IndexRow[]).flatMap((row): SrdName[] => {
+    const name = parseSrdLocalizedText(row.name);
+    if (!name || !isSlug(row.slug)) return [];
+    const picked = Object.fromEntries(languages.filter((lang) => name[lang]).map((lang) => [lang, name[lang]])) as LocalizedText;
+    return [{ slug: row.slug, name: { ...picked, en: name.en } }];
+  });
+}

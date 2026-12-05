@@ -15,6 +15,7 @@ import {
   type Ability,
   type Alignment,
   type ArmorTraining,
+  type Condition,
   type CreatureType,
   type DamageType,
   type ItemData,
@@ -34,6 +35,16 @@ import {
   type WeaponProperty,
 } from '../srd/schema';
 import type { EntryPayload } from './payload';
+import {
+  defenseLine,
+  parseDefenseLine,
+  parseReferenceLine,
+  referenceLine,
+  typeLineOf,
+  typeLineTags,
+  type DefenseLine,
+  type ReferenceLine,
+} from '../srd/statBlockText';
 import { parseCharacterBuild } from '../rules/srd521/parse';
 import type { CharacterBuild } from '../rules/srd521/types';
 
@@ -115,12 +126,20 @@ export interface EntryForm {
   text: string;
 }
 
+/** Detail lines generated from structured values (phase F7) */
+export const GENERATED_DETAILS = ['resistances', 'vulnerabilities', 'immunities', 'languages', 'gear'] as const satisfies readonly MonsterDetail[];
+export type GeneratedDetail = (typeof GENERATED_DETAILS)[number];
+
 export interface CreatureForm {
   sizes: Size[];
   creatureType: CreatureType;
   swarmOf: Size | null;
   alignment: Alignment;
+  /** Tags in parentheses of the type line ("Devil") */
+  typeTags: string;
+  /** The printed type line; follows size, type, tags and alignment until the DM edits it */
   typeLine: string;
+  typeLineEdited: boolean;
   armorClass: number;
   initiative: number;
   hitPointsFormula: string;
@@ -130,7 +149,13 @@ export interface CreatureForm {
   speedText: string;
   speedTextEdited: boolean;
   abilities: Record<Ability, { score: number; save: number }>;
+  /** Printed detail lines; the generated ones follow the values below until the DM edits them */
   details: Record<MonsterDetail, string>;
+  detailsEdited: Record<GeneratedDetail, boolean>;
+  defenses: { resistances: DamageType[]; vulnerabilities: DamageType[]; immunities: DamageType[]; conditionImmunities: Condition[] };
+  /** SRD slugs or campaign references */
+  languages: string[];
+  gear: string[];
   passivePerception: number;
   challengeRating: number;
   xp: number;
@@ -139,17 +164,52 @@ export interface CreatureForm {
   sections: Record<MonsterSection, { intro: string; entries: EntryForm[] }>;
 }
 
+/**
+ * Names of the languages and items a stat block references, in the
+ * content's language, and the way back from a printed name (SRD templates
+ * carry only the text).
+ */
+export interface StatBlockNames {
+  name(ref: string): string | null;
+  find(line: ReferenceLine, name: string): string | null;
+}
+
+export const NO_STAT_BLOCK_NAMES: StatBlockNames = { name: () => null, find: () => null };
+
+const blankDefenses = (): CreatureForm['defenses'] => ({ resistances: [], vulnerabilities: [], immunities: [], conditionImmunities: [] });
+const notEdited = (): CreatureForm['detailsEdited'] => Object.fromEntries(GENERATED_DETAILS.map((key) => [key, false])) as CreatureForm['detailsEdited'];
+
+const isDefenseLine = (detail: GeneratedDetail): detail is DefenseLine => detail !== 'languages' && detail !== 'gear';
+
+/** The generated text of a detail line */
+export function generatedDetail(form: CreatureForm, detail: GeneratedDetail, lang: string, names: StatBlockNames): string {
+  if (isDefenseLine(detail)) return defenseLine(detail, form.defenses, lang);
+  return referenceLine(detail, form[detail], names.name, lang);
+}
+
+export const generatedTypeLine = (form: CreatureForm, lang: string): string =>
+  typeLineOf({ sizes: form.sizes, creatureType: form.creatureType, swarmOf: form.swarmOf, tags: form.typeTags, alignment: form.alignment }, lang);
+
+/** The form with every line the DM has not edited regenerated from its values */
+export function syncCreature(form: CreatureForm, lang: string, names: StatBlockNames): CreatureForm {
+  const details = { ...form.details };
+  for (const detail of GENERATED_DETAILS) if (!form.detailsEdited[detail]) details[detail] = generatedDetail(form, detail, lang, names);
+  return { ...form, typeLine: form.typeLineEdited ? form.typeLine : generatedTypeLine(form, lang), details };
+}
+
 const emptySections = (): CreatureForm['sections'] =>
   Object.fromEntries(MONSTER_SECTIONS.map((key) => [key, { intro: '', entries: [] }])) as unknown as CreatureForm['sections'];
 
 export function blankCreature(lang: string): CreatureForm {
   const speed = { walk: 30, hover: false, burrow: null, climb: null, fly: null, swim: null };
-  return {
+  const form: CreatureForm = {
     sizes: ['medium'],
     creatureType: 'humanoid',
     swarmOf: null,
     alignment: 'neutral',
+    typeTags: '',
     typeLine: '',
+    typeLineEdited: false,
     armorClass: 10,
     initiative: 0,
     hitPointsFormula: '2d8',
@@ -159,15 +219,45 @@ export function blankCreature(lang: string): CreatureForm {
     speedTextEdited: false,
     abilities: Object.fromEntries(ABILITIES.map((ability) => [ability, { score: 10, save: 0 }])) as CreatureForm['abilities'],
     details: Object.fromEntries(MONSTER_DETAILS.map((key) => [key, ''])) as CreatureForm['details'],
+    detailsEdited: notEdited(),
+    defenses: blankDefenses(),
+    languages: [],
+    gear: [],
     passivePerception: 10,
     challengeRating: 0,
     ...challengeDefaults(0),
     xpLair: null,
     sections: emptySections(),
   };
+  return syncCreature(form, lang, NO_STAT_BLOCK_NAMES);
 }
 
-export function creatureFromMonster(data: MonsterData, lang: string): CreatureForm {
+/**
+ * Structured values of a stat block: stored ones, or read from the printed
+ * lines of SRD templates and older content where every part names a known
+ * key or entry.
+ */
+function structuredValues(data: MonsterData, lang: string, names: StatBlockNames) {
+  let defenses = blankDefenses();
+  if (data.defenses) {
+    defenses = { ...defenses, ...Object.fromEntries(Object.entries(data.defenses).map(([key, list]) => [key, [...list]])) };
+  } else {
+    for (const line of ['resistances', 'vulnerabilities', 'immunities'] as const) {
+      const text = textIn(data.details[line], lang);
+      const parsed = text ? parseDefenseLine(line, text, lang) : null;
+      if (parsed) defenses = { ...defenses, ...Object.fromEntries(Object.entries(parsed).map(([key, list]) => [key, [...list]])) };
+    }
+  }
+  const refs = (line: ReferenceLine): string[] => {
+    const stored = data[line];
+    if (stored) return [...stored];
+    const text = textIn(data.details[line], lang);
+    return (text ? parseReferenceLine(line, text, (name) => names.find(line, name), lang) : null) ?? [];
+  };
+  return { defenses, languages: refs('languages'), gear: refs('gear') };
+}
+
+export function creatureFromMonster(data: MonsterData, lang: string, names: StatBlockNames = NO_STAT_BLOCK_NAMES): CreatureForm {
   const sections = emptySections();
   for (const key of MONSTER_SECTIONS) {
     const section = data.sections[key];
@@ -178,12 +268,20 @@ export function creatureFromMonster(data: MonsterData, lang: string): CreatureFo
     };
   }
   const speedText = textIn(data.speedText, lang);
-  return {
+  const typeLine = textIn(data.typeLine, lang);
+  const typeTags = typeLineTags(typeLine);
+  const generatedLine = typeLineOf({ sizes: data.sizes, creatureType: data.creatureType, swarmOf: data.swarmOf, tags: typeTags, alignment: data.alignment }, lang);
+  const details = Object.fromEntries(MONSTER_DETAILS.map((key) => [key, textIn(data.details[key], lang)])) as CreatureForm['details'];
+  const values = structuredValues(data, lang, names);
+  const form: CreatureForm = {
     sizes: [...data.sizes],
     creatureType: data.creatureType,
     swarmOf: data.swarmOf ?? null,
     alignment: data.alignment,
-    typeLine: textIn(data.typeLine, lang),
+    typeTags,
+    typeLine,
+    // Older content and some templates print more than the parts ("Medium Humanoid (Any Race)")
+    typeLineEdited: typeLine !== generatedLine,
     armorClass: data.armorClass,
     initiative: data.initiative,
     hitPointsFormula: data.hitPoints.formula,
@@ -197,7 +295,9 @@ export function creatureFromMonster(data: MonsterData, lang: string): CreatureFo
     // A template's printed line may say more than the numbers ("bear form only")
     speedTextEdited: speedText !== speedLine(data.speed, lang),
     abilities: Object.fromEntries(ABILITIES.map((ability) => [ability, { ...data.abilities[ability] }])) as CreatureForm['abilities'],
-    details: Object.fromEntries(MONSTER_DETAILS.map((key) => [key, textIn(data.details[key], lang)])) as CreatureForm['details'],
+    details,
+    detailsEdited: notEdited(),
+    ...values,
     passivePerception: data.passivePerception,
     challengeRating: data.challengeRating,
     xp: data.xp,
@@ -205,6 +305,12 @@ export function creatureFromMonster(data: MonsterData, lang: string): CreatureFo
     proficiencyBonus: data.proficiencyBonus,
     sections,
   };
+  // A printed line that says more than its values ("Charmed (with Mind Blank)") stays as written
+  for (const detail of GENERATED_DETAILS) {
+    const generated = generatedDetail(form, detail, lang, names);
+    form.detailsEdited[detail] = details[detail] !== generated && !(details[detail] === '' && detail === 'languages' && form.languages.length === 0);
+  }
+  return form;
 }
 
 /** The structured speed of the form, without empty modes */
@@ -234,12 +340,18 @@ export function creatureToMonster(form: CreatureForm, lang: string): MonsterData
     const intro = optional(form.sections[key].intro, lang);
     sections[key] = intro ? { intro, entries } : { entries };
   }
+  const defenses: NonNullable<MonsterData['defenses']> = {};
+  for (const key of ['resistances', 'vulnerabilities', 'immunities', 'conditionImmunities'] as const) {
+    const list = form.defenses[key];
+    if (list.length > 0) (defenses as Record<string, readonly string[]>)[key] = [...list];
+  }
+  const typeLine = form.typeLineEdited ? form.typeLine : generatedTypeLine(form, lang);
   return {
     sizes: [...form.sizes],
     creatureType: form.creatureType,
     ...(form.swarmOf ? { swarmOf: form.swarmOf } : {}),
     alignment: form.alignment,
-    typeLine: wrap(form.typeLine, lang),
+    typeLine: wrap(typeLine, lang),
     armorClass: form.armorClass,
     initiative: form.initiative,
     hitPoints: { average: form.hitPointsAverage, formula: form.hitPointsFormula.replace(/\s+/g, '') },
@@ -247,6 +359,9 @@ export function creatureToMonster(form: CreatureForm, lang: string): MonsterData
     speedText: wrap(form.speedTextEdited ? form.speedText : speedLine(speed, lang), lang),
     abilities: Object.fromEntries(ABILITIES.map((ability) => [ability, { ...form.abilities[ability] }])) as MonsterData['abilities'],
     details,
+    ...(Object.keys(defenses).length > 0 ? { defenses } : {}),
+    ...(form.languages.length > 0 ? { languages: [...new Set(form.languages)] } : {}),
+    ...(form.gear.length > 0 ? { gear: [...new Set(form.gear)] } : {}),
     passivePerception: form.passivePerception,
     challengeRating: form.challengeRating,
     xp: form.xp,
@@ -500,7 +615,13 @@ export function npcGmData(form: NpcForm, profileId: string, lang: string): NpcGm
   };
 }
 
-export function npcFromData(profile: NpcProfileData | null, gm: NpcGmData | null, gmDescription: LocalizedText | null, lang: string): NpcForm {
+export function npcFromData(
+  profile: NpcProfileData | null,
+  gm: NpcGmData | null,
+  gmDescription: LocalizedText | null,
+  lang: string,
+  names: StatBlockNames = NO_STAT_BLOCK_NAMES,
+): NpcForm {
   return {
     role: textIn(profile?.role, lang),
     appearance: textIn(profile?.appearance, lang),
@@ -508,7 +629,7 @@ export function npcFromData(profile: NpcProfileData | null, gm: NpcGmData | null
     motives: textIn(gm?.motives, lang),
     secrets: textIn(gm?.secrets, lang),
     gmNotes: textIn(gmDescription ?? undefined, lang),
-    statBlock: gm?.statBlock ? creatureFromMonster(gm.statBlock, lang) : null,
+    statBlock: gm?.statBlock ? creatureFromMonster(gm.statBlock, lang, names) : null,
     build: gm?.build ? parseCharacterBuild(gm.build) : null,
   };
 }

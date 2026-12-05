@@ -7,14 +7,16 @@
 import WizardLayout from '../../../../layouts/WizardLayout.astro';
 import ContentWizard from '../../../../components/content/wizard/ContentWizard';
 import { contentAreaPath, contentPage } from '../../../../lib/campaignContent/pages';
-import { loadSrdIndex } from '../../../../lib/srd/load';
+import { loadSrdIndex, loadSrdLanguageNames } from '../../../../lib/srd/load';
 import { t } from '../../../../i18n';
 
 const page = await contentPage(Astro);
 if (page instanceof Response) return page;
 const { campaign, locale, publicId } = page;
 // The stored row decides the kind: monsters for NPC stat blocks, classes and feats for references
-const srd = (await loadSrdIndex(page.supabase, locale)).filter((entry) => entry.kind === 'monster' || entry.kind === 'class' || entry.kind === 'feat');
+// Items and languages for the gear and languages of stat blocks (phase F7)
+const [index, srdLanguages] = await Promise.all([loadSrdIndex(page.supabase, locale), loadSrdLanguageNames(page.supabase, locale)]);
+const srd = index.filter((entry) => entry.kind === 'monster' || entry.kind === 'class' || entry.kind === 'feat' || entry.kind === 'item');
 ---
 
 <WizardLayout title={`${t('contentManager.pageTitle', {}, locale)} | ${campaign.title}`}>
@@ -26,6 +28,7 @@ const srd = (await loadSrdIndex(page.supabase, locale)).filter((entry) => entry.
     kind={null}
     mode={{ type: 'edit' }}
     srd={srd}
+    srdLanguages={srdLanguages}
     cancelHref={contentAreaPath(publicId)}
   />
 </WizardLayout>

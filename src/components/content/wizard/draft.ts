@@ -12,6 +12,7 @@ import {
   blankSpell,
   creatureFromMonster,
   creatureToMonster,
+  type StatBlockNames,
   itemFromData,
   itemToData,
   spellFromData,
@@ -87,10 +88,10 @@ export function blankDraft(kind: WizardKind, lang: string): ContentDraft {
 }
 
 /** Puts entry data into the form of its kind; `category` is the feat category of SRD feats */
-export function withData(draft: ContentDraft, kind: WizardKind, data: Record<string, unknown>, lang: string, category?: string): ContentDraft {
+export function withData(draft: ContentDraft, kind: WizardKind, data: Record<string, unknown>, lang: string, category?: string, names?: StatBlockNames): ContentDraft {
   switch (kind) {
     case 'creature':
-      return { ...draft, creature: creatureFromMonster(data as unknown as MonsterData, lang) };
+      return { ...draft, creature: creatureFromMonster(data as unknown as MonsterData, lang, names) };
     case 'spell':
       return { ...draft, spell: spellFromData(data as unknown as SpellData, lang) };
     case 'item':

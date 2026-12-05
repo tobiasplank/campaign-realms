@@ -152,6 +152,31 @@ export type SpellSchool = (typeof SPELL_SCHOOLS)[number];
 export const SPELL_COMPONENTS = ['V', 'S', 'M'] as const;
 export type SpellComponent = (typeof SPELL_COMPONENTS)[number];
 
+/**
+ * The conditions of SRD 5.2.1 ("Rules Glossary"), shared by stat blocks,
+ * character sheets and later modules (combat, dice) as the same keys.
+ * Exhaustion counts as a condition, as in the condition immunities of the
+ * stat blocks.
+ */
+export const CONDITIONS = [
+  'blinded',
+  'charmed',
+  'deafened',
+  'exhaustion',
+  'frightened',
+  'grappled',
+  'incapacitated',
+  'invisible',
+  'paralyzed',
+  'petrified',
+  'poisoned',
+  'prone',
+  'restrained',
+  'stunned',
+  'unconscious',
+] as const;
+export type Condition = (typeof CONDITIONS)[number];
+
 export const CREATURE_TYPES = [
   'aberration',
   'beast',
@@ -549,6 +574,16 @@ export interface MonsterSectionData {
  * Ability modifiers are derived from the scores; saves are stored because
  * they include proficiency.
  */
+export interface MonsterDefenses {
+  resistances?: readonly DamageType[];
+  vulnerabilities?: readonly DamageType[];
+  immunities?: readonly DamageType[];
+  conditionImmunities?: readonly Condition[];
+}
+
+/** Lists of a stat block's languages and gear */
+export const MAX_MONSTER_REFS = 40;
+
 export interface MonsterData {
   /** One size, or two for "Medium or Small" */
   sizes: readonly Size[];
@@ -566,6 +601,17 @@ export interface MonsterData {
   speedText: LocalizedText;
   abilities: Record<Ability, { score: number; save: number }>;
   details: Partial<Record<MonsterDetail, LocalizedText>>;
+  /**
+   * Structured values behind the detail lines (phase F7), for modules that
+   * work with the keys (combat, dice). The printed lines in `details` stay
+   * what the stat block shows; they may say more ("plus two other
+   * languages").
+   */
+  defenses?: MonsterDefenses;
+  /** Languages as SRD slugs or campaign references */
+  languages?: readonly string[];
+  /** Gear as SRD item slugs or campaign references */
+  gear?: readonly string[];
   passivePerception: number;
   /** 0, 0.125, 0.25, 0.5 or 1..30 */
   challengeRating: number;
@@ -1224,6 +1270,21 @@ function checkMonster(c: Checker, d: Unknown) {
       else c.text(`details.${key}`, value);
     }
   });
+  if (d.defenses !== undefined) {
+    c.object('defenses', d.defenses, (defenses) => {
+      for (const [key, value] of Object.entries(defenses)) {
+        if (key === 'conditionImmunities') c.listOf(`defenses.${key}`, CONDITIONS, value, { min: 1 });
+        else if (key === 'resistances' || key === 'vulnerabilities' || key === 'immunities') c.listOf(`defenses.${key}`, DAMAGE_TYPES, value, { min: 1 });
+        else c.fail(`defenses.${key}`, 'unknown defense');
+      }
+    });
+  }
+  for (const key of ['languages', 'gear'] as const) {
+    const refs = d[key];
+    if (refs === undefined) continue;
+    c.array(key, refs, (p, ref) => c.ref(p, ref), { min: 1 });
+    if (Array.isArray(refs) && (refs.length > MAX_MONSTER_REFS || new Set(refs).size !== refs.length)) c.fail(key, 'too many or duplicate entries');
+  }
   c.int('passivePerception', d.passivePerception, 0, 50);
   if (!CHALLENGE_RATINGS.includes(d.challengeRating as number)) c.fail('challengeRating', 'not a challenge rating');
   c.int('xp', d.xp, 0, 1_000_000);

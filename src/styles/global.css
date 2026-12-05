@@ -765,7 +765,8 @@
   pointer-events: none;
 }
 
-.realm-search__input {
+/* Doubled class: .realm-input comes later in this file and sets its own padding */
+.realm-search__input.realm-search__input {
   padding-left: 2.5rem;
   padding-right: 2.5rem;
 }
@@ -788,6 +789,33 @@
 
 .realm-search__clear:hover,
 .realm-search__clear:focus-visible {
+  color: var(--realm-text-primary);
+  background-color: var(--realm-bg-card-hover);
+}
+
+/* Selected values of a ComboboxField */
+.realm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.25rem 0.125rem 0.75rem;
+  border: 1px solid var(--realm-border-default);
+  border-radius: 9999px;
+  background-color: var(--realm-bg-card);
+  color: var(--realm-text-primary);
+  font-size: var(--text-xs);
+}
+
+.realm-chip__remove {
+  display: inline-flex;
+  padding: 0.125rem;
+  border-radius: 9999px;
+  color: var(--realm-text-muted);
+  cursor: pointer;
+}
+
+.realm-chip__remove:hover,
+.realm-chip__remove:focus-visible {
   color: var(--realm-text-primary);
   background-color: var(--realm-bg-card-hover);
 }

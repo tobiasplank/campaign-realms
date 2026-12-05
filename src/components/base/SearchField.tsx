@@ -16,9 +16,14 @@ interface SearchFieldProps {
   /** Keeps the label for screen readers only */
   hideLabel?: boolean;
   className?: string;
+  /** Combobox use (ComboboxField): the listbox the input controls */
+  combobox?: { listId: string; expanded: boolean; activeId?: string };
+  onKeyDown?: (event: React.KeyboardEvent<HTMLInputElement>) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
 }
 
-export default function SearchField({ label, value, onChange, placeholder, clearLabel, hideLabel = false, className }: SearchFieldProps) {
+export default function SearchField({ label, value, onChange, placeholder, clearLabel, hideLabel = false, className, combobox, onKeyDown, onFocus, onBlur }: SearchFieldProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const clear = () => {
@@ -42,8 +47,17 @@ export default function SearchField({ label, value, onChange, placeholder, clear
           autoComplete="off"
           spellCheck={false}
           className="realm-input realm-search__input"
+          role={combobox ? 'combobox' : undefined}
+          aria-controls={combobox?.listId}
+          aria-expanded={combobox ? combobox.expanded : undefined}
+          aria-activedescendant={combobox?.activeId}
+          aria-autocomplete={combobox ? 'list' : undefined}
           onChange={(event) => onChange(event.target.value)}
+          onFocus={onFocus}
+          onBlur={onBlur}
           onKeyDown={(event) => {
+            onKeyDown?.(event);
+            if (event.defaultPrevented) return;
             if (event.key === 'Escape' && value) {
               event.preventDefault();
               onChange('');

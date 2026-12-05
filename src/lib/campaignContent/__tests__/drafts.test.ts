@@ -20,13 +20,34 @@ import {
   speedLine,
   spellFromData,
   spellToData,
+  syncCreature,
+  type StatBlockNames,
 } from '../drafts';
+import { typeLineOf, typeLineTags } from '../../srd/statBlockText';
 
 const load = <T,>(table: string): { slug: string; name: LocalizedText; data: T }[] =>
   JSON.parse(readFileSync(new URL(`../../../data/srd/5.2.1/${table}.json`, import.meta.url), 'utf8'));
 const monsters = load<MonsterData>('monsters');
 const spells = load<SpellData>('spells');
 const items = load<ItemData>('items');
+const languages = load<unknown>('languages');
+
+/** Names of SRD languages and items, as the wizard builds them from the index */
+const srdNames: StatBlockNames = {
+  name: (ref) => {
+    const entry = [...languages, ...items].find((candidate) => candidate.slug === ref);
+    return entry ? entry.name.en : null;
+  },
+  find: (line, name) => {
+    const list = line === 'languages' ? languages : items;
+    const lower = name.toLowerCase();
+    return list.find((entry) => Object.values(entry.name).some((text) => text.toLowerCase() === lower))?.slug ?? null;
+  },
+};
+const namesIn = (lang: 'en' | 'de'): StatBlockNames => ({
+  ...srdNames,
+  name: (ref) => [...languages, ...items].find((candidate) => candidate.slug === ref)?.name[lang] ?? null,
+});
 
 /** Keeps only `lang` in every localized text, like a payload written in one language */
 const only = <T,>(value: T, lang: string): T =>
@@ -65,17 +86,74 @@ describe('rules tables', () => {
 });
 
 describe('creature forms', () => {
-  it('round-trips every SRD stat block in each language', () => {
-    for (const lang of ['en', 'de']) {
+  it('round-trips every SRD stat block in each language, adding the structured values', () => {
+    let structured = 0;
+    for (const lang of ['en', 'de'] as const) {
       for (const { slug, data } of monsters) {
         const single = only(data, lang);
-        expect(creatureToMonster(creatureFromMonster(single, lang), lang), `${slug} ${lang}`).toEqual(single);
+        const result = creatureToMonster(creatureFromMonster(single, lang, namesIn(lang)), lang);
+        const { defenses, languages: languageRefs, gear, ...printed } = result;
+        expect(printed, `${slug} ${lang}`).toEqual(single);
+        expect(validateContentData('monster', result, [lang]), `${slug} ${lang}`).toEqual([]);
+        if (defenses || languageRefs || gear) structured += 1;
+      }
+    }
+    expect(structured).toBeGreaterThan(400);
+  });
+
+  it('generates the type line of every SRD stat block in both languages', () => {
+    for (const lang of ['en', 'de']) {
+      for (const { slug, data } of monsters) {
+        const line = data.typeLine[lang];
+        expect(typeLineOf({ ...data, tags: typeLineTags(line) }, lang), `${slug} ${lang}`).toBe(line);
       }
     }
   });
 
-  it('turns a blank form into a valid stat block once the type line is filled in', () => {
-    const form = { ...blankCreature('de'), typeLine: 'Mittelgroßer Humanoide, neutral' };
+  it('reads defenses, languages and gear from printed lines and keeps lines that say more', () => {
+    const lich = monsters.find((entry) => entry.slug === 'lich')!;
+    const form = creatureFromMonster(only(lich.data, 'de'), 'de', namesIn('de'));
+    const sorted = Object.fromEntries(Object.entries(form.defenses).map(([key, list]) => [key, [...list].sort()]));
+    expect(sorted).toEqual({ resistances: ['cold', 'lightning'], vulnerabilities: [], immunities: ['necrotic', 'poison'], conditionImmunities: ['charmed', 'exhaustion', 'frightened', 'paralyzed', 'poisoned'] });
+    expect(form.detailsEdited.immunities).toBe(false);
+    const archmage = monsters.find((entry) => entry.slug === 'archmage')!;
+    const mage = creatureFromMonster(only(archmage.data, 'en'), 'en', namesIn('en'));
+    // "Charmed (with Mind Blank)" and "Common plus five other languages" stay as written
+    expect(mage.detailsEdited.immunities).toBe(true);
+    expect(mage.detailsEdited.languages).toBe(true);
+    const bandit = creatureFromMonster(only(monsters.find((entry) => entry.slug === 'bandit')!.data, 'en'), 'en', namesIn('en'));
+    expect(bandit.gear.sort()).toEqual(['leather-armor', 'light-crossbow', 'scimitar']);
+    expect(bandit.languages.sort()).toEqual(['common', 'thieves-cant']);
+  });
+
+  it('regenerates printed lines from the choice until the DM edits them', () => {
+    const names = namesIn('en');
+    let form = syncCreature({ ...blankCreature('en'), languages: ['draconic', 'common'], defenses: { resistances: ['fire'], vulnerabilities: [], immunities: ['poison'], conditionImmunities: ['poisoned'] } }, 'en', names);
+    expect(form.typeLine).toBe('Medium Humanoid, Neutral');
+    expect(form.details.languages).toBe('Common, Draconic');
+    expect(form.details.immunities).toBe('Poison; Poisoned');
+    form = syncCreature({ ...form, typeTags: 'Wizard', sizes: ['medium', 'small'], details: { ...form.details, languages: 'Common, Draconic; telepathy 60 ft.' }, detailsEdited: { ...form.detailsEdited, languages: true } }, 'en', names);
+    expect(form.typeLine).toBe('Medium or Small Humanoid (Wizard), Neutral');
+    form = syncCreature({ ...form, languages: ['common'] }, 'en', names);
+    expect(form.details.languages).toBe('Common, Draconic; telepathy 60 ft.');
+    const data = creatureToMonster(form, 'en');
+    expect(data.languages).toEqual(['common']);
+    expect(data.defenses).toEqual({ resistances: ['fire'], immunities: ['poison'], conditionImmunities: ['poisoned'] });
+    expect(validateContentData('monster', data, ['en'])).toEqual([]);
+  });
+
+  it('rejects unknown conditions and references in structured values', () => {
+    const data = creatureToMonster(blankCreature('en'), 'en');
+    expect(validateContentData('monster', { ...data, defenses: { conditionImmunities: ['sleepy'] } }, ['en'])).not.toEqual([]);
+    expect(validateContentData('monster', { ...data, defenses: { armor: ['fire'] } }, ['en'])).not.toEqual([]);
+    expect(validateContentData('monster', { ...data, gear: ['Not a slug!'] }, ['en'])).not.toEqual([]);
+    expect(validateContentData('monster', { ...data, gear: ['dagger', 'dagger'] }, ['en'])).not.toEqual([]);
+    expect(validateContentData('monster', { ...data, gear: ['campaign:01a240e4-26d7-79b3-b850-bfdd13a7bc1d@2'] }, ['en'])).toEqual([]);
+  });
+
+  it('turns a blank form into a valid stat block with a generated type line', () => {
+    const form = blankCreature('de');
+    expect(form.typeLine).toBe('Mittelgroßer Humanoide, neutral');
     form.sections.actions.entries.push({ name: 'Faust', text: '*Nahkampfangriffswurf:* +2' }, { name: ' ', text: '' });
     const data = creatureToMonster(form, 'de');
     expect(validateContentData('monster', data, ['de'])).toEqual([]);
