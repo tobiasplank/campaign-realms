@@ -85,7 +85,7 @@ function toSections(draft: CharacterDraft, labels: RulesLabels, resolved: Resolv
         version: SECTION_VERSION,
         name,
         portrait: draft.portrait,
-        classLabel: resolved.classEntry ? labels.text(resolved.classEntry.name) : '',
+        classLabel: labels.classes(resolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level }))),
         speciesLabel: resolved.species ? labels.text(resolved.species.name) : '',
         level: draft.build.level,
       }
@@ -323,7 +323,7 @@ function Editor({
       <div>
         <span className="block font-serif font-bold text-heading truncate">{data.name || dictionary.characters.card.unnamed}</span>
         <span className="block text-2xs text-fg-muted">
-          {[labels.text(resolved.species?.name), labels.text(resolved.classEntry.name), formatMessage(t.preview.level, { level: data.build.level })]
+          {[labels.text(resolved.species?.name), labels.classes(resolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level }))), formatMessage(t.preview.level, { level: data.build.level })]
             .filter(Boolean)
             .join(' · ')}
         </span>

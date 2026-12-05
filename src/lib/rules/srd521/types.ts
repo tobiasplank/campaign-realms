@@ -32,13 +32,24 @@ export type Alignment = (typeof ALIGNMENTS)[number];
 
 export type AbilityScores = Record<Ability, number>;
 
+/** A further class of a multiclass character and its class level (phase 14) */
+export interface MulticlassLevel {
+  class: string;
+  level: number;
+}
+
 /** All rules decisions of a character (part of the encrypted `sheet` section) */
 export interface CharacterBuild {
   version: typeof BUILD_VERSION;
-  /** Character level (single class until multiclassing is supported) */
+  /** Character level: the sum of all class levels */
   level: number;
-  /** Content references (`srd:class:fighter`, `campaign:<id>@<rev>`) */
+  /** First class; content references (`srd:class:fighter`, `campaign:<id>@<rev>`) */
   class: string | null;
+  /**
+   * Further classes in the order taken (multiclass.ts); the first class has
+   * the remaining levels. Missing on single-class builds.
+   */
+  multiclass?: MulticlassLevel[];
   background: string | null;
   species: string | null;
   abilities: {
@@ -147,6 +158,10 @@ export interface DerivedFeature {
 }
 
 export interface SpellcastingInfo {
+  /** Class (reference) the spellcasting belongs to */
+  class: string;
+  /** Slot prefix of the class's spell choices (`class`, `mc.<key>`) */
+  prefix: string;
   ability: Ability;
   kind: 'prepared' | 'pact';
   saveDc: number;
@@ -155,7 +170,7 @@ export interface SpellcastingInfo {
   preparedSpells: number;
   spellSlots: number[];
   pactSlots: { count: number; level: number } | null;
-  /** Highest spell level the character can prepare */
+  /** Highest spell level the character can prepare for this class (its own class table) */
   maxSpellLevel: number;
   /** Picked cantrips and prepared spells (references) */
   knownCantrips: string[];
@@ -165,14 +180,24 @@ export interface SpellcastingInfo {
 }
 
 /** Everything the character sheet shows, derived from a build */
+/** A class of the character with its class level */
+export interface SheetClass {
+  ref: string;
+  level: number;
+  subclass: string | null;
+}
+
 export interface CharacterSheet {
   level: number;
+  /** First class first, then the further classes */
+  classes: SheetClass[];
   proficiencyBonus: number;
   abilities: Record<Ability, DerivedAbility>;
   skills: Record<Skill, DerivedSkill>;
   passivePerception: number;
   initiative: number;
-  hitPoints: { max: number; hitDie: number; hitDice: number };
+  /** `hitDie` and `hitDice` of the first class and the total; `dice` per die type */
+  hitPoints: { max: number; hitDie: number; hitDice: number; dice: { die: number; count: number }[] };
   armorClass: { value: number; armor: string | null; shield: string | null; unarmoredDefense: boolean };
   speed: number;
   size: Size | null;
@@ -190,6 +215,9 @@ export interface CharacterSheet {
   feats: string[];
   counters: Record<string, number | string>;
   weaponMasteries: string[];
+  /** Spellcasting of the first spellcasting class */
   spellcasting: SpellcastingInfo | null;
+  /** Spellcasting of every class with Spellcasting or Pact Magic; spell slots are shared */
+  spellcastingClasses: SpellcastingInfo[];
   equipment: { items: InventoryEntry[]; coins: number };
 }

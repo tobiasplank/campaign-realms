@@ -20,6 +20,12 @@
  *   options nest below as `class.options.<list>.<option>[@<n>].<choice>`
  *   (`@<n>` for the second and later pick of a repeatable option)
  * - `class.cantrips`, `class.spells`: cantrips and prepared spells of the class
+ * - further classes of a multiclass character (phase 14) use `mc.<class key>`
+ *   instead of `class` for their own choices (`mc.wizard.subclass`,
+ *   `mc.wizard.feature.<feature>.<choice>`, `mc.wizard.spells`, ...), their
+ *   subclass features `mc.<class key>.subclass.feature.<feature>.<choice>`;
+ *   `mc.<class key>.skills` and `mc.<class key>.tools.<i>` come from the
+ *   class's multiclass traits. A repeated feature is `<feature>@<level>`.
  * - `background.tools.<i>`, `background.equipment`, `background.equipment.<option>.<i>`,
  *   `background.feat.<feat>.<choice>`
  * - `species.size`, `species.option.<trait>`, `species.spellcasting-ability`,
@@ -45,6 +51,7 @@ import {
   type SpeciesOption,
 } from '../../srd/schema.ts';
 import { refKey, withCurrentRefs, type RulesContent } from './content.ts';
+import { classSlotPrefix, initialClassLevel, multiclassesOf, subclassFeaturePrefix, subclassSlotId } from './multiclass.ts';
 import type { CharacterBuild, ChoiceSlot, ContentEntry, DerivedFeature } from './types.ts';
 
 /** A fixed grant that applies to the character */
@@ -52,6 +59,8 @@ export interface ActiveGrant {
   grant: Grant;
   /** Reference of the class, species, background or feat */
   ref: string;
+  /** Class level the grant counts with (class and subclass features); otherwise the character level applies */
+  level?: number;
 }
 
 /** A feat the character has, with the slot prefix of its own choices */
@@ -71,14 +80,33 @@ export interface ActiveClassOption {
   via: string;
 }
 
+/** A class of the character (the first one or a further one) */
+export interface ResolvedClass {
+  entry: ContentEntry<'class'>;
+  /** Class level */
+  level: number;
+  /** Row of the class table at the class level */
+  row: ClassLevel | null;
+  subclass: ContentEntry<'subclass'> | null;
+  /** Slot prefix: `class` for the first class, `mc.<key>` for the others */
+  prefix: string;
+  initial: boolean;
+}
+
 export interface ResolvedBuild {
   build: CharacterBuild;
+  /** First class */
   classEntry: ContentEntry<'class'> | null;
+  /** Subclass of the first class */
   subclass: ContentEntry<'subclass'> | null;
   background: ContentEntry<'background'> | null;
   species: ContentEntry<'species'> | null;
-  /** Row of the class table at the character level */
+  /** Row of the first class's table at its class level */
   classLevel: ClassLevel | null;
+  /** All classes, the first one first; further classes that can't be resolved are left out */
+  classes: ResolvedClass[];
+  /** Class counters of all classes (rages, sorcery points, ...) */
+  counters: Readonly<Record<string, number | string>>;
   speciesOptions: SpeciesOption[];
   slots: ChoiceSlot[];
   /** Usable picks per slot: deduplicated, limited to the options and the count */
@@ -129,19 +157,12 @@ class Resolver {
   private readonly content: RulesContent;
   private readonly counters: Readonly<Record<string, number | string>>;
 
-  /** Reference of the class, for grants of class options */
-  readonly classRef: string;
-
-  constructor(build: CharacterBuild, content: RulesContent, counters: Readonly<Record<string, number | string>>, classRef: string) {
+  constructor(build: CharacterBuild, content: RulesContent, counters: Readonly<Record<string, number | string>>) {
     this.build = build;
     this.content = content;
     this.counters = counters;
-    this.classRef = classRef;
   }
 
-  counter(key: string): number | string | undefined {
-    return this.counters[key];
-  }
 
   /** Adds a slot and returns its usable picks */
   slot(slot: ChoiceSlot): string[] {
@@ -173,11 +194,12 @@ class Resolver {
     if (!grants || depth > MAX_DEPTH) return;
     for (const grant of grants) {
       if (grant.type !== 'choice') {
-        this.grants.push({ grant, ref: ctx.ref });
+        this.grants.push({ grant, ref: ctx.ref, ...(ctx.level !== undefined ? { level: ctx.level } : {}) });
         continue;
       }
       const id = `${prefix}.${grant.key}`;
-      const counter = grant.countFromCounter ? this.counters[grant.countFromCounter] : undefined;
+      const counters = ctx.counters ?? this.counters;
+      const counter = grant.countFromCounter ? counters[grant.countFromCounter] : undefined;
       const count = typeof counter === 'number' ? counter : grant.count;
       const spellList = grant.spellListFromVariant ? (ctx.variant ?? undefined) : grant.spellList;
       const slot: ChoiceSlot = {
@@ -298,12 +320,13 @@ class Resolver {
     return option;
   }
 
-  tools(source: 'class' | 'background', choices: ClassData['tools']['choices']): string[] {
+  tools(source: 'class' | 'background', choices: ClassData['tools']['choices'], idPrefix: string = source, label?: LocalizedText): string[] {
     const picked: string[] = [];
     choices.forEach((choice, index) => {
       picked.push(
         ...this.slot({
-          id: `${source}.tools.${index}`,
+          id: `${idPrefix}.tools.${index}`,
+          ...(label ? { label } : {}),
           kind: 'tool',
           count: choice.count,
           options: toolRefs(this.content, choice.groups),
@@ -355,6 +378,10 @@ interface GrantContext {
   label?: LocalizedText;
   /** Feat variant, for `spellListFromVariant` */
   variant?: string | null;
+  /** Counters of the class the grant belongs to, for `countFromCounter` */
+  counters?: Readonly<Record<string, number | string>>;
+  /** Class level of class and subclass grants */
+  level?: number;
 }
 
 export function resolveBuild(stored: CharacterBuild, content: RulesContent): ResolvedBuild {
@@ -363,13 +390,16 @@ export function resolveBuild(stored: CharacterBuild, content: RulesContent): Res
   const classEntry = content.get('class', build.class);
   const background = content.get('background', build.background);
   const species = content.get('species', build.species);
-  const classLevel = classEntry?.data.levels.find((row) => row.level === build.level) ?? null;
-  const resolver = new Resolver(build, content, classLevel?.counters ?? {}, classEntry?.ref ?? '');
+  const classes = resolveClasses(build, content, classEntry);
+  const classLevel = classes[0]?.initial ? classes[0].row : null;
+  // The first class wins when two classes name the same counter
+  const counters: Record<string, number | string> = {};
+  for (const entry of [...classes].reverse()) Object.assign(counters, entry.row?.counters ?? {});
+  const resolver = new Resolver(build, content, counters);
   const features: DerivedFeature[] = [];
   const equipment: ResolvedBuild['equipment'] = [];
   const speciesOptions: SpeciesOption[] = [];
   const classOptions: ActiveClassOption[] = [];
-  let subclass: ContentEntry<'subclass'> | null = null;
 
   // Background first: its fixed skills are known when the class skills are picked.
   if (background) {
@@ -384,44 +414,8 @@ export function resolveBuild(stored: CharacterBuild, content: RulesContent): Res
     }
   }
 
-  if (classEntry) {
-    const data = classEntry.data;
-    resolver.grants.push({
-      grant: { type: 'proficiency', armor: data.armor, weapons: data.weapons.categories, tools: data.tools.fixed },
-      ref: classEntry.ref,
-    });
-    resolver.slot({
-      id: 'class.skills',
-      kind: 'skill',
-      count: data.skills.count,
-      options: [...data.skills.from],
-      source: 'class',
-      label: classEntry.name,
-    });
-    const toolPicks = resolver.tools('class', data.tools.choices);
-    const option = resolver.equipment('class', data.startingEquipment, toolPicks[0]);
-    if (option) equipment.push({ source: 'class', option });
-    if (build.level >= data.subclassLevel) subclass = resolveSubclass(resolver, content, classEntry);
-    for (const feature of data.features) {
-      if (feature.level > build.level) continue;
-      features.push({ source: 'class', ref: classEntry.ref, key: feature.key, level: feature.level });
-      const ctx: GrantContext = { ref: classEntry.ref, source: 'class', label: feature.name };
-      const [, ...later] = featureLevels(data, feature.key, feature.level, build.level);
-      resolver.grantList(feature.grants, `class.feature.${feature.key}`, ctx, 1);
-      // Fixed grants apply once; only the choices come again.
-      const choices = feature.grants?.filter((grant) => grant.type === 'choice');
-      for (const level of later) resolver.grantList(choices, `class.feature.${feature.key}@${level}`, ctx, 1);
-    }
-    if (subclass) {
-      for (const feature of subclass.data.features) {
-        if (feature.level > build.level) continue;
-        features.push({ source: 'subclass', ref: subclass.ref, key: feature.key, level: feature.level });
-        resolver.grantList(feature.grants, `subclass.feature.${feature.key}`, { ref: subclass.ref, source: 'class', label: feature.name }, 1);
-      }
-    }
-    for (const list of data.optionLists ?? []) classOptions.push(...resolveOptionList(resolver, data, list, build.level));
-    classSpells(resolver, content, classEntry, classLevel);
-  }
+  for (const cls of classes) resolveClass(resolver, content, cls, features, equipment, classOptions);
+  const subclass = classes[0]?.initial ? classes[0].subclass : null;
 
   if (species) {
     const data = species.data;
@@ -474,6 +468,8 @@ export function resolveBuild(stored: CharacterBuild, content: RulesContent): Res
     background,
     species,
     classLevel,
+    classes,
+    counters,
     speciesOptions,
     slots: resolver.slots,
     picks: resolver.picks,
@@ -487,13 +483,84 @@ export function resolveBuild(stored: CharacterBuild, content: RulesContent): Res
   return resolved;
 }
 
-/** The subclass slot; returns the picked subclass */
-function resolveSubclass(resolver: Resolver, content: RulesContent, classEntry: ContentEntry<'class'>): ContentEntry<'subclass'> | null {
+/**
+ * The first class at the remaining levels, then each further class once.
+ * A further class that repeats a class, can't be resolved or has no level
+ * is left out; validation reports it.
+ */
+function resolveClasses(build: CharacterBuild, content: RulesContent, classEntry: ContentEntry<'class'> | null): ResolvedClass[] {
+  const classes: ResolvedClass[] = [];
+  const rowAt = (entry: ContentEntry<'class'>, level: number) => entry.data.levels.find((row) => row.level === level) ?? null;
+  if (classEntry) {
+    const level = initialClassLevel(build);
+    classes.push({ entry: classEntry, level, row: rowAt(classEntry, level), subclass: null, prefix: 'class', initial: true });
+  }
+  for (const further of multiclassesOf(build)) {
+    const entry = content.get('class', further.class);
+    if (!entry || !classEntry || further.level < 1 || classes.some((known) => known.entry.ref === entry.ref)) continue;
+    classes.push({ entry, level: further.level, row: rowAt(entry, further.level), subclass: null, prefix: classSlotPrefix(entry.ref, false), initial: false });
+  }
+  return classes;
+}
+
+/** Proficiencies, choices, features, options and spells of one class */
+function resolveClass(
+  resolver: Resolver,
+  content: RulesContent,
+  cls: ResolvedClass,
+  features: DerivedFeature[],
+  equipment: ResolvedBuild['equipment'],
+  classOptions: ActiveClassOption[],
+): void {
+  const { entry, level, prefix } = cls;
+  const data = entry.data;
+  const counters = cls.row?.counters ?? {};
+  if (cls.initial) {
+    resolver.grants.push({ grant: { type: 'proficiency', armor: data.armor, weapons: data.weapons.categories, tools: data.tools.fixed }, ref: entry.ref });
+    resolver.slot({ id: 'class.skills', kind: 'skill', count: data.skills.count, options: [...data.skills.from], source: 'class', label: entry.name });
+    const toolPicks = resolver.tools('class', data.tools.choices);
+    const option = resolver.equipment('class', data.startingEquipment, toolPicks[0]);
+    if (option) equipment.push({ source: 'class', option });
+  } else if (data.multiclass) {
+    // Only the traits of the multiclass box: no saving throws, no starting equipment
+    const traits = data.multiclass;
+    resolver.grants.push({ grant: { type: 'proficiency', armor: traits.armor, weapons: traits.weapons, tools: traits.tools.fixed }, ref: entry.ref });
+    if (traits.skills) {
+      resolver.slot({ id: `${prefix}.skills`, kind: 'skill', count: traits.skills.count, options: [...(traits.skills.from ?? SKILLS)], source: 'class', label: entry.name });
+    }
+    resolver.tools('class', traits.tools.choices, prefix, entry.name);
+  }
+  if (level >= data.subclassLevel) cls.subclass = resolveSubclass(resolver, content, entry, prefix);
+  for (const feature of data.features) {
+    if (feature.level > level) continue;
+    features.push({ source: 'class', ref: entry.ref, key: feature.key, level: feature.level });
+    const ctx: GrantContext = { ref: entry.ref, source: 'class', label: feature.name, counters, level };
+    const [, ...later] = featureLevels(data, feature.key, feature.level, level);
+    resolver.grantList(feature.grants, `${prefix}.feature.${feature.key}`, ctx, 1);
+    // Fixed grants apply once; only the choices come again.
+    const choices = feature.grants?.filter((grant) => grant.type === 'choice');
+    for (const repeat of later) resolver.grantList(choices, `${prefix}.feature.${feature.key}@${repeat}`, ctx, 1);
+  }
+  const subclass = cls.subclass;
+  if (subclass) {
+    const subclassPrefix = subclassFeaturePrefix(prefix);
+    for (const feature of subclass.data.features) {
+      if (feature.level > level) continue;
+      features.push({ source: 'subclass', ref: subclass.ref, key: feature.key, level: feature.level });
+      resolver.grantList(feature.grants, `${subclassPrefix}.feature.${feature.key}`, { ref: subclass.ref, source: 'class', label: feature.name, counters, level }, 1);
+    }
+  }
+  for (const list of data.optionLists ?? []) classOptions.push(...resolveOptionList(resolver, cls, list));
+  classSpells(resolver, content, cls);
+}
+
+/** The subclass slot of a class; returns the picked subclass */
+function resolveSubclass(resolver: Resolver, content: RulesContent, classEntry: ContentEntry<'class'>, prefix: string): ContentEntry<'subclass'> | null {
   const options = content
     .list('subclass')
     .filter((entry) => content.resolve('class', entry.data.class) === classEntry.ref)
     .map((entry) => entry.ref);
-  const [pick] = resolver.slot({ id: 'class.subclass', kind: 'subclass', count: 1, options, source: 'class', label: classEntry.name });
+  const [pick] = resolver.slot({ id: subclassSlotId(prefix), kind: 'subclass', count: 1, options, source: 'class', label: classEntry.name });
   return pick ? content.get('subclass', pick) : null;
 }
 
@@ -502,14 +569,17 @@ function resolveSubclass(resolver: Resolver, content: RulesContent, classEntry: 
  * list's key, or from `count` per level the feature appears at. Options with
  * a higher level prerequisite are not offered yet.
  */
-function resolveOptionList(resolver: Resolver, data: ClassData, list: ClassOptionList, level: number): ActiveClassOption[] {
+function resolveOptionList(resolver: Resolver, cls: ResolvedClass, list: ClassOptionList): ActiveClassOption[] {
+  const data = cls.entry.data;
+  const level = cls.level;
   const feature = data.features.find((candidate) => candidate.key === list.feature);
   if (!feature || feature.level > level) return [];
-  const counter = resolver.counter(list.key);
+  const counters = cls.row?.counters ?? {};
+  const counter = counters[list.key];
   const count = typeof counter === 'number' ? counter : (list.count ?? 0) * featureLevels(data, feature.key, feature.level, level).length;
   if (count <= 0) return [];
   const offered = list.options.filter((option) => (option.prerequisite?.level ?? 0) <= level);
-  const id = `class.options.${list.key}`;
+  const id = `${cls.prefix}.options.${list.key}`;
   const picks = resolver.slot({
     id,
     kind: 'class-option',
@@ -529,18 +599,19 @@ function resolveOptionList(resolver: Resolver, data: ClassData, list: ClassOptio
     times.set(key, n);
     active.push({ list, option, via: id });
     const prefix = n === 1 ? `${id}.${key}` : `${id}.${key}@${n}`;
-    resolver.grantList(option.grants, prefix, { ref: resolver.classRef, source: 'class', label: option.name }, 2);
+    resolver.grantList(option.grants, prefix, { ref: cls.entry.ref, source: 'class', label: option.name, counters, level }, 2);
   }
   return active;
 }
 
-/** Cantrips and prepared spells of a spellcasting class at the character level */
-function classSpells(resolver: Resolver, content: RulesContent, classEntry: ContentEntry<'class'>, row: ClassLevel | null): void {
+/** Cantrips and prepared spells of a spellcasting class at its class level */
+function classSpells(resolver: Resolver, content: RulesContent, cls: ResolvedClass): void {
+  const { entry: classEntry, row, prefix } = cls;
   if (!classEntry.data.spellcasting || !row) return;
   const list = refKey(classEntry.ref);
   if ((row.cantrips ?? 0) > 0) {
     resolver.slot({
-      id: 'class.cantrips',
+      id: `${prefix}.cantrips`,
       kind: 'cantrip',
       count: row.cantrips!,
       options: spellRefs(content, list, 0, 0),
@@ -553,7 +624,7 @@ function classSpells(resolver: Resolver, content: RulesContent, classEntry: Cont
   const highest = maxSpellLevel(row);
   if ((row.preparedSpells ?? 0) > 0 && highest > 0) {
     resolver.slot({
-      id: 'class.spells',
+      id: `${prefix}.spells`,
       kind: 'spell',
       count: row.preparedSpells!,
       options: spellRefs(content, list, 1, highest),
@@ -565,13 +636,19 @@ function classSpells(resolver: Resolver, content: RulesContent, classEntry: Cont
   }
 }
 
-/** Spells always prepared through `prepared-spells` grants up to the character level */
-export function alwaysPreparedSpells(resolved: ResolvedBuild, content: RulesContent): string[] {
+/**
+ * Spells always prepared through `prepared-spells` grants, up to the class
+ * level of class and subclass grants (the character level otherwise).
+ * `sources` limits the grants to these class and subclass references.
+ */
+export function alwaysPreparedSpells(resolved: ResolvedBuild, content: RulesContent, sources?: ReadonlySet<string>): string[] {
   const refs = new Set<string>();
-  for (const { grant } of resolved.grants) {
+  for (const { grant, ref: source, level } of resolved.grants) {
     if (grant.type !== 'prepared-spells') continue;
+    if (sources && !sources.has(source)) continue;
+    const limit = level ?? resolved.build.level;
     for (const entry of grant.spells) {
-      const ref = entry.level <= resolved.build.level ? content.resolve('spell', entry.spell) : null;
+      const ref = entry.level <= limit ? content.resolve('spell', entry.spell) : null;
       if (ref) refs.add(ref);
     }
   }

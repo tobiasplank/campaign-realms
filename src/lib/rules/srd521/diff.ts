@@ -10,6 +10,8 @@ import type { CharacterSheetSection } from './parse.ts';
 export type SheetChange =
   | { field: 'level'; before: number; after: number }
   | { field: 'class' | 'background' | 'species'; before: string | null; after: string | null }
+  /** Level of a further class; 0 when the class was added or removed */
+  | { field: 'multiclass'; class: string; before: number; after: number }
   | { field: 'abilityMethod'; before: AbilityMethod | null; after: AbilityMethod | null }
   | { field: 'ability'; ability: Ability; before: number | null; after: number | null }
   | { field: 'backgroundBonus'; ability: Ability; before: number; after: number }
@@ -44,6 +46,14 @@ export function diffBuilds(before: CharacterBuild, after: CharacterBuild): Sheet
   if (before.level !== after.level) changes.push({ field: 'level', before: before.level, after: after.level });
   for (const field of ['class', 'background', 'species'] as const) {
     if (before[field] !== after[field]) changes.push({ field, before: before[field], after: after[field] });
+  }
+
+  const levelsBefore = new Map((before.multiclass ?? []).map((entry) => [entry.class, entry.level]));
+  const levelsAfter = new Map((after.multiclass ?? []).map((entry) => [entry.class, entry.level]));
+  for (const ref of [...new Set([...levelsBefore.keys(), ...levelsAfter.keys()])]) {
+    const levelBefore = levelsBefore.get(ref) ?? 0;
+    const levelAfter = levelsAfter.get(ref) ?? 0;
+    if (levelBefore !== levelAfter) changes.push({ field: 'multiclass', class: ref, before: levelBefore, after: levelAfter });
   }
 
   const methodBefore = before.abilities?.method ?? null;

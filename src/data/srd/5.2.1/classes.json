@@ -80,6 +80,18 @@
         "wis": 12,
         "cha": 8
       },
+      "multiclass": {
+        "armor": [
+          "shield"
+        ],
+        "weapons": [
+          "martial"
+        ],
+        "tools": {
+          "fixed": [],
+          "choices": []
+        }
+      },
       "subclassLevel": 3,
       "counters": [
         {
@@ -755,7 +767,28 @@
       "spellcasting": {
         "ability": "cha",
         "kind": "prepared",
+        "progression": "full",
         "focus": "musical-instrument"
+      },
+      "multiclass": {
+        "armor": [
+          "light"
+        ],
+        "weapons": [],
+        "tools": {
+          "fixed": [],
+          "choices": [
+            {
+              "count": 1,
+              "groups": [
+                "musical-instrument"
+              ]
+            }
+          ]
+        },
+        "skills": {
+          "count": 1
+        }
       },
       "subclassLevel": 3,
       "counters": [
@@ -1423,7 +1456,20 @@
       "spellcasting": {
         "ability": "wis",
         "kind": "prepared",
+        "progression": "full",
         "focus": "holy-symbol"
+      },
+      "multiclass": {
+        "armor": [
+          "light",
+          "medium",
+          "shield"
+        ],
+        "weapons": [],
+        "tools": {
+          "fixed": [],
+          "choices": []
+        }
       },
       "subclassLevel": 3,
       "counters": [
@@ -2119,7 +2165,19 @@
       "spellcasting": {
         "ability": "wis",
         "kind": "prepared",
+        "progression": "full",
         "focus": "druidic-focus"
+      },
+      "multiclass": {
+        "armor": [
+          "light",
+          "shield"
+        ],
+        "weapons": [],
+        "tools": {
+          "fixed": [],
+          "choices": []
+        }
       },
       "subclassLevel": 3,
       "counters": [
@@ -2880,6 +2938,20 @@
         "wis": 10,
         "cha": 12
       },
+      "multiclass": {
+        "armor": [
+          "light",
+          "medium",
+          "shield"
+        ],
+        "weapons": [
+          "martial"
+        ],
+        "tools": {
+          "fixed": [],
+          "choices": []
+        }
+      },
       "subclassLevel": 3,
       "counters": [
         {
@@ -3440,6 +3512,14 @@
         "int": 10,
         "wis": 14,
         "cha": 8
+      },
+      "multiclass": {
+        "armor": [],
+        "weapons": [],
+        "tools": {
+          "fixed": [],
+          "choices": []
+        }
       },
       "subclassLevel": 3,
       "counters": [
@@ -4115,7 +4195,22 @@
       "spellcasting": {
         "ability": "cha",
         "kind": "prepared",
+        "progression": "half",
         "focus": "holy-symbol"
+      },
+      "multiclass": {
+        "armor": [
+          "light",
+          "medium",
+          "shield"
+        ],
+        "weapons": [
+          "martial"
+        ],
+        "tools": {
+          "fixed": [],
+          "choices": []
+        }
       },
       "subclassLevel": 3,
       "counters": [
@@ -4828,7 +4923,35 @@
       "spellcasting": {
         "ability": "wis",
         "kind": "prepared",
+        "progression": "half",
         "focus": "druidic-focus"
+      },
+      "multiclass": {
+        "armor": [
+          "light",
+          "medium",
+          "shield"
+        ],
+        "weapons": [
+          "martial"
+        ],
+        "tools": {
+          "fixed": [],
+          "choices": []
+        },
+        "skills": {
+          "count": 1,
+          "from": [
+            "animal-handling",
+            "athletics",
+            "insight",
+            "investigation",
+            "nature",
+            "perception",
+            "stealth",
+            "survival"
+          ]
+        }
       },
       "subclassLevel": 3,
       "counters": [
@@ -5572,6 +5695,33 @@
         "wis": 10,
         "cha": 8
       },
+      "multiclass": {
+        "armor": [
+          "light"
+        ],
+        "weapons": [],
+        "tools": {
+          "fixed": [
+            "thieves-tools"
+          ],
+          "choices": []
+        },
+        "skills": {
+          "count": 1,
+          "from": [
+            "acrobatics",
+            "athletics",
+            "deception",
+            "insight",
+            "intimidation",
+            "investigation",
+            "perception",
+            "persuasion",
+            "sleight-of-hand",
+            "stealth"
+          ]
+        }
+      },
       "subclassLevel": 3,
       "counters": [
         {
@@ -6142,7 +6292,16 @@
       "spellcasting": {
         "ability": "cha",
         "kind": "prepared",
+        "progression": "full",
         "focus": "arcane-focus"
+      },
+      "multiclass": {
+        "armor": [],
+        "weapons": [],
+        "tools": {
+          "fixed": [],
+          "choices": []
+        }
       },
       "subclassLevel": 3,
       "counters": [
@@ -6913,6 +7072,16 @@
         "ability": "cha",
         "kind": "pact",
         "focus": "arcane-focus"
+      },
+      "multiclass": {
+        "armor": [
+          "light"
+        ],
+        "weapons": [],
+        "tools": {
+          "fixed": [],
+          "choices": []
+        }
       },
       "subclassLevel": 3,
       "counters": [
@@ -7963,7 +8132,16 @@
       "spellcasting": {
         "ability": "int",
         "kind": "prepared",
+        "progression": "full",
         "focus": "arcane-focus"
+      },
+      "multiclass": {
+        "armor": [],
+        "weapons": [],
+        "tools": {
+          "fixed": [],
+          "choices": []
+        }
       },
       "subclassLevel": 3,
       "counters": [],

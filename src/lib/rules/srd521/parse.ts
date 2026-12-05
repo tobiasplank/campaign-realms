@@ -21,6 +21,7 @@ import {
   type CharacterBuild,
 } from './types.ts';
 import { MAX_LEVEL, MIN_LEVEL } from './validate.ts';
+import { MAX_MULTICLASSES } from './multiclass.ts';
 import { isFormerRef, MAX_REFERENCES, type CharacterReferences } from './references.ts';
 import { parseImageCrop, type ImageCrop } from '../../images/crop.ts';
 
@@ -63,7 +64,8 @@ function isText(value: unknown, max: number, multiline = false): value is string
 }
 
 const PICK_KEY = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const CHOICE_ID = /^[a-z0-9]+([.-][a-z0-9]+)*$/;
+/** Slot ids; a feature repeated at a later class level adds `@<level>` (`class.feature.ability-score-improvement@8.increase`) */
+const CHOICE_ID = /^[a-z0-9]+([.-][a-z0-9]+|@[0-9]{1,2})*$/;
 
 /** A content reference, or a choice from a previous campaign (`former:<lineageId>`) */
 function isRef(value: unknown, kind?: ContentKind): value is string {
@@ -147,10 +149,23 @@ function parsePurchases(value: unknown): CharacterBuild['purchases'] | null {
   return purchases;
 }
 
+/** Further classes of a multiclass build; levels are checked against the rules by validation */
+function parseMulticlass(value: unknown): CharacterBuild['multiclass'] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_MULTICLASSES) return null;
+  const result: NonNullable<CharacterBuild['multiclass']> = [];
+  for (const entry of value) {
+    if (!isObject(entry) || !hasKeys(entry, ['class', 'level'])) return null;
+    if (!isRef(entry.class, 'class') || !isInt(entry.level, 1, MAX_LEVEL - 1)) return null;
+    result.push({ class: entry.class, level: entry.level });
+  }
+  return result;
+}
+
 const BUILD_KEYS = [
   'version',
   'level',
   'class',
+  'multiclass',
   'background',
   'species',
   'abilities',
@@ -162,7 +177,8 @@ const BUILD_KEYS = [
 ] as const;
 
 export function parseCharacterBuild(value: unknown): CharacterBuild | null {
-  if (!isObject(value) || !hasKeys(value, BUILD_KEYS)) return null;
+  // `multiclass` is optional (phase 14): builds of single-class characters stay as they were
+  if (!isObject(value) || !hasKeys(value, BUILD_KEYS, BUILD_KEYS.filter((key) => key !== 'multiclass'))) return null;
   if (value.version !== BUILD_VERSION || !isInt(value.level, MIN_LEVEL, MAX_LEVEL)) return null;
   if (!isRefOrNull(value.class, 'class') || !isRefOrNull(value.background, 'background') || !isRefOrNull(value.species, 'species')) {
     return null;
@@ -174,10 +190,13 @@ export function parseCharacterBuild(value: unknown): CharacterBuild | null {
   const purchases = parsePurchases(value.purchases);
   const alignment = value.alignment === null || oneOf(ALIGNMENTS, value.alignment) ? value.alignment : undefined;
   if (abilities === undefined || !backgroundBonus || !choices || !hitPoints || !purchases || alignment === undefined) return null;
+  const multiclass = value.multiclass === undefined ? undefined : parseMulticlass(value.multiclass);
+  if (multiclass === null) return null;
   return {
     version: BUILD_VERSION,
     level: value.level,
     class: value.class,
+    ...(multiclass ? { multiclass } : {}),
     background: value.background,
     species: value.species,
     abilities,

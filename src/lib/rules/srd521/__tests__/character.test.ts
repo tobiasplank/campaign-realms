@@ -26,7 +26,7 @@ describe('fighter (human soldier)', () => {
     expect(sheet.abilities.str).toMatchObject({ base: 15, bonus: 2, score: 17, modifier: 3, save: 5, saveProficient: true });
     expect(sheet.abilities.con).toMatchObject({ score: 14, modifier: 2, save: 4 });
     expect(sheet.abilities.int).toMatchObject({ score: 8, modifier: -1, save: -1, saveProficient: false });
-    expect(sheet.hitPoints).toEqual({ max: 12, hitDie: 10, hitDice: 1 });
+    expect(sheet.hitPoints).toEqual({ max: 12, hitDie: 10, hitDice: 1, dice: [{ die: 10, count: 1 }] });
     // Chain Mail 16 + Defense 1; no shield in option A
     expect(sheet.armorClass).toEqual({ value: 17, armor: ref('item', 'chain-mail'), shield: null, unarmoredDefense: false });
     // Dex +2, Alert adds the proficiency bonus
@@ -213,6 +213,8 @@ describe('class features', () => {
     });
     const sheet = deriveCharacterSheet(build, srd);
     expect(sheet.spellcasting).toEqual({
+      class: ref('class', 'wizard'),
+      prefix: 'class',
       ability: 'int',
       kind: 'prepared',
       saveDc: 13,

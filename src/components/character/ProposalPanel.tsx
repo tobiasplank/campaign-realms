@@ -60,7 +60,8 @@ export function sheetDifferences(before: CharacterSheet, after: CharacterSheet, 
     add(formatMessage(t.save, { ability: labels.abilityShort(ability) }), labels.modifier(before.abilities[ability].save), labels.modifier(after.abilities[ability].save));
   }
   add(t.spellSaveDc, before.spellcasting?.saveDc ?? '-', after.spellcasting?.saveDc ?? '-');
-  const names = (sheet: CharacterSheet) => [...(sheet.spellcasting?.knownCantrips ?? []), ...(sheet.spellcasting?.preparedList ?? [])].map((ref) => labels.entry('spell', ref)).sort();
+  const names = (sheet: CharacterSheet) =>
+    sheet.spellcastingClasses.flatMap((info) => [...info.knownCantrips, ...info.preparedList]).map((ref) => labels.entry('spell', ref)).sort();
   add(t.spells, names(before).join(', ') || '-', names(after).join(', ') || '-');
   add(t.feats, before.feats.map((ref) => labels.entry('feat', ref)).sort().join(', ') || '-', after.feats.map((ref) => labels.entry('feat', ref)).sort().join(', ') || '-');
   return result;
@@ -168,7 +169,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
           const resolved = resolveBuild(build, content);
           const summary = {
             ...card.value,
-            classLabel: resolved.classEntry ? labels.text(resolved.classEntry.name) : '',
+            classLabel: labels.classes(resolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level }))),
             speciesLabel: resolved.species ? labels.text(resolved.species.name) : '',
             level: build.level,
           };

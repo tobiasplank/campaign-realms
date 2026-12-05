@@ -16,12 +16,15 @@ export interface CampaignCharacterRules {
   maxStartingLevel: number;
   /** Whether characters may use campaign content */
   homebrew: boolean;
+  /** Whether characters may take levels in further classes (phase 14, off by default) */
+  multiclass: boolean;
 }
 
 export const DEFAULT_CHARACTER_RULES: CampaignCharacterRules = {
   abilityMethods: ['standard-array', 'point-buy'],
   maxStartingLevel: 1,
   homebrew: true,
+  multiclass: false,
 };
 
 const isMethod = (value: unknown): value is AbilityMethod => (ABILITY_METHODS as readonly unknown[]).includes(value);
@@ -29,16 +32,19 @@ const isMethod = (value: unknown): value is AbilityMethod => (ABILITY_METHODS as
 /** Validates untrusted input (API bodies); null when invalid */
 export function parseCharacterRulesInput(value: unknown): CampaignCharacterRules | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const { abilityMethods, maxStartingLevel, homebrew } = value as Record<string, unknown>;
+  const { abilityMethods, maxStartingLevel, homebrew, multiclass } = value as Record<string, unknown>;
   if (!Array.isArray(abilityMethods) || abilityMethods.length === 0 || !abilityMethods.every(isMethod)) return null;
   if (new Set(abilityMethods).size !== abilityMethods.length) return null;
   if (!Number.isInteger(maxStartingLevel) || (maxStartingLevel as number) < MIN_LEVEL || (maxStartingLevel as number) > MAX_LEVEL) return null;
   if (typeof homebrew !== 'boolean') return null;
+  // Optional: rules stored before phase 14 have no multiclass key.
+  if (multiclass !== undefined && typeof multiclass !== 'boolean') return null;
   // Stored in the canonical order, so comparing two rule sets is simple.
   return {
     abilityMethods: ABILITY_METHODS.filter((method) => abilityMethods.includes(method)),
     maxStartingLevel: maxStartingLevel as number,
     homebrew,
+    multiclass: multiclass === true,
   };
 }
 
@@ -52,6 +58,7 @@ export const toRulesOptions = (rules: CampaignCharacterRules): RulesOptions => (
   maxStartingLevel: rules.maxStartingLevel,
   abilityMethods: rules.abilityMethods,
   homebrew: rules.homebrew,
+  multiclass: rules.multiclass,
   rollsInStream: true,
 });
 
@@ -68,4 +75,5 @@ export const wizardRulesOptions = (rules: CampaignCharacterRules): RulesOptions 
   maxStartingLevel: rules.maxStartingLevel,
   abilityMethods: rules.abilityMethods.filter((method) => LOCAL_ABILITY_METHODS.includes(method)),
   homebrew: rules.homebrew,
+  multiclass: rules.multiclass,
 });

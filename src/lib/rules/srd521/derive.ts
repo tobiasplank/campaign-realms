@@ -8,9 +8,9 @@ import { armorClass } from './armorClass.ts';
 import { resolveBuild, type ResolvedBuild } from './choices.ts';
 import type { RulesContent } from './content.ts';
 import { startingEquipment } from './equipment.ts';
-import { maxHitPoints } from './hitPoints.ts';
+import { hitDicePool, maxHitPoints } from './hitPoints.ts';
 import { collectProficiencies, deriveAbilities, deriveSkills, proficiencyBonus, untrainedCheckBonus } from './proficiency.ts';
-import { spellcasting } from './spellcasting.ts';
+import { spellcastingClasses } from './spellcasting.ts';
 import type { AbilityScores, CharacterBuild, CharacterSheet } from './types.ts';
 import { SIZES, type Size } from '../../srd/schema.ts';
 
@@ -20,7 +20,8 @@ export function deriveCharacterSheet(build: CharacterBuild, content: RulesConten
 
 export function deriveFromResolved(resolved: ResolvedBuild, content: RulesContent): CharacterSheet {
   const { build } = resolved;
-  const bonus = resolved.classLevel?.proficiencyBonus ?? proficiencyBonus(build.level);
+  // A multiclass character uses the bonus of the character level, not of a class table
+  const bonus = resolved.classes.length === 1 ? (resolved.classLevel?.proficiencyBonus ?? proficiencyBonus(build.level)) : proficiencyBonus(build.level);
   const base = (build.abilities?.base ?? finalAbilityScores({ ...build, backgroundBonus: {} })) as AbilityScores;
   const scores = resolvedAbilityScores(resolved);
   const proficiencies = collectProficiencies(resolved, content);
@@ -41,7 +42,7 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
   for (const { grant } of resolved.grants) {
     if (grant.type === 'resistance') for (const type of grant.damageTypes) resistances.add(type);
     if (grant.type === 'unarmored-speed' && !ac.armor && !ac.shield) {
-      const value = resolved.classLevel?.counters?.[grant.counter];
+      const value = resolved.counters[grant.counter];
       if (typeof value === 'number') speed += value;
     }
   }
@@ -55,8 +56,10 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
         : null;
 
   const dex = abilityModifier(scores.dex);
+  const casting = spellcastingClasses(resolved, content, scores, bonus);
   return {
     level: build.level,
+    classes: resolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level, subclass: cls.subclass?.ref ?? null })),
     proficiencyBonus: bonus,
     abilities,
     skills,
@@ -66,6 +69,7 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
       max: maxHitPoints(resolved, abilities.con.modifier),
       hitDie: resolved.classEntry?.data.hitDie ?? 0,
       hitDice: build.level,
+      dice: hitDicePool(resolved),
     },
     armorClass: ac,
     speed,
@@ -81,9 +85,10 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
     resistances: [...resistances],
     features: resolved.features,
     feats: resolved.feats.map((feat) => feat.ref),
-    counters: { ...(resolved.classLevel?.counters ?? {}) },
+    counters: { ...resolved.counters },
     weaponMasteries: proficiencies.weaponMasteries,
-    spellcasting: spellcasting(resolved, content, scores, bonus),
+    spellcasting: casting[0] ?? null,
+    spellcastingClasses: casting,
     equipment: { items: equipment.items, coins: equipment.coins },
   };
 }

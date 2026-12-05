@@ -144,5 +144,10 @@ export function withCurrentRefs(build: CharacterBuild, content: RulesContent): C
   });
   const top = { class: move(build.class), background: move(build.background), species: move(build.species) };
   if (top.class !== build.class || top.background !== build.background || top.species !== build.species) changed = true;
-  return changed ? { ...build, ...top, choices, purchases } : build;
+  const multiclass = build.multiclass?.map((entry) => {
+    const ref = content.current(entry.class);
+    if (ref !== entry.class) changed = true;
+    return ref === entry.class ? entry : { ...entry, class: ref };
+  });
+  return changed ? { ...build, ...top, ...(multiclass ? { multiclass } : {}), choices, purchases } : build;
 }

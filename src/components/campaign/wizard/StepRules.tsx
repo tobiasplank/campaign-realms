@@ -65,6 +65,7 @@ export default function StepRules({ data, update, t }: CampaignStepProps) {
       </div>
 
       <Toggle checked={rules.homebrew} onChange={(homebrew) => set({ homebrew })} label={r.homebrewLabel} description={r.homebrewHint} />
+      <Toggle checked={rules.multiclass} onChange={(multiclass) => set({ multiclass })} label={r.multiclassLabel} description={r.multiclassHint} />
     </div>
   );
 }

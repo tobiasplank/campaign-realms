@@ -94,11 +94,13 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
       key: key('spells'),
       label: t.steps.spells,
       validate: () => (openSlots(isClassSpellSlot) ? t.validation.choicesOpen : null),
-      render: () => <StepSpells {...stepProps} spellcasting={sheet.spellcasting} />,
+      render: () => <StepSpells {...stepProps} spellcasting={sheet.spellcastingClasses} />,
     });
   }
   // Level and hit point problems block the class step with the engine's own message.
-  const classIssue = issues.find((issue) => issue.severity !== 'warning' && (issue.code.startsWith('level.') || issue.code.startsWith('hit-points.')));
+  const classIssue = issues.find(
+    (issue) => issue.severity !== 'warning' && (issue.code.startsWith('level.') || issue.code.startsWith('hit-points.') || issue.code.startsWith('multiclass.')),
+  );
 
   const classStep: WizardStep<CharacterDraft> = {
     key: key('class'),
@@ -111,6 +113,8 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
         maxLevel={rulesOptions.maxStartingLevel ?? MAX_LEVEL}
         campaignLimit={rulesOptions.maxStartingLevel !== undefined}
         allowRolledHitPoints={allowRolledHitPoints}
+        allowMulticlass={rulesOptions.multiclass !== false}
+        issues={issues}
       />
     ),
   };
@@ -175,6 +179,7 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
     if (path.startsWith('abilities') || path.startsWith('backgroundBonus') || issue.code.startsWith('background-bonus.')) return { step: key('abilities'), selector: null };
     if (path === 'background') return { step: key('origin'), selector: null };
     if (path === 'species') return { step: key('species'), selector: null };
+    if (path.startsWith('multiclass')) return { step: key('class'), selector: '#multiclass' };
     return { step: key('class'), selector: null };
   };
 

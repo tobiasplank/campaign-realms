@@ -54,7 +54,7 @@ describe('wizard steps', () => {
 
   it('spells step shows spellcasting values, always prepared spells and the picker', () => {
     const p = props(cleric);
-    const html = renderToStaticMarkup(<StepSpells {...p} spellcasting={deriveFromResolved(p.resolved, srd).spellcasting} />);
+    const html = renderToStaticMarkup(<StepSpells {...p} spellcasting={deriveFromResolved(p.resolved, srd).spellcastingClasses} />);
     expect(html).toContain(dictionary.characterWizard.spellsStep.alwaysPreparedTitle);
     expect(html).toContain(labels.entry('spell', ref('spell', 'revivify')));
     expect(html).toContain(labels.entry('spell', ref('spell', 'spirit-guardians')));

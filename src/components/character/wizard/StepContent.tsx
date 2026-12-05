@@ -1,6 +1,6 @@
 /**
- * Content-choice steps of the character wizard: class (with starting level
- * and hit points), subclass, class options, spells, background, species and
+ * Content-choice steps of the character wizard: class (with starting level,
+ * further classes and hit points), subclass, class options, spells, background, species and
  * languages. Choosing a new class, background or species drops the picks
  * that belonged to the previous one; changing the level drops picks of
  * slots the new level doesn't have.
@@ -15,15 +15,27 @@ import RulesText from '../../base/RulesText';
 import SegmentedControl from '../../base/SegmentedControl';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import { formatMessage } from '../../../lib/ui/format';
-import { alwaysPreparedSpells, pruneChoices } from '../../../lib/rules/srd521/choices';
-import { averageHitDie } from '../../../lib/rules/srd521/hitPoints';
-import type { CharacterBuild, ChoiceSlot, HitPointMethod, SpellcastingInfo } from '../../../lib/rules/srd521/types';
+import Alert from '../../base/Alert';
+import SelectField from '../../base/SelectField';
+import { slotAnchorId } from '../../../lib/ui/focusTarget';
+import { pruneChoices } from '../../../lib/rules/srd521/choices';
+import { averageHitDie, laterLevelDice } from '../../../lib/rules/srd521/hitPoints';
+import {
+  classPrefixOf,
+  classSlotPrefix,
+  initialClassLevel,
+  isClassSpellSlotId,
+  isSubclassSlotId,
+  subclassFeaturePrefix,
+  subclassSlotId,
+} from '../../../lib/rules/srd521/multiclass';
+import type { CharacterBuild, ChoiceSlot, HitPointMethod, Issue, MulticlassLevel, SpellcastingInfo } from '../../../lib/rules/srd521/types';
 import ChoiceSlots from './ChoiceSlots';
 import type { StepProps } from './types';
 
 /** Slots with their own wizard steps; the class options step shows the rest */
-export const isSubclassSlot = (slot: ChoiceSlot) => slot.id === 'class.subclass';
-export const isClassSpellSlot = (slot: ChoiceSlot) => slot.id === 'class.cantrips' || slot.id === 'class.spells';
+export const isSubclassSlot = (slot: ChoiceSlot) => isSubclassSlotId(slot.id);
+export const isClassSpellSlot = (slot: ChoiceSlot) => isClassSpellSlotId(slot.id);
 export const isClassOptionSlot = (slot: ChoiceSlot) => slot.source === 'class' && !isSubclassSlot(slot) && !isClassSpellSlot(slot);
 
 const rollDie = (sides: number) => {
@@ -43,23 +55,77 @@ interface StepClassProps extends StepProps {
   campaignLimit: boolean;
   /** Local hit point rolls; a campaign only accepts rolls from its dice stream */
   allowRolledHitPoints: boolean;
+  /** Offer further classes (campaign rule `multiclass`; always outside campaigns) */
+  allowMulticlass?: boolean;
+  /** Issues of the rules check, for the multiclass messages */
+  issues?: readonly Issue[];
+}
+
+/** Drops further classes from the end until the first class keeps at least one level */
+function fitMulticlass(list: readonly MulticlassLevel[], level: number): MulticlassLevel[] {
+  const fitted: MulticlassLevel[] = [];
+  let left = level - 1;
+  for (const entry of list) {
+    const levels = Math.min(entry.level, left);
+    if (levels < 1) break;
+    fitted.push({ ...entry, level: levels });
+    left -= levels;
+  }
+  return fitted;
+}
+
+/** Choices without the slots of further classes that are no longer part of the build */
+function withoutRemovedClasses(build: CharacterBuild, kept: readonly MulticlassLevel[]): CharacterBuild['choices'] {
+  const keptPrefixes = new Set(kept.map((entry) => `${classSlotPrefix(entry.class, false)}.`));
+  return Object.fromEntries(
+    Object.entries(build.choices).filter(([id]) => {
+      const prefix = classPrefixOf(id);
+      return !prefix || prefix === 'class' || keptPrefixes.has(`${prefix}.`);
+    }),
+  );
 }
 
 export function StepClass(props: StepClassProps) {
-  const { data, update, content, resolved, labels, t, maxLevel, campaignLimit, allowRolledHitPoints } = props;
+  const { data, update, content, resolved, labels, t, maxLevel, campaignLimit, allowRolledHitPoints, allowMulticlass = false, issues = [] } = props;
   const build = data.build;
+  const further = build.multiclass ?? [];
+  /** Applies a new first class, level or class list; hit dice per level change, so rolls start over */
+  const commit = (patch: Partial<CharacterBuild>, keepRolls = false) => {
+    const next: CharacterBuild = { ...build, ...patch };
+    const list = fitMulticlass(next.multiclass ?? [], next.level);
+    const fitted: CharacterBuild = { ...next, multiclass: list.length > 0 ? list : undefined };
+    if (!fitted.multiclass) delete fitted.multiclass;
+    fitted.choices = withoutRemovedClasses(fitted, list);
+    fitted.hitPoints = { method: build.hitPoints.method, rolls: keepRolls ? build.hitPoints.rolls.slice(0, fitted.level - 1) : [] };
+    update({ build: pruneChoices(fitted, content) });
+  };
   const select = (ref: string) => {
     if (ref === build.class) return;
-    // A new hit die invalidates earlier rolls.
-    update({ build: { ...build, class: ref, choices: withoutChoices(build, 'class.'), hitPoints: { method: build.hitPoints.method, rolls: [] } } });
+    // The new first class leaves the further classes if it was one of them.
+    commit({ class: ref, choices: withoutChoices(build, 'class.'), multiclass: further.filter((entry) => entry.class !== ref) });
   };
-  const setLevel = (level: number) => {
-    const next: CharacterBuild = { ...build, level, hitPoints: { ...build.hitPoints, rolls: build.hitPoints.rolls.slice(0, level - 1) } };
-    update({ build: pruneChoices(next, content) });
-  };
+  const setLevel = (level: number) => commit({ level }, further.length === 0);
+  const setFurther = (list: MulticlassLevel[]) => commit({ multiclass: list });
+
+  const dice = laterLevelDice(resolved);
   const hitDie = resolved.classEntry?.data.hitDie;
+  const mixedDice = new Set(dice).size > 1;
+  const diceGroups = [...new Set(dice)].map((die) => ({ die, count: dice.filter((value) => value === die).length }));
+  const averages = diceGroups.map(({ die }) => formatMessage(t.classStep.hitPointValue, { die, value: averageHitDie(die) })).join(', ');
   const setHitPoints = (method: HitPointMethod, rolls: number[]) => update({ build: { ...build, hitPoints: { method, rolls } } });
-  const roll = () => hitDie && setHitPoints('rolled', Array.from({ length: build.level - 1 }, () => rollDie(hitDie)));
+  const roll = () => setHitPoints('rolled', dice.map(rollDie));
+
+  const firstLevels = initialClassLevel(build);
+  const showMulticlass = Boolean(build.class) && (further.length > 0 || (allowMulticlass && build.level > 1));
+  const takenRefs = new Set([build.class, ...further.map((entry) => entry.class)]);
+  const available = content.list('class').filter((entry) => !takenRefs.has(entry.ref));
+  const primaryText = (ref: string) => {
+    const entry = content.get('class', ref);
+    if (!entry) return '';
+    const { mode, abilities } = entry.data.primaryAbilities;
+    return formatMessage(t.classStep.multiclassPrerequisite, { abilities: abilities.map(labels.ability).join(mode === 'any' ? ' / ' : ', ') });
+  };
+  const multiclassIssues = issues.filter((issue) => issue.severity !== 'warning' && issue.path.startsWith('multiclass'));
 
   return (
     <div className="space-y-6">
@@ -104,12 +170,77 @@ export function StepClass(props: StepClassProps) {
           );
         })}
       </div>
+      {showMulticlass && build.class && (
+        <section className="space-y-3 pt-2 border-t border-line-subtle" aria-label={t.classStep.multiclassTitle} id="multiclass">
+          <h3 className="font-serif font-bold text-heading">{t.classStep.multiclassTitle}</h3>
+          <p className="text-xs text-fg-muted">{t.classStep.multiclassText}</p>
+          <ul className="space-y-2">
+            <li className="rounded-lg border border-line-subtle bg-surface px-4 py-3">
+              <span className="block text-sm font-semibold text-fg">
+                {formatMessage(t.classStep.multiclassFirst, { class: labels.entry('class', build.class), levels: firstLevels })}
+              </span>
+              {further.length > 0 && <span className="block text-2xs text-fg-muted">{primaryText(build.class)}</span>}
+            </li>
+            {further.map((entry, index) => {
+              const name = labels.entry('class', entry.class);
+              const othersLevels = further.reduce((sum, other, otherIndex) => (otherIndex === index ? sum : sum + other.level), 0);
+              return (
+                <li key={entry.class} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-4 py-3">
+                  <div>
+                    <span className="block text-sm font-semibold text-fg">{name}</span>
+                    <span className="block text-2xs text-fg-muted">{primaryText(entry.class)}</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <NumberStepper
+                      value={entry.level}
+                      min={1}
+                      max={Math.max(entry.level, build.level - 1 - othersLevels)}
+                      onChange={(level) => setFurther(further.map((other, otherIndex) => (otherIndex === index ? { ...other, level } : other)))}
+                      label={formatMessage(t.classStep.multiclassLevels, { class: name })}
+                      decreaseLabel={formatMessage(t.classStep.multiclassDecrease, { class: name })}
+                      increaseLabel={formatMessage(t.classStep.multiclassIncrease, { class: name })}
+                    />
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon="trash"
+                      aria-label={formatMessage(t.classStep.multiclassRemoveLabel, { class: name })}
+                      onClick={() => setFurther(further.filter((_, otherIndex) => otherIndex !== index))}
+                    >
+                      {t.classStep.multiclassRemove}
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {allowMulticlass && available.length > 0 && (firstLevels > 1 ? (
+            <SelectField<string>
+              label={t.classStep.multiclassAdd}
+              value=""
+              options={[{ value: '', label: t.classStep.multiclassChoose }, ...available.map((entry) => ({ value: entry.ref, label: labels.text(entry.name) }))]}
+              onChange={(ref) => ref && setFurther([...further, { class: ref, level: 1 }])}
+            />
+          ) : (
+            <p className="text-xs text-fg-muted">{t.classStep.multiclassFull}</p>
+          ))}
+          {multiclassIssues.map((issue) => (
+            <Alert key={`${issue.code}|${issue.path}|${String(issue.params?.ref ?? '')}`} tone="warning">
+              {labels.issue(issue)}
+            </Alert>
+          ))}
+        </section>
+      )}
       {hitDie && build.level > 1 && (
         <section className="space-y-3 pt-2 border-t border-line-subtle" aria-label={t.classStep.hitPointsTitle}>
           <h3 className="font-serif font-bold text-heading">{t.classStep.hitPointsTitle}</h3>
           {allowRolledHitPoints ? (
             <>
-              <p className="text-xs text-fg-muted">{formatMessage(t.classStep.hitPointsText, { value: averageHitDie(hitDie) })}</p>
+              <p className="text-xs text-fg-muted">
+                {mixedDice
+                  ? formatMessage(t.classStep.hitPointsTextMulti, { values: averages })
+                  : formatMessage(t.classStep.hitPointsText, { value: averageHitDie(dice[0] ?? hitDie) })}
+              </p>
               <SegmentedControl<HitPointMethod>
                 label={t.classStep.hitPointsTitle}
                 value={build.hitPoints.method}
@@ -124,7 +255,11 @@ export function StepClass(props: StepClassProps) {
                   <Button size="sm" icon="dices" onClick={roll}>
                     {build.hitPoints.rolls.length > 0
                       ? t.classStep.rollHitPointsAgain
-                      : formatMessage(t.classStep.rollHitPoints, { count: build.level - 1, die: hitDie })}
+                      : mixedDice
+                        ? formatMessage(t.classStep.rollHitPointsMulti, {
+                            dice: diceGroups.map((group) => formatMessage(t.classStep.hitDiceCount, group)).join(', '),
+                          })
+                        : formatMessage(t.classStep.rollHitPoints, { count: dice.length, die: dice[0] ?? hitDie })}
                   </Button>
                   {build.hitPoints.rolls.length > 0 && (
                     <span className="text-xs text-fg-secondary">{formatMessage(t.classStep.hitPointRolls, { values: build.hitPoints.rolls.join(', ') })}</span>
@@ -133,7 +268,11 @@ export function StepClass(props: StepClassProps) {
               )}
             </>
           ) : (
-            <p className="text-xs text-fg-muted">{formatMessage(t.classStep.hitPointsCampaign, { value: averageHitDie(hitDie) })}</p>
+            <p className="text-xs text-fg-muted">
+              {mixedDice
+                ? formatMessage(t.classStep.hitPointsCampaignMulti, { values: averages })
+                : formatMessage(t.classStep.hitPointsCampaign, { value: averageHitDie(dice[0] ?? hitDie) })}
+            </p>
           )}
         </section>
       )}
@@ -145,43 +284,60 @@ export function StepSubclass(props: StepProps) {
   const { data, update, content, resolved, labels, t, dictionary } = props;
   const [detailRef, setDetailRef] = useState<string | null>(null);
   const detailEntry = detailRef ? content.get('subclass', detailRef) : null;
-  const classEntry = resolved.classEntry;
-  const slot = resolved.slots.find(isSubclassSlot);
-  if (!classEntry || !slot) return null;
-  const picked = resolved.picks.get(slot.id)?.[0];
-  const select = (ref: string) => {
-    if (ref === picked) return;
-    const choices = { ...withoutChoices(data.build, 'subclass.'), [slot.id]: [ref] };
-    update({ build: { ...data.build, choices } });
-  };
-  const levels = classEntry.data.subclassFeatureLevels.join(', ');
+  const sections = resolved.classes
+    .map((cls) => ({ cls, slot: resolved.slots.find((slot) => slot.id === subclassSlotId(cls.prefix)) }))
+    .filter((section): section is { cls: (typeof resolved.classes)[number]; slot: ChoiceSlot } => Boolean(section.slot));
+  if (sections.length === 0) return null;
+  const multi = resolved.classes.length > 1;
+  const header = multi
+    ? t.subclassStep.textMulti
+    : formatMessage(t.subclassStep.text, { levels: sections[0].cls.entry.data.subclassFeatureLevels.join(', ') });
   return (
     <div className="space-y-6">
-      <WizardStepHeader title={t.subclassStep.title} description={formatMessage(t.subclassStep.text, { levels })} />
-      <div role="radiogroup" aria-label={t.subclassStep.title} className={(slot.options?.length ?? 0) > 1 ? 'grid gap-4 lg:grid-cols-2' : 'grid gap-4'}>
-        {(slot.options ?? []).map((ref) => {
-          const entry = content.get('subclass', ref);
-          if (!entry) return null;
-          return (
-            <div key={ref} className="space-y-1.5">
-              <OptionCard
-                title={labels.text(entry.name)}
-                checked={picked === ref}
-                onSelect={() => select(ref)}
-                hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
-                description={entry.data.features
-                  .filter((feature) => feature.level <= data.build.level)
-                  .map((feature) => labels.text(feature.name))
-                  .join(' · ')}
-              />
-              <button type="button" className="realm-details-link" onClick={() => setDetailRef(ref)}>
-                <Icon name="info" />
-                {dictionary.ui.details}
-              </button>
+      <WizardStepHeader title={t.subclassStep.title} description={header} />
+      {sections.map(({ cls, slot }) => {
+        const picked = resolved.picks.get(slot.id)?.[0];
+        const select = (ref: string) => {
+          if (ref === picked) return;
+          const choices = { ...withoutChoices(data.build, `${subclassFeaturePrefix(cls.prefix)}.`), [slot.id]: [ref] };
+          update({ build: { ...data.build, choices } });
+        };
+        const title = formatMessage(t.subclassStep.classTitle, { class: labels.text(cls.entry.name), level: cls.level });
+        return (
+          <section key={slot.id} className="space-y-3" aria-label={multi ? title : t.subclassStep.title} id={slotAnchorId(slot.id)}>
+            {multi && (
+              <>
+                <h3 className="font-serif font-bold text-heading">{title}</h3>
+                <p className="text-xs text-fg-muted">{formatMessage(t.subclassStep.text, { levels: cls.entry.data.subclassFeatureLevels.join(', ') })}</p>
+              </>
+            )}
+            <div role="radiogroup" aria-label={multi ? title : t.subclassStep.title} className={(slot.options?.length ?? 0) > 1 ? 'grid gap-4 lg:grid-cols-2' : 'grid gap-4'}>
+              {(slot.options ?? []).map((ref) => {
+                const entry = content.get('subclass', ref);
+                if (!entry) return null;
+                return (
+                  <div key={ref} className="space-y-1.5">
+                    <OptionCard
+                      title={labels.text(entry.name)}
+                      checked={picked === ref}
+                      onSelect={() => select(ref)}
+                      hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
+                      description={entry.data.features
+                        .filter((feature) => feature.level <= cls.level)
+                        .map((feature) => labels.text(feature.name))
+                        .join(' · ')}
+                    />
+                    <button type="button" className="realm-details-link" onClick={() => setDetailRef(ref)}>
+                      <Icon name="info" />
+                      {dictionary.ui.details}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
-          );
-        })}
-      </div>
+          </section>
+        );
+      })}
       {detailEntry && (
         <DetailDrawer open title={labels.text(detailEntry.name)} onClose={() => setDetailRef(null)} closeLabel={dictionary.ui.close}>
           <div className="space-y-4">
@@ -202,46 +358,70 @@ export function StepSubclass(props: StepProps) {
   );
 }
 
-export function StepSpells(props: StepProps & { spellcasting: SpellcastingInfo | null }) {
-  const { resolved, content, labels, t, spellcasting } = props;
+/** Spell slots of the character: shared slots and Pact Magic slots */
+function slotSummary(spellcasting: readonly SpellcastingInfo[], t: StepProps['t']): string {
+  const shared = spellcasting.find((info) => info.spellSlots.length > 0)?.spellSlots ?? [];
+  const pact = spellcasting.find((info) => info.pactSlots)?.pactSlots ?? null;
+  return [
+    ...shared.map((count, index) => formatMessage(t.spellsStep.slotLevel, { level: index + 1, count })),
+    ...(pact ? [formatMessage(t.spellsStep.pactSlots, pact)] : []),
+  ].join(' · ');
+}
+
+export function StepSpells(props: StepProps & { spellcasting: readonly SpellcastingInfo[] }) {
+  const { resolved, labels, t, spellcasting } = props;
   const slots = resolved.slots.filter(isClassSpellSlot);
-  const always = alwaysPreparedSpells(resolved, content);
-  const slotSummary = spellcasting
-    ? spellcasting.pactSlots
-      ? formatMessage(t.spellsStep.pactSlots, spellcasting.pactSlots)
-      : spellcasting.spellSlots.map((count, index) => formatMessage(t.spellsStep.slotLevel, { level: index + 1, count })).join(' · ')
-    : '';
+  const multi = spellcasting.length > 1;
+  const summary = slotSummary(spellcasting, t);
+  const covered = new Set(spellcasting.map((info) => info.prefix));
+  // Spell choices of a class the engine has no spellcasting info for (should not happen) stay visible.
+  const loose = slots.filter((slot) => !covered.has(classPrefixOf(slot.id) ?? ''));
   return (
     <div className="space-y-6">
       <WizardStepHeader title={t.spellsStep.title} description={t.spellsStep.text} />
-      {spellcasting && (
-        <dl className="grid gap-2 sm:grid-cols-3 text-xs">
-          {[
-            [t.spellsStep.saveDc, String(spellcasting.saveDc)],
-            [t.spellsStep.attack, labels.modifier(spellcasting.attackBonus)],
-            [t.spellsStep.slots, slotSummary],
-          ].map(([term, value]) => (
-            <div key={term} className="rounded-lg border border-line-subtle bg-surface px-3 py-2">
-              <dt className="text-2xs text-fg-muted">{term}</dt>
-              <dd className="font-semibold text-fg">{value}</dd>
-            </div>
-          ))}
-        </dl>
+      {multi && summary && (
+        <p className="rounded-lg border border-line-subtle bg-surface px-3 py-2 text-xs">
+          <span className="block text-2xs text-fg-muted">{t.spellsStep.slots}</span>
+          <span className="font-semibold text-fg">{summary}</span>
+        </p>
       )}
-      {always.length > 0 && (
-        <section className="space-y-2" aria-label={t.spellsStep.alwaysPreparedTitle}>
-          <h3 className="text-sm font-semibold text-fg">{t.spellsStep.alwaysPreparedTitle}</h3>
-          <p className="text-xs text-fg-muted">{t.spellsStep.alwaysPreparedText}</p>
-          <ul className="flex flex-wrap gap-2 text-xs">
-            {always.map((ref) => (
-              <li key={ref} className="px-2 py-1 rounded-md border border-line-gold text-gold">
-                {labels.entry('spell', ref)}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <ChoiceSlots {...props} slots={slots} />
+      {spellcasting.map((info) => {
+        const own = slots.filter((slot) => classPrefixOf(slot.id) === info.prefix);
+        const cls = resolved.classes.find((entry) => entry.prefix === info.prefix);
+        const title = cls ? formatMessage(t.subclassStep.classTitle, { class: labels.text(cls.entry.name), level: cls.level }) : '';
+        return (
+          <section key={info.prefix} className={multi ? 'space-y-4 pt-2 border-t border-line-subtle' : 'space-y-6'} aria-label={multi ? title : undefined}>
+            {multi && <h3 className="font-serif font-bold text-heading">{title}</h3>}
+            <dl className="grid gap-2 sm:grid-cols-3 text-xs">
+              {[
+                [t.spellsStep.saveDc, String(info.saveDc)],
+                [t.spellsStep.attack, labels.modifier(info.attackBonus)],
+                ...(multi ? [] : [[t.spellsStep.slots, summary]]),
+              ].map(([term, value]) => (
+                <div key={term} className="rounded-lg border border-line-subtle bg-surface px-3 py-2">
+                  <dt className="text-2xs text-fg-muted">{term}</dt>
+                  <dd className="font-semibold text-fg">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {info.alwaysPrepared.length > 0 && (
+              <div className="space-y-2" role="group" aria-label={t.spellsStep.alwaysPreparedTitle}>
+                <h4 className="text-sm font-semibold text-fg">{t.spellsStep.alwaysPreparedTitle}</h4>
+                <p className="text-xs text-fg-muted">{t.spellsStep.alwaysPreparedText}</p>
+                <ul className="flex flex-wrap gap-2 text-xs">
+                  {info.alwaysPrepared.map((ref) => (
+                    <li key={ref} className="px-2 py-1 rounded-md border border-line-gold text-gold">
+                      {labels.entry('spell', ref)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {own.length > 0 && <ChoiceSlots {...props} slots={own} />}
+          </section>
+        );
+      })}
+      {loose.length > 0 && <ChoiceSlots {...props} slots={loose} />}
     </div>
   );
 }

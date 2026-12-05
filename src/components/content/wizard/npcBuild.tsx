@@ -141,7 +141,7 @@ export function useNpcBuild({
     ready && steps.resolved.classEntry ? (
       <div className="space-y-4">
         <span className="block text-2xs text-fg-muted">
-          {[labels.text(steps.resolved.species?.name), labels.text(steps.resolved.classEntry.name), formatMessage(dictionary.characterWizard.preview.level, { level: current.build.level })]
+          {[labels.text(steps.resolved.species?.name), labels.classes(steps.resolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level }))), formatMessage(dictionary.characterWizard.preview.level, { level: current.build.level })]
             .filter(Boolean)
             .join(' · ')}
         </span>

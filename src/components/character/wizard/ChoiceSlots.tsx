@@ -35,10 +35,13 @@ export const isSlotOpen = (slot: ChoiceSlot, picks: Map<string, string[]>): bool
   return (picks.get(slot.id)?.length ?? 0) < Math.min(slot.count, available);
 };
 
-/** The class option behind a value of a `class.options.<list>` slot */
+/** The class option behind a value of a `<class prefix>.options.<list>` slot (first or further class) */
 function classOption(resolved: ResolvedBuild, slot: ChoiceSlot, value: string): ClassOption | undefined {
-  const list = resolved.classEntry?.data.optionLists?.find((candidate) => `class.options.${candidate.key}` === slot.id);
-  return list?.options.find((option) => option.key === value);
+  for (const cls of resolved.classes) {
+    const list = cls.entry.data.optionLists?.find((candidate) => `${cls.prefix}.options.${candidate.key}` === slot.id);
+    if (list) return list.options.find((option) => option.key === value);
+  }
+  return undefined;
 }
 
 const count = (picks: string[], value: string) => picks.filter((pick) => pick === value).length;

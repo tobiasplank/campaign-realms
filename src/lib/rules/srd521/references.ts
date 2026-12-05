@@ -55,9 +55,14 @@ function mapRefs(build: CharacterBuild, map: (value: string) => string | null): 
     const next = picks.map((pick) => map(pick)).filter((pick): pick is string => pick !== null);
     if (next.length > 0) choices[id] = next;
   }
+  const multiclass = build.multiclass?.flatMap((entry) => {
+    const ref = map(entry.class);
+    return ref ? [{ ...entry, class: ref }] : [];
+  });
   return {
     ...build,
     class: one(build.class),
+    ...(multiclass ? { multiclass } : {}),
     background: one(build.background),
     species: one(build.species),
     choices,

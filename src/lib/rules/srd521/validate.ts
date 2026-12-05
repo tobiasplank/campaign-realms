@@ -17,7 +17,8 @@ import { resolvedAbilityScores, validateAbilityIncreases, validateAbilityScores,
 import { alwaysPreparedSpells, maxPicksOf, resolveBuild, type ResolvedBuild } from './choices.ts';
 import type { RulesContent } from './content.ts';
 import { validatePurchases } from './equipment.ts';
-import { validateHitPoints } from './hitPoints.ts';
+import { laterLevelDice, validateHitPoints } from './hitPoints.ts';
+import { MAX_MULTICLASSES, initialClassLevel, multiclassesOf, unmetPrerequisites } from './multiclass.ts';
 import type { AbilityMethod, CharacterBuild, ChoiceSlot, Issue } from './types.ts';
 import { isFormerRef } from './references.ts';
 
@@ -35,6 +36,8 @@ export interface RulesOptions {
    * carry no proof of that yet, so rolled scores get a warning for the DM.
    */
   rollsInStream?: boolean;
+  /** Whether characters may have more than one class (phase 14); off by default in campaigns */
+  multiclass?: boolean;
 }
 
 const CAMPAIGN_REF_PREFIX = 'campaign:';
@@ -43,6 +46,7 @@ const CAMPAIGN_REF_PREFIX = 'campaign:';
 function buildReferences(build: CharacterBuild): string[] {
   return [
     build.class,
+    ...multiclassesOf(build).map((entry) => entry.class),
     build.background,
     build.species,
     ...Object.values(build.choices).flat(),
@@ -67,10 +71,11 @@ export function validateResolved(resolved: ResolvedBuild, content: RulesContent,
   checkReference(issues, 'class', build.class, resolved.classEntry !== null);
   checkReference(issues, 'background', build.background, resolved.background !== null);
   checkReference(issues, 'species', build.species, resolved.species !== null);
-  if (resolved.classEntry && !resolved.classLevel) {
+  if (resolved.classEntry && !resolved.classLevel && initialClassLevel(build) >= 1) {
     const max = Math.max(...resolved.classEntry.data.levels.map((row) => row.level));
     issues.push({ severity: 'error', code: 'level.not-supported', path: 'level', params: { max } });
   }
+  validateMulticlass(resolved, content, options, issues);
 
   validateAbilityScores(build.abilities, issues);
   if (build.abilities && options.abilityMethods && !options.abilityMethods.includes(build.abilities.method)) {
@@ -91,7 +96,7 @@ export function validateResolved(resolved: ResolvedBuild, content: RulesContent,
   validateFeats(resolved, issues);
   validateClassOptions(resolved, issues);
   validateSpells(resolved, content, issues);
-  validateHitPoints(build, resolved.classEntry?.data.hitDie ?? null, issues);
+  validateHitPoints(build, laterLevelDice(resolved), issues);
   validatePurchases(resolved, content, issues);
   return issues;
 }
@@ -218,7 +223,47 @@ function validateClassOptions(resolved: ResolvedBuild, issues: Issue[]): void {
 /** A spell that a feature always prepares doesn't need one of the prepared spells */
 function validateSpells(resolved: ResolvedBuild, content: RulesContent, issues: Issue[]): void {
   const always = new Set(alwaysPreparedSpells(resolved, content));
-  for (const value of resolved.picks.get('class.spells') ?? []) {
-    if (always.has(value)) issues.push({ severity: 'warning', code: 'spell.always-prepared', path: 'class.spells', params: { value } });
+  for (const cls of resolved.classes) {
+    const path = `${cls.prefix}.spells`;
+    for (const value of resolved.picks.get(path) ?? []) {
+      if (always.has(value)) issues.push({ severity: 'warning', code: 'spell.always-prepared', path, params: { value } });
+    }
+  }
+}
+
+/**
+ * Further classes (phase 14): allowed by the campaign, known, each class
+ * once, at least one level each with at least one level left for the first
+ * class, and 13 in the primary abilities of every class.
+ */
+function validateMulticlass(resolved: ResolvedBuild, content: RulesContent, options: RulesOptions, issues: Issue[]): void {
+  const { build } = resolved;
+  const further = multiclassesOf(build);
+  if (further.length === 0) return;
+  const path = 'multiclass';
+  if (options.multiclass === false) issues.push({ severity: 'error', code: 'multiclass.not-allowed', path });
+  if (further.length > MAX_MULTICLASSES) issues.push({ severity: 'error', code: 'multiclass.too-many', path, params: { max: MAX_MULTICLASSES } });
+  const seen = new Set<string>(resolved.classEntry ? [resolved.classEntry.ref] : []);
+  further.forEach((entry, index) => {
+    const itemPath = `${path}.${index}`;
+    const classEntry = content.get('class', entry.class);
+    if (isFormerRef(entry.class)) issues.push({ severity: 'incomplete', code: 'content.former', path: itemPath, params: { ref: entry.class } });
+    else if (!classEntry) issues.push({ severity: 'error', code: 'content.unknown', path: itemPath, params: { ref: entry.class } });
+    else {
+      if (seen.has(classEntry.ref)) issues.push({ severity: 'error', code: 'multiclass.duplicate', path: itemPath, params: { ref: classEntry.ref } });
+      seen.add(classEntry.ref);
+      const max = Math.max(...classEntry.data.levels.map((row) => row.level));
+      if (entry.level > max) issues.push({ severity: 'error', code: 'level.not-supported', path: itemPath, params: { max } });
+    }
+    if (!Number.isInteger(entry.level) || entry.level < 1) issues.push({ severity: 'error', code: 'multiclass.level-invalid', path: itemPath });
+  });
+  if (initialClassLevel(build) < 1) {
+    issues.push({ severity: 'error', code: 'multiclass.levels-exceed', path, params: { level: build.level } });
+  }
+  const scores = resolvedAbilityScores(resolved);
+  if (build.abilities) {
+    for (const entry of unmetPrerequisites(resolved.classes.map((cls) => cls.entry), scores)) {
+      issues.push({ severity: 'error', code: 'multiclass.prerequisite', path, params: { ref: entry.ref } });
+    }
   }
 }

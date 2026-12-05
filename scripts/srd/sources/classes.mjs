@@ -2,7 +2,10 @@
 /**
  * Classes of SRD 5.2.1, levels 1 to 20.
  *
- * Traits come from the "Core <Class> Traits" tables (EN pages 28 to 79). The
+ * Traits come from the "Core <Class> Traits" tables (EN pages 28 to 79);
+ * `multiclass` lists what the "As a Multiclass Character" box grants besides
+ * the Hit Point Die (phase 14), `spellcasting.progression` how class levels
+ * count toward the Multiclass Spellcaster table (EN page 26). The
  * per-level values (proficiency bonus, features, counters, spell slots) are
  * read from the "<Class> Features" tables by scripts/srd/lib/classtable.mjs;
  * `table` names their value columns. Feature descriptions are extracted from the PDFs by
@@ -39,6 +42,11 @@ const goldOnly = (key, coins) => ({ key, items: [], coins });
 /** @param {Record<string, number>} values */
 const array = ({ str, dex, con, int, wis, cha }) => ({ str, dex, con, int, wis, cha });
 const noTools = { fixed: [], choices: [] };
+const RANGER_SKILLS = ['animal-handling', 'athletics', 'insight', 'investigation', 'nature', 'perception', 'stealth', 'survival'];
+const ROGUE_SKILLS = [
+  'acrobatics', 'athletics', 'deception', 'insight', 'intimidation', 'investigation', 'perception',
+  'persuasion', 'sleight-of-hand', 'stealth',
+];
 
 /** @type {ClassSource[]} */
 export const CLASSES = [
@@ -58,6 +66,7 @@ export const CLASSES = [
         goldOnly('b', gp(75)),
       ],
       standardArray: array({ str: 15, dex: 13, con: 14, int: 10, wis: 12, cha: 8 }),
+      multiclass: { armor: ['shield'], weapons: ['martial'], tools: noTools },
       subclassLevel: 3,
       counters: [
         { key: 'rages', name: t('Rages', 'Kampfrausch-Anzahl') },
@@ -116,7 +125,8 @@ export const CLASSES = [
         goldOnly('b', gp(90)),
       ],
       standardArray: array({ str: 8, dex: 14, con: 12, int: 13, wis: 10, cha: 15 }),
-      spellcasting: { ability: 'cha', kind: 'prepared', focus: 'musical-instrument' },
+      spellcasting: { ability: 'cha', kind: 'prepared', progression: 'full', focus: 'musical-instrument' },
+      multiclass: { armor: ['light'], weapons: [], tools: { fixed: [], choices: [{ count: 1, groups: ['musical-instrument'] }] }, skills: { count: 1 } },
       subclassLevel: 3,
       counters: [{ key: 'bardic-die', name: t('Bardic Die', 'Bardenwürfel') }],
     },
@@ -156,7 +166,8 @@ export const CLASSES = [
         goldOnly('b', gp(110)),
       ],
       standardArray: array({ str: 14, dex: 8, con: 13, int: 10, wis: 15, cha: 12 }),
-      spellcasting: { ability: 'wis', kind: 'prepared', focus: 'holy-symbol' },
+      spellcasting: { ability: 'wis', kind: 'prepared', progression: 'full', focus: 'holy-symbol' },
+      multiclass: { armor: ['light', 'medium', 'shield'], weapons: [], tools: noTools },
       subclassLevel: 3,
       counters: [{ key: 'channel-divinity', name: t('Channel Divinity', 'Göttliche Macht fokussieren') }],
     },
@@ -205,7 +216,8 @@ export const CLASSES = [
         goldOnly('b', gp(50)),
       ],
       standardArray: array({ str: 8, dex: 12, con: 14, int: 13, wis: 15, cha: 10 }),
-      spellcasting: { ability: 'wis', kind: 'prepared', focus: 'druidic-focus' },
+      spellcasting: { ability: 'wis', kind: 'prepared', progression: 'full', focus: 'druidic-focus' },
+      multiclass: { armor: ['light', 'shield'], weapons: [], tools: noTools },
       subclassLevel: 3,
       counters: [{ key: 'wild-shape', name: t('Wild Shape', 'Tiergestalt') }],
     },
@@ -265,6 +277,7 @@ export const CLASSES = [
         goldOnly('c', gp(155)),
       ],
       standardArray: array({ str: 15, dex: 14, con: 13, int: 8, wis: 10, cha: 12 }),
+      multiclass: { armor: ['light', 'medium', 'shield'], weapons: ['martial'], tools: noTools },
       subclassLevel: 3,
       counters: [
         { key: 'second-wind', name: t('Second Wind', 'Durchschnaufen') },
@@ -315,6 +328,7 @@ export const CLASSES = [
         goldOnly('b', gp(50)),
       ],
       standardArray: array({ str: 12, dex: 15, con: 13, int: 10, wis: 14, cha: 8 }),
+      multiclass: { armor: [], weapons: [], tools: noTools },
       subclassLevel: 3,
       counters: [
         { key: 'martial-arts', name: t('Martial Arts', 'Kampfkünste') },
@@ -375,7 +389,8 @@ export const CLASSES = [
         goldOnly('b', gp(150)),
       ],
       standardArray: array({ str: 15, dex: 10, con: 13, int: 8, wis: 12, cha: 14 }),
-      spellcasting: { ability: 'cha', kind: 'prepared', focus: 'holy-symbol' },
+      spellcasting: { ability: 'cha', kind: 'prepared', progression: 'half', focus: 'holy-symbol' },
+      multiclass: { armor: ['light', 'medium', 'shield'], weapons: ['martial'], tools: noTools },
       subclassLevel: 3,
       counters: [{ key: 'channel-divinity', name: t('Channel Divinity', 'Göttliche Macht fokussieren') }],
     },
@@ -409,7 +424,7 @@ export const CLASSES = [
       savingThrows: ['str', 'dex'],
       skills: {
         count: 3,
-        from: ['animal-handling', 'athletics', 'insight', 'investigation', 'nature', 'perception', 'stealth', 'survival'],
+        from: RANGER_SKILLS,
       },
       weapons: { categories: ['simple', 'martial'] },
       armor: ['light', 'medium', 'shield'],
@@ -432,7 +447,8 @@ export const CLASSES = [
         goldOnly('b', gp(150)),
       ],
       standardArray: array({ str: 12, dex: 15, con: 13, int: 8, wis: 14, cha: 10 }),
-      spellcasting: { ability: 'wis', kind: 'prepared', focus: 'druidic-focus' },
+      spellcasting: { ability: 'wis', kind: 'prepared', progression: 'half', focus: 'druidic-focus' },
+      multiclass: { armor: ['light', 'medium', 'shield'], weapons: ['martial'], tools: noTools, skills: { count: 1, from: RANGER_SKILLS } },
       subclassLevel: 3,
       counters: [{ key: 'favored-enemy', name: t('Favored Enemy', 'Erzfeind') }],
     },
@@ -466,10 +482,7 @@ export const CLASSES = [
       savingThrows: ['dex', 'int'],
       skills: {
         count: 4,
-        from: [
-          'acrobatics', 'athletics', 'deception', 'insight', 'intimidation', 'investigation', 'perception',
-          'persuasion', 'sleight-of-hand', 'stealth',
-        ],
+        from: ROGUE_SKILLS,
       },
       weapons: { categories: ['simple'], martialWithAnyProperty: ['finesse', 'light'] },
       armor: ['light'],
@@ -492,6 +505,7 @@ export const CLASSES = [
         goldOnly('b', gp(100)),
       ],
       standardArray: array({ str: 12, dex: 15, con: 13, int: 14, wis: 10, cha: 8 }),
+      multiclass: { armor: ['light'], weapons: [], tools: { fixed: ['thieves-tools'], choices: [] }, skills: { count: 1, from: ROGUE_SKILLS } },
       subclassLevel: 3,
       counters: [{ key: 'sneak-attack', name: t('Sneak Attack', 'Hinterhältiger Angriff') }],
     },
@@ -533,7 +547,8 @@ export const CLASSES = [
         goldOnly('b', gp(50)),
       ],
       standardArray: array({ str: 10, dex: 13, con: 14, int: 8, wis: 12, cha: 15 }),
-      spellcasting: { ability: 'cha', kind: 'prepared', focus: 'arcane-focus' },
+      spellcasting: { ability: 'cha', kind: 'prepared', progression: 'full', focus: 'arcane-focus' },
+      multiclass: { armor: [], weapons: [], tools: noTools },
       subclassLevel: 3,
       counters: [{ key: 'sorcery-points', name: t('Sorcery Points', 'Zaubereipunkte') }],
     },
@@ -582,6 +597,7 @@ export const CLASSES = [
       ],
       standardArray: array({ str: 8, dex: 14, con: 13, int: 12, wis: 10, cha: 15 }),
       spellcasting: { ability: 'cha', kind: 'pact', focus: 'arcane-focus' },
+      multiclass: { armor: ['light'], weapons: [], tools: noTools },
       subclassLevel: 3,
       counters: [{ key: 'eldritch-invocations', name: t('Eldritch Invocations', 'Schauerliche Anrufungen') }],
     },
@@ -618,7 +634,8 @@ export const CLASSES = [
         goldOnly('b', gp(55)),
       ],
       standardArray: array({ str: 8, dex: 12, con: 13, int: 15, wis: 14, cha: 10 }),
-      spellcasting: { ability: 'int', kind: 'prepared', focus: 'arcane-focus' },
+      spellcasting: { ability: 'int', kind: 'prepared', progression: 'full', focus: 'arcane-focus' },
+      multiclass: { armor: [], weapons: [], tools: noTools },
       subclassLevel: 3,
       counters: [],
     },

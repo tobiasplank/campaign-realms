@@ -126,6 +126,8 @@ function ChangeList({
       case 'background':
       case 'species':
         return [fields[change.field], pair(entry(change.field, change.before), entry(change.field, change.after))];
+      case 'multiclass':
+        return [formatMessage(fields.multiclass, { class: labels.entry('class', change.class) }), pair(change.before, change.after)];
       case 'abilityMethod':
         return [fields.abilityMethod, pair(change.before ? methods[change.before] : t.none, change.after ? methods[change.after] : t.none)];
       case 'ability':

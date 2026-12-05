@@ -148,6 +148,9 @@ export interface ClassForm {
   skillFrom: Skill[];
   weaponCategories: WeaponCategory[];
   armor: ArmorTraining[];
+  /** Traits for characters who take the class as a further class (phase 14) */
+  multiclassArmor: ArmorTraining[];
+  multiclassWeapons: WeaponCategory[];
   casting: 'none' | 'prepared' | 'pact';
   castingAbility: Ability;
   slotTable: SlotTable;
@@ -166,6 +169,11 @@ export interface ClassForm {
     standardArray?: ClassData['standardArray'];
     /** Counters and custom spell slots per level */
     levels: readonly ClassLevel[];
+    /** Multiclass tools and skills, which the form doesn't edit */
+    multiclassTools?: NonNullable<ClassData['multiclass']>['tools'];
+    multiclassSkills?: NonNullable<ClassData['multiclass']>['skills'];
+    /** Spellcasting progression of a custom slot table */
+    progression?: NonNullable<ClassData['spellcasting']>['progression'];
   };
 }
 
@@ -181,6 +189,8 @@ export function blankClass(): ClassForm {
     skillFrom: ['athletics', 'intimidation', 'perception', 'survival'],
     weaponCategories: ['simple'],
     armor: ['light'],
+    multiclassArmor: [],
+    multiclassWeapons: [],
     casting: 'none',
     castingAbility: 'int',
     slotTable: 'none',
@@ -218,6 +228,8 @@ export function classFromData(data: ClassData, lang: string): ClassForm {
     skillFrom: [...data.skills.from],
     weaponCategories: [...data.weapons.categories],
     armor: [...data.armor],
+    multiclassArmor: [...(data.multiclass?.armor ?? [])],
+    multiclassWeapons: [...(data.multiclass?.weapons ?? [])],
     casting: data.spellcasting?.kind ?? 'none',
     castingAbility: data.spellcasting?.ability ?? 'int',
     slotTable: slotTableOf(data.levels),
@@ -239,8 +251,18 @@ export function classFromData(data: ClassData, lang: string): ClassForm {
       ...(data.spellcasting?.focus ? { focus: data.spellcasting.focus } : {}),
       standardArray: data.standardArray,
       levels: data.levels,
+      ...(data.multiclass ? { multiclassTools: data.multiclass.tools } : {}),
+      ...(data.multiclass?.skills ? { multiclassSkills: data.multiclass.skills } : {}),
+      ...(data.spellcasting?.progression ? { progression: data.spellcasting.progression } : {}),
     },
   };
+}
+
+/** How the class counts for multiclass spell slots: from the slot table, or kept for a custom table */
+function progressionOf(form: ClassForm): NonNullable<ClassData['spellcasting']>['progression'] | undefined {
+  if (form.casting !== 'prepared') return undefined;
+  if (form.slotTable === 'full' || form.slotTable === 'half') return form.slotTable;
+  return form.kept.progression;
 }
 
 /** Standard array: 15 to the primary abilities, then Constitution, Dexterity and the rest */
@@ -291,7 +313,22 @@ export function classToData(form: ClassForm, lang: string): ClassData {
     tools: form.kept.tools,
     startingEquipment: form.kept.startingEquipment ?? goldOption(form.startingGold ?? 0),
     standardArray: form.kept.standardArray ?? suggestedArray(form.primaryAbilities),
-    ...(casting ? { spellcasting: { ability: form.castingAbility, kind: form.casting as 'prepared' | 'pact', ...(form.kept.focus ? { focus: form.kept.focus } : {}) } } : {}),
+    ...(casting
+      ? {
+          spellcasting: {
+            ability: form.castingAbility,
+            kind: form.casting as 'prepared' | 'pact',
+            ...(form.kept.focus ? { focus: form.kept.focus } : {}),
+            ...(progressionOf(form) ? { progression: progressionOf(form)! } : {}),
+          },
+        }
+      : {}),
+    multiclass: {
+      armor: [...form.multiclassArmor],
+      weapons: [...form.multiclassWeapons],
+      tools: form.kept.multiclassTools ?? { fixed: [], choices: [] },
+      ...(form.kept.multiclassSkills ? { skills: form.kept.multiclassSkills } : {}),
+    },
     subclassLevel: form.subclassLevel,
     subclassFeatureLevels: [...form.subclassFeatureLevels],
     counters: form.kept.counters,

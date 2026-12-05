@@ -69,55 +69,82 @@ export function AbilityGrid({ sheet, labels }: { sheet: CharacterSheet; labels: 
 }
 
 function SpellcastingSection({
-  spellcasting,
+  sheet,
+  content,
   labels,
   dictionary,
   heading,
 }: {
-  spellcasting: NonNullable<CharacterSheet['spellcasting']>;
+  sheet: CharacterSheet;
+  content: RulesContent;
   labels: RulesLabels;
   dictionary: TranslationDictionary;
   heading: string;
 }) {
   const t = dictionary.characters.view;
   const steps = dictionary.characterWizard.spellsStep;
-  const slots = spellcasting.pactSlots
-    ? formatMessage(steps.pactSlots, spellcasting.pactSlots)
-    : spellcasting.spellSlots.map((count, index) => formatMessage(steps.slotLevel, { level: index + 1, count })).join(' · ');
-  const lists: [string, string[], string][] = [
-    [t.cantrips, spellcasting.knownCantrips, 'border-line-subtle text-fg-secondary'],
-    [t.preparedSpells, spellcasting.preparedList, 'border-line-subtle text-fg-secondary'],
-    [t.alwaysPrepared, spellcasting.alwaysPrepared, 'border-line-gold text-gold'],
-  ];
+  const casting = sheet.spellcastingClasses;
+  // Spell slots are shared by all classes with Spellcasting; Pact Magic slots are separate.
+  const shared = casting.find((info) => info.spellSlots.length > 0)?.spellSlots ?? [];
+  const pact = casting.find((info) => info.pactSlots)?.pactSlots ?? null;
+  const slots = [
+    ...shared.map((count, index) => formatMessage(steps.slotLevel, { level: index + 1, count })),
+    ...(pact ? [formatMessage(steps.pactSlots, pact)] : []),
+  ].join(' · ');
+  const multi = casting.length > 1;
   return (
     <section>
       <h3 className={heading}>{t.spellcastingHeading}</h3>
-      <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs mb-3">
-        {[
-          [steps.saveDc, String(spellcasting.saveDc)],
-          [steps.attack, labels.modifier(spellcasting.attackBonus)],
-          [steps.slots, slots || '-'],
-        ].map(([term, value]) => (
-          <div key={term} className="rounded-md border border-line-subtle bg-surface-sunken/60 px-2 py-1">
-            <dt className="text-2xs text-fg-muted">{term}</dt>
-            <dd className="text-fg font-semibold">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {lists
-        .filter(([, refs]) => refs.length > 0)
-        .map(([title, refs, tone]) => (
-          <div key={title} className="mb-2">
-            <h4 className="text-2xs font-semibold text-fg-muted mb-1">{title}</h4>
-            <ul className="flex flex-wrap gap-2 text-xs">
-              {refs.map((ref) => (
-                <li key={ref} className={`px-2 py-1 rounded-md border ${tone}`}>
-                  {labels.entry('spell', ref)}
-                </li>
+      {multi && (
+        <p className="mb-3 text-xs">
+          <span className="text-fg-muted">{steps.slots}: </span>
+          <span className="text-fg font-semibold">{slots || '-'}</span>
+        </p>
+      )}
+      {casting.map((spellcasting) => {
+        const lists: [string, string[], string][] = [
+          [t.cantrips, spellcasting.knownCantrips, 'border-line-subtle text-fg-secondary'],
+          [t.preparedSpells, spellcasting.preparedList, 'border-line-subtle text-fg-secondary'],
+          [t.alwaysPrepared, spellcasting.alwaysPrepared, 'border-line-gold text-gold'],
+        ];
+        const classLevel = sheet.classes.find((cls) => cls.ref === spellcasting.class)?.level;
+        return (
+          <div key={spellcasting.prefix} className={multi ? 'mb-4' : undefined}>
+            {multi && (
+              <h4 className="text-xs font-semibold text-fg mb-2">
+                {labels.text(content.get('class', spellcasting.class)?.name)}
+                {classLevel ? ` ${classLevel}` : ''}
+              </h4>
+            )}
+            <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs mb-3">
+              {[
+                [steps.saveDc, String(spellcasting.saveDc)],
+                [steps.attack, labels.modifier(spellcasting.attackBonus)],
+                ...(multi ? [] : [[steps.slots, slots || '-']]),
+              ].map(([term, value]) => (
+                <div key={term} className="rounded-md border border-line-subtle bg-surface-sunken/60 px-2 py-1">
+                  <dt className="text-2xs text-fg-muted">{term}</dt>
+                  <dd className="text-fg font-semibold">{value}</dd>
+                </div>
               ))}
-            </ul>
+            </dl>
+            {lists
+              .filter(([, refs]) => refs.length > 0)
+              .map(([title, refs, tone]) => (
+                <div key={title} className="mb-2">
+                  <h4 className="text-2xs font-semibold text-fg-muted mb-1">{title}</h4>
+                  <ul className="flex flex-wrap gap-2 text-xs">
+                    {refs.map((ref) => (
+                      <li key={ref} className={`px-2 py-1 rounded-md border ${tone}`}>
+                        {labels.entry('spell', ref)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
           </div>
-        ))}
+        );
+      })}
     </section>
   );
 }
@@ -136,6 +163,17 @@ export default function CharacterSheetView({ sheet, content, labels, dictionary 
   return (
     <div className="space-y-6">
       <CombatStats sheet={sheet} labels={labels} dictionary={dictionary} />
+      {sheet.classes.length > 1 && (
+        <p className="text-xs text-fg-secondary">
+          {formatMessage(t.classesLine, {
+            classes: sheet.classes
+              .map((cls) => `${labels.entry('class', cls.ref)} ${cls.level}${cls.subclass ? ` (${labels.entry('subclass', cls.subclass)})` : ''}`)
+              .join(' / '),
+          })}
+          {' · '}
+          {formatMessage(t.hitDiceLine, { dice: sheet.hitPoints.dice.map((group) => formatMessage(dictionary.characterWizard.classStep.hitDiceCount, group)).join(', ') })}
+        </p>
+      )}
 
       <section>
         <h3 className={heading}>{t.abilitiesHeading}</h3>
@@ -196,7 +234,7 @@ export default function CharacterSheetView({ sheet, content, labels, dictionary 
         </ul>
       </section>
 
-      {sheet.spellcasting && <SpellcastingSection spellcasting={sheet.spellcasting} labels={labels} dictionary={dictionary} heading={heading} />}
+      {sheet.spellcastingClasses.length > 0 && <SpellcastingSection sheet={sheet} content={content} labels={labels} dictionary={dictionary} heading={heading} />}
 
       <section>
         <h3 className={heading}>{t.equipmentHeading}</h3>

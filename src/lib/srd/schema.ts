@@ -408,6 +408,23 @@ export interface ClassOptionList {
   options: readonly ClassOption[];
 }
 
+/**
+ * What a class grants when it is not the character's first class (SRD 5.2.1
+ * "As a Multiclass Character", phase 14), besides the Hit Point Die and the
+ * level 1 features. Saving throws never carry over.
+ */
+export interface MulticlassTraits {
+  armor: readonly ArmorTraining[];
+  weapons: readonly WeaponCategory[];
+  tools: ToolProficiencies;
+  /** Skills to pick; without `from` any skill */
+  skills?: { count: number; from?: readonly Skill[] };
+}
+
+/** How levels of a class count toward the Multiclass Spellcaster table */
+export const SPELLCASTING_PROGRESSIONS = ['full', 'half'] as const;
+export type SpellcastingProgression = (typeof SPELLCASTING_PROGRESSIONS)[number];
+
 export interface ClassData {
   hitDie: number;
   /** `all`: every listed ability is primary; `any`: one of them */
@@ -420,7 +437,9 @@ export interface ClassData {
   startingEquipment: readonly EquipmentOption[];
   /** Suggested standard array assignment */
   standardArray: Readonly<Record<Ability, number>>;
-  spellcasting?: { ability: Ability; kind: 'prepared' | 'pact'; focus?: ItemGroup };
+  spellcasting?: { ability: Ability; kind: 'prepared' | 'pact'; focus?: ItemGroup; progression?: SpellcastingProgression };
+  /** Missing on older campaign classes: then only the Hit Point Die carries over */
+  multiclass?: MulticlassTraits;
   subclassLevel: number;
   /** Class levels that grant subclass features, starting with `subclassLevel` */
   subclassFeatureLevels: readonly number[];
@@ -939,6 +958,20 @@ function checkClass(c: Checker, d: Unknown) {
       c.oneOf('spellcasting.ability', ABILITIES, s.ability);
       c.oneOf('spellcasting.kind', ['prepared', 'pact'], s.kind);
       if (s.focus !== undefined) c.oneOf('spellcasting.focus', ITEM_GROUPS, s.focus);
+      if (s.progression !== undefined) c.oneOf('spellcasting.progression', SPELLCASTING_PROGRESSIONS, s.progression);
+    });
+  }
+  if (d.multiclass !== undefined) {
+    c.object('multiclass', d.multiclass, (m) => {
+      c.listOf('multiclass.armor', ARMOR_TRAINING, m.armor);
+      c.listOf('multiclass.weapons', WEAPON_CATEGORIES, m.weapons);
+      c.tools('multiclass.tools', m.tools);
+      if (m.skills !== undefined) {
+        c.object('multiclass.skills', m.skills, (k) => {
+          if (k.from !== undefined) c.listOf('multiclass.skills.from', SKILLS, k.from, { min: 1 });
+          c.int('multiclass.skills.count', k.count, 1, Array.isArray(k.from) ? k.from.length : SKILLS.length);
+        });
+      }
     });
   }
   c.int('subclassLevel', d.subclassLevel, 1, 20);

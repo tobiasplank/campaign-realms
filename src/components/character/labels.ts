@@ -26,6 +26,8 @@ export interface RulesLabels {
   /** Lines of a starting equipment option (items, then coins); empty for other slots */
   equipmentLines: (slot: ChoiceSlot, value: string, resolved: ResolvedBuild) => string[];
   issue: (issue: Issue) => string;
+  /** Class line of a card: the class name, or "Fighter 3 / Wizard 2" with several classes */
+  classes: (classes: readonly { ref: string; level: number }[]) => string;
   modifier: (value: number) => string;
   gp: (copper: number) => string;
 }
@@ -150,9 +152,12 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
     issue: (issue) => {
       const template = (rules.issues as Record<string, string>)[issue.code] ?? rules.issues.fallback;
       const ref = issue.params?.ref;
-      const name = typeof ref === 'string' ? formerName(ref) : null;
+      // Multiclass issues name the class; other issues name only former campaign content.
+      const name = typeof ref === 'string' ? (formerName(ref) ?? (issue.code.startsWith('multiclass.') ? entry('class', ref) : null)) : null;
       return formatMessage(template, { ...issue.params, ...(name !== null ? { name } : {}) });
     },
+    classes: (classes) =>
+      classes.length === 1 ? entry('class', classes[0].ref) : classes.map((cls) => `${entry('class', cls.ref)} ${cls.level}`).join(' / '),
     modifier: (value) => (value >= 0 ? `+${value}` : `${value}`),
     gp,
   };
