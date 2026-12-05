@@ -17,7 +17,9 @@ import { toAssetProxyUrl } from '../lib/assets';
 import { t, resolveLocale } from '../i18n';
 import CharacterCards, { type CampaignLink } from '../components/character/CharacterCards';
 import { loadOwnCharacters } from '../lib/characters/server';
+import { CHARACTER_SECTIONS } from '../lib/crypto/characterSections';
 import { PREMADE_CHARACTERS_PATH } from '../lib/characters/paths';
+import RollLogButton from '../components/play/RollLogButton';
 
 const user = Astro.locals.user;
 if (!user) {
@@ -70,7 +72,7 @@ try {
 
 // Characters: only ciphertext and metadata here; the cards decrypt in the browser.
 const locale = Astro.locals.locale || resolveLocale(Astro);
-const characters = user.isAdmin ? [] : await loadOwnCharacters(supabase, user.id, { sections: ['card', 'sheet', 'story'] });
+const characters = user.isAdmin ? [] : await loadOwnCharacters(supabase, user.id, { sections: CHARACTER_SECTIONS });
 const campaignLinks: CampaignLink[] = campaigns.map((campaign) => ({
   id: campaign.id,
   title: campaign.name,
@@ -181,5 +183,6 @@ const campaignLinks: CampaignLink[] = campaigns.map((campaign) => ({
         </Card>
       </section>
     </main>
+    {!user.isAdmin && <RollLogButton client:only="react" userId={user.id} lang={locale} />}
   </div>
 </Layout>

@@ -1,5 +1,5 @@
 /**
- * Encryption of character sections (`card`, `sheet`, `story`) and DM
+ * Encryption of character sections (`card`, `sheet`, `story`, `state`) and DM
  * approvals (plan sections 6.3 to 6.5).
  *
  * - AAD binds each ciphertext to `character id | section | key version |
@@ -19,7 +19,8 @@ import { isCiphertextTierSize, padPlaintext, unpadPlaintext } from './padding';
 import { HYBRID_SIGNATURE_BYTES, signHybrid, verifyHybrid } from './signing';
 import type { SigningPrivateKeys, SigningPublicKeys } from './types';
 
-export const CHARACTER_SECTIONS = ['card', 'sheet', 'story'] as const;
+/** `state` is the owner's play state (hit points, slots, uses); it is never approved or shared */
+export const CHARACTER_SECTIONS = ['card', 'sheet', 'story', 'state'] as const;
 export type CharacterSectionName = (typeof CHARACTER_SECTIONS)[number];
 
 export const ENVELOPE_VERSION = 1;

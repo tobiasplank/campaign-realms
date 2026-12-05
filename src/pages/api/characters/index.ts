@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { json } from '../../../lib/http';
 import { characterRequest, characterWriteError, loadOwnCharacters } from '../../../lib/characters/server';
+import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
 
 /**
  * Creates an empty draft (plan section 6.9). The browser needs the id
@@ -31,6 +32,6 @@ export const POST: APIRoute = async (context) => {
 export const GET: APIRoute = async (context) => {
   const request = await characterRequest(context);
   if (request instanceof Response) return request;
-  const records = await loadOwnCharacters(request.supabase, request.userId, { sections: ['card', 'sheet', 'story'] });
+  const records = await loadOwnCharacters(request.supabase, request.userId, { sections: CHARACTER_SECTIONS });
   return json({ success: true, records });
 };

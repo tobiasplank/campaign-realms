@@ -99,7 +99,8 @@
           "name": {
             "en": "Rages",
             "de": "Kampfrausch-Anzahl"
-          }
+          },
+          "recharge": "short-one"
         },
         {
           "key": "rage-damage",
@@ -1478,7 +1479,8 @@
           "name": {
             "en": "Channel Divinity",
             "de": "Göttliche Macht fokussieren"
-          }
+          },
+          "recharge": "short-one"
         }
       ],
       "subclassFeatureLevels": [
@@ -2186,7 +2188,8 @@
           "name": {
             "en": "Wild Shape",
             "de": "Tiergestalt"
-          }
+          },
+          "recharge": "short-one"
         }
       ],
       "subclassFeatureLevels": [
@@ -2959,7 +2962,8 @@
           "name": {
             "en": "Second Wind",
             "de": "Durchschnaufen"
-          }
+          },
+          "recharge": "short-one"
         },
         {
           "key": "weapon-mastery",
@@ -3535,7 +3539,8 @@
           "name": {
             "en": "Focus Points",
             "de": "Fokuspunkte"
-          }
+          },
+          "recharge": "short"
         },
         {
           "key": "unarmored-movement",
@@ -4219,7 +4224,8 @@
           "name": {
             "en": "Channel Divinity",
             "de": "Göttliche Macht fokussieren"
-          }
+          },
+          "recharge": "short-one"
         }
       ],
       "subclassFeatureLevels": [
@@ -4960,7 +4966,8 @@
           "name": {
             "en": "Favored Enemy",
             "de": "Erzfeind"
-          }
+          },
+          "recharge": "long"
         }
       ],
       "subclassFeatureLevels": [
@@ -6310,7 +6317,8 @@
           "name": {
             "en": "Sorcery Points",
             "de": "Zaubereipunkte"
-          }
+          },
+          "recharge": "long"
         }
       ],
       "subclassFeatureLevels": [

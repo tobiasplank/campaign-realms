@@ -1,0 +1,359 @@
+/**
+ * Play state of a character: everything that changes at the table (hit
+ * points, death saves, expended spell slots, hit dice and feature uses).
+ *
+ * It is stored as its own encrypted section `state`, never in `sheet`, so
+ * playing doesn't change the sheet a DM approved. The state stores what was
+ * spent, not what is left: when the sheet changes (level up, new class), the
+ * limits come from the new sheet and the spent amounts are clamped to them.
+ *
+ * All operations are pure and return a new state.
+ */
+import type { RulesContent } from '../rules/srd521/content';
+import type { CharacterSheet } from '../rules/srd521/types';
+import type { LocalizedText } from '../srd/content';
+import type { CounterRecharge } from '../srd/schema';
+
+export const PLAY_STATE_VERSION = 1;
+export const SPELL_LEVELS = 9;
+
+export const TRACKER_RECHARGES = ['short', 'long', 'none'] as const;
+export type TrackerRecharge = (typeof TRACKER_RECHARGES)[number];
+
+export const PLAY_LIMITS = { trackers: 20, trackerName: 60, trackerMax: 99, hitPoints: 9999 } as const;
+
+/** A counter the player added (Bardic Inspiration, Action Surge, a magic item, ...) */
+export interface PlayTracker {
+  id: string;
+  name: string;
+  max: number;
+  used: number;
+  recharge: TrackerRecharge;
+}
+
+export interface CharacterPlayState {
+  version: typeof PLAY_STATE_VERSION;
+  /** Hit points lost; current hit points are `max - damage` */
+  damage: number;
+  tempHp: number;
+  deathSaves: { successes: number; failures: number };
+  /** Expended spell slots per spell level, index 0 = level 1 */
+  spentSlots: number[];
+  spentPact: number;
+  /** Spent hit dice per die size (`"8"`) */
+  spentHitDice: Record<string, number>;
+  /** Expended uses per class counter key (`rages`) */
+  spentUses: Record<string, number>;
+  trackers: PlayTracker[];
+  /** Heroic Inspiration */
+  inspiration: boolean;
+}
+
+export function emptyPlayState(): CharacterPlayState {
+  return {
+    version: PLAY_STATE_VERSION,
+    damage: 0,
+    tempHp: 0,
+    deathSaves: { successes: 0, failures: 0 },
+    spentSlots: Array.from({ length: SPELL_LEVELS }, () => 0),
+    spentPact: 0,
+    spentHitDice: {},
+    spentUses: {},
+    trackers: [],
+    inspiration: false,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Limits from the sheet
+// ---------------------------------------------------------------------------
+
+/** A class counter with uses (Rages, Channel Divinity, Focus Points, ...) */
+export interface PlayResource {
+  key: string;
+  name: LocalizedText;
+  max: number;
+  recharge: CounterRecharge;
+}
+
+export interface PlayLimits {
+  maxHp: number;
+  conModifier: number;
+  /** Spell slots per spell level, index 0 = level 1 */
+  slots: number[];
+  pact: { count: number; level: number } | null;
+  hitDice: { die: number; count: number }[];
+  uses: PlayResource[];
+}
+
+export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLimits {
+  const casting = sheet.spellcastingClasses;
+  const slots = casting.find((info) => info.spellSlots.length > 0)?.spellSlots ?? [];
+  const uses: PlayResource[] = [];
+  for (const cls of sheet.classes) {
+    for (const counter of content.get('class', cls.ref)?.data.counters ?? []) {
+      const value = sheet.counters[counter.key];
+      if (!counter.recharge || typeof value !== 'number' || value < 1 || uses.some((use) => use.key === counter.key)) continue;
+      uses.push({ key: counter.key, name: counter.name, max: value, recharge: counter.recharge });
+    }
+  }
+  return {
+    maxHp: sheet.hitPoints.max,
+    conModifier: sheet.abilities.con.modifier,
+    slots: Array.from({ length: SPELL_LEVELS }, (_, index) => slots[index] ?? 0),
+    pact: casting.find((info) => info.pactSlots)?.pactSlots ?? null,
+    hitDice: sheet.hitPoints.dice,
+    uses,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Derived values
+// ---------------------------------------------------------------------------
+
+export const currentHp = (state: CharacterPlayState, limits: PlayLimits) => Math.max(0, limits.maxHp - state.damage);
+export const isDying = (state: CharacterPlayState, limits: PlayLimits) => limits.maxHp > 0 && currentHp(state, limits) === 0;
+export const isStable = (state: CharacterPlayState) => state.deathSaves.successes >= 3;
+export const isDead = (state: CharacterPlayState) => state.deathSaves.failures >= 3;
+export const spentHitDice = (state: CharacterPlayState, die: number) => state.spentHitDice[String(die)] ?? 0;
+export const spentUses = (state: CharacterPlayState, key: string) => state.spentUses[key] ?? 0;
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.trunc(value)));
+
+/** Clamps every spent amount to the limits of the current sheet */
+export function normalizePlayState(state: CharacterPlayState, limits: PlayLimits): CharacterPlayState {
+  const spentHitDiceByDie: Record<string, number> = {};
+  for (const group of limits.hitDice) {
+    const spent = clamp(state.spentHitDice[String(group.die)] ?? 0, 0, group.count);
+    if (spent > 0) spentHitDiceByDie[String(group.die)] = spent;
+  }
+  const uses: Record<string, number> = {};
+  for (const use of limits.uses) {
+    const spent = clamp(state.spentUses[use.key] ?? 0, 0, use.max);
+    if (spent > 0) uses[use.key] = spent;
+  }
+  return {
+    ...state,
+    damage: clamp(state.damage, 0, limits.maxHp),
+    spentSlots: limits.slots.map((count, index) => clamp(state.spentSlots[index] ?? 0, 0, count)),
+    spentPact: clamp(state.spentPact, 0, limits.pact?.count ?? 0),
+    spentHitDice: spentHitDiceByDie,
+    spentUses: uses,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Hit points and death saves
+// ---------------------------------------------------------------------------
+
+const resetDeathSaves = (state: CharacterPlayState): CharacterPlayState => ({ ...state, deathSaves: { successes: 0, failures: 0 } });
+
+/**
+ * Damage goes to temporary hit points first. Damage at 0 hit points is a
+ * failed death save (two on a critical hit); damage that leaves at least
+ * the hit point maximum after reaching 0 kills outright.
+ */
+export function applyDamage(state: CharacterPlayState, limits: PlayLimits, amount: number, critical = false): CharacterPlayState {
+  const value = clamp(amount, 0, PLAY_LIMITS.hitPoints);
+  if (value === 0) return state;
+  const absorbed = Math.min(state.tempHp, value);
+  const rest = value - absorbed;
+  const next = { ...state, tempHp: state.tempHp - absorbed };
+  if (rest === 0) return next;
+  if (isDying(state, limits)) {
+    const failures = rest >= limits.maxHp ? 3 : Math.min(3, state.deathSaves.failures + (critical ? 2 : 1));
+    return { ...next, deathSaves: { ...state.deathSaves, failures, successes: isStable(state) ? 0 : state.deathSaves.successes } };
+  }
+  const hp = currentHp(state, limits);
+  const overflow = rest - hp;
+  const damage = Math.min(limits.maxHp, state.damage + rest);
+  if (overflow >= limits.maxHp) return { ...next, damage, deathSaves: { successes: 0, failures: 3 } };
+  return { ...next, damage };
+}
+
+/** Healing above 0 hit points ends dying and resets death saves */
+export function heal(state: CharacterPlayState, limits: PlayLimits, amount: number): CharacterPlayState {
+  const value = clamp(amount, 0, PLAY_LIMITS.hitPoints);
+  if (value === 0 || isDead(state)) return state;
+  const next = { ...state, damage: Math.max(0, state.damage - value) };
+  return isDying(state, limits) ? resetDeathSaves(next) : next;
+}
+
+/** Temporary hit points don't stack: the new value replaces the old one */
+export function setTempHp(state: CharacterPlayState, amount: number): CharacterPlayState {
+  return { ...state, tempHp: clamp(amount, 0, PLAY_LIMITS.hitPoints) };
+}
+
+export function setDeathSaves(state: CharacterPlayState, successes: number, failures: number): CharacterPlayState {
+  return { ...state, deathSaves: { successes: clamp(successes, 0, 3), failures: clamp(failures, 0, 3) } };
+}
+
+/**
+ * A death saving throw with the natural d20: 20 regains 1 hit point, 1
+ * counts as two failures, 10 or higher is a success.
+ */
+export function applyDeathSave(state: CharacterPlayState, limits: PlayLimits, natural: number): CharacterPlayState {
+  if (!isDying(state, limits) || isDead(state) || isStable(state)) return state;
+  if (natural === 20) return resetDeathSaves({ ...state, damage: Math.max(0, limits.maxHp - 1) });
+  const { successes, failures } = state.deathSaves;
+  if (natural === 1) return setDeathSaves(state, successes, failures + 2);
+  return natural >= 10 ? setDeathSaves(state, successes + 1, failures) : setDeathSaves(state, successes, failures + 1);
+}
+
+// ---------------------------------------------------------------------------
+// Spell slots, uses and trackers
+// ---------------------------------------------------------------------------
+
+/** Sets the expended slots of a spell level (0..count) */
+export function setSpentSlots(state: CharacterPlayState, limits: PlayLimits, level: number, spent: number): CharacterPlayState {
+  if (level < 1 || level > SPELL_LEVELS) return state;
+  const spentSlots = [...state.spentSlots];
+  spentSlots[level - 1] = clamp(spent, 0, limits.slots[level - 1] ?? 0);
+  return { ...state, spentSlots };
+}
+
+export function setSpentPact(state: CharacterPlayState, limits: PlayLimits, spent: number): CharacterPlayState {
+  return { ...state, spentPact: clamp(spent, 0, limits.pact?.count ?? 0) };
+}
+
+export function setSpentUses(state: CharacterPlayState, limits: PlayLimits, key: string, spent: number): CharacterPlayState {
+  const use = limits.uses.find((candidate) => candidate.key === key);
+  if (!use) return state;
+  return { ...state, spentUses: { ...state.spentUses, [key]: clamp(spent, 0, use.max) } };
+}
+
+export function setTrackerUsed(state: CharacterPlayState, id: string, used: number): CharacterPlayState {
+  return { ...state, trackers: state.trackers.map((tracker) => (tracker.id === id ? { ...tracker, used: clamp(used, 0, tracker.max) } : tracker)) };
+}
+
+export function addTracker(state: CharacterPlayState, tracker: Omit<PlayTracker, 'used'>): CharacterPlayState {
+  const name = tracker.name.trim().slice(0, PLAY_LIMITS.trackerName);
+  if (!name || state.trackers.length >= PLAY_LIMITS.trackers || state.trackers.some((existing) => existing.id === tracker.id)) return state;
+  const max = clamp(tracker.max, 1, PLAY_LIMITS.trackerMax);
+  return { ...state, trackers: [...state.trackers, { id: tracker.id, name, max, used: 0, recharge: tracker.recharge }] };
+}
+
+export function removeTracker(state: CharacterPlayState, id: string): CharacterPlayState {
+  return { ...state, trackers: state.trackers.filter((tracker) => tracker.id !== id) };
+}
+
+// ---------------------------------------------------------------------------
+// Rests (SRD 5.2.1, "Short Rest" and "Long Rest")
+// ---------------------------------------------------------------------------
+
+/**
+ * Spends one hit die during a short rest: regains the roll plus the
+ * Constitution modifier (at least 1). Returns null when no die of that size
+ * is left.
+ */
+export function spendHitDie(
+  state: CharacterPlayState,
+  limits: PlayLimits,
+  die: number,
+  rolled: number,
+): { state: CharacterPlayState; healed: number } | null {
+  const group = limits.hitDice.find((candidate) => candidate.die === die);
+  if (!group || spentHitDice(state, die) >= group.count || isDead(state)) return null;
+  const healed = Math.max(1, rolled + limits.conModifier);
+  const spent = { ...state.spentHitDice, [String(die)]: spentHitDice(state, die) + 1 };
+  return { state: heal({ ...state, spentHitDice: spent }, limits, healed), healed };
+}
+
+/** Short rest: Pact Magic slots, `short` uses all, `short-one` uses one back */
+export function shortRest(state: CharacterPlayState, limits: PlayLimits): CharacterPlayState {
+  const uses: Record<string, number> = {};
+  for (const use of limits.uses) {
+    const spent = spentUses(state, use.key);
+    const left = use.recharge === 'short' ? 0 : use.recharge === 'short-one' ? Math.max(0, spent - 1) : spent;
+    if (left > 0) uses[use.key] = left;
+  }
+  return {
+    ...state,
+    spentPact: 0,
+    spentUses: uses,
+    trackers: state.trackers.map((tracker) => (tracker.recharge === 'short' ? { ...tracker, used: 0 } : tracker)),
+  };
+}
+
+/**
+ * Long rest: all hit points, all spent hit dice, all slots and uses.
+ * Temporary hit points end. A dead character doesn't rest.
+ */
+export function longRest(state: CharacterPlayState, limits: PlayLimits): CharacterPlayState {
+  if (isDead(state)) return state;
+  return {
+    ...state,
+    damage: 0,
+    tempHp: 0,
+    deathSaves: { successes: 0, failures: 0 },
+    spentSlots: limits.slots.map(() => 0),
+    spentPact: 0,
+    spentHitDice: {},
+    spentUses: {},
+    trackers: state.trackers.map((tracker) => (tracker.recharge === 'none' ? tracker : { ...tracker, used: 0 })),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Parser for the decrypted section
+// ---------------------------------------------------------------------------
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
+const COUNT_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const TRACKER_ID = /^[a-z0-9-]{1,40}$/;
+const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'trackers', 'inspiration'];
+
+function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+  const own = Object.keys(value);
+  return own.length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+}
+
+function parseCounts(value: unknown, key: RegExp): Record<string, number> | null {
+  if (!isObject(value) || Object.keys(value).length > 40) return null;
+  const result: Record<string, number> = {};
+  for (const [name, count] of Object.entries(value)) {
+    if (!key.test(name) || !isCount(count, 100)) return null;
+    result[name] = count;
+  }
+  return result;
+}
+
+function parseTracker(value: unknown): PlayTracker | null {
+  if (!isObject(value) || !hasExactKeys(value, ['id', 'name', 'max', 'used', 'recharge'])) return null;
+  const { id, name, max, used, recharge } = value;
+  if (typeof id !== 'string' || !TRACKER_ID.test(id)) return null;
+  if (typeof name !== 'string' || !name.trim() || name.length > PLAY_LIMITS.trackerName) return null;
+  if (!isCount(max, PLAY_LIMITS.trackerMax) || max < 1 || !isCount(used, max)) return null;
+  if (!(TRACKER_RECHARGES as readonly unknown[]).includes(recharge)) return null;
+  return { id, name, max, used, recharge: recharge as TrackerRecharge };
+}
+
+/** Strict parser of the decrypted `state` section */
+export function parsePlayState(value: unknown): CharacterPlayState | null {
+  if (!isObject(value) || !hasExactKeys(value, STATE_KEYS) || value.version !== PLAY_STATE_VERSION) return null;
+  const { damage, tempHp, deathSaves, spentSlots, spentPact, inspiration } = value;
+  if (!isCount(damage, PLAY_LIMITS.hitPoints) || !isCount(tempHp, PLAY_LIMITS.hitPoints) || typeof inspiration !== 'boolean') return null;
+  if (!isObject(deathSaves) || !hasExactKeys(deathSaves, ['successes', 'failures'])) return null;
+  if (!isCount(deathSaves.successes, 3) || !isCount(deathSaves.failures, 3)) return null;
+  if (!Array.isArray(spentSlots) || spentSlots.length !== SPELL_LEVELS || !spentSlots.every((count) => isCount(count, 10))) return null;
+  if (!isCount(spentPact, 10)) return null;
+  const hitDice = parseCounts(value.spentHitDice, /^(?:4|6|8|10|12|20)$/);
+  const uses = parseCounts(value.spentUses, COUNT_KEY);
+  if (!hitDice || !uses) return null;
+  if (!Array.isArray(value.trackers) || value.trackers.length > PLAY_LIMITS.trackers) return null;
+  const trackers = value.trackers.map(parseTracker);
+  if (trackers.some((tracker) => tracker === null) || new Set(trackers.map((tracker) => tracker?.id)).size !== trackers.length) return null;
+  return {
+    version: PLAY_STATE_VERSION,
+    damage,
+    tempHp,
+    deathSaves: { successes: deathSaves.successes, failures: deathSaves.failures },
+    spentSlots: spentSlots as number[],
+    spentPact,
+    spentHitDice: hitDice,
+    spentUses: uses,
+    trackers: trackers as PlayTracker[],
+    inspiration,
+  };
+}

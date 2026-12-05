@@ -358,9 +358,18 @@ export interface EquipmentOption {
 // Data per kind
 // ---------------------------------------------------------------------------
 
+/**
+ * How expended uses of a counter come back: `short` all on a Short or Long
+ * Rest, `short-one` one on a Short Rest and all on a Long Rest, `long` all
+ * on a Long Rest. Counters without `recharge` are values, not uses.
+ */
+export const COUNTER_RECHARGES = ['short', 'short-one', 'long'] as const;
+export type CounterRecharge = (typeof COUNTER_RECHARGES)[number];
+
 export interface ClassCounter {
   key: string;
   name: LocalizedText;
+  recharge?: CounterRecharge;
 }
 
 export interface ClassLevel {
@@ -985,6 +994,7 @@ function checkClass(c: Checker, d: Unknown) {
     c.object(p, k, (counter) => {
       c.slug(`${p}.key`, counter.key);
       c.text(`${p}.name`, counter.name);
+      if (counter.recharge !== undefined) c.oneOf(`${p}.recharge`, COUNTER_RECHARGES, counter.recharge);
     }),
   );
   c.uniqueKeys('counters', d.counters);
@@ -1027,6 +1037,7 @@ function checkClass(c: Checker, d: Unknown) {
     c.uniqueKeys('optionLists', d.optionLists);
   }
   const counterKeys = new Set(Array.isArray(d.counters) ? d.counters.map((k) => (isObject(k) ? k.key : '')) : []);
+  const usesKeys = new Set(Array.isArray(d.counters) ? d.counters.flatMap((k) => (isObject(k) && k.recharge !== undefined ? [k.key] : [])) : []);
   c.array(
     'levels',
     d.levels,
@@ -1055,6 +1066,7 @@ function checkClass(c: Checker, d: Unknown) {
               if (!(isInt(value, 0, 100) || (typeof value === 'string' && DICE.test(value)))) {
                 c.fail(`${p}.counters.${key}`, 'not a number or dice');
               }
+              if (usesKeys.has(key) && !isInt(value, 0, 100)) c.fail(`${p}.counters.${key}`, 'uses must be a number');
             }
           });
         }

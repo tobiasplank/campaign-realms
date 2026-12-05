@@ -69,7 +69,7 @@ export const CLASSES = [
       multiclass: { armor: ['shield'], weapons: ['martial'], tools: noTools },
       subclassLevel: 3,
       counters: [
-        { key: 'rages', name: t('Rages', 'Kampfrausch-Anzahl') },
+        { key: 'rages', name: t('Rages', 'Kampfrausch-Anzahl'), recharge: 'short-one' },
         { key: 'rage-damage', name: t('Rage Damage', 'Kampfrausch-Schaden') },
         { key: 'weapon-mastery', name: t('Weapon Mastery', 'Waffenbeherrschung') },
       ],
@@ -169,7 +169,7 @@ export const CLASSES = [
       spellcasting: { ability: 'wis', kind: 'prepared', progression: 'full', focus: 'holy-symbol' },
       multiclass: { armor: ['light', 'medium', 'shield'], weapons: [], tools: noTools },
       subclassLevel: 3,
-      counters: [{ key: 'channel-divinity', name: t('Channel Divinity', 'Göttliche Macht fokussieren') }],
+      counters: [{ key: 'channel-divinity', name: t('Channel Divinity', 'Göttliche Macht fokussieren'), recharge: 'short-one' }],
     },
     features: [
       { key: 'spellcasting', level: 1, name: t('Spellcasting', 'Zauberwirken') },
@@ -219,7 +219,7 @@ export const CLASSES = [
       spellcasting: { ability: 'wis', kind: 'prepared', progression: 'full', focus: 'druidic-focus' },
       multiclass: { armor: ['light', 'shield'], weapons: [], tools: noTools },
       subclassLevel: 3,
-      counters: [{ key: 'wild-shape', name: t('Wild Shape', 'Tiergestalt') }],
+      counters: [{ key: 'wild-shape', name: t('Wild Shape', 'Tiergestalt'), recharge: 'short-one' }],
     },
     features: [
       { key: 'spellcasting', level: 1, name: t('Spellcasting', 'Zauberwirken') },
@@ -280,7 +280,7 @@ export const CLASSES = [
       multiclass: { armor: ['light', 'medium', 'shield'], weapons: ['martial'], tools: noTools },
       subclassLevel: 3,
       counters: [
-        { key: 'second-wind', name: t('Second Wind', 'Durchschnaufen') },
+        { key: 'second-wind', name: t('Second Wind', 'Durchschnaufen'), recharge: 'short-one' },
         { key: 'weapon-mastery', name: t('Weapon Mastery', 'Waffenbeherrschung') },
       ],
     },
@@ -332,7 +332,7 @@ export const CLASSES = [
       subclassLevel: 3,
       counters: [
         { key: 'martial-arts', name: t('Martial Arts', 'Kampfkünste') },
-        { key: 'focus-points', name: t('Focus Points', 'Fokuspunkte') },
+        { key: 'focus-points', name: t('Focus Points', 'Fokuspunkte'), recharge: 'short' },
         { key: 'unarmored-movement', name: t('Unarmored Movement', 'Ungerüstete Bewegung') },
       ],
     },
@@ -392,7 +392,7 @@ export const CLASSES = [
       spellcasting: { ability: 'cha', kind: 'prepared', progression: 'half', focus: 'holy-symbol' },
       multiclass: { armor: ['light', 'medium', 'shield'], weapons: ['martial'], tools: noTools },
       subclassLevel: 3,
-      counters: [{ key: 'channel-divinity', name: t('Channel Divinity', 'Göttliche Macht fokussieren') }],
+      counters: [{ key: 'channel-divinity', name: t('Channel Divinity', 'Göttliche Macht fokussieren'), recharge: 'short-one' }],
     },
     features: [
       { key: 'lay-on-hands', level: 1, name: t('Lay On Hands', 'Handauflegen') },
@@ -450,7 +450,7 @@ export const CLASSES = [
       spellcasting: { ability: 'wis', kind: 'prepared', progression: 'half', focus: 'druidic-focus' },
       multiclass: { armor: ['light', 'medium', 'shield'], weapons: ['martial'], tools: noTools, skills: { count: 1, from: RANGER_SKILLS } },
       subclassLevel: 3,
-      counters: [{ key: 'favored-enemy', name: t('Favored Enemy', 'Erzfeind') }],
+      counters: [{ key: 'favored-enemy', name: t('Favored Enemy', 'Erzfeind'), recharge: 'long' }],
     },
     features: [
       { key: 'spellcasting', level: 1, name: t('Spellcasting', 'Zauberwirken') },
@@ -550,7 +550,7 @@ export const CLASSES = [
       spellcasting: { ability: 'cha', kind: 'prepared', progression: 'full', focus: 'arcane-focus' },
       multiclass: { armor: [], weapons: [], tools: noTools },
       subclassLevel: 3,
-      counters: [{ key: 'sorcery-points', name: t('Sorcery Points', 'Zaubereipunkte') }],
+      counters: [{ key: 'sorcery-points', name: t('Sorcery Points', 'Zaubereipunkte'), recharge: 'long' }],
     },
     features: [
       { key: 'spellcasting', level: 1, name: t('Spellcasting', 'Zauberwirken') },

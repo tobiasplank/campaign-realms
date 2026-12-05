@@ -1633,6 +1633,124 @@
   color: var(--realm-text-primary);
 }
 
+/* Octagonal floating action button (roll log): a border ring drawn by the
+   outer clip, the face by an inner clip one pixel smaller. */
+.realm-fab-octagon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: none;
+  background: var(--btn-primary-border);
+  color: var(--btn-primary-color);
+  cursor: pointer;
+  clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
+  transition: transform 150ms, background 150ms;
+}
+
+.realm-fab-octagon::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  background: var(--btn-primary-bg);
+  clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
+  transition: background 150ms;
+}
+
+.realm-fab-octagon > * {
+  position: relative;
+}
+
+.realm-fab-octagon:hover::before {
+  background: var(--btn-primary-bg-hover);
+}
+
+.realm-fab-octagon:hover {
+  transform: translateY(-1px);
+}
+
+.realm-fab-octagon:focus-visible {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: 3px;
+}
+
+.realm-fab-octagon .realm-icon,
+.realm-fab-octagon svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+/* Floating panels anchored to a button (roll log) */
+.realm-popover {
+  box-shadow: var(--realm-dropdown-shadow);
+}
+
+/* Spell slot and use pips of the interactive sheet: an octagon ring (outer
+   clip) around a face (inner clip) that fills when the use is available. */
+.realm-pip {
+  position: relative;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: none;
+  padding: 0;
+  background: var(--realm-border-accent-strong);
+  clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
+  cursor: pointer;
+}
+
+.realm-pip::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  background: var(--realm-bg-canvas);
+  clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
+  transition: background 120ms;
+}
+
+.realm-pip[aria-pressed='true']::before {
+  background: var(--realm-accent);
+}
+
+.realm-pip:hover::before {
+  background: var(--realm-bg-card-hover);
+}
+
+.realm-pip[aria-pressed='true']:hover::before {
+  background: var(--realm-accent-hover);
+}
+
+.realm-pip:focus-visible {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: 2px;
+}
+
+.realm-pip--danger {
+  background: var(--realm-status-danger-border);
+}
+
+.realm-pip--danger[aria-pressed='true']::before {
+  background: var(--realm-status-danger-text);
+}
+
+/* A value on the sheet that rolls when clicked */
+.realm-rollable {
+  border-radius: 0.375rem;
+  cursor: pointer;
+  transition: background 120ms, color 120ms;
+}
+
+.realm-rollable:hover {
+  background: var(--realm-bg-card-hover);
+  color: var(--realm-text-primary);
+}
+
+.realm-rollable:focus-visible {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: 1px;
+}
+
 .realm-btn--ghost {
   background: transparent;
   color: var(--realm-text-muted);

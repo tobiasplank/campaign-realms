@@ -2,6 +2,7 @@
 import WizardLayout from '../../../layouts/WizardLayout.astro';
 import CharacterPage from '../../../components/character/CharacterPage';
 import { characterPage, countRevisions, loadApprovals, loadOwnCharacters } from '../../../lib/characters/server';
+import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
 import { isCharacterPublicId } from '../../../lib/characters/paths';
 import { loadWizardContent } from '../../../lib/srd/load';
 import { t, resolveLocale } from '../../../i18n';
@@ -13,7 +14,7 @@ const { publicId } = Astro.params;
 if (!isCharacterPublicId(publicId)) return new Response(null, { status: 404 });
 
 // Owners only; campaign members review characters under /campaigns/<id>/characters/<id>.
-const [record] = await loadOwnCharacters(page.supabase, page.userId, { sections: ['card', 'sheet', 'story'], publicId });
+const [record] = await loadOwnCharacters(page.supabase, page.userId, { sections: CHARACTER_SECTIONS, publicId });
 if (!record) return new Response(null, { status: 404 });
 
 const locale = Astro.locals.locale || resolveLocale(Astro);

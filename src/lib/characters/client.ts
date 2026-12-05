@@ -25,6 +25,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import { LIMITS, parseCharacterCard, parseCharacterSheet, parseCharacterStory } from '../rules/srd521/parse';
 import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection } from '../rules/srd521/parse';
 import type { Identity } from '../crypto/identity';
+import { parsePlayState, type CharacterPlayState } from '../play/state';
 import { buildRefs, isFormerRef, reduceReferences } from '../rules/srd521/references';
 import type { CampaignRecipientKind, CharacterRecord, CharacterStatus, StoredSection } from './wire';
 
@@ -32,12 +33,14 @@ export interface SectionValues {
   card: CharacterCardSection;
   sheet: CharacterSheetSection;
   story: CharacterStorySection;
+  state: CharacterPlayState;
 }
 
 const PARSERS: { [S in CharacterSectionName]: (value: unknown) => SectionValues[S] | null } = {
   card: parseCharacterCard,
   sheet: parseCharacterSheet,
   story: parseCharacterStory,
+  state: parsePlayState,
 };
 
 /** Key and revision of a section the browser holds open */
@@ -147,6 +150,22 @@ export async function saveSection<S extends CharacterSectionName>(
   handle: SectionHandle,
   identity: Identity,
 ): Promise<SectionHandle> {
+  return (await storeSection(characterId, section, value, handle, identity)).handle;
+}
+
+/**
+ * Like `saveSection`, but also returns the stored section as the server now
+ * holds it, so a page can keep its record current (rekey and reshare need
+ * the latest envelope of every section).
+ */
+export async function storeSection<S extends CharacterSectionName>(
+  characterId: string,
+  section: S,
+  value: SectionValues[S],
+  handle: SectionHandle,
+  identity: Identity,
+  ownerWrappedKey: string | null = null,
+): Promise<{ handle: SectionHandle; stored: StoredSection }> {
   const revision = handle.revision + 1;
   const envelope: SectionEnvelope = await sealSection(
     handle.key,
@@ -163,7 +182,7 @@ export async function saveSection<S extends CharacterSectionName>(
     body: JSON.stringify({ envelope, ...(wrappedKey ? { wrappedKey } : {}) }),
   });
   checkRevision(revisionStore, characterId, section, revision);
-  return { ...handle, revision };
+  return { handle: { ...handle, revision }, stored: { envelope, wrappedKey: wrappedKey ?? ownerWrappedKey } };
 }
 
 export async function setCharacterStatus(characterId: string, status: CharacterStatus): Promise<void> {

@@ -1,12 +1,17 @@
 /**
- * Read-only character sheet derived by the rules engine
- * (deriveCharacterSheet). Used by the wizard summary and the character page.
+ * Character sheet derived by the rules engine (deriveCharacterSheet). Used
+ * read-only by the wizard summary; on the character page a `roller` makes
+ * checks, saves, skills, initiative and attacks clickable.
  */
+import type { ReactNode } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import { ABILITIES, SKILLS } from '../../lib/srd/schema';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterSheet, DerivedFeature } from '../../lib/rules/srd521/types';
 import { formatMessage } from '../../lib/ui/format';
+import { UNARMED_STRIKE, weaponAttacks } from '../../lib/play/attacks';
+import type { RollKind } from '../../lib/play/rollLog';
+import { localDice, type Roller } from '../play/useRoller';
 import type { RulesLabels } from './labels';
 
 interface SheetProps {
@@ -14,6 +19,39 @@ interface SheetProps {
   content: RulesContent;
   labels: RulesLabels;
   dictionary: TranslationDictionary;
+  /** Makes values clickable to roll them (character page) */
+  roller?: Roller;
+}
+
+/** A value that rolls a d20 with its modifier when a roller is given */
+function Rollable({
+  roller,
+  kind,
+  label,
+  modifier,
+  rollLabel,
+  className,
+  children,
+}: {
+  roller?: Roller;
+  kind: RollKind;
+  label: string;
+  modifier: number;
+  rollLabel: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  if (!roller) return <div className={className}>{children}</div>;
+  return (
+    <button
+      type="button"
+      className={`realm-rollable text-left ${className ?? ''}`}
+      aria-label={formatMessage(rollLabel, { label })}
+      onClick={() => roller.d20(kind, label, modifier)}
+    >
+      {children}
+    </button>
+  );
 }
 
 export function featureName(feature: DerivedFeature, content: RulesContent, labels: RulesLabels): string {
@@ -29,8 +67,9 @@ export function featureName(feature: DerivedFeature, content: RulesContent, labe
   return labels.text(content.get('feat', feature.ref)?.data.benefits.find((item) => item.key === feature.key)?.name) || feature.key;
 }
 
-export function CombatStats({ sheet, labels, dictionary }: Omit<SheetProps, 'content'>) {
+export function CombatStats({ sheet, labels, dictionary, roller }: Omit<SheetProps, 'content'>) {
   const t = dictionary.characterWizard.preview;
+  const play = dictionary.characters.play;
   const stats: [string, string][] = [
     [t.hitPoints, String(sheet.hitPoints.max)],
     [t.armorClass, String(sheet.armorClass.value)],
@@ -41,30 +80,133 @@ export function CombatStats({ sheet, labels, dictionary }: Omit<SheetProps, 'con
   ];
   return (
     <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-      {stats.map(([label, value]) => (
-        <div key={label} className="rounded-lg border border-line-subtle bg-surface-sunken/60 px-3 py-2">
-          <dt className="text-2xs text-fg-muted">{label}</dt>
-          <dd className="font-mono font-semibold text-fg">{value}</dd>
-        </div>
-      ))}
+      {stats.map(([label, value]) =>
+        roller && label === t.initiative ? (
+          <Rollable
+            key={label}
+            roller={roller}
+            kind="initiative"
+            label={play.initiative}
+            modifier={sheet.initiative}
+            rollLabel={play.roll}
+            className="rounded-lg border border-line-accent bg-surface-sunken/60 px-3 py-2"
+          >
+            <dt className="text-2xs text-fg-muted">{label}</dt>
+            <dd className="font-mono font-semibold text-fg">{value}</dd>
+          </Rollable>
+        ) : (
+          <div key={label} className="rounded-lg border border-line-subtle bg-surface-sunken/60 px-3 py-2">
+            <dt className="text-2xs text-fg-muted">{label}</dt>
+            <dd className="font-mono font-semibold text-fg">{value}</dd>
+          </div>
+        ),
+      )}
     </dl>
   );
 }
 
-export function AbilityGrid({ sheet, labels }: { sheet: CharacterSheet; labels: RulesLabels }) {
+export function AbilityGrid({ sheet, labels, roller, dictionary }: { sheet: CharacterSheet; labels: RulesLabels; roller?: Roller; dictionary?: TranslationDictionary }) {
+  const play = dictionary?.characters.play;
   return (
     <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
       {ABILITIES.map((ability) => {
         const value = sheet.abilities[ability];
-        return (
-          <div key={ability} className="rounded-lg border border-line-subtle bg-surface-sunken/60 px-2 py-2 text-center">
+        const content = (
+          <>
             <span className="block text-2xs font-bold tracking-wider text-fg-muted">{labels.abilityShort(ability)}</span>
             <span className="block font-mono text-lg font-semibold text-fg">{labels.modifier(value.modifier)}</span>
             <span className="block text-2xs text-fg-faint">{value.score}</span>
+          </>
+        );
+        if (roller && play) {
+          return (
+            <Rollable
+              key={ability}
+              roller={roller}
+              kind="check"
+              label={formatMessage(play.checkLabel, { ability: labels.ability(ability) })}
+              modifier={value.modifier}
+              rollLabel={play.roll}
+              className="rounded-lg border border-line-accent bg-surface-sunken/60 px-2 py-2 text-center"
+            >
+              {content}
+            </Rollable>
+          );
+        }
+        return (
+          <div key={ability} className="rounded-lg border border-line-subtle bg-surface-sunken/60 px-2 py-2 text-center">
+            {content}
           </div>
         );
       })}
     </div>
+  );
+}
+
+/** Weapon attacks with attack and damage rolls (character page only) */
+function AttacksSection({ sheet, content, labels, dictionary, roller, heading }: Required<SheetProps> & { heading: string }) {
+  const play = dictionary.characters.play;
+  const rolls = dictionary.characters.rolls;
+  const attacks = weaponAttacks(sheet, content);
+  const nameOf = (ref: string) => (ref === UNARMED_STRIKE ? play.unarmedStrike : labels.entry('item', ref));
+  const damageButton = (label: string, formula: string, critical = false) => (
+    <button
+      type="button"
+      className="realm-rollable px-1.5 py-0.5 font-mono"
+      aria-label={formatMessage(play.roll, { label })}
+      onClick={() => roller.formula('damage', label, formula, { critical })}
+    >
+      {localDice(formula, rolls)}
+    </button>
+  );
+  return (
+    <section>
+      <h3 className={heading}>{play.attacks}</h3>
+      <ul className="divide-y divide-line-subtle text-xs">
+        {attacks.map((attack) => {
+          const weapon = nameOf(attack.ref);
+          const damageLabel = formatMessage(play.damageLabel, { weapon });
+          const damageType = dictionary.contentWizard.vocabulary.damageTypes[attack.damageType];
+          return (
+            <li key={attack.ref} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+              <span className="min-w-0">
+                <span className="text-fg font-semibold">{weapon}</span>
+                {!attack.proficient && <span className="block text-2xs text-fg-faint">{play.notProficient}</span>}
+              </span>
+              <span className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="realm-rollable px-1.5 py-0.5 font-mono font-semibold text-fg"
+                  aria-label={formatMessage(play.roll, { label: formatMessage(play.attackLabel, { weapon }) })}
+                  onClick={() => roller.d20('attack', formatMessage(play.attackLabel, { weapon }), attack.attackBonus)}
+                >
+                  {labels.modifier(attack.attackBonus)}
+                </button>
+                <span className="text-fg-secondary">
+                  {damageButton(damageLabel, attack.damage)}
+                  {attack.versatile && (
+                    <>
+                      {' / '}
+                      {damageButton(`${damageLabel} (${play.versatile})`, attack.versatile)}
+                    </>
+                  )}{' '}
+                  <span className="text-fg-muted">{damageType}</span>
+                </span>
+                {attack.damage !== String(Number(attack.damage)) && (
+                  <button
+                    type="button"
+                    className="realm-rollable px-1.5 py-0.5 text-2xs text-gold"
+                    onClick={() => roller.formula('damage', formatMessage(play.criticalDamageLabel, { weapon }), attack.damage, { critical: true })}
+                  >
+                    {play.critical}
+                  </button>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -74,13 +216,16 @@ function SpellcastingSection({
   labels,
   dictionary,
   heading,
+  roller,
 }: {
   sheet: CharacterSheet;
   content: RulesContent;
   labels: RulesLabels;
   dictionary: TranslationDictionary;
   heading: string;
+  roller?: Roller;
 }) {
+  const play = dictionary.characters.play;
   const t = dictionary.characters.view;
   const steps = dictionary.characterWizard.spellsStep;
   const casting = sheet.spellcastingClasses;
@@ -121,12 +266,27 @@ function SpellcastingSection({
                 [steps.saveDc, String(spellcasting.saveDc)],
                 [steps.attack, labels.modifier(spellcasting.attackBonus)],
                 ...(multi ? [] : [[steps.slots, slots || '-']]),
-              ].map(([term, value]) => (
-                <div key={term} className="rounded-md border border-line-subtle bg-surface-sunken/60 px-2 py-1">
-                  <dt className="text-2xs text-fg-muted">{term}</dt>
-                  <dd className="text-fg font-semibold">{value}</dd>
-                </div>
-              ))}
+              ].map(([term, value]) =>
+                roller && term === steps.attack ? (
+                  <Rollable
+                    key={term}
+                    roller={roller}
+                    kind="spell-attack"
+                    label={multi ? `${play.spellAttack} (${labels.entry('class', spellcasting.class)})` : play.spellAttack}
+                    modifier={spellcasting.attackBonus}
+                    rollLabel={play.roll}
+                    className="rounded-md border border-line-accent bg-surface-sunken/60 px-2 py-1"
+                  >
+                    <dt className="text-2xs text-fg-muted">{term}</dt>
+                    <dd className="text-fg font-semibold">{value}</dd>
+                  </Rollable>
+                ) : (
+                  <div key={term} className="rounded-md border border-line-subtle bg-surface-sunken/60 px-2 py-1">
+                    <dt className="text-2xs text-fg-muted">{term}</dt>
+                    <dd className="text-fg font-semibold">{value}</dd>
+                  </div>
+                ),
+              )}
             </dl>
             {lists
               .filter(([, refs]) => refs.length > 0)
@@ -149,8 +309,9 @@ function SpellcastingSection({
   );
 }
 
-export default function CharacterSheetView({ sheet, content, labels, dictionary }: SheetProps) {
+export default function CharacterSheetView({ sheet, content, labels, dictionary, roller }: SheetProps) {
   const t = dictionary.characters.view;
+  const play = dictionary.characters.play;
   const rules = dictionary.rules;
   const heading = 'font-serif font-bold text-heading mb-2';
   const proficiencies: [string, string[]][] = [
@@ -162,7 +323,7 @@ export default function CharacterSheetView({ sheet, content, labels, dictionary 
 
   return (
     <div className="space-y-6">
-      <CombatStats sheet={sheet} labels={labels} dictionary={dictionary} />
+      <CombatStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} />
       {sheet.classes.length > 1 && (
         <p className="text-xs text-fg-secondary">
           {formatMessage(t.classesLine, {
@@ -177,14 +338,40 @@ export default function CharacterSheetView({ sheet, content, labels, dictionary 
 
       <section>
         <h3 className={heading}>{t.abilitiesHeading}</h3>
-        <AbilityGrid sheet={sheet} labels={labels} />
-        <p className="mt-2 text-2xs text-fg-muted">
-          {t.savingThrow}:{' '}
-          {ABILITIES.map((ability) => {
-            const value = sheet.abilities[ability];
-            return `${labels.abilityShort(ability)} ${labels.modifier(value.save)}${value.saveProficient ? ' *' : ''}`;
-          }).join(' · ')}
-        </p>
+        <AbilityGrid sheet={sheet} labels={labels} roller={roller} dictionary={dictionary} />
+        {roller ? (
+          <div className="mt-3">
+            <h4 className="text-2xs font-semibold text-fg-muted mb-1">{t.savingThrow}</h4>
+            <ul className="grid grid-cols-3 sm:grid-cols-6 gap-1 text-xs">
+              {ABILITIES.map((ability) => {
+                const value = sheet.abilities[ability];
+                return (
+                  <li key={ability}>
+                    <Rollable
+                      roller={roller}
+                      kind="save"
+                      label={formatMessage(play.saveLabel, { ability: labels.ability(ability) })}
+                      modifier={value.save}
+                      rollLabel={play.roll}
+                      className={`w-full flex justify-between gap-1 px-2 py-1 ${value.saveProficient ? 'text-fg font-semibold' : 'text-fg-muted'}`}
+                    >
+                      <span>{labels.abilityShort(ability)}</span>
+                      <span className="font-mono">{labels.modifier(value.save)}</span>
+                    </Rollable>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : (
+          <p className="mt-2 text-2xs text-fg-muted">
+            {t.savingThrow}:{' '}
+            {ABILITIES.map((ability) => {
+              const value = sheet.abilities[ability];
+              return `${labels.abilityShort(ability)} ${labels.modifier(value.save)}${value.saveProficient ? ' *' : ''}`;
+            }).join(' · ')}
+          </p>
+        )}
       </section>
 
       <section>
@@ -192,12 +379,24 @@ export default function CharacterSheetView({ sheet, content, labels, dictionary 
         <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2 text-xs">
           {SKILLS.map((skill) => {
             const value = sheet.skills[skill];
-            return (
-              <li key={skill} className={`flex justify-between gap-2 ${value.proficient ? 'text-fg font-semibold' : 'text-fg-muted'}`}>
+            const tone = value.proficient ? 'text-fg font-semibold' : 'text-fg-muted';
+            const inner = (
+              <>
                 <span>
                   {labels.skill(skill)} <span className="text-fg-faint font-normal">({labels.abilityShort(value.ability)})</span>
                 </span>
                 <span className="font-mono">{labels.modifier(value.bonus)}</span>
+              </>
+            );
+            return roller ? (
+              <li key={skill}>
+                <Rollable roller={roller} kind="skill" label={labels.skill(skill)} modifier={value.bonus} rollLabel={play.roll} className={`w-full flex justify-between gap-2 px-1.5 py-0.5 ${tone}`}>
+                  {inner}
+                </Rollable>
+              </li>
+            ) : (
+              <li key={skill} className={`flex justify-between gap-2 ${tone}`}>
+                {inner}
               </li>
             );
           })}
@@ -234,7 +433,9 @@ export default function CharacterSheetView({ sheet, content, labels, dictionary 
         </ul>
       </section>
 
-      {sheet.spellcastingClasses.length > 0 && <SpellcastingSection sheet={sheet} content={content} labels={labels} dictionary={dictionary} heading={heading} />}
+      {roller && <AttacksSection sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} heading={heading} />}
+
+      {sheet.spellcastingClasses.length > 0 && <SpellcastingSection sheet={sheet} content={content} labels={labels} dictionary={dictionary} heading={heading} roller={roller} />}
 
       <section>
         <h3 className={heading}>{t.equipmentHeading}</h3>

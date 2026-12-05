@@ -12,6 +12,7 @@ import IconBadge from '../../../components/base/IconBadge.astro';
 import Icon from '../../../components/base/Icon.astro';
 import BringCharacter from '../../../components/campaign/welcome/BringCharacter';
 import { characterPage, loadOwnCharacters } from '../../../lib/characters/server';
+import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
 import { NEW_CHARACTER_PATH, PREMADE_CHARACTERS_PATH } from '../../../lib/characters/paths';
 import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaignRole } from '../../../lib/campaign/roles';
@@ -37,7 +38,7 @@ const role = toCampaignRole(member?.role);
 if (!role) return Astro.redirect('/dashboard');
 
 const canBring = canBringCharacters(role);
-const records = canBring ? await loadOwnCharacters(page.supabase, page.userId, { sections: ['card', 'sheet', 'story'] }) : [];
+const records = canBring ? await loadOwnCharacters(page.supabase, page.userId, { sections: CHARACTER_SECTIONS }) : [];
 const link = { id: campaign.id, publicId: campaign.public_id, title: campaign.title };
 const locale = Astro.locals.locale || resolveLocale(Astro);
 const home = campaignPath(campaign.public_id);

@@ -1,9 +1,11 @@
 /**
  * Character page (/characters/<public_id>): decrypts all sections in the
  * browser and shows card, sheet and story, with edit, duplicate, delete and
- * "delete older versions".
+ * "delete older versions". Complete characters are playable: rolls from the
+ * sheet, hit points, slots, uses and rests (play state in the `state`
+ * section), and the roll log button at the bottom right.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
@@ -35,6 +37,15 @@ import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { STORY_FIELDS } from '../../lib/rules/srd521/parse';
 import { showToast } from '../../lib/ui/toast';
 import { useRealtime } from '../../lib/realtime/useRealtime';
+import type { CharacterSheet } from '../../lib/rules/srd521/types';
+import type { SectionHandle } from '../../lib/characters/client';
+import type { StoredSection } from '../../lib/characters/wire';
+import { emptyPlayState, normalizePlayState, playLimits, type CharacterPlayState } from '../../lib/play/state';
+import PlayPanel, { RollModeSwitch } from '../play/PlayPanel';
+import RollLogButton from '../play/RollLogButton';
+import { usePlayState } from '../play/usePlayState';
+import { useRoller } from '../play/useRoller';
+import type { RulesLabels } from './labels';
 
 interface CharacterPageProps {
   lang: Locale;
@@ -51,6 +62,9 @@ interface Opened {
   card: SectionValues['card'] | null;
   sheet: SectionValues['sheet'] | null;
   story: SectionValues['story'] | null;
+  state: { value: CharacterPlayState; handle: SectionHandle } | null;
+  /** The stored play state exists but can't be read */
+  stateDamaged: boolean;
   sheetPlaintext: Uint8Array | null;
   damaged: boolean;
   rollback: boolean;
@@ -62,15 +76,66 @@ async function openAll(record: CharacterRecord, identity: Identity): Promise<Ope
     openOwnSection(record.id, 'sheet', record.sections.sheet, identity),
     openOwnSection(record.id, 'story', record.sections.story, identity),
   ]);
+  const state = await openOwnSection(record.id, 'state', record.sections.state, identity);
   const [card, sheet, story] = results;
   return {
     card: card.ok ? card.value : null,
     sheet: sheet.ok ? sheet.value : null,
     story: story.ok ? story.value : null,
+    state: state.ok ? { value: state.value, handle: state.handle } : null,
+    stateDamaged: !state.ok && state.reason === 'damaged',
     sheetPlaintext: sheet.ok ? sheet.plaintext : null,
     damaged: results.some((result) => !result.ok && result.reason === 'damaged'),
     rollback: results.some((result) => result.ok && result.rollback),
   };
+}
+
+/** Play panel and the clickable sheet; mounted once the sections are open */
+function PlayableSheet({
+  record,
+  identity,
+  opened,
+  sheet,
+  content,
+  labels,
+  dictionary,
+  name,
+  onStored,
+}: {
+  record: CharacterRecord;
+  identity: Identity;
+  opened: Opened;
+  sheet: CharacterSheet;
+  content: RulesContent;
+  labels: RulesLabels;
+  dictionary: TranslationDictionary;
+  name: string;
+  onStored: (stored: StoredSection) => void;
+}) {
+  const t = dictionary.characters.play;
+  const limits = useMemo(() => playLimits(sheet, content), [sheet, content]);
+  const roller = useRoller(identity.userId, name, dictionary);
+  const play = usePlayState({
+    record,
+    identity,
+    initial: normalizePlayState(opened.state?.value ?? emptyPlayState(), limits),
+    handle: opened.state?.handle ?? null,
+    limits,
+    // A damaged section can't be replaced (its key grant stays); a pending rekey changes the key version
+    enabled: !opened.stateDamaged && !record.rekeyRequired,
+    onStored,
+  });
+  return (
+    <>
+      {opened.stateDamaged && <Alert tone="warning">{t.stateDamaged}</Alert>}
+      {play.failed && <Alert tone="danger">{t.saveFailed}</Alert>}
+      <PlayPanel state={play.state} limits={limits} onChange={play.update} roller={roller} dictionary={dictionary} labels={labels} saving={play.saving} />
+      <section className="p-5 rounded-xl border border-line bg-surface space-y-4">
+        <RollModeSwitch roller={roller} dictionary={dictionary} />
+        <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} />
+      </section>
+    </>
+  );
 }
 
 function View({
@@ -99,8 +164,12 @@ function View({
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [busy, setBusy] = useState<'duplicate' | 'delete' | 'versions' | null>(null);
   const [versions, setVersions] = useState(revisionCount);
+  // The record with the latest play state envelope: rekey and reshare re-encrypt every section
+  const [liveRecord, setLiveRecord] = useState(record);
+  const onStored = useCallback((stored: StoredSection) => setLiveRecord((current) => ({ ...current, sections: { ...current.sections, state: stored } })), []);
 
   useEffect(() => {
+    setLiveRecord(record);
     void openAll(record, identity).then(setOpened);
   }, [record, identity]);
 
@@ -196,7 +265,7 @@ function View({
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
       {opened.damaged && <Alert tone="danger">{t.card.damaged}</Alert>}
       {opened.rollback && <Alert tone="warning">{t.card.rollback}</Alert>}
-      <RekeyNotice record={record} identity={identity} labels={t.campaign} />
+      <RekeyNotice record={liveRecord} identity={identity} labels={t.campaign} />
       {record.campaignId && !record.rekeyRequired && (
         <ProposalPanel
           characterId={record.id}
@@ -222,13 +291,29 @@ function View({
       )}
 
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <section className="p-5 rounded-xl border border-line bg-surface">
-          {sheet ? <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} /> : <p className="text-sm text-fg-muted">{dictionary.characterWizard.preview.empty}</p>}
-        </section>
+        <div className="space-y-6 min-w-0">
+          {sheet && record.status === 'complete' ? (
+            <PlayableSheet
+              record={record}
+              identity={identity}
+              opened={opened}
+              sheet={sheet}
+              content={content}
+              labels={labels}
+              dictionary={dictionary}
+              name={name}
+              onStored={onStored}
+            />
+          ) : (
+            <section className="p-5 rounded-xl border border-line bg-surface">
+              {sheet ? <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} /> : <p className="text-sm text-fg-muted">{dictionary.characterWizard.preview.empty}</p>}
+            </section>
+          )}
+        </div>
         <aside className="space-y-6">
           {campaign && record.campaignId === campaign.id && !record.rekeyRequired && (
             <CampaignSharing
-              record={record}
+              record={liveRecord}
               identity={identity}
               campaign={campaign}
               approvals={approvals}
@@ -278,6 +363,8 @@ export default function CharacterPage({ lang, userId, sources, record, revisionC
       .catch((err) => console.error('[characters] Reloading approvals failed:', err));
   }, { enabled: record.campaignId !== null });
   return (
+    <>
+    <RollLogButton userId={userId} dictionary={dictionary} lang={lang} />
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
         <CampaignRulesGate sources={sources} campaignId={record.campaignId} characterId={record.id} identity={identity} dictionary={dictionary}>
@@ -296,5 +383,6 @@ export default function CharacterPage({ lang, userId, sources, record, revisionC
         </CampaignRulesGate>
       )}
     </IdentityGate>
+    </>
   );
 }
