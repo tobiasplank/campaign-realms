@@ -1,11 +1,12 @@
 /**
- * Octagonal button at the bottom right that opens the latest rolls of the
+ * Hexagonal button at the bottom right that opens the latest rolls of the
  * signed-in user, plus a small dice tray for free rolls. The list lives on
  * this device only (src/lib/play/rollLog.ts), so it works with and without
  * a campaign.
  */
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import Button from '../base/Button';
+import FloatingActionButton from '../base/FloatingActionButton';
 import Icon from '../base/Icon';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -130,18 +131,16 @@ export default function RollLogButton({ userId, lang, dictionary: given }: RollL
           </footer>
         </section>
       )}
-      <button
+      <FloatingActionButton
         ref={buttonRef}
-        type="button"
-        className="realm-fab-octagon"
+        shape="hexagon"
+        icon={open ? 'close' : 'dices'}
+        label={open ? t.close : formatMessage(t.open, {})}
+        title={t.open}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        aria-label={open ? t.close : formatMessage(t.open, {})}
-        title={t.open}
         onClick={() => setOpen((value) => !value)}
-      >
-        <Icon name={open ? 'close' : 'dices'} />
-      </button>
+      />
     </div>
   );
 }

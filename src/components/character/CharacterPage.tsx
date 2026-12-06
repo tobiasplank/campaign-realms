@@ -2,11 +2,13 @@
  * Character page (/characters/<public_id>): decrypts all sections in the
  * browser and shows card, sheet and story, with edit, duplicate, delete and
  * "delete older versions". Complete characters are playable: rolls from the
- * sheet, hit points, slots, uses and rests (play state in the `state`
- * section), and the roll log button at the bottom right.
+ * sheet, hit points, uses, rests and Heroic Inspiration as the frame around
+ * the portrait (play state in the `state` section), and the roll log button
+ * at the bottom right.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import Alert from '../base/Alert';
+import BackLink from '../base/BackLink';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
@@ -41,10 +43,12 @@ import type { CharacterSheet } from '../../lib/rules/srd521/types';
 import type { SectionHandle } from '../../lib/characters/client';
 import type { StoredSection } from '../../lib/characters/wire';
 import { emptyPlayState, normalizePlayState, playLimits, type CharacterPlayState } from '../../lib/play/state';
+import InspirationPortrait from '../play/InspirationPortrait';
 import PlayPanel, { RollModeSwitch } from '../play/PlayPanel';
 import RollLogButton from '../play/RollLogButton';
-import { usePlayState } from '../play/usePlayState';
-import { useRoller } from '../play/useRoller';
+import { usePlayState, type PlayStateStore } from '../play/usePlayState';
+import { useRoller, type Roller } from '../play/useRoller';
+import type { PlayLimits } from '../../lib/play/state';
 import type { RulesLabels } from './labels';
 
 interface CharacterPageProps {
@@ -90,29 +94,38 @@ async function openAll(record: CharacterRecord, identity: Identity): Promise<Ope
   };
 }
 
-/** Play panel and the clickable sheet; mounted once the sections are open */
-function PlayableSheet({
+/** Play state, limits and roller of a complete character */
+interface PlaySessionValue {
+  play: PlayStateStore;
+  limits: PlayLimits;
+  roller: Roller;
+}
+
+/**
+ * Holds the play state once the sections are open, for the header (Heroic
+ * Inspiration on the portrait) and the play panel below it.
+ */
+function PlaySession({
   record,
   identity,
   opened,
   sheet,
   content,
-  labels,
   dictionary,
   name,
   onStored,
+  children,
 }: {
   record: CharacterRecord;
   identity: Identity;
   opened: Opened;
   sheet: CharacterSheet;
   content: RulesContent;
-  labels: RulesLabels;
   dictionary: TranslationDictionary;
   name: string;
   onStored: (stored: StoredSection) => void;
+  children: (session: PlaySessionValue) => ReactNode;
 }) {
-  const t = dictionary.characters.play;
   const limits = useMemo(() => playLimits(sheet, content), [sheet, content]);
   const roller = useRoller(identity.userId, name, dictionary);
   const play = usePlayState({
@@ -125,11 +138,32 @@ function PlayableSheet({
     enabled: !opened.stateDamaged && !record.rekeyRequired,
     onStored,
   });
+  return <>{children({ play, limits, roller })}</>;
+}
+
+/** Play panel and the clickable sheet */
+function PlayableSheet({
+  session,
+  opened,
+  sheet,
+  content,
+  labels,
+  dictionary,
+}: {
+  session: PlaySessionValue;
+  opened: Opened;
+  sheet: CharacterSheet;
+  content: RulesContent;
+  labels: RulesLabels;
+  dictionary: TranslationDictionary;
+}) {
+  const t = dictionary.characters.play;
+  const { play, limits, roller } = session;
   return (
     <>
       {opened.stateDamaged && <Alert tone="warning">{t.stateDamaged}</Alert>}
       {play.failed && <Alert tone="danger">{t.saveFailed}</Alert>}
-      <PlayPanel state={play.state} limits={limits} onChange={play.update} roller={roller} dictionary={dictionary} labels={labels} saving={play.saving} />
+      <PlayPanel state={play.state} limits={limits} onChange={play.update} roller={roller} dictionary={dictionary} labels={labels} />
       <section className="p-5 rounded-xl border border-line bg-surface space-y-4">
         <RollModeSwitch roller={roller} dictionary={dictionary} />
         <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} />
@@ -227,16 +261,36 @@ function View({
 
   const story = opened.story;
   const hasStory = story && STORY_FIELDS.some((field) => story.fields[field].trim());
+  const playable = sheet !== null && record.status === 'complete';
 
-  return (
+  const body = (session: PlaySessionValue | null) => {
+    const portrait = (
+      <PortraitImage portrait={opened.card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
+    );
+    return (
     <div className="space-y-6">
-      <a href="/dashboard" className="inline-flex items-center gap-1.5 text-xs text-fg-muted hover:text-fg">
-        <Icon name="arrow-left" />
-        {t.view.back}
-      </a>
+      <div className="flex items-center justify-between gap-3">
+        <BackLink labels={dictionary.ui} fallbackName={dictionary.dashboard.title} />
+        {session?.play.saving && (
+          <span className="flex items-center gap-1.5 text-2xs text-fg-muted" role="status">
+            <Icon name="loader" className="animate-spin" />
+            {dictionary.characters.play.saving}
+          </span>
+        )}
+      </div>
 
       <header className="flex flex-col sm:flex-row sm:items-center gap-5 p-5 rounded-xl border border-line bg-surface">
-        <PortraitImage portrait={opened.card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
+        {session ? (
+          <InspirationPortrait
+            active={session.play.state.inspiration}
+            onChange={(inspiration) => session.play.update({ ...session.play.state, inspiration })}
+            labels={dictionary.characters.play}
+          >
+            {portrait}
+          </InspirationPortrait>
+        ) : (
+          portrait
+        )}
         <div className="min-w-0 flex-1 space-y-1">
           <h1 className="font-serif text-2xl font-bold text-heading truncate">{name}</h1>
           {opened.card && (
@@ -292,18 +346,8 @@ function View({
 
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-6 min-w-0">
-          {sheet && record.status === 'complete' ? (
-            <PlayableSheet
-              record={record}
-              identity={identity}
-              opened={opened}
-              sheet={sheet}
-              content={content}
-              labels={labels}
-              dictionary={dictionary}
-              name={name}
-              onStored={onStored}
-            />
+          {session && sheet ? (
+            <PlayableSheet session={session} opened={opened} sheet={sheet} content={content} labels={labels} dictionary={dictionary} />
           ) : (
             <section className="p-5 rounded-xl border border-line bg-surface">
               {sheet ? <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} /> : <p className="text-sm text-fg-muted">{dictionary.characterWizard.preview.empty}</p>}
@@ -346,6 +390,15 @@ function View({
         </aside>
       </div>
     </div>
+    );
+  };
+
+  return playable ? (
+    <PlaySession record={record} identity={identity} opened={opened} sheet={sheet} content={content} dictionary={dictionary} name={name} onStored={onStored}>
+      {body}
+    </PlaySession>
+  ) : (
+    body(null)
   );
 }
 

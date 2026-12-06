@@ -62,5 +62,10 @@ const appearanceFields = Object.values(APPEARANCE_FIELDS);
   <body class={bodyClass}>
     <slot />
     <Toaster />
+    <script>
+      // Page names for "Back to ..." links on the next page (src/lib/ui/backTarget.ts)
+      import { rememberPageName } from '../lib/ui/backTarget';
+      rememberPageName();
+    </script>
   </body>
 </html>

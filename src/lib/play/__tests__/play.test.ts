@@ -6,7 +6,6 @@ import { parsePremade, type PremadeRow } from '../../premade/premade';
 import { UNARMED_STRIKE, weaponAttacks } from '../attacks';
 import { parseDice, rollD20, rollFormula, type Rng } from '../dice';
 import {
-  addTracker,
   applyDamage,
   applyDeathSave,
   currentHp,
@@ -21,9 +20,8 @@ import {
   setSpentSlots,
   setSpentUses,
   setTempHp,
-  setTrackerUsed,
   shortRest,
-  spendHitDie,
+  spendHitDice,
   type PlayLimits,
 } from '../state';
 
@@ -139,16 +137,20 @@ describe('hit points', () => {
 });
 
 describe('rests', () => {
-  it('spends hit dice for at least 1 hit point', () => {
+  it('spends hit dice for at least 1 hit point each', () => {
     const hurt = applyDamage(emptyPlayState(), limits, 15);
-    const result = spendHitDie(hurt, limits, 8, 4)!;
+    const result = spendHitDice(hurt, limits, 8, [4])!;
     expect(result.healed).toBe(6);
     expect(currentHp(result.state, limits)).toBe(11);
-    expect(spendHitDie(hurt, { ...limits, conModifier: -3 }, 8, 1)!.healed).toBe(1);
-    let state = hurt;
-    for (let index = 0; index < 3; index++) state = spendHitDie(state, limits, 8, 1)!.state;
-    expect(spendHitDie(state, limits, 8, 1)).toBeNull();
-    expect(spendHitDie(state, limits, 10, 1)).toBeNull();
+    expect(spendHitDice(hurt, { ...limits, conModifier: -3 }, 8, [1, 2])!.healed).toBe(2);
+    const two = spendHitDice(hurt, limits, 8, [1, 3])!;
+    expect(two.healed).toBe(8);
+    expect(two.state.spentHitDice).toEqual({ '8': 2 });
+    expect(spendHitDice(two.state, limits, 8, [1, 1])).toBeNull();
+    expect(spendHitDice(two.state, limits, 8, [])).toBeNull();
+    const all = spendHitDice(two.state, limits, 8, [1])!.state;
+    expect(spendHitDice(all, limits, 8, [1])).toBeNull();
+    expect(spendHitDice(all, limits, 10, [1])).toBeNull();
   });
 
   it('short rest restores pact slots, short uses all and short-one uses one', () => {
@@ -156,30 +158,23 @@ describe('rests', () => {
     state = setSpentUses(state, limits, 'rages', 3);
     state = setSpentUses(state, limits, 'focus-points', 4);
     state = setSpentUses(state, limits, 'sorcery-points', 5);
-    state = addTracker(state, { id: 't-a', name: 'Action Surge', max: 1, recharge: 'short' });
-    state = addTracker(state, { id: 't-b', name: 'Arcane Recovery', max: 1, recharge: 'long' });
-    state = setTrackerUsed(setTrackerUsed(state, 't-a', 1), 't-b', 1);
     const rested = shortRest(state, limits);
     expect(rested.spentPact).toBe(0);
     expect(rested.spentSlots[0]).toBe(2);
     expect(rested.spentUses).toEqual({ rages: 2, 'sorcery-points': 5 });
-    expect(rested.trackers.map((tracker) => tracker.used)).toEqual([0, 1]);
   });
 
   it('long rest restores everything and ends temporary hit points', () => {
     let state = setTempHp(applyDamage(emptyPlayState(), limits, 12), 4);
     state = setSpentSlots(state, limits, 1, 3);
     state = setSpentUses(state, limits, 'sorcery-points', 5);
-    state = spendHitDie(state, limits, 8, 2)!.state;
-    state = addTracker(state, { id: 't-c', name: 'Potion', max: 2, recharge: 'none' });
-    state = setTrackerUsed(state, 't-c', 2);
+    state = spendHitDice(state, limits, 8, [2])!.state;
     const rested = longRest(state, limits);
     expect(currentHp(rested, limits)).toBe(20);
     expect(rested.tempHp).toBe(0);
     expect(rested.spentSlots.every((spent) => spent === 0)).toBe(true);
     expect(rested.spentUses).toEqual({});
     expect(rested.spentHitDice).toEqual({});
-    expect(rested.trackers[0].used).toBe(2);
   });
 });
 
@@ -194,20 +189,18 @@ describe('play state', () => {
   });
 
   it('parses its own output and rejects tampered values', () => {
-    const state = addTracker(setSpentSlots(emptyPlayState(), limits, 1, 2), { id: 't-x', name: 'Luck', max: 3, recharge: 'long' });
+    const state = { ...setSpentSlots(emptyPlayState(), limits, 1, 2), inspiration: true };
     expect(parsePlayState(JSON.parse(JSON.stringify(state)))).toEqual(state);
     expect(parsePlayState({ ...state, extra: 1 })).toBeNull();
     expect(parsePlayState({ ...state, damage: -1 })).toBeNull();
     expect(parsePlayState({ ...state, spentSlots: [1] })).toBeNull();
-    expect(parsePlayState({ ...state, trackers: [{ ...state.trackers[0], used: 4 }] })).toBeNull();
     expect(parsePlayState({ ...state, spentHitDice: { '7': 1 } })).toBeNull();
   });
 
-  it('caps the number of trackers and ignores empty names', () => {
-    let state = emptyPlayState();
-    for (let index = 0; index < 25; index++) state = addTracker(state, { id: `t-${index}`, name: `Tracker ${index}`, max: 2, recharge: 'long' });
-    expect(state.trackers).toHaveLength(20);
-    expect(addTracker(emptyPlayState(), { id: 't-y', name: '  ', max: 1, recharge: 'long' }).trackers).toHaveLength(0);
+  it('drops the removed own trackers of older states', () => {
+    const state = emptyPlayState();
+    const legacy = { ...state, trackers: [{ id: 't-x', name: 'Luck', max: 3, used: 1, recharge: 'long' }] };
+    expect(parsePlayState(legacy)).toEqual(state);
   });
 });
 

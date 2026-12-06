@@ -1,20 +1,20 @@
 /**
- * Play controls of the character page: hit points, death saves, Heroic
- * Inspiration, hit dice, rests, spell slots, class uses and the player's own
- * trackers. Works on a `CharacterPlayState` (src/lib/play/state.ts); the page
- * stores every change encrypted in the `state` section.
+ * Play controls of the character page: hit points, death saves, rests (hit
+ * dice are spent in the short rest) and class uses. Heroic Inspiration is
+ * the frame around the portrait (InspirationPortrait.tsx). Works on a
+ * `CharacterPlayState` (src/lib/play/state.ts); the page stores every change
+ * encrypted in the `state` section.
  */
-import { useRef, useState, type CSSProperties, type FormEvent, type RefObject } from 'react';
+import { useRef, useState, type CSSProperties, type RefObject } from 'react';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
 import SegmentedControl from '../base/SegmentedControl';
-import SelectField from '../base/SelectField';
+import StepSlider from '../base/StepSlider';
 import Toggle from '../base/Toggle';
 import type { TranslationDictionary } from '../../i18n/en';
 import {
-  addTracker,
   applyDamage,
   applyDeathSave,
   currentHp,
@@ -24,21 +24,15 @@ import {
   isStable,
   longRest,
   PLAY_LIMITS,
-  removeTracker,
   setDeathSaves,
-  setSpentPact,
-  setSpentSlots,
   setSpentUses,
   setTempHp,
-  setTrackerUsed,
   shortRest,
-  spendHitDie,
+  spendHitDice,
   spentHitDice,
   spentUses,
-  TRACKER_RECHARGES,
   type CharacterPlayState,
   type PlayLimits,
-  type TrackerRecharge,
 } from '../../lib/play/state';
 import type { CounterRecharge } from '../../lib/srd/schema';
 import { formatMessage } from '../../lib/ui/format';
@@ -55,7 +49,6 @@ interface PlayPanelProps {
   roller: Roller;
   dictionary: TranslationDictionary;
   labels: RulesLabels;
-  saving: boolean;
 }
 
 const PIP_LIMIT = 10;
@@ -315,57 +308,106 @@ function DeathMarks({
   );
 }
 
-function rechargeLabel(recharge: CounterRecharge | TrackerRecharge, t: PlayLabels): string {
+function rechargeLabel(recharge: CounterRecharge, t: PlayLabels): string {
   if (recharge === 'short') return t.rechargeShort;
   if (recharge === 'short-one') return t.rechargeShortOne;
   if (recharge === 'long') return t.rechargeLong;
   return t.rechargeNone;
 }
 
-function TrackerForm({ onAdd, t }: { onAdd: (name: string, max: number, recharge: TrackerRecharge) => void; t: PlayLabels }) {
-  const [name, setName] = useState('');
-  const [max, setMax] = useState(1);
-  const [recharge, setRecharge] = useState<TrackerRecharge>('long');
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!name.trim()) return;
-    onAdd(name, max, recharge);
-    setName('');
-    setMax(1);
+/**
+ * Short rest: one bar per hit die size, dragged to the right to choose how
+ * many hit dice to spend. Hit dice spent earlier are locked at the left end
+ * and only come back with a long rest. Finishing rolls the new dice, heals
+ * and applies the short rest.
+ */
+function ShortRestPanel({
+  state,
+  limits,
+  roller,
+  onFinish,
+  onCancel,
+  dictionary,
+}: {
+  state: CharacterPlayState;
+  limits: PlayLimits;
+  roller: Roller;
+  onFinish: (next: CharacterPlayState, healed: number) => void;
+  onCancel: () => void;
+  dictionary: TranslationDictionary;
+}) {
+  const t = dictionary.characters.play;
+  const rolls = dictionary.characters.rolls;
+  const [chosen, setChosen] = useState<Record<string, number>>({});
+  const total = (die: number) => Math.max(chosen[String(die)] ?? 0, spentHitDice(state, die));
+
+  const finish = () => {
+    let next = state;
+    let healed = 0;
+    for (const group of limits.hitDice) {
+      const count = total(group.die) - spentHitDice(next, group.die);
+      if (count < 1) continue;
+      const die = localDice(`d${group.die}`, rolls);
+      const entry = roller.formula('hit-die', formatMessage(t.hitDieLabel, { die }), `${count}d${group.die}`);
+      const result = entry ? spendHitDice(next, limits, group.die, entry.dice) : null;
+      if (!result) continue;
+      next = result.state;
+      healed += result.healed;
+    }
+    onFinish(shortRest(next, limits), healed);
   };
+
   return (
-    <form className="grid gap-2 sm:grid-cols-[1fr_auto] items-end" onSubmit={submit}>
-      <label className="flex flex-col gap-1.5 text-sm font-medium text-fg">
-        <span>{t.trackerName}</span>
-        <input className="realm-input" value={name} maxLength={PLAY_LIMITS.trackerName} onChange={(event) => setName(event.target.value)} />
-      </label>
-      <NumberStepper
-        value={max}
-        min={1}
-        max={PLAY_LIMITS.trackerMax}
-        onChange={setMax}
-        label={t.trackerMax}
-        decreaseLabel={formatMessage(t.useOne, { name: t.trackerMax })}
-        increaseLabel={formatMessage(t.regainOne, { name: t.trackerMax })}
-      />
-      <SelectField
-        label={t.trackerRecharge}
-        value={recharge}
-        options={TRACKER_RECHARGES.map((value) => ({ value, label: rechargeLabel(value, t) }))}
-        onChange={setRecharge}
-      />
-      <Button type="submit" size="sm" icon="plus" disabled={!name.trim()}>
-        {t.addTracker}
-      </Button>
-    </form>
+    <div className="space-y-4 rounded-lg border border-line-accent bg-surface-sunken p-4">
+      <p className="text-xs text-fg-muted">{t.shortRestHint}</p>
+      <ul className="space-y-4">
+        {limits.hitDice.map((group) => {
+          const spent = spentHitDice(state, group.die);
+          const value = total(group.die);
+          const die = localDice(`d${group.die}`, rolls);
+          const left = group.count - value;
+          const status = [
+            spent > 0 ? formatMessage(t.hitDiceSpent, { spent }) : null,
+            value > spent ? formatMessage(t.hitDiceSpend, { count: value - spent }) : null,
+            formatMessage(t.hitDiceLeft, { left, count: group.count }),
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          return (
+            <li key={group.die} className="space-y-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                <span className="font-semibold text-fg">{formatMessage(t.hitDiceBar, { die })}</span>
+                <span className="text-fg-muted" aria-hidden="true">{status}</span>
+              </div>
+              <StepSlider
+                value={value}
+                min={spent}
+                max={group.count}
+                onChange={(next) => setChosen((current) => ({ ...current, [String(group.die)]: next }))}
+                label={formatMessage(t.hitDiceBar, { die })}
+                valueText={status}
+              />
+            </li>
+          );
+        })}
+      </ul>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="ghost" size="sm" onClick={onCancel}>
+          {t.shortRestCancel}
+        </Button>
+        <Button variant="primary" size="sm" icon="hourglass" onClick={finish}>
+          {t.shortRestFinish}
+        </Button>
+      </div>
+    </div>
   );
 }
 
-export default function PlayPanel({ state, limits, onChange, roller, dictionary, labels, saving }: PlayPanelProps) {
+export default function PlayPanel({ state, limits, onChange, roller, dictionary, labels }: PlayPanelProps) {
   const t = dictionary.characters.play;
-  const rolls = dictionary.characters.rolls;
   const [amount, setAmount] = useState('');
   const [critical, setCritical] = useState(false);
+  const [resting, setResting] = useState(false);
   const amountRef = useRef<HTMLInputElement>(null);
   const hp = currentHp(state, limits);
   const dying = isDying(state, limits);
@@ -374,7 +416,6 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
   const value = Number.parseInt(amount, 10);
   const validAmount = Number.isInteger(value) && value > 0;
   const heading = 'font-serif font-bold text-heading';
-  const hasSlots = limits.slots.some((count) => count > 0) || limits.pact !== null;
 
   const applyAmount = (kind: 'damage' | 'heal') => {
     if (!validAmount) return;
@@ -391,20 +432,6 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
     onChange(applyDeathSave(state, limits, natural));
   };
 
-  const useHitDie = (die: number) => {
-    const entry = roller.formula('hit-die', formatMessage(t.hitDieLabel, { die: localDice(`d${die}`, rolls) }), `1d${die}`);
-    if (!entry) return;
-    const result = spendHitDie(state, limits, die, entry.total);
-    if (!result) return;
-    onChange(result.state);
-    showToast(formatMessage(t.healedBy, { amount: result.healed }));
-  };
-
-  const addOwnTracker = (name: string, max: number, recharge: TrackerRecharge) => {
-    const id = `t-${Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
-    onChange(addTracker(state, { id, name, max, recharge }));
-  };
-
   return (
     <section className="p-5 rounded-xl border border-line bg-surface space-y-6" aria-labelledby="play-heading">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -412,26 +439,33 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
           {t.hitPoints}
         </h2>
         <div className="flex flex-wrap items-center gap-3">
-          {saving && (
-            <span className="flex items-center gap-1.5 text-2xs text-fg-muted">
-              <Icon name="loader" className="animate-spin" />
-              {t.saving}
-            </span>
-          )}
-          <Button variant="secondary" size="sm" icon="hourglass" disabled={dead} onClick={() => {
-            onChange(shortRest(state, limits));
-            showToast(t.shortRestDone);
-          }}>
+          <Button variant="secondary" size="sm" icon="hourglass" disabled={dead} aria-expanded={resting} onClick={() => setResting((value) => !value)}>
             {t.shortRest}
           </Button>
           <ConfirmButton variant="secondary" size="sm" icon="bed" confirmLabel={t.longRestConfirm} disabled={dead} onConfirm={async () => {
             onChange(longRest(state, limits));
+            setResting(false);
             showToast(t.longRestDone);
           }}>
             {t.longRest}
           </ConfirmButton>
         </div>
       </header>
+
+      {resting && !dead && (
+        <ShortRestPanel
+          state={state}
+          limits={limits}
+          roller={roller}
+          dictionary={dictionary}
+          onCancel={() => setResting(false)}
+          onFinish={(next, healed) => {
+            onChange(next);
+            setResting(false);
+            showToast(healed > 0 ? `${formatMessage(t.healedBy, { amount: healed })} ${t.shortRestDone}` : t.shortRestDone);
+          }}
+        />
+      )}
 
       {/* Hit points: the pills match the height of the amount field with its buttons */}
       <div className="space-y-2">
@@ -482,108 +516,26 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
         </div>
       )}
 
-      <div className="grid gap-6 md:grid-cols-2">
-        {/* Hit dice and inspiration */}
+      {/* Class uses */}
+      {limits.uses.length > 0 && (
         <div className="space-y-3">
-          <h3 className={heading}>{t.hitDice}</h3>
-          <ul className="space-y-2">
-            {limits.hitDice.map((group) => {
-              const left = group.count - spentHitDice(state, group.die);
-              const die = localDice(`d${group.die}`, rolls);
+          <h3 className={heading}>{t.resources}</h3>
+          <ul className="space-y-3">
+            {limits.uses.map((use) => {
+              const name = labels.text(use.name) || use.key;
               return (
-                <li key={group.die} className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="text-fg-secondary">{formatMessage(t.hitDiceLeft, { die, left, count: group.count })}</span>
-                  <Button variant="ghost" size="sm" icon="dices" disabled={left === 0 || dead || hp >= limits.maxHp} onClick={() => useHitDie(group.die)}>
-                    {formatMessage(t.spendHitDie, { die })}
-                  </Button>
+                <li key={use.key} className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs">
+                    <span className="text-fg font-semibold">{name}</span>
+                    <span className="block text-2xs text-fg-muted">{rechargeLabel(use.recharge, t)}</span>
+                  </span>
+                  <Uses name={name} count={use.max} spent={spentUses(state, use.key)} onSpent={(spent) => onChange(setSpentUses(state, limits, use.key, spent))} t={t} />
                 </li>
               );
             })}
           </ul>
-          <Toggle checked={state.inspiration} onChange={(checked) => onChange({ ...state, inspiration: checked })} label={t.inspiration} variant="gold" size="sm" />
         </div>
-
-        {/* Spell slots */}
-        {hasSlots && (
-          <div className="space-y-3">
-            <h3 className={heading}>{t.spellSlots}</h3>
-            <ul className="space-y-2">
-              {limits.slots.map((count, index) =>
-                count > 0 ? (
-                  <li key={index} className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs text-fg-secondary">{formatMessage(t.slotLevel, { level: index + 1 })}</span>
-                    <Uses
-                      name={formatMessage(t.slotLevel, { level: index + 1 })}
-                      count={count}
-                      spent={state.spentSlots[index] ?? 0}
-                      onSpent={(spent) => onChange(setSpentSlots(state, limits, index + 1, spent))}
-                      t={t}
-                    />
-                  </li>
-                ) : null,
-              )}
-              {limits.pact && (
-                <li className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs text-fg-secondary">{formatMessage(t.pactSlots, { level: limits.pact.level })}</span>
-                  <Uses
-                    name={formatMessage(t.pactSlots, { level: limits.pact.level })}
-                    count={limits.pact.count}
-                    spent={state.spentPact}
-                    onSpent={(spent) => onChange(setSpentPact(state, limits, spent))}
-                    t={t}
-                  />
-                </li>
-              )}
-            </ul>
-          </div>
-        )}
-      </div>
-
-      {/* Class uses and own trackers */}
-      <div className="space-y-3">
-        <h3 className={heading}>{t.resources}</h3>
-        <ul className="space-y-3">
-          {limits.uses.map((use) => {
-            const name = labels.text(use.name) || use.key;
-            return (
-              <li key={use.key} className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs">
-                  <span className="text-fg font-semibold">{name}</span>
-                  <span className="block text-2xs text-fg-muted">{rechargeLabel(use.recharge, t)}</span>
-                </span>
-                <Uses name={name} count={use.max} spent={spentUses(state, use.key)} onSpent={(spent) => onChange(setSpentUses(state, limits, use.key, spent))} t={t} />
-              </li>
-            );
-          })}
-          {state.trackers.map((tracker) => (
-            <li key={tracker.id} className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs">
-                <span className="text-fg font-semibold">{tracker.name}</span>
-                <span className="block text-2xs text-fg-muted">{rechargeLabel(tracker.recharge, t)}</span>
-              </span>
-              <span className="flex items-center gap-2">
-                <Uses name={tracker.name} count={tracker.max} spent={tracker.used} onSpent={(spent) => onChange(setTrackerUsed(state, tracker.id, spent))} t={t} />
-                <button
-                  type="button"
-                  className="realm-btn realm-btn--ghost realm-btn--sm"
-                  aria-label={formatMessage(t.removeTracker, { name: tracker.name })}
-                  onClick={() => onChange(removeTracker(state, tracker.id))}
-                >
-                  <Icon name="trash" />
-                </button>
-              </span>
-            </li>
-          ))}
-        </ul>
-        {state.trackers.length < PLAY_LIMITS.trackers && (
-          <details className="rounded-lg border border-line-subtle px-3 py-2">
-            <summary className="cursor-pointer text-xs font-semibold text-fg-secondary">{t.addTracker}</summary>
-            <div className="pt-3">
-              <TrackerForm onAdd={addOwnTracker} t={t} />
-            </div>
-          </details>
-        )}
-      </div>
+      )}
     </section>
   );
 }

@@ -1,6 +1,7 @@
 /**
  * Play state of a character: everything that changes at the table (hit
- * points, death saves, expended spell slots, hit dice and feature uses).
+ * points, death saves, expended spell slots, hit dice, feature uses and
+ * Heroic Inspiration).
  *
  * It is stored as its own encrypted section `state`, never in `sheet`, so
  * playing doesn't change the sheet a DM approved. The state stores what was
@@ -17,19 +18,7 @@ import type { CounterRecharge } from '../srd/schema';
 export const PLAY_STATE_VERSION = 1;
 export const SPELL_LEVELS = 9;
 
-export const TRACKER_RECHARGES = ['short', 'long', 'none'] as const;
-export type TrackerRecharge = (typeof TRACKER_RECHARGES)[number];
-
-export const PLAY_LIMITS = { trackers: 20, trackerName: 60, trackerMax: 99, hitPoints: 9999 } as const;
-
-/** A counter the player added (Bardic Inspiration, Action Surge, a magic item, ...) */
-export interface PlayTracker {
-  id: string;
-  name: string;
-  max: number;
-  used: number;
-  recharge: TrackerRecharge;
-}
+export const PLAY_LIMITS = { hitPoints: 9999 } as const;
 
 export interface CharacterPlayState {
   version: typeof PLAY_STATE_VERSION;
@@ -50,7 +39,6 @@ export interface CharacterPlayState {
   spentHitDice: Record<string, number>;
   /** Expended uses per class counter key (`rages`) */
   spentUses: Record<string, number>;
-  trackers: PlayTracker[];
   /** Heroic Inspiration */
   inspiration: boolean;
 }
@@ -66,7 +54,6 @@ export function emptyPlayState(): CharacterPlayState {
     spentPact: 0,
     spentHitDice: {},
     spentUses: {},
-    trackers: [],
     inspiration: false,
   };
 }
@@ -216,7 +203,7 @@ export function applyDeathSave(state: CharacterPlayState, limits: PlayLimits, na
 }
 
 // ---------------------------------------------------------------------------
-// Spell slots, uses and trackers
+// Spell slots and uses
 // ---------------------------------------------------------------------------
 
 /** Sets the expended slots of a spell level (0..count) */
@@ -237,41 +224,28 @@ export function setSpentUses(state: CharacterPlayState, limits: PlayLimits, key:
   return { ...state, spentUses: { ...state.spentUses, [key]: clamp(spent, 0, use.max) } };
 }
 
-export function setTrackerUsed(state: CharacterPlayState, id: string, used: number): CharacterPlayState {
-  return { ...state, trackers: state.trackers.map((tracker) => (tracker.id === id ? { ...tracker, used: clamp(used, 0, tracker.max) } : tracker)) };
-}
-
-export function addTracker(state: CharacterPlayState, tracker: Omit<PlayTracker, 'used'>): CharacterPlayState {
-  const name = tracker.name.trim().slice(0, PLAY_LIMITS.trackerName);
-  if (!name || state.trackers.length >= PLAY_LIMITS.trackers || state.trackers.some((existing) => existing.id === tracker.id)) return state;
-  const max = clamp(tracker.max, 1, PLAY_LIMITS.trackerMax);
-  return { ...state, trackers: [...state.trackers, { id: tracker.id, name, max, used: 0, recharge: tracker.recharge }] };
-}
-
-export function removeTracker(state: CharacterPlayState, id: string): CharacterPlayState {
-  return { ...state, trackers: state.trackers.filter((tracker) => tracker.id !== id) };
-}
-
 // ---------------------------------------------------------------------------
 // Rests (SRD 5.2.1, "Short Rest" and "Long Rest")
 // ---------------------------------------------------------------------------
 
 /**
- * Spends one hit die during a short rest: regains the roll plus the
- * Constitution modifier (at least 1). Returns null when no die of that size
- * is left.
+ * Spends hit dice of one size during a short rest, one roll per die: each
+ * die regains its roll plus the Constitution modifier (at least 1). Spent
+ * hit dice come back only with a long rest. Returns null when fewer dice of
+ * that size are left than rolled.
  */
-export function spendHitDie(
+export function spendHitDice(
   state: CharacterPlayState,
   limits: PlayLimits,
   die: number,
-  rolled: number,
+  rolls: readonly number[],
 ): { state: CharacterPlayState; healed: number } | null {
   const group = limits.hitDice.find((candidate) => candidate.die === die);
-  if (!group || spentHitDice(state, die) >= group.count || isDead(state)) return null;
-  const healed = Math.max(1, rolled + limits.conModifier);
-  const spent = { ...state.spentHitDice, [String(die)]: spentHitDice(state, die) + 1 };
-  return { state: heal({ ...state, spentHitDice: spent }, limits, healed), healed };
+  const spent = spentHitDice(state, die);
+  if (!group || rolls.length === 0 || spent + rolls.length > group.count || isDead(state)) return null;
+  const healed = rolls.reduce((sum, rolled) => sum + Math.max(1, rolled + limits.conModifier), 0);
+  const spentHitDiceByDie = { ...state.spentHitDice, [String(die)]: spent + rolls.length };
+  return { state: heal({ ...state, spentHitDice: spentHitDiceByDie }, limits, healed), healed };
 }
 
 /** Short rest: Pact Magic slots, `short` uses all, `short-one` uses one back */
@@ -282,12 +256,7 @@ export function shortRest(state: CharacterPlayState, limits: PlayLimits): Charac
     const left = use.recharge === 'short' ? 0 : use.recharge === 'short-one' ? Math.max(0, spent - 1) : spent;
     if (left > 0) uses[use.key] = left;
   }
-  return {
-    ...state,
-    spentPact: 0,
-    spentUses: uses,
-    trackers: state.trackers.map((tracker) => (tracker.recharge === 'short' ? { ...tracker, used: 0 } : tracker)),
-  };
+  return { ...state, spentPact: 0, spentUses: uses };
 }
 
 /**
@@ -306,7 +275,6 @@ export function longRest(state: CharacterPlayState, limits: PlayLimits): Charact
     spentPact: 0,
     spentHitDice: {},
     spentUses: {},
-    trackers: state.trackers.map((tracker) => (tracker.recharge === 'none' ? tracker : { ...tracker, used: 0 })),
   };
 }
 
@@ -317,10 +285,12 @@ export function longRest(state: CharacterPlayState, limits: PlayLimits): Charact
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
 const COUNT_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const TRACKER_ID = /^[a-z0-9-]{1,40}$/;
-/** `tempMax` came later; states stored before it are still read */
-const OPTIONAL_STATE_KEYS = ['tempMax'];
-const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'trackers', 'inspiration'];
+/**
+ * `tempMax` came later; states stored before it are still read. `trackers`
+ * (the player's own counters) were removed; stored ones are dropped.
+ */
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers'];
+const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
 
 function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
   const own = Object.keys(value);
@@ -335,16 +305,6 @@ function parseCounts(value: unknown, key: RegExp): Record<string, number> | null
     result[name] = count;
   }
   return result;
-}
-
-function parseTracker(value: unknown): PlayTracker | null {
-  if (!isObject(value) || !hasExactKeys(value, ['id', 'name', 'max', 'used', 'recharge'])) return null;
-  const { id, name, max, used, recharge } = value;
-  if (typeof id !== 'string' || !TRACKER_ID.test(id)) return null;
-  if (typeof name !== 'string' || !name.trim() || name.length > PLAY_LIMITS.trackerName) return null;
-  if (!isCount(max, PLAY_LIMITS.trackerMax) || max < 1 || !isCount(used, max)) return null;
-  if (!(TRACKER_RECHARGES as readonly unknown[]).includes(recharge)) return null;
-  return { id, name, max, used, recharge: recharge as TrackerRecharge };
 }
 
 /** Strict parser of the decrypted `state` section */
@@ -363,9 +323,6 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
   const hitDice = parseCounts(value.spentHitDice, /^(?:4|6|8|10|12|20)$/);
   const uses = parseCounts(value.spentUses, COUNT_KEY);
   if (!hitDice || !uses) return null;
-  if (!Array.isArray(value.trackers) || value.trackers.length > PLAY_LIMITS.trackers) return null;
-  const trackers = value.trackers.map(parseTracker);
-  if (trackers.some((tracker) => tracker === null) || new Set(trackers.map((tracker) => tracker?.id)).size !== trackers.length) return null;
   return {
     version: PLAY_STATE_VERSION,
     damage,
@@ -376,7 +333,6 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     spentPact,
     spentHitDice: hitDice,
     spentUses: uses,
-    trackers: trackers as PlayTracker[],
     inspiration,
   };
 }

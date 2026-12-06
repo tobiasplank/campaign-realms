@@ -11,10 +11,17 @@ import type { CharacterRecord, StoredSection } from '../../lib/characters/wire';
 import { normalizePlayState, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 
 const SAVE_DELAY_MS = 1200;
+/**
+ * "Saving" shows only while a request runs and only when it takes longer
+ * than this; the wait that collects quick clicks doesn't count, and a quick
+ * save shouldn't flash.
+ */
+const SHOW_SAVING_AFTER_MS = 300;
 
 export interface PlayStateStore {
   state: CharacterPlayState;
   update: (next: CharacterPlayState) => void;
+  /** A save request is running (and has taken a noticeable time) */
   saving: boolean;
   failed: boolean;
 }
@@ -52,13 +59,13 @@ export function usePlayState({
     timer.current = null;
     if (running.current || !pending.current) return;
     running.current = true;
-    setSaving(true);
     while (pending.current) {
       const value = pending.current;
       pending.current = null;
       // One save per section and second on the server
       const wait = lastSave.current + 1100 - Date.now();
       if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+      const show = window.setTimeout(() => setSaving(true), SHOW_SAVING_AFTER_MS);
       try {
         const result = await storeSection(record.id, 'state', value, handle.current, identity, wrappedKey.current);
         handle.current = result.handle;
@@ -71,10 +78,12 @@ export function usePlayState({
         lastSave.current = Date.now();
         setFailed(true);
         break;
+      } finally {
+        window.clearTimeout(show);
+        setSaving(false);
       }
     }
     running.current = false;
-    setSaving(false);
   }, [record.id, identity, onStored]);
 
   const update = useCallback(
@@ -101,5 +110,5 @@ export function usePlayState({
     };
   }, []);
 
-  return { state, update, saving: saving || pending.current !== null, failed };
+  return { state, update, saving, failed };
 }

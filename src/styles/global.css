@@ -213,6 +213,23 @@
        hit points drop */
     --realm-hp-empty: #dc2626;
 
+    /* Heroic Inspiration frame around the portrait: grey while the
+       character has none, a gold glow while it has it. Derived from the
+       palette, so every data-theme recolors it. */
+    --realm-inspiration-frame: var(--realm-border-default);
+    --realm-inspiration-icon: var(--realm-text-faint);
+    --realm-inspiration-frame-active: var(--realm-gold-light);
+    --realm-inspiration-icon-active: var(--realm-gold-shimmer);
+    --realm-inspiration-glow: 0 0 18px color-mix(in srgb, var(--realm-gold-light) 55%, transparent), 0 0 6px color-mix(in srgb, var(--realm-gold) 80%, transparent);
+    --realm-inspiration-flash: 0 0 36px color-mix(in srgb, var(--realm-gold-shimmer) 85%, transparent), 0 0 12px var(--realm-gold-light);
+
+    /* Step slider (StepSlider.tsx): free, chosen and locked steps */
+    --realm-slider-step: var(--realm-bg-sunken);
+    --realm-slider-step-border: var(--realm-border-default);
+    --realm-slider-chosen: var(--realm-text-accent);
+    --realm-slider-locked: color-mix(in srgb, var(--realm-text-faint) 45%, var(--realm-bg-canvas));
+    --realm-slider-thumb: var(--realm-text-primary);
+
     /* Toggles / Switches (High-Fantasy Relic Style)
        Derived from the theme palette, so every data-theme recolors them
        without its own toggle tokens. */
@@ -1638,53 +1655,67 @@
   color: var(--realm-text-primary);
 }
 
-/* Octagonal floating action button (roll log): a border ring drawn by the
-   outer clip, the face by an inner clip one pixel smaller. */
-.realm-fab-octagon {
+/* Floating action button (FloatingActionButton.tsx): a border ring drawn
+   by the outer clip, the face by an inner clip one pixel smaller. The shape
+   modifier sets the size and the polygon (--realm-fab-clip). */
+.realm-fab {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 3.5rem;
-  height: 3.5rem;
   border: none;
   background: var(--btn-primary-border);
   color: var(--btn-primary-color);
   cursor: pointer;
-  clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
+  clip-path: var(--realm-fab-clip);
   transition: transform 150ms, background 150ms;
 }
 
-.realm-fab-octagon::before {
+/* Square octagon */
+.realm-fab--octagon {
+  --realm-fab-clip: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+/* Regular hexagon with points at the top and bottom
+   (height = width * 2 / sqrt(3)) */
+.realm-fab--hexagon {
+  --realm-fab-clip: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  width: 3.5rem;
+  height: 4.0415rem;
+}
+
+.realm-fab::before {
   content: '';
   position: absolute;
   inset: 1px;
   background: var(--btn-primary-bg);
-  clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
+  clip-path: var(--realm-fab-clip);
   transition: background 150ms;
 }
 
-.realm-fab-octagon > * {
+.realm-fab > * {
   position: relative;
 }
 
-.realm-fab-octagon:hover::before {
+.realm-fab:hover::before {
   background: var(--btn-primary-bg-hover);
 }
 
-.realm-fab-octagon:hover {
+.realm-fab:hover {
   transform: translateY(-1px);
 }
 
-.realm-fab-octagon:focus-visible {
+.realm-fab:focus-visible {
   outline: 2px solid var(--realm-border-accent-strong);
   outline-offset: 3px;
 }
 
-.realm-fab-octagon .realm-icon,
-.realm-fab-octagon svg {
-  width: 1.5rem;
-  height: 1.5rem;
+.realm-fab .realm-icon,
+.realm-fab svg {
+  width: 2rem;
+  height: 2rem;
 }
 
 /* Hit point pill: a ring around the value that shrinks clockwise as hit
@@ -1933,6 +1964,166 @@
 .realm-pip:focus-visible {
   outline: 2px solid var(--realm-border-accent-strong);
   outline-offset: 2px;
+}
+
+/* Heroic Inspiration (InspirationPortrait.tsx): a frame around the portrait
+   with an icon at the bottom center and a caption below; grey without
+   inspiration, glowing gold with it. */
+.realm-inspiration-toggle {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 1rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+.realm-inspiration-toggle:focus-visible {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: 4px;
+}
+
+.realm-inspiration {
+  position: relative;
+  display: inline-flex;
+  padding: 4px;
+  border: 2px solid var(--realm-inspiration-frame);
+  border-radius: 1rem;
+  transition: border-color 200ms, box-shadow 300ms;
+}
+
+.realm-inspiration-toggle:hover .realm-inspiration {
+  border-color: var(--realm-border-accent);
+}
+
+.realm-inspiration__badge {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 2px solid var(--realm-inspiration-frame);
+  border-radius: 9999px;
+  background: var(--realm-bg-canvas);
+  color: var(--realm-inspiration-icon);
+  transform: translate(-50%, 55%);
+  transition: border-color 200ms, color 200ms, box-shadow 300ms;
+}
+
+.realm-inspiration__badge .realm-icon,
+.realm-inspiration__badge svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.realm-inspiration__caption {
+  font-size: var(--text-2xs);
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--realm-inspiration-icon);
+  transition: color 200ms;
+}
+
+.realm-inspiration-toggle--active .realm-inspiration,
+.realm-inspiration-toggle--active:hover .realm-inspiration {
+  border-color: var(--realm-inspiration-frame-active);
+  box-shadow: var(--realm-inspiration-glow);
+  animation: realm-inspiration-flash 900ms ease-out;
+}
+
+.realm-inspiration-toggle--active .realm-inspiration__badge {
+  border-color: var(--realm-inspiration-frame-active);
+  color: var(--realm-inspiration-icon-active);
+  box-shadow: var(--realm-inspiration-glow);
+}
+
+.realm-inspiration-toggle--active .realm-inspiration__caption {
+  color: var(--realm-text-gold);
+}
+
+@keyframes realm-inspiration-flash {
+  0% {
+    box-shadow: var(--realm-inspiration-flash);
+  }
+  100% {
+    box-shadow: var(--realm-inspiration-glow);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .realm-inspiration-toggle--active .realm-inspiration {
+    animation: none;
+  }
+}
+
+/* Step slider (StepSlider.tsx): one segment per step. Locked steps (already
+   spent) sit left of the chosen ones and can't be dragged back. */
+.realm-step-slider {
+  position: relative;
+  padding: 0.625rem 0;
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.realm-step-slider[aria-disabled='true'] {
+  cursor: default;
+}
+
+.realm-step-slider:focus-visible {
+  outline: none;
+}
+
+.realm-step-slider__track {
+  display: flex;
+  gap: 3px;
+  height: 0.875rem;
+}
+
+.realm-step-slider__step {
+  flex: 1;
+  border: 1px solid var(--realm-slider-step-border);
+  border-radius: 3px;
+  background: var(--realm-slider-step);
+  transition: background 120ms, border-color 120ms;
+}
+
+.realm-step-slider__step[data-state='chosen'] {
+  border-color: var(--realm-border-accent-strong);
+  background: var(--realm-slider-chosen);
+}
+
+.realm-step-slider__step[data-state='locked'] {
+  border-color: var(--realm-border-subtle);
+  background: repeating-linear-gradient(135deg, var(--realm-slider-locked) 0 4px, transparent 4px 7px);
+}
+
+.realm-step-slider__thumb {
+  position: absolute;
+  top: 50%;
+  width: 0.5rem;
+  height: 1.75rem;
+  border-radius: 3px;
+  background: var(--realm-slider-thumb);
+  box-shadow: 0 0 0 2px var(--realm-bg-canvas);
+  transform: translate(-50%, -50%);
+  transition: left 80ms;
+  pointer-events: none;
+}
+
+.realm-step-slider:focus-visible .realm-step-slider__thumb {
+  box-shadow: 0 0 0 2px var(--realm-bg-canvas), 0 0 0 4px var(--realm-border-accent-strong);
+}
+
+.realm-step-slider[aria-disabled='true'] .realm-step-slider__thumb {
+  display: none;
 }
 
 /* A value on the sheet that rolls when clicked */
