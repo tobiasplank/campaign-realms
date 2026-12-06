@@ -27,6 +27,8 @@ interface SpellPickerProps {
   dictionary: TranslationDictionary;
   /** Spells the character already has elsewhere, with the reason shown on the card */
   takenBy?: ReadonlyMap<string, string>;
+  /** Spells chosen at an earlier level: stay chosen (level up) */
+  kept?: ReadonlySet<string>;
 }
 
 type LevelFilter = number | 'all';
@@ -61,7 +63,7 @@ export function SpellDetails({ spell, labels, dictionary }: { spell: ContentEntr
   );
 }
 
-export default function SpellPicker({ slot, picks, onChange, content, labels, dictionary, takenBy }: SpellPickerProps) {
+export default function SpellPicker({ slot, picks, onChange, content, labels, dictionary, takenBy, kept }: SpellPickerProps) {
   const t = dictionary.characterWizard.spellPicker;
   const [query, setQuery] = useState('');
   const [level, setLevel] = useState<LevelFilter>('all');
@@ -84,6 +86,7 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
   const detail = detailRef ? (spells.find((spell) => spell.ref === detailRef) ?? null) : null;
 
   const toggle = (ref: string) => {
+    if (kept?.has(ref)) return;
     if (picks.includes(ref)) onChange(picks.filter((pick) => pick !== ref));
     else if (slot.count === 1) onChange([ref]);
     else if (!full) onChange([...picks, ref]);
@@ -117,6 +120,7 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
             const checked = picks.includes(spell.ref);
             const takenReason = takenBy?.get(spell.ref);
             const isLocked = takenReason !== undefined && !checked;
+            const fixed = checked && (kept?.has(spell.ref) ?? false);
             const data = spell.data;
             const flags = [data.concentration ? t.concentration : null, data.ritual ? t.ritual : null].filter(Boolean);
             return (
@@ -125,8 +129,8 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
                   role={slot.count === 1 ? 'radio' : 'checkbox'}
                   title={labels.text(spell.name)}
                   checked={checked}
-                  disabled={isLocked || (!checked && full && slot.count !== 1)}
-                  hint={takenReason && checked ? `${dictionary.characterWizard.choices.takenConflict} ${takenReason}` : (takenReason ?? (spell.requiresApproval ? dictionary.characterWizard.choices.needsApproval : undefined))}
+                  disabled={fixed || isLocked || (!checked && full && slot.count !== 1)}
+                  hint={fixed ? dictionary.characterWizard.choices.kept : takenReason && checked ? `${dictionary.characterWizard.choices.takenConflict} ${takenReason}` : (takenReason ?? (spell.requiresApproval ? dictionary.characterWizard.choices.needsApproval : undefined))}
                   hintTone={takenReason && checked ? 'warning' : 'muted'}
                   badge={spellLevelLabel(data.level, dictionary)}
                   description={[labels.text(data.castingTime), labels.text(data.range), labels.text(data.duration)].join(' · ')}
@@ -153,7 +157,7 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
           onClose={() => setDetailRef(null)}
           closeLabel={dictionary.ui.close}
           footer={
-            takenBy?.has(detail.ref) && !picks.includes(detail.ref) ? undefined : picks.includes(detail.ref) ? (
+            (takenBy?.has(detail.ref) && !picks.includes(detail.ref)) || kept?.has(detail.ref) ? undefined : picks.includes(detail.ref) ? (
               <Button variant="secondary" icon="close" onClick={() => toggle(detail.ref)}>
                 {t.deselect}
               </Button>

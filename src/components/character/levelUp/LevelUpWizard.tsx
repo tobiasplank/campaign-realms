@@ -42,6 +42,8 @@ import {
   changesBetween,
   earnedLevel,
   levelUpClassChoices,
+  levelUpSwapSlots,
+  withoutSwaps,
   type Advancement,
   type LevelUpChanges,
   type LevelUpPlan,
@@ -58,6 +60,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
 import type { PlayerAdvancement } from '../../../lib/campaign/rules';
 import { useAdvancement } from '../../play/useAdvancement';
+import SwapStep, { swapIncomplete } from './SwapStep';
 import type { CharacterStanding } from '../../../lib/campaign/advancements';
 
 /** Campaign rules the level up follows */
@@ -103,7 +106,12 @@ function loadStoredData(key: string): LevelUpData | null {
       value.plan.hitPoints.every((entry) => entry === null || entry === 'fixed' || Number.isInteger(entry)) &&
       typeof value.plan.choices === 'object' &&
       value.plan.choices !== null &&
-      Object.values(value.plan.choices).every((picks) => Array.isArray(picks) && picks.every((pick) => typeof pick === 'string'));
+      Object.values(value.plan.choices).every((picks) => Array.isArray(picks) && picks.every((pick) => typeof pick === 'string')) &&
+      (value.plan.swaps === undefined ||
+        (Array.isArray(value.plan.swaps) &&
+          value.plan.swaps.every(
+            (swap) => Number.isInteger(swap?.level) && typeof swap.slot === 'string' && typeof swap.remove === 'string' && typeof swap.add === 'string',
+          )));
     return valid ? value : null;
   } catch {
     return null;
@@ -118,7 +126,8 @@ function fitPlan(plan: LevelUpPlan, count: number, base: CharacterBuild): LevelU
     classes.push(classes[classes.length - 1] ?? base.levelOrder?.[base.levelOrder.length - 1] ?? (base.class as string));
     hitPoints.push(null);
   }
-  return { ...plan, classes, hitPoints };
+  const swaps = plan.swaps?.filter((swap) => swap.level < count);
+  return { ...plan, classes, hitPoints, ...(swaps ? { swaps } : {}) };
 }
 
 const sameList = (a: readonly string[] | undefined, b: readonly string[] | undefined) => JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
@@ -219,7 +228,24 @@ function Editor({
   const newSlots = (info: LevelInfo): ChoiceSlot[] => info.changes.slots.map((entry) => entry.slot);
   const openIn = (info: LevelInfo) => newSlots(info).some((slot) => isSlotOpen(slot, info.resolvedAfter.picks));
 
-  /** Step props for the choice slots of one level: picks go into the plan */
+  /** Picks of enlarged slots made before the level (with the level's replacement): they stay */
+  const keptIn = (info: LevelInfo): Map<string, Set<string>> => {
+    const kept = new Map<string, Set<string>>();
+    for (const { slot, isNew } of info.changes.slots) {
+      if (isNew) continue;
+      const picks = new Set(info.resolvedBefore.picks.get(slot.id) ?? []);
+      const swap = data.plan.swaps?.find((entry) => entry.level === info.index && entry.slot === slot.id && entry.add);
+      if (swap && picks.has(swap.remove) && (info.resolvedAfter.picks.get(slot.id) ?? []).includes(swap.add)) {
+        picks.delete(swap.remove);
+        picks.add(swap.add);
+      }
+      kept.set(slot.id, picks);
+    }
+    return kept;
+  };
+  const swapSlots = (info: LevelInfo) => levelUpSwapSlots(info.resolvedBefore, info.resolvedAfter, data.plan.classes[info.index]);
+
+  /** Step props for the choice slots of one level: picks go into the plan (before replacements) */
   const slotProps = (info: LevelInfo): StepProps => {
     const draft: CharacterDraft = { build: info.after, notes: '', name, portrait: null, story: {} as CharacterDraft['story'], references: references ?? {} };
     return {
@@ -228,7 +254,8 @@ function Editor({
         if (!patch.build) return;
         const ids = new Set(info.resolvedAfter.slots.map((slot) => slot.id));
         const choices = Object.fromEntries(Object.entries(data.plan.choices).filter(([id]) => !ids.has(id)));
-        for (const [id, picks] of Object.entries(patch.build.choices)) {
+        for (const [id, shown] of Object.entries(patch.build.choices)) {
+          const picks = withoutSwaps(data.plan, id, shown);
           if (ids.has(id) && !sameList(picks, base.choices[id])) choices[id] = picks;
         }
         setPlan({ ...data.plan, choices });
@@ -287,8 +314,29 @@ function Editor({
         render: () => (
           <div className="space-y-6">
             <WizardStepHeader title={t.choicesStep.title} description={formatMessage(t.choicesStep.text, { level: info.level })} />
-            <ChoiceSlots {...slotProps(info)} slots={newSlots(info)} />
+            <ChoiceSlots {...slotProps(info)} slots={newSlots(info)} kept={keptIn(info)} />
           </div>
+        ),
+      });
+    }
+    const replaceable = swapSlots(info);
+    if (replaceable.length > 0) {
+      children.push({
+        key: `${stepKey}-swap`,
+        label: t.steps.swap,
+        validate: (current) => (swapIncomplete(current.plan, info.index) ? t.validation.swapIncomplete : null),
+        render: () => (
+          <SwapStep
+            index={info.index}
+            level={info.level}
+            slots={replaceable}
+            resolved={info.resolvedAfter}
+            plan={data.plan}
+            onChange={setPlan}
+            content={content}
+            labels={labels}
+            dictionary={dictionary}
+          />
         ),
       });
     }
@@ -314,6 +362,12 @@ function Editor({
 
   const differences = sheetDifferences(sheetBefore, sheetAfter, labels, dictionary.proposals.fields);
   const blocking = issues.filter((issue) => issue.severity !== 'warning');
+  // Replacements that took effect: the replacement is picked in the final build
+  const swapped = (data.plan.swaps ?? []).flatMap((swap) => {
+    const slot = finalResolved.slots.find((candidate) => candidate.id === swap.slot);
+    if (!slot || swap.level >= levels.length || !swap.add || !(finalResolved.picks.get(slot.id) ?? []).includes(swap.add)) return [];
+    return [formatMessage(t.summaryStep.swapLine, { add: labels.pick(slot, swap.add, finalResolved), remove: labels.pick(slot, swap.remove, finalResolved) })];
+  });
   steps.push({
     key: 'summary',
     label: t.steps.summary,
@@ -333,6 +387,19 @@ function Editor({
           </section>
         )}
         <ValuesTable rows={differences} t={t} title={t.summaryStep.changesTitle} />
+        {swapped.length > 0 && (
+          <section className="space-y-2" aria-label={t.summaryStep.swapsTitle}>
+            <h3 className="text-sm font-semibold text-fg">{t.summaryStep.swapsTitle}</h3>
+            <ul className="space-y-1">
+              {swapped.map((line) => (
+                <li key={line} className="flex items-center gap-2 text-sm text-fg">
+                  <Icon name="swap" className="text-fg-faint" />
+                  {line}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <FeatureList features={levels.flatMap((info) => info.changes.features)} content={content} labels={labels} title={t.summaryStep.featuresTitle} empty={null} onDetail={setDetail} dictionary={dictionary} />
       </div>
     ),
@@ -444,7 +511,8 @@ function LevelStep({
     if (ref === current) return;
     // Later levels and the hit points of this level depend on the class
     const hitPoints = plan.hitPoints.map((value, index) => (index === info.index ? null : value));
-    onChange({ ...plan, classes: plan.classes.map((value, index) => (index === info.index ? ref : value)), hitPoints });
+    const swaps = plan.swaps?.filter((swap) => swap.level !== info.index);
+    onChange({ ...plan, classes: plan.classes.map((value, index) => (index === info.index ? ref : value)), hitPoints, ...(swaps ? { swaps } : {}) });
   };
   return (
     <div className="space-y-6">

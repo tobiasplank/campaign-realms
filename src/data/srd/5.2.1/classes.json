@@ -792,6 +792,14 @@
         }
       },
       "subclassLevel": 3,
+      "levelUpSwaps": [
+        {
+          "slot": "cantrips"
+        },
+        {
+          "slot": "spells"
+        }
+      ],
       "counters": [
         {
           "key": "bardic-die",
@@ -1473,6 +1481,11 @@
         }
       },
       "subclassLevel": 3,
+      "levelUpSwaps": [
+        {
+          "slot": "cantrips"
+        }
+      ],
       "counters": [
         {
           "key": "channel-divinity",
@@ -2182,6 +2195,11 @@
         }
       },
       "subclassLevel": 3,
+      "levelUpSwaps": [
+        {
+          "slot": "cantrips"
+        }
+      ],
       "counters": [
         {
           "key": "wild-shape",
@@ -2956,6 +2974,11 @@
         }
       },
       "subclassLevel": 3,
+      "levelUpSwaps": [
+        {
+          "slot": "feature.fighting-style.feat"
+        }
+      ],
       "counters": [
         {
           "key": "second-wind",
@@ -4218,6 +4241,11 @@
         }
       },
       "subclassLevel": 3,
+      "levelUpSwaps": [
+        {
+          "slot": "feature.fighting-style.style.blessed-warrior.cantrips"
+        }
+      ],
       "counters": [
         {
           "key": "channel-divinity",
@@ -4960,6 +4988,11 @@
         }
       },
       "subclassLevel": 3,
+      "levelUpSwaps": [
+        {
+          "slot": "feature.fighting-style.style.druidic-warrior.cantrips"
+        }
+      ],
       "counters": [
         {
           "key": "favored-enemy",
@@ -6311,6 +6344,17 @@
         }
       },
       "subclassLevel": 3,
+      "levelUpSwaps": [
+        {
+          "slot": "cantrips"
+        },
+        {
+          "slot": "spells"
+        },
+        {
+          "slot": "options.metamagic"
+        }
+      ],
       "counters": [
         {
           "key": "sorcery-points",
@@ -7092,6 +7136,17 @@
         }
       },
       "subclassLevel": 3,
+      "levelUpSwaps": [
+        {
+          "slot": "options.eldritch-invocations"
+        },
+        {
+          "slot": "cantrips"
+        },
+        {
+          "slot": "spells"
+        }
+      ],
       "counters": [
         {
           "key": "eldritch-invocations",

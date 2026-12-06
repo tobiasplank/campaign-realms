@@ -8,6 +8,8 @@ import {
   levelUpChanges,
   levelUpClassChoices,
   levelUpHitPointsDone,
+  levelUpSwapSlots,
+  withoutSwaps,
   xpForLevel,
   xpProgress,
   XP_THRESHOLDS,
@@ -226,5 +228,67 @@ describe('applying a level-up plan', () => {
     const build = applyLevelUp(base, { classes: [wizard], hitPoints: ['fixed'], choices: { 'mc.wizard.cantrips': [] } }, 1, srd);
     expect(build.multiclass).toEqual([{ class: wizard, level: 1 }]);
     expect(build.choices['class.subclass']).toEqual(champion['class.subclass']);
+  });
+});
+
+describe('replacing picks on a level up', () => {
+  const cleric = ref('class', 'cleric');
+  const cantrips = [ref('spell', 'guidance'), ref('spell', 'light'), ref('spell', 'sacred-flame')];
+  const clericAt = (level: number) =>
+    fighterAt(level, { class: cleric, choices: { ...fighterBuild().choices, 'class.cantrips': cantrips, 'class.feature.fighting-style.feat': [] } });
+
+  it('replaces the fighting style feat when the fighter gains a level', () => {
+    const plan = {
+      classes: [fighter],
+      hitPoints: ['fixed' as const],
+      choices: {},
+      swaps: [{ level: 0, slot: 'class.feature.fighting-style.feat', remove: ref('feat', 'defense'), add: ref('feat', 'archery') }],
+    };
+    const build = applyLevelUp(fighterAt(1), plan, 1, srd);
+    expect(build.choices['class.feature.fighting-style.feat']).toEqual([ref('feat', 'archery')]);
+    // Without the level the replacement doesn't apply
+    expect(applyLevelUp(fighterAt(1), plan, 0, srd).choices['class.feature.fighting-style.feat']).toEqual([ref('feat', 'defense')]);
+  });
+
+  it('allows a replacement only for the class that gains the level', () => {
+    const swap = { level: 0, slot: 'class.feature.fighting-style.feat', remove: ref('feat', 'defense'), add: ref('feat', 'archery') };
+    const build = applyLevelUp(fighterAt(3), { classes: [wizard], hitPoints: ['fixed'], choices: {}, swaps: [swap] }, 1, srd);
+    expect(build.choices['class.feature.fighting-style.feat']).toEqual([ref('feat', 'defense')]);
+    const before = resolveBuild(fighterAt(3), srd);
+    const after = resolveBuild(build, srd);
+    expect(levelUpSwapSlots(before, after, wizard)).toEqual([]);
+    expect(levelUpSwapSlots(before, resolveBuild(addClassLevel(fighterAt(3), fighter)!, srd), fighter).map((entry) => entry.slot.id)).toEqual([
+      'class.feature.fighting-style.feat',
+    ]);
+  });
+
+  it('replaces one cantrip per level and skips invalid replacements', () => {
+    const base = clericAt(1);
+    const swap = (level: number, remove: string, add: string) => ({ level, slot: 'class.cantrips', remove, add });
+    const plan = {
+      classes: [cleric, cleric],
+      hitPoints: ['fixed' as const, 'fixed' as const],
+      choices: {},
+      swaps: [
+        swap(0, ref('spell', 'light'), ref('spell', 'mending')),
+        // Second replacement in the same level and slot: ignored
+        swap(0, ref('spell', 'guidance'), ref('spell', 'resistance')),
+        // Not picked, not a cleric cantrip, already picked, not chosen yet: ignored
+        swap(1, ref('spell', 'thaumaturgy'), ref('spell', 'resistance')),
+        swap(1, ref('spell', 'guidance'), ref('spell', 'fire-bolt')),
+        swap(1, ref('spell', 'guidance'), ref('spell', 'mending')),
+        swap(1, ref('spell', 'guidance'), ''),
+      ],
+    };
+    expect(applyLevelUp(base, plan, 2, srd).choices['class.cantrips']).toEqual([ref('spell', 'guidance'), ref('spell', 'mending'), ref('spell', 'sacred-flame')]);
+    const second = { ...plan, swaps: [...plan.swaps, swap(1, ref('spell', 'mending'), ref('spell', 'thaumaturgy'))] };
+    expect(applyLevelUp(base, second, 2, srd).choices['class.cantrips']).toEqual([ref('spell', 'guidance'), ref('spell', 'thaumaturgy'), ref('spell', 'sacred-flame')]);
+  });
+
+  it('stores pick lists before replacements', () => {
+    const plan = { classes: [cleric], hitPoints: ['fixed' as const], choices: {}, swaps: [{ level: 0, slot: 'class.cantrips', remove: ref('spell', 'light'), add: ref('spell', 'mending') }] };
+    const shown = [ref('spell', 'guidance'), ref('spell', 'mending'), ref('spell', 'sacred-flame'), ref('spell', 'thaumaturgy')];
+    expect(withoutSwaps(plan, 'class.cantrips', shown)).toEqual([...cantrips, ref('spell', 'thaumaturgy')]);
+    expect(withoutSwaps(plan, 'class.skills', ['perception'])).toEqual(['perception']);
   });
 });

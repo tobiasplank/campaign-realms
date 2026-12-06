@@ -456,6 +456,21 @@ export interface ClassData {
   levels: readonly ClassLevel[];
   features: readonly Feature[];
   optionLists?: readonly ClassOptionList[];
+  /**
+   * Picks the character may replace when it gains a level of this class
+   * (SRD 5.2.1: "Whenever you gain a ... level, you can replace one ...").
+   * One replacement per rule and new level.
+   */
+  levelUpSwaps?: readonly LevelUpSwapRule[];
+}
+
+/**
+ * A choice slot of the class whose picks may be replaced on a level up,
+ * relative to the class prefix: `cantrips`, `spells`, `options.<list key>`
+ * or `feature.<feature key>.<grant key>`.
+ */
+export interface LevelUpSwapRule {
+  slot: string;
 }
 
 /** A choice inside a species trait (Draconic Ancestry, Elven Lineage, ...) */

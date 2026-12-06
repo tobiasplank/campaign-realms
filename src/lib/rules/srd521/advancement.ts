@@ -114,13 +114,99 @@ export function addClassLevel(build: CharacterBuild, classRef: string): Characte
 /** Hit points of one new level: the fixed value, a roll, or not decided yet */
 export type LevelUpHitPoints = 'fixed' | number | null;
 
+/**
+ * A replacement a new level allows (SRD 5.2.1, e.g. "Whenever you gain a
+ * Bard level, you can replace one of your cantrips"): in `slot`, `remove`
+ * gives way to `add`. `add` is empty while the player hasn't chosen yet.
+ */
+export interface LevelUpSwap {
+  /** Index of the new level (0 = the first new level) */
+  level: number;
+  slot: string;
+  remove: string;
+  add: string;
+}
+
 /** The player's decisions in the level-up wizard, one entry per new level */
 export interface LevelUpPlan {
   /** Class that gains each new level */
   classes: string[];
   hitPoints: LevelUpHitPoints[];
-  /** Picks for the slots the new levels open or enlarge (whole pick lists) */
+  /** Picks for the slots the new levels open or enlarge (whole pick lists, before replacements) */
   choices: Record<string, string[]>;
+  /** At most one per new level and slot; applied after `choices` */
+  swaps?: LevelUpSwap[];
+}
+
+/** Slot ids whose picks a level of `classRef` may replace (the class's `levelUpSwaps`) */
+export function levelUpSwapSlotIds(resolved: ResolvedBuild, classRef: string): string[] {
+  const cls = resolved.classes.find((entry) => refKey(entry.entry.ref) === refKey(classRef));
+  if (!cls) return [];
+  return (cls.entry.data.levelUpSwaps ?? []).map((rule) => `${cls.prefix}.${rule.slot}`);
+}
+
+/** A slot the new level may replace a pick in, with the picks it had before */
+export interface LevelUpSwapSlot {
+  /** The slot after the new level (its options are the eligible replacements) */
+  slot: ChoiceSlot;
+  /** Picks before the new level, the ones the player may replace */
+  picks: string[];
+}
+
+/** The slots a new level of `classRef` allows a replacement in: rules of the class and picks made before */
+export function levelUpSwapSlots(before: ResolvedBuild, after: ResolvedBuild, classRef: string): LevelUpSwapSlot[] {
+  const ids = new Set(levelUpSwapSlotIds(after, classRef));
+  const result: LevelUpSwapSlot[] = [];
+  for (const slot of after.slots) {
+    if (!ids.has(slot.id) || !slot.options) continue;
+    const picks = before.picks.get(slot.id) ?? [];
+    if (picks.length > 0) result.push({ slot, picks: [...new Set(picks)] });
+  }
+  return result;
+}
+
+/** The complete swaps of the first `count` levels, in level order */
+const planSwaps = (plan: LevelUpPlan, count: number): LevelUpSwap[] =>
+  (plan.swaps ?? []).filter((swap) => swap.level >= 0 && swap.level < count && swap.add && swap.add !== swap.remove).sort((a, b) => a.level - b.level);
+
+/**
+ * Applies the replacements level by level: the class that gains the level
+ * must allow the slot, `remove` must be picked and `add` must be an option
+ * of the slot at that level and not picked yet. Others are skipped; at most
+ * one applies per level and slot.
+ */
+function applySwaps(levels: CharacterBuild[], plan: LevelUpPlan, choices: Record<string, string[]>, content: RulesContent): Record<string, string[]> {
+  let result = choices;
+  const applied = new Set<string>();
+  for (const swap of planSwaps(plan, levels.length)) {
+    const key = `${swap.level}|${swap.slot}`;
+    if (applied.has(key)) continue;
+    const resolved = resolveBuild({ ...levels[swap.level], choices: result }, content);
+    if (!levelUpSwapSlotIds(resolved, plan.classes[swap.level]).includes(swap.slot)) continue;
+    const slot = resolved.slots.find((candidate) => candidate.id === swap.slot);
+    const picks = resolved.picks.get(swap.slot) ?? [];
+    if (!slot?.options?.includes(swap.add) || !picks.includes(swap.remove) || picks.includes(swap.add)) continue;
+    const stored = result[swap.slot] ?? [];
+    const index = stored.indexOf(swap.remove);
+    if (index < 0) continue;
+    result = { ...result, [swap.slot]: stored.map((pick, at) => (at === index ? swap.add : pick)) };
+    applied.add(key);
+  }
+  return result;
+}
+
+/**
+ * Undoes the replacements of `slot` on a pick list, newest first: the
+ * wizard stores pick lists before replacements (`LevelUpPlan.choices`).
+ */
+export function withoutSwaps(plan: LevelUpPlan, slot: string, picks: readonly string[]): string[] {
+  let result = [...picks];
+  for (const swap of [...(plan.swaps ?? [])].reverse()) {
+    if (swap.slot !== slot || !swap.add) continue;
+    const index = result.indexOf(swap.add);
+    if (index >= 0 && !result.includes(swap.remove)) result = result.map((pick, at) => (at === index ? swap.remove : pick));
+  }
+  return result;
 }
 
 /**
@@ -128,15 +214,17 @@ export interface LevelUpPlan {
  * fixed value (half the die plus one) is also a valid roll, so a character
  * that took fixed values so far and rolls now keeps its maximum: earlier
  * levels are stored as their fixed value. Picks of slots the build doesn't
- * have (yet) are dropped.
+ * have (yet) are dropped. Replacements (`swaps`) apply on top of the picks.
  */
 export function applyLevelUp(base: CharacterBuild, plan: LevelUpPlan, count: number, content: RulesContent): CharacterBuild {
   let build = base;
   const levels = Math.min(count, plan.classes.length);
+  const steps: CharacterBuild[] = [];
   for (let index = 0; index < levels; index++) {
     const next = addClassLevel(build, plan.classes[index]);
     if (!next) break;
     build = next;
+    steps.push(next);
   }
   const added = build.level - base.level;
   const chosen = plan.hitPoints.slice(0, added);
@@ -153,7 +241,8 @@ export function applyLevelUp(base: CharacterBuild, plan: LevelUpPlan, count: num
     }
     build = { ...build, hitPoints: { method: 'rolled', rolls } };
   }
-  return pruneChoices({ ...build, choices: { ...base.choices, ...plan.choices } }, content);
+  const choices = applySwaps(steps, plan, { ...base.choices, ...plan.choices }, content);
+  return pruneChoices({ ...build, choices }, content);
 }
 
 /** True when every new level of the first `count` has its hit points */

@@ -106,6 +106,20 @@ export function checkAll() {
     if (variant === undefined && variants.length) problems.push(`backgrounds/${background.slug}: ${feat} needs a variant`);
   }
 
+  // Replacements on a level up name slots the class has
+  for (const cls of rowsByTable.get('classes') ?? []) {
+    const lists = new Set((cls.data.optionLists ?? []).map((/** @type {{ key: string }} */ l) => l.key));
+    const features = new Set(cls.data.features.map((/** @type {{ key: string }} */ f) => f.key));
+    for (const { slot } of cls.data.levelUpSwaps ?? []) {
+      const [kind, key] = slot.split('.');
+      const known =
+        ((kind === 'cantrips' || kind === 'spells') && slot === kind && cls.data.spellcasting) ||
+        (kind === 'options' && lists.has(key)) ||
+        (kind === 'feature' && features.has(key));
+      if (!known) problems.push(`classes/${cls.slug}: level up swap ${slot} names no slot of the class`);
+    }
+  }
+
   // Subclass features at the class's subclass levels, starting with the first
   const classes = new Map((rowsByTable.get('classes') ?? []).map((c) => [c.slug, c]));
   for (const subclass of rowsByTable.get('subclasses') ?? []) {

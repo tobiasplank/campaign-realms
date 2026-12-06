@@ -27,6 +27,8 @@ import type { StepProps } from './types';
 
 interface ChoiceSlotsProps extends StepProps {
   slots: ChoiceSlot[];
+  /** Picks per slot id made at an earlier level: shown as chosen, can't be removed (level up) */
+  kept?: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 export const isSlotOpen = (slot: ChoiceSlot, picks: Map<string, string[]>): boolean => {
@@ -36,7 +38,7 @@ export const isSlotOpen = (slot: ChoiceSlot, picks: Map<string, string[]>): bool
 };
 
 /** The class option behind a value of a `<class prefix>.options.<list>` slot (first or further class) */
-function classOption(resolved: ResolvedBuild, slot: ChoiceSlot, value: string): ClassOption | undefined {
+export function classOption(resolved: ResolvedBuild, slot: ChoiceSlot, value: string): ClassOption | undefined {
   for (const cls of resolved.classes) {
     const list = cls.entry.data.optionLists?.find((candidate) => `${cls.prefix}.options.${candidate.key}` === slot.id);
     if (list) return list.options.find((option) => option.key === value);
@@ -47,7 +49,7 @@ function classOption(resolved: ResolvedBuild, slot: ChoiceSlot, value: string): 
 const count = (picks: string[], value: string) => picks.filter((pick) => pick === value).length;
 
 export default function ChoiceSlots(props: ChoiceSlotsProps) {
-  const { slots, data, update, resolved, content, labels, t, dictionary } = props;
+  const { slots, data, update, resolved, content, labels, t, dictionary, kept } = props;
 
   const setPicks = (slot: ChoiceSlot, picks: string[]) => {
     const choices = { ...data.build.choices };
@@ -116,6 +118,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
                 labels={labels}
                 dictionary={dictionary}
                 takenBy={takenBy}
+                kept={kept?.get(slot.id)}
               />
             </section>
           );
@@ -182,6 +185,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
                 const blockedLabel = blocked ? labels.takenSource(blocked, resolved) : undefined;
                 const entryKind = slot.kind === 'feat' ? 'feat' : slot.kind === 'subclass' ? 'subclass' : null;
                 const approvalHint = entryKind && content.get(entryKind, value)?.requiresApproval ? t.choices.needsApproval : undefined;
+                const fixed = checked && (kept?.get(slot.id)?.has(value) ?? false);
                 return (
                   <div key={value} className="space-y-1.5">
                     <OptionCard
@@ -189,8 +193,8 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
                       title={slot.kind === 'equipment-option' ? formatMessage(t.choices.equipmentOption, { key: value.toUpperCase() }) : labels.pick(slot, value, resolved)}
                       description={slot.kind === 'equipment-option' ? undefined : note || undefined}
                       checked={checked}
-                      disabled={(!checked && full && !single) || (!checked && blocked !== null)}
-                      hint={blockedLabel && checked ? `${t.choices.takenConflict} ${blockedLabel}` : (blockedLabel ?? approvalHint)}
+                      disabled={fixed || (!checked && full && !single) || (!checked && blocked !== null)}
+                      hint={fixed ? t.choices.kept : blockedLabel && checked ? `${t.choices.takenConflict} ${blockedLabel}` : (blockedLabel ?? approvalHint)}
                       hintTone={blocked && checked ? 'warning' : 'muted'}
                       onSelect={() => {
                         if (single) setPicks(slot, checked ? [] : [value]);
@@ -208,7 +212,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
                         </span>
                       )}
                     </OptionCard>
-                    {repeatable && checked && (
+                    {repeatable && checked && !fixed && (
                       <NumberStepper
                         value={times}
                         min={1}

@@ -32,11 +32,16 @@ export {
   levelUpAvailable,
   levelUpChanges,
   levelUpClassChoices,
+  levelUpSwapSlotIds,
+  levelUpSwapSlots,
+  withoutSwaps,
   xpForLevel,
   xpProgress,
   type LevelUpChanges,
   type LevelUpHitPoints,
   type LevelUpPlan,
+  type LevelUpSwap,
+  type LevelUpSwapSlot,
   type LevelUpValue,
 } from './advancement.ts';
 export { defaultLevelOrder, isLevelOrderConsistent, levelOrderOf } from './levelOrder.ts';

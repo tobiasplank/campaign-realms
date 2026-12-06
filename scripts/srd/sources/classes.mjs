@@ -128,6 +128,8 @@ export const CLASSES = [
       spellcasting: { ability: 'cha', kind: 'prepared', progression: 'full', focus: 'musical-instrument' },
       multiclass: { armor: ['light'], weapons: [], tools: { fixed: [], choices: [{ count: 1, groups: ['musical-instrument'] }] }, skills: { count: 1 } },
       subclassLevel: 3,
+      // SRD 5.2.1: replaceable when the character gains a level of this class
+      levelUpSwaps: [{ slot: 'cantrips' }, { slot: 'spells' }],
       counters: [{ key: 'bardic-die', name: t('Bardic Die', 'Bardenwürfel') }],
     },
     features: [
@@ -169,6 +171,8 @@ export const CLASSES = [
       spellcasting: { ability: 'wis', kind: 'prepared', progression: 'full', focus: 'holy-symbol' },
       multiclass: { armor: ['light', 'medium', 'shield'], weapons: [], tools: noTools },
       subclassLevel: 3,
+      // SRD 5.2.1: replaceable when the character gains a level of this class
+      levelUpSwaps: [{ slot: 'cantrips' }],
       counters: [{ key: 'channel-divinity', name: t('Channel Divinity', 'Göttliche Macht fokussieren'), recharge: 'short-one' }],
     },
     features: [
@@ -219,6 +223,8 @@ export const CLASSES = [
       spellcasting: { ability: 'wis', kind: 'prepared', progression: 'full', focus: 'druidic-focus' },
       multiclass: { armor: ['light', 'shield'], weapons: [], tools: noTools },
       subclassLevel: 3,
+      // SRD 5.2.1: replaceable when the character gains a level of this class
+      levelUpSwaps: [{ slot: 'cantrips' }],
       counters: [{ key: 'wild-shape', name: t('Wild Shape', 'Tiergestalt'), recharge: 'short-one' }],
     },
     features: [
@@ -279,6 +285,8 @@ export const CLASSES = [
       standardArray: array({ str: 15, dex: 14, con: 13, int: 8, wis: 10, cha: 12 }),
       multiclass: { armor: ['light', 'medium', 'shield'], weapons: ['martial'], tools: noTools },
       subclassLevel: 3,
+      // SRD 5.2.1: replaceable when the character gains a level of this class
+      levelUpSwaps: [{ slot: 'feature.fighting-style.feat' }],
       counters: [
         { key: 'second-wind', name: t('Second Wind', 'Durchschnaufen'), recharge: 'short-one' },
         { key: 'weapon-mastery', name: t('Weapon Mastery', 'Waffenbeherrschung') },
@@ -392,6 +400,8 @@ export const CLASSES = [
       spellcasting: { ability: 'cha', kind: 'prepared', progression: 'half', focus: 'holy-symbol' },
       multiclass: { armor: ['light', 'medium', 'shield'], weapons: ['martial'], tools: noTools },
       subclassLevel: 3,
+      // SRD 5.2.1: replaceable when the character gains a level of this class
+      levelUpSwaps: [{ slot: 'feature.fighting-style.style.blessed-warrior.cantrips' }],
       counters: [{ key: 'channel-divinity', name: t('Channel Divinity', 'Göttliche Macht fokussieren'), recharge: 'short-one' }],
     },
     features: [
@@ -450,6 +460,8 @@ export const CLASSES = [
       spellcasting: { ability: 'wis', kind: 'prepared', progression: 'half', focus: 'druidic-focus' },
       multiclass: { armor: ['light', 'medium', 'shield'], weapons: ['martial'], tools: noTools, skills: { count: 1, from: RANGER_SKILLS } },
       subclassLevel: 3,
+      // SRD 5.2.1: replaceable when the character gains a level of this class
+      levelUpSwaps: [{ slot: 'feature.fighting-style.style.druidic-warrior.cantrips' }],
       counters: [{ key: 'favored-enemy', name: t('Favored Enemy', 'Erzfeind'), recharge: 'long' }],
     },
     features: [
@@ -550,6 +562,8 @@ export const CLASSES = [
       spellcasting: { ability: 'cha', kind: 'prepared', progression: 'full', focus: 'arcane-focus' },
       multiclass: { armor: [], weapons: [], tools: noTools },
       subclassLevel: 3,
+      // SRD 5.2.1: replaceable when the character gains a level of this class
+      levelUpSwaps: [{ slot: 'cantrips' }, { slot: 'spells' }, { slot: 'options.metamagic' }],
       counters: [{ key: 'sorcery-points', name: t('Sorcery Points', 'Zaubereipunkte'), recharge: 'long' }],
     },
     features: [
@@ -599,6 +613,8 @@ export const CLASSES = [
       spellcasting: { ability: 'cha', kind: 'pact', focus: 'arcane-focus' },
       multiclass: { armor: ['light'], weapons: [], tools: noTools },
       subclassLevel: 3,
+      // SRD 5.2.1: replaceable when the character gains a level of this class
+      levelUpSwaps: [{ slot: 'options.eldritch-invocations' }, { slot: 'cantrips' }, { slot: 'spells' }],
       counters: [{ key: 'eldritch-invocations', name: t('Eldritch Invocations', 'Schauerliche Anrufungen') }],
     },
     features: [

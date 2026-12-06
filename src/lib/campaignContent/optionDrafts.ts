@@ -162,7 +162,7 @@ export interface ClassForm {
   features: FeatureForm[];
   /** Starting gold when the class has no equipment options of its own; null otherwise */
   startingGold: number | null;
-  kept: Pick<ClassData, 'tools' | 'counters' | 'optionLists'> & {
+  kept: Pick<ClassData, 'tools' | 'counters' | 'optionLists' | 'levelUpSwaps'> & {
     startingEquipment: ClassData['startingEquipment'] | null;
     weaponsMartialWithAnyProperty?: ClassData['weapons']['martialWithAnyProperty'];
     focus?: NonNullable<ClassData['spellcasting']>['focus'];
@@ -246,6 +246,7 @@ export function classFromData(data: ClassData, lang: string): ClassForm {
       tools: data.tools,
       counters: data.counters,
       ...(data.optionLists ? { optionLists: data.optionLists } : {}),
+      ...(data.levelUpSwaps ? { levelUpSwaps: data.levelUpSwaps } : {}),
       startingEquipment: goldOnly(data.startingEquipment) ? null : data.startingEquipment,
       ...(data.weapons.martialWithAnyProperty ? { weaponsMartialWithAnyProperty: data.weapons.martialWithAnyProperty } : {}),
       ...(data.spellcasting?.focus ? { focus: data.spellcasting.focus } : {}),
@@ -335,6 +336,8 @@ export function classToData(form: ClassForm, lang: string): ClassData {
     levels,
     features,
     ...(optionLists && optionLists.length > 0 ? { optionLists } : {}),
+    // Replacements on a level up stay as the copied class had them
+    ...(form.kept.levelUpSwaps && form.kept.levelUpSwaps.length > 0 ? { levelUpSwaps: form.kept.levelUpSwaps } : {}),
   };
 }
 

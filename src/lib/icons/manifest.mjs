@@ -62,6 +62,7 @@ export const ICON_MANIFEST = {
   close: 'lucide:x',
   'arrow-left': 'lucide:arrow-left',
   'arrow-right': 'lucide:arrow-right',
+  swap: 'lucide:arrow-left-right',
   'chevron-left': 'lucide:chevron-left',
   'chevron-right': 'lucide:chevron-right',
   'chevron-down': 'lucide:chevron-down',
