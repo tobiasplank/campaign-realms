@@ -2258,6 +2258,8 @@ export const en = {
     },
     play: {
       current: "Current",
+      tempUp: "Increase temporary hit points",
+      tempDown: "Decrease temporary hit points",
       amountUp: "Increase amount",
       amountDown: "Decrease amount",
       hitPoints: "Hit points",

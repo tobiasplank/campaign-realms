@@ -1777,18 +1777,58 @@
   cursor: text;
 }
 
-.realm-hp-ring--input:focus-within {
-  outline: 2px solid var(--realm-border-accent-strong);
-  outline-offset: 2px;
+.realm-hp-ring__field {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
 }
 
 .realm-hp-ring__input {
   width: 4ch;
   padding: 0;
-  border: none;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
   background: transparent;
   font: inherit;
   outline: none;
+  transition: background 120ms, border-color 120ms, box-shadow 120ms;
+}
+
+/* Editing: the value turns into a small number field */
+.realm-hp-ring--editing .realm-hp-ring__input {
+  width: 3.25rem;
+  padding: 0 0.375rem;
+  background: var(--realm-bg-canvas);
+  border-color: var(--input-focus-border);
+  box-shadow: 0 0 0 3px var(--input-focus-ring);
+  font-size: 1.25rem;
+}
+
+.realm-hp-ring__steps {
+  display: flex;
+  flex-direction: column;
+}
+
+.realm-hp-ring__steps button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--realm-text-muted);
+  cursor: pointer;
+  border-radius: 0.25rem;
+}
+
+.realm-hp-ring__steps button:hover {
+  color: var(--realm-text-accent);
+  background: var(--realm-bg-card-hover);
+}
+
+.realm-hp-ring__steps svg {
+  width: 1rem;
+  height: 1rem;
 }
 
 .realm-hp-ring__face {

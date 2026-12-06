@@ -144,16 +144,40 @@ function ringStyle(loss: number, shade: number): CSSProperties {
  * they last ran out; the color reaches the danger color at 1 left and turns
  * grey at 0 (a maximum of 1 stays green until it is gone).
  */
-function TempHitPointPill({ label, value, max, onChange, disabled }: { label: string; value: number; max: number; onChange: (value: number) => void; disabled: boolean }) {
+function TempHitPointPill({
+  label,
+  value,
+  max,
+  onChange,
+  disabled,
+  t,
+}: {
+  label: string;
+  value: number;
+  max: number;
+  onChange: (value: number) => void;
+  disabled: boolean;
+  t: PlayLabels;
+}) {
   const [text, setText] = useState<string | null>(null);
   const empty = value === 0;
   const loss = max > 0 ? 1 - value / max : 1;
   const shade = max > 1 ? (max - value) / (max - 1) : 0;
+  // While focused the value shows as a small number field with steppers
+  const editing = text !== null;
+  const step = (delta: number) => {
+    const next = Math.min(PLAY_LIMITS.hitPoints, Math.max(0, value + delta));
+    setText(String(next));
+    onChange(next);
+  };
   return (
-    <label className={`realm-hp-ring realm-hp-ring--input${empty ? ' realm-hp-ring--empty' : ''}`} style={ringStyle(loss, empty ? 0 : shade)}>
+    <label
+      className={`realm-hp-ring realm-hp-ring--input${empty ? ' realm-hp-ring--empty' : ''}${editing ? ' realm-hp-ring--editing' : ''}`}
+      style={ringStyle(loss, empty ? 0 : shade)}
+    >
       <span className="realm-hp-ring__face flex flex-col justify-center px-4 min-w-28">
         <span className="block text-2xs text-fg-muted">{label}</span>
-        <span className="block font-mono text-2xl font-bold leading-tight">
+        <span className="realm-hp-ring__field font-mono text-2xl font-bold leading-tight">
           <input
             type="text"
             inputMode="numeric"
@@ -176,12 +200,21 @@ function TempHitPointPill({ label, value, max, onChange, disabled }: { label: st
               if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
               else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
                 event.preventDefault();
-                const next = Math.min(PLAY_LIMITS.hitPoints, Math.max(0, value + (event.key === 'ArrowUp' ? 1 : -1)));
-                setText(String(next));
-                onChange(next);
+                step(event.key === 'ArrowUp' ? 1 : -1);
               }
             }}
           />
+          {editing && (
+            <span className="realm-hp-ring__steps">
+              {/* mousedown keeps the focus in the field */}
+              <button type="button" tabIndex={-1} aria-label={t.tempUp} onMouseDown={(event) => event.preventDefault()} onClick={() => step(1)}>
+                <Icon name="chevron-up" />
+              </button>
+              <button type="button" tabIndex={-1} aria-label={t.tempDown} onMouseDown={(event) => event.preventDefault()} onClick={() => step(-1)}>
+                <Icon name="chevron-down" />
+              </button>
+            </span>
+          )}
         </span>
       </span>
     </label>
@@ -402,7 +435,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
       <div className="space-y-2">
         <div className="flex flex-wrap items-stretch gap-3">
           <HitPointPill label={t.current} loss={limits.maxHp > 0 ? 1 - hp / limits.maxHp : 1} shade={limits.maxHp > 0 ? 1 - hp / limits.maxHp : 1} value={hp} max={limits.maxHp} />
-          <TempHitPointPill label={t.tempHp} value={state.tempHp} max={state.tempMax} onChange={(value) => onChange(setTempHp(state, value))} disabled={dead} />
+          <TempHitPointPill label={t.tempHp} value={state.tempHp} max={state.tempMax} onChange={(value) => onChange(setTempHp(state, value))} disabled={dead} t={t} />
           <div className="inline-grid grid-cols-2 gap-2">
             <AmountField value={amount} onChange={setAmount} onEnter={() => applyAmount('damage')} inputRef={amountRef} t={t} />
             <Button variant="danger" size="sm" icon="swords" disabled={!validAmount || dead} onClick={() => applyAmount('damage')}>

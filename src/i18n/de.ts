@@ -2260,6 +2260,8 @@ export const de: TranslationDictionary = {
     },
     play: {
       current: "Aktuell",
+      tempUp: "Temporäre Trefferpunkte erhöhen",
+      tempDown: "Temporäre Trefferpunkte verringern",
       amountUp: "Menge erhöhen",
       amountDown: "Menge verringern",
       hitPoints: "Trefferpunkte",
