@@ -27,7 +27,7 @@ import {
   type LedgerEntry,
   type OpenRequest,
 } from '../../../lib/campaign/advancements';
-import { loadAdvancementRequests, loadLedger, updateLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
+import { loadAdvancementRequests, loadLedger, notifyAdvancement, updateLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { levelForXp } from '../../../lib/rules/srd521/advancement';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
@@ -149,6 +149,8 @@ export default function AdvancementManager({ campaignId, identity, rules, charac
     setBusy(true);
     try {
       await save((current) => addLedgerEntry(current, entry));
+      // Corrections downward go without a notification
+      if (entry.amount > 0) void notifyAdvancement(campaignId, isXp ? 'xp_awarded' : 'level_granted', entry.characters);
       setReason('');
       setSelected([]);
       showToast(t.awarded);
@@ -164,6 +166,7 @@ export default function AdvancementManager({ campaignId, identity, rules, charac
     setBusy(true);
     try {
       await save((current) => (accepted ? addLedgerEntry(current, entryForRequest(request, uuidV7(), new Date().toISOString())) : rejectRequest(current, request.id)));
+      if (accepted) void notifyAdvancement(campaignId, request.request.kind === 'xp' ? 'xp_awarded' : 'level_granted', [request.request.characterId]);
     } catch (err) {
       console.error('[advancement] Answering failed:', err);
       showToast(t.awardFailed, 'danger');

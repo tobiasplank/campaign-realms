@@ -3017,6 +3017,10 @@ export const en = {
       party_accepted: "Your character was accepted into an adventuring party in {campaign}.",
       proposal_received: "{actor} sent you a proposal for your character in {campaign}.",
       proposal_answered: "{actor} answered your proposal in {campaign}.",
+      xp_awarded: "{actor} awarded Experience Points to your character in {campaign}.",
+      level_granted: "{actor} granted your character a new level in {campaign}.",
+      character_leveled: "{actor} leveled up a character in {campaign}; it waits for your approval.",
+      advancement_requested: "{actor} entered experience for a character in {campaign}.",
     },
   },
 };

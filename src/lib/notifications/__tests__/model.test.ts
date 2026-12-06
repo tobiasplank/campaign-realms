@@ -16,6 +16,9 @@ describe('notifications', () => {
     expect(notificationHref('character_submitted', 'y73hj5bsbn', 'c0ffee1234')).toBe('/campaigns/y73hj5bsbn/players/c0ffee1234/review');
     expect(notificationHref('character_approved', 'y73hj5bsbn', 'c0ffee1234')).toBe('/characters/c0ffee1234');
     expect(notificationHref('character_submitted', 'y73hj5bsbn', null)).toBe('/campaigns/y73hj5bsbn/players');
+    expect(notificationHref('xp_awarded', 'y73hj5bsbn', 'c0ffee1234')).toBe('/characters/c0ffee1234');
+    expect(notificationHref('character_leveled', 'y73hj5bsbn', 'c0ffee1234')).toBe('/campaigns/y73hj5bsbn/players/c0ffee1234/review');
+    expect(notificationHref('advancement_requested', 'y73hj5bsbn', null)).toBe('/campaigns/y73hj5bsbn/players');
   });
 
   it('accepts only known kinds', () => {

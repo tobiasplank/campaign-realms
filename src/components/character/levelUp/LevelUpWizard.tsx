@@ -353,6 +353,12 @@ function Editor({
         classLabel: labels.classes(finalResolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level }))),
       };
       await saveSection(record.id, 'card', card, opened.card.handle, identity);
+      // DM roles hear that the character waits for approval; failing only costs the notification
+      if (record.campaignId) {
+        await fetch(`/api/characters/${record.id}/leveled`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch((err) =>
+          console.error('[characters] Notifying the DM failed:', err),
+        );
+      }
       saved.current = true;
       window.sessionStorage.removeItem(key);
       queueToast(formatMessage(t.saved, { name, level: final.level }));

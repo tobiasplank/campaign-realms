@@ -1785,6 +1785,18 @@ export type Database = {
           role: string
         }[]
       }
+      notify_advancement: {
+        Args: {
+          p_campaign_id: string
+          p_character_ids: string[]
+          p_kind: string
+        }
+        Returns: undefined
+      }
+      notify_character_leveled: {
+        Args: { p_character_id: string }
+        Returns: undefined
+      }
       redeem_campaign_invite: { Args: { p_code: string }; Returns: string }
       rekey_character: {
         Args: { p_character_id: string; p_owner_grants: Json; p_sections: Json }

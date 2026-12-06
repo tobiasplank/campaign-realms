@@ -3019,6 +3019,10 @@ export const de: TranslationDictionary = {
       party_accepted: "Dein Charakter wurde in {campaign} in eine Abenteurergruppe aufgenommen.",
       proposal_received: "{actor} hat dir in {campaign} einen Vorschlag für deinen Charakter geschickt.",
       proposal_answered: "{actor} hat deinen Vorschlag in {campaign} beantwortet.",
+      xp_awarded: "{actor} hat deinem Charakter in {campaign} Erfahrungspunkte gegeben.",
+      level_granted: "{actor} hat deinem Charakter in {campaign} eine neue Stufe gewährt.",
+      character_leveled: "{actor} hat in {campaign} einen Charakter aufsteigen lassen; er wartet auf deine Freigabe.",
+      advancement_requested: "{actor} hat in {campaign} Erfahrung für einen Charakter eingetragen.",
     },
   },
 };

@@ -140,3 +140,22 @@ export async function loadAdvancementRequests(campaignId: string, keys: Campaign
   }
   return result;
 }
+
+/**
+ * Lets the owners of the named characters know about an award (DM roles).
+ * The server learns which characters received an entry, not the amounts.
+ * Failing only costs the notification, so errors are logged, not thrown.
+ */
+export async function notifyAdvancement(campaignId: string, kind: 'xp_awarded' | 'level_granted', characterIds: readonly string[]): Promise<void> {
+  if (characterIds.length === 0) return;
+  try {
+    const response = await fetch(`/api/campaigns/${campaignId}/advancement-notify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ kind, characterIds: [...new Set(characterIds)] }),
+    });
+    if (!response.ok) console.error('[advancement] Notifying failed:', response.status);
+  } catch (err) {
+    console.error('[advancement] Notifying failed:', err);
+  }
+}
