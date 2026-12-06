@@ -82,18 +82,26 @@ describe('hit points', () => {
     expect(currentHp(state, limits)).toBe(17);
   });
 
-  it('remembers the highest temporary hit points until they run out', () => {
-    let state = setTempHp(emptyPlayState(), 5);
-    expect(state.tempMax).toBe(5);
+  it('makes a higher temporary hit point value the new maximum', () => {
+    let state = setTempHp(emptyPlayState(), 10);
+    expect(state.tempMax).toBe(10);
+    state = applyDamage(state, limits, 5);
+    expect([state.tempHp, state.tempMax]).toEqual([5, 10]);
+    state = setTempHp(state, 6);
+    expect([state.tempHp, state.tempMax]).toEqual([6, 6]);
     state = setTempHp(state, 3);
-    expect([state.tempHp, state.tempMax]).toEqual([3, 5]);
-    state = setTempHp(state, 8);
-    expect(state.tempMax).toBe(8);
-    state = applyDamage(state, limits, 2);
-    expect([state.tempHp, state.tempMax]).toEqual([6, 8]);
-    state = applyDamage(state, limits, 6);
+    expect([state.tempHp, state.tempMax]).toEqual([3, 6]);
+    state = applyDamage(state, limits, 3);
     expect([state.tempHp, state.tempMax]).toEqual([0, 0]);
-    expect(setTempHp(emptyPlayState(), 4).tempMax).toBe(4);
+  });
+
+  it('compares typed temporary hit points with the value before editing', () => {
+    const before = setTempHp(emptyPlayState(), 15);
+    // Typing 12 over 15 passes through 1
+    const typed = setTempHp(setTempHp(before, 1, before), 12, before);
+    expect([typed.tempHp, typed.tempMax]).toEqual([12, 15]);
+    const raised = setTempHp(setTempHp(before, 2, before), 20, before);
+    expect([raised.tempHp, raised.tempMax]).toEqual([20, 20]);
   });
 
   it('reads play states stored before tempMax existed', () => {

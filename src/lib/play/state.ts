@@ -37,8 +37,9 @@ export interface CharacterPlayState {
   damage: number;
   tempHp: number;
   /**
-   * Highest temporary hit points since they last ran out: the 100% of the
-   * temporary hit point ring. Resets when they reach 0.
+   * The 100% of the temporary hit point ring: set to a new value whenever it
+   * is higher than the current one, kept when a lower value is set or damage
+   * is taken, reset at 0.
    */
   tempMax: number;
   deathSaves: { successes: number; failures: number };
@@ -186,10 +187,16 @@ export function heal(state: CharacterPlayState, limits: PlayLimits, amount: numb
   return isDying(state, limits) ? resetDeathSaves(next) : next;
 }
 
-/** Temporary hit points don't stack: the new value replaces the old one */
-export function setTempHp(state: CharacterPlayState, amount: number): CharacterPlayState {
+/**
+ * Temporary hit points don't stack: the new value replaces the old one. A
+ * value higher than the current one becomes the new 100% of the ring; a lower
+ * one keeps the old maximum. `base` is the state when editing started, so
+ * the steps of typing a number (1, then 12) compare with the value before.
+ */
+export function setTempHp(state: CharacterPlayState, amount: number, base: Pick<CharacterPlayState, 'tempHp' | 'tempMax'> = state): CharacterPlayState {
   const tempHp = clamp(amount, 0, PLAY_LIMITS.hitPoints);
-  return { ...state, tempHp, tempMax: tempHp === 0 ? 0 : Math.max(state.tempMax, tempHp) };
+  const tempMax = tempHp === 0 ? 0 : tempHp > base.tempHp ? tempHp : Math.max(base.tempMax, tempHp);
+  return { ...state, tempHp, tempMax };
 }
 
 export function setDeathSaves(state: CharacterPlayState, successes: number, failures: number): CharacterPlayState {

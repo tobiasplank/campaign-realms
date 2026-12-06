@@ -155,11 +155,13 @@ function TempHitPointPill({
   label: string;
   value: number;
   max: number;
-  onChange: (value: number) => void;
+  /** `base` is the value when editing started */
+  onChange: (value: number, base: { tempHp: number; tempMax: number }) => void;
   disabled: boolean;
   t: PlayLabels;
 }) {
   const [text, setText] = useState<string | null>(null);
+  const [base, setBase] = useState({ tempHp: value, tempMax: max });
   const empty = value === 0;
   const loss = max > 0 ? 1 - value / max : 1;
   // While focused the value shows as a small number field with steppers
@@ -167,7 +169,7 @@ function TempHitPointPill({
   const step = (delta: number) => {
     const next = Math.min(PLAY_LIMITS.hitPoints, Math.max(0, value + delta));
     setText(String(next));
-    onChange(next);
+    onChange(next, base);
   };
   return (
     <label
@@ -186,13 +188,14 @@ function TempHitPointPill({
             className="realm-hp-ring__input realm-hp-ring__value"
             value={text ?? String(value)}
             onFocus={(event) => {
+              setBase({ tempHp: value, tempMax: max });
               setText(String(value));
               event.target.select();
             }}
             onChange={(event) => {
               const next = event.target.value.replace(/[^0-9]/g, '');
               setText(next);
-              if (next !== '') onChange(Math.min(PLAY_LIMITS.hitPoints, Number(next)));
+              if (next !== '') onChange(Math.min(PLAY_LIMITS.hitPoints, Number(next)), base);
             }}
             onBlur={() => setText(null)}
             onKeyDown={(event) => {
@@ -434,7 +437,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
       <div className="space-y-2">
         <div className="flex flex-wrap items-stretch gap-3">
           <HitPointPill label={t.current} loss={limits.maxHp > 0 ? 1 - hp / limits.maxHp : 1} shade={limits.maxHp > 0 ? 1 - hp / limits.maxHp : 1} value={hp} max={limits.maxHp} />
-          <TempHitPointPill label={t.tempHp} value={state.tempHp} max={state.tempMax} onChange={(value) => onChange(setTempHp(state, value))} disabled={dead} t={t} />
+          <TempHitPointPill label={t.tempHp} value={state.tempHp} max={state.tempMax} onChange={(value, base) => onChange(setTempHp(state, value, base))} disabled={dead} t={t} />
           <div className="inline-grid grid-cols-2 gap-2">
             <AmountField value={amount} onChange={setAmount} onEnter={() => applyAmount('damage')} inputRef={amountRef} t={t} />
             <Button variant="danger" size="sm" icon="swords" disabled={!validAmount || dead} onClick={() => applyAmount('damage')}>
