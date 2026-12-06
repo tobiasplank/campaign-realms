@@ -1712,6 +1712,11 @@
   transition: --realm-hp-loss 600ms ease, --realm-hp-shade 600ms ease;
 }
 
+/* Temporary hit points fade to grey instead of the danger color */
+.realm-hp-ring--temp {
+  --realm-hp-color: color-mix(in oklab, var(--realm-text-accent), var(--realm-text-faint) var(--realm-hp-shade));
+}
+
 /* Nothing left (temporary hit points at 0): grey value, bare track */
 .realm-hp-ring--empty {
   --realm-hp-color: var(--realm-text-faint);

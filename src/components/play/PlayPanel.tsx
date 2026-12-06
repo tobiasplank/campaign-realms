@@ -141,8 +141,8 @@ function ringStyle(loss: number, shade: number): CSSProperties {
 /**
  * Temporary hit points: the value is a number field inside the pill and
  * applies while typing. The ring is the share of the highest value since
- * they last ran out; the color reaches the danger color at 1 left and turns
- * grey at 0 (a maximum of 1 stays green until it is gone).
+ * they last ran out. The color only fades from the accent to grey, never to
+ * the danger color: temporary hit points often stay low for a long time.
  */
 function TempHitPointPill({
   label,
@@ -162,7 +162,6 @@ function TempHitPointPill({
   const [text, setText] = useState<string | null>(null);
   const empty = value === 0;
   const loss = max > 0 ? 1 - value / max : 1;
-  const shade = max > 1 ? (max - value) / (max - 1) : 0;
   // While focused the value shows as a small number field with steppers
   const editing = text !== null;
   const step = (delta: number) => {
@@ -172,8 +171,8 @@ function TempHitPointPill({
   };
   return (
     <label
-      className={`realm-hp-ring realm-hp-ring--input${empty ? ' realm-hp-ring--empty' : ''}${editing ? ' realm-hp-ring--editing' : ''}`}
-      style={ringStyle(loss, empty ? 0 : shade)}
+      className={`realm-hp-ring realm-hp-ring--temp realm-hp-ring--input${empty ? ' realm-hp-ring--empty' : ''}${editing ? ' realm-hp-ring--editing' : ''}`}
+      style={ringStyle(loss, loss)}
     >
       <span className="realm-hp-ring__face flex flex-col justify-center px-4 min-w-28">
         <span className="block text-2xs text-fg-muted">{label}</span>
