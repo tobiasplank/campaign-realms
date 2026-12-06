@@ -14,6 +14,10 @@ export const BUILD_VERSION = 1;
 export const ABILITY_METHODS = ['standard-array', 'point-buy', 'rolled'] as const;
 export type AbilityMethod = (typeof ABILITY_METHODS)[number];
 
+/** How a campaign advances characters (advancement.ts): XP, levels granted by the DM, or free */
+export const ADVANCEMENTS = ['xp', 'milestone', 'free'] as const;
+export type Advancement = (typeof ADVANCEMENTS)[number];
+
 export const HIT_POINT_METHODS = ['average', 'rolled'] as const;
 export type HitPointMethod = (typeof HIT_POINT_METHODS)[number];
 

@@ -23,7 +23,6 @@ export { averageHitDie } from './hitPoints.ts';
 export { deriveCharacterSheet } from './derive.ts';
 export { validateCharacterBuild, isComplete, MIN_LEVEL, MAX_LEVEL, type RulesOptions } from './validate.ts';
 export {
-  ADVANCEMENTS,
   XP_THRESHOLDS,
   addClassLevel,
   earnedLevel,
@@ -33,7 +32,6 @@ export {
   levelUpClassChoices,
   xpForLevel,
   xpProgress,
-  type Advancement,
   type LevelUpChanges,
   type LevelUpValue,
 } from './advancement.ts';

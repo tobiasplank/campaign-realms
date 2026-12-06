@@ -17,11 +17,10 @@ import { refKey } from './content.ts';
 import { deriveFromResolved } from './derive.ts';
 import { levelOrderOf } from './levelOrder.ts';
 import { multiclassesOf } from './multiclass.ts';
-import type { CharacterBuild, CharacterSheet, ChoiceSlot, DerivedFeature } from './types.ts';
+import type { Advancement, CharacterBuild, CharacterSheet, ChoiceSlot, DerivedFeature } from './types.ts';
 import { MAX_LEVEL, MIN_LEVEL } from './validate.ts';
 
-export const ADVANCEMENTS = ['xp', 'milestone', 'free'] as const;
-export type Advancement = (typeof ADVANCEMENTS)[number];
+export { ADVANCEMENTS, type Advancement } from './types.ts';
 
 /** Character Advancement table: Experience Points needed for levels 1 to 20 (index 0 = level 1) */
 export const XP_THRESHOLDS: readonly number[] = [

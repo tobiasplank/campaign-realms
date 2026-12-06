@@ -18,6 +18,7 @@ export default function StepSummary({ data, mode, t }: StepSummaryProps) {
           level: data.rules.maxStartingLevel,
           homebrew: data.rules.homebrew ? t.rules.homebrewOn : t.rules.homebrewOff,
           multiclass: data.rules.multiclass ? t.rules.homebrewOn : t.rules.homebrewOff,
+          advancement: t.rules.advancement[data.rules.advancement],
         })}
       </p>
       <p className="text-center text-xs text-fg-muted">

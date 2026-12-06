@@ -2,7 +2,8 @@ import Alert from '../../base/Alert';
 import Checkbox from '../../base/Checkbox';
 import SegmentedControl from '../../base/SegmentedControl';
 import Toggle from '../../base/Toggle';
-import { ABILITY_METHODS, type AbilityMethod } from '../../../lib/rules/srd521/types';
+import { fitPlayerAdvancement, playerAdvancementsFor } from '../../../lib/campaign/rules';
+import { ABILITY_METHODS, ADVANCEMENTS, type AbilityMethod, type Advancement } from '../../../lib/rules/srd521/types';
 import type { CampaignStepProps } from './types';
 
 /** Offered higher starting levels; the database accepts 1 to 20 */
@@ -25,6 +26,9 @@ export default function StepRules({ data, update, t }: CampaignStepProps) {
   // Level 1 is the normal case; a higher starting level is an explicit option.
   const higherLevel = rules.maxStartingLevel > 1;
   const levels = [...new Set([...LEVEL_OPTIONS, ...(higherLevel ? [rules.maxStartingLevel] : [])])].sort((a, b) => a - b);
+  const playerOptions = playerAdvancementsFor(rules.advancement);
+  const setAdvancement = (advancement: Advancement) =>
+    set({ advancement, playerAdvancement: fitPlayerAdvancement(advancement, rules.playerAdvancement) });
 
   return (
     <div className="space-y-6">
@@ -66,6 +70,32 @@ export default function StepRules({ data, update, t }: CampaignStepProps) {
 
       <Toggle checked={rules.homebrew} onChange={(homebrew) => set({ homebrew })} label={r.homebrewLabel} description={r.homebrewHint} />
       <Toggle checked={rules.multiclass} onChange={(multiclass) => set({ multiclass })} label={r.multiclassLabel} description={r.multiclassHint} />
+
+      <div className="space-y-2.5">
+        <p className="text-sm font-medium text-fg" id="rules-advancement">{r.advancementLabel}</p>
+        <SegmentedControl<Advancement>
+          label={r.advancementLabel}
+          value={rules.advancement}
+          onChange={setAdvancement}
+          options={ADVANCEMENTS.map((value) => ({ value, label: r.advancement[value] }))}
+        />
+        <p className="text-xs text-fg-muted max-w-2xl leading-relaxed">{r.advancementHint[rules.advancement]}</p>
+      </div>
+
+      {playerOptions.length > 0 && (
+        <div className="space-y-2.5">
+          <p className="text-sm font-medium text-fg">{r.playerAdvancementLabel}</p>
+          <SegmentedControl
+            label={r.playerAdvancementLabel}
+            value={rules.playerAdvancement}
+            onChange={(playerAdvancement) => set({ playerAdvancement })}
+            options={playerOptions.map((value) => ({ value, label: r.playerAdvancement[value] }))}
+          />
+          <p className="text-xs text-fg-muted max-w-2xl leading-relaxed">
+            {rules.advancement === 'xp' ? r.playerAdvancementHintXp[rules.playerAdvancement] : r.playerAdvancementHintMilestone[rules.playerAdvancement]}
+          </p>
+        </div>
+      )}
     </div>
   );
 }
