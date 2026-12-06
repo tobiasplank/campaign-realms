@@ -17,6 +17,7 @@ import { NEW_CHARACTER_PATH, PREMADE_CHARACTERS_PATH } from '../../../lib/charac
 import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaignRole } from '../../../lib/campaign/roles';
 import { canBringCharacters } from '../../../lib/rbac';
+import { parseCharacterRules } from '../../../lib/campaign/rules';
 import { t, resolveLocale } from '../../../i18n';
 
 const page = await characterPage(Astro);
@@ -26,7 +27,7 @@ const publicId = Astro.params.publicId?.toLowerCase();
 if (!isPublicId(publicId)) return Astro.redirect('/dashboard');
 
 // RLS: only members see the campaign.
-const { data: campaign } = await page.supabase.from('campaigns').select('id, public_id, title, description, thumbnail_url, thumbnail_crops').eq('public_id', publicId).maybeSingle();
+const { data: campaign } = await page.supabase.from('campaigns').select('id, public_id, title, description, thumbnail_url, thumbnail_crops, character_rules').eq('public_id', publicId).maybeSingle();
 if (!campaign) return Astro.redirect('/dashboard');
 const { data: member } = await page.supabase
   .from('campaign_members')
@@ -87,7 +88,7 @@ const home = campaignPath(campaign.public_id);
           <IconBadge icon="users" />
           <h2 class="font-serif font-bold text-heading">{t('campaignWelcome.bring.title', {}, locale)}</h2>
           <p class="text-xs text-fg-muted">{t('campaignWelcome.bring.text', {}, locale)}</p>
-          <BringCharacter client:only="react" lang={locale} userId={page.userId} campaign={link} records={records} />
+          <BringCharacter client:only="react" lang={locale} userId={page.userId} campaign={link} rules={parseCharacterRules(campaign.character_rules)} records={records} />
         </section>
       </div>
     )}

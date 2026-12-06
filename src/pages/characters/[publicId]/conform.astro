@@ -1,0 +1,45 @@
+---
+/**
+ * Alignment of a character with campaign rules (plan level-up, section 6).
+ * `?campaign=<public_id>`: the character (outside any campaign) joins that
+ * campaign afterwards. Without it, a character of a campaign is brought in
+ * line with its campaign's current rules.
+ */
+import WizardLayout from '../../../layouts/WizardLayout.astro';
+import RulesConform from '../../../components/character/conform/RulesConform';
+import { characterPage, loadOwnCharacters } from '../../../lib/characters/server';
+import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
+import { characterPath, isCharacterPublicId } from '../../../lib/characters/paths';
+import { isPublicId } from '../../../lib/campaign/invites';
+import { parseCharacterRules } from '../../../lib/campaign/rules';
+import { loadWizardContent } from '../../../lib/srd/load';
+import { t, resolveLocale } from '../../../i18n';
+
+const page = await characterPage(Astro);
+if (page instanceof Response) return page;
+
+const { publicId } = Astro.params;
+if (!isCharacterPublicId(publicId)) return new Response(null, { status: 404 });
+
+const [record] = await loadOwnCharacters(page.supabase, page.userId, { sections: CHARACTER_SECTIONS, publicId });
+if (!record) return new Response(null, { status: 404 });
+if (record.status !== 'complete' || record.rekeyRequired) return Astro.redirect(characterPath(record.publicId));
+
+const joinId = Astro.url.searchParams.get('campaign')?.toLowerCase() ?? null;
+const joining = joinId !== null;
+// Joining: only characters outside a campaign; otherwise the character's own campaign
+if (joining ? record.campaignId !== null || !isPublicId(joinId) : record.campaignId === null) return Astro.redirect(characterPath(record.publicId));
+
+// RLS: only members see the campaign
+const query = page.supabase.from('campaigns').select('id, public_id, title, character_rules');
+const { data: campaignRow } = await (joining ? query.eq('public_id', joinId as string) : query.eq('id', record.campaignId as string)).maybeSingle();
+if (!campaignRow) return Astro.redirect(characterPath(record.publicId));
+
+const locale = Astro.locals.locale || resolveLocale(Astro);
+const sources = await loadWizardContent(page.supabase, locale);
+const campaign = { id: campaignRow.id, publicId: campaignRow.public_id, title: campaignRow.title, rules: parseCharacterRules(campaignRow.character_rules) };
+---
+
+<WizardLayout title={`${t('conform.pageTitle', {}, locale)} | ${t('nav.brand', {}, locale)}`}>
+  <RulesConform client:only="react" lang={locale} userId={page.userId} sources={sources} record={record} campaign={campaign} joining={joining} />
+</WizardLayout>

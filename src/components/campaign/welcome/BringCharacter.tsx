@@ -16,8 +16,10 @@ import { formatMessage } from '../../../lib/ui/format';
 import type { Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { campaignPath } from '../../../lib/campaign/invites';
-import { characterEditPath, characterPath } from '../../../lib/characters/paths';
-import { assignCharacter, assignSections, CharacterApiError, duplicateCharacter, openOwnSection } from '../../../lib/characters/client';
+import { characterConformPath, characterEditPath, characterPath } from '../../../lib/characters/paths';
+import { assignSections, CharacterApiError, duplicateCharacter, openOwnSection, reduceSheet } from '../../../lib/characters/client';
+import { toConformRules, type CampaignCharacterRules } from '../../../lib/campaign/rules';
+import { hasRuleConflicts } from '../../../lib/rules/srd521/conform';
 import type { CharacterRecord, WizardCampaignLink } from '../../../lib/characters/wire';
 import type { CharacterCardSection } from '../../../lib/rules/srd521/parse';
 
@@ -25,6 +27,8 @@ interface BringCharacterProps {
   lang: Locale;
   userId: string;
   campaign: WizardCampaignLink;
+  /** The campaign's character rules: a character that differs is aligned first */
+  rules: CampaignCharacterRules;
   records: CharacterRecord[];
 }
 
@@ -50,6 +54,7 @@ const withCampaign = (path: string, campaign: WizardCampaignLink) => `${path}?ca
 function Row({
   record,
   campaign,
+  rules,
   identity,
   dictionary,
   busy,
@@ -58,6 +63,7 @@ function Row({
 }: {
   record: CharacterRecord;
   campaign: WizardCampaignLink;
+  rules: CampaignCharacterRules;
   identity: Identity;
   dictionary: TranslationDictionary;
   busy: string | null;
@@ -82,14 +88,30 @@ function Row({
     setBusy(record.id);
     try {
       const keys = await keysFor(campaign, identity, dictionary);
+      const conformRules = toConformRules(rules, true);
       if (action === 'add') {
-        await assignCharacter(record, keys, identity);
+        const [cardSection, sheet] = await Promise.all([
+          openOwnSection(record.id, 'card', record.sections.card, identity),
+          openOwnSection(record.id, 'sheet', record.sections.sheet, identity),
+        ]);
+        if (!cardSection.ok || !sheet.ok) throw new CharacterApiError(422, 'damaged');
+        // A character that differs from the campaign's rules is aligned first (plan level-up, section 6)
+        if (hasRuleConflicts(sheet.value.build, conformRules)) {
+          window.location.assign(characterConformPath(record.publicId, campaign.publicId));
+          return;
+        }
+        await assignSections(record.id, { card: cardSection.handle, sheet: sheet.handle }, keys);
       } else {
         const copy = await duplicateCharacter(record, identity, (value) => formatMessage(dictionary.characters.card.copyName, { name: value }));
         const { card: cardHandle, sheet } = copy.handles;
         // A copied draft continues in the wizard and joins when it is complete.
         if (record.status !== 'complete' || !cardHandle || !sheet) {
           window.location.assign(withCampaign(characterEditPath(copy.publicId), campaign));
+          return;
+        }
+        const original = await openOwnSection(record.id, 'sheet', record.sections.sheet, identity);
+        if (original.ok && hasRuleConflicts(reduceSheet(original.value).sheet.build, conformRules)) {
+          window.location.assign(characterConformPath(copy.publicId, campaign.publicId));
           return;
         }
         await assignSections(copy.id, { card: cardHandle, sheet }, keys);
@@ -142,7 +164,7 @@ function Row({
   );
 }
 
-export default function BringCharacter({ lang, userId, campaign, records }: BringCharacterProps) {
+export default function BringCharacter({ lang, userId, campaign, rules, records }: BringCharacterProps) {
   const dictionary = getTranslations(lang);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -159,6 +181,7 @@ export default function BringCharacter({ lang, userId, campaign, records }: Brin
                 key={record.id}
                 record={record}
                 campaign={campaign}
+                rules={rules}
                 identity={identity}
                 dictionary={dictionary}
                 busy={busy}

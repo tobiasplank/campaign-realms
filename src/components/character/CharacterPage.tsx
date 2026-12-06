@@ -23,10 +23,11 @@ import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
 import type { ApprovalRecord, CharacterRecord } from '../../lib/characters/wire';
-import { characterEditPath, characterLevelUpPath, characterPath } from '../../lib/characters/paths';
+import { characterConformPath, characterEditPath, characterLevelUpPath, characterPath } from '../../lib/characters/paths';
 import { earnedLevel, levelUpAvailable, xpForLevel } from '../../lib/rules/srd521/advancement';
 import XpBar from '../play/XpBar';
-import type { CampaignCharacterRules } from '../../lib/campaign/rules';
+import { toConformRules, type CampaignCharacterRules } from '../../lib/campaign/rules';
+import { hasRuleConflicts } from '../../lib/rules/srd521/conform';
 import AdvancementPanel from './AdvancementPanel';
 import { useAdvancement } from '../play/useAdvancement';
 import {
@@ -63,7 +64,7 @@ interface CharacterPageProps {
   record: CharacterRecord;
   revisionCount: number;
   /** The character's campaign, when it plays in one, with how it advances characters */
-  campaign: ({ id: string; title: string } & Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>) | null;
+  campaign: ({ id: string; title: string; rules: CampaignCharacterRules } & Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>) | null;
   approvals: ApprovalRecord[];
 }
 
@@ -286,7 +287,9 @@ function View({
     build && (advancementRules.advancement === 'free' || standing)
       ? earnedLevel({ advancement: advancementRules.advancement, xp: standing?.xp, grantedLevel: standing?.level ?? null, floor: build.level })
       : null;
-  const canLevelUp = playable && build !== null && !record.rekeyRequired && earned !== null && levelUpAvailable(build, earned);
+  // The DM changed the campaign's rules since the character was approved (plan level-up, section 6)
+  const needsConform = playable && build !== null && inCampaign && campaign !== null && !record.rekeyRequired && hasRuleConflicts(build, toConformRules(campaign.rules, false));
+  const canLevelUp = playable && build !== null && !record.rekeyRequired && !needsConform && earned !== null && levelUpAvailable(build, earned);
 
   // XP bar: the DM's ledger in an XP campaign, the player's own count outside a campaign
   const xpBar = (session: PlaySessionValue | null, level: number) => {
@@ -378,6 +381,16 @@ function View({
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
       {opened.damaged && <Alert tone="danger">{t.card.damaged}</Alert>}
       {opened.rollback && <Alert tone="warning">{t.card.rollback}</Alert>}
+      {needsConform && (
+        <Alert tone="warning">
+          <span className="flex flex-wrap items-center justify-between gap-3">
+            <span>{formatMessage(dictionary.conform.notice, { name })}</span>
+            <a className="realm-btn realm-btn--secondary realm-btn--sm" href={characterConformPath(record.publicId)}>
+              {dictionary.conform.noticeAction}
+            </a>
+          </span>
+        </Alert>
+      )}
       <RekeyNotice record={liveRecord} identity={identity} labels={t.campaign} />
       {record.campaignId && !record.rekeyRequired && (
         <ProposalPanel

@@ -6,6 +6,7 @@
  * In a campaign, `rolled` means rolling in the campaign's dice stream, never
  * locally in the wizard: nobody can verify local rolls.
  */
+import type { ConformRules } from '../rules/srd521/conform';
 import type { Json } from '../../types/database.types';
 import { ABILITY_METHODS, ADVANCEMENTS, type AbilityMethod, type Advancement } from '../rules/srd521/types';
 import { MAX_LEVEL, MIN_LEVEL, type RulesOptions } from '../rules/srd521/validate';
@@ -91,6 +92,18 @@ export const toRulesOptions = (rules: CampaignCharacterRules): RulesOptions => (
   abilityMethods: rules.abilityMethods,
   homebrew: rules.homebrew,
   multiclass: rules.multiclass,
+});
+
+/**
+ * Rules the alignment checks (rules/srd521/conform.ts). `joining`: a
+ * character entering the campaign is held to the starting level; one that
+ * already plays in it keeps the levels it gained.
+ */
+export const toConformRules = (rules: CampaignCharacterRules, joining: boolean): ConformRules => ({
+  abilityMethods: rules.abilityMethods,
+  multiclass: rules.multiclass,
+  homebrew: rules.homebrew,
+  maxLevel: joining ? rules.maxStartingLevel : null,
 });
 
 /**

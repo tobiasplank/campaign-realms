@@ -30,7 +30,7 @@ const [sources, revisionCount, campaignRow, approvals] = await Promise.all([
 const campaignRules = campaignRow ? parseCharacterRules(campaignRow.character_rules) : null;
 const campaign =
   campaignRow && campaignRules
-    ? { id: campaignRow.id, title: campaignRow.title, advancement: campaignRules.advancement, playerAdvancement: campaignRules.playerAdvancement }
+    ? { id: campaignRow.id, title: campaignRow.title, advancement: campaignRules.advancement, playerAdvancement: campaignRules.playerAdvancement, rules: campaignRules }
     : null;
 ---
 

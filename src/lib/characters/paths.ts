@@ -17,6 +17,13 @@ export const characterEditPath = (publicId: string): string => `${characterPath(
 /** Level-up wizard of a complete character (plan level-up, section 5) */
 export const characterLevelUpPath = (publicId: string): string => `${characterPath(publicId)}/level-up`;
 
+/**
+ * Alignment with campaign rules (plan level-up, section 6): with
+ * `campaignPublicId` the character joins that campaign afterwards.
+ */
+export const characterConformPath = (publicId: string, campaignPublicId?: string): string =>
+  `${characterPath(publicId)}/conform${campaignPublicId ? `?campaign=${campaignPublicId}` : ''}`;
+
 /** Same format as campaign public ids (private.random_code) */
 export const isCharacterPublicId = isPublicId;
 

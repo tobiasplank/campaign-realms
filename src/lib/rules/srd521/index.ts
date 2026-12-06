@@ -69,3 +69,4 @@ export function createEmptyBuild(level = 1): CharacterBuild {
   };
 }
 export { diffBuilds, diffSheets, type SheetChange } from './diff.ts';
+export { buildClasses, conformBuild, hasRuleConflicts, rankedScores, type ConformDecisions, type ConformResult, type ConformRules, type Conflict } from './conform.ts';
