@@ -16,6 +16,7 @@ import {
   longRest,
   normalizePlayState,
   parsePlayState,
+  withoutOwnXp,
   playLimits,
   setSpentSlots,
   setSpentUses,
@@ -107,6 +108,9 @@ describe('hit points', () => {
     expect(parsePlayState({ ...emptyPlayState(), xp: 2450 })?.xp).toBe(2450);
     expect(parsePlayState({ ...emptyPlayState(), xp: -1 })).toBeNull();
     expect(parsePlayState({ ...emptyPlayState(), xp: 1.5 })).toBeNull();
+    const state = { ...emptyPlayState(), xp: 900 };
+    expect(withoutOwnXp(state)).not.toHaveProperty('xp');
+    expect(withoutOwnXp(emptyPlayState())).toEqual(emptyPlayState());
   });
 
   it('reads play states stored before tempMax existed', () => {

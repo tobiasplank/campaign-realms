@@ -29,7 +29,7 @@ import {
 } from '../../../lib/campaign/advancements';
 import { loadAdvancementRequests, loadLedger, notifyAdvancement, updateLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
-import { levelForXp } from '../../../lib/rules/srd521/advancement';
+import { levelForXp, xpForLevel } from '../../../lib/rules/srd521/advancement';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
@@ -76,6 +76,9 @@ export default function AdvancementManager({ campaignId, identity, rules, charac
   const folding = useRef(false);
   useRealtime(campaignId, LIVE_TABLES, () => setRun((count) => count + 1), { throttleMs: 1500 });
 
+  // Before its first entry a character stands at the threshold of its level (plan section 12.1)
+  const levels = new Map(characters.map((character) => [character.id, character.level ?? 1]));
+  const startXp = (id: string) => xpForLevel(levels.get(id) ?? 1);
   const owners = new Map(characters.map((character) => [character.id, character.ownerId]));
   const nameOf = (id: string) => characters.find((character) => character.id === id)?.name ?? t.unknownCharacter;
 
@@ -121,7 +124,7 @@ export default function AdvancementManager({ campaignId, identity, rules, charac
     if (fold.length === 0) return;
     folding.current = true;
     const at = new Date().toISOString();
-    save((current) => fold.reduce((next, entry) => addLedgerEntry(next, entryForRequest(entry, uuidV7(), at)), current))
+    save((current) => fold.reduce((next, entry) => addLedgerEntry(next, entryForRequest(entry, uuidV7(), at), startXp), current))
       .catch((err) => console.error('[advancement] Folding players entries failed:', err))
       .finally(() => (folding.current = false));
   });
@@ -148,7 +151,7 @@ export default function AdvancementManager({ campaignId, identity, rules, charac
     };
     setBusy(true);
     try {
-      await save((current) => addLedgerEntry(current, entry));
+      await save((current) => addLedgerEntry(current, entry, startXp));
       // Corrections downward go without a notification
       if (entry.amount > 0) void notifyAdvancement(campaignId, isXp ? 'xp_awarded' : 'level_granted', entry.characters);
       setReason('');
@@ -165,7 +168,7 @@ export default function AdvancementManager({ campaignId, identity, rules, charac
   const answer = async (request: OpenRequest, accepted: boolean) => {
     setBusy(true);
     try {
-      await save((current) => (accepted ? addLedgerEntry(current, entryForRequest(request, uuidV7(), new Date().toISOString())) : rejectRequest(current, request.id)));
+      await save((current) => (accepted ? addLedgerEntry(current, entryForRequest(request, uuidV7(), new Date().toISOString()), startXp) : rejectRequest(current, request.id)));
       if (accepted) void notifyAdvancement(campaignId, request.request.kind === 'xp' ? 'xp_awarded' : 'level_granted', [request.request.characterId]);
     } catch (err) {
       console.error('[advancement] Answering failed:', err);
@@ -177,7 +180,7 @@ export default function AdvancementManager({ campaignId, identity, rules, charac
 
   const date = new Intl.DateTimeFormat(lang, { dateStyle: 'short', timeStyle: 'short' });
   const playerName = (userId: string) => memberNames.get(userId) || t.none;
-  const standing = (id: string) => ledger.ledger.characters[id] ?? { xp: 0, level: null };
+  const standing = (id: string) => ledger.ledger.characters[id] ?? { xp: startXp(id), level: null };
   const log = [...ledger.ledger.log].reverse().slice(0, LOG_SHOWN);
 
   return (

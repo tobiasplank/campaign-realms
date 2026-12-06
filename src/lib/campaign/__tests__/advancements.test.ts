@@ -37,6 +37,16 @@ describe('advancement ledger', () => {
     expect(ledger.log).toHaveLength(2);
   });
 
+  it('starts a character without entries at the threshold of its level', () => {
+    const start = (characterId: string) => (characterId === hero ? 2700 : 0);
+    expect(standingOf(emptyLedger(), hero, [], { advancement: 'xp', playerAdvancement: 'none' }, start)).toEqual({ xp: 2700, level: null });
+    const first = addLedgerEntry(emptyLedger(), entry({ characters: [hero, rogue] }), start);
+    expect(first.characters[hero].xp).toBe(3000);
+    expect(first.characters[rogue].xp).toBe(300);
+    // Once the ledger holds the character, the start value no longer counts
+    expect(addLedgerEntry(first, entry({ id: id(101) }), () => 9999).characters[hero].xp).toBe(3300);
+  });
+
   it('replaces the granted level, also with a lower one', () => {
     let ledger = addLedgerEntry(emptyLedger(), entry({ kind: 'level', amount: 5 }));
     ledger = addLedgerEntry(ledger, entry({ id: id(101), kind: 'level', amount: 4 }));

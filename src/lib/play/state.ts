@@ -48,6 +48,16 @@ export interface CharacterPlayState {
   xp?: number;
 }
 
+/**
+ * The play state without the player's own XP: in a campaign only the DM's
+ * ledger counts, and own XP lapse on joining (level-up plan, section 12.2).
+ */
+export function withoutOwnXp(state: CharacterPlayState): CharacterPlayState {
+  if (state.xp === undefined) return state;
+  const { xp: _dropped, ...rest } = state;
+  return rest;
+}
+
 export function emptyPlayState(): CharacterPlayState {
   return {
     version: PLAY_STATE_VERSION,

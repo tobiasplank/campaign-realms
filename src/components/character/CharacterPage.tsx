@@ -48,7 +48,7 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { CharacterSheet } from '../../lib/rules/srd521/types';
 import type { SectionHandle } from '../../lib/characters/client';
 import type { StoredSection } from '../../lib/characters/wire';
-import { emptyPlayState, normalizePlayState, playLimits, type CharacterPlayState } from '../../lib/play/state';
+import { emptyPlayState, normalizePlayState, playLimits, withoutOwnXp, type CharacterPlayState } from '../../lib/play/state';
 import InspirationPortrait from '../play/InspirationPortrait';
 import PlayPanel, { RollModeSwitch } from '../play/PlayPanel';
 import RollLogButton from '../play/RollLogButton';
@@ -120,8 +120,11 @@ function PlaySession({
   dictionary,
   name,
   onStored,
+  dropOwnXp,
   children,
 }: {
+  /** The character plays in a campaign: its own XP lapse (plan section 12.2) */
+  dropOwnXp: boolean;
   record: CharacterRecord;
   identity: Identity;
   opened: Opened;
@@ -144,6 +147,10 @@ function PlaySession({
     enabled: !opened.stateDamaged && !record.rekeyRequired,
     onStored,
   });
+  const { state, update } = play;
+  useEffect(() => {
+    if (dropOwnXp && state.xp !== undefined && !opened.stateDamaged && !record.rekeyRequired) update(withoutOwnXp(state));
+  }, [dropOwnXp, state, update, opened.stateDamaged, record.rekeyRequired]);
   return <>{children({ play, limits, roller })}</>;
 }
 
@@ -226,6 +233,7 @@ function View({
     ownerId: identity.userId,
     identity,
     rules: advancementRules,
+    level: opened?.sheet?.build.level ?? null,
   });
 
   if (!opened) {
@@ -469,7 +477,7 @@ function View({
   };
 
   return playable ? (
-    <PlaySession record={record} identity={identity} opened={opened} sheet={sheet} content={content} dictionary={dictionary} name={name} onStored={onStored}>
+    <PlaySession record={record} identity={identity} opened={opened} sheet={sheet} content={content} dictionary={dictionary} name={name} onStored={onStored} dropOwnXp={inCampaign}>
       {body}
     </PlaySession>
   ) : (

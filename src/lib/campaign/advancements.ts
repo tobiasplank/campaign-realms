@@ -133,6 +133,14 @@ function applyStanding(standing: CharacterStanding, entry: Pick<LedgerEntry, 'ki
   return entry.kind === 'xp' ? { ...standing, xp: clampXp(standing.xp + entry.amount) } : { ...standing, level: entry.amount };
 }
 
+/**
+ * XP a character has before its first ledger entry: the threshold of the
+ * level it joined or played at (plan section 12.1). Missing: 0.
+ */
+export type StartXp = (characterId: string) => number;
+const noStart: StartXp = () => 0;
+const startStanding = (id: string, startXp: StartXp): CharacterStanding => ({ xp: clampXp(startXp(id)), level: null });
+
 const remember = (handled: readonly string[], id: string | undefined) =>
   id && !handled.includes(id) ? [...handled, id].slice(-ADVANCEMENT_LIMITS.handled) : [...handled];
 
@@ -143,10 +151,10 @@ const remember = (handled: readonly string[], id: string | undefined) =>
  * entry for a request that is already handled changes nothing, so a retry
  * after another DM client saved first can't count it twice.
  */
-export function addLedgerEntry(ledger: AdvancementLedger, entry: LedgerEntry): AdvancementLedger {
+export function addLedgerEntry(ledger: AdvancementLedger, entry: LedgerEntry, startXp: StartXp = noStart): AdvancementLedger {
   if (entry.request && ledger.handled.includes(entry.request)) return ledger;
   const characters = { ...ledger.characters };
-  for (const id of new Set(entry.characters)) characters[id] = applyStanding(characters[id] ?? { xp: 0, level: null }, entry);
+  for (const id of new Set(entry.characters)) characters[id] = applyStanding(characters[id] ?? startStanding(id, startXp), entry);
   return {
     v: LEDGER_VERSION,
     characters,
@@ -177,16 +185,18 @@ export function openRequests(ledger: AdvancementLedger, requests: readonly OpenR
 }
 
 /**
- * Where a character stands: the ledger, plus (with 'trusted') the player's
- * own XP entries no DM client has folded in yet.
+ * Where a character stands: the ledger (or the start value before its first
+ * entry), plus (with 'trusted') the player's own XP entries no DM client has
+ * folded in yet.
  */
 export function standingOf(
   ledger: AdvancementLedger,
   characterId: string,
   pending: readonly OpenRequest[],
   rules: Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>,
+  startXp: StartXp = noStart,
 ): CharacterStanding {
-  let standing = ledger.characters[characterId] ?? { xp: 0, level: null };
+  let standing = ledger.characters[characterId] ?? startStanding(characterId, startXp);
   if (rules.advancement === 'xp' && rules.playerAdvancement === 'trusted') {
     for (const entry of pending) if (entry.request.characterId === characterId && entry.request.kind === 'xp') standing = applyStanding(standing, entry.request);
   }

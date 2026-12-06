@@ -12,6 +12,7 @@ import { loadAdvancementRequests, loadLedger, sendAdvancementRequest } from '../
 import type { CampaignCharacterRules } from '../../lib/campaign/rules';
 import { REQUEST_VERSION } from '../../lib/campaign/advancements';
 import { useRealtime } from '../../lib/realtime/useRealtime';
+import { xpForLevel } from '../../lib/rules/srd521/advancement';
 
 export interface AdvancementStanding {
   standing: CharacterStanding;
@@ -35,6 +36,7 @@ export function useAdvancement({
   ownerId,
   identity,
   rules,
+  level,
 }: {
   /** null outside a campaign */
   campaignId: string | null;
@@ -42,8 +44,10 @@ export function useAdvancement({
   ownerId: string;
   identity: Identity;
   rules: Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>;
+  /** Level of the sheet: before its first ledger entry the character stands at its threshold; null while unknown */
+  level: number | null;
 }): AdvancementState {
-  const enabled = campaignId !== null && rules.advancement !== 'free';
+  const enabled = campaignId !== null && rules.advancement !== 'free' && level !== null;
   const [value, setValue] = useState<AdvancementStanding | null>(null);
   const [failed, setFailed] = useState(false);
   const [run, setRun] = useState(0);
@@ -56,7 +60,7 @@ export function useAdvancement({
       const keys = await ensureCampaignKeys(campaignId, identity);
       const [ledger, requests] = await Promise.all([loadLedger(campaignId, keys, identity), loadAdvancementRequests(campaignId, keys)]);
       const pending = openRequests(ledger.ledger, requests, new Map([[characterId, ownerId]])).filter((entry) => entry.request.characterId === characterId);
-      return { standing: standingOf(ledger.ledger, characterId, pending, rules), pending };
+      return { standing: standingOf(ledger.ledger, characterId, pending, rules, () => xpForLevel(level ?? 1)), pending };
     })()
       .then((next) => {
         if (!active) return;
@@ -70,7 +74,7 @@ export function useAdvancement({
     return () => {
       active = false;
     };
-  }, [enabled, campaignId, characterId, ownerId, identity, rules.advancement, rules.playerAdvancement, run]);
+  }, [enabled, campaignId, characterId, ownerId, identity, rules.advancement, rules.playerAdvancement, level, run]);
 
   const send = useCallback(
     async (kind: 'xp' | 'level', amount: number, reason: string) => {

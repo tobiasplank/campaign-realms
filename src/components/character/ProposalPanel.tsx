@@ -127,8 +127,9 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
   const answered = opened.status === 'answered';
   const allDecided = opened.proposal.items.every((item) => answers[item.id]?.accepted !== null && answers[item.id]?.accepted !== undefined);
 
+  // Only an open proposal compares with the sheet: once answered, the sheet moved on (level-up plan, section 12.3)
   const differencesOf = (item: ProposalItem): Difference[] => {
-    if (!base || !beforeSheet || item.change.kind === 'note') return [];
+    if (answered || !base || !beforeSheet || item.change.kind === 'note') return [];
     return sheetDifferences(beforeSheet, deriveCharacterSheet(applyChange(base, item.change), content), labels, t.fields);
   };
 

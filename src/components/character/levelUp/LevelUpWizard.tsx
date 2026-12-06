@@ -639,7 +639,8 @@ function Loader({ record, identity, ...rest }: Omit<Parameters<typeof Editor>[0]
     () => ({ advancement: campaign?.advancement ?? ('free' as const), playerAdvancement: campaign?.playerAdvancement ?? ('none' as const) }),
     [campaign],
   );
-  const advancement = useAdvancement({ campaignId: campaign?.id ?? null, characterId: record.id, ownerId: identity.userId, identity, rules });
+  const level = opened && opened !== 'failed' ? opened.sheet.value.build.level : null;
+  const advancement = useAdvancement({ campaignId: campaign?.id ?? null, characterId: record.id, ownerId: identity.userId, identity, rules, level });
   const standing = advancement.value?.standing ?? null;
   const standingLoading = rules.advancement !== 'free' && !standing && !advancement.failed;
   useEffect(() => {
