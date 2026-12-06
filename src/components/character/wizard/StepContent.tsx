@@ -58,6 +58,8 @@ interface StepClassProps extends StepProps {
   allowRolledHitPoints: boolean;
   /** Offer further classes (campaign rule `multiclass`; always outside campaigns) */
   allowMulticlass?: boolean;
+  /** Complete characters: the level and the class levels only change by levelling up */
+  levelLocked?: boolean;
   /** Issues of the rules check, for the multiclass messages */
   issues?: readonly Issue[];
 }
@@ -87,7 +89,7 @@ function withoutRemovedClasses(build: CharacterBuild, kept: readonly MulticlassL
 }
 
 export function StepClass(props: StepClassProps) {
-  const { data, update, content, resolved, labels, t, maxLevel, campaignLimit, allowRolledHitPoints, allowMulticlass = false, issues = [] } = props;
+  const { data, update, content, resolved, labels, t, maxLevel, campaignLimit, allowRolledHitPoints, allowMulticlass = false, levelLocked = false, issues = [] } = props;
   const build = data.build;
   const further = build.multiclass ?? [];
   /** Applies a new first class, level or class list; hit dice per level change, so rolls start over */
@@ -119,7 +121,7 @@ export function StepClass(props: StepClassProps) {
   const roll = () => setHitPoints('rolled', dice.map(rollDie));
 
   const firstLevels = initialClassLevel(build);
-  const showMulticlass = Boolean(build.class) && (further.length > 0 || (allowMulticlass && build.level > 1));
+  const showMulticlass = Boolean(build.class) && (further.length > 0 || (!levelLocked && allowMulticlass && build.level > 1));
   const takenRefs = new Set([build.class, ...further.map((entry) => entry.class)]);
   const available = content.list('class').filter((entry) => !takenRefs.has(entry.ref));
   const primaryText = (ref: string) => {
@@ -133,7 +135,15 @@ export function StepClass(props: StepClassProps) {
   return (
     <div className="space-y-6">
       <WizardStepHeader title={t.classStep.title} description={t.classStep.text} />
-      {(maxLevel > 1 || build.level > 1) && (
+      {levelLocked ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-4 py-3">
+          <div>
+            <span className="block text-sm font-semibold text-fg">{t.classStep.levelCurrent}</span>
+            <span className="block text-2xs text-fg-muted">{t.classStep.levelLocked}</span>
+          </div>
+          <span className="text-sm font-semibold text-fg">{build.level}</span>
+        </div>
+      ) : (maxLevel > 1 || build.level > 1) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-4 py-3">
           <div>
             <span className="block text-sm font-semibold text-fg">{t.classStep.level}</span>
@@ -193,6 +203,9 @@ export function StepClass(props: StepClassProps) {
                     <span className="block text-sm font-semibold text-fg">{name}</span>
                     <span className="block text-2xs text-fg-muted">{primaryText(entry.class)}</span>
                   </div>
+                  {levelLocked ? (
+                    <span className="text-sm text-fg-secondary">{formatMessage(t.classStep.multiclassLevelCount, { levels: entry.level })}</span>
+                  ) : (
                   <div className="flex items-center gap-3">
                     <NumberStepper
                       value={entry.level}
@@ -213,11 +226,12 @@ export function StepClass(props: StepClassProps) {
                       {t.classStep.multiclassRemove}
                     </Button>
                   </div>
+                  )}
                 </li>
               );
             })}
           </ul>
-          {allowMulticlass && available.length > 0 && (firstLevels > 1 ? (
+          {!levelLocked && allowMulticlass && available.length > 0 && (firstLevels > 1 ? (
             <SelectField<string>
               label={t.classStep.multiclassAdd}
               value=""

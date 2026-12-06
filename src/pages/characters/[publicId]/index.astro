@@ -5,6 +5,7 @@ import { characterPage, countRevisions, loadApprovals, loadOwnCharacters } from 
 import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
 import { isCharacterPublicId } from '../../../lib/characters/paths';
 import { loadWizardContent } from '../../../lib/srd/load';
+import { parseCharacterRules } from '../../../lib/campaign/rules';
 import { t, resolveLocale } from '../../../i18n';
 
 const page = await characterPage(Astro);
@@ -22,11 +23,13 @@ const [sources, revisionCount, campaignRow, approvals] = await Promise.all([
   loadWizardContent(page.supabase, locale),
   countRevisions(page.supabase, record.id),
   record.campaignId
-    ? page.supabase.from('campaigns').select('id, title').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
+    ? page.supabase.from('campaigns').select('id, title, character_rules').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
     : Promise.resolve(null),
   record.campaignId ? loadApprovals(page.supabase, [record.id]) : Promise.resolve(new Map()),
 ]);
-const campaign = campaignRow ? { id: campaignRow.id, title: campaignRow.title } : null;
+const campaign = campaignRow
+  ? { id: campaignRow.id, title: campaignRow.title, advancement: parseCharacterRules(campaignRow.character_rules).advancement }
+  : null;
 ---
 
 <WizardLayout title={`${t('dashboard.charactersHeading', {}, locale)} | ${t('nav.brand', {}, locale)}`}>

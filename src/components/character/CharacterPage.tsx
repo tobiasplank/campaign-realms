@@ -23,7 +23,8 @@ import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
 import type { ApprovalRecord, CharacterRecord } from '../../lib/characters/wire';
-import { characterEditPath, characterPath } from '../../lib/characters/paths';
+import { characterEditPath, characterLevelUpPath, characterPath } from '../../lib/characters/paths';
+import { earnedLevel, levelUpAvailable, type Advancement } from '../../lib/rules/srd521/advancement';
 import {
   CharacterApiError,
   deleteCharacter,
@@ -57,8 +58,8 @@ interface CharacterPageProps {
   sources: ContentSource[];
   record: CharacterRecord;
   revisionCount: number;
-  /** The character's campaign, when it plays in one */
-  campaign: { id: string; title: string } | null;
+  /** The character's campaign, when it plays in one, with how it advances characters */
+  campaign: { id: string; title: string; advancement: Advancement } | null;
   approvals: ApprovalRecord[];
 }
 
@@ -262,6 +263,10 @@ function View({
   const story = opened.story;
   const hasStory = story && STORY_FIELDS.some((field) => story.fields[field].trim());
   const playable = sheet !== null && record.status === 'complete';
+  // Outside a campaign characters level up freely; awarded XP and milestones follow in phase L5
+  const build = opened.sheet?.build ?? null;
+  const advancement: Advancement = campaign && record.campaignId === campaign.id ? campaign.advancement : 'free';
+  const canLevelUp = playable && build !== null && !record.rekeyRequired && levelUpAvailable(build, earnedLevel({ advancement, floor: build.level }));
 
   const body = (session: PlaySessionValue | null) => {
     const portrait = (
@@ -303,9 +308,15 @@ function View({
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <a className="realm-btn realm-btn--primary realm-btn--sm" href={characterEditPath(record.publicId)}>
+          {canLevelUp && (
+            <a className="realm-btn realm-btn--primary realm-btn--sm" href={characterLevelUpPath(record.publicId)}>
+              <Icon name="level-up" />
+              {t.card.levelUp}
+            </a>
+          )}
+          <a className={`realm-btn realm-btn--${record.status === 'complete' ? 'secondary' : 'primary'} realm-btn--sm`} href={characterEditPath(record.publicId)}>
             <Icon name="pencil" />
-            {t.card.edit}
+            {record.status === 'complete' ? t.card.edit : t.card.continueEditing}
           </a>
           <Button variant="secondary" size="sm" icon="files" busy={busy === 'duplicate'} disabled={busy !== null || opened.damaged} onClick={() => void duplicate()}>
             {busy === 'duplicate' ? t.card.duplicating : t.card.duplicate}

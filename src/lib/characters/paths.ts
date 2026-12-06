@@ -14,6 +14,9 @@ export const characterPath = (publicId: string): string => `/characters/${public
 /** Wizard for an existing character (drafts continue here) */
 export const characterEditPath = (publicId: string): string => `${characterPath(publicId)}/edit`;
 
+/** Level-up wizard of a complete character (plan level-up, section 5) */
+export const characterLevelUpPath = (publicId: string): string => `${characterPath(publicId)}/level-up`;
+
 /** Same format as campaign public ids (private.random_code) */
 export const isCharacterPublicId = isPublicId;
 

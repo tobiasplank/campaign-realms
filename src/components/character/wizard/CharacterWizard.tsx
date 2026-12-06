@@ -132,8 +132,11 @@ function Editor({
   campaign,
   cancelHref,
   parties,
+  levelLocked = false,
 }: {
   campaign: WizardCampaign | null;
+  /** Complete characters gain levels through the level-up wizard only (plan level-up 4.3) */
+  levelLocked?: boolean;
   /** Party choice in a campaign that has parties */
   parties?: WizardParties;
   lang: Locale;
@@ -180,7 +183,7 @@ function Editor({
     setNotice(null);
     setData((previous) => ({ ...previous, ...patch }));
   };
-  const build = useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, allowRolledHitPoints: !campaign });
+  const build = useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, allowRolledHitPoints: !campaign, levelLocked });
   const { resolved, sheet, issues } = build;
 
   // A new character has nothing saved yet: a draft prefilled from a premade
@@ -472,7 +475,7 @@ function Loader({
       </div>
     );
   }
-  return <Editor {...rest} identity={identity} initial={state.draft} initialStored={state.stored} />;
+  return <Editor {...rest} identity={identity} initial={state.draft} initialStored={state.stored} levelLocked={record?.status === 'complete'} />;
 }
 
 type BodyProps = Omit<CharacterWizardProps, 'userId'> & { identity: Identity; dictionary: TranslationDictionary };

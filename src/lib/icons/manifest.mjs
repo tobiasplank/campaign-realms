@@ -68,6 +68,7 @@ export const ICON_MANIFEST = {
   'chevron-up': 'lucide:chevron-up',
   'arrow-up': 'lucide:arrow-up',
   'arrow-down': 'lucide:arrow-down',
+  'level-up': 'lucide:circle-arrow-up',
   skull: 'lucide:skull',
   package: 'lucide:package',
   settings: 'lucide:settings',
