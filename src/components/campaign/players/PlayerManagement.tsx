@@ -26,6 +26,7 @@ import { campaignCharacterPath } from '../../../lib/characters/paths';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { createRulesLabels } from '../../character/labels';
+import AdvancementManager, { type AdvancementCharacter } from './AdvancementManager';
 import { PartyAssign, PartyLine, PartyManager, usePartyData } from '../workspace/CampaignParties';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
@@ -131,6 +132,16 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
   const byOwner = new Map<string, CharacterRow[]>();
   for (const row of rows ?? []) byOwner.set(row.record.owner.id, [...(byOwner.get(row.record.owner.id) ?? []), row]);
   const roleOrder = ['owner', 'co_owner', 'dm', 'player', 'guest'];
+  const memberNames = new Map(members.map((member) => [member.id, member.name]));
+  const advancing: AdvancementCharacter[] = (rows ?? [])
+    .filter((row) => row.record.status === 'complete' && row.card)
+    .map((row) => ({
+      id: row.record.id,
+      name: row.card?.name || dictionary.advancement.unknownCharacter,
+      ownerId: row.record.owner.id,
+      ownerName: memberNames.get(row.record.owner.id) || t.unnamedMember,
+      level: row.card?.level ?? null,
+    }));
   const sorted = [...members].sort((a, b) => roleOrder.indexOf(a.role) - roleOrder.indexOf(b.role) || a.name.localeCompare(b.name));
 
   return (
@@ -184,6 +195,24 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
           </ul>
         )}
       </section>
+
+      {props.rules.advancement !== 'free' && rows && (
+        <section className="space-y-3" aria-labelledby="players-advancement">
+          <h2 id="players-advancement" className="font-serif text-lg font-bold text-heading">
+            {dictionary.advancement.heading}
+          </h2>
+          <AdvancementManager
+            campaignId={props.campaignId}
+            identity={identity}
+            rules={props.rules}
+            characters={advancing}
+            parties={parties}
+            memberNames={memberNames}
+            dictionary={dictionary}
+            lang={props.lang}
+          />
+        </section>
+      )}
 
       <section className="space-y-3" aria-labelledby="players-parties">
         <h2 id="players-parties" className="font-serif text-lg font-bold text-heading">

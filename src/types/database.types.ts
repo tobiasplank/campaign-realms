@@ -54,6 +54,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'note',
   'ruleset',
   'party',
+  /** The DM's ledger of Experience Points and granted levels, one per campaign (level-up plan L5) */
+  'advancements',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

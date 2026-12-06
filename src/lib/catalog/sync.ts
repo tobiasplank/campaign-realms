@@ -104,13 +104,14 @@ export async function saveIndex(index: CatalogIndex, identity: Identity, revisio
 
 interface OpenedRow {
   record: ContentRecord;
-  payload: ContentPayload & { kind: Exclude<ContentPayload['kind'], 'ruleset' | 'party'> };
+  payload: ContentPayload & { kind: Exclude<ContentPayload['kind'], 'ruleset' | 'party' | 'advancements'> };
   readonly: boolean;
 }
 
-/** Opened rows the catalog lists: no ruleset or party, and the DM part of an NPC belongs to its profile */
+/** Opened rows the catalog lists: no ruleset, party or advancement ledger, and the DM part of an NPC belongs to its profile */
 function listed(record: ContentRecord, value: ContentPayload): value is OpenedRow['payload'] {
-  if (value.kind === 'ruleset' || record.kind === 'ruleset' || value.kind === 'party' || record.kind === 'party') return false;
+  if (value.kind === 'ruleset' || value.kind === 'party' || value.kind === 'advancements') return false;
+  if (record.kind === 'ruleset' || record.kind === 'party' || record.kind === 'advancements') return false;
   return !(value.kind !== 'note' && record.kind === 'npc' && value.payload.data.part === 'gm');
 }
 
@@ -131,7 +132,7 @@ async function toEntry({ record, payload, readonly }: OpenedRow, lineages: Reado
 /** Rows of a campaign the catalog shows, and whether they are read-only */
 async function rowsInScope(campaign: CatalogCampaign, records: readonly ContentRecord[], keys: CampaignKeys, identity: Identity): Promise<{ record: ContentRecord; readonly: boolean }[]> {
   if (isCampaignDm(campaign.role)) {
-    return records.filter((record) => record.kind !== 'ruleset' && record.creatorId === identity.userId).map((record) => ({ record, readonly: false }));
+    return records.filter((record) => record.kind !== 'ruleset' && record.kind !== 'advancements' && record.creatorId === identity.userId).map((record) => ({ record, readonly: false }));
   }
   // Players: what the DM unlocked for characters, and the SRD variants in use, as far as the whole party can read them
   const ruleset = records.find((record) => record.kind === 'ruleset');

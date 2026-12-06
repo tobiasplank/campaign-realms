@@ -86,7 +86,7 @@ export async function loadCampaignLibrary(campaignId: string, keys: CampaignKeys
     const value = result.value;
     if (value.kind === 'note') {
       library.notes.push({ id: record.id, visibility: record.visibility, payload: value.payload, handle: result.handle, updatedAt: record.updatedAt, rekeyRequired: record.rekeyRequired });
-    } else if (value.kind !== 'ruleset' && value.kind !== 'party') {
+    } else if (value.kind !== 'ruleset' && value.kind !== 'party' && value.kind !== 'advancements') {
       library.entries.push({ id: record.id, kind: record.kind, visibility: record.visibility, payload: value.payload, handle: result.handle, updatedAt: record.updatedAt, rekeyRequired: record.rekeyRequired, recipients: record.grants.filter((grant) => grant.recipientKind === 'user').map((grant) => grant.recipientId) });
     }
   }

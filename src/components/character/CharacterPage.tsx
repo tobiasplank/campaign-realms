@@ -24,7 +24,10 @@ import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
 import type { ApprovalRecord, CharacterRecord } from '../../lib/characters/wire';
 import { characterEditPath, characterLevelUpPath, characterPath } from '../../lib/characters/paths';
-import { earnedLevel, levelUpAvailable, type Advancement } from '../../lib/rules/srd521/advancement';
+import { earnedLevel, levelUpAvailable } from '../../lib/rules/srd521/advancement';
+import type { CampaignCharacterRules } from '../../lib/campaign/rules';
+import AdvancementPanel from './AdvancementPanel';
+import { useAdvancement } from '../play/useAdvancement';
 import {
   CharacterApiError,
   deleteCharacter,
@@ -59,7 +62,7 @@ interface CharacterPageProps {
   record: CharacterRecord;
   revisionCount: number;
   /** The character's campaign, when it plays in one, with how it advances characters */
-  campaign: { id: string; title: string; advancement: Advancement } | null;
+  campaign: ({ id: string; title: string } & Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>) | null;
   approvals: ApprovalRecord[];
 }
 
@@ -209,6 +212,19 @@ function View({
   }, [record, identity]);
 
   const sheet = useMemo(() => (opened?.sheet ? deriveCharacterSheet(opened.sheet.build, content) : null), [opened, content]);
+  // Outside its campaign a character levels up freely
+  const inCampaign = campaign !== null && record.campaignId === campaign.id;
+  const advancementRules = useMemo(
+    () => (inCampaign && campaign ? { advancement: campaign.advancement, playerAdvancement: campaign.playerAdvancement } : { advancement: 'free' as const, playerAdvancement: 'none' as const }),
+    [inCampaign, campaign],
+  );
+  const advancementState = useAdvancement({
+    campaignId: inCampaign && record.status === 'complete' && !record.rekeyRequired ? record.campaignId : null,
+    characterId: record.id,
+    ownerId: identity.userId,
+    identity,
+    rules: advancementRules,
+  });
 
   if (!opened) {
     return (
@@ -263,10 +279,13 @@ function View({
   const story = opened.story;
   const hasStory = story && STORY_FIELDS.some((field) => story.fields[field].trim());
   const playable = sheet !== null && record.status === 'complete';
-  // Outside a campaign characters level up freely; awarded XP and milestones follow in phase L5
   const build = opened.sheet?.build ?? null;
-  const advancement: Advancement = campaign && record.campaignId === campaign.id ? campaign.advancement : 'free';
-  const canLevelUp = playable && build !== null && !record.rekeyRequired && levelUpAvailable(build, earnedLevel({ advancement, floor: build.level }));
+  const standing = advancementState.value?.standing;
+  const earned =
+    build && (advancementRules.advancement === 'free' || standing)
+      ? earnedLevel({ advancement: advancementRules.advancement, xp: standing?.xp, grantedLevel: standing?.level ?? null, floor: build.level })
+      : null;
+  const canLevelUp = playable && build !== null && !record.rekeyRequired && earned !== null && levelUpAvailable(build, earned);
 
   const body = (session: PlaySessionValue | null) => {
     const portrait = (
@@ -366,6 +385,9 @@ function View({
           )}
         </div>
         <aside className="space-y-6">
+          {playable && build && inCampaign && !record.rekeyRequired && (
+            <AdvancementPanel state={advancementState} rules={advancementRules} level={build.level} dictionary={dictionary} lang={lang} />
+          )}
           {campaign && record.campaignId === campaign.id && !record.rekeyRequired && (
             <CampaignSharing
               record={liveRecord}

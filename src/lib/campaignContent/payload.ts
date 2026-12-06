@@ -19,6 +19,7 @@
  * are two rows with the same lineage, the profile and the DM part
  * (NpcData in src/lib/srd/schema.ts, phase 10.4).
  */
+import { parseAdvancementLedger, type AdvancementLedger } from '../campaign/advancements';
 import { CONTENT_KINDS, parseContentRef, parseLocalizedText, SRD_RULESET, type ContentKind, type LocalizedText } from '../srd/content';
 import { validateContentData, validateNpcData } from '../srd/schema';
 import { parseCharacterBuild } from '../rules/srd521/parse';
@@ -83,7 +84,9 @@ export type ContentPayload =
   | { kind: 'note'; payload: NotePayload }
   /** Adventuring party (plan section 7.10): name and description (`body`), shaped like a note */
   | { kind: 'party'; payload: NotePayload }
-  | { kind: 'ruleset'; payload: RulesetManifest };
+  | { kind: 'ruleset'; payload: RulesetManifest }
+  /** The DM's ledger of Experience Points and granted levels (src/lib/campaign/advancements.ts) */
+  | { kind: 'advancements'; payload: AdvancementLedger };
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 
@@ -240,6 +243,10 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
   if (!isObject(value) || value.v !== PAYLOAD_VERSION) return { ok: false, problems: ['v: unsupported'] };
   if (kind === 'ruleset') {
     const result = parseRulesetManifest(value);
+    return result.ok ? { ok: true, value: { kind, payload: result.value } } : result;
+  }
+  if (kind === 'advancements') {
+    const result = parseAdvancementLedger(value);
     return result.ok ? { ok: true, value: { kind, payload: result.value } } : result;
   }
   if (kind === 'note' || kind === 'party') {

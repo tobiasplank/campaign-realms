@@ -27,7 +27,7 @@ const [sources, campaignRow] = await Promise.all([
     : Promise.resolve(null),
 ]);
 const rules = campaignRow ? parseCharacterRules(campaignRow.character_rules) : null;
-const campaign = campaignRow && rules ? { id: campaignRow.id, advancement: rules.advancement, multiclass: rules.multiclass, homebrew: rules.homebrew } : null;
+const campaign = campaignRow && rules ? { id: campaignRow.id, advancement: rules.advancement, playerAdvancement: rules.playerAdvancement, multiclass: rules.multiclass, homebrew: rules.homebrew } : null;
 ---
 
 <WizardLayout title={`${t('levelUp.pageTitle', {}, locale)} | ${t('nav.brand', {}, locale)}`}>

@@ -27,9 +27,11 @@ const [sources, revisionCount, campaignRow, approvals] = await Promise.all([
     : Promise.resolve(null),
   record.campaignId ? loadApprovals(page.supabase, [record.id]) : Promise.resolve(new Map()),
 ]);
-const campaign = campaignRow
-  ? { id: campaignRow.id, title: campaignRow.title, advancement: parseCharacterRules(campaignRow.character_rules).advancement }
-  : null;
+const campaignRules = campaignRow ? parseCharacterRules(campaignRow.character_rules) : null;
+const campaign =
+  campaignRow && campaignRules
+    ? { id: campaignRow.id, title: campaignRow.title, advancement: campaignRules.advancement, playerAdvancement: campaignRules.playerAdvancement }
+    : null;
 ---
 
 <WizardLayout title={`${t('dashboard.charactersHeading', {}, locale)} | ${t('nav.brand', {}, locale)}`}>

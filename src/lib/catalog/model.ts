@@ -69,6 +69,7 @@ function parseEntry(value: unknown): CatalogEntry | null {
     !UUID.test(value.campaignId) ||
     !kind ||
     kind === 'ruleset' ||
+    kind === 'advancements' ||
     typeof value.lineageId !== 'string' ||
     value.lineageId.length > 128 ||
     !name ||

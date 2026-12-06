@@ -56,11 +56,15 @@ import { isComplete, MAX_LEVEL, validateResolved, type RulesOptions } from '../.
 import type { CharacterBuild, ChoiceSlot, DerivedFeature } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
+import type { PlayerAdvancement } from '../../../lib/campaign/rules';
+import { useAdvancement } from '../../play/useAdvancement';
+import type { CharacterStanding } from '../../../lib/campaign/advancements';
 
 /** Campaign rules the level up follows */
 export interface LevelUpCampaign {
   id: string;
   advancement: Advancement;
+  playerAdvancement: PlayerAdvancement;
   multiclass: boolean;
   homebrew: boolean;
 }
@@ -138,7 +142,9 @@ function Editor({
   lang,
   campaign,
   opened,
+  standing,
 }: {
+  standing: CharacterStanding | null;
   record: CharacterRecord;
   identity: Identity;
   content: RulesContent;
@@ -151,8 +157,8 @@ function Editor({
   const base = useMemo(() => withCurrentRefs(opened.sheet.value.build, content), [opened, content]);
   const references = opened.sheet.value.references;
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, references), [dictionary, lang, content, references]);
-  // Awarded XP and milestones follow in phase L5; until then only free advancement reaches here
-  const earned = earnedLevel({ advancement: campaign?.advancement ?? 'free', floor: base.level });
+  // XP and granted levels from the campaign's ledger (none outside a campaign: free)
+  const earned = earnedLevel({ advancement: campaign?.advancement ?? 'free', xp: standing?.xp, grantedLevel: standing?.level ?? null, floor: base.level });
   const available = Math.max(0, Math.min(MAX_LEVEL, earned) - base.level);
   const multiclass = campaign ? campaign.multiclass : true;
   const key = storageKey(record, opened.sheet.handle.revision);
@@ -620,8 +626,16 @@ function HitPointsStep({
 }
 
 /** Opens card and sheet, then the editor */
-function Loader({ record, identity, ...rest }: Omit<Parameters<typeof Editor>[0], 'opened'>) {
+function Loader({ record, identity, ...rest }: Omit<Parameters<typeof Editor>[0], 'opened' | 'standing'>) {
   const [opened, setOpened] = useState<Opened | null | 'failed'>(null);
+  const campaign = rest.campaign;
+  const rules = useMemo(
+    () => ({ advancement: campaign?.advancement ?? ('free' as const), playerAdvancement: campaign?.playerAdvancement ?? ('none' as const) }),
+    [campaign],
+  );
+  const advancement = useAdvancement({ campaignId: campaign?.id ?? null, characterId: record.id, ownerId: identity.userId, identity, rules });
+  const standing = advancement.value?.standing ?? null;
+  const standingLoading = rules.advancement !== 'free' && !standing && !advancement.failed;
   useEffect(() => {
     void Promise.all([
       openOwnSection(record.id, 'card', record.sections.card, identity),
@@ -630,21 +644,21 @@ function Loader({ record, identity, ...rest }: Omit<Parameters<typeof Editor>[0]
       setOpened(card.ok && sheet.ok ? { card: { value: card.value, handle: card.handle }, sheet: { value: sheet.value, handle: sheet.handle } } : 'failed'),
     );
   }, [record, identity]);
-  if (opened === 'failed') {
+  if (opened === 'failed' || advancement.failed) {
     return (
       <div className="max-w-xl mx-auto my-10">
         <Alert tone="danger">{rest.dictionary.levelUp.loadFailed}</Alert>
       </div>
     );
   }
-  if (!opened) {
+  if (!opened || standingLoading) {
     return (
       <p className="flex items-center justify-center py-16 text-fg-muted">
         <Icon name="loader" className="animate-spin text-accent" />
       </p>
     );
   }
-  return <Editor {...rest} record={record} identity={identity} opened={opened} />;
+  return <Editor {...rest} record={record} identity={identity} opened={opened} standing={standing} />;
 }
 
 export default function LevelUpWizard({ lang, userId, sources, record, campaign }: LevelUpWizardProps) {

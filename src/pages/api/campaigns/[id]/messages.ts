@@ -1,12 +1,15 @@
 /**
- * Messages of a campaign; for now the dice stream (type 'roll', plan
- * 20261206_plan_level_up.md, section 5.3). Content is encrypted with the
- * campaign key in the browser (src/lib/campaign/rollStream.ts); the server
- * stores and returns envelopes only.
+ * Messages of a campaign: the dice stream (type 'roll', plan
+ * 20261206_plan_level_up.md, section 5.3) and players' advancement entries
+ * (type 'advancement', step L5). Content is encrypted with the campaign key
+ * in the browser (src/lib/campaign/rollStream.ts, advancementStore.ts); the
+ * server stores and returns envelopes only.
  *
- * GET   ?type=roll: the latest messages, newest first (RLS: campaign members)
- * POST  { type: 'roll', keyVersion, iv, ciphertext }: the trigger sets time
- *       and session, checks the key version and limits the rate
+ * GET   ?type=roll|advancement: the latest messages, newest first (RLS:
+ *       campaign members)
+ * POST  { type, keyVersion, iv, ciphertext }: the triggers set time and
+ *       session, check the key version, the campaign rules for players'
+ *       advancement entries and limit the rate
  */
 import type { APIRoute } from 'astro';
 import { json } from '../../../../lib/http';
@@ -14,7 +17,10 @@ import { loadPeople } from '../../../../lib/characters/server';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import { ROLL_STREAM_LIMIT, type MessageEnvelope } from '../../../../lib/campaign/rollStream';
 
-const MESSAGE_TYPES = ['roll'] as const;
+/** Advancement entries wait for an answer; the ledger remembers up to 1000 handled ones */
+const LIMITS: Record<MessageType, number> = { roll: ROLL_STREAM_LIMIT, advancement: 500 };
+
+const MESSAGE_TYPES = ['roll', 'advancement'] as const;
 type MessageType = (typeof MESSAGE_TYPES)[number];
 const isMessageType = (value: unknown): value is MessageType => MESSAGE_TYPES.includes(value as MessageType);
 
@@ -33,7 +39,7 @@ export const GET: APIRoute = async (context) => {
     .eq('campaign_id', campaignId)
     .eq('message_type', type)
     .order('created_at', { ascending: false })
-    .limit(ROLL_STREAM_LIMIT);
+    .limit(LIMITS[type]);
   if (error) {
     console.error('[messages] Loading failed:', error.code, error.message);
     return contentError('loadFailed', 500, locale);
