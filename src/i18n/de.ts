@@ -2921,6 +2921,7 @@ export const de: TranslationDictionary = {
       removeTitle: "Ersetzen",
       addTitle: "Ersatz",
       chooseAdd: "Wähle, was an die Stelle tritt.",
+      shared: "Pro Stufe nur ein Tausch zusammen mit: {slots}.",
     },
     summaryStep: {
       title: "Zusammenfassung",

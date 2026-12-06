@@ -119,6 +119,12 @@ export function checkAll() {
       if (!known) problems.push(`classes/${cls.slug}: level up swap ${slot} names no slot of the class`);
     }
   }
+  for (const feat of rowsByTable.get('feats') ?? []) {
+    const keys = new Set((feat.data.grants ?? []).filter((/** @type {{ type: string }} */ g) => g.type === 'choice').map((/** @type {{ key: string }} */ g) => g.key));
+    for (const { slot } of feat.data.levelUpSwaps ?? []) {
+      if (!keys.has(slot)) problems.push(`feats/${feat.slug}: level up swap ${slot} names no choice of the feat`);
+    }
+  }
 
   // Subclass features at the class's subclass levels, starting with the first
   const classes = new Map((rowsByTable.get('classes') ?? []).map((c) => [c.slug, c]));

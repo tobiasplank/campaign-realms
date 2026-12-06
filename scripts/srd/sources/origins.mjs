@@ -143,6 +143,11 @@ export const FEATS = [
         { key: 'druid', name: t('Druid', 'Druide') },
         { key: 'wizard', name: t('Wizard', 'Magier') },
       ],
+      // Spell Change: one of the feat's spells, whenever the character gains a level
+      levelUpSwaps: [
+        { slot: 'cantrips', group: 'spells' },
+        { slot: 'spell', group: 'spells' },
+      ],
     },
   },
   { slug: 'savage-attacker', name: t('Savage Attacker', 'Wilder Angreifer'), category: 'origin', data: { repeatable: false } },

@@ -285,6 +285,31 @@ describe('replacing picks on a level up', () => {
     expect(applyLevelUp(base, second, 2, srd).choices['class.cantrips']).toEqual([ref('spell', 'guidance'), ref('spell', 'thaumaturgy'), ref('spell', 'sacred-flame')]);
   });
 
+  it('replaces one spell of Magic Initiate on any new level', () => {
+    const feat = 'species.trait.versatile.feat.magic-initiate';
+    const base = fighterAt(1, {
+      choices: {
+        ...fighterBuild().choices,
+        'species.trait.versatile.feat': [ref('feat', 'magic-initiate')],
+        [`${feat}.variant`]: ['cleric'],
+        [`${feat}.ability`]: ['wis'],
+        [`${feat}.cantrips`]: [ref('spell', 'guidance'), ref('spell', 'light')],
+        [`${feat}.spell`]: [ref('spell', 'bless')],
+      },
+    });
+    const cantrip = { level: 0, slot: `${feat}.cantrips`, remove: ref('spell', 'light'), add: ref('spell', 'mending') };
+    const spell = { level: 0, slot: `${feat}.spell`, remove: ref('spell', 'bless'), add: ref('spell', 'bane') };
+    // A wizard level: the feat allows it, cantrip and spell share one replacement
+    const build = applyLevelUp(base, { classes: [wizard], hitPoints: ['fixed'], choices: {}, swaps: [cantrip, spell] }, 1, srd);
+    expect(build.choices[`${feat}.cantrips`]).toEqual([ref('spell', 'guidance'), ref('spell', 'mending')]);
+    expect(build.choices[`${feat}.spell`]).toEqual([ref('spell', 'bless')]);
+    const slots = levelUpSwapSlots(resolveBuild(base, srd), resolveBuild(addClassLevel(base, wizard)!, srd), wizard);
+    expect(slots.map((entry) => [entry.slot.id, entry.group])).toEqual([
+      [`${feat}.cantrips`, `${feat}#spells`],
+      [`${feat}.spell`, `${feat}#spells`],
+    ]);
+  });
+
   it('stores pick lists before replacements', () => {
     const plan = { classes: [cleric], hitPoints: ['fixed' as const], choices: {}, swaps: [{ level: 0, slot: 'class.cantrips', remove: ref('spell', 'light'), add: ref('spell', 'mending') }] };
     const shown = [ref('spell', 'guidance'), ref('spell', 'mending'), ref('spell', 'sacred-flame'), ref('spell', 'thaumaturgy')];

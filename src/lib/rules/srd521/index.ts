@@ -32,7 +32,7 @@ export {
   levelUpAvailable,
   levelUpChanges,
   levelUpClassChoices,
-  levelUpSwapSlotIds,
+  levelUpSwapRules,
   levelUpSwapSlots,
   withoutSwaps,
   xpForLevel,

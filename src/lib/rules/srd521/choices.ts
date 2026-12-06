@@ -70,6 +70,8 @@ export interface ActiveFeat {
   variant: string | null;
   /** `background`, or the slot id the feat was picked in */
   via: string;
+  /** Prefix of the feat's own slots */
+  prefix: string;
 }
 
 /** A picked class option (an Eldritch Invocation, a Metamagic option) */
@@ -255,7 +257,7 @@ class Resolver {
       });
       chosenVariant = pick ?? null;
     }
-    this.feats.push({ ref: entry.ref, entry, variant: chosenVariant, via });
+    this.feats.push({ ref: entry.ref, entry, variant: chosenVariant, via, prefix });
     const ctx: GrantContext = { ref: entry.ref, source, label: entry.name, variant: chosenVariant };
     this.grantList(entry.data.grants, prefix, ctx, depth);
     for (const benefit of entry.data.benefits) this.grantList(benefit.grants, `${prefix}.${benefit.key}`, ctx, depth);

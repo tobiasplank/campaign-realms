@@ -81,6 +81,16 @@
           }
         }
       ],
+      "levelUpSwaps": [
+        {
+          "slot": "cantrips",
+          "group": "spells"
+        },
+        {
+          "slot": "spell",
+          "group": "spells"
+        }
+      ],
       "benefits": [
         {
           "key": "two-cantrips",

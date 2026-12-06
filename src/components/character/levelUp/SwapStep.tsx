@@ -49,11 +49,18 @@ export default function SwapStep({ index, level, slots, resolved, plan, onChange
   const [detail, setDetail] = useState<{ slot: ChoiceSlot; value: string; text: LocalizedText } | null>(null);
   const taken = useMemo(() => takenOptions(resolved, content), [resolved, content]);
 
+  const groups = new Map(slots.map((entry) => [entry.slot.id, entry.group]));
+  /** Sets the replacement of a slot; slots of the same group share one, so theirs go */
   const setSwap = (slot: string, next: Omit<LevelUpSwap, 'level' | 'slot'> | null) => {
-    const others = (plan.swaps ?? []).filter((swap) => !(swap.level === index && swap.slot === slot));
+    const group = groups.get(slot);
+    const others = (plan.swaps ?? []).filter((swap) => !(swap.level === index && (swap.slot === slot || groups.get(swap.slot) === group)));
     const swaps = next ? [...others, { level: index, slot, ...next }] : others;
     onChange({ ...plan, swaps });
   };
+
+  /** Titles of the other slots that share the slot's replacement */
+  const shared = (slot: string): string[] =>
+    slots.filter((entry) => entry.slot.id !== slot && entry.group === groups.get(slot)).map((entry) => labels.slotTitle(entry.slot));
 
   const description = (slot: ChoiceSlot, value: string): LocalizedText | undefined => {
     if (slot.kind === 'feat') return content.get('feat', value)?.description;
@@ -73,7 +80,10 @@ export default function SwapStep({ index, level, slots, resolved, plan, onChange
         const spells = slot.kind === 'cantrip' || slot.kind === 'spell';
         return (
           <section key={slot.id} className="space-y-4" aria-label={title}>
-            <h3 className="text-sm font-semibold text-fg">{title}</h3>
+            <div className="space-y-1">
+              <h3 className="text-sm font-semibold text-fg">{title}</h3>
+              {shared(slot.id).length > 0 && <p className="text-xs text-fg-muted">{formatMessage(t.shared, { slots: shared(slot.id).join(', ') })}</p>}
+            </div>
             <div className="space-y-2">
               <h4 className="text-xs font-semibold text-fg-secondary">{t.removeTitle}</h4>
               <div role="radiogroup" aria-label={`${title}: ${t.removeTitle}`} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

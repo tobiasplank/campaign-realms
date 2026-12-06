@@ -471,7 +471,7 @@ export interface FeatForm {
   prerequisiteAbilities: Ability[];
   prerequisiteScore: number | null;
   benefits: FeatureForm[];
-  kept: Pick<FeatData, 'variants' | 'grants'> & { prerequisiteFeature?: string };
+  kept: Pick<FeatData, 'variants' | 'grants' | 'levelUpSwaps'> & { prerequisiteFeature?: string };
 }
 
 export const blankFeat = (): FeatForm => ({
@@ -494,6 +494,7 @@ export const featFromData = (data: FeatData, category: FeatCategory, lang: strin
   kept: {
     ...(data.variants ? { variants: data.variants } : {}),
     ...(data.grants ? { grants: data.grants } : {}),
+    ...(data.levelUpSwaps ? { levelUpSwaps: data.levelUpSwaps } : {}),
     ...(data.prerequisite?.feature ? { prerequisiteFeature: data.prerequisite.feature } : {}),
   },
 });
@@ -512,5 +513,6 @@ export function featToData(form: FeatForm, lang: string): FeatData {
     ...(form.kept.variants ? { variants: form.kept.variants } : {}),
     benefits: featuresToData(form.benefits, lang),
     ...(form.kept.grants ? { grants: form.kept.grants } : {}),
+    ...(form.kept.levelUpSwaps ? { levelUpSwaps: form.kept.levelUpSwaps } : {}),
   };
 }

@@ -465,12 +465,14 @@ export interface ClassData {
 }
 
 /**
- * A choice slot of the class whose picks may be replaced on a level up,
- * relative to the class prefix: `cantrips`, `spells`, `options.<list key>`
- * or `feature.<feature key>.<grant key>`.
+ * A choice slot whose picks may be replaced on a level up, relative to the
+ * prefix of the class (`cantrips`, `spells`, `options.<list key>`,
+ * `feature.<feature key>.<grant key>`) or of the feat (`<grant key>`).
  */
 export interface LevelUpSwapRule {
   slot: string;
+  /** Rules with the same group share one replacement per level (Magic Initiate: "one of the spells") */
+  group?: string;
 }
 
 /** A choice inside a species trait (Draconic Ancestry, Elven Lineage, ...) */
@@ -517,6 +519,8 @@ export interface FeatData {
   variants?: readonly { key: string; name: LocalizedText }[];
   benefits: readonly Feature[];
   grants?: readonly Grant[];
+  /** Picks of this feat the character may replace whenever it gains a level (any class) */
+  levelUpSwaps?: readonly LevelUpSwapRule[];
 }
 
 export interface LanguageData {

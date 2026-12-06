@@ -134,15 +134,24 @@ export interface LevelUpPlan {
   hitPoints: LevelUpHitPoints[];
   /** Picks for the slots the new levels open or enlarge (whole pick lists, before replacements) */
   choices: Record<string, string[]>;
-  /** At most one per new level and slot; applied after `choices` */
+  /** At most one per new level and slot (or group of slots); applied after `choices` */
   swaps?: LevelUpSwap[];
 }
 
-/** Slot ids whose picks a level of `classRef` may replace (the class's `levelUpSwaps`) */
-export function levelUpSwapSlotIds(resolved: ResolvedBuild, classRef: string): string[] {
+/**
+ * Slots whose picks a new level of `classRef` may replace, by slot id, with
+ * the key of the replacement they share: the rules of that class
+ * (`levelUpSwaps`) and of every feat the character has (any new level).
+ */
+export function levelUpSwapRules(resolved: ResolvedBuild, classRef: string): Map<string, string> {
+  const rules = new Map<string, string>();
+  const add = (prefix: string, list: readonly { slot: string; group?: string }[] | undefined) => {
+    for (const rule of list ?? []) rules.set(`${prefix}.${rule.slot}`, rule.group ? `${prefix}#${rule.group}` : `${prefix}.${rule.slot}`);
+  };
   const cls = resolved.classes.find((entry) => refKey(entry.entry.ref) === refKey(classRef));
-  if (!cls) return [];
-  return (cls.entry.data.levelUpSwaps ?? []).map((rule) => `${cls.prefix}.${rule.slot}`);
+  if (cls) add(cls.prefix, cls.entry.data.levelUpSwaps);
+  for (const feat of resolved.feats) add(feat.prefix, feat.entry.data.levelUpSwaps);
+  return rules;
 }
 
 /** A slot the new level may replace a pick in, with the picks it had before */
@@ -151,16 +160,19 @@ export interface LevelUpSwapSlot {
   slot: ChoiceSlot;
   /** Picks before the new level, the ones the player may replace */
   picks: string[];
+  /** Slots with the same group share one replacement per level */
+  group: string;
 }
 
-/** The slots a new level of `classRef` allows a replacement in: rules of the class and picks made before */
+/** The slots a new level of `classRef` allows a replacement in: rules of the class and feats, picks made before */
 export function levelUpSwapSlots(before: ResolvedBuild, after: ResolvedBuild, classRef: string): LevelUpSwapSlot[] {
-  const ids = new Set(levelUpSwapSlotIds(after, classRef));
+  const rules = levelUpSwapRules(after, classRef);
   const result: LevelUpSwapSlot[] = [];
   for (const slot of after.slots) {
-    if (!ids.has(slot.id) || !slot.options) continue;
+    const group = rules.get(slot.id);
+    if (group === undefined || !slot.options) continue;
     const picks = before.picks.get(slot.id) ?? [];
-    if (picks.length > 0) result.push({ slot, picks: [...new Set(picks)] });
+    if (picks.length > 0) result.push({ slot, picks: [...new Set(picks)], group });
   }
   return result;
 }
@@ -173,16 +185,16 @@ const planSwaps = (plan: LevelUpPlan, count: number): LevelUpSwap[] =>
  * Applies the replacements level by level: the class that gains the level
  * must allow the slot, `remove` must be picked and `add` must be an option
  * of the slot at that level and not picked yet. Others are skipped; at most
- * one applies per level and slot.
+ * one applies per level and slot (or group of slots).
  */
 function applySwaps(levels: CharacterBuild[], plan: LevelUpPlan, choices: Record<string, string[]>, content: RulesContent): Record<string, string[]> {
   let result = choices;
   const applied = new Set<string>();
   for (const swap of planSwaps(plan, levels.length)) {
-    const key = `${swap.level}|${swap.slot}`;
-    if (applied.has(key)) continue;
     const resolved = resolveBuild({ ...levels[swap.level], choices: result }, content);
-    if (!levelUpSwapSlotIds(resolved, plan.classes[swap.level]).includes(swap.slot)) continue;
+    const group = levelUpSwapRules(resolved, plan.classes[swap.level]).get(swap.slot);
+    const key = `${swap.level}|${group}`;
+    if (group === undefined || applied.has(key)) continue;
     const slot = resolved.slots.find((candidate) => candidate.id === swap.slot);
     const picks = resolved.picks.get(swap.slot) ?? [];
     if (!slot?.options?.includes(swap.add) || !picks.includes(swap.remove) || picks.includes(swap.add)) continue;

@@ -2919,6 +2919,7 @@ export const en = {
       removeTitle: "Replace",
       addTitle: "Replacement",
       chooseAdd: "Choose what takes its place.",
+      shared: "Only one replacement per level together with: {slots}.",
     },
     summaryStep: {
       title: "Summary",
