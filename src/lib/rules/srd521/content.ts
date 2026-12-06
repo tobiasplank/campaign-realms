@@ -149,5 +149,10 @@ export function withCurrentRefs(build: CharacterBuild, content: RulesContent): C
     if (ref !== entry.class) changed = true;
     return ref === entry.class ? entry : { ...entry, class: ref };
   });
-  return changed ? { ...build, ...top, ...(multiclass ? { multiclass } : {}), choices, purchases } : build;
+  const levelOrder = build.levelOrder?.map((ref) => {
+    const next = content.current(ref);
+    if (next !== ref) changed = true;
+    return next;
+  });
+  return changed ? { ...build, ...top, ...(multiclass ? { multiclass } : {}), ...(levelOrder ? { levelOrder } : {}), choices, purchases } : build;
 }

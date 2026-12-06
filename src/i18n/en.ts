@@ -1214,6 +1214,8 @@ export const en = {
       "content.homebrew-not-allowed": "This campaign doesn't allow campaign content for characters.",
       "level.out-of-range": "The level must be between {min} and {max}.",
       "level.not-allowed": "This campaign allows starting levels up to {max}.",
+      "level.not-earned": "This character has earned level {earned} so far.",
+      "level.order-mismatch": "The recorded order of levels doesn't match the class levels. Hit points follow the usual order.",
       "level.not-supported": "This level isn't supported yet.",
       "multiclass.not-allowed": "This campaign doesn't allow multiclassing.",
       "multiclass.too-many": "A character can have at most {max} further classes.",

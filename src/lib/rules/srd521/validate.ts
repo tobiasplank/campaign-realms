@@ -18,6 +18,7 @@ import { alwaysPreparedSpells, maxPicksOf, resolveBuild, type ResolvedBuild } fr
 import type { RulesContent } from './content.ts';
 import { validatePurchases } from './equipment.ts';
 import { laterLevelDice, validateHitPoints } from './hitPoints.ts';
+import { isLevelOrderConsistent } from './levelOrder.ts';
 import { MAX_MULTICLASSES, initialClassLevel, multiclassesOf, unmetPrerequisites } from './multiclass.ts';
 import type { AbilityMethod, CharacterBuild, ChoiceSlot, Issue } from './types.ts';
 import { isFormerRef } from './references.ts';
@@ -28,6 +29,12 @@ export const MAX_LEVEL = 20;
 /** Limits set by the campaign (plan section 6.5, `campaigns.character_rules`) */
 export interface RulesOptions {
   maxStartingLevel?: number;
+  /**
+   * Highest level the character has earned in its campaign (advancement.ts,
+   * `earnedLevel`). Set for characters past creation; replaces
+   * `maxStartingLevel` in the level check.
+   */
+  maxLevel?: number;
   abilityMethods?: readonly AbilityMethod[];
   /** false: no campaign content (`campaign:` references) in the build */
   homebrew?: boolean;
@@ -64,8 +71,13 @@ export function validateResolved(resolved: ResolvedBuild, content: RulesContent,
 
   if (!Number.isInteger(build.level) || build.level < MIN_LEVEL || build.level > MAX_LEVEL) {
     issues.push({ severity: 'error', code: 'level.out-of-range', path: 'level', params: { min: MIN_LEVEL, max: MAX_LEVEL } });
+  } else if (options.maxLevel !== undefined) {
+    if (build.level > options.maxLevel) issues.push({ severity: 'error', code: 'level.not-earned', path: 'level', params: { earned: options.maxLevel } });
   } else if (options.maxStartingLevel !== undefined && build.level > options.maxStartingLevel) {
     issues.push({ severity: 'error', code: 'level.not-allowed', path: 'level', params: { max: options.maxStartingLevel } });
+  }
+  if (build.levelOrder && !isLevelOrderConsistent(build)) {
+    issues.push({ severity: 'warning', code: 'level.order-mismatch', path: 'level' });
   }
 
   checkReference(issues, 'class', build.class, resolved.classEntry !== null);

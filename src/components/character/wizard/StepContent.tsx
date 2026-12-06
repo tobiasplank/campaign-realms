@@ -29,6 +29,7 @@ import {
   subclassFeaturePrefix,
   subclassSlotId,
 } from '../../../lib/rules/srd521/multiclass';
+import { isLevelOrderConsistent } from '../../../lib/rules/srd521/levelOrder';
 import type { CharacterBuild, ChoiceSlot, HitPointMethod, Issue, MulticlassLevel, SpellcastingInfo } from '../../../lib/rules/srd521/types';
 import ChoiceSlots from './ChoiceSlots';
 import type { StepProps } from './types';
@@ -95,6 +96,8 @@ export function StepClass(props: StepClassProps) {
     const list = fitMulticlass(next.multiclass ?? [], next.level);
     const fitted: CharacterBuild = { ...next, multiclass: list.length > 0 ? list : undefined };
     if (!fitted.multiclass) delete fitted.multiclass;
+    // The order of gained levels only holds while the class levels stay as recorded
+    if (fitted.levelOrder && !isLevelOrderConsistent(fitted)) delete fitted.levelOrder;
     fitted.choices = withoutRemovedClasses(fitted, list);
     fitted.hitPoints = { method: build.hitPoints.method, rolls: keepRolls ? build.hitPoints.rolls.slice(0, fitted.level - 1) : [] };
     update({ build: pruneChoices(fitted, content) });

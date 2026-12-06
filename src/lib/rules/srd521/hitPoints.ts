@@ -4,23 +4,30 @@
  * fixed value (half the die plus one) or a roll of that level's class die,
  * plus the Constitution modifier, at least 1 per level.
  *
- * Multiclass characters (phase 14): the levels after the first are ordered
- * as the first class's levels 2 and up, then each further class in the
- * order taken. `build.hitPoints.rolls[i]` belongs to the i-th of them.
+ * Multiclass characters (phase 14): the levels after the first follow
+ * `build.levelOrder` (the order they were gained, set by the level-up
+ * wizard); without it, the first class's levels 2 and up, then each further
+ * class in the order taken. `build.hitPoints.rolls[i]` belongs to the i-th
+ * of them.
  */
 import type { CharacterBuild, Issue } from './types.ts';
 import type { ResolvedBuild } from './choices.ts';
+import { levelOrderOf } from './levelOrder.ts';
 
 export const averageHitDie = (hitDie: number): number => hitDie / 2 + 1;
 
 /** Hit die of every character level after the first, in roll order */
 export function laterLevelDice(resolved: ResolvedBuild): number[] {
-  const dice: number[] = [];
+  const dice = new Map(resolved.classes.map((cls) => [cls.ref, cls.entry.data.hitDie]));
+  const order = levelOrderOf(resolved.build);
+  // Levels of classes that can't be resolved are left out; validation reports them
+  if (order.every((ref) => dice.has(ref))) return order.map((ref) => dice.get(ref) as number);
+  const result: number[] = [];
   for (const cls of resolved.classes) {
     const count = cls.initial ? cls.level - 1 : cls.level;
-    for (let index = 0; index < count; index++) dice.push(cls.entry.data.hitDie);
+    for (let index = 0; index < count; index++) result.push(cls.entry.data.hitDie);
   }
-  return dice;
+  return result;
 }
 
 /** Hit Dice per die type, largest die first */

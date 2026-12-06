@@ -59,10 +59,16 @@ function mapRefs(build: CharacterBuild, map: (value: string) => string | null): 
     const ref = map(entry.class);
     return ref ? [{ ...entry, class: ref }] : [];
   });
+  // A class that can't be mapped leaves the order inconsistent; it then falls back to the default order
+  const levelOrder = build.levelOrder?.flatMap((ref) => {
+    const next = map(ref);
+    return next ? [next] : [];
+  });
   return {
     ...build,
     class: one(build.class),
     ...(multiclass ? { multiclass } : {}),
+    ...(levelOrder && levelOrder.length > 0 ? { levelOrder } : {}),
     background: one(build.background),
     species: one(build.species),
     choices,

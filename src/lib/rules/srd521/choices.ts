@@ -83,6 +83,8 @@ export interface ActiveClassOption {
 /** A class of the character (the first one or a further one) */
 export interface ResolvedClass {
   entry: ContentEntry<'class'>;
+  /** The class reference as stored in the build (`build.class`, `multiclass[].class`) */
+  ref: string;
   /** Class level */
   level: number;
   /** Row of the class table at the class level */
@@ -493,12 +495,12 @@ function resolveClasses(build: CharacterBuild, content: RulesContent, classEntry
   const rowAt = (entry: ContentEntry<'class'>, level: number) => entry.data.levels.find((row) => row.level === level) ?? null;
   if (classEntry) {
     const level = initialClassLevel(build);
-    classes.push({ entry: classEntry, level, row: rowAt(classEntry, level), subclass: null, prefix: 'class', initial: true });
+    classes.push({ entry: classEntry, ref: build.class ?? classEntry.ref, level, row: rowAt(classEntry, level), subclass: null, prefix: 'class', initial: true });
   }
   for (const further of multiclassesOf(build)) {
     const entry = content.get('class', further.class);
     if (!entry || !classEntry || further.level < 1 || classes.some((known) => known.entry.ref === entry.ref)) continue;
-    classes.push({ entry, level: further.level, row: rowAt(entry, further.level), subclass: null, prefix: classSlotPrefix(entry.ref, false), initial: false });
+    classes.push({ entry, ref: further.class, level: further.level, row: rowAt(entry, further.level), subclass: null, prefix: classSlotPrefix(entry.ref, false), initial: false });
   }
   return classes;
 }

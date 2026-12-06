@@ -161,11 +161,21 @@ function parseMulticlass(value: unknown): CharacterBuild['multiclass'] | null {
   return result;
 }
 
+/** Class of each level after the first; consistency with the class levels is checked by validation */
+function parseLevelOrder(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_LEVEL - 1) return null;
+  return value.every((ref) => isRef(ref, 'class')) ? [...(value as string[])] : null;
+}
+
+/** Keys a build may leave out: added after builds were first stored */
+const OPTIONAL_BUILD_KEYS = ['multiclass', 'levelOrder'] as const;
+
 const BUILD_KEYS = [
   'version',
   'level',
   'class',
   'multiclass',
+  'levelOrder',
   'background',
   'species',
   'abilities',
@@ -177,8 +187,9 @@ const BUILD_KEYS = [
 ] as const;
 
 export function parseCharacterBuild(value: unknown): CharacterBuild | null {
-  // `multiclass` is optional (phase 14): builds of single-class characters stay as they were
-  if (!isObject(value) || !hasKeys(value, BUILD_KEYS, BUILD_KEYS.filter((key) => key !== 'multiclass'))) return null;
+  // `multiclass` (phase 14) and `levelOrder` (level-up) are optional: older builds stay as they were
+  const required = BUILD_KEYS.filter((key) => !(OPTIONAL_BUILD_KEYS as readonly string[]).includes(key));
+  if (!isObject(value) || !hasKeys(value, BUILD_KEYS, required)) return null;
   if (value.version !== BUILD_VERSION || !isInt(value.level, MIN_LEVEL, MAX_LEVEL)) return null;
   if (!isRefOrNull(value.class, 'class') || !isRefOrNull(value.background, 'background') || !isRefOrNull(value.species, 'species')) {
     return null;
@@ -192,11 +203,14 @@ export function parseCharacterBuild(value: unknown): CharacterBuild | null {
   if (abilities === undefined || !backgroundBonus || !choices || !hitPoints || !purchases || alignment === undefined) return null;
   const multiclass = value.multiclass === undefined ? undefined : parseMulticlass(value.multiclass);
   if (multiclass === null) return null;
+  const levelOrder = value.levelOrder === undefined ? undefined : parseLevelOrder(value.levelOrder);
+  if (levelOrder === null) return null;
   return {
     version: BUILD_VERSION,
     level: value.level,
     class: value.class,
     ...(multiclass ? { multiclass } : {}),
+    ...(levelOrder ? { levelOrder } : {}),
     background: value.background,
     species: value.species,
     abilities,

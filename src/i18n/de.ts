@@ -1216,6 +1216,8 @@ export const de: TranslationDictionary = {
       "content.homebrew-not-allowed": "Diese Kampagne erlaubt keine Kampagneninhalte für Charaktere.",
       "level.out-of-range": "Die Stufe muss zwischen {min} und {max} liegen.",
       "level.not-allowed": "Diese Kampagne erlaubt Startstufen bis {max}.",
+      "level.not-earned": "Dieser Charakter hat bisher Stufe {earned} erreicht.",
+      "level.order-mismatch": "Die gespeicherte Reihenfolge der Stufen passt nicht zu den Klassenstufen. Die Trefferpunkte folgen der üblichen Reihenfolge.",
       "level.not-supported": "Diese Stufe wird noch nicht unterstützt.",
       "multiclass.not-allowed": "Diese Kampagne erlaubt keine Mehrklassen.",
       "multiclass.too-many": "Ein Charakter kann höchstens {max} weitere Klassen haben.",

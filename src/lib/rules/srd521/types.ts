@@ -50,6 +50,13 @@ export interface CharacterBuild {
    * the remaining levels. Missing on single-class builds.
    */
   multiclass?: MulticlassLevel[];
+  /**
+   * Class (reference) of every character level from level 2 on, in the
+   * order the levels were gained (advancement.ts). Set by the level-up
+   * wizard; missing or not matching the class levels means the default
+   * order: the first class's levels, then each further class.
+   */
+  levelOrder?: string[];
   background: string | null;
   species: string | null;
   abilities: {
