@@ -11,10 +11,11 @@
  *
  * All functions are pure.
  */
-import { resolveBuild, type ResolvedBuild } from './choices.ts';
+import { pruneChoices, resolveBuild, type ResolvedBuild } from './choices.ts';
 import type { RulesContent } from './content.ts';
 import { refKey } from './content.ts';
 import { deriveFromResolved } from './derive.ts';
+import { averageHitDie, laterLevelDice } from './hitPoints.ts';
 import { levelOrderOf } from './levelOrder.ts';
 import { multiclassesOf } from './multiclass.ts';
 import type { Advancement, CharacterBuild, CharacterSheet, ChoiceSlot, DerivedFeature } from './types.ts';
@@ -109,6 +110,54 @@ export function addClassLevel(build: CharacterBuild, classRef: string): Characte
   }
   return { ...build, level: build.level + 1, ...(multiclass.length > 0 ? { multiclass: [...multiclass] } : {}), levelOrder: order };
 }
+
+/** Hit points of one new level: the fixed value, a roll, or not decided yet */
+export type LevelUpHitPoints = 'fixed' | number | null;
+
+/** The player's decisions in the level-up wizard, one entry per new level */
+export interface LevelUpPlan {
+  /** Class that gains each new level */
+  classes: string[];
+  hitPoints: LevelUpHitPoints[];
+  /** Picks for the slots the new levels open or enlarge (whole pick lists) */
+  choices: Record<string, string[]>;
+}
+
+/**
+ * The build after the first `count` levels of the plan. Hit points: the
+ * fixed value (half the die plus one) is also a valid roll, so a character
+ * that took fixed values so far and rolls now keeps its maximum: earlier
+ * levels are stored as their fixed value. Picks of slots the build doesn't
+ * have (yet) are dropped.
+ */
+export function applyLevelUp(base: CharacterBuild, plan: LevelUpPlan, count: number, content: RulesContent): CharacterBuild {
+  let build = base;
+  const levels = Math.min(count, plan.classes.length);
+  for (let index = 0; index < levels; index++) {
+    const next = addClassLevel(build, plan.classes[index]);
+    if (!next) break;
+    build = next;
+  }
+  const added = build.level - base.level;
+  const chosen = plan.hitPoints.slice(0, added);
+  if (added > 0 && (base.hitPoints.method === 'rolled' || chosen.some((value) => typeof value === 'number'))) {
+    const dice = laterLevelDice(resolveBuild(build, content));
+    const known = base.level - 1;
+    const earlier = base.hitPoints.method === 'rolled' ? base.hitPoints.rolls.slice(0, known) : dice.slice(0, known).map(averageHitDie);
+    const rolls = [...earlier];
+    for (let index = 0; index < added; index++) {
+      const value = chosen[index] ?? null;
+      const die = dice[known + index];
+      if (value === null || die === undefined || rolls.length !== known + index) break;
+      rolls.push(value === 'fixed' ? averageHitDie(die) : value);
+    }
+    build = { ...build, hitPoints: { method: 'rolled', rolls } };
+  }
+  return pruneChoices({ ...build, choices: { ...base.choices, ...plan.choices } }, content);
+}
+
+/** True when every new level of the first `count` has its hit points */
+export const levelUpHitPointsDone = (plan: LevelUpPlan, count: number): boolean => plan.hitPoints.slice(0, count).every((value) => value !== null) && plan.hitPoints.length >= count;
 
 /** A value of the sheet that changed with the new level */
 export type LevelUpValue =

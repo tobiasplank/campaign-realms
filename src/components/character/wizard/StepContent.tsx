@@ -39,7 +39,8 @@ export const isSubclassSlot = (slot: ChoiceSlot) => isSubclassSlotId(slot.id);
 export const isClassSpellSlot = (slot: ChoiceSlot) => isClassSpellSlotId(slot.id);
 export const isClassOptionSlot = (slot: ChoiceSlot) => slot.source === 'class' && !isSubclassSlot(slot) && !isClassSpellSlot(slot);
 
-const rollDie = (sides: number) => {
+/** A fair roll of one die (crypto random) */
+export const rollDie = (sides: number) => {
   const value = new Uint32Array(1);
   crypto.getRandomValues(value);
   return (value[0] % sides) + 1;

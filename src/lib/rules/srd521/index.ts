@@ -25,6 +25,8 @@ export { validateCharacterBuild, isComplete, MIN_LEVEL, MAX_LEVEL, type RulesOpt
 export {
   XP_THRESHOLDS,
   addClassLevel,
+  applyLevelUp,
+  levelUpHitPointsDone,
   earnedLevel,
   levelForXp,
   levelUpAvailable,
@@ -33,6 +35,8 @@ export {
   xpForLevel,
   xpProgress,
   type LevelUpChanges,
+  type LevelUpHitPoints,
+  type LevelUpPlan,
   type LevelUpValue,
 } from './advancement.ts';
 export { defaultLevelOrder, isLevelOrderConsistent, levelOrderOf } from './levelOrder.ts';

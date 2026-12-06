@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   addClassLevel,
+  applyLevelUp,
   earnedLevel,
   levelForXp,
   levelUpAvailable,
   levelUpChanges,
   levelUpClassChoices,
+  levelUpHitPointsDone,
   xpForLevel,
   xpProgress,
   XP_THRESHOLDS,
@@ -180,5 +182,49 @@ describe('what a level brings', () => {
     const spells = changes.slots.find((entry) => entry.slot.id === 'class.spells');
     expect(spells).toMatchObject({ isNew: false });
     expect(spells!.added).toBeGreaterThan(0);
+  });
+});
+
+describe('applying a level-up plan', () => {
+  const champion = { ...fighterBuild().choices, 'class.subclass': [ref('subclass', 'champion')] };
+
+  it('keeps fixed hit points as the fixed method', () => {
+    const base = fighterAt(1);
+    const build = applyLevelUp(base, { classes: [fighter, fighter], hitPoints: ['fixed', 'fixed'], choices: {} }, 2, srd);
+    expect(build.level).toBe(3);
+    expect(build.hitPoints).toEqual({ method: 'average', rolls: [] });
+    expect(build.levelOrder).toEqual([fighter, fighter]);
+  });
+
+  it('stores earlier fixed levels as their value once the player rolls', () => {
+    const base = fighterAt(2);
+    const maxBefore = deriveCharacterSheet(base, srd).hitPoints.max;
+    const build = applyLevelUp(base, { classes: [wizard], hitPoints: [4], choices: {} }, 1, srd);
+    expect(build.hitPoints).toEqual({ method: 'rolled', rolls: [6, 4] });
+    // Fighter d10: fixed 6 (unchanged); Wizard d6: rolled 4 plus the Constitution modifier
+    const sheet = deriveCharacterSheet(build, srd);
+    expect(sheet.hitPoints.max).toBe(maxBefore + 4 + sheet.abilities.con.modifier);
+    const fixed = applyLevelUp(fighterAt(2, { hitPoints: { method: 'rolled', rolls: [9] } }), { classes: [fighter], hitPoints: ['fixed'], choices: {} }, 1, srd);
+    expect(fixed.hitPoints).toEqual({ method: 'rolled', rolls: [9, 6] });
+  });
+
+  it('applies only the first levels and drops picks of slots not reached', () => {
+    const base = fighterAt(2);
+    const plan = { classes: [fighter, fighter], hitPoints: ['fixed', null] as ('fixed' | null)[], choices: { 'class.subclass': [ref('subclass', 'champion')] } };
+    expect(applyLevelUp(base, plan, 0, srd)).toEqual(base);
+    const third = applyLevelUp(base, plan, 1, srd);
+    expect(third.level).toBe(3);
+    expect(third.choices['class.subclass']).toEqual([ref('subclass', 'champion')]);
+    expect(levelUpHitPointsDone(plan, 1)).toBe(true);
+    expect(levelUpHitPointsDone(plan, 2)).toBe(false);
+    const onlySubclassLater = applyLevelUp(fighterAt(1), { ...plan, hitPoints: ['fixed', 'fixed'] }, 1, srd);
+    expect(onlySubclassLater.choices['class.subclass']).toBeUndefined();
+  });
+
+  it('gives a new further class its slots', () => {
+    const base = fighterAt(3, { choices: champion });
+    const build = applyLevelUp(base, { classes: [wizard], hitPoints: ['fixed'], choices: { 'mc.wizard.cantrips': [] } }, 1, srd);
+    expect(build.multiclass).toEqual([{ class: wizard, level: 1 }]);
+    expect(build.choices['class.subclass']).toEqual(champion['class.subclass']);
   });
 });

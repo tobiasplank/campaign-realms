@@ -1,0 +1,35 @@
+---
+import WizardLayout from '../../../layouts/WizardLayout.astro';
+import LevelUpWizard from '../../../components/character/levelUp/LevelUpWizard';
+import { characterPage, loadOwnCharacters } from '../../../lib/characters/server';
+import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
+import { characterPath, isCharacterPublicId } from '../../../lib/characters/paths';
+import { parseCharacterRules } from '../../../lib/campaign/rules';
+import { loadWizardContent } from '../../../lib/srd/load';
+import { t, resolveLocale } from '../../../i18n';
+
+const page = await characterPage(Astro);
+if (page instanceof Response) return page;
+
+const { publicId } = Astro.params;
+if (!isCharacterPublicId(publicId)) return new Response(null, { status: 404 });
+
+const [record] = await loadOwnCharacters(page.supabase, page.userId, { sections: CHARACTER_SECTIONS, publicId });
+if (!record) return new Response(null, { status: 404 });
+// Drafts choose their level in the character wizard; sections under a rekey can't be written yet
+if (record.status !== 'complete' || record.rekeyRequired) return Astro.redirect(characterPath(record.publicId));
+
+const locale = Astro.locals.locale || resolveLocale(Astro);
+const [sources, campaignRow] = await Promise.all([
+  loadWizardContent(page.supabase, locale),
+  record.campaignId
+    ? page.supabase.from('campaigns').select('id, character_rules').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
+    : Promise.resolve(null),
+]);
+const rules = campaignRow ? parseCharacterRules(campaignRow.character_rules) : null;
+const campaign = campaignRow && rules ? { id: campaignRow.id, advancement: rules.advancement, multiclass: rules.multiclass, homebrew: rules.homebrew } : null;
+---
+
+<WizardLayout title={`${t('levelUp.pageTitle', {}, locale)} | ${t('nav.brand', {}, locale)}`}>
+  <LevelUpWizard client:only="react" lang={locale} userId={page.userId} sources={sources} record={record} campaign={campaign} />
+</WizardLayout>
