@@ -102,6 +102,13 @@ describe('hit points', () => {
     expect([raised.tempHp, raised.tempMax]).toEqual([20, 20]);
   });
 
+  it('keeps the optional Experience Points of a character outside a campaign', () => {
+    expect(parsePlayState(emptyPlayState())).not.toHaveProperty('xp');
+    expect(parsePlayState({ ...emptyPlayState(), xp: 2450 })?.xp).toBe(2450);
+    expect(parsePlayState({ ...emptyPlayState(), xp: -1 })).toBeNull();
+    expect(parsePlayState({ ...emptyPlayState(), xp: 1.5 })).toBeNull();
+  });
+
   it('reads play states stored before tempMax existed', () => {
     const { tempMax: _unused, ...old } = setTempHp(emptyPlayState(), 3);
     expect(parsePlayState(JSON.parse(JSON.stringify(old)))?.tempMax).toBe(3);

@@ -230,6 +230,14 @@
     --realm-slider-locked: color-mix(in srgb, var(--realm-text-faint) 45%, var(--realm-bg-canvas));
     --realm-slider-thumb: var(--realm-text-primary);
 
+    /* Progress bar (ProgressBar.tsx, XP bar on the character page): track,
+       fill, and the glow once the bar is full (a level up is waiting) */
+    --realm-progress-track: var(--realm-bg-sunken);
+    --realm-progress-track-border: var(--realm-border-subtle);
+    --realm-progress-fill: color-mix(in srgb, var(--realm-text-accent) 70%, var(--realm-bg-canvas));
+    --realm-progress-fill-complete: var(--realm-text-accent);
+    --realm-progress-glow: 0 0 10px color-mix(in srgb, var(--realm-text-accent) 60%, transparent);
+
     /* Toggles / Switches (High-Fantasy Relic Style)
        Derived from the theme palette, so every data-theme recolors them
        without its own toggle tokens. */
@@ -1723,6 +1731,35 @@
    sets the lost share of the ring as --realm-hp-loss and the color blend as
    --realm-hp-shade (both 0%..100%; temporary hit points reach full red
    already at 1 left). */
+/* Progress bar (ProgressBar.tsx). The component sets --realm-progress-value
+   (0%..100%). */
+.realm-progress {
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: var(--realm-progress-track);
+  border: 1px solid var(--realm-progress-track-border);
+  overflow: hidden;
+}
+
+.realm-progress__fill {
+  height: 100%;
+  width: var(--realm-progress-value, 0%);
+  border-radius: inherit;
+  background: var(--realm-progress-fill);
+  transition: width 600ms ease, background-color 300ms ease, box-shadow 300ms ease;
+}
+
+.realm-progress--complete .realm-progress__fill {
+  background: var(--realm-progress-fill-complete);
+  box-shadow: var(--realm-progress-glow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .realm-progress__fill {
+    transition: none;
+  }
+}
+
 @property --realm-hp-loss {
   syntax: '<percentage>';
   inherits: true;

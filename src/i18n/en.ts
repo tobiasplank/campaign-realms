@@ -2934,6 +2934,18 @@ export const en = {
     logLevel: "Level {level} for {characters}",
     logBy: "{name}, {date}",
     unknownCharacter: "Unknown character",
+    bar: {
+      label: "Experience Points",
+      progress: "{xp} / {next} XP",
+      total: "{xp} XP",
+      next: "Level {level}",
+      reached: "Level {level} reached",
+      track: "Track Experience Points",
+      edit: "Change Experience Points",
+      field: "Experience Points",
+      save: "Save",
+      cancel: "Cancel",
+    },
     player: {
       heading: "Experience",
       xpTotal: "{xp} XP",

@@ -2936,6 +2936,18 @@ export const de: TranslationDictionary = {
     logLevel: "Stufe {level} für {characters}",
     logBy: "{name}, {date}",
     unknownCharacter: "Unbekannter Charakter",
+    bar: {
+      label: "Erfahrungspunkte",
+      progress: "{xp} / {next} EP",
+      total: "{xp} EP",
+      next: "Stufe {level}",
+      reached: "Stufe {level} erreicht",
+      track: "Erfahrungspunkte mitzählen",
+      edit: "Erfahrungspunkte ändern",
+      field: "Erfahrungspunkte",
+      save: "Speichern",
+      cancel: "Abbrechen",
+    },
     player: {
       heading: "Erfahrung",
       xpTotal: "{xp} EP",

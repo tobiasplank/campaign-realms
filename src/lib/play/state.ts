@@ -41,6 +41,11 @@ export interface CharacterPlayState {
   spentUses: Record<string, number>;
   /** Heroic Inspiration */
   inspiration: boolean;
+  /**
+   * Experience Points the player keeps for a character outside a campaign
+   * (in a campaign only the DM's ledger counts); absent until set
+   */
+  xp?: number;
 }
 
 export function emptyPlayState(): CharacterPlayState {
@@ -289,7 +294,9 @@ const COUNT_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  * `tempMax` came later; states stored before it are still read. `trackers`
  * (the player's own counters) were removed; stored ones are dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp'];
+/** Highest Experience Point total a play state keeps */
+export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
 
 function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
@@ -323,6 +330,8 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
   const hitDice = parseCounts(value.spentHitDice, /^(?:4|6|8|10|12|20)$/);
   const uses = parseCounts(value.spentUses, COUNT_KEY);
   if (!hitDice || !uses) return null;
+  const xp = value.xp;
+  if (xp !== undefined && !isCount(xp, PLAY_XP_MAX)) return null;
   return {
     version: PLAY_STATE_VERSION,
     damage,
@@ -334,5 +343,6 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     spentHitDice: hitDice,
     spentUses: uses,
     inspiration,
+    ...(xp !== undefined ? { xp: xp as number } : {}),
   };
 }

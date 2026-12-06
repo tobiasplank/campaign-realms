@@ -24,7 +24,8 @@ import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
 import type { ApprovalRecord, CharacterRecord } from '../../lib/characters/wire';
 import { characterEditPath, characterLevelUpPath, characterPath } from '../../lib/characters/paths';
-import { earnedLevel, levelUpAvailable } from '../../lib/rules/srd521/advancement';
+import { earnedLevel, levelUpAvailable, xpForLevel } from '../../lib/rules/srd521/advancement';
+import XpBar from '../play/XpBar';
 import type { CampaignCharacterRules } from '../../lib/campaign/rules';
 import AdvancementPanel from './AdvancementPanel';
 import { useAdvancement } from '../play/useAdvancement';
@@ -287,6 +288,33 @@ function View({
       : null;
   const canLevelUp = playable && build !== null && !record.rekeyRequired && earned !== null && levelUpAvailable(build, earned);
 
+  // XP bar: the DM's ledger in an XP campaign, the player's own count outside a campaign
+  const xpBar = (session: PlaySessionValue | null, level: number) => {
+    const bar = dictionary.advancement.bar;
+    if (inCampaign) {
+      if (advancementRules.advancement !== 'xp' || !standing) return null;
+      return (
+        <div className="pt-2 max-w-md">
+          <XpBar xp={standing.xp} level={level} labels={bar} lang={lang} />
+        </div>
+      );
+    }
+    if (!session) return null;
+    const own = session.play.state.xp;
+    const setXp = (xp: number) => session.play.update({ ...session.play.state, xp });
+    return (
+      <div className="pt-2 max-w-md">
+        {own === undefined ? (
+          <Button variant="ghost" size="sm" icon="level-up" onClick={() => setXp(xpForLevel(level))}>
+            {bar.track}
+          </Button>
+        ) : (
+          <XpBar xp={own} level={level} onChange={setXp} labels={bar} lang={lang} />
+        )}
+      </div>
+    );
+  };
+
   const body = (session: PlaySessionValue | null) => {
     const portrait = (
       <PortraitImage portrait={opened.card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
@@ -325,6 +353,7 @@ function View({
           {record.status !== 'complete' && (
             <span className="inline-block text-2xs px-2 py-0.5 rounded border border-warning-line text-warning bg-warning-surface">{t.card.draft}</span>
           )}
+          {playable && build && xpBar(session, build.level)}
         </div>
         <div className="flex flex-wrap gap-2">
           {canLevelUp && (
