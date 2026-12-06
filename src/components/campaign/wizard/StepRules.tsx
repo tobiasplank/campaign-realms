@@ -1,4 +1,3 @@
-import Alert from '../../base/Alert';
 import Checkbox from '../../base/Checkbox';
 import SegmentedControl from '../../base/SegmentedControl';
 import Toggle from '../../base/Toggle';
@@ -48,7 +47,6 @@ export default function StepRules({ data, update, t }: CampaignStepProps) {
             description={r.methodsHint[method]}
           />
         ))}
-        {rules.abilityMethods.includes('rolled') && <Alert tone="info">{r.rolledNote}</Alert>}
       </fieldset>
 
       <div className="space-y-2.5">

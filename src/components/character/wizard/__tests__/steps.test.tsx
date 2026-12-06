@@ -33,16 +33,16 @@ const cleric = makeBuild({
 
 describe('wizard steps', () => {
   it('class step shows the level and hit point rolls', () => {
-    const html = renderToStaticMarkup(<StepClass {...props(cleric)} maxLevel={20} campaignLimit={false} allowRolledHitPoints />);
+    const html = renderToStaticMarkup(<StepClass {...props(cleric)} maxLevel={20} campaignLimit={false} />);
     expect(html).toContain(dictionary.characterWizard.classStep.level);
     expect(html).toContain('Würfe: 5, 7, 2, 8');
-    const campaign = renderToStaticMarkup(<StepClass {...props(cleric)} maxLevel={5} campaignLimit allowRolledHitPoints={false} />);
+    const campaign = renderToStaticMarkup(<StepClass {...props(cleric)} maxLevel={5} campaignLimit />);
     expect(campaign).toContain('Diese Kampagne erlaubt Startstufen bis 5.');
-    expect(campaign).not.toContain('Würfe:');
+    expect(campaign).toContain('Würfe: 5, 7, 2, 8');
   });
 
   it('hides the level control when only level 1 is allowed', () => {
-    const html = renderToStaticMarkup(<StepClass {...props(makeBuild())} maxLevel={1} campaignLimit allowRolledHitPoints={false} />);
+    const html = renderToStaticMarkup(<StepClass {...props(makeBuild())} maxLevel={1} campaignLimit />);
     expect(html).not.toContain(dictionary.characterWizard.classStep.level);
   });
 

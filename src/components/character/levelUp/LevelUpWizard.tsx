@@ -28,6 +28,7 @@ import { AbilityGrid, CombatStats, featureDescription, featureName } from '../Ch
 import { sheetDifferences } from '../ProposalPanel';
 import ChoiceSlots, { isSlotOpen } from '../wizard/ChoiceSlots';
 import { rollDie } from '../wizard/StepContent';
+import { RollStreamProvider, useRollStream } from '../../play/RollStream';
 import type { CharacterDraft, StepProps } from '../wizard/types';
 import { createRulesLabels, type RulesLabels } from '../labels';
 import { getTranslations, type Locale } from '../../../i18n';
@@ -373,7 +374,7 @@ function Editor({
   );
 
   return (
-    <>
+    <RollStreamProvider campaignId={record.campaignId} identity={identity} characterName={name} labels={dictionary.rollStream}>
       <Wizard
         title={t.title}
         subtitle={formatMessage(t.subtitle, { name, from: base.level, to: final.level })}
@@ -396,7 +397,7 @@ function Editor({
           <RulesText text={featureDescription(detail, content, labels)} />
         </DetailDrawer>
       )}
-    </>
+    </RollStreamProvider>
   );
 }
 
@@ -462,12 +463,12 @@ function LevelStep({
         </section>
       )}
       <FeatureList features={info.changes.features} content={content} labels={labels} title={t.levelStep.featuresTitle} empty={t.levelStep.noFeatures} onDetail={onDetail} dictionary={dictionary} />
-      <ValuesTable rows={info.changes.values.flatMap((value) => valueRow(value, info, content, labels, t))} t={t} title={t.levelStep.valuesTitle} />
+      <ValuesTable rows={info.changes.values.flatMap((value) => valueRow(value, info, labels, t))} t={t} title={t.levelStep.valuesTitle} />
     </div>
   );
 }
 
-function valueRow(value: LevelUpValue, info: LevelInfo, content: RulesContent, labels: RulesLabels, t: LevelUpLabels) {
+function valueRow(value: LevelUpValue, info: LevelInfo, labels: RulesLabels, t: LevelUpLabels) {
   const none = t.levelStep.none;
   switch (value.kind) {
     case 'max-hp':
@@ -582,6 +583,12 @@ function HitPointsStep({
   const value = plan.hitPoints[info.index] ?? null;
   const set = (next: LevelUpPlan['hitPoints'][number]) => onChange({ ...plan, hitPoints: plan.hitPoints.map((entry, index) => (index === info.index ? next : entry)) });
   const rolled = typeof value === 'number';
+  const stream = useRollStream();
+  const roll = () => {
+    const result = rollDie(die);
+    set(result);
+    stream?.({ occasion: { kind: 'hit-points', level: info.level }, formula: `1d${die}`, dice: [result] });
+  };
   const gain = value === null ? null : Math.max(1, (value === 'fixed' ? averageHitDie(die) : value) + modifier);
   return (
     <div className="space-y-6">
@@ -591,7 +598,8 @@ function HitPointsStep({
         value={value === null ? null : rolled ? 'roll' : 'fixed'}
         onChange={(choice) => {
           if (rolled) return;
-          set(choice === 'fixed' ? 'fixed' : rollDie(die));
+          if (choice === 'fixed') set('fixed');
+          else roll();
         }}
         options={[
           { value: 'fixed', label: `${s.fixed}: ${averageHitDie(die)}` },

@@ -9,6 +9,7 @@ import { canBringCharacters, canManageCampaign, isCampaignDm } from '../../../li
 import SessionControl from '../../../components/campaign/workspace/SessionControl.astro';
 import CampaignKeyStatus from '../../../components/campaign/workspace/CampaignKeyStatus';
 import KeyFingerprints from '../../../components/campaign/workspace/KeyFingerprints';
+import CampaignRollStream from '../../../components/campaign/workspace/CampaignRollStream';
 import CampaignCharacters from '../../../components/campaign/workspace/CampaignCharacters';
 import { loadCampaignCharacterLists } from '../../../lib/characters/server';
 import { toAssetProxyUrl } from '../../../lib/assets';
@@ -153,6 +154,9 @@ const { own: ownCharacters, ownApprovals, others: otherCharacters } = isAdmin
         others={otherCharacters}
       />
     )}
+
+    <!-- Dice stream: rolls made for characters of this campaign -->
+    {!isAdmin && <CampaignRollStream client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} />}
 
     <!-- Key fingerprints: compare once to rule out swapped keys (phase 12) -->
     {!isAdmin && <KeyFingerprints client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} />}

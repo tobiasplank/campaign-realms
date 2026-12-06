@@ -104,7 +104,7 @@ export function useNpcBuild({
   const update = (patch: Partial<CharacterDraft>) => {
     if (patch.build) setBuild(patch.build);
   };
-  const steps = useBuildSteps({ data: current, update, content, labels, dictionary, rulesOptions: {}, allowRolledHitPoints: true, keyPrefix: 'npc-' });
+  const steps = useBuildSteps({ data: current, update, content, labels, dictionary, rulesOptions: {}, keyPrefix: 'npc-' });
 
   const ready = Boolean(build) && state.kind === 'ready';
   const inner: WizardStep<CharacterDraft>[] = ready ? [steps.classStep, steps.originStep, steps.abilitiesStep, steps.alignmentStep] : [];

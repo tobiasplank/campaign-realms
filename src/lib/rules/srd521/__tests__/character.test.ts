@@ -144,16 +144,15 @@ describe('fighter (human soldier)', () => {
     expect(summary(validateCharacterBuild({ ...build, level: 4 }, truncated))).toContain('error:level.not-supported@level');
   });
 
-  it('applies the campaign rules for homebrew and rolled scores', () => {
+  it('applies the campaign rules for homebrew and ability methods', () => {
     const homebrew = { ...build, species: 'campaign:0193a1b2-0000-7000-8000-000000000001@1' };
     expect(summary(validateCharacterBuild(homebrew, srd, { homebrew: false }))).toContain('error:content.homebrew-not-allowed@class');
     expect(summary(validateCharacterBuild(homebrew, srd, { homebrew: true }))).not.toContain('error:content.homebrew-not-allowed@class');
 
     const rolled = { ...build, abilities: { method: 'rolled' as const, base: build.abilities!.base, rolls: [] } };
-    expect(summary(validateCharacterBuild(rolled, srd, { rollsInStream: true }))).toContain('warning:abilities.rolls-unverified@abilities');
-    expect(summary(validateCharacterBuild(rolled, srd, { abilityMethods: ['point-buy'], rollsInStream: true }))).not.toContain(
-      'warning:abilities.rolls-unverified@abilities',
-    );
+    // Rolls are shown in the campaign's dice stream; the build needs no proof
+    expect(summary(validateCharacterBuild(rolled, srd, { abilityMethods: ['rolled'] })).some((line) => line.startsWith('warning:abilities'))).toBe(false);
+    expect(summary(validateCharacterBuild(rolled, srd, { abilityMethods: ['point-buy'] }))).toContain('error:abilities.method-not-allowed@abilities');
   });
 
   it('buys items with the starting coins', () => {

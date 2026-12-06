@@ -91,21 +91,11 @@ export const toRulesOptions = (rules: CampaignCharacterRules): RulesOptions => (
   abilityMethods: rules.abilityMethods,
   homebrew: rules.homebrew,
   multiclass: rules.multiclass,
-  rollsInStream: true,
 });
-
-/** Methods that don't need the dice stream */
-export const LOCAL_ABILITY_METHODS: readonly AbilityMethod[] = ['standard-array', 'point-buy'];
 
 /**
- * Options for the character wizard in a campaign. Rolling in the dice stream
- * isn't built yet and local rolls don't count in a campaign, so the wizard
- * offers only the allowed methods without `rolled`. The campaign wizard
- * requires at least one of them.
+ * Options for the character wizard in a campaign: the same as for the
+ * review. Rolled scores and hit points go through the campaign's dice
+ * stream (src/lib/campaign/rollStream.ts).
  */
-export const wizardRulesOptions = (rules: CampaignCharacterRules): RulesOptions => ({
-  maxStartingLevel: rules.maxStartingLevel,
-  abilityMethods: rules.abilityMethods.filter((method) => LOCAL_ABILITY_METHODS.includes(method)),
-  homebrew: rules.homebrew,
-  multiclass: rules.multiclass,
-});
+export const wizardRulesOptions = toRulesOptions;

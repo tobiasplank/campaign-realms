@@ -58,9 +58,6 @@ interface CharacterReviewProps {
   rules: CampaignCharacterRules;
 }
 
-/** Warnings the review shows besides errors: they need the DM's judgment */
-const REVIEW_WARNINGS = new Set(['abilities.rolls-unverified']);
-
 type Section<S extends 'card' | 'sheet' | 'story'> = OpenResult<S, 'missing' | 'damaged' | 'locked'>;
 
 interface Opened {
@@ -232,7 +229,6 @@ function Review({
   const checked = useMemo(() => (sheetValue ? validateCharacterBuild(sheetValue.build, content, toRulesOptions(rules)) : []), [sheetValue, content, rules]);
   const issues = checked.filter((issue) => issue.severity === 'error');
   const needsApproval = useMemo(() => (sheetValue ? approvalRequiredPicks(sheetValue.build, content) : []), [sheetValue, content]);
-  const warnings = checked.filter((issue) => issue.severity === 'warning' && REVIEW_WARNINGS.has(issue.code));
 
   if (failed) return <Alert tone="danger">{t.locked}</Alert>;
   if (!opened) {
@@ -356,16 +352,6 @@ function Review({
           {sheetValue && (
             <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
               <h2 className="font-serif font-bold text-heading">{t.rulesHeading}</h2>
-              {warnings.length > 0 && (
-                <ul className="space-y-2">
-                  {warnings.map((issue, index) => (
-                    <li key={index} className="flex gap-2 text-xs text-warning">
-                      <Icon name="warning" className="shrink-0 mt-0.5" />
-                      {labels.issue(issue)}
-                    </li>
-                  ))}
-                </ul>
-              )}
               {needsApproval.length > 0 && (
                 <Alert tone="info">{formatMessage(t.needsApproval, { names: needsApproval.map((entry) => labels.text(entry.name)).join(', ') })}</Alert>
               )}

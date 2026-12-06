@@ -20,6 +20,7 @@ import {
 } from '../../../lib/rules/srd521/abilities';
 import { ABILITY_METHODS, type AbilityMethod, type AbilityScores, type CharacterBuild } from '../../../lib/rules/srd521/types';
 import type { StepProps } from './types';
+import { useRollStream } from '../../play/RollStream';
 
 const DEFAULT_SUGGESTION: AbilityScores = { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 };
 const POINT_BUY_MIN = 8;
@@ -67,6 +68,7 @@ export default function StepAbilities({
   const abilities = build.abilities;
   const method: AbilityMethod = abilities?.method ?? 'standard-array';
 
+  const stream = useRollStream();
   const setAbilities = (value: CharacterBuild['abilities']) => update({ build: { ...build, abilities: value } });
 
   const chooseMethod = (next: AbilityMethod) => {
@@ -80,6 +82,7 @@ export default function StepAbilities({
     const rolls = ABILITIES.map(() => [rollD6(), rollD6(), rollD6(), rollD6()]);
     const scores = rolls.map((dice) => rolledScore(dice) ?? 3);
     setAbilities({ method: 'rolled', base: assignByPriority(scores, suggestion), rolls });
+    stream?.({ occasion: { kind: 'ability-scores' }, formula: '4d6', dice: rolls });
   };
 
   const pool: number[] =

@@ -21,7 +21,7 @@ import { campaignPath } from '../../../lib/campaign/invites';
 import { CAMPAIGN_MODULES, DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import { saveCampaign, validateCampaignBasics } from '../../../lib/campaign/wizard';
 import { DEFAULT_MESSAGE_RETENTION } from '../../../lib/campaign/messages';
-import { DEFAULT_CHARACTER_RULES, LOCAL_ABILITY_METHODS } from '../../../lib/campaign/rules';
+import { DEFAULT_CHARACTER_RULES } from '../../../lib/campaign/rules';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import type { CampaignWizardFormData, CampaignWizardProps } from './types';
 import { queueToast } from '../../../lib/ui/toast';
@@ -148,9 +148,6 @@ export default function CampaignWizard({
       {
         key: 'rules',
         label: t.steps.settings,
-        // Rolling in the dice stream isn't available in the character wizard yet.
-        validate: (data) =>
-          data.rules.abilityMethods.some((method) => LOCAL_ABILITY_METHODS.includes(method)) ? null : t.validation.rulesNeedLocalMethod,
         render: ({ data, update }) => <StepSettings data={data} update={update} t={t} />,
       },
       {

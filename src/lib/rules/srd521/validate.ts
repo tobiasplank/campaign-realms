@@ -38,11 +38,6 @@ export interface RulesOptions {
   abilityMethods?: readonly AbilityMethod[];
   /** false: no campaign content (`campaign:` references) in the build */
   homebrew?: boolean;
-  /**
-   * Rolled scores count only when rolled in the campaign's dice stream. Builds
-   * carry no proof of that yet, so rolled scores get a warning for the DM.
-   */
-  rollsInStream?: boolean;
   /** Whether characters may have more than one class (phase 14); off by default in campaigns */
   multiclass?: boolean;
 }
@@ -92,8 +87,6 @@ export function validateResolved(resolved: ResolvedBuild, content: RulesContent,
   validateAbilityScores(build.abilities, issues);
   if (build.abilities && options.abilityMethods && !options.abilityMethods.includes(build.abilities.method)) {
     issues.push({ severity: 'error', code: 'abilities.method-not-allowed', path: 'abilities', params: { method: build.abilities.method } });
-  } else if (build.abilities?.method === 'rolled' && options.rollsInStream) {
-    issues.push({ severity: 'warning', code: 'abilities.rolls-unverified', path: 'abilities' });
   }
   if (options.homebrew === false && buildReferences(build).some((ref) => ref.startsWith(CAMPAIGN_REF_PREFIX))) {
     issues.push({ severity: 'error', code: 'content.homebrew-not-allowed', path: 'class' });

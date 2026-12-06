@@ -33,6 +33,8 @@ import { isLevelOrderConsistent } from '../../../lib/rules/srd521/levelOrder';
 import type { CharacterBuild, ChoiceSlot, HitPointMethod, Issue, MulticlassLevel, SpellcastingInfo } from '../../../lib/rules/srd521/types';
 import ChoiceSlots from './ChoiceSlots';
 import type { StepProps } from './types';
+import { useRollStream } from '../../play/RollStream';
+import { diceFormula } from '../../../lib/campaign/rollStream';
 
 /** Slots with their own wizard steps; the class options step shows the rest */
 export const isSubclassSlot = (slot: ChoiceSlot) => isSubclassSlotId(slot.id);
@@ -55,8 +57,6 @@ interface StepClassProps extends StepProps {
   maxLevel: number;
   /** True if the limit comes from a campaign */
   campaignLimit: boolean;
-  /** Local hit point rolls; a campaign only accepts rolls from its dice stream */
-  allowRolledHitPoints: boolean;
   /** Offer further classes (campaign rule `multiclass`; always outside campaigns) */
   allowMulticlass?: boolean;
   /** Complete characters: the level and the class levels only change by levelling up */
@@ -90,7 +90,7 @@ function withoutRemovedClasses(build: CharacterBuild, kept: readonly MulticlassL
 }
 
 export function StepClass(props: StepClassProps) {
-  const { data, update, content, resolved, labels, t, maxLevel, campaignLimit, allowRolledHitPoints, allowMulticlass = false, levelLocked = false, issues = [] } = props;
+  const { data, update, content, resolved, labels, t, maxLevel, campaignLimit, allowMulticlass = false, levelLocked = false, issues = [] } = props;
   const build = data.build;
   const further = build.multiclass ?? [];
   /** Applies a new first class, level or class list; hit dice per level change, so rolls start over */
@@ -119,7 +119,12 @@ export function StepClass(props: StepClassProps) {
   const diceGroups = [...new Set(dice)].map((die) => ({ die, count: dice.filter((value) => value === die).length }));
   const averages = diceGroups.map(({ die }) => formatMessage(t.classStep.hitPointValue, { die, value: averageHitDie(die) })).join(', ');
   const setHitPoints = (method: HitPointMethod, rolls: number[]) => update({ build: { ...build, hitPoints: { method, rolls } } });
-  const roll = () => setHitPoints('rolled', dice.map(rollDie));
+  const stream = useRollStream();
+  const roll = () => {
+    const rolls = dice.map(rollDie);
+    setHitPoints('rolled', rolls);
+    stream?.({ occasion: { kind: 'starting-hit-points', level: build.level }, formula: diceFormula(dice), dice: rolls });
+  };
 
   const firstLevels = initialClassLevel(build);
   const showMulticlass = Boolean(build.class) && (further.length > 0 || (!levelLocked && allowMulticlass && build.level > 1));
@@ -252,8 +257,7 @@ export function StepClass(props: StepClassProps) {
       {hitDie && build.level > 1 && (
         <section className="space-y-3 pt-2 border-t border-line-subtle" aria-label={t.classStep.hitPointsTitle}>
           <h3 className="font-serif font-bold text-heading">{t.classStep.hitPointsTitle}</h3>
-          {allowRolledHitPoints ? (
-            <>
+          <>
               <p className="text-xs text-fg-muted">
                 {mixedDice
                   ? formatMessage(t.classStep.hitPointsTextMulti, { values: averages })
@@ -284,14 +288,7 @@ export function StepClass(props: StepClassProps) {
                   )}
                 </div>
               )}
-            </>
-          ) : (
-            <p className="text-xs text-fg-muted">
-              {mixedDice
-                ? formatMessage(t.classStep.hitPointsCampaignMulti, { values: averages })
-                : formatMessage(t.classStep.hitPointsCampaign, { value: averageHitDie(dice[0] ?? hitDie) })}
-            </p>
-          )}
+          </>
         </section>
       )}
     </div>

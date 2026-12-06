@@ -45,7 +45,6 @@ export interface BuildStepsOptions {
   labels: RulesLabels;
   dictionary: TranslationDictionary;
   rulesOptions: RulesOptions;
-  allowRolledHitPoints: boolean;
   /** Hides the level and the class levels: complete characters gain levels by levelling up */
   levelLocked?: boolean;
   /** Prefix of the step keys, when the steps join another wizard */
@@ -64,7 +63,7 @@ export interface BuildSteps {
   issueTarget: (issue: Issue) => { step: string; selector: string | null };
 }
 
-export function useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, allowRolledHitPoints, levelLocked = false, keyPrefix = '' }: BuildStepsOptions): BuildSteps {
+export function useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, levelLocked = false, keyPrefix = '' }: BuildStepsOptions): BuildSteps {
   const t = dictionary.characterWizard;
   const resolved = useMemo(() => resolveBuild(data.build, content), [data.build, content]);
   const sheet = useMemo(() => deriveFromResolved(resolved, content), [resolved, content]);
@@ -114,7 +113,6 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
         {...stepProps}
         maxLevel={rulesOptions.maxStartingLevel ?? MAX_LEVEL}
         campaignLimit={rulesOptions.maxStartingLevel !== undefined}
-        allowRolledHitPoints={allowRolledHitPoints}
         allowMulticlass={rulesOptions.multiclass !== false}
         levelLocked={levelLocked}
         issues={issues}

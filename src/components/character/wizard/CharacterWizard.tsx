@@ -53,6 +53,7 @@ import { collectReferences, relinkFormerRefs } from '../../../lib/rules/srd521/r
 import CampaignRulesGate from '../CampaignRulesGate';
 import StepParty, { type WizardParties } from './StepParty';
 import { BuildIssues, stepLabelsOf, useBuildSteps } from './buildSteps';
+import { RollStreamProvider } from '../../play/RollStream';
 import { usePartyData } from '../../campaign/workspace/CampaignParties';
 import { joinParty, partiesOf } from '../../../lib/campaign/parties';
 import { queueToast } from '../../../lib/ui/toast';
@@ -133,8 +134,11 @@ function Editor({
   cancelHref,
   parties,
   levelLocked = false,
+  campaignId = null,
 }: {
   campaign: WizardCampaign | null;
+  /** Campaign the character plays in or joins: its dice stream shows the rolls */
+  campaignId?: string | null;
   /** Complete characters gain levels through the level-up wizard only (plan level-up 4.3) */
   levelLocked?: boolean;
   /** Party choice in a campaign that has parties */
@@ -183,7 +187,7 @@ function Editor({
     setNotice(null);
     setData((previous) => ({ ...previous, ...patch }));
   };
-  const build = useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, allowRolledHitPoints: !campaign, levelLocked });
+  const build = useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, levelLocked });
   const { resolved, sheet, issues } = build;
 
   // A new character has nothing saved yet: a draft prefilled from a premade
@@ -358,6 +362,7 @@ function Editor({
   );
 
   return (
+    <RollStreamProvider campaignId={campaignId} identity={identity} characterName={data.name.trim()} labels={dictionary.rollStream}>
     <Wizard
       title={initialStored ? t.editTitle : t.createTitle}
       subtitle={campaign ? formatMessage(t.campaignContext.subtitle, { campaign: campaign.title }) : t.subtitle}
@@ -381,6 +386,7 @@ function Editor({
         </p>
       }
     />
+    </RollStreamProvider>
   );
 }
 
@@ -523,6 +529,7 @@ function Body({
           campaign={campaign}
           cancelHref={cancelHref}
           parties={parties}
+          campaignId={campaignId}
           premade={premade}
           premadeMissing={premadeMissing}
         />
