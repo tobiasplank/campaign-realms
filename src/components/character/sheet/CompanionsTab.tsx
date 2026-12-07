@@ -4,6 +4,10 @@
  * and the player's notes. Hit points, conditions and notes live in the play
  * state (no approval); adding, renaming and removing companions changes the
  * sheet, which the DM approves (src/lib/rules/srd521/companions.ts).
+ *
+ * Below them stand the creatures the character's spells summoned (Find
+ * Familiar, Animate Dead; src/lib/play/summons.ts). They live in the play
+ * state, so summoning, renaming and dismissing need no approval.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Alert from '../../base/Alert';
@@ -29,7 +33,8 @@ import {
   setCompanionTempHp,
   COMPANION_PLAY_LIMITS,
 } from '../../../lib/play/companions';
-import { companionPlay, setCompanionPlay, type CharacterPlayState } from '../../../lib/play/state';
+import { companionPlay, dismissSummon, renameSummoned, setCompanionPlay, summonCreature, type CharacterPlayState } from '../../../lib/play/state';
+import { SUMMON_LIMITS, SUMMON_RULES, summonAllows, type Summon, type SummonSpell } from '../../../lib/play/summons';
 import { addCompanion, COMPANION_LIMITS, creatureSlug, srdMonsterRef, type Companion } from '../../../lib/rules/srd521/companions';
 import { localize } from '../../../lib/srd/content';
 import { ABILITIES, MONSTER_SECTIONS } from '../../../lib/srd/schema';
@@ -60,25 +65,99 @@ interface CompanionsTabProps {
   userId: string;
   play?: { state: CharacterPlayState; onChange: (next: CharacterPlayState) => void };
   edit?: CompanionEdit;
+  /** Summon spells the character has, with their display names (only with `play`) */
+  summonSpells?: readonly { spell: SummonSpell; name: string }[];
+  /** A summon spell was just cast: opens its picker once */
+  summonRequest?: { spell: SummonSpell; id: number } | null;
 }
 
-export default function CompanionsTab({ companions, dictionary, lang, userId, play, edit }: CompanionsTabProps) {
+/** Card actions: rename and remove (sheet companions) or dismiss (summons) */
+interface CardManage {
+  rename: (name: string) => Promise<void>;
+  remove: () => Promise<void>;
+  removeLabel: string;
+  removeConfirm: string;
+}
+
+export default function CompanionsTab({ companions, dictionary, lang, userId, play, edit, summonSpells = [], summonRequest = null }: CompanionsTabProps) {
   const t = dictionary.characters.companions;
   const visible = useSearchFilter();
   const [adding, setAdding] = useState(false);
+  const [summoning, setSummoning] = useState<{ spell: SummonSpell; cast: boolean } | null>(null);
   const closeAdd = useCallback(() => setAdding(false), []);
+  const closeSummon = useCallback(() => setSummoning(null), []);
   const shown = companions.filter((companion) => visible(searchId.companion(companion.id)));
+  const summons = play?.state.summons ?? [];
+  const shownSummons = summons.filter((summon) => visible(searchId.companion(summon.id)));
+  const spellName = (spell: SummonSpell) => summonSpells.find((entry) => entry.spell === spell)?.name ?? spell;
+
+  // Casting a summon spell in the Spellbook opens its picker here
+  const handled = useRef<number | null>(null);
+  useEffect(() => {
+    if (!summonRequest || handled.current === summonRequest.id || !play) return;
+    handled.current = summonRequest.id;
+    setSummoning({ spell: summonRequest.spell, cast: true });
+  }, [summonRequest, play]);
+
+  const sheetManage = (companion: Companion): CardManage | undefined =>
+    edit && {
+      rename: (name) => edit.save(companions.map((entry) => (entry.id === companion.id ? { ...entry, name } : entry))),
+      remove: () => edit.save(companions.filter((entry) => entry.id !== companion.id)),
+      removeLabel: t.remove,
+      removeConfirm: t.removeConfirm,
+    };
+  const summonManage = (summon: Summon): CardManage | undefined =>
+    play && {
+      rename: async (name) => play.onChange(renameSummoned(play.state, summon.id, name)),
+      remove: async () => {
+        play.onChange(dismissSummon(play.state, summon.id));
+        showToast(formatMessage(t.dismissed, { name: summon.name }));
+      },
+      removeLabel: t.dismiss,
+      removeConfirm: t.dismissConfirm,
+    };
+  const familiar = summoning && SUMMON_RULES[summoning.spell].single ? summons.find((summon) => summon.spell === summoning.spell) : undefined;
+  const canSummon = (spell: SummonSpell) => SUMMON_RULES[spell].single || summons.length < SUMMON_LIMITS.count;
 
   return (
     <div className="space-y-5">
-      {companions.length === 0 && <p className="text-sm text-fg-muted">{edit ? t.empty : t.emptyReadonly}</p>}
+      {companions.length === 0 && summons.length === 0 && <p className="text-sm text-fg-muted">{edit ? t.empty : t.emptyReadonly}</p>}
       {shown.map((companion) => (
-        <CompanionCard key={companion.id} companion={companion} companions={companions} dictionary={dictionary} lang={lang} userId={userId} play={play} edit={edit} />
+        <CompanionCard key={companion.id} companion={companion} dictionary={dictionary} lang={lang} userId={userId} play={play} manage={sheetManage(companion)} />
       ))}
       {edit && companions.length < COMPANION_LIMITS.count && (
         <Button variant="secondary" size="sm" icon="plus" onClick={() => setAdding(true)}>
           {t.add}
         </Button>
+      )}
+      {play && (summons.length > 0 || summonSpells.length > 0) && (
+        <section className="space-y-4 pt-2">
+          <div>
+            <h3 className="font-serif font-bold text-heading">{t.summonedHeading}</h3>
+            <p className="text-xs text-fg-muted">{t.summonedHint}</p>
+          </div>
+          {shownSummons.map((summon) => (
+            <CompanionCard
+              key={summon.id}
+              companion={summon}
+              dictionary={dictionary}
+              lang={lang}
+              userId={userId}
+              play={play}
+              manage={summonManage(summon)}
+              summon={{ spellName: spellName(summon.spell), canAttack: SUMMON_RULES[summon.spell].canAttack }}
+            />
+          ))}
+          {summonSpells.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {summonSpells.map(({ spell, name }) => (
+                <Button key={spell} variant="secondary" size="sm" icon="wand" disabled={!canSummon(spell)} onClick={() => setSummoning({ spell, cast: false })}>
+                  {formatMessage(t.summon, { spell: name })}
+                </Button>
+              ))}
+            </div>
+          )}
+        </section>
       )}
       {edit && (
         <DetailDrawer open={adding} title={t.addTitle} onClose={closeAdd} closeLabel={dictionary.ui.close}>
@@ -86,6 +165,26 @@ export default function CompanionsTab({ companions, dictionary, lang, userId, pl
             await edit.save(addCompanion(companions, creature, name));
             setAdding(false);
           }} />}
+        </DetailDrawer>
+      )}
+      {play && (
+        <DetailDrawer open={summoning !== null} title={summoning ? formatMessage(t.summonTitle, { spell: spellName(summoning.spell) }) : ''} onClose={closeSummon} closeLabel={dictionary.ui.close}>
+          {summoning && (
+            <CompanionPicker
+              key={summoning.spell}
+              dictionary={dictionary}
+              lang={lang}
+              hint={[summoning.cast ? t.summonHintCast : t.summonHint, familiar ? formatMessage(t.summonReplace, { name: familiar.name }) : ''].filter(Boolean).join(' ')}
+              submitLabel={t.summonSave}
+              filter={(entry) => summonAllows(summoning.spell, entry)}
+              defaultName={familiar?.name}
+              onSubmit={async (creature, name) => {
+                play.onChange(summonCreature(play.state, summoning.spell, creature, name));
+                showToast(formatMessage(t.summoned, { name }));
+                setSummoning(null);
+              }}
+            />
+          )}
         </DetailDrawer>
       )}
     </div>
@@ -105,6 +204,8 @@ export function CompanionPicker({
   onSubmit,
   extra,
   failedText,
+  filter,
+  defaultName,
 }: {
   dictionary: TranslationDictionary;
   lang: string;
@@ -116,6 +217,10 @@ export function CompanionPicker({
   extra?: ReactNode;
   /** Message when `onSubmit` fails */
   failedText?: string;
+  /** Only creatures this accepts are listed (summon spells) */
+  filter?: (entry: MonsterIndexEntry) => boolean;
+  /** Name to keep instead of the creature's name (a familiar taking a new form) */
+  defaultName?: string;
 }) {
   const t = dictionary.characters.companions;
   const [index, setIndex] = useState<MonsterIndexEntry[] | null>(null);
@@ -138,12 +243,13 @@ export function CompanionPicker({
   const tokens = searchWords(query);
   const nameOf = (entry: MonsterIndexEntry) => localize(entry.name, lang, ['en']);
   const matches = (index ?? [])
+    .filter((entry) => !filter || filter(entry))
     .filter((entry) => tokens.every((token) => (words.get(entry.slug) ?? []).some((word) => wordMatches(token, word))))
     .sort((a, b) => nameOf(a).localeCompare(nameOf(b), lang));
 
   const choose = (entry: MonsterIndexEntry) => {
     setChosen(entry);
-    setName(nameOf(entry));
+    setName(defaultName ?? nameOf(entry));
   };
 
   const submit = async () => {
@@ -232,20 +338,21 @@ export function CompanionPicker({
 
 function CompanionCard({
   companion,
-  companions,
   dictionary,
   lang,
   userId,
   play,
-  edit,
+  manage,
+  summon,
 }: {
-  companion: Companion;
-  companions: readonly Companion[];
+  companion: Companion | Summon;
   dictionary: TranslationDictionary;
   lang: string;
   userId: string;
   play?: CompanionsTabProps['play'];
-  edit?: CompanionEdit;
+  manage?: CardManage;
+  /** Set for a creature a spell summoned */
+  summon?: { spellName: string; canAttack: boolean };
 }) {
   const t = dictionary.characters.companions;
   const p = dictionary.characters.play;
@@ -290,11 +397,10 @@ function CompanionCard({
     setAmount('');
   };
 
-  const run = async (next: Companion[], after: () => void) => {
-    if (!edit) return;
+  const run = async (action: () => Promise<void>, after: () => void) => {
     setBusy(true);
     try {
-      await edit.save(next);
+      await action();
       after();
     } catch (err) {
       console.error('[companions] Saving failed:', err);
@@ -321,13 +427,14 @@ function CompanionCard({
         <div className="min-w-0">
           <h3 className="font-serif text-lg font-bold text-heading">{companion.name}</h3>
           <p className="text-xs text-fg-muted">{block ? [text(block.name), text(block.data.typeLine)].join(' · ') : companion.creature}</p>
+          {summon && <p className="text-2xs text-fg-faint">{formatMessage(t.summonedBy, { spell: summon.spellName })}</p>}
           <SearchAlias id={searchId.companion(companion.id)} />
         </div>
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label={formatMessage(t.actionsLabel, { name: companion.name })}>
           <Button variant="ghost" size="sm" icon="scroll-text" disabled={!block} onClick={() => setStatOpen(true)}>
             {t.statBlock}
           </Button>
-          {edit && (
+          {manage && (
             <>
               <Button
                 variant="ghost"
@@ -345,12 +452,12 @@ function CompanionCard({
                 variant="ghost"
                 size="sm"
                 icon="trash"
-                confirmLabel={t.removeConfirm}
+                confirmLabel={manage.removeConfirm}
                 busy={busy}
                 disabled={busy}
-                onConfirm={() => run(companions.filter((entry) => entry.id !== companion.id), () => undefined)}
+                onConfirm={() => run(manage.remove, () => undefined)}
               >
-                {t.remove}
+                {manage.removeLabel}
               </ConfirmButton>
             </>
           )}
@@ -414,7 +521,7 @@ function CompanionCard({
             </div>
           </div>
 
-          {down && <p className="text-xs text-warning">{t.down}</p>}
+          {down && <p className="text-xs text-warning">{summon ? t.downSummon : t.down}</p>}
 
           {state && (
             <ConditionsBar
@@ -452,7 +559,9 @@ function CompanionCard({
 
           <div className="space-y-2">
             <h4 className="text-xs font-semibold text-fg-muted">{t.attacks}</h4>
-            {attacks.length === 0 ? (
+            {summon && !summon.canAttack ? (
+              <p className="text-xs text-fg-muted">{t.cannotAttack}</p>
+            ) : attacks.length === 0 ? (
               <p className="text-xs text-fg-muted">{t.noAttacks}</p>
             ) : (
               <ul className="space-y-1.5">
@@ -505,7 +614,7 @@ function CompanionCard({
           <StatBlock name={block.name} data={block.data} locale={lang} dictionary={dictionary} />
         </DetailDrawer>
       )}
-      {edit && (
+      {manage && (
         <DetailDrawer open={renaming} title={formatMessage(t.renameTitle, { name: companion.name })} onClose={closeRename} closeLabel={dictionary.ui.close}>
           <div className="space-y-4">
             <TextField label={t.name} value={newName} onChange={setNewName} maxLength={COMPANION_LIMITS.name} required />
@@ -515,7 +624,7 @@ function CompanionCard({
                 icon="check"
                 busy={busy}
                 disabled={busy || !newName.trim() || newName.trim() === companion.name}
-                onClick={() => void run(companions.map((entry) => (entry.id === companion.id ? { ...entry, name: newName.trim() } : entry)), () => setRenaming(false))}
+                onClick={() => void run(() => manage.rename(newName.trim()), () => setRenaming(false))}
               >
                 {t.renameSave}
               </Button>

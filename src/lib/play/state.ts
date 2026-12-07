@@ -17,6 +17,7 @@ import type { CounterRecharge } from '../srd/schema';
 import { EXHAUSTION_MAX, TOGGLE_CONDITIONS, type ToggleCondition } from './conditions';
 import { emptyCompanionPlay, isUntouched, parseCompanionPlay, restCompanion, type CompanionPlay } from './companions';
 import { COMPANION_LIMITS, isCompanionId } from '../rules/srd521/companions';
+import { addSummon, parseSummons, renameSummon, SUMMON_LIMITS, type Summon, type SummonSpell } from './summons';
 
 export const PLAY_STATE_VERSION = 1;
 export const SPELL_LEVELS = 9;
@@ -55,8 +56,10 @@ export interface CharacterPlayState {
   exhaustion?: number;
   /** The player's own notes during play: no DM approval, only the owner reads them; absent when empty */
   notes?: string;
-  /** Play state per companion id (companions in the sheet); absent when every companion is untouched */
+  /** Play state per companion id (companions in the sheet and summons); absent when every one is untouched */
   companions?: Record<string, CompanionPlay>;
+  /** Creatures the character's spells summoned (Find Familiar, Animate Dead); absent when none */
+  summons?: Summon[];
 }
 
 /** Longest play notes, as long as the notes of the sheet */
@@ -320,7 +323,7 @@ const exhaustionField = (level: number) => (level > 0 ? { exhaustion: Math.min(l
 /** Drops optional fields that are undefined, so the stored JSON stays minimal */
 function compact(state: CharacterPlayState): CharacterPlayState {
   const result = { ...state };
-  for (const key of ['conditions', 'exhaustion', 'notes', 'xp', 'companions'] as const) if (result[key] === undefined) delete result[key];
+  for (const key of ['conditions', 'exhaustion', 'notes', 'xp', 'companions', 'summons'] as const) if (result[key] === undefined) delete result[key];
   return result;
 }
 
@@ -338,10 +341,49 @@ export function setCompanionPlay(state: CharacterPlayState, id: string, play: Co
   return compact({ ...state, companions: companionsField({ ...state.companions, [id]: play }) });
 }
 
-/** The state without the play state of companions that are no longer on the sheet */
+/**
+ * The state without the play state of companions that are no longer on the
+ * sheet (`ids`) and are no summons either
+ */
 export function keepCompanions(state: CharacterPlayState, ids: readonly string[]): CharacterPlayState {
-  if (!state.companions || Object.keys(state.companions).every((id) => ids.includes(id))) return state;
-  return compact({ ...state, companions: companionsField(Object.fromEntries(Object.entries(state.companions).filter(([id]) => ids.includes(id)))) });
+  const kept = new Set([...ids, ...(state.summons ?? []).map((summon) => summon.id)]);
+  if (!state.companions || Object.keys(state.companions).every((id) => kept.has(id))) return state;
+  return compact({ ...state, companions: companionsField(Object.fromEntries(Object.entries(state.companions).filter(([id]) => kept.has(id)))) });
+}
+
+// ---------------------------------------------------------------------------
+// Summoned creatures (src/lib/play/summons.ts)
+// ---------------------------------------------------------------------------
+
+const summonsField = (summons: readonly Summon[]): Summon[] | undefined => (summons.length > 0 ? [...summons] : undefined);
+
+/**
+ * The state with a creature summoned by a spell. A spell that allows one
+ * creature replaces the earlier one: it comes back at full hit points and
+ * without conditions, its notes stay.
+ */
+export function summonCreature(state: CharacterPlayState, spell: SummonSpell, creature: string, name: string, id?: string): CharacterPlayState {
+  const before = state.summons ?? [];
+  const summons = addSummon(before, spell, creature, name, id);
+  if (summons.length === before.length && summons.every((summon, index) => summon === before[index])) return state;
+  const replaced = summons.find((summon) => before.some((earlier) => earlier.id === summon.id && earlier !== summon));
+  let next = compact({ ...state, summons: summonsField(summons) });
+  if (replaced && state.companions?.[replaced.id]) {
+    const notes = state.companions[replaced.id].notes;
+    next = setCompanionPlay(next, replaced.id, { ...emptyCompanionPlay(), ...(notes ? { notes } : {}) });
+  }
+  return next;
+}
+
+export function renameSummoned(state: CharacterPlayState, id: string, name: string): CharacterPlayState {
+  return compact({ ...state, summons: summonsField(renameSummon(state.summons ?? [], id, name)) });
+}
+
+/** The state without the creature and its play state */
+export function dismissSummon(state: CharacterPlayState, id: string): CharacterPlayState {
+  const summons = (state.summons ?? []).filter((summon) => summon.id !== id);
+  const companions = state.companions ? companionsField(Object.fromEntries(Object.entries(state.companions).filter(([key]) => key !== id))) : undefined;
+  return compact({ ...state, summons: summonsField(summons), companions });
 }
 
 export function setCondition(state: CharacterPlayState, condition: ToggleCondition, on: boolean): CharacterPlayState {
@@ -372,7 +414,7 @@ const COUNT_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  * `tempMax` came later; states stored before it are still read. `trackers`
  * (the player's own counters) were removed; stored ones are dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'companions'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'companions', 'summons'];
 /** Highest Experience Point total a play state keeps */
 export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
@@ -425,13 +467,19 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
   let companions: Record<string, CompanionPlay> | undefined;
   if (value.companions !== undefined) {
     const entries = isObject(value.companions) ? Object.entries(value.companions) : null;
-    if (!entries || entries.length === 0 || entries.length > COMPANION_LIMITS.count) return null;
+    if (!entries || entries.length === 0 || entries.length > COMPANION_LIMITS.count + SUMMON_LIMITS.count) return null;
     companions = {};
     for (const [id, entry] of entries) {
       const play = isCompanionId(id) ? parseCompanionPlay(entry) : null;
       if (!play) return null;
       companions[id] = play;
     }
+  }
+  let summons: Summon[] | undefined;
+  if (value.summons !== undefined) {
+    const parsed = parseSummons(value.summons);
+    if (!parsed) return null;
+    summons = parsed;
   }
   return {
     version: PLAY_STATE_VERSION,
@@ -449,5 +497,6 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(exhaustion !== undefined ? { exhaustion: exhaustion as number } : {}),
     ...(notes !== undefined ? { notes: notes as string } : {}),
     ...(companions ? { companions } : {}),
+    ...(summons ? { summons } : {}),
   };
 }

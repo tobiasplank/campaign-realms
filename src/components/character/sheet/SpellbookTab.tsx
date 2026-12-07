@@ -3,7 +3,8 @@
  * (and for Pact Magic slots) when the character is playable; a click on a
  * shape corrects its slots by hand. Then save DC and spell attack per class
  * and the spell lists; a spell name opens its full text. Casting a spell
- * (from the list or the spell's drawer) spends a slot.
+ * (from the list or the spell's drawer) spends a slot; a spell that summons
+ * a creature then opens its picker in the Companions tab.
  */
 import { useCallback, useState, type CSSProperties } from 'react';
 import Button from '../../base/Button';
@@ -16,6 +17,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { Uses, type PlayLabels } from '../../play/PlayPanel';
 import { castWithSlot, slotOptions, slotShape, type SlotOption } from '../../../lib/play/spellSlots';
 import { showToast } from '../../../lib/ui/toast';
+import { summonSpellOf, type SummonSpell } from '../../../lib/play/summons';
 import type { Roller } from '../../play/useRoller';
 import { SpellcastingSection } from '../CharacterSheetView';
 import { SpellDetails, spellLevelLabel } from '../wizard/SpellPicker';
@@ -30,6 +32,8 @@ interface SpellbookTabProps {
   dictionary: TranslationDictionary;
   roller?: Roller;
   play?: { state: CharacterPlayState; limits: PlayLimits; onChange: (next: CharacterPlayState) => void };
+  /** A spell that summons a creature was cast (opens the picker in the Companions tab) */
+  onSummon?: (spell: SummonSpell) => void;
 }
 
 interface SlotRow {
@@ -156,7 +160,7 @@ function CastOptions({ options, onCast, t }: { options: SlotOption[]; onCast: (o
   );
 }
 
-export default function SpellbookTab({ sheet, content, labels, dictionary, roller, play }: SpellbookTabProps) {
+export default function SpellbookTab({ sheet, content, labels, dictionary, roller, play, onSummon }: SpellbookTabProps) {
   const t = dictionary.characters.play;
   const [detailRef, setDetailRef] = useState<string | null>(null);
   const close = useCallback(() => setDetailRef(null), []);
@@ -173,6 +177,8 @@ export default function SpellbookTab({ sheet, content, labels, dictionary, rolle
     }
     play.onChange(castWithSlot(play.state, play.limits, option));
     showToast(formatMessage(option.kind === 'pact' ? t.castPactDone : t.castDone, { spell: name, level: option.level }));
+    const summon = summonSpellOf(ref);
+    if (summon && onSummon) onSummon(summon);
   };
   // Quick cast from the spell list: the lowest slot that can cast the spell
   const quickCast = play ? (ref: string) => cast(ref, slotOptions(play.state, play.limits, spellLevel(ref))[0]) : undefined;

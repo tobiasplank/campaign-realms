@@ -1,7 +1,8 @@
 /**
  * Character sheet of the character page, split into tabs: rolls, actions,
  * spellbook (spellcasters only), inventory, features, persona and
- * companions (when the character has some or the player may add one). The
+ * companions (when the character has some, the player may add one, or a
+ * spell of the character summons one). The
  * active tab lives in the URL hash (`#actions`), so reloading and going
  * back keep it. Core values and hit points sit above the tabs
  * (PlayPanel with CoreStats).
@@ -34,6 +35,7 @@ import { SheetSearchContext } from './searchContext';
 import CompanionsTab, { companionSearchNames, type CompanionEdit } from './CompanionsTab';
 import { useMonsterIndex } from './useCreatureNames';
 import type { Companion } from '../../../lib/rules/srd521/companions';
+import { summonSpellOf, type SummonSpell } from '../../../lib/play/summons';
 import { buildSheetIndex } from './searchIndex';
 import SpellbookTab from './SpellbookTab';
 
@@ -85,14 +87,29 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
   const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, companions = [], companionEdit } = props;
   const t = dictionary.characters.sheet;
   const s = dictionary.characters.search;
+  // Spells of the character that summon a creature (only playable characters summon)
+  const summonSpells = useMemo(() => {
+    if (!play) return [];
+    // Spells from feats (Magic Initiate) are not on the sheet yet; they are choices of the build
+    const refs = [
+      ...sheet.spellcastingClasses.flatMap((casting) => [...casting.knownCantrips, ...casting.preparedList, ...casting.alwaysPrepared]),
+      ...Object.values(build?.choices ?? {}).flat(),
+    ];
+    const found = new Map<SummonSpell, string>();
+    for (const ref of refs) {
+      const spell = summonSpellOf(ref);
+      if (spell && !found.has(spell)) found.set(spell, labels.entry('spell', ref));
+    }
+    return [...found].map(([spell, name]) => ({ spell, name }));
+  }, [play !== undefined, sheet.spellcastingClasses, build?.choices, labels]);
+  const summons = play?.state.summons ?? [];
+  const [summonRequest, setSummonRequest] = useState<{ spell: SummonSpell; id: number } | null>(null);
+  const hasCompanions = companions.length > 0 || companionEdit !== undefined || summonSpells.length > 0 || summons.length > 0;
   const available = useMemo(
-    () =>
-      SHEET_TABS.filter(
-        (tab) => (tab !== 'spells' || sheet.spellcastingClasses.length > 0) && (tab !== 'companions' || companions.length > 0 || companionEdit !== undefined),
-      ),
-    [sheet.spellcastingClasses.length, companions.length, companionEdit],
+    () => SHEET_TABS.filter((tab) => (tab !== 'spells' || sheet.spellcastingClasses.length > 0) && (tab !== 'companions' || hasCompanions)),
+    [sheet.spellcastingClasses.length, hasCompanions],
   );
-  const monsterIndex = useMonsterIndex(companions.length > 0);
+  const monsterIndex = useMonsterIndex(companions.length > 0 || summons.length > 0);
   const [active, setActive] = useState<SheetTab>('abilities');
   const [query, setQuery] = useState('');
   // The tab before the search moved away from it; restored when the query is cleared
@@ -134,9 +151,9 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
       playNotes: play?.state.notes,
       limits: play?.limits ?? playLimits(sheet, content),
       locales,
-      companions: companions.map((companion) => ({ id: companion.id, names: companionSearchNames(companion, monsterIndex), notes: play?.state.companions?.[companion.id]?.notes ?? '' })),
+      companions: [...companions, ...summons].map((companion) => ({ id: companion.id, names: companionSearchNames(companion, monsterIndex), notes: play?.state.companions?.[companion.id]?.notes ?? '' })),
     });
-  }, [sheet, content, build, story, notes, play?.state.notes, play?.state.companions, play?.limits, labels, lang, references, companions, monsterIndex]);
+  }, [sheet, content, build, story, notes, play?.state.notes, play?.state.companions, play?.limits, labels, lang, references, companions, summons, monsterIndex]);
   const result = useMemo(() => searchSheet(index, query, lang), [index, query, lang]);
   const total = [...result.tabCounts.values()].reduce((sum, count) => sum + count, 0);
 
@@ -219,7 +236,18 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
               {toolbar && ROLL_TABS.has(active) && <div className="pt-4">{toolbar}</div>}
               {panel('abilities', <AbilitiesTab sheet={sheet} labels={labels} dictionary={dictionary} lang={lang} userId={userId} roller={roller} />)}
               {panel('actions', <ActionsTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} play={play} />)}
-              {available.includes('spells') && panel('spells', <SpellbookTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} play={play} />)}
+              {available.includes('spells') && panel('spells', <SpellbookTab
+                    sheet={sheet}
+                    content={content}
+                    labels={labels}
+                    dictionary={dictionary}
+                    roller={roller}
+                    play={play}
+                    onSummon={(spell) => {
+                      setSummonRequest({ spell, id: Date.now() });
+                      select('companions');
+                    }}
+                  />)}
               {panel('inventory', <InventoryTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} />)}
               {panel('features', <FeaturesTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} />)}
               {panel(
@@ -236,7 +264,16 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
               {available.includes('companions') &&
                 panel(
                   'companions',
-                  <CompanionsTab companions={companions} dictionary={dictionary} lang={lang} userId={userId} play={play ? { state: play.state, onChange: play.onChange } : undefined} edit={companionEdit} />,
+                  <CompanionsTab
+                    companions={companions}
+                    dictionary={dictionary}
+                    lang={lang}
+                    userId={userId}
+                    play={play ? { state: play.state, onChange: play.onChange } : undefined}
+                    edit={companionEdit}
+                    summonSpells={summonSpells}
+                    summonRequest={summonRequest}
+                  />,
                 )}
             </>
           )}
