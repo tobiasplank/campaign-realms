@@ -52,6 +52,8 @@ interface PlayPanelProps {
   dictionary: TranslationDictionary;
   /** Core values next to the hit points (armor class, initiative, ...) */
   stats?: ReactNode;
+  /** Row under the hit points (conditions) */
+  conditions?: ReactNode;
   className?: string;
 }
 
@@ -407,7 +409,7 @@ function ShortRestPanel({
   );
 }
 
-export default function PlayPanel({ state, limits, onChange, roller, dictionary, stats, className }: PlayPanelProps) {
+export default function PlayPanel({ state, limits, onChange, roller, dictionary, stats, conditions, className }: PlayPanelProps) {
   const t = dictionary.characters.play;
   const [amount, setAmount] = useState('');
   const [critical, setCritical] = useState(false);
@@ -431,9 +433,10 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
 
   const rollDeathSave = () => {
     const entry = roller.d20('death-save', t.deathSaveLabel, 0);
-    // With advantage the kept die counts, which is the natural value
-    const natural = entry.total;
-    onChange(applyDeathSave(state, limits, natural));
+    if (!entry) return;
+    // A natural 20 or 1 counts as such; Exhaustion can lower the rest below 10
+    const value = entry.natural === 'critical' ? 20 : entry.natural === 'fumble' ? 1 : Math.min(19, Math.max(2, entry.total));
+    onChange(applyDeathSave(state, limits, value));
   };
 
   return (
@@ -489,6 +492,8 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
         </div>
         {dying && !dead && <Toggle checked={critical} onChange={setCritical} label={t.critical} size="sm" />}
       </div>
+
+      {conditions}
 
       {dying && (
         <div className="space-y-2">

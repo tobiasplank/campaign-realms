@@ -77,6 +77,7 @@ function SavingThrows({ sheet, labels, dictionary, roller }: Omit<AbilitiesTabPr
               <Rollable
                 roller={roller}
                 kind="save"
+                ability={ability}
                 label={formatMessage(play.saveLabel, { ability: labels.ability(ability) })}
                 modifier={value.save}
                 rollLabel={play.roll}
@@ -110,7 +111,7 @@ function SkillRow({ skill, sheet, labels, dictionary, roller, showAbility }: { s
   );
   return roller ? (
     <li>
-      <Rollable roller={roller} kind="skill" label={labels.skill(skill)} modifier={value.bonus} rollLabel={play.roll} className={`w-full flex justify-between gap-2 px-1.5 py-0.5 ${tone}`}>
+      <Rollable roller={roller} kind="skill" ability={value.ability} label={labels.skill(skill)} modifier={value.bonus} rollLabel={play.roll} className={`w-full flex justify-between gap-2 px-1.5 py-0.5 ${tone}`}>
         {inner}
       </Rollable>
     </li>

@@ -37,6 +37,7 @@ export const searchId = {
   fact: (key: 'background' | 'alignment') => `fact:${key}`,
   story: (field: StoryField) => `story:${field}`,
   notes: 'notes',
+  playNotes: 'play-notes',
 } as const;
 
 export type TrainingKind = 'armor' | 'weapons' | 'masteries' | 'tools' | 'languages';

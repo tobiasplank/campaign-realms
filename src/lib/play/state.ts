@@ -1,7 +1,7 @@
 /**
  * Play state of a character: everything that changes at the table (hit
- * points, death saves, expended spell slots, hit dice, feature uses and
- * Heroic Inspiration).
+ * points, death saves, expended spell slots, hit dice, feature uses,
+ * Heroic Inspiration, conditions, Exhaustion and the player's own notes).
  *
  * It is stored as its own encrypted section `state`, never in `sheet`, so
  * playing doesn't change the sheet a DM approved. The state stores what was
@@ -14,6 +14,7 @@ import type { RulesContent } from '../rules/srd521/content';
 import type { CharacterSheet } from '../rules/srd521/types';
 import type { LocalizedText } from '../srd/content';
 import type { CounterRecharge } from '../srd/schema';
+import { EXHAUSTION_MAX, TOGGLE_CONDITIONS, type ToggleCondition } from './conditions';
 
 export const PLAY_STATE_VERSION = 1;
 export const SPELL_LEVELS = 9;
@@ -46,7 +47,16 @@ export interface CharacterPlayState {
    * (in a campaign only the DM's ledger counts); absent until set
    */
   xp?: number;
+  /** Conditions the player set (SRD order, without Exhaustion); absent when none */
+  conditions?: ToggleCondition[];
+  /** Exhaustion level 1..6; absent at 0 */
+  exhaustion?: number;
+  /** The player's own notes during play: no DM approval, only the owner reads them; absent when empty */
+  notes?: string;
 }
+
+/** Longest play notes, as long as the notes of the sheet */
+export const PLAY_NOTES_MAX = 20_000;
 
 /**
  * The play state without the player's own XP: in a campaign only the DM's
@@ -123,7 +133,8 @@ export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLi
 export const currentHp = (state: CharacterPlayState, limits: PlayLimits) => Math.max(0, limits.maxHp - state.damage);
 export const isDying = (state: CharacterPlayState, limits: PlayLimits) => limits.maxHp > 0 && currentHp(state, limits) === 0;
 export const isStable = (state: CharacterPlayState) => state.deathSaves.successes >= 3;
-export const isDead = (state: CharacterPlayState) => state.deathSaves.failures >= 3;
+/** Three failed death saves, or Exhaustion level 6 */
+export const isDead = (state: CharacterPlayState) => state.deathSaves.failures >= 3 || (state.exhaustion ?? 0) >= EXHAUSTION_MAX;
 export const spentHitDice = (state: CharacterPlayState, die: number) => state.spentHitDice[String(die)] ?? 0;
 export const spentUses = (state: CharacterPlayState, key: string) => state.spentUses[key] ?? 0;
 
@@ -280,7 +291,7 @@ export function shortRest(state: CharacterPlayState, limits: PlayLimits): Charac
  */
 export function longRest(state: CharacterPlayState, limits: PlayLimits): CharacterPlayState {
   if (isDead(state)) return state;
-  return {
+  return compact({
     ...state,
     damage: 0,
     tempHp: 0,
@@ -290,7 +301,39 @@ export function longRest(state: CharacterPlayState, limits: PlayLimits): Charact
     spentPact: 0,
     spentHitDice: {},
     spentUses: {},
-  };
+    // A Long Rest removes one Exhaustion level
+    ...exhaustionField((state.exhaustion ?? 0) - 1),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Conditions, Exhaustion and notes
+// ---------------------------------------------------------------------------
+
+const exhaustionField = (level: number) => (level > 0 ? { exhaustion: Math.min(level, EXHAUSTION_MAX) } : { exhaustion: undefined });
+
+/** Drops optional fields that are undefined, so the stored JSON stays minimal */
+function compact(state: CharacterPlayState): CharacterPlayState {
+  const result = { ...state };
+  for (const key of ['conditions', 'exhaustion', 'notes', 'xp'] as const) if (result[key] === undefined) delete result[key];
+  return result;
+}
+
+export function setCondition(state: CharacterPlayState, condition: ToggleCondition, on: boolean): CharacterPlayState {
+  const current = new Set(state.conditions ?? []);
+  if (on) current.add(condition);
+  else current.delete(condition);
+  const conditions = TOGGLE_CONDITIONS.filter((candidate) => current.has(candidate));
+  return compact({ ...state, conditions: conditions.length > 0 ? conditions : undefined });
+}
+
+export function setExhaustion(state: CharacterPlayState, level: number): CharacterPlayState {
+  return compact({ ...state, ...exhaustionField(clamp(Math.round(level), 0, EXHAUSTION_MAX)) });
+}
+
+export function setPlayNotes(state: CharacterPlayState, notes: string): CharacterPlayState {
+  const value = notes.slice(0, PLAY_NOTES_MAX);
+  return compact({ ...state, notes: value.trim() ? value : undefined });
 }
 
 // ---------------------------------------------------------------------------
@@ -304,7 +347,7 @@ const COUNT_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  * `tempMax` came later; states stored before it are still read. `trackers`
  * (the player's own counters) were removed; stored ones are dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes'];
 /** Highest Experience Point total a play state keeps */
 export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
@@ -342,6 +385,18 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
   if (!hitDice || !uses) return null;
   const xp = value.xp;
   if (xp !== undefined && !isCount(xp, PLAY_XP_MAX)) return null;
+  const { conditions, exhaustion, notes } = value;
+  if (
+    conditions !== undefined &&
+    (!Array.isArray(conditions) ||
+      conditions.length === 0 ||
+      !conditions.every((condition) => (TOGGLE_CONDITIONS as readonly unknown[]).includes(condition)) ||
+      new Set(conditions).size !== conditions.length)
+  ) {
+    return null;
+  }
+  if (exhaustion !== undefined && (!isCount(exhaustion, EXHAUSTION_MAX) || exhaustion === 0)) return null;
+  if (notes !== undefined && (typeof notes !== 'string' || notes.length > PLAY_NOTES_MAX)) return null;
   return {
     version: PLAY_STATE_VERSION,
     damage,
@@ -354,5 +409,8 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     spentUses: uses,
     inspiration,
     ...(xp !== undefined ? { xp: xp as number } : {}),
+    ...(conditions !== undefined ? { conditions: TOGGLE_CONDITIONS.filter((condition) => (conditions as unknown[]).includes(condition)) } : {}),
+    ...(exhaustion !== undefined ? { exhaustion: exhaustion as number } : {}),
+    ...(notes !== undefined ? { notes: notes as string } : {}),
   };
 }

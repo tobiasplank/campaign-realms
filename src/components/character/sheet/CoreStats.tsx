@@ -17,6 +17,8 @@ interface CoreStatsProps {
   labels: RulesLabels;
   dictionary: TranslationDictionary;
   roller?: Roller;
+  /** Speed with conditions (Exhaustion, Grappled, ...), when it differs */
+  speed?: number;
 }
 
 function Tile({ label, value, accent = false }: { label: string; value: string; accent?: boolean }) {
@@ -28,7 +30,7 @@ function Tile({ label, value, accent = false }: { label: string; value: string; 
   );
 }
 
-export default function CoreStats({ sheet, labels, dictionary, roller }: CoreStatsProps) {
+export default function CoreStats({ sheet, labels, dictionary, roller, speed }: CoreStatsProps) {
   const t = dictionary.characters.sheet;
   const play = dictionary.characters.play;
   const [armorOpen, setArmorOpen] = useState(false);
@@ -53,7 +55,7 @@ export default function CoreStats({ sheet, labels, dictionary, roller }: CoreSta
           type="button"
           className="realm-stat-tile realm-stat-tile--action"
           aria-label={formatMessage(play.roll, { label: play.initiative })}
-          onClick={() => roller.d20('initiative', play.initiative, sheet.initiative)}
+          onClick={() => roller.d20('initiative', play.initiative, sheet.initiative, 'dex')}
         >
           <Tile label={t.initiative} value={labels.modifier(sheet.initiative)} accent />
         </button>
@@ -62,8 +64,11 @@ export default function CoreStats({ sheet, labels, dictionary, roller }: CoreSta
           <Tile label={t.initiative} value={labels.modifier(sheet.initiative)} />
         </div>
       )}
-      <div className="realm-stat-tile">
-        <Tile label={t.speed} value={formatMessage(t.feet, { value: sheet.speed })} />
+      <div className="realm-stat-tile" title={speed !== undefined && speed !== sheet.speed ? formatMessage(dictionary.characters.conditions.speedBase, { speed: formatMessage(t.feet, { value: sheet.speed }) }) : undefined}>
+        <span className="block text-2xs text-fg-muted whitespace-nowrap">{t.speed}</span>
+        <span className={`block font-mono text-2xl font-bold leading-tight ${speed !== undefined && speed !== sheet.speed ? 'text-warning' : 'text-fg'}`}>
+          {formatMessage(t.feet, { value: speed ?? sheet.speed })}
+        </span>
       </div>
       <div className="realm-stat-tile">
         <Tile label={t.proficiency} value={labels.modifier(sheet.proficiencyBonus)} />

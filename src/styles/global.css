@@ -1430,6 +1430,40 @@
   }
 }
 
+/* Active conditions in the header of the character page (ConditionsBar.tsx) */
+.realm-condition {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.125rem 0.25rem 0.125rem 0.625rem;
+  border-radius: 9999px;
+  border: 1px solid var(--realm-status-warning-border);
+  background: var(--realm-status-warning-bg);
+  color: var(--realm-status-warning-text);
+  font-size: var(--text-xs);
+}
+
+/* Comes with another condition or 0 hit points: can't be removed on its own */
+.realm-condition--derived {
+  border-style: dashed;
+  padding-right: 0.625rem;
+}
+
+.realm-condition__name {
+  border-radius: 9999px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.realm-condition__name:hover {
+  text-decoration: underline;
+}
+
+.realm-condition__name:focus-visible {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: 2px;
+}
+
 /* Saving throws as wide pills, three per row (AbilitiesTab.tsx) */
 .realm-save-pill {
   display: flex;

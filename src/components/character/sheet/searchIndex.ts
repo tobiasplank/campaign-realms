@@ -33,6 +33,8 @@ export interface SheetIndexInput {
   build: CharacterBuild | null;
   story: CharacterStorySection | null;
   notes: string;
+  /** The player's own notes from the play state */
+  playNotes?: string;
   limits: PlayLimits | null;
   /** Labels of every language with a dictionary */
   locales: readonly LocaleLabels[];
@@ -51,7 +53,7 @@ export function trainingRows(sheet: CharacterSheet, labels: RulesLabels, diction
   ];
 }
 
-export function buildSheetIndex({ sheet, content, build, story, notes, limits, locales }: SheetIndexInput): SearchIndex {
+export function buildSheetIndex({ sheet, content, build, story, notes, playNotes = '', limits, locales }: SheetIndexInput): SearchIndex {
   const entries: SearchEntry[] = [];
   const modules: SearchModule[] = [];
 
@@ -175,6 +177,7 @@ export function buildSheetIndex({ sheet, content, build, story, notes, limits, l
     if (text) add(searchId.story(field), 'persona', 'story', ({ dictionary }) => [dictionary.characterWizard.detailsStep.fields[field]], [text]);
   }
   if (notes.trim()) add(searchId.notes, 'persona', 'notes', () => [], [notes]);
+  if (playNotes.trim()) add(searchId.playNotes, 'persona', 'notes', ({ dictionary }) => [dictionary.characters.conditions.playNotes], [playNotes]);
 
   // Entries without any term (empty training rows) never match
   return { modules, entries: entries.filter((entry) => entry.terms.length > 0) };

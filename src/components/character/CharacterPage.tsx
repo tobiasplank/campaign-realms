@@ -48,12 +48,14 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { CharacterSheet } from '../../lib/rules/srd521/types';
 import type { SectionHandle } from '../../lib/characters/client';
 import type { StoredSection } from '../../lib/characters/wire';
-import { emptyPlayState, normalizePlayState, playLimits, withoutOwnXp, type CharacterPlayState } from '../../lib/play/state';
+import { emptyPlayState, isDead, isDying, normalizePlayState, playLimits, withoutOwnXp, type CharacterPlayState } from '../../lib/play/state';
+import { activeConditions, speedWithConditions } from '../../lib/play/conditions';
 import InspirationPortrait from '../play/InspirationPortrait';
 import PlayPanel, { RollModeSwitch } from '../play/PlayPanel';
 import RollLogButton from '../play/RollLogButton';
+import ConditionsBar from '../play/ConditionsBar';
 import { usePlayState, type PlayStateStore } from '../play/usePlayState';
-import { useRoller, type Roller } from '../play/useRoller';
+import { useRoller, type Roller, type RollConditions } from '../play/useRoller';
 import type { PlayLimits } from '../../lib/play/state';
 import type { RulesLabels } from './labels';
 
@@ -100,11 +102,12 @@ async function openAll(record: CharacterRecord, identity: Identity): Promise<Ope
   };
 }
 
-/** Play state, limits and roller of a complete character */
+/** Play state, limits, active conditions and roller of a complete character */
 interface PlaySessionValue {
   play: PlayStateStore;
   limits: PlayLimits;
   roller: Roller;
+  conditions: RollConditions;
 }
 
 /**
@@ -136,7 +139,6 @@ function PlaySession({
   children: (session: PlaySessionValue) => ReactNode;
 }) {
   const limits = useMemo(() => playLimits(sheet, content), [sheet, content]);
-  const roller = useRoller(identity.userId, name, dictionary);
   const play = usePlayState({
     record,
     identity,
@@ -148,10 +150,16 @@ function PlaySession({
     onStored,
   });
   const { state, update } = play;
+  const zeroHp = isDying(state, limits);
+  const conditions = useMemo(
+    () => ({ active: activeConditions(state.conditions ?? [], state.exhaustion ?? 0, zeroHp), exhaustion: state.exhaustion ?? 0 }),
+    [state.conditions, state.exhaustion, zeroHp],
+  );
+  const roller = useRoller(identity.userId, name, dictionary, conditions);
   useEffect(() => {
     if (dropOwnXp && state.xp !== undefined && !opened.stateDamaged && !record.rekeyRequired) update(withoutOwnXp(state));
   }, [dropOwnXp, state, update, opened.stateDamaged, record.rekeyRequired]);
-  return <>{children({ play, limits, roller })}</>;
+  return <>{children({ play, limits, roller, conditions })}</>;
 }
 
 /** Hit points with the core values above the clickable sheet tabs */
@@ -175,8 +183,9 @@ function PlayableSheet({
   userId: string;
 }) {
   const t = dictionary.characters.play;
-  const { play, limits, roller } = session;
+  const { play, limits, roller, conditions } = session;
   const playProps = { state: play.state, limits, onChange: play.update };
+  const speed = speedWithConditions(sheet.speed, conditions.active, conditions.exhaustion);
   return (
     <>
       {opened.stateDamaged && <Alert tone="warning">{t.stateDamaged}</Alert>}
@@ -188,7 +197,8 @@ function PlayableSheet({
         roller={roller}
         dictionary={dictionary}
         className="realm-sheet-header"
-        stats={<CoreStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} />}
+        stats={<CoreStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} speed={speed} />}
+        conditions={<ConditionsBar state={play.state} onChange={play.update} active={conditions.active} dictionary={dictionary} disabled={isDead(play.state)} />}
       />
       <CharacterSheetTabs
         sheet={sheet}

@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
-import { ABILITIES, SKILLS } from '../../lib/srd/schema';
+import { ABILITIES, SKILLS, type Ability } from '../../lib/srd/schema';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterSheet, DerivedFeature } from '../../lib/rules/srd521/types';
 import { formatMessage } from '../../lib/ui/format';
@@ -34,12 +34,15 @@ export function Rollable({
   rollLabel,
   className,
   children,
+  ability,
 }: {
   roller?: Roller;
   kind: RollKind;
   label: string;
   modifier: number;
   rollLabel: string;
+  /** Ability of a check or save, for conditions that affect some abilities */
+  ability?: Ability;
   className?: string;
   children: ReactNode;
 }) {
@@ -49,7 +52,7 @@ export function Rollable({
       type="button"
       className={`realm-rollable text-left ${className ?? ''}`}
       aria-label={formatMessage(rollLabel, { label })}
-      onClick={() => roller.d20(kind, label, modifier)}
+      onClick={() => roller.d20(kind, label, modifier, ability)}
     >
       {children}
     </button>
@@ -136,6 +139,7 @@ export function AbilityGrid({ sheet, labels, roller, dictionary }: { sheet: Char
               key={ability}
               roller={roller}
               kind="check"
+              ability={ability}
               label={formatMessage(play.checkLabel, { ability: labels.ability(ability) })}
               modifier={value.modifier}
               rollLabel={play.roll}
@@ -395,6 +399,7 @@ export default function CharacterSheetView({ sheet, content, labels, dictionary,
                     <Rollable
                       roller={roller}
                       kind="save"
+                      ability={ability}
                       label={formatMessage(play.saveLabel, { ability: labels.ability(ability) })}
                       modifier={value.save}
                       rollLabel={play.roll}
@@ -435,7 +440,7 @@ export default function CharacterSheetView({ sheet, content, labels, dictionary,
             );
             return roller ? (
               <li key={skill}>
-                <Rollable roller={roller} kind="skill" label={labels.skill(skill)} modifier={value.bonus} rollLabel={play.roll} className={`w-full flex justify-between gap-2 px-1.5 py-0.5 ${tone}`}>
+                <Rollable roller={roller} kind="skill" ability={value.ability} label={labels.skill(skill)} modifier={value.bonus} rollLabel={play.roll} className={`w-full flex justify-between gap-2 px-1.5 py-0.5 ${tone}`}>
                   {inner}
                 </Rollable>
               </li>

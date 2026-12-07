@@ -19,7 +19,7 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterStorySection } from '../../../lib/rules/srd521/parse';
 import type { CharacterReferences } from '../../../lib/rules/srd521/references';
 import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
-import { playLimits, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
+import { playLimits, setPlayNotes, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
 import { searchSheet } from '../../../lib/sheetSearch/search';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
@@ -113,8 +113,8 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
       const localeDictionary = getTranslations(locale);
       return { locale, dictionary: localeDictionary, labels: locale === lang ? labels : createRulesLabels(localeDictionary, locale, content, references) };
     });
-    return buildSheetIndex({ sheet, content, build, story, notes, limits: play?.limits ?? playLimits(sheet, content), locales });
-  }, [sheet, content, build, story, notes, play?.limits, labels, lang, references]);
+    return buildSheetIndex({ sheet, content, build, story, notes, playNotes: play?.state.notes, limits: play?.limits ?? playLimits(sheet, content), locales });
+  }, [sheet, content, build, story, notes, play?.state.notes, play?.limits, labels, lang, references]);
   const result = useMemo(() => searchSheet(index, query, lang), [index, query, lang]);
   const total = [...result.tabCounts.values()].reduce((sum, count) => sum + count, 0);
 
@@ -200,7 +200,17 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
               {available.includes('spells') && panel('spells', <SpellbookTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} play={play} />)}
               {panel('inventory', <InventoryTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} />)}
               {panel('features', <FeaturesTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} />)}
-              {panel('persona', <PersonaTab build={build} story={story} notes={notes} labels={labels} dictionary={dictionary} />)}
+              {panel(
+                'persona',
+                <PersonaTab
+                  build={build}
+                  story={story}
+                  notes={notes}
+                  labels={labels}
+                  dictionary={dictionary}
+                  playNotes={play ? { value: play.state.notes ?? '', onChange: (value) => play.onChange(setPlayNotes(play.state, value)) } : undefined}
+                />,
+              )}
             </>
           )}
         </div>
