@@ -68,6 +68,8 @@ export const CLASSES = [
       standardArray: array({ str: 15, dex: 13, con: 14, int: 10, wis: 12, cha: 8 }),
       multiclass: { armor: ['shield'], weapons: ['martial'], tools: noTools },
       subclassLevel: 3,
+      // SRD 5.2.1: replaceable whenever the character finishes a Long Rest
+      restSwaps: [{ slot: 'feature.weapon-mastery.weapons', count: 1 }],
       counters: [
         { key: 'rages', name: t('Rages', 'Kampfrausch-Anzahl'), recharge: 'short-one' },
         { key: 'rage-damage', name: t('Rage Damage', 'Kampfrausch-Schaden') },
@@ -171,6 +173,8 @@ export const CLASSES = [
       spellcasting: { ability: 'wis', kind: 'prepared', progression: 'full', focus: 'holy-symbol' },
       multiclass: { armor: ['light', 'medium', 'shield'], weapons: [], tools: noTools },
       subclassLevel: 3,
+      // SRD 5.2.1: replaceable whenever the character finishes a Long Rest
+      restSwaps: [{ slot: 'spells' }],
       // SRD 5.2.1: replaceable when the character gains a level of this class
       levelUpSwaps: [{ slot: 'cantrips' }],
       counters: [{ key: 'channel-divinity', name: t('Channel Divinity', 'Göttliche Macht fokussieren'), recharge: 'short-one' }],
@@ -223,6 +227,8 @@ export const CLASSES = [
       spellcasting: { ability: 'wis', kind: 'prepared', progression: 'full', focus: 'druidic-focus' },
       multiclass: { armor: ['light', 'shield'], weapons: [], tools: noTools },
       subclassLevel: 3,
+      // SRD 5.2.1: replaceable whenever the character finishes a Long Rest
+      restSwaps: [{ slot: 'spells' }],
       // SRD 5.2.1: replaceable when the character gains a level of this class
       levelUpSwaps: [{ slot: 'cantrips' }],
       counters: [{ key: 'wild-shape', name: t('Wild Shape', 'Tiergestalt'), recharge: 'short-one' }],
@@ -285,6 +291,8 @@ export const CLASSES = [
       standardArray: array({ str: 15, dex: 14, con: 13, int: 8, wis: 10, cha: 12 }),
       multiclass: { armor: ['light', 'medium', 'shield'], weapons: ['martial'], tools: noTools },
       subclassLevel: 3,
+      // SRD 5.2.1: replaceable whenever the character finishes a Long Rest
+      restSwaps: [{ slot: 'feature.weapon-mastery.weapons', count: 1 }],
       // SRD 5.2.1: replaceable when the character gains a level of this class
       levelUpSwaps: [{ slot: 'feature.fighting-style.feat' }],
       counters: [
@@ -400,6 +408,8 @@ export const CLASSES = [
       spellcasting: { ability: 'cha', kind: 'prepared', progression: 'half', focus: 'holy-symbol' },
       multiclass: { armor: ['light', 'medium', 'shield'], weapons: ['martial'], tools: noTools },
       subclassLevel: 3,
+      // SRD 5.2.1: replaceable whenever the character finishes a Long Rest
+      restSwaps: [{ slot: 'spells', count: 1 }, { slot: 'feature.weapon-mastery.weapons' }],
       // SRD 5.2.1: replaceable when the character gains a level of this class
       levelUpSwaps: [{ slot: 'feature.fighting-style.style.blessed-warrior.cantrips' }],
       counters: [{ key: 'channel-divinity', name: t('Channel Divinity', 'Göttliche Macht fokussieren'), recharge: 'short-one' }],
@@ -460,6 +470,8 @@ export const CLASSES = [
       spellcasting: { ability: 'wis', kind: 'prepared', progression: 'half', focus: 'druidic-focus' },
       multiclass: { armor: ['light', 'medium', 'shield'], weapons: ['martial'], tools: noTools, skills: { count: 1, from: RANGER_SKILLS } },
       subclassLevel: 3,
+      // SRD 5.2.1: replaceable whenever the character finishes a Long Rest
+      restSwaps: [{ slot: 'spells', count: 1 }, { slot: 'feature.weapon-mastery.weapons' }],
       // SRD 5.2.1: replaceable when the character gains a level of this class
       levelUpSwaps: [{ slot: 'feature.fighting-style.style.druidic-warrior.cantrips' }],
       counters: [{ key: 'favored-enemy', name: t('Favored Enemy', 'Erzfeind'), recharge: 'long' }],
@@ -519,6 +531,8 @@ export const CLASSES = [
       standardArray: array({ str: 12, dex: 15, con: 13, int: 14, wis: 10, cha: 8 }),
       multiclass: { armor: ['light'], weapons: [], tools: { fixed: ['thieves-tools'], choices: [] }, skills: { count: 1, from: ROGUE_SKILLS } },
       subclassLevel: 3,
+      // SRD 5.2.1: replaceable whenever the character finishes a Long Rest
+      restSwaps: [{ slot: 'feature.weapon-mastery.weapons' }],
       counters: [{ key: 'sneak-attack', name: t('Sneak Attack', 'Hinterhältiger Angriff') }],
     },
     features: [
@@ -653,6 +667,8 @@ export const CLASSES = [
       spellcasting: { ability: 'int', kind: 'prepared', progression: 'full', focus: 'arcane-focus' },
       multiclass: { armor: [], weapons: [], tools: noTools },
       subclassLevel: 3,
+      // SRD 5.2.1: replaceable whenever the character finishes a Long Rest
+      restSwaps: [{ slot: 'spells' }, { slot: 'cantrips', count: 1 }],
       counters: [],
     },
     features: [

@@ -18,6 +18,7 @@ import { t } from './common.mjs';
  * @property {string} class   class slug
  * @property {import('./common.mjs').Text} name
  * @property {FeatureSource[]} features
+ * @property {{ slot: string, count?: number }[]} [restSwaps]  replaceable after a Long Rest
  */
 
 /** @param {number} level @param {string} en @param {string} de */
@@ -66,6 +67,8 @@ export const SUBCLASSES = [
   {
     slug: 'circle-of-the-land',
     class: 'druid',
+    // SRD 5.2.1: the type of land is chosen again after every Long Rest
+    restSwaps: [{ slot: 'feature.circle-of-the-land-spells.spells' }],
     name: t('Circle of the Land', 'Zirkel des Landes'),
     features: [
       f(3, 'Circle of the Land Spells', 'Zirkelzauber des Landes'),

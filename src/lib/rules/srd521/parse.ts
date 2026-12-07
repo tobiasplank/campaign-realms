@@ -117,10 +117,10 @@ function parseBackgroundBonus(value: unknown): CharacterBuild['backgroundBonus']
   return bonus;
 }
 
-function parseChoices(value: unknown): CharacterBuild['choices'] | null {
+function parseChoices(value: unknown, max: number = LIMITS.choices): CharacterBuild['choices'] | null {
   if (!isObject(value)) return null;
   const entries = Object.entries(value);
-  if (entries.length > LIMITS.choices) return null;
+  if (entries.length > max) return null;
   const choices: CharacterBuild['choices'] = {};
   for (const [id, picks] of entries) {
     if (id.length > LIMITS.choiceId || !CHOICE_ID.test(id)) return null;
@@ -128,6 +128,18 @@ function parseChoices(value: unknown): CharacterBuild['choices'] | null {
     if (!picks.every((pick) => (typeof pick === 'string' && pick.length <= 64 && PICK_KEY.test(pick)) || isRef(pick))) return null;
     choices[id] = [...(picks as string[])];
   }
+  return choices;
+}
+
+/** Most slots a play state overrides after Long Rests (src/lib/rules/srd521/restChoices.ts) */
+export const REST_CHOICES_MAX = 20;
+
+/** Strict parser of the Long Rest overrides in the play state: choice map, no empty entries; null when malformed */
+export function parseRestChoices(value: unknown): CharacterBuild['choices'] | null {
+  const choices = parseChoices(value, REST_CHOICES_MAX);
+  if (!choices) return null;
+  const entries = Object.values(choices);
+  if (entries.length === 0 || entries.some((picks) => picks.length === 0 || new Set(picks).size !== picks.length)) return null;
   return choices;
 }
 

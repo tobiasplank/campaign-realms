@@ -14,6 +14,7 @@ import { abilityModifier } from './abilities.ts';
 import type { ResolvedBuild, ResolvedClass } from './choices.ts';
 import { refKey, type RulesContent } from './content.ts';
 import { subclassFeaturePrefix } from './multiclass.ts';
+import { speciesCantrip } from './restChoices.ts';
 import type { AbilityScores, CharacterSheet, FreeCast, SpellGroup } from './types.ts';
 
 /** Feature spells of class grants, with the class level that counts */
@@ -102,9 +103,12 @@ export function spellGroups(resolved: ResolvedBuild, content: RulesContent, scor
   if (species) {
     const refs: string[] = [];
     const level = resolved.build.level;
-    for (const option of resolved.speciesOptions) {
-      for (const entry of option.spells ?? []) {
-        const ref = entry.level <= level ? content.resolve('spell', entry.spell) : null;
+    for (const [trait, options] of Object.entries(species.data.options ?? {})) {
+      const key = resolved.picks.get(`species.option.${trait}`)?.[0];
+      for (const entry of options.find((option) => option.key === key)?.spells ?? []) {
+        if (entry.level > level) continue;
+        // A cantrip the character may replace after a Long Rest (High Elf)
+        const ref = entry.restSwap ? speciesCantrip(resolved, content, trait) : content.resolve('spell', entry.spell);
         if (ref) refs.push(ref);
       }
     }

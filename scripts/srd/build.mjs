@@ -421,7 +421,7 @@ function buildSubclasses() {
       const all = [...(fixed(feature.key).grants ?? []), ...grants];
       return { key: feature.key, level: feature.level, name: feature.name, description, ...(all.length ? { grants: all } : {}) };
     });
-    return { slug: source.slug, name: source.name, description, data: { class: cls.slug, features } };
+    return { slug: source.slug, name: source.name, description, data: { class: cls.slug, features, ...(source.restSwaps ? { restSwaps: source.restSwaps } : {}) } };
   });
 }
 

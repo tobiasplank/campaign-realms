@@ -17,6 +17,7 @@ import type { CounterRecharge } from '../srd/schema';
 import { EXHAUSTION_MAX, TOGGLE_CONDITIONS, type ToggleCondition } from './conditions';
 import { emptyCompanionPlay, isUntouched, parseCompanionPlay, restCompanion, type CompanionPlay } from './companions';
 import { COMPANION_LIMITS, isCompanionId } from '../rules/srd521/companions';
+import { parseRestChoices } from '../rules/srd521/parse';
 import { addSummon, parseSummons, renameSummon, SUMMON_LIMITS, type Summon, type SummonSpell } from './summons';
 
 export const PLAY_STATE_VERSION = 1;
@@ -60,6 +61,12 @@ export interface CharacterPlayState {
   companions?: Record<string, CompanionPlay>;
   /** Creatures the character's spells summoned (Find Familiar, Animate Dead); absent when none */
   summons?: Summon[];
+  /**
+   * Picks changed after Long Rests (prepared spells, Weapon Mastery, ...), by
+   * slot id; they override the build's picks at the table. No DM approval:
+   * the rules allow the change. Absent when none.
+   */
+  restChoices?: Record<string, string[]>;
 }
 
 /** Longest play notes, as long as the notes of the sheet */
@@ -332,7 +339,7 @@ const exhaustionField = (level: number) => (level > 0 ? { exhaustion: Math.min(l
 /** Drops optional fields that are undefined, so the stored JSON stays minimal */
 function compact(state: CharacterPlayState): CharacterPlayState {
   const result = { ...state };
-  for (const key of ['conditions', 'exhaustion', 'notes', 'xp', 'companions', 'summons'] as const) if (result[key] === undefined) delete result[key];
+  for (const key of ['conditions', 'exhaustion', 'notes', 'xp', 'companions', 'summons', 'restChoices'] as const) if (result[key] === undefined) delete result[key];
   return result;
 }
 
@@ -395,6 +402,25 @@ export function dismissSummon(state: CharacterPlayState, id: string): CharacterP
   return compact({ ...state, summons: summonsField(summons), companions });
 }
 
+// Choices changed after a Long Rest (src/lib/rules/srd521/restChoices.ts)
+
+/**
+ * The state with the picks of one slot changed after a Long Rest; `picks`
+ * null drops the override, so the build's picks count again. The rules
+ * engine checks the picks against the slot when it applies them.
+ */
+export function setRestChoice(state: CharacterPlayState, slotId: string, picks: readonly string[] | null): CharacterPlayState {
+  const next = { ...(state.restChoices ?? {}) };
+  if (picks && picks.length > 0) next[slotId] = [...new Set(picks)];
+  else delete next[slotId];
+  const parsed = Object.keys(next).length > 0 ? parseRestChoices(next) : null;
+  if (Object.keys(next).length > 0 && !parsed) return state;
+  return compact({ ...state, restChoices: parsed ?? undefined });
+}
+
+/** The state without any Long Rest overrides */
+export const resetRestChoices = (state: CharacterPlayState): CharacterPlayState => compact({ ...state, restChoices: undefined });
+
 export function setCondition(state: CharacterPlayState, condition: ToggleCondition, on: boolean): CharacterPlayState {
   const current = new Set(state.conditions ?? []);
   if (on) current.add(condition);
@@ -423,7 +449,7 @@ const COUNT_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  * `tempMax` came later; states stored before it are still read. `trackers`
  * (the player's own counters) were removed; stored ones are dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'companions', 'summons'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'companions', 'summons', 'restChoices'];
 /** Highest Experience Point total a play state keeps */
 export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
@@ -490,6 +516,12 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     if (!parsed) return null;
     summons = parsed;
   }
+  let restChoices: Record<string, string[]> | undefined;
+  if (value.restChoices !== undefined) {
+    const parsed = parseRestChoices(value.restChoices);
+    if (!parsed) return null;
+    restChoices = parsed;
+  }
   return {
     version: PLAY_STATE_VERSION,
     damage,
@@ -507,5 +539,6 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(notes !== undefined ? { notes: notes as string } : {}),
     ...(companions ? { companions } : {}),
     ...(summons ? { summons } : {}),
+    ...(restChoices ? { restChoices } : {}),
   };
 }

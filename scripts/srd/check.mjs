@@ -119,6 +119,22 @@ export function checkAll() {
       if (!known) problems.push(`classes/${cls.slug}: level up swap ${slot} names no slot of the class`);
     }
   }
+  // Replacements after a Long Rest name slots the class or subclass has
+  for (const cls of rowsByTable.get('classes') ?? []) {
+    const features = new Set(cls.data.features.map((/** @type {{ key: string }} */ f) => f.key));
+    for (const { slot } of cls.data.restSwaps ?? []) {
+      const [kind, key] = slot.split('.');
+      const known = ((kind === 'cantrips' || kind === 'spells') && slot === kind && cls.data.spellcasting) || (kind === 'feature' && features.has(key));
+      if (!known) problems.push(`classes/${cls.slug}: rest swap ${slot} names no slot of the class`);
+    }
+  }
+  for (const subclass of rowsByTable.get('subclasses') ?? []) {
+    const features = new Set(subclass.data.features.map((/** @type {{ key: string }} */ f) => f.key));
+    for (const { slot } of subclass.data.restSwaps ?? []) {
+      const [kind, key] = slot.split('.');
+      if (kind !== 'feature' || !features.has(key)) problems.push(`subclasses/${subclass.slug}: rest swap ${slot} names no subclass feature`);
+    }
+  }
   for (const feat of rowsByTable.get('feats') ?? []) {
     const keys = new Set((feat.data.grants ?? []).filter((/** @type {{ type: string }} */ g) => g.type === 'choice').map((/** @type {{ key: string }} */ g) => g.key));
     for (const { slot } of feat.data.levelUpSwaps ?? []) {

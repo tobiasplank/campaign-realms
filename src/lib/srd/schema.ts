@@ -354,6 +354,8 @@ export interface FeatureSpell {
   level: number;
   spell: string;
   free?: FreeCasts;
+  /** A cantrip the character may replace after a Long Rest with another cantrip of this spell list (High Elf) */
+  restSwap?: string;
 }
 
 export type GrantType = Grant['type'];
@@ -492,6 +494,20 @@ export interface ClassData {
    * One replacement per rule and new level.
    */
   levelUpSwaps?: readonly LevelUpSwapRule[];
+  /** Picks the character may replace whenever it finishes a Long Rest (prepared spells, weapon mastery) */
+  restSwaps?: readonly RestSwapRule[];
+}
+
+/**
+ * A choice slot whose picks may be replaced after a Long Rest, relative to
+ * the prefix of the class (`spells`, `feature.<feature key>.<grant key>`) or
+ * of the subclass features (`feature.<feature key>.<grant key>`). Without
+ * `count`, any number of picks may change; otherwise at most `count` per
+ * Long Rest (SRD 5.2.1: "replace one spell on your list").
+ */
+export interface RestSwapRule {
+  slot: string;
+  count?: number;
 }
 
 /**
@@ -630,6 +646,8 @@ export interface SubclassData {
   class: string;
   /** Features by class level; their levels match the class's subclass levels */
   features: readonly Feature[];
+  /** Picks of subclass features the character may replace after a Long Rest (Circle of the Land) */
+  restSwaps?: readonly RestSwapRule[];
 }
 
 export interface MonsterEntry {
@@ -947,7 +965,18 @@ class Checker {
       this.int(`${path}.level`, e.level, 1, 20);
       this.slug(`${path}.spell`, e.spell);
       if (e.free !== undefined) this.freeCasts(`${path}.free`, e.free);
+      if (e.restSwap !== undefined) this.ref(`${path}.restSwap`, e.restSwap);
     });
+  }
+
+  restSwaps(path: string, value: unknown) {
+    if (value === undefined) return;
+    this.array(path, value, (p, rule) =>
+      this.object(p, rule, (r) => {
+        if (typeof r.slot !== 'string' || !/^(?:spells|cantrips|feature\.[a-z0-9-]+\.[a-z0-9-]+)$/.test(r.slot)) this.fail(`${p}.slot`, 'not a slot of the class');
+        if (r.count !== undefined) this.int(`${p}.count`, r.count, 1, 20);
+      }),
+    );
   }
 
   freeCasts(path: string, value: unknown) {
@@ -1009,6 +1038,7 @@ class Checker {
 }
 
 function checkClass(c: Checker, d: Unknown) {
+  c.restSwaps('restSwaps', d.restSwaps);
   c.int('hitDie', d.hitDie, 4, 12);
   c.object('primaryAbilities', d.primaryAbilities, (p) => {
     c.oneOf('primaryAbilities.mode', ['all', 'any'], p.mode);
@@ -1159,6 +1189,7 @@ function checkClass(c: Checker, d: Unknown) {
 function checkSubclass(c: Checker, d: Unknown) {
   c.ref('class', d.class);
   c.features('features', d.features);
+  c.restSwaps('restSwaps', d.restSwaps);
   if (Array.isArray(d.features) && d.features.length === 0) c.fail('features', 'at least one feature');
 }
 
@@ -1506,7 +1537,12 @@ export function referencedSlugs(kind: ContentKind, data: unknown): [ContentKind,
       if (!Array.isArray(list)) continue;
       for (const option of list) {
         if (isObject(option) && Array.isArray(option.spells)) {
-          for (const s of option.spells) if (isObject(s)) refs.push(['spell', String(s.spell)]);
+          for (const s of option.spells) {
+            if (!isObject(s)) continue;
+            refs.push(['spell', String(s.spell)]);
+            // spell lists are named after classes
+            if (typeof s.restSwap === 'string') refs.push(['class', s.restSwap]);
+          }
         }
       }
     }

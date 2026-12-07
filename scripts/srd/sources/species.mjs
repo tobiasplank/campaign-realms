@@ -143,7 +143,7 @@ export const SPECIES = [
             'You know the *Prestidigitation* cantrip. Whenever you finish a Long Rest, you can replace that cantrip with a different cantrip from the Wizard spell list.',
             'Du kennst den Zaubertrick *Taschenspielerei*. Wann immer du eine lange Rast beendest, kannst du diesen Zaubertrick durch einen anderen Zaubertrick von der Zauberliste des Magiers ersetzen.',
           ),
-          data: { spells: spells('prestidigitation', 'detect-magic', 'misty-step') },
+          data: { spells: [{ level: 1, spell: 'prestidigitation', restSwap: 'wizard' }, ...spells('prestidigitation', 'detect-magic', 'misty-step').slice(1)] },
         },
         {
           key: 'wood-elf',

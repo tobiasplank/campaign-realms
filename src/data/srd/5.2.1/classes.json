@@ -93,6 +93,12 @@
         }
       },
       "subclassLevel": 3,
+      "restSwaps": [
+        {
+          "slot": "feature.weapon-mastery.weapons",
+          "count": 1
+        }
+      ],
       "counters": [
         {
           "key": "rages",
@@ -1504,6 +1510,11 @@
         }
       },
       "subclassLevel": 3,
+      "restSwaps": [
+        {
+          "slot": "spells"
+        }
+      ],
       "levelUpSwaps": [
         {
           "slot": "cantrips"
@@ -2218,6 +2229,11 @@
         }
       },
       "subclassLevel": 3,
+      "restSwaps": [
+        {
+          "slot": "spells"
+        }
+      ],
       "levelUpSwaps": [
         {
           "slot": "cantrips"
@@ -3020,6 +3036,12 @@
         }
       },
       "subclassLevel": 3,
+      "restSwaps": [
+        {
+          "slot": "feature.weapon-mastery.weapons",
+          "count": 1
+        }
+      ],
       "levelUpSwaps": [
         {
           "slot": "feature.fighting-style.feat"
@@ -4287,6 +4309,15 @@
         }
       },
       "subclassLevel": 3,
+      "restSwaps": [
+        {
+          "slot": "spells",
+          "count": 1
+        },
+        {
+          "slot": "feature.weapon-mastery.weapons"
+        }
+      ],
       "levelUpSwaps": [
         {
           "slot": "feature.fighting-style.style.blessed-warrior.cantrips"
@@ -5058,6 +5089,15 @@
         }
       },
       "subclassLevel": 3,
+      "restSwaps": [
+        {
+          "slot": "spells",
+          "count": 1
+        },
+        {
+          "slot": "feature.weapon-mastery.weapons"
+        }
+      ],
       "levelUpSwaps": [
         {
           "slot": "feature.fighting-style.style.druidic-warrior.cantrips"
@@ -5858,6 +5898,11 @@
         }
       },
       "subclassLevel": 3,
+      "restSwaps": [
+        {
+          "slot": "feature.weapon-mastery.weapons"
+        }
+      ],
       "counters": [
         {
           "key": "sneak-attack",
@@ -8314,6 +8359,15 @@
         }
       },
       "subclassLevel": 3,
+      "restSwaps": [
+        {
+          "slot": "spells"
+        },
+        {
+          "slot": "cantrips",
+          "count": 1
+        }
+      ],
       "counters": [],
       "subclassFeatureLevels": [
         3,

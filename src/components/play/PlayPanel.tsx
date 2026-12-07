@@ -55,6 +55,8 @@ interface PlayPanelProps {
   /** Row under the hit points (conditions) */
   conditions?: ReactNode;
   className?: string;
+  /** Called after a long rest (choices the rules let change then) */
+  onLongRest?: () => void;
 }
 
 const PIP_LIMIT = 10;
@@ -409,7 +411,7 @@ function ShortRestPanel({
   );
 }
 
-export default function PlayPanel({ state, limits, onChange, roller, dictionary, stats, conditions, className }: PlayPanelProps) {
+export default function PlayPanel({ state, limits, onChange, roller, dictionary, stats, conditions, className, onLongRest }: PlayPanelProps) {
   const t = dictionary.characters.play;
   const [amount, setAmount] = useState('');
   const [critical, setCritical] = useState(false);
@@ -453,6 +455,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
             onChange(longRest(state, limits));
             setResting(false);
             showToast(t.longRestDone);
+            onLongRest?.();
           }}>
             {t.longRest}
           </ConfirmButton>

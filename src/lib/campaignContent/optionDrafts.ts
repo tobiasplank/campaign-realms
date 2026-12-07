@@ -162,7 +162,7 @@ export interface ClassForm {
   features: FeatureForm[];
   /** Starting gold when the class has no equipment options of its own; null otherwise */
   startingGold: number | null;
-  kept: Pick<ClassData, 'tools' | 'counters' | 'optionLists' | 'levelUpSwaps'> & {
+  kept: Pick<ClassData, 'tools' | 'counters' | 'optionLists' | 'levelUpSwaps' | 'restSwaps'> & {
     startingEquipment: ClassData['startingEquipment'] | null;
     weaponsMartialWithAnyProperty?: ClassData['weapons']['martialWithAnyProperty'];
     focus?: NonNullable<ClassData['spellcasting']>['focus'];
@@ -247,6 +247,7 @@ export function classFromData(data: ClassData, lang: string): ClassForm {
       counters: data.counters,
       ...(data.optionLists ? { optionLists: data.optionLists } : {}),
       ...(data.levelUpSwaps ? { levelUpSwaps: data.levelUpSwaps } : {}),
+      ...(data.restSwaps ? { restSwaps: data.restSwaps } : {}),
       startingEquipment: goldOnly(data.startingEquipment) ? null : data.startingEquipment,
       ...(data.weapons.martialWithAnyProperty ? { weaponsMartialWithAnyProperty: data.weapons.martialWithAnyProperty } : {}),
       ...(data.spellcasting?.focus ? { focus: data.spellcasting.focus } : {}),
@@ -338,6 +339,8 @@ export function classToData(form: ClassForm, lang: string): ClassData {
     ...(optionLists && optionLists.length > 0 ? { optionLists } : {}),
     // Replacements on a level up stay as the copied class had them
     ...(form.kept.levelUpSwaps && form.kept.levelUpSwaps.length > 0 ? { levelUpSwaps: form.kept.levelUpSwaps } : {}),
+    // Replacements after a Long Rest likewise
+    ...(form.kept.restSwaps && form.kept.restSwaps.length > 0 ? { restSwaps: form.kept.restSwaps } : {}),
   };
 }
 
@@ -358,6 +361,8 @@ export interface SubclassForm {
   /** Slug of an SRD class or reference of a campaign class */
   classRef: string;
   features: FeatureForm[];
+  /** Kept as the copied subclass had them */
+  kept?: Pick<SubclassData, 'restSwaps'>;
 }
 
 export const blankSubclass = (): SubclassForm => ({ classRef: '', features: [blankFeature(3)] });
@@ -365,9 +370,15 @@ export const blankSubclass = (): SubclassForm => ({ classRef: '', features: [bla
 export const subclassFromData = (data: SubclassData, lang: string): SubclassForm => ({
   classRef: data.class,
   features: data.features.map((feature) => featureFromData(feature, lang)),
+  ...(data.restSwaps ? { kept: { restSwaps: data.restSwaps } } : {}),
 });
 
-export const subclassToData = (form: SubclassForm, lang: string): SubclassData => ({ class: form.classRef, features: featuresToData(form.features, lang) });
+export const subclassToData = (form: SubclassForm, lang: string): SubclassData => ({
+  class: form.classRef,
+  features: featuresToData(form.features, lang),
+  // Replacements after a Long Rest stay as the copied subclass had them
+  ...(form.kept?.restSwaps && form.kept.restSwaps.length > 0 ? { restSwaps: form.kept.restSwaps } : {}),
+});
 
 // ---------------------------------------------------------------------------
 // Species

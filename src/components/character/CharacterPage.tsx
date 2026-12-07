@@ -46,6 +46,7 @@ import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content
 import CampaignRulesGate from './CampaignRulesGate';
 import ProposalPanel from './ProposalPanel';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
+import { resolveBuild } from '../../lib/rules/srd521/choices';
 import { queueToast, showToast } from '../../lib/ui/toast';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { CharacterSheet } from '../../lib/rules/srd521/types';
@@ -55,6 +56,8 @@ import { emptyPlayState, isDead, isDying, keepCompanions, normalizePlayState, pl
 import { activeConditions, speedWithConditions } from '../../lib/play/conditions';
 import InspirationPortrait from '../play/InspirationPortrait';
 import PlayPanel, { RollModeSwitch } from '../play/PlayPanel';
+import RestChoicesPanel from '../play/RestChoicesPanel';
+import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import RollLogButton from '../play/RollLogButton';
 import ConditionsBar from '../play/ConditionsBar';
 import { usePlayState, type PlayStateStore } from '../play/usePlayState';
@@ -111,6 +114,10 @@ async function openAll(record: CharacterRecord, identity: Identity): Promise<Ope
 /** Play state, limits, active conditions and roller of a complete character */
 interface PlaySessionValue {
   play: PlayStateStore;
+  /** The sheet at the table: the approved build with the choices changed after Long Rests */
+  sheet: CharacterSheet;
+  /** The build has choices the rules let change after a Long Rest */
+  restSwaps: boolean;
   limits: PlayLimits;
   roller: Roller;
   conditions: RollConditions;
@@ -166,14 +173,21 @@ function PlaySession({
   useEffect(() => {
     if (dropOwnXp && state.xp !== undefined && !opened.stateDamaged && !record.rekeyRequired) update(withoutOwnXp(state));
   }, [dropOwnXp, state, update, opened.stateDamaged, record.rekeyRequired]);
-  return <>{children({ play, limits, roller, conditions })}</>;
+  const build = opened.sheet?.build ?? null;
+  // Limits stay on the approved sheet; only the picks (spells, masteries) follow the rest choices
+  const playSheet = useMemo(() => {
+    if (!build || !state.restChoices) return sheet;
+    const effective = withRestChoices(build, state.restChoices, content);
+    return effective === build ? sheet : deriveCharacterSheet(effective, content);
+  }, [build, state.restChoices, content, sheet]);
+  const restSwaps = useMemo(() => (build ? restSwapSlots(resolveBuild(build, content), content).length > 0 : false), [build, content]);
+  return <>{children({ play, sheet: playSheet, restSwaps, limits, roller, conditions })}</>;
 }
 
 /** Hit points with the core values above the clickable sheet tabs */
 function PlayableSheet({
   session,
   opened,
-  sheet,
   content,
   labels,
   dictionary,
@@ -184,7 +198,6 @@ function PlayableSheet({
   companionEdit?: CompanionEdit;
   session: PlaySessionValue;
   opened: Opened;
-  sheet: CharacterSheet;
   content: RulesContent;
   labels: RulesLabels;
   dictionary: TranslationDictionary;
@@ -192,7 +205,10 @@ function PlayableSheet({
   userId: string;
 }) {
   const t = dictionary.characters.play;
-  const { play, limits, roller, conditions } = session;
+  const { play, limits, roller, conditions, restSwaps } = session;
+  const sheet = session.sheet;
+  const [restOpen, setRestOpen] = useState(false);
+  const build = opened.sheet?.build ?? null;
   const playProps = { state: play.state, limits, onChange: play.update };
   const speed = speedWithConditions(sheet.speed, conditions.active, conditions.exhaustion);
   return (
@@ -206,6 +222,7 @@ function PlayableSheet({
         roller={roller}
         dictionary={dictionary}
         className="realm-sheet-header"
+        onLongRest={restSwaps ? () => setRestOpen(true) : undefined}
         stats={<CoreStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} speed={speed} />}
         conditions={
           <ConditionsBar
@@ -218,9 +235,12 @@ function PlayableSheet({
           />
         }
       />
+      {restOpen && build && (
+        <RestChoicesPanel build={build} state={play.state} onChange={play.update} onClose={() => setRestOpen(false)} content={content} labels={labels} dictionary={dictionary} />
+      )}
       <CharacterSheetTabs
         sheet={sheet}
-        build={opened.sheet?.build ?? null}
+        build={build}
         story={opened.story}
         notes={opened.sheet?.notes ?? ''}
         references={opened.sheet?.references}
@@ -495,7 +515,7 @@ function View({
       <div className={`grid gap-6${showAdvancement || showSharing ? ' lg:grid-cols-[2fr_1fr]' : ''}`}>
         <div className="space-y-6 min-w-0">
           {session && sheet ? (
-            <PlayableSheet session={session} opened={opened} sheet={sheet} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} companionEdit={companionEdit} />
+            <PlayableSheet session={session} opened={opened} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} companionEdit={companionEdit} />
           ) : sheet ? (
             <>
               <div className="flex flex-wrap items-stretch gap-2">

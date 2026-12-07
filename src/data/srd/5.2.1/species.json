@@ -409,7 +409,8 @@
             "spells": [
               {
                 "level": 1,
-                "spell": "prestidigitation"
+                "spell": "prestidigitation",
+                "restSwap": "wizard"
               },
               {
                 "level": 3,
