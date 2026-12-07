@@ -387,13 +387,8 @@ function View({
     const setXp = (xp: number) => session.play.update({ ...session.play.state, xp });
     return (
       <div className="pt-2 max-w-md">
-        {own === undefined ? (
-          <Button variant="ghost" size="sm" icon="level-up" onClick={() => setXp(xpForLevel(level))}>
-            {bar.track}
-          </Button>
-        ) : (
-          <XpBar xp={own} level={level} onChange={setXp} labels={bar} lang={lang} />
-        )}
+        {/* Without an own count the bar starts at the threshold of the sheet's level */}
+        <XpBar xp={own ?? xpForLevel(level)} level={level} onChange={setXp} labels={bar} lang={lang} />
       </div>
     );
   };

@@ -2139,6 +2139,98 @@ button.realm-save-pill:hover {
   outline-offset: 2px;
 }
 
+/* Spell slot shapes (SpellbookTab.tsx): one shape per slot level, a circle
+   for one or two slots, otherwise one corner per slot. The frame is a conic
+   gradient like the hit point ring: spent slots first from the first
+   corner, then the slots left. Gaps at the corners separate the slots. The
+   component sets the geometry from slotShape() (src/lib/play/spellSlots.ts):
+   --realm-slot-outer / --realm-slot-inner (clip-paths), --realm-slot-center
+   (and -x / -y), --realm-slot-from, plus --realm-slot-spent (0%..100%) and
+   --realm-slot-count. */
+@property --realm-slot-spent {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+
+.realm-slot {
+  --realm-slot-color: color-mix(in oklab, var(--realm-text-accent), var(--realm-text-faint) var(--realm-slot-spent));
+  --realm-slot-gap: 6deg;
+  position: relative;
+  display: block;
+  width: 4.5rem;
+  height: 4.5rem;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  transition: --realm-slot-spent 600ms ease;
+}
+
+.realm-slot--empty {
+  --realm-slot-color: var(--realm-text-faint);
+}
+
+.realm-slot__frame,
+.realm-slot__face {
+  position: absolute;
+  inset: 0;
+}
+
+.realm-slot__frame {
+  clip-path: var(--realm-slot-outer);
+  background: conic-gradient(
+    from var(--realm-slot-from) at var(--realm-slot-center),
+    var(--realm-border-subtle) 0% var(--realm-slot-spent),
+    var(--realm-slot-color) var(--realm-slot-spent) 100%
+  );
+  mask-image: repeating-conic-gradient(
+    from calc(var(--realm-slot-from) - var(--realm-slot-gap) / 2) at var(--realm-slot-center),
+    transparent 0deg var(--realm-slot-gap),
+    black var(--realm-slot-gap) calc(360deg / var(--realm-slot-count))
+  );
+}
+
+/* A single slot has no neighbor to separate */
+.realm-slot--single .realm-slot__frame {
+  mask-image: none;
+}
+
+.realm-slot__face {
+  clip-path: var(--realm-slot-inner);
+  background: linear-gradient(var(--realm-bg-sunken), var(--realm-bg-sunken)), var(--realm-bg-canvas);
+  transition: background 120ms;
+}
+
+.realm-slot:hover .realm-slot__face,
+.realm-slot[aria-expanded='true'] .realm-slot__face {
+  background: linear-gradient(var(--realm-bg-card-hover), var(--realm-bg-card-hover)), var(--realm-bg-canvas);
+}
+
+/* Slots left at the center of the shape (below the middle for triangles) */
+.realm-slot__label {
+  position: absolute;
+  left: var(--realm-slot-x);
+  top: var(--realm-slot-y);
+  transform: translate(-50%, -50%);
+}
+
+.realm-slot__value {
+  color: var(--realm-slot-color);
+}
+
+.realm-slot:focus-visible {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: 4px;
+  border-radius: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .realm-slot {
+    transition: none;
+  }
+}
+
 /* Heroic Inspiration (InspirationPortrait.tsx): a frame around the portrait
    with an icon at the bottom center and a caption below; grey without
    inspiration, glowing gold with it. */

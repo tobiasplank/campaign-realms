@@ -5,6 +5,7 @@
  */
 import type { ReactNode } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
+import Icon from '../base/Icon';
 import { ABILITIES, SKILLS, type Ability } from '../../lib/srd/schema';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterSheet, DerivedFeature } from '../../lib/rules/srd521/types';
@@ -243,6 +244,8 @@ export function SpellcastingSection({
   heading,
   roller,
   onSpellDetails,
+  onCast,
+  castable,
   hideSlots = false,
 }: {
   sheet: CharacterSheet;
@@ -253,7 +256,11 @@ export function SpellcastingSection({
   roller?: Roller;
   /** Spell names open their details (character page) */
   onSpellDetails?: (ref: string) => void;
-  /** Slots are shown elsewhere (spell slot pips on the character page) */
+  /** Casts a spell with the lowest slot that can cast it (character page) */
+  onCast?: (ref: string) => void;
+  /** Spells that need a slot; only these get a cast button */
+  castable?: (ref: string) => boolean;
+  /** Slots are shown elsewhere (spell slot shapes on the character page) */
   hideSlots?: boolean;
 }) {
   const play = dictionary.characters.play;
@@ -331,16 +338,27 @@ export function SpellcastingSection({
                   <ul className="flex flex-wrap gap-2 text-xs">
                     {refs.map((ref) =>
                       onSpellDetails ? (
-                        <li key={ref}>
+                        <li key={ref} className="flex items-stretch">
                           <button
                             type="button"
-                            className={`realm-rollable px-2 py-1 rounded-md border ${tone}`}
+                            className={`realm-rollable px-2 py-1 border ${tone} ${onCast && castable?.(ref) ? 'rounded-l-md' : 'rounded-md'}`}
                             aria-label={formatMessage(dictionary.characters.sheet.spellDetails, { name: labels.entry('spell', ref) })}
                             onClick={() => onSpellDetails(ref)}
                           >
                             {labels.entry('spell', ref)}
                             <SearchAlias id={searchId.spell(ref)} />
                           </button>
+                          {onCast && castable?.(ref) && (
+                            <button
+                              type="button"
+                              className={`realm-rollable flex items-center px-1.5 rounded-r-md border border-l-0 ${tone}`}
+                              title={formatMessage(play.castSpell, { spell: labels.entry('spell', ref) })}
+                              aria-label={formatMessage(play.castSpell, { spell: labels.entry('spell', ref) })}
+                              onClick={() => onCast(ref)}
+                            >
+                              <Icon name="wand" />
+                            </button>
+                          )}
                         </li>
                       ) : (
                         <li key={ref} className={`px-2 py-1 rounded-md border ${tone}`}>

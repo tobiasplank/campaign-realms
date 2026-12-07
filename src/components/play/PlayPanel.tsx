@@ -42,7 +42,7 @@ import { showToast } from '../../lib/ui/toast';
 import type { RulesLabels } from '../character/labels';
 import { localDice, type Roller } from './useRoller';
 
-type PlayLabels = TranslationDictionary['characters']['play'];
+export type PlayLabels = TranslationDictionary['characters']['play'];
 
 interface PlayPanelProps {
   state: CharacterPlayState;
