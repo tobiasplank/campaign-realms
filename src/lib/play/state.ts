@@ -11,7 +11,7 @@
  * All operations are pure and return a new state.
  */
 import type { RulesContent } from '../rules/srd521/content';
-import type { CharacterSheet } from '../rules/srd521/types';
+import type { CharacterSheet, FreeCast } from '../rules/srd521/types';
 import type { LocalizedText } from '../srd/content';
 import type { CounterRecharge } from '../srd/schema';
 import { EXHAUSTION_MAX, TOGGLE_CONDITIONS, type ToggleCondition } from './conditions';
@@ -110,6 +110,8 @@ export interface PlayLimits {
   pact: { count: number; level: number } | null;
   hitDice: { die: number; count: number }[];
   uses: PlayResource[];
+  /** Casts without a spell slot (from the sheet); own resources are in `uses` too */
+  freeCasts: FreeCast[];
 }
 
 export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLimits {
@@ -123,6 +125,12 @@ export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLi
       uses.push({ key: counter.key, name: counter.name, max: value, recharge: counter.recharge });
     }
   }
+  // Casts without a spell slot that don't spend a class counter are own uses, named after the spell
+  for (const cast of sheet.freeCasts ?? []) {
+    if (cast.counter || uses.some((use) => use.key === cast.key)) continue;
+    const spell = content.get('spell', cast.spell);
+    if (spell) uses.push({ key: cast.key, name: spell.name, max: cast.max, recharge: 'long' });
+  }
   return {
     maxHp: sheet.hitPoints.max,
     conModifier: sheet.abilities.con.modifier,
@@ -130,6 +138,7 @@ export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLi
     pact: casting.find((info) => info.pactSlots)?.pactSlots ?? null,
     hitDice: sheet.hitPoints.dice,
     uses,
+    freeCasts: sheet.freeCasts ?? [],
   };
 }
 

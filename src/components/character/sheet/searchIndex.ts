@@ -6,6 +6,7 @@
  * `characters.search.aliases`. The ids are shared with the tab components
  * (`searchId` in searchContext.ts), which hide entries without a hit.
  */
+import { hasSpells, sheetSpellRefs } from '../../../lib/rules/srd521/featureSpells';
 import type { Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { ABILITIES, SKILLS, SPEED_MODES } from '../../../lib/srd/schema';
@@ -122,7 +123,7 @@ export function buildSheetIndex({ sheet, content, build, story, notes, playNotes
   for (const action of STANDARD_ACTIONS) add(searchId.action(action), 'actions', 'standard', ({ dictionary }) => [dictionary.characters.sheet.actions[action].name]);
 
   // Spellbook
-  if (sheet.spellcastingClasses.length > 0) {
+  if (hasSpells(sheet)) {
     module('slots', 'spells', ({ dictionary }) => [dictionary.characters.sheet.spellSlots]);
     module('spellcasting', 'spells', ({ dictionary }) => [dictionary.characters.view.spellcastingHeading, dictionary.characters.sheet.tabs.spells]);
     (limits?.slots ?? []).forEach((count, index) => {
@@ -132,15 +133,22 @@ export function buildSheetIndex({ sheet, content, build, story, notes, playNotes
       const level = limits.pact.level;
       add(searchId.pact, 'spells', 'slots', ({ dictionary }) => [formatMessage(dictionary.characters.play.pactSlots, { level })]);
     }
-    const spells = new Set<string>();
     for (const casting of sheet.spellcastingClasses) {
       add(searchId.castingStats(casting.prefix), 'spells', 'spellcasting', ({ labels, dictionary }) => [
         dictionary.characterWizard.spellsStep.saveDc,
         dictionary.characterWizard.spellsStep.attack,
         labels.entry('class', casting.class),
       ]);
-      for (const ref of [...casting.knownCantrips, ...casting.preparedList, ...casting.alwaysPrepared]) spells.add(ref);
     }
+    for (const group of sheet.spellGroups) {
+      add(searchId.castingStats(group.key), 'spells', 'spellcasting', ({ labels, dictionary }) => [
+        dictionary.characterWizard.spellsStep.saveDc,
+        dictionary.characterWizard.spellsStep.attack,
+        labels.entry(group.source, group.ref),
+        ...(group.option ? [labels.text(group.option)] : []),
+      ]);
+    }
+    const spells = sheetSpellRefs(sheet);
     for (const ref of spells) add(searchId.spell(ref), 'spells', 'spellcasting', ({ labels }) => [labels.entry('spell', ref)]);
   }
 

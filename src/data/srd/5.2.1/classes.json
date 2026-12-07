@@ -1376,7 +1376,22 @@
           "description": {
             "en": "You have mastered two of the Words of Creation: the words of life and death. You therefore always have the *Power Word Heal* and *Power Word Kill* spells prepared. When you cast either spell, you can target a second creature with it if that creature is within 10 feet of the first target.",
             "de": "Du hast zwei der Worte der Schöpfung gemeistert: die Worte von Leben und Tod. Daher hast du die Zauber *Wort der Macht: Heilung* und *Wort der Macht: Tod* stets vorbereitet. Wenn du einen der Zauber wirkst, kannst du damit auf eine zweite Kreatur zielen, wenn diese sich im Abstand von bis zu drei Metern vom ersten Ziel befindet."
-          }
+          },
+          "grants": [
+            {
+              "type": "prepared-spells",
+              "spells": [
+                {
+                  "level": 20,
+                  "spell": "power-word-heal"
+                },
+                {
+                  "level": 20,
+                  "spell": "power-word-kill"
+                }
+              ]
+            }
+          ]
         }
       ]
     }
@@ -2630,6 +2645,15 @@
               "languages": [
                 "druidic"
               ]
+            },
+            {
+              "type": "prepared-spells",
+              "spells": [
+                {
+                  "level": 1,
+                  "spell": "speak-with-animals"
+                }
+              ]
             }
           ]
         },
@@ -2720,7 +2744,21 @@
           "description": {
             "en": "You can summon a nature spirit that assumes an animal form to aid you. As a Magic action, you can expend a spell slot or a use of Wild Shape to cast the *Find Familiar* spell without Material components.\n\nWhen you cast the spell in this way, the familiar is Fey and disappears when you finish a Long Rest.",
             "de": "Du kannst einen Naturgeist herbeirufen, der eine Tiergestalt annimmt und dich unterstützt. Als magische Aktion kannst du einen Zauberplatz oder eine Anwendung von Tiergestalt verbrauchen, um den Zauber *Vertrauten finden* ohne Materialkomponenten zu wirken.\n\nWenn du den Zauber auf diese Art wirkst, ist der Vertraute ein Feenwesen und verschwindet nach einer langen Rast."
-          }
+          },
+          "grants": [
+            {
+              "type": "cast-spells",
+              "spells": [
+                {
+                  "level": 2,
+                  "spell": "find-familiar",
+                  "free": {
+                    "counter": "wild-shape"
+                  }
+                }
+              ]
+            }
+          ]
         },
         {
           "key": "druid-subclass",
@@ -4691,7 +4729,19 @@
           "description": {
             "en": "You always have the *Divine Smite* spell prepared. In addition, you can cast it without expending a spell slot, but you must finish a Long Rest before you can cast it in this way again.",
             "de": "Du hast den Zauber *Göttliches Niederstrecken* stets vorbereitet. Du kannst diesen Zauber wirken, ohne einen Zauberplatz zu verbrauchen, kannst ihn aber erst nach einer langen Rast erneut auf diese Art wirken."
-          }
+          },
+          "grants": [
+            {
+              "type": "prepared-spells",
+              "spells": [
+                {
+                  "level": 2,
+                  "spell": "divine-smite",
+                  "free": 1
+                }
+              ]
+            }
+          ]
         },
         {
           "key": "channel-divinity",
@@ -4760,7 +4810,19 @@
           "description": {
             "en": "You can call on the aid of an otherworldly steed. You always have the *Find Steed* spell prepared.\n\nYou can also cast the spell once without expending a spell slot, and you regain the ability to do so when you finish a Long Rest.",
             "de": "Du kannst ein außerweltliches Reittier herbeirufen. Du hast den Zauber *Reittier finden* stets vorbereitet.\n\nDu kannst den Zauber auch einmal wirken, ohne einen Zauberplatz zu verbrauchen. Diese Fähigkeit erhältst du nach einer langen Rast zurück."
-          }
+          },
+          "grants": [
+            {
+              "type": "prepared-spells",
+              "spells": [
+                {
+                  "level": 5,
+                  "spell": "find-steed",
+                  "free": 1
+                }
+              ]
+            }
+          ]
         },
         {
           "key": "aura-of-protection",
@@ -5359,7 +5421,21 @@
           "description": {
             "en": "You always have the *Hunter’s Mark* spell prepared. You can cast it twice without expending a spell slot, and you regain all expended uses of this ability when you finish a Long Rest.\n\nThe number of times you can cast the spell without a spell slot increases when you reach certain Ranger levels, as shown in the Favored Enemy column of the Ranger Features table.",
             "de": "Du hast den Zauber *Zeichen des Jägers* stets vorbereitet. Du kannst ihn zweimal wirken, ohne einen Zauberplatz zu verbrauchen. Du erhältst alle verbrauchten Anwendungen dieser Fähigkeit nach einer langen Rast zurück.\n\nDie Anzahl möglicher Anwendungen ohne Zauberplatz erhöht sich, wenn du bestimmte Waldläuferstufen erreichst, wie in der Spalte „Erzfeind“ der Tabelle „Waldläufermerkmale“ dargestellt."
-          }
+          },
+          "grants": [
+            {
+              "type": "prepared-spells",
+              "spells": [
+                {
+                  "level": 1,
+                  "spell": "hunters-mark",
+                  "free": {
+                    "counter": "favored-enemy"
+                  }
+                }
+              ]
+            }
+          ]
         },
         {
           "key": "weapon-mastery",
@@ -7572,7 +7648,19 @@
           "description": {
             "en": "In the past, you usually contacted your patron through intermediaries. Now you can communicate directly; you always have the *Contact Other Plane* spell prepared. With this feature, you can cast the spell without expending a spell slot to contact your patron, and you automatically succeed on the spell’s saving throw.\n\nOnce you cast the spell with this feature, you can’t do so in this way again until you finish a Long Rest.",
             "de": "Bisher hast du deinen Schutzherrn normalerweise durch Mittler angesprochen. Jetzt kannst du direkt mit ihm kommunizieren und hast den Zauber *Kontakt zu anderen Ebenen* stets vorbereitet. Mit diesem Merkmal kannst du zur Kontaktherstellung den Zauber wirken, ohne einen Zauberplatz zu verbrauchen, und bestehst den Rettungswurf des Zaubers automatisch.\n\nDu kannst den Zauber erst nach einer langen Rast erneut auf diese Art wirken."
-          }
+          },
+          "grants": [
+            {
+              "type": "prepared-spells",
+              "spells": [
+                {
+                  "level": 9,
+                  "spell": "contact-other-plane",
+                  "free": 1
+                }
+              ]
+            }
+          ]
         },
         {
           "key": "mystic-arcanum",

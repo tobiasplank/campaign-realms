@@ -1073,7 +1073,19 @@
           "description": {
             "en": "You can cast *Summon Dragon* without a Material component. You can also cast it once without a spell slot, and you regain the ability to cast it in this way when you finish a Long Rest.\n\nWhenever you start casting the spell, you can modify it so that it doesn’t require Concentration. If you do so, the spell’s duration becomes 1 minute for that casting.",
             "de": "Du kannst *Drachen herbeirufen* ohne Materialkomponente wirken. Du kannst den Zauber auch einmal wirken, ohne einen Zauberplatz zu verbrauchen. Diese Fähigkeit erhältst du nach einer langen Rast zurück.\n\nWann immer du beginnst, diesen Zauber zu wirken, kannst du ihn so verändern, dass er keine Konzentration erfordert. In diesem Fall beträgt die Wirkungsdauer des Zaubers eine Minute."
-          }
+          },
+          "grants": [
+            {
+              "type": "cast-spells",
+              "spells": [
+                {
+                  "level": 18,
+                  "spell": "summon-dragon",
+                  "free": 1
+                }
+              ]
+            }
+          ]
         }
       ]
     }

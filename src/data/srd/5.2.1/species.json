@@ -386,11 +386,13 @@
               },
               {
                 "level": 3,
-                "spell": "faerie-fire"
+                "spell": "faerie-fire",
+                "free": 1
               },
               {
                 "level": 5,
-                "spell": "darkness"
+                "spell": "darkness",
+                "free": 1
               }
             ]
           },
@@ -411,11 +413,13 @@
               },
               {
                 "level": 3,
-                "spell": "detect-magic"
+                "spell": "detect-magic",
+                "free": 1
               },
               {
                 "level": 5,
-                "spell": "misty-step"
+                "spell": "misty-step",
+                "free": 1
               }
             ]
           },
@@ -437,11 +441,13 @@
               },
               {
                 "level": 3,
-                "spell": "longstrider"
+                "spell": "longstrider",
+                "free": 1
               },
               {
                 "level": 5,
-                "spell": "pass-without-trace"
+                "spell": "pass-without-trace",
+                "free": 1
               }
             ]
           }
@@ -532,7 +538,8 @@
               },
               {
                 "level": 1,
-                "spell": "speak-with-animals"
+                "spell": "speak-with-animals",
+                "free": "proficiency"
               }
             ]
           },
@@ -964,7 +971,18 @@
           "description": {
             "en": "You know the *Thaumaturgy* cantrip. When you cast it with this trait, the spell uses the same spellcasting ability you use for your Fiendish Legacy trait.",
             "de": "Du kennst den Zaubertrick *Thaumaturgie*. Wenn du ihn mit diesem Merkmal wirkst, verwendest du das gleiche Attribut zum Zauberwirken wie bei deinem Merkmal Unholdisches Erbe."
-          }
+          },
+          "grants": [
+            {
+              "type": "cast-spells",
+              "spells": [
+                {
+                  "level": 1,
+                  "spell": "thaumaturgy"
+                }
+              ]
+            }
+          ]
         }
       ],
       "options": {
@@ -987,11 +1005,13 @@
               },
               {
                 "level": 3,
-                "spell": "ray-of-sickness"
+                "spell": "ray-of-sickness",
+                "free": 1
               },
               {
                 "level": 5,
-                "spell": "hold-person"
+                "spell": "hold-person",
+                "free": 1
               }
             ]
           },
@@ -1013,11 +1033,13 @@
               },
               {
                 "level": 3,
-                "spell": "false-life"
+                "spell": "false-life",
+                "free": 1
               },
               {
                 "level": 5,
-                "spell": "ray-of-enfeeblement"
+                "spell": "ray-of-enfeeblement",
+                "free": 1
               }
             ]
           },
@@ -1039,11 +1061,13 @@
               },
               {
                 "level": 3,
-                "spell": "hellish-rebuke"
+                "spell": "hellish-rebuke",
+                "free": 1
               },
               {
                 "level": 5,
-                "spell": "darkness"
+                "spell": "darkness",
+                "free": 1
               }
             ]
           }

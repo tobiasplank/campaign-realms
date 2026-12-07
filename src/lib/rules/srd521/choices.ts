@@ -221,6 +221,7 @@ class Resolver {
       if (grant.choose === 'cantrip' || grant.choose === 'spell') {
         if (spellList) slot.spellList = spellList;
         slot.spellLevel = grant.choose === 'cantrip' ? 0 : (grant.spellLevel ?? 1);
+        if (grant.freeCasts) slot.freeCasts = grant.freeCasts;
       }
       if (grant.choose === 'ability-increase') {
         const perAbility = grant.perAbility ?? 1;

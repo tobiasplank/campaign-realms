@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { activeConditions, combinedMode, rollAdjustment, speedWithConditions } from '../conditions';
 import { emptyPlayState, isDead, longRest, parsePlayState, setCondition, setExhaustion, setPlayNotes, type PlayLimits } from '../state';
 
-const limits: PlayLimits = { maxHp: 10, conModifier: 0, slots: [], pact: null, hitDice: [{ die: 8, count: 1 }], uses: [] };
+const limits: PlayLimits = { maxHp: 10, conModifier: 0, slots: [], pact: null, hitDice: [{ die: 8, count: 1 }], uses: [], freeCasts: [] };
 const names = (list: ReturnType<typeof activeConditions>) => list.map((entry) => `${entry.condition}:${entry.from ?? '-'}`);
 
 describe('active conditions', () => {

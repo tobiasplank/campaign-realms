@@ -300,6 +300,8 @@ export type Grant =
       spellList?: string;
       spellListFromVariant?: boolean;
       spellLevel?: number;
+      /** Spell choices: the picked spells are always prepared and cast this often per Long Rest without a spell slot (Magic Initiate) */
+      freeCasts?: number;
       /** weapon-mastery: only melee weapons, only proficient weapons */
       weaponRange?: 'melee' | 'ranged';
       proficientOnly?: boolean;
@@ -328,8 +330,31 @@ export type Grant =
   | { type: 'skill-bonus'; skills: readonly Skill[]; ability: Ability; minimum: number }
   /** Half the Proficiency Bonus on ability checks without proficiency */
   | { type: 'jack-of-all-trades' }
-  /** Spells that are always prepared from a class level on (subclass spell lists) */
-  | { type: 'prepared-spells'; spells: readonly { level: number; spell: string }[] };
+  /**
+   * Spells that are always prepared from a class level on (subclass spell
+   * lists, Druidic, Favored Enemy); `free`: casts without a spell slot per
+   * Long Rest
+   */
+  | { type: 'prepared-spells'; spells: readonly FeatureSpell[] }
+  /**
+   * Spells a feature lets the character cast without preparing them (Wild
+   * Companion, Dragon Companion, a species cantrip), with spell slots or the
+   * free casts
+   */
+  | { type: 'cast-spells'; spells: readonly FeatureSpell[] };
+
+/**
+ * Casts without a spell slot per Long Rest: a number, the Proficiency Bonus,
+ * or the uses of a class counter (Favored Enemy, Wild Shape)
+ */
+export type FreeCasts = number | 'proficiency' | { counter: string };
+
+/** A spell from a feature, trait or species option, from a level on (class level for class features, character level otherwise) */
+export interface FeatureSpell {
+  level: number;
+  spell: string;
+  free?: FreeCasts;
+}
 
 export type GrantType = Grant['type'];
 
@@ -490,7 +515,7 @@ export interface SpeciesOption {
   darkvision?: number;
   speed?: number;
   /** Spells by character level: `{ level: 1, spell: 'dancing-lights' }` */
-  spells?: readonly { level: number; spell: string }[];
+  spells?: readonly FeatureSpell[];
 }
 
 export interface SpeciesData {
@@ -850,6 +875,10 @@ class Checker {
           else if (g.spellListFromVariant !== true) this.fail(`${p}.spellList`, 'required for spell choices');
           if (g.choose === 'spell') this.int(`${p}.spellLevel`, g.spellLevel, 1, 9);
         }
+        if (g.freeCasts !== undefined) {
+          if (g.choose !== 'spell') this.fail(`${p}.freeCasts`, 'only for spell choices');
+          else this.int(`${p}.freeCasts`, g.freeCasts, 1, 10);
+        }
         if (g.choose === 'ability-increase') {
           this.int(`${p}.perAbility`, g.perAbility, 1, 20);
           this.int(`${p}.maximum`, g.maximum, 1, 30);
@@ -905,20 +934,32 @@ class Checker {
       case 'jack-of-all-trades':
         return;
       case 'prepared-spells':
-        this.array(
-          `${p}.spells`,
-          g.spells,
-          (sp, entry) =>
-            this.object(sp, entry, (e) => {
-              this.int(`${sp}.level`, e.level, 1, 20);
-              this.slug(`${sp}.spell`, e.spell);
-            }),
-          { min: 1 },
-        );
+      case 'cast-spells':
+        this.array(`${p}.spells`, g.spells, (sp, entry) => this.featureSpell(sp, entry), { min: 1 });
         return;
       default:
         this.fail(`${p}.type`, `unknown grant type ${String(g.type)}`);
     }
+  }
+
+  featureSpell(path: string, value: unknown) {
+    this.object(path, value, (e) => {
+      this.int(`${path}.level`, e.level, 1, 20);
+      this.slug(`${path}.spell`, e.spell);
+      if (e.free !== undefined) this.freeCasts(`${path}.free`, e.free);
+    });
+  }
+
+  freeCasts(path: string, value: unknown) {
+    if (value === 'proficiency') return;
+    if (typeof value === 'number') {
+      this.int(path, value, 1, 10);
+      return;
+    }
+    this.object(path, value, (v) => {
+      if (Object.keys(v).length !== 1) this.fail(path, 'only a counter');
+      this.slug(`${path}.counter`, v.counter);
+    });
   }
 
   features(path: string, value: unknown) {
@@ -1147,12 +1188,7 @@ function checkSpecies(c: Checker, d: Unknown) {
               if (option.darkvision !== undefined) c.int(`${p}.darkvision`, option.darkvision, 0, 300);
               if (option.speed !== undefined) c.int(`${p}.speed`, option.speed, 0, 120);
               if (option.spells !== undefined) {
-                c.array(`${p}.spells`, option.spells, (sp, s) =>
-                  c.object(sp, s, (spell) => {
-                    c.int(`${sp}.level`, spell.level, 1, 20);
-                    c.slug(`${sp}.spell`, spell.spell);
-                  }),
-                );
+                c.array(`${p}.spells`, option.spells, (sp, s) => c.featureSpell(sp, s));
               }
             }),
           { min: 2 },
@@ -1490,7 +1526,7 @@ export function referencedSlugs(kind: ContentKind, data: unknown): [ContentKind,
         if (typeof g.spellList === 'string') refs.push(['class', g.spellList]);
         if (Array.isArray(g.options)) for (const o of g.options) if (isObject(o)) grants(o.grants);
       }
-      if (g.type === 'prepared-spells' && Array.isArray(g.spells)) {
+      if ((g.type === 'prepared-spells' || g.type === 'cast-spells') && Array.isArray(g.spells)) {
         for (const s of g.spells) if (isObject(s)) refs.push(['spell', String(s.spell)]);
       }
     }

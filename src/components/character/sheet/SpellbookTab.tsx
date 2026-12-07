@@ -144,15 +144,15 @@ function SpellSlots({ play, dictionary }: { play: NonNullable<SpellbookTabProps[
   );
 }
 
-/** Cast buttons in the spell drawer: one per slot that can cast the spell */
-function CastOptions({ options, onCast, t }: { options: SlotOption[]; onCast: (option: SlotOption) => void; t: PlayLabels }) {
+/** Cast buttons in the spell drawer: the cast without a spell slot, then one per slot that can cast the spell */
+function CastOptions({ options, onCast, label, t }: { options: SlotOption[]; onCast: (option: SlotOption) => void; label: (option: SlotOption) => string; t: PlayLabels }) {
   return (
     <div className="space-y-2">
       <p className="text-2xs font-semibold text-fg-muted">{t.castHeading}</p>
       <div className="flex flex-wrap gap-2">
         {options.map((option) => (
           <Button key={`${option.kind}-${option.level}`} variant="secondary" size="sm" icon="wand" onClick={() => onCast(option)}>
-            {formatMessage(option.kind === 'pact' ? t.castPact : t.castLevel, { level: option.level, left: option.left })}
+            {label(option)}
           </Button>
         ))}
       </div>
@@ -168,6 +168,20 @@ export default function SpellbookTab({ sheet, content, labels, dictionary, rolle
   const shows = useSearchModule();
   const spellLevel = (ref: string) => content.get('spell', ref)?.data.level ?? 0;
 
+  /** Name of the class counter a free cast spends (Favored Enemy, Wild Shape); null for an own free cast */
+  const counterName = (key: string): string | null => {
+    const cast = play?.limits.freeCasts.find((entry) => entry.key === key);
+    const use = play?.limits.uses.find((entry) => entry.key === key);
+    return cast?.counter && use ? labels.text(use.name) : null;
+  };
+  const optionLabel = (option: SlotOption): string => {
+    if (option.kind === 'free') {
+      const resource = counterName(option.key);
+      return resource ? formatMessage(t.castCounter, { resource, left: option.left }) : formatMessage(t.castFree, { left: option.left });
+    }
+    return formatMessage(option.kind === 'pact' ? t.castPact : t.castLevel, { level: option.level, left: option.left });
+  };
+
   const cast = (ref: string, option: SlotOption | undefined) => {
     if (!play) return;
     const name = labels.entry('spell', ref);
@@ -176,14 +190,22 @@ export default function SpellbookTab({ sheet, content, labels, dictionary, rolle
       return;
     }
     play.onChange(castWithSlot(play.state, play.limits, option));
-    showToast(formatMessage(option.kind === 'pact' ? t.castPactDone : t.castDone, { spell: name, level: option.level }));
+    const resource = option.kind === 'free' ? counterName(option.key) : null;
+    showToast(
+      option.kind === 'free'
+        ? resource
+          ? formatMessage(t.castCounterDone, { spell: name, resource })
+          : formatMessage(t.castFreeDone, { spell: name })
+        : formatMessage(option.kind === 'pact' ? t.castPactDone : t.castDone, { spell: name, level: option.level }),
+    );
     const summon = summonSpellOf(ref);
     if (summon && onSummon) onSummon(summon);
   };
   // Quick cast from the spell list: the lowest slot that can cast the spell
-  const quickCast = play ? (ref: string) => cast(ref, slotOptions(play.state, play.limits, spellLevel(ref))[0]) : undefined;
+  // Quick cast: the cast without a spell slot when one is left, else the lowest slot
+  const quickCast = play ? (ref: string) => cast(ref, slotOptions(play.state, play.limits, spellLevel(ref), ref)[0]) : undefined;
   const castable = play ? (ref: string) => spellLevel(ref) > 0 : undefined;
-  const drawerOptions = play && detailRef && spellLevel(detailRef) > 0 ? slotOptions(play.state, play.limits, spellLevel(detailRef)) : null;
+  const drawerOptions = play && detailRef && spellLevel(detailRef) > 0 ? slotOptions(play.state, play.limits, spellLevel(detailRef), detailRef) : null;
 
   return (
     <div className="space-y-6">
@@ -209,7 +231,7 @@ export default function SpellbookTab({ sheet, content, labels, dictionary, rolle
         footer={
           drawerOptions && detailRef ? (
             drawerOptions.length > 0 ? (
-              <CastOptions options={drawerOptions} onCast={(option) => {
+              <CastOptions options={drawerOptions} label={optionLabel} onCast={(option) => {
                 cast(detailRef, option);
                 close();
               }} t={t} />

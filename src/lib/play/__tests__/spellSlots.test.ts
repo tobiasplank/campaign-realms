@@ -9,6 +9,7 @@ const limits = (slots: number[], pact: PlayLimits['pact'] = null): PlayLimits =>
   pact,
   hitDice: [],
   uses: [],
+  freeCasts: [],
 });
 
 describe('slotOptions', () => {
@@ -32,6 +33,37 @@ describe('slotOptions', () => {
       { kind: 'pact', level: 2, left: 2 },
     ]);
     expect(slotOptions(emptyPlayState(), limits([], { count: 2, level: 2 }), 3)).toEqual([]);
+  });
+});
+
+describe('casts without a spell slot', () => {
+  const free: PlayLimits = {
+    ...limits([2]),
+    uses: [{ key: 'free-find-familiar', name: { en: 'Find Familiar' }, max: 1, recharge: 'long' }],
+    freeCasts: [{ spell: 'srd:spell:find-familiar', key: 'free-find-familiar', max: 1, counter: false }],
+  };
+
+  it('offers the free cast first, then the slots, and spends the free cast', () => {
+    const options = slotOptions(emptyPlayState(), free, 1, 'srd:spell:find-familiar');
+    expect(options).toEqual([
+      { kind: 'free', key: 'free-find-familiar', left: 1, level: 1 },
+      { kind: 'slot', level: 1, left: 2 },
+    ]);
+    const state = castWithSlot(emptyPlayState(), free, options[0]);
+    expect(state.spentUses['free-find-familiar']).toBe(1);
+    expect(slotOptions(state, free, 1, 'srd:spell:find-familiar')).toEqual([{ kind: 'slot', level: 1, left: 2 }]);
+  });
+
+  it('spends a class counter such as Favored Enemy, limited by the counter', () => {
+    const ranger: PlayLimits = {
+      ...limits([2]),
+      uses: [{ key: 'favored-enemy', name: { en: 'Favored Enemy' }, max: 2, recharge: 'long' }],
+      freeCasts: [{ spell: 'srd:spell:hunters-mark', key: 'favored-enemy', max: 2, counter: true }],
+    };
+    const state = { ...emptyPlayState(), spentUses: { 'favored-enemy': 1 } };
+    const [first] = slotOptions(state, ranger, 1, 'srd:spell:hunters-mark');
+    expect(first).toEqual({ kind: 'free', key: 'favored-enemy', left: 1, level: 1 });
+    expect(castWithSlot(state, ranger, first).spentUses['favored-enemy']).toBe(2);
   });
 });
 

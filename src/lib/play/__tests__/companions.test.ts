@@ -18,7 +18,7 @@ import {
   renameCompanion,
 } from '../../rules/srd521/companions';
 
-const limits: PlayLimits = { maxHp: 10, conModifier: 0, slots: [], pact: null, hitDice: [], uses: [] };
+const limits: PlayLimits = { maxHp: 10, conModifier: 0, slots: [], pact: null, hitDice: [], uses: [], freeCasts: [] };
 const HORSE = 'srd:monster:riding-horse';
 
 describe('companion list', () => {

@@ -33,6 +33,17 @@ const fightingStyleWithAlternative = (spellList, alternative) => ({
 });
 
 /** Class slug -> feature key -> grants */
+/**
+ * Spells a class feature keeps prepared, from a class level on; the third
+ * value is how often the feature casts it without a spell slot per Long
+ * Rest (a number, `'proficiency'` or a class counter).
+ * @param {...[number, string, (number | 'proficiency' | { counter: string })?]} entries
+ */
+const preparedSpells = (...entries) => ({
+  type: 'prepared-spells',
+  spells: entries.map(([level, spell, free]) => ({ level, spell, ...(free !== undefined ? { free } : {}) })),
+});
+
 export const CLASS_GRANTS = {
   barbarian: {
     'unarmored-defense': [{ type: 'unarmored-defense', abilities: ['con'], allowShield: true }],
@@ -50,6 +61,7 @@ export const CLASS_GRANTS = {
   },
   bard: {
     expertise: [expertise(2)],
+    'words-of-creation': [preparedSpells([20, 'power-word-heal'], [20, 'power-word-kill'])],
     'jack-of-all-trades': [{ type: 'jack-of-all-trades' }],
   },
   cleric: {
@@ -78,7 +90,9 @@ export const CLASS_GRANTS = {
     ],
   },
   druid: {
-    druidic: [{ type: 'proficiency', languages: ['druidic'] }],
+    druidic: [{ type: 'proficiency', languages: ['druidic'] }, preparedSpells([1, 'speak-with-animals'])],
+    // Find Familiar with a spell slot or a use of Wild Shape, without preparing it
+    'wild-companion': [{ type: 'cast-spells', spells: [{ level: 2, spell: 'find-familiar', free: { counter: 'wild-shape' } }] }],
     'primal-order': [
       {
         type: 'choice',
@@ -113,12 +127,15 @@ export const CLASS_GRANTS = {
   },
   paladin: {
     'weapon-mastery': [weaponMastery(2, { proficientOnly: true })],
+    'paladins-smite': [preparedSpells([2, 'divine-smite', 1])],
+    'faithful-steed': [preparedSpells([5, 'find-steed', 1])],
     'fighting-style': [
       fightingStyleWithAlternative('cleric', { key: 'blessed-warrior', name: t('Blessed Warrior', 'Gesegneter Krieger') }),
     ],
   },
   ranger: {
     'weapon-mastery': [weaponMastery(2, { proficientOnly: true })],
+    'favored-enemy': [preparedSpells([1, 'hunters-mark', { counter: 'favored-enemy' }])],
     'deft-explorer': [expertise(1), { type: 'choice', key: 'languages', choose: 'language', count: 2 }],
     roving: [{ type: 'speed', bonus: 10, equalModes: ['climb', 'swim'], noHeavyArmor: true }],
     'fighting-style': [
@@ -132,6 +149,9 @@ export const CLASS_GRANTS = {
       { type: 'choice', key: 'language', choose: 'language', count: 1 },
     ],
     'weapon-mastery': [weaponMastery(2, { proficientOnly: true })],
+  },
+  warlock: {
+    'contact-patron': [preparedSpells([9, 'contact-other-plane', 1])],
   },
   wizard: {
     scholar: [expertise(1, ['arcana', 'history', 'investigation', 'medicine', 'nature', 'religion'])],
@@ -168,6 +188,7 @@ export const SUBCLASS_GRANTS = {
       { type: 'hit-points', perLevel: 1 },
       { type: 'unarmored-defense', abilities: ['cha'], allowShield: true },
     ],
+    'dragon-companion': [{ type: 'cast-spells', spells: [{ level: 18, spell: 'summon-dragon', free: 1 }] }],
   },
 };
 
@@ -179,6 +200,9 @@ export const SPECIES_GRANTS = {
   },
   elf: {
     'keen-senses': [{ type: 'choice', key: 'skill', choose: 'skill', count: 1, from: ['insight', 'perception', 'survival'] }],
+  },
+  tiefling: {
+    'otherworldly-presence': [{ type: 'cast-spells', spells: [{ level: 1, spell: 'thaumaturgy' }] }],
   },
   human: {
     skillful: [{ type: 'choice', key: 'skill', choose: 'skill', count: 1 }],
@@ -208,7 +232,7 @@ export const FEAT_GRANTS = {
   'magic-initiate': [
     { type: 'choice', key: 'ability', choose: 'ability', count: 1, from: ['int', 'wis', 'cha'] },
     { type: 'choice', key: 'cantrips', choose: 'cantrip', count: 2, spellListFromVariant: true },
-    { type: 'choice', key: 'spell', choose: 'spell', count: 1, spellLevel: 1, spellListFromVariant: true },
+    { type: 'choice', key: 'spell', choose: 'spell', count: 1, spellLevel: 1, spellListFromVariant: true, freeCasts: 1 },
   ],
   skilled: [{ type: 'choice', key: 'proficiencies', choose: 'skill-or-tool', count: 3 }],
   defense: [{ type: 'armor-class', bonus: 1, requiresArmor: true }],

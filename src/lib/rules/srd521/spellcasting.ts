@@ -1,6 +1,7 @@
 /**
  * Spellcasting per class: ability, save DC, attack bonus, cantrips,
- * prepared spells and the highest spell level by the class's own level.
+ * prepared spells and the highest spell level by the class's own level,
+ * plus the cantrips and spells the class's features add (featureSpells.ts).
  * Spell slots are shared: with Spellcasting from two or more classes they
  * come from the Multiclass Spellcaster table (multiclass.ts); Pact Magic
  * slots stay with the Warlock.
@@ -8,6 +9,7 @@
 import { abilityModifier } from './abilities.ts';
 import { alwaysPreparedSpells, maxSpellLevel, type ResolvedBuild } from './choices.ts';
 import type { RulesContent } from './content.ts';
+import { classFeatureCantrips, classFeatureSpells } from './featureSpells.ts';
 import { sharedSpellSlots } from './multiclass.ts';
 import type { AbilityScores, SpellcastingInfo } from './types.ts';
 
@@ -40,6 +42,8 @@ export function spellcastingClasses(resolved: ResolvedBuild, content: RulesConte
       knownCantrips: [...(resolved.picks.get(`${cls.prefix}.cantrips`) ?? [])],
       preparedList: [...(resolved.picks.get(`${cls.prefix}.spells`) ?? [])],
       alwaysPrepared: always,
+      featureCantrips: classFeatureCantrips(resolved, cls),
+      featureSpells: classFeatureSpells(resolved, content, cls).filter((ref) => !always.includes(ref)),
     });
     first = false;
   }

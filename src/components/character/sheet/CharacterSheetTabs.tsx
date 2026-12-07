@@ -1,6 +1,6 @@
 /**
  * Character sheet of the character page, split into tabs: rolls, actions,
- * spellbook (spellcasters only), inventory, features, persona and
+ * spellbook (spellcasters and characters with feat or species spells), inventory, features, persona and
  * companions (when the character has some, the player may add one, or a
  * spell of the character summons one). The
  * active tab lives in the URL hash (`#actions`), so reloading and going
@@ -36,6 +36,7 @@ import CompanionsTab, { companionSearchNames, type CompanionEdit } from './Compa
 import { useMonsterIndex } from './useCreatureNames';
 import type { Companion } from '../../../lib/rules/srd521/companions';
 import { summonSpellOf, type SummonSpell } from '../../../lib/play/summons';
+import { hasSpells, sheetSpellRefs } from '../../../lib/rules/srd521/featureSpells';
 import { buildSheetIndex } from './searchIndex';
 import SpellbookTab from './SpellbookTab';
 
@@ -90,24 +91,20 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
   // Spells of the character that summon a creature (only playable characters summon)
   const summonSpells = useMemo(() => {
     if (!play) return [];
-    // Spells from feats (Magic Initiate) are not on the sheet yet; they are choices of the build
-    const refs = [
-      ...sheet.spellcastingClasses.flatMap((casting) => [...casting.knownCantrips, ...casting.preparedList, ...casting.alwaysPrepared]),
-      ...Object.values(build?.choices ?? {}).flat(),
-    ];
+    const refs = sheetSpellRefs(sheet);
     const found = new Map<SummonSpell, string>();
     for (const ref of refs) {
       const spell = summonSpellOf(ref);
       if (spell && !found.has(spell)) found.set(spell, labels.entry('spell', ref));
     }
     return [...found].map(([spell, name]) => ({ spell, name }));
-  }, [play !== undefined, sheet.spellcastingClasses, build?.choices, labels]);
+  }, [play !== undefined, sheet, labels]);
   const summons = play?.state.summons ?? [];
   const [summonRequest, setSummonRequest] = useState<{ spell: SummonSpell; id: number } | null>(null);
   const hasCompanions = companions.length > 0 || companionEdit !== undefined || summonSpells.length > 0 || summons.length > 0;
   const available = useMemo(
-    () => SHEET_TABS.filter((tab) => (tab !== 'spells' || sheet.spellcastingClasses.length > 0) && (tab !== 'companions' || hasCompanions)),
-    [sheet.spellcastingClasses.length, hasCompanions],
+    () => SHEET_TABS.filter((tab) => (tab !== 'spells' || hasSpells(sheet)) && (tab !== 'companions' || hasCompanions)),
+    [sheet, hasCompanions],
   );
   const monsterIndex = useMonsterIndex(companions.length > 0 || summons.length > 0);
   const [active, setActive] = useState<SheetTab>('abilities');

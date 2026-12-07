@@ -5,7 +5,7 @@ import { addSummon, parseSummons, summonAllows, summonSpellOf } from '../summons
 const bat = 'srd:monster:bat';
 const cat = 'srd:monster:cat';
 const skeleton = 'srd:monster:skeleton';
-const limits: PlayLimits = { maxHp: 10, conModifier: 0, slots: [2, 0, 0, 0, 0, 0, 0, 0, 0], pact: null, hitDice: [], uses: [] };
+const limits: PlayLimits = { maxHp: 10, conModifier: 0, slots: [2, 0, 0, 0, 0, 0, 0, 0, 0], pact: null, hitDice: [], uses: [], freeCasts: [] };
 
 describe('summon spells', () => {
   it('knows Find Familiar and Animate Dead by their SRD reference', () => {

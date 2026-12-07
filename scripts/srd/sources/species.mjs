@@ -38,11 +38,15 @@ import { t } from './common.mjs';
 const darkvision = { key: 'darkvision', name: t('Darkvision', 'Dunkelsicht') };
 const castingAbilities = ['int', 'wis', 'cha'];
 
-/** @param {string} l1 @param {string} l3 @param {string} l5 */
+/**
+ * Lineage and legacy spells: a cantrip at level 1, then spells at levels 3
+ * and 5 that are cast once per Long Rest without a spell slot
+ * @param {string} l1 @param {string} l3 @param {string} l5
+ */
 const spells = (l1, l3, l5) => [
   { level: 1, spell: l1 },
-  { level: 3, spell: l3 },
-  { level: 5, spell: l5 },
+  { level: 3, spell: l3, free: 1 },
+  { level: 5, spell: l5, free: 1 },
 ];
 
 /** Draconic Ancestors table: EN, DE, damage type */
@@ -174,7 +178,7 @@ export const SPECIES = [
         {
           key: 'forest-gnome',
           name: t('Forest Gnome', 'Waldgnom'),
-          data: { spells: [{ level: 1, spell: 'minor-illusion' }, { level: 1, spell: 'speak-with-animals' }] },
+          data: { spells: [{ level: 1, spell: 'minor-illusion' }, { level: 1, spell: 'speak-with-animals', free: 'proficiency' }] },
         },
         {
           key: 'rock-gnome',

@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import Icon from '../base/Icon';
+import { hasSpells } from '../../lib/rules/srd521/featureSpells';
 import { ABILITIES, SKILLS, type Ability } from '../../lib/srd/schema';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterSheet, DerivedFeature } from '../../lib/rules/srd521/types';
@@ -274,103 +275,150 @@ export function SpellcastingSection({
     ...shared.map((count, index) => formatMessage(steps.slotLevel, { level: index + 1, count })),
     ...(pact ? [formatMessage(steps.pactSlots, pact)] : []),
   ].join(' · ');
-  const multi = casting.length > 1;
+  // Headings per block when there is more than one (several classes, feat or species spells)
+  const multi = casting.length + sheet.spellGroups.length > 1;
   const visible = useSearchFilter();
+  const spells = (refs: readonly string[]) => refs.filter((ref) => visible(searchId.spell(ref)));
+  const plain = 'border-line-subtle text-fg-secondary';
+  const gold = 'border-line-gold text-gold';
+
+  const block = ({
+    key,
+    title,
+    stats,
+    lists,
+    note,
+  }: {
+    key: string;
+    title: string;
+    /** Save DC and attack bonus; null when the ability is not chosen */
+    stats: { saveDc: number; attackBonus: number; attackLabel: string; slots: boolean } | null;
+    lists: [string, string[], string, string?][];
+    note?: string;
+  }) => {
+    const showStats = visible(searchId.castingStats(key));
+    const shown = lists.filter(([, refs]) => refs.length > 0);
+    if (!showStats && shown.length === 0) return null;
+    return (
+      <div key={key} className={multi ? 'mb-4' : undefined}>
+        {multi && <h4 className="text-xs font-semibold text-fg mb-2">{title}</h4>}
+        {showStats && stats && (
+          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs mb-3">
+            {[
+              [steps.saveDc, String(stats.saveDc)],
+              [steps.attack, labels.modifier(stats.attackBonus)],
+              ...(stats.slots ? [[steps.slots, slots || '-']] : []),
+            ].map(([term, value]) =>
+              roller && term === steps.attack ? (
+                <Rollable
+                  key={term}
+                  roller={roller}
+                  kind="spell-attack"
+                  label={stats.attackLabel}
+                  modifier={stats.attackBonus}
+                  rollLabel={play.roll}
+                  className="rounded-md border border-line-accent bg-surface-sunken/60 px-2 py-1"
+                >
+                  <dt className="text-2xs text-fg-muted">{term}</dt>
+                  <dd className="text-fg font-semibold">{value}</dd>
+                </Rollable>
+              ) : (
+                <div key={term} className="rounded-md border border-line-subtle bg-surface-sunken/60 px-2 py-1">
+                  <dt className="text-2xs text-fg-muted">{term}</dt>
+                  <dd className="text-fg font-semibold">{value}</dd>
+                </div>
+              ),
+            )}
+          </dl>
+        )}
+        {showStats && note && <p className="mb-3 text-xs text-fg-muted">{note}</p>}
+        {shown.map(([title, refs, tone, hint]) => (
+          <div key={title} className="mb-2">
+            <h4 className="text-2xs font-semibold text-fg-muted mb-1">{title}</h4>
+            {hint && <p className="text-2xs text-fg-faint mb-1">{hint}</p>}
+            <ul className="flex flex-wrap gap-2 text-xs">
+              {refs.map((ref) =>
+                onSpellDetails ? (
+                  <li key={ref} className="flex items-stretch">
+                    <button
+                      type="button"
+                      className={`realm-rollable px-2 py-1 border ${tone} ${onCast && castable?.(ref) ? 'rounded-l-md' : 'rounded-md'}`}
+                      aria-label={formatMessage(dictionary.characters.sheet.spellDetails, { name: labels.entry('spell', ref) })}
+                      onClick={() => onSpellDetails(ref)}
+                    >
+                      {labels.entry('spell', ref)}
+                      <SearchAlias id={searchId.spell(ref)} />
+                    </button>
+                    {onCast && castable?.(ref) && (
+                      <button
+                        type="button"
+                        className={`realm-rollable flex items-center px-1.5 rounded-r-md border border-l-0 ${tone}`}
+                        title={formatMessage(play.castSpell, { spell: labels.entry('spell', ref) })}
+                        aria-label={formatMessage(play.castSpell, { spell: labels.entry('spell', ref) })}
+                        onClick={() => onCast(ref)}
+                      >
+                        <Icon name="wand" />
+                      </button>
+                    )}
+                  </li>
+                ) : (
+                  <li key={ref} className={`px-2 py-1 rounded-md border ${tone}`}>
+                    {labels.entry('spell', ref)}
+                  </li>
+                ),
+              )}
+            </ul>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
   return (
     <section>
       <h3 className={heading}>{t.spellcastingHeading}</h3>
-      {multi && !hideSlots && (
+      {casting.length > 1 && !hideSlots && (
         <p className="mb-3 text-xs">
           <span className="text-fg-muted">{steps.slots}: </span>
           <span className="text-fg font-semibold">{slots || '-'}</span>
         </p>
       )}
       {casting.map((spellcasting) => {
-        const spells = (refs: string[]) => refs.filter((ref) => visible(searchId.spell(ref)));
-        const lists: [string, string[], string][] = [
-          [t.cantrips, spells(spellcasting.knownCantrips), 'border-line-subtle text-fg-secondary'],
-          [t.preparedSpells, spells(spellcasting.preparedList), 'border-line-subtle text-fg-secondary'],
-          [t.alwaysPrepared, spells(spellcasting.alwaysPrepared), 'border-line-gold text-gold'],
-        ];
-        const showStats = visible(searchId.castingStats(spellcasting.prefix));
-        if (!showStats && lists.every(([, refs]) => refs.length === 0)) return null;
+        const className = labels.entry('class', spellcasting.class);
         const classLevel = sheet.classes.find((cls) => cls.ref === spellcasting.class)?.level;
-        return (
-          <div key={spellcasting.prefix} className={multi ? 'mb-4' : undefined}>
-            {multi && (
-              <h4 className="text-xs font-semibold text-fg mb-2">
-                {labels.text(content.get('class', spellcasting.class)?.name)}
-                {classLevel ? ` ${classLevel}` : ''}
-              </h4>
-            )}
-            {showStats && <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs mb-3">
-              {[
-                [steps.saveDc, String(spellcasting.saveDc)],
-                [steps.attack, labels.modifier(spellcasting.attackBonus)],
-                ...(multi || hideSlots ? [] : [[steps.slots, slots || '-']]),
-              ].map(([term, value]) =>
-                roller && term === steps.attack ? (
-                  <Rollable
-                    key={term}
-                    roller={roller}
-                    kind="spell-attack"
-                    label={multi ? `${play.spellAttack} (${labels.entry('class', spellcasting.class)})` : play.spellAttack}
-                    modifier={spellcasting.attackBonus}
-                    rollLabel={play.roll}
-                    className="rounded-md border border-line-accent bg-surface-sunken/60 px-2 py-1"
-                  >
-                    <dt className="text-2xs text-fg-muted">{term}</dt>
-                    <dd className="text-fg font-semibold">{value}</dd>
-                  </Rollable>
-                ) : (
-                  <div key={term} className="rounded-md border border-line-subtle bg-surface-sunken/60 px-2 py-1">
-                    <dt className="text-2xs text-fg-muted">{term}</dt>
-                    <dd className="text-fg font-semibold">{value}</dd>
-                  </div>
-                ),
-              )}
-            </dl>}
-            {lists
-              .filter(([, refs]) => refs.length > 0)
-              .map(([title, refs, tone]) => (
-                <div key={title} className="mb-2">
-                  <h4 className="text-2xs font-semibold text-fg-muted mb-1">{title}</h4>
-                  <ul className="flex flex-wrap gap-2 text-xs">
-                    {refs.map((ref) =>
-                      onSpellDetails ? (
-                        <li key={ref} className="flex items-stretch">
-                          <button
-                            type="button"
-                            className={`realm-rollable px-2 py-1 border ${tone} ${onCast && castable?.(ref) ? 'rounded-l-md' : 'rounded-md'}`}
-                            aria-label={formatMessage(dictionary.characters.sheet.spellDetails, { name: labels.entry('spell', ref) })}
-                            onClick={() => onSpellDetails(ref)}
-                          >
-                            {labels.entry('spell', ref)}
-                            <SearchAlias id={searchId.spell(ref)} />
-                          </button>
-                          {onCast && castable?.(ref) && (
-                            <button
-                              type="button"
-                              className={`realm-rollable flex items-center px-1.5 rounded-r-md border border-l-0 ${tone}`}
-                              title={formatMessage(play.castSpell, { spell: labels.entry('spell', ref) })}
-                              aria-label={formatMessage(play.castSpell, { spell: labels.entry('spell', ref) })}
-                              onClick={() => onCast(ref)}
-                            >
-                              <Icon name="wand" />
-                            </button>
-                          )}
-                        </li>
-                      ) : (
-                        <li key={ref} className={`px-2 py-1 rounded-md border ${tone}`}>
-                          {labels.entry('spell', ref)}
-                        </li>
-                      ),
-                    )}
-                  </ul>
-                </div>
-              ))}
-          </div>
-        );
+        return block({
+          key: spellcasting.prefix,
+          title: classLevel ? `${className} ${classLevel}` : className,
+          stats: {
+            saveDc: spellcasting.saveDc,
+            attackBonus: spellcasting.attackBonus,
+            attackLabel: multi ? `${play.spellAttack} (${className})` : play.spellAttack,
+            slots: casting.length === 1 && !hideSlots,
+          },
+          lists: [
+            [t.cantrips, spells([...spellcasting.knownCantrips, ...spellcasting.featureCantrips]), plain],
+            [t.preparedSpells, spells(spellcasting.preparedList), plain],
+            [t.alwaysPrepared, spells(spellcasting.alwaysPrepared), gold],
+            [t.featureSpells, spells(spellcasting.featureSpells), gold, t.featureSpellsHint],
+          ],
+        });
+      })}
+      {sheet.spellGroups.map((group) => {
+        const source = labels.entry(group.source, group.ref);
+        const title = group.option ? formatMessage(t.groupSpecies, { species: source, option: labels.text(group.option) }) : source;
+        return block({
+          key: group.key,
+          title,
+          stats:
+            group.saveDc !== null && group.attackBonus !== null
+              ? { saveDc: group.saveDc, attackBonus: group.attackBonus, attackLabel: `${play.spellAttack} (${title})`, slots: false }
+              : null,
+          note: group.ability === null ? t.groupAbilityMissing : undefined,
+          lists: [
+            [t.cantrips, spells(group.cantrips), plain],
+            [t.alwaysPrepared, spells(group.spells), gold],
+          ],
+        });
       })}
     </section>
   );
@@ -503,7 +551,7 @@ export default function CharacterSheetView({ sheet, content, labels, dictionary,
 
       {roller && <AttacksSection sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} heading={heading} />}
 
-      {sheet.spellcastingClasses.length > 0 && <SpellcastingSection sheet={sheet} content={content} labels={labels} dictionary={dictionary} heading={heading} roller={roller} />}
+      {hasSpells(sheet) && <SpellcastingSection sheet={sheet} content={content} labels={labels} dictionary={dictionary} heading={heading} roller={roller} />}
 
       <section>
         <h3 className={heading}>{t.equipmentHeading}</h3>

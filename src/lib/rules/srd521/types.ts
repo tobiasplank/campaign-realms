@@ -122,6 +122,8 @@ export interface ChoiceSlot {
   maximum?: number;
   /** Weapon mastery: only weapons the character is proficient with */
   proficientOnly?: boolean;
+  /** Spell choices: the picks are cast this often per Long Rest without a spell slot (Magic Initiate) */
+  freeCasts?: number;
 }
 
 export type IssueSeverity = 'error' | 'incomplete' | 'warning';
@@ -186,8 +188,45 @@ export interface SpellcastingInfo {
   /** Picked cantrips and prepared spells (references) */
   knownCantrips: string[];
   preparedList: string[];
-  /** Spells always prepared by features (subclass spell lists), not counted against `preparedSpells` */
+  /** Spells always prepared by features (subclass spell lists, Druidic), not counted against `preparedSpells` */
   alwaysPrepared: string[];
+  /** Cantrips from features of the class (Thaumaturge, Magician, Blessed Warrior), not counted against `cantrips` */
+  featureCantrips: string[];
+  /** Spells features let the character cast without preparing them (Wild Companion) */
+  featureSpells: string[];
+}
+
+/**
+ * Spells from a feat or the species, with their own spellcasting ability
+ * (Magic Initiate, Elven Lineage, Fiendish Legacy)
+ */
+export interface SpellGroup {
+  /** `species`, or the slot prefix of the feat */
+  key: string;
+  source: 'feat' | 'species';
+  /** Reference of the feat or species */
+  ref: string;
+  /** Picked species option (lineage, legacy), if any */
+  option?: LocalizedText;
+  /** Chosen spellcasting ability; null until chosen */
+  ability: Ability | null;
+  saveDc: number | null;
+  attackBonus: number | null;
+  cantrips: string[];
+  /** Spells of level 1 and higher, always prepared */
+  spells: string[];
+}
+
+/**
+ * Casts of a spell without a spell slot per Long Rest. `counter`: the casts
+ * spend uses of the class counter `key` (Favored Enemy, Wild Shape);
+ * otherwise `key` is an own resource (`free-<spell slug>`).
+ */
+export interface FreeCast {
+  spell: string;
+  key: string;
+  max: number;
+  counter: boolean;
 }
 
 /** Walking Speed and further movement modes in feet */
@@ -240,5 +279,9 @@ export interface CharacterSheet {
   spellcasting: SpellcastingInfo | null;
   /** Spellcasting of every class with Spellcasting or Pact Magic; spell slots are shared */
   spellcastingClasses: SpellcastingInfo[];
+  /** Spells from feats and the species */
+  spellGroups: SpellGroup[];
+  /** Casts without a spell slot, per spell */
+  freeCasts: FreeCast[];
   equipment: { items: InventoryEntry[]; coins: number };
 }

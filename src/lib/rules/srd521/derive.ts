@@ -11,6 +11,7 @@ import { startingEquipment } from './equipment.ts';
 import { hitDicePool, maxHitPoints } from './hitPoints.ts';
 import { collectProficiencies, deriveAbilities, deriveSkills, proficiencyBonus, untrainedCheckBonus } from './proficiency.ts';
 import { spellcastingClasses } from './spellcasting.ts';
+import { freeCasts, spellGroups } from './featureSpells.ts';
 import type { AbilityScores, CharacterBuild, CharacterSheet, Speeds } from './types.ts';
 import { SIZES, SPEED_MODES, type Size, type SpeedMode } from '../../srd/schema.ts';
 
@@ -102,6 +103,8 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
     weaponMasteries: proficiencies.weaponMasteries,
     spellcasting: casting[0] ?? null,
     spellcastingClasses: casting,
+    spellGroups: spellGroups(resolved, content, scores, bonus),
+    freeCasts: freeCasts(resolved, content, bonus),
     equipment: { items: equipment.items, coins: equipment.coins },
   };
 }

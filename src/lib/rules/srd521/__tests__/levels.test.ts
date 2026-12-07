@@ -203,7 +203,7 @@ describe('spells', () => {
     expect(issues).toContain('warning:spell.always-prepared@class.spells');
   });
 
-  it('takes the circle spells from the chosen land', () => {
+  it('takes the circle spells from the chosen land, next to Speak with Animals from Druidic', () => {
     const build = makeBuild({
       level: 3,
       class: ref('class', 'druid'),
@@ -213,7 +213,7 @@ describe('spells', () => {
       },
     });
     expect(deriveCharacterSheet(build, srd).spellcasting?.alwaysPrepared.sort()).toEqual(
-      ['blur', 'burning-hands', 'fire-bolt'].map((slug) => ref('spell', slug)),
+      ['blur', 'burning-hands', 'fire-bolt', 'speak-with-animals'].map((slug) => ref('spell', slug)),
     );
   });
 });

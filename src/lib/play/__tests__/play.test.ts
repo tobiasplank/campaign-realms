@@ -46,6 +46,7 @@ const limits: PlayLimits = {
     { key: 'focus-points', name: { en: 'Focus Points' }, max: 4, recharge: 'short' },
     { key: 'sorcery-points', name: { en: 'Sorcery Points' }, max: 5, recharge: 'long' },
   ],
+  freeCasts: [],
 };
 
 describe('dice', () => {
@@ -222,7 +223,8 @@ describe('limits and attacks from SRD characters', () => {
     expect(barbarian.slots.every((count) => count === 0)).toBe(true);
     const wizard = playLimits(sheetOf('elf-wizard'), srd);
     expect(wizard.slots[0]).toBe(2);
-    expect(wizard.uses).toEqual([]);
+    // Magic Initiate: Find Familiar once per Long Rest without a spell slot
+    expect(wizard.uses).toEqual([expect.objectContaining({ key: 'free-find-familiar', max: 1, recharge: 'long' })]);
     const fighter = playLimits(sheetOf('human-fighter'), srd);
     expect(fighter.uses.map((use) => use.key)).toEqual(['second-wind']);
   });
