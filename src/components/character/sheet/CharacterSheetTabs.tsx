@@ -1,6 +1,7 @@
 /**
  * Character sheet of the character page, split into tabs: rolls, actions,
- * spellbook (spellcasters only), inventory, features and persona. The
+ * spellbook (spellcasters only), inventory, features, persona and
+ * companions (when the character has some or the player may add one). The
  * active tab lives in the URL hash (`#actions`), so reloading and going
  * back keep it. Core values and hit points sit above the tabs
  * (PlayPanel with CoreStats).
@@ -30,10 +31,13 @@ import FeaturesTab from './FeaturesTab';
 import InventoryTab from './InventoryTab';
 import PersonaTab from './PersonaTab';
 import { SheetSearchContext } from './searchContext';
+import CompanionsTab, { companionSearchNames, type CompanionEdit } from './CompanionsTab';
+import { useMonsterIndex } from './useCreatureNames';
+import type { Companion } from '../../../lib/rules/srd521/companions';
 import { buildSheetIndex } from './searchIndex';
 import SpellbookTab from './SpellbookTab';
 
-export const SHEET_TABS = ['abilities', 'actions', 'spells', 'inventory', 'features', 'persona'] as const;
+export const SHEET_TABS = ['abilities', 'actions', 'spells', 'inventory', 'features', 'persona', 'companions'] as const;
 export type SheetTab = (typeof SHEET_TABS)[number];
 
 const TAB_ICONS = {
@@ -43,6 +47,7 @@ const TAB_ICONS = {
   inventory: 'backpack',
   features: 'scroll-text',
   persona: 'user',
+  companions: 'paw-print',
 } as const satisfies Record<SheetTab, TabItem<SheetTab>['icon']>;
 
 const ID_PREFIX = 'sheet';
@@ -71,16 +76,23 @@ interface CharacterSheetTabsProps {
   play?: { state: CharacterPlayState; limits: PlayLimits; onChange: (next: CharacterPlayState) => void };
   /** Shown above the content of tabs with rolls (advantage switch) */
   toolbar?: ReactNode;
+  companions?: readonly Companion[];
+  /** The owner may add, rename and remove companions */
+  companionEdit?: CompanionEdit;
 }
 
 export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
-  const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar } = props;
+  const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, companions = [], companionEdit } = props;
   const t = dictionary.characters.sheet;
   const s = dictionary.characters.search;
   const available = useMemo(
-    () => SHEET_TABS.filter((tab) => tab !== 'spells' || sheet.spellcastingClasses.length > 0),
-    [sheet.spellcastingClasses.length],
+    () =>
+      SHEET_TABS.filter(
+        (tab) => (tab !== 'spells' || sheet.spellcastingClasses.length > 0) && (tab !== 'companions' || companions.length > 0 || companionEdit !== undefined),
+      ),
+    [sheet.spellcastingClasses.length, companions.length, companionEdit],
   );
+  const monsterIndex = useMonsterIndex(companions.length > 0);
   const [active, setActive] = useState<SheetTab>('abilities');
   const [query, setQuery] = useState('');
   // The tab before the search moved away from it; restored when the query is cleared
@@ -113,8 +125,18 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
       const localeDictionary = getTranslations(locale);
       return { locale, dictionary: localeDictionary, labels: locale === lang ? labels : createRulesLabels(localeDictionary, locale, content, references) };
     });
-    return buildSheetIndex({ sheet, content, build, story, notes, playNotes: play?.state.notes, limits: play?.limits ?? playLimits(sheet, content), locales });
-  }, [sheet, content, build, story, notes, play?.state.notes, play?.limits, labels, lang, references]);
+    return buildSheetIndex({
+      sheet,
+      content,
+      build,
+      story,
+      notes,
+      playNotes: play?.state.notes,
+      limits: play?.limits ?? playLimits(sheet, content),
+      locales,
+      companions: companions.map((companion) => ({ id: companion.id, names: companionSearchNames(companion, monsterIndex), notes: play?.state.companions?.[companion.id]?.notes ?? '' })),
+    });
+  }, [sheet, content, build, story, notes, play?.state.notes, play?.state.companions, play?.limits, labels, lang, references, companions, monsterIndex]);
   const result = useMemo(() => searchSheet(index, query, lang), [index, query, lang]);
   const total = [...result.tabCounts.values()].reduce((sum, count) => sum + count, 0);
 
@@ -211,6 +233,11 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                   playNotes={play ? { value: play.state.notes ?? '', onChange: (value) => play.onChange(setPlayNotes(play.state, value)) } : undefined}
                 />,
               )}
+              {available.includes('companions') &&
+                panel(
+                  'companions',
+                  <CompanionsTab companions={companions} dictionary={dictionary} lang={lang} userId={userId} play={play ? { state: play.state, onChange: play.onChange } : undefined} edit={companionEdit} />,
+                )}
             </>
           )}
         </div>

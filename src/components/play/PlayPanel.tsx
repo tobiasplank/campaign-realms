@@ -117,7 +117,7 @@ export function Uses({
  * `.realm-hp-ring`). Temporary hit points use the same pill in their own
  * color, with a full ring while any are left.
  */
-function HitPointPill({ label, loss, shade, value, max, empty = false }: { label: string; loss: number; shade: number; value: number; max: number; empty?: boolean }) {
+export function HitPointPill({ label, loss, shade, value, max, empty = false }: { label: string; loss: number; shade: number; value: number; max: number; empty?: boolean }) {
   return (
     <div className={empty ? 'realm-hp-ring realm-hp-ring--empty' : 'realm-hp-ring'} style={ringStyle(loss, shade)}>
       <span className="realm-hp-ring__face flex flex-col justify-center px-4 min-w-28">
@@ -132,7 +132,7 @@ function HitPointPill({ label, loss, shade, value, max, empty = false }: { label
 }
 
 /** Ring variables: lost share of the ring and color blend, as 0..1 */
-function ringStyle(loss: number, shade: number): CSSProperties {
+export function ringStyle(loss: number, shade: number): CSSProperties {
   const percent = (value: number) => `${Math.round(Math.min(1, Math.max(0, value)) * 1000) / 10}%`;
   return { '--realm-hp-loss': percent(loss), '--realm-hp-shade': percent(shade) } as CSSProperties;
 }
@@ -143,7 +143,7 @@ function ringStyle(loss: number, shade: number): CSSProperties {
  * they last ran out. The color only fades from the accent to grey, never to
  * the danger color: temporary hit points often stay low for a long time.
  */
-function TempHitPointPill({
+export function TempHitPointPill({
   label,
   value,
   max,
@@ -223,7 +223,7 @@ function TempHitPointPill({
 }
 
 /** Whole positive numbers with themed up and down buttons inside the field */
-function AmountField({
+export function AmountField({
   value,
   onChange,
   onEnter,

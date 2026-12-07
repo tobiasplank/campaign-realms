@@ -109,3 +109,15 @@ describe('section parsers', () => {
     expect(parseCharacterStory({ version: 2, fields: {} })).toBeNull();
   });
 });
+
+describe('companions in the sheet section', () => {
+  const base = { version: 1, build: fighterBuild(), notes: '' };
+  const horse = { id: 'abc', creature: 'srd:monster:riding-horse', name: 'Storm' };
+
+  it('reads a companion list and rejects an empty or malformed one', () => {
+    expect(parseCharacterSheet({ ...base, companions: [horse] })?.companions).toEqual([horse]);
+    expect(parseCharacterSheet(base)).not.toHaveProperty('companions');
+    expect(parseCharacterSheet({ ...base, companions: [] })).toBeNull();
+    expect(parseCharacterSheet({ ...base, companions: [{ ...horse, creature: 'srd:class:fighter' }] })).toBeNull();
+  });
+});

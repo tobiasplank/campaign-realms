@@ -107,6 +107,7 @@ function toSections(draft: CharacterDraft, labels: RulesLabels, resolved: Resolv
   const sheet: SectionValues['sheet'] = { version: SECTION_VERSION, build: draft.build, notes: draft.notes };
   const references = collectReferences(draft.build, content, draft.references);
   if (Object.keys(references).length > 0) sheet.references = references;
+  if (draft.companions && draft.companions.length > 0) sheet.companions = draft.companions;
   const hasStory = STORY_FIELDS.some((field) => draft.story[field].trim() !== '');
   const story: SectionValues['story'] | null = hasStory ? { version: SECTION_VERSION, fields: draft.story } : null;
   return { card, sheet, story };
@@ -406,6 +407,7 @@ async function openRecord(record: CharacterRecord, identity: Identity): Promise<
     draft.build = sheet.value.build;
     draft.notes = sheet.value.notes;
     draft.references = sheet.value.references ?? {};
+    if (sheet.value.companions) draft.companions = sheet.value.companions;
     stored.handles.sheet = sheet.handle;
     stored.saved.sheet = JSON.stringify(sheet.value);
   }

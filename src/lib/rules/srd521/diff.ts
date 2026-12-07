@@ -19,7 +19,9 @@ export type SheetChange =
   | { field: 'hitPoints'; before: number[]; after: number[] }
   | { field: 'alignment'; before: Alignment | null; after: Alignment | null }
   | { field: 'purchase'; item: string; before: number; after: number }
-  | { field: 'notes' };
+  | { field: 'notes' }
+  /** A companion added, removed or renamed (`before` and `after` are names; null when added or removed) */
+  | { field: 'companion'; creature: string; before: string | null; after: string | null };
 
 const sameList = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((value, index) => value === b[index]);
 
@@ -94,5 +96,20 @@ export function diffBuilds(before: CharacterBuild, after: CharacterBuild): Sheet
 export function diffSheets(before: CharacterSheetSection, after: CharacterSheetSection): SheetChange[] {
   const changes = diffBuilds(before.build, after.build);
   if (before.notes !== after.notes) changes.push({ field: 'notes' });
+  const companionsBefore = new Map((before.companions ?? []).map((entry) => [entry.id, entry]));
+  const companionsAfter = new Map((after.companions ?? []).map((entry) => [entry.id, entry]));
+  for (const id of [...new Set([...companionsBefore.keys(), ...companionsAfter.keys()])]) {
+    const was = companionsBefore.get(id);
+    const is = companionsAfter.get(id);
+    if (was && is && was.name === is.name && was.creature === is.creature) continue;
+    // Another stat block under the same id counts as a new companion
+    if (was && is && was.creature !== is.creature) {
+      changes.push({ field: 'companion', creature: was.creature, before: was.name, after: null });
+      changes.push({ field: 'companion', creature: is.creature, before: null, after: is.name });
+      continue;
+    }
+    const entry = is ?? was;
+    if (entry) changes.push({ field: 'companion', creature: entry.creature, before: was?.name ?? null, after: is?.name ?? null });
+  }
   return changes;
 }

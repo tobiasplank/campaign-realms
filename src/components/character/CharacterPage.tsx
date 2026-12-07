@@ -37,18 +37,21 @@ import {
   deleteOlderVersions,
   duplicateCharacter,
   openOwnSection,
+  saveSection,
   type SectionValues,
 } from '../../lib/characters/client';
+import type { Companion } from '../../lib/rules/srd521/companions';
+import type { CompanionEdit } from './sheet/CompanionsTab';
 import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content';
 import CampaignRulesGate from './CampaignRulesGate';
 import ProposalPanel from './ProposalPanel';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
-import { showToast } from '../../lib/ui/toast';
+import { queueToast, showToast } from '../../lib/ui/toast';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { CharacterSheet } from '../../lib/rules/srd521/types';
 import type { SectionHandle } from '../../lib/characters/client';
 import type { StoredSection } from '../../lib/characters/wire';
-import { emptyPlayState, isDead, isDying, normalizePlayState, playLimits, withoutOwnXp, type CharacterPlayState } from '../../lib/play/state';
+import { emptyPlayState, isDead, isDying, keepCompanions, normalizePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState } from '../../lib/play/state';
 import { activeConditions, speedWithConditions } from '../../lib/play/conditions';
 import InspirationPortrait from '../play/InspirationPortrait';
 import PlayPanel, { RollModeSwitch } from '../play/PlayPanel';
@@ -73,6 +76,8 @@ interface CharacterPageProps {
 interface Opened {
   card: SectionValues['card'] | null;
   sheet: SectionValues['sheet'] | null;
+  /** Key and revision of the sheet, to store companion changes */
+  sheetHandle: SectionHandle | null;
   story: SectionValues['story'] | null;
   state: { value: CharacterPlayState; handle: SectionHandle } | null;
   /** The stored play state exists but can't be read */
@@ -93,6 +98,7 @@ async function openAll(record: CharacterRecord, identity: Identity): Promise<Ope
   return {
     card: card.ok ? card.value : null,
     sheet: sheet.ok ? sheet.value : null,
+    sheetHandle: sheet.ok ? sheet.handle : null,
     story: story.ok ? story.value : null,
     state: state.ok ? { value: state.value, handle: state.handle } : null,
     stateDamaged: !state.ok && state.reason === 'damaged',
@@ -142,7 +148,8 @@ function PlaySession({
   const play = usePlayState({
     record,
     identity,
-    initial: normalizePlayState(opened.state?.value ?? emptyPlayState(), limits),
+    // Play state of companions no longer on the sheet is dropped with the next save
+    initial: keepCompanions(normalizePlayState(opened.state?.value ?? emptyPlayState(), limits), (opened.sheet?.companions ?? []).map((companion) => companion.id)),
     handle: opened.state?.handle ?? null,
     limits,
     // A damaged section can't be replaced (its key grant stays); a pending rekey changes the key version
@@ -172,7 +179,9 @@ function PlayableSheet({
   dictionary,
   lang,
   userId,
+  companionEdit,
 }: {
+  companionEdit?: CompanionEdit;
   session: PlaySessionValue;
   opened: Opened;
   sheet: CharacterSheet;
@@ -198,7 +207,16 @@ function PlayableSheet({
         dictionary={dictionary}
         className="realm-sheet-header"
         stats={<CoreStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} speed={speed} />}
-        conditions={<ConditionsBar state={play.state} onChange={play.update} active={conditions.active} dictionary={dictionary} disabled={isDead(play.state)} />}
+        conditions={
+          <ConditionsBar
+            set={play.state.conditions ?? []}
+            onSet={(condition, on) => play.update(setCondition(play.state, condition, on))}
+            exhaustion={{ level: play.state.exhaustion ?? 0, onChange: (level) => play.update(setExhaustion(play.state, level)) }}
+            active={conditions.active}
+            dictionary={dictionary}
+            disabled={isDead(play.state)}
+          />
+        }
       />
       <CharacterSheetTabs
         sheet={sheet}
@@ -214,6 +232,8 @@ function PlayableSheet({
         roller={roller}
         play={playProps}
         toolbar={<RollModeSwitch roller={roller} dictionary={dictionary} />}
+        companions={opened.sheet?.companions ?? []}
+        companionEdit={companionEdit}
       />
     </>
   );
@@ -321,6 +341,24 @@ function View({
   };
 
   const playable = sheet !== null && record.status === 'complete';
+  const companionsBefore = opened.sheet?.companions ?? [];
+  // Companions change the sheet: in a campaign the DM approves the new revision
+  const companionEdit: CompanionEdit | undefined =
+    opened.sheet && opened.sheetHandle && !opened.damaged && !record.rekeyRequired
+      ? {
+          needsApproval: inCampaign,
+          save: async (next: Companion[]) => {
+            const current = opened.sheet;
+            const handle = opened.sheetHandle;
+            if (!current || !handle) return;
+            const { companions: _previous, ...rest } = current;
+            await saveSection(record.id, 'sheet', { ...rest, ...(next.length > 0 ? { companions: next } : {}) }, handle, identity);
+            const c = t.companions;
+            queueToast(next.length > companionsBefore.length ? (inCampaign ? c.addedApproval : c.added) : next.length < companionsBefore.length ? c.removed : c.renamed);
+            window.location.reload();
+          },
+        }
+      : undefined;
   const build = opened.sheet?.build ?? null;
   const standing = advancementState.value?.standing;
   const earned =
@@ -442,6 +480,7 @@ function View({
           content={content}
           labels={labels}
           dictionary={dictionary}
+          lang={lang}
           onApplied={() => window.location.reload()}
         />
       )}
@@ -461,7 +500,7 @@ function View({
       <div className={`grid gap-6${showAdvancement || showSharing ? ' lg:grid-cols-[2fr_1fr]' : ''}`}>
         <div className="space-y-6 min-w-0">
           {session && sheet ? (
-            <PlayableSheet session={session} opened={opened} sheet={sheet} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} />
+            <PlayableSheet session={session} opened={opened} sheet={sheet} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} companionEdit={companionEdit} />
           ) : sheet ? (
             <>
               <div className="flex flex-wrap items-stretch gap-2">
@@ -478,6 +517,8 @@ function View({
                 dictionary={dictionary}
                 lang={lang}
                 userId={identity.userId}
+                companions={opened.sheet?.companions ?? []}
+                companionEdit={companionEdit}
               />
             </>
           ) : (

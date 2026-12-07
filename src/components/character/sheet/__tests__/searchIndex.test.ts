@@ -51,3 +51,23 @@ describe('character sheet search index', () => {
     expect(hits('innkeeper')).toEqual([searchId.notes]);
   });
 });
+
+describe('companions in the sheet search', () => {
+  const withCompanion = buildSheetIndex({
+    sheet,
+    content: srd,
+    build,
+    story: null,
+    notes: '',
+    limits: playLimits(sheet, srd),
+    locales,
+    companions: [{ id: 'abc', names: ['Storm', 'Riding Horse', 'Reitpferd'], notes: 'Afraid of thunder' }],
+  });
+
+  it('finds a companion by its name, its creature in any language and its notes', () => {
+    for (const query of ['storm', 'reitpferd', 'riding horse', 'thunder', 'begleiter']) {
+      expect(searchSheet(withCompanion, query, 'en').hits.has(searchId.companion('abc'))).toBe(true);
+    }
+    expect(searchSheet(withCompanion, 'reitpferd', 'en').tabCounts.get('companions')).toBe(1);
+  });
+});

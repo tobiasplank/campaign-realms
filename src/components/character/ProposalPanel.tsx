@@ -17,7 +17,8 @@ import type { Identity } from '../../lib/crypto/identity';
 import { answerProposal, fetchProposal, openProposalAsOwner, type OpenProposal } from '../../lib/characters/proposals';
 import { openOwnSection, saveSection, CharacterApiError } from '../../lib/characters/client';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
-import { applyAccepted, applyChange, PROPOSAL_LIMITS, PROPOSAL_VERSION, type ProposalItem } from '../../lib/rules/srd521/proposals';
+import { acceptedCompanions, applyAccepted, applyChange, changesBuild, PROPOSAL_LIMITS, PROPOSAL_VERSION, type ProposalItem } from '../../lib/rules/srd521/proposals';
+import { useCreatureNames } from './sheet/useCreatureNames';
 import { collectReferences } from '../../lib/rules/srd521/references';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
@@ -36,6 +37,7 @@ interface ProposalPanelProps {
   content: RulesContent;
   labels: RulesLabels;
   dictionary: TranslationDictionary;
+  lang: string;
   /** Called after the accepted points were written */
   onApplied: () => void;
 }
@@ -80,7 +82,7 @@ async function loadOwnSection<S extends 'sheet' | 'card'>(characterId: string, s
   return opened.ok ? opened : null;
 }
 
-export default function ProposalPanel({ characterId, campaignId, identity, content, labels, dictionary, onApplied }: ProposalPanelProps) {
+export default function ProposalPanel({ characterId, campaignId, identity, content, labels, dictionary, lang, onApplied }: ProposalPanelProps) {
   const t = dictionary.proposals;
   const ctx = useMemo(() => ({ characterId, campaignId }), [characterId, campaignId]);
   const [opened, setOpened] = useState<OpenProposal | null>(null);
@@ -88,6 +90,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const creatureName = useCreatureNames(Boolean(opened?.proposal.items.some((item) => item.change.kind === 'companion')), lang);
 
   const load = useCallback(async () => {
     try {
@@ -129,7 +132,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
 
   // Only an open proposal compares with the sheet: once answered, the sheet moved on (level-up plan, section 12.3)
   const differencesOf = (item: ProposalItem): Difference[] => {
-    if (answered || !base || !beforeSheet || item.change.kind === 'note') return [];
+    if (answered || !base || !beforeSheet || !changesBuild(item.change)) return [];
     return sheetDifferences(beforeSheet, deriveCharacterSheet(applyChange(base, item.change), content), labels, t.fields);
   };
 
@@ -138,6 +141,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
     if (change.kind === 'note') return t.noChange;
     if (change.kind === 'level') return formatMessage(t.levelTo, { level: change.to });
     if (change.kind === 'field') return labels.entry(change.field, change.to);
+    if (change.kind === 'companion') return formatMessage(t.companion, { name: change.name, creature: creatureName(change.creature) });
     const resolved = base ? resolveBuild(base, content) : null;
     const slot = resolved?.slots.find((candidate) => candidate.id === change.slotId);
     if (change.kind === 'remove') {
@@ -161,8 +165,15 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
         const current = await loadOwnSection(characterId, 'sheet', identity);
         if (!current) throw new CharacterApiError(422, t.applyFailed);
         const references = collectReferences(build, content, current.value.references);
-        const { references: _previous, ...rest } = current.value;
-        const value: CharacterSheetSection = { ...rest, build, ...(Object.keys(references).length > 0 ? { references } : {}) };
+        const { references: _previous, companions: previousCompanions, ...rest } = current.value;
+        // Companions the DM assigned join the list; the item id becomes the companion id
+        const companions = acceptedCompanions(previousCompanions ?? [], opened.proposal, accepted);
+        const value: CharacterSheetSection = {
+          ...rest,
+          build,
+          ...(Object.keys(references).length > 0 ? { references } : {}),
+          ...(companions.length > 0 ? { companions } : {}),
+        };
         await saveSection(characterId, 'sheet', value, current.handle, identity);
         // The card shows class, species and level in lists
         const card = await loadOwnSection(characterId, 'card', identity);

@@ -41,3 +41,15 @@ describe('sheet diff', () => {
     ]);
   });
 });
+
+describe('companion diff', () => {
+  const sheet = (companions?: { id: string; creature: string; name: string }[]) => ({ version: 1 as const, build: fighterBuild(), notes: '', ...(companions ? { companions } : {}) });
+  const horse = { id: 'abc', creature: 'srd:monster:riding-horse', name: 'Storm' };
+
+  it('lists added, renamed and removed companions', () => {
+    expect(diffSheets(sheet(), sheet([horse]))).toEqual([{ field: 'companion', creature: horse.creature, before: null, after: 'Storm' }]);
+    expect(diffSheets(sheet([horse]), sheet([{ ...horse, name: 'Thunder' }]))).toEqual([{ field: 'companion', creature: horse.creature, before: 'Storm', after: 'Thunder' }]);
+    expect(diffSheets(sheet([horse]), sheet())).toEqual([{ field: 'companion', creature: horse.creature, before: 'Storm', after: null }]);
+    expect(diffSheets(sheet([horse]), sheet([horse]))).toEqual([]);
+  });
+});

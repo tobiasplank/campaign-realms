@@ -12,6 +12,7 @@
 import { isBuildRef, isChoiceId, isPickValue } from './parse.ts';
 import { MAX_LEVEL, MIN_LEVEL } from './validate.ts';
 import type { CharacterBuild } from './types.ts';
+import { addCompanion, isCompanionCreature, isCompanionName, type Companion } from './companions.ts';
 
 export const PROPOSAL_VERSION = 1;
 export const PROPOSAL_LIMITS = { items: 100, comment: 1000, message: 2000, label: 300, picks: 50 } as const;
@@ -26,7 +27,9 @@ export type BuildChange =
   /** Takes picks out of a choice that has too many */
   | { kind: 'remove'; slotId: string; picks: string[] }
   /** No change by the DM: the player decides (explained in the comment) */
-  | { kind: 'note' };
+  | { kind: 'note' }
+  /** The DM assigns a companion (companions.ts); not part of the build, added to the sheet's companion list */
+  | { kind: 'companion'; creature: string; name: string };
 
 export interface ProposalItem {
   id: string;
@@ -86,6 +89,10 @@ function parseChange(value: unknown): BuildChange | null {
     }
     case 'note':
       return hasOnly(value, ['kind']) ? { kind: 'note' } : null;
+    case 'companion':
+      return hasOnly(value, ['kind', 'creature', 'name']) && isCompanionCreature(value.creature) && isCompanionName(value.name)
+        ? { kind: 'companion', creature: value.creature, name: value.name }
+        : null;
     default:
       return null;
   }
@@ -139,6 +146,7 @@ export function applyChange(build: CharacterBuild, change: BuildChange): Charact
       return { ...build, choices: { ...build.choices, [change.slotId]: current.filter((pick) => !change.picks.includes(pick)) } };
     }
     case 'note':
+    case 'companion':
       return build;
   }
 }
@@ -146,4 +154,19 @@ export function applyChange(build: CharacterBuild, change: BuildChange): Charact
 /** Applies the accepted items in proposal order */
 export function applyAccepted(build: CharacterBuild, proposal: DmProposal, accepted: ReadonlySet<string>): CharacterBuild {
   return proposal.items.reduce((next, item) => (accepted.has(item.id) ? applyChange(next, item.change) : next), build);
+}
+
+/** Changes that change the build; notes and companions don't */
+export const changesBuild = (change: BuildChange): boolean => change.kind !== 'note' && change.kind !== 'companion';
+
+/**
+ * The companion list with the accepted companions of a proposal added, in
+ * proposal order. The item id becomes the companion id, so answering again
+ * doesn't add a companion twice.
+ */
+export function acceptedCompanions(list: readonly Companion[], proposal: DmProposal, accepted: ReadonlySet<string>): Companion[] {
+  return proposal.items.reduce<Companion[]>(
+    (next, item) => (accepted.has(item.id) && item.change.kind === 'companion' ? addCompanion(next, item.change.creature, item.change.name, item.id) : next),
+    [...list],
+  );
 }

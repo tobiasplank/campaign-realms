@@ -24,6 +24,7 @@ import { MAX_LEVEL, MIN_LEVEL } from './validate.ts';
 import { MAX_MULTICLASSES } from './multiclass.ts';
 import { isFormerRef, MAX_REFERENCES, type CharacterReferences } from './references.ts';
 import { parseImageCrop, type ImageCrop } from '../../images/crop.ts';
+import { parseCompanions, type Companion } from './companions.ts';
 
 export const SECTION_VERSION = 1;
 
@@ -233,6 +234,8 @@ export interface CharacterSheetSection {
   notes: string;
   /** Kind and name of the campaign content the build names, per lineage (plan section 7.9) */
   references?: CharacterReferences;
+  /** Creatures the character owns (companions.ts); absent when none */
+  companions?: Companion[];
 }
 
 /**
@@ -292,13 +295,22 @@ function parseReferences(value: unknown): CharacterReferences | null {
 }
 
 export function parseCharacterSheet(value: unknown): CharacterSheetSection | null {
-  if (!isObject(value) || !hasKeys(value, ['version', 'build', 'notes', 'references'], ['version', 'build', 'notes'])) return null;
+  if (!isObject(value) || !hasKeys(value, ['version', 'build', 'notes', 'references', 'companions'], ['version', 'build', 'notes'])) return null;
   if (value.version !== SECTION_VERSION || !isText(value.notes, LIMITS.notes, true)) return null;
   const build = parseCharacterBuild(value.build);
   if (!build) return null;
-  if (value.references === undefined) return { version: SECTION_VERSION, build, notes: value.notes };
-  const references = parseReferences(value.references);
-  return references ? { version: SECTION_VERSION, build, notes: value.notes, references } : null;
+  const references = value.references === undefined ? undefined : parseReferences(value.references);
+  if (references === null) return null;
+  // An empty list is stored as no list, so the approval hash doesn't depend on it
+  const companions = value.companions === undefined ? undefined : parseCompanions(value.companions);
+  if (companions === null || (companions !== undefined && companions.length === 0)) return null;
+  return {
+    version: SECTION_VERSION,
+    build,
+    notes: value.notes,
+    ...(references ? { references } : {}),
+    ...(companions ? { companions } : {}),
+  };
 }
 
 const PORTRAIT_PATH = /^[a-z0-9-]+(\/[a-z0-9-]+)*\.bin$/;

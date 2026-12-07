@@ -44,6 +44,7 @@ import { newItemId, PROPOSAL_LIMITS, PROPOSAL_VERSION, type BuildChange, type Dm
 import { formerLineage } from '../../../lib/rules/srd521/references';
 import { isCharacterOptionKind } from '../../../lib/campaignContent/characterContent';
 import { createRulesLabels, type RulesLabels } from '../../character/labels';
+import { useCreatureNames } from '../../character/sheet/useCreatureNames';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
@@ -150,7 +151,7 @@ function formerName(problem: Problem, sheet: CharacterSheetSection, labels: Rule
   return reference ? labels.text(reference.name) : '';
 }
 
-function changeLabel(change: BuildChange, labels: RulesLabels, session: Session, t: TranslationDictionary['takeover']): string {
+function changeLabel(change: BuildChange, labels: RulesLabels, session: Session, t: TranslationDictionary['takeover'], creatureName: (creature: string) => string): string {
   const offer = session.offer;
   switch (change.kind) {
     case 'field':
@@ -167,6 +168,8 @@ function changeLabel(change: BuildChange, labels: RulesLabels, session: Session,
     }
     case 'note':
       return t.leaveToPlayer;
+    case 'companion':
+      return formatMessage(t.companion, { name: change.name, creature: creatureName(change.creature) });
   }
 }
 
@@ -341,6 +344,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
   const key = useRef<Uint8Array | null>(session.opened?.key ?? null);
   const savedJson = useRef(JSON.stringify(draftFrom(session.opened)));
   const ctx = useMemo(() => ({ characterId: props.record.id, campaignId: props.campaignId }), [props.record.id, props.campaignId]);
+  const creatureName = useCreatureNames(Object.values(draft.items).some((item) => item.change.kind === 'companion'), props.lang);
 
   const problems = session.problems;
   /** The issue, prefixed with the choice it is about (several choices can share an issue) */
@@ -560,7 +564,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
                 return (
                   <li key={item.id} className="rounded-lg border border-line-subtle bg-surface px-3 py-2 space-y-1">
                     <p className="text-xs text-fg-muted">{item.label}</p>
-                    <p className="text-sm text-fg">{changeLabel(item.change, labels, session, t)}</p>
+                    <p className="text-sm text-fg">{changeLabel(item.change, labels, session, t, creatureName)}</p>
                     {item.comment && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.comment}</p>}
                     {answer && (
                       <p className={`flex items-center gap-1.5 text-xs ${answer.accepted ? 'text-success' : 'text-warning'}`}>

@@ -38,6 +38,7 @@ export const searchId = {
   story: (field: StoryField) => `story:${field}`,
   notes: 'notes',
   playNotes: 'play-notes',
+  companion: (id: string) => `companion:${id}`,
 } as const;
 
 export type TrainingKind = 'armor' | 'weapons' | 'masteries' | 'tools' | 'languages';

@@ -15,6 +15,8 @@ import type { CharacterSheet } from '../rules/srd521/types';
 import type { LocalizedText } from '../srd/content';
 import type { CounterRecharge } from '../srd/schema';
 import { EXHAUSTION_MAX, TOGGLE_CONDITIONS, type ToggleCondition } from './conditions';
+import { emptyCompanionPlay, isUntouched, parseCompanionPlay, restCompanion, type CompanionPlay } from './companions';
+import { COMPANION_LIMITS, isCompanionId } from '../rules/srd521/companions';
 
 export const PLAY_STATE_VERSION = 1;
 export const SPELL_LEVELS = 9;
@@ -53,6 +55,8 @@ export interface CharacterPlayState {
   exhaustion?: number;
   /** The player's own notes during play: no DM approval, only the owner reads them; absent when empty */
   notes?: string;
+  /** Play state per companion id (companions in the sheet); absent when every companion is untouched */
+  companions?: Record<string, CompanionPlay>;
 }
 
 /** Longest play notes, as long as the notes of the sheet */
@@ -303,6 +307,7 @@ export function longRest(state: CharacterPlayState, limits: PlayLimits): Charact
     spentUses: {},
     // A Long Rest removes one Exhaustion level
     ...exhaustionField((state.exhaustion ?? 0) - 1),
+    companions: companionsField(Object.fromEntries(Object.entries(state.companions ?? {}).map(([id, play]) => [id, restCompanion(play)]))),
   });
 }
 
@@ -315,8 +320,28 @@ const exhaustionField = (level: number) => (level > 0 ? { exhaustion: Math.min(l
 /** Drops optional fields that are undefined, so the stored JSON stays minimal */
 function compact(state: CharacterPlayState): CharacterPlayState {
   const result = { ...state };
-  for (const key of ['conditions', 'exhaustion', 'notes', 'xp'] as const) if (result[key] === undefined) delete result[key];
+  for (const key of ['conditions', 'exhaustion', 'notes', 'xp', 'companions'] as const) if (result[key] === undefined) delete result[key];
   return result;
+}
+
+/** Companion entries worth storing; undefined when none is left */
+function companionsField(companions: Record<string, CompanionPlay>): Record<string, CompanionPlay> | undefined {
+  const kept = Object.entries(companions).filter(([, play]) => !isUntouched(play));
+  return kept.length > 0 ? Object.fromEntries(kept) : undefined;
+}
+
+export const companionPlay = (state: CharacterPlayState, id: string): CompanionPlay => state.companions?.[id] ?? emptyCompanionPlay();
+
+/** The state with one companion's play state replaced (an untouched one is dropped) */
+export function setCompanionPlay(state: CharacterPlayState, id: string, play: CompanionPlay): CharacterPlayState {
+  if (!isCompanionId(id)) return state;
+  return compact({ ...state, companions: companionsField({ ...state.companions, [id]: play }) });
+}
+
+/** The state without the play state of companions that are no longer on the sheet */
+export function keepCompanions(state: CharacterPlayState, ids: readonly string[]): CharacterPlayState {
+  if (!state.companions || Object.keys(state.companions).every((id) => ids.includes(id))) return state;
+  return compact({ ...state, companions: companionsField(Object.fromEntries(Object.entries(state.companions).filter(([id]) => ids.includes(id)))) });
 }
 
 export function setCondition(state: CharacterPlayState, condition: ToggleCondition, on: boolean): CharacterPlayState {
@@ -347,7 +372,7 @@ const COUNT_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  * `tempMax` came later; states stored before it are still read. `trackers`
  * (the player's own counters) were removed; stored ones are dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'companions'];
 /** Highest Experience Point total a play state keeps */
 export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
@@ -397,6 +422,17 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
   }
   if (exhaustion !== undefined && (!isCount(exhaustion, EXHAUSTION_MAX) || exhaustion === 0)) return null;
   if (notes !== undefined && (typeof notes !== 'string' || notes.length > PLAY_NOTES_MAX)) return null;
+  let companions: Record<string, CompanionPlay> | undefined;
+  if (value.companions !== undefined) {
+    const entries = isObject(value.companions) ? Object.entries(value.companions) : null;
+    if (!entries || entries.length === 0 || entries.length > COMPANION_LIMITS.count) return null;
+    companions = {};
+    for (const [id, entry] of entries) {
+      const play = isCompanionId(id) ? parseCompanionPlay(entry) : null;
+      if (!play) return null;
+      companions[id] = play;
+    }
+  }
   return {
     version: PLAY_STATE_VERSION,
     damage,
@@ -412,5 +448,6 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(conditions !== undefined ? { conditions: TOGGLE_CONDITIONS.filter((condition) => (conditions as unknown[]).includes(condition)) } : {}),
     ...(exhaustion !== undefined ? { exhaustion: exhaustion as number } : {}),
     ...(notes !== undefined ? { notes: notes as string } : {}),
+    ...(companions ? { companions } : {}),
   };
 }

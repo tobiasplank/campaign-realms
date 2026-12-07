@@ -128,4 +128,5 @@ export const ICON_MANIFEST = {
   wand: 'lucide:wand-sparkles',
   backpack: 'lucide:backpack',
   footprints: 'lucide:footprints',
+  'paw-print': 'lucide:paw-print',
 };

@@ -6,7 +6,7 @@
  * sheet with the rules engine and shows what changed since the last
  * approval. DM roles approve the current revision with their signature.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
@@ -44,6 +44,9 @@ import { toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/
 import type { SheetChange } from '../../lib/rules/srd521/diff';
 import { STORY_FIELDS } from '../../lib/rules/srd521/parse';
 import { useRealtime } from '../../lib/realtime/useRealtime';
+import DetailDrawer from '../base/DetailDrawer';
+import { useCreatureNames } from './sheet/useCreatureNames';
+import AssignCompanion from './AssignCompanion';
 
 interface CharacterReviewProps {
   lang: Locale;
@@ -101,12 +104,14 @@ function ChangeList({
   labels,
   dictionary,
   content,
+  creatureName,
 }: {
   changes: SheetChange[];
   resolved: ResolvedBuild;
   labels: RulesLabels;
   dictionary: TranslationDictionary;
   content: RulesContent;
+  creatureName: (creature: string) => string;
 }) {
   const t = dictionary.characters.review;
   const fields = t.fields;
@@ -151,6 +156,12 @@ function ChangeList({
         return [formatMessage(fields.purchase, { item: labels.entry('item', change.item) }), pair(change.before, change.after)];
       case 'notes':
         return [fields.notes, { text: '' }];
+      case 'companion': {
+        const creature = creatureName(change.creature);
+        if (change.before === null) return [fields.companion, { text: formatMessage(t.added, { values: `${change.after} (${creature})` }) }];
+        if (change.after === null) return [fields.companion, { text: formatMessage(t.removed, { values: `${change.before} (${creature})` }) }];
+        return [`${fields.companion} (${creature})`, pair(change.before, change.after)];
+      }
     }
   });
 
@@ -229,6 +240,10 @@ function Review({
   const checked = useMemo(() => (sheetValue ? validateCharacterBuild(sheetValue.build, content, toRulesOptions(rules)) : []), [sheetValue, content, rules]);
   const issues = checked.filter((issue) => issue.severity === 'error');
   const needsApproval = useMemo(() => (sheetValue ? approvalRequiredPicks(sheetValue.build, content) : []), [sheetValue, content]);
+  const companions = sheetValue?.companions ?? [];
+  const creatureName = useCreatureNames(companions.length > 0 || (opened?.changes ?? []).some((change) => change.field === 'companion') || isDm, lang);
+  const [assigning, setAssigning] = useState(false);
+  const closeAssign = useCallback(() => setAssigning(false), []);
 
   if (failed) return <Alert tone="danger">{t.locked}</Alert>;
   if (!opened) {
@@ -342,7 +357,7 @@ function Review({
                   ) : opened.changes.length === 0 || (resolved === null) ? (
                     <p className="text-xs text-fg-muted">{t.noChanges}</p>
                   ) : (
-                    <ChangeList changes={opened.changes} resolved={resolved} labels={labels} dictionary={dictionary} content={content} />
+                    <ChangeList changes={opened.changes} resolved={resolved} labels={labels} dictionary={dictionary} content={content} creatureName={creatureName} />
                   )}
                 </div>
               )}
@@ -366,6 +381,33 @@ function Review({
                     </li>
                   ))}
                 </ul>
+              )}
+            </section>
+          )}
+
+          {(companions.length > 0 || (isDm && !ownCharacter && record.status === 'complete')) && (
+            <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
+              <h2 className="font-serif font-bold text-heading">{dictionary.characters.companions.heading}</h2>
+              {companions.length === 0 ? (
+                <p className="text-xs text-fg-muted">{dictionary.characters.companions.emptyReadonly}</p>
+              ) : (
+                <ul className="space-y-1">
+                  {companions.map((companion) => (
+                    <li key={companion.id} className="text-sm text-fg">
+                      {companion.name} <span className="text-xs text-fg-muted">({creatureName(companion.creature)})</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {isDm && !ownCharacter && record.status === 'complete' && (
+                <>
+                  <Button variant="secondary" size="sm" icon="paw-print" onClick={() => setAssigning(true)}>
+                    {dictionary.characters.companions.assign}
+                  </Button>
+                  <DetailDrawer open={assigning} title={formatMessage(dictionary.characters.companions.assignTitle, { name })} onClose={closeAssign} closeLabel={dictionary.ui.close}>
+                    {assigning && <AssignCompanion record={record} identity={identity} dictionary={dictionary} lang={lang} onDone={closeAssign} />}
+                  </DetailDrawer>
+                </>
               )}
             </section>
           )}

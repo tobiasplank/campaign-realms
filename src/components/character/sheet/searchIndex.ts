@@ -38,6 +38,8 @@ export interface SheetIndexInput {
   limits: PlayLimits | null;
   /** Labels of every language with a dictionary */
   locales: readonly LocaleLabels[];
+  /** Companion names, their creature in every language, and the player's notes on them */
+  companions?: readonly { id: string; names: string[]; notes: string }[];
 }
 
 /** The training rows of the Features tab, shared with FeaturesTab */
@@ -53,7 +55,7 @@ export function trainingRows(sheet: CharacterSheet, labels: RulesLabels, diction
   ];
 }
 
-export function buildSheetIndex({ sheet, content, build, story, notes, playNotes = '', limits, locales }: SheetIndexInput): SearchIndex {
+export function buildSheetIndex({ sheet, content, build, story, notes, playNotes = '', limits, locales, companions = [] }: SheetIndexInput): SearchIndex {
   const entries: SearchEntry[] = [];
   const modules: SearchModule[] = [];
 
@@ -178,6 +180,10 @@ export function buildSheetIndex({ sheet, content, build, story, notes, playNotes
   }
   if (notes.trim()) add(searchId.notes, 'persona', 'notes', () => [], [notes]);
   if (playNotes.trim()) add(searchId.playNotes, 'persona', 'notes', ({ dictionary }) => [dictionary.characters.conditions.playNotes], [playNotes]);
+
+  // Companions
+  module('companions', 'companions', ({ dictionary }) => [dictionary.characters.companions.heading]);
+  for (const companion of companions) add(searchId.companion(companion.id), 'companions', 'companions', () => [], [...companion.names, companion.notes]);
 
   // Entries without any term (empty training rows) never match
   return { modules, entries: entries.filter((entry) => entry.terms.length > 0) };

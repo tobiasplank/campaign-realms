@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAccepted, applyChange, parseDmProposal, parsePlayerAnswers, PROPOSAL_VERSION, type DmProposal } from '../proposals.ts';
+import { acceptedCompanions, applyAccepted, applyChange, changesBuild, parseDmProposal, parsePlayerAnswers, PROPOSAL_VERSION, type DmProposal } from '../proposals.ts';
 import { fighterBuild, ref } from './fixtures.ts';
 
 const proposal: DmProposal = {
@@ -39,5 +39,33 @@ describe('proposals', () => {
     expect(parseDmProposal({ ...proposal, items: [{ id: 'e5', label: 'Skills', change: { ...change, picks: [] }, comment: '' }] })).toBeNull();
     expect(parseDmProposal({ ...proposal, items: [{ id: 'e5', label: 'Skills', change: { ...change, picks: ['history', 'history'] }, comment: '' }] })).toBeNull();
     expect(applyChange(build, change).choices['class.skills']).toEqual(['athletics', 'perception']);
+  });
+});
+
+describe('companion proposals', () => {
+  const companion: DmProposal = {
+    version: PROPOSAL_VERSION,
+    message: '',
+    items: [
+      { id: 'horse1', label: 'Companion', change: { kind: 'companion', creature: 'srd:monster:riding-horse', name: 'Storm' }, comment: '' },
+      { id: 'note1', label: 'Note', change: { kind: 'note' }, comment: '' },
+    ],
+  };
+
+  it('parses companion items strictly and leaves the build alone', () => {
+    expect(parseDmProposal(JSON.parse(JSON.stringify(companion)))).toEqual(companion);
+    const bad = { ...companion, items: [{ ...companion.items[0], change: { kind: 'companion', creature: 'srd:item:rope', name: 'Rope' } }] };
+    expect(parseDmProposal(bad)).toBeNull();
+    expect(parseDmProposal({ ...companion, items: [{ ...companion.items[0], change: { kind: 'companion', creature: 'srd:monster:mastiff', name: '' } }] })).toBeNull();
+    const build = fighterBuild();
+    expect(applyAccepted(build, companion, new Set(['horse1']))).toEqual(build);
+    expect(changesBuild(companion.items[0].change)).toBe(false);
+  });
+
+  it('adds accepted companions once, with the item id', () => {
+    const added = acceptedCompanions([], companion, new Set(['horse1', 'note1']));
+    expect(added).toEqual([{ id: 'horse1', creature: 'srd:monster:riding-horse', name: 'Storm' }]);
+    expect(acceptedCompanions(added, companion, new Set(['horse1']))).toEqual(added);
+    expect(acceptedCompanions([], companion, new Set())).toEqual([]);
   });
 });
