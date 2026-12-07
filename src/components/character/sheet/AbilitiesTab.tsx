@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Icon from '../../base/Icon';
 import SegmentedControl from '../../base/SegmentedControl';
 import type { TranslationDictionary } from '../../../i18n/en';
-import { ABILITIES, SKILLS, type Ability, type Skill } from '../../../lib/srd/schema';
+import { ABILITIES, SKILLS, type Ability, type Skill, SPEED_MODES } from '../../../lib/srd/schema';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
@@ -231,6 +231,10 @@ export default function AbilitiesTab(props: AbilitiesTabProps) {
         </Facts>}
         {shows('movement') && <Facts title={t.movement} icon="footprints">
           <Fact id={searchId.movement('walk')} term={t.walk} value={feet(sheet.speed)} />
+          {SPEED_MODES.map((mode) => {
+            const value = sheet.speeds[mode];
+            return value !== undefined ? <Fact key={mode} id={searchId.movement(mode)} term={dictionary.contentWizard.creature.modes[mode]} value={feet(value)} /> : null;
+          })}
           {sheet.size && <Fact id={searchId.movement('size')} term={t.size} value={rules.sizes[sheet.size]} />}
         </Facts>}
         {shows('defenses') && <Facts title={t.defenses} icon="shield">

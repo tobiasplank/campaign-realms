@@ -891,7 +891,17 @@
           "description": {
             "en": "You’ve trained to get into especially hard-to-reach places, granting you these benefits.\n\n**Climber.** You gain a Climb Speed equal to your Speed.\n\n**Jumper.** You can determine your jump distance using your Dexterity rather than your Strength.",
             "de": "Du bist darin ausgebildet, an besonders schwierig zu erreichende Orte zu gelangen, was dir diese Vorzüge gewährt:\n\n**Kletterer:** Du erhältst eine Kletterbewegungsrate in Höhe deiner Bewegungsrate.\n\n**Springer:** Du kannst deine Sprungdistanz anhand deiner Geschicklichkeit anstatt deiner Stärke bestimmen."
-          }
+          },
+          "grants": [
+            {
+              "type": "speed",
+              "bonus": 0,
+              "equalModes": [
+                "climb"
+              ],
+              "noHeavyArmor": false
+            }
+          ]
         },
         {
           "key": "supreme-sneak",

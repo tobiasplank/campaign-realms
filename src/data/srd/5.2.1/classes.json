@@ -528,7 +528,15 @@
           "description": {
             "en": "Your speed increases by 10 feet while you aren’t wearing Heavy armor.",
             "de": "Deine Bewegungsrate erhöht sich um drei Meter, sofern du keine schwere Rüstung trägst."
-          }
+          },
+          "grants": [
+            {
+              "type": "speed",
+              "bonus": 10,
+              "equalModes": [],
+              "noHeavyArmor": true
+            }
+          ]
         },
         {
           "key": "feral-instinct",
@@ -5509,7 +5517,18 @@
           "description": {
             "en": "Your Speed increases by 10 feet while you aren’t wearing Heavy armor. You also have a Climb Speed and a Swim Speed equal to your Speed.",
             "de": "Deine Bewegungsrate erhöht sich um drei Meter, sofern du keine schwere Rüstung trägst. Außerdem hast du eine Kletterbewegungsrate und eine Schwimmbewegungsrate in Höhe deiner Bewegungsrate."
-          }
+          },
+          "grants": [
+            {
+              "type": "speed",
+              "bonus": 10,
+              "equalModes": [
+                "climb",
+                "swim"
+              ],
+              "noHeavyArmor": true
+            }
+          ]
         },
         {
           "key": "expertise",

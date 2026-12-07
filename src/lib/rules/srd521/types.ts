@@ -7,7 +7,7 @@
  * it is pure TypeScript without UI or database access.
  */
 import type { ContentKind, LocalizedText } from '../../srd/content.ts';
-import type { Ability, ChoiceKind, ContentDataByKind, Size, Skill } from '../../srd/schema.ts';
+import type { Ability, ChoiceKind, ContentDataByKind, Size, Skill, SpeedMode } from '../../srd/schema.ts';
 
 export const BUILD_VERSION = 1;
 
@@ -190,6 +190,9 @@ export interface SpellcastingInfo {
   alwaysPrepared: string[];
 }
 
+/** Walking Speed and further movement modes in feet */
+export type Speeds = { walk: number } & Partial<Record<SpeedMode, number>>;
+
 /** Everything the character sheet shows, derived from a build */
 /** A class of the character with its class level */
 export interface SheetClass {
@@ -214,7 +217,10 @@ export interface CharacterSheet {
   /** `hitDie` and `hitDice` of the first class and the total; `dice` per die type */
   hitPoints: { max: number; hitDie: number; hitDice: number; dice: { die: number; count: number }[] };
   armorClass: { value: number; armor: string | null; shield: string | null; unarmoredDefense: boolean };
+  /** Walking Speed (the same as `speeds.walk`) */
   speed: number;
+  /** Speed per movement mode; modes the character lacks are absent */
+  speeds: Speeds;
   size: Size | null;
   darkvision: number;
   proficiencies: {

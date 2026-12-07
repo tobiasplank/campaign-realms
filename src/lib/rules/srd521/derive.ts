@@ -11,8 +11,8 @@ import { startingEquipment } from './equipment.ts';
 import { hitDicePool, maxHitPoints } from './hitPoints.ts';
 import { collectProficiencies, deriveAbilities, deriveSkills, proficiencyBonus, untrainedCheckBonus } from './proficiency.ts';
 import { spellcastingClasses } from './spellcasting.ts';
-import type { AbilityScores, CharacterBuild, CharacterSheet } from './types.ts';
-import { SIZES, type Size } from '../../srd/schema.ts';
+import type { AbilityScores, CharacterBuild, CharacterSheet, Speeds } from './types.ts';
+import { SIZES, SPEED_MODES, type Size, type SpeedMode } from '../../srd/schema.ts';
 
 export function deriveCharacterSheet(build: CharacterBuild, content: RulesContent): CharacterSheet {
   return deriveFromResolved(resolveBuild(build, content), content);
@@ -39,13 +39,23 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
     if (option.darkvision !== undefined) darkvision = Math.max(darkvision, option.darkvision);
     if (option.resistance) resistances.add(option.resistance);
   }
+  // The sheet assumes the armor of the best Armor Class (armorClass.ts)
+  const heavyArmor = content.get('item', ac.armor)?.data.armor?.training === 'heavy';
+  const equalModes = new Set<SpeedMode>();
   for (const { grant } of resolved.grants) {
     if (grant.type === 'resistance') for (const type of grant.damageTypes) resistances.add(type);
     if (grant.type === 'unarmored-speed' && !ac.armor && !ac.shield) {
       const value = resolved.counters[grant.counter];
       if (typeof value === 'number') speed += value;
     }
+    if (grant.type === 'speed' && !(grant.noHeavyArmor && heavyArmor)) {
+      speed += grant.bonus;
+      for (const mode of grant.equalModes) equalModes.add(mode);
+    }
   }
+  // Modes "equal to your Speed" follow the final walking Speed
+  const speeds: Speeds = { walk: speed };
+  for (const mode of SPEED_MODES) if (equalModes.has(mode)) speeds[mode] = speed;
 
   const pickedSize = resolved.picks.get('species.size')?.[0];
   const size: Size | null =
@@ -75,6 +85,7 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
     },
     armorClass: ac,
     speed,
+    speeds,
     size,
     darkvision,
     proficiencies: {

@@ -46,6 +46,7 @@ export const CLASS_GRANTS = {
         from: ['animal-handling', 'athletics', 'intimidation', 'nature', 'perception', 'survival'],
       },
     ],
+    'fast-movement': [{ type: 'speed', bonus: 10, equalModes: [], noHeavyArmor: true }],
   },
   bard: {
     expertise: [expertise(2)],
@@ -119,6 +120,7 @@ export const CLASS_GRANTS = {
   ranger: {
     'weapon-mastery': [weaponMastery(2, { proficientOnly: true })],
     'deft-explorer': [expertise(1), { type: 'choice', key: 'languages', choose: 'language', count: 2 }],
+    roving: [{ type: 'speed', bonus: 10, equalModes: ['climb', 'swim'], noHeavyArmor: true }],
     'fighting-style': [
       fightingStyleWithAlternative('druid', { key: 'druidic-warrior', name: t('Druidic Warrior', 'Druidischer Krieger') }),
     ],
@@ -156,6 +158,9 @@ export const SUBCLASS_GRANTS = {
   },
   champion: {
     'additional-fighting-style': [fightingStyleFeat],
+  },
+  thief: {
+    'second-story-work': [{ type: 'speed', bonus: 0, equalModes: ['climb'], noHeavyArmor: false }],
   },
   'draconic-sorcery': {
     'draconic-resilience': [

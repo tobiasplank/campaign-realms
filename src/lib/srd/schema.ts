@@ -319,6 +319,11 @@ export type Grant =
   | { type: 'armor-class'; bonus: number; requiresArmor: boolean }
   /** Speed bonus from a class counter while wearing neither armor nor a Shield */
   | { type: 'unarmored-speed'; counter: string }
+  /**
+   * Speed bonus and movement modes equal to the Speed (Fast Movement, Roving,
+   * Second-Story Work); `noHeavyArmor`: only while not wearing Heavy armor
+   */
+  | { type: 'speed'; bonus: number; equalModes: readonly SpeedMode[]; noHeavyArmor: boolean }
   /** Bonus to checks with these skills equal to an ability modifier (Thaumaturge) */
   | { type: 'skill-bonus'; skills: readonly Skill[]; ability: Ability; minimum: number }
   /** Half the Proficiency Bonus on ability checks without proficiency */
@@ -884,6 +889,12 @@ class Checker {
         return;
       case 'unarmored-speed':
         this.slug(`${p}.counter`, g.counter);
+        return;
+      case 'speed':
+        this.int(`${p}.bonus`, g.bonus, 0, 60);
+        this.listOf(`${p}.equalModes`, SPEED_MODES, g.equalModes);
+        if (typeof g.noHeavyArmor !== 'boolean') this.fail(`${p}.noHeavyArmor`, 'not a boolean');
+        if (g.bonus === 0 && Array.isArray(g.equalModes) && g.equalModes.length === 0) this.fail(p, 'changes nothing');
         return;
       case 'skill-bonus':
         this.listOf(`${p}.skills`, SKILLS, g.skills, { min: 1 });

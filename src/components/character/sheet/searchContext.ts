@@ -7,7 +7,7 @@
  */
 import { createContext, useContext } from 'react';
 import type { TranslationDictionary } from '../../../i18n/en';
-import type { Ability, Skill } from '../../../lib/srd/schema';
+import type { Ability, Skill, SpeedMode } from '../../../lib/srd/schema';
 import type { StoryField } from '../../../lib/rules/srd521/parse';
 import type { DerivedFeature } from '../../../lib/rules/srd521/types';
 import { EMPTY_RESULT, type SearchResult } from '../../../lib/sheetSearch/search';
@@ -20,7 +20,7 @@ export const searchId = {
   save: (ability: Ability) => `save:${ability}`,
   skill: (skill: Skill) => `skill:${skill}`,
   sense: (key: 'perception' | 'insight' | 'investigation' | 'darkvision') => `sense:${key}`,
-  movement: (key: 'walk' | 'size') => `movement:${key}`,
+  movement: (key: 'walk' | 'size' | SpeedMode) => `movement:${key}`,
   resistances: 'defense:resistances',
   attack: (ref: string) => `attack:${ref}`,
   use: (key: string) => `use:${key}`,

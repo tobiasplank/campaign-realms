@@ -8,7 +8,7 @@
  */
 import type { Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
-import { ABILITIES, SKILLS } from '../../../lib/srd/schema';
+import { ABILITIES, SKILLS, SPEED_MODES } from '../../../lib/srd/schema';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { STORY_FIELDS, type CharacterStorySection } from '../../../lib/rules/srd521/parse';
 import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
@@ -102,6 +102,9 @@ export function buildSheetIndex({ sheet, content, build, story, notes, playNotes
   add(searchId.sense('investigation'), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet.passiveInvestigation]);
   if (sheet.darkvision > 0) add(searchId.sense('darkvision'), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet.darkvision]);
   add(searchId.movement('walk'), 'abilities', 'movement', ({ dictionary }) => [dictionary.characters.sheet.walk]);
+  for (const mode of SPEED_MODES) {
+    if (sheet.speeds[mode] !== undefined) add(searchId.movement(mode), 'abilities', 'movement', ({ dictionary }) => [dictionary.contentWizard.creature.modes[mode]]);
+  }
   if (sheet.size) add(searchId.movement('size'), 'abilities', 'movement', ({ dictionary }) => [dictionary.characters.sheet.size, sheet.size ? dictionary.rules.sizes[sheet.size] : null]);
   add(searchId.resistances, 'abilities', 'defenses', ({ dictionary }) => {
     const types = dictionary.contentWizard.vocabulary.damageTypes;

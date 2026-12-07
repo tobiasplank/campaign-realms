@@ -369,3 +369,44 @@ describe('species and origin feats', () => {
     expect(sheet.proficiencies.tools).toEqual(expect.arrayContaining([ref('item', 'lute'), ref('item', 'thieves-tools')]));
   });
 });
+
+describe('speeds', () => {
+  const human = (cls: string, level: number, choices: Record<string, string[]> = {}) =>
+    makeBuild({
+      level,
+      class: ref('class', cls),
+      species: ref('species', 'human'),
+      abilities: { method: 'standard-array', base: { str: 15, dex: 14, con: 13, int: 10, wis: 12, cha: 8 } },
+      choices,
+      hitPoints: { method: 'average', rolls: [] },
+    });
+
+  it('barbarian: Fast Movement adds 10 feet at level 5', () => {
+    expect(deriveCharacterSheet(human('barbarian', 4), srd).speeds).toEqual({ walk: 30 });
+    expect(deriveCharacterSheet(human('barbarian', 5), srd).speeds).toEqual({ walk: 40 });
+    expect(deriveCharacterSheet(human('barbarian', 5), srd).speed).toBe(40);
+  });
+
+  it('ranger: Roving adds 10 feet and Climb and Swim Speeds equal to the Speed', () => {
+    expect(deriveCharacterSheet(human('ranger', 6), srd).speeds).toEqual({ walk: 40, climb: 40, swim: 40 });
+  });
+
+  it('thief: Second-Story Work gives a Climb Speed', () => {
+    const sheet = deriveCharacterSheet(human('rogue', 3, { 'class.subclass': [ref('subclass', 'thief')] }), srd);
+    expect(sheet.speeds).toEqual({ walk: 30, climb: 30 });
+  });
+
+  it('drops bonuses that need no Heavy armor while the best armor is heavy', () => {
+    // A barbarian trained in Heavy armor (homebrew) who bought Plate Armor
+    const sources = loadSrdSources().map((source) =>
+      source.kind === 'class' && source.slug === 'barbarian'
+        ? { ...source, data: { ...(source.data as Record<string, unknown>), armor: ['light', 'medium', 'heavy', 'shield'] } }
+        : source,
+    );
+    const content = createRulesContent(sources);
+    const build = { ...human('barbarian', 5), abilities: { method: 'standard-array' as const, base: { str: 15, dex: 14, con: 13, int: 10, wis: 12, cha: 8 } }, purchases: [{ item: ref('item', 'plate-armor'), quantity: 1 }] };
+    const sheet = deriveCharacterSheet(build, content);
+    expect(sheet.armorClass.armor).toBe(ref('item', 'plate-armor'));
+    expect(sheet.speeds).toEqual({ walk: 30 });
+  });
+});
