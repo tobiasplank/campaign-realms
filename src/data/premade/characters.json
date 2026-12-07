@@ -153,6 +153,14 @@
           "srd:spell:mage-hand",
           "srd:spell:minor-illusion"
         ],
+        "class.spellbook": [
+          "srd:spell:magic-missile",
+          "srd:spell:shield",
+          "srd:spell:sleep",
+          "srd:spell:detect-magic",
+          "srd:spell:mage-armor",
+          "srd:spell:burning-hands"
+        ],
         "class.spells": [
           "srd:spell:magic-missile",
           "srd:spell:shield",

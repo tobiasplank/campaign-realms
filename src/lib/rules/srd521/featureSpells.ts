@@ -154,11 +154,11 @@ export function freeCasts(resolved: ResolvedBuild, content: RulesContent, bonus:
   return result;
 }
 
-/** Every spell on the sheet: class lists, class features, feats and species */
+/** Every spell on the sheet: class lists, spellbooks, class features, feats and species */
 export function sheetSpellRefs(sheet: Pick<CharacterSheet, 'spellcastingClasses' | 'spellGroups'>): string[] {
   const refs = new Set<string>();
   for (const casting of sheet.spellcastingClasses) {
-    for (const ref of [...casting.knownCantrips, ...casting.featureCantrips, ...casting.preparedList, ...casting.alwaysPrepared, ...casting.featureSpells]) refs.add(ref);
+    for (const ref of [...casting.knownCantrips, ...casting.featureCantrips, ...casting.preparedList, ...casting.alwaysPrepared, ...casting.featureSpells, ...(casting.spellbook ?? [])]) refs.add(ref);
   }
   for (const group of sheet.spellGroups) for (const ref of [...group.cantrips, ...group.spells]) refs.add(ref);
   return [...refs];

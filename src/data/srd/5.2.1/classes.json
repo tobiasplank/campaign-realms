@@ -8348,7 +8348,11 @@
         "ability": "int",
         "kind": "prepared",
         "progression": "full",
-        "focus": "arcane-focus"
+        "focus": "arcane-focus",
+        "spellbook": {
+          "initial": 6,
+          "perLevel": 2
+        }
       },
       "multiclass": {
         "armor": [],

@@ -19,7 +19,8 @@
  * - `class.options.<list>`: Eldritch Invocations, Metamagic; grants of picked
  *   options nest below as `class.options.<list>.<option>[@<n>].<choice>`
  *   (`@<n>` for the second and later pick of a repeatable option)
- * - `class.cantrips`, `class.spells`: cantrips and prepared spells of the class
+ * - `class.cantrips`, `class.spells`: cantrips and prepared spells of the class;
+ *   `class.spellbook`: spells in the spellbook (Wizard), the prepared spells come from it
  * - further classes of a multiclass character (phase 14) use `mc.<class key>`
  *   instead of `class` for their own choices (`mc.wizard.subclass`,
  *   `mc.wizard.feature.<feature>.<choice>`, `mc.wizard.spells`, ...), their
@@ -628,11 +629,28 @@ function classSpells(resolver: Resolver, content: RulesContent, cls: ResolvedCla
   }
   const highest = maxSpellLevel(row);
   if ((row.preparedSpells ?? 0) > 0 && highest > 0) {
+    let options = spellRefs(content, list, 1, highest);
+    const book = classEntry.data.spellcasting.spellbook;
+    if (book) {
+      // Spells of every level the class has slots for; the class level-up adds them one level at a time
+      const picks = resolver.slot({
+        id: `${prefix}.spellbook`,
+        kind: 'spellbook',
+        count: book.initial + book.perLevel * (cls.level - 1),
+        options,
+        source: 'class',
+        label: classEntry.name,
+        spellList: list,
+        maxSpellLevel: highest,
+      });
+      // Prepared spells come from the spellbook; without one yet (older characters) from the whole list
+      if (picks.length > 0) options = options.filter((ref) => picks.includes(ref));
+    }
     resolver.slot({
       id: `${prefix}.spells`,
       kind: 'spell',
       count: row.preparedSpells!,
-      options: spellRefs(content, list, 1, highest),
+      options,
       source: 'class',
       label: classEntry.name,
       spellList: list,

@@ -664,7 +664,8 @@ export const CLASSES = [
         goldOnly('b', gp(55)),
       ],
       standardArray: array({ str: 8, dex: 12, con: 13, int: 15, wis: 14, cha: 10 }),
-      spellcasting: { ability: 'int', kind: 'prepared', progression: 'full', focus: 'arcane-focus' },
+      // SRD 5.2.1: six level 1 Wizard spells in the spellbook, two more with every Wizard level
+      spellcasting: { ability: 'int', kind: 'prepared', progression: 'full', focus: 'arcane-focus', spellbook: { initial: 6, perLevel: 2 } },
       multiclass: { armor: [], weapons: [], tools: noTools },
       subclassLevel: 3,
       // SRD 5.2.1: replaceable whenever the character finishes a Long Rest

@@ -232,6 +232,7 @@ describe('class features', () => {
       alwaysPrepared: [],
       featureCantrips: [],
       featureSpells: [],
+      spellbook: [],
     });
     // 6 + 2, then rolls 6 and 1 plus CON +2
     expect(sheet.hitPoints.max).toBe(8 + 8 + 3);

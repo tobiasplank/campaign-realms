@@ -174,6 +174,8 @@ export interface ClassForm {
     multiclassSkills?: NonNullable<ClassData['multiclass']>['skills'];
     /** Spellcasting progression of a custom slot table */
     progression?: NonNullable<ClassData['spellcasting']>['progression'];
+    /** Spellbook of the class, which the form doesn't edit */
+    spellbook?: NonNullable<ClassData['spellcasting']>['spellbook'];
   };
 }
 
@@ -256,6 +258,7 @@ export function classFromData(data: ClassData, lang: string): ClassForm {
       ...(data.multiclass ? { multiclassTools: data.multiclass.tools } : {}),
       ...(data.multiclass?.skills ? { multiclassSkills: data.multiclass.skills } : {}),
       ...(data.spellcasting?.progression ? { progression: data.spellcasting.progression } : {}),
+      ...(data.spellcasting?.spellbook ? { spellbook: data.spellcasting.spellbook } : {}),
     },
   };
 }
@@ -322,6 +325,7 @@ export function classToData(form: ClassForm, lang: string): ClassData {
             kind: form.casting as 'prepared' | 'pact',
             ...(form.kept.focus ? { focus: form.kept.focus } : {}),
             ...(progressionOf(form) ? { progression: progressionOf(form)! } : {}),
+            ...(form.kept.spellbook && form.casting === 'prepared' ? { spellbook: form.kept.spellbook } : {}),
           },
         }
       : {}),

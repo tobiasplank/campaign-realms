@@ -44,6 +44,7 @@ export function spellcastingClasses(resolved: ResolvedBuild, content: RulesConte
       alwaysPrepared: always,
       featureCantrips: classFeatureCantrips(resolved, cls),
       featureSpells: classFeatureSpells(resolved, content, cls).filter((ref) => !always.includes(ref)),
+      ...(casting.spellbook ? { spellbook: [...(resolved.picks.get(`${cls.prefix}.spellbook`) ?? [])] } : {}),
     });
     first = false;
   }

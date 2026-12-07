@@ -25,6 +25,7 @@ function fighterWizard(patch: Partial<CharacterBuild> = {}): CharacterBuild {
       'class.subclass': [ref('subclass', 'champion')],
       'mc.wizard.feature.scholar.expertise': ['history'],
       'mc.wizard.cantrips': [ref('spell', 'fire-bolt'), ref('spell', 'light'), ref('spell', 'mage-hand')],
+      'mc.wizard.spellbook': ['magic-missile', 'shield', 'sleep', 'detect-magic', 'feather-fall', 'mage-armor', 'burning-hands', 'thunderwave'].map((slug) => ref('spell', slug)),
       'mc.wizard.spells': [ref('spell', 'magic-missile'), ref('spell', 'shield'), ref('spell', 'sleep'), ref('spell', 'detect-magic'), ref('spell', 'feather-fall')],
     },
     ...patch,

@@ -101,7 +101,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
           </div>
         );
 
-        if (slot.kind === 'cantrip' || slot.kind === 'spell') {
+        if (slot.kind === 'cantrip' || slot.kind === 'spell' || slot.kind === 'spellbook') {
           const takenBy = new Map<string, string>();
           for (const option of slot.options ?? []) {
             const source = blockingSource(taken, slot, option);

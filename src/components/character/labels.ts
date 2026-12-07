@@ -102,6 +102,7 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
         return entry('subclass', value);
       case 'cantrip':
       case 'spell':
+      case 'spellbook':
         return entry('spell', value);
       case 'tool':
       case 'item':

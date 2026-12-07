@@ -464,6 +464,11 @@ export interface MulticlassTraits {
 
 /** How levels of a class count toward the Multiclass Spellcaster table */
 export const SPELLCASTING_PROGRESSIONS = ['full', 'half'] as const;
+
+export interface SpellbookRule {
+  initial: number;
+  perLevel: number;
+}
 export type SpellcastingProgression = (typeof SPELLCASTING_PROGRESSIONS)[number];
 
 export interface ClassData {
@@ -478,7 +483,17 @@ export interface ClassData {
   startingEquipment: readonly EquipmentOption[];
   /** Suggested standard array assignment */
   standardArray: Readonly<Record<Ability, number>>;
-  spellcasting?: { ability: Ability; kind: 'prepared' | 'pact'; focus?: ItemGroup; progression?: SpellcastingProgression };
+  spellcasting?: {
+    ability: Ability;
+    kind: 'prepared' | 'pact';
+    focus?: ItemGroup;
+    progression?: SpellcastingProgression;
+    /**
+     * Prepared spells come from a spellbook (Wizard): `initial` spells at
+     * class level 1, `perLevel` more with every further class level
+     */
+    spellbook?: SpellbookRule;
+  };
   /** Missing on older campaign classes: then only the Hit Point Die carries over */
   multiclass?: MulticlassTraits;
   subclassLevel: number;
@@ -1069,6 +1084,12 @@ function checkClass(c: Checker, d: Unknown) {
       c.oneOf('spellcasting.kind', ['prepared', 'pact'], s.kind);
       if (s.focus !== undefined) c.oneOf('spellcasting.focus', ITEM_GROUPS, s.focus);
       if (s.progression !== undefined) c.oneOf('spellcasting.progression', SPELLCASTING_PROGRESSIONS, s.progression);
+      if (s.spellbook !== undefined) {
+        c.object('spellcasting.spellbook', s.spellbook, (b) => {
+          c.int('spellcasting.spellbook.initial', b.initial, 1, 20);
+          c.int('spellcasting.spellbook.perLevel', b.perLevel, 0, 10);
+        });
+      }
     });
   }
   if (d.multiclass !== undefined) {

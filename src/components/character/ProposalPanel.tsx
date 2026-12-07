@@ -63,7 +63,7 @@ export function sheetDifferences(before: CharacterSheet, after: CharacterSheet, 
   }
   add(t.spellSaveDc, before.spellcasting?.saveDc ?? '-', after.spellcasting?.saveDc ?? '-');
   const names = (sheet: CharacterSheet) =>
-    sheet.spellcastingClasses.flatMap((info) => [...info.knownCantrips, ...info.preparedList]).map((ref) => labels.entry('spell', ref)).sort();
+    [...new Set(sheet.spellcastingClasses.flatMap((info) => [...info.knownCantrips, ...info.preparedList, ...(info.spellbook ?? [])]))].map((ref) => labels.entry('spell', ref)).sort();
   add(t.spells, names(before).join(', ') || '-', names(after).join(', ') || '-');
   add(t.feats, before.feats.map((ref) => labels.entry('feat', ref)).sort().join(', ') || '-', after.feats.map((ref) => labels.entry('feat', ref)).sort().join(', ') || '-');
   return result;

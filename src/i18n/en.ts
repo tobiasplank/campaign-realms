@@ -1228,6 +1228,7 @@ export const en = {
       "ability-increase": "Ability score increase",
       subclass: "Subclass",
       "class-option": "Options",
+      spellbook: "Spellbook",
     },
     issues: {
       fallback: "This choice doesn't fit the rules yet.",
@@ -2287,6 +2288,9 @@ export const en = {
       alwaysPrepared: "Always prepared",
       featureSpells: "Through features",
       featureSpellsHint: "Cast with a spell slot or as the feature says; not prepared.",
+      spellbook: "More in the spellbook",
+      spellbookHint: "Not prepared. You can prepare them after a long rest; ritual spells can be cast as rituals without preparing them.",
+      spellbookEmpty: "The spellbook is still empty. Fill it with Edit; until then prepared spells come from the whole spell list.",
       groupSpells: "Spells",
       groupSpecies: "{species}: {option}",
       groupAbilityMissing: "The spellcasting ability for these spells isn't chosen yet. Choose it in the character editor.",

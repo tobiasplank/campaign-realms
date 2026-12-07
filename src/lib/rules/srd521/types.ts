@@ -97,7 +97,7 @@ export interface ContentEntry<K extends ContentKind = ContentKind> {
 }
 
 /** What a choice slot picks; content kinds are stored as references */
-export type SlotKind = ChoiceKind | 'tool' | 'item' | 'equipment-option' | 'size' | 'species-option' | 'subclass' | 'class-option';
+export type SlotKind = ChoiceKind | 'tool' | 'item' | 'equipment-option' | 'size' | 'species-option' | 'subclass' | 'class-option' | 'spellbook';
 
 export interface ChoiceSlot {
   /** Stable id, the key in `build.choices` */
@@ -194,6 +194,8 @@ export interface SpellcastingInfo {
   featureCantrips: string[];
   /** Spells features let the character cast without preparing them (Wild Companion) */
   featureSpells: string[];
+  /** Spells in the spellbook (Wizard), prepared ones included; absent for classes without one */
+  spellbook?: string[];
 }
 
 /**

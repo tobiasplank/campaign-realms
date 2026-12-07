@@ -27,14 +27,14 @@ function stageOf(issue: Issue, slot: ChoiceSlot | null): ProblemStage {
   const path = issue.path ?? '';
   if (slot) {
     if (isSubclassSlotId(slot.id)) return 'subclass';
-    if (slot.kind === 'spell' || isClassSpellSlotId(slot.id)) return 'spells';
+    if (slot.kind === 'spell' || slot.kind === 'spellbook' || isClassSpellSlotId(slot.id)) return 'spells';
     if (slot.kind === 'item') return 'spells';
     if (slot.source === 'background' || slot.source === 'species' || slot.source === 'languages') return slot.kind === 'feat' ? 'features' : 'origin';
     return 'features';
   }
   if (path === 'class' || path === 'level' || path.startsWith('multiclass') || issue.code.startsWith('level.') || issue.code.startsWith('hit-points.')) return 'class';
   if (path === 'background' || path === 'species') return 'origin';
-  if (/^(?:class|mc\.[a-z0-9-]+)\.spells/.test(path) || path.startsWith('purchases')) return 'spells';
+  if (/^(?:class|mc\.[a-z0-9-]+)\.spell(?:s|book)/.test(path) || path.startsWith('purchases')) return 'spells';
   return 'other';
 }
 

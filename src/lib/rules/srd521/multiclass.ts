@@ -132,12 +132,12 @@ export function unmetPrerequisites(classes: readonly ContentEntry<'class'>[], sc
 /** Slot id pattern of a class prefix: `class` or `mc.<key>` */
 const CLASS_PREFIX = '(?:class|mc\\.[a-z0-9-]+)';
 const SUBCLASS_SLOT = new RegExp(`^${CLASS_PREFIX}\\.subclass$`);
-const CLASS_SPELL_SLOT = new RegExp(`^${CLASS_PREFIX}\\.(?:cantrips|spells)$`);
+const CLASS_SPELL_SLOT = new RegExp(`^${CLASS_PREFIX}\\.(?:cantrips|spellbook|spells)$`);
 
 /** True for the subclass choice of any class */
 export const isSubclassSlotId = (id: string): boolean => SUBCLASS_SLOT.test(id);
 
-/** True for the cantrip and prepared spell choices of any class */
+/** True for the cantrip, spellbook and prepared spell choices of any class */
 export const isClassSpellSlotId = (id: string): boolean => CLASS_SPELL_SLOT.test(id);
 
 /** Prefix (`class`, `mc.<key>`) of a class slot id, or null for other slots */

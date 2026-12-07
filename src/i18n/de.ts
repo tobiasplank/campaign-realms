@@ -1230,6 +1230,7 @@ export const de: TranslationDictionary = {
       "ability-increase": "Attributswerterhöhung",
       subclass: "Unterklasse",
       "class-option": "Optionen",
+      spellbook: "Zauberbuch",
     },
     issues: {
       fallback: "Diese Auswahl passt noch nicht zu den Regeln.",
@@ -2289,6 +2290,9 @@ export const de: TranslationDictionary = {
       alwaysPrepared: "Immer vorbereitet",
       featureSpells: "Durch Merkmale",
       featureSpellsHint: "Mit einem Zauberplatz oder wie im Merkmal beschrieben wirken; nicht vorbereitet.",
+      spellbook: "Weitere im Zauberbuch",
+      spellbookHint: "Nicht vorbereitet. Nach einer langen Rast kannst du sie vorbereiten; Ritualzauber kannst du ohne Vorbereitung als Ritual wirken.",
+      spellbookEmpty: "Das Zauberbuch ist noch leer. Fülle es über Bearbeiten; bis dahin kommen vorbereitete Zauber aus der ganzen Zauberliste.",
       groupSpells: "Zauber",
       groupSpecies: "{species}: {option}",
       groupAbilityMissing: "Das Attribut zum Wirken dieser Zauber ist noch nicht gewählt. Wähle es im Charakter-Editor.",

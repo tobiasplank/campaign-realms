@@ -61,7 +61,9 @@ export default function RestChoicesPanel({ build, state, onChange, onClose, cont
   const changed = state.restChoices !== undefined;
   // Opens after the long rest, below the play panel: bring it into view
   const section = useRef<HTMLElement>(null);
-  useEffect(() => section.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), []);
+  useEffect(() => {
+    section.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
   const reset = () => {
     setDrafts(new Map());
     onChange(resetRestChoices(state));

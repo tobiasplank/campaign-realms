@@ -6,7 +6,7 @@
  * (from the list or the spell's drawer) spends a slot; a spell that summons
  * a creature then opens its picker in the Companions tab.
  */
-import { useCallback, useState, type CSSProperties } from 'react';
+import { useCallback, useMemo, useState, type CSSProperties } from 'react';
 import Button from '../../base/Button';
 import DetailDrawer from '../../base/DetailDrawer';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -24,6 +24,7 @@ import { SpellDetails, spellLevelLabel } from '../wizard/SpellPicker';
 import type { RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
+import { sheetSpellRefs } from '../../../lib/rules/srd521/featureSpells';
 
 interface SpellbookTabProps {
   sheet: CharacterSheet;
@@ -201,11 +202,15 @@ export default function SpellbookTab({ sheet, content, labels, dictionary, rolle
     const summon = summonSpellOf(ref);
     if (summon && onSummon) onSummon(summon);
   };
-  // Quick cast from the spell list: the lowest slot that can cast the spell
   // Quick cast: the cast without a spell slot when one is left, else the lowest slot
   const quickCast = play ? (ref: string) => cast(ref, slotOptions(play.state, play.limits, spellLevel(ref), ref)[0]) : undefined;
-  const castable = play ? (ref: string) => spellLevel(ref) > 0 : undefined;
-  const drawerOptions = play && detailRef && spellLevel(detailRef) > 0 ? slotOptions(play.state, play.limits, spellLevel(detailRef), detailRef) : null;
+  // Spells only in the spellbook aren't prepared: no cast (rituals need no slot)
+  const bookOnly = useMemo(() => {
+    const castableRefs = new Set(sheetSpellRefs({ ...sheet, spellcastingClasses: sheet.spellcastingClasses.map((casting) => ({ ...casting, spellbook: undefined })) }));
+    return new Set(sheet.spellcastingClasses.flatMap((casting) => casting.spellbook ?? []).filter((ref) => !castableRefs.has(ref)));
+  }, [sheet]);
+  const castable = play ? (ref: string) => spellLevel(ref) > 0 && !bookOnly.has(ref) : undefined;
+  const drawerOptions = play && detailRef && spellLevel(detailRef) > 0 && !bookOnly.has(detailRef) ? slotOptions(play.state, play.limits, spellLevel(detailRef), detailRef) : null;
 
   return (
     <div className="space-y-6">

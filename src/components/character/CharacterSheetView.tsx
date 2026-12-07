@@ -395,11 +395,14 @@ export function SpellcastingSection({
             attackLabel: multi ? `${play.spellAttack} (${className})` : play.spellAttack,
             slots: casting.length === 1 && !hideSlots,
           },
+          // Characters from before the spellbook prepare from the whole list until it is filled
+          note: spellcasting.spellbook?.length === 0 ? t.spellbookEmpty : undefined,
           lists: [
             [t.cantrips, spells([...spellcasting.knownCantrips, ...spellcasting.featureCantrips]), plain],
             [t.preparedSpells, spells(spellcasting.preparedList), plain],
             [t.alwaysPrepared, spells(spellcasting.alwaysPrepared), gold],
             [t.featureSpells, spells(spellcasting.featureSpells), gold, t.featureSpellsHint],
+            [t.spellbook, spells((spellcasting.spellbook ?? []).filter((ref) => !spellcasting.preparedList.includes(ref))), plain, t.spellbookHint],
           ],
         });
       })}
