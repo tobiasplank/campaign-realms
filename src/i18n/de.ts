@@ -2571,6 +2571,8 @@ export const de: TranslationDictionary = {
       restChoices: {
         title: "Nach der langen Rast wählen",
         text: "Diese Wahlen darfst du laut Regeln nach jeder langen Rast ändern. Sie gelten sofort am Tisch und brauchen keine Freigabe.",
+        titleShort: "Nach der kurzen Rast wählen",
+        textShort: "Diese Wahlen darfst du laut Regeln nach jeder kurzen Rast ändern. Sie gelten sofort am Tisch und brauchen keine Freigabe.",
         done: "Fertig",
         reset: "Zurück zum freigegebenen Stand",
         resetDone: "Wahlen des freigegebenen Stands wiederhergestellt.",

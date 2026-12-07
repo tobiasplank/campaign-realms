@@ -8370,6 +8370,12 @@
         {
           "slot": "cantrips",
           "count": 1
+        },
+        {
+          "slot": "spells",
+          "count": 1,
+          "rest": "short",
+          "level": 5
         }
       ],
       "counters": [],

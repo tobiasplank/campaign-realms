@@ -117,3 +117,17 @@ describe('helpers', () => {
     expect(parseLevels('')).toBeNull();
   });
 });
+
+describe('rest swap rules', () => {
+  const wizard = only(byClass('wizard'), 'en');
+  it('accept the rest and class level of a rule', () => {
+    expect(validateContentData('class', wizard, ['en'])).toEqual([]);
+    expect(validateContentData('class', { ...wizard, restSwaps: [{ slot: 'spells', rest: 'nap' }] }, ['en']).join()).toMatch(/restSwaps.*rest/);
+    expect(validateContentData('class', { ...wizard, restSwaps: [{ slot: 'spells', level: 21 }] }, ['en']).join()).toMatch(/restSwaps.*level/);
+  });
+
+  it('refuse a second rule for the same slot and rest', () => {
+    expect(validateContentData('class', { ...wizard, restSwaps: [{ slot: 'spells' }, { slot: 'spells', count: 1 }] }, ['en']).join()).toMatch(/same slot and rest/);
+    expect(validateContentData('class', { ...wizard, restSwaps: [{ slot: 'spells' }, { slot: 'spells', rest: 'short' }] }, ['en'])).toEqual([]);
+  });
+});

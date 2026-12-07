@@ -2,7 +2,8 @@
  * Choices the rules let a character change whenever it finishes a Long Rest
  * (SRD 5.2.1): prepared spells of Clerics, Druids and Wizards (any), of
  * Paladins and Rangers (one), one Wizard cantrip, Weapon Mastery, the land
- * of the Circle of the Land, the High Elf cantrip.
+ * of the Circle of the Land, the High Elf cantrip. After a Short Rest:
+ * one prepared Wizard spell from level 5 (Memorize Spell).
  *
  * Such a change needs no DM approval: it is stored in the play state as an
  * override of the build's picks (`restChoices`), and the sheet at the table
@@ -12,6 +13,7 @@
 import type { RulesContent } from './content.ts';
 import { resolveBuild, spellRefs, type ResolvedBuild } from './choices.ts';
 import { subclassFeaturePrefix } from './multiclass.ts';
+import type { RestKind, RestSwapRule } from '../../srd/schema.ts';
 import type { CharacterBuild, ChoiceSlot } from './types.ts';
 
 /** A slot the character may change after a Long Rest */
@@ -69,25 +71,42 @@ export function speciesCantrip(resolved: ResolvedBuild, content: RulesContent, t
   return value && found.slot.options?.includes(value) ? value : found.fallback;
 }
 
-/** Rules of the classes and subclasses, by slot id: the limit per Long Rest (null = any) */
-function restSwapRules(resolved: ResolvedBuild): Map<string, number | null> {
+/**
+ * Rules of the classes and subclasses for a rest, by slot id: the limit per
+ * rest (null = any). Rules for a higher class level don't count yet.
+ */
+function restSwapRules(resolved: ResolvedBuild, rest: RestKind): Map<string, number | null> {
   const rules = new Map<string, number | null>();
+  const add = (prefix: string, list: readonly RestSwapRule[] | undefined, level: number) => {
+    for (const rule of list ?? []) {
+      if ((rule.rest ?? 'long') !== rest || (rule.level ?? 1) > level) continue;
+      rules.set(`${prefix}.${rule.slot}`, rule.count ?? null);
+    }
+  };
   for (const cls of resolved.classes) {
-    for (const rule of cls.entry.data.restSwaps ?? []) rules.set(`${cls.prefix}.${rule.slot}`, rule.count ?? null);
-    for (const rule of cls.subclass?.data.restSwaps ?? []) rules.set(`${subclassFeaturePrefix(cls.prefix)}.${rule.slot}`, rule.count ?? null);
+    add(cls.prefix, cls.entry.data.restSwaps, cls.level);
+    add(subclassFeaturePrefix(cls.prefix), cls.subclass?.data.restSwaps, cls.level);
   }
   return rules;
 }
 
-/** The slots the character may change after a Long Rest, with their current picks */
-export function restSwapSlots(resolved: ResolvedBuild, content: RulesContent): RestSwap[] {
-  const rules = restSwapRules(resolved);
+/**
+ * The slots the character may change after a rest, with their current
+ * picks. Without `rest`, every slot any rest may change (the overrides of
+ * the play state apply to all of them).
+ */
+export function restSwapSlots(resolved: ResolvedBuild, content: RulesContent, rest?: RestKind): RestSwap[] {
+  if (!rest) {
+    const long = restSwapSlots(resolved, content, 'long');
+    return [...long, ...restSwapSlots(resolved, content, 'short').filter((swap) => !long.some((other) => other.slot.id === swap.slot.id))];
+  }
+  const rules = restSwapRules(resolved, rest);
   const result: RestSwap[] = [];
   for (const slot of resolved.slots) {
     if (!rules.has(slot.id) || !slot.options || slot.options.length === 0) continue;
     result.push({ slot, limit: rules.get(slot.id) ?? null, picks: resolved.picks.get(slot.id) ?? [] });
   }
-  for (const { slot } of speciesCantripSlots(resolved, content)) {
+  for (const { slot } of rest === 'long' ? speciesCantripSlots(resolved, content) : []) {
     const trait = slot.id.split('.')[2];
     const current = speciesCantrip(resolved, content, trait);
     result.push({ slot, limit: 1, picks: current ? [current] : [] });

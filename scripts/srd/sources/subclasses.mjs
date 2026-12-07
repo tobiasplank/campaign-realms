@@ -18,7 +18,7 @@ import { t } from './common.mjs';
  * @property {string} class   class slug
  * @property {import('./common.mjs').Text} name
  * @property {FeatureSource[]} features
- * @property {{ slot: string, count?: number }[]} [restSwaps]  replaceable after a Long Rest
+ * @property {{ slot: string, count?: number, rest?: 'short' | 'long', level?: number }[]} [restSwaps]  replaceable after a rest
  */
 
 /** @param {number} level @param {string} en @param {string} de */

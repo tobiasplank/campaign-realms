@@ -57,6 +57,8 @@ interface PlayPanelProps {
   className?: string;
   /** Called after a long rest (choices the rules let change then) */
   onLongRest?: () => void;
+  /** Called after a short rest (Memorize Spell) */
+  onShortRest?: () => void;
 }
 
 const PIP_LIMIT = 10;
@@ -411,7 +413,7 @@ function ShortRestPanel({
   );
 }
 
-export default function PlayPanel({ state, limits, onChange, roller, dictionary, stats, conditions, className, onLongRest }: PlayPanelProps) {
+export default function PlayPanel({ state, limits, onChange, roller, dictionary, stats, conditions, className, onLongRest, onShortRest }: PlayPanelProps) {
   const t = dictionary.characters.play;
   const [amount, setAmount] = useState('');
   const [critical, setCritical] = useState(false);
@@ -473,6 +475,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
             onChange(next);
             setResting(false);
             showToast(healed > 0 ? `${formatMessage(t.healedBy, { amount: healed })} ${t.shortRestDone}` : t.shortRestDone);
+            onShortRest?.();
           }}
         />
       )}

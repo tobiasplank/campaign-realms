@@ -1,7 +1,8 @@
 /**
- * Choices the rules let a character change after a Long Rest (prepared
- * spells, a Wizard cantrip, Weapon Mastery, the Circle of the Land's land,
- * the High Elf cantrip). Opens after the long rest; the changes go into the
+ * Choices the rules let a character change after a rest: after a Long Rest
+ * prepared spells, a Wizard cantrip, Weapon Mastery, the Circle of the
+ * Land's land, the High Elf cantrip; after a Short Rest one prepared Wizard
+ * spell (Memorize Spell). Opens after the rest; the changes go into the
  * play state (`restChoices`) and apply at the table at once, without DM
  * approval. Slots with a limit per rest (one spell for Paladins and Rangers)
  * count the changes against the picks at the moment the panel opened.
@@ -16,11 +17,14 @@ import { resolveBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import { restChanges, restOverride, restSwapSlots, withRestChoices, type RestSwap } from '../../lib/rules/srd521/restChoices';
 import type { CharacterBuild } from '../../lib/rules/srd521/types';
+import type { RestKind } from '../../lib/srd/schema';
 import { resetRestChoices, setRestChoice, type CharacterPlayState } from '../../lib/play/state';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 
 interface RestChoicesPanelProps {
+  /** The rest that just ended */
+  rest: RestKind;
   /** The approved build */
   build: CharacterBuild;
   state: CharacterPlayState;
@@ -31,14 +35,15 @@ interface RestChoicesPanelProps {
   dictionary: TranslationDictionary;
 }
 
-export default function RestChoicesPanel({ build, state, onChange, onClose, content, labels, dictionary }: RestChoicesPanelProps) {
+export default function RestChoicesPanel({ rest, build, state, onChange, onClose, content, labels, dictionary }: RestChoicesPanelProps) {
   const t = dictionary.characters.play.restChoices;
+  const text = rest === 'short' ? { title: t.titleShort, text: t.textShort } : { title: t.title, text: t.text };
   const base = useMemo(() => resolveBuild(build, content), [build, content]);
   const resolved = useMemo(() => resolveBuild(withRestChoices(build, state.restChoices, content), content), [build, state.restChoices, content]);
-  const swaps = useMemo(() => restSwapSlots(resolved, content), [resolved, content]);
+  const swaps = useMemo(() => restSwapSlots(resolved, content, rest), [resolved, content, rest]);
   // Picks when the panel opened: the changes of this rest count against them
   const [start] = useState(() => new Map(swaps.map((swap) => [swap.slot.id, swap.picks])));
-  const basePicks = useMemo(() => new Map(restSwapSlots(base, content).map((swap) => [swap.slot.id, swap.picks])), [base, content]);
+  const basePicks = useMemo(() => new Map(restSwapSlots(base, content, rest).map((swap) => [swap.slot.id, swap.picks])), [base, content]);
 
   // A slot with a pick removed and no replacement yet stays a draft here: stored, the build would fill it up again
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string[]>>(new Map());
@@ -74,9 +79,9 @@ export default function RestChoicesPanel({ build, state, onChange, onClose, cont
     <section ref={section} className="p-4 rounded-xl border border-line-accent bg-surface space-y-5" aria-labelledby="rest-choices-heading">
       <header className="space-y-1">
         <h2 id="rest-choices-heading" className="font-serif text-lg font-bold text-heading">
-          {t.title}
+          {text.title}
         </h2>
-        <p className="text-xs text-fg-muted">{t.text}</p>
+        <p className="text-xs text-fg-muted">{text.text}</p>
         <p className="text-2xs text-fg-faint">{t.hint}</p>
       </header>
       {swaps.map((swap) => {

@@ -39,6 +39,39 @@ describe('restSwapSlots', () => {
   });
 });
 
+describe('short rest swaps (Memorize Spell)', () => {
+  const book = ['magic-missile', 'shield', 'sleep', 'detect-magic', 'mage-armor', 'burning-hands', 'misty-step', 'web', 'fireball', 'counterspell'].map(spell);
+  const wizard = (level: number) => makeBuild({ level, class: ref('class', 'wizard'), abilities, choices: { 'class.spellbook': book } });
+  const short = (build: ReturnType<typeof makeBuild>) => Object.fromEntries(restSwapSlots(resolveBuild(build, srd), srd, 'short').map((swap) => [swap.slot.id, swap.limit]));
+  const long = (build: ReturnType<typeof makeBuild>) => Object.fromEntries(restSwapSlots(resolveBuild(build, srd), srd, 'long').map((swap) => [swap.slot.id, swap.limit]));
+
+  it('wizard below level 5: nothing after a short rest', () => {
+    expect(short(wizard(4))).toEqual({});
+  });
+
+  it('wizard from level 5: one prepared spell after a short rest, any after a long rest', () => {
+    expect(short(wizard(5))).toEqual({ 'class.spells': 1 });
+    expect(long(wizard(5))).toEqual({ 'class.spells': null, 'class.cantrips': 1 });
+  });
+
+  it('counts the class level, not the character level', () => {
+    const multi = makeBuild({ level: 5, class: ref('class', 'fighter'), abilities, multiclass: [{ class: ref('class', 'wizard'), level: 4 }] });
+    expect(short(multi)).toEqual({});
+  });
+
+  it('cleric and High Elf: nothing after a short rest', () => {
+    expect(short(makeBuild({ level: 5, class: ref('class', 'cleric'), abilities }))).toEqual({});
+    const high = makeBuild({ level: 5, class: ref('class', 'fighter'), species: ref('species', 'elf'), abilities, choices: { 'species.option.elven-lineage': ['high-elf'] } });
+    expect(short(high)).toEqual({});
+  });
+
+  it('overrides made after a short rest apply to the sheet', () => {
+    const build = makeBuild({ level: 5, class: ref('class', 'wizard'), abilities, choices: { 'class.spellbook': book, 'class.spells': book.slice(0, 9) } });
+    const effective = withRestChoices(build, { 'class.spells': [...book.slice(0, 8), spell('counterspell')] }, srd);
+    expect(deriveCharacterSheet(effective, srd).spellcasting?.preparedList).toContain(spell('counterspell'));
+  });
+});
+
 describe('withRestChoices', () => {
   const cleric = makeBuild({ level: 1, class: ref('class', 'cleric'), abilities, choices: { 'class.spells': [spell('bless'), spell('cure-wounds')] } });
 

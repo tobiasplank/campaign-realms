@@ -668,8 +668,8 @@ export const CLASSES = [
       spellcasting: { ability: 'int', kind: 'prepared', progression: 'full', focus: 'arcane-focus', spellbook: { initial: 6, perLevel: 2 } },
       multiclass: { armor: [], weapons: [], tools: noTools },
       subclassLevel: 3,
-      // SRD 5.2.1: replaceable whenever the character finishes a Long Rest
-      restSwaps: [{ slot: 'spells' }, { slot: 'cantrips', count: 1 }],
+      // SRD 5.2.1: replaceable whenever the character finishes a Long Rest; Memorize Spell (level 5): one prepared spell after a Short Rest
+      restSwaps: [{ slot: 'spells' }, { slot: 'cantrips', count: 1 }, { slot: 'spells', count: 1, rest: 'short', level: 5 }],
       counters: [],
     },
     features: [

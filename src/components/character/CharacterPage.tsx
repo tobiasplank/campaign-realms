@@ -58,6 +58,7 @@ import InspirationPortrait from '../play/InspirationPortrait';
 import PlayPanel, { RollModeSwitch } from '../play/PlayPanel';
 import RestChoicesPanel from '../play/RestChoicesPanel';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
+import type { RestKind } from '../../lib/srd/schema';
 import RollLogButton from '../play/RollLogButton';
 import ConditionsBar from '../play/ConditionsBar';
 import { usePlayState, type PlayStateStore } from '../play/usePlayState';
@@ -116,8 +117,8 @@ interface PlaySessionValue {
   play: PlayStateStore;
   /** The sheet at the table: the approved build with the choices changed after Long Rests */
   sheet: CharacterSheet;
-  /** The build has choices the rules let change after a Long Rest */
-  restSwaps: boolean;
+  /** The build has choices the rules let change after a short or long rest */
+  restSwaps: Record<RestKind, boolean>;
   limits: PlayLimits;
   roller: Roller;
   conditions: RollConditions;
@@ -180,7 +181,10 @@ function PlaySession({
     const effective = withRestChoices(build, state.restChoices, content);
     return effective === build ? sheet : deriveCharacterSheet(effective, content);
   }, [build, state.restChoices, content, sheet]);
-  const restSwaps = useMemo(() => (build ? restSwapSlots(resolveBuild(build, content), content).length > 0 : false), [build, content]);
+  const restSwaps = useMemo(() => {
+    const resolved = build ? resolveBuild(build, content) : null;
+    return { short: resolved ? restSwapSlots(resolved, content, 'short').length > 0 : false, long: resolved ? restSwapSlots(resolved, content, 'long').length > 0 : false };
+  }, [build, content]);
   return <>{children({ play, sheet: playSheet, restSwaps, limits, roller, conditions })}</>;
 }
 
@@ -207,7 +211,12 @@ function PlayableSheet({
   const t = dictionary.characters.play;
   const { play, limits, roller, conditions, restSwaps } = session;
   const sheet = session.sheet;
-  const [restOpen, setRestOpen] = useState(false);
+  const [restOpen, setRestOpen] = useState<RestKind | null>(null);
+  const [restCount, setRestCount] = useState(0);
+  const openRest = (rest: RestKind) => {
+    setRestOpen(rest);
+    setRestCount((count) => count + 1);
+  };
   const build = opened.sheet?.build ?? null;
   const playProps = { state: play.state, limits, onChange: play.update };
   const speed = speedWithConditions(sheet.speed, conditions.active, conditions.exhaustion);
@@ -222,7 +231,8 @@ function PlayableSheet({
         roller={roller}
         dictionary={dictionary}
         className="realm-sheet-header"
-        onLongRest={restSwaps ? () => setRestOpen(true) : undefined}
+        onLongRest={restSwaps.long ? () => openRest('long') : undefined}
+        onShortRest={restSwaps.short ? () => openRest('short') : undefined}
         stats={<CoreStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} speed={speed} />}
         conditions={
           <ConditionsBar
@@ -236,7 +246,8 @@ function PlayableSheet({
         }
       />
       {restOpen && build && (
-        <RestChoicesPanel build={build} state={play.state} onChange={play.update} onClose={() => setRestOpen(false)} content={content} labels={labels} dictionary={dictionary} />
+        // A new rest starts a new panel: its limits count from the picks at that rest
+        <RestChoicesPanel key={`${restOpen}-${restCount}`} rest={restOpen} build={build} state={play.state} onChange={play.update} onClose={() => setRestOpen(null)} content={content} labels={labels} dictionary={dictionary} />
       )}
       <CharacterSheetTabs
         sheet={sheet}

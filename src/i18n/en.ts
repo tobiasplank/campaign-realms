@@ -2569,6 +2569,8 @@ export const en = {
       restChoices: {
         title: "Choices after the long rest",
         text: "The rules let you change these choices whenever you finish a long rest. They apply at the table at once and need no approval.",
+        titleShort: "Choices after the short rest",
+        textShort: "The rules let you change these choices whenever you finish a short rest. They apply at the table at once and need no approval.",
         done: "Done",
         reset: "Back to the approved build",
         resetDone: "Choices of the approved build restored.",

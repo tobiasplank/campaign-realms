@@ -523,7 +523,14 @@ export interface ClassData {
 export interface RestSwapRule {
   slot: string;
   count?: number;
+  /** The rest after which the picks may change (default `long`; Memorize Spell: `short`) */
+  rest?: RestKind;
+  /** Class level from which the rule applies (default 1) */
+  level?: number;
 }
+
+export const REST_KINDS = ['short', 'long'] as const;
+export type RestKind = (typeof REST_KINDS)[number];
 
 /**
  * A choice slot whose picks may be replaced on a level up, relative to the
@@ -990,8 +997,19 @@ class Checker {
       this.object(p, rule, (r) => {
         if (typeof r.slot !== 'string' || !/^(?:spells|cantrips|feature\.[a-z0-9-]+\.[a-z0-9-]+)$/.test(r.slot)) this.fail(`${p}.slot`, 'not a slot of the class');
         if (r.count !== undefined) this.int(`${p}.count`, r.count, 1, 20);
+        if (r.rest !== undefined) this.oneOf(`${p}.rest`, REST_KINDS, r.rest);
+        if (r.level !== undefined) this.int(`${p}.level`, r.level, 1, 20);
       }),
     );
+    // One rule per slot and rest
+    if (Array.isArray(value)) {
+      const seen = new Set<string>();
+      value.forEach((rule, index) => {
+        const key = `${(rule as RestSwapRule)?.slot}|${(rule as RestSwapRule)?.rest ?? 'long'}`;
+        if (seen.has(key)) this.fail(`${path}.${index}`, 'second rule for the same slot and rest');
+        seen.add(key);
+      });
+    }
   }
 
   freeCasts(path: string, value: unknown) {
