@@ -10,6 +10,9 @@ const dictionaries: Record<Locale, TranslationDictionary> = {
 
 export const defaultLocale: Locale = "en";
 
+/** Every language with a dictionary */
+export const LOCALES: readonly Locale[] = ["en", "de"];
+
 export function resolveLocale(context?: { request?: Request; cookies?: any; locals?: any }): Locale {
   // 1. Check locals
   if (context?.locals?.locale && (context.locals.locale === "de" || context.locals.locale === "en")) {

@@ -13,6 +13,8 @@ import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
 import { AbilityGrid, Rollable } from '../CharacterSheetView';
 import type { RulesLabels } from '../labels';
+import SearchAlias from './SearchAlias';
+import { searchId, useSearchFilter, useSearchModule } from './searchContext';
 
 export type SkillOrder = 'alpha' | 'ability';
 
@@ -51,14 +53,18 @@ const heading = 'font-serif font-bold text-heading mb-2';
 function SavingThrows({ sheet, labels, dictionary, roller }: Omit<AbilitiesTabProps, 'lang' | 'userId'>) {
   const t = dictionary.characters.sheet;
   const play = dictionary.characters.play;
+  const visible = useSearchFilter();
   return (
     <ul className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-      {ABILITIES.map((ability) => {
+      {ABILITIES.filter((ability) => visible(searchId.save(ability))).map((ability) => {
         const value = sheet.abilities[ability];
         const inner = (
           <>
             <span className="flex items-center gap-2 min-w-0">
-              <span className="truncate">{labels.ability(ability)}</span>
+              <span className="min-w-0">
+                <span className="block truncate">{labels.ability(ability)}</span>
+                <SearchAlias id={searchId.save(ability)} />
+              </span>
               {value.saveProficient && <Icon name="check-circle" className="text-accent shrink-0" label={t.proficient} />}
             </span>
             <span className="font-mono text-lg font-semibold">{labels.modifier(value.save)}</span>
@@ -97,6 +103,7 @@ function SkillRow({ skill, sheet, labels, dictionary, roller, showAbility }: { s
       <span>
         {labels.skill(skill)}
         {showAbility && <span className="text-fg-faint font-normal"> ({labels.abilityShort(value.ability)})</span>}
+        <SearchAlias id={searchId.skill(skill)} />
       </span>
       <span className="font-mono">{labels.modifier(value.bonus)}</span>
     </>
@@ -115,7 +122,9 @@ function SkillRow({ skill, sheet, labels, dictionary, roller, showAbility }: { s
 function Skills({ sheet, labels, dictionary, roller, lang, userId }: AbilitiesTabProps) {
   const t = dictionary.characters.sheet;
   const [order, setOrder] = useSkillOrder(userId);
-  const sorted = useMemo(() => [...SKILLS].sort((a, b) => labels.skill(a).localeCompare(labels.skill(b), lang)), [labels, lang]);
+  const visible = useSearchFilter();
+  const all = useMemo(() => [...SKILLS].sort((a, b) => labels.skill(a).localeCompare(labels.skill(b), lang)), [labels, lang]);
+  const sorted = all.filter((skill) => visible(searchId.skill(skill)));
   const groups = useMemo(() => {
     const byAbility = new Map<Ability, Skill[]>();
     for (const skill of sorted) {
@@ -124,6 +133,7 @@ function Skills({ sheet, labels, dictionary, roller, lang, userId }: AbilitiesTa
     }
     return ABILITIES.filter((ability) => byAbility.has(ability)).map((ability) => [ability, byAbility.get(ability) ?? []] as const);
   }, [sorted, sheet]);
+  if (sorted.length === 0) return null;
   const row = (skill: Skill, showAbility: boolean) => (
     <SkillRow key={skill} skill={skill} sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} showAbility={showAbility} />
   );
@@ -170,10 +180,15 @@ function Facts({ title, icon, children }: { title: string; icon: 'eye' | 'footpr
   );
 }
 
-function Fact({ term, value }: { term: string; value: string }) {
+function Fact({ id, term, value }: { id: string; term: string; value: string }) {
+  const visible = useSearchFilter();
+  if (!visible(id)) return null;
   return (
     <div className="flex justify-between gap-3">
-      <dt className="text-fg-muted">{term}</dt>
+      <dt className="text-fg-muted">
+        {term}
+        <SearchAlias id={id} />
+      </dt>
       <dd className="font-mono font-semibold text-fg text-right">{value}</dd>
     </div>
   );
@@ -185,32 +200,39 @@ export default function AbilitiesTab(props: AbilitiesTabProps) {
   const rules = dictionary.rules;
   const damageTypes = dictionary.contentWizard.vocabulary.damageTypes;
   const feet = (value: number) => formatMessage(t.feet, { value });
+  const shows = useSearchModule();
+  const facts = (['senses', 'movement', 'defenses'] as const).filter(shows);
   return (
     <div className="space-y-6">
-      <section>
-        <h3 className={heading}>{t.abilityChecks}</h3>
-        <AbilityGrid sheet={sheet} labels={labels} roller={roller} dictionary={dictionary} />
-      </section>
+      {shows('checks') && (
+        <section>
+          <h3 className={heading}>{t.abilityChecks}</h3>
+          <AbilityGrid sheet={sheet} labels={labels} roller={roller} dictionary={dictionary} />
+        </section>
+      )}
 
-      <section>
-        <h3 className={heading}>{t.savingThrows}</h3>
-        <SavingThrows sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} />
-      </section>
+      {shows('saves') && (
+        <section>
+          <h3 className={heading}>{t.savingThrows}</h3>
+          <SavingThrows sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} />
+        </section>
+      )}
 
       <Skills {...props} />
 
+      {facts.length > 0 && (
       <div className="grid gap-3 sm:grid-cols-3">
-        <Facts title={t.senses} icon="eye">
-          <Fact term={t.passivePerception} value={String(sheet.passivePerception)} />
-          <Fact term={t.passiveInsight} value={String(sheet.passiveInsight)} />
-          <Fact term={t.passiveInvestigation} value={String(sheet.passiveInvestigation)} />
-          {sheet.darkvision > 0 && <Fact term={t.darkvision} value={feet(sheet.darkvision)} />}
-        </Facts>
-        <Facts title={t.movement} icon="footprints">
-          <Fact term={t.walk} value={feet(sheet.speed)} />
-          {sheet.size && <Fact term={t.size} value={rules.sizes[sheet.size]} />}
-        </Facts>
-        <Facts title={t.defenses} icon="shield">
+        {shows('senses') && <Facts title={t.senses} icon="eye">
+          <Fact id={searchId.sense('perception')} term={t.passivePerception} value={String(sheet.passivePerception)} />
+          <Fact id={searchId.sense('insight')} term={t.passiveInsight} value={String(sheet.passiveInsight)} />
+          <Fact id={searchId.sense('investigation')} term={t.passiveInvestigation} value={String(sheet.passiveInvestigation)} />
+          {sheet.darkvision > 0 && <Fact id={searchId.sense('darkvision')} term={t.darkvision} value={feet(sheet.darkvision)} />}
+        </Facts>}
+        {shows('movement') && <Facts title={t.movement} icon="footprints">
+          <Fact id={searchId.movement('walk')} term={t.walk} value={feet(sheet.speed)} />
+          {sheet.size && <Fact id={searchId.movement('size')} term={t.size} value={rules.sizes[sheet.size]} />}
+        </Facts>}
+        {shows('defenses') && <Facts title={t.defenses} icon="shield">
           {sheet.resistances.length > 0 ? (
             <div>
               <dt className="text-fg-muted">{t.resistances}</dt>
@@ -222,8 +244,9 @@ export default function AbilitiesTab(props: AbilitiesTabProps) {
               <dd className="text-fg-faint">{t.noDefenses}</dd>
             </div>
           )}
-        </Facts>
+        </Facts>}
       </div>
+      )}
     </div>
   );
 }

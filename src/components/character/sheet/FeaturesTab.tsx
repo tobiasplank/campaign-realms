@@ -12,6 +12,9 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet, DerivedFeature } from '../../../lib/rules/srd521/types';
 import { featureDescription, featureName } from '../CharacterSheetView';
 import type { RulesLabels } from '../labels';
+import SearchAlias from './SearchAlias';
+import { searchId, useSearchFilter } from './searchContext';
+import { trainingRows } from './searchIndex';
 
 interface FeaturesTabProps {
   sheet: CharacterSheet;
@@ -37,7 +40,10 @@ function EntryList({ title, entries, onDetails, detailsLabel }: { title: string;
       <ul className="divide-y divide-line-subtle text-xs">
         {entries.map((entry) => (
           <li key={entry.key} className="flex items-center justify-between gap-2 py-1.5">
-            <span className={entry.gold ? 'text-gold font-semibold' : 'text-fg font-semibold'}>{entry.name}</span>
+            <span className={entry.gold ? 'text-gold font-semibold' : 'text-fg font-semibold'}>
+              {entry.name}
+              <SearchAlias id={entry.key} />
+            </span>
             {entry.description && (
               <button type="button" className="realm-details-link" aria-haspopup="dialog" onClick={() => onDetails(entry)}>
                 <Icon name="info" />
@@ -53,30 +59,25 @@ function EntryList({ title, entries, onDetails, detailsLabel }: { title: string;
 
 export default function FeaturesTab({ sheet, content, labels, dictionary }: FeaturesTabProps) {
   const t = dictionary.characters.sheet;
-  const view = dictionary.characters.view;
-  const rules = dictionary.rules;
   const [detail, setDetail] = useState<Entry | null>(null);
   const close = useCallback(() => setDetail(null), []);
 
+  const visible = useSearchFilter();
   const toEntry = (feature: DerivedFeature): Entry => ({
-    key: `${feature.source}:${feature.ref}:${feature.key}`,
+    key: searchId.feature(feature),
     name: featureName(feature, content, labels),
     description: featureDescription(feature, content, labels),
   });
-  const classFeatures = sheet.features.filter((feature) => feature.source === 'class' || feature.source === 'subclass').map(toEntry);
-  const speciesTraits = sheet.features.filter((feature) => feature.source === 'species').map(toEntry);
+  const shown = (entry: Entry) => visible(entry.key);
+  const classFeatures = sheet.features.filter((feature) => feature.source === 'class' || feature.source === 'subclass').map(toEntry).filter(shown);
+  const speciesTraits = sheet.features.filter((feature) => feature.source === 'species').map(toEntry).filter(shown);
   // Feat benefits are part of the feat's own text
-  const feats = sheet.feats.map((ref): Entry => ({ key: ref, name: labels.entry('feat', ref), description: labels.text(content.get('feat', ref)?.description), gold: true }));
+  const feats = sheet.feats
+    .map((ref): Entry => ({ key: searchId.feat(ref), name: labels.entry('feat', ref), description: labels.text(content.get('feat', ref)?.description), gold: true }))
+    .filter(shown);
 
-  const proficiencies: [string, string[]][] = [
-    [view.armor, sheet.proficiencies.armor.map((value) => rules.armorTraining[value as keyof typeof rules.armorTraining] ?? value)],
-    [view.weapons, sheet.proficiencies.weaponCategories.map((value) => rules.weaponCategories[value as keyof typeof rules.weaponCategories] ?? value)],
-    [t.weaponMasteries, sheet.weaponMasteries.map((ref) => labels.entry('item', ref))],
-    [view.tools, sheet.proficiencies.tools.map((ref) => labels.entry('item', ref))],
-    [view.languages, sheet.proficiencies.languages.map((ref) => labels.entry('language', ref))],
-  ];
-  const known = proficiencies.filter(([, values]) => values.length > 0);
-  const empty = classFeatures.length + speciesTraits.length + feats.length === 0;
+  const known = trainingRows(sheet, labels, dictionary).filter(([kind, , values]) => values.length > 0 && visible(searchId.training(kind)));
+  const empty = classFeatures.length + speciesTraits.length + feats.length + known.length === 0;
 
   return (
     <div className="space-y-6">
@@ -88,8 +89,8 @@ export default function FeaturesTab({ sheet, content, labels, dictionary }: Feat
         <section>
           <h3 className={heading}>{t.training}</h3>
           <dl className="space-y-1 text-xs">
-            {known.map(([label, values]) => (
-              <div key={label} className="flex flex-wrap gap-x-2">
+            {known.map(([kind, label, values]) => (
+              <div key={kind} className="flex flex-wrap gap-x-2">
                 <dt className="text-fg-muted">{label}:</dt>
                 <dd className="text-fg">{values.join(', ')}</dd>
               </div>

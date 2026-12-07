@@ -15,6 +15,8 @@ import type { Roller } from '../../play/useRoller';
 import { SpellcastingSection } from '../CharacterSheetView';
 import { SpellDetails, spellLevelLabel } from '../wizard/SpellPicker';
 import type { RulesLabels } from '../labels';
+import SearchAlias from './SearchAlias';
+import { searchId, useSearchFilter, useSearchModule } from './searchContext';
 
 interface SpellbookTabProps {
   sheet: CharacterSheet;
@@ -28,10 +30,12 @@ interface SpellbookTabProps {
 function SpellSlots({ play, dictionary }: { play: NonNullable<SpellbookTabProps['play']>; dictionary: TranslationDictionary }) {
   const t = dictionary.characters.play;
   const { state, limits, onChange } = play;
+  const visible = useSearchFilter();
   const rows = limits.slots
     .map((count, index) => ({ level: index + 1, count }))
-    .filter((row) => row.count > 0);
-  if (rows.length === 0 && !limits.pact) return null;
+    .filter((row) => row.count > 0 && visible(searchId.slot(row.level)));
+  const pact = limits.pact && visible(searchId.pact) ? limits.pact : null;
+  if (rows.length === 0 && !pact) return null;
   return (
     <section>
       <h3 className="font-serif font-bold text-heading mb-2">{dictionary.characters.sheet.spellSlots}</h3>
@@ -40,17 +44,23 @@ function SpellSlots({ play, dictionary }: { play: NonNullable<SpellbookTabProps[
           const name = formatMessage(t.slotLevel, { level });
           return (
             <li key={level} className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-fg font-semibold">{name}</span>
+              <span className="text-fg font-semibold">
+                {name}
+                <SearchAlias id={searchId.slot(level)} />
+              </span>
               <Uses name={name} count={count} spent={state.spentSlots[level - 1] ?? 0} onSpent={(spent) => onChange(setSpentSlots(state, limits, level, spent))} t={t} />
             </li>
           );
         })}
-        {limits.pact && (
+        {pact && (
           <li className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-fg font-semibold">{formatMessage(t.pactSlots, { level: limits.pact.level })}</span>
+            <span className="text-fg font-semibold">
+              {formatMessage(t.pactSlots, { level: pact.level })}
+              <SearchAlias id={searchId.pact} />
+            </span>
             <Uses
-              name={formatMessage(t.pactSlots, { level: limits.pact.level })}
-              count={limits.pact.count}
+              name={formatMessage(t.pactSlots, { level: pact.level })}
+              count={pact.count}
               spent={state.spentPact}
               onSpent={(spent) => onChange(setSpentPact(state, limits, spent))}
               t={t}
@@ -66,10 +76,11 @@ export default function SpellbookTab({ sheet, content, labels, dictionary, rolle
   const [detailRef, setDetailRef] = useState<string | null>(null);
   const close = useCallback(() => setDetailRef(null), []);
   const spell = detailRef ? content.get('spell', detailRef) : null;
+  const shows = useSearchModule();
   return (
     <div className="space-y-6">
-      {play && <SpellSlots play={play} dictionary={dictionary} />}
-      <SpellcastingSection
+      {play && shows('slots') && <SpellSlots play={play} dictionary={dictionary} />}
+      {shows('spellcasting') && <SpellcastingSection
         sheet={sheet}
         content={content}
         labels={labels}
@@ -78,7 +89,7 @@ export default function SpellbookTab({ sheet, content, labels, dictionary, rolle
         roller={roller}
         onSpellDetails={setDetailRef}
         hideSlots={play !== undefined}
-      />
+      />}
       <DetailDrawer
         open={spell !== null}
         title={spell ? labels.text(spell.name) : ''}

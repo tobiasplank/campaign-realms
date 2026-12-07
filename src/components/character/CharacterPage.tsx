@@ -195,6 +195,7 @@ function PlayableSheet({
         build={opened.sheet?.build ?? null}
         story={opened.story}
         notes={opened.sheet?.notes ?? ''}
+        references={opened.sheet?.references}
         content={content}
         labels={labels}
         dictionary={dictionary}
@@ -461,6 +462,7 @@ function View({
                 build={opened.sheet?.build ?? null}
                 story={opened.story}
                 notes={opened.sheet?.notes ?? ''}
+                references={opened.sheet?.references}
                 content={content}
                 labels={labels}
                 dictionary={dictionary}

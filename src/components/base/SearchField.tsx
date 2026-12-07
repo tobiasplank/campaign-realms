@@ -3,7 +3,7 @@
  * placeholder, clear button and Escape to clear. Styled by .realm-search in
  * global.css on top of .realm-input.
  */
-import { useId, useRef } from 'react';
+import { useId, useImperativeHandle, useRef, type Ref } from 'react';
 import Icon from './Icon';
 
 interface SearchFieldProps {
@@ -21,11 +21,14 @@ interface SearchFieldProps {
   onKeyDown?: (event: React.KeyboardEvent<HTMLInputElement>) => void;
   onFocus?: () => void;
   onBlur?: () => void;
+  /** Access to the input, e.g. to focus it from a keyboard shortcut */
+  inputRef?: Ref<HTMLInputElement | null>;
 }
 
-export default function SearchField({ label, value, onChange, placeholder, clearLabel, hideLabel = false, className, combobox, onKeyDown, onFocus, onBlur }: SearchFieldProps) {
+export default function SearchField({ label, value, onChange, placeholder, clearLabel, hideLabel = false, className, combobox, onKeyDown, onFocus, onBlur, inputRef }: SearchFieldProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  useImperativeHandle<HTMLInputElement | null, HTMLInputElement | null>(inputRef, () => input.current, []);
   const clear = () => {
     onChange('');
     input.current?.focus();

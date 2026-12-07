@@ -4,21 +4,33 @@
  * active tab lives in the URL hash (`#actions`), so reloading and going
  * back keep it. Core values and hit points sit above the tabs
  * (PlayPanel with CoreStats).
+ *
+ * The search above the tabs replaces the browser's Ctrl+F on this page
+ * (a second Ctrl+F in the field opens the browser search). It looks in all
+ * languages of the app (searchIndex.ts), hides entries and modules without
+ * a hit, counts hits per tab and switches to the first tab with hits.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import Tabs, { tabPanelProps, type TabItem } from '../../base/Tabs';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import SearchField from '../../base/SearchField';
+import Tabs, { panelId, tabPanelProps, type TabItem } from '../../base/Tabs';
+import { getTranslations, LOCALES } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterStorySection } from '../../../lib/rules/srd521/parse';
+import type { CharacterReferences } from '../../../lib/rules/srd521/references';
 import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
-import type { CharacterPlayState, PlayLimits } from '../../../lib/play/state';
+import { playLimits, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
+import { searchSheet } from '../../../lib/sheetSearch/search';
+import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
-import type { RulesLabels } from '../labels';
+import { createRulesLabels, type RulesLabels } from '../labels';
 import AbilitiesTab from './AbilitiesTab';
 import ActionsTab from './ActionsTab';
 import FeaturesTab from './FeaturesTab';
 import InventoryTab from './InventoryTab';
 import PersonaTab from './PersonaTab';
+import { SheetSearchContext } from './searchContext';
+import { buildSheetIndex } from './searchIndex';
 import SpellbookTab from './SpellbookTab';
 
 export const SHEET_TABS = ['abilities', 'actions', 'spells', 'inventory', 'features', 'persona'] as const;
@@ -48,6 +60,8 @@ interface CharacterSheetTabsProps {
   build: CharacterBuild | null;
   story: CharacterStorySection | null;
   notes: string;
+  /** Choices from a previous campaign, for names in every search language */
+  references?: CharacterReferences;
   content: RulesContent;
   labels: RulesLabels;
   dictionary: TranslationDictionary;
@@ -60,13 +74,19 @@ interface CharacterSheetTabsProps {
 }
 
 export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
-  const { sheet, build, story, notes, content, labels, dictionary, lang, userId, roller, play, toolbar } = props;
+  const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar } = props;
   const t = dictionary.characters.sheet;
+  const s = dictionary.characters.search;
   const available = useMemo(
     () => SHEET_TABS.filter((tab) => tab !== 'spells' || sheet.spellcastingClasses.length > 0),
     [sheet.spellcastingClasses.length],
   );
   const [active, setActive] = useState<SheetTab>('abilities');
+  const [query, setQuery] = useState('');
+  // The tab before the search moved away from it; restored when the query is cleared
+  const before = useRef<SheetTab | null>(null);
+  const searchInput = useRef<HTMLInputElement | null>(null);
+  const panels = useRef<HTMLDivElement>(null);
 
   // Follow the hash on load and on back and forward
   useEffect(() => {
@@ -76,33 +96,115 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
     return () => window.removeEventListener('hashchange', sync);
   }, [available]);
 
-  const select = (tab: SheetTab) => {
+  const show = useCallback((tab: SheetTab) => {
     setActive(tab);
     // replaceState keeps the history short and doesn't scroll to an element
     window.history.replaceState(window.history.state, '', tab === 'abilities' ? window.location.pathname + window.location.search : `#${tab}`);
+  }, []);
+
+  const select = (tab: SheetTab) => {
+    before.current = null;
+    show(tab);
   };
 
-  const tabs = available.map((tab): TabItem<SheetTab> => ({ id: tab, label: t.tabs[tab], icon: TAB_ICONS[tab] }));
+  // Search index: every entry with its name in all languages
+  const index = useMemo(() => {
+    const locales = LOCALES.map((locale) => {
+      const localeDictionary = getTranslations(locale);
+      return { locale, dictionary: localeDictionary, labels: locale === lang ? labels : createRulesLabels(localeDictionary, locale, content, references) };
+    });
+    return buildSheetIndex({ sheet, content, build, story, notes, limits: play?.limits ?? playLimits(sheet, content), locales });
+  }, [sheet, content, build, story, notes, play?.limits, labels, lang, references]);
+  const result = useMemo(() => searchSheet(index, query, lang), [index, query, lang]);
+  const total = [...result.tabCounts.values()].reduce((sum, count) => sum + count, 0);
+
+  // Show the first tab with hits when the active one has none; go back once the query is cleared
+  useEffect(() => {
+    if (!result.active) {
+      if (before.current) show(before.current);
+      before.current = null;
+      return;
+    }
+    if ((result.tabCounts.get(active) ?? 0) > 0) return;
+    const first = available.find((tab) => (result.tabCounts.get(tab) ?? 0) > 0);
+    if (!first) return;
+    before.current ??= active;
+    show(first);
+  }, [result, active, available, show]);
+
+  // Ctrl+F (Cmd+F) focuses the sheet search; in the field it opens the browser search
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
+      if (document.activeElement === searchInput.current) return;
+      event.preventDefault();
+      searchInput.current?.focus();
+      searchInput.current?.select();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Enter jumps to the first hit that can be clicked
+  const onSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter' || !result.active) return;
+    event.preventDefault();
+    panels.current?.querySelector<HTMLElement>(`#${CSS.escape(panelId(ID_PREFIX, active))} button:not([disabled])`)?.focus();
+  };
+
+  const tabs = available.map(
+    (tab): TabItem<SheetTab> => ({
+      id: tab,
+      label: t.tabs[tab],
+      icon: TAB_ICONS[tab],
+      count: result.active ? (result.tabCounts.get(tab) ?? 0) : undefined,
+      disabled: result.active && !result.tabCounts.get(tab),
+    }),
+  );
   const panel = (tab: SheetTab, children: ReactNode) => (
     <div key={tab} {...tabPanelProps(ID_PREFIX, tab, active === tab)} className="pt-5 focus-visible:outline-none">
       {active === tab && children}
     </div>
   );
+  const searchValue = useMemo(() => ({ result }), [result]);
 
   return (
-    <section className="rounded-xl border border-line bg-surface">
-      <div className="px-3 border-b border-line-subtle">
-        <Tabs tabs={tabs} value={active} onChange={select} label={t.tabsLabel} compact idPrefix={ID_PREFIX} />
-      </div>
-      <div className="px-5 pb-5">
-        {toolbar && ROLL_TABS.has(active) && <div className="pt-4">{toolbar}</div>}
-        {panel('abilities', <AbilitiesTab sheet={sheet} labels={labels} dictionary={dictionary} lang={lang} userId={userId} roller={roller} />)}
-        {panel('actions', <ActionsTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} play={play} />)}
-        {available.includes('spells') && panel('spells', <SpellbookTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} play={play} />)}
-        {panel('inventory', <InventoryTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} />)}
-        {panel('features', <FeaturesTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} />)}
-        {panel('persona', <PersonaTab build={build} story={story} notes={notes} labels={labels} dictionary={dictionary} />)}
-      </div>
-    </section>
+    <SheetSearchContext.Provider value={searchValue}>
+      <section className="rounded-xl border border-line bg-surface">
+        <div className="px-4 pt-4">
+          <SearchField
+            label={s.label}
+            hideLabel
+            value={query}
+            onChange={setQuery}
+            placeholder={s.placeholder}
+            clearLabel={s.clear}
+            onKeyDown={onSearchKey}
+            inputRef={searchInput}
+          />
+          <p className="sr-only" role="status" aria-live="polite">
+            {result.active ? formatMessage(s.results, { count: total }) : ''}
+          </p>
+        </div>
+        <div className="px-3 border-b border-line-subtle">
+          <Tabs tabs={tabs} value={active} onChange={select} label={t.tabsLabel} compact idPrefix={ID_PREFIX} />
+        </div>
+        <div ref={panels} className="px-5 pb-5">
+          {result.active && total === 0 ? (
+            <p className="pt-5 text-sm text-fg-muted">{formatMessage(s.none, { query: query.trim() })}</p>
+          ) : (
+            <>
+              {toolbar && ROLL_TABS.has(active) && <div className="pt-4">{toolbar}</div>}
+              {panel('abilities', <AbilitiesTab sheet={sheet} labels={labels} dictionary={dictionary} lang={lang} userId={userId} roller={roller} />)}
+              {panel('actions', <ActionsTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} play={play} />)}
+              {available.includes('spells') && panel('spells', <SpellbookTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} play={play} />)}
+              {panel('inventory', <InventoryTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} />)}
+              {panel('features', <FeaturesTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} />)}
+              {panel('persona', <PersonaTab build={build} story={story} notes={notes} labels={labels} dictionary={dictionary} />)}
+            </>
+          )}
+        </div>
+      </section>
+    </SheetSearchContext.Provider>
   );
 }

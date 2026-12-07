@@ -1,0 +1,181 @@
+/**
+ * Search index of the character sheet tabs: one entry per roll, attack,
+ * action, spell, item, feature and story field, with its name in every
+ * language of the app (content names from LocalizedText, vocabulary from the
+ * dictionaries). Modules carry their headings and the extra words from
+ * `characters.search.aliases`. The ids are shared with the tab components
+ * (`searchId` in searchContext.ts), which hide entries without a hit.
+ */
+import type { Locale } from '../../../i18n';
+import type { TranslationDictionary } from '../../../i18n/en';
+import { ABILITIES, SKILLS } from '../../../lib/srd/schema';
+import type { RulesContent } from '../../../lib/rules/srd521/content';
+import { STORY_FIELDS, type CharacterStorySection } from '../../../lib/rules/srd521/parse';
+import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
+import { UNARMED_STRIKE, weaponAttacks } from '../../../lib/play/attacks';
+import type { PlayLimits } from '../../../lib/play/state';
+import { searchTerm, type SearchEntry, type SearchIndex, type SearchModule, type SearchTerm } from '../../../lib/sheetSearch/search';
+import { formatMessage } from '../../../lib/ui/format';
+import { featureName } from '../CharacterSheetView';
+import type { RulesLabels } from '../labels';
+import { searchId, type ModuleId, type TrainingKind } from './searchContext';
+import { STANDARD_ACTIONS } from './standardActions';
+
+export interface LocaleLabels {
+  locale: Locale;
+  dictionary: TranslationDictionary;
+  labels: RulesLabels;
+}
+
+export interface SheetIndexInput {
+  sheet: CharacterSheet;
+  content: RulesContent;
+  build: CharacterBuild | null;
+  story: CharacterStorySection | null;
+  notes: string;
+  limits: PlayLimits | null;
+  /** Labels of every language with a dictionary */
+  locales: readonly LocaleLabels[];
+}
+
+/** The training rows of the Features tab, shared with FeaturesTab */
+export function trainingRows(sheet: CharacterSheet, labels: RulesLabels, dictionary: TranslationDictionary): [TrainingKind, string, string[]][] {
+  const view = dictionary.characters.view;
+  const rules = dictionary.rules;
+  return [
+    ['armor', view.armor, sheet.proficiencies.armor.map((value) => rules.armorTraining[value as keyof typeof rules.armorTraining] ?? value)],
+    ['weapons', view.weapons, sheet.proficiencies.weaponCategories.map((value) => rules.weaponCategories[value as keyof typeof rules.weaponCategories] ?? value)],
+    ['masteries', dictionary.characters.sheet.weaponMasteries, sheet.weaponMasteries.map((ref) => labels.entry('item', ref))],
+    ['tools', view.tools, sheet.proficiencies.tools.map((ref) => labels.entry('item', ref))],
+    ['languages', view.languages, sheet.proficiencies.languages.map((ref) => labels.entry('language', ref))],
+  ];
+}
+
+export function buildSheetIndex({ sheet, content, build, story, notes, limits, locales }: SheetIndexInput): SearchIndex {
+  const entries: SearchEntry[] = [];
+  const modules: SearchModule[] = [];
+
+  /** Terms of every language, without empty texts and repeats */
+  const terms = (texts: (entry: LocaleLabels) => (string | null | undefined)[]): SearchTerm[] => {
+    const seen = new Set<string>();
+    const out: SearchTerm[] = [];
+    for (const entry of locales) {
+      for (const text of texts(entry)) {
+        if (!text || seen.has(`${entry.locale}:${text}`)) continue;
+        seen.add(`${entry.locale}:${text}`);
+        out.push(searchTerm(text, entry.locale));
+      }
+    }
+    return out;
+  };
+  const module = (id: ModuleId, tab: string, headings: (entry: LocaleLabels) => string[]) =>
+    modules.push({ id, tab, terms: terms((entry) => [...headings(entry), entry.dictionary.characters.search.aliases[id]]) });
+  const add = (id: string, tab: string, moduleId: ModuleId, texts: (entry: LocaleLabels) => (string | null | undefined)[], free: string[] = []) =>
+    entries.push({ id, tab, module: moduleId, terms: [...terms(texts), ...free.filter(Boolean).map((text) => searchTerm(text, null))] });
+
+  // Rolls
+  module('checks', 'abilities', ({ dictionary }) => [dictionary.characters.sheet.abilityChecks]);
+  module('saves', 'abilities', ({ dictionary }) => [dictionary.characters.sheet.savingThrows, dictionary.characters.view.savingThrow]);
+  module('skills', 'abilities', ({ dictionary }) => [dictionary.characters.sheet.skills]);
+  module('senses', 'abilities', ({ dictionary }) => [dictionary.characters.sheet.senses]);
+  module('movement', 'abilities', ({ dictionary }) => [dictionary.characters.sheet.movement, dictionary.characters.sheet.speed]);
+  module('defenses', 'abilities', ({ dictionary }) => [dictionary.characters.sheet.defenses]);
+  for (const ability of ABILITIES) {
+    add(searchId.check(ability), 'abilities', 'checks', ({ labels, dictionary }) => [
+      labels.ability(ability),
+      labels.abilityShort(ability),
+      formatMessage(dictionary.characters.play.checkLabel, { ability: labels.ability(ability) }),
+    ]);
+    add(searchId.save(ability), 'abilities', 'saves', ({ labels, dictionary }) => [
+      labels.ability(ability),
+      labels.abilityShort(ability),
+      formatMessage(dictionary.characters.play.saveLabel, { ability: labels.ability(ability) }),
+    ]);
+  }
+  for (const skill of SKILLS) add(searchId.skill(skill), 'abilities', 'skills', ({ labels }) => [labels.skill(skill)]);
+  add(searchId.sense('perception'), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet.passivePerception]);
+  add(searchId.sense('insight'), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet.passiveInsight]);
+  add(searchId.sense('investigation'), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet.passiveInvestigation]);
+  if (sheet.darkvision > 0) add(searchId.sense('darkvision'), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet.darkvision]);
+  add(searchId.movement('walk'), 'abilities', 'movement', ({ dictionary }) => [dictionary.characters.sheet.walk]);
+  if (sheet.size) add(searchId.movement('size'), 'abilities', 'movement', ({ dictionary }) => [dictionary.characters.sheet.size, sheet.size ? dictionary.rules.sizes[sheet.size] : null]);
+  add(searchId.resistances, 'abilities', 'defenses', ({ dictionary }) => {
+    const types = dictionary.contentWizard.vocabulary.damageTypes;
+    return [dictionary.characters.sheet.resistances, ...sheet.resistances.map((type) => types[type as keyof typeof types])];
+  });
+
+  // Actions
+  module('attacks', 'actions', ({ dictionary }) => [dictionary.characters.play.attacks]);
+  module('uses', 'actions', ({ dictionary }) => [dictionary.characters.sheet.uses]);
+  module('standard', 'actions', ({ dictionary }) => [dictionary.characters.sheet.standardActions]);
+  for (const attack of weaponAttacks(sheet, content)) {
+    add(searchId.attack(attack.ref), 'actions', 'attacks', ({ labels, dictionary }) => [attack.ref === UNARMED_STRIKE ? dictionary.characters.play.unarmedStrike : labels.entry('item', attack.ref)]);
+  }
+  for (const use of limits?.uses ?? []) add(searchId.use(use.key), 'actions', 'uses', ({ labels }) => [labels.text(use.name) || use.key]);
+  for (const action of STANDARD_ACTIONS) add(searchId.action(action), 'actions', 'standard', ({ dictionary }) => [dictionary.characters.sheet.actions[action].name]);
+
+  // Spellbook
+  if (sheet.spellcastingClasses.length > 0) {
+    module('slots', 'spells', ({ dictionary }) => [dictionary.characters.sheet.spellSlots]);
+    module('spellcasting', 'spells', ({ dictionary }) => [dictionary.characters.view.spellcastingHeading, dictionary.characters.sheet.tabs.spells]);
+    (limits?.slots ?? []).forEach((count, index) => {
+      if (count > 0) add(searchId.slot(index + 1), 'spells', 'slots', ({ dictionary }) => [formatMessage(dictionary.characters.play.slotLevel, { level: index + 1 })]);
+    });
+    if (limits?.pact) {
+      const level = limits.pact.level;
+      add(searchId.pact, 'spells', 'slots', ({ dictionary }) => [formatMessage(dictionary.characters.play.pactSlots, { level })]);
+    }
+    const spells = new Set<string>();
+    for (const casting of sheet.spellcastingClasses) {
+      add(searchId.castingStats(casting.prefix), 'spells', 'spellcasting', ({ labels, dictionary }) => [
+        dictionary.characterWizard.spellsStep.saveDc,
+        dictionary.characterWizard.spellsStep.attack,
+        labels.entry('class', casting.class),
+      ]);
+      for (const ref of [...casting.knownCantrips, ...casting.preparedList, ...casting.alwaysPrepared]) spells.add(ref);
+    }
+    for (const ref of spells) add(searchId.spell(ref), 'spells', 'spellcasting', ({ labels }) => [labels.entry('spell', ref)]);
+  }
+
+  // Inventory
+  module('equipment', 'inventory', ({ dictionary }) => [dictionary.characters.sheet.equipment, dictionary.characters.sheet.tabs.inventory]);
+  sheet.equipment.items.forEach((item, index) => add(searchId.item(index), 'inventory', 'equipment', ({ labels }) => [labels.entry('item', item.item)]));
+  if (sheet.equipment.coins > 0) {
+    add(searchId.coins, 'inventory', 'equipment', ({ dictionary }) => [formatMessage(dictionary.characters.view.coins, { gp: sheet.equipment.coins / 100 })]);
+  }
+
+  // Features
+  module('classFeatures', 'features', ({ dictionary }) => [dictionary.characters.sheet.classFeatures]);
+  module('speciesTraits', 'features', ({ dictionary }) => [dictionary.characters.sheet.speciesTraits]);
+  module('feats', 'features', ({ dictionary }) => [dictionary.characters.sheet.feats]);
+  module('training', 'features', ({ dictionary }) => [dictionary.characters.sheet.training]);
+  for (const feature of sheet.features) {
+    if (feature.source === 'feat') continue;
+    add(searchId.feature(feature), 'features', feature.source === 'species' ? 'speciesTraits' : 'classFeatures', ({ labels }) => [featureName(feature, content, labels)]);
+  }
+  for (const ref of sheet.feats) add(searchId.feat(ref), 'features', 'feats', ({ labels }) => [labels.entry('feat', ref)]);
+  for (const kind of ['armor', 'weapons', 'masteries', 'tools', 'languages'] as const) {
+    add(searchId.training(kind), 'features', 'training', ({ labels, dictionary }) => {
+      const row = trainingRows(sheet, labels, dictionary).find(([candidate]) => candidate === kind);
+      return row && row[2].length > 0 ? [row[1], ...row[2]] : [];
+    });
+  }
+
+  // Persona
+  module('facts', 'persona', () => []);
+  module('story', 'persona', ({ dictionary }) => [dictionary.characters.view.storyHeading]);
+  module('notes', 'persona', ({ dictionary }) => [dictionary.characters.view.notesHeading]);
+  if (build?.background) add(searchId.fact('background'), 'persona', 'facts', ({ labels, dictionary }) => [dictionary.characters.sheet.background, labels.entry('background', build.background)]);
+  if (build?.alignment) {
+    const alignment = build.alignment;
+    add(searchId.fact('alignment'), 'persona', 'facts', ({ dictionary }) => [dictionary.characters.sheet.alignment, dictionary.rules.alignments[alignment]]);
+  }
+  for (const field of STORY_FIELDS) {
+    const text = story?.fields[field].trim();
+    if (text) add(searchId.story(field), 'persona', 'story', ({ dictionary }) => [dictionary.characterWizard.detailsStep.fields[field]], [text]);
+  }
+  if (notes.trim()) add(searchId.notes, 'persona', 'notes', () => [], [notes]);
+
+  // Entries without any term (empty training rows) never match
+  return { modules, entries: entries.filter((entry) => entry.terms.length > 0) };
+}

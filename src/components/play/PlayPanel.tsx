@@ -531,23 +531,31 @@ export function ClassResources({
   onChange,
   dictionary,
   labels,
+  visible,
+  note,
 }: {
   state: CharacterPlayState;
   limits: PlayLimits;
   onChange: (next: CharacterPlayState) => void;
   dictionary: TranslationDictionary;
   labels: RulesLabels;
+  /** Which uses show (sheet search); all by default */
+  visible?: (key: string) => boolean;
+  /** Extra line under a use's name (matched search word) */
+  note?: (key: string) => ReactNode;
 }) {
   const t = dictionary.characters.play;
-  if (limits.uses.length === 0) return null;
+  const uses = visible ? limits.uses.filter((use) => visible(use.key)) : limits.uses;
+  if (uses.length === 0) return null;
   return (
     <ul className="space-y-3">
-      {limits.uses.map((use) => {
+      {uses.map((use) => {
         const name = labels.text(use.name) || use.key;
         return (
           <li key={use.key} className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs">
               <span className="text-fg font-semibold">{name}</span>
+              {note?.(use.key)}
               <span className="block text-2xs text-fg-muted">{rechargeLabel(use.recharge, t)}</span>
             </span>
             <Uses name={name} count={use.max} spent={spentUses(state, use.key)} onSpent={(spent) => onChange(setSpentUses(state, limits, use.key, spent))} t={t} />

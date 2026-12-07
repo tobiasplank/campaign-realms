@@ -13,6 +13,8 @@ import { UNARMED_STRIKE, weaponAttacks } from '../../lib/play/attacks';
 import type { RollKind } from '../../lib/play/rollLog';
 import { localDice, type Roller } from '../play/useRoller';
 import type { RulesLabels } from './labels';
+import SearchAlias from './sheet/SearchAlias';
+import { searchId, useSearchFilter } from './sheet/searchContext';
 
 interface SheetProps {
   sheet: CharacterSheet;
@@ -115,15 +117,17 @@ export function CombatStats({ sheet, labels, dictionary, roller }: Omit<SheetPro
 
 export function AbilityGrid({ sheet, labels, roller, dictionary }: { sheet: CharacterSheet; labels: RulesLabels; roller?: Roller; dictionary?: TranslationDictionary }) {
   const play = dictionary?.characters.play;
+  const visible = useSearchFilter();
   return (
     <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-      {ABILITIES.map((ability) => {
+      {ABILITIES.filter((ability) => visible(searchId.check(ability))).map((ability) => {
         const value = sheet.abilities[ability];
         const content = (
           <>
             <span className="block text-2xs font-bold tracking-wider text-fg-muted">{labels.abilityShort(ability)}</span>
             <span className="block font-mono text-lg font-semibold text-fg">{labels.modifier(value.modifier)}</span>
             <span className="block text-2xs text-fg-faint">{value.score}</span>
+            <SearchAlias id={searchId.check(ability)} />
           </>
         );
         if (roller && play) {
@@ -155,7 +159,8 @@ export function AbilityGrid({ sheet, labels, roller, dictionary }: { sheet: Char
 export function AttacksSection({ sheet, content, labels, dictionary, roller, heading }: SheetProps & { heading: string }) {
   const play = dictionary.characters.play;
   const rolls = dictionary.characters.rolls;
-  const attacks = weaponAttacks(sheet, content);
+  const visible = useSearchFilter();
+  const attacks = weaponAttacks(sheet, content).filter((attack) => visible(searchId.attack(attack.ref)));
   const nameOf = (ref: string) => (ref === UNARMED_STRIKE ? play.unarmedStrike : labels.entry('item', ref));
   const damageButton = (label: string, formula: string, critical = false) =>
     !roller ? (
@@ -182,6 +187,7 @@ export function AttacksSection({ sheet, content, labels, dictionary, roller, hea
             <li key={attack.ref} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
               <span className="min-w-0">
                 <span className="text-fg font-semibold">{weapon}</span>
+                <SearchAlias id={searchId.attack(attack.ref)} />
                 {!attack.proficient && <span className="block text-2xs text-fg-faint">{play.notProficient}</span>}
               </span>
               <span className="flex flex-wrap items-center gap-2">
@@ -258,6 +264,7 @@ export function SpellcastingSection({
     ...(pact ? [formatMessage(steps.pactSlots, pact)] : []),
   ].join(' · ');
   const multi = casting.length > 1;
+  const visible = useSearchFilter();
   return (
     <section>
       <h3 className={heading}>{t.spellcastingHeading}</h3>
@@ -268,11 +275,14 @@ export function SpellcastingSection({
         </p>
       )}
       {casting.map((spellcasting) => {
+        const spells = (refs: string[]) => refs.filter((ref) => visible(searchId.spell(ref)));
         const lists: [string, string[], string][] = [
-          [t.cantrips, spellcasting.knownCantrips, 'border-line-subtle text-fg-secondary'],
-          [t.preparedSpells, spellcasting.preparedList, 'border-line-subtle text-fg-secondary'],
-          [t.alwaysPrepared, spellcasting.alwaysPrepared, 'border-line-gold text-gold'],
+          [t.cantrips, spells(spellcasting.knownCantrips), 'border-line-subtle text-fg-secondary'],
+          [t.preparedSpells, spells(spellcasting.preparedList), 'border-line-subtle text-fg-secondary'],
+          [t.alwaysPrepared, spells(spellcasting.alwaysPrepared), 'border-line-gold text-gold'],
         ];
+        const showStats = visible(searchId.castingStats(spellcasting.prefix));
+        if (!showStats && lists.every(([, refs]) => refs.length === 0)) return null;
         const classLevel = sheet.classes.find((cls) => cls.ref === spellcasting.class)?.level;
         return (
           <div key={spellcasting.prefix} className={multi ? 'mb-4' : undefined}>
@@ -282,7 +292,7 @@ export function SpellcastingSection({
                 {classLevel ? ` ${classLevel}` : ''}
               </h4>
             )}
-            <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs mb-3">
+            {showStats && <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs mb-3">
               {[
                 [steps.saveDc, String(spellcasting.saveDc)],
                 [steps.attack, labels.modifier(spellcasting.attackBonus)],
@@ -308,7 +318,7 @@ export function SpellcastingSection({
                   </div>
                 ),
               )}
-            </dl>
+            </dl>}
             {lists
               .filter(([, refs]) => refs.length > 0)
               .map(([title, refs, tone]) => (
@@ -325,6 +335,7 @@ export function SpellcastingSection({
                             onClick={() => onSpellDetails(ref)}
                           >
                             {labels.entry('spell', ref)}
+                            <SearchAlias id={searchId.spell(ref)} />
                           </button>
                         </li>
                       ) : (

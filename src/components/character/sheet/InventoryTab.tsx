@@ -12,6 +12,8 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import type { RulesLabels } from '../labels';
+import SearchAlias from './SearchAlias';
+import { searchId, useSearchFilter } from './searchContext';
 
 interface InventoryTabProps {
   sheet: CharacterSheet;
@@ -28,6 +30,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary }: Inv
   const item = detailRef ? content.get('item', detailRef) : null;
   const equipped = new Set([sheet.armorClass.armor, sheet.armorClass.shield].filter((ref): ref is string => ref !== null));
   const { items, coins } = sheet.equipment;
+  const visible = useSearchFilter();
 
   return (
     <section>
@@ -37,12 +40,16 @@ export default function InventoryTab({ sheet, content, labels, dictionary }: Inv
       ) : (
         <ul className="divide-y divide-line-subtle text-xs">
           {items.map((entry, index) => {
+            if (!visible(searchId.item(index))) return null;
             const description = labels.text(content.get('item', entry.item)?.description);
             return (
               <li key={`${entry.item}:${index}`} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                 <span className="flex items-center gap-2 min-w-0">
                   {entry.quantity > 1 && <span className="font-mono text-fg-muted">{entry.quantity}</span>}
-                  <span className="text-fg">{labels.entry('item', entry.item)}</span>
+                  <span className="text-fg">
+                    {labels.entry('item', entry.item)}
+                    <SearchAlias id={searchId.item(index)} />
+                  </span>
                   {equipped.has(entry.item) && (
                     <span className="flex items-center gap-1 text-2xs text-accent">
                       <Icon name="shield-check" />
@@ -59,7 +66,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary }: Inv
               </li>
             );
           })}
-          {coins > 0 && (
+          {coins > 0 && visible(searchId.coins) && (
             <li className="flex items-center gap-2 py-1.5 text-gold">
               <Icon name="coins" />
               {formatMessage(view.coins, { gp: coins / 100 })}
