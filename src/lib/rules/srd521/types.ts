@@ -206,6 +206,10 @@ export interface CharacterSheet {
   abilities: Record<Ability, DerivedAbility>;
   skills: Record<Skill, DerivedSkill>;
   passivePerception: number;
+  /** 10 + Insight bonus */
+  passiveInsight: number;
+  /** 10 + Investigation bonus */
+  passiveInvestigation: number;
   initiative: number;
   /** `hitDie` and `hitDice` of the first class and the total; `dice` per die type */
   hitPoints: { max: number; hitDie: number; hitDice: number; dice: { die: number; count: number }[] };

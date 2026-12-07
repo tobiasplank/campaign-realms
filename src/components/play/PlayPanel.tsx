@@ -1,11 +1,13 @@
 /**
- * Play controls of the character page: hit points, death saves, rests (hit
- * dice are spent in the short rest) and class uses. Heroic Inspiration is
+ * Play controls in the header of the character page: hit points, death
+ * saves and rests (hit dice are spent in the short rest), next to the core
+ * values passed as `stats`. Class uses (`ClassResources`) live in the
+ * Actions tab of the sheet. Heroic Inspiration is
  * the frame around the portrait (InspirationPortrait.tsx). Works on a
  * `CharacterPlayState` (src/lib/play/state.ts); the page stores every change
  * encrypted in the `state` section.
  */
-import { useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
@@ -48,7 +50,9 @@ interface PlayPanelProps {
   onChange: (next: CharacterPlayState) => void;
   roller: Roller;
   dictionary: TranslationDictionary;
-  labels: RulesLabels;
+  /** Core values next to the hit points (armor class, initiative, ...) */
+  stats?: ReactNode;
+  className?: string;
 }
 
 const PIP_LIMIT = 10;
@@ -58,7 +62,7 @@ const PIP_LIMIT = 10;
  * uses one, clicking an empty pip regains one. More than ten uses become a
  * stepper.
  */
-function Uses({
+export function Uses({
   name,
   count,
   spent,
@@ -308,7 +312,7 @@ function DeathMarks({
   );
 }
 
-function rechargeLabel(recharge: CounterRecharge, t: PlayLabels): string {
+export function rechargeLabel(recharge: CounterRecharge, t: PlayLabels): string {
   if (recharge === 'short') return t.rechargeShort;
   if (recharge === 'short-one') return t.rechargeShortOne;
   if (recharge === 'long') return t.rechargeLong;
@@ -403,7 +407,7 @@ function ShortRestPanel({
   );
 }
 
-export default function PlayPanel({ state, limits, onChange, roller, dictionary, labels }: PlayPanelProps) {
+export default function PlayPanel({ state, limits, onChange, roller, dictionary, stats, className }: PlayPanelProps) {
   const t = dictionary.characters.play;
   const [amount, setAmount] = useState('');
   const [critical, setCritical] = useState(false);
@@ -433,7 +437,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
   };
 
   return (
-    <section className="p-5 rounded-xl border border-line bg-surface space-y-6" aria-labelledby="play-heading">
+    <section className={`p-4 rounded-xl border border-line bg-surface space-y-4${className ? ` ${className}` : ''}`} aria-labelledby="play-heading">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="play-heading" className={`${heading} text-lg`}>
           {t.hitPoints}
@@ -481,6 +485,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
               {t.heal}
             </Button>
           </div>
+          {stats && <div className="flex flex-wrap items-stretch gap-2 xl:ml-auto">{stats}</div>}
         </div>
         {dying && !dead && <Toggle checked={critical} onChange={setCritical} label={t.critical} size="sm" />}
       </div>
@@ -515,28 +520,41 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
           </div>
         </div>
       )}
-
-      {/* Class uses */}
-      {limits.uses.length > 0 && (
-        <div className="space-y-3">
-          <h3 className={heading}>{t.resources}</h3>
-          <ul className="space-y-3">
-            {limits.uses.map((use) => {
-              const name = labels.text(use.name) || use.key;
-              return (
-                <li key={use.key} className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs">
-                    <span className="text-fg font-semibold">{name}</span>
-                    <span className="block text-2xs text-fg-muted">{rechargeLabel(use.recharge, t)}</span>
-                  </span>
-                  <Uses name={name} count={use.max} spent={spentUses(state, use.key)} onSpent={(spent) => onChange(setSpentUses(state, limits, use.key, spent))} t={t} />
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
     </section>
+  );
+}
+
+/** Class uses with their recharge, as pips (Actions tab of the sheet) */
+export function ClassResources({
+  state,
+  limits,
+  onChange,
+  dictionary,
+  labels,
+}: {
+  state: CharacterPlayState;
+  limits: PlayLimits;
+  onChange: (next: CharacterPlayState) => void;
+  dictionary: TranslationDictionary;
+  labels: RulesLabels;
+}) {
+  const t = dictionary.characters.play;
+  if (limits.uses.length === 0) return null;
+  return (
+    <ul className="space-y-3">
+      {limits.uses.map((use) => {
+        const name = labels.text(use.name) || use.key;
+        return (
+          <li key={use.key} className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs">
+              <span className="text-fg font-semibold">{name}</span>
+              <span className="block text-2xs text-fg-muted">{rechargeLabel(use.recharge, t)}</span>
+            </span>
+            <Uses name={name} count={use.max} spent={spentUses(state, use.key)} onSpent={(spent) => onChange(setSpentUses(state, limits, use.key, spent))} t={t} />
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

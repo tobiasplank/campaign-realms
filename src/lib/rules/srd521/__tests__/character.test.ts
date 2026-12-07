@@ -35,6 +35,10 @@ describe('fighter (human soldier)', () => {
     expect(sheet.skills.stealth).toMatchObject({ proficient: true, bonus: 4 });
     expect(sheet.skills.arcana).toMatchObject({ proficient: false, bonus: -1 });
     expect(sheet.passivePerception).toBe(12);
+    expect(sheet.passiveInsight).toBe(10 + sheet.skills.insight.bonus);
+    expect(sheet.passiveInvestigation).toBe(10 + sheet.skills.investigation.bonus);
+    // Int 8 without proficiency
+    expect(sheet.passiveInvestigation).toBe(9);
     expect(sheet.speed).toBe(30);
     expect(sheet.size).toBe('medium');
     expect(sheet.feats.sort()).toEqual([ref('feat', 'alert'), ref('feat', 'defense'), ref('feat', 'savage-attacker')]);

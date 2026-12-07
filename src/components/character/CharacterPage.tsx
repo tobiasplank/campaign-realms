@@ -13,7 +13,8 @@ import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
 import IdentityGate from '../identity/IdentityGate';
-import CharacterSheetView from './CharacterSheetView';
+import CharacterSheetTabs from './sheet/CharacterSheetTabs';
+import CoreStats from './sheet/CoreStats';
 import { PortraitImage } from './wizard/StepDetails';
 import RekeyNotice from './RekeyNotice';
 import CampaignSharing from './CampaignSharing';
@@ -42,7 +43,6 @@ import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content
 import CampaignRulesGate from './CampaignRulesGate';
 import ProposalPanel from './ProposalPanel';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
-import { STORY_FIELDS } from '../../lib/rules/srd521/parse';
 import { showToast } from '../../lib/ui/toast';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { CharacterSheet } from '../../lib/rules/srd521/types';
@@ -154,7 +154,7 @@ function PlaySession({
   return <>{children({ play, limits, roller })}</>;
 }
 
-/** Play panel and the clickable sheet */
+/** Hit points with the core values above the clickable sheet tabs */
 function PlayableSheet({
   session,
   opened,
@@ -162,6 +162,8 @@ function PlayableSheet({
   content,
   labels,
   dictionary,
+  lang,
+  userId,
 }: {
   session: PlaySessionValue;
   opened: Opened;
@@ -169,18 +171,39 @@ function PlayableSheet({
   content: RulesContent;
   labels: RulesLabels;
   dictionary: TranslationDictionary;
+  lang: Locale;
+  userId: string;
 }) {
   const t = dictionary.characters.play;
   const { play, limits, roller } = session;
+  const playProps = { state: play.state, limits, onChange: play.update };
   return (
     <>
       {opened.stateDamaged && <Alert tone="warning">{t.stateDamaged}</Alert>}
       {play.failed && <Alert tone="danger">{t.saveFailed}</Alert>}
-      <PlayPanel state={play.state} limits={limits} onChange={play.update} roller={roller} dictionary={dictionary} labels={labels} />
-      <section className="p-5 rounded-xl border border-line bg-surface space-y-4">
-        <RollModeSwitch roller={roller} dictionary={dictionary} />
-        <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} />
-      </section>
+      <PlayPanel
+        state={play.state}
+        limits={limits}
+        onChange={play.update}
+        roller={roller}
+        dictionary={dictionary}
+        className="realm-sheet-header"
+        stats={<CoreStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} />}
+      />
+      <CharacterSheetTabs
+        sheet={sheet}
+        build={opened.sheet?.build ?? null}
+        story={opened.story}
+        notes={opened.sheet?.notes ?? ''}
+        content={content}
+        labels={labels}
+        dictionary={dictionary}
+        lang={lang}
+        userId={userId}
+        roller={roller}
+        play={playProps}
+        toolbar={<RollModeSwitch roller={roller} dictionary={dictionary} />}
+      />
     </>
   );
 }
@@ -286,8 +309,6 @@ function View({
     }
   };
 
-  const story = opened.story;
-  const hasStory = story && STORY_FIELDS.some((field) => story.fields[field].trim());
   const playable = sheet !== null && record.status === 'complete';
   const build = opened.sheet?.build ?? null;
   const standing = advancementState.value?.standing;
@@ -297,6 +318,8 @@ function View({
       : null;
   // The DM changed the campaign's rules since the character was approved (plan level-up, section 6)
   const needsConform = playable && build !== null && inCampaign && campaign !== null && !record.rekeyRequired && hasRuleConflicts(build, toConformRules(campaign.rules, false));
+  const showAdvancement = playable && build !== null && inCampaign && !record.rekeyRequired;
+  const showSharing = inCampaign && !record.rekeyRequired;
   const canLevelUp = playable && build !== null && !record.rekeyRequired && !needsConform && earned !== null && levelUpAvailable(build, earned);
 
   // XP bar: the DM's ledger in an XP campaign, the player's own count outside a campaign
@@ -424,21 +447,38 @@ function View({
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+      <div className={`grid gap-6${showAdvancement || showSharing ? ' lg:grid-cols-[2fr_1fr]' : ''}`}>
         <div className="space-y-6 min-w-0">
           {session && sheet ? (
-            <PlayableSheet session={session} opened={opened} sheet={sheet} content={content} labels={labels} dictionary={dictionary} />
+            <PlayableSheet session={session} opened={opened} sheet={sheet} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} />
+          ) : sheet ? (
+            <>
+              <div className="flex flex-wrap items-stretch gap-2">
+                <CoreStats sheet={sheet} labels={labels} dictionary={dictionary} />
+              </div>
+              <CharacterSheetTabs
+                sheet={sheet}
+                build={opened.sheet?.build ?? null}
+                story={opened.story}
+                notes={opened.sheet?.notes ?? ''}
+                content={content}
+                labels={labels}
+                dictionary={dictionary}
+                lang={lang}
+                userId={identity.userId}
+              />
+            </>
           ) : (
             <section className="p-5 rounded-xl border border-line bg-surface">
-              {sheet ? <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} /> : <p className="text-sm text-fg-muted">{dictionary.characterWizard.preview.empty}</p>}
+              <p className="text-sm text-fg-muted">{dictionary.characterWizard.preview.empty}</p>
             </section>
           )}
         </div>
         <aside className="space-y-6">
-          {playable && build && inCampaign && !record.rekeyRequired && (
+          {showAdvancement && build && (
             <AdvancementPanel state={advancementState} rules={advancementRules} level={build.level} dictionary={dictionary} lang={lang} />
           )}
-          {campaign && record.campaignId === campaign.id && !record.rekeyRequired && (
+          {showSharing && campaign && (
             <CampaignSharing
               record={liveRecord}
               identity={identity}
@@ -448,27 +488,6 @@ function View({
               dictionary={dictionary}
               lang={lang}
             />
-          )}
-          <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
-            <h2 className="font-serif font-bold text-heading">{t.view.storyHeading}</h2>
-            {hasStory ? (
-              <dl className="space-y-3">
-                {STORY_FIELDS.filter((field) => story.fields[field].trim()).map((field) => (
-                  <div key={field}>
-                    <dt className="text-2xs font-semibold text-fg-muted">{dictionary.characterWizard.detailsStep.fields[field]}</dt>
-                    <dd className="text-sm text-fg-secondary whitespace-pre-line">{story.fields[field]}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <p className="text-sm text-fg-muted">{t.view.noStory}</p>
-            )}
-          </section>
-          {opened.sheet?.notes.trim() && (
-            <section className="p-5 rounded-xl border border-line bg-surface space-y-2">
-              <h2 className="font-serif font-bold text-heading">{t.view.notesHeading}</h2>
-              <p className="text-sm text-fg-secondary whitespace-pre-line">{opened.sheet.notes}</p>
-            </section>
           )}
         </aside>
       </div>

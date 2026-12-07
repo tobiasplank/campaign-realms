@@ -126,4 +126,6 @@ export const ICON_MANIFEST = {
   'scroll-text': 'lucide:scroll-text',
   search: 'lucide:search',
   wand: 'lucide:wand-sparkles',
+  backpack: 'lucide:backpack',
+  footprints: 'lucide:footprints',
 };

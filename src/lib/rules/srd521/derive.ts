@@ -64,6 +64,8 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
     abilities,
     skills,
     passivePerception: 10 + skills.perception.bonus,
+    passiveInsight: 10 + skills.insight.bonus,
+    passiveInvestigation: 10 + skills.investigation.bonus,
     initiative: dex + (proficiencies.initiative ? bonus : untrainedCheckBonus(proficiencies, bonus)),
     hitPoints: {
       max: maxHitPoints(resolved, abilities.con.modifier),

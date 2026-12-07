@@ -24,7 +24,7 @@ interface SheetProps {
 }
 
 /** A value that rolls a d20 with its modifier when a roller is given */
-function Rollable({
+export function Rollable({
   roller,
   kind,
   label,
@@ -151,13 +151,16 @@ export function AbilityGrid({ sheet, labels, roller, dictionary }: { sheet: Char
   );
 }
 
-/** Weapon attacks with attack and damage rolls (character page only) */
-function AttacksSection({ sheet, content, labels, dictionary, roller, heading }: Required<SheetProps> & { heading: string }) {
+/** Weapon attacks; with a roller the attack and damage values roll */
+export function AttacksSection({ sheet, content, labels, dictionary, roller, heading }: SheetProps & { heading: string }) {
   const play = dictionary.characters.play;
   const rolls = dictionary.characters.rolls;
   const attacks = weaponAttacks(sheet, content);
   const nameOf = (ref: string) => (ref === UNARMED_STRIKE ? play.unarmedStrike : labels.entry('item', ref));
-  const damageButton = (label: string, formula: string, critical = false) => (
+  const damageButton = (label: string, formula: string, critical = false) =>
+    !roller ? (
+      <span className="px-1.5 py-0.5 font-mono">{localDice(formula, rolls)}</span>
+    ) : (
     <button
       type="button"
       className="realm-rollable px-1.5 py-0.5 font-mono"
@@ -166,7 +169,7 @@ function AttacksSection({ sheet, content, labels, dictionary, roller, heading }:
     >
       {localDice(formula, rolls)}
     </button>
-  );
+    );
   return (
     <section>
       <h3 className={heading}>{play.attacks}</h3>
@@ -182,14 +185,18 @@ function AttacksSection({ sheet, content, labels, dictionary, roller, heading }:
                 {!attack.proficient && <span className="block text-2xs text-fg-faint">{play.notProficient}</span>}
               </span>
               <span className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  className="realm-rollable px-1.5 py-0.5 font-mono font-semibold text-fg"
-                  aria-label={formatMessage(play.roll, { label: formatMessage(play.attackLabel, { weapon }) })}
-                  onClick={() => roller.d20('attack', formatMessage(play.attackLabel, { weapon }), attack.attackBonus)}
-                >
-                  {labels.modifier(attack.attackBonus)}
-                </button>
+                {roller ? (
+                  <button
+                    type="button"
+                    className="realm-rollable px-1.5 py-0.5 font-mono font-semibold text-fg"
+                    aria-label={formatMessage(play.roll, { label: formatMessage(play.attackLabel, { weapon }) })}
+                    onClick={() => roller.d20('attack', formatMessage(play.attackLabel, { weapon }), attack.attackBonus)}
+                  >
+                    {labels.modifier(attack.attackBonus)}
+                  </button>
+                ) : (
+                  <span className="px-1.5 py-0.5 font-mono font-semibold text-fg">{labels.modifier(attack.attackBonus)}</span>
+                )}
                 <span className="text-fg-secondary">
                   {damageButton(damageLabel, attack.damage)}
                   {attack.versatile && (
@@ -200,7 +207,7 @@ function AttacksSection({ sheet, content, labels, dictionary, roller, heading }:
                   )}{' '}
                   <span className="text-fg-muted">{damageType}</span>
                 </span>
-                {attack.damage !== String(Number(attack.damage)) && (
+                {roller && attack.damage !== String(Number(attack.damage)) && (
                   <button
                     type="button"
                     className="realm-rollable px-1.5 py-0.5 text-2xs text-gold"
@@ -218,13 +225,15 @@ function AttacksSection({ sheet, content, labels, dictionary, roller, heading }:
   );
 }
 
-function SpellcastingSection({
+export function SpellcastingSection({
   sheet,
   content,
   labels,
   dictionary,
   heading,
   roller,
+  onSpellDetails,
+  hideSlots = false,
 }: {
   sheet: CharacterSheet;
   content: RulesContent;
@@ -232,6 +241,10 @@ function SpellcastingSection({
   dictionary: TranslationDictionary;
   heading: string;
   roller?: Roller;
+  /** Spell names open their details (character page) */
+  onSpellDetails?: (ref: string) => void;
+  /** Slots are shown elsewhere (spell slot pips on the character page) */
+  hideSlots?: boolean;
 }) {
   const play = dictionary.characters.play;
   const t = dictionary.characters.view;
@@ -248,7 +261,7 @@ function SpellcastingSection({
   return (
     <section>
       <h3 className={heading}>{t.spellcastingHeading}</h3>
-      {multi && (
+      {multi && !hideSlots && (
         <p className="mb-3 text-xs">
           <span className="text-fg-muted">{steps.slots}: </span>
           <span className="text-fg font-semibold">{slots || '-'}</span>
@@ -273,7 +286,7 @@ function SpellcastingSection({
               {[
                 [steps.saveDc, String(spellcasting.saveDc)],
                 [steps.attack, labels.modifier(spellcasting.attackBonus)],
-                ...(multi ? [] : [[steps.slots, slots || '-']]),
+                ...(multi || hideSlots ? [] : [[steps.slots, slots || '-']]),
               ].map(([term, value]) =>
                 roller && term === steps.attack ? (
                   <Rollable
@@ -302,11 +315,24 @@ function SpellcastingSection({
                 <div key={title} className="mb-2">
                   <h4 className="text-2xs font-semibold text-fg-muted mb-1">{title}</h4>
                   <ul className="flex flex-wrap gap-2 text-xs">
-                    {refs.map((ref) => (
-                      <li key={ref} className={`px-2 py-1 rounded-md border ${tone}`}>
-                        {labels.entry('spell', ref)}
-                      </li>
-                    ))}
+                    {refs.map((ref) =>
+                      onSpellDetails ? (
+                        <li key={ref}>
+                          <button
+                            type="button"
+                            className={`realm-rollable px-2 py-1 rounded-md border ${tone}`}
+                            aria-label={formatMessage(dictionary.characters.sheet.spellDetails, { name: labels.entry('spell', ref) })}
+                            onClick={() => onSpellDetails(ref)}
+                          >
+                            {labels.entry('spell', ref)}
+                          </button>
+                        </li>
+                      ) : (
+                        <li key={ref} className={`px-2 py-1 rounded-md border ${tone}`}>
+                          {labels.entry('spell', ref)}
+                        </li>
+                      ),
+                    )}
                   </ul>
                 </div>
               ))}
