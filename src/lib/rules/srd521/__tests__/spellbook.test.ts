@@ -3,6 +3,7 @@ import { levelUpChanges } from '../advancement.ts';
 import { resolveBuild } from '../choices.ts';
 import { deriveCharacterSheet } from '../derive.ts';
 import { restSwapSlots } from '../restChoices.ts';
+import { copyCost, copySpell, spellbookClasses } from '../spellbook.ts';
 import { validateCharacterBuild } from '../validate.ts';
 import { makeBuild, ref, srd } from './fixtures.ts';
 
@@ -52,5 +53,41 @@ describe('wizard spellbook', () => {
 
   it('other prepared casters have no spellbook', () => {
     expect(deriveCharacterSheet(makeBuild({ level: 1, class: ref('class', 'cleric') }), srd).spellcasting?.spellbook).toBeUndefined();
+  });
+});
+
+describe('copying spells into the spellbook', () => {
+  const base = wizard(3, { 'class.spellbook': [...book, spell('misty-step'), spell('web'), spell('alarm'), spell('blur')] });
+
+  it('offers wizard spells of levels with slots that are not in the book yet', () => {
+    const [entry] = spellbookClasses(resolveBuild(base, srd));
+    expect(entry?.prefix).toBe('class');
+    expect(entry?.candidates).toContain(spell('invisibility'));
+    expect(entry?.candidates).not.toContain(spell('fireball'));
+    expect(entry?.candidates).not.toContain(spell('magic-missile'));
+    expect(copyCost(2)).toEqual({ hours: 4, gp: 100 });
+  });
+
+  it('adds the copy to the book and to the spells the wizard may prepare', () => {
+    const copied = copySpell(base, srd, 'class', spell('invisibility'));
+    expect(copied?.choices['class.spellbook.copied']).toEqual([spell('invisibility')]);
+    const resolved = resolveBuild(copied!, srd);
+    expect(resolved.slots.find((slot) => slot.id === 'class.spellbook.copied')).toMatchObject({ kind: 'spellbook-copy', count: 1 });
+    expect(resolved.slots.find((slot) => slot.id === 'class.spells')?.options).toContain(spell('invisibility'));
+    expect(deriveCharacterSheet(copied!, srd).spellcasting?.spellbook).toContain(spell('invisibility'));
+    expect(validateCharacterBuild(copied!, srd).filter((issue) => issue.path.startsWith('class.spellbook'))).toEqual([]);
+  });
+
+  it('refuses spells already in the book, of other lists or of levels without slots', () => {
+    expect(copySpell(base, srd, 'class', spell('magic-missile'))).toBeNull();
+    expect(copySpell(base, srd, 'class', spell('cure-wounds'))).toBeNull();
+    expect(copySpell(base, srd, 'class', spell('fireball'))).toBeNull();
+    expect(copySpell(base, srd, 'mc.wizard', spell('invisibility'))).toBeNull();
+  });
+
+  it('ignores stored copies that are not valid (a level without slots, a duplicate of the book)', () => {
+    const stored = { ...base, choices: { ...base.choices, 'class.spellbook.copied': [spell('fireball'), spell('magic-missile'), spell('invisibility')] } };
+    const resolved = resolveBuild(stored, srd);
+    expect(resolved.picks.get('class.spellbook.copied')).toEqual([spell('invisibility')]);
   });
 });

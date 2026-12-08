@@ -1229,6 +1229,7 @@ export const en = {
       subclass: "Subclass",
       "class-option": "Options",
       spellbook: "Spellbook",
+      "spellbook-copy": "Copied spells",
     },
     issues: {
       fallback: "This choice doesn't fit the rules yet.",
@@ -2296,6 +2297,19 @@ export const en = {
       groupAbilityMissing: "The spellcasting ability for these spells isn't chosen yet. Choose it in the character editor.",
     },
     sheet: {
+      copySpell: {
+        open: "Copy a spell",
+        openFor: "Copy a spell ({class})",
+        title: "Copy a spell into the spellbook",
+        text: "A Wizard spell you found on a scroll or in another spellbook can be copied into your spellbook if it is of a level you have spell slots for. Copying takes 2 hours and 50 GP per spell level.",
+        approval: "Your DM approves the copy like any other change of the sheet.",
+        noApproval: "The copy goes into your sheet at once.",
+        cost: "Takes {hours} hours and costs {gp} GP. Subtract the gold yourself.",
+        confirm: "Write into the spellbook",
+        done: "{spell} is in your spellbook.",
+        doneApproval: "{spell} is in your spellbook and waits for your DM's approval.",
+        failed: "The spell could not be copied.",
+      },
       tabsLabel: "Sections of the character sheet",
       tabs: {
         abilities: "Rolls",

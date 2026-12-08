@@ -39,6 +39,7 @@ import { summonSpellOf, type SummonSpell } from '../../../lib/play/summons';
 import { hasSpells, sheetSpellRefs } from '../../../lib/rules/srd521/featureSpells';
 import { buildSheetIndex } from './searchIndex';
 import SpellbookTab from './SpellbookTab';
+import type { SpellbookEdit } from './CopySpell';
 
 export const SHEET_TABS = ['abilities', 'actions', 'spells', 'inventory', 'features', 'persona', 'companions'] as const;
 export type SheetTab = (typeof SHEET_TABS)[number];
@@ -82,10 +83,12 @@ interface CharacterSheetTabsProps {
   companions?: readonly Companion[];
   /** The owner may add, rename and remove companions */
   companionEdit?: CompanionEdit;
+  /** The owner may copy spells into a spellbook */
+  spellbookEdit?: SpellbookEdit;
 }
 
 export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
-  const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, companions = [], companionEdit } = props;
+  const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, companions = [], companionEdit, spellbookEdit } = props;
   const t = dictionary.characters.sheet;
   const s = dictionary.characters.search;
   // Spells of the character that summon a creature (only playable characters summon)
@@ -240,6 +243,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                     dictionary={dictionary}
                     roller={roller}
                     play={play}
+                    spellbookEdit={spellbookEdit}
                     onSummon={(spell) => {
                       setSummonRequest({ spell, id: Date.now() });
                       select('companions');

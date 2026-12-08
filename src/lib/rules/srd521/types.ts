@@ -97,7 +97,7 @@ export interface ContentEntry<K extends ContentKind = ContentKind> {
 }
 
 /** What a choice slot picks; content kinds are stored as references */
-export type SlotKind = ChoiceKind | 'tool' | 'item' | 'equipment-option' | 'size' | 'species-option' | 'subclass' | 'class-option' | 'spellbook';
+export type SlotKind = ChoiceKind | 'tool' | 'item' | 'equipment-option' | 'size' | 'species-option' | 'subclass' | 'class-option' | 'spellbook' | 'spellbook-copy';
 
 export interface ChoiceSlot {
   /** Stable id, the key in `build.choices` */

@@ -20,7 +20,8 @@
  *   options nest below as `class.options.<list>.<option>[@<n>].<choice>`
  *   (`@<n>` for the second and later pick of a repeatable option)
  * - `class.cantrips`, `class.spells`: cantrips and prepared spells of the class;
- *   `class.spellbook`: spells in the spellbook (Wizard), the prepared spells come from it
+ *   `class.spellbook`: spells in the spellbook (Wizard), the prepared spells come from it;
+ *   `class.spellbook.copied`: spells copied into the spellbook, as many as were copied
  * - further classes of a multiclass character (phase 14) use `mc.<class key>`
  *   instead of `class` for their own choices (`mc.wizard.subclass`,
  *   `mc.wizard.feature.<feature>.<choice>`, `mc.wizard.spells`, ...), their
@@ -175,6 +176,11 @@ class Resolver {
     const picks = this.usablePicks(slot);
     this.picks.set(slot.id, picks);
     return picks;
+  }
+
+  /** Stored picks of a slot id, unchecked */
+  storedPicks(id: string): readonly string[] {
+    return this.build.choices[id] ?? [];
   }
 
   usablePicks(slot: ChoiceSlot): string[] {
@@ -610,6 +616,9 @@ function resolveOptionList(resolver: Resolver, cls: ResolvedClass, list: ClassOp
   return active;
 }
 
+/** Most spells a spellbook holds beyond the ones of the class levels (picks per choice in a stored build) */
+export const SPELLBOOK_COPIES_MAX = 32;
+
 /** Cantrips and prepared spells of a spellcasting class at its class level */
 function classSpells(resolver: Resolver, content: RulesContent, cls: ResolvedClass): void {
   const { entry: classEntry, row, prefix } = cls;
@@ -630,21 +639,38 @@ function classSpells(resolver: Resolver, content: RulesContent, cls: ResolvedCla
   const highest = maxSpellLevel(row);
   if ((row.preparedSpells ?? 0) > 0 && highest > 0) {
     let options = spellRefs(content, list, 1, highest);
-    const book = classEntry.data.spellcasting.spellbook;
-    if (book) {
+    const spellbook = classEntry.data.spellcasting.spellbook;
+    if (spellbook) {
       // Spells of every level the class has slots for; the class level-up adds them one level at a time
       const picks = resolver.slot({
         id: `${prefix}.spellbook`,
         kind: 'spellbook',
-        count: book.initial + book.perLevel * (cls.level - 1),
+        count: spellbook.initial + spellbook.perLevel * (cls.level - 1),
         options,
         source: 'class',
         label: classEntry.name,
         spellList: list,
         maxSpellLevel: highest,
       });
+      // Spells copied into the book (found scrolls and spellbooks): the slot holds as many as were copied
+      const copiedId = `${prefix}.spellbook.copied`;
+      const copyable = options.filter((ref) => !picks.includes(ref));
+      const copied = [...new Set(resolver.storedPicks(copiedId))].filter((ref) => copyable.includes(ref)).slice(0, SPELLBOOK_COPIES_MAX);
+      if (copied.length > 0) {
+        resolver.slot({
+          id: copiedId,
+          kind: 'spellbook-copy',
+          count: copied.length,
+          options: copyable,
+          source: 'class',
+          label: classEntry.name,
+          spellList: list,
+          maxSpellLevel: highest,
+        });
+      }
       // Prepared spells come from the spellbook; without one yet (older characters) from the whole list
-      if (picks.length > 0) options = options.filter((ref) => picks.includes(ref));
+      const book = [...picks, ...copied];
+      if (book.length > 0) options = options.filter((ref) => book.includes(ref));
     }
     resolver.slot({
       id: `${prefix}.spells`,

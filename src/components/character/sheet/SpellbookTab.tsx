@@ -23,6 +23,7 @@ import { SpellcastingSection } from '../CharacterSheetView';
 import { SpellDetails, spellLevelLabel } from '../wizard/SpellPicker';
 import type { RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
+import CopySpell, { type SpellbookEdit } from './CopySpell';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
 import { sheetSpellRefs } from '../../../lib/rules/srd521/featureSpells';
 
@@ -35,6 +36,8 @@ interface SpellbookTabProps {
   play?: { state: CharacterPlayState; limits: PlayLimits; onChange: (next: CharacterPlayState) => void };
   /** A spell that summons a creature was cast (opens the picker in the Companions tab) */
   onSummon?: (spell: SummonSpell) => void;
+  /** The owner may copy spells into a spellbook */
+  spellbookEdit?: SpellbookEdit;
 }
 
 interface SlotRow {
@@ -161,7 +164,7 @@ function CastOptions({ options, onCast, label, t }: { options: SlotOption[]; onC
   );
 }
 
-export default function SpellbookTab({ sheet, content, labels, dictionary, roller, play, onSummon }: SpellbookTabProps) {
+export default function SpellbookTab({ sheet, content, labels, dictionary, roller, play, onSummon, spellbookEdit }: SpellbookTabProps) {
   const t = dictionary.characters.play;
   const [detailRef, setDetailRef] = useState<string | null>(null);
   const close = useCallback(() => setDetailRef(null), []);
@@ -227,6 +230,7 @@ export default function SpellbookTab({ sheet, content, labels, dictionary, rolle
         castable={castable}
         hideSlots={play !== undefined}
       />}
+      {spellbookEdit && shows('spellcasting') && <CopySpell edit={spellbookEdit} content={content} labels={labels} dictionary={dictionary} />}
       <DetailDrawer
         open={spell !== null}
         title={spell ? labels.text(spell.name) : ''}

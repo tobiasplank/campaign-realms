@@ -1231,6 +1231,7 @@ export const de: TranslationDictionary = {
       subclass: "Unterklasse",
       "class-option": "Optionen",
       spellbook: "Zauberbuch",
+      "spellbook-copy": "Abgeschriebene Zauber",
     },
     issues: {
       fallback: "Diese Auswahl passt noch nicht zu den Regeln.",
@@ -2298,6 +2299,19 @@ export const de: TranslationDictionary = {
       groupAbilityMissing: "Das Attribut zum Wirken dieser Zauber ist noch nicht gewählt. Wähle es im Charakter-Editor.",
     },
     sheet: {
+      copySpell: {
+        open: "Zauber abschreiben",
+        openFor: "Zauber abschreiben ({class})",
+        title: "Zauber ins Zauberbuch abschreiben",
+        text: "Einen Magierzauber, den du auf einer Schriftrolle oder in einem anderen Zauberbuch gefunden hast, kannst du in dein Zauberbuch abschreiben, wenn du Zauberplätze seines Grades hast. Das dauert 2 Stunden und kostet 50 GM pro Grad.",
+        approval: "Deine Spielleitung gibt die Abschrift frei wie jede andere Änderung am Bogen.",
+        noApproval: "Die Abschrift kommt sofort auf deinen Bogen.",
+        cost: "Dauert {hours} Stunden und kostet {gp} GM. Zieh das Gold selbst ab.",
+        confirm: "Ins Zauberbuch schreiben",
+        done: "{spell} steht in deinem Zauberbuch.",
+        doneApproval: "{spell} steht in deinem Zauberbuch und wartet auf die Freigabe deiner Spielleitung.",
+        failed: "Der Zauber konnte nicht abgeschrieben werden.",
+      },
       tabsLabel: "Bereiche des Charakterbogens",
       tabs: {
         abilities: "Würfe",

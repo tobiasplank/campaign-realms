@@ -42,6 +42,8 @@ import {
 } from '../../lib/characters/client';
 import type { Companion } from '../../lib/rules/srd521/companions';
 import type { CompanionEdit } from './sheet/CompanionsTab';
+import type { SpellbookEdit } from './sheet/CopySpell';
+import { collectReferences } from '../../lib/rules/srd521/references';
 import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content';
 import CampaignRulesGate from './CampaignRulesGate';
 import ProposalPanel from './ProposalPanel';
@@ -198,8 +200,10 @@ function PlayableSheet({
   lang,
   userId,
   companionEdit,
+  spellbookEdit,
 }: {
   companionEdit?: CompanionEdit;
+  spellbookEdit?: SpellbookEdit;
   session: PlaySessionValue;
   opened: Opened;
   content: RulesContent;
@@ -265,6 +269,7 @@ function PlayableSheet({
         toolbar={<RollModeSwitch roller={roller} dictionary={dictionary} />}
         companions={opened.sheet?.companions ?? []}
         companionEdit={companionEdit}
+        spellbookEdit={spellbookEdit}
       />
     </>
   );
@@ -386,6 +391,24 @@ function View({
             await saveSection(record.id, 'sheet', { ...rest, ...(next.length > 0 ? { companions: next } : {}) }, handle, identity);
             const c = t.companions;
             queueToast(next.length > companionsBefore.length ? (inCampaign ? c.addedApproval : c.added) : next.length < companionsBefore.length ? c.removed : c.renamed);
+            window.location.reload();
+          },
+        }
+      : undefined;
+  // Copied spells change the build: in a campaign the DM approves the new revision
+  const spellbookEdit: SpellbookEdit | undefined =
+    playable && opened.sheet && opened.sheetHandle && !opened.damaged && !record.rekeyRequired
+      ? {
+          build: opened.sheet.build,
+          needsApproval: inCampaign,
+          save: async (next, message) => {
+            const current = opened.sheet;
+            const handle = opened.sheetHandle;
+            if (!current || !handle) return;
+            const { references: _previous, ...rest } = current;
+            const collected = collectReferences(next, content, current.references ?? {});
+            await saveSection(record.id, 'sheet', { ...rest, build: next, ...(Object.keys(collected).length > 0 ? { references: collected } : {}) }, handle, identity);
+            queueToast(message);
             window.location.reload();
           },
         }
@@ -526,7 +549,7 @@ function View({
       <div className={`grid gap-6${showAdvancement || showSharing ? ' lg:grid-cols-[2fr_1fr]' : ''}`}>
         <div className="space-y-6 min-w-0">
           {session && sheet ? (
-            <PlayableSheet session={session} opened={opened} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} companionEdit={companionEdit} />
+            <PlayableSheet session={session} opened={opened} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} companionEdit={companionEdit} spellbookEdit={spellbookEdit} />
           ) : sheet ? (
             <>
               <div className="flex flex-wrap items-stretch gap-2">
