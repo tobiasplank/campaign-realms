@@ -35,7 +35,8 @@ import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CharacterRecord } from '../../../lib/characters/wire';
-import { CharacterApiError, openOwnSection, saveSection, type SectionHandle, type SectionValues } from '../../../lib/characters/client';
+import { CharacterApiError, openOwnSection, saveSection, saveSectionWithLog, type SectionHandle, type SectionValues } from '../../../lib/characters/client';
+import { reportSheetSave } from '../logReport';
 import { characterPath } from '../../../lib/characters/paths';
 import {
   applyLevelUp,
@@ -413,7 +414,10 @@ function Editor({
       const collected = collectReferences(final, content, references ?? {});
       if (Object.keys(collected).length > 0) sheet.references = collected;
       else delete sheet.references;
-      await saveSection(record.id, 'sheet', sheet, opened.sheet.handle, identity);
+      const { logId } = await saveSectionWithLog(record.id, 'sheet', sheet, opened.sheet.handle, identity);
+      if (campaign && record.campaignId === campaign.id) {
+        await reportSheetSave({ campaignId: campaign.id, logId, identity, characterName: name, before: opened.sheet.value, after: sheet, content, labels, dictionary, options: rulesOptions, conform: null });
+      }
       const card: SectionValues['card'] = {
         ...opened.card.value,
         level: final.level,

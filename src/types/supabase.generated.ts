@@ -351,6 +351,7 @@ export type Database = {
           actor_id: string | null
           campaign_id: string
           category: string
+          category_rank: number | null
           character_id: string | null
           created_at: string
           encrypted_details: string | null
@@ -359,6 +360,7 @@ export type Database = {
           iv: string | null
           key_version: number | null
           severity: string
+          severity_rank: number | null
           subject_user_id: string | null
         }
         ComputedFields: never
@@ -366,6 +368,7 @@ export type Database = {
           actor_id?: string | null
           campaign_id: string
           category: string
+          category_rank?: never
           character_id?: string | null
           created_at?: string
           encrypted_details?: string | null
@@ -374,12 +377,14 @@ export type Database = {
           iv?: string | null
           key_version?: number | null
           severity: string
+          severity_rank?: never
           subject_user_id?: string | null
         }
         Update: {
           actor_id?: string | null
           campaign_id?: string
           category?: string
+          category_rank?: never
           character_id?: string | null
           created_at?: string
           encrypted_details?: string | null
@@ -388,6 +393,7 @@ export type Database = {
           iv?: string | null
           key_version?: number | null
           severity?: string
+          severity_rank?: never
           subject_user_id?: string | null
         }
         Relationships: [

@@ -3311,6 +3311,17 @@ export const en = {
       advancement_requested: "{actor} entered experience for a character in {campaign}.",
     },
   },
+  campaignLogs: {
+    fields: {
+      class: "Class",
+      species: "Species",
+      background: "Background",
+      multiclass: "Further classes",
+    },
+    issues: {
+      ruleConflict: "Doesn't match the campaign's character rules.",
+    },
+  },
 };
 
 export type TranslationDictionary = typeof en;

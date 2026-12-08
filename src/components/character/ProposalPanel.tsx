@@ -15,7 +15,8 @@ import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import { answerProposal, fetchProposal, openProposalAsOwner, type OpenProposal } from '../../lib/characters/proposals';
-import { openOwnSection, saveSection, CharacterApiError } from '../../lib/characters/client';
+import { openOwnSection, saveSection, saveSectionWithLog, CharacterApiError } from '../../lib/characters/client';
+import { reportSheetSave } from './logReport';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { acceptedCompanions, applyAccepted, applyChange, changesBuild, PROPOSAL_LIMITS, PROPOSAL_VERSION, type ProposalItem } from '../../lib/rules/srd521/proposals';
 import { useCreatureNames } from './sheet/useCreatureNames';
@@ -174,9 +175,23 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
           ...(Object.keys(references).length > 0 ? { references } : {}),
           ...(companions.length > 0 ? { companions } : {}),
         };
-        await saveSection(characterId, 'sheet', value, current.handle, identity);
+        const { logId } = await saveSectionWithLog(characterId, 'sheet', value, current.handle, identity);
         // The card shows class, species and level in lists
         const card = await loadOwnSection(characterId, 'card', identity);
+        // The DM proposed the changes: the log shows what the player took over
+        await reportSheetSave({
+          campaignId,
+          logId,
+          identity,
+          characterName: card?.value.name ?? null,
+          before: current.value,
+          after: value,
+          content,
+          labels,
+          dictionary,
+          options: { maxLevel: value.build.level },
+          conform: null,
+        });
         if (card) {
           const resolved = resolveBuild(build, content);
           const summary = {

@@ -3313,4 +3313,15 @@ export const de: TranslationDictionary = {
       advancement_requested: "{actor} hat in {campaign} Erfahrung für einen Charakter eingetragen.",
     },
   },
+  campaignLogs: {
+    fields: {
+      class: "Klasse",
+      species: "Spezies",
+      background: "Hintergrund",
+      multiclass: "Weitere Klassen",
+    },
+    issues: {
+      ruleConflict: "Passt nicht zu den Charakterregeln der Kampagne.",
+    },
+  },
 };

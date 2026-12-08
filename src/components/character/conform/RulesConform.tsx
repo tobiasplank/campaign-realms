@@ -22,6 +22,7 @@ import CampaignRulesGate from '../CampaignRulesGate';
 import { sheetDifferences } from '../ProposalPanel';
 import { rollDie } from '../wizard/StepContent';
 import { createRulesLabels, type RulesLabels } from '../labels';
+import { reportSheetSave } from '../logReport';
 import { RollStreamProvider, useRollStream } from '../../play/RollStream';
 import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -37,6 +38,7 @@ import {
   duplicateCharacter,
   openOwnSection,
   saveSection,
+  saveSectionWithLog,
   setCharacterStatus,
   type SectionHandle,
   type SectionValues,
@@ -250,7 +252,9 @@ function Editor({
       const collected = collectReferences(result.build, content, result.references);
       if (Object.keys(collected).length > 0) sheet.references = collected;
       else delete sheet.references;
-      const sheetHandle = await saveSection(record.id, 'sheet', sheet, opened.sheet.handle, identity);
+      const { handle: sheetHandle, logId } = await saveSectionWithLog(record.id, 'sheet', sheet, opened.sheet.handle, identity);
+      // A character already in the campaign: the log shows how it was aligned
+      await reportSheetSave({ campaignId: campaign.id, logId, identity, characterName: name, before: opened.sheet.value, after: sheet, content, labels, dictionary, options, conform: rules });
       const card: SectionValues['card'] = { ...opened.card.value, level: result.build.level, classLabel: classLine(result.build, content, labels) };
       const cardHandle = await saveSection(record.id, 'card', card, opened.card.handle, identity);
       if (!complete) {

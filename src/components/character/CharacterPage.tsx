@@ -27,7 +27,8 @@ import type { ApprovalRecord, CharacterRecord } from '../../lib/characters/wire'
 import { characterConformPath, characterEditPath, characterLevelUpPath, characterPath } from '../../lib/characters/paths';
 import { earnedLevel, levelUpAvailable, xpForLevel } from '../../lib/rules/srd521/advancement';
 import XpBar from '../play/XpBar';
-import { toConformRules, type CampaignCharacterRules } from '../../lib/campaign/rules';
+import { toConformRules, toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
+import { reportSheetSave } from './logReport';
 import { hasRuleConflicts } from '../../lib/rules/srd521/conform';
 import AdvancementPanel from './AdvancementPanel';
 import { useAdvancement } from '../play/useAdvancement';
@@ -37,7 +38,8 @@ import {
   deleteOlderVersions,
   duplicateCharacter,
   openOwnSection,
-  saveSection,
+  saveSectionWithLog,
+  type SectionHandle,
   type SectionValues,
 } from '../../lib/characters/client';
 import type { Companion } from '../../lib/rules/srd521/companions';
@@ -52,7 +54,7 @@ import { resolveBuild } from '../../lib/rules/srd521/choices';
 import { queueToast, showToast } from '../../lib/ui/toast';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { CharacterSheet } from '../../lib/rules/srd521/types';
-import type { SectionHandle } from '../../lib/characters/client';
+import type { CharacterSheetSection } from '../../lib/rules/srd521/parse';
 import type { StoredSection } from '../../lib/characters/wire';
 import { emptyPlayState, isDead, isDying, keepCompanions, normalizePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState } from '../../lib/play/state';
 import { activeConditions, speedWithConditions } from '../../lib/play/conditions';
@@ -377,6 +379,25 @@ function View({
   };
 
   const playable = sheet !== null && record.status === 'complete';
+  // Saves a new sheet; in a campaign the owner's client adds details to the log entry the save wrote
+  const saveSheet = async (current: CharacterSheetSection, next: CharacterSheetSection, handle: SectionHandle) => {
+    const { logId } = await saveSectionWithLog(record.id, 'sheet', next, handle, identity);
+    if (!inCampaign || !campaign) return;
+    await reportSheetSave({
+      campaignId: campaign.id,
+      logId,
+      identity,
+      characterName: opened.card?.name ?? null,
+      before: current,
+      after: next,
+      content,
+      labels,
+      dictionary,
+      // These saves keep the level; the level-up wizard checks earned levels
+      options: { ...toRulesOptions(campaign.rules), maxStartingLevel: undefined, maxLevel: next.build.level },
+      conform: toConformRules(campaign.rules, false),
+    });
+  };
   const companionsBefore = opened.sheet?.companions ?? [];
   // Companions change the sheet: in a campaign the DM approves the new revision
   const companionEdit: CompanionEdit | undefined =
@@ -388,7 +409,7 @@ function View({
             const handle = opened.sheetHandle;
             if (!current || !handle) return;
             const { companions: _previous, ...rest } = current;
-            await saveSection(record.id, 'sheet', { ...rest, ...(next.length > 0 ? { companions: next } : {}) }, handle, identity);
+            await saveSheet(current, { ...rest, ...(next.length > 0 ? { companions: next } : {}) }, handle);
             const c = t.companions;
             queueToast(next.length > companionsBefore.length ? (inCampaign ? c.addedApproval : c.added) : next.length < companionsBefore.length ? c.removed : c.renamed);
             window.location.reload();
@@ -407,7 +428,7 @@ function View({
             if (!current || !handle) return;
             const { references: _previous, ...rest } = current;
             const collected = collectReferences(next, content, current.references ?? {});
-            await saveSection(record.id, 'sheet', { ...rest, build: next, ...(Object.keys(collected).length > 0 ? { references: collected } : {}) }, handle, identity);
+            await saveSheet(current, { ...rest, build: next, ...(Object.keys(collected).length > 0 ? { references: collected } : {}) }, handle);
             queueToast(message);
             window.location.reload();
           },

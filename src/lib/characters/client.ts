@@ -154,6 +154,22 @@ export async function saveSection<S extends CharacterSectionName>(
 }
 
 /**
+ * Like `saveSection`, but also returns the campaign log entry the save
+ * wrote (null outside a campaign), so the owner can add details to it
+ * (src/components/character/logReport.ts).
+ */
+export async function saveSectionWithLog<S extends CharacterSectionName>(
+  characterId: string,
+  section: S,
+  value: SectionValues[S],
+  handle: SectionHandle,
+  identity: Identity,
+): Promise<{ handle: SectionHandle; logId: string | null }> {
+  const { handle: next, logId } = await storeSection(characterId, section, value, handle, identity);
+  return { handle: next, logId };
+}
+
+/**
  * Like `saveSection`, but also returns the stored section as the server now
  * holds it, so a page can keep its record current (rekey and reshare need
  * the latest envelope of every section).
@@ -165,7 +181,7 @@ export async function storeSection<S extends CharacterSectionName>(
   handle: SectionHandle,
   identity: Identity,
   ownerWrappedKey: string | null = null,
-): Promise<{ handle: SectionHandle; stored: StoredSection }> {
+): Promise<{ handle: SectionHandle; stored: StoredSection; logId: string | null }> {
   const revision = handle.revision + 1;
   const envelope: SectionEnvelope = await sealSection(
     handle.key,
@@ -177,12 +193,13 @@ export async function storeSection<S extends CharacterSectionName>(
     revision === 1
       ? await wrapKeyForOwner(handle.key, ownerContext(characterId, section, handle.keyVersion, identity), identity.publicKeys)
       : undefined;
-  await request(`/api/characters/${characterId}/sections/${section}`, {
+  const body = await request<{ logId?: unknown }>(`/api/characters/${characterId}/sections/${section}`, {
     method: 'PUT',
     body: JSON.stringify({ envelope, ...(wrappedKey ? { wrappedKey } : {}) }),
   });
   checkRevision(revisionStore, characterId, section, revision);
-  return { handle: { ...handle, revision }, stored: { envelope, wrappedKey: wrappedKey ?? ownerWrappedKey } };
+  const logId = typeof body.logId === 'string' ? body.logId : null;
+  return { handle: { ...handle, revision }, stored: { envelope, wrappedKey: wrappedKey ?? ownerWrappedKey }, logId };
 }
 
 export async function setCharacterStatus(characterId: string, status: CharacterStatus): Promise<void> {

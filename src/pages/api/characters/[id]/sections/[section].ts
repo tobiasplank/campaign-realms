@@ -9,7 +9,7 @@ import {
   readJsonBody,
   toCharacterSection,
 } from '../../../../../lib/characters/wire';
-import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../../lib/characters/server';
+import { characterRequest, characterWriteError, errorResponse, UUID, type CharacterRequest } from '../../../../../lib/characters/server';
 
 /**
  * Stores a new revision of a section (plan section 6.6).
@@ -21,7 +21,34 @@ import { characterRequest, characterWriteError, errorResponse, UUID } from '../.
  * The database enforces ownership (RLS), the key version, `revision = old
  * + 1`, size tiers, quotas and the rate limit. The route only checks shape
  * and size, and answers 409 when another tab saved in between.
+ *
+ * For a character in a campaign, the answer names the log entry the save
+ * wrote (`logId`), so the owner's client can add details
+ * (src/lib/campaign/logs.ts, enrichLog).
  */
+const LOG_EVENTS: Partial<Record<string, string>> = {
+  sheet: 'character.sheet_changed',
+  story: 'character.story_changed',
+  card: 'character.card_changed',
+};
+
+/** The caller's latest log entry for this save; null outside a campaign */
+async function savedLogId(supabase: CharacterRequest['supabase'], userId: string, characterId: string, section: string): Promise<string | null> {
+  const event = LOG_EVENTS[section];
+  if (!event) return null;
+  const { data } = await supabase
+    .from('campaign_logs')
+    .select('id')
+    .eq('character_id', characterId)
+    .eq('actor_id', userId)
+    .eq('event', event)
+    .gt('created_at', new Date(Date.now() - 60_000).toISOString())
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return data?.id ?? null;
+}
+
 export const PUT: APIRoute = async (context) => {
   const request = await characterRequest(context);
   if (request instanceof Response) return request;
@@ -74,7 +101,7 @@ export const PUT: APIRoute = async (context) => {
       .from('character_sections')
       .insert({ character_id: characterId, owner_id: userId, section, ...columns });
     if (error) return characterWriteError(error, locale);
-    return json({ success: true, revision: envelope.revision });
+    return json({ success: true, revision: envelope.revision, logId: await savedLogId(supabase, userId, characterId, section) });
   }
 
   const { data, error } = await supabase
@@ -86,5 +113,5 @@ export const PUT: APIRoute = async (context) => {
     .select('revision');
   if (error) return characterWriteError(error, locale);
   if (!data?.length) return errorResponse('revisionConflict', 409, locale);
-  return json({ success: true, revision: envelope.revision });
+  return json({ success: true, revision: envelope.revision, logId: await savedLogId(supabase, userId, characterId, section) });
 };
