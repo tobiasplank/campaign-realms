@@ -25,8 +25,8 @@ export interface UserKeyVault {
  * `dm`: the DM key, only for owner, co-owner and DM (DM secrets, DM grants of characters).
  */
 /** How long campaign messages are kept (never longer than 30 days) */
-export type MessageRetentionMode = 'days' | 'sessions';
-export const MESSAGE_RETENTION_MODES: readonly MessageRetentionMode[] = ['days', 'sessions'];
+export type MessageRetentionMode = 'days' | 'sessions' | 'unlimited';
+export const MESSAGE_RETENTION_MODES: readonly MessageRetentionMode[] = ['days', 'sessions', 'unlimited'];
 export const toMessageRetentionMode = (value: unknown): MessageRetentionMode =>
   MESSAGE_RETENTION_MODES.includes(value as MessageRetentionMode) ? (value as MessageRetentionMode) : 'days';
 
@@ -162,6 +162,9 @@ export interface Campaign {
   message_retention_mode: MessageRetentionMode;
   message_retention_days: number;
   message_retention_sessions: number;
+  log_retention_mode: MessageRetentionMode;
+  log_retention_days: number;
+  log_retention_sessions: number;
   modules: CampaignModules;
   character_rules: CampaignCharacterRules;
   is_suspended: boolean;

@@ -14,6 +14,8 @@ export interface CampaignWizardFormData {
   thumbnail: ImageUploadValue;
   modules: CampaignModules;
   retention: MessageRetention;
+  /** Retention of the campaign log */
+  logRetention: MessageRetention;
   rules: CampaignCharacterRules;
 }
 

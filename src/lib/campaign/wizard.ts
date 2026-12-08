@@ -41,6 +41,7 @@ export interface CampaignPayload {
   thumbnail_crops: ImageCrops<CampaignImageUse>;
   modules: CampaignModules;
   message_retention: MessageRetention;
+  log_retention: MessageRetention;
   character_rules: CampaignCharacterRules;
 }
 

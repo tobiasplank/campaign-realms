@@ -11,5 +11,6 @@ export const toCampaign = (row: Tables<'campaigns'>): Campaign => ({
   modules: parseCampaignModules(row.modules),
   character_rules: parseCharacterRules(row.character_rules),
   message_retention_mode: toMessageRetentionMode(row.message_retention_mode),
+  log_retention_mode: toMessageRetentionMode(row.log_retention_mode),
   thumbnail_crops: parseImageCrops(row.thumbnail_crops, CAMPAIGN_IMAGE_USES),
 });

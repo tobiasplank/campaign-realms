@@ -71,3 +71,21 @@ export function formatBytes(bytes: number, locale: string): string {
   const digits = unit === 0 || value >= 100 ? 0 : 1;
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: digits, minimumFractionDigits: 0 }).format(value)} ${UNITS[unit]}`;
 }
+
+/** Areas of a campaign's text storage (public.campaign_storage_breakdown) */
+export const CAMPAIGN_STORAGE_MODULES = ['chat', 'logs', 'content', 'other'] as const;
+export type CampaignStorageModule = (typeof CAMPAIGN_STORAGE_MODULES)[number];
+
+/**
+ * Text bytes per area from the rows of campaign_storage_breakdown; 'other'
+ * is what the charged total holds beyond them (rules manifest, keys,
+ * approvals, proposals). Unknown rows are ignored.
+ */
+export function campaignStorageBreakdown(rows: readonly { module: string; text_bytes: number }[], totalTextBytes: number): Record<CampaignStorageModule, number> {
+  const result: Record<CampaignStorageModule, number> = { chat: 0, logs: 0, content: 0, other: 0 };
+  for (const row of rows) {
+    if ((row.module === 'chat' || row.module === 'logs' || row.module === 'content') && Number.isFinite(row.text_bytes)) result[row.module] = Math.max(0, row.text_bytes);
+  }
+  result.other = Math.max(0, totalTextBytes - result.chat - result.logs - result.content);
+  return result;
+}

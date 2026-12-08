@@ -20,7 +20,7 @@ import { getTranslations } from '../../../i18n';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { CAMPAIGN_MODULES, DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import { saveCampaign, validateCampaignBasics } from '../../../lib/campaign/wizard';
-import { DEFAULT_MESSAGE_RETENTION } from '../../../lib/campaign/messages';
+import { DEFAULT_LOG_RETENTION, DEFAULT_MESSAGE_RETENTION } from '../../../lib/campaign/messages';
 import { DEFAULT_CHARACTER_RULES } from '../../../lib/campaign/rules';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import type { CampaignWizardFormData, CampaignWizardProps } from './types';
@@ -39,6 +39,7 @@ function toInitialData(lang: string, initial?: Partial<Data>): Data {
     thumbnail: initial?.thumbnail ?? { url: '', stats: null },
     modules: initial?.modules ?? { ...DEFAULT_CAMPAIGN_MODULES },
     retention: initial?.retention ?? { ...DEFAULT_MESSAGE_RETENTION },
+    logRetention: initial?.logRetention ?? { ...DEFAULT_LOG_RETENTION },
     rules: initial?.rules ?? { ...DEFAULT_CHARACTER_RULES, abilityMethods: [...DEFAULT_CHARACTER_RULES.abilityMethods] },
   };
 }
@@ -63,6 +64,7 @@ function readDraft(key: string | undefined, defaults: Data): Data | null {
       ...(draft.thumbnail && typeof draft.thumbnail.url === 'string' ? { thumbnail: draft.thumbnail } : {}),
       ...(draft.modules && typeof draft.modules === 'object' ? { modules: { ...defaults.modules, ...draft.modules } } : {}),
       ...(draft.retention && typeof draft.retention === 'object' ? { retention: { ...defaults.retention, ...draft.retention } } : {}),
+      ...(draft.logRetention && typeof draft.logRetention === 'object' ? { logRetention: { ...defaults.logRetention, ...draft.logRetention } } : {}),
       ...(draft.rules && typeof draft.rules === 'object' ? { rules: { ...defaults.rules, ...draft.rules } } : {}),
     };
   } catch {
@@ -229,6 +231,7 @@ export default function CampaignWizard({
         thumbnail_crops: data.thumbnail.url ? parseImageCrops(data.thumbnail.crops, CAMPAIGN_IMAGE_USES) : {},
         modules: data.modules,
         message_retention: data.retention,
+        log_retention: data.logRetention,
         character_rules: data.rules,
       },
       campaignId

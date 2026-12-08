@@ -4,7 +4,7 @@ import { createSupabaseServerClient, createSupabaseServiceClient } from '../../.
 import type { CampaignModules } from '../../../types/database.types';
 import type { TablesInsert } from '../../../types/database.types';
 import { parseAssetProxyUrl } from '../../../lib/assets';
-import { DEFAULT_MESSAGE_RETENTION, parseMessageRetention } from '../../../lib/campaign/messages';
+import { DEFAULT_LOG_RETENTION, DEFAULT_MESSAGE_RETENTION, parseMessageRetention } from '../../../lib/campaign/messages';
 import { limitErrorResponse } from '../../../lib/storage/media';
 import { DEFAULT_CHARACTER_RULES, parseCharacterRulesInput } from '../../../lib/campaign/rules';
 import { t, resolveLocale } from '../../../i18n';
@@ -50,7 +50,7 @@ export const POST: APIRoute = async (context) => {
 
   try {
     const body = await context.request.json();
-    const { title, description, languages, thumbnail_url, thumbnail_crops, modules, message_retention, character_rules } = body;
+    const { title, description, languages, thumbnail_url, thumbnail_crops, modules, message_retention, log_retention, character_rules } = body;
     const locale = context.locals.locale || resolveLocale(context);
 
     // 2. Validate title (3 - 60 chars)
@@ -115,7 +115,8 @@ export const POST: APIRoute = async (context) => {
 
     // 6b. Message retention (the database enforces the same ranges)
     const retention = message_retention === undefined ? DEFAULT_MESSAGE_RETENTION : parseMessageRetention(message_retention);
-    if (!retention) {
+    const logRetention = log_retention === undefined ? DEFAULT_LOG_RETENTION : parseMessageRetention(log_retention);
+    if (!retention || !logRetention) {
       return new Response(
         JSON.stringify({ success: false, error: t('campaignWizard.validation.retentionInvalid', {}, locale) }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
@@ -146,6 +147,9 @@ export const POST: APIRoute = async (context) => {
       message_retention_mode: retention.mode,
       message_retention_days: retention.days,
       message_retention_sessions: retention.sessions,
+      log_retention_mode: logRetention.mode,
+      log_retention_days: logRetention.days,
+      log_retention_sessions: logRetention.sessions,
       character_rules: { ...characterRules },
       is_suspended: false,
       is_archived: false,

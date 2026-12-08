@@ -259,6 +259,19 @@ export const PATCH: APIRoute = async (context) => {
       updates.message_retention_sessions = retention.sessions;
     }
 
+    if (body.log_retention !== undefined) {
+      const retention = parseMessageRetention(body.log_retention);
+      if (!retention) {
+        return new Response(
+          JSON.stringify({ success: false, error: t('campaignWizard.validation.retentionInvalid', {}, locale) }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      updates.log_retention_mode = retention.mode;
+      updates.log_retention_days = retention.days;
+      updates.log_retention_sessions = retention.sessions;
+    }
+
     if (body.character_rules !== undefined) {
       const rules = parseCharacterRulesInput(body.character_rules);
       if (!rules) {

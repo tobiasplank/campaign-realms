@@ -10,7 +10,7 @@ import { toCampaign } from '../../../lib/campaign/campaign';
 import { toCampaignRole, TRANSFER_TARGET_ROLES } from '../../../lib/campaign/roles';
 import type { TransferCandidate } from '../../../components/campaign/wizard/StepTransfer';
 import type { CampaignRole } from '../../../types/database.types';
-import { limitsFor } from '../../../lib/storage/quota';
+import { campaignStorageBreakdown, limitsFor } from '../../../lib/storage/quota';
 
 // Browser URLs use the compact public_id; the UUID stays internal.
 const publicId = Astro.params.publicId?.toLowerCase();
@@ -52,14 +52,17 @@ if (!canManageCampaign(userRole)) {
 const campaign = toCampaign(row);
 
 // Quota overview (plan section 8.6)
-const [{ data: usageRow }, { data: planLimits }] = await Promise.all([
+// Breakdown per area (chat & rolls, log, content, other); the function checks membership with the caller's session
+const [{ data: usageRow }, { data: planLimits }, { data: breakdownRows }] = await Promise.all([
   db.from('storage_usage').select('text_bytes, media_bytes').eq('subject_type', 'campaign').eq('subject_id', row.id).maybeSingle(),
   db.from('plan_limits').select('*').eq('plan', 'free').maybeSingle(),
+  supabase.rpc('campaign_storage_breakdown', { p_campaign_id: row.id }),
 ]);
 const storage = planLimits
   ? {
       usage: { textBytes: usageRow?.text_bytes ?? 0, mediaBytes: usageRow?.media_bytes ?? 0 },
       limits: limitsFor('campaign', planLimits),
+      modules: campaignStorageBreakdown(breakdownRows ?? [], usageRow?.text_bytes ?? 0),
     }
   : undefined;
 const locale = Astro.locals.locale || resolveLocale(Astro);
@@ -105,6 +108,11 @@ if (isOwner) {
         mode: campaign.message_retention_mode,
         days: campaign.message_retention_days,
         sessions: campaign.message_retention_sessions,
+      },
+      logRetention: {
+        mode: campaign.log_retention_mode,
+        days: campaign.log_retention_days,
+        sessions: campaign.log_retention_sessions,
       },
       rules: campaign.character_rules,
     }}
