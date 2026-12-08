@@ -30,7 +30,8 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CharacterRecord, WizardCampaign } from '../../../lib/characters/wire';
-import { wizardRulesOptions } from '../../../lib/campaign/rules';
+import { toConformRules, toRulesOptions, wizardRulesOptions, type CampaignCharacterRules } from '../../../lib/campaign/rules';
+import { reportSheetSave } from '../logReport';
 import { showToast } from '../../../lib/ui/toast';
 import { localize } from '../../../lib/srd/content';
 import { premadeDraftValues, type PremadeCharacter } from '../../../lib/premade/premade';
@@ -43,7 +44,7 @@ import {
   createCharacter,
   newSectionHandle,
   openOwnSection,
-  saveSection,
+  saveSectionWithLog,
   setCharacterStatus,
   type SectionHandle,
   type SectionValues,
@@ -78,6 +79,8 @@ interface CharacterWizardProps {
   premade?: PremadeCharacter | null;
   /** True if `?premade=` named a template that doesn't exist (anymore) */
   premadeMissing?: boolean;
+  /** Rules of the campaign the character already plays in: saved sheets are checked for the log */
+  assignedRules?: CampaignCharacterRules | null;
 }
 
 const emptyStory = (): Record<StoryField, string> =>
@@ -136,8 +139,10 @@ function Editor({
   parties,
   levelLocked = false,
   campaignId = null,
+  assignedRules = null,
 }: {
   campaign: WizardCampaign | null;
+  assignedRules?: CampaignCharacterRules | null;
   /** Campaign the character plays in or joins: its dice stream shows the rolls */
   campaignId?: string | null;
   /** Complete characters gain levels through the level-up wizard only (plan level-up 4.3) */
@@ -221,8 +226,28 @@ function Editor({
         const json = JSON.stringify(value);
         if (target.saved[section] === json) continue;
         const handle = target.handles[section] ?? newSectionHandle(target.keyVersion);
-        target.handles[section] = await saveSection(target.id, section, value as SectionValues[typeof section], handle, identity);
+        const previous = target.saved[section];
+        const saved = await saveSectionWithLog(target.id, section, value as SectionValues[typeof section], handle, identity);
+        target.handles[section] = saved.handle;
         target.saved[section] = json;
+        // A character in a campaign: the log entry gets the changes and the rule check
+        const rules = assignedRules ?? campaign?.rules;
+        if (section === 'sheet' && saved.logId && campaignId && rules) {
+          const after = value as SectionValues['sheet'];
+          await reportSheetSave({
+            campaignId,
+            logId: saved.logId,
+            identity,
+            characterName: draft.name.trim() || null,
+            before: previous ? (JSON.parse(previous) as SectionValues['sheet']) : null,
+            after,
+            content,
+            labels,
+            dictionary,
+            options: { ...toRulesOptions(rules), maxStartingLevel: undefined, maxLevel: after.build.level },
+            conform: toConformRules(rules, false),
+          });
+        }
       }
       savedSnapshot.current = snapshot;
       setSaveState({ kind: JSON.stringify(latest.current) === snapshot ? 'saved' : 'pending' });
@@ -234,7 +259,7 @@ function Editor({
     } finally {
       lastSaveAt.current = Date.now();
     }
-  }, [content, identity, labels, dictionary]);
+  }, [content, identity, labels, dictionary, assignedRules, campaign, campaignId]);
 
   const runSave = useCallback(() => {
     if (saving.current) return saving.current;
@@ -518,6 +543,7 @@ function Body({
   parties,
   premade,
   premadeMissing,
+  assignedRules,
 }: BodyProps & { campaignId: string | null; partyIds?: readonly string[]; parties?: WizardParties }) {
   return (
     <CampaignRulesGate sources={sources} campaignId={campaignId} characterId={record?.id ?? null} partyIds={partyIds} identity={identity} dictionary={dictionary}>
@@ -534,6 +560,7 @@ function Body({
           campaignId={campaignId}
           premade={premade}
           premadeMissing={premadeMissing}
+          assignedRules={assignedRules}
         />
       )}
     </CampaignRulesGate>
