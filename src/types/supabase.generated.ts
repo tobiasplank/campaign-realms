@@ -346,11 +346,83 @@ export type Database = {
           },
         ]
       }
+      campaign_logs: {
+        Row: {
+          actor_id: string | null
+          campaign_id: string
+          category: string
+          character_id: string | null
+          created_at: string
+          encrypted_details: string | null
+          event: string
+          id: string
+          iv: string | null
+          key_version: number | null
+          severity: string
+          subject_user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          campaign_id: string
+          category: string
+          character_id?: string | null
+          created_at?: string
+          encrypted_details?: string | null
+          event: string
+          id?: string
+          iv?: string | null
+          key_version?: number | null
+          severity: string
+          subject_user_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          campaign_id?: string
+          category?: string
+          character_id?: string | null
+          created_at?: string
+          encrypted_details?: string | null
+          event?: string
+          id?: string
+          iv?: string | null
+          key_version?: number | null
+          severity?: string
+          subject_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_logs_actor_id_fkey"
+            columns: ["actor_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_logs_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_logs_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_logs_subject_user_id_fkey"
+            columns: ["subject_user_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_members: {
         Row: {
           campaign_id: string
           id: string
           joined_at: string
+          log_notify_level: string
           role: string
           user_id: string
         }
@@ -359,6 +431,7 @@ export type Database = {
           campaign_id: string
           id?: string
           joined_at?: string
+          log_notify_level?: string
           role: string
           user_id: string
         }
@@ -366,6 +439,7 @@ export type Database = {
           campaign_id?: string
           id?: string
           joined_at?: string
+          log_notify_level?: string
           role?: string
           user_id?: string
         }
@@ -591,6 +665,9 @@ export type Database = {
           is_archived: boolean
           is_suspended: boolean
           languages: string[]
+          log_retention_days: number
+          log_retention_mode: string
+          log_retention_sessions: number
           message_retention_days: number
           message_retention_mode: string
           message_retention_sessions: number
@@ -620,6 +697,9 @@ export type Database = {
           is_archived?: boolean
           is_suspended?: boolean
           languages?: string[]
+          log_retention_days?: number
+          log_retention_mode?: string
+          log_retention_sessions?: number
           message_retention_days?: number
           message_retention_mode?: string
           message_retention_sessions?: number
@@ -648,6 +728,9 @@ export type Database = {
           is_archived?: boolean
           is_suspended?: boolean
           languages?: string[]
+          log_retention_days?: number
+          log_retention_mode?: string
+          log_retention_sessions?: number
           message_retention_days?: number
           message_retention_mode?: string
           message_retention_sessions?: number
@@ -1754,6 +1837,14 @@ export type Database = {
           user_id: string
         }[]
       }
+      campaign_storage_breakdown: {
+        Args: { p_campaign_id: string }
+        Returns: {
+          module: string
+          row_count: number
+          text_bytes: number
+        }[]
+      }
       can_delete_media: {
         Args: { p_bucket_id: string; p_object_path: string; p_user_id: string }
         Returns: boolean
@@ -1764,6 +1855,16 @@ export type Database = {
       }
       confirm_media: {
         Args: { p_bucket_id: string; p_object_path: string }
+        Returns: undefined
+      }
+      enrich_campaign_log: {
+        Args: {
+          p_details: string
+          p_iv: string
+          p_key_version: number
+          p_log_id: string
+          p_severity: string
+        }
         Returns: undefined
       }
       find_user_by_identifier: {
@@ -1852,6 +1953,10 @@ export type Database = {
           p_visibility: string
         }
         Returns: number
+      }
+      set_log_notify_level: {
+        Args: { p_campaign_id: string; p_level: string }
+        Returns: undefined
       }
       transfer_campaign_ownership: {
         Args: {
