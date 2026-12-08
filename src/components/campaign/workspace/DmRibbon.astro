@@ -17,6 +17,8 @@ interface Props {
   /** Link to player management (DM roles) and its open items */
   playersHref?: string;
   playersAttention?: number;
+  /** Link to the campaign log (every member) */
+  logsHref?: string;
 }
 
 const {
@@ -27,6 +29,7 @@ const {
   contentHref,
   playersHref,
   playersAttention = 0,
+  logsHref,
 } = Astro.props;
 
 const isDm = isCampaignDm(userRole);
@@ -55,7 +58,7 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
     {modules.handouts && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.handouts} label={tr('handouts')} view="handouts" />}
   </div>
 
-  {(settingsHref || contentHref || playersHref) && (
+  {(settingsHref || contentHref || playersHref || logsHref) && (
     <div class="p-2 border-t border-line-subtle flex flex-col gap-1">
       {playersHref && (
         <RibbonItem
@@ -66,6 +69,7 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
           badgeLabel={t('campaignWorkspace.ribbon.playersOpen', { count: playersAttention }, locale)}
         />
       )}
+      {logsHref && <RibbonItem icon="scroll-text" label={tr('logs')} href={logsHref} />}
       {contentHref && <RibbonItem icon="book-open" label={tr('content')} href={contentHref} />}
       {settingsHref && <RibbonItem id="dm-ribbon-settings-btn" icon="settings" label={tr('settings')} tone="gold" href={settingsHref} />}
     </div>

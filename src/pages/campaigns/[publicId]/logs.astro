@@ -1,0 +1,47 @@
+---
+/**
+ * Campaign log (plan 20261208_plan_campaign_logs_and_storage.md, phase L3):
+ * a fixed area of every campaign, not a module. DM roles see every entry,
+ * other members the ones about themselves and their characters (RLS).
+ * Details and character names are decrypted in the browser.
+ */
+import WizardLayout from '../../../layouts/WizardLayout.astro';
+import Icon from '../../../components/base/Icon.astro';
+import CampaignLog from '../../../components/campaign/logs/CampaignLog';
+import { memberPage } from '../../../lib/campaignContent/pages';
+import { campaignPath } from '../../../lib/campaign/invites';
+import { loadCampaignPlayers } from '../../../lib/characters/server';
+import { parseLogFilter } from '../../../lib/campaign/logs';
+import { isCampaignDm } from '../../../lib/rbac';
+import { t } from '../../../i18n';
+
+const page = await memberPage(Astro);
+if (page instanceof Response) return page;
+const { campaign, locale, publicId, role } = page;
+const isDm = isCampaignDm(role);
+const { members, records } = await loadCampaignPlayers(page.supabase, campaign.id);
+---
+
+<WizardLayout title={`${t('campaignLogs.pageTitle', {}, locale)} | ${campaign.title}`}>
+  <div class="space-y-6">
+    <a href={campaignPath(publicId)} class="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-accent">
+      <Icon name="arrow-left" />
+      {t('campaignLogs.back', {}, locale)}
+    </a>
+    <header class="space-y-2">
+      <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('campaignLogs.heading', {}, locale)}</h1>
+      <p class="max-w-3xl text-sm text-fg-secondary">{t(isDm ? 'campaignLogs.intro' : 'campaignLogs.introPlayer', {}, locale)}</p>
+    </header>
+    <CampaignLog
+      client:only="react"
+      lang={locale}
+      userId={page.userId}
+      campaignId={campaign.id}
+      isDm={isDm}
+      members={members}
+      records={records}
+      initialFilter={parseLogFilter(Astro.url.searchParams)}
+    />
+  </div>
+</WizardLayout>

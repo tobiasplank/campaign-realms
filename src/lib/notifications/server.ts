@@ -7,7 +7,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../types/database.types';
 import { createSupabaseServiceClient } from '../supabase';
-import { isNotificationKind, notificationHref, type NotificationItem, type NotificationList } from './model';
+import { isNotificationKind, logSeverityOf, notificationHref, type NotificationItem, type NotificationList } from './model';
 
 const PAGE = 30;
 
@@ -15,7 +15,7 @@ export async function loadNotifications(supabase: SupabaseClient<Database>, user
   const [{ data: rows, error }, { count }] = await Promise.all([
     supabase
       .from('notifications')
-      .select('id, kind, campaign_id, actor_id, character_id, created_at, read_at')
+      .select('id, kind, campaign_id, actor_id, character_id, subject_key, created_at, read_at')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(PAGE),
@@ -45,6 +45,7 @@ export async function loadNotifications(supabase: SupabaseClient<Database>, user
   for (const row of rows ?? []) {
     if (!isNotificationKind(row.kind)) continue;
     const campaign = campaignById.get(row.campaign_id) ?? null;
+    const logSeverity = row.kind === 'campaign_log' ? logSeverityOf(row.subject_key) : null;
     items.push({
       id: row.id,
       kind: row.kind,
@@ -52,7 +53,8 @@ export async function loadNotifications(supabase: SupabaseClient<Database>, user
       read: row.read_at !== null,
       campaignTitle: campaign?.title ?? null,
       actorName: row.actor_id ? (actorById.get(row.actor_id) ?? null) : null,
-      href: notificationHref(row.kind, campaign?.public_id ?? null, row.character_id ? (characterById.get(row.character_id) ?? null) : null),
+      href: notificationHref(row.kind, campaign?.public_id ?? null, row.character_id ? (characterById.get(row.character_id) ?? null) : null, logSeverity),
+      ...(logSeverity ? { logSeverity } : {}),
     });
   }
   return { items, unread: count ?? 0 };

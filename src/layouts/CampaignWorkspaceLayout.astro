@@ -40,6 +40,8 @@ const settingsHref =
 const contentHref = campaign.public_id && isCampaignDm(userRole) ? `${campaignPath(campaign.public_id)}/content` : undefined;
 // Player management: a fixed area for DM roles, with a counter of open items
 const playersHref = campaign.public_id && isCampaignDm(userRole) ? `${campaignPath(campaign.public_id)}/players` : undefined;
+// The log: a fixed area for every member (DM roles see all entries)
+const logsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/logs` : undefined;
 const playersAttention = playersHref && campaign.id ? await countPlayerAttention(createSupabaseServerClient(Astro), campaign.id).catch(() => 0) : 0;
 ---
 
@@ -100,7 +102,7 @@ const playersAttention = playersHref && campaign.id ? await countPlayerAttention
     <!-- Main Workspace Viewport -->
     <div class="flex-1 flex overflow-hidden relative">
       <!-- Left Navigation Ribbon -->
-      <DmRibbon modules={modules} userRole={userRole} locale={locale} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} />
+      <DmRibbon modules={modules} userRole={userRole} locale={locale} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} />
 
       <!-- Center Main Workspace / Stage -->
       <main class="flex-1 overflow-auto relative flex flex-col bg-surface-sunken">

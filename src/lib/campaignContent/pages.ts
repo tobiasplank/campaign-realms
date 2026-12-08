@@ -9,6 +9,7 @@ import { campaignPath, isPublicId } from '../campaign/invites';
 import { toCampaignRole } from '../campaign/roles';
 import { isCampaignDm } from '../rbac';
 import { resolveLocale, type Locale } from '../../i18n';
+import type { CampaignRole } from '../../types/database.types';
 
 export interface ContentPage {
   supabase: ReturnType<typeof createSupabaseServerClient>;
@@ -18,7 +19,13 @@ export interface ContentPage {
   campaign: { id: string; title: string };
 }
 
-export async function contentPage(Astro: AstroGlobal): Promise<ContentPage | Response> {
+/** A page of the campaign for every member (e.g. the log); carries the caller's role */
+export interface MemberPage extends ContentPage {
+  role: CampaignRole;
+}
+
+/** Signed in and member of the campaign, or the redirect to send instead */
+export async function memberPage(Astro: AstroGlobal): Promise<MemberPage | Response> {
   const publicId = Astro.params.publicId?.toLowerCase();
   if (!isPublicId(publicId)) return Astro.redirect('/dashboard');
 
@@ -37,10 +44,18 @@ export async function contentPage(Astro: AstroGlobal): Promise<ContentPage | Res
     .eq('user_id', user.id)
     .maybeSingle();
   const role = campaign.owner_id === user.id ? 'owner' : toCampaignRole(member?.role);
-  if (!isCampaignDm(role)) return Astro.redirect(campaignPath(publicId));
+  if (!role) return Astro.redirect('/dashboard');
 
   const locale = (Astro.locals.locale || resolveLocale(Astro)) as Locale;
-  return { supabase, userId: user.id, locale, publicId, campaign: { id: campaign.id, title: campaign.title } };
+  return { supabase, userId: user.id, locale, publicId, role, campaign: { id: campaign.id, title: campaign.title } };
+}
+
+export async function contentPage(Astro: AstroGlobal): Promise<ContentPage | Response> {
+  const page = await memberPage(Astro);
+  if (page instanceof Response) return page;
+  if (!isCampaignDm(page.role)) return Astro.redirect(campaignPath(page.publicId));
+  const { role: _role, ...content } = page;
+  return content;
 }
 
 /** Path of the DM content area */

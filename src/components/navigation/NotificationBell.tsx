@@ -73,7 +73,11 @@ export default function NotificationBell({ labels, locale }: Props) {
     return time.format(Math.round(hours / 24), 'day');
   };
   const text = (item: NotificationItem) =>
-    fill(labels.kinds[item.kind], { actor: item.actorName ?? labels.someone, campaign: item.campaignTitle ?? labels.formerCampaign });
+    fill(labels.kinds[item.kind], {
+      actor: item.actorName ?? labels.someone,
+      campaign: item.campaignTitle ?? labels.formerCampaign,
+      severity: item.logSeverity ? labels.logSeverities[item.logSeverity] : labels.logSeverities.warning,
+    });
 
   const badge = list.unread > 99 ? '99+' : String(list.unread);
 

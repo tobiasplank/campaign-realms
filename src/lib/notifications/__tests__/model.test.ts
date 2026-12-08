@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NOTIFICATION_KINDS, isNotificationKind, notificationHref, parseMarkRead } from '../model';
+import { NOTIFICATION_KINDS, isNotificationKind, logSeverityOf, notificationHref, parseMarkRead } from '../model';
 import { isNotice, withNotice } from '../../ui/notice';
 import { confirmRedirectUrl } from '../../auth/confirm';
 import { en } from '../../../i18n/en';
@@ -19,6 +19,15 @@ describe('notifications', () => {
     expect(notificationHref('xp_awarded', 'y73hj5bsbn', 'c0ffee1234')).toBe('/characters/c0ffee1234');
     expect(notificationHref('character_leveled', 'y73hj5bsbn', 'c0ffee1234')).toBe('/campaigns/y73hj5bsbn/players/c0ffee1234/review');
     expect(notificationHref('advancement_requested', 'y73hj5bsbn', null)).toBe('/campaigns/y73hj5bsbn/players');
+    expect(notificationHref('campaign_log', 'y73hj5bsbn', null, 'error')).toBe('/campaigns/y73hj5bsbn/logs?severity=error');
+    expect(notificationHref('campaign_log', 'y73hj5bsbn', null)).toBe('/campaigns/y73hj5bsbn/logs');
+  });
+
+  it('reads the severity of log notifications from their subject key', () => {
+    expect(logSeverityOf(`log:${ID}:warning`)).toBe('warning');
+    expect(logSeverityOf(`log:${ID}:loud`)).toBeNull();
+    expect(logSeverityOf('character:abc')).toBeNull();
+    expect(logSeverityOf(null)).toBeNull();
   });
 
   it('accepts only known kinds', () => {

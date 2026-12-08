@@ -4,6 +4,7 @@
  * resolves campaign titles, usernames and public ids when it reads them.
  */
 import { campaignPath } from '../campaign/invites';
+import { isLogSeverity, type LogSeverity } from '../campaign/logs';
 
 export const NOTIFICATION_KINDS = [
   'member_joined',
@@ -17,6 +18,7 @@ export const NOTIFICATION_KINDS = [
   'level_granted',
   'character_leveled',
   'advancement_requested',
+  'campaign_log',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -32,6 +34,8 @@ export interface NotificationItem {
   campaignTitle: string | null;
   actorName: string | null;
   href: string | null;
+  /** campaign_log: the severity the unread entries reached */
+  logSeverity?: LogSeverity;
 }
 
 export interface NotificationList {
@@ -39,8 +43,14 @@ export interface NotificationList {
   unread: number;
 }
 
+/** Severity of a campaign_log notification from its subject key (`log:<campaign>:<severity>`) */
+export function logSeverityOf(subjectKey: string | null): LogSeverity | null {
+  const severity = subjectKey?.startsWith('log:') ? subjectKey.split(':')[2] : null;
+  return isLogSeverity(severity) ? severity : null;
+}
+
 /** Where a notification leads; null when the campaign is gone */
-export function notificationHref(kind: NotificationKind, campaignPublicId: string | null, characterPublicId: string | null): string | null {
+export function notificationHref(kind: NotificationKind, campaignPublicId: string | null, characterPublicId: string | null, logSeverity: LogSeverity | null = null): string | null {
   if (!campaignPublicId) return null;
   const campaign = campaignPath(campaignPublicId);
   switch (kind) {
@@ -59,6 +69,8 @@ export function notificationHref(kind: NotificationKind, campaignPublicId: strin
       return `${campaign}/players`;
     case 'party_accepted':
       return campaign;
+    case 'campaign_log':
+      return logSeverity ? `${campaign}/logs?severity=${logSeverity}` : `${campaign}/logs`;
   }
 }
 
