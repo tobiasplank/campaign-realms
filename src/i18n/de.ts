@@ -3539,6 +3539,7 @@ export const de: TranslationDictionary = {
       modLess: "Niedriger",
       modMore: "Höher",
       rollInitiative: "Initiative würfeln",
+      fromSheet: "Initiative {mod} laut Charakterbogen",
       rollDisadvantage: "Initiative würfeln (Nachteil)",
       setInitiative: "Initiative",
       set: "Setzen",

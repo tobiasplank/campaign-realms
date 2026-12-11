@@ -3537,6 +3537,7 @@ export const en = {
       modLess: "Lower",
       modMore: "Higher",
       rollInitiative: "Roll initiative",
+      fromSheet: "Initiative {mod} from the character sheet",
       rollDisadvantage: "Roll initiative (disadvantage)",
       setInitiative: "Initiative",
       set: "Set",

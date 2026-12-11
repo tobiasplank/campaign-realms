@@ -29,10 +29,15 @@ interface EncounterRunProps {
   keys: CampaignKeys;
   loaded: LoadedEncounter & { encounter: NonNullable<LoadedEncounter['encounter']> };
   onChanged: () => void;
+  /** Initiative modifiers from the character sheets, by character id */
+  initiativeMods: ReadonlyMap<string, number>;
   /** DM roles: the panel that adds participants */
   addPanel?: ReactNode;
 }
 
+const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
+
+/** Fallback when the sheet can't be read: the last modifier the player entered */
 const MOD_KEY = (characterId: string) => `realm-initiative-mod:${characterId}`;
 
 function storedMod(characterId: string): number {
@@ -44,7 +49,7 @@ function storedMod(characterId: string): number {
   }
 }
 
-export default function EncounterRun({ dictionary, campaignId, userId, isDm, keys, loaded, onChanged, addPanel }: EncounterRunProps) {
+export default function EncounterRun({ dictionary, campaignId, userId, isDm, keys, initiativeMods, loaded, onChanged, addPanel }: EncounterRunProps) {
   const t = dictionary.encounters.run;
   const sides = dictionary.encounters.sides;
   const state = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
@@ -58,6 +63,8 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
   const mine = (item: Combatant) => !!item.characterId && loaded.authority.owners.get(item.characterId) === userId;
   const current = state.turn ? state.combatants.find((item) => item.pid === state.turn) : undefined;
   const missing = state.combatants.filter((item) => item.initiative === null);
+  /** The sheet's modifier wins over the one in the events (sheets change during play) */
+  const sheetMod = (item: Combatant) => (item.characterId ? initiativeMods.get(item.characterId) : undefined);
 
   useEffect(() => {
     const initial: Record<string, number> = {};
@@ -82,10 +89,11 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
   const advance = () => next && void send('turn', [{ scope: 'all', event: { t: 'turn', pid: next.pid, round: next.round } }]);
   const rollMissing = () =>
     missing.length > 0 &&
-    void send('missing', [{ scope: 'all', event: { t: 'inits', rolls: missing.map((item) => ({ pid: item.pid, ...rollInitiative(item.initMod, item.surprised) })) } }]);
+    void send('missing', [{ scope: 'all', event: { t: 'inits', rolls: missing.map((item) => ({ pid: item.pid, ...rollInitiative(sheetMod(item) ?? item.initMod, item.surprised) })) } }]);
   const rollOwn = (item: Combatant) => {
-    const mod = mods[item.pid] ?? 0;
-    try {
+    const fromSheet = sheetMod(item);
+    const mod = fromSheet ?? mods[item.pid] ?? 0;
+    if (fromSheet === undefined) try {
       if (item.characterId) localStorage.setItem(MOD_KEY(item.characterId), String(mod));
     } catch {
       // Private mode: the modifier is not remembered
@@ -208,6 +216,9 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
                 {/* Players roll their own initiative */}
                 {!isDm && own && item.initiative === null && (
                   <div className="flex flex-wrap items-center gap-2">
+                    {sheetMod(item) !== undefined ? (
+                      <span className="text-xs text-fg-secondary">{formatMessage(t.fromSheet, { mod: signed(sheetMod(item) ?? 0) })}</span>
+                    ) : (
                     <NumberStepper
                       value={mods[item.pid] ?? 0}
                       min={-5}
@@ -216,8 +227,9 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
                       label={t.modifier}
                       decreaseLabel={t.modLess}
                       increaseLabel={t.modMore}
-                      format={(value) => (value >= 0 ? `+${value}` : String(value))}
+                      format={signed}
                     />
+                    )}
                     <Button size="sm" variant="primary" icon="dices" busy={busy === `roll:${item.pid}`} disabled={busy !== null} onClick={() => rollOwn(item)}>
                       {item.surprised ? t.rollDisadvantage : t.rollInitiative}
                     </Button>

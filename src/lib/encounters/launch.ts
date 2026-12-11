@@ -3,7 +3,8 @@
  * P5d): parties become their active characters, counted monsters get
  * numbered names, monster values go into DM-only 'stats' events and
  * monsters and NPCs roll initiative right away (surprised ones with
- * disadvantage). Player characters roll their own.
+ * disadvantage). Player characters roll their own; their modifier from the
+ * sheet goes into the 'stats' event so DM roles can roll for them.
  */
 import { loadStatBlock } from '../companions/creatures';
 import { newPid, rollInitiative, type InitEntry, type JoinedCombatant, type StatsEntry } from './events';
@@ -22,6 +23,8 @@ export interface LaunchContext {
   /** Sides that are surprised */
   surprised: ReadonlySet<EncounterSide>;
   unknownName: string;
+  /** Initiative modifiers from the character sheets, by character id */
+  characterInitMods?: ReadonlyMap<string, number>;
   /** Loads an SRD stat block's values (injectable for tests) */
   srdStats?: (slug: string) => Promise<CombatStats | null>;
 }
@@ -45,8 +48,11 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
   const addCharacter = (characterId: string, side: EncounterSide) => {
     if (seen.has(characterId) || !ctx.characters.has(characterId)) return;
     seen.add(characterId);
+    const pid = newPid();
+    const initMod = ctx.characterInitMods?.get(characterId);
+    if (initMod !== undefined) launch.stats.push({ pid, ac: null, hpMax: null, initMod });
     launch.combatants.push({
-      pid: newPid(),
+      pid,
       name: ctx.names.get(sourceKey('pc', characterId)) ?? ctx.unknownName,
       side,
       kind: 'pc',

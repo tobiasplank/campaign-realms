@@ -10,7 +10,8 @@ import { memberPage } from '../../../lib/campaignContent/pages';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import { isCampaignDm } from '../../../lib/rbac';
-import { loadCampaignPlayers } from '../../../lib/characters/server';
+import { loadCampaignPlayers, loadOwnCharacters } from '../../../lib/characters/server';
+import { loadWizardContent } from '../../../lib/srd/load';
 import { t } from '../../../i18n';
 
 const page = await memberPage(Astro);
@@ -19,7 +20,13 @@ const { campaign, locale, publicId, role } = page;
 const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
 if (!modules.encounters) return Astro.redirect(campaignPath(publicId));
 const isDm = isCampaignDm(role);
-const { records } = await loadCampaignPlayers(page.supabase, campaign.id);
+// The sheets give the player characters' initiative modifiers
+const [{ records }, own, sources] = await Promise.all([
+  loadCampaignPlayers(page.supabase, campaign.id),
+  loadOwnCharacters(page.supabase, page.userId, { sections: ['sheet'] }),
+  loadWizardContent(page.supabase, locale),
+]);
+const ownRecords = own.filter((record) => record.campaignId === campaign.id);
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('encounters.pageTitle', {}, locale)} current="encounters">
@@ -29,6 +36,6 @@ const { records } = await loadCampaignPlayers(page.supabase, campaign.id);
       <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('encounters.title', {}, locale)}</h1>
       <p class="max-w-3xl text-sm text-fg-secondary">{t(isDm ? 'encounters.intro' : 'encounters.introPlayer', {}, locale)}</p>
     </header>
-    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} records={records} />
+    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} records={records} ownRecords={ownRecords} sources={sources} />
   </div>
 </CampaignAreaLayout>

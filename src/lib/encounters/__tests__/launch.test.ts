@@ -38,6 +38,13 @@ describe('buildLaunch', () => {
     expect(launch.initiatives.every((roll) => roll.dice.length === 1)).toBe(true);
   });
 
+  it('records the sheet modifier of player characters without rolling for them', async () => {
+    const launch = await buildLaunch([{ key: 'p', source: 'party', ref: PARTY, count: 1, side: 'players' }], { ...ctx, characterInitMods: new Map([[TAMSIN, 3]]) });
+    const tamsin = launch.combatants.find((item) => item.characterId === TAMSIN);
+    expect(launch.stats).toEqual([{ pid: tamsin?.pid, ac: null, hpMax: null, initMod: 3 }]);
+    expect(launch.initiatives).toHaveLength(0);
+  });
+
   it('skips characters already in the encounter or outside the campaign', async () => {
     const launch = await buildLaunch([{ key: 'c', source: 'party', ref: PARTY, count: 1, side: 'players' }], { ...ctx, characters: new Set([TAMSIN]) }, new Set([TAMSIN]));
     expect(launch.combatants).toEqual([]);

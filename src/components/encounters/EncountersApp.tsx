@@ -15,7 +15,9 @@ import IdentityGate from '../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
-import type { CampaignCharacterRecord } from '../../lib/characters/wire';
+import type { CampaignCharacterRecord, CharacterRecord } from '../../lib/characters/wire';
+import type { ContentSource } from '../../lib/rules/srd521/content';
+import { loadInitiativeModifiers } from '../../lib/encounters/initiative';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
@@ -46,6 +48,10 @@ interface EncountersAppProps {
   campaignId: string;
   isDm: boolean;
   records: CampaignCharacterRecord[];
+  /** The reader's own characters in this campaign */
+  ownRecords: CharacterRecord[];
+  /** SRD rules content for deriving the character sheets */
+  sources: ContentSource[];
 }
 
 const PREPARED_TABLES = ['campaign_content'] as const;
@@ -53,6 +59,22 @@ const RUNNING_TABLES = ['campaign_encounters', 'campaign_encounter_events', 'cam
 
 type Surprise = 'none' | EncounterSide;
 type Editing = { id: string | null } | { quick: true } | null;
+
+/** Initiative modifiers from the character sheets the reader can open */
+function useInitiativeMods(props: EncountersAppProps, identity: Identity, keys: CampaignKeys | null): ReadonlyMap<string, number> {
+  const [mods, setMods] = useState<ReadonlyMap<string, number>>(new Map());
+  useEffect(() => {
+    if (!keys) return;
+    let active = true;
+    loadInitiativeModifiers({ campaignId: props.campaignId, keys, identity, sources: props.sources, own: props.ownRecords, shared: props.isDm ? props.records : [] })
+      .then((loaded) => active && setMods(loaded))
+      .catch((err) => console.error('[encounters] Reading the sheets failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [props.campaignId, props.sources, props.ownRecords, props.records, props.isDm, identity, keys]);
+  return mods;
+}
 
 /** The running encounter, reloaded live */
 function useRunningEncounter(campaignId: string, identity: Identity) {
@@ -104,6 +126,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const [run, setRun] = useState(0);
   const parties = usePartyData(props.campaignId, identity, props.lang);
   const running = useRunningEncounter(props.campaignId, identity);
+  const initiativeMods = useInitiativeMods(props, identity, keys);
 
   useEffect(() => {
     let active = true;
@@ -157,6 +180,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     characters: new Set(props.records.map((record) => record.id)),
     surprised: new Set<EncounterSide>(surprised === 'none' ? [] : [surprised]),
     unknownName: t.unknownParticipant,
+    characterInitMods: initiativeMods,
   });
 
   /** Starts a running encounter from a prepared or quick one */
@@ -255,6 +279,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         userId={props.userId}
         isDm
         keys={keys}
+        initiativeMods={initiativeMods}
         loaded={live}
         onChanged={running.reload}
         addPanel={<ParticipantPicker t={t} ui={dictionary.ui} options={options} taken={taken} onAdd={(option) => void addToRunning(option)} />}
@@ -373,6 +398,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
       .then(setKeys)
       .catch((err) => console.error('[encounters] Opening the keys failed:', err));
   }, [props.campaignId, identity]);
+  const initiativeMods = useInitiativeMods(props, identity, keys);
 
   if (running.failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!running.loaded || !keys) return <Icon name="loader" className="animate-spin text-accent" />;
@@ -384,6 +410,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
       userId={props.userId}
       isDm={false}
       keys={keys}
+      initiativeMods={initiativeMods}
       loaded={{ ...running.loaded, encounter: running.loaded.encounter }}
       onChanged={running.reload}
     />
