@@ -51,7 +51,9 @@ describe('parseCurrencyBook', () => {
 
 describe('coins', () => {
   it('splits values into the largest coins, electrum included', () => {
-    expect(largestCoins(1563, srd)).toEqual({ 'srd:pp': 1, 'srd:gp': 5, 'srd:ep': 1, 'srd:sp': 1, 'srd:cp': 3 });
+    // Electrum is skipped for change and shares
+    expect(largestCoins(1563, srd)).toEqual({ 'srd:pp': 1, 'srd:gp': 5, 'srd:sp': 6, 'srd:cp': 3 });
+    expect(largestCoins(365, srd)).toEqual({ 'srd:gp': 3, 'srd:sp': 6, 'srd:cp': 5 });
     expect(purseValue({ 'srd:gp': 3, 'srd:sp': 5, 'crowns:leaf': 9 }, srd)).toBe(350);
   });
 

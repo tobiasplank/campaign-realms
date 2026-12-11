@@ -3351,6 +3351,8 @@ export const en = {
     archive: "Archive",
     restore: "Restore",
     archived: "Archived",
+    usedForChange: "Use for change and shares",
+    usedForChangeHint: "Off: the coin is never handed out as change or in split shares, like electrum in the standard coins. It can still be given and exchanged.",
     archivedHint: "Archived coins are no longer offered; characters keep the coins they hold.",
     addCoin: "Add coin",
     addCurrency: "Add currency",

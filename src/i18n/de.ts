@@ -3353,6 +3353,8 @@ export const de: TranslationDictionary = {
     archive: "Archivieren",
     restore: "Wiederherstellen",
     archived: "Archiviert",
+    usedForChange: "Für Wechselgeld und Anteile nutzen",
+    usedForChangeHint: "Aus: Die Münze wird nie als Wechselgeld oder in aufgeteilten Anteilen ausgegeben, wie Elektrum bei den Standardmünzen. Sie kann weiterhin vergeben und getauscht werden.",
     archivedHint: "Archivierte Münzen werden nicht mehr angeboten; Charaktere behalten die Münzen, die sie besitzen.",
     addCoin: "Münze hinzufügen",
     addCurrency: "Währung hinzufügen",

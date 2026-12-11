@@ -131,6 +131,7 @@ export function changeAllowed(change: InventoryChange, author: ChangeAuthor, boo
  */
 export function copperToCoins(copper: number, book: CurrencyBook): Purse {
   const standard = currencyOf(book, STANDARD_CURRENCY) ?? defaultCurrencyBook().currencies[0];
+  // Starting wealth reads as gold, silver and copper, as in the rules
   const plain = { ...standard, coins: standard.coins.filter((coin) => ['gp', 'sp', 'cp'].includes(coin.id)) };
   return plain.coins.some((coin) => coin.value === 1 && !coin.archived) ? largestCoins(copper, plain) : largestCoins(copper, standard);
 }

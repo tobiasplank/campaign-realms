@@ -52,6 +52,8 @@ export interface Coin {
   value: number;
   icon: CoinIcon;
   archived?: true;
+  /** Never used for change or split shares (e.g. electrum); still held, given and exchanged */
+  noChange?: true;
 }
 
 export interface Currency {
@@ -71,6 +73,9 @@ export interface CurrencyBook {
 /** Coins held or changed, keyed by `<currencyId>:<coinId>` */
 export type Purse = Record<string, number>;
 
+/** Electrum is rare at the table: shares and change skip it */
+export const STANDARD_NO_CHANGE: readonly StandardCoin[] = ['ep'];
+
 const STANDARD_TONES: Record<StandardCoin, CoinTone> = { cp: 'copper', sp: 'silver', ep: 'electrum', gp: 'gold', pp: 'platinum' };
 
 export const defaultCurrencyBook = (): CurrencyBook => ({
@@ -80,7 +85,14 @@ export const defaultCurrencyBook = (): CurrencyBook => ({
       id: STANDARD_CURRENCY,
       name: null,
       rate: { copper: 1, units: 1 },
-      coins: STANDARD_COINS.map((id) => ({ id, name: null, abbr: null, value: STANDARD_VALUES[id], icon: { kind: 'set', name: 'coins', tone: STANDARD_TONES[id] } })),
+      coins: STANDARD_COINS.map((id) => ({
+        id,
+        name: null,
+        abbr: null,
+        value: STANDARD_VALUES[id],
+        icon: { kind: 'set', name: 'coins', tone: STANDARD_TONES[id] },
+        ...(STANDARD_NO_CHANGE.includes(id) ? { noChange: true as const } : {}),
+      })),
     },
   ],
 });
@@ -116,14 +128,16 @@ function parseIcon(value: unknown): CoinIcon | null {
 }
 
 function parseCoin(value: unknown): Coin | null {
-  if (!isObject(value) || !keysOk(value, ['id', 'name', 'abbr', 'value', 'icon'], ['archived'])) return null;
-  const { id, name, abbr, icon, archived } = value;
+  if (!isObject(value) || !keysOk(value, ['id', 'name', 'abbr', 'value', 'icon'], ['archived', 'noChange'])) return null;
+  const { id, name, abbr, icon, archived, noChange } = value;
   if (typeof id !== 'string' || !ID.test(id) || !isInt(value.value, 1, CURRENCY_LIMITS.value)) return null;
   if (!(name === null || isText(name, CURRENCY_LIMITS.name)) || !(abbr === null || isText(abbr, CURRENCY_LIMITS.abbr))) return null;
   if (archived !== undefined && archived !== true) return null;
+  // The smallest coin always makes change
+  if (noChange !== undefined && (noChange !== true || value.value === 1)) return null;
   const parsedIcon = parseIcon(icon);
   if (!parsedIcon) return null;
-  return { id, name, abbr, value: value.value, icon: parsedIcon, ...(archived ? { archived: true as const } : {}) };
+  return { id, name, abbr, value: value.value, icon: parsedIcon, ...(archived ? { archived: true as const } : {}), ...(noChange ? { noChange: true as const } : {}) };
 }
 
 function parseCurrency(value: unknown): Currency | null {
@@ -182,11 +196,11 @@ export function purseValue(purse: Purse, currency: Currency): number {
   return total;
 }
 
-/** A value split into the largest active coins of a currency */
+/** A value split into the largest active coins of a currency, skipping coins marked `noChange` */
 export function largestCoins(value: number, currency: Currency): Purse {
   const purse: Purse = {};
   let rest = Math.max(0, Math.floor(value));
-  for (const coin of byValueDesc(activeCoins(currency))) {
+  for (const coin of byValueDesc(activeCoins(currency).filter((entry) => !entry.noChange))) {
     const count = Math.floor(rest / coin.value);
     if (count > 0) {
       purse[coinKey(currency.id, coin.id)] = count;

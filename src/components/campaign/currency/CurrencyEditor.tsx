@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
+import Toggle from '../../base/Toggle';
 import NumberField from '../../base/NumberField';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
@@ -23,6 +24,7 @@ import {
   STANDARD_CURRENCY,
   STANDARD_VALUES,
   activeCoins,
+  STANDARD_NO_CHANGE,
   defaultCurrencyBook,
   parseCurrencyBook,
   type Coin,
@@ -209,7 +211,7 @@ function CurrencyCard({
   const resetStandard = () =>
     onChange({
       ...currency,
-      coins: currency.coins.map((coin) => ((STANDARD_COINS as readonly string[]).includes(coin.id) ? { ...coin, value: STANDARD_VALUES[coin.id as StandardCoin], archived: undefined } : coin)),
+      coins: currency.coins.map((coin) => ((STANDARD_COINS as readonly string[]).includes(coin.id) ? { ...coin, value: STANDARD_VALUES[coin.id as StandardCoin], archived: undefined, noChange: STANDARD_NO_CHANGE.includes(coin.id as StandardCoin) ? true : undefined } : coin)),
     });
   const addCoin = () => {
     const highest = Math.max(1, ...currency.coins.map((coin) => coin.value));
@@ -372,6 +374,15 @@ function CoinRow({
         </Button>
       </div>
       {coin.archived && <p className="text-2xs text-fg-muted">{t.archivedHint}</p>}
+      {coin.value > 1 && !coin.archived && (
+        <Toggle
+          checked={!coin.noChange}
+          onChange={(checked) => onChange({ noChange: checked ? undefined : true })}
+          label={t.usedForChange}
+          description={t.usedForChangeHint}
+          size="sm"
+        />
+      )}
       {picking && (
         <div className="space-y-3 rounded-lg border border-line-subtle bg-surface-sunken/40 p-3">
           <div className="flex flex-wrap gap-1" role="group" aria-label={t.chooseIcon}>
