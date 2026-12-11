@@ -637,7 +637,7 @@ function CompanionCard({
 }
 
 /** A value that rolls when the character is playable, plain text otherwise */
-function RollButton({
+export function RollButton({
   enabled,
   label,
   rollLabel,

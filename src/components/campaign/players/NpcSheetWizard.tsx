@@ -33,7 +33,8 @@ import { createEmptyBuild } from '../../../lib/rules/srd521/index';
 import { isComplete } from '../../../lib/rules/srd521/validate';
 import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterSheetSection, type StoryField } from '../../../lib/rules/srd521/parse';
 import type { SectionHandle } from '../../../lib/characters/client';
-import { fetchNpcs, openNpcSection, saveNpcSheet } from '../../../lib/npcs/client';
+import { fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcSheet } from '../../../lib/npcs/client';
+import { parseNpcStatBlockSheet } from '../../../lib/npcs/statBlock';
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
 
 export interface NpcSheetWizardProps {
@@ -82,7 +83,9 @@ function Loader(props: NpcSheetWizardProps & { identity: Identity; dictionary: T
         openNpcSection(record, 'sheet', list, keys, identity),
         loadCampaignContext(campaignId, keys, identity),
       ]);
-      if (!sheet.ok && sheet.reason !== 'missing') throw new Error(`sheet ${sheet.reason}`);
+      // A stat block in the sheet section is replaced by the class levels
+      const statBlock = !sheet.ok && sheet.reason === 'damaged' ? await openNpcSectionWith(record, 'sheet', parseNpcStatBlockSheet, list, keys, identity) : null;
+      if (!sheet.ok && sheet.reason !== 'missing' && !statBlock?.ok) throw new Error(`sheet ${sheet.reason}`);
       const content = createRulesContent(
         characterContentSources(props.sources, context.library.ruleset.manifest, context.library.entries, context.revisions, { characterId: record.id, partyIds: [] }),
       );

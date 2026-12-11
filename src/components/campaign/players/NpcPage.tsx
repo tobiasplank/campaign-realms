@@ -31,7 +31,9 @@ import type { CurrencyBook } from '../../../lib/campaign/currency';
 import type { HeldItem, Holdings, ItemChange } from '../../../lib/campaign/inventory';
 import { fetchInventory, holdingsOf, openInventory } from '../../../lib/campaign/inventoryStore';
 import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
-import { fetchNpcs, npcCard, openNpcSection, saveNpcSection, setNpcCombat } from '../../../lib/npcs/client';
+import { fetchNpcs, npcCard, openNpcSection, openNpcSectionWith, saveNpcSection, setNpcCombat } from '../../../lib/npcs/client';
+import { parseNpcStatBlockPlay, parseNpcStatBlockSheet, type NpcStatBlockPlay, type NpcStatBlockSheet } from '../../../lib/npcs/statBlock';
+import NpcStatBlockPlayCard from './NpcStatBlockPlay';
 import type { NpcCombat, NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
 import type { SectionHandle } from '../../../lib/characters/client';
 import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterSheetSection, type CharacterStorySection } from '../../../lib/rules/srd521/parse';
@@ -65,6 +67,8 @@ interface Loaded {
   sheet: { value: CharacterSheetSection; handle: SectionHandle } | null;
   state: { value: CharacterPlayState; handle: SectionHandle } | null;
   stateDamaged: boolean;
+  /** The sheet and play state when the NPC fights with a stat block */
+  statBlock: { sheet: NpcStatBlockSheet; state: { value: NpcStatBlockPlay; handle: SectionHandle } | null; stateDamaged: boolean } | null;
   content: RulesContent;
   holdings: Holdings;
   book: CurrencyBook;
@@ -99,11 +103,15 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
       const [list, keys] = await Promise.all([fetchNpcs(campaignId), ensureCampaignKeys(campaignId, identity)]);
       const record = list.records.find((entry) => entry.publicId === props.npcPublicId);
       if (!record) return null;
-      const [card, story, sheet, playState, response, { book }, context] = await Promise.all([
+      // The sheet and play state hold class levels or a stat block, as the combat kind says
+      const statBlockKind = record.settings.combat === 'statblock';
+      const [card, story, sheet, playState, blockSheet, blockState, response, { book }, context] = await Promise.all([
         openNpcSection(record, 'card', list, keys, identity),
         openNpcSection(record, 'story', list, keys, identity),
-        openNpcSection(record, 'sheet', list, keys, identity),
-        openNpcSection(record, 'state', list, keys, identity),
+        statBlockKind ? null : openNpcSection(record, 'sheet', list, keys, identity),
+        statBlockKind ? null : openNpcSection(record, 'state', list, keys, identity),
+        statBlockKind ? openNpcSectionWith(record, 'sheet', parseNpcStatBlockSheet, list, keys, identity) : null,
+        statBlockKind ? openNpcSectionWith(record, 'state', parseNpcStatBlockPlay, list, keys, identity) : null,
         fetchInventory(campaignId, [record.id], []),
         loadCurrencyBook(campaignId, keys, identity),
         loadCampaignContext(campaignId, keys, identity),
@@ -121,9 +129,16 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
         keys,
         card: card.ok ? { value: card.value, handle: card.handle } : null,
         story: story.ok ? { value: story.value, handle: story.handle } : null,
-        sheet: sheet.ok ? { value: sheet.value, handle: sheet.handle } : null,
-        state: playState.ok ? { value: playState.value, handle: playState.handle } : null,
-        stateDamaged: !playState.ok && playState.reason === 'damaged',
+        sheet: sheet?.ok ? { value: sheet.value, handle: sheet.handle } : null,
+        state: playState?.ok ? { value: playState.value, handle: playState.handle } : null,
+        stateDamaged: playState ? !playState.ok && playState.reason === 'damaged' : false,
+        statBlock: blockSheet?.ok
+          ? {
+              sheet: blockSheet.value,
+              state: blockState?.ok ? { value: blockState.value, handle: blockState.handle } : null,
+              stateDamaged: blockState ? !blockState.ok && blockState.reason === 'damaged' : false,
+            }
+          : null,
         content,
         holdings: holdingsOf(entries, record.id, book),
         book,
@@ -166,7 +181,7 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
 
   const { record, card, holdings, book, labelOf } = loaded;
   // The assigned member plays the sheet only with play permission (and then holds its key)
-  const showSheet = isDm || (record.settings.canPlay && record.settings.controllerId === identity.userId && loaded.sheet !== null);
+  const showSheet = isDm || (record.settings.canPlay && record.settings.controllerId === identity.userId && (loaded.sheet !== null || loaded.statBlock !== null));
   const activeTab: NpcTab = tab === 'sheet' && !showSheet ? 'profile' : tab;
   const tabs: TabItem<NpcTab>[] = [
     { id: 'profile', label: t.tabs.profile, icon: 'user' },
@@ -359,6 +374,11 @@ function NpcSheetTab({
     (value, handle) => saveNpcSection(campaignId, record.id, 'state', value, handle, loaded.keys, identity),
     [campaignId, record.id, loaded.keys, identity],
   );
+  const storeStatBlock = useCallback<PlayStateWriter<NpcStatBlockPlay>>(
+    (value, handle) => saveNpcSection(campaignId, record.id, 'state', value as never, handle, loaded.keys, identity),
+    [campaignId, record.id, loaded.keys, identity],
+  );
+  const statBlockHref = `${campaignPlayersPath(campaignPublicId)}/npcs/${record.publicId}/statblock`;
 
   const chooseCombat = async (combat: NpcCombat) => {
     setBusy(true);
@@ -385,11 +405,12 @@ function NpcSheetTab({
             <p className="text-sm font-semibold text-fg">{t.combatLabel}</p>
             <SegmentedControl
               label={t.combatLabel}
-              value={combat === 'statblock' ? 'none' : combat}
+              value={combat}
               onChange={(next) => void chooseCombat(next)}
               options={[
                 { value: 'none', label: t.combat.none },
                 { value: 'build', label: t.combat.build },
+                { value: 'statblock', label: t.combat.statblock },
               ]}
             />
             <p className="text-2xs text-fg-muted">{t.combatHint}</p>
@@ -400,11 +421,32 @@ function NpcSheetTab({
               {loaded.sheet ? t.sheetEdit : t.sheetCreate}
             </a>
           )}
+          {combat === 'statblock' && (
+            <a className={`realm-btn realm-btn--${loaded.statBlock ? 'secondary' : 'primary'} realm-btn--sm${busy ? ' pointer-events-none opacity-60' : ''}`} href={statBlockHref}>
+              <Icon name={loaded.statBlock ? 'pencil' : 'plus'} />
+              {loaded.statBlock ? t.statBlock.edit : t.statBlock.create}
+            </a>
+          )}
         </div>
       )}
       {combat === 'none' && isDm && <p className="text-sm text-fg-muted">{t.noCombat}</p>}
       {combat === 'build' && !loaded.sheet && <p className="text-sm text-fg-muted">{t.noSheet}</p>}
-      {combat !== 'none' && loaded.sheet && sheet && (
+      {combat === 'statblock' && !loaded.statBlock && <p className="text-sm text-fg-muted">{t.statBlock.none}</p>}
+      {combat === 'statblock' && loaded.statBlock && (
+        <NpcStatBlockPlayCard
+          name={name}
+          sheet={loaded.statBlock.sheet}
+          state={loaded.statBlock.state}
+          stateDamaged={loaded.statBlock.stateDamaged}
+          keyVersion={record.keyVersion}
+          writable
+          store={storeStatBlock}
+          userId={identity.userId}
+          dictionary={dictionary}
+          lang={lang}
+        />
+      )}
+      {combat === 'build' && loaded.sheet && sheet && (
         <PlaySession keyVersion={record.keyVersion} writable store={store} userId={identity.userId} opened={opened} sheet={sheet} content={content} dictionary={dictionary} name={name} dropOwnXp={false}>
           {(session) => <PlayableSheet session={session} opened={opened} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} inventory={inventory} />}
         </PlaySession>

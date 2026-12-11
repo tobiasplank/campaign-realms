@@ -123,25 +123,30 @@ export interface CreatureAttack {
 const MINUS = /−/g;
 
 /**
- * The attack roll and damage of a stat block action, read from its English
- * rules text ("*Melee Attack Roll:* +5, reach 5 ft. *Hit:* 7 (1d8 + 3)
- * Bludgeoning damage."). Null when the action is not an attack roll.
+ * The attack roll and damage of a stat block action, read from its rules
+ * text in English ("*Melee Attack Roll:* +5, reach 5 ft. *Hit:* 7 (1d8 + 3)
+ * Bludgeoning damage.") or German ("*Nahkampfangriffswurf:* +5, Reichweite
+ * 1,5 m. *Treffer:* 6 (1W6+3) Hiebschaden."). Null when the action is not an
+ * attack roll.
  */
 export function creatureAttack(text: string): CreatureAttack | null {
   const plain = text.replace(MINUS, '-').replaceAll('*', '');
-  const attack = /Attack Roll:\s*([+-])\s*(\d{1,2})\b/.exec(plain);
+  const attack = /(?:Attack Roll|angriffswurf):\s*([+-])\s*(\d{1,2})\b/i.exec(plain);
   if (!attack) return null;
   const toHit = Number(attack[2]) * (attack[1] === '-' ? -1 : 1);
-  const hit = plain.indexOf('Hit:', attack.index);
+  const after = plain.slice(attack.index).search(/\b(?:Hit|Treffer):/);
+  const hit = after >= 0 ? attack.index + after : -1;
   const parts: string[] = [];
   if (hit >= 0) {
     // Damage of the hit sentence only: "Hit: 7 (1d8 + 3) Bludgeoning damage plus 3 (1d6) Fire damage."
-    const sentence = plain.slice(hit, plain.indexOf('.', plain.indexOf('damage', hit)) + 1 || undefined);
+    const word = /damage|schaden/.exec(plain.slice(hit));
+    const stop = word ? plain.indexOf('.', hit + word.index) : -1;
+    const sentence = plain.slice(hit, stop >= 0 ? stop + 1 : undefined);
     let end = 0;
-    for (const match of sentence.matchAll(/\d+\s*\((\d+d\d+(?:\s*[+-]\s*\d+)?)\)\s*[A-Za-z]+\s+damage/g)) {
+    for (const match of sentence.matchAll(/\d+\s*\((\d+[dW]\d+(?:\s*[+-]\s*\d+)?)\)\s*(?:[A-Za-z]+\s+damage|[A-Za-zÄÖÜäöüß]*schaden)/g)) {
       // "..., or 8 (1d10 + 3) Bludgeoning damage if used with two hands" is an alternative, not more damage
-      if (parts.length > 0 && /\bor\b/.test(sentence.slice(end, match.index))) break;
-      parts.push(match[1].replace(/\s+/g, ''));
+      if (parts.length > 0 && /\b(?:or|oder)\b/.test(sentence.slice(end, match.index))) break;
+      parts.push(match[1].replace(/\s+/g, '').replace('W', 'd'));
       end = (match.index ?? 0) + match[0].length;
     }
   }

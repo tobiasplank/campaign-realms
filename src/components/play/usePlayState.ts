@@ -16,43 +16,53 @@ const SAVE_DELAY_MS = 1200;
  */
 const SHOW_SAVING_AFTER_MS = 300;
 
-export interface PlayStateStore {
-  state: CharacterPlayState;
-  update: (next: CharacterPlayState) => void;
+export interface PlayStateStore<T = CharacterPlayState> {
+  state: T;
+  update: (next: T) => void;
   /** A save request is running (and has taken a noticeable time) */
   saving: boolean;
   failed: boolean;
 }
 
 /** Seals and stores one revision of the play state; returns the new handle */
-export type PlayStateWriter = (value: CharacterPlayState, handle: SectionHandle) => Promise<SectionHandle>;
+export type PlayStateWriter<T = CharacterPlayState> = (value: T, handle: SectionHandle) => Promise<SectionHandle>;
 
-export function usePlayState({
+const keep = <T,>(value: T) => value;
+
+/**
+ * Characters pass their limits (spent amounts are clamped to the sheet);
+ * other play states (NPC stat blocks) pass their own `normalize`.
+ */
+export function usePlayState<T = CharacterPlayState>({
   keyVersion,
   initial,
   handle: initialHandle,
   limits,
+  normalize = keep,
   enabled,
   store,
 }: {
   /** Key version for a new section */
   keyVersion: number;
-  initial: CharacterPlayState;
+  initial: T;
   /** Handle of the stored section, null when there is none yet */
   handle: SectionHandle | null;
-  limits: PlayLimits | null;
+  /** Limits of a character's play state */
+  limits?: PlayLimits | null;
+  /** Normalizes other play states */
+  normalize?: (value: T) => T;
   /** False when the section can't be written (damaged, rekey pending) */
   enabled: boolean;
   /** Owner characters and NPCs store differently (grants, signer) */
-  store: PlayStateWriter;
-}): PlayStateStore {
+  store: PlayStateWriter<T>;
+}): PlayStateStore<T> {
   const [state, setState] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const handle = useRef<SectionHandle>(initialHandle ?? newSectionHandle(keyVersion));
   const writer = useRef(store);
   writer.current = store;
-  const pending = useRef<CharacterPlayState | null>(null);
+  const pending = useRef<T | null>(null);
   const running = useRef(false);
   const timer = useRef<number | null>(null);
   const lastSave = useRef(0);
@@ -86,15 +96,15 @@ export function usePlayState({
   }, []);
 
   const update = useCallback(
-    (next: CharacterPlayState) => {
-      const value = limits ? normalizePlayState(next, limits) : next;
+    (next: T) => {
+      const value = limits ? (normalizePlayState(next as CharacterPlayState, limits) as T) : normalize(next);
       setState(value);
       if (!enabled) return;
       pending.current = value;
       if (timer.current !== null) window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => void flush(), SAVE_DELAY_MS);
     },
-    [enabled, flush, limits],
+    [enabled, flush, limits, normalize],
   );
 
   // Warn before leaving with an unsaved change

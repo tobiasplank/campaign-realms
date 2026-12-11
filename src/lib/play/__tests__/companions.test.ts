@@ -108,4 +108,16 @@ describe('attacks from stat block texts', () => {
     expect(creatureAttack('The roc makes two Beak attacks.')).toBeNull();
     expect(creatureAttack('*Melee Attack Roll:* +3, reach 5 ft. *Hit:* The target has the Prone condition.')).toEqual({ toHit: 3, damage: null });
   });
+
+  it('reads German stat blocks', () => {
+    expect(creatureAttack('*Nahkampfangriffswurf:* +5, Reichweite 1,5 m. *Treffer:* 6 (1W6+3) Hiebschaden.')).toEqual({ toHit: 5, damage: '1d6+3' });
+    expect(creatureAttack('*Fernkampfangriffswurf:* +4, Reichweite 24/96 m. *Treffer:* 5 (1W6+2) Stichschaden plus 2 (1W4) Giftschaden.')).toEqual({
+      toHit: 4,
+      damage: '1d6+2+1d4',
+    });
+    expect(creatureAttack('*Nahkampfangriffswurf:* +5, Reichweite 1,5 m. *Treffer:* 7 (1W8 + 3) Wuchtschaden oder 8 (1W10 + 3) Wuchtschaden, wenn zweihändig geführt.')).toEqual({
+      toHit: 5,
+      damage: '1d8+3',
+    });
+  });
 });

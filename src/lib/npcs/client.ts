@@ -21,7 +21,8 @@ import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import { CharacterApiError, newSectionHandle, parseSectionValue, recordRevision, request, type OpenResult, type SectionHandle, type SectionValues } from '../characters/client';
 import { SECTION_VERSION, type CharacterCardSection, type CharacterSheetSection, type CharacterStorySection } from '../rules/srd521/parse';
-import { emptyPlayState } from '../play/state';
+import { emptyPlayState, parsePlayState } from '../play/state';
+import { emptyStatBlockPlay, parseNpcStatBlockPlay, type NpcStatBlockSheet } from './statBlock';
 import { shareNpcEntries } from '../campaign/inventoryStore';
 import type { NpcAction, NpcCombat, NpcGrantWrite, NpcListResponse, NpcRecord } from './wire';
 
@@ -73,13 +74,19 @@ export function signerAllowed(record: NpcRecord, signer: string | null, list: Np
   return record.settings.canPlay && record.settings.controllerId === signer;
 }
 
-export async function openNpcSection<S extends CharacterSectionName>(
+export type NpcOpenResult<T> =
+  | { ok: true; value: T; handle: SectionHandle; rollback: boolean; raw: unknown; plaintext: Uint8Array }
+  | { ok: false; reason: 'missing' | 'damaged' | 'locked' };
+
+/** Opens a section and reads its value with `parse` (the stat block sections have their own shapes) */
+export async function openNpcSectionWith<T>(
   record: NpcRecord,
-  section: S,
+  section: CharacterSectionName,
+  parse: (value: unknown) => T | null,
   list: NpcListResponse,
   keys: CampaignKeys,
   identity: Identity,
-): Promise<OpenResult<S, 'missing' | 'damaged' | 'locked'>> {
+): Promise<NpcOpenResult<T>> {
   const stored = record.sections[section];
   if (!stored) return { ok: false, reason: 'missing' };
   const signerKeys = stored.signedBy ? list.signers[stored.signedBy] : null;
@@ -89,13 +96,36 @@ export async function openNpcSection<S extends CharacterSectionName>(
   const { envelope } = stored;
   try {
     const opened = await openSection(key, { characterId: record.id, section, keyVersion: envelope.keyVersion, revision: envelope.revision }, envelope, signerKeys);
-    const value = parseSectionValue(section, opened.value);
-    if (!value) return { ok: false, reason: 'damaged' };
+    const value = parse(opened.value);
+    if (value === null) return { ok: false, reason: 'damaged' };
     const rollback = recordRevision(record.id, section, envelope.revision) === 'rollback';
     return { ok: true, value, handle: { key, keyVersion: envelope.keyVersion, revision: envelope.revision }, rollback, raw: opened.value, plaintext: opened.plaintext };
   } catch {
     return { ok: false, reason: 'damaged' };
   }
+}
+
+export async function openNpcSection<S extends CharacterSectionName>(
+  record: NpcRecord,
+  section: S,
+  list: NpcListResponse,
+  keys: CampaignKeys,
+  identity: Identity,
+): Promise<OpenResult<S, 'missing' | 'damaged' | 'locked'>> {
+  return openNpcSectionWith(record, section, (value) => parseSectionValue(section, value), list, keys, identity) as Promise<OpenResult<S, 'missing' | 'damaged' | 'locked'>>;
+}
+
+/**
+ * The handle to store the next revision of a section without reading it:
+ * its key and last revision, or a new key when the section doesn't exist.
+ * Used when a section changes its kind (class levels and stat block).
+ */
+async function nextHandle(record: NpcRecord, section: CharacterSectionName, keys: CampaignKeys, identity: Identity): Promise<SectionHandle> {
+  const stored = record.sections[section];
+  if (!stored) return newSectionHandle(record.keyVersion);
+  const key = await sectionKey(record, section, keys, identity);
+  if (!key) throw new CharacterApiError(403, 'section key missing');
+  return { key, keyVersion: stored.envelope.keyVersion, revision: stored.envelope.revision };
 }
 
 function dmTarget(keys: CampaignKeys) {
@@ -249,6 +279,50 @@ export async function setNpcCombat(record: NpcRecord, combat: NpcCombat): Promis
 }
 
 /**
+ * Stores the combat sheet of either kind together with a play state of the
+ * same kind. A new section gets the DM grant (revision 1) and, with play
+ * permission, the controller grant; a section that changes its kind keeps
+ * its key and grants and continues its revisions. The play state starts
+ * empty whenever it is missing or of the other kind.
+ */
+async function saveCombat<Sheet, State>(
+  record: NpcRecord,
+  combat: 'build' | 'statblock',
+  sheet: { value: Sheet; handle: SectionHandle | null },
+  state: { empty: () => State; parse: (value: unknown) => unknown },
+  list: NpcListResponse,
+  keys: CampaignKeys,
+  identity: Identity,
+): Promise<void> {
+  const { campaignId, id, keyVersion } = record;
+  const created: { section: CharacterSectionName; key: Uint8Array }[] = [];
+  const sheetHandle = sheet.handle ?? (await nextHandle(record, 'sheet', keys, identity));
+  await saveNpcSection(campaignId, id, 'sheet', sheet.value as never, sheetHandle, keys, identity);
+  if (!record.sections.sheet) created.push({ section: 'sheet', key: sheetHandle.key });
+
+  const current = record.sections.state ? await openNpcSectionWith(record, 'state', state.parse, list, keys, identity) : null;
+  if (!current?.ok) {
+    const stateHandle = await nextHandle(record, 'state', keys, identity);
+    await saveNpcSection(campaignId, id, 'state', state.empty() as never, stateHandle, keys, identity);
+    if (!record.sections.state) created.push({ section: 'state', key: stateHandle.key });
+  }
+  if (record.settings.combat !== combat) await setNpcCombat(record, combat);
+
+  const controllerId = record.settings.controllerId;
+  const controllerKeys = controllerId ? list.memberKeys[controllerId] : null;
+  if (created.length > 0 && controllerId && controllerKeys && record.settings.canPlay) {
+    const grants: NpcGrantWrite[] = await Promise.all(
+      created.map(async ({ section, key }) => ({
+        section,
+        recipientKind: 'controller' as const,
+        wrappedKey: await wrapKeyForController(key, wrapContext(id, section, keyVersion, 'controller', controllerId), controllerKeys),
+      })),
+    );
+    await post(campaignId, id, { action: 'grants', grants });
+  }
+}
+
+/**
  * A DM role stores the NPC's sheet with class levels. The first sheet also
  * gets an empty play state, because only DM roles may add sections with
  * their grants; the assigned member with play permission gets both keys.
@@ -263,29 +337,22 @@ export async function saveNpcSheet(
   keys: CampaignKeys,
   identity: Identity,
 ): Promise<void> {
-  const { campaignId, id, keyVersion } = record;
-  const sheetHandle = await saveNpcSection(campaignId, id, 'sheet', sheet, current?.handle ?? newSectionHandle(keyVersion), keys, identity);
-  let stateKey: Uint8Array | null = null;
-  if (!record.sections.state) {
-    const stateHandle = newSectionHandle(keyVersion);
-    await saveNpcSection(campaignId, id, 'state', emptyPlayState(), stateHandle, keys, identity);
-    stateKey = stateHandle.key;
-  }
-  if (record.settings.combat !== 'build') await setNpcCombat(record, 'build');
-  const controllerId = record.settings.controllerId;
-  const controllerKeys = controllerId ? list.memberKeys[controllerId] : null;
-  if (!current && controllerId && controllerKeys && record.settings.canPlay) {
-    const grants: NpcGrantWrite[] = [
-      { section: 'sheet', recipientKind: 'controller', wrappedKey: await wrapKeyForController(sheetHandle.key, wrapContext(id, 'sheet', keyVersion, 'controller', controllerId), controllerKeys) },
-    ];
-    if (stateKey) {
-      grants.push({ section: 'state', recipientKind: 'controller', wrappedKey: await wrapKeyForController(stateKey, wrapContext(id, 'state', keyVersion, 'controller', controllerId), controllerKeys) });
-    }
-    await post(campaignId, id, { action: 'grants', grants });
-  }
+  await saveCombat(record, 'build', { value: sheet, handle: current?.handle ?? null }, { empty: emptyPlayState, parse: parsePlayState }, list, keys, identity);
   if (card && card.value.level !== sheet.build.level) {
-    await saveNpcSection(campaignId, id, 'card', { ...card.value, level: sheet.build.level }, card.handle, keys, identity);
+    await saveNpcSection(record.campaignId, record.id, 'card', { ...card.value, level: sheet.build.level }, card.handle, keys, identity);
   }
+}
+
+/** A DM role stores the NPC's stat block; see `saveNpcSheet` */
+export async function saveNpcStatBlock(
+  record: NpcRecord,
+  sheet: NpcStatBlockSheet,
+  current: { handle: SectionHandle } | null,
+  list: NpcListResponse,
+  keys: CampaignKeys,
+  identity: Identity,
+): Promise<void> {
+  await saveCombat(record, 'statblock', { value: sheet, handle: current?.handle ?? null }, { empty: emptyStatBlockPlay, parse: parseNpcStatBlockPlay }, list, keys, identity);
 }
 
 export async function deleteNpc(record: NpcRecord): Promise<void> {
