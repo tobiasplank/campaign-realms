@@ -1,0 +1,229 @@
+/**
+ * Text of a wiki entry (phase P3): a structured document in the shape of the
+ * TipTap / ProseMirror JSON, never HTML. The parser keeps a fixed set of
+ * nodes and marks and rejects everything else, so a decrypted document can
+ * be rendered with React elements only.
+ */
+
+export const WIKI_DOC_LIMITS = { nodes: 20_000, depth: 24, text: 200_000, href: 2_000 } as const;
+
+export const BLOCK_NODES = ['paragraph', 'heading', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'horizontalRule'] as const;
+export const INLINE_NODES = ['text', 'hardBreak'] as const;
+export const MARKS = ['bold', 'italic', 'underline', 'strike', 'link', 'wikiLink'] as const;
+export type WikiMarkType = (typeof MARKS)[number];
+
+export interface WikiMark {
+  type: WikiMarkType;
+  /** `href` for links, `id` (campaign_content id of the entry) for wiki links */
+  attrs?: { href?: string; id?: string };
+}
+
+export interface WikiNode {
+  type: string;
+  attrs?: { level?: number; start?: number };
+  content?: WikiNode[];
+  text?: string;
+  marks?: WikiMark[];
+}
+
+export interface WikiDoc {
+  type: 'doc';
+  content: WikiNode[];
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const emptyWikiDoc = (): WikiDoc => ({ type: 'doc', content: [{ type: 'paragraph' }] });
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Links open in the browser only for web and mail addresses */
+export function safeHref(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length === 0 || value.length > WIKI_DOC_LIMITS.href) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:' || url.protocol === 'mailto:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Children each node may hold */
+const CHILDREN: Record<string, 'block' | 'inline' | 'listItem' | 'none'> = {
+  doc: 'block',
+  paragraph: 'inline',
+  heading: 'inline',
+  bulletList: 'listItem',
+  orderedList: 'listItem',
+  listItem: 'block',
+  blockquote: 'block',
+  horizontalRule: 'none',
+  text: 'none',
+  hardBreak: 'none',
+};
+
+/**
+ * Strict parser: known nodes and marks, attributes in range, size limits.
+ * Returns a clean copy (unknown attributes dropped), or null.
+ */
+export function parseWikiDoc(value: unknown): WikiDoc | null {
+  const counter = { nodes: 0, text: 0 };
+
+  const parseMarks = (marks: unknown): WikiMark[] | null => {
+    if (!Array.isArray(marks) || marks.length === 0 || marks.length > MARKS.length) return null;
+    const result: WikiMark[] = [];
+    const seen = new Set<string>();
+    for (const mark of marks) {
+      if (!isObject(mark) || !(MARKS as readonly unknown[]).includes(mark.type) || seen.has(mark.type as string)) return null;
+      const type = mark.type as WikiMarkType;
+      seen.add(type);
+      const attrs = isObject(mark.attrs) ? mark.attrs : {};
+      if (type === 'link') {
+        const href = safeHref(attrs.href);
+        if (!href) return null;
+        result.push({ type, attrs: { href } });
+      } else if (type === 'wikiLink') {
+        if (typeof attrs.id !== 'string' || !UUID.test(attrs.id)) return null;
+        result.push({ type, attrs: { id: attrs.id.toLowerCase() } });
+      } else {
+        result.push({ type });
+      }
+    }
+    return result;
+  };
+
+  const parseNode = (node: unknown, allowed: 'block' | 'inline' | 'listItem', depth: number): WikiNode | null => {
+    if (!isObject(node) || typeof node.type !== 'string') return null;
+    if (++counter.nodes > WIKI_DOC_LIMITS.nodes || depth > WIKI_DOC_LIMITS.depth) return null;
+    const type = node.type;
+    const fits =
+      allowed === 'block'
+        ? (BLOCK_NODES as readonly string[]).includes(type) && type !== 'listItem'
+        : allowed === 'inline'
+          ? (INLINE_NODES as readonly string[]).includes(type)
+          : type === 'listItem';
+    if (!fits) return null;
+
+    if (type === 'text') {
+      if (typeof node.text !== 'string' || node.text.length === 0) return null;
+      counter.text += node.text.length;
+      if (counter.text > WIKI_DOC_LIMITS.text) return null;
+      const result: WikiNode = { type, text: node.text };
+      if (node.marks !== undefined && !(Array.isArray(node.marks) && node.marks.length === 0)) {
+        const marks = parseMarks(node.marks);
+        if (!marks) return null;
+        result.marks = marks;
+      }
+      return result;
+    }
+    if (node.marks !== undefined && !(Array.isArray(node.marks) && node.marks.length === 0)) return null;
+
+    const result: WikiNode = { type };
+    const attrs = isObject(node.attrs) ? node.attrs : {};
+    if (type === 'heading') {
+      const level = attrs.level;
+      if (!Number.isInteger(level) || (level as number) < 1 || (level as number) > 6) return null;
+      result.attrs = { level: level as number };
+    }
+    if (type === 'orderedList' && attrs.start !== undefined && attrs.start !== null) {
+      const start = attrs.start;
+      if (!Number.isInteger(start) || (start as number) < 0 || (start as number) > 100_000) return null;
+      if (start !== 1) result.attrs = { start: start as number };
+    }
+
+    const kind = CHILDREN[type];
+    if (kind === 'none') {
+      if (node.content !== undefined && !(Array.isArray(node.content) && node.content.length === 0)) return null;
+      return result;
+    }
+    if (node.content === undefined) {
+      // Lists and quotes need content; empty paragraphs and headings are fine
+      return kind === 'inline' ? result : null;
+    }
+    if (!Array.isArray(node.content)) return null;
+    if (node.content.length === 0) return kind === 'inline' ? result : null;
+    const content: WikiNode[] = [];
+    for (const child of node.content) {
+      const parsed = parseNode(child, kind, depth + 1);
+      if (!parsed) return null;
+      content.push(parsed);
+    }
+    result.content = content;
+    return result;
+  };
+
+  if (!isObject(value) || value.type !== 'doc' || !Array.isArray(value.content) || value.content.length === 0) return null;
+  const content: WikiNode[] = [];
+  for (const node of value.content) {
+    const parsed = parseNode(node, 'block', 1);
+    if (!parsed) return null;
+    content.push(parsed);
+  }
+  return { type: 'doc', content };
+}
+
+// ---------------------------------------------------------------------------
+// Reading
+// ---------------------------------------------------------------------------
+
+function walk(nodes: readonly WikiNode[] | undefined, visit: (node: WikiNode) => void): void {
+  for (const node of nodes ?? []) {
+    visit(node);
+    walk(node.content, visit);
+  }
+}
+
+/** Plain text of a node */
+export function nodeText(node: WikiNode): string {
+  if (node.type === 'text') return node.text ?? '';
+  if (node.type === 'hardBreak') return ' ';
+  return (node.content ?? []).map(nodeText).join('');
+}
+
+/** Plain text of the whole document, blocks separated by spaces (search) */
+export function docText(doc: WikiDoc): string {
+  const parts: string[] = [];
+  walk(doc.content, (node) => {
+    if (node.type === 'paragraph' || node.type === 'heading') parts.push(nodeText(node));
+  });
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+export interface WikiHeading {
+  /** Anchor id, unique within the document */
+  anchor: string;
+  level: number;
+  text: string;
+}
+
+/** Headings in order, with unique anchors (table of contents) */
+export function docHeadings(doc: WikiDoc): WikiHeading[] {
+  const result: WikiHeading[] = [];
+  const used = new Map<string, number>();
+  walk(doc.content, (node) => {
+    if (node.type !== 'heading') return;
+    const text = nodeText(node).trim();
+    if (!text) return;
+    const base =
+      text
+        .toLowerCase()
+        .normalize('NFKD')
+        .replace(/[̀-ͯ]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 60) || 'section';
+    const count = used.get(base) ?? 0;
+    used.set(base, count + 1);
+    result.push({ anchor: count === 0 ? base : `${base}-${count + 1}`, level: node.attrs?.level ?? 1, text });
+  });
+  return result;
+}
+
+/** Ids of the entries the text links to */
+export function docWikiLinks(doc: WikiDoc): string[] {
+  const ids = new Set<string>();
+  walk(doc.content, (node) => {
+    for (const mark of node.marks ?? []) if (mark.type === 'wikiLink' && mark.attrs?.id) ids.add(mark.attrs.id);
+  });
+  return [...ids];
+}

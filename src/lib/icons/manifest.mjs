@@ -144,4 +144,15 @@ export const ICON_MANIFEST = {
   backpack: 'lucide:backpack',
   footprints: 'lucide:footprints',
   'paw-print': 'lucide:paw-print',
+  // Codex text editor and views (phase P3)
+  bold: 'lucide:bold',
+  italic: 'lucide:italic',
+  underline: 'lucide:underline',
+  strikethrough: 'lucide:strikethrough',
+  list: 'lucide:list',
+  quote: 'lucide:text-quote',
+  network: 'lucide:network',
+  'heart-handshake': 'lucide:heart-handshake',
+  'map-pin': 'lucide:map-pin',
+  heading: 'lucide:heading',
 };

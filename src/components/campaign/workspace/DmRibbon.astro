@@ -24,6 +24,8 @@ interface Props {
   playersAttention?: number;
   /** Link to the campaign log (every member) */
   logsHref?: string;
+  /** Link to the codex (every member, when the module is on) */
+  codexHref?: string;
 }
 
 const {
@@ -37,6 +39,7 @@ const {
   playersHref,
   playersAttention = 0,
   logsHref,
+  codexHref,
 } = Astro.props;
 
 const isDm = isCampaignDm(userRole);
@@ -63,7 +66,7 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
 
     <RibbonItem icon={CAMPAIGN_MODULE_ICONS.battlemaps} label={tr('scenes')} view="scenes" />
     <RibbonItem icon={isDm ? 'swords' : 'users'} label={isDm ? tr('encounters') : tr('party')} view="encounters" />
-    {modules.codex && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.codex} label={tr('codex')} view="codex" />}
+    {modules.codex && (codexHref ? <RibbonItem icon={CAMPAIGN_MODULE_ICONS.codex} label={tr('codex')} href={codexHref} current={current === 'codex'} /> : <RibbonItem icon={CAMPAIGN_MODULE_ICONS.codex} label={tr('codex')} view="codex" />)}
     {modules.audio && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.audio} label={tr('audio')} view="audio" />}
     {modules.handouts && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.handouts} label={tr('handouts')} view="handouts" />}
   </div>

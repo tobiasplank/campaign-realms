@@ -19,6 +19,7 @@
  * are two rows with the same lineage, the profile and the DM part
  * (CommonerData in src/lib/srd/schema.ts, phase 10.4).
  */
+import { parseWikiPayload, type WikiPayload } from '../wiki/entry';
 import { parseAdvancementLedger, type AdvancementLedger } from '../campaign/advancements';
 import { parseCurrencyBook, type CurrencyBook } from '../campaign/currency';
 import { CONTENT_KINDS, parseContentRef, parseLocalizedText, SRD_RULESET, type ContentKind, type LocalizedText } from '../srd/content';
@@ -89,7 +90,9 @@ export type ContentPayload =
   /** The DM's ledger of Experience Points and granted levels (src/lib/campaign/advancements.ts) */
   | { kind: 'advancements'; payload: AdvancementLedger }
   /** The campaign's currencies and coins (src/lib/campaign/currency.ts) */
-  | { kind: 'currencies'; payload: CurrencyBook };
+  | { kind: 'currencies'; payload: CurrencyBook }
+  /** A wiki entry of the codex (src/lib/wiki/entry.ts) */
+  | { kind: 'wiki'; payload: WikiPayload };
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 
@@ -255,6 +258,10 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
   if (kind === 'currencies') {
     const book = parseCurrencyBook(value);
     return book ? { ok: true, value: { kind, payload: book } } : { ok: false, problems: ['currencies'] };
+  }
+  if (kind === 'wiki') {
+    const payload = parseWikiPayload(value);
+    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['wiki'] };
   }
   if (kind === 'note' || kind === 'party') {
     const result = parseNote(value);

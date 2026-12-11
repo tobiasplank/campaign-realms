@@ -58,6 +58,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'advancements',
   /** The campaign's currencies and coins, one per campaign (phase P2c) */
   'currencies',
+  /** A wiki entry of the codex (phase P3) */
+  'wiki',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

@@ -71,6 +71,7 @@ function parseEntry(value: unknown): CatalogEntry | null {
     kind === 'ruleset' ||
     kind === 'advancements' ||
     kind === 'currencies' ||
+    kind === 'wiki' ||
     typeof value.lineageId !== 'string' ||
     value.lineageId.length > 128 ||
     !name ||

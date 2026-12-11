@@ -1,0 +1,222 @@
+/**
+ * Wiki entries of the codex (phase P3, plan 20261211_plan_campaign_dashboard_modules
+ * section 4): the encrypted payload of campaign content of kind 'wiki', its
+ * strict parser and the catalog of types, statuses and relations.
+ *
+ * Connections live inside the entry, so each reader builds the graph from
+ * the entries they can open:
+ * - `locatedIn`: geography (a city lies in a duchy),
+ * - `partOf` with an optional rank: organization (a guard troop under the city watch),
+ * - `memberOf`: factions a person or group belongs to,
+ * - `relations`: directed relations with a kind or a free label.
+ */
+import { emptyWikiDoc, parseWikiDoc, type WikiDoc } from './doc';
+
+export const WIKI_PAYLOAD_VERSION = 1;
+
+/** Default catalog of entry types (plan section 4) */
+export const WIKI_TYPES = [
+  'person',
+  'creature',
+  'organization',
+  'military',
+  'authority',
+  'tribe',
+  'plane',
+  'planet',
+  'continent',
+  'region',
+  'kingdom',
+  'duchy',
+  'city',
+  'village',
+  'cave',
+  'outpost',
+  'building',
+  'item',
+  'event',
+  'lore',
+] as const;
+export type WikiType = (typeof WIKI_TYPES)[number];
+
+/** Types shown in the geography view */
+export const PLACE_TYPES: ReadonlySet<string> = new Set<WikiType>(['plane', 'planet', 'continent', 'region', 'kingdom', 'duchy', 'city', 'village', 'cave', 'outpost', 'building']);
+/** Types shown in the organization view */
+export const GROUP_TYPES: ReadonlySet<string> = new Set<WikiType>(['organization', 'military', 'authority', 'tribe']);
+
+export const WIKI_STATUSES = ['alive', 'dead', 'missing', 'unmet', 'destroyed'] as const;
+export type WikiStatus = (typeof WIKI_STATUSES)[number];
+
+export const WIKI_RELATIONS = ['allied', 'friendly', 'neutral', 'suspicious', 'hostile', 'loves', 'hates', 'custom'] as const;
+export type WikiRelationKind = (typeof WIKI_RELATIONS)[number];
+
+export const WIKI_LIMITS = { title: 200, label: 80, summary: 1_000, aliases: 12, memberOf: 32, relations: 64 } as const;
+
+export interface WikiRelation {
+  /** campaign_content id of the other entry */
+  id: string;
+  kind: WikiRelationKind;
+  /** Free label for `custom`, optional otherwise ("sworn enemy") */
+  label?: string;
+}
+
+export interface WikiLinks {
+  locatedIn?: string;
+  partOf?: { id: string; rank?: string };
+  memberOf?: string[];
+  relations?: WikiRelation[];
+}
+
+export interface WikiPayload {
+  v: typeof WIKI_PAYLOAD_VERSION;
+  lineageId: string;
+  title: string;
+  /** A catalog type, or 'custom' with `typeLabel` */
+  type: WikiType | 'custom';
+  typeLabel?: string;
+  /** A catalog status, 'custom' with `statusLabel`, or absent */
+  status?: WikiStatus | 'custom';
+  statusLabel?: string;
+  /** Rank or title within the entry's organization ("Captain") */
+  rank?: string;
+  /** Short text under the title and in lists */
+  summary?: string;
+  /** Other names the search finds ("The Grey Lady") */
+  aliases?: string[];
+  links: WikiLinks;
+  doc: WikiDoc;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isId = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
+const isLabel = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= max && value === value.trim();
+const includes = <T extends string>(list: readonly T[], value: unknown): value is T => (list as readonly unknown[]).includes(value);
+
+const PAYLOAD_KEYS = ['v', 'lineageId', 'title', 'type', 'typeLabel', 'status', 'statusLabel', 'rank', 'summary', 'aliases', 'links', 'doc'];
+
+export function newWikiPayload(lineageId: string, title = ''): WikiPayload {
+  return { v: WIKI_PAYLOAD_VERSION, lineageId, title, type: 'lore', links: {}, doc: emptyWikiDoc() };
+}
+
+function parseLinks(value: unknown): WikiLinks | null {
+  if (!isObject(value) || !Object.keys(value).every((key) => ['locatedIn', 'partOf', 'memberOf', 'relations'].includes(key))) return null;
+  const links: WikiLinks = {};
+  if (value.locatedIn !== undefined) {
+    if (!isId(value.locatedIn)) return null;
+    links.locatedIn = value.locatedIn.toLowerCase();
+  }
+  if (value.partOf !== undefined) {
+    const partOf = value.partOf;
+    if (!isObject(partOf) || !isId(partOf.id) || !Object.keys(partOf).every((key) => key === 'id' || key === 'rank')) return null;
+    if (partOf.rank !== undefined && !isLabel(partOf.rank, WIKI_LIMITS.label)) return null;
+    links.partOf = { id: partOf.id.toLowerCase(), ...(partOf.rank !== undefined ? { rank: partOf.rank as string } : {}) };
+  }
+  if (value.memberOf !== undefined) {
+    const list = value.memberOf;
+    if (!Array.isArray(list) || list.length === 0 || list.length > WIKI_LIMITS.memberOf || !list.every(isId)) return null;
+    const ids = list.map((id) => id.toLowerCase());
+    if (new Set(ids).size !== ids.length) return null;
+    links.memberOf = ids;
+  }
+  if (value.relations !== undefined) {
+    const list = value.relations;
+    if (!Array.isArray(list) || list.length === 0 || list.length > WIKI_LIMITS.relations) return null;
+    const relations: WikiRelation[] = [];
+    for (const relation of list) {
+      if (!isObject(relation) || !isId(relation.id) || !includes(WIKI_RELATIONS, relation.kind)) return null;
+      if (!Object.keys(relation).every((key) => ['id', 'kind', 'label'].includes(key))) return null;
+      if (relation.label !== undefined && !isLabel(relation.label, WIKI_LIMITS.label)) return null;
+      if (relation.kind === 'custom' && relation.label === undefined) return null;
+      relations.push({ id: relation.id.toLowerCase(), kind: relation.kind, ...(relation.label !== undefined ? { label: relation.label as string } : {}) });
+    }
+    links.relations = relations;
+  }
+  return links;
+}
+
+/** Strict parser of a decrypted wiki payload */
+export function parseWikiPayload(value: unknown): WikiPayload | null {
+  if (!isObject(value) || value.v !== WIKI_PAYLOAD_VERSION) return null;
+  if (!Object.keys(value).every((key) => PAYLOAD_KEYS.includes(key))) return null;
+  if (!isId(value.lineageId) || !isLabel(value.title, WIKI_LIMITS.title)) return null;
+  if (value.type !== 'custom' && !includes(WIKI_TYPES, value.type)) return null;
+  if ((value.type === 'custom') !== (value.typeLabel !== undefined)) return null;
+  if (value.typeLabel !== undefined && !isLabel(value.typeLabel, WIKI_LIMITS.label)) return null;
+  if (value.status !== undefined && value.status !== 'custom' && !includes(WIKI_STATUSES, value.status)) return null;
+  if ((value.status === 'custom') !== (value.statusLabel !== undefined)) return null;
+  if (value.statusLabel !== undefined && !isLabel(value.statusLabel, WIKI_LIMITS.label)) return null;
+  if (value.rank !== undefined && !isLabel(value.rank, WIKI_LIMITS.label)) return null;
+  if (value.summary !== undefined && !isLabel(value.summary, WIKI_LIMITS.summary)) return null;
+  if (value.aliases !== undefined) {
+    const aliases = value.aliases;
+    if (!Array.isArray(aliases) || aliases.length === 0 || aliases.length > WIKI_LIMITS.aliases || !aliases.every((alias) => isLabel(alias, WIKI_LIMITS.title))) return null;
+  }
+  const links = parseLinks(value.links);
+  const doc = parseWikiDoc(value.doc);
+  if (!links || !doc) return null;
+  const payload: WikiPayload = { v: WIKI_PAYLOAD_VERSION, lineageId: value.lineageId.toLowerCase(), title: value.title, type: value.type as WikiPayload['type'], links, doc };
+  if (value.typeLabel !== undefined) payload.typeLabel = value.typeLabel;
+  if (value.status !== undefined) payload.status = value.status as WikiPayload['status'];
+  if (value.statusLabel !== undefined) payload.statusLabel = value.statusLabel;
+  if (value.rank !== undefined) payload.rank = value.rank;
+  if (value.summary !== undefined) payload.summary = value.summary;
+  if (value.aliases !== undefined) payload.aliases = value.aliases as string[];
+  return payload;
+}
+
+/**
+ * Cleans an edited payload before saving: trims labels, drops empty optional
+ * fields, self references and duplicates. The result passes the parser when
+ * the title is set.
+ */
+export function cleanWikiPayload(payload: WikiPayload, selfId: string): WikiPayload {
+  const trim = (value: string | undefined, max: number) => {
+    const text = (value ?? '').trim().slice(0, max).trim();
+    return text ? text : undefined;
+  };
+  const other = (id: string | undefined) => (id && id !== selfId ? id : undefined);
+  const result: WikiPayload = { v: WIKI_PAYLOAD_VERSION, lineageId: payload.lineageId, title: (trim(payload.title, WIKI_LIMITS.title) ?? ''), type: payload.type, links: {}, doc: payload.doc };
+  const typeLabel = payload.type === 'custom' ? trim(payload.typeLabel, WIKI_LIMITS.label) : undefined;
+  if (payload.type === 'custom') {
+    if (typeLabel) result.typeLabel = typeLabel;
+    else result.type = 'lore';
+  }
+  if (payload.status === 'custom') {
+    const statusLabel = trim(payload.statusLabel, WIKI_LIMITS.label);
+    if (statusLabel) {
+      result.status = 'custom';
+      result.statusLabel = statusLabel;
+    }
+  } else if (payload.status) {
+    result.status = payload.status;
+  }
+  const rank = trim(payload.rank, WIKI_LIMITS.label);
+  if (rank) result.rank = rank;
+  const summary = trim(payload.summary, WIKI_LIMITS.summary);
+  if (summary) result.summary = summary;
+  const aliases = [...new Set((payload.aliases ?? []).map((alias) => trim(alias, WIKI_LIMITS.title)).filter((alias): alias is string => Boolean(alias)))].slice(0, WIKI_LIMITS.aliases);
+  if (aliases.length > 0) result.aliases = aliases;
+
+  const locatedIn = other(payload.links.locatedIn);
+  if (locatedIn) result.links.locatedIn = locatedIn;
+  const partOf = other(payload.links.partOf?.id);
+  if (partOf) {
+    const partRank = trim(payload.links.partOf?.rank, WIKI_LIMITS.label);
+    result.links.partOf = { id: partOf, ...(partRank ? { rank: partRank } : {}) };
+  }
+  const memberOf = [...new Set((payload.links.memberOf ?? []).filter((id) => id !== selfId))].slice(0, WIKI_LIMITS.memberOf);
+  if (memberOf.length > 0) result.links.memberOf = memberOf;
+  const seen = new Set<string>();
+  const relations: WikiRelation[] = [];
+  for (const relation of payload.links.relations ?? []) {
+    const label = trim(relation.label, WIKI_LIMITS.label);
+    if (relation.id === selfId || (relation.kind === 'custom' && !label)) continue;
+    const key = `${relation.id}|${relation.kind}|${label ?? ''}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    relations.push({ id: relation.id, kind: relation.kind, ...(label ? { label } : {}) });
+  }
+  if (relations.length > 0) result.links.relations = relations.slice(0, WIKI_LIMITS.relations);
+  return result;
+}
