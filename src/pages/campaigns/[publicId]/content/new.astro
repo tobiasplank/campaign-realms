@@ -7,7 +7,7 @@
  * saving, the wizard returns there with `created=<content id>`.
  * DM roles only.
  */
-import WizardLayout from '../../../../layouts/WizardLayout.astro';
+import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
 import ContentWizard from '../../../../components/content/wizard/ContentWizard';
 import { contentAreaPath, contentPage } from '../../../../lib/campaignContent/pages';
 import { templateKindOf, WIZARD_KINDS, type WizardKind } from '../../../../lib/campaignContent/drafts';
@@ -39,7 +39,7 @@ const [index, srdLanguages] = await Promise.all([loadSrdIndex(page.supabase, loc
 const srd = index.filter((entry) => needed.has(entry.kind));
 ---
 
-<WizardLayout title={`${t(`contentWizard.titles.new.${kind}`, {}, locale)} | ${campaign.title}`}>
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t(`contentWizard.titles.new.${kind}`, {}, locale)}`} current="content" width="wide">
   <ContentWizard
     client:only="react"
     lang={locale}
@@ -53,4 +53,4 @@ const srd = index.filter((entry) => needed.has(entry.kind));
     prefillName={prefillName}
     returnHref={returnHref}
   />
-</WizardLayout>
+</CampaignAreaLayout>

@@ -5,7 +5,7 @@
  * roles (owner, co-owner, DM) open it; the content itself is decrypted in
  * the browser.
  */
-import WizardLayout from '../../../../layouts/WizardLayout.astro';
+import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
 import Icon from '../../../../components/base/Icon.astro';
 import ContentManager from '../../../../components/content/ContentManager';
 import { contentPage } from '../../../../lib/campaignContent/pages';
@@ -19,12 +19,8 @@ const { campaign, locale, publicId } = page;
 const srd = await loadSrdIndex(page.supabase, locale);
 ---
 
-<WizardLayout title={`${t('contentManager.pageTitle', {}, locale)} | ${campaign.title}`}>
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('contentManager.pageTitle', {}, locale)}`} current="content" width="wide">
   <div class="space-y-6">
-    <a href={campaignPath(publicId)} class="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-accent">
-      <Icon name="arrow-left" />
-      {t('contentManager.back', {}, locale)}
-    </a>
     <header class="space-y-2">
       <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
       <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('contentManager.heading', {}, locale)}</h1>
@@ -32,4 +28,4 @@ const srd = await loadSrdIndex(page.supabase, locale);
     </header>
     <ContentManager client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} publicId={publicId} srd={srd} />
   </div>
-</WizardLayout>
+</CampaignAreaLayout>

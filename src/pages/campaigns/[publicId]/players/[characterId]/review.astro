@@ -4,7 +4,7 @@
  * problems of one character and send the result to its player. Decryption
  * and checks run in the browser.
  */
-import WizardLayout from '../../../../../layouts/WizardLayout.astro';
+import CampaignAreaLayout from '../../../../../layouts/CampaignAreaLayout.astro';
 import CharacterTakeover from '../../../../../components/campaign/players/CharacterTakeover';
 import { contentPage } from '../../../../../lib/campaignContent/pages';
 import { loadCampaignCharacters } from '../../../../../lib/characters/server';
@@ -29,7 +29,7 @@ const [[record], sources, { data: rules }, catalogCampaigns] = await Promise.all
 if (!record) return new Response(null, { status: 404 });
 ---
 
-<WizardLayout title={`${t('takeover.pageTitle', {}, locale)} | ${campaign.title}`}>
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('takeover.pageTitle', {}, locale)}`} current="players" width="wide">
   <CharacterTakeover
     client:only="react"
     lang={locale}
@@ -42,4 +42,4 @@ if (!record) return new Response(null, { status: 404 });
     record={record}
     catalogCampaigns={catalogCampaigns.filter((entry) => entry.id !== campaign.id)}
   />
-</WizardLayout>
+</CampaignAreaLayout>

@@ -4,12 +4,13 @@
  * approval (plan section 6.5). RLS returns only the sections the caller may
  * read; decryption happens in the browser.
  */
-import WizardLayout from '../../../../layouts/WizardLayout.astro';
+import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
 import CharacterReview from '../../../../components/character/CharacterReview';
 import { characterPage, loadCampaignCharacters } from '../../../../lib/characters/server';
 import { isCharacterPublicId } from '../../../../lib/characters/paths';
 import { isPublicId } from '../../../../lib/campaign/invites';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
+import { toCampaign } from '../../../../lib/campaign/campaign';
 import { parseCharacterRules } from '../../../../lib/campaign/rules';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { loadWizardContent } from '../../../../lib/srd/load';
@@ -23,7 +24,7 @@ const characterPublicId = Astro.params.characterId?.toLowerCase();
 if (!isPublicId(campaignPublicId) || !isCharacterPublicId(characterPublicId)) return new Response(null, { status: 404 });
 
 // RLS: only members see the campaign and its characters.
-const { data: campaign } = await page.supabase.from('campaigns').select('id, title, character_rules').eq('public_id', campaignPublicId).maybeSingle();
+const { data: campaign } = await page.supabase.from('campaigns').select('*').eq('public_id', campaignPublicId).maybeSingle();
 if (!campaign) return new Response(null, { status: 404 });
 
 const { data: members } = await page.supabase
@@ -41,7 +42,7 @@ const locale = Astro.locals.locale || resolveLocale(Astro);
 const sources = await loadWizardContent(page.supabase, locale);
 ---
 
-<WizardLayout title={`${t('characters.review.heading', {}, locale)} | ${campaign.title}`}>
+<CampaignAreaLayout campaign={toCampaign(campaign)} userRole={ownRole} locale={locale} title={`${t('characters.review.heading', {}, locale)}`} width="wide">
   <CharacterReview
     client:only="react"
     lang={locale}
@@ -53,4 +54,4 @@ const sources = await loadWizardContent(page.supabase, locale);
     otherDmExists={otherDmExists}
     rules={parseCharacterRules(campaign.character_rules)}
   />
-</WizardLayout>
+</CampaignAreaLayout>

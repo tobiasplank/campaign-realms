@@ -9,9 +9,11 @@ import type { CampaignRole } from '../../../types/database.types';
 interface Props {
   userRole?: CampaignRole;
   locale?: Locale;
+  /** Area pages (players, log, content) start collapsed to leave room; their choice is kept separately */
+  collapsedByDefault?: boolean;
 }
 
-const { userRole = 'owner', locale = Astro.locals.locale || 'en' } = Astro.props;
+const { userRole = 'owner', locale = Astro.locals.locale || 'en', collapsedByDefault = false } = Astro.props;
 const isDm = isCampaignDm(userRole);
 const tr = (key: string, params?: Record<string, string | number>) => t(`dmWorkspace.sidebar.${key}`, params, locale);
 const dmName = t('roles.dm', {}, locale);
@@ -29,7 +31,12 @@ const initiativeOrder = [
 ];
 ---
 
-<aside id="dm-workspace-sidebar" class="realm-sidebar realm-navbar" data-collapsed="false" data-i18n={JSON.stringify(clientStrings)}>
+<aside
+  id="dm-workspace-sidebar"
+  class="realm-sidebar realm-navbar"
+  data-collapsed={String(collapsedByDefault)}
+  data-storage-key={collapsedByDefault ? 'realm_dm_sidebar_collapsed_area' : 'realm_dm_sidebar_collapsed'}
+  data-i18n={JSON.stringify(clientStrings)}>
   <!-- Header / collapse toggle -->
   <div class="px-4 py-3 border-b border-line-subtle flex items-center justify-between">
     <div class="realm-sidebar__content flex items-center gap-2">
@@ -133,7 +140,6 @@ const initiativeOrder = [
 <script>
   import { switchTab } from '../../../lib/ui/tabs';
 
-  const COLLAPSED_KEY = 'realm_dm_sidebar_collapsed';
   const NOTES_KEY = 'realm_dm_quick_notes';
   const SAVE_FEEDBACK_MS = 500;
 
@@ -148,16 +154,20 @@ const initiativeOrder = [
   const strings: Record<string, string> = JSON.parse(sidebar?.dataset.i18n || '{}');
 
   // 1. Collapse / expand (styled through data-collapsed, see .realm-sidebar in global.css)
+  // Dashboard and area pages keep their own choice; area pages start collapsed
   if (sidebar && toggleBtn) {
-    const setCollapsed = (collapsed: boolean) => {
+    const storageKey = sidebar.dataset.storageKey ?? 'realm_dm_sidebar_collapsed';
+    const setCollapsed = (collapsed: boolean, persist = true) => {
       sidebar.dataset.collapsed = String(collapsed);
+      if (!persist) return;
       try {
-        localStorage.setItem(COLLAPSED_KEY, String(collapsed));
+        localStorage.setItem(storageKey, String(collapsed));
       } catch {}
     };
     toggleBtn.addEventListener('click', () => setCollapsed(sidebar.dataset.collapsed !== 'true'));
     try {
-      if (localStorage.getItem(COLLAPSED_KEY) === 'true') setCollapsed(true);
+      const stored = localStorage.getItem(storageKey);
+      if (stored === 'true' || stored === 'false') setCollapsed(stored === 'true', false);
     } catch {}
   }
 

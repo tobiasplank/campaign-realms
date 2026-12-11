@@ -5,7 +5,7 @@
  * other members the ones about themselves and their characters (RLS).
  * Details and character names are decrypted in the browser.
  */
-import WizardLayout from '../../../layouts/WizardLayout.astro';
+import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
 import Icon from '../../../components/base/Icon.astro';
 import CampaignLog from '../../../components/campaign/logs/CampaignLog';
 import { memberPage } from '../../../lib/campaignContent/pages';
@@ -22,12 +22,8 @@ const isDm = isCampaignDm(role);
 const { members, records } = await loadCampaignPlayers(page.supabase, campaign.id);
 ---
 
-<WizardLayout title={`${t('campaignLogs.pageTitle', {}, locale)} | ${campaign.title}`}>
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('campaignLogs.pageTitle', {}, locale)}`} current="logs">
   <div class="space-y-6">
-    <a href={campaignPath(publicId)} class="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-accent">
-      <Icon name="arrow-left" />
-      {t('campaignLogs.back', {}, locale)}
-    </a>
     <header class="space-y-2">
       <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
       <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('campaignLogs.heading', {}, locale)}</h1>
@@ -44,4 +40,4 @@ const { members, records } = await loadCampaignPlayers(page.supabase, campaign.i
       initialFilter={parseLogFilter(Astro.url.searchParams)}
     />
   </div>
-</WizardLayout>
+</CampaignAreaLayout>

@@ -9,20 +9,23 @@ import { campaignPath, isPublicId } from '../campaign/invites';
 import { toCampaignRole } from '../campaign/roles';
 import { isCampaignDm } from '../rbac';
 import { resolveLocale, type Locale } from '../../i18n';
-import type { CampaignRole } from '../../types/database.types';
+import { toCampaign } from '../campaign/campaign';
+import type { Campaign, CampaignRole } from '../../types/database.types';
 
-export interface ContentPage {
+/** A page of the campaign for every member (e.g. the log) */
+export interface MemberPage {
   supabase: ReturnType<typeof createSupabaseServerClient>;
   userId: string;
   locale: Locale;
   publicId: string;
+  role: CampaignRole;
   campaign: { id: string; title: string };
+  /** The whole campaign, for the workspace frame (ribbon, modules, banner) */
+  workspace: Campaign;
 }
 
-/** A page of the campaign for every member (e.g. the log); carries the caller's role */
-export interface MemberPage extends ContentPage {
-  role: CampaignRole;
-}
+/** A page for DM roles only (content area, player management) */
+export type ContentPage = MemberPage;
 
 /** Signed in and member of the campaign, or the redirect to send instead */
 export async function memberPage(Astro: AstroGlobal): Promise<MemberPage | Response> {
@@ -35,7 +38,7 @@ export async function memberPage(Astro: AstroGlobal): Promise<MemberPage | Respo
   } = await supabase.auth.getUser();
   if (!user) return Astro.redirect('/login?redirect=' + encodeURIComponent(Astro.url.pathname + Astro.url.search));
 
-  const { data: campaign } = await supabase.from('campaigns').select('id, title, owner_id').eq('public_id', publicId).maybeSingle();
+  const { data: campaign } = await supabase.from('campaigns').select('*').eq('public_id', publicId).maybeSingle();
   if (!campaign) return Astro.redirect('/dashboard');
   const { data: member } = await supabase
     .from('campaign_members')
@@ -47,15 +50,14 @@ export async function memberPage(Astro: AstroGlobal): Promise<MemberPage | Respo
   if (!role) return Astro.redirect('/dashboard');
 
   const locale = (Astro.locals.locale || resolveLocale(Astro)) as Locale;
-  return { supabase, userId: user.id, locale, publicId, role, campaign: { id: campaign.id, title: campaign.title } };
+  return { supabase, userId: user.id, locale, publicId, role, campaign: { id: campaign.id, title: campaign.title }, workspace: toCampaign(campaign) };
 }
 
 export async function contentPage(Astro: AstroGlobal): Promise<ContentPage | Response> {
   const page = await memberPage(Astro);
   if (page instanceof Response) return page;
   if (!isCampaignDm(page.role)) return Astro.redirect(campaignPath(page.publicId));
-  const { role: _role, ...content } = page;
-  return content;
+  return page;
 }
 
 /** Path of the DM content area */
