@@ -252,7 +252,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                       select('companions');
                     }}
                   />)}
-              {panel('inventory', <InventoryTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} ledger={inventory} />)}
+              {panel('inventory', <InventoryTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} lang={lang} ledger={inventory} />)}
               {panel('features', <FeaturesTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} />)}
               {panel(
                 'persona',

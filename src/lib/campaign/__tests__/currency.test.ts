@@ -4,6 +4,7 @@ import {
   addPurses,
   convertValue,
   defaultCurrencyBook,
+  exchangeCoins,
   isEvenExchange,
   largestCoins,
   parseCurrencyBook,
@@ -86,5 +87,16 @@ describe('coins', () => {
     expect(isEvenExchange({ 'srd:sp': -10, 'srd:gp': 1 }, book)).toBe(true);
     expect(isEvenExchange({ 'srd:sp': -9, 'srd:gp': 1 }, book)).toBe(false);
     expect(isEvenExchange({ 'srd:gp': -3, 'crowns:crown': 1 }, both)).toBe(false);
+  });
+});
+
+describe('exchangeCoins', () => {
+  it('swaps coins at their value and returns what is left in the largest coins', () => {
+    const srdBook = defaultCurrencyBook();
+    const standard = srdBook.currencies[0];
+    expect(exchangeCoins(standard, 'sp', 25, 'gp')).toEqual({ 'srd:sp': -20, 'srd:gp': 2 });
+    expect(exchangeCoins(standard, 'gp', 1, 'ep')).toEqual({ 'srd:gp': -1, 'srd:ep': 2 });
+    expect(exchangeCoins(standard, 'cp', 5, 'gp')).toBeNull();
+    expect(isEvenExchange(exchangeCoins(standard, 'pp', 3, 'sp') ?? {}, srdBook)).toBe(true);
   });
 });

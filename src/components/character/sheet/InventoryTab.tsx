@@ -13,6 +13,8 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import { applyInventoryChanges } from '../../../lib/campaign/inventory';
+import { defaultCurrencyBook } from '../../../lib/campaign/currency';
+import CoinPurse from '../../campaign/currency/CoinPurse';
 import type { InventoryLedgerView } from '../useInventoryLedger';
 import type { RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
@@ -23,18 +25,20 @@ interface InventoryTabProps {
   content: RulesContent;
   labels: RulesLabels;
   dictionary: TranslationDictionary;
+  lang: string;
   /** Changes from the campaign's inventory ledger; null outside a campaign or while loading */
   ledger?: InventoryLedgerView | null;
 }
 
-export default function InventoryTab({ sheet, content, labels, dictionary, ledger = null }: InventoryTabProps) {
+export default function InventoryTab({ sheet, content, labels, dictionary, lang, ledger = null }: InventoryTabProps) {
   const t = dictionary.characters.sheet;
-  const view = dictionary.characters.view;
   const [detailRef, setDetailRef] = useState<string | null>(null);
   const close = useCallback(() => setDetailRef(null), []);
   const item = detailRef ? content.get('item', detailRef) : null;
   const equipped = new Set([sheet.armorClass.armor, sheet.armorClass.shield].filter((ref): ref is string => ref !== null));
-  const { items, coins } = applyInventoryChanges(sheet.equipment, ledger?.changes ?? []);
+  const book = ledger?.book ?? defaultCurrencyBook();
+  const { items, coins } = applyInventoryChanges(sheet.equipment, ledger?.changes ?? [], book);
+  const hasCoins = Object.keys(coins).length > 0;
   // Search ids belong to the lines of the starting equipment; lines from the ledger have none
   const baseIndex = new Map(sheet.equipment.items.map((entry, index) => [entry.item, index]));
   const visible = useSearchFilter();
@@ -49,7 +53,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, ledge
         </p>
       )}
       {ledger && ledger.unreadable > 0 && <p className="mb-2 text-2xs text-warning">{formatMessage(t.campaignInventoryUnreadable, { count: ledger.unreadable })}</p>}
-      {items.length === 0 && coins === 0 ? (
+      {items.length === 0 && !hasCoins ? (
         <p className="text-xs text-fg-muted">{t.noEquipment}</p>
       ) : (
         <ul className="divide-y divide-line-subtle text-xs">
@@ -89,10 +93,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, ledge
               </li>
             );
           })}
-          {coins > 0 && visible(searchId.coins) && (
-            <li className="flex items-center gap-2 py-1.5 text-gold">
-              <Icon name="coins" />
-              {formatMessage(view.coins, { gp: coins / 100 })}
+          {hasCoins && visible(searchId.coins) && (
+            <li className="py-2">
+              <CoinPurse purse={coins} book={book} labels={dictionary.currencies} lang={lang} onExchange={ledger?.exchange} />
             </li>
           )}
         </ul>

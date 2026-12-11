@@ -4,7 +4,8 @@
  * GET  ?characters=<id>,<id>  entries of these characters the caller may read
  *                             (RLS: DM roles all, owners their own), the
  *                             authors' signing keys and the owners' keys
- * POST DM roles record changes; they count at once
+ * POST DM roles record changes; they count at once. With `exchange` the
+ *      owner records an exchange of their own character's coins.
  *
  * Contents are end-to-end encrypted; the server checks sizes only.
  */
@@ -62,7 +63,7 @@ export const GET: APIRoute = async (context) => {
   const { data: parties, error } = await supabase
     .from('campaign_inventory_parties')
     .select(
-      'character_id, wrapped_key, entry:campaign_inventory_entries!inner(id, author_id, status, distribution_id, dm_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at)',
+      'character_id, wrapped_key, entry:campaign_inventory_entries!inner(id, author_id, author_role, status, distribution_id, dm_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at)',
     )
     .eq('campaign_id', campaignId)
     .in('character_id', found);
@@ -85,6 +86,7 @@ export const GET: APIRoute = async (context) => {
       id: row.id,
       characterId: party.character_id,
       authorId: row.author_id,
+      authorRole: row.author_role === 'owner' ? 'owner' : 'dm',
       status,
       distributionId: row.distribution_id,
       dmKeyVersion: row.dm_key_version,
@@ -126,6 +128,27 @@ export const POST: APIRoute = async (context) => {
   const body = await readJsonBody(context.request, MAX_BODY_BYTES);
   if (!body.ok) return errorResponse('invalidRequest', body.status, locale);
   const input = body.value as Record<string, unknown> | null;
+  const toJson = (entry: InventoryEntryWrite): Json => ({
+    characterId: entry.characterId,
+    dmKeyVersion: entry.dmKeyVersion,
+    dmWrappedKey: entry.dmWrappedKey,
+    ownerWrappedKey: entry.ownerWrappedKey,
+    iv: entry.iv,
+    ciphertext: entry.ciphertext,
+    signature: entry.signature,
+  });
+
+  if (input && 'exchange' in input) {
+    if (Object.keys(input).length !== 1 || !isEntryWrite(input.exchange)) return errorResponse('invalidRequest', 400, locale);
+    const { data, error } = await supabase.rpc('record_own_inventory_exchange', { p_campaign_id: campaignId, p_entry: toJson(input.exchange) });
+    if (error) {
+      if (error.code === '42501') return errorResponse('forbidden', 403, locale);
+      console.error('[inventory] Recording an exchange failed:', error.message);
+      return errorResponse('serverError', 500, locale);
+    }
+    return json({ success: true, ids: data ? [data] : [] });
+  }
+
   const distributionId = input?.distributionId;
   if (
     !input ||
@@ -138,15 +161,7 @@ export const POST: APIRoute = async (context) => {
     return errorResponse('invalidRequest', 400, locale);
   }
 
-  const entries: Json = input.entries.map((entry: InventoryEntryWrite) => ({
-    characterId: entry.characterId,
-    dmKeyVersion: entry.dmKeyVersion,
-    dmWrappedKey: entry.dmWrappedKey,
-    ownerWrappedKey: entry.ownerWrappedKey,
-    iv: entry.iv,
-    ciphertext: entry.ciphertext,
-    signature: entry.signature,
-  }));
+  const entries: Json = input.entries.map(toJson);
   const { data, error } = await supabase.rpc('record_inventory_changes', {
     p_campaign_id: campaignId,
     p_entries: entries,

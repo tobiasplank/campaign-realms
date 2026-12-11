@@ -35,6 +35,8 @@ import { openCharacterCards, type CardSummary } from '../../../lib/campaign/char
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import type { CharacterCardSection, CharacterSheetSection } from '../../../lib/rules/srd521/parse';
+import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
+import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 
 interface PlayerManagementProps {
   lang: Locale;
@@ -58,6 +60,8 @@ interface CharacterRow {
   status: Status;
   /** null when the sheet can't be opened */
   problems: { list: Problem[]; messages: string[] } | null;
+  /** Starting equipment derived from the sheet; the ledger adds on top */
+  equipment: CharacterSheet['equipment'] | null;
 }
 
 const LIVE_TABLES = ['characters', 'character_approvals', 'character_key_grants', 'campaign_content', 'campaign_party_members', 'campaign_members'] as const;
@@ -80,6 +84,7 @@ async function openRows(
       ]);
       let status: Status = 'draft';
       let problems: CharacterRow['problems'] = null;
+      let equipment: CharacterRow['equipment'] = null;
       if (sheet.ok) {
         if (record.status === 'complete') {
           const state = await approvalState(approvalTarget(record), sheet.plaintext);
@@ -90,8 +95,13 @@ async function openRows(
         const list = checkCharacter(value.build, content, props.rules).problems;
         const labels = createRulesLabels(dictionary, props.lang, content, value.references);
         problems = { list, messages: list.map((problem) => labels.issue(problem.issue)) };
+        try {
+          equipment = deriveCharacterSheet(value.build, content).equipment;
+        } catch (err) {
+          console.warn('[players] Deriving the starting equipment failed:', err);
+        }
       }
-      return { record, card: card.ok ? card.value : null, status, problems };
+      return { record, card: card.ok ? card.value : null, status, problems, equipment };
     }),
   );
 }
@@ -166,6 +176,8 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
       ownerName: memberNames.get(row.record.owner.id) || t.unnamedMember,
       level: row.card?.level ?? null,
     }));
+  const startingEquipment = new Map<string, CharacterSheet['equipment']>();
+  for (const row of rows ?? []) if (row.equipment) startingEquipment.set(row.record.id, row.equipment);
   const sorted = [...members].sort((a, b) => roleOrder.indexOf(a.role) - roleOrder.indexOf(b.role) || a.name.localeCompare(b.name));
 
   const roster = (
@@ -249,6 +261,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
             identity={identity}
             rules={props.rules}
             characters={advancing}
+            startingEquipment={startingEquipment}
             parties={parties}
             sources={props.sources}
             dictionary={dictionary}

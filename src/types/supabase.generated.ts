@@ -293,6 +293,7 @@ export type Database = {
       campaign_inventory_entries: {
         Row: {
           author_id: string
+          author_role: string
           campaign_id: string
           ciphertext: string
           created_at: string
@@ -308,6 +309,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           author_id: string
+          author_role?: string
           campaign_id: string
           ciphertext: string
           created_at?: string
@@ -322,6 +324,7 @@ export type Database = {
         }
         Update: {
           author_id?: string
+          author_role?: string
           campaign_id?: string
           ciphertext?: string
           created_at?: string
@@ -2186,6 +2189,10 @@ export type Database = {
           p_entries: Json
         }
         Returns: string[]
+      }
+      record_own_inventory_exchange: {
+        Args: { p_campaign_id: string; p_entry: Json }
+        Returns: string
       }
       redeem_campaign_invite: { Args: { p_code: string }; Returns: string }
       rekey_character: {

@@ -9,6 +9,8 @@ export interface StoredInventoryEntry {
   id: string;
   characterId: string;
   authorId: string;
+  /** Who wrote it, as the server recorded it: DM roles change anything, owners only exchange coins */
+  authorRole: 'dm' | 'owner';
   status: 'pending' | 'applied' | 'declined' | 'withdrawn';
   distributionId: string | null;
   dmKeyVersion: number;
@@ -43,10 +45,10 @@ export interface InventoryEntryWrite {
   signature: string;
 }
 
-export interface InventoryWrite {
-  distributionId: string | null;
-  entries: InventoryEntryWrite[];
-}
+export type InventoryWrite =
+  | { distributionId: string | null; entries: InventoryEntryWrite[] }
+  /** The owner exchanges coins of their own character */
+  | { exchange: InventoryEntryWrite };
 
 export const INVENTORY_STATUSES = ['pending', 'applied', 'declined', 'withdrawn'] as const;
 export const toInventoryStatus = (value: unknown): StoredInventoryEntry['status'] | null =>

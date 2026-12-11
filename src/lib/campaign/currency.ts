@@ -296,3 +296,21 @@ export function isEvenExchange(change: Purse, book: CurrencyBook): boolean {
   const currency = currencyOf(book, [...currencies][0]);
   return currency !== null && Object.keys(change).every((key) => currency.coins.some((coin) => coinKey(currency.id, coin.id) === key)) && purseValue(change, currency) === 0;
 }
+
+/**
+ * A player's own exchange within one currency: up to `count` coins of one
+ * kind for as many coins of another kind as they are worth. Only the coins
+ * needed are used; when they are worth more than the target, the rest comes
+ * back in the largest coins. Null when the coins are unknown, the
+ * same, or not worth a single target coin.
+ */
+export function exchangeCoins(currency: Currency, fromId: string, count: number, toId: string): Purse | null {
+  const from = currency.coins.find((coin) => coin.id === fromId);
+  const to = activeCoins(currency).find((coin) => coin.id === toId);
+  if (!from || !to || from.id === to.id || !Number.isInteger(count) || count <= 0) return null;
+  const target = Math.floor((count * from.value) / to.value);
+  if (target === 0) return null;
+  // Only as many coins as the target needs; what one coin too many is worth comes back
+  const used = Math.ceil((target * to.value) / from.value);
+  return addPurses({ [coinKey(currency.id, from.id)]: -used }, { [coinKey(currency.id, to.id)]: target }, largestCoins(used * from.value - target * to.value, currency));
+}

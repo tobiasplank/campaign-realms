@@ -13,6 +13,7 @@ import NumberField from '../../base/NumberField';
 import NumberStepper from '../../base/NumberStepper';
 import SearchField from '../../base/SearchField';
 import SegmentedControl from '../../base/SegmentedControl';
+import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
 import RecipientPicker from '../shared/RecipientPicker';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -22,13 +23,30 @@ import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { ADVANCEMENT_LIMITS, addLedgerEntry } from '../../../lib/campaign/advancements';
 import { loadLedger, notifyAdvancement, updateLedger } from '../../../lib/campaign/advancementStore';
-import { INVENTORY_LIMITS, goldToCopper, splitCoins, type ItemChange } from '../../../lib/campaign/inventory';
-import { fetchInventory, recordInventoryChanges, InventoryError, type ChangeDraft } from '../../../lib/campaign/inventoryStore';
+import { INVENTORY_LIMITS, applyInventoryChanges, type ItemChange } from '../../../lib/campaign/inventory';
+import { countingChanges, fetchInventory, openInventory, recordInventoryChanges, InventoryError, type ChangeDraft } from '../../../lib/campaign/inventoryStore';
+import {
+  CURRENCY_LIMITS,
+  STANDARD_CURRENCY,
+  activeCoins,
+  coinKey,
+  currencyOf,
+  defaultCurrencyBook,
+  largestCoins as largestOf,
+  splitPurse,
+  takeFromPurse,
+  type CurrencyBook,
+  type Purse,
+} from '../../../lib/campaign/currency';
+import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
+import CoinIcon from '../currency/CoinIcon';
+import { coinAbbr, coinName, currencyName, formatPurse } from '../currency/labels';
 import { fetchRoster } from '../../../lib/campaign/roster';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { loadCampaignContext } from '../../../lib/characters/campaignCheck';
 import { characterContentSources } from '../../../lib/campaignContent/characterContent';
 import { createRulesContent, type ContentSource } from '../../../lib/rules/srd521/content';
+import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { xpForLevel } from '../../../lib/rules/srd521/advancement';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
@@ -43,6 +61,8 @@ interface DistributionPanelProps {
   characters: AdvancementCharacter[];
   parties: PartyData;
   sources: ContentSource[];
+  /** Starting equipment of each character's sheet, for taking coins with change */
+  startingEquipment: ReadonlyMap<string, CharacterSheet['equipment']>;
   dictionary: TranslationDictionary;
   lang: Locale;
 }
@@ -53,14 +73,17 @@ type ItemRow = ItemChange & { key: string; label: string };
 
 const MATCHES_SHOWN = 8;
 
-export default function DistributionPanel({ campaignId, identity, rules, characters, parties, sources, dictionary, lang }: DistributionPanelProps) {
+export default function DistributionPanel({ campaignId, identity, rules, characters, parties, sources, startingEquipment, dictionary, lang }: DistributionPanelProps) {
   const t = dictionary.distribution;
+  const c = dictionary.currencies;
   const isXp = rules.advancement === 'xp';
   const [selected, setSelected] = useState<string[]>([]);
   const [inactive, setInactive] = useState<ReadonlySet<string>>(new Set());
   const [direction, setDirection] = useState<Direction>('give');
   const [xp, setXp] = useState<number | null>(null);
-  const [gold, setGold] = useState<number | null>(null);
+  const [book, setBook] = useState<CurrencyBook>(defaultCurrencyBook);
+  const [currencyId, setCurrencyId] = useState(STANDARD_CURRENCY);
+  const [coins, setCoins] = useState<Record<string, number | null>>({});
   const [goldMode, setGoldMode] = useState<GoldMode>('each');
   const [items, setItems] = useState<ItemRow[]>([]);
   const [search, setSearch] = useState('');
@@ -94,6 +117,16 @@ export default function DistributionPanel({ campaignId, identity, rules, charact
 
   useEffect(() => {
     let active = true;
+    (async () => loadCurrencyBook(campaignId, await ensureCampaignKeys(campaignId, identity), identity))()
+      .then((opened) => active && setBook(opened.book))
+      .catch((err) => console.warn('[distribution] Loading currencies failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [campaignId, identity]);
+
+  useEffect(() => {
+    let active = true;
     fetchRoster(campaignId)
       .then((roster) => {
         if (!active) return;
@@ -113,9 +146,10 @@ export default function DistributionPanel({ campaignId, identity, rules, charact
   }, [search, itemOptions, lang]);
 
   const recipients = selected.filter((id) => !inactive.has(id));
-  const copper = goldToCopper(gold);
-  const split = goldMode === 'split' && copper !== null ? splitCoins(copper, recipients.length) : null;
-  const gp = (value: number) => (value / 100).toLocaleString(lang, { maximumFractionDigits: 2 });
+  const currency = currencyOf(book, currencyId) ?? book.currencies[0];
+  const entered: Purse = Object.fromEntries(Object.entries(coins).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0));
+  const split = goldMode === 'split' && Object.keys(entered).length > 0 ? splitPurse(entered, recipients.length, book) : null;
+  const share: Purse = split ? split.share : entered;
 
   const addItem = (row: ItemRow) =>
     setItems((current) => {
@@ -136,7 +170,7 @@ export default function DistributionPanel({ campaignId, identity, rules, charact
 
   const reset = () => {
     setXp(null);
-    setGold(null);
+    setCoins({});
     setItems([]);
     setReason('');
     setSelected([]);
@@ -147,18 +181,41 @@ export default function DistributionPanel({ campaignId, identity, rules, charact
     if (recipients.length === 0) return setError(t.chooseRecipients);
     const sign = direction === 'give' ? 1 : -1;
     const xpAmount = isXp && xp ? xp * sign : 0;
-    const coinsEach = copper ? (split ? split.each : copper) * sign : 0;
+    const hasCoins = Object.keys(share).length > 0;
     const itemChanges: ItemChange[] = items.map((row) => ('ref' in row ? { ref: row.ref, quantity: row.quantity * sign } : { name: row.name, quantity: row.quantity * sign }));
-    if (xpAmount === 0 && coinsEach === 0 && itemChanges.length === 0) return setError(t.nothing);
+    if (xpAmount === 0 && !hasCoins && itemChanges.length === 0) return setError(t.nothing);
 
     setBusy(true);
     try {
       const keys = await ensureCampaignKeys(campaignId, identity);
       const text = reason.trim();
-      if (coinsEach !== 0 || itemChanges.length > 0) {
-        const { owners } = await fetchInventory(campaignId, recipients);
-        const drafts: ChangeDraft[] = recipients.map((characterId) => ({ id: uuidV7(), characterId, coins: coinsEach, items: itemChanges, reason: text }));
-        await recordInventoryChanges(campaignId, keys, identity, owners, drafts, recipients.length > 1 ? uuidV7() : null);
+      if (hasCoins || itemChanges.length > 0) {
+        const response = await fetchInventory(campaignId, recipients);
+        // Taking: each character pays from what it holds, with change (smallest coins first)
+        const coinsOf = new Map<string, Purse>();
+        if (hasCoins && direction === 'take') {
+          const { entries } = await openInventory(campaignId, response, { kind: 'dm', keys });
+          const short: string[] = [];
+          for (const id of recipients) {
+            const base = startingEquipment.get(id) ?? { items: [], coins: 0 };
+            const held = applyInventoryChanges(base, countingChanges(entries, id, book), book).coins;
+            const taken = takeFromPurse(held, share, book);
+            if (taken) coinsOf.set(id, taken);
+            else short.push(characters.find((character) => character.id === id)?.name ?? id);
+          }
+          if (short.length > 0) {
+            setError(formatMessage(t.notEnough, { characters: short.join(', ') }));
+            return;
+          }
+        }
+        const drafts: ChangeDraft[] = recipients.map((characterId) => ({
+          id: uuidV7(),
+          characterId,
+          coins: !hasCoins ? {} : direction === 'give' ? share : (coinsOf.get(characterId) ?? {}),
+          items: itemChanges,
+          reason: text,
+        }));
+        await recordInventoryChanges(campaignId, keys, identity, response.owners, drafts, recipients.length > 1 ? uuidV7() : null);
       }
       if (xpAmount !== 0) {
         const levels = new Map(characters.map((character) => [character.id, character.level ?? 1]));
@@ -205,33 +262,77 @@ export default function DistributionPanel({ campaignId, identity, rules, charact
         />
       </div>
 
-      <div className="flex flex-wrap items-start gap-4">
-        {isXp && (
-          <NumberField label={t.xp} value={xp} onChange={setXp} min={0} max={ADVANCEMENT_LIMITS.xp} optional hint={t.xpHint} className="w-48" />
-        )}
-        <div className="space-y-2">
-          <NumberField label={t.gold} value={gold} onChange={setGold} min={0} max={INVENTORY_LIMITS.coins / 100} step={0.01} optional hint={t.goldHint} className="w-56" />
-        </div>
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-fg">{t.goldMode}</p>
-          <SegmentedControl
-            label={t.goldMode}
-            value={goldMode}
-            onChange={setGoldMode}
-            options={[
-              { value: 'each', label: t.goldEach },
-              { value: 'split', label: t.goldSplit },
-            ]}
-          />
-          {split && recipients.length > 0 && (
-            <p className="text-2xs text-fg-muted">
-              {split.remainder === 0
-                ? formatMessage(t.goldSplitPreview, { each: gp(split.each) })
-                : formatMessage(t.goldSplitRemainder, { each: gp(split.each), remainder: gp(split.remainder) })}
-            </p>
+      {isXp && <NumberField label={t.xp} value={xp} onChange={setXp} min={0} max={ADVANCEMENT_LIMITS.xp} optional hint={t.xpHint} className="w-48" />}
+
+      <fieldset className="space-y-3">
+        <legend className="text-sm font-semibold text-fg">{t.coins}</legend>
+        <div className="flex flex-wrap items-end gap-4">
+          {book.currencies.length > 1 && (
+            <SelectField
+              label={t.currency}
+              value={currency.id}
+              onChange={(next) => {
+                setCurrencyId(next);
+                setCoins({});
+              }}
+              options={book.currencies.map((entry) => ({ value: entry.id, label: currencyName(entry, c) }))}
+              className="w-60"
+            />
           )}
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-fg">{t.goldMode}</p>
+            <SegmentedControl
+              label={t.goldMode}
+              value={goldMode}
+              onChange={setGoldMode}
+              options={[
+                { value: 'each', label: t.goldEach },
+                { value: 'split', label: t.goldSplit },
+              ]}
+            />
+          </div>
         </div>
-      </div>
+        <div className="flex flex-wrap items-start gap-3">
+          {[...activeCoins(currency)]
+            .sort((a, b) => b.value - a.value)
+            .map((coin) => {
+              const key = coinKey(currency.id, coin.id);
+              return (
+                <div key={key} className="flex items-end gap-2">
+                  <span className="mb-3 text-xl">
+                    <CoinIcon icon={coin.icon} />
+                  </span>
+                  <NumberField
+                    label={coinAbbr(currency, coin, c)}
+                    value={coins[key] ?? null}
+                    onChange={(value) => setCoins((current) => ({ ...current, [key]: value }))}
+                    min={0}
+                    max={CURRENCY_LIMITS.count}
+                    optional
+                    hint={coinName(currency, coin, c)}
+                    className="w-32"
+                  />
+                </div>
+              );
+            })}
+        </div>
+        {direction === 'take' && <p className="text-2xs text-fg-muted">{t.takeHint}</p>}
+        {split && recipients.length > 0 && (
+          <p className="text-2xs text-fg-muted">
+            {Object.keys(split.remainder).length === 0
+              ? formatMessage(t.splitPreview, { share: formatPurse(split.share, book, c, lang) || '0' })
+              : formatMessage(t.splitRemainder, {
+                  share: formatPurse(split.share, book, c, lang) || '0',
+                  remainder: Object.entries(split.remainder)
+                    .map(([id, value]) => {
+                      const entry = currencyOf(book, id);
+                      return entry ? formatPurse(largestOf(value, entry), book, c, lang) : '';
+                    })
+                    .join(', '),
+                })}
+          </p>
+        )}
+      </fieldset>
 
       <fieldset className="space-y-3">
         <legend className="text-sm font-semibold text-fg">{t.items}</legend>

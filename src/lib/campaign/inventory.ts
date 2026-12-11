@@ -7,10 +7,26 @@
  * The sheet adds them to its starting equipment. One entry holds the change
  * of one character; its `id` lets clients drop copies the server might
  * replay.
+ *
+ * Version 2 counts coins one by one (`Purse`, see currency.ts). Version 1
+ * entries held a copper value; they still count, as the largest SRD coins
+ * when given and through change when taken.
  */
 import type { InventoryEntry } from '../rules/srd521/types';
+import {
+  STANDARD_CURRENCY,
+  addPurses,
+  currencyOf,
+  defaultCurrencyBook,
+  isEvenExchange,
+  largestCoins,
+  parsePurse,
+  takeFromPurse,
+  type CurrencyBook,
+  type Purse,
+} from './currency';
 
-export const INVENTORY_VERSION = 1;
+export const INVENTORY_VERSION = 2;
 
 export const INVENTORY_LIMITS = {
   /** Copper pieces in one change and in a total (10 million gp) */
@@ -36,17 +52,21 @@ export interface InventoryChange {
   /** Unique per change; copies with the same id count once */
   id: string;
   characterId: string;
-  /** Copper pieces to add (negative to take) */
-  coins: number;
+  /** Coins to add (negative to take), keyed by `<currencyId>:<coinId>` */
+  coins: Purse;
   items: ItemChange[];
   reason: string;
+  /** A player's own exchange of coins within one currency */
+  kind?: 'exchange';
+  /** Copper value of a version 1 entry (read only, never written) */
+  legacyCopper?: number;
 }
 
 /** A line of the inventory after all changes */
 export type HeldItem = { ref: string; quantity: number } | { name: string; quantity: number };
 
 export interface Holdings {
-  coins: number;
+  coins: Purse;
   items: HeldItem[];
 }
 
@@ -67,40 +87,96 @@ function parseItem(value: unknown): ItemChange | null {
   return null;
 }
 
+const V2_KEYS = ['v', 'id', 'characterId', 'coins', 'items', 'reason', 'kind'];
+
 /** Checks a decrypted change; null when anything is off */
 export function parseInventoryChange(value: unknown): InventoryChange | null {
-  if (!isObject(value) || value.v !== INVENTORY_VERSION) return null;
-  const { id, characterId, coins, items, reason } = value;
+  if (!isObject(value) || (value.v !== 1 && value.v !== INVENTORY_VERSION)) return null;
+  const { id, characterId, coins, items, reason, kind } = value;
   if (typeof id !== 'string' || !UUID.test(id) || typeof characterId !== 'string' || !UUID.test(characterId)) return null;
-  if (!isInt(coins, -INVENTORY_LIMITS.coins, INVENTORY_LIMITS.coins)) return null;
   if (typeof reason !== 'string' || reason.length > INVENTORY_LIMITS.reason) return null;
   if (!Array.isArray(items) || items.length > INVENTORY_LIMITS.items) return null;
   const parsed = items.map(parseItem);
   if (parsed.some((item) => item === null)) return null;
-  if (coins === 0 && parsed.length === 0) return null;
-  return { v: INVENTORY_VERSION, id, characterId, coins, items: parsed as ItemChange[], reason };
+  const list = parsed as ItemChange[];
+  if (value.v === 1) {
+    if (!isInt(coins, -INVENTORY_LIMITS.coins, INVENTORY_LIMITS.coins) || (coins === 0 && list.length === 0)) return null;
+    return { v: INVENTORY_VERSION, id, characterId, coins: {}, items: list, reason, ...(coins !== 0 ? { legacyCopper: coins } : {}) };
+  }
+  if (!Object.keys(value).every((key) => V2_KEYS.includes(key)) || (kind !== undefined && kind !== 'exchange')) return null;
+  const purse = parsePurse(coins, true);
+  if (!purse || (Object.keys(purse).length === 0 && list.length === 0)) return null;
+  if (kind === 'exchange' && list.length > 0) return null;
+  return { v: INVENTORY_VERSION, id, characterId, coins: purse, items: list, reason, ...(kind ? { kind } : {}) };
+}
+
+/** A change as stored: version 2, without read-only fields */
+export function toStoredChange(change: InventoryChange): InventoryChange {
+  const { legacyCopper: _legacy, ...stored } = change;
+  return stored;
+}
+
+/** Who wrote a change: DM roles change anything, owners only exchange their coins */
+export type ChangeAuthor = 'dm' | 'owner';
+
+/** Whether a change counts for its author */
+export function changeAllowed(change: InventoryChange, author: ChangeAuthor, book: CurrencyBook): boolean {
+  if (author === 'dm') return true;
+  return change.kind === 'exchange' && change.items.length === 0 && change.legacyCopper === undefined && isEvenExchange(change.coins, book);
+}
+
+/**
+ * Copper pieces as gold, silver and copper (SRD prices are in gold); other
+ * coins only when the campaign archived one of those.
+ */
+export function copperToCoins(copper: number, book: CurrencyBook): Purse {
+  const standard = currencyOf(book, STANDARD_CURRENCY) ?? defaultCurrencyBook().currencies[0];
+  const plain = { ...standard, coins: standard.coins.filter((coin) => ['gp', 'sp', 'cp'].includes(coin.id)) };
+  return plain.coins.some((coin) => coin.value === 1 && !coin.archived) ? largestCoins(copper, plain) : largestCoins(copper, standard);
+}
+
+/** Adds coins without letting any kind drop below zero */
+function addClamped(held: Purse, change: Purse): Purse {
+  const next: Purse = { ...held };
+  for (const [key, count] of Object.entries(change)) {
+    const value = Math.min(INVENTORY_LIMITS.coins, Math.max(0, (next[key] ?? 0) + count));
+    if (value === 0) delete next[key];
+    else next[key] = value;
+  }
+  return next;
 }
 
 const itemKey = (item: HeldItem | ItemChange) => ('ref' in item ? `ref:${item.ref}` : `name:${item.name.toLocaleLowerCase()}`);
 
 /**
  * The inventory after the changes, in order: the starting equipment of the
- * sheet plus every change of the character. Changes with the same id count
- * once. Coins and quantities never drop below zero; a line at zero goes.
+ * sheet (its coins as the largest SRD coins) plus every change of the
+ * character. Changes with the same id count once. Coins and quantities
+ * never drop below zero; a line at zero goes.
  */
-export function applyInventoryChanges(base: { items: readonly InventoryEntry[]; coins: number }, changes: readonly InventoryChange[]): Holdings {
+export function applyInventoryChanges(
+  base: { items: readonly InventoryEntry[]; coins: number },
+  changes: readonly InventoryChange[],
+  book: CurrencyBook = defaultCurrencyBook(),
+): Holdings {
   const lines = new Map<string, HeldItem>();
   for (const entry of base.items) {
     const key = `ref:${entry.item}`;
     const current = lines.get(key);
     lines.set(key, { ref: entry.item, quantity: (current?.quantity ?? 0) + entry.quantity });
   }
-  let coins = base.coins;
+  let coins: Purse = copperToCoins(base.coins, book);
   const seen = new Set<string>();
   for (const change of changes) {
     if (seen.has(change.id)) continue;
     seen.add(change.id);
-    coins = Math.min(INVENTORY_LIMITS.coins, Math.max(0, coins + change.coins));
+    const legacy = change.legacyCopper ?? 0;
+    if (legacy > 0) coins = addPurses(coins, copperToCoins(legacy, book));
+    if (legacy < 0) {
+      const taken = takeFromPurse(coins, copperToCoins(-legacy, book), book);
+      coins = taken ? addPurses(coins, taken) : Object.fromEntries(Object.entries(coins).filter(([key]) => !key.startsWith(`${STANDARD_CURRENCY}:`)));
+    }
+    coins = addClamped(coins, change.coins);
     for (const item of change.items) {
       const key = itemKey(item);
       const current = lines.get(key);
@@ -110,25 +186,6 @@ export function applyInventoryChanges(base: { items: readonly InventoryEntry[]; 
     }
   }
   return { coins, items: [...lines.values()] };
-}
-
-/**
- * Splits copper pieces evenly over the recipients, in the order given. The
- * remainder goes to nobody (it stays with whoever gives); `remainder`
- * reports it.
- */
-export function splitCoins(total: number, recipients: number): { each: number; remainder: number } {
-  if (recipients <= 0 || total === 0) return { each: 0, remainder: total };
-  const sign = total < 0 ? -1 : 1;
-  const each = Math.floor(Math.abs(total) / recipients);
-  return { each: each * sign, remainder: (Math.abs(total) - each * recipients) * sign };
-}
-
-/** Gold pieces as entered (up to two decimals) to copper pieces; null when invalid */
-export function goldToCopper(gold: number | null): number | null {
-  if (gold === null || !Number.isFinite(gold)) return null;
-  const copper = Math.round(gold * 100);
-  return Math.abs(copper) <= INVENTORY_LIMITS.coins ? copper : null;
 }
 
 /** Whether the role may create free-text items under the campaign rule */

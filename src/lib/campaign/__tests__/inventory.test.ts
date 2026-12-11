@@ -1,60 +1,73 @@
 import { describe, expect, it } from 'vitest';
-import { applyInventoryChanges, goldToCopper, parseInventoryChange, splitCoins, type InventoryChange } from '../inventory';
+import { applyInventoryChanges, changeAllowed, parseInventoryChange, toStoredChange, type InventoryChange } from '../inventory';
+import { defaultCurrencyBook } from '../currency';
 
 const CHARACTER = '01a24f67-bae7-77a8-bb61-c224b3b185b8';
-const change = (id: string, coins: number, items: InventoryChange['items']): InventoryChange => ({
-  v: 1,
+const ID_A = '01a25000-0000-7000-8000-000000000001';
+const ID_B = '01a25000-0000-7000-8000-000000000002';
+const book = defaultCurrencyBook();
+
+const change = (id: string, coins: InventoryChange['coins'], items: InventoryChange['items'], kind?: 'exchange'): InventoryChange => ({
+  v: 2,
   id,
   characterId: CHARACTER,
   coins,
   items,
   reason: '',
+  ...(kind ? { kind } : {}),
 });
-const ID_A = '01a25000-0000-7000-8000-000000000001';
-const ID_B = '01a25000-0000-7000-8000-000000000002';
 
 describe('parseInventoryChange', () => {
-  it('accepts rules items and free text', () => {
-    const parsed = parseInventoryChange(change(ID_A, 500, [{ ref: 'srd:item:rope', quantity: 1 }, { name: ' Silver key ', quantity: 1 }]));
+  it('accepts coins one by one, rules items and free text', () => {
+    const parsed = parseInventoryChange(change(ID_A, { 'srd:gp': 5, 'srd:sp': -2 }, [{ ref: 'srd:item:rope', quantity: 1 }, { name: ' Silver key ', quantity: 1 }]));
+    expect(parsed?.coins).toEqual({ 'srd:gp': 5, 'srd:sp': -2 });
     expect(parsed?.items).toEqual([{ ref: 'srd:item:rope', quantity: 1 }, { name: 'Silver key', quantity: 1 }]);
   });
 
-  it('rejects empty changes, zero quantities and items with ref and name', () => {
-    expect(parseInventoryChange(change(ID_A, 0, []))).toBeNull();
-    expect(parseInventoryChange(change(ID_A, 0, [{ ref: 'srd:item:rope', quantity: 0 }]))).toBeNull();
-    expect(parseInventoryChange({ ...change(ID_A, 0, []), items: [{ ref: 'srd:item:rope', name: 'x', quantity: 1 }] })).toBeNull();
-    expect(parseInventoryChange({ ...change(ID_A, 1, []), extra: 1, v: 2 })).toBeNull();
+  it('reads version 1 entries as a copper value', () => {
+    const parsed = parseInventoryChange({ v: 1, id: ID_A, characterId: CHARACTER, coins: 2500, items: [], reason: '' });
+    expect(parsed).toMatchObject({ v: 2, coins: {}, legacyCopper: 2500 });
+    expect(parsed && toStoredChange(parsed)).not.toHaveProperty('legacyCopper');
+  });
+
+  it('rejects empty changes, zero counts, unknown fields and exchanges with items', () => {
+    expect(parseInventoryChange(change(ID_A, {}, []))).toBeNull();
+    expect(parseInventoryChange(change(ID_A, { 'srd:gp': 0 }, []))).toBeNull();
+    expect(parseInventoryChange({ ...change(ID_A, { 'srd:gp': 1 }, []), extra: 1 })).toBeNull();
+    expect(parseInventoryChange(change(ID_A, { 'srd:gp': 1 }, [{ name: 'x', quantity: 1 }], 'exchange'))).toBeNull();
   });
 });
 
 describe('applyInventoryChanges', () => {
-  const base = { items: [{ item: 'srd:item:rope', quantity: 1 }], coins: 1000 };
+  const base = { items: [{ item: 'srd:item:rope', quantity: 1 }], coins: 1550 };
 
-  it('adds and takes, never below zero, and drops empty lines', () => {
-    const result = applyInventoryChanges(base, [
-      change(ID_A, -1500, [{ ref: 'srd:item:rope', quantity: -2 }, { name: 'Silver key', quantity: 2 }]),
-      change(ID_B, 300, [{ name: 'silver KEY', quantity: -1 }]),
-    ]);
-    expect(result.coins).toBe(300);
+  it('starts with the sheet coins as gold, silver and copper', () => {
+    expect(applyInventoryChanges(base, [], book).coins).toEqual({ 'srd:gp': 15, 'srd:sp': 5 });
+  });
+
+  it('adds and takes coins and items, never below zero, and drops empty lines', () => {
+    const result = applyInventoryChanges(
+      base,
+      [change(ID_A, { 'srd:gp': -20, 'srd:sp': 3 }, [{ ref: 'srd:item:rope', quantity: -2 }, { name: 'Silver key', quantity: 2 }]), change(ID_B, {}, [{ name: 'silver KEY', quantity: -1 }])],
+      book,
+    );
+    expect(result.coins).toEqual({ 'srd:sp': 8 });
     expect(result.items).toEqual([{ name: 'Silver key', quantity: 1 }]);
   });
 
-  it('counts a replayed change once', () => {
-    const once = change(ID_A, 200, []);
-    expect(applyInventoryChanges(base, [once, once]).coins).toBe(1200);
+  it('counts a replayed change once and version 1 entries as coins', () => {
+    const once = change(ID_A, { 'srd:gp': 2 }, []);
+    expect(applyInventoryChanges(base, [once, once], book).coins['srd:gp']).toBe(17);
+    const legacy = parseInventoryChange({ v: 1, id: ID_B, characterId: CHARACTER, coins: -1000, items: [], reason: '' });
+    expect(applyInventoryChanges(base, legacy ? [legacy] : [], book).coins).toEqual({ 'srd:gp': 5, 'srd:sp': 5 });
   });
 });
 
-describe('coins', () => {
-  it('splits evenly and reports the remainder', () => {
-    expect(splitCoins(1000, 3)).toEqual({ each: 333, remainder: 1 });
-    expect(splitCoins(-1000, 3)).toEqual({ each: -333, remainder: -1 });
-    expect(splitCoins(500, 0)).toEqual({ each: 0, remainder: 500 });
-  });
-
-  it('converts gold to copper', () => {
-    expect(goldToCopper(12.5)).toBe(1250);
-    expect(goldToCopper(null)).toBeNull();
-    expect(goldToCopper(1e9)).toBeNull();
+describe('changeAllowed', () => {
+  it('lets owners only swap coins of one currency at equal value', () => {
+    expect(changeAllowed(change(ID_A, { 'srd:gp': 50 }, []), 'dm', book)).toBe(true);
+    expect(changeAllowed(change(ID_A, { 'srd:gp': 50 }, []), 'owner', book)).toBe(false);
+    expect(changeAllowed(change(ID_A, { 'srd:sp': -10, 'srd:gp': 1 }, [], 'exchange'), 'owner', book)).toBe(true);
+    expect(changeAllowed(change(ID_A, { 'srd:sp': -9, 'srd:gp': 1 }, [], 'exchange'), 'owner', book)).toBe(false);
   });
 });

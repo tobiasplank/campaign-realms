@@ -7,7 +7,8 @@ import { generateRawAesKey } from '../crypto/aes';
 import { openInventoryChange, sealInventoryChange, unwrapInventoryKey, wrapInventoryKey } from '../crypto/inventory';
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from './keys';
-import { INVENTORY_VERSION, parseInventoryChange, type InventoryChange } from './inventory';
+import { INVENTORY_VERSION, changeAllowed, parseInventoryChange, toStoredChange, type InventoryChange } from './inventory';
+import type { CurrencyBook } from './currency';
 import type { InventoryEntryWrite, InventoryResponse, InventoryWrite, StoredInventoryEntry } from './inventoryWire';
 
 export class InventoryError extends Error {
@@ -75,9 +76,14 @@ export async function openInventory(
   return { entries: opened, unreadable };
 }
 
-/** Changes that count: applied entries in the order they were made */
-export const countingChanges = (entries: readonly OpenedEntry[], characterId: string): InventoryChange[] =>
-  entries.filter((opened) => opened.entry.status === 'applied' && opened.entry.characterId === characterId).map((opened) => opened.change);
+/**
+ * Changes that count, in the order they were made: applied entries; entries
+ * the owner wrote only when they exchange coins at equal value.
+ */
+export const countingChanges = (entries: readonly OpenedEntry[], characterId: string, book: CurrencyBook): InventoryChange[] =>
+  entries
+    .filter((opened) => opened.entry.status === 'applied' && opened.entry.characterId === characterId && changeAllowed(opened.change, opened.entry.authorRole, book))
+    .map((opened) => opened.change);
 
 export type ChangeDraft = Omit<InventoryChange, 'v'>;
 
@@ -101,7 +107,7 @@ export async function recordInventoryChanges(
   for (const draft of drafts) {
     const owner = owners[draft.characterId];
     if (!owner?.publicKeys) throw new InventoryError(409, 'owner-keys-missing');
-    const change: InventoryChange = { v: INVENTORY_VERSION, ...draft };
+    const change: InventoryChange = toStoredChange({ v: INVENTORY_VERSION, ...draft });
     if (!parseInventoryChange(change)) throw new InventoryError(400, 'invalid-change');
     const ctx = { campaignId, characterId: draft.characterId };
     const key = generateRawAesKey();
@@ -112,4 +118,23 @@ export async function recordInventoryChanges(
   const body: InventoryWrite = { distributionId, entries };
   const result = await request<{ ids: string[] }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
   return result.ids;
+}
+
+/**
+ * The owner exchanges coins of their own character within one currency.
+ * The key is wrapped for the DM keypair (its public half, from the key
+ * state) and for the owner.
+ */
+export async function recordOwnExchange(campaignId: string, keys: CampaignKeys, identity: Identity, draft: ChangeDraft): Promise<void> {
+  const dmPublicKeys = keys.state.dmPublicKeys;
+  const version = keys.state.versions.dm;
+  if (!dmPublicKeys || !version) throw new InventoryError(409, 'dm-key-missing');
+  const change: InventoryChange = toStoredChange({ v: INVENTORY_VERSION, ...draft, items: [], kind: 'exchange' });
+  if (!parseInventoryChange(change)) throw new InventoryError(400, 'invalid-change');
+  const ctx = { campaignId, characterId: draft.characterId };
+  const key = generateRawAesKey();
+  const wraps = await wrapInventoryKey(key, ctx, version, dmPublicKeys, identity.publicKeys);
+  const sealed = await sealInventoryChange(key, ctx, change, identity.signingKeys);
+  const body: InventoryWrite = { exchange: { characterId: draft.characterId, dmKeyVersion: version, ...wraps, ...sealed } };
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
 }
