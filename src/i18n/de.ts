@@ -2751,6 +2751,7 @@ export const de: TranslationDictionary = {
     saveAssignment: "Speichern",
     playedBy: "Gespielt von {name}",
     withDm: "Beim DM",
+    npcLabel: "NPC",
     delete: "Löschen",
     deleteConfirm: "Wirklich löschen?",
     deleted: "Der NPC wurde gelöscht.",

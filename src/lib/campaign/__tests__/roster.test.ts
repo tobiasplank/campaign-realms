@@ -19,6 +19,17 @@ describe('eligibleOf', () => {
   });
 });
 
+describe('NPC members', () => {
+  it('neither vote nor count as eligible', () => {
+    const memberships = ['a', 'b', 'n'].map((id) => member(id));
+    const npcs = new Set(['n']);
+    expect(eligibleOf('p', memberships, roster(), npcs)).toEqual(['a', 'b']);
+    const tally = tallyParty('p', memberships, roster({ votes: [vote('n', 'a'), vote('a', 'n')] }), npcs);
+    expect(tally.eligible).toBe(2);
+    expect(tally.counts.size).toBe(0);
+  });
+});
+
 describe('tallyParty', () => {
   const memberships = [member('a'), member('b'), member('c'), member('d')];
 

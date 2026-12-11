@@ -291,3 +291,16 @@ export async function saveNpcSheet(
 export async function deleteNpc(record: NpcRecord): Promise<void> {
   await request(`${base(record.campaignId)}/${record.id}`, { method: 'DELETE' });
 }
+
+/** Names of the NPCs whose card the caller can open (campaign log, lists) */
+export async function npcNames(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Map<string, string>> {
+  const list = await fetchNpcs(campaignId);
+  const names = new Map<string, string>();
+  await Promise.all(
+    list.records.map(async (record) => {
+      const card = await openNpcSection(record, 'card', list, keys, identity).catch(() => null);
+      if (card?.ok) names.set(record.id, card.value.name);
+    }),
+  );
+  return names;
+}

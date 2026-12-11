@@ -2749,6 +2749,7 @@ export const en = {
     saveAssignment: "Save",
     playedBy: "Played by {name}",
     withDm: "With the DM",
+    npcLabel: "NPC",
     delete: "Delete",
     deleteConfirm: "Really delete?",
     deleted: "The NPC was deleted.",

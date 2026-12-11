@@ -34,6 +34,8 @@ import {
   type LogSeverity,
 } from '../../../lib/campaign/logs';
 import { characterNames } from '../../../lib/campaign/characterCards';
+import { ensureCampaignKeys } from '../../../lib/campaign/keys';
+import { npcNames } from '../../../lib/npcs/client';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
@@ -76,8 +78,12 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
   const request = useRef(0);
 
   useEffect(() => {
-    void characterNames(props.campaignId, props.records, identity)
-      .then(setNames)
+    // Player characters and the NPCs the caller knows; hidden NPCs stay unnamed
+    void Promise.all([
+      characterNames(props.campaignId, props.records, identity),
+      ensureCampaignKeys(props.campaignId, identity).then((keys) => npcNames(props.campaignId, keys, identity)).catch(() => new Map<string, string>()),
+    ])
+      .then(([characters, npcs]) => setNames(new Map([...npcs, ...characters])))
       .catch((err) => console.warn('[logs] Opening character cards failed:', err));
   }, [props.campaignId, props.records, identity]);
 

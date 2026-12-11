@@ -33,7 +33,8 @@ import {
   type RosterAction,
 } from '../../../lib/campaign/roster';
 import { characterPath, campaignCharacterPath } from '../../../lib/characters/paths';
-import { characterReviewPath } from '../../../lib/campaign/dashboard';
+import { campaignPlayersPath, characterReviewPath } from '../../../lib/campaign/dashboard';
+import type { NpcSummary } from './useNpcSummaries';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
@@ -52,6 +53,8 @@ interface PartyRosterProps {
   parties: PartyData;
   records: CampaignCharacterRecord[];
   cards: ReadonlyMap<string, CardSummary>;
+  /** NPCs the caller knows; members that are neither a character nor a known NPC are hidden NPCs */
+  npcs: readonly NpcSummary[];
   /** Display names of the members by user id */
   memberNames: ReadonlyMap<string, string>;
   /** Rules content, for the names of items in party storages */
@@ -101,8 +104,15 @@ export default function PartyRoster(props: PartyRosterProps) {
   const [panel, setPanel] = useState<{ kind: 'create' } | { kind: 'edit' | 'add'; partyId: string } | { kind: 'assign'; characterId: string } | null>(null);
 
   const byId = new Map(records.map((record) => [record.id, record]));
-  const own = new Set(records.filter((record) => record.owner.id === props.userId).map((record) => record.id));
-  const nameOf = (id: string) => cards.get(id)?.name ?? t.unknownCharacter;
+  const npcById = new Map(props.npcs.map((npc) => [npc.id, npc]));
+  // Every party member that isn't a player character is an NPC (hidden ones included)
+  const npcIds = new Set(parties.memberships.map((row) => row.characterId).filter((id) => !byId.has(id)));
+  // Own characters, and NPCs the caller plays: their storage actions and leadership
+  const own = new Set([
+    ...records.filter((record) => record.owner.id === props.userId).map((record) => record.id),
+    ...props.npcs.filter((npc) => npc.controllerId === props.userId).map((npc) => npc.id),
+  ]);
+  const nameOf = (id: string) => cards.get(id)?.name ?? npcById.get(id)?.name ?? (byId.has(id) ? t.unknownCharacter : dictionary.npcs.unknown);
   const partyName = (party: OpenParty) => parties.nameOf(party.name);
 
   /** Runs an action with a busy marker and a toast; reloads parties and roster */
@@ -128,11 +138,21 @@ export default function PartyRoster(props: PartyRosterProps) {
     const mine = own.has(characterId);
     const inactive = isCharacterInactive(roster, characterId);
     const leader = party ? settingsOf(roster, party.id)?.leaderCharacterId === characterId : false;
-    const eligible = party ? eligibleOf(party.id, parties.memberships, roster).includes(characterId) : false;
+    const npc = npcIds.has(characterId) ? (npcById.get(characterId) ?? null) : null;
+    const isNpc = npcIds.has(characterId);
+    // NPCs don't vote; DM roles may still appoint an active NPC member
+    const eligible = party
+      ? isNpc
+        ? membership?.status === 'active' && !inactive
+        : eligibleOf(party.id, parties.memberships, roster, npcIds).includes(characterId)
+      : false;
     const key = `${party?.id ?? 'none'}:${characterId}`;
     const name = nameOf(characterId);
 
     const items: ActionMenuItem[] = [];
+    if (npc?.name !== undefined && npc?.name !== null) {
+      items.push({ id: 'open', label: dictionary.npcs.open, icon: 'eye', href: `${campaignPlayersPath(props.campaignPublicId)}/npcs/${npc.publicId}` });
+    }
     if (record) {
       items.push({
         id: 'open',
@@ -149,7 +169,7 @@ export default function PartyRoster(props: PartyRosterProps) {
       if (isDm && eligible && !leader) {
         items.push({ id: 'lead', label: t.appoint, icon: 'crown', onSelect: () => void change(key, { action: 'appoint', partyId: party.id, characterId }, formatMessage(t.appointed, { character: name })) });
       }
-      if (isDm || mine) {
+      if (isDm || (mine && !isNpc)) {
         const label = membership.status === 'requested' && !isDm ? t.withdrawRequest : t.removeFromParty;
         items.push({
           id: 'leave',
@@ -166,7 +186,7 @@ export default function PartyRoster(props: PartyRosterProps) {
         });
       }
     }
-    if (isDm || mine) items.push({ id: 'assign', label: t.manageParties, icon: 'flag', onSelect: () => setPanel({ kind: 'assign', characterId }) });
+    if (isDm || (mine && !isNpc)) items.push({ id: 'assign', label: t.manageParties, icon: 'flag', onSelect: () => setPanel({ kind: 'assign', characterId }) });
     if (isDm) {
       items.push(
         inactive
@@ -187,7 +207,14 @@ export default function PartyRoster(props: PartyRosterProps) {
             {membership?.status === 'requested' && <Tag variant="warning">{p.requested}</Tag>}
           </p>
           <p className="text-xs text-fg-muted">
-            {[card?.classLabel, card ? formatMessage(dictionary.characters.card.level, { level: card.level }) : null, record ? formatMessage(t.playedBy, { player: props.memberNames.get(record.owner.id) || t.unknownPlayer }) : null]
+            {(isNpc
+              ? [
+                  dictionary.npcs.npcLabel,
+                  npc?.role,
+                  npc ? (npc.controllerId ? formatMessage(t.playedBy, { player: props.memberNames.get(npc.controllerId) || t.unknownPlayer }) : dictionary.npcs.withDm) : null,
+                ]
+              : [card?.classLabel, card ? formatMessage(dictionary.characters.card.level, { level: card.level }) : null, record ? formatMessage(t.playedBy, { player: props.memberNames.get(record.owner.id) || t.unknownPlayer }) : null]
+            )
               .filter(Boolean)
               .join(' · ')}
           </p>
@@ -207,9 +234,9 @@ export default function PartyRoster(props: PartyRosterProps) {
     const members = parties.memberships.filter((row) => row.partyId === party.id);
     const settings = settingsOf(roster, party.id);
     const inactive = isPartyInactive(roster, party.id);
-    const tally = tallyParty(party.id, parties.memberships, roster);
+    const tally = tallyParty(party.id, parties.memberships, roster, npcIds);
     const leader = settings?.leaderCharacterId ?? null;
-    const eligible = eligibleOf(party.id, parties.memberships, roster);
+    const eligible = eligibleOf(party.id, parties.memberships, roster, npcIds);
     const voters = eligible.filter((id) => own.has(id));
     const ownActive = members.filter((row) => row.status === 'active' && own.has(row.characterId)).map((row) => row.characterId);
     const name = partyName(party);
@@ -266,7 +293,9 @@ export default function PartyRoster(props: PartyRosterProps) {
           <AddPanel
             campaignId={campaignId}
             party={party}
-            candidates={records.filter((record) => !members.some((row) => row.characterId === record.id) && !isCharacterInactive(roster, record.id))}
+            candidates={[...records.map((record) => record.id), ...props.npcs.filter((entry) => entry.name !== null).map((entry) => entry.id)].filter(
+              (id) => !members.some((row) => row.characterId === id) && !isCharacterInactive(roster, id),
+            )}
             nameOf={nameOf}
             parties={parties}
             labels={t}
@@ -410,7 +439,8 @@ function AddPanel({
 }: {
   campaignId: string;
   party: OpenParty;
-  candidates: CampaignCharacterRecord[];
+  /** Character and NPC ids */
+  candidates: string[];
   nameOf: (id: string) => string;
   parties: PartyData;
   labels: TranslationDictionary['roster'];
@@ -439,12 +469,12 @@ function AddPanel({
         <p className="text-xs text-fg-muted">{labels.noCandidates}</p>
       ) : (
         <div className="grid gap-2 sm:grid-cols-2">
-          {candidates.map((record) => (
+          {candidates.map((candidate) => (
             <Checkbox
-              key={record.id}
-              label={nameOf(record.id)}
-              checked={selected.includes(record.id)}
-              onChange={(on) => setSelected((current) => (on ? [...current, record.id] : current.filter((id) => id !== record.id)))}
+              key={candidate}
+              label={nameOf(candidate)}
+              checked={selected.includes(candidate)}
+              onChange={(on) => setSelected((current) => (on ? [...current, candidate] : current.filter((id) => id !== candidate)))}
             />
           ))}
         </div>

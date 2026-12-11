@@ -34,6 +34,7 @@ import CharacterOverview, { type OverviewCharacter } from './CharacterOverview';
 import NpcOverview from './NpcOverview';
 import PartyRoster from './PartyRoster';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
+import { useNpcSummaries } from './useNpcSummaries';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import type { CharacterCardSection, CharacterSheetSection } from '../../../lib/rules/srd521/parse';
@@ -105,6 +106,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
   const [rows, setRows] = useState<CharacterRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [cards, setCards] = useState<Map<string, CardSummary>>(new Map());
+  const npcs = useNpcSummaries(props.campaignId, identity);
   const parties = usePartyData(props.campaignId, identity, props.lang);
 
   const reload = useCallback(async () => {
@@ -211,6 +213,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
             parties={parties}
             records={records}
             cards={cards}
+            npcs={npcs}
             memberNames={memberNames}
             dictionary={dictionary}
             sources={props.sources}

@@ -40,9 +40,12 @@ export const isPartyInactive = (roster: Roster, partyId: string): boolean => set
 export const isCharacterInactive = (roster: Roster, characterId: string): boolean => roster.inactiveCharacters.includes(characterId);
 
 /** Characters that may vote and lead: accepted members that aren't inactive */
-export function eligibleOf(partyId: string, memberships: readonly PartyMembership[], roster: Roster): string[] {
+/** `npcs`: NPC ids; NPCs never vote and can't be elected (private.party_eligible) */
+const NO_NPCS: ReadonlySet<string> = new Set();
+
+export function eligibleOf(partyId: string, memberships: readonly PartyMembership[], roster: Roster, npcs: ReadonlySet<string> = NO_NPCS): string[] {
   return memberships
-    .filter((row) => row.partyId === partyId && row.status === 'active' && !isCharacterInactive(roster, row.characterId))
+    .filter((row) => row.partyId === partyId && row.status === 'active' && !isCharacterInactive(roster, row.characterId) && !npcs.has(row.characterId))
     .map((row) => row.characterId);
 }
 
@@ -57,8 +60,8 @@ export interface Tally {
 }
 
 /** Counts the votes of a party the way the database does */
-export function tallyParty(partyId: string, memberships: readonly PartyMembership[], roster: Roster): Tally {
-  const eligible = new Set(eligibleOf(partyId, memberships, roster));
+export function tallyParty(partyId: string, memberships: readonly PartyMembership[], roster: Roster, npcs: ReadonlySet<string> = NO_NPCS): Tally {
+  const eligible = new Set(eligibleOf(partyId, memberships, roster, npcs));
   const leader = settingsOf(roster, partyId)?.leaderCharacterId ?? null;
   const counts = new Map<string, number>();
   let against = 0;

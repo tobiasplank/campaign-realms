@@ -20,17 +20,21 @@ const { campaign, locale, publicId } = page;
 const isDm = isCampaignDm(page.role);
 const backHref = `${campaignPath(publicId)}/players`;
 
-// Leader mode: the caller owns the leader character of the party
+// Leader mode: the caller acts for the leader character of the party
 const partyParam = Astro.url.searchParams.get('party');
 let leaderPartyId: string | null = null;
 if (partyParam && UUID.test(partyParam)) {
   const { data: settings } = await page.supabase
     .from('campaign_party_settings')
-    .select('party_id, leader:characters!campaign_party_settings_leader_character_id_fkey(owner_id)')
+    .select('party_id, leader:characters!campaign_party_settings_leader_character_id_fkey(owner_id, kind, npc:campaign_npcs(controller_id))')
     .eq('party_id', partyParam)
     .eq('campaign_id', campaign.id)
     .maybeSingle();
-  if (settings?.leader?.owner_id === page.userId) leaderPartyId = settings.party_id;
+  // The leader's reader acts: the owner, for an NPC leader its controller (else its owner)
+  const leader = settings?.leader;
+  const npc = leader && (Array.isArray(leader.npc) ? leader.npc[0] : leader.npc);
+  const reader = leader?.kind === 'npc' && npc?.controller_id ? npc.controller_id : leader?.owner_id;
+  if (settings && reader === page.userId) leaderPartyId = settings.party_id;
 }
 if (!isDm && !leaderPartyId) return Astro.redirect(backHref);
 // DM roles: ?npc=<id> chooses that NPC in advance

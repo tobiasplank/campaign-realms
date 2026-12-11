@@ -3,7 +3,7 @@
  * A button opens a list of actions; Escape, a click outside or choosing an
  * action closes it. Arrow keys move between the actions.
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import Icon, { type IconName } from './Icon';
 
 export interface ActionMenuItem {
@@ -29,9 +29,22 @@ interface ActionMenuProps {
 
 export default function ActionMenu({ label, items, align = 'right', busy = false }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
+  // The side the menu opens to; flips when the preferred side leaves the content area
+  const [side, setSide] = useState(align);
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const menuId = useId();
+
+  useLayoutEffect(() => {
+    if (!open || !root.current || !list.current) return;
+    const trigger = root.current.getBoundingClientRect();
+    const width = list.current.offsetWidth;
+    // The page's content area: fixed sidebars and ribbons lie outside it
+    const area = (root.current.closest('main') ?? document.documentElement).getBoundingClientRect();
+    const fitsRight = trigger.right - width >= area.left;
+    const fitsLeft = trigger.left + width <= area.right;
+    setSide(align === 'right' ? (fitsRight || !fitsLeft ? 'right' : 'left') : fitsLeft || !fitsRight ? 'left' : 'right');
+  }, [open, align]);
 
   useEffect(() => {
     if (!open) return;
@@ -84,7 +97,7 @@ export default function ActionMenu({ label, items, align = 'right', busy = false
         <Icon name={busy ? 'loader' : 'more'} className={busy ? 'animate-spin' : undefined} />
       </button>
       {open && (
-        <div ref={list} id={menuId} role="menu" aria-label={label} className={`realm-action-menu ${align === 'right' ? 'right-0' : 'left-0'}`}>
+        <div ref={list} id={menuId} role="menu" aria-label={label} className={`realm-action-menu ${side === 'right' ? 'right-0' : 'left-0'}`}>
           {items.map((item) =>
             item.href && !item.disabled ? (
               <a key={item.id} role="menuitem" href={item.href} className={itemClass(item)} onClick={() => setOpen(false)}>
