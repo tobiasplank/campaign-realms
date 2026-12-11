@@ -28,7 +28,7 @@ export function useWikiImage(image: WikiImage | null): string | null | undefined
   return url;
 }
 
-export function WikiImageView({ image, t, className }: { image: WikiImage; t: CodexLabels['gallery']; className: string }) {
+export function WikiImageView({ image, t, className, fit = 'contain' }: { image: WikiImage; t: CodexLabels['gallery']; className: string; /** 'cover' fills the box (previews) */ fit?: 'contain' | 'cover' }) {
   const url = useWikiImage(image);
   if (url === undefined) {
     return (
@@ -46,7 +46,7 @@ export function WikiImageView({ image, t, className }: { image: WikiImage; t: Co
       </div>
     );
   }
-  return <img src={url} alt={image.alt ?? ''} width={image.width} height={image.height} className={`object-contain ${className}`} />;
+  return <img src={url} alt={image.alt ?? ''} width={image.width} height={image.height} className={`${fit === 'cover' ? 'object-cover' : 'object-contain'} ${className}`} />;
 }
 
 interface WikiGalleryProps {
@@ -94,7 +94,7 @@ export default function WikiGallery({ slots, t, secretView }: WikiGalleryProps) 
                 aria-current={at === index}
                 onClick={() => setIndex(at)}
               >
-                {slot.kind === 'image' ? <WikiImageView image={slot.image} t={g} className="h-full w-full" /> : <Veil size={1} block fill seed={slot.id} label={secretView.veilLabel} />}
+                {slot.kind === 'image' ? <WikiImageView image={slot.image} t={g} className="h-full w-full" fit="cover" /> : <Veil size={1} block fill seed={slot.id} label={secretView.veilLabel} />}
               </button>
             </li>
           ))}
