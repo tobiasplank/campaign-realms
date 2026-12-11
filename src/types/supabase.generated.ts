@@ -258,6 +258,109 @@ export type Database = {
           },
         ]
       }
+      campaign_encounter_events: {
+        Row: {
+          author_id: string | null
+          campaign_id: string
+          ciphertext: string
+          created_at: string
+          encounter_id: string
+          id: string
+          iv: string
+          key_version: number
+          scope: string
+          seq: number
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          campaign_id: string
+          ciphertext: string
+          created_at?: string
+          encounter_id: string
+          id?: string
+          iv: string
+          key_version: number
+          scope: string
+          seq: number
+        }
+        Update: {
+          author_id?: string | null
+          campaign_id?: string
+          ciphertext?: string
+          created_at?: string
+          encounter_id?: string
+          id?: string
+          iv?: string
+          key_version?: number
+          scope?: string
+          seq?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_encounter_events_author_id_fkey"
+            columns: ["author_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_encounter_events_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_encounter_events_encounter_id_fkey"
+            columns: ["encounter_id"]
+            referencedRelation: "campaign_encounters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_encounters: {
+        Row: {
+          campaign_id: string
+          ended_at: string | null
+          id: string
+          last_seq: number
+          started_at: string
+          started_by: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          ended_at?: string | null
+          id?: string
+          last_seq?: number
+          started_at?: string
+          started_by?: string | null
+          status?: string
+        }
+        Update: {
+          campaign_id?: string
+          ended_at?: string | null
+          id?: string
+          last_seq?: number
+          started_at?: string
+          started_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_encounters_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_encounters_started_by_fkey"
+            columns: ["started_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_inactive_characters: {
         Row: {
           campaign_id: string
@@ -2238,6 +2341,20 @@ export type Database = {
           username: string
         }[]
       }
+      append_encounter_event: {
+        Args: {
+          p_ciphertext: string
+          p_encounter_id: string
+          p_iv: string
+          p_key_version: number
+          p_scope: string
+        }
+        Returns: {
+          created_at: string
+          id: string
+          seq: number
+        }[]
+      }
       appoint_party_leader: {
         Args: { p_character_id?: string; p_party_id: string }
         Returns: undefined
@@ -2318,6 +2435,7 @@ export type Database = {
         Returns: undefined
       }
       delete_npc: { Args: { p_character_id: string }; Returns: undefined }
+      end_encounter: { Args: { p_encounter_id: string }; Returns: undefined }
       enrich_campaign_log: {
         Args: {
           p_details: string
@@ -2487,6 +2605,7 @@ export type Database = {
         Args: { p_campaign_id: string; p_party_id: string; p_rows: Json }
         Returns: number
       }
+      start_encounter: { Args: { p_campaign_id: string }; Returns: string }
       transfer_campaign_ownership: {
         Args: {
           p_campaign_id: string
