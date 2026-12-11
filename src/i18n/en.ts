@@ -2782,6 +2782,9 @@ export const en = {
     open: "Open",
     template: "Start from a commoner",
     templateHint: "Copies name, role and appearance. The NPC is independent afterwards.",
+    templateStatBlock: "Copy the commoner's stat block",
+    templateBuild: "Copy the commoner's class levels",
+    templateCombatHint: "The NPC gets an independent copy as its combat sheet; you can change it on the NPC page.",
     noTemplate: "No template",
     statBlock: {
       createTitle: "Stat block for {name}",

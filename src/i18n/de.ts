@@ -2784,6 +2784,9 @@ export const de: TranslationDictionary = {
     open: "Öffnen",
     template: "Aus einem Commoner erstellen",
     templateHint: "Übernimmt Name, Rolle und Aussehen. Danach ist der NPC unabhängig.",
+    templateStatBlock: "Werteblock des Commoners übernehmen",
+    templateBuild: "Klassenstufen des Commoners übernehmen",
+    templateCombatHint: "Der NPC bekommt eine eigenständige Kopie als Kampfblatt; du kannst sie auf der NPC-Seite ändern.",
     noTemplate: "Keine Vorlage",
     statBlock: {
       createTitle: "Werteblock für {name}",

@@ -22,7 +22,10 @@ import type { CampaignKeys } from '../campaign/keys';
 import { CharacterApiError, newSectionHandle, parseSectionValue, recordRevision, request, type OpenResult, type SectionHandle, type SectionValues } from '../characters/client';
 import { SECTION_VERSION, type CharacterCardSection, type CharacterSheetSection, type CharacterStorySection } from '../rules/srd521/parse';
 import { emptyPlayState, parsePlayState } from '../play/state';
-import { emptyStatBlockPlay, parseNpcStatBlockPlay, type NpcStatBlockSheet } from './statBlock';
+import { emptyStatBlockPlay, npcStatBlockSheet, parseNpcStatBlockPlay, type NpcStatBlockSheet } from './statBlock';
+import type { LocalizedText } from '../srd/content';
+import type { MonsterData } from '../srd/schema';
+import type { CharacterBuild } from '../rules/srd521/types';
 import { shareNpcEntries } from '../campaign/inventoryStore';
 import type { NpcAction, NpcCombat, NpcGrantWrite, NpcListResponse, NpcRecord } from './wire';
 
@@ -358,6 +361,24 @@ export async function saveNpcStatBlock(
 ): Promise<void> {
   const state = { empty: emptyStatBlockPlay, parse: parseNpcStatBlockPlay, reset: freshState };
   await saveCombat(record, 'statblock', { value: sheet, handle: current?.handle ?? null }, state, list, keys, identity);
+}
+
+/** Combat values a new NPC copies from a commoner */
+export type NpcCombatCopy = { kind: 'statblock'; name: LocalizedText; data: MonsterData } | { kind: 'build'; build: CharacterBuild };
+
+/**
+ * Copies a commoner's stat block or class levels to a new NPC (an
+ * independent copy). Runs after `createNpc`, with the fresh record.
+ */
+export async function copyNpcCombat(campaignId: string, npcId: string, combat: NpcCombatCopy, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const list = await fetchNpcs(campaignId);
+  const record = list.records.find((entry) => entry.id === npcId);
+  if (!record) throw new CharacterApiError(404, 'npc missing');
+  if (combat.kind === 'statblock') {
+    await saveNpcStatBlock(record, npcStatBlockSheet(combat.name, combat.data, 'commoner'), null, false, list, keys, identity);
+  } else {
+    await saveNpcSheet(record, { version: SECTION_VERSION, build: combat.build, notes: '' }, null, null, list, keys, identity);
+  }
 }
 
 export async function deleteNpc(record: NpcRecord): Promise<void> {

@@ -23,10 +23,12 @@ import { formatMessage } from '../../../lib/ui/format';
 import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
 import { loadCampaignLibrary } from '../../../lib/campaignContent/library';
 import { localize } from '../../../lib/srd/content';
-import type { CommonerProfileData } from '../../../lib/srd/schema';
+import { validateContentData, type CommonerGmData, type CommonerProfileData } from '../../../lib/srd/schema';
+import { parseCharacterBuild } from '../../../lib/rules/srd521/parse';
 import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterStorySection } from '../../../lib/rules/srd521/parse';
-import { assignNpc, createNpc, deleteNpc, fetchNpcs, npcCard, openNpcSection, setNpcRevealed } from '../../../lib/npcs/client';
+import { assignNpc, copyNpcCombat, createNpc, deleteNpc, fetchNpcs, npcCard, openNpcSection, setNpcRevealed } from '../../../lib/npcs/client';
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
+import type { NpcCombatCopy } from '../../../lib/npcs/client';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { PartyAssign, PartyLine, type usePartyData } from '../workspace/CampaignParties';
 import ViewToggle, { useOverviewView } from './ViewToggle';
@@ -56,6 +58,8 @@ interface Template {
   name: string;
   role: string;
   appearance: string;
+  /** The commoner's stat block or class levels, copied when the DM keeps them */
+  combat: NpcCombatCopy | null;
 }
 
 const STORY_INPUTS = ['appearance', 'personality', 'ideals', 'bonds', 'flaws', 'backstory'] as const;
@@ -82,11 +86,21 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
             .filter((entry) => entry.kind === 'commoner' && entry.payload.data.part === 'profile')
             .map((entry) => {
               const data = entry.payload.data as unknown as CommonerProfileData;
+              const gm = library.entries.find((other) => other.kind === 'commoner' && other.payload.data.part === 'gm' && (other.payload.data as unknown as CommonerGmData).profile === entry.id);
+              const gmData = gm ? (gm.payload.data as unknown as CommonerGmData) : null;
+              const build = gmData?.build ? parseCharacterBuild(gmData.build) : null;
+              const combat: NpcCombatCopy | null =
+                gmData?.statBlock && validateContentData('monster', gmData.statBlock, []).length === 0
+                  ? { kind: 'statblock', name: entry.payload.name, data: gmData.statBlock }
+                  : build
+                    ? { kind: 'build', build }
+                    : null;
               return {
                 id: entry.id,
                 name: localize(entry.payload.name, lang),
                 role: data.role ? localize(data.role, lang) : '',
                 appearance: data.appearance ? localize(data.appearance, lang) : '',
+                combat,
               };
             })
             .sort((a, b) => a.name.localeCompare(b.name, lang)),
@@ -214,9 +228,10 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
           dictionary={dictionary}
           templates={templates ?? []}
           onCancel={() => setCreating(false)}
-          onCreate={async (card, story, revealed) => {
+          onCreate={async (card, story, revealed, combat) => {
             try {
-              await createNpc(campaignId, keys, identity, card, story, revealed);
+              const created = await createNpc(campaignId, keys, identity, combat?.kind === 'build' ? { ...card, level: combat.build.level } : card, story, revealed);
+              if (combat) await copyNpcCombat(campaignId, created.id, combat, keys, identity);
               showToast(t.created);
               setCreating(false);
               await load();
@@ -312,7 +327,7 @@ function CreateForm({
   dictionary: TranslationDictionary;
   templates: Template[];
   onCancel: () => void;
-  onCreate: (card: CharacterCardSection, story: CharacterStorySection, revealed: boolean) => Promise<void>;
+  onCreate: (card: CharacterCardSection, story: CharacterStorySection, revealed: boolean, combat: NpcCombatCopy | null) => Promise<void>;
 }) {
   const t = dictionary.npcs;
   const [name, setName] = useState('');
@@ -321,6 +336,8 @@ function CreateForm({
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [template, setTemplate] = useState('');
+  const [copyCombat, setCopyCombat] = useState(true);
+  const chosen = templates.find((entry) => entry.id === template) ?? null;
 
   // An independent copy: later changes to the commoner don't reach the NPC
   const applyTemplate = (id: string) => {
@@ -335,7 +352,7 @@ function CreateForm({
   const submit = async () => {
     setBusy(true);
     const fields = Object.fromEntries(STORY_FIELDS.map((field) => [field, field === 'secrets' ? '' : story[field as StoryInput].trim()])) as CharacterStorySection['fields'];
-    await onCreate(npcCard(name.trim(), role.trim()), { version: SECTION_VERSION, fields }, revealed);
+    await onCreate(npcCard(name.trim(), role.trim()), { version: SECTION_VERSION, fields }, revealed, copyCombat ? (chosen?.combat ?? null) : null);
     setBusy(false);
   };
 
@@ -370,6 +387,14 @@ function CreateForm({
           <TextField key={field} label={t[field]} value={story[field]} onChange={(value) => setStory({ ...story, [field]: value })} rows={field === 'backstory' ? 5 : 3} maxLength={4000} />
         ))}
       </div>
+      {chosen?.combat && (
+        <Toggle
+          checked={copyCombat}
+          onChange={setCopyCombat}
+          label={chosen.combat.kind === 'statblock' ? t.templateStatBlock : t.templateBuild}
+          description={t.templateCombatHint}
+        />
+      )}
       <Toggle checked={revealed} onChange={setRevealed} label={t.revealed} description={t.revealedHint} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" icon="plus" busy={busy} disabled={!name.trim()}>
