@@ -3,30 +3,90 @@
  * decrypting. The ribbon counter adds party requests and completed
  * characters whose current sheet revision has no approval. The real
  * approval state (signature and hash) is checked in the browser.
+ *
+ * The dashboard (plan 20261211, section 2) lists the same items with ids,
+ * plus proposals waiting for the caller. Names are decrypted in the browser.
  */
 import type { createSupabaseServerClient } from '../supabase';
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 
-export async function countPlayerAttention(supabase: ServerClient, campaignId: string): Promise<number> {
-  const [{ count: requests }, { data: characters }] = await Promise.all([
-    supabase.from('campaign_party_members').select('party_id', { count: 'exact', head: true }).eq('campaign_id', campaignId).eq('status', 'requested'),
-    supabase.from('characters').select('id, key_version').eq('campaign_id', campaignId).eq('status', 'complete'),
-  ]);
+export interface AttentionPartyRequest {
+  partyId: string;
+  characterId: string;
+  createdAt: string;
+}
+
+export interface AttentionCharacter {
+  characterId: string;
+  publicId: string;
+  /** When the item became open: last sheet change or proposal update */
+  at: string;
+}
+
+/** Open items of the dashboard's "Needs you" zone, as plaintext ids */
+export interface CampaignAttention {
+  /** DM roles: party requests to accept or decline */
+  partyRequests: AttentionPartyRequest[];
+  /** DM roles: completed characters whose current sheet has no approval */
+  unapproved: AttentionCharacter[];
+  /** DM roles: proposals the player answered. Players: proposals sent to their characters */
+  proposals: AttentionCharacter[];
+}
+
+/** Completed characters of the campaign whose current sheet revision has no approval */
+export async function listUnapprovedCharacters(supabase: ServerClient, campaignId: string): Promise<AttentionCharacter[]> {
+  const { data: characters } = await supabase.from('characters').select('id, public_id, key_version').eq('campaign_id', campaignId).eq('status', 'complete');
   const ids = (characters ?? []).map((character) => character.id);
-  if (ids.length === 0) return requests ?? 0;
+  if (ids.length === 0) return [];
   const [{ data: sheets }, { data: approvals }] = await Promise.all([
-    supabase.from('character_sections').select('character_id, key_version, revision').eq('section', 'sheet').in('character_id', ids),
+    supabase.from('character_sections').select('character_id, key_version, revision, updated_at').eq('section', 'sheet').in('character_id', ids),
     supabase.from('character_approvals').select('character_id, key_version, revision').in('character_id', ids),
   ]);
-  const keyVersion = new Map((characters ?? []).map((character) => [character.id, character.key_version]));
-  let unapproved = 0;
+  const byId = new Map((characters ?? []).map((character) => [character.id, character]));
+  const result: AttentionCharacter[] = [];
   for (const sheet of sheets ?? []) {
-    if (keyVersion.get(sheet.character_id) !== sheet.key_version) continue;
+    const character = byId.get(sheet.character_id);
+    if (!character || character.key_version !== sheet.key_version) continue;
     const approved = (approvals ?? []).some(
       (row) => row.character_id === sheet.character_id && row.key_version === sheet.key_version && row.revision === sheet.revision,
     );
-    if (!approved) unapproved += 1;
+    if (!approved) result.push({ characterId: character.id, publicId: character.public_id, at: sheet.updated_at });
   }
-  return (requests ?? 0) + unapproved;
+  return result;
+}
+
+export async function countPlayerAttention(supabase: ServerClient, campaignId: string): Promise<number> {
+  const [{ count: requests }, unapproved] = await Promise.all([
+    supabase.from('campaign_party_members').select('party_id', { count: 'exact', head: true }).eq('campaign_id', campaignId).eq('status', 'requested'),
+    listUnapprovedCharacters(supabase, campaignId),
+  ]);
+  return (requests ?? 0) + unapproved.length;
+}
+
+/**
+ * Open items for the caller. RLS decides what the queries see; `isDm`
+ * decides which items are the caller's to act on.
+ */
+export async function loadCampaignAttention(supabase: ServerClient, campaignId: string, userId: string, isDm: boolean): Promise<CampaignAttention> {
+  const proposalsQuery = supabase
+    .from('character_proposals')
+    .select('character_id, status, updated_at, characters!inner(public_id, owner_id)')
+    .eq('campaign_id', campaignId)
+    .eq('status', isDm ? 'answered' : 'sent');
+  const [{ data: requests }, unapproved, { data: proposals }] = await Promise.all([
+    isDm
+      ? supabase.from('campaign_party_members').select('party_id, character_id, created_at').eq('campaign_id', campaignId).eq('status', 'requested')
+      : Promise.resolve({ data: [] as { party_id: string; character_id: string; created_at: string }[] }),
+    isDm ? listUnapprovedCharacters(supabase, campaignId) : Promise.resolve([]),
+    proposalsQuery,
+  ]);
+  return {
+    partyRequests: (requests ?? []).map((row) => ({ partyId: row.party_id, characterId: row.character_id, createdAt: row.created_at })),
+    unapproved,
+    proposals: (proposals ?? [])
+      // Players act only on proposals to their own characters
+      .filter((row) => isDm || row.characters.owner_id === userId)
+      .map((row) => ({ characterId: row.character_id, publicId: row.characters.public_id, at: row.updated_at })),
+  };
 }

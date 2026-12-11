@@ -114,6 +114,13 @@ export function logFilterParams(filter: LogFilter, offset = 0): URLSearchParams 
   return params;
 }
 
+/** A timestamp for `?after=` in ISO form, or null when it isn't one */
+export function parseLogAfter(value: string): string | null {
+  if (value.length > 40 || !/^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:?\d{2})$/.test(value)) return null;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? null : new Date(time).toISOString();
+}
+
 /** Columns and directions the API orders by; the time breaks ties */
 export function logOrder(sort: LogSort): { column: 'created_at' | 'severity_rank' | 'category_rank'; ascending: boolean }[] {
   const newest = { column: 'created_at' as const, ascending: false };
@@ -311,8 +318,16 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 /** A page of the log; details of an older key version or that don't parse are left out */
-export async function loadLogPage(campaignId: string, identity: Identity, filter: LogFilter, offset = 0): Promise<{ entries: LogEntry[]; people: Record<string, string>; hasMore: boolean; notifyLevel: LogNotifyLevel }> {
-  const page = await call<LogPage>(`/api/campaigns/${campaignId}/logs?${logFilterParams(filter, offset)}`);
+export async function loadLogPage(
+  campaignId: string,
+  identity: Identity,
+  filter: LogFilter,
+  offset = 0,
+  after: string | null = null,
+): Promise<{ entries: LogEntry[]; people: Record<string, string>; hasMore: boolean; notifyLevel: LogNotifyLevel }> {
+  const params = logFilterParams(filter, offset);
+  if (after) params.set('after', after);
+  const page = await call<LogPage>(`/api/campaigns/${campaignId}/logs?${params}`);
   const needsKey = page.entries.some((entry) => entry.ciphertext !== null);
   const campaignKey = needsKey ? (await ensureCampaignKeys(campaignId, identity)).keys.campaign : null;
   const entries: LogEntry[] = [];

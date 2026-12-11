@@ -25,7 +25,7 @@ import { approvalState, approvalTarget, openGrantedSection, type ApprovalState }
 import type { ApprovalRecord, CampaignCharacterRecord, CharacterRecord } from '../../../lib/characters/wire';
 import type { CharacterCardSection } from '../../../lib/rules/srd521/parse';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
-import { onCampaignKeysChanged } from '../../../lib/realtime/events';
+import { onCampaignKeysChanged, onIdentityUnlocked } from '../../../lib/realtime/events';
 import type { CampaignCharacterLists } from '../../../lib/characters/server';
 import { membersOf } from '../../../lib/campaign/parties';
 import { PartyAssign, PartyFilter, PartyLine, PartyManager, usePartyData } from './CampaignParties';
@@ -233,15 +233,20 @@ function CampaignCharactersView(props: CampaignCharactersProps) {
   useEffect(() => {
     if (!hasRows) return;
     let active = true;
-    loadIdentityState(userId)
-      .then((state) => {
-        if (!active) return;
-        if (state.state === 'unlocked') setIdentity(state.identity);
-        else setLocked(true);
-      })
-      .catch(() => active && setLocked(true));
+    const check = () =>
+      loadIdentityState(userId)
+        .then((state) => {
+          if (!active) return;
+          if (state.state === 'unlocked') setIdentity(state.identity);
+          else setLocked(true);
+        })
+        .catch(() => active && setLocked(true));
+    void check();
+    // Unlocking in another island (the dashboard) opens the lists too
+    const stop = onIdentityUnlocked(() => void check());
     return () => {
       active = false;
+      stop();
     };
   }, [userId, hasRows]);
 

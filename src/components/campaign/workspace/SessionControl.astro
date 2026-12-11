@@ -14,16 +14,18 @@ interface Props {
   /** Start of the running session, if one runs */
   runningSince: string | null;
   locale: Locale;
+  /** In a row (dashboard banner) instead of stacked and centred */
+  inline?: boolean;
 }
 
-const { campaignId, runningSince, locale } = Astro.props;
+const { campaignId, runningSince, locale, inline = false } = Astro.props;
 const running = runningSince !== null;
 const since = running
   ? new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(runningSince))
   : '';
 ---
 
-<div class="flex flex-col items-center gap-2 mt-5" data-session-control data-campaign-id={campaignId} data-network-error={t('campaignSessions.networkError', {}, locale)}>
+<div class:list={['flex gap-2', inline ? 'flex-wrap items-center' : 'flex-col items-center mt-5']} data-session-control data-campaign-id={campaignId} data-network-error={t('campaignSessions.networkError', {}, locale)}>
   <p class="text-xs text-fg-muted flex items-center gap-1.5">
     <Icon name="clock" />
     <span>{running ? t('campaignSessions.runningSince', { time: since }, locale) : t('campaignSessions.noSession', {}, locale)}</span>

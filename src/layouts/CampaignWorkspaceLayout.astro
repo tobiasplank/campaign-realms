@@ -13,12 +13,15 @@ import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
 import SettingsModal from '../components/settings/SettingsModal.astro';
 import { DEFAULT_CAMPAIGN_MODULES } from '../lib/campaign/modules';
 import type { Campaign, CampaignRole } from '../types/database.types';
+import type { RibbonArea } from '../lib/campaign/modules';
 
 interface Props {
   campaign?: Partial<Campaign>;
   userRole?: CampaignRole;
   user?: any;
   locale?: Locale;
+  /** The area the page shows, highlighted in the ribbon */
+  current?: RibbonArea;
 }
 
 const {
@@ -26,6 +29,7 @@ const {
   userRole = 'owner',
   user = Astro.locals.user,
   locale = Astro.locals.locale || 'en',
+  current,
 } = Astro.props;
 
 const campaignTitle = campaign.title || t('campaignWorkspace.topBar.untitledCampaign', {}, locale);
@@ -42,6 +46,8 @@ const contentHref = campaign.public_id && isCampaignDm(userRole) ? `${campaignPa
 const playersHref = campaign.public_id && isCampaignDm(userRole) ? `${campaignPath(campaign.public_id)}/players` : undefined;
 // The log: a fixed area for every member (DM roles see all entries)
 const logsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/logs` : undefined;
+// The dashboard: always the first ribbon entry
+const overviewHref = campaign.public_id ? campaignPath(campaign.public_id) : undefined;
 const playersAttention = playersHref && campaign.id ? await countPlayerAttention(createSupabaseServerClient(Astro), campaign.id).catch(() => 0) : 0;
 ---
 
@@ -102,7 +108,7 @@ const playersAttention = playersHref && campaign.id ? await countPlayerAttention
     <!-- Main Workspace Viewport -->
     <div class="flex-1 flex overflow-hidden relative">
       <!-- Left Navigation Ribbon -->
-      <DmRibbon modules={modules} userRole={userRole} locale={locale} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} />
+      <DmRibbon modules={modules} overviewHref={overviewHref} current={current} userRole={userRole} locale={locale} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} />
 
       <!-- Center Main Workspace / Stage -->
       <main class="flex-1 overflow-auto relative flex flex-col bg-surface-sunken">

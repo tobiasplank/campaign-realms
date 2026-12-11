@@ -1551,6 +1551,20 @@ button.realm-save-pill:hover {
   border-color: var(--realm-border-accent);
 }
 
+/* The area the page shows (aria-current="page") */
+.realm-ribbon__item[aria-current="page"] {
+  color: var(--realm-text-brand-hover);
+  background-color: var(--realm-bg-card-hover);
+  border-color: var(--realm-border-accent);
+  font-weight: 600;
+}
+
+.realm-ribbon__group-divider {
+  height: 1px;
+  margin: 0.25rem 0.5rem;
+  background-color: var(--realm-border-subtle);
+}
+
 .realm-ribbon__item--gold {
   color: var(--realm-text-gold);
 }
@@ -1587,6 +1601,38 @@ button.realm-save-pill:hover {
   font-weight: 600;
   line-height: 1.375rem;
   text-align: center;
+}
+
+/* Counter next to a heading (dashboard zones) */
+.realm-count-badge {
+  min-width: 1.375rem;
+  padding: 0 0.375rem;
+  border-radius: 9999px;
+  border: 1px solid var(--realm-status-warning-border);
+  background-color: var(--realm-status-warning-bg);
+  color: var(--realm-status-warning-text);
+  font-family: var(--realm-font-family-system);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.375rem;
+  text-align: center;
+}
+
+/* A dashboard row that leads somewhere: the whole row is the link */
+.realm-dashboard-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.625rem;
+  border: 1px solid transparent;
+  transition: background-color 150ms, border-color 150ms;
+}
+
+.realm-dashboard-row:hover,
+.realm-dashboard-row:focus-visible {
+  background-color: var(--realm-bg-card-hover);
+  border-color: var(--realm-border-accent);
 }
 
 .realm-ribbon[data-collapsed="true"] .realm-ribbon__badge {

@@ -1,7 +1,7 @@
 /**
  * Campaign log (plan 20261208_plan_campaign_logs_and_storage.md, phase L2).
  *
- * GET ?severity=&category=&player=&sort=&offset=: a page of entries (RLS:
+ * GET ?severity=&category=&player=&sort=&offset=&after=: a page of entries (RLS:
  * DM roles read all, other members what they did, what is about them or
  * their characters), the display names they name and the caller's own
  * notification level. Details stay encrypted; the browser decrypts them.
@@ -18,6 +18,7 @@ import {
   LOG_MAX_OFFSET,
   LOG_PAGE_SIZE,
   logOrder,
+  parseLogAfter,
   parseLogFilter,
   type LogEnvelope,
   type LogPage,
@@ -30,6 +31,10 @@ export const GET: APIRoute = async (context) => {
   const filter = parseLogFilter(context.url.searchParams);
   const offset = Number(context.url.searchParams.get('offset') ?? 0);
   if (!Number.isInteger(offset) || offset < 0 || offset > LOG_MAX_OFFSET) return contentError('invalidRequest', 400, locale);
+  // Only entries after this time (the dashboard's "since your last visit")
+  const afterParam = context.url.searchParams.get('after');
+  const after = afterParam === null ? null : parseLogAfter(afterParam);
+  if (afterParam !== null && after === null) return contentError('invalidRequest', 400, locale);
 
   const { data: member } = await supabase
     .from('campaign_members')
@@ -45,6 +50,7 @@ export const GET: APIRoute = async (context) => {
     .eq('campaign_id', campaignId);
   if (filter.severities.length > 0) query = query.in('severity', filter.severities);
   if (filter.categories.length > 0) query = query.in('category', filter.categories);
+  if (after) query = query.gt('created_at', after);
   if (filter.player) {
     // What the member did, what is about them and about their characters in the campaign
     const { data: owned } = await supabase.from('characters').select('id').eq('campaign_id', campaignId).eq('owner_id', filter.player);

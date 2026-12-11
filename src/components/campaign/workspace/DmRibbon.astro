@@ -5,9 +5,14 @@ import { CAMPAIGN_MODULE_ICONS, DEFAULT_CAMPAIGN_MODULES } from '../../../lib/ca
 import Icon from '../../base/Icon.astro';
 import RibbonItem from './RibbonItem.astro';
 import type { CampaignModules, CampaignRole } from '../../../types/database.types';
+import type { RibbonArea } from '../../../lib/campaign/modules';
 
 interface Props {
   modules?: CampaignModules;
+  /** Link to the campaign dashboard (always the first entry) */
+  overviewHref?: string;
+  /** The area the page shows */
+  current?: RibbonArea;
   userRole?: CampaignRole;
   locale?: Locale;
   /** Link to the campaign settings page; omitted for roles without access */
@@ -23,6 +28,8 @@ interface Props {
 
 const {
   modules = DEFAULT_CAMPAIGN_MODULES,
+  overviewHref,
+  current,
   userRole = 'owner',
   locale = Astro.locals.locale || 'en',
   settingsHref,
@@ -51,6 +58,9 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
       <span class="realm-ribbon__label">{tr('collapse')}</span>
     </button>
 
+    {overviewHref && <RibbonItem icon="layout-dashboard" label={tr('overview')} href={overviewHref} current={current === 'overview'} />}
+    {overviewHref && <div class="realm-ribbon__group-divider" aria-hidden="true" />}
+
     <RibbonItem icon={CAMPAIGN_MODULE_ICONS.battlemaps} label={tr('scenes')} view="scenes" />
     <RibbonItem icon={isDm ? 'swords' : 'users'} label={isDm ? tr('encounters') : tr('party')} view="encounters" />
     {modules.codex && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.codex} label={tr('codex')} view="codex" />}
@@ -67,11 +77,12 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
           href={playersHref}
           badge={playersAttention}
           badgeLabel={t('campaignWorkspace.ribbon.playersOpen', { count: playersAttention }, locale)}
+          current={current === 'players'}
         />
       )}
-      {logsHref && <RibbonItem icon="scroll-text" label={tr('logs')} href={logsHref} />}
-      {contentHref && <RibbonItem icon="book-open" label={tr('content')} href={contentHref} />}
-      {settingsHref && <RibbonItem id="dm-ribbon-settings-btn" icon="settings" label={tr('settings')} tone="gold" href={settingsHref} />}
+      {logsHref && <RibbonItem icon="scroll-text" label={tr('logs')} href={logsHref} current={current === 'logs'} />}
+      {contentHref && <RibbonItem icon="book-open" label={tr('content')} href={contentHref} current={current === 'content'} />}
+      {settingsHref && <RibbonItem id="dm-ribbon-settings-btn" icon="settings" label={tr('settings')} tone="gold" href={settingsHref} current={current === 'settings'} />}
     </div>
   )}
 </nav>

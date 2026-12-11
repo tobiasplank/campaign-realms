@@ -8,6 +8,9 @@ import type { IconName } from '../icons/registry.generated';
 
 export type CampaignModuleId = keyof CampaignModules;
 
+/** Fixed campaign areas the ribbon links to (not modules) */
+export type RibbonArea = 'overview' | 'players' | 'logs' | 'content' | 'settings';
+
 export const DEFAULT_CAMPAIGN_MODULES: CampaignModules = {
   battlemaps: true,
   audio: true,

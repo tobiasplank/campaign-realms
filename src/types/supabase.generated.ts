@@ -423,6 +423,35 @@ export type Database = {
           },
         ]
       }
+      campaign_member_visits: {
+        Row: {
+          campaign_id: string
+          previous_seen_at: string | null
+          seen_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          previous_seen_at?: string | null
+          seen_at?: string
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string
+          previous_seen_at?: string | null
+          seen_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_member_visits_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_members: {
         Row: {
           campaign_id: string
@@ -1892,6 +1921,7 @@ export type Database = {
           role: string
         }[]
       }
+      mark_campaign_visit: { Args: { p_campaign_id: string }; Returns: string }
       notify_advancement: {
         Args: {
           p_campaign_id: string

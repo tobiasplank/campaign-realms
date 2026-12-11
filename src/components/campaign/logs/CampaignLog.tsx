@@ -19,7 +19,6 @@ import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
-import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import {
   LOG_CATEGORIES,
   LOG_NOTIFY_LEVELS,
@@ -34,7 +33,7 @@ import {
   type LogNotifyLevel,
   type LogSeverity,
 } from '../../../lib/campaign/logs';
-import { openGrantedSection } from '../../../lib/characters/sharing';
+import { characterNames } from '../../../lib/campaign/characterCards';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
@@ -58,19 +57,6 @@ const SEVERITY_STYLE: Record<LogSeverity, { icon: IconName; text: string; border
 };
 
 const LIVE_TABLES = ['campaign_logs'] as const;
-
-/** Names of the campaign's characters from their cards (granted to every member) */
-async function characterNames(campaignId: string, records: CampaignCharacterRecord[], identity: Identity): Promise<Map<string, string>> {
-  const keys = await ensureCampaignKeys(campaignId, identity);
-  const names = new Map<string, string>();
-  await Promise.all(
-    records.map(async (record) => {
-      const card = await openGrantedSection(record.id, 'card', record.sections.card, record.owner.signingKeys, keys).catch(() => null);
-      if (card?.ok && card.value.name) names.set(record.id, card.value.name);
-    }),
-  );
-  return names;
-}
 
 function toggle<T>(list: readonly T[], value: T, on: boolean): T[] {
   return on ? [...list, value] : list.filter((item) => item !== value);
