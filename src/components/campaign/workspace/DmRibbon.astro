@@ -26,6 +26,8 @@ interface Props {
   logsHref?: string;
   /** Link to the codex (every member, when the module is on) */
   codexHref?: string;
+  /** Link to the encounters page (every member, when the module is on) */
+  encountersHref?: string;
 }
 
 const {
@@ -40,6 +42,7 @@ const {
   playersAttention = 0,
   logsHref,
   codexHref,
+  encountersHref,
 } = Astro.props;
 
 const isDm = isCampaignDm(userRole);
@@ -65,7 +68,11 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
     {overviewHref && <div class="realm-ribbon__group-divider" aria-hidden="true" />}
 
     <RibbonItem icon={CAMPAIGN_MODULE_ICONS.battlemaps} label={tr('scenes')} view="scenes" />
-    <RibbonItem icon={isDm ? 'swords' : 'users'} label={isDm ? tr('encounters') : tr('party')} view="encounters" />
+    {modules.encounters && encountersHref ? (
+      <RibbonItem icon="swords" label={tr('encounters')} href={encountersHref} current={current === 'encounters'} />
+    ) : (
+      <RibbonItem icon={isDm ? 'swords' : 'users'} label={isDm ? tr('encounters') : tr('party')} view="encounters" />
+    )}
     {modules.codex && (codexHref ? <RibbonItem icon={CAMPAIGN_MODULE_ICONS.codex} label={tr('codex')} href={codexHref} current={current === 'codex'} /> : <RibbonItem icon={CAMPAIGN_MODULE_ICONS.codex} label={tr('codex')} view="codex" />)}
     {modules.audio && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.audio} label={tr('audio')} view="audio" />}
     {modules.handouts && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.handouts} label={tr('handouts')} view="handouts" />}

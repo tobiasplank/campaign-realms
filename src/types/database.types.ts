@@ -64,6 +64,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'wiki_fragment',
   /** A comment on a wiki entry, written by any member (phase P4c) */
   'wiki_comment',
+  /** A prepared encounter, DM-only (phase P5c) */
+  'encounter',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

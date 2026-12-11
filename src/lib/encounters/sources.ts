@@ -1,0 +1,102 @@
+/**
+ * Who can take part in an encounter (phase P5c), opened in the DM's
+ * browser: SRD monsters (public list), campaign creatures, NPCs, player
+ * characters and adventuring parties. Also loads and saves prepared
+ * encounters (DM-only campaign content of kind 'encounter').
+ */
+import type { CampaignKeys } from '../campaign/keys';
+import type { Identity } from '../crypto/identity';
+import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import type { CampaignCharacterRecord } from '../characters/wire';
+import { characterNames } from '../campaign/characterCards';
+import { npcNames } from '../npcs/client';
+import { loadMonsterIndex } from '../companions/creatures';
+import { localize } from '../srd/content';
+import { saveWithRetry } from '../campaignContent/library';
+import type { EncounterPayload, ParticipantSource } from './prepared';
+
+export interface SourceOption {
+  source: ParticipantSource;
+  ref: string;
+  name: string;
+  /** Challenge rating of monsters and creatures, as the list shows it */
+  detail?: string;
+}
+
+export interface EncounterSources {
+  srd: SourceOption[];
+  creatures: SourceOption[];
+  npcs: SourceOption[];
+  characters: SourceOption[];
+}
+
+export const sourceKey = (source: ParticipantSource, ref: string): string => `${source}:${ref}`;
+
+/** Challenge rating as printed: 0.125 becomes 1/8 */
+export function formatChallenge(value: number): string {
+  if (value === 0.125) return '1/8';
+  if (value === 0.25) return '1/4';
+  if (value === 0.5) return '1/2';
+  return String(value);
+}
+
+export async function loadEncounterSources(
+  campaignId: string,
+  keys: CampaignKeys,
+  identity: Identity,
+  records: readonly CampaignCharacterRecord[],
+  locale: string,
+): Promise<EncounterSources> {
+  const [index, creatureRows, npcs, characters] = await Promise.all([
+    loadMonsterIndex(),
+    fetchCampaignContent(campaignId, ['creature']),
+    npcNames(campaignId, keys, identity).catch(() => new Map<string, string>()),
+    characterNames(campaignId, records, identity).catch(() => new Map<string, string>()),
+  ]);
+  const creatures: SourceOption[] = [];
+  await Promise.all(
+    creatureRows.map(async (record) => {
+      const opened = await openCampaignContent(record, keys, identity).catch(() => null);
+      if (opened?.ok && opened.value.kind === 'creature') {
+        const challenge = Number(opened.value.payload.data.challengeRating);
+        creatures.push({
+          source: 'creature',
+          ref: record.id,
+          name: localize(opened.value.payload.name, locale),
+          ...(Number.isFinite(challenge) ? { detail: formatChallenge(challenge) } : {}),
+        });
+      }
+    }),
+  );
+  const byName = (a: SourceOption, b: SourceOption) => a.name.localeCompare(b.name, locale);
+  return {
+    srd: index.map((entry) => ({ source: 'srd' as const, ref: entry.slug, name: localize(entry.name, locale), detail: formatChallenge(entry.challengeRating) })).sort(byName),
+    creatures: creatures.sort(byName),
+    npcs: [...npcs].map(([ref, name]) => ({ source: 'npc' as const, ref, name })).sort(byName),
+    characters: [...characters].map(([ref, name]) => ({ source: 'pc' as const, ref, name })).sort(byName),
+  };
+}
+
+export interface OpenEncounter {
+  id: string;
+  payload: EncounterPayload;
+  handle: ContentHandle;
+  updatedAt: string;
+}
+
+export async function loadPreparedEncounters(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenEncounter[]> {
+  const records = await fetchCampaignContent(campaignId, ['encounter']);
+  const opened = await Promise.all(
+    records.map(async (record): Promise<OpenEncounter | null> => {
+      const result = await openCampaignContent(record, keys, identity).catch(() => null);
+      return result?.ok && result.value.kind === 'encounter' ? { id: record.id, payload: result.value.payload, handle: result.handle, updatedAt: record.updatedAt } : null;
+    }),
+  );
+  return opened.filter((item): item is OpenEncounter => item !== null).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export function savePreparedEncounter(campaignId: string, payload: EncounterPayload, previous: ContentHandle | null, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
+  return saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'encounter', visibility: 'gm', payload, previous: previous ?? undefined }, keys, identity));
+}
+
+export const deletePreparedEncounter = (campaignId: string, id: string): Promise<void> => deleteCampaignContent(campaignId, id);
