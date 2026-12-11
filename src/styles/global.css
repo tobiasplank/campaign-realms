@@ -234,7 +234,7 @@
     --realm-coin-neutral: var(--realm-text-secondary);
 
     /* Wiki veil ("magic lava lamp", phase P4): placeholder of a secret
-       passage or image. Soft, slowly flowing color fields without text;
+       passage or image. Tight, slowly flowing spots of color with a question mark;
        each veil picks one of six palettes from its id, so neighbouring
        veils differ. Secret passages the reader can open get a tinted
        background and a dashed underline. */
@@ -247,6 +247,8 @@
     --realm-veil-peach: #f2a37f;
     --realm-veil-indigo: #5f6fdc;
     --realm-veil-border: color-mix(in srgb, #ffffff 14%, transparent);
+    --realm-veil-mark: #ffffff;
+    --realm-veil-mark-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
     --realm-wiki-secret-bg: color-mix(in srgb, var(--realm-gold) 12%, transparent);
     --realm-wiki-secret-line: color-mix(in srgb, var(--realm-gold) 70%, transparent);
 
@@ -3193,37 +3195,51 @@ textarea.realm-input {
   --veil-a: var(--realm-veil-sky);
   --veil-b: var(--realm-veil-amber);
   --veil-c: var(--realm-veil-violet);
-  --veil-d: var(--realm-veil-sky);
+  --veil-d: var(--realm-veil-rose);
+  --veil-e: var(--realm-veil-indigo);
   position: relative;
   overflow: hidden;
   isolation: isolate;
   background-color: var(--veil-c);
+  /* Many small spots; every color shows up more than once */
   background-image:
-    radial-gradient(ellipse at var(--veil-p1, 15% 40%), var(--veil-a) 0, transparent 55%),
-    radial-gradient(ellipse at var(--veil-p2, 45% 15%), var(--veil-b) 0, transparent 50%),
-    radial-gradient(ellipse at var(--veil-p3, 80% 70%), var(--veil-d) 0, transparent 55%),
-    radial-gradient(ellipse at var(--veil-p4, 95% 20%), var(--veil-b) 0, transparent 40%),
-    linear-gradient(var(--veil-angle, 110deg), var(--veil-a), var(--veil-c) 45%, var(--veil-d));
-  background-size: 260% 260%;
+    radial-gradient(circle at var(--veil-p1, 6% 22%), var(--veil-a) 0, transparent 16%),
+    radial-gradient(circle at var(--veil-p2, 18% 78%), var(--veil-b) 0, transparent 15%),
+    radial-gradient(circle at var(--veil-p3, 31% 34%), var(--veil-d) 0, transparent 14%),
+    radial-gradient(circle at 42% 88%, var(--veil-a) 0, transparent 15%),
+    radial-gradient(circle at 50% 18%, var(--veil-e) 0, transparent 14%),
+    radial-gradient(circle at 61% 62%, var(--veil-b) 0, transparent 16%),
+    radial-gradient(circle at 72% 12%, var(--veil-a) 0, transparent 13%),
+    radial-gradient(circle at 80% 80%, var(--veil-d) 0, transparent 15%),
+    radial-gradient(circle at 91% 38%, var(--veil-b) 0, transparent 14%),
+    radial-gradient(circle at 24% 52%, var(--veil-e) 0, transparent 12%),
+    radial-gradient(circle at 68% 40%, var(--veil-d) 0, transparent 11%),
+    radial-gradient(circle at 96% 92%, var(--veil-a) 0, transparent 13%),
+    radial-gradient(circle at 36% 6%, var(--veil-b) 0, transparent 12%),
+    radial-gradient(circle at 4% 96%, var(--veil-d) 0, transparent 13%),
+    linear-gradient(var(--veil-angle, 110deg), var(--veil-c), var(--veil-e) 50%, var(--veil-c));
+  background-size: 170% 170%;
   animation: realm-veil-flow var(--veil-speed, 16s) ease-in-out infinite alternate;
   animation-delay: var(--veil-delay, 0s);
   border: 1px solid var(--realm-veil-border);
   user-select: none;
 }
-.realm-veil--v2 { --veil-a: var(--realm-veil-rose); --veil-b: var(--realm-veil-sky); --veil-c: var(--realm-veil-violet); --veil-d: var(--realm-veil-indigo); --veil-p1: 70% 30%; --veil-p2: 20% 80%; --veil-p3: 40% 40%; --veil-angle: 200deg; --veil-speed: 19s; --veil-delay: -6s; }
-.realm-veil--v3 { --veil-a: var(--realm-veil-mint); --veil-b: var(--realm-veil-amber); --veil-c: var(--realm-veil-teal); --veil-d: var(--realm-veil-sky); --veil-p1: 30% 80%; --veil-p2: 75% 20%; --veil-p3: 10% 10%; --veil-angle: 60deg; --veil-speed: 14s; --veil-delay: -3s; }
-.realm-veil--v4 { --veil-a: var(--realm-veil-peach); --veil-b: var(--realm-veil-rose); --veil-c: var(--realm-veil-indigo); --veil-d: var(--realm-veil-amber); --veil-p1: 85% 60%; --veil-p2: 35% 35%; --veil-p3: 15% 85%; --veil-angle: 150deg; --veil-speed: 21s; --veil-delay: -11s; }
-.realm-veil--v5 { --veil-a: var(--realm-veil-amber); --veil-b: var(--realm-veil-mint); --veil-c: var(--realm-veil-sky); --veil-d: var(--realm-veil-violet); --veil-p1: 50% 90%; --veil-p2: 10% 20%; --veil-p3: 90% 40%; --veil-angle: 20deg; --veil-speed: 17s; --veil-delay: -8s; }
-.realm-veil--v6 { --veil-a: var(--realm-veil-violet); --veil-b: var(--realm-veil-rose); --veil-c: var(--realm-veil-indigo); --veil-d: var(--realm-veil-teal); --veil-p1: 25% 25%; --veil-p2: 65% 75%; --veil-p3: 95% 10%; --veil-angle: 250deg; --veil-speed: 23s; --veil-delay: -14s; }
+.realm-veil--v2 { --veil-a: var(--realm-veil-rose); --veil-b: var(--realm-veil-sky); --veil-c: var(--realm-veil-violet); --veil-d: var(--realm-veil-amber); --veil-e: var(--realm-veil-indigo); --veil-p1: 12% 60%; --veil-p2: 28% 14%; --veil-p3: 55% 45%; --veil-angle: 200deg; --veil-speed: 19s; --veil-delay: -6s; }
+.realm-veil--v3 { --veil-a: var(--realm-veil-mint); --veil-b: var(--realm-veil-amber); --veil-c: var(--realm-veil-teal); --veil-d: var(--realm-veil-sky); --veil-e: var(--realm-veil-violet); --veil-p1: 30% 80%; --veil-p2: 10% 10%; --veil-p3: 47% 70%; --veil-angle: 60deg; --veil-speed: 14s; --veil-delay: -3s; }
+.realm-veil--v4 { --veil-a: var(--realm-veil-peach); --veil-b: var(--realm-veil-rose); --veil-c: var(--realm-veil-indigo); --veil-d: var(--realm-veil-amber); --veil-e: var(--realm-veil-teal); --veil-p1: 85% 60%; --veil-p2: 14% 32%; --veil-p3: 38% 72%; --veil-angle: 150deg; --veil-speed: 21s; --veil-delay: -11s; }
+.realm-veil--v5 { --veil-a: var(--realm-veil-amber); --veil-b: var(--realm-veil-mint); --veil-c: var(--realm-veil-sky); --veil-d: var(--realm-veil-violet); --veil-e: var(--realm-veil-peach); --veil-p1: 50% 92%; --veil-p2: 8% 40%; --veil-p3: 88% 66%; --veil-angle: 20deg; --veil-speed: 17s; --veil-delay: -8s; }
+.realm-veil--v6 { --veil-a: var(--realm-veil-violet); --veil-b: var(--realm-veil-rose); --veil-c: var(--realm-veil-indigo); --veil-d: var(--realm-veil-teal); --veil-e: var(--realm-veil-amber); --veil-p1: 22% 26%; --veil-p2: 64% 76%; --veil-p3: 94% 8%; --veil-angle: 250deg; --veil-speed: 23s; --veil-delay: -14s; }
 .realm-veil[data-active="false"] {
   animation-play-state: paused;
 }
 /* Sits on the text line like a word: centered between cap height and descenders */
 .realm-veil--inline {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: 1.05em;
   vertical-align: -0.2em;
-  border-radius: 999px;
+  border-radius: 0.25em;
 }
 .realm-veil--inline.realm-veil--size-1 { width: 3em; }
 .realm-veil--inline.realm-veil--size-2 { width: 7em; }
@@ -3231,10 +3247,12 @@ textarea.realm-input {
 .realm-veil--inline.realm-veil--size-4 { width: 18em; }
 .realm-veil--inline.realm-veil--size-5 { width: min(24em, 100%); }
 .realm-veil--block {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   margin: 0.75em 0;
-  border-radius: 1rem;
+  border-radius: 0.5rem;
 }
 .realm-veil--block.realm-veil--size-1 { height: 2.5rem; }
 .realm-veil--block.realm-veil--size-2 { height: 4rem; }
@@ -3242,10 +3260,23 @@ textarea.realm-input {
 .realm-veil--block.realm-veil--size-4 { height: 9rem; }
 .realm-veil--block.realm-veil--size-5 { height: 13rem; }
 .realm-veil--fill {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   height: 100%;
   border: 0;
+}
+.realm-veil__mark {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 0.85em;
+  line-height: 1;
+  color: var(--realm-veil-mark);
+  text-shadow: var(--realm-veil-mark-shadow);
+}
+.realm-veil--block .realm-veil__mark {
+  font-size: 1.75rem;
 }
 .ProseMirror .realm-veil.ProseMirror-selectednode {
   outline: 2px solid var(--realm-border-accent);

@@ -36,7 +36,11 @@ export function Veil({ size, block, label, seed, fill = false }: { size: number;
       data-active={active ? 'true' : 'false'}
       role="img"
       aria-label={label}
-    />
+    >
+      <span className="realm-veil__mark" aria-hidden="true">
+        ?
+      </span>
+    </Tag>
   );
 }
 
