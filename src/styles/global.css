@@ -3233,10 +3233,10 @@ textarea.realm-input {
   animation-play-state: paused;
 }
 /* Sits on the text line like a word: centered between cap height and descenders */
+/* The question mark is taken out of the flow, so the veil's bottom edge
+   (not the mark's baseline) sits 0.2em below the text baseline */
 .realm-veil--inline {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-block;
   height: 1.05em;
   vertical-align: -0.2em;
   border-radius: 0.25em;
@@ -3274,6 +3274,13 @@ textarea.realm-input {
   line-height: 1;
   color: var(--realm-veil-mark);
   text-shadow: var(--realm-veil-mark-shadow);
+}
+.realm-veil--inline .realm-veil__mark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .realm-veil--block .realm-veil__mark {
   font-size: 1.75rem;
