@@ -85,8 +85,10 @@ function useSheetCombat(sheets: ReadonlyMap<string, DerivedSheet>, dictionary: T
   return useMemo(() => {
     const attacks = new Map<string, AttackOption[]>();
     const armor = new Map<string, number>();
+    const conSaves = new Map<string, number>();
     for (const [id, { sheet, content }] of sheets) {
       armor.set(id, sheet.armorClass.value);
+      conSaves.set(id, sheet.abilities.con.save);
       const options = weaponAttacks(sheet, content).map((attack): AttackOption => {
         const item = attack.ref === UNARMED_STRIKE ? null : content.get('item', attack.ref);
         const name = (item ? localize(item.name, lang) : dictionary.characters.play.unarmedStrike).slice(0, ATTACK_NAME_MAX);
@@ -94,7 +96,7 @@ function useSheetCombat(sheets: ReadonlyMap<string, DerivedSheet>, dictionary: T
       });
       attacks.set(id, options.slice(0, ATTACK_OPTIONS_MAX));
     }
-    return { attacks, armor };
+    return { attacks, armor, conSaves };
   }, [sheets, dictionary, lang]);
 }
 
@@ -325,8 +327,11 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         initiativeMods={initiativeMods}
       pcAttacks={combat.attacks}
       pcArmor={combat.armor}
+      pcConSaves={combat.conSaves}
         pcAttacks={combat.attacks}
         pcArmor={combat.armor}
+      pcConSaves={combat.conSaves}
+        pcConSaves={combat.conSaves}
         loaded={live}
         onChanged={running.reload}
         addPanel={<ParticipantPicker t={t} ui={dictionary.ui} options={options} taken={taken} onAdd={(option) => void addToRunning(option)} />}
@@ -465,6 +470,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
       initiativeMods={initiativeMods}
       pcAttacks={combat.attacks}
       pcArmor={combat.armor}
+      pcConSaves={combat.conSaves}
       loaded={{ ...running.loaded, encounter: running.loaded.encounter }}
       onChanged={running.reload}
     />

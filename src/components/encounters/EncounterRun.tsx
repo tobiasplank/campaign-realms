@@ -20,6 +20,8 @@ import { showToast } from '../../lib/ui/toast';
 import { appendEvents, endEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { applyHpChange, attackOutcome, healthOf, HEALTH_STATES, manualInitiative, outcomeAmount, rollInitiative, type AttackOption, type AttackOutcome, type HealthState, type HpChange } from '../../lib/encounters/events';
 import { AttackLog, AttackPanel } from './EncounterAttacks';
+import CombatantStatus from './CombatantStatus';
+import { rollD20 } from '../../lib/play/dice';
 import HpControl from './HpControl';
 import { deriveState, nextTurn, type AttackRecord, type Combatant } from '../../lib/encounters/state';
 
@@ -37,6 +39,8 @@ interface EncounterRunProps {
   pcAttacks: ReadonlyMap<string, AttackOption[]>;
   /** DM roles: armor class of player characters from their sheets */
   pcArmor: ReadonlyMap<string, number>;
+  /** Constitution save bonus of player characters from their sheets (phase P6d) */
+  pcConSaves: ReadonlyMap<string, number>;
   /** DM roles: the panel that adds participants */
   addPanel?: ReactNode;
 }
@@ -55,7 +59,7 @@ function storedMod(characterId: string): number {
   }
 }
 
-export default function EncounterRun({ dictionary, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, loaded, onChanged, addPanel }: EncounterRunProps) {
+export default function EncounterRun({ dictionary, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcConSaves, loaded, onChanged, addPanel }: EncounterRunProps) {
   const t = dictionary.encounters.run;
   const sides = dictionary.encounters.sides;
   const state = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
@@ -150,6 +154,25 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
     void resolve(record, attackOutcome(roll, ac));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDm, busy, state.attacks, pcArmor]);
+
+  /** Constitution save to keep concentration */
+  const concentrationSave = (item: Combatant, dc: number) => {
+    const mod = item.characterId ? (pcConSaves.get(item.characterId) ?? 0) : (item.conSave ?? 0);
+    const roll = rollD20(mod);
+    return send(`conc:${item.pid}`, [{ scope: 'all', event: { t: 'concsave', pid: item.pid, dc, mode: 'normal', dice: roll.rolls, mod } }]);
+  };
+  // DM roles roll owed saves of monsters with known values right away
+  const saving = useRef(new Set<string>());
+  useEffect(() => {
+    if (!isDm || busy !== null) return;
+    const item = state.combatants.find((other) => other.kind !== 'pc' && other.conSave !== null && other.concChecks.length > 0);
+    if (!item) return;
+    const key = `${item.pid}:${loaded.events.length}`;
+    if (saving.current.has(key)) return;
+    saving.current.add(key);
+    void concentrationSave(item, item.concChecks[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDm, busy, state.combatants]);
 
   /** Player characters: the owner's browser books the change into the sheet (P6b) */
   const changePcHp = (item: Combatant, change: HpChange, amount: number) => {
@@ -365,6 +388,20 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
                     </ConfirmButton>
                   </div>
                 )}
+
+                <div className="basis-full pl-13 empty:hidden">
+                  <CombatantStatus
+                    item={item}
+                    dictionary={dictionary}
+                    editable={isDm || own}
+                    rolls={isDm || own}
+                    busy={busy !== null}
+                    onCondition={(condition, on) => void send(`cond:${item.pid}`, [{ scope: 'all', event: { t: 'cond', pid: item.pid, condition, on } }])}
+                    onConcentration={(on) => void send(`conc:${item.pid}`, [{ scope: 'all', event: { t: 'conc', pid: item.pid, on } }])}
+                    onConcentrationSave={(dc) => void concentrationSave(item, dc)}
+                    onDeathSave={() => void send(`death:${item.pid}`, [{ scope: 'all', event: { t: 'deathsave', pid: item.pid, die: rollD20(0).natural } }])}
+                  />
+                </div>
 
                 {isDm && (
                   <div className="basis-full pl-13">

@@ -41,7 +41,7 @@ async function loadSrdStats(slug: string, locale: string): Promise<CombatStats |
   const block = await loadStatBlock(slug);
   if (!block) return null;
   const attacks = attackOptionsOf(block.data as unknown as Record<string, unknown>, locale);
-  return { ac: block.data.armorClass, hpMax: block.data.hitPoints.average, initMod: block.data.initiative, ...(attacks.length > 0 ? { attacks } : {}) };
+  return { ac: block.data.armorClass, hpMax: block.data.hitPoints.average, initMod: block.data.initiative, conSave: block.data.abilities.con.save, ...(attacks.length > 0 ? { attacks } : {}) };
 }
 
 export async function buildLaunch(participants: readonly PreparedParticipant[], ctx: LaunchContext, existingCharacters: ReadonlySet<string> = new Set()): Promise<Launch> {
@@ -87,7 +87,7 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
         ...(surprised ? { surprised: true } : {}),
       });
       const initMod = stats?.initMod ?? 0;
-      launch.stats.push({ pid, ac: stats?.ac ?? null, hpMax: stats?.hpMax ?? null, initMod, ...(stats?.attacks ? { attacks: stats.attacks } : {}) });
+      launch.stats.push({ pid, ac: stats?.ac ?? null, hpMax: stats?.hpMax ?? null, initMod, ...(stats?.attacks ? { attacks: stats.attacks } : {}), ...(stats?.conSave !== undefined ? { conSave: stats.conSave } : {}) });
       launch.initiatives.push({ pid, ...rollInitiative(initMod, surprised) });
     }
   }

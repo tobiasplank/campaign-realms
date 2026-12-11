@@ -35,6 +35,8 @@ export interface CombatStats {
   initMod: number;
   /** Attack rolls of the stat block's actions (phase P6c) */
   attacks?: AttackOption[];
+  /** Constitution save bonus (phase P6d) */
+  conSave?: number;
 }
 
 /**
@@ -59,7 +61,9 @@ export function combatStatsOf(data: Record<string, unknown>): CombatStats | null
   const ac = data.armorClass;
   const init = data.initiative;
   const hp = (data.hitPoints as { average?: unknown } | undefined)?.average;
-  return Number.isInteger(ac) && Number.isInteger(init) && Number.isInteger(hp) ? { ac: ac as number, hpMax: hp as number, initMod: init as number } : null;
+  const conSave = (data.abilities as { con?: { save?: unknown } } | undefined)?.con?.save;
+  if (!Number.isInteger(ac) || !Number.isInteger(init) || !Number.isInteger(hp)) return null;
+  return { ac: ac as number, hpMax: hp as number, initMod: init as number, ...(Number.isInteger(conSave) ? { conSave: conSave as number } : {}) };
 }
 
 export interface EncounterSources {

@@ -73,7 +73,7 @@ describe('attacks (phase P6c)', () => {
     list.push(ev({ t: 'resolve', attack, outcome: 'hit', amount: 7 }));
     list.push(ev({ t: 'resolve', attack, outcome: 'none', amount: 0, override: true }));
     const state = deriveState(list, authority);
-    expect(state.pcEffects.map(({ change, amount, critical }) => ({ change, amount, critical }))).toEqual([
+    expect(state.pcEffects.map(({ seq: _seq, pid: _pid, ...rest }) => rest)).toEqual([
       { change: 'damage', amount: 7, critical: true },
       { change: 'heal', amount: 7, critical: false },
     ]);

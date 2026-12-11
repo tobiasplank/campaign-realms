@@ -4,7 +4,7 @@
  * the decrypted events; the play state remembers the last booked event, so
  * each change counts once even with several tabs or a later visit.
  */
-import { applyDamage, currentHp, heal, isDead, isDying, setTempHp, type CharacterPlayState, type PlayLimits } from '../play/state';
+import { applyDamage, applyDeathSave, currentHp, heal, isDead, isDying, setCondition, setTempHp, type CharacterPlayState, type PlayLimits } from '../play/state';
 import type { EncounterEvent, PcHitPoints } from './events';
 import { deriveState, type Authority } from './state';
 
@@ -30,9 +30,23 @@ export function bookEncounterChanges(
   let last = after;
   for (const effect of derived.pcEffects) {
     if (effect.seq <= after || !pids.has(effect.pid)) continue;
-    if (effect.change === 'damage') next = applyDamage(next, limits, effect.amount, effect.critical);
-    else if (effect.change === 'heal') next = heal(next, limits, effect.amount);
-    else next = setTempHp(next, effect.amount);
+    switch (effect.change) {
+      case 'damage':
+        next = applyDamage(next, limits, effect.amount, effect.critical);
+        break;
+      case 'heal':
+        next = heal(next, limits, effect.amount);
+        break;
+      case 'temp':
+        next = setTempHp(next, effect.amount);
+        break;
+      case 'condition':
+        next = setCondition(next, effect.condition, effect.on);
+        break;
+      case 'deathsave':
+        next = applyDeathSave(next, limits, effect.die);
+        break;
+    }
     booked++;
     last = effect.seq;
   }
@@ -41,8 +55,24 @@ export function bookEncounterChanges(
 
 /** What the owner's browser reports to the encounter */
 export function pcHitPoints(state: CharacterPlayState, limits: PlayLimits): PcHitPoints {
-  return { hp: currentHp(state, limits), hpMax: limits.maxHp, temp: state.tempHp, dying: isDying(state, limits) && !isDead(state), dead: isDead(state) };
+  return {
+    hp: currentHp(state, limits),
+    hpMax: limits.maxHp,
+    temp: state.tempHp,
+    dying: isDying(state, limits) && !isDead(state),
+    dead: isDead(state),
+    conditions: [...(state.conditions ?? [])],
+    deathSaves: { ...state.deathSaves },
+  };
 }
 
 export const sameHitPoints = (a: PcHitPoints | null, b: PcHitPoints): boolean =>
-  !!a && a.hp === b.hp && a.hpMax === b.hpMax && a.temp === b.temp && a.dying === b.dying && a.dead === b.dead;
+  !!a &&
+  a.hp === b.hp &&
+  a.hpMax === b.hpMax &&
+  a.temp === b.temp &&
+  a.dying === b.dying &&
+  a.dead === b.dead &&
+  a.conditions.join() === b.conditions.join() &&
+  a.deathSaves.successes === b.deathSaves.successes &&
+  a.deathSaves.failures === b.deathSaves.failures;

@@ -13,7 +13,8 @@
  * initiative among them. Combatants without initiative come last.
  */
 import type { EncounterSide } from './prepared';
-import { applyHpChange, attackTotal, damageTotal, isCritical, naturalOf, type AttackOption, type AttackOutcome, type CombatantKind, type DmEvent, type EncounterEvent, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type Revealed } from './events';
+import type { ToggleCondition } from '../play/conditions';
+import { applyHpChange, attackTotal, concentrationDc, damageTotal, isCritical, naturalOf, type AttackOption, type AttackOutcome, type CombatantKind, type DmEvent, type EncounterEvent, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type Revealed } from './events';
 
 export interface Combatant {
   pid: string;
@@ -38,6 +39,12 @@ export interface Combatant {
   pendingHp: number;
   /** DM roles only: attacks from the stat block (phase P6c) */
   attacks: AttackOption[];
+  /** DM roles only: Constitution save bonus from the stat block (phase P6d) */
+  conSave: number | null;
+  conditions: ToggleCondition[];
+  concentrating: boolean;
+  /** DCs of Constitution saves the combatant still owes after damage */
+  concChecks: number[];
   /** Order of joining, for ties */
   joined: number;
 }
@@ -59,13 +66,10 @@ export interface AttackRecord {
 }
 
 /** A change to a player character's hit points the owner's browser books (phase P6b, P6c) */
-export interface PcEffect {
-  seq: number;
-  pid: string;
-  change: 'damage' | 'heal' | 'temp';
-  amount: number;
-  critical: boolean;
-}
+export type PcEffect =
+  | { seq: number; pid: string; change: 'damage' | 'heal' | 'temp'; amount: number; critical: boolean }
+  | { seq: number; pid: string; change: 'condition'; condition: ToggleCondition; on: boolean }
+  | { seq: number; pid: string; change: 'deathsave'; die: number };
 
 export interface EncounterState {
   title: string;
@@ -87,6 +91,9 @@ export interface Authority {
   /** Owner of each player character */
   owners: ReadonlyMap<string, string>;
 }
+
+/** Conditions that end concentration (they include Incapacitated) */
+const INCAPACITATING = new Set<ToggleCondition>(['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious']);
 
 export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, combatants: [], ended: false, notes: null, accepted: [], attacks: [], pcEffects: [] });
 
@@ -174,6 +181,10 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
             pc: null,
             pendingHp: 0,
             attacks: [],
+            conSave: null,
+            conditions: [],
+            concentrating: false,
+            concChecks: [],
             joined: joined++,
           });
         }
@@ -230,6 +241,41 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         if (item?.kind === 'pc') {
           item.pendingHp++;
           state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: event.change, amount: event.amount, critical: event.critical === true });
+          if (event.change === 'damage') damaged(item, event.amount);
+        }
+        break;
+      }
+      case 'cond': {
+        const item = find(event.pid);
+        if (!item) break;
+        item.conditions = event.on ? [...new Set([...item.conditions, event.condition])] : item.conditions.filter((condition) => condition !== event.condition);
+        if (event.on && INCAPACITATING.has(event.condition)) endConcentration(item);
+        if (item.kind === 'pc') {
+          item.pendingHp++;
+          state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: 'condition', condition: event.condition, on: event.on });
+        }
+        break;
+      }
+      case 'conc': {
+        const item = find(event.pid);
+        if (!item) break;
+        if (event.on) item.concentrating = true;
+        else endConcentration(item);
+        break;
+      }
+      case 'concsave': {
+        const item = find(event.pid);
+        if (!item) break;
+        const index = item.concChecks.indexOf(event.dc);
+        if (index >= 0) item.concChecks.splice(index, 1);
+        if (naturalOf(event.mode, event.dice) + event.mod < event.dc) endConcentration(item);
+        break;
+      }
+      case 'deathsave': {
+        const item = find(event.pid);
+        if (item?.kind === 'pc') {
+          item.pendingHp++;
+          state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: 'deathsave', die: event.die });
         }
         break;
       }
@@ -261,13 +307,16 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         } else if (target.hp) {
           target.hp = applyHpChange(target.hp, delta > 0 ? 'damage' : 'heal', Math.abs(delta));
         }
+        if (delta > 0) damaged(target, delta);
         break;
       }
       case 'pcstate': {
         const item = find(event.pid);
         if (item?.kind === 'pc') {
-          item.pc = { hp: event.hp, hpMax: event.hpMax, temp: event.temp, dying: event.dying, dead: event.dead };
+          item.pc = { hp: event.hp, hpMax: event.hpMax, temp: event.temp, dying: event.dying, dead: event.dead, conditions: event.conditions, deathSaves: event.deathSaves };
           item.pendingHp = 0;
+          item.conditions = event.conditions;
+          if (event.dying || event.dead) endConcentration(item);
         }
         break;
       }
@@ -285,7 +334,10 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     }
     if (event.t === 'hp') {
       const item = find(event.pid);
-      if (item && item.kind !== 'pc') item.hp = applyHpChange(item.hp, event.change, event.amount);
+      if (item && item.kind !== 'pc') {
+        item.hp = applyHpChange(item.hp, event.change, event.amount);
+        if (event.change === 'damage') damaged(item, event.amount);
+      }
       return;
     }
     for (const entry of event.entries) {
@@ -293,9 +345,25 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       if (!item) continue;
       item.stats = { ac: entry.ac, hpMax: entry.hpMax };
       if (entry.attacks) item.attacks = entry.attacks;
+      if (entry.conSave !== undefined) item.conSave = entry.conSave;
       if (!item.hp && entry.hpMax !== null && item.kind !== 'pc') item.hp = { hp: entry.hpMax, hpMax: entry.hpMax, temp: 0 };
       if (item.initiative === null) item.initMod = entry.initMod;
     }
+  }
+
+  /** Damage to a concentrating combatant asks for a Constitution save; 0 hit points end concentration */
+  function damaged(item: Combatant, amount: number) {
+    if (!item.concentrating) return;
+    if (item.hp && item.hp.hp === 0) {
+      endConcentration(item);
+      return;
+    }
+    item.concChecks.push(concentrationDc(amount));
+  }
+
+  function endConcentration(item: Combatant) {
+    item.concentrating = false;
+    item.concChecks = [];
   }
 
   /** An attack resolves once; later outcomes must say they replace it */
@@ -313,6 +381,10 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if (event.t === 'init') {
       const item = find(event.pid);
       return !!item?.characterId && authority.owners.get(item.characterId) === authorId && item.initiative === null;
+    }
+    if (event.t === 'cond' || event.t === 'conc' || event.t === 'concsave' || event.t === 'deathsave') {
+      const item = find(event.pid);
+      return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
     }
     if (event.t === 'pcstate') {
       const item = find(event.pid);

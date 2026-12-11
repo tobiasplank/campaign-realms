@@ -31,7 +31,7 @@ describe('booking encounter changes into the play state', () => {
     const list = events();
     const first = bookEncounterChanges(emptyPlayState(), limits, ENCOUNTER, list, authority, BRAM);
     expect(first.booked).toBe(2);
-    expect(pcHitPoints(first.state, limits)).toEqual({ hp: 7, hpMax: 11, temp: 0, dying: false, dead: false });
+    expect(pcHitPoints(first.state, limits)).toEqual({ hp: 7, hpMax: 11, temp: 0, dying: false, dead: false, conditions: [], deathSaves: { successes: 0, failures: 0 } });
     expect(first.state.encounter).toEqual({ id: ENCOUNTER, seq: 4 });
     expect(parsePlayState(first.state)).toEqual(first.state);
 
@@ -48,9 +48,26 @@ describe('booking encounter changes into the play state', () => {
   it('shows reported hit points and open changes to every reader', () => {
     const list = events();
     expect(deriveState(list, authority).combatants[0].pendingHp).toBe(2);
-    list.push(ev({ t: 'pcstate', pid: 'bram', hp: 7, hpMax: 11, temp: 0, dying: false, dead: false }, PLAYER));
+    list.push(ev({ t: 'pcstate', pid: 'bram', hp: 7, hpMax: 11, temp: 0, dying: false, dead: false, conditions: [], deathSaves: { successes: 0, failures: 0 } }, PLAYER));
     const item = deriveState(list, authority).combatants[0];
     expect(item.pendingHp).toBe(0);
     expect(item.pc?.hp).toBe(7);
+  });
+
+  it('books conditions and death saves, and asks concentrating characters for saves', () => {
+    const list = events();
+    list.push(ev({ t: 'cond', pid: 'bram', condition: 'prone', on: true }));
+    list.push(ev({ t: 'conc', pid: 'bram', on: true }, PLAYER));
+    list.push(ev({ t: 'pchp', pid: 'bram', change: 'damage', amount: 12 }));
+    let state = deriveState(list, authority);
+    expect(state.combatants[0].concChecks).toEqual([10]);
+    list.push(ev({ t: 'concsave', pid: 'bram', dc: 10, mode: 'normal', dice: [5], mod: 2 }, PLAYER));
+    state = deriveState(list, authority);
+    expect(state.combatants[0].concentrating).toBe(false);
+    list.push(ev({ t: 'deathsave', pid: 'bram', die: 4 }, PLAYER));
+    const booked = bookEncounterChanges(emptyPlayState(), limits, ENCOUNTER, list, authority, BRAM);
+    expect(booked.state.conditions).toEqual(['prone']);
+    expect(booked.state.deathSaves).toEqual({ successes: 0, failures: 1 });
+    expect(pcHitPoints(booked.state, limits)).toMatchObject({ hp: 0, dying: true });
   });
 });

@@ -20,6 +20,7 @@ export function describeEncounter(
   t: TranslationDictionary['cockpitChat']['encounter'],
   health: Record<string, string>,
   outcomes: Record<string, string>,
+  conditions: Record<string, string> = {},
 ): EventLine[] {
   const derived = deriveState(events, authority);
   const accepted = new Set(derived.accepted);
@@ -71,6 +72,16 @@ export function describeEncounter(
           ? formatMessage(t.resolvedNoDamage, { attacker: name(record.pid), target: name(record.target), outcome })
           : formatMessage(t.resolved, { attacker: name(record.pid), target: name(record.target), outcome, amount: event.amount });
       }
+      case 'cond':
+        return formatMessage(event.on ? t.conditionOn : t.conditionOff, { name: name(event.pid), condition: conditions[event.condition] ?? event.condition });
+      case 'conc':
+        return formatMessage(event.on ? t.concentrationOn : t.concentrationOff, { name: name(event.pid) });
+      case 'concsave': {
+        const total = (event.mode === 'advantage' ? Math.max(...event.dice) : event.mode === 'disadvantage' ? Math.min(...event.dice) : event.dice[0]) + event.mod;
+        return formatMessage(total >= event.dc ? t.concentrationKept : t.concentrationLost, { name: name(event.pid), total, dc: event.dc });
+      }
+      case 'deathsave':
+        return formatMessage(t.deathSave, { name: name(event.pid), die: event.die });
       case 'end':
         return t.end;
       default:

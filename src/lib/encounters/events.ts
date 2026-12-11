@@ -6,6 +6,7 @@
  */
 import { ENCOUNTER_SIDES, type EncounterSide } from './prepared';
 import { parseDice, type DiceFormula } from '../play/dice';
+import { TOGGLE_CONDITIONS, type ToggleCondition } from '../play/conditions';
 
 export const EVENT_VERSION = 1;
 export const COMBATANT_NAME_MAX = 80;
@@ -59,7 +60,18 @@ export type PublicEvent =
   | AttackEvent
   /** DM roles: outcome and damage of an attack; `override` replaces an earlier outcome */
   | { t: 'resolve'; attack: number; outcome: AttackOutcome; amount: number; override?: true }
+  /** A condition on or off (phase P6d); for player characters it is booked into the sheet */
+  | { t: 'cond'; pid: string; condition: ToggleCondition; on: boolean }
+  /** Concentration starts or ends */
+  | { t: 'conc'; pid: string; on: boolean }
+  /** Constitution save to keep concentration after damage; below the DC it ends */
+  | { t: 'concsave'; pid: string; dc: number; mode: AttackMode; dice: number[]; mod: number }
+  /** A death save of a player character at 0 hit points; booked into the sheet */
+  | { t: 'deathsave'; pid: string; die: number }
   | { t: 'end' };
+
+/** DC of the Constitution save after damage (SRD 5.2.1): 10 or half the damage, at most 30 */
+export const concentrationDc = (damage: number) => Math.min(30, Math.max(10, Math.floor(damage / 2)));
 
 export const ROLL_MODES = ['normal', 'advantage', 'disadvantage'] as const;
 export type AttackMode = (typeof ROLL_MODES)[number];
@@ -130,6 +142,9 @@ export interface PcHitPoints {
   /** At 0 hit points and not stable */
   dying: boolean;
   dead: boolean;
+  /** Conditions set on the sheet (phase P6d) */
+  conditions: ToggleCondition[];
+  deathSaves: { successes: number; failures: number };
 }
 
 /** Events only DM roles read */
@@ -140,6 +155,8 @@ export interface StatsEntry {
   initMod: number;
   /** Attacks from the stat block (phase P6c); absent when none */
   attacks?: AttackOption[];
+  /** Constitution save bonus from the stat block (phase P6d) */
+  conSave?: number;
 }
 
 export interface InitEntry {
@@ -219,6 +236,7 @@ const isObject = (value: unknown): value is Unknown => typeof value === 'object'
 const isInt = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 const isText = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim() === value && value.length > 0 && value.length <= max;
 const isPid = (value: unknown): value is string => typeof value === 'string' && PID.test(value);
+const isCondition = (value: unknown): value is ToggleCondition => (TOGGLE_CONDITIONS as readonly unknown[]).includes(value);
 const only = (record: Unknown, keys: readonly string[]): boolean => Object.keys(record).every((key) => keys.includes(key));
 
 function parseCombatant(value: unknown): JoinedCombatant | null {
@@ -255,7 +273,8 @@ export function parseAttackOption(value: unknown): AttackOption | null {
 }
 
 function parseStatsEntry(value: unknown): StatsEntry | null {
-  if (!isObject(value) || !only(value, ['pid', 'ac', 'hpMax', 'initMod', 'attacks']) || !isPid(value.pid) || !isInt(value.initMod, -10, 30)) return null;
+  if (!isObject(value) || !only(value, ['pid', 'ac', 'hpMax', 'initMod', 'attacks', 'conSave']) || !isPid(value.pid) || !isInt(value.initMod, -10, 30)) return null;
+  if (value.conSave !== undefined && !isInt(value.conSave, -10, 30)) return null;
   if (value.ac !== null && !isInt(value.ac, 0, 50)) return null;
   if (value.hpMax !== null && !isInt(value.hpMax, 1, 10_000)) return null;
   let attacks: AttackOption[] | undefined;
@@ -265,7 +284,14 @@ function parseStatsEntry(value: unknown): StatsEntry | null {
     if (parsed.some((item) => item === null)) return null;
     attacks = parsed as AttackOption[];
   }
-  return { pid: value.pid, ac: value.ac as number | null, hpMax: value.hpMax as number | null, initMod: value.initMod, ...(attacks ? { attacks } : {}) };
+  return {
+    pid: value.pid,
+    ac: value.ac as number | null,
+    hpMax: value.hpMax as number | null,
+    initMod: value.initMod,
+    ...(attacks ? { attacks } : {}),
+    ...(value.conSave !== undefined ? { conSave: value.conSave as number } : {}),
+  };
 }
 
 /** The damage dice must match the formula (twice the dice on a natural 20) */
@@ -329,16 +355,39 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       if (!only(value, ['t', 'pid', 'change', 'amount', 'critical']) || !isPid(value.pid) || !(PC_HP_CHANGES as readonly unknown[]).includes(value.change)) return null;
       if (!isInt(value.amount, value.change === 'temp' ? 0 : 1, HP_MAX) || (value.critical !== undefined && (value.critical !== true || value.change !== 'damage'))) return null;
       return { t: 'pchp', pid: value.pid, change: value.change as PcHpChange, amount: value.amount, ...(value.critical ? { critical: true as const } : {}) };
-    case 'pcstate':
-      return only(value, ['t', 'pid', 'hp', 'hpMax', 'temp', 'dying', 'dead']) &&
-        isPid(value.pid) &&
-        isInt(value.hpMax, 1, HP_MAX) &&
-        isInt(value.hp, 0, value.hpMax as number) &&
-        isInt(value.temp, 0, HP_MAX) &&
-        typeof value.dying === 'boolean' &&
-        typeof value.dead === 'boolean'
-        ? { t: 'pcstate', pid: value.pid, hp: value.hp as number, hpMax: value.hpMax as number, temp: value.temp as number, dying: value.dying, dead: value.dead }
+    case 'pcstate': {
+      if (!only(value, ['t', 'pid', 'hp', 'hpMax', 'temp', 'dying', 'dead', 'conditions', 'deathSaves']) || !isPid(value.pid)) return null;
+      if (!isInt(value.hpMax, 1, HP_MAX) || !isInt(value.hp, 0, value.hpMax as number) || !isInt(value.temp, 0, HP_MAX) || typeof value.dying !== 'boolean' || typeof value.dead !== 'boolean') return null;
+      const { conditions, deathSaves } = value;
+      if (!Array.isArray(conditions) || !conditions.every(isCondition) || new Set(conditions).size !== conditions.length) return null;
+      if (!isObject(deathSaves) || !only(deathSaves, ['successes', 'failures']) || !isInt(deathSaves.successes, 0, 3) || !isInt(deathSaves.failures, 0, 3)) return null;
+      return {
+        t: 'pcstate',
+        pid: value.pid,
+        hp: value.hp as number,
+        hpMax: value.hpMax as number,
+        temp: value.temp as number,
+        dying: value.dying,
+        dead: value.dead,
+        conditions: conditions as ToggleCondition[],
+        deathSaves: { successes: deathSaves.successes, failures: deathSaves.failures },
+      };
+    }
+    case 'cond':
+      return only(value, ['t', 'pid', 'condition', 'on']) && isPid(value.pid) && isCondition(value.condition) && typeof value.on === 'boolean'
+        ? { t: 'cond', pid: value.pid, condition: value.condition, on: value.on }
         : null;
+    case 'conc':
+      return only(value, ['t', 'pid', 'on']) && isPid(value.pid) && typeof value.on === 'boolean' ? { t: 'conc', pid: value.pid, on: value.on } : null;
+    case 'concsave': {
+      if (!only(value, ['t', 'pid', 'dc', 'mode', 'dice', 'mod']) || !isPid(value.pid) || !isInt(value.dc, 10, 30) || !isInt(value.mod, -10, 30)) return null;
+      if (!(ROLL_MODES as readonly unknown[]).includes(value.mode)) return null;
+      const count = value.mode === 'normal' ? 1 : 2;
+      if (!Array.isArray(value.dice) || value.dice.length !== count || !value.dice.every((die) => isInt(die, 1, 20))) return null;
+      return { t: 'concsave', pid: value.pid, dc: value.dc, mode: value.mode as AttackMode, dice: value.dice as number[], mod: value.mod };
+    }
+    case 'deathsave':
+      return only(value, ['t', 'pid', 'die']) && isPid(value.pid) && isInt(value.die, 1, 20) ? { t: 'deathsave', pid: value.pid, die: value.die } : null;
     case 'attack':
       return parseAttack(value);
     case 'resolve':
