@@ -19,7 +19,7 @@ import { decapsulateHybrid, encapsulateHybrid } from './hybridKem';
 import type { CharacterSectionName } from './characterSections';
 import type { HybridPrivateKeys, HybridPublicKeys } from './types';
 
-export const GRANT_RECIPIENT_KINDS = ['owner', 'campaign', 'campaign_gm'] as const;
+export const GRANT_RECIPIENT_KINDS = ['owner', 'campaign', 'campaign_gm', 'controller'] as const;
 export type GrantRecipientKind = (typeof GRANT_RECIPIENT_KINDS)[number];
 
 export interface KeyWrapContext {
@@ -27,7 +27,7 @@ export interface KeyWrapContext {
   section: CharacterSectionName;
   keyVersion: number;
   recipientKind: GrantRecipientKind;
-  /** User id for `owner`, campaign id otherwise */
+  /** User id for `owner` and `controller` (the member an NPC is assigned to), campaign id otherwise */
   recipientId: string;
 }
 
@@ -110,6 +110,17 @@ export async function wrapKeyForOwner(key: Uint8Array, ctx: KeyWrapContext, owne
 
 export async function unwrapKeyForOwner(wrapped: string, ctx: KeyWrapContext, owner: HybridPrivateKeys): Promise<Uint8Array> {
   return openKeyHybrid(wrapped, wrapAad(ctx), owner);
+}
+
+/** Wraps an NPC section key for the member the NPC is assigned to; returns base64 */
+export async function wrapKeyForController(key: Uint8Array, ctx: KeyWrapContext, controller: HybridPublicKeys): Promise<string> {
+  if (ctx.recipientKind !== 'controller') throw new KeyWrapError('Controller wrapping is for controller grants');
+  return sealKeyHybrid(key, wrapAad(ctx), controller);
+}
+
+export async function unwrapKeyForController(wrapped: string, ctx: KeyWrapContext, controller: HybridPrivateKeys): Promise<Uint8Array> {
+  if (ctx.recipientKind !== 'controller') throw new KeyWrapError('Controller wrapping is for controller grants');
+  return openKeyHybrid(wrapped, wrapAad(ctx), controller);
 }
 
 /** Wraps a section key for the DM roles of a campaign (DM public key); returns base64 */

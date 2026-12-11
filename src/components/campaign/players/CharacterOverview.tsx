@@ -1,0 +1,196 @@
+/**
+ * Player characters of a campaign as a table or as cards (player management,
+ * tab "Player characters"). DM roles also see the approval state and the
+ * open points of each sheet, can take a sheet over and assign parties.
+ */
+import { Fragment, useState } from 'react';
+import Icon from '../../base/Icon';
+import Tag from '../../base/Tag';
+import type { TranslationDictionary } from '../../../i18n/en';
+import { formatMessage } from '../../../lib/ui/format';
+import type { Problem } from '../../../lib/rules/srd521/problems';
+import { campaignCharacterPath } from '../../../lib/characters/paths';
+import { PartyAssign, PartyLine, type usePartyData } from '../workspace/CampaignParties';
+import ViewToggle, { useOverviewView } from './ViewToggle';
+
+export type ApprovalStatus = 'draft' | 'pending' | 'changed' | 'approved';
+
+export interface OverviewCharacter {
+  id: string;
+  publicId: string;
+  name: string | null;
+  classLabel: string | null;
+  level: number | null;
+  ownerId: string;
+  ownerName: string;
+  /** DM roles only */
+  status?: ApprovalStatus;
+  /** DM roles only; null when the sheet can't be opened */
+  problems?: { list: Problem[]; messages: string[] } | null;
+}
+
+interface Props {
+  characters: OverviewCharacter[];
+  /** Members without a character in this campaign */
+  without: { id: string; name: string }[];
+  isDm: boolean;
+  campaignId: string;
+  campaignPublicId: string;
+  parties: ReturnType<typeof usePartyData>;
+  dictionary: TranslationDictionary;
+}
+
+export default function CharacterOverview({ characters, without, isDm, campaignId, campaignPublicId, parties, dictionary }: Props) {
+  const t = dictionary.players;
+  const [view, setView] = useOverviewView('realm.players.characters.view');
+  const [open, setOpen] = useState<string | null>(null);
+  const toggle = (id: string) => setOpen(open === id ? null : id);
+
+  const nameOf = (character: OverviewCharacter) => character.name ?? dictionary.characters.card.unnamed;
+  const classLevel = (character: OverviewCharacter) =>
+    [character.classLabel, character.level ? formatMessage(dictionary.characters.card.level, { level: character.level }) : null].filter(Boolean).join(' · ');
+
+  const actions = (character: OverviewCharacter) => {
+    const count = character.problems?.list.length ?? 0;
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {isDm && (
+          <button type="button" className="realm-details-link" aria-expanded={open === character.id} onClick={() => toggle(character.id)}>
+            {count > 0 ? formatMessage(t.problemCount, { count }) : t.more}
+          </button>
+        )}
+        {isDm && count > 0 && (
+          <a className="realm-btn realm-btn--primary realm-btn--sm" href={`/campaigns/${campaignPublicId}/players/${character.publicId}/review`}>
+            <Icon name="list-checks" />
+            {t.takeOver}
+          </a>
+        )}
+        <a className="realm-btn realm-btn--secondary realm-btn--sm" href={campaignCharacterPath(campaignPublicId, character.publicId)}>
+          <Icon name="eye" />
+          {isDm ? t.review : dictionary.characters.card.open}
+        </a>
+      </div>
+    );
+  };
+
+  const status = (character: OverviewCharacter) => {
+    if (!isDm) return null;
+    if (character.problems === null) return <span className="text-xs text-fg-muted">{t.sheetLocked}</span>;
+    // Tags only for states that need action
+    if (character.status === 'pending' || character.status === 'changed') return <Tag variant="warning">{dictionary.characters.review.status[character.status]}</Tag>;
+    return character.status ? <span className="text-xs text-fg-muted">{dictionary.characters.review.status[character.status]}</span> : null;
+  };
+
+  const details = (character: OverviewCharacter) => {
+    const problems = character.problems;
+    const count = problems?.list.length ?? 0;
+    return (
+      <div className="rounded-lg border border-line-subtle bg-surface-sunken p-3 space-y-3">
+        {problems && count > 0 && (
+          <ol className="space-y-1.5">
+            {problems.list.map((problem, index) => (
+              <li key={`${problem.issue.code}|${problem.issue.path ?? ''}`} className="flex flex-wrap items-baseline gap-2 text-sm">
+                <span className="text-2xs font-semibold uppercase tracking-wider text-fg-faint">{t.stages[problem.stage]}</span>
+                <span className="text-fg">{problems.messages[index]}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {problems && count === 0 && <p className="text-xs text-fg-muted">{t.noProblems}</p>}
+        <div>
+          <p className="text-xs font-semibold text-fg-secondary mb-2">{dictionary.parties.assign}</p>
+          <PartyAssign campaignId={campaignId} characterId={character.id} isDm data={parties} labels={dictionary.parties} />
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-fg-muted">{t.charactersIntro}</p>
+        <ViewToggle value={view} onChange={setView} labels={t.view} />
+      </div>
+
+      {characters.length === 0 ? (
+        <p className="text-sm text-fg-muted">{t.noCharacters}</p>
+      ) : view === 'table' ? (
+        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-fg-muted whitespace-nowrap">
+                <th className="px-4 py-2 font-medium">{t.columns.name}</th>
+                <th className="px-4 py-2 font-medium">{t.columns.player}</th>
+                <th className="px-4 py-2 font-medium">{t.columns.classLevel}</th>
+                <th className="px-4 py-2 font-medium">{t.columns.parties}</th>
+                {isDm && <th className="px-4 py-2 font-medium">{t.columns.status}</th>}
+                <th className="px-4 py-2 font-medium">
+                  <span className="sr-only">{t.columns.actions}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {characters.map((character) => (
+                <Fragment key={character.id}>
+                  <tr className="border-t border-line-subtle align-top">
+                    <td className="px-4 py-3 font-semibold text-fg whitespace-nowrap">{nameOf(character)}</td>
+                    <td className="px-4 py-3 text-fg-secondary">{character.ownerName || t.unnamedMember}</td>
+                    <td className="px-4 py-3 text-fg-secondary whitespace-nowrap">{classLevel(character)}</td>
+                    <td className="px-4 py-3">
+                      <PartyLine characterId={character.id} data={parties} labels={dictionary.parties} />
+                    </td>
+                    {isDm && <td className="px-4 py-3">{status(character)}</td>}
+                    <td className="px-4 py-3">{actions(character)}</td>
+                  </tr>
+                  {isDm && open === character.id && (
+                    <tr>
+                      <td colSpan={6} className="px-4 pb-3">
+                        {details(character)}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {characters.map((character) => (
+            <li key={character.id} className="rounded-xl border border-line bg-surface p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 space-y-0.5">
+                  <p className="font-semibold text-fg truncate">{nameOf(character)}</p>
+                  <p className="text-xs text-fg-muted">{classLevel(character)}</p>
+                  <p className="flex items-center gap-1.5 text-xs text-fg-secondary">
+                    <Icon name="user" className="text-fg-faint" />
+                    {character.ownerName || t.unnamedMember}
+                  </p>
+                  <PartyLine characterId={character.id} data={parties} labels={dictionary.parties} />
+                </div>
+                {status(character)}
+              </div>
+              {actions(character)}
+              {isDm && open === character.id && details(character)}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {isDm && without.length > 0 && (
+        <section className="space-y-2" aria-labelledby="players-without">
+          <h3 id="players-without" className="text-xs font-semibold uppercase tracking-wider text-fg-faint">
+            {t.membersWithout}
+          </h3>
+          <ul className="flex flex-wrap gap-2">
+            {without.map((member) => (
+              <li key={member.id} className="rounded-full border border-line-subtle bg-surface px-3 py-1 text-xs text-fg-secondary">
+                {member.name || t.unnamedMember}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

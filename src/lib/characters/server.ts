@@ -96,7 +96,7 @@ export async function loadOwnCharacters(
   userId: string,
   options: { sections: readonly CharacterSectionName[]; publicId?: string },
 ): Promise<CharacterRecord[]> {
-  let query = supabase.from('characters').select(CHARACTER_COLUMNS).eq('owner_id', userId).order('updated_at', { ascending: false });
+  let query = supabase.from('characters').select(CHARACTER_COLUMNS).eq('owner_id', userId).eq('kind', 'pc').order('updated_at', { ascending: false });
   if (options.publicId) query = query.eq('public_id', options.publicId);
   const { data: characters, error } = await query;
   if (error || !characters?.length) return [];
@@ -224,12 +224,13 @@ export async function loadApprovals(supabase: ServerClient, characterIds: string
 export async function loadCampaignCharacters(
   supabase: ServerClient,
   campaignId: string,
-  options: { publicId?: string } = {},
+  options: { publicId?: string; kind?: 'pc' | 'npc' } = {},
 ): Promise<CampaignCharacterRecord[]> {
   let query = supabase
     .from('characters')
     .select('id, public_id, owner_id, status, key_version, ruleset, updated_at')
     .eq('campaign_id', campaignId)
+    .eq('kind', options.kind ?? 'pc')
     .order('created_at', { ascending: true });
   if (options.publicId) query = query.eq('public_id', options.publicId);
   const { data: characters, error } = await query;

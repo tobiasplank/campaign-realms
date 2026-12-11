@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Alert from '../../base/Alert';
 import Icon from '../../base/Icon';
-import Tag from '../../base/Tag';
+import Tabs, { tabPanelProps, type TabItem } from '../../base/Tabs';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -23,14 +23,15 @@ import type { ContentSource } from '../../../lib/rules/srd521/content';
 import type { Problem } from '../../../lib/rules/srd521/problems';
 import { checkCharacter, contentForCharacter, loadCampaignContext } from '../../../lib/characters/campaignCheck';
 import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
-import { campaignCharacterPath } from '../../../lib/characters/paths';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { createRulesLabels } from '../../character/labels';
 import AdvancementManager, { type AdvancementCharacter } from './AdvancementManager';
 import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
 import DistributionHistory from '../distribution/DistributionHistory';
-import { PartyAssign, PartyLine, usePartyData } from '../workspace/CampaignParties';
+import { usePartyData } from '../workspace/CampaignParties';
+import CharacterOverview, { type OverviewCharacter } from './CharacterOverview';
+import NpcOverview from './NpcOverview';
 import PartyRoster from './PartyRoster';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
@@ -103,7 +104,6 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
   const [records, setRecords] = useState(props.records);
   const [rows, setRows] = useState<CharacterRow[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
   const [cards, setCards] = useState<Map<string, CardSummary>>(new Map());
   const parties = usePartyData(props.campaignId, identity, props.lang);
 
@@ -154,9 +154,6 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
   }, [records, identity, dictionary]);
 
   const requests = parties.memberships.filter((row) => row.status === 'requested').length;
-  const byOwner = new Map<string, CharacterRow[]>();
-  for (const row of rows ?? []) byOwner.set(row.record.owner.id, [...(byOwner.get(row.record.owner.id) ?? []), row]);
-  const roleOrder = ['owner', 'co_owner', 'dm', 'player', 'guest'];
   const memberNames = new Map(members.map((member) => [member.id, member.name]));
   const advancing: AdvancementCharacter[] = (rows ?? [])
     .filter((row) => row.record.status === 'complete' && row.card)
@@ -167,192 +164,150 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
       ownerName: memberNames.get(row.record.owner.id) || t.unnamedMember,
       level: row.card?.level ?? null,
     }));
-  const sorted = [...members].sort((a, b) => roleOrder.indexOf(a.role) - roleOrder.indexOf(b.role) || a.name.localeCompare(b.name));
 
-  const roster = (
-    <PartyRoster
-      campaignId={props.campaignId}
-      campaignPublicId={props.campaignPublicId}
-      userId={props.userId}
-      identity={identity}
-      lang={props.lang}
-      isDm={props.isDm}
-      parties={parties}
-      records={records}
-      cards={cards}
-      memberNames={memberNames}
-      dictionary={dictionary}
-      sources={props.sources}
-    />
-  );
-  if (!props.isDm) return roster;
+  // Player characters for the overview: DM roles with approval state and open points
+  const rowById = new Map((rows ?? []).map((row) => [row.record.id, row]));
+  const overview: OverviewCharacter[] = records.map((record) => {
+    const row = rowById.get(record.id);
+    const card = row?.card ?? cards.get(record.id) ?? null;
+    return {
+      id: record.id,
+      publicId: record.publicId,
+      name: card?.name || null,
+      classLabel: card?.classLabel || null,
+      level: card?.level ?? null,
+      ownerId: record.owner.id,
+      ownerName: memberNames.get(record.owner.id) || record.owner.name,
+      ...(props.isDm && row ? { status: row.status, problems: row.problems } : {}),
+    };
+  });
+  const owners = new Set(records.map((record) => record.owner.id));
+  const without = members.filter((member) => !owners.has(member.id) && member.role !== 'guest').map((member) => ({ id: member.id, name: member.name }));
+
+  const tabs: TabItem<PlayerTab>[] = [
+    { id: 'parties', label: t.tabs.parties, icon: 'flag', ...(props.isDm && requests > 0 ? { count: requests } : {}) },
+    { id: 'characters', label: t.tabs.characters, icon: 'users', count: records.length },
+    { id: 'npcs', label: t.tabs.npcs, icon: 'user' },
+    ...(props.isDm ? [{ id: 'distribution' as const, label: t.tabs.distribution, icon: 'package' as const }] : []),
+    ...(props.isDm && props.rules.advancement !== 'free' ? [{ id: 'advancement' as const, label: t.tabs.advancement, icon: 'level-up' as const }] : []),
+  ];
+  const [tab, setTab] = useTab(tabs.map((item) => item.id));
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {failed && <Alert tone="danger">{t.failed}</Alert>}
-      {requests > 0 && (
-        <Alert tone="warning">{formatMessage(t.requestsOpen, { count: requests })}</Alert>
-      )}
+      <Tabs tabs={tabs} value={tab} onChange={setTab} label={t.tabsLabel} idPrefix={TAB_PREFIX} />
 
-      {roster}
-
-      <section className="space-y-3" aria-labelledby="players-members">
-        <h2 id="players-members" className="font-serif text-lg font-bold text-heading">
-          {t.membersHeading}
-        </h2>
-        {!rows && !failed ? (
-          <p className="flex items-center gap-2 text-sm text-fg-muted">
-            <Icon name="loader" className="animate-spin text-accent" />
-            {t.loading}
-          </p>
-        ) : (
-          <ul className="space-y-3">
-            {sorted.map((member) => {
-              const characters = byOwner.get(member.id) ?? [];
-              return (
-                <li key={member.id} className="rounded-xl border border-line bg-surface p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-semibold text-fg">{member.name || t.unnamedMember}</p>
-                    <span className="text-xs text-fg-muted">{dictionary.roles[member.role]}</span>
-                  </div>
-                  {characters.length === 0 ? (
-                    <p className="text-xs text-fg-muted">{t.noCharacter}</p>
-                  ) : (
-                    <ul className="divide-y divide-line-subtle">
-                      {characters.map((row) => (
-                        <CharacterLine
-                          key={row.record.id}
-                          row={row}
-                          href={campaignCharacterPath(props.campaignPublicId, row.record.publicId)}
-                          takeoverHref={`/campaigns/${props.campaignPublicId}/players/${row.record.publicId}/review`}
-                          expanded={open === row.record.id}
-                          onToggle={() => setOpen(open === row.record.id ? null : row.record.id)}
-                          parties={parties}
-                          campaignId={props.campaignId}
-                          dictionary={dictionary}
-                        />
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      {props.isDm && (
-        <section className="space-y-3" aria-labelledby="players-distribution">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-subtle bg-surface-sunken/40 p-4">
-            <div className="min-w-0 space-y-1">
-              <h2 id="players-distribution" className="font-serif text-lg font-bold text-heading">
-                {dictionary.distribution.heading}
-              </h2>
-              <p className="text-xs text-fg-muted">{dictionary.distribution.openHint}</p>
-            </div>
-            <a className="realm-btn realm-btn--primary realm-btn--md" href={`${campaignPlayersPath(props.campaignPublicId)}/distribute`}>
-              <Icon name="package" />
-              {dictionary.distribution.open}
-            </a>
-          </div>
-          <DistributionHistory campaignId={props.campaignId} identity={identity} records={records} members={members} parties={parties} sources={props.sources} dictionary={dictionary} lang={props.lang} />
-        </section>
-      )}
-
-      {props.rules.advancement !== 'free' && rows && (
-        <section className="space-y-3" aria-labelledby="players-advancement">
-          <h2 id="players-advancement" className="font-serif text-lg font-bold text-heading">
-            {dictionary.advancement.heading}
-          </h2>
-          <AdvancementManager
+      <div {...tabPanelProps(TAB_PREFIX, 'parties', tab === 'parties')} className="space-y-4">
+        {props.isDm && requests > 0 && <Alert tone="warning">{formatMessage(t.requestsOpen, { count: requests })}</Alert>}
+        {tab === 'parties' && (
+          <PartyRoster
             campaignId={props.campaignId}
+            campaignPublicId={props.campaignPublicId}
+            userId={props.userId}
             identity={identity}
-            rules={props.rules}
-            characters={advancing}
+            lang={props.lang}
+            isDm={props.isDm}
             parties={parties}
+            records={records}
+            cards={cards}
             memberNames={memberNames}
             dictionary={dictionary}
-            lang={props.lang}
+            sources={props.sources}
           />
-        </section>
+        )}
+      </div>
+
+      <div {...tabPanelProps(TAB_PREFIX, 'characters', tab === 'characters')}>
+        {tab === 'characters' &&
+          (props.isDm && !rows && !failed ? (
+            <p className="flex items-center gap-2 text-sm text-fg-muted">
+              <Icon name="loader" className="animate-spin text-accent" />
+              {t.loading}
+            </p>
+          ) : (
+            <CharacterOverview
+              characters={overview}
+              without={without}
+              isDm={props.isDm}
+              campaignId={props.campaignId}
+              campaignPublicId={props.campaignPublicId}
+              parties={parties}
+              dictionary={dictionary}
+            />
+          ))}
+      </div>
+
+      <div {...tabPanelProps(TAB_PREFIX, 'npcs', tab === 'npcs')}>
+        {tab === 'npcs' && (
+          <NpcOverview campaignId={props.campaignId} isDm={props.isDm} identity={identity} members={members} parties={parties} dictionary={dictionary} />
+        )}
+      </div>
+
+      {props.isDm && (
+        <div {...tabPanelProps(TAB_PREFIX, 'distribution', tab === 'distribution')} className="space-y-4">
+          {tab === 'distribution' && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-subtle bg-surface-sunken/40 p-4">
+                <div className="min-w-0 space-y-1">
+                  <h2 id="players-distribution" className="font-serif text-lg font-bold text-heading">
+                    {dictionary.distribution.heading}
+                  </h2>
+                  <p className="text-xs text-fg-muted">{dictionary.distribution.openHint}</p>
+                </div>
+                <a className="realm-btn realm-btn--primary realm-btn--md" href={`${campaignPlayersPath(props.campaignPublicId)}/distribute`}>
+                  <Icon name="package" />
+                  {dictionary.distribution.open}
+                </a>
+              </div>
+              <section aria-labelledby="players-distribution">
+                <DistributionHistory campaignId={props.campaignId} identity={identity} records={records} members={members} parties={parties} sources={props.sources} dictionary={dictionary} lang={props.lang} />
+              </section>
+            </>
+          )}
+        </div>
+      )}
+
+      {props.isDm && props.rules.advancement !== 'free' && (
+        <div {...tabPanelProps(TAB_PREFIX, 'advancement', tab === 'advancement')}>
+          {tab === 'advancement' && rows && (
+            <AdvancementManager
+              campaignId={props.campaignId}
+              identity={identity}
+              rules={props.rules}
+              characters={advancing}
+              parties={parties}
+              memberNames={memberNames}
+              dictionary={dictionary}
+              lang={props.lang}
+            />
+          )}
+        </div>
       )}
     </div>
   );
 }
 
-function CharacterLine({
-  row,
-  href,
-  takeoverHref,
-  expanded,
-  onToggle,
-  parties,
-  campaignId,
-  dictionary,
-}: {
-  row: CharacterRow;
-  href: string;
-  takeoverHref: string;
-  expanded: boolean;
-  onToggle: () => void;
-  parties: ReturnType<typeof usePartyData>;
-  campaignId: string;
-  dictionary: TranslationDictionary;
-}) {
-  const t = dictionary.players;
-  const review = dictionary.characters.review;
-  const { card, status, problems } = row;
-  const count = problems?.list.length ?? 0;
-  return (
-    <li className="py-3 space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 space-y-0.5">
-          <p className="font-semibold text-sm text-fg truncate">{card?.name ?? dictionary.characters.card.unnamed}</p>
-          <p className="text-xs text-fg-muted">
-            {[card?.classLabel, card ? formatMessage(dictionary.characters.card.level, { level: card.level }) : null].filter(Boolean).join(' · ')}
-          </p>
-          <PartyLine characterId={row.record.id} data={parties} labels={dictionary.parties} />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Tags only for states that need action */}
-          {(status === 'pending' || status === 'changed') && <Tag variant="warning">{review.status[status]}</Tag>}
-          {problems === null && <span className="text-xs text-fg-muted">{t.sheetLocked}</span>}
-          <button type="button" className="realm-details-link" aria-expanded={expanded} onClick={onToggle}>
-            {count > 0 ? formatMessage(t.problemCount, { count }) : t.more}
-          </button>
-          {count > 0 && (
-            <a className="realm-btn realm-btn--primary realm-btn--sm" href={takeoverHref}>
-              <Icon name="list-checks" />
-              {t.takeOver}
-            </a>
-          )}
-          <a className="realm-btn realm-btn--secondary realm-btn--sm" href={href}>
-            <Icon name="eye" />
-            {t.review}
-          </a>
-        </div>
-      </div>
-      {expanded && (
-        <div className="rounded-lg border border-line-subtle bg-surface-sunken p-3 space-y-3">
-          {problems && count > 0 && (
-          <ol className="space-y-1.5">
-            {problems.list.map((problem, index) => (
-              <li key={`${problem.issue.code}|${problem.issue.path ?? ''}`} className="flex flex-wrap items-baseline gap-2 text-sm">
-                <span className="text-2xs font-semibold uppercase tracking-wider text-fg-faint">{t.stages[problem.stage]}</span>
-                <span className="text-fg">{problems.messages[index]}</span>
-              </li>
-            ))}
-          </ol>
-          )}
-          {problems && count === 0 && <p className="text-xs text-fg-muted">{t.noProblems}</p>}
-          <div>
-            <p className="text-xs font-semibold text-fg-secondary mb-2">{dictionary.parties.assign}</p>
-            <PartyAssign campaignId={campaignId} characterId={row.record.id} isDm data={parties} labels={dictionary.parties} />
-          </div>
-        </div>
-      )}
-    </li>
-  );
+type PlayerTab = 'parties' | 'characters' | 'npcs' | 'distribution' | 'advancement';
+const TAB_PREFIX = 'players';
+const PLAYER_TABS: readonly PlayerTab[] = ['parties', 'characters', 'npcs', 'distribution', 'advancement'];
+
+/** The open tab, kept in `?tab=` so links and reloads land on it */
+function useTab(available: readonly PlayerTab[]): [PlayerTab, (tab: PlayerTab) => void] {
+  const [tab, setTab] = useState<PlayerTab>('parties');
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get('tab');
+    const match = PLAYER_TABS.find((candidate) => candidate === requested);
+    if (match && available.includes(match)) setTab(match);
+    // Read once on load
+  }, []);
+  const change = (next: PlayerTab) => {
+    setTab(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', next);
+    window.history.replaceState(null, '', url);
+  };
+  return [available.includes(tab) ? tab : 'parties', change];
 }
 
 export default function PlayerManagement(props: PlayerManagementProps) {

@@ -1,0 +1,200 @@
+/**
+ * Browser side of NPC characters (plan 20261211_plan_phaseP2e_npcs).
+ *
+ * Section keys of an NPC are reached through the DM key, the campaign key
+ * (card, while revealed) or the controller grant. Signatures are checked
+ * against the user who sealed the revision, and that user must be a DM role
+ * or the controller with play permission. Every revision 1 brings its key
+ * wrapped for the DM key, so every DM role can open and continue it.
+ */
+import { openSection, sealSection, type CharacterSectionName } from '../crypto/characterSections';
+import {
+  unwrapKeyForController,
+  unwrapKeyForDm,
+  unwrapKeyWithCampaignKey,
+  wrapKeyForController,
+  wrapKeyForDm,
+  wrapKeyWithCampaignKey,
+  type KeyWrapContext,
+} from '../crypto/keyWrap';
+import type { Identity } from '../crypto/identity';
+import type { CampaignKeys } from '../campaign/keys';
+import { CharacterApiError, newSectionHandle, parseSectionValue, recordRevision, request, type OpenResult, type SectionHandle, type SectionValues } from '../characters/client';
+import { SECTION_VERSION, type CharacterCardSection, type CharacterStorySection } from '../rules/srd521/parse';
+import type { NpcAction, NpcGrantWrite, NpcListResponse, NpcRecord } from './wire';
+
+const base = (campaignId: string) => `/api/campaigns/${campaignId}/npcs`;
+
+export async function fetchNpcs(campaignId: string): Promise<NpcListResponse> {
+  return request<NpcListResponse>(base(campaignId), { method: 'GET' });
+}
+
+const post = (campaignId: string, npcId: string, action: NpcAction) =>
+  request(`${base(campaignId)}/${npcId}`, { method: 'POST', body: JSON.stringify(action) });
+
+const wrapContext = (npcId: string, section: CharacterSectionName, keyVersion: number, recipientKind: KeyWrapContext['recipientKind'], recipientId: string): KeyWrapContext => ({
+  characterId: npcId,
+  section,
+  keyVersion,
+  recipientKind,
+  recipientId,
+});
+
+/** The section key through a grant the caller can open, or null */
+async function sectionKey(record: NpcRecord, section: CharacterSectionName, keys: CampaignKeys, identity: Identity): Promise<Uint8Array | null> {
+  const stored = record.sections[section];
+  if (!stored) return null;
+  const version = stored.envelope.keyVersion;
+  for (const grant of stored.grants) {
+    try {
+      if (grant.recipientKind === 'campaign_gm' && keys.dmKeypair && grant.campaignKeyVersion === keys.state.versions.dm) {
+        return await unwrapKeyForDm(grant.wrappedKey, wrapContext(record.id, section, version, 'campaign_gm', record.campaignId), keys.dmKeypair.privateKeys);
+      }
+      if (grant.recipientKind === 'controller' && record.settings.controllerId === identity.userId) {
+        return await unwrapKeyForController(grant.wrappedKey, wrapContext(record.id, section, version, 'controller', identity.userId), identity.privateKeys);
+      }
+      const campaignKey = keys.keys.campaign;
+      if (grant.recipientKind === 'campaign' && campaignKey && grant.campaignKeyVersion === campaignKey.version) {
+        return await unwrapKeyWithCampaignKey(grant.wrappedKey, wrapContext(record.id, section, version, 'campaign', record.campaignId), campaignKey.key);
+      }
+    } catch {
+      // Try the next grant
+    }
+  }
+  return null;
+}
+
+/** Signers accepted for an NPC: DM roles, and the controller with play permission */
+export function signerAllowed(record: NpcRecord, signer: string | null, list: NpcListResponse): boolean {
+  if (!signer) return false;
+  if (list.dmIds.includes(signer)) return true;
+  return record.settings.canPlay && record.settings.controllerId === signer;
+}
+
+export async function openNpcSection<S extends CharacterSectionName>(
+  record: NpcRecord,
+  section: S,
+  list: NpcListResponse,
+  keys: CampaignKeys,
+  identity: Identity,
+): Promise<OpenResult<S, 'missing' | 'damaged' | 'locked'>> {
+  const stored = record.sections[section];
+  if (!stored) return { ok: false, reason: 'missing' };
+  const signerKeys = stored.signedBy ? list.signers[stored.signedBy] : null;
+  if (!signerKeys || !signerAllowed(record, stored.signedBy, list)) return { ok: false, reason: 'damaged' };
+  const key = await sectionKey(record, section, keys, identity);
+  if (!key) return { ok: false, reason: 'locked' };
+  const { envelope } = stored;
+  try {
+    const opened = await openSection(key, { characterId: record.id, section, keyVersion: envelope.keyVersion, revision: envelope.revision }, envelope, signerKeys);
+    const value = parseSectionValue(section, opened.value);
+    if (!value) return { ok: false, reason: 'damaged' };
+    const rollback = recordRevision(record.id, section, envelope.revision) === 'rollback';
+    return { ok: true, value, handle: { key, keyVersion: envelope.keyVersion, revision: envelope.revision }, rollback, raw: opened.value, plaintext: opened.plaintext };
+  } catch {
+    return { ok: false, reason: 'damaged' };
+  }
+}
+
+function dmTarget(keys: CampaignKeys) {
+  const publicKeys = keys.state.dmPublicKeys;
+  const version = keys.state.versions.dm;
+  if (!publicKeys || !version) throw new CharacterApiError(422, 'campaign keys missing');
+  return { publicKeys, version };
+}
+
+/** Seals and stores the next revision; revision 1 brings the DM grant along */
+export async function saveNpcSection<S extends CharacterSectionName>(
+  campaignId: string,
+  npcId: string,
+  section: S,
+  value: SectionValues[S],
+  handle: SectionHandle,
+  keys: CampaignKeys,
+  identity: Identity,
+): Promise<SectionHandle> {
+  const revision = handle.revision + 1;
+  const envelope = await sealSection(handle.key, { characterId: npcId, section, keyVersion: handle.keyVersion, revision }, value, identity.signingKeys);
+  if (revision === 1) {
+    const dm = dmTarget(keys);
+    const dmWrappedKey = await wrapKeyForDm(handle.key, wrapContext(npcId, section, handle.keyVersion, 'campaign_gm', campaignId), dm.publicKeys);
+    await post(campaignId, npcId, { action: 'section', section, envelope, dmWrappedKey, dmKeyVersion: dm.version });
+  } else {
+    await post(campaignId, npcId, { action: 'section', section, envelope });
+  }
+  recordRevision(npcId, section, revision);
+  return { ...handle, revision };
+}
+
+export const npcCard = (name: string, role: string, portrait: CharacterCardSection['portrait'] = null): CharacterCardSection => ({
+  version: SECTION_VERSION,
+  name,
+  portrait,
+  classLabel: role,
+  speciesLabel: '',
+  level: 1,
+});
+
+/**
+ * A DM role creates an NPC: the row, then card and story sealed with new
+ * section keys for the DM key; revealed NPCs also get the card grant of the
+ * campaign key. Returns the public id.
+ */
+export async function createNpc(
+  campaignId: string,
+  keys: CampaignKeys,
+  identity: Identity,
+  card: CharacterCardSection,
+  story: CharacterStorySection,
+  revealed: boolean,
+): Promise<{ id: string; publicId: string }> {
+  const created = await request<{ id: string; publicId: string; keyVersion: number }>(base(campaignId), { method: 'POST', body: '{}' });
+  const cardHandle = newSectionHandle(created.keyVersion);
+  await saveNpcSection(campaignId, created.id, 'card', card, cardHandle, keys, identity);
+  await saveNpcSection(campaignId, created.id, 'story', story, newSectionHandle(created.keyVersion), keys, identity);
+  await post(campaignId, created.id, { action: 'status', status: 'complete' });
+  if (revealed) await revealWithKey(campaignId, created.id, created.keyVersion, cardHandle.key, keys);
+  return { id: created.id, publicId: created.publicId };
+}
+
+async function revealWithKey(campaignId: string, npcId: string, keyVersion: number, cardKey: Uint8Array, keys: CampaignKeys): Promise<void> {
+  const campaignKey = keys.keys.campaign;
+  if (!campaignKey) throw new CharacterApiError(422, 'campaign keys missing');
+  const wrappedKey = await wrapKeyWithCampaignKey(cardKey, wrapContext(npcId, 'card', keyVersion, 'campaign', campaignId), campaignKey.key);
+  await post(campaignId, npcId, { action: 'grants', grants: [{ section: 'card', recipientKind: 'campaign', campaignKeyVersion: campaignKey.version, wrappedKey }] });
+  await post(campaignId, npcId, { action: 'reveal', revealed: true });
+}
+
+/** Reveals the card to all members or hides it again */
+export async function setNpcRevealed(record: NpcRecord, revealed: boolean, keys: CampaignKeys, identity: Identity): Promise<void> {
+  if (!revealed) {
+    await post(record.campaignId, record.id, { action: 'reveal', revealed: false });
+    return;
+  }
+  const key = await sectionKey(record, 'card', keys, identity);
+  if (!key) throw new CharacterApiError(422, 'locked');
+  await revealWithKey(record.campaignId, record.id, record.keyVersion, key, keys);
+}
+
+/**
+ * Assigns the NPC to a member (or nobody). The member gets card and story,
+ * and with play permission also sheet and play state.
+ */
+export async function assignNpc(record: NpcRecord, userId: string | null, canPlay: boolean, list: NpcListResponse, keys: CampaignKeys, identity: Identity): Promise<void> {
+  await post(record.campaignId, record.id, { action: 'controller', userId, canPlay });
+  if (!userId) return;
+  const publicKeys = list.memberKeys[userId];
+  if (!publicKeys) throw new CharacterApiError(422, 'member keys missing');
+  const sections: CharacterSectionName[] = canPlay ? ['card', 'story', 'sheet', 'state'] : ['card', 'story'];
+  const grants: NpcGrantWrite[] = [];
+  for (const section of sections) {
+    const key = await sectionKey(record, section, keys, identity);
+    if (!key) continue;
+    grants.push({ section, recipientKind: 'controller', wrappedKey: await wrapKeyForController(key, wrapContext(record.id, section, record.keyVersion, 'controller', userId), publicKeys) });
+  }
+  if (grants.length) await post(record.campaignId, record.id, { action: 'grants', grants });
+}
+
+export async function deleteNpc(record: NpcRecord): Promise<void> {
+  await request(`${base(record.campaignId)}/${record.id}`, { method: 'DELETE' });
+}

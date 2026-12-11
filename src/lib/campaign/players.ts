@@ -36,7 +36,7 @@ export interface CampaignAttention {
 
 /** Completed characters of the campaign whose current sheet revision has no approval */
 export async function listUnapprovedCharacters(supabase: ServerClient, campaignId: string): Promise<AttentionCharacter[]> {
-  const { data: characters } = await supabase.from('characters').select('id, public_id, key_version').eq('campaign_id', campaignId).eq('status', 'complete');
+  const { data: characters } = await supabase.from('characters').select('id, public_id, key_version').eq('campaign_id', campaignId).eq('kind', 'pc').eq('status', 'complete');
   const ids = (characters ?? []).map((character) => character.id);
   if (ids.length === 0) return [];
   const [{ data: sheets }, { data: approvals }] = await Promise.all([

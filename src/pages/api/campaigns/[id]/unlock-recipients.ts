@@ -25,7 +25,7 @@ export const GET: APIRoute = async (context) => {
   if (!campaign || !dm) return contentError('forbidden', 403, locale);
 
   const [{ data: characters, error: characterError }, { data: memberships, error: membershipError }] = await Promise.all([
-    supabase.from('characters').select('id, owner_id').eq('campaign_id', campaignId),
+    supabase.from('characters').select('id, owner_id').eq('campaign_id', campaignId).eq('kind', 'pc'),
     supabase.from('campaign_party_members').select('party_id, character_id, status').eq('campaign_id', campaignId),
   ]);
   if (characterError || membershipError) return contentError('loadFailed', 500, locale);
