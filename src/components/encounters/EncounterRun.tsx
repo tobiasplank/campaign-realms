@@ -18,9 +18,10 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { appendEvents, endEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
-import { applyHpChange, attackOutcome, healthOf, HEALTH_STATES, manualInitiative, outcomeAmount, rollInitiative, type AttackOption, type AttackOutcome, type HealthState, type HpChange } from '../../lib/encounters/events';
+import { applyHpChange, attackOutcome, healthOf, HEALTH_STATES, manualInitiative, outcomeAmount, rollD6, rollInitiative, type AttackOption, type AttackOutcome, type HealthState, type HpChange } from '../../lib/encounters/events';
 import { AttackLog, AttackPanel } from './EncounterAttacks';
 import CombatantStatus from './CombatantStatus';
+import CombatantResources, { resourceName } from './CombatantResources';
 import { rollD20 } from '../../lib/play/dice';
 import HpControl from './HpControl';
 import { deriveState, nextTurn, type AttackRecord, type Combatant } from '../../lib/encounters/state';
@@ -83,14 +84,17 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.combatants.length]);
 
-  const send = async (label: string, events: OutgoingEvent[]) => {
+  /** Appends events; resolves to whether they were stored */
+  const send = async (label: string, events: OutgoingEvent[]): Promise<boolean> => {
     setBusy(label);
     try {
       await appendEvents(campaignId, loaded.encounter.id, keys, events);
       onChanged();
+      return true;
     } catch (err) {
       console.error('[encounters] Sending failed:', err);
       showToast(t.sendFailed, 'danger');
+      return false;
     } finally {
       setBusy(null);
     }
@@ -161,6 +165,27 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
     const roll = rollD20(mod);
     return send(`conc:${item.pid}`, [{ scope: 'all', event: { t: 'concsave', pid: item.pid, dc, mode: 'normal', dice: roll.rolls, mod } }]);
   };
+  // DM roles roll Recharge abilities due at the start of a creature's turn right away
+  const recharging = useRef(new Set<string>());
+  useEffect(() => {
+    if (!isDm || busy !== null) return;
+    const item = state.combatants.find((other) => other.resources.some((resource) => resource.due));
+    if (!item) return;
+    const key = `${item.pid}:${loaded.events.length}`;
+    if (recharging.current.has(key)) return;
+    recharging.current.add(key);
+    const due = item.resources.filter((resource) => resource.due);
+    const rolls = due.map((resource) => ({ resource, die: rollD6() }));
+    void send(`recharge:${item.pid}`, rolls.map(({ resource, die }) => ({ scope: 'gm' as const, event: { t: 'recharge' as const, pid: item.pid, key: resource.key, die } }))).then((stored) => {
+      if (!stored) return;
+      for (const { resource, die } of rolls) {
+        const success = die >= (resource.min ?? 6);
+        showToast(formatMessage(success ? dictionary.encounters.resources.recharged : dictionary.encounters.resources.notRecharged, { name: resourceName(resource, dictionary), roll: die }), success ? 'success' : 'info');
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDm, busy, state.combatants]);
+
   // DM roles roll owed saves of monsters with known values right away
   const saving = useRef(new Set<string>());
   useEffect(() => {
@@ -383,7 +408,7 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
                       disabled={rankIndex === -1 || rankIndex >= ranked.length - 1 || busy !== null}
                       onClick={() => move(item, 1)}
                     />
-                    <ConfirmButton size="sm" variant="ghost" icon="close" confirmLabel={t.confirmRemove} ariaLabel={formatMessage(t.removeNamed, { name: item.name })} onConfirm={() => send(`leave:${item.pid}`, [{ scope: 'all', event: { t: 'leave', pid: item.pid } }])}>
+                    <ConfirmButton size="sm" variant="ghost" icon="close" confirmLabel={t.confirmRemove} ariaLabel={formatMessage(t.removeNamed, { name: item.name })} onConfirm={async () => { await send(`leave:${item.pid}`, [{ scope: 'all', event: { t: 'leave', pid: item.pid } }]); }}>
                       {t.remove}
                     </ConfirmButton>
                   </div>
@@ -406,7 +431,10 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
                 {isDm && (
                   <div className="basis-full pl-13">
                     {isMonster ? (
-                      <HpControl name={item.name} hp={item.hp} busy={busy !== null} dictionary={dictionary} onChange={(change, amount) => changeHp(item, change, amount)} />
+                      <div className="flex flex-col gap-2">
+                        <HpControl name={item.name} hp={item.hp} busy={busy !== null} dictionary={dictionary} onChange={(change, amount) => changeHp(item, change, amount)} />
+                        <CombatantResources item={item} dictionary={dictionary} busy={busy !== null} onUse={(key, delta) => void send(`use:${item.pid}`, [{ scope: 'gm', event: { t: 'use', pid: item.pid, key, delta } }])} />
+                      </div>
                     ) : (
                       <HpControl
                         name={item.name}

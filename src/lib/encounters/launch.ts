@@ -9,7 +9,7 @@
 import { loadStatBlock } from '../companions/creatures';
 import { newPid, rollInitiative, type InitEntry, type JoinedCombatant, type StatsEntry } from './events';
 import type { EncounterSide, PreparedParticipant } from './prepared';
-import { attackOptionsOf, sourceKey, type CombatStats } from './sources';
+import { attackOptionsOf, resourcesOf, sourceKey, type CombatStats } from './sources';
 
 export interface LaunchContext {
   /** Names by `source:ref` */
@@ -43,7 +43,15 @@ async function loadSrdStats(slug: string, locale: string): Promise<CombatStats |
   const block = await loadStatBlock(slug);
   if (!block) return null;
   const attacks = attackOptionsOf(block.data as unknown as Record<string, unknown>, locale);
-  return { ac: block.data.armorClass, hpMax: block.data.hitPoints.average, initMod: block.data.initiative, conSave: block.data.abilities.con.save, ...(attacks.length > 0 ? { attacks } : {}) };
+  const resources = resourcesOf(block.data, locale);
+  return {
+    ac: block.data.armorClass,
+    hpMax: block.data.hitPoints.average,
+    initMod: block.data.initiative,
+    conSave: block.data.abilities.con.save,
+    ...(attacks.length > 0 ? { attacks } : {}),
+    ...(resources.length > 0 ? { resources } : {}),
+  };
 }
 
 export async function buildLaunch(participants: readonly PreparedParticipant[], ctx: LaunchContext, existingCharacters: ReadonlySet<string> = new Set()): Promise<Launch> {
@@ -104,6 +112,8 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
         ...(stats?.hp !== undefined ? { hp: stats.hp } : {}),
         ...(stats?.temp ? { temp: stats.temp } : {}),
         ...(participant.source === 'npc' ? { npcId: participant.ref } : {}),
+        // Every combatant counts its own uses
+        ...(stats?.resources ? { resources: stats.resources } : {}),
       });
       launch.initiatives.push({ pid, ...rollInitiative(initMod, surprised) });
     }

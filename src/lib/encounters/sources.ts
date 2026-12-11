@@ -15,7 +15,9 @@ import { localize } from '../srd/content';
 import { saveWithRetry } from '../campaignContent/library';
 import type { EncounterPayload, ParticipantSource } from './prepared';
 import { creatureAttack } from '../play/companions';
-import { ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, type AttackOption } from './events';
+import { ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, LEGENDARY_ACTIONS, LEGENDARY_RESISTANCE, RESOURCES_MAX, type AttackOption, type ResourceEntry } from './events';
+import { legendaryLimits, limitedEntries, limitIn, usesOf } from '../npcs/statBlock';
+import type { MonsterData } from '../srd/schema';
 import type { LocalizedText } from '../srd/content';
 
 export interface SourceOption {
@@ -41,6 +43,41 @@ export interface CombatStats {
   hp?: number;
   /** Temporary hit points (NPCs read from their play state) */
   temp?: number;
+  /** Limited abilities of the stat block */
+  resources?: ResourceEntry[];
+}
+
+/** What an NPC already spent, from its play state */
+export interface SpentUses {
+  legendaryActions?: number;
+  legendaryResistances?: number;
+  used?: Record<string, number>;
+  inLair?: boolean;
+}
+
+/**
+ * Limited abilities of a stat block: Legendary Actions (back at the start of
+ * the creature's turn), Legendary Resistance and X/Day (not back during a
+ * fight) and Recharge abilities (a d6 at the start of its turn).
+ */
+export function resourcesOf(data: MonsterData, locale: string, spent: SpentUses = {}): ResourceEntry[] {
+  const legendary = legendaryLimits(data);
+  const resources: ResourceEntry[] = [];
+  const add = (resource: ResourceEntry, used: number | undefined) => {
+    const value = Math.min(resource.max, Math.max(0, used ?? 0));
+    resources.push(value > 0 ? { ...resource, spent: value } : resource);
+  };
+  const actions = limitIn(legendary.actions, spent.inLair === true);
+  if (actions > 0) add({ key: LEGENDARY_ACTIONS, max: Math.min(actions, 20), reset: 'turn' }, spent.legendaryActions);
+  const resistances = limitIn(legendary.resistances, spent.inLair === true);
+  if (resistances > 0) add({ key: LEGENDARY_RESISTANCE, max: Math.min(resistances, 20), reset: 'day' }, spent.legendaryResistances);
+  for (const item of limitedEntries(data)) {
+    const name = localize(item.entry.name, locale).trim().slice(0, ATTACK_NAME_MAX);
+    if (!name) continue;
+    const base = { key: item.key, name, max: Math.min(usesOf(item.limit), 20) };
+    add(item.limit.kind === 'recharge' ? { ...base, reset: 'recharge', min: item.limit.min } : { ...base, reset: 'day' }, spent.used?.[item.key]);
+  }
+  return resources.slice(0, RESOURCES_MAX);
 }
 
 /**
@@ -108,7 +145,8 @@ export async function loadEncounterSources(
         const challenge = Number(opened.value.payload.data.challengeRating);
         const values = combatStatsOf(opened.value.payload.data);
         const attacks = attackOptionsOf(opened.value.payload.data, locale);
-        const stats = values && attacks.length > 0 ? { ...values, attacks } : values;
+        const resources = resourcesOf(opened.value.payload.data as unknown as MonsterData, locale);
+        const stats = values ? { ...values, ...(attacks.length > 0 ? { attacks } : {}), ...(resources.length > 0 ? { resources } : {}) } : null;
         creatures.push({
           ...(stats ? { stats } : {}),
           source: 'creature',

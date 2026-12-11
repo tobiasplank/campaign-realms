@@ -163,6 +163,31 @@ export interface StatsEntry {
   temp?: number;
   /** NPCs: the NPC behind the combatant (kept from players, unlike `characterId`) */
   npcId?: string;
+  /** Limited abilities of the stat block: legendary actions and resistances, Recharge, X/Day */
+  resources?: ResourceEntry[];
+}
+
+/** Legendary Actions and Legendary Resistance; other keys name a limited stat block entry */
+export const LEGENDARY_ACTIONS = 'legendary-actions';
+export const LEGENDARY_RESISTANCE = 'legendary-resistance';
+export const RESOURCE_RESETS = ['turn', 'recharge', 'day'] as const;
+/** When spent uses return: at the start of the creature's turn, on a d6 roll at its start, or not in this fight */
+export type ResourceReset = (typeof RESOURCE_RESETS)[number];
+export const RESOURCES_MAX = 16;
+const RESOURCE_KEY_MAX = 160;
+const RESOURCE_USES_MAX = 20;
+
+/** A limited ability of a stat block, as DM roles track it in an encounter */
+export interface ResourceEntry {
+  key: string;
+  /** Entry name as printed (absent for the legendary counters, which the UI names) */
+  name?: string;
+  max: number;
+  reset: ResourceReset;
+  /** Recharge: the lowest d6 result that regains it */
+  min?: number;
+  /** Uses spent when the encounter starts (NPCs bring them from their play state) */
+  spent?: number;
 }
 
 export interface InitEntry {
@@ -181,7 +206,11 @@ export type DmEvent =
   | { t: 'stats'; entries: StatsEntry[] }
   | { t: 'notes'; text: string }
   /** 'temp' sets temporary hit points (they don't stack), 'max' sets the maximum (NPCs without values) */
-  | { t: 'hp'; pid: string; change: HpChange; amount: number };
+  | { t: 'hp'; pid: string; change: HpChange; amount: number }
+  /** A use of a limited ability spent (+1) or given back (-1) */
+  | { t: 'use'; pid: string; key: string; delta: 1 | -1 }
+  /** The d6 for a Recharge ability at the start of the creature's turn */
+  | { t: 'recharge'; pid: string; key: string; die: number };
 
 /** Hit points DM roles track for a monster or NPC */
 export interface HitPoints {
@@ -278,14 +307,37 @@ export function parseAttackOption(value: unknown): AttackOption | null {
   return { name: value.name, toHit: value.toHit, damage: value.damage as string | null };
 }
 
+function parseResourceEntry(value: unknown): ResourceEntry | null {
+  if (!isObject(value) || !only(value, ['key', 'name', 'max', 'reset', 'min', 'spent']) || !isText(value.key, RESOURCE_KEY_MAX)) return null;
+  if (!isInt(value.max, 1, RESOURCE_USES_MAX) || !(RESOURCE_RESETS as readonly unknown[]).includes(value.reset)) return null;
+  if (value.name !== undefined && !isText(value.name, ATTACK_NAME_MAX)) return null;
+  if (value.reset === 'recharge' ? !isInt(value.min, 2, 6) : value.min !== undefined) return null;
+  if (value.spent !== undefined && !isInt(value.spent, 1, value.max as number)) return null;
+  return {
+    key: value.key,
+    ...(value.name !== undefined ? { name: value.name as string } : {}),
+    max: value.max as number,
+    reset: value.reset as ResourceReset,
+    ...(value.min !== undefined ? { min: value.min as number } : {}),
+    ...(value.spent !== undefined ? { spent: value.spent as number } : {}),
+  };
+}
+
 function parseStatsEntry(value: unknown): StatsEntry | null {
-  if (!isObject(value) || !only(value, ['pid', 'ac', 'hpMax', 'initMod', 'attacks', 'conSave', 'hp', 'temp', 'npcId']) || !isPid(value.pid) || !isInt(value.initMod, -10, 30)) return null;
+  if (!isObject(value) || !only(value, ['pid', 'ac', 'hpMax', 'initMod', 'attacks', 'conSave', 'hp', 'temp', 'npcId', 'resources']) || !isPid(value.pid) || !isInt(value.initMod, -10, 30)) return null;
   if (value.conSave !== undefined && !isInt(value.conSave, -10, 30)) return null;
   if (value.ac !== null && !isInt(value.ac, 0, 50)) return null;
   if (value.hpMax !== null && !isInt(value.hpMax, 1, 10_000)) return null;
   if (value.hp !== undefined && (value.hpMax === null || !isInt(value.hp, 0, (value.hpMax as number) - 1))) return null;
   if (value.temp !== undefined && !isInt(value.temp, 1, 10_000)) return null;
   if (value.npcId !== undefined && (typeof value.npcId !== 'string' || !UUID.test(value.npcId))) return null;
+  let resources: ResourceEntry[] | undefined;
+  if (value.resources !== undefined) {
+    if (!Array.isArray(value.resources) || value.resources.length === 0 || value.resources.length > RESOURCES_MAX) return null;
+    const parsed = value.resources.map(parseResourceEntry);
+    if (parsed.some((item) => item === null) || new Set(parsed.map((item) => item?.key)).size !== parsed.length) return null;
+    resources = parsed as ResourceEntry[];
+  }
   let attacks: AttackOption[] | undefined;
   if (value.attacks !== undefined) {
     if (!Array.isArray(value.attacks) || value.attacks.length === 0 || value.attacks.length > ATTACK_OPTIONS_MAX) return null;
@@ -303,6 +355,7 @@ function parseStatsEntry(value: unknown): StatsEntry | null {
     ...(value.hp !== undefined ? { hp: value.hp as number } : {}),
     ...(value.temp !== undefined ? { temp: value.temp as number } : {}),
     ...(value.npcId !== undefined ? { npcId: value.npcId as string } : {}),
+    ...(resources ? { resources } : {}),
   };
 }
 
@@ -421,6 +474,16 @@ export function parseDmEvent(value: unknown): DmEvent | null {
     return entries.every((item) => item !== null) ? { t: 'stats', entries: entries as StatsEntry[] } : null;
   }
   if (value.t === 'notes') return only(value, ['t', 'text']) && isText(value.text, 4000) ? { t: 'notes', text: value.text } : null;
+  if (value.t === 'use') {
+    return only(value, ['t', 'pid', 'key', 'delta']) && isPid(value.pid) && isText(value.key, RESOURCE_KEY_MAX) && (value.delta === 1 || value.delta === -1)
+      ? { t: 'use', pid: value.pid, key: value.key, delta: value.delta }
+      : null;
+  }
+  if (value.t === 'recharge') {
+    return only(value, ['t', 'pid', 'key', 'die']) && isPid(value.pid) && isText(value.key, RESOURCE_KEY_MAX) && isInt(value.die, 1, 6)
+      ? { t: 'recharge', pid: value.pid, key: value.key, die: value.die }
+      : null;
+  }
   if (value.t === 'hp') {
     if (!only(value, ['t', 'pid', 'change', 'amount']) || !isPid(value.pid) || !(HP_CHANGES as readonly unknown[]).includes(value.change)) return null;
     const min = value.change === 'max' ? 1 : value.change === 'temp' ? 0 : 1;
@@ -439,6 +502,15 @@ export function parseEventBody(value: unknown, scope: EventScope): PublicEvent |
 export function newPid(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(10));
   return Array.from(bytes, (byte) => (byte % 36).toString(36)).join('');
+}
+
+/** A fair d6 (crypto.getRandomValues, no modulo bias) */
+export function rollD6(): number {
+  const buffer = new Uint8Array(1);
+  for (;;) {
+    crypto.getRandomValues(buffer);
+    if (buffer[0] < 252) return (buffer[0] % 6) + 1;
+  }
 }
 
 /** A fair d20 (crypto.getRandomValues, no modulo bias) */

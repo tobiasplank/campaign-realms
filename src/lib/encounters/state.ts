@@ -14,7 +14,7 @@
  */
 import type { EncounterSide } from './prepared';
 import type { ToggleCondition } from '../play/conditions';
-import { applyHpChange, attackTotal, concentrationDc, damageTotal, isCritical, naturalOf, type AttackOption, type AttackOutcome, type CombatantKind, type DmEvent, type EncounterEvent, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type Revealed } from './events';
+import { applyHpChange, attackTotal, concentrationDc, damageTotal, isCritical, naturalOf, type AttackOption, type AttackOutcome, type CombatantKind, type DmEvent, type EncounterEvent, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type ResourceEntry, type Revealed } from './events';
 
 export interface Combatant {
   pid: string;
@@ -43,6 +43,8 @@ export interface Combatant {
   conSave: number | null;
   /** DM roles only: the NPC behind the combatant */
   npcId: string | null;
+  /** DM roles only: limited abilities with their spent uses */
+  resources: TrackedResource[];
   conditions: ToggleCondition[];
   concentrating: boolean;
   /** DCs of Constitution saves the combatant still owes after damage */
@@ -74,7 +76,16 @@ export type PcEffect =
   | { seq: number; pid: string; change: 'deathsave'; die: number };
 
 /** A change to an NPC's hit points or conditions a DM role's browser books into the NPC's play state */
-export type NpcEffect = Exclude<PcEffect, { change: 'deathsave' }>;
+export type NpcEffect =
+  | Exclude<PcEffect, { change: 'deathsave' }>
+  /** Spent uses of a limited ability, as they are now */
+  | { seq: number; pid: string; change: 'spent'; key: string; spent: number };
+
+/** A limited ability in the encounter; `due` asks for the Recharge roll of this turn */
+export interface TrackedResource extends ResourceEntry {
+  spent: number;
+  due: boolean;
+}
 
 export interface EncounterState {
   title: string;
@@ -190,6 +201,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
             attacks: [],
             conSave: null,
             npcId: null,
+            resources: [],
             conditions: [],
             concentrating: false,
             concChecks: [],
@@ -203,7 +215,10 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
           // The turn passes on before the combatant leaves
           const next = nextTurn(state);
           state.turn = next && next.pid !== event.pid ? next.pid : null;
-          if (next && next.pid !== event.pid) state.round = next.round;
+          if (next && next.pid !== event.pid) {
+            state.round = next.round;
+            startTurn(next.pid, entry.seq);
+          }
         }
         state.combatants = state.combatants.filter((item) => item.pid !== event.pid);
         fixed = fixed.filter((pid) => pid !== event.pid);
@@ -227,6 +242,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         if (find(event.pid)) {
           state.turn = event.pid;
           state.round = event.round;
+          startTurn(event.pid, entry.seq);
         }
         break;
       case 'health': {
@@ -343,6 +359,20 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       state.notes = event.text;
       return;
     }
+    if (event.t === 'use' || event.t === 'recharge') {
+      const item = find(event.pid);
+      const resource = item?.resources.find((candidate) => candidate.key === event.key);
+      if (!item || !resource) return;
+      const before = resource.spent;
+      if (event.t === 'use') {
+        resource.spent = Math.min(resource.max, Math.max(0, resource.spent + event.delta));
+      } else if (resource.reset === 'recharge') {
+        resource.due = false;
+        if (event.die >= (resource.min ?? 6)) resource.spent = 0;
+      }
+      if (resource.spent !== before) spentChanged(item, resource, seq);
+      return;
+    }
     if (event.t === 'hp') {
       const item = find(event.pid);
       if (item && item.kind !== 'pc') {
@@ -360,9 +390,27 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       if (entry.attacks) item.attacks = entry.attacks;
       if (entry.conSave !== undefined) item.conSave = entry.conSave;
       if (entry.npcId && item.kind === 'npc') item.npcId = entry.npcId;
+      if (entry.resources) item.resources = entry.resources.map((resource) => ({ ...resource, spent: resource.spent ?? 0, due: false }));
       if (!item.hp && entry.hpMax !== null && item.kind !== 'pc') item.hp = { hp: entry.hp ?? entry.hpMax, hpMax: entry.hpMax, temp: entry.temp ?? 0 };
       if (item.initiative === null) item.initMod = entry.initMod;
     }
+  }
+
+  /** Start of a combatant's turn: Legendary Action uses return, spent Recharge abilities ask for their d6 */
+  function startTurn(pid: string, seq: number) {
+    const item = find(pid);
+    if (!item) return;
+    for (const resource of item.resources) {
+      if (resource.reset === 'turn' && resource.spent > 0) {
+        resource.spent = 0;
+        spentChanged(item, resource, seq);
+      }
+      resource.due = resource.reset === 'recharge' && resource.spent > 0;
+    }
+  }
+
+  function spentChanged(item: Combatant, resource: TrackedResource, seq: number) {
+    if (item.kind === 'npc') state.npcEffects.push({ seq, pid: item.pid, change: 'spent', key: resource.key, spent: resource.spent });
   }
 
   /** Damage to a concentrating combatant asks for a Constitution save; 0 hit points end concentration */

@@ -22,7 +22,7 @@ import { deriveCharacterSheet } from '../rules/srd521/derive';
 import type { CharacterBuild, CharacterSheet } from '../rules/srd521/types';
 import { localize } from '../srd/content';
 import { ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, type AttackOption } from './events';
-import { attackOptionsOf, combatStatsOf, type CombatStats } from './sources';
+import { attackOptionsOf, combatStatsOf, resourcesOf, type CombatStats } from './sources';
 
 /** Weapon attacks of a derived sheet as encounter attack options */
 export function sheetAttackOptions(sheet: CharacterSheet, content: RulesContent, locale: string, unarmedName: string): AttackOption[] {
@@ -63,7 +63,8 @@ async function statBlockStats(record: NpcRecord, list: NpcListResponse, keys: Ca
   const values = combatStatsOf(data);
   if (!values) return null;
   const attacks = attackOptionsOf(data, locale);
-  const stats = attacks.length > 0 ? { ...values, attacks } : values;
+  const resources = resourcesOf(sheet.value.statBlock, locale, play?.ok ? play.value : {});
+  const stats = { ...values, ...(attacks.length > 0 ? { attacks } : {}), ...(resources.length > 0 ? { resources } : {}) };
   return play?.ok ? wounded(stats, companionHp(play.value, stats.hpMax), play.value.tempHp) : stats;
 }
 

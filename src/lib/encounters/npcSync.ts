@@ -6,7 +6,8 @@
  * change counts once even with several DM roles or tabs. Stat block NPCs
  * follow the companion rules, NPCs with class levels the character rules.
  */
-import { withCompanion, type NpcStatBlockPlay } from '../npcs/statBlock';
+import { LEGENDARY_LIMIT, setUsed, spendLegendary, withCompanion, type NpcStatBlockPlay } from '../npcs/statBlock';
+import { LEGENDARY_ACTIONS, LEGENDARY_RESISTANCE } from './events';
 import { damageCompanion, healCompanion, setCompanionCondition, setCompanionTempHp } from '../play/companions';
 import { applyDamage, heal, setCondition, setTempHp, type CharacterPlayState, type PlayLimits } from '../play/state';
 import type { EncounterState, NpcEffect } from './state';
@@ -55,14 +56,26 @@ export function bookNpcBuild(state: CharacterPlayState, limits: PlayLimits, enco
         return setTempHp(next, effect.amount);
       case 'condition':
         return setCondition(next, effect.condition, effect.on);
+      case 'spent':
+        // Class levels have no stat block abilities
+        return next;
     }
   });
+}
+
+/** Spent uses as the NPC page counts them: legendary counters, or `used` of a limited entry */
+function withSpent(play: NpcStatBlockPlay, key: string, spent: number): NpcStatBlockPlay {
+  if (key === LEGENDARY_ACTIONS || key === LEGENDARY_RESISTANCE) {
+    const counter = key === LEGENDARY_ACTIONS ? 'legendaryActions' : 'legendaryResistances';
+    return spendLegendary(play, counter, LEGENDARY_LIMIT, spent - (play[counter] ?? 0));
+  }
+  return setUsed(play, key, spent, { kind: 'day', uses: LEGENDARY_LIMIT });
 }
 
 /** Stat block NPCs: the companion rules within the stat block's hit points */
 export function bookNpcStatBlock(play: NpcStatBlockPlay, maxHp: number, encounterId: string, derived: EncounterState, npcId: string): BookedNpc<NpcStatBlockPlay> {
   return book(play, encounterId, derived, npcId, (next, effect) =>
-    withCompanion(next, (companion) => {
+    effect.change === 'spent' ? withSpent(next, effect.key, effect.spent) : withCompanion(next, (companion) => {
       switch (effect.change) {
         case 'damage':
           return damageCompanion(companion, maxHp, effect.amount);
