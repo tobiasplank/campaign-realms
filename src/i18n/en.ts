@@ -2786,6 +2786,7 @@ export const en = {
     noLeader: "No leader yet",
     leaderAppointed: "{character} leads, appointed by the DM",
     leaderElected: "{character} leads, elected by the party",
+    votesToRemove: "{needed} of {eligible} votes to vote them out",
     votesNeeded: "{needed} of {eligible} votes needed",
     inactive: "Inactive",
     playedBy: "played by {player}",

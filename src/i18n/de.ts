@@ -2788,6 +2788,7 @@ export const de: TranslationDictionary = {
     noLeader: "Noch keine Anführung",
     leaderAppointed: "{character} führt an, vom DM ernannt",
     leaderElected: "{character} führt an, von der Gruppe gewählt",
+    votesToRemove: "{needed} von {eligible} Stimmen zum Abwählen",
     votesNeeded: "{needed} von {eligible} Stimmen nötig",
     inactive: "Inaktiv",
     playedBy: "gespielt von {player}",

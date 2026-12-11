@@ -244,7 +244,7 @@ export default function PartyRoster(props: PartyRosterProps) {
             <p className="flex flex-wrap items-center gap-x-2 text-xs text-fg-secondary">
               <Icon name="crown" className={leader ? 'text-gold' : 'text-fg-faint'} />
               {leader ? formatMessage(settings?.leaderSource === 'dm' ? t.leaderAppointed : t.leaderElected, { character: nameOf(leader) }) : t.noLeader}
-              {tally.eligible > 0 && <span className="text-fg-muted">· {formatMessage(t.votesNeeded, { needed: tally.needed, eligible: tally.eligible })}</span>}
+              {tally.eligible > 0 && <span className="text-fg-muted">· {formatMessage(leader ? t.votesToRemove : t.votesNeeded, { needed: tally.needed, eligible: tally.eligible })}</span>}
             </p>
           </div>
           <ActionMenu label={formatMessage(t.partyActions, { party: name })} items={items} busy={busy === key} />
