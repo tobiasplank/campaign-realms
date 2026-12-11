@@ -1,6 +1,7 @@
 /**
- * The codex (wiki plan, phase P3): the campaign's encrypted wiki. Entries
- * are campaign content of kind 'wiki', decrypted in the browser; the views
+ * The codex (wiki plan, phases P3 and P4): the campaign's encrypted wiki.
+ * Entries are campaign content of kind 'wiki', their secret passages rows of
+ * kind 'wiki_fragment'; both are decrypted in the browser, and the views
  * (list, geography, organization, relations) are built from what the reader
  * can open. Routing stays inside the island: ?entry=<code>, ?edit=<code|new>
  * and ?view=<view>.
@@ -13,20 +14,28 @@ import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
+import { characterNames } from '../../lib/campaign/characterCards';
+import { loadParties } from '../../lib/campaign/parties';
+import type { CampaignCharacterRecord } from '../../lib/characters/wire';
+import { localize } from '../../lib/srd/content';
+import { audienceLabel } from '../../lib/wiki/audience';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { buildWikiGraph } from '../../lib/wiki/graph';
 import { loadWiki, type OpenWikiItem } from '../../lib/wiki/store';
+import type { AudienceOptions } from './AudiencePicker';
 import CodexEditor from './CodexEditor';
 import CodexEntry from './CodexEntry';
 import CodexHome from './CodexHome';
-import { parseRoute, routeQuery, type CodexRoute } from './shared';
+import { parseRoute, routeQuery, type CodexRoute, type SecretView } from './shared';
 
 interface CodexAppProps {
   lang: Locale;
   userId: string;
   campaignId: string;
   isDm: boolean;
+  /** Characters of the campaign (names for audiences, DM roles) */
+  records: CampaignCharacterRecord[];
 }
 
 const LIVE_TABLES = ['campaign_content'] as const;
@@ -36,6 +45,8 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
   const [keys, setKeys] = useState<CampaignKeys | null>(null);
   const [items, setItems] = useState<OpenWikiItem[] | null>(null);
   const [unreadable, setUnreadable] = useState(0);
+  const [fragmentIds, setFragmentIds] = useState<Set<string>>(new Set());
+  const [audiences, setAudiences] = useState<AudienceOptions>({ parties: [], characters: [] });
   const [failed, setFailed] = useState(false);
   const [route, setRoute] = useState<CodexRoute>(() => parseRoute(window.location.search));
 
@@ -46,6 +57,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
       setKeys(campaignKeys);
       setItems(result.items);
       setUnreadable(result.unreadable);
+      setFragmentIds(result.fragmentIds);
       setFailed(false);
     } catch (err) {
       console.error('[codex] Loading the codex failed:', err);
@@ -57,6 +69,37 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
     void reload();
   }, [reload]);
   useRealtime(props.campaignId, LIVE_TABLES, () => void reload());
+
+  // DM roles choose audiences by name: parties and characters of the campaign
+  useEffect(() => {
+    if (!props.isDm || !keys) return;
+    let active = true;
+    const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, props.lang);
+    void Promise.all([
+      loadParties(props.campaignId, keys, identity, (text) => localize(text, props.lang, ['en'])).catch(() => []),
+      characterNames(props.campaignId, props.records, identity).catch(() => new Map<string, string>()),
+    ]).then(([parties, characters]) => {
+      if (!active) return;
+      setAudiences({
+        parties: parties.map((party) => ({ id: party.id, name: localize(party.name, props.lang, ['en']) })).sort(byName),
+        characters: [...characters].map(([id, name]) => ({ id, name })).sort(byName),
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [props.isDm, props.campaignId, props.records, props.lang, keys, identity]);
+
+  const secretView: SecretView = useMemo(() => {
+    const names = { parties: new Map(audiences.parties.map((party) => [party.id, party.name])), characters: new Map(audiences.characters.map((character) => [character.id, character.name])) };
+    const labelOf = (audience: string) => audienceLabel(audience, names, { dmOnly: t.audience.dmOnly, unknown: t.audience.unknown });
+    return {
+      options: audiences,
+      labelOf,
+      title: props.isDm ? (audience: string) => formatMessage(t.secrets.visibleTo, { names: labelOf(audience) }) : () => t.secrets.shared,
+      veilLabel: t.secrets.veilLabel,
+    };
+  }, [audiences, props.isDm, t]);
 
   useEffect(() => {
     const onPop = () => setRoute(parseRoute(window.location.search));
@@ -87,7 +130,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
     );
   }
 
-  const common = { t, graph, isDm: props.isDm, navigate, openHref };
+  const common = { t, graph, isDm: props.isDm, navigate, openHref, secretView };
   let page;
   if (route.page === 'edit') {
     const current = route.code ? (items.find((item) => item.code === route.code) ?? null) : null;
@@ -101,13 +144,15 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
           keys={keys}
           identity={identity}
           current={current}
+          reserved={fragmentIds}
           onSaved={reload}
         />
       ) : (
         <Alert tone="warning">{t.entry.notFound}</Alert>
       );
   } else if (route.page === 'entry') {
-    page = <CodexEntry key={route.code} {...common} lang={props.lang} code={route.code} />;
+    const shown = items.find((item) => item.code === route.code);
+    page = <CodexEntry key={route.code} {...common} lang={props.lang} code={route.code} moved={shown?.moved.length ?? 0} />;
   } else {
     page = <CodexHome {...common} dictionary={dictionary} view={route.view} />;
   }

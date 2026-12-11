@@ -19,6 +19,7 @@ import { ensureCampaignKeys, fetchCampaignKeyState, type CampaignKeys, type Camp
 import { showToast } from '../../../lib/ui/toast';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { notifyCampaignKeysChanged, onIdentityUnlocked } from '../../../lib/realtime/events';
+import { reconcileWikiAudiences } from '../../../lib/wiki/store';
 import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 import { KEY_FINGERPRINTS_ANCHOR } from './KeyFingerprints';
 
@@ -55,7 +56,8 @@ const UNLOCK_TABLES = ['campaign_party_members', 'characters', 'campaign_content
 /**
  * DM roles only (phase 10b): content unlocked for parties or single
  * characters follows party changes. When a character joins, leaves or a
- * scope changes, the content is re-encrypted for the right players.
+ * scope changes, the content is re-encrypted for the right players. The
+ * same goes for wiki entries and passages with an audience (phase P4).
  */
 function UnlockReconciler({ campaignId, keys, identity }: { campaignId: string; keys: CampaignKeys; identity: Identity }) {
   const [run, setRun] = useState(0);
@@ -71,6 +73,9 @@ function UnlockReconciler({ campaignId, keys, identity }: { campaignId: string; 
     running.current = true;
     reconcileUnlocks(campaignId, keys, identity)
       .catch((err) => console.error('[campaign-keys] Updating unlocked content failed:', err))
+      // Wiki entries and secret passages for parties or characters follow the same changes
+      .then(() => reconcileWikiAudiences(campaignId, keys, identity))
+      .catch((err) => console.error('[campaign-keys] Updating wiki audiences failed:', err))
       .finally(() => {
         running.current = false;
         if (again.current) {

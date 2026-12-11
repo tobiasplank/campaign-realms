@@ -4,9 +4,14 @@
  * `[[Name]]` links the entry with that title, the toolbar links the
  * selection to any entry. The document is kept as JSON and checked with
  * `parseWikiDoc` before it is stored.
+ *
+ * Phase P4: DM roles mark passages as secret for an audience (parties,
+ * characters or DM only), hidden or behind a veil. Saving cuts them out into
+ * fragments (lib/wiki/secrets.ts). Veils of passages the editor can't open
+ * stay as placeholders.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { InputRule, Mark, mergeAttributes } from '@tiptap/core';
+import { InputRule, Mark, mergeAttributes, Node } from '@tiptap/core';
 import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
@@ -15,11 +20,23 @@ import Button from '../base/Button';
 import Icon, { type IconName } from '../base/Icon';
 import SearchField from '../base/SearchField';
 import TextField from '../base/TextField';
+import Toggle from '../base/Toggle';
 import type { TranslationDictionary } from '../../i18n/en';
-import { parseWikiDoc, safeHref, type WikiDoc } from '../../lib/wiki/doc';
+import { parseWikiDoc, safeHref, type WikiDoc, type WikiVeil } from '../../lib/wiki/doc';
 import type { WikiItem } from '../../lib/wiki/graph';
+import AudiencePicker, { type AudienceOptions } from './AudiencePicker';
 
 type Labels = TranslationDictionary['codex']['toolbar'];
+type CodexLabels = TranslationDictionary['codex'];
+
+/** Secret passages (DM roles) */
+export interface WikiSecretsConfig {
+  options: AudienceOptions;
+  /** Display name of an audience key */
+  labelOf: (audience: string) => string;
+  newId: () => string;
+  t: Pick<CodexLabels, 'audience' | 'secrets'>;
+}
 
 export interface WikiTextEditorProps {
   initial: WikiDoc;
@@ -29,6 +46,10 @@ export interface WikiTextEditorProps {
   labels: Labels;
   clearLabel: string;
   placeholder: string;
+  /** Present for editors who may mark secret passages */
+  secrets?: WikiSecretsConfig;
+  /** Accessible name of a veil */
+  veilLabel: string;
 }
 
 interface WikiLinkOptions {
@@ -73,9 +94,78 @@ const WikiLink = Mark.create<WikiLinkOptions>({
   },
 });
 
+interface SecretOptions {
+  labelOf: (audience: string) => string;
+}
+
+/** A secret passage: `{ type: 'secret', attrs: { fid, audience, veil } }` */
+const Secret = Mark.create<SecretOptions>({
+  name: 'secret',
+  inclusive: false,
+  addOptions() {
+    return { labelOf: (audience: string) => audience };
+  },
+  addAttributes() {
+    return {
+      fid: { default: null, rendered: false },
+      audience: { default: 'gm', rendered: false },
+      veil: { default: 'hidden', rendered: false },
+    };
+  },
+  parseHTML() {
+    return [];
+  },
+  renderHTML({ mark }) {
+    const attrs = mark.attrs as { audience: string; veil: WikiVeil };
+    return ['span', { class: 'realm-wiki-secret', 'data-veil': attrs.veil, title: this.options.labelOf(attrs.audience) }, 0];
+  },
+});
+
+interface VeilOptions {
+  label: string;
+}
+
+const veilAttributes = () => ({ id: { default: null, rendered: false }, size: { default: 1, rendered: false } });
+
+/** Placeholder of a passage the editor can't open */
+const Veil = Node.create<VeilOptions>({
+  name: 'veil',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  selectable: true,
+  addOptions() {
+    return { label: '' };
+  },
+  addAttributes: veilAttributes,
+  parseHTML() {
+    return [];
+  },
+  renderHTML({ node }) {
+    return ['span', { class: `realm-veil realm-veil--inline realm-veil--size-${node.attrs.size}`, role: 'img', 'aria-label': this.options.label }, ['span', { class: 'realm-veil__mark' }, '?']];
+  },
+});
+
+const VeilBlock = Node.create<VeilOptions>({
+  name: 'veilBlock',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  addOptions() {
+    return { label: '' };
+  },
+  addAttributes: veilAttributes,
+  parseHTML() {
+    return [];
+  },
+  renderHTML({ node }) {
+    return ['div', { class: `realm-veil realm-veil--block realm-veil--size-${node.attrs.size}`, role: 'img', 'aria-label': this.options.label }, ['span', { class: 'realm-veil__mark' }, '?']];
+  },
+});
+
 const HEADINGS = [1, 2, 3, 4, 5, 6] as const;
 
-function Toolbar({ editor, labels, onWikiLink, onLink }: { editor: Editor; labels: Labels; onWikiLink: () => void; onLink: () => void }) {
+function Toolbar({ editor, labels, onWikiLink, onLink, onSecret }: { editor: Editor; labels: Labels; onWikiLink: () => void; onLink: () => void; onSecret?: () => void }) {
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -88,6 +178,7 @@ function Toolbar({ editor, labels, onWikiLink, onLink }: { editor: Editor; label
       orderedList: current.isActive('orderedList'),
       blockquote: current.isActive('blockquote'),
       link: current.isActive('link') || current.isActive('wikiLink'),
+      secret: current.isActive('secret'),
     }),
   });
   const button = (icon: IconName, label: string, active: boolean, run: () => void) => (
@@ -135,16 +226,24 @@ function Toolbar({ editor, labels, onWikiLink, onLink }: { editor: Editor; label
       {button('book-open', labels.wikiLink, false, onWikiLink)}
       {button('link', labels.link, false, onLink)}
       {state.link && button('link-off', labels.unlink, false, () => editor.chain().focus().extendMarkRange('link').unsetLink().extendMarkRange('wikiLink').unsetMark('wikiLink').run())}
+      {onSecret && (
+        <>
+          <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
+          {button('eye-off', labels.secret, state.secret, onSecret)}
+        </>
+      )}
     </div>
   );
 }
 
-export default function WikiTextEditor({ initial, onChange, entries, labels, clearLabel, placeholder }: WikiTextEditorProps) {
+export default function WikiTextEditor({ initial, onChange, entries, labels, clearLabel, placeholder, secrets, veilLabel }: WikiTextEditorProps) {
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
-  const [picker, setPicker] = useState<'wiki' | 'link' | null>(null);
+  const labelRef = useRef(secrets?.labelOf ?? ((audience: string) => audience));
+  labelRef.current = secrets?.labelOf ?? ((audience: string) => audience);
+  const [picker, setPicker] = useState<'wiki' | 'link' | 'secret' | null>(null);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -163,13 +262,17 @@ export default function WikiTextEditor({ initial, onChange, entries, labels, cle
         },
       }),
       Placeholder.configure({ placeholder }),
+      Secret.configure({ labelOf: (audience) => labelRef.current(audience) }),
+      Veil.configure({ label: veilLabel }),
+      VeilBlock.configure({ label: veilLabel }),
     ],
     content: initial,
     onUpdate: ({ editor: current }) => {
-      const doc = parseWikiDoc(current.getJSON());
+      const doc = parseWikiDoc(current.getJSON(), { secrets: true });
       if (doc) changeRef.current(doc);
     },
   });
+  const onSecret = secrets ? () => setPicker('secret') : undefined;
 
   if (!editor) return <div className="realm-wiki-editor min-h-64 rounded-lg border border-line bg-surface-sunken" />;
 
@@ -177,16 +280,18 @@ export default function WikiTextEditor({ initial, onChange, entries, labels, cle
     <div className="space-y-2">
       <div className="rounded-lg border border-line bg-surface-sunken">
         <div className="border-b border-line-subtle px-2 py-1.5">
-          <Toolbar editor={editor} labels={labels} onWikiLink={() => setPicker('wiki')} onLink={() => setPicker('link')} />
+          <Toolbar editor={editor} labels={labels} onWikiLink={() => setPicker('wiki')} onLink={() => setPicker('link')} onSecret={onSecret} />
         </div>
         <BubbleMenu editor={editor} shouldShow={({ editor: current, from, to }) => from !== to && current.isFocused}>
           <div className="rounded-lg border border-line bg-surface px-2 py-1 shadow-lg">
-            <Toolbar editor={editor} labels={labels} onWikiLink={() => setPicker('wiki')} onLink={() => setPicker('link')} />
+            <Toolbar editor={editor} labels={labels} onWikiLink={() => setPicker('wiki')} onLink={() => setPicker('link')} onSecret={onSecret} />
           </div>
         </BubbleMenu>
         <EditorContent editor={editor} className="realm-wiki-editor realm-wiki-text" />
       </div>
       <p className="text-2xs text-fg-muted">{labels.shortcuts}</p>
+      {secrets && <p className="text-2xs text-fg-muted">{secrets.t.secrets.hint}</p>}
+      {picker === 'secret' && secrets && <SecretPicker editor={editor} config={secrets} labels={labels} onClose={() => setPicker(null)} />}
       {picker === 'wiki' && <WikiLinkPicker editor={editor} entries={entries} labels={labels} clearLabel={clearLabel} onClose={() => setPicker(null)} />}
       {picker === 'link' && <LinkInput editor={editor} labels={labels} onClose={() => setPicker(null)} />}
     </div>
@@ -264,5 +369,55 @@ function LinkInput({ editor, labels, onClose }: { editor: Editor; labels: Labels
         {labels.cancel}
       </Button>
     </form>
+  );
+}
+
+/** Marks the selection (or the passage under the cursor) as secret for an audience */
+function SecretPicker({ editor, config, labels, onClose }: { editor: Editor; config: WikiSecretsConfig; labels: Labels; onClose: () => void }) {
+  const t = config.t.secrets;
+  const active = editor.isActive('secret');
+  const current = editor.getAttributes('secret') as { fid?: string; audience?: string; veil?: WikiVeil };
+  const [audience, setAudience] = useState(active && current.audience ? current.audience : 'gm');
+  const [veiled, setVeiled] = useState(active ? current.veil === 'veiled' : false);
+  const empty = editor.state.selection.empty && !active;
+
+  const apply = () => {
+    const chain = editor.chain().focus();
+    if (active) chain.extendMarkRange('secret');
+    // A passage keeps its id, so saving updates its fragment instead of replacing it
+    chain.setMark('secret', { fid: active && current.fid ? current.fid : config.newId(), audience, veil: veiled ? 'veiled' : 'hidden' }).run();
+    onClose();
+  };
+  const reveal = () => {
+    editor.chain().focus().extendMarkRange('secret').unsetMark('secret').run();
+    onClose();
+  };
+  return (
+    <div className="space-y-3 rounded-lg border border-line-accent bg-surface p-3" role="group" aria-label={labels.secret}>
+      <p className="text-sm font-medium text-fg">{t.title}</p>
+      {empty ? (
+        <p className="text-xs text-fg-muted">{t.selectFirst}</p>
+      ) : (
+        <>
+          <AudiencePicker value={audience} onChange={setAudience} options={config.options} t={config.t.audience} />
+          <Toggle checked={veiled} onChange={setVeiled} label={t.veiled} description={veiled ? t.veiledHint : t.hiddenHint} />
+        </>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {!empty && (
+          <Button type="button" variant="primary" size="sm" icon="eye-off" onClick={apply}>
+            {t.apply}
+          </Button>
+        )}
+        {active && (
+          <Button type="button" variant="secondary" size="sm" icon="eye" onClick={reveal}>
+            {t.reveal}
+          </Button>
+        )}
+        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+          {labels.cancel}
+        </Button>
+      </div>
+    </div>
   );
 }

@@ -4,8 +4,19 @@
  */
 import type { TranslationDictionary } from '../../i18n/en';
 import type { WikiPayload } from '../../lib/wiki/entry';
+import type { AudienceOptions } from './AudiencePicker';
 
 export type CodexLabels = TranslationDictionary['codex'];
+
+/** How secret passages are named and shown to the current reader */
+export interface SecretView {
+  options: AudienceOptions;
+  /** Display name of an audience key (DM roles) */
+  labelOf: (audience: string) => string;
+  /** Tooltip of a secret passage */
+  title: (audience: string) => string;
+  veilLabel: string;
+}
 
 export const CODEX_VIEWS = ['list', 'geography', 'organization', 'relations'] as const;
 export type CodexView = (typeof CODEX_VIEWS)[number];

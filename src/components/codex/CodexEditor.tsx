@@ -1,6 +1,7 @@
 /**
- * Codex editor (DM roles in phase P3): title, type, status, summary, other
- * names, who sees the entry, its connections and the text. Everything is
+ * Codex editor (DM roles): title, type, status, summary, other names, who
+ * reads the entry (all members, DM only, or parties and characters), its
+ * connections and the text with secret passages (phase P4). Everything is
  * encrypted in the browser before it is stored.
  */
 import { useMemo, useState } from 'react';
@@ -18,13 +19,18 @@ import { uuidV7 } from '../../lib/crypto/campaignContent';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { docWikiLinks } from '../../lib/wiki/doc';
+import { splitWikiDoc } from '../../lib/wiki/secrets';
+import AudiencePicker from './AudiencePicker';
 import { cleanWikiPayload, newWikiPayload, WIKI_LIMITS, WIKI_RELATIONS, WIKI_STATUSES, WIKI_TYPES, type WikiPayload, type WikiRelationKind } from '../../lib/wiki/entry';
 import { wikiCode, type WikiGraph } from '../../lib/wiki/graph';
-import { deleteWikiEntry, saveWikiEntry, type OpenWikiItem } from '../../lib/wiki/store';
+import { deleteWikiEntry, fetchWikiRecipients, saveWikiEntry, type OpenWikiItem, type WikiVisibility } from '../../lib/wiki/store';
 import WikiTextEditor from './WikiTextEditor';
-import { typeName, type CodexLabels, type CodexRoute } from './shared';
+import { typeName, type CodexLabels, type CodexRoute, type SecretView } from './shared';
 
-type Visibility = 'party' | 'gm';
+type Visibility = WikiVisibility;
+
+/** How far an entry reaches: a link to a narrower entry reveals that it exists */
+const REACH: Record<Visibility, number> = { party: 2, selected: 1, gm: 0 };
 
 interface CodexEditorProps {
   t: CodexLabels;
@@ -35,17 +41,23 @@ interface CodexEditorProps {
   identity: Identity;
   /** The entry being edited, or null for a new one */
   current: OpenWikiItem | null;
+  /** Fragment ids in use (new passages avoid them) */
+  reserved: ReadonlySet<string>;
+  secretView: SecretView;
   navigate: (route: CodexRoute, replace?: boolean) => void;
   onSaved: () => Promise<void>;
 }
 
-export default function CodexEditor({ t, dictionary, graph, campaignId, keys, identity, current, navigate, onSaved }: CodexEditorProps) {
+const reachOf = (item: { visibility: string; payload: WikiPayload }): Visibility => (item.payload.audience ? 'selected' : item.visibility === 'gm' ? 'gm' : 'party');
+
+export default function CodexEditor({ t, dictionary, graph, campaignId, keys, identity, current, reserved, secretView, navigate, onSaved }: CodexEditorProps) {
   const e = t.editor;
   // A new entry gets its id now, so links to itself can be filtered out
   const [id] = useState(() => current?.id ?? uuidV7());
   const [draft, setDraft] = useState<WikiPayload>(() => current?.payload ?? newWikiPayload(id));
   const [aliases, setAliases] = useState(() => (current?.payload.aliases ?? []).join('\n'));
-  const [visibility, setVisibility] = useState<Visibility>(current?.visibility === 'gm' ? 'gm' : 'party');
+  const [visibility, setVisibility] = useState<Visibility>(current ? reachOf(current) : 'party');
+  const [audience, setAudience] = useState(current?.payload.audience ?? 'gm');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,13 +74,19 @@ export default function CodexEditor({ t, dictionary, graph, campaignId, keys, id
 
   const combo = { placeholder: e.searchEntries, clearLabel: dictionary.ui.clearSearch, removeLabel: e.remove, noMatches: e.noMatches };
 
-  // Entries for all members that point at DM only entries reveal that a hidden entry exists
+  // Links outside secret passages to entries with a narrower audience reveal that the entry exists
   const linksHidden = useMemo(() => {
-    if (visibility !== 'party') return false;
+    if (visibility === 'gm') return false;
     const { links } = draft;
-    const ids = [links.locatedIn, links.partOf?.id, ...(links.memberOf ?? []), ...(links.relations ?? []).map((relation) => relation.id), ...docWikiLinks(draft.doc)];
-    return ids.some((target) => target && graph.byId.get(target)?.visibility === 'gm');
-  }, [visibility, draft, graph]);
+    const open = splitWikiDoc(draft.doc, () => crypto.randomUUID()).main;
+    const ids = [links.locatedIn, links.partOf?.id, ...(links.memberOf ?? []), ...(links.relations ?? []).map((relation) => relation.id), ...docWikiLinks(open)];
+    return ids.some((target) => {
+      const linked = target ? graph.byId.get(target) : undefined;
+      if (!linked) return false;
+      const reach = reachOf(linked);
+      return REACH[reach] < REACH[visibility] || (reach === 'selected' && visibility === 'selected' && linked.payload.audience !== audience);
+    });
+  }, [visibility, audience, draft, graph]);
 
   const typeOptions = [...WIKI_TYPES, 'custom' as const].map((value) => ({ value, label: t.types[value] }));
   const statusOptions: { value: NonNullable<WikiPayload['status']> | ''; label: string }[] = [
@@ -89,8 +107,9 @@ export default function CodexEditor({ t, dictionary, graph, campaignId, keys, id
     setError(null);
     setBusy(true);
     try {
-      const payload = cleanWikiPayload({ ...draft, aliases: aliases.split('\n') }, id);
-      await saveWikiEntry(campaignId, payload, visibility, current?.handle ?? null, keys, identity, current ? undefined : id);
+      const payload = cleanWikiPayload({ ...draft, aliases: aliases.split('\n'), audience: visibility === 'selected' ? audience : undefined }, id);
+      const recipients = await fetchWikiRecipients(campaignId, identity);
+      await saveWikiEntry({ campaignId, payload, visibility, previous: current, id, reserved }, recipients, keys, identity);
       await onSaved();
       showToast(e.saved);
       navigate({ page: 'entry', code: wikiCode(id) }, true);
@@ -106,7 +125,7 @@ export default function CodexEditor({ t, dictionary, graph, campaignId, keys, id
     if (!current) return;
     setBusy(true);
     try {
-      await deleteWikiEntry(campaignId, current.id);
+      await deleteWikiEntry(campaignId, current);
       await onSaved();
       showToast(e.deleted);
       navigate({ page: 'home', view: 'list' }, true);
@@ -161,10 +180,17 @@ export default function CodexEditor({ t, dictionary, graph, campaignId, keys, id
           value={visibility}
           options={[
             { value: 'party', label: t.visibility.party },
+            { value: 'selected', label: t.visibility.selected },
             { value: 'gm', label: t.visibility.gm },
           ]}
           onChange={setVisibility}
         />
+        {visibility === 'selected' && (
+          <div className="rounded-lg border border-line-subtle bg-surface p-3">
+            <p className="mb-2 text-xs font-medium text-fg">{e.audienceTitle}</p>
+            <AudiencePicker value={audience} onChange={setAudience} options={secretView.options} t={t.audience} />
+          </div>
+        )}
         <p className="text-2xs text-fg-muted">{e.visibilityHint}</p>
         {linksHidden && <Alert tone="warning">{e.hiddenLinks}</Alert>}
       </section>
@@ -256,6 +282,8 @@ export default function CodexEditor({ t, dictionary, graph, campaignId, keys, id
           labels={t.toolbar}
           clearLabel={dictionary.ui.clearSearch}
           placeholder={e.placeholder}
+          veilLabel={secretView.veilLabel}
+          secrets={{ options: secretView.options, labelOf: secretView.labelOf, newId: () => uuidV7(), t }}
         />
       </section>
 

@@ -10,7 +10,7 @@
  * - `memberOf`: factions a person or group belongs to,
  * - `relations`: directed relations with a kind or a free label.
  */
-import { emptyWikiDoc, parseWikiDoc, type WikiDoc } from './doc';
+import { emptyWikiDoc, isAudienceKey, parseWikiDoc, type WikiDoc } from './doc';
 
 export const WIKI_PAYLOAD_VERSION = 1;
 
@@ -85,6 +85,12 @@ export interface WikiPayload {
   aliases?: string[];
   links: WikiLinks;
   doc: WikiDoc;
+  /**
+   * Who reads an entry with visibility 'selected' (phase P4): an audience key
+   * of parties and characters. The DM's browser keeps the row's recipients
+   * in line with it.
+   */
+  audience?: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -93,7 +99,7 @@ const isId = (value: unknown): value is string => typeof value === 'string' && U
 const isLabel = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= max && value === value.trim();
 const includes = <T extends string>(list: readonly T[], value: unknown): value is T => (list as readonly unknown[]).includes(value);
 
-const PAYLOAD_KEYS = ['v', 'lineageId', 'title', 'type', 'typeLabel', 'status', 'statusLabel', 'rank', 'summary', 'aliases', 'links', 'doc'];
+const PAYLOAD_KEYS = ['v', 'lineageId', 'title', 'type', 'typeLabel', 'status', 'statusLabel', 'rank', 'summary', 'aliases', 'links', 'doc', 'audience'];
 
 export function newWikiPayload(lineageId: string, title = ''): WikiPayload {
   return { v: WIKI_PAYLOAD_VERSION, lineageId, title, type: 'lore', links: {}, doc: emptyWikiDoc() };
@@ -162,6 +168,10 @@ export function parseWikiPayload(value: unknown): WikiPayload | null {
   if (value.rank !== undefined) payload.rank = value.rank;
   if (value.summary !== undefined) payload.summary = value.summary;
   if (value.aliases !== undefined) payload.aliases = value.aliases as string[];
+  if (value.audience !== undefined) {
+    if (!isAudienceKey(value.audience) || value.audience === 'gm') return null;
+    payload.audience = value.audience;
+  }
   return payload;
 }
 
@@ -218,5 +228,6 @@ export function cleanWikiPayload(payload: WikiPayload, selfId: string): WikiPayl
     relations.push({ id: relation.id, kind: relation.kind, ...(label ? { label } : {}) });
   }
   if (relations.length > 0) result.links.relations = relations.slice(0, WIKI_LIMITS.relations);
+  if (payload.audience && payload.audience !== 'gm') result.audience = payload.audience;
   return result;
 }

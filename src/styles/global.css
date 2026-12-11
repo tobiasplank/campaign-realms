@@ -233,6 +233,22 @@
     --realm-coin-platinum: #e3eaee;
     --realm-coin-neutral: var(--realm-text-secondary);
 
+    /* Wiki veil ("magic lava lamp", phase P4): placeholder of a secret
+       passage or image. Six slowly flowing color fields; muted so they sit
+       on every dark palette. Secret passages the reader can open get a
+       tinted background and a dashed underline. */
+    --realm-veil-1: #e9e4d8;
+    --realm-veil-2: #4f9a74;
+    --realm-veil-3: #4a78b5;
+    --realm-veil-4: #8a5cb8;
+    --realm-veil-5: #b5524f;
+    --realm-veil-6: #c9a54a;
+    --realm-veil-base: var(--realm-bg-sunken);
+    --realm-veil-mark: var(--realm-text-primary);
+    --realm-veil-mark-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+    --realm-wiki-secret-bg: color-mix(in srgb, var(--realm-gold) 12%, transparent);
+    --realm-wiki-secret-line: color-mix(in srgb, var(--realm-gold) 70%, transparent);
+
     /* Step slider (StepSlider.tsx): free, chosen and locked steps */
     --realm-slider-step: var(--realm-bg-sunken);
     --realm-slider-step-border: var(--realm-border-default);
@@ -3161,4 +3177,84 @@ textarea.realm-input {
   padding: 0 2rem 0 0.625rem;
   font-size: var(--text-xs);
   line-height: 2rem;
+}
+
+/* Wiki secrets (phase P4): passages the reader can open, and the veil over
+   the ones they can't */
+.realm-wiki-text .realm-wiki-secret {
+  background-color: var(--realm-wiki-secret-bg);
+  border-bottom: 1px dashed var(--realm-wiki-secret-line);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.realm-veil {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background-color: var(--realm-veil-base);
+  background-image:
+    radial-gradient(circle at 20% 30%, color-mix(in srgb, var(--realm-veil-1) 55%, transparent) 0, transparent 38%),
+    radial-gradient(circle at 75% 25%, color-mix(in srgb, var(--realm-veil-2) 70%, transparent) 0, transparent 42%),
+    radial-gradient(circle at 40% 80%, color-mix(in srgb, var(--realm-veil-3) 70%, transparent) 0, transparent 40%),
+    radial-gradient(circle at 85% 75%, color-mix(in srgb, var(--realm-veil-4) 70%, transparent) 0, transparent 45%),
+    radial-gradient(circle at 10% 90%, color-mix(in srgb, var(--realm-veil-5) 60%, transparent) 0, transparent 35%),
+    radial-gradient(circle at 60% 50%, color-mix(in srgb, var(--realm-veil-6) 55%, transparent) 0, transparent 40%);
+  background-size: 220% 220%;
+  animation: realm-veil-flow 18s ease-in-out infinite alternate;
+  border: 1px solid var(--realm-border-subtle);
+  user-select: none;
+}
+.realm-veil[data-active="false"] {
+  animation-play-state: paused;
+}
+.realm-veil--inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.3em;
+  vertical-align: -0.25em;
+  border-radius: 0.4em;
+}
+.realm-veil--inline.realm-veil--size-1 { width: 3em; }
+.realm-veil--inline.realm-veil--size-2 { width: 7em; }
+.realm-veil--inline.realm-veil--size-3 { width: 12em; }
+.realm-veil--inline.realm-veil--size-4 { width: 18em; }
+.realm-veil--inline.realm-veil--size-5 { width: min(24em, 100%); }
+.realm-veil--block {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin: 0.75em 0;
+  border-radius: 0.75rem;
+}
+.realm-veil--block.realm-veil--size-1 { height: 2.5rem; }
+.realm-veil--block.realm-veil--size-2 { height: 4rem; }
+.realm-veil--block.realm-veil--size-3 { height: 6rem; }
+.realm-veil--block.realm-veil--size-4 { height: 9rem; }
+.realm-veil--block.realm-veil--size-5 { height: 13rem; }
+.realm-veil__mark {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  color: var(--realm-veil-mark);
+  text-shadow: var(--realm-veil-mark-shadow);
+  font-size: 1em;
+  line-height: 1;
+}
+.realm-veil--block .realm-veil__mark {
+  font-size: 1.75rem;
+}
+.ProseMirror .realm-veil.ProseMirror-selectednode {
+  outline: 2px solid var(--realm-border-accent);
+}
+@keyframes realm-veil-flow {
+  0% { background-position: 0% 0%; }
+  50% { background-position: 100% 40%; }
+  100% { background-position: 30% 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .realm-veil {
+    animation: none;
+  }
 }

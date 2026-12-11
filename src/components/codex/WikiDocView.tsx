@@ -3,7 +3,7 @@
  * no HTML string is ever built. Wiki links open the linked entry when the
  * reader can see it and stay plain text otherwise.
  */
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { docHeadings, safeHref, type WikiDoc, type WikiMark, type WikiNode } from '../../lib/wiki/doc';
 
 export interface WikiDocViewProps {
@@ -11,6 +11,37 @@ export interface WikiDocViewProps {
   /** Target of a wiki link the reader can see, or null */
   linkTarget: (id: string) => { href: string; title: string } | null;
   onOpen: (href: string) => void;
+  /** Tooltip of a secret passage (DM roles: who sees it); without it the passage is only styled */
+  secretTitle?: (audience: string) => string;
+  /** Accessible name of a veil */
+  veilLabel: string;
+}
+
+/** Placeholder of a passage the reader can't open: the veil. It flows only while on screen. */
+export function Veil({ size, block, label }: { size: number; block: boolean; label: string }) {
+  const ref = useRef<HTMLElement>(null);
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => setActive(entry.isIntersecting));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const Tag = block ? 'div' : 'span';
+  return (
+    <Tag
+      ref={ref as never}
+      className={`realm-veil ${block ? 'realm-veil--block' : 'realm-veil--inline'} realm-veil--size-${size}`}
+      data-active={active ? 'true' : 'false'}
+      role="img"
+      aria-label={label}
+    >
+      <span className="realm-veil__mark" aria-hidden="true">
+        ?
+      </span>
+    </Tag>
+  );
 }
 
 function applyMark(mark: WikiMark, children: ReactNode, props: WikiDocViewProps, key: number): ReactNode {
@@ -33,6 +64,12 @@ function applyMark(mark: WikiMark, children: ReactNode, props: WikiDocViewProps,
         <Fragment key={key}>{children}</Fragment>
       );
     }
+    case 'secret':
+      return (
+        <span key={key} className="realm-wiki-secret" data-veil={mark.attrs?.veil} title={props.secretTitle && mark.attrs?.audience ? props.secretTitle(mark.attrs.audience) : undefined}>
+          {children}
+        </span>
+      );
     case 'wikiLink': {
       const target = mark.attrs?.id ? props.linkTarget(mark.attrs.id) : null;
       if (!target) return <span key={key} className="realm-wiki-link--missing">{children}</span>;
@@ -57,9 +94,11 @@ function applyMark(mark: WikiMark, children: ReactNode, props: WikiDocViewProps,
 
 function renderInline(node: WikiNode, index: number, props: WikiDocViewProps): ReactNode {
   if (node.type === 'hardBreak') return <br key={index} />;
+  if (node.type === 'veil') return <Veil key={index} size={node.attrs?.size ?? 1} block={false} label={props.veilLabel} />;
   let element: ReactNode = node.text ?? '';
   // Links outermost, so bold text inside a link stays one link
-  const marks = [...(node.marks ?? [])].sort((a, b) => Number(a.type === 'link' || a.type === 'wikiLink') - Number(b.type === 'link' || b.type === 'wikiLink'));
+  const weight = (type: string) => (type === 'secret' ? 2 : type === 'link' || type === 'wikiLink' ? 1 : 0);
+  const marks = [...(node.marks ?? [])].sort((a, b) => weight(a.type) - weight(b.type));
   marks.forEach((mark, markIndex) => {
     element = applyMark(mark, element, props, markIndex);
   });
@@ -101,6 +140,8 @@ export default function WikiDocView(props: WikiDocViewProps) {
         return <blockquote key={index}>{children()}</blockquote>;
       case 'horizontalRule':
         return <hr key={index} />;
+      case 'veilBlock':
+        return <Veil key={index} size={node.attrs?.size ?? 1} block label={props.veilLabel} />;
       default:
         return null;
     }

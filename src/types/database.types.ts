@@ -60,6 +60,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'currencies',
   /** A wiki entry of the codex (phase P3) */
   'wiki',
+  /** A secret passage of a wiki entry, readable by its audience only (phase P4) */
+  'wiki_fragment',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

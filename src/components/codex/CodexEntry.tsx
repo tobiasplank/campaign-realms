@@ -12,7 +12,7 @@ import { docHeadings } from '../../lib/wiki/doc';
 import { ancestors, type WikiGraph, type WikiItem } from '../../lib/wiki/graph';
 import { EntryLink } from './CodexHome';
 import WikiDocView from './WikiDocView';
-import { routeQuery, statusName, typeName, type CodexLabels, type CodexRoute } from './shared';
+import { routeQuery, statusName, typeName, type CodexLabels, type CodexRoute, type SecretView } from './shared';
 
 interface CodexEntryProps {
   t: CodexLabels;
@@ -22,6 +22,9 @@ interface CodexEntryProps {
   code: string;
   navigate: (route: CodexRoute, replace?: boolean) => void;
   openHref: (href: string) => void;
+  secretView: SecretView;
+  /** Secret passages of this entry that lost their place (DM roles) */
+  moved?: number;
 }
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -49,7 +52,7 @@ function LinkList({ items, navigate, detail }: { items: WikiItem[]; navigate: Co
   );
 }
 
-export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openHref }: CodexEntryProps) {
+export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openHref, secretView, moved = 0 }: CodexEntryProps) {
   const item = graph.byCode.get(code);
   const back = (
     <Button variant="ghost" size="sm" icon="arrow-left" onClick={() => navigate({ page: 'home', view: 'list' })}>
@@ -116,11 +119,17 @@ export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openH
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-muted">
           <span>{typeName(payload, t)}</span>
           {status && <span>{status}</span>}
-          {item.visibility === 'gm' && <Tag variant="gold">{t.gmOnly}</Tag>}
+          {isDm && item.payload.audience ? (
+            <Tag variant="gold">{secretView.labelOf(item.payload.audience)}</Tag>
+          ) : (
+            item.visibility === 'gm' && <Tag variant="gold">{t.gmOnly}</Tag>
+          )}
           <span className="text-2xs">{formatMessage(t.entry.updated, { date: updated })}</span>
         </p>
         {payload.summary && <p className="max-w-3xl text-base text-fg-secondary">{payload.summary}</p>}
       </header>
+
+      {isDm && moved > 0 && <Alert tone="warning">{formatMessage(t.secrets.moved, { count: moved })}</Alert>}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="min-w-0 space-y-6">
@@ -138,7 +147,7 @@ export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openH
               </ol>
             </nav>
           )}
-          {hasText ? <WikiDocView doc={payload.doc} linkTarget={linkTarget} onOpen={openHref} /> : <p className="text-sm text-fg-muted">{t.entry.noText}</p>}
+          {hasText ? <WikiDocView doc={payload.doc} linkTarget={linkTarget} onOpen={openHref} secretTitle={secretView.title} veilLabel={secretView.veilLabel} /> : <p className="text-sm text-fg-muted">{t.entry.noText}</p>}
         </div>
 
         <aside className="space-y-4 rounded-lg border border-line-subtle bg-surface p-4 lg:self-start">

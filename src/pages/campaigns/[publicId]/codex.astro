@@ -10,6 +10,7 @@ import { memberPage } from '../../../lib/campaignContent/pages';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import { isCampaignDm } from '../../../lib/rbac';
+import { loadCampaignPlayers } from '../../../lib/characters/server';
 import { t } from '../../../i18n';
 
 const page = await memberPage(Astro);
@@ -17,6 +18,9 @@ if (page instanceof Response) return page;
 const { campaign, locale, publicId, role } = page;
 const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
 if (!modules.codex) return Astro.redirect(campaignPath(publicId));
+const isDm = isCampaignDm(role);
+// Character names for audiences come from the cards, decrypted in the DM's browser
+const { records } = isDm ? await loadCampaignPlayers(page.supabase, campaign.id) : { records: [] };
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('codex.pageTitle', {}, locale)} current="codex">
@@ -26,6 +30,6 @@ if (!modules.codex) return Astro.redirect(campaignPath(publicId));
       <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('codex.title', {}, locale)}</h1>
       <p class="max-w-3xl text-sm text-fg-secondary">{t('codex.intro', {}, locale)}</p>
     </header>
-    <CodexApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isCampaignDm(role)} />
+    <CodexApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} records={records} />
   </div>
 </CampaignAreaLayout>

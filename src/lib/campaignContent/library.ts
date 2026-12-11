@@ -76,7 +76,7 @@ export async function loadCampaignLibrary(campaignId: string, keys: CampaignKeys
   library.ruleset = await openRuleset(records, keys, identity, library.unreadable);
   const opened = await Promise.all(
     // Wiki entries are read by the codex (src/lib/wiki/store.ts), not the library
-    records.filter((record) => record.kind !== 'ruleset' && record.kind !== 'wiki').map(async (record) => [record, await openCampaignContent(record, keys, identity)] as const),
+    records.filter((record) => record.kind !== 'ruleset' && record.kind !== 'wiki' && record.kind !== 'wiki_fragment').map(async (record) => [record, await openCampaignContent(record, keys, identity)] as const),
   );
   for (const [record, result] of opened) {
     if (!result.ok) {
@@ -87,7 +87,7 @@ export async function loadCampaignLibrary(campaignId: string, keys: CampaignKeys
     const value = result.value;
     if (value.kind === 'note') {
       library.notes.push({ id: record.id, visibility: record.visibility, payload: value.payload, handle: result.handle, updatedAt: record.updatedAt, rekeyRequired: record.rekeyRequired });
-    } else if (value.kind !== 'ruleset' && value.kind !== 'party' && value.kind !== 'advancements' && value.kind !== 'currencies' && value.kind !== 'wiki') {
+    } else if (value.kind !== 'ruleset' && value.kind !== 'party' && value.kind !== 'advancements' && value.kind !== 'currencies' && value.kind !== 'wiki' && value.kind !== 'wiki_fragment') {
       library.entries.push({ id: record.id, kind: record.kind, visibility: record.visibility, payload: value.payload, handle: result.handle, updatedAt: record.updatedAt, rekeyRequired: record.rekeyRequired, recipients: record.grants.filter((grant) => grant.recipientKind === 'user').map((grant) => grant.recipientId) });
     }
   }

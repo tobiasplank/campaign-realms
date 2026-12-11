@@ -3,24 +3,41 @@
  * TipTap / ProseMirror JSON, never HTML. The parser keeps a fixed set of
  * nodes and marks and rejects everything else, so a decrypted document can
  * be rendered with React elements only.
+ *
+ * Phase P4 adds secret passages: in the editor and in the reader's merged
+ * view, text carries a `secret` mark with its fragment id, audience and veil.
+ * Stored documents never hold that mark; secret passages are cut out into
+ * fragments (secrets.ts) and leave a `veil` / `veilBlock` placeholder when
+ * the DM chose to show a veil.
  */
 
 export const WIKI_DOC_LIMITS = { nodes: 20_000, depth: 24, text: 200_000, href: 2_000 } as const;
 
-export const BLOCK_NODES = ['paragraph', 'heading', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'horizontalRule'] as const;
-export const INLINE_NODES = ['text', 'hardBreak'] as const;
-export const MARKS = ['bold', 'italic', 'underline', 'strike', 'link', 'wikiLink'] as const;
+export const BLOCK_NODES = ['paragraph', 'heading', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'horizontalRule', 'veilBlock'] as const;
+export const INLINE_NODES = ['text', 'hardBreak', 'veil'] as const;
+export const MARKS = ['bold', 'italic', 'underline', 'strike', 'link', 'wikiLink', 'secret'] as const;
 export type WikiMarkType = (typeof MARKS)[number];
+
+export type WikiVeil = 'hidden' | 'veiled';
+export const WIKI_VEILS: readonly WikiVeil[] = ['hidden', 'veiled'];
 
 export interface WikiMark {
   type: WikiMarkType;
-  /** `href` for links, `id` (campaign_content id of the entry) for wiki links */
-  attrs?: { href?: string; id?: string };
+  /**
+   * `href` for links, `id` (campaign_content id of the entry) for wiki links;
+   * `fid` (fragment id), `audience` (audience key) and `veil` for secrets
+   */
+  attrs?: { href?: string; id?: string; fid?: string; audience?: string; veil?: WikiVeil };
 }
+
+/** Steps of a veil's length; never the real length */
+export const VEIL_SIZES = [1, 2, 3, 4, 5] as const;
+export type VeilSize = (typeof VEIL_SIZES)[number];
 
 export interface WikiNode {
   type: string;
-  attrs?: { level?: number; start?: number };
+  /** `level` of headings, `start` of ordered lists, `id` (fragment) and `size` of veils */
+  attrs?: { level?: number; start?: number; id?: string; size?: VeilSize };
   content?: WikiNode[];
   text?: string;
   marks?: WikiMark[];
@@ -60,13 +77,35 @@ const CHILDREN: Record<string, 'block' | 'inline' | 'listItem' | 'none'> = {
   horizontalRule: 'none',
   text: 'none',
   hardBreak: 'none',
+  veil: 'none',
+  veilBlock: 'none',
 };
+
+/**
+ * Who sees a secret: 'gm' (DM roles only) or a space separated, sorted list
+ * of `p:<party id>` and `c:<character id>` tokens.
+ */
+const AUDIENCE_TOKEN = /^[pc]:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const MAX_AUDIENCE_TOKENS = 64;
+
+export function isAudienceKey(value: unknown): value is string {
+  if (value === 'gm') return true;
+  if (typeof value !== 'string' || value.length === 0) return false;
+  const tokens = value.split(' ');
+  if (tokens.length > MAX_AUDIENCE_TOKENS || !tokens.every((token) => AUDIENCE_TOKEN.test(token))) return false;
+  return tokens.every((token, index) => index === 0 || tokens[index - 1] < token);
+}
+
+export interface ParseWikiDocOptions {
+  /** Accept `secret` marks (editor output and merged views, never stored text) */
+  secrets?: boolean;
+}
 
 /**
  * Strict parser: known nodes and marks, attributes in range, size limits.
  * Returns a clean copy (unknown attributes dropped), or null.
  */
-export function parseWikiDoc(value: unknown): WikiDoc | null {
+export function parseWikiDoc(value: unknown, options: ParseWikiDocOptions = {}): WikiDoc | null {
   const counter = { nodes: 0, text: 0 };
 
   const parseMarks = (marks: unknown): WikiMark[] | null => {
@@ -85,6 +124,10 @@ export function parseWikiDoc(value: unknown): WikiDoc | null {
       } else if (type === 'wikiLink') {
         if (typeof attrs.id !== 'string' || !UUID.test(attrs.id)) return null;
         result.push({ type, attrs: { id: attrs.id.toLowerCase() } });
+      } else if (type === 'secret') {
+        if (!options.secrets) return null;
+        if (typeof attrs.fid !== 'string' || !UUID.test(attrs.fid) || !isAudienceKey(attrs.audience) || !WIKI_VEILS.includes(attrs.veil as WikiVeil)) return null;
+        result.push({ type, attrs: { fid: attrs.fid.toLowerCase(), audience: attrs.audience, veil: attrs.veil as WikiVeil } });
       } else {
         result.push({ type });
       }
@@ -101,7 +144,7 @@ export function parseWikiDoc(value: unknown): WikiDoc | null {
         ? (BLOCK_NODES as readonly string[]).includes(type) && type !== 'listItem'
         : allowed === 'inline'
           ? (INLINE_NODES as readonly string[]).includes(type)
-          : type === 'listItem';
+          : type === 'listItem' || type === 'veilBlock';
     if (!fits) return null;
 
     if (type === 'text') {
@@ -124,6 +167,10 @@ export function parseWikiDoc(value: unknown): WikiDoc | null {
       const level = attrs.level;
       if (!Number.isInteger(level) || (level as number) < 1 || (level as number) > 6) return null;
       result.attrs = { level: level as number };
+    }
+    if (type === 'veil' || type === 'veilBlock') {
+      if (typeof attrs.id !== 'string' || !UUID.test(attrs.id) || !VEIL_SIZES.includes(attrs.size as VeilSize)) return null;
+      result.attrs = { id: attrs.id.toLowerCase(), size: attrs.size as VeilSize };
     }
     if (type === 'orderedList' && attrs.start !== undefined && attrs.start !== null) {
       const start = attrs.start;
@@ -177,6 +224,7 @@ function walk(nodes: readonly WikiNode[] | undefined, visit: (node: WikiNode) =>
 export function nodeText(node: WikiNode): string {
   if (node.type === 'text') return node.text ?? '';
   if (node.type === 'hardBreak') return ' ';
+  if (node.type === 'veil' || node.type === 'veilBlock') return '';
   return (node.content ?? []).map(nodeText).join('');
 }
 

@@ -13,7 +13,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import { GROUP_TYPES, PLACE_TYPES, WIKI_STATUSES, WIKI_TYPES } from '../../lib/wiki/entry';
 import { searchWiki, wikiTree, type WikiGraph, type WikiItem, type WikiTreeNode } from '../../lib/wiki/graph';
-import { CODEX_VIEWS, routeQuery, statusName, typeName, type CodexLabels, type CodexRoute, type CodexView } from './shared';
+import { CODEX_VIEWS, routeQuery, statusName, typeName, type CodexLabels, type CodexRoute, type CodexView, type SecretView } from './shared';
 
 interface CodexHomeProps {
   t: CodexLabels;
@@ -22,6 +22,7 @@ interface CodexHomeProps {
   isDm: boolean;
   view: CodexView;
   navigate: (route: CodexRoute, replace?: boolean) => void;
+  secretView: SecretView;
 }
 
 const VIEW_ICONS = { list: 'list', geography: 'map', organization: 'network', relations: 'heart-handshake' } as const;
@@ -55,13 +56,20 @@ export function Meta({ item, t }: { item: WikiItem; t: CodexLabels }) {
   );
 }
 
+/** DM only and entries for some members differ from the normal case */
+function VisibilityTag({ item, t }: { item: WikiItem; t: CodexLabels }) {
+  if (item.visibility === 'party') return null;
+  if (item.payload.audience || item.visibility === 'selected') return <Tag variant="gold">{t.limited}</Tag>;
+  return <Tag variant="gold">{t.gmOnly}</Tag>;
+}
+
 function EntryRow({ item, t, navigate }: { item: WikiItem; t: CodexLabels; navigate: CodexHomeProps['navigate'] }) {
   return (
     <li className="rounded-lg border border-line-subtle bg-surface px-4 py-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <EntryLink item={item} navigate={navigate} className="font-serif text-base font-semibold text-heading hover:text-accent" />
         <Meta item={item} t={t} />
-        {item.visibility === 'gm' && <Tag variant="gold">{t.gmOnly}</Tag>}
+        <VisibilityTag item={item} t={t} />
       </div>
       {item.payload.summary && <p className="mt-1 text-sm text-fg-secondary">{item.payload.summary}</p>}
     </li>
@@ -78,7 +86,7 @@ function Tree({ nodes, t, graph, navigate, members, depth = 0 }: { nodes: WikiTr
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <EntryLink item={node.item} navigate={navigate} />
               <Meta item={node.item} t={t} />
-              {node.item.visibility === 'gm' && <Tag variant="gold">{t.gmOnly}</Tag>}
+              <VisibilityTag item={node.item} t={t} />
             </div>
             {people.length > 0 && (
               <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-fg-secondary">
@@ -135,7 +143,7 @@ export default function CodexHome({ t, dictionary, graph, isDm, view, navigate }
   const found = useMemo(
     () =>
       searchWiki(graph, query).filter(
-        (item) => (!type || item.payload.type === type) && (!status || item.payload.status === status) && (!visibility || item.visibility === visibility),
+        (item) => (!type || item.payload.type === type) && (!status || item.payload.status === status) && (!visibility || (item.payload.audience ? 'selected' : item.visibility) === visibility),
       ),
     [graph, query, type, status, visibility],
   );
@@ -147,6 +155,7 @@ export default function CodexHome({ t, dictionary, graph, isDm, view, navigate }
   const visibilityOptions = [
     { value: '', label: t.filters.allVisibility },
     { value: 'party', label: t.visibility.party },
+    { value: 'selected', label: t.visibility.selected },
     { value: 'gm', label: t.visibility.gm },
   ];
 
