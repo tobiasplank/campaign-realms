@@ -247,8 +247,8 @@ export function StepClass(props: StepClassProps) {
           ) : (
             <p className="text-xs text-fg-muted">{t.classStep.multiclassFull}</p>
           ))}
-          {multiclassIssues.map((issue) => (
-            <Alert key={`${issue.code}|${issue.path}|${String(issue.params?.ref ?? '')}`} tone="warning">
+          {multiclassIssues.map((issue, index) => (
+            <Alert key={`${issue.code}|${issue.path}|${String(issue.params?.ref ?? '')}|${index}`} tone="warning">
               {labels.issue(issue)}
             </Alert>
           ))}

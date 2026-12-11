@@ -319,8 +319,8 @@ function Editor({
         <Alert tone="info">
           <span className="block">{t.openChoices}</span>
           <ul className="mt-1 list-disc pl-5">
-            {open.map((issue) => (
-              <li key={`${issue.code}|${issue.path}`}>{labels.issue(issue)}</li>
+            {open.map((issue, index) => (
+              <li key={`${issue.code}|${issue.path}|${index}`}>{labels.issue(issue)}</li>
             ))}
           </ul>
         </Alert>

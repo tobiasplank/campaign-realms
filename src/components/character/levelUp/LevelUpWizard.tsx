@@ -380,8 +380,8 @@ function Editor({
         {blocking.length > 0 && (
           <section className="space-y-2" aria-label={t.summaryStep.issuesTitle}>
             <h3 className="text-sm font-semibold text-fg">{t.summaryStep.issuesTitle}</h3>
-            {blocking.map((issue) => (
-              <Alert key={`${issue.code}|${issue.path}`} tone="warning">
+            {blocking.map((issue, index) => (
+              <Alert key={`${issue.code}|${issue.path}|${index}`} tone="warning">
                 {labels.issue(issue)}
               </Alert>
             ))}

@@ -89,7 +89,7 @@ export default function CharacterOverview({ characters, without, isDm, campaignI
         {problems && count > 0 && (
           <ol className="space-y-1.5">
             {problems.list.map((problem, index) => (
-              <li key={`${problem.issue.code}|${problem.issue.path ?? ''}`} className="flex flex-wrap items-baseline gap-2 text-sm">
+              <li key={`${problem.issue.code}|${problem.issue.path ?? ''}|${index}`} className="flex flex-wrap items-baseline gap-2 text-sm">
                 <span className="text-2xs font-semibold uppercase tracking-wider text-fg-faint">{t.stages[problem.stage]}</span>
                 <span className="text-fg">{problems.messages[index]}</span>
               </li>

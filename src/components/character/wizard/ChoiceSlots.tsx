@@ -17,6 +17,7 @@ import OptionCard from '../../base/OptionCard';
 import RulesText from '../../base/RulesText';
 import { formatMessage } from '../../../lib/ui/format';
 import { maxPicksOf, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
+import { abilityScoresBefore, SCORE_MAX } from '../../../lib/rules/srd521/abilities';
 import type { LocalizedText } from '../../../lib/srd/content';
 import type { ClassOption } from '../../../lib/srd/schema';
 import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
@@ -125,7 +126,9 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
         }
 
         if (slot.kind === 'ability-increase') {
-          const scores = resolved.build.abilities?.base;
+          // Scores as this slot finds them, so no point goes above the feat's limit
+          const scores = resolved.build.abilities ? abilityScoresBefore(resolved, slot.id) : null;
+          const limit = slot.maximum ?? SCORE_MAX;
           return (
             <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="space-y-3" aria-label={title}>
               {header}
@@ -142,7 +145,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
                       <NumberStepper
                         value={times}
                         min={0}
-                        max={Math.min(maxPicksOf(slot, ability), times + free)}
+                        max={Math.min(maxPicksOf(slot, ability), times + free, scores ? Math.max(times, limit - scores[ability as keyof typeof scores]) : Infinity)}
                         onChange={(next) => setTimes(slot, picks, ability, next)}
                         label={labels.ability(ability)}
                         decreaseLabel={`${labels.ability(ability)}: ${t.choices.remove}`}

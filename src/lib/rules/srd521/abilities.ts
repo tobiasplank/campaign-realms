@@ -130,6 +130,22 @@ export function resolvedAbilityScores(resolved: ResolvedBuild): AbilityScores {
   return scores;
 }
 
+/**
+ * Scores before an ability-increase slot: base, background increase and the
+ * ability points of the slots before it (in the order the rules apply them).
+ */
+export function abilityScoresBefore(resolved: ResolvedBuild, slotId: string): AbilityScores {
+  const scores = finalAbilityScores(resolved.build);
+  for (const slot of resolved.slots) {
+    if (slot.id === slotId) break;
+    if (slot.kind !== 'ability-increase') continue;
+    for (const ability of resolved.picks.get(slot.id) ?? []) {
+      if (isAbility(ability)) scores[ability] = Math.min(slot.maximum ?? SCORE_MAX, scores[ability] + 1);
+    }
+  }
+  return scores;
+}
+
 /** Ability points that would raise a score above the limit of their feat */
 export function validateAbilityIncreases(resolved: ResolvedBuild, issues: Issue[]): void {
   const scores = finalAbilityScores(resolved.build);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveBuild } from '../choices.ts';
+import { abilityScoresBefore } from '../abilities.ts';
 import { deriveCharacterSheet } from '../derive.ts';
 import { validateCharacterBuild } from '../validate.ts';
 import type { CharacterBuild, Issue } from '../types.ts';
@@ -104,6 +105,17 @@ describe('ability score increases', () => {
     });
     expect(deriveCharacterSheet(build, srd).abilities.str.score).toBe(20);
     expect(summary(validateCharacterBuild(build, srd))).toContain(`error:abilities.above-maximum@${ASI}@6.feat.ability-score-improvement.abilities`);
+  });
+
+  it('shows each feat the scores left by the feats before it', () => {
+    const build = levelEight({
+      [`${ASI}.feat.ability-score-improvement.abilities`]: ['str', 'str'],
+      [`${ASI}@6.feat.ability-score-improvement.abilities`]: ['con', 'con'],
+    });
+    const resolved = resolveBuild(build, srd);
+    // STR 15 + 2 (background) before the first feat, + 2 before the second
+    expect(abilityScoresBefore(resolved, `${ASI}.feat.ability-score-improvement.abilities`).str).toBe(17);
+    expect(abilityScoresBefore(resolved, `${ASI}@6.feat.ability-score-improvement.abilities`).str).toBe(19);
   });
 
   it('rejects three points on one ability', () => {
