@@ -5,20 +5,27 @@
 import type { SealedInventoryChange } from '../crypto/inventory';
 import type { HybridPublicKeys, SigningPublicKeys } from '../crypto/types';
 
+export type InventoryAuthorRole = 'dm' | 'owner' | 'leader';
+export type InventoryStatus = 'pending' | 'applied' | 'declined' | 'withdrawn';
+
 export interface StoredInventoryEntry {
   id: string;
-  characterId: string;
+  /** The holder: a character or a party storage (exactly one is set) */
+  characterId: string | null;
+  partyId: string | null;
   authorId: string;
-  /** Who wrote it, as the server recorded it: DM roles change anything, owners only exchange coins */
-  authorRole: 'dm' | 'owner';
-  status: 'pending' | 'applied' | 'declined' | 'withdrawn';
+  /** Who wrote it, as the server recorded it (see changeAllowed) */
+  authorRole: InventoryAuthorRole;
+  status: InventoryStatus;
+  /** Groups the entries of one distribution or transfer */
   distributionId: string | null;
   dmKeyVersion: number;
   dmWrappedKey: string;
-  /** Key wrapped for the owner of the character */
-  ownerWrappedKey: string;
+  /** Key wrapped for the caller: the character's owner or this party member; null for others */
+  readerWrappedKey: string | null;
   sealed: SealedInventoryChange;
   createdAt: string;
+  decidedBy: string | null;
 }
 
 export interface InventoryOwner {
@@ -32,24 +39,46 @@ export interface InventoryResponse {
   authors: Record<string, SigningPublicKeys>;
   /** Owner of each requested character with the keys to wrap for */
   owners: Record<string, InventoryOwner>;
+  /** Owners of the active member characters of each requested party */
+  members: Record<string, InventoryOwner[]>;
 }
 
-/** One entry of a DM change, as the browser sends it */
-export interface InventoryEntryWrite {
-  characterId: string;
+interface SealedEntryWrite {
   dmKeyVersion: number;
   dmWrappedKey: string;
-  ownerWrappedKey: string;
   iv: string;
   ciphertext: string;
   signature: string;
 }
 
+export interface CharacterEntryWrite extends SealedEntryWrite {
+  characterId: string;
+  ownerWrappedKey: string;
+}
+
+export interface PartyEntryWrite extends SealedEntryWrite {
+  partyId: string;
+  recipients: { userId: string; wrappedKey: string }[];
+}
+
+export type InventoryEntryWrite = CharacterEntryWrite | PartyEntryWrite;
+
+export type TransferKind = 'deposit' | 'withdrawal' | 'leader';
+export type RequestDecision = 'applied' | 'declined' | 'withdrawn';
+
 export type InventoryWrite =
+  /** DM roles: changes that count at once */
   | { distributionId: string | null; entries: InventoryEntryWrite[] }
   /** The owner exchanges coins of their own character */
-  | { exchange: InventoryEntryWrite };
+  | { exchange: CharacterEntryWrite }
+  /** Between a party storage and member characters */
+  | { transfer: { partyId: string; kind: TransferKind; entries: InventoryEntryWrite[] } }
+  /** A DM role or the leader decides a withdrawal; the member who asked may withdraw it */
+  | { decide: { distributionId: string; decision: RequestDecision } }
+  /** Wraps party entries for members who joined later */
+  | { share: { partyId: string; rows: { entryId: string; userId: string; wrappedKey: string }[] } };
 
 export const INVENTORY_STATUSES = ['pending', 'applied', 'declined', 'withdrawn'] as const;
-export const toInventoryStatus = (value: unknown): StoredInventoryEntry['status'] | null =>
-  (INVENTORY_STATUSES as readonly unknown[]).includes(value) ? (value as StoredInventoryEntry['status']) : null;
+export const toInventoryStatus = (value: unknown): InventoryStatus | null =>
+  (INVENTORY_STATUSES as readonly unknown[]).includes(value) ? (value as InventoryStatus) : null;
+export const toAuthorRole = (value: unknown): InventoryAuthorRole => (value === 'owner' || value === 'leader' ? value : 'dm');

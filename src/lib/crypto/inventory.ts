@@ -2,10 +2,10 @@
  * Encryption of inventory changes (phase P2c, see src/lib/campaign/inventory.ts).
  *
  * One fresh AES key per entry, wrapped for the campaign's DM keypair and for
- * the owner of the character. The author signs the ciphertext. Key and data
- * are bound to campaign and character, so the server can't move an entry to
- * another character; copies of an entry carry the same change id and count
- * once.
+ * the readers of its holder: the owner of a character, or each member of a
+ * party storage. The author signs the ciphertext. Key and data are bound to
+ * campaign and holder, so the server can't move an entry to another holder;
+ * copies of an entry carry the same change id and count once.
  */
 import { decryptAesGcm, encryptAesGcm } from './aes';
 import { base64ToBytes, bytesToBase64, bytesToUtf8, utf8ToBytes } from './encoding';
@@ -17,8 +17,16 @@ import type { HybridPrivateKeys, HybridPublicKeys, SigningPrivateKeys, SigningPu
 
 export interface InventoryContext {
   campaignId: string;
-  characterId: string;
+  /** A character id, or `party:<id>` for a party storage (see inventoryHolder) */
+  holder: string;
 }
+
+/** Who a key is wrapped for: the DM keypair, a character's owner or one member of a party */
+export type InventoryRecipient = 'dm' | 'owner' | { member: string };
+
+/** The holder string of the context */
+export const inventoryHolder = (holder: { characterId: string } | { partyId: string }): string =>
+  'partyId' in holder ? `party:${holder.partyId}` : holder.characterId;
 
 export interface SealedInventoryChange {
   iv: string;
@@ -28,10 +36,22 @@ export interface SealedInventoryChange {
 
 export class InventoryCryptoError extends Error {}
 
-const keyAad = (ctx: InventoryContext, recipient: 'dm' | 'owner', dmKeyVersion: number) =>
-  utf8ToBytes(`campaign-realms/inventory-key/v1|${ctx.campaignId}|${ctx.characterId}|${recipient}|${dmKeyVersion}`);
+const recipientLabel = (recipient: InventoryRecipient) => (typeof recipient === 'string' ? recipient : `member:${recipient.member}`);
 
-const dataAad = (ctx: InventoryContext) => utf8ToBytes(`campaign-realms/inventory/v1|${ctx.campaignId}|${ctx.characterId}`);
+const keyAad = (ctx: InventoryContext, recipient: InventoryRecipient, dmKeyVersion: number) =>
+  utf8ToBytes(`campaign-realms/inventory-key/v1|${ctx.campaignId}|${ctx.holder}|${recipientLabel(recipient)}|${dmKeyVersion}`);
+
+const dataAad = (ctx: InventoryContext) => utf8ToBytes(`campaign-realms/inventory/v1|${ctx.campaignId}|${ctx.holder}`);
+
+export function wrapInventoryKeyFor(
+  key: Uint8Array,
+  ctx: InventoryContext,
+  recipient: InventoryRecipient,
+  dmKeyVersion: number,
+  publicKeys: HybridPublicKeys,
+): Promise<string> {
+  return sealKeyHybrid(key, keyAad(ctx, recipient, dmKeyVersion), publicKeys);
+}
 
 export async function wrapInventoryKey(
   key: Uint8Array,
@@ -41,15 +61,15 @@ export async function wrapInventoryKey(
   ownerPublicKeys: HybridPublicKeys,
 ): Promise<{ dmWrappedKey: string; ownerWrappedKey: string }> {
   return {
-    dmWrappedKey: await sealKeyHybrid(key, keyAad(ctx, 'dm', dmKeyVersion), dmPublicKeys),
-    ownerWrappedKey: await sealKeyHybrid(key, keyAad(ctx, 'owner', dmKeyVersion), ownerPublicKeys),
+    dmWrappedKey: await wrapInventoryKeyFor(key, ctx, 'dm', dmKeyVersion, dmPublicKeys),
+    ownerWrappedKey: await wrapInventoryKeyFor(key, ctx, 'owner', dmKeyVersion, ownerPublicKeys),
   };
 }
 
 export function unwrapInventoryKey(
   wrapped: string,
   ctx: InventoryContext,
-  recipient: 'dm' | 'owner',
+  recipient: InventoryRecipient,
   dmKeyVersion: number,
   privateKeys: HybridPrivateKeys,
 ): Promise<Uint8Array> {

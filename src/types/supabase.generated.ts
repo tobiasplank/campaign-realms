@@ -298,6 +298,7 @@ export type Database = {
           ciphertext: string
           created_at: string
           decided_at: string | null
+          decided_by: string | null
           distribution_id: string | null
           dm_key_version: number
           dm_wrapped_key: string
@@ -314,6 +315,7 @@ export type Database = {
           ciphertext: string
           created_at?: string
           decided_at?: string | null
+          decided_by?: string | null
           distribution_id?: string | null
           dm_key_version: number
           dm_wrapped_key: string
@@ -329,6 +331,7 @@ export type Database = {
           ciphertext?: string
           created_at?: string
           decided_at?: string | null
+          decided_by?: string | null
           distribution_id?: string | null
           dm_key_version?: number
           dm_wrapped_key?: string
@@ -349,32 +352,35 @@ export type Database = {
       campaign_inventory_parties: {
         Row: {
           campaign_id: string
-          character_id: string
+          character_id: string | null
           confirmed_at: string | null
           entry_id: string
           id: string
           must_confirm: boolean
+          party_id: string | null
           recipient_id: string
           wrapped_key: string
         }
         ComputedFields: never
         Insert: {
           campaign_id: string
-          character_id: string
+          character_id?: string | null
           confirmed_at?: string | null
           entry_id: string
           id?: string
           must_confirm?: boolean
+          party_id?: string | null
           recipient_id: string
           wrapped_key: string
         }
         Update: {
           campaign_id?: string
-          character_id?: string
+          character_id?: string | null
           confirmed_at?: string | null
           entry_id?: string
           id?: string
           must_confirm?: boolean
+          party_id?: string | null
           recipient_id?: string
           wrapped_key?: string
         }
@@ -396,6 +402,12 @@ export type Database = {
             columns: ["entry_id"]
             referencedRelation: "campaign_inventory_entries"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_inventory_parties_party_fk"
+            columns: ["party_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
           },
         ]
       }
@@ -2140,6 +2152,10 @@ export type Database = {
         Args: { p_bucket_id: string; p_object_path: string }
         Returns: undefined
       }
+      decide_party_request: {
+        Args: { p_decision: string; p_distribution_id: string }
+        Returns: undefined
+      }
       enrich_campaign_log: {
         Args: {
           p_details: string
@@ -2182,6 +2198,13 @@ export type Database = {
         Args: { p_character_id: string }
         Returns: undefined
       }
+      party_inventory_missing: {
+        Args: { p_party_id: string }
+        Returns: {
+          entry_id: string
+          user_id: string
+        }[]
+      }
       record_inventory_changes: {
         Args: {
           p_campaign_id: string
@@ -2192,6 +2215,15 @@ export type Database = {
       }
       record_own_inventory_exchange: {
         Args: { p_campaign_id: string; p_entry: Json }
+        Returns: string
+      }
+      record_party_transfer: {
+        Args: {
+          p_campaign_id: string
+          p_entries: Json
+          p_kind: string
+          p_party_id: string
+        }
         Returns: string
       }
       redeem_campaign_invite: { Args: { p_code: string }; Returns: string }
@@ -2261,6 +2293,10 @@ export type Database = {
       set_party_inactive: {
         Args: { p_inactive: boolean; p_party_id: string }
         Returns: undefined
+      }
+      share_party_inventory: {
+        Args: { p_campaign_id: string; p_party_id: string; p_rows: Json }
+        Returns: number
       }
       transfer_campaign_ownership: {
         Args: {

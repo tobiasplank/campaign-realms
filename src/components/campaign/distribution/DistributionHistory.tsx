@@ -1,0 +1,179 @@
+/**
+ * Distribution log for DM roles (phase P2c): every distribution, exchange
+ * and party storage transfer of the campaign, opened with the DM key.
+ * Transfers whose sides don't match are marked; they don't count.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import Alert from '../../base/Alert';
+import Button from '../../base/Button';
+import Icon from '../../base/Icon';
+import Tag from '../../base/Tag';
+import type { TranslationDictionary } from '../../../i18n/en';
+import type { Locale } from '../../../i18n';
+import type { Identity } from '../../../lib/crypto/identity';
+import { ensureCampaignKeys } from '../../../lib/campaign/keys';
+import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
+import { entryValid, fetchAllInventory, openInventory, type OpenedEntry } from '../../../lib/campaign/inventoryStore';
+import type { CurrencyBook } from '../../../lib/campaign/currency';
+import type { HeldItem, ItemChange } from '../../../lib/campaign/inventory';
+import { openCharacterCards } from '../../../lib/campaign/characterCards';
+import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
+import type { CampaignPlayer } from '../../../lib/characters/server';
+import type { ContentSource } from '../../../lib/rules/srd521/content';
+import { useRealtime } from '../../../lib/realtime/useRealtime';
+import { formatMessage } from '../../../lib/ui/format';
+import type { PartyData } from '../workspace/CampaignParties';
+import { itemsText, loadItemLabels, signedPurse } from './shared';
+
+interface DistributionHistoryProps {
+  campaignId: string;
+  identity: Identity;
+  records: CampaignCharacterRecord[];
+  members: CampaignPlayer[];
+  parties: PartyData;
+  sources: ContentSource[];
+  dictionary: TranslationDictionary;
+  lang: Locale;
+}
+
+interface Loaded {
+  entries: OpenedEntry[];
+  unreadable: number;
+  book: CurrencyBook;
+  names: Map<string, string>;
+  labelOf: (item: HeldItem | ItemChange) => string;
+}
+
+interface Group {
+  id: string;
+  at: string;
+  entries: OpenedEntry[];
+}
+
+const PAGE = 15;
+const LIVE = ['campaign_inventory_entries'] as const;
+
+export default function DistributionHistory({ campaignId, identity, records, members, parties, sources, dictionary, lang }: DistributionHistoryProps) {
+  const t = dictionary.distributionHistory;
+  const c = dictionary.currencies;
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [shown, setShown] = useState(PAGE);
+  const [run, setRun] = useState(0);
+  const reload = useCallback(() => setRun((value) => value + 1), []);
+  useRealtime(campaignId, LIVE, reload, { throttleMs: 1500 });
+
+  useEffect(() => {
+    let active = true;
+    (async (): Promise<Loaded> => {
+      const keys = await ensureCampaignKeys(campaignId, identity);
+      const [response, { book }, cards, labelOf] = await Promise.all([
+        fetchAllInventory(campaignId),
+        loadCurrencyBook(campaignId, keys, identity),
+        openCharacterCards(campaignId, records, identity),
+        loadItemLabels(campaignId, keys, identity, sources, dictionary, lang),
+      ]);
+      const { entries, unreadable } = await openInventory(campaignId, response, { kind: 'dm', keys });
+      return { entries, unreadable, book, names: new Map([...cards].map(([id, card]) => [id, card.name])), labelOf };
+    })()
+      .then((next) => {
+        if (!active) return;
+        setLoaded(next);
+        setFailed(false);
+      })
+      .catch((err) => {
+        console.error('[distribution] Loading the log failed:', err);
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [campaignId, identity, records, sources, dictionary, lang, run]);
+
+  if (failed) return <Alert tone="warning">{t.failed}</Alert>;
+  if (!loaded) {
+    return (
+      <p className="flex items-center gap-2 text-xs text-fg-muted">
+        <Icon name="loader" className="animate-spin text-accent" />
+        {t.loading}
+      </p>
+    );
+  }
+
+  const groups = new Map<string, Group>();
+  for (const opened of loaded.entries) {
+    const id = opened.entry.distributionId ?? opened.entry.id;
+    const group = groups.get(id) ?? { id, at: opened.entry.createdAt, entries: [] };
+    group.entries.push(opened);
+    groups.set(id, group);
+  }
+  const list = [...groups.values()].sort((a, b) => b.at.localeCompare(a.at));
+  const memberName = (id: string) => members.find((member) => member.id === id)?.name ?? dictionary.roster.unknownCharacter;
+  const holderName = (opened: OpenedEntry) => {
+    if (opened.entry.partyId) {
+      const party = parties.parties.find((entry) => entry.id === opened.entry.partyId);
+      return formatMessage(dictionary.distribution.storageOf, { party: party ? parties.nameOf(party.name) : '' });
+    }
+    return loaded.names.get(opened.entry.characterId ?? '') ?? dictionary.roster.unknownCharacter;
+  };
+  const date = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
+
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1">
+        <h3 className="font-serif text-base font-bold text-heading">{t.heading}</h3>
+        <p className="text-2xs text-fg-muted">{t.intro}</p>
+      </div>
+      {loaded.unreadable > 0 && <Alert tone="info">{formatMessage(t.unreadable, { count: loaded.unreadable })}</Alert>}
+      {list.length === 0 ? (
+        <p className="text-sm text-fg-muted">{t.empty}</p>
+      ) : (
+        <ul className="divide-y divide-line-subtle rounded-xl border border-line-subtle bg-surface">
+          {list.slice(0, shown).map((group) => {
+            const first = group.entries[0];
+            const kind = first.entry.authorRole === 'dm' ? 'dm' : (first.change.kind ?? 'dm');
+            const status = first.entry.status;
+            const mismatch = group.entries.some((opened) => !entryValid(opened, loaded.entries, loaded.book));
+            const reason = group.entries.find((opened) => opened.change.reason)?.change.reason;
+            return (
+              <li key={group.id} className="space-y-2 px-4 py-3">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-semibold text-fg">{t.kinds[kind]}</span>
+                  <span className="text-fg-muted">{formatMessage(t.by, { name: memberName(first.entry.authorId) })}</span>
+                  <span className="text-fg-faint">{date.format(new Date(group.at))}</span>
+                  {status !== 'applied' && <Tag variant={status === 'pending' ? 'warning' : 'neutral'}>{t.statuses[status]}</Tag>}
+                  {mismatch && (
+                    <span title={t.mismatchHint}>
+                      <Tag variant="danger">{t.mismatch}</Tag>
+                    </span>
+                  )}
+                </div>
+                {reason && <p className="text-xs text-fg-secondary">{reason}</p>}
+                <ul className="space-y-1">
+                  {group.entries.map((opened) => {
+                    const coins = signedPurse(opened.change.coins, loaded.book, c, lang);
+                    const items = itemsText(opened.change.items, loaded.labelOf, lang, true);
+                    return (
+                      <li key={opened.entry.id} className="flex flex-wrap justify-between gap-3 text-xs">
+                        <span className="flex items-center gap-1.5 text-fg-secondary">
+                          <Icon name={opened.entry.partyId ? 'flag' : 'user'} className="text-fg-faint" />
+                          {holderName(opened)}
+                        </span>
+                        <span className="text-fg">{[coins, items].filter(Boolean).join(' · ')}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {list.length > shown && (
+        <Button size="sm" variant="ghost" icon="chevron-down" onClick={() => setShown((value) => value + PAGE)}>
+          {t.showMore}
+        </Button>
+      )}
+    </div>
+  );
+}

@@ -1,13 +1,16 @@
 /**
  * Inventory ledger of a campaign (phase P2c).
  *
- * GET  ?characters=<id>,<id>  entries of these characters the caller may read
- *                             (RLS: DM roles all, owners their own), the
- *                             authors' signing keys and the owners' keys
- * POST DM roles record changes; they count at once. With `exchange` the
- *      owner records an exchange of their own character's coins.
+ * GET  ?characters=<id>,..&parties=<id>,..  entries of these holders the
+ *      caller may read (RLS: DM roles all, owners their characters, members
+ *      their parties), the authors' signing keys, the owners' keys and the
+ *      members of each party. ?all=1 (DM roles): every entry of the campaign.
+ * POST DM roles record changes that count at once; owners exchange their
+ *      coins; members deposit and ask for withdrawals; leaders hand out from
+ *      the storage; DM roles and leaders decide withdrawals; members share
+ *      party entries with newcomers. See InventoryWrite.
  *
- * Contents are end-to-end encrypted; the server checks sizes only.
+ * Contents are end-to-end encrypted; the server checks sizes and roles only.
  */
 import type { APIRoute } from 'astro';
 import { json } from '../../../../lib/http';
@@ -16,108 +19,190 @@ import { base64ByteLength, byteaToBase64, readJsonBody } from '../../../../lib/c
 import { CIPHERTEXT_TIERS } from '../../../../lib/crypto/padding';
 import { HYBRID_WRAPPED_BYTES } from '../../../../lib/crypto/keyWrap';
 import { HYBRID_SIGNATURE_BYTES } from '../../../../lib/crypto/signing';
-import { toInventoryStatus, type InventoryEntryWrite, type InventoryResponse, type StoredInventoryEntry } from '../../../../lib/campaign/inventoryWire';
-import type { SigningPublicKeys } from '../../../../lib/crypto/types';
+import {
+  toAuthorRole,
+  toInventoryStatus,
+  type CharacterEntryWrite,
+  type InventoryEntryWrite,
+  type InventoryOwner,
+  type InventoryResponse,
+  type StoredInventoryEntry,
+} from '../../../../lib/campaign/inventoryWire';
+import type { HybridPublicKeys, SigningPublicKeys } from '../../../../lib/crypto/types';
 import type { Json } from '../../../../types/database.types';
 
-const MAX_CHARACTERS = 200;
-const MAX_BODY_BYTES = 2_000_000;
+const MAX_HOLDERS = 200;
+const MAX_RECIPIENTS = 100;
+const MAX_SHARE_ROWS = 500;
+const MAX_BODY_BYTES = 4_000_000;
 /** Tiers up to 64 KiB, the column limit */
 const TIERS = CIPHERTEXT_TIERS.filter((tier) => tier <= 64 * 1024) as readonly number[];
 
 const isWrapped = (value: unknown) => base64ByteLength(value, HYBRID_WRAPPED_BYTES) === HYBRID_WRAPPED_BYTES;
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
 
-function isEntryWrite(value: unknown): value is InventoryEntryWrite {
-  if (typeof value !== 'object' || value === null) return false;
-  const entry = value as Record<string, unknown>;
+function sealedOk(entry: Record<string, unknown>): boolean {
   return (
-    Object.keys(entry).length === 7 &&
-    typeof entry.characterId === 'string' &&
-    UUID.test(entry.characterId) &&
     Number.isInteger(entry.dmKeyVersion) &&
     (entry.dmKeyVersion as number) > 0 &&
     isWrapped(entry.dmWrappedKey) &&
-    isWrapped(entry.ownerWrappedKey) &&
     base64ByteLength(entry.iv, 12) === 12 &&
     TIERS.includes(base64ByteLength(entry.ciphertext, 64 * 1024) ?? -1) &&
     base64ByteLength(entry.signature, HYBRID_SIGNATURE_BYTES) === HYBRID_SIGNATURE_BYTES
   );
 }
 
+function isCharacterEntry(value: unknown): value is CharacterEntryWrite {
+  return isObject(value) && Object.keys(value).length === 7 && isUuid(value.characterId) && isWrapped(value.ownerWrappedKey) && sealedOk(value);
+}
+
+function isEntryWrite(value: unknown): value is InventoryEntryWrite {
+  if (isCharacterEntry(value)) return true;
+  if (!isObject(value) || Object.keys(value).length !== 7 || !isUuid(value.partyId) || !sealedOk(value)) return false;
+  const recipients = value.recipients;
+  return (
+    Array.isArray(recipients) &&
+    recipients.length <= MAX_RECIPIENTS &&
+    recipients.every((recipient) => isObject(recipient) && Object.keys(recipient).length === 2 && isUuid(recipient.userId) && isWrapped(recipient.wrappedKey))
+  );
+}
+
+const toJson = (entry: InventoryEntryWrite): Json => {
+  const sealed = { dmKeyVersion: entry.dmKeyVersion, dmWrappedKey: entry.dmWrappedKey, iv: entry.iv, ciphertext: entry.ciphertext, signature: entry.signature };
+  return 'characterId' in entry
+    ? { ...sealed, characterId: entry.characterId, ownerWrappedKey: entry.ownerWrappedKey }
+    : { ...sealed, partyId: entry.partyId, recipients: entry.recipients.map((recipient) => ({ userId: recipient.userId, wrappedKey: recipient.wrappedKey })) };
+};
+
+const ids = (value: string | null) => [...new Set((value ?? '').split(',').filter(Boolean))];
+
 export const GET: APIRoute = async (context) => {
   const request = await characterRequest(context);
   if (request instanceof Response) return request;
-  const { supabase, locale } = request;
+  const { supabase, locale, userId } = request;
   const campaignId = context.params.id ?? '';
-  const characterIds = [...new Set((context.url.searchParams.get('characters') ?? '').split(',').filter(Boolean))];
-  if (!UUID.test(campaignId) || characterIds.length === 0 || characterIds.length > MAX_CHARACTERS || !characterIds.every((id) => UUID.test(id))) {
+  const missing = context.url.searchParams.get('missing');
+  if (missing !== null) {
+    if (!UUID.test(campaignId) || !UUID.test(missing)) return errorResponse('notFound', 404, locale);
+    const { data, error } = await supabase.rpc('party_inventory_missing', { p_party_id: missing });
+    if (error) return rpcError(error, locale, 'Listing missing keys');
+    return json({ success: true, missing: (data ?? []).map((row) => ({ entryId: row.entry_id, userId: row.user_id })) });
+  }
+  const all = context.url.searchParams.get('all') === '1';
+  const characterIds = ids(context.url.searchParams.get('characters'));
+  const partyIds = ids(context.url.searchParams.get('parties'));
+  if (
+    !UUID.test(campaignId) ||
+    (!all && characterIds.length + partyIds.length === 0) ||
+    characterIds.length + partyIds.length > MAX_HOLDERS ||
+    ![...characterIds, ...partyIds].every((id) => UUID.test(id))
+  ) {
     return errorResponse('notFound', 404, locale);
   }
 
   // RLS: members see the characters of their campaign
-  const { data: characters } = await supabase.from('characters').select('id, owner_id').eq('campaign_id', campaignId).in('id', characterIds);
-  if (!characters || characters.length === 0) return errorResponse('notFound', 404, locale);
-  const found = characters.map((character) => character.id);
+  const { data: characters } = characterIds.length
+    ? await supabase.from('characters').select('id, owner_id').eq('campaign_id', campaignId).in('id', characterIds)
+    : { data: [] as { id: string; owner_id: string }[] };
+  const found = (characters ?? []).map((character) => character.id);
 
-  // RLS: DM roles read every party, owners the parties they receive
-  const { data: parties, error } = await supabase
+  // Owners of the active member characters of each party
+  const { data: memberRows } = partyIds.length
+    ? await supabase
+        .from('campaign_party_members')
+        .select('party_id, character:characters!inner(id, owner_id)')
+        .eq('campaign_id', campaignId)
+        .eq('status', 'active')
+        .in('party_id', partyIds)
+    : { data: [] as { party_id: string; character: { id: string; owner_id: string } }[] };
+
+  // RLS: DM roles read every row, owners the rows of their characters, members those of their parties
+  let query = supabase
     .from('campaign_inventory_parties')
     .select(
-      'character_id, wrapped_key, entry:campaign_inventory_entries!inner(id, author_id, author_role, status, distribution_id, dm_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at)',
+      'character_id, party_id, recipient_id, wrapped_key, entry:campaign_inventory_entries!inner(id, author_id, author_role, status, distribution_id, dm_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at, decided_by)',
     )
-    .eq('campaign_id', campaignId)
-    .in('character_id', found);
+    .eq('campaign_id', campaignId);
+  if (!all) {
+    const filters = [found.length ? `character_id.in.(${found.join(',')})` : null, partyIds.length ? `party_id.in.(${partyIds.join(',')})` : null].filter(Boolean);
+    if (filters.length === 0) return errorResponse('notFound', 404, locale);
+    query = query.or(filters.join(','));
+  }
+  const { data: rows, error } = await query;
   if (error) {
     console.error('[inventory] Loading failed:', error.message);
     return errorResponse('serverError', 500, locale);
   }
 
-  const entries: StoredInventoryEntry[] = [];
-  for (const party of parties ?? []) {
-    const row = party.entry;
-    const status = toInventoryStatus(row.status);
-    const ownerWrappedKey = byteaToBase64(party.wrapped_key);
-    const dmWrappedKey = byteaToBase64(row.dm_wrapped_key);
-    const iv = byteaToBase64(row.iv);
-    const ciphertext = byteaToBase64(row.ciphertext);
-    const signature = byteaToBase64(row.signature);
-    if (!status || !ownerWrappedKey || !dmWrappedKey || !iv || !ciphertext || !signature) continue;
-    entries.push({
-      id: row.id,
-      characterId: party.character_id,
-      authorId: row.author_id,
-      authorRole: row.author_role === 'owner' ? 'owner' : 'dm',
+  // One entry per id: a party entry has a row per member; keep the caller's
+  const byId = new Map<string, StoredInventoryEntry>();
+  for (const row of rows ?? []) {
+    const entry = row.entry;
+    const status = toInventoryStatus(entry.status);
+    const dmWrappedKey = byteaToBase64(entry.dm_wrapped_key);
+    const iv = byteaToBase64(entry.iv);
+    const ciphertext = byteaToBase64(entry.ciphertext);
+    const signature = byteaToBase64(entry.signature);
+    if (!status || !dmWrappedKey || !iv || !ciphertext || !signature) continue;
+    const mine = row.party_id === null || row.recipient_id === userId;
+    const existing = byId.get(entry.id);
+    if (existing && (existing.readerWrappedKey || !mine)) continue;
+    byId.set(entry.id, {
+      id: entry.id,
+      characterId: row.character_id,
+      partyId: row.party_id,
+      authorId: entry.author_id,
+      authorRole: toAuthorRole(entry.author_role),
       status,
-      distributionId: row.distribution_id,
-      dmKeyVersion: row.dm_key_version,
+      distributionId: entry.distribution_id,
+      dmKeyVersion: entry.dm_key_version,
       dmWrappedKey,
-      ownerWrappedKey,
+      readerWrappedKey: mine ? byteaToBase64(row.wrapped_key) : null,
       sealed: { iv, ciphertext, signature },
-      createdAt: row.created_at,
+      createdAt: entry.created_at,
+      decidedBy: entry.decided_by,
     });
   }
-  entries.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  const entries = [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
 
-  const userIds = [...new Set([...characters.map((character) => character.owner_id), ...entries.map((entry) => entry.authorId)])];
-  const { data: profiles } = await supabase.from('profiles').select('id, public_key_ed25519, public_key_mldsa, public_key_x25519, public_key_mlkem').in('id', userIds);
+  const memberOwners = (memberRows ?? []).map((row) => row.character.owner_id);
+  const userIds = [...new Set([...(characters ?? []).map((character) => character.owner_id), ...memberOwners, ...entries.map((entry) => entry.authorId)])];
+  const { data: profiles } = userIds.length
+    ? await supabase.from('profiles').select('id, public_key_ed25519, public_key_mldsa, public_key_x25519, public_key_mlkem').in('id', userIds)
+    : { data: [] };
   const authors: Record<string, SigningPublicKeys> = {};
+  const hybrid = new Map<string, HybridPublicKeys | null>();
   for (const profile of profiles ?? []) {
     if (profile.public_key_ed25519 && profile.public_key_mldsa) {
       authors[profile.id] = { ed25519PublicKey: profile.public_key_ed25519, mldsaPublicKey: profile.public_key_mldsa };
     }
+    hybrid.set(
+      profile.id,
+      profile.public_key_x25519 && profile.public_key_mlkem ? { x25519PublicKey: profile.public_key_x25519, mlkemPublicKey: profile.public_key_mlkem } : null,
+    );
   }
-  const owners: InventoryResponse['owners'] = {};
-  for (const character of characters) {
-    const profile = profiles?.find((entry) => entry.id === character.owner_id);
-    owners[character.id] = {
-      id: character.owner_id,
-      publicKeys:
-        profile?.public_key_x25519 && profile.public_key_mlkem ? { x25519PublicKey: profile.public_key_x25519, mlkemPublicKey: profile.public_key_mlkem } : null,
-    };
+  const ownerOf = (id: string): InventoryOwner => ({ id, publicKeys: hybrid.get(id) ?? null });
+  // Owners of the requested characters and of every member character of the requested parties (the leader hands out to them)
+  const owners: InventoryResponse['owners'] = Object.fromEntries(
+    [...(characters ?? []), ...(memberRows ?? []).map((row) => row.character)].map((character) => [character.id, ownerOf(character.owner_id)]),
+  );
+  const members: InventoryResponse['members'] = Object.fromEntries(partyIds.map((partyId) => [partyId, [] as InventoryOwner[]]));
+  for (const row of memberRows ?? []) {
+    const list = members[row.party_id];
+    if (list && !list.some((owner) => owner.id === row.character.owner_id)) list.push(ownerOf(row.character.owner_id));
   }
-  const body: InventoryResponse = { entries, authors, owners };
+  const body: InventoryResponse = { entries, authors, owners, members };
   return json({ success: true, ...body });
 };
+
+function rpcError(error: { code?: string; message: string }, locale: Parameters<typeof errorResponse>[2], what: string): Response {
+  if (error.code === '42501') return errorResponse('forbidden', 403, locale);
+  if (error.code === '23514' || error.code === '22023') return errorResponse('invalidRequest', 400, locale);
+  if (error.code === 'P0002') return errorResponse('notFound', 404, locale);
+  console.error(`[inventory] ${what} failed:`, error.message);
+  return errorResponse('serverError', 500, locale);
+}
 
 export const POST: APIRoute = async (context) => {
   const request = await characterRequest(context);
@@ -127,51 +212,88 @@ export const POST: APIRoute = async (context) => {
   if (!UUID.test(campaignId)) return errorResponse('notFound', 404, locale);
   const body = await readJsonBody(context.request, MAX_BODY_BYTES);
   if (!body.ok) return errorResponse('invalidRequest', body.status, locale);
-  const input = body.value as Record<string, unknown> | null;
-  const toJson = (entry: InventoryEntryWrite): Json => ({
-    characterId: entry.characterId,
-    dmKeyVersion: entry.dmKeyVersion,
-    dmWrappedKey: entry.dmWrappedKey,
-    ownerWrappedKey: entry.ownerWrappedKey,
-    iv: entry.iv,
-    ciphertext: entry.ciphertext,
-    signature: entry.signature,
-  });
+  const input = body.value;
+  if (!isObject(input) || Object.keys(input).length === 0) return errorResponse('invalidRequest', 400, locale);
 
-  if (input && 'exchange' in input) {
-    if (Object.keys(input).length !== 1 || !isEntryWrite(input.exchange)) return errorResponse('invalidRequest', 400, locale);
+  if ('exchange' in input) {
+    if (Object.keys(input).length !== 1 || !isCharacterEntry(input.exchange)) return errorResponse('invalidRequest', 400, locale);
     const { data, error } = await supabase.rpc('record_own_inventory_exchange', { p_campaign_id: campaignId, p_entry: toJson(input.exchange) });
-    if (error) {
-      if (error.code === '42501') return errorResponse('forbidden', 403, locale);
-      console.error('[inventory] Recording an exchange failed:', error.message);
-      return errorResponse('serverError', 500, locale);
-    }
+    if (error) return rpcError(error, locale, 'Recording an exchange');
     return json({ success: true, ids: data ? [data] : [] });
   }
 
-  const distributionId = input?.distributionId;
+  if ('transfer' in input) {
+    const transfer = input.transfer;
+    if (
+      Object.keys(input).length !== 1 ||
+      !isObject(transfer) ||
+      !isUuid(transfer.partyId) ||
+      !['deposit', 'withdrawal', 'leader'].includes(transfer.kind as string) ||
+      !Array.isArray(transfer.entries) ||
+      transfer.entries.length < 2 ||
+      transfer.entries.length > MAX_RECIPIENTS + 1 ||
+      !transfer.entries.every(isEntryWrite)
+    ) {
+      return errorResponse('invalidRequest', 400, locale);
+    }
+    const { data, error } = await supabase.rpc('record_party_transfer', {
+      p_campaign_id: campaignId,
+      p_party_id: transfer.partyId,
+      p_kind: transfer.kind as string,
+      p_entries: (transfer.entries as InventoryEntryWrite[]).map(toJson),
+    });
+    if (error) return rpcError(error, locale, 'Recording a transfer');
+    return json({ success: true, distributionId: data });
+  }
+
+  if ('decide' in input) {
+    const decide = input.decide;
+    if (Object.keys(input).length !== 1 || !isObject(decide) || !isUuid(decide.distributionId) || !['applied', 'declined', 'withdrawn'].includes(decide.decision as string)) {
+      return errorResponse('invalidRequest', 400, locale);
+    }
+    const { error } = await supabase.rpc('decide_party_request', { p_distribution_id: decide.distributionId, p_decision: decide.decision as string });
+    if (error) return rpcError(error, locale, 'Deciding a request');
+    return json({ success: true });
+  }
+
+  if ('share' in input) {
+    const share = input.share;
+    const rows = isObject(share) ? share.rows : null;
+    if (
+      Object.keys(input).length !== 1 ||
+      !isObject(share) ||
+      !isUuid(share.partyId) ||
+      !Array.isArray(rows) ||
+      rows.length === 0 ||
+      rows.length > MAX_SHARE_ROWS ||
+      !rows.every((row) => isObject(row) && Object.keys(row).length === 3 && isUuid(row.entryId) && isUuid(row.userId) && isWrapped(row.wrappedKey))
+    ) {
+      return errorResponse('invalidRequest', 400, locale);
+    }
+    const { data, error } = await supabase.rpc('share_party_inventory', {
+      p_campaign_id: campaignId,
+      p_party_id: share.partyId,
+      p_rows: rows.map((row) => ({ entryId: row.entryId as string, userId: row.userId as string, wrappedKey: row.wrappedKey as string })),
+    });
+    if (error) return rpcError(error, locale, 'Sharing party entries');
+    return json({ success: true, shared: data ?? 0 });
+  }
+
+  const distributionId = input.distributionId;
   if (
-    !input ||
-    !(distributionId === null || (typeof distributionId === 'string' && UUID.test(distributionId))) ||
+    !(distributionId === null || isUuid(distributionId)) ||
     !Array.isArray(input.entries) ||
     input.entries.length === 0 ||
-    input.entries.length > MAX_CHARACTERS ||
+    input.entries.length > MAX_HOLDERS ||
     !input.entries.every(isEntryWrite)
   ) {
     return errorResponse('invalidRequest', 400, locale);
   }
-
-  const entries: Json = input.entries.map(toJson);
   const { data, error } = await supabase.rpc('record_inventory_changes', {
     p_campaign_id: campaignId,
-    p_entries: entries,
+    p_entries: (input.entries as InventoryEntryWrite[]).map(toJson),
     ...(distributionId ? { p_distribution_id: distributionId } : {}),
   });
-  if (error) {
-    if (error.code === '42501') return errorResponse('forbidden', 403, locale);
-    if (error.code === '23514' || error.code === '22023') return errorResponse('invalidRequest', 400, locale);
-    console.error('[inventory] Recording failed:', error.message);
-    return errorResponse('serverError', 500, locale);
-  }
+  if (error) return rpcError(error, locale, 'Recording');
   return json({ success: true, ids: data ?? [] });
 };

@@ -324,7 +324,7 @@ function View({
     [inCampaign, campaign],
   );
   // Gold and items DM roles gave or took in the campaign (inventory ledger)
-  const inventory = useInventoryLedger(inCampaign && !record.rekeyRequired ? record.campaignId : null, record.id, identity);
+  const inventory = useInventoryLedger(inCampaign && !record.rekeyRequired ? record.campaignId : null, record.id, identity, lang);
   const advancementState = useAdvancement({
     campaignId: inCampaign && record.status === 'complete' && !record.rekeyRequired ? record.campaignId : null,
     characterId: record.id,

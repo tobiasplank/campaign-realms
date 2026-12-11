@@ -71,3 +71,49 @@ describe('changeAllowed', () => {
     expect(changeAllowed(change(ID_A, { 'srd:sp': -9, 'srd:gp': 1 }, [], 'exchange'), 'owner', book)).toBe(false);
   });
 });
+
+describe('party transfers', () => {
+  const PARTY = '01a2425b-785b-7f9e-8066-0e75393dc0ea';
+  const OTHER = '01a240ba-49b1-7b35-aa51-8d1cce39a2ff';
+  const storage = (coins: InventoryChange['coins'], kind: 'deposit' | 'withdrawal' | 'leader', transfer: NonNullable<InventoryChange['transfer']>): InventoryChange => ({
+    v: 2,
+    id: ID_A,
+    partyId: PARTY,
+    coins,
+    items: [],
+    reason: '',
+    kind,
+    transfer,
+  });
+
+  it('parses storage sides and rejects transfer lists on characters', () => {
+    const side = storage({ 'srd:gp': 5 }, 'deposit', { [CHARACTER]: { coins: { 'srd:gp': -5 }, items: [] } });
+    expect(parseInventoryChange(side)).toEqual(side);
+    expect(parseInventoryChange({ ...change(ID_A, { 'srd:gp': 1 }, []), kind: 'leader', transfer: { [CHARACTER]: { coins: {}, items: [] } } })).toBeNull();
+    expect(parseInventoryChange({ ...side, characterId: CHARACTER })).toBeNull();
+  });
+
+  it('lets members deposit and receive approved withdrawals, with matching signs', () => {
+    expect(changeAllowed({ ...change(ID_A, { 'srd:gp': -5 }, []), kind: 'deposit' }, 'owner', book)).toBe(true);
+    expect(changeAllowed({ ...change(ID_A, { 'srd:gp': 5 }, []), kind: 'deposit' }, 'owner', book)).toBe(false);
+    expect(changeAllowed(storage({ 'srd:gp': 5 }, 'deposit', { [CHARACTER]: { coins: { 'srd:gp': -5 }, items: [] } }), 'owner', book)).toBe(true);
+    // The storage gains more than the character gives
+    expect(changeAllowed(storage({ 'srd:gp': 50 }, 'deposit', { [CHARACTER]: { coins: { 'srd:gp': -5 }, items: [] } }), 'owner', book)).toBe(false);
+    expect(changeAllowed(storage({ 'srd:gp': -5 }, 'withdrawal', { [CHARACTER]: { coins: { 'srd:gp': 5 }, items: [] } }), 'owner', book)).toBe(true);
+  });
+
+  it('lets the leader hand out but never take', () => {
+    const out = storage({ 'srd:gp': -7 }, 'leader', {
+      [CHARACTER]: { coins: { 'srd:gp': 3 }, items: [] },
+      [OTHER]: { coins: { 'srd:gp': 4 }, items: [] },
+    });
+    expect(changeAllowed(out, 'leader', book)).toBe(true);
+    expect(changeAllowed(out, 'owner', book)).toBe(false);
+    expect(changeAllowed({ ...change(ID_A, { 'srd:gp': -3 }, []), kind: 'leader' }, 'leader', book)).toBe(false);
+    const taking = storage({ 'srd:gp': -1 }, 'leader', {
+      [CHARACTER]: { coins: { 'srd:gp': 3 }, items: [] },
+      [OTHER]: { coins: { 'srd:gp': -2 }, items: [] },
+    });
+    expect(changeAllowed(taking, 'leader', book)).toBe(false);
+  });
+});

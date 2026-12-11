@@ -15,6 +15,9 @@ import { formatMessage } from '../../../lib/ui/format';
 import { applyInventoryChanges } from '../../../lib/campaign/inventory';
 import { defaultCurrencyBook } from '../../../lib/campaign/currency';
 import CoinPurse from '../../campaign/currency/CoinPurse';
+import TransferForm from '../../campaign/distribution/TransferForm';
+import Button from '../../base/Button';
+import { showToast } from '../../../lib/ui/toast';
 import type { InventoryLedgerView } from '../useInventoryLedger';
 import type { RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
@@ -42,6 +45,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   // Search ids belong to the lines of the starting equipment; lines from the ledger have none
   const baseIndex = new Map(sheet.equipment.items.map((entry, index) => [entry.item, index]));
   const visible = useSearchFilter();
+  const [depositing, setDepositing] = useState(false);
+  const p = dictionary.partyStorage;
 
   return (
     <section>
@@ -99,6 +104,33 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             </li>
           )}
         </ul>
+      )}
+      {ledger && ledger.parties.length > 0 && (items.length > 0 || hasCoins) && (
+        <div className="mt-3 space-y-2">
+          {depositing ? (
+            <TransferForm
+              title={p.depositTitle}
+              source={{ items, coins }}
+              book={book}
+              labelOf={(entry) => ('ref' in entry ? labels.entry('item', entry.ref) : entry.name)}
+              targets={ledger.parties}
+              targetLabel={p.heading}
+              submitLabel={p.submitDeposit}
+              heldLabel={p.held}
+              dictionary={dictionary}
+              onCancel={() => setDepositing(false)}
+              onSubmit={async (partyId, chosenCoins, chosenItems, reason) => {
+                await ledger.deposit(partyId, chosenCoins, chosenItems, reason);
+                showToast(p.deposited);
+                setDepositing(false);
+              }}
+            />
+          ) : (
+            <Button size="sm" variant="ghost" icon="package" onClick={() => setDepositing(true)}>
+              {ledger.parties.length === 1 ? `${p.deposit}: ${ledger.parties[0].name}` : p.depositTitle}
+            </Button>
+          )}
+        </div>
       )}
       <DetailDrawer open={item !== null} title={item ? labels.text(item.name) : ''} onClose={close} closeLabel={dictionary.ui.close}>
         {item && <RulesText text={labels.text(item.description)} />}

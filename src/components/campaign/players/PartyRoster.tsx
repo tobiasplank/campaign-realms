@@ -38,6 +38,9 @@ import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { dissolveParty, PartyForm, type PartyData } from '../workspace/CampaignParties';
+import PartyStorage from '../distribution/PartyStorage';
+import type { ContentSource } from '../../../lib/rules/srd521/content';
+import type { Locale } from '../../../i18n';
 
 interface PartyRosterProps {
   campaignId: string;
@@ -51,6 +54,8 @@ interface PartyRosterProps {
   cards: ReadonlyMap<string, CardSummary>;
   /** Display names of the members by user id */
   memberNames: ReadonlyMap<string, string>;
+  /** Rules content, for the names of items in party storages */
+  sources: ContentSource[];
   dictionary: TranslationDictionary;
 }
 
@@ -206,6 +211,7 @@ export default function PartyRoster(props: PartyRosterProps) {
     const leader = settings?.leaderCharacterId ?? null;
     const eligible = eligibleOf(party.id, parties.memberships, roster);
     const voters = eligible.filter((id) => own.has(id));
+    const ownActive = members.filter((row) => row.status === 'active' && own.has(row.characterId)).map((row) => row.characterId);
     const name = partyName(party);
     const key = `party:${party.id}`;
     const description = parties.nameOf(party.description);
@@ -272,6 +278,22 @@ export default function PartyRoster(props: PartyRosterProps) {
           <p className="text-xs text-fg-muted">{p.filterEmpty}</p>
         ) : (
           <ul className="divide-y divide-line-subtle">{members.map((row) => characterLine(row.characterId, row, party))}</ul>
+        )}
+
+        {(isDm || ownActive.length > 0) && (
+          <PartyStorage
+            campaignId={campaignId}
+            campaignPublicId={props.campaignPublicId}
+            identity={props.identity}
+            partyId={party.id}
+            isDm={isDm}
+            isLeader={leader !== null && own.has(leader)}
+            ownCharacters={ownActive.map((id) => ({ id, name: nameOf(id) }))}
+            nameOf={nameOf}
+            sources={props.sources}
+            dictionary={dictionary}
+            lang={props.lang as Locale}
+          />
         )}
 
         {/* Each of the caller's characters in the party has one vote */}

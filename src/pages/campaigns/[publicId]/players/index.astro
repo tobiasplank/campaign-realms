@@ -18,11 +18,8 @@ const page = await memberPage(Astro);
 if (page instanceof Response) return page;
 const { campaign, locale, publicId } = page;
 const isDm = isCampaignDm(page.role);
-// Content for the sheet check only for DM roles
-const [{ members, records }, sources] = await Promise.all([
-  loadCampaignPlayers(page.supabase, campaign.id),
-  isDm ? loadWizardContent(page.supabase, locale) : Promise.resolve([]),
-]);
+// Rules content: the sheet check (DM roles) and item names in party storages
+const [{ members, records }, sources] = await Promise.all([loadCampaignPlayers(page.supabase, campaign.id), loadWizardContent(page.supabase, locale)]);
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('players.pageTitle', {}, locale)}`} current="players" width="wide">

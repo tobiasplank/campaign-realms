@@ -1,13 +1,17 @@
 /**
  * Inventory ledger of a character in its campaign (phase P2c) for the
  * owner's sheet: gold and items DM roles gave or took, the owner's own
- * coin exchanges and the campaign's currencies. Reloads on change signals.
+ * coin exchanges, party storage transfers and the campaign's currencies.
+ * The owner may put coins and items into the storage of a party the
+ * character belongs to. Reloads on change signals.
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
-import type { InventoryChange } from '../../lib/campaign/inventory';
-import { countingChanges, fetchInventory, openInventory, recordOwnExchange } from '../../lib/campaign/inventoryStore';
+import type { InventoryChange, ItemChange } from '../../lib/campaign/inventory';
+import { countingChanges, fetchInventory, openInventory, recordOwnExchange, recordPartyTransfer } from '../../lib/campaign/inventoryStore';
+import { fetchMemberships, loadParties } from '../../lib/campaign/parties';
+import { localize } from '../../lib/srd/content';
 import { defaultCurrencyBook, type CurrencyBook, type Purse } from '../../lib/campaign/currency';
 import { loadCurrencyBook } from '../../lib/campaign/currencyStore';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
@@ -20,12 +24,16 @@ export interface InventoryLedgerView {
   book: CurrencyBook;
   /** The owner swaps coins within one currency; resolves once stored */
   exchange: (coins: Purse) => Promise<void>;
+  /** Active parties of the character, for putting things into their storage */
+  parties: { id: string; name: string }[];
+  /** Puts coins and items (positive counts) into a party storage */
+  deposit: (partyId: string, coins: Purse, items: ItemChange[], reason: string) => Promise<void>;
 }
 
-const LIVE_TABLES = ['campaign_inventory_entries', 'campaign_content'] as const;
+const LIVE_TABLES = ['campaign_inventory_entries', 'campaign_content', 'campaign_party_members'] as const;
 
-export function useInventoryLedger(campaignId: string | null, characterId: string, identity: Identity): InventoryLedgerView | null {
-  const [state, setState] = useState<Omit<InventoryLedgerView, 'exchange'> | null>(null);
+export function useInventoryLedger(campaignId: string | null, characterId: string, identity: Identity, locale = 'en'): InventoryLedgerView | null {
+  const [state, setState] = useState<Omit<InventoryLedgerView, 'exchange' | 'deposit'> | null>(null);
   const [run, setRun] = useState(0);
   useRealtime(campaignId, LIVE_TABLES, () => setRun((count) => count + 1), { enabled: campaignId !== null, throttleMs: 1200 });
 
@@ -37,17 +45,24 @@ export function useInventoryLedger(campaignId: string | null, characterId: strin
     let active = true;
     (async () => {
       const keys = await ensureCampaignKeys(campaignId, identity);
-      const [response, opened] = await Promise.all([fetchInventory(campaignId, [characterId]), loadCurrencyBook(campaignId, keys, identity).catch(() => null)]);
+      const [response, opened, memberships, parties] = await Promise.all([
+        fetchInventory(campaignId, [characterId]),
+        loadCurrencyBook(campaignId, keys, identity).catch(() => null),
+        fetchMemberships(campaignId).catch(() => []),
+        loadParties(campaignId, keys, identity, (text) => localize(text, locale, ['en'])).catch(() => []),
+      ]);
       const book = opened?.book ?? defaultCurrencyBook();
       const { entries, unreadable } = await openInventory(campaignId, response, { kind: 'owner', identity });
-      return { changes: countingChanges(entries, characterId, book), unreadable, book };
+      const mine = new Set(memberships.filter((row) => row.characterId === characterId && row.status === 'active').map((row) => row.partyId));
+      const ownParties = parties.filter((party) => mine.has(party.id)).map((party) => ({ id: party.id, name: localize(party.name, locale, ['en']) }));
+      return { changes: countingChanges(entries, characterId, book), unreadable, book, parties: ownParties };
     })()
       .then((next) => active && setState(next))
       .catch((err) => console.warn('[inventory] Loading the ledger failed:', err));
     return () => {
       active = false;
     };
-  }, [campaignId, characterId, identity, run]);
+  }, [campaignId, characterId, identity, locale, run]);
 
   const exchange = useCallback(
     async (coins: Purse) => {
@@ -59,5 +74,17 @@ export function useInventoryLedger(campaignId: string | null, characterId: strin
     [campaignId, characterId, identity],
   );
 
-  return state ? { ...state, exchange } : null;
+  const deposit = useCallback(
+    async (partyId: string, coins: Purse, items: ItemChange[], reason: string) => {
+      if (!campaignId) return;
+      const keys = await ensureCampaignKeys(campaignId, identity);
+      const response = await fetchInventory(campaignId, [characterId], [partyId]);
+      const negative: Purse = Object.fromEntries(Object.entries(coins).map(([key, count]) => [key, -count]));
+      await recordPartyTransfer(campaignId, keys, identity, response, partyId, 'deposit', [{ characterId, coins: negative, items: items.map((item) => ({ ...item, quantity: -item.quantity })) }], reason);
+      setRun((count) => count + 1);
+    },
+    [campaignId, characterId, identity],
+  );
+
+  return state ? { ...state, exchange, deposit } : null;
 }

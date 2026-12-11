@@ -45,6 +45,12 @@ export const LOG_EVENTS = [
   'party.leader_elected',
   'party.leader_removed',
   'inventory.dm_changed',
+  'inventory.exchanged',
+  'inventory.party_changed',
+  'inventory.deposited',
+  'inventory.withdrawal_requested',
+  'inventory.withdrawal_decided',
+  'inventory.leader_distributed',
 ] as const;
 export type LogEvent = (typeof LOG_EVENTS)[number];
 

@@ -1,0 +1,241 @@
+/**
+ * Party storage on a party card (phase P2c). DM roles and the party's
+ * members see what the party holds. Members ask to take things out (a DM
+ * role or the leader decides) and put things in from their character's
+ * inventory on the sheet. The leader hands out through the distribution
+ * wizard. Clients that can open the entries share them with members who
+ * joined later.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Button from '../../base/Button';
+import Icon from '../../base/Icon';
+import Tag from '../../base/Tag';
+import type { TranslationDictionary } from '../../../i18n/en';
+import type { Locale } from '../../../i18n';
+import type { Identity } from '../../../lib/crypto/identity';
+import { ensureCampaignKeys } from '../../../lib/campaign/keys';
+import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
+import type { CurrencyBook, Purse } from '../../../lib/campaign/currency';
+import type { HeldItem, Holdings, ItemChange } from '../../../lib/campaign/inventory';
+import {
+  decidePartyRequest,
+  entryValid,
+  fetchInventory,
+  holdingsOf,
+  openInventory,
+  partyHolder,
+  recordPartyTransfer,
+  shareWithNewMembers,
+  type InventoryReader,
+  type OpenedEntry,
+} from '../../../lib/campaign/inventoryStore';
+import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
+import type { ContentSource } from '../../../lib/rules/srd521/content';
+import { useRealtime } from '../../../lib/realtime/useRealtime';
+import { formatMessage } from '../../../lib/ui/format';
+import { showToast } from '../../../lib/ui/toast';
+import CoinPurse from '../currency/CoinPurse';
+import { formatPurse } from '../currency/labels';
+import { itemsText, loadItemLabels } from './shared';
+import TransferForm from './TransferForm';
+
+interface PartyStorageProps {
+  campaignId: string;
+  campaignPublicId: string;
+  identity: Identity;
+  partyId: string;
+  isDm: boolean;
+  isLeader: boolean;
+  /** The caller's active characters in this party */
+  ownCharacters: { id: string; name: string }[];
+  nameOf: (characterId: string) => string;
+  sources: ContentSource[];
+  dictionary: TranslationDictionary;
+  lang: Locale;
+}
+
+interface Loaded {
+  entries: OpenedEntry[];
+  holdings: Holdings;
+  book: CurrencyBook;
+  labelOf: (item: HeldItem | ItemChange) => string;
+}
+
+const LIVE = ['campaign_inventory_entries', 'campaign_party_members'] as const;
+
+export default function PartyStorage(props: PartyStorageProps) {
+  const { campaignId, identity, partyId, isDm, isLeader, ownCharacters, dictionary, lang } = props;
+  const t = dictionary.partyStorage;
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [run, setRun] = useState(0);
+  const reload = useCallback(() => setRun((value) => value + 1), []);
+  useRealtime(campaignId, LIVE, reload, { throttleMs: 1500 });
+  const shared = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    (async (): Promise<Loaded> => {
+      const keys = await ensureCampaignKeys(campaignId, identity);
+      const reader: InventoryReader = isDm ? { kind: 'dm', keys } : { kind: 'owner', identity };
+      const [response, { book }, labelOf] = await Promise.all([
+        fetchInventory(campaignId, [], [partyId]),
+        loadCurrencyBook(campaignId, keys, identity),
+        loadItemLabels(campaignId, keys, identity, props.sources, dictionary, lang),
+      ]);
+      const { entries } = await openInventory(campaignId, response, reader);
+      // Members who joined later get the keys of older entries (best effort, once per view)
+      if (!shared.current) {
+        shared.current = true;
+        void shareWithNewMembers(campaignId, partyId, reader, response).catch((err) => console.warn('[party storage] Sharing failed:', err));
+      }
+      return { entries, holdings: holdingsOf(entries, partyHolder(partyId), book), book, labelOf };
+    })()
+      .then((next) => {
+        if (!active) return;
+        setLoaded(next);
+        setFailed(false);
+      })
+      .catch((err) => {
+        console.error('[party storage] Loading failed:', err);
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [campaignId, identity, partyId, isDm, run]);
+
+  const act = async (key: string, work: () => Promise<unknown>, done: string) => {
+    setBusy(key);
+    try {
+      await work();
+      showToast(done);
+      reload();
+    } catch (err) {
+      console.error('[party storage] Action failed:', err);
+      showToast(t.actionFailed, 'danger');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const requestWithdrawal = async (characterId: string, coins: Purse, items: ItemChange[], reason: string) => {
+    const keys = await ensureCampaignKeys(campaignId, identity);
+    const response = await fetchInventory(campaignId, [characterId], [partyId]);
+    await recordPartyTransfer(campaignId, keys, identity, response, partyId, 'withdrawal', [{ characterId, coins, items }], reason);
+    showToast(t.requested);
+    setAsking(false);
+    reload();
+  };
+
+  if (failed) return <p className="text-2xs text-warning">{t.failed}</p>;
+  if (!loaded) {
+    return (
+      <p className="flex items-center gap-2 text-2xs text-fg-muted">
+        <Icon name="loader" className="animate-spin text-accent" />
+        {t.loading}
+      </p>
+    );
+  }
+
+  const { holdings, book, labelOf, entries } = loaded;
+  const empty = Object.keys(holdings.coins).length === 0 && holdings.items.length === 0;
+  const requests = entries.filter((opened) => opened.entry.status === 'pending' && opened.entry.partyId && opened.change.kind === 'withdrawal' && entryValid(opened, entries, book));
+  const decides = isDm || isLeader;
+  const handOutHref = `${campaignPlayersPath(props.campaignPublicId)}/distribute${isDm ? '' : `?party=${partyId}`}`;
+
+  return (
+    <div className="space-y-3 rounded-lg border border-line-subtle bg-surface-sunken p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-2 text-xs font-semibold text-fg-secondary">
+          <Icon name="package" />
+          {t.heading}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {ownCharacters.length > 0 && !empty && !asking && (
+            <Button size="sm" variant="ghost" icon="minus" onClick={() => setAsking(true)}>
+              {t.withdraw}
+            </Button>
+          )}
+          {(isDm || isLeader) && !empty && (
+            <a className="realm-btn realm-btn--secondary realm-btn--sm" href={handOutHref}>
+              <Icon name="users" />
+              {t.handOut}
+            </a>
+          )}
+        </div>
+      </div>
+
+      {empty ? (
+        <p className="text-2xs text-fg-muted">{t.empty}</p>
+      ) : (
+        <div className="space-y-2 text-xs">
+          {Object.keys(holdings.coins).length > 0 && <CoinPurse purse={holdings.coins} book={book} labels={dictionary.currencies} lang={lang} />}
+          {holdings.items.length > 0 && <p className="text-fg">{itemsText(holdings.items, labelOf, lang)}</p>}
+        </div>
+      )}
+
+      {ownCharacters.length > 0 && <p className="text-2xs text-fg-muted">{t.depositHint}</p>}
+
+      {asking && (
+        <TransferForm
+          title={t.withdrawTitle}
+          hint={t.withdrawHint}
+          source={holdings}
+          book={book}
+          labelOf={labelOf}
+          targets={ownCharacters}
+          targetLabel={t.character}
+          submitLabel={t.submitWithdraw}
+          heldLabel={t.inStorage}
+          dictionary={dictionary}
+          onCancel={() => setAsking(false)}
+          onSubmit={requestWithdrawal}
+        />
+      )}
+
+      {requests.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{t.requests}</p>
+          <ul className="space-y-2">
+            {requests.map((opened) => {
+              const distributionId = opened.entry.distributionId ?? '';
+              const [characterId, line] = Object.entries(opened.change.transfer ?? {})[0] ?? ['', { coins: {}, items: [] }];
+              const what = [formatPurse(line.coins, book, dictionary.currencies, lang), itemsText(line.items, labelOf, lang)].filter(Boolean).join(', ');
+              const mine = opened.entry.authorId === identity.userId;
+              return (
+                <li key={opened.entry.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line-subtle bg-surface p-2 text-xs">
+                  <span className="text-fg">
+                    {formatMessage(t.requestBy, { character: props.nameOf(characterId), what })}
+                    {opened.change.reason && <span className="block text-2xs text-fg-muted">{opened.change.reason}</span>}
+                  </span>
+                  <span className="flex flex-wrap gap-2">
+                    {decides && (
+                      <>
+                        <Button size="sm" variant="primary" icon="check" busy={busy === `ok:${distributionId}`} disabled={busy !== null} onClick={() => void act(`ok:${distributionId}`, () => decidePartyRequest(campaignId, distributionId, 'applied'), t.approved)}>
+                          {t.approve}
+                        </Button>
+                        <Button size="sm" variant="ghost" icon="close" disabled={busy !== null} onClick={() => void act(`no:${distributionId}`, () => decidePartyRequest(campaignId, distributionId, 'declined'), t.declined)}>
+                          {t.decline}
+                        </Button>
+                      </>
+                    )}
+                    {mine && !decides && <Tag variant="warning">{t.pendingOwn}</Tag>}
+                    {mine && (
+                      <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => void act(`back:${distributionId}`, () => decidePartyRequest(campaignId, distributionId, 'withdrawn'), t.withdrawn)}>
+                        {t.withdrawRequest}
+                      </Button>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}

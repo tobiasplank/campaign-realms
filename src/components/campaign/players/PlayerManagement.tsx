@@ -28,15 +28,14 @@ import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { createRulesLabels } from '../../character/labels';
 import AdvancementManager, { type AdvancementCharacter } from './AdvancementManager';
-import DistributionPanel from './DistributionPanel';
+import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
+import DistributionHistory from '../distribution/DistributionHistory';
 import { PartyAssign, PartyLine, usePartyData } from '../workspace/CampaignParties';
 import PartyRoster from './PartyRoster';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import type { CharacterCardSection, CharacterSheetSection } from '../../../lib/rules/srd521/parse';
-import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
-import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 
 interface PlayerManagementProps {
   lang: Locale;
@@ -60,8 +59,6 @@ interface CharacterRow {
   status: Status;
   /** null when the sheet can't be opened */
   problems: { list: Problem[]; messages: string[] } | null;
-  /** Starting equipment derived from the sheet; the ledger adds on top */
-  equipment: CharacterSheet['equipment'] | null;
 }
 
 const LIVE_TABLES = ['characters', 'character_approvals', 'character_key_grants', 'campaign_content', 'campaign_party_members', 'campaign_members'] as const;
@@ -84,7 +81,6 @@ async function openRows(
       ]);
       let status: Status = 'draft';
       let problems: CharacterRow['problems'] = null;
-      let equipment: CharacterRow['equipment'] = null;
       if (sheet.ok) {
         if (record.status === 'complete') {
           const state = await approvalState(approvalTarget(record), sheet.plaintext);
@@ -95,13 +91,8 @@ async function openRows(
         const list = checkCharacter(value.build, content, props.rules).problems;
         const labels = createRulesLabels(dictionary, props.lang, content, value.references);
         problems = { list, messages: list.map((problem) => labels.issue(problem.issue)) };
-        try {
-          equipment = deriveCharacterSheet(value.build, content).equipment;
-        } catch (err) {
-          console.warn('[players] Deriving the starting equipment failed:', err);
-        }
       }
-      return { record, card: card.ok ? card.value : null, status, problems, equipment };
+      return { record, card: card.ok ? card.value : null, status, problems };
     }),
   );
 }
@@ -176,8 +167,6 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
       ownerName: memberNames.get(row.record.owner.id) || t.unnamedMember,
       level: row.card?.level ?? null,
     }));
-  const startingEquipment = new Map<string, CharacterSheet['equipment']>();
-  for (const row of rows ?? []) if (row.equipment) startingEquipment.set(row.record.id, row.equipment);
   const sorted = [...members].sort((a, b) => roleOrder.indexOf(a.role) - roleOrder.indexOf(b.role) || a.name.localeCompare(b.name));
 
   const roster = (
@@ -193,6 +182,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
       cards={cards}
       memberNames={memberNames}
       dictionary={dictionary}
+      sources={props.sources}
     />
   );
   if (!props.isDm) return roster;
@@ -251,22 +241,21 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
         )}
       </section>
 
-      {rows && (
+      {props.isDm && (
         <section className="space-y-3" aria-labelledby="players-distribution">
-          <h2 id="players-distribution" className="font-serif text-lg font-bold text-heading">
-            {dictionary.distribution.heading}
-          </h2>
-          <DistributionPanel
-            campaignId={props.campaignId}
-            identity={identity}
-            rules={props.rules}
-            characters={advancing}
-            startingEquipment={startingEquipment}
-            parties={parties}
-            sources={props.sources}
-            dictionary={dictionary}
-            lang={props.lang}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-subtle bg-surface-sunken/40 p-4">
+            <div className="min-w-0 space-y-1">
+              <h2 id="players-distribution" className="font-serif text-lg font-bold text-heading">
+                {dictionary.distribution.heading}
+              </h2>
+              <p className="text-xs text-fg-muted">{dictionary.distribution.openHint}</p>
+            </div>
+            <a className="realm-btn realm-btn--primary realm-btn--md" href={`${campaignPlayersPath(props.campaignPublicId)}/distribute`}>
+              <Icon name="package" />
+              {dictionary.distribution.open}
+            </a>
+          </div>
+          <DistributionHistory campaignId={props.campaignId} identity={identity} records={records} members={members} parties={parties} sources={props.sources} dictionary={dictionary} lang={props.lang} />
         </section>
       )}
 
