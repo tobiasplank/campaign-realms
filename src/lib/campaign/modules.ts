@@ -16,6 +16,7 @@ export const DEFAULT_CAMPAIGN_MODULES: CampaignModules = {
   audio: true,
   codex: true,
   handouts: true,
+  encounters: true,
 };
 
 export interface CampaignModuleDefinition {
@@ -33,6 +34,7 @@ export const CAMPAIGN_MODULES: CampaignModuleDefinition[] = (
     ['audio', 'music'],
     ['codex', 'book-open'],
     ['handouts', 'key'],
+    ['encounters', 'swords'],
   ] as const
 ).map(([id, icon]) => ({
   id,

@@ -1,11 +1,11 @@
 /**
- * Messages of a campaign: the dice stream (type 'roll', plan
+ * Messages of a campaign: the cockpit chat (type 'chat', phase P5a), the dice stream (type 'roll', plan
  * 20261206_plan_level_up.md, section 5.3) and players' advancement entries
  * (type 'advancement', step L5). Content is encrypted with the campaign key
  * in the browser (src/lib/campaign/rollStream.ts, advancementStore.ts); the
  * server stores and returns envelopes only.
  *
- * GET   ?type=roll|advancement: the latest messages, newest first (RLS:
+ * GET   ?type=roll|advancement|chat: the latest messages, newest first (RLS:
  *       campaign members)
  * POST  { type, keyVersion, iv, ciphertext }: the triggers set time and
  *       session, check the key version, the campaign rules for players'
@@ -16,11 +16,12 @@ import { json } from '../../../../lib/http';
 import { loadPeople } from '../../../../lib/characters/server';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import { ROLL_STREAM_LIMIT, type MessageEnvelope } from '../../../../lib/campaign/rollStream';
+import { CHAT_STREAM_LIMIT } from '../../../../lib/campaign/chat';
 
 /** Advancement entries wait for an answer; the ledger remembers up to 1000 handled ones */
-const LIMITS: Record<MessageType, number> = { roll: ROLL_STREAM_LIMIT, advancement: 500 };
+const LIMITS: Record<MessageType, number> = { roll: ROLL_STREAM_LIMIT, advancement: 500, chat: CHAT_STREAM_LIMIT };
 
-const MESSAGE_TYPES = ['roll', 'advancement'] as const;
+const MESSAGE_TYPES = ['roll', 'advancement', 'chat'] as const;
 type MessageType = (typeof MESSAGE_TYPES)[number];
 const isMessageType = (value: unknown): value is MessageType => MESSAGE_TYPES.includes(value as MessageType);
 

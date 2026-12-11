@@ -767,6 +767,10 @@ export const de: TranslationDictionary = {
         name: "Secret Handouts & DM-Tresor",
         desc: "Geheime Spielleiter-Notizen, aufdeckbare Handouts und versiegelte Dokumente.",
       },
+      encounters: {
+        name: "Begegnungen",
+        desc: "Kämpfe vorbereiten, Initiative würfeln und Züge und Runden live verfolgen; Monsterwerte bleiben geheim.",
+      },
     },
     moduleConfig: {
       wipBadge: "In Vorbereitung",
@@ -808,6 +812,14 @@ export const de: TranslationDictionary = {
         setting2Desc: "Vollständig verschlüsselte DM-Notizen für Plot-Hooks und NSC-Statistiken.",
         setting3Title: "Visuelles Wachssiegel",
         setting3Desc: "Fügt freigegebenen Dokumenten ein authentisches Kampagnen-Wachssiegel hinzu.",
+      },
+      encounters: {
+        setting1Title: "Geheime Monsterwerte",
+        setting1Desc: "Spieler sehen Treffer oder Fehlschlag und einen Zustand, nie Rüstungsklasse oder Trefferpunkte, außer du deckst sie auf.",
+        setting2Title: "Spieler würfeln Initiative",
+        setting2Desc: "Spieler würfeln für ihre eigenen Charaktere; den Rest ergänzt du mit einem Klick.",
+        setting3Title: "Encounter-Tab im Cockpit",
+        setting3Desc: "Encounter-Ereignisse erscheinen im Session-Cockpit neben Chat und Würfen.",
       },
     },
     summary: {
@@ -976,6 +988,10 @@ export const de: TranslationDictionary = {
         name: "Geheime Handouts & DM-Tresor",
         desc: "Private Spielleiter-Notizen, freigeschaltete Spieler-Handouts und versiegelte Dokumente.",
       },
+      encounters: {
+        name: "Begegnungen",
+        desc: "Kämpfe vorbereiten, Initiative würfeln und Züge und Runden live verfolgen; Monsterwerte bleiben geheim.",
+      },
     },
   },
   dmWorkspace: {
@@ -1020,6 +1036,7 @@ export const de: TranslationDictionary = {
       },
       chatPlaceholder: "Nachricht oder Flüstern senden...",
       send: "Senden",
+      chatUnavailable: "Der Chat öffnet sich in einer Kampagne.",
       combatTracker: "Initiative- & Kampf-Tracker",
       combatPlaceholder: "Keine aktive Kampfbegegnung gestartet.",
       quickNotes: "Spielleiter-Notizen",
@@ -3426,6 +3443,21 @@ export const de: TranslationDictionary = {
       swapIncomplete: "Wähle den Ersatz oder behalte alles.",
       incomplete: "Einige Punkte sind noch offen. Siehe die Liste oben.",
     },
+  },
+  cockpitChat: {
+    tabsLabel: "Im Cockpit zeigen",
+    tabs: { all: "Alle Nachrichten", chat: "Nur Chat", rolls: "Nur Würfe", encounter: "Nur Encounter" },
+    streamLabel: "Nachrichten der Kampagne",
+    placeholder: "An alle in der Kampagne schreiben",
+    send: "Senden",
+    sendFailed: "Die Nachricht konnte nicht gesendet werden. Bitte versuch es noch einmal.",
+    loadFailed: "Der Chat konnte nicht geladen werden.",
+    locked: "Entsperre deinen Schlüsseltresor, um den Chat zu lesen.",
+    someone: "Jemand",
+    emptyAll: "Noch keine Nachrichten. Sag hallo in die Runde.",
+    emptyChat: "Noch keine Chatnachrichten.",
+    emptyRolls: "Noch keine Würfe. Würfe für Trefferpunkte und Attributswerte erscheinen hier.",
+    emptyEncounter: "Noch keine Encounter-Ereignisse.",
   },
   rollStream: {
     title: "Würfel-Stream",

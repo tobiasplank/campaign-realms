@@ -1317,6 +1317,17 @@
   transition: color 150ms, background-color 150ms, border-color 150ms;
 }
 
+/* Two columns of equal options, for narrow places such as the session cockpit */
+.realm-segmented--grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.realm-segmented--grid .realm-segmented__option {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8125rem;
+}
+
 .realm-segmented__option:hover {
   color: var(--realm-text-primary);
 }

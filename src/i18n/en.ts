@@ -765,6 +765,10 @@ export const en = {
         name: "Secret Handouts & DM Vault",
         desc: "Private dungeon master session notes, revealed handouts, and sealed documents.",
       },
+      encounters: {
+        name: "Encounters",
+        desc: "Prepare fights, roll initiative and follow turns and rounds live, with monster values kept secret.",
+      },
     },
     moduleConfig: {
       wipBadge: "In Development",
@@ -806,6 +810,14 @@ export const en = {
         setting2Desc: "Encrypted notebook for plot twists, whispers, and secret NPC stats.",
         setting3Title: "Visual Wax Seal",
         setting3Desc: "Applies an authentic realm wax seal watermark to discovered handouts.",
+      },
+      encounters: {
+        setting1Title: "Secret monster values",
+        setting1Desc: "Players see hit or miss and a condition, never armor class or hit points unless you reveal them.",
+        setting2Title: "Players roll initiative",
+        setting2Desc: "Players roll for their own characters; you fill in the rest with one click.",
+        setting3Title: "Encounter tab in the cockpit",
+        setting3Desc: "Encounter events appear in the session cockpit next to chat and rolls.",
       },
     },
     summary: {
@@ -974,6 +986,10 @@ export const en = {
         name: "Secret Handouts & DM Vault",
         desc: "Private dungeon master session notes, revealed handouts, and sealed documents.",
       },
+      encounters: {
+        name: "Encounters",
+        desc: "Prepare fights, roll initiative and follow turns and rounds live, with monster values kept secret.",
+      },
     },
   },
   dmWorkspace: {
@@ -1018,6 +1034,7 @@ export const en = {
       },
       chatPlaceholder: "Send a message or whisper...",
       send: "Send",
+      chatUnavailable: "The chat opens inside a campaign.",
       combatTracker: "Combat Tracker",
       combatPlaceholder: "No active initiative or combat encounter.",
       quickNotes: "Dungeon Master Notes",
@@ -3424,6 +3441,21 @@ export const en = {
       swapIncomplete: "Choose the replacement or keep all.",
       incomplete: "Some points are still open. See the list above.",
     },
+  },
+  cockpitChat: {
+    tabsLabel: "Show in the cockpit",
+    tabs: { all: "All messages", chat: "Chat only", rolls: "Rolls only", encounter: "Encounter only" },
+    streamLabel: "Messages of the campaign",
+    placeholder: "Write to everyone in the campaign",
+    send: "Send",
+    sendFailed: "The message could not be sent. Please try again.",
+    loadFailed: "The chat could not be loaded.",
+    locked: "Unlock your key vault to read the chat.",
+    someone: "Someone",
+    emptyAll: "No messages yet. Say hello to your table.",
+    emptyChat: "No chat messages yet.",
+    emptyRolls: "No rolls yet. Rolls for hit points and ability scores appear here.",
+    emptyEncounter: "No encounter events yet.",
   },
   rollStream: {
     title: "Dice stream",

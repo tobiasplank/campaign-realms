@@ -145,6 +145,8 @@ export type CampaignModules = {
   audio: boolean;
   codex: boolean;
   handouts: boolean;
+  /** Encounters and their events in the cockpit (phase P5) */
+  encounters: boolean;
 };
 
 

@@ -303,6 +303,10 @@ export const PATCH: APIRoute = async (context) => {
           typeof body.modules.handouts === 'boolean'
             ? body.modules.handouts
             : currentModules.handouts,
+        encounters:
+          typeof body.modules.encounters === 'boolean'
+            ? body.modules.encounters
+            : currentModules.encounters,
       };
 
       updates.modules = updatedModules;
