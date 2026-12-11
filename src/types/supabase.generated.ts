@@ -2442,6 +2442,10 @@ export type Database = {
           public_id: string
         }[]
       }
+      decide_character_trade: {
+        Args: { p_decision: string; p_distribution_id: string }
+        Returns: undefined
+      }
       decide_party_request: {
         Args: { p_decision: string; p_distribution_id: string }
         Returns: undefined
@@ -2517,6 +2521,15 @@ export type Database = {
           entry_id: string
           user_id: string
         }[]
+      }
+      record_character_trade: {
+        Args: {
+          p_campaign_id: string
+          p_entries: Json
+          p_from: string
+          p_to: string
+        }
+        Returns: string
       }
       record_inventory_changes: {
         Args: {

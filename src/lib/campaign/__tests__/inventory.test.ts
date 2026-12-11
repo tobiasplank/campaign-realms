@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyInventoryChanges, changeAllowed, parseInventoryChange, toStoredChange, type InventoryChange } from '../inventory';
+import { entryValid, openTrades, type OpenedEntry } from '../inventoryStore';
 import { defaultCurrencyBook } from '../currency';
 
 const CHARACTER = '01a24f67-bae7-77a8-bb61-c224b3b185b8';
@@ -115,5 +116,69 @@ describe('party transfers', () => {
       [OTHER]: { coins: { 'srd:gp': -2 }, items: [] },
     });
     expect(changeAllowed(taking, 'leader', book)).toBe(false);
+  });
+});
+
+describe('trades between characters', () => {
+  const OTHER = '01a240ba-49b1-7b35-aa51-8d1cce39a2ff';
+  const ROPE = { ref: 'srd:rope', quantity: 1 };
+  const side = (characterId: string, transfer: NonNullable<InventoryChange['transfer']>, id = ID_A): InventoryChange => ({
+    v: 2,
+    id,
+    characterId,
+    ...transfer[characterId],
+    reason: '',
+    kind: 'trade',
+    transfer,
+  });
+  // CHARACTER gives a rope and gets 5 gp
+  const deal = {
+    [CHARACTER]: { coins: { 'srd:gp': 5 }, items: [{ ...ROPE, quantity: -1 }] },
+    [OTHER]: { coins: { 'srd:gp': -5 }, items: [ROPE] },
+  };
+
+  it('parses both sides and rejects trades without the other character', () => {
+    expect(parseInventoryChange(side(CHARACTER, deal))).toEqual(side(CHARACTER, deal));
+    expect(parseInventoryChange(side(CHARACTER, { [CHARACTER]: deal[CHARACTER] }))).toBeNull();
+    expect(parseInventoryChange({ ...side(CHARACTER, deal), transfer: undefined })).toBeNull();
+  });
+
+  it('counts balanced trades whose own change is its line', () => {
+    expect(changeAllowed(side(CHARACTER, deal), 'owner', book)).toBe(true);
+    expect(changeAllowed(side(OTHER, deal), 'owner', book)).toBe(true);
+    expect(changeAllowed(side(CHARACTER, deal), 'leader', book)).toBe(false);
+    // A side that takes more than the other gives
+    const greedy = { ...deal, [CHARACTER]: { coins: { 'srd:gp': 50 }, items: deal[CHARACTER].items } };
+    expect(changeAllowed(side(CHARACTER, greedy), 'owner', book)).toBe(false);
+    // The entry's change differs from its line
+    expect(changeAllowed({ ...side(CHARACTER, deal), coins: { 'srd:gp': 50 } }, 'owner', book)).toBe(false);
+    // A gift: one side only gives
+    const gift = { [CHARACTER]: { coins: { 'srd:gp': -3 }, items: [] }, [OTHER]: { coins: { 'srd:gp': 3 }, items: [] } };
+    expect(changeAllowed(side(OTHER, gift), 'owner', book)).toBe(true);
+  });
+});
+
+describe('both sides of a trade', () => {
+  const OTHER = '01a240ba-49b1-7b35-aa51-8d1cce39a2ff';
+  const DIST = '01a25000-0000-7000-8000-0000000000d1';
+  const deal = {
+    [CHARACTER]: { coins: { 'srd:gp': -3 }, items: [] },
+    [OTHER]: { coins: { 'srd:gp': 3 }, items: [] },
+  };
+  const opened = (characterId: string, transfer: typeof deal, authorId = 'author', status: 'pending' | 'applied' = 'pending', id = characterId): OpenedEntry => ({
+    entry: { id, characterId, partyId: null, authorId, authorRole: 'owner', status, distributionId: DIST } as OpenedEntry['entry'],
+    change: { v: 2, id: ID_A, characterId, ...transfer[characterId as keyof typeof transfer], reason: '', kind: 'trade', transfer },
+  });
+
+  it('lists open offers and rejects sides that disagree', () => {
+    const mine = opened(CHARACTER, deal);
+    const theirs = opened(OTHER, deal);
+    expect(openTrades([mine, theirs], CHARACTER, book)).toEqual([mine]);
+    expect(entryValid(theirs, [mine, theirs], book)).toBe(true);
+    const forged = opened(OTHER, { ...deal, [OTHER]: { coins: { 'srd:gp': 3 }, items: [] }, [CHARACTER]: { coins: { 'srd:gp': -3 }, items: [] } }, 'someone-else');
+    expect(entryValid(forged, [mine, forged], book)).toBe(false);
+    const bigger = { [CHARACTER]: { coins: { 'srd:gp': -30 }, items: [] }, [OTHER]: { coins: { 'srd:gp': 30 }, items: [] } };
+    expect(entryValid(opened(OTHER, bigger), [mine, opened(OTHER, bigger)], book)).toBe(false);
+    expect(openTrades([opened(CHARACTER, deal, 'author', 'applied')], CHARACTER, book)).toEqual([]);
   });
 });

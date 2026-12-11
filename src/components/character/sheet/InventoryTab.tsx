@@ -2,7 +2,9 @@
  * "Inventory" tab: equipment with quantities, the armor and shield that
  * count toward Armor Class marked as equipped, and coins. Item texts open
  * in the detail drawer. In a campaign, gold and items DM roles gave or took
- * (inventory ledger, phase P2c) are added to the starting equipment.
+ * (inventory ledger, phase P2c) are added to the starting equipment. The
+ * owner gives or trades with other characters (phase P2d) and answers their
+ * offers here.
  */
 import { useCallback, useState } from 'react';
 import DetailDrawer from '../../base/DetailDrawer';
@@ -16,7 +18,12 @@ import { applyInventoryChanges } from '../../../lib/campaign/inventory';
 import { defaultCurrencyBook } from '../../../lib/campaign/currency';
 import CoinPurse from '../../campaign/currency/CoinPurse';
 import TransferForm from '../../campaign/distribution/TransferForm';
+import { itemsText } from '../../campaign/distribution/shared';
+import { formatPurse } from '../../campaign/currency/labels';
+import type { TransferLine } from '../../../lib/campaign/inventory';
+import type { RequestDecision } from '../../../lib/campaign/inventoryWire';
 import Button from '../../base/Button';
+import Tag from '../../base/Tag';
 import { showToast } from '../../../lib/ui/toast';
 import type { InventoryLedgerView } from '../useInventoryLedger';
 import type { RulesLabels } from '../labels';
@@ -46,7 +53,29 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const baseIndex = new Map(sheet.equipment.items.map((entry, index) => [entry.item, index]));
   const visible = useSearchFilter();
   const [depositing, setDepositing] = useState(false);
+  const [offering, setOffering] = useState(false);
+  const [deciding, setDeciding] = useState<string | null>(null);
   const p = dictionary.partyStorage;
+  const tr = dictionary.trades;
+  // What open offers give away is set aside: forms offer only the rest
+  const available = applyInventoryChanges(sheet.equipment, [...(ledger?.changes ?? []), ...(ledger?.reserved ?? [])], book);
+  const hasAvailable = available.items.length > 0 || Object.keys(available.coins).length > 0;
+  const itemLabel = (entry: Parameters<typeof itemsText>[0][number]) => ('ref' in entry ? labels.entry('item', entry.ref) : entry.name);
+  const lineText = (line: TransferLine) =>
+    [formatPurse(line.coins, book, dictionary.currencies, lang), itemsText(line.items, itemLabel, lang)].filter(Boolean).join(', ') || tr.nothing;
+  const decide = async (distributionId: string, decision: RequestDecision, done: string) => {
+    if (!ledger) return;
+    setDeciding(`${decision}:${distributionId}`);
+    try {
+      await ledger.decideTrade(distributionId, decision);
+      showToast(done);
+    } catch (err) {
+      console.error('[inventory] Deciding an offer failed:', err);
+      showToast(tr.failed, 'danger');
+    } finally {
+      setDeciding(null);
+    }
+  };
 
   return (
     <section>
@@ -105,14 +134,82 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           )}
         </ul>
       )}
-      {ledger && ledger.parties.length > 0 && (items.length > 0 || hasCoins) && (
+      {ledger && ledger.trades.length > 0 && (
+        <div className="mt-3 space-y-2">
+          <p className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{tr.heading}</p>
+          <ul className="space-y-2">
+            {ledger.trades.map((trade) => {
+              const partner = trade.partnerName || tr.unknownCharacter;
+              const key = trade.distributionId;
+              return (
+                <li key={key} className="space-y-2 rounded-md border border-line-subtle bg-surface-sunken p-3 text-xs">
+                  <p className="font-semibold text-fg">{formatMessage(trade.outgoing ? tr.outgoing : tr.incoming, { character: partner })}</p>
+                  <p className="text-fg-secondary">{formatMessage(tr.youGet, { what: lineText(trade.gets) })}</p>
+                  <p className="text-fg-secondary">{formatMessage(tr.youGive, { what: lineText(trade.gives) })}</p>
+                  {trade.reason && <p className="text-2xs text-fg-muted">{trade.reason}</p>}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {trade.outgoing ? (
+                      <>
+                        <Tag variant="warning">{tr.waiting}</Tag>
+                        <Button size="sm" variant="ghost" icon="close" busy={deciding === `withdrawn:${key}`} disabled={deciding !== null} onClick={() => void decide(key, 'withdrawn', tr.withdrawn)}>
+                          {tr.withdraw}
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button size="sm" variant="primary" icon="check" busy={deciding === `applied:${key}`} disabled={deciding !== null} onClick={() => void decide(key, 'applied', tr.accepted)}>
+                          {tr.accept}
+                        </Button>
+                        <Button size="sm" variant="ghost" icon="close" busy={deciding === `declined:${key}`} disabled={deciding !== null} onClick={() => void decide(key, 'declined', tr.declined)}>
+                          {tr.decline}
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      {ledger && ledger.partners.length > 0 && (
+        <div className="mt-3 space-y-2">
+          {offering ? (
+            <TransferForm
+              title={tr.title}
+              hint={tr.hint}
+              source={available}
+              book={book}
+              labelOf={itemLabel}
+              targets={ledger.partners}
+              targetLabel={tr.partner}
+              submitLabel={tr.submit}
+              heldLabel={p.held}
+              askLabel={tr.ask}
+              alwaysShowTarget
+              dictionary={dictionary}
+              onCancel={() => setOffering(false)}
+              onSubmit={async (toId, chosenCoins, chosenItems, reason, asked) => {
+                await ledger.offer(toId, chosenCoins, chosenItems, reason, asked);
+                showToast(tr.sent);
+                setOffering(false);
+              }}
+            />
+          ) : (
+            <Button size="sm" variant="ghost" icon="users" onClick={() => setOffering(true)}>
+              {tr.offer}
+            </Button>
+          )}
+        </div>
+      )}
+      {ledger && ledger.parties.length > 0 && hasAvailable && (
         <div className="mt-3 space-y-2">
           {depositing ? (
             <TransferForm
               title={p.depositTitle}
-              source={{ items, coins }}
+              source={available}
               book={book}
-              labelOf={(entry) => ('ref' in entry ? labels.entry('item', entry.ref) : entry.name)}
+              labelOf={itemLabel}
               targets={ledger.parties}
               targetLabel={p.heading}
               submitLabel={p.submitDeposit}

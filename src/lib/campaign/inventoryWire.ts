@@ -78,6 +78,10 @@ export type InventoryWrite =
   | { transfer: { partyId: string; kind: TransferKind; entries: InventoryEntryWrite[] } }
   /** A DM role or the leader decides a withdrawal; the member who asked may withdraw it */
   | { decide: { distributionId: string; decision: RequestDecision } }
+  /** A member offers from a character they play to another character; the receiving side confirms */
+  | { trade: { fromId: string; toId: string; entries: CharacterEntryWrite[] } }
+  /** The receiving side accepts or declines an offer; the member who offered may withdraw it */
+  | { decideTrade: { distributionId: string; decision: RequestDecision } }
   /** Wraps party entries for members who joined later */
   | { share: { partyId: string; rows: { entryId: string; userId: string; wrappedKey: string }[] } }
   | { shareNpc: { characterId: string; rows: { entryId: string; wrappedKey: string }[] } }

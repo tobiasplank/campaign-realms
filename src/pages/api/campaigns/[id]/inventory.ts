@@ -7,7 +7,9 @@
  *      members of each party. ?all=1 (DM roles): every entry of the campaign.
  * POST DM roles record changes that count at once; owners exchange their
  *      coins; members deposit and ask for withdrawals; leaders hand out from
- *      the storage; DM roles and leaders decide withdrawals; members share
+ *      the storage; DM roles and leaders decide withdrawals; members offer
+ *      gifts and trades to other characters, which the receiving side
+ *      accepts or declines (`trade`, `decideTrade`); members share
  *      party entries with newcomers; readers re-wrap entries for a new DM
  *      key (`rewrapDm`). See InventoryWrite.
  * GET  ?dmStale=1  entries the caller reads that are still wrapped for an
@@ -292,6 +294,41 @@ export const POST: APIRoute = async (context) => {
     }
     const { error } = await supabase.rpc('decide_party_request', { p_distribution_id: decide.distributionId, p_decision: decide.decision as string });
     if (error) return rpcError(error, locale, 'Deciding a request');
+    return json({ success: true });
+  }
+
+  if ('trade' in input) {
+    const trade = input.trade;
+    if (
+      Object.keys(input).length !== 1 ||
+      !isObject(trade) ||
+      Object.keys(trade).length !== 3 ||
+      !isUuid(trade.fromId) ||
+      !isUuid(trade.toId) ||
+      trade.fromId === trade.toId ||
+      !Array.isArray(trade.entries) ||
+      trade.entries.length !== 2 ||
+      !trade.entries.every(isCharacterEntry)
+    ) {
+      return errorResponse('invalidRequest', 400, locale);
+    }
+    const { data, error } = await supabase.rpc('record_character_trade', {
+      p_campaign_id: campaignId,
+      p_from: trade.fromId,
+      p_to: trade.toId,
+      p_entries: (trade.entries as CharacterEntryWrite[]).map(toJson),
+    });
+    if (error) return rpcError(error, locale, 'Recording a trade');
+    return json({ success: true, distributionId: data });
+  }
+
+  if ('decideTrade' in input) {
+    const decide = input.decideTrade;
+    if (Object.keys(input).length !== 1 || !isObject(decide) || !isUuid(decide.distributionId) || !['applied', 'declined', 'withdrawn'].includes(decide.decision as string)) {
+      return errorResponse('invalidRequest', 400, locale);
+    }
+    const { error } = await supabase.rpc('decide_character_trade', { p_distribution_id: decide.distributionId, p_decision: decide.decision as string });
+    if (error) return rpcError(error, locale, 'Deciding a trade');
     return json({ success: true });
   }
 

@@ -58,8 +58,9 @@ export type ItemChange = { ref: string; quantity: number } | { name: string; qua
  * - deposit: a member gives from their character to the party storage
  * - withdrawal: a member takes from the storage, approved by a DM role or the leader
  * - leader: the party leader hands out from the storage to member characters
+ * - trade: a gift or trade between two characters, confirmed by the receiving side
  */
-export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader'] as const;
+export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader', 'trade'] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
 /** Coins and items of one side of a transfer */
@@ -77,7 +78,7 @@ interface ChangeBody {
   items: ItemChange[];
   reason: string;
   kind?: ChangeKind;
-  /** Storage side of a transfer: the change of each character, by character id */
+  /** Storage side of a transfer, or both sides of a trade: the change of each character, by character id */
   transfer?: Record<string, TransferLine>;
   /** Copper value of a version 1 entry (read only, never written) */
   legacyCopper?: number;
@@ -167,11 +168,12 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
   if (kind === 'exchange' && (list.length > 0 || 'partyId' in holder)) return null;
   let transfer: Record<string, TransferLine> | undefined;
   if (value.transfer !== undefined) {
-    // Only the storage side of a transfer lists the characters
+    // The storage side of a transfer lists the characters; both sides of a trade list each other
     const parsed = parseTransfer(value.transfer);
-    if (!parsed || !('partyId' in holder) || kind === undefined || kind === 'exchange') return null;
+    if (!parsed || kind === undefined || kind === 'exchange' || ('partyId' in holder) === (kind === 'trade')) return null;
     transfer = parsed;
   }
+  if (kind === 'trade' && (!transfer || Object.keys(transfer).length !== 2)) return null;
   return {
     v: INVENTORY_VERSION,
     id,
@@ -232,6 +234,33 @@ function balanced(change: InventoryChange, characters: 'gain' | 'lose'): boolean
 }
 
 /**
+ * A trade lists both characters' lines: what one gives the other gets, and
+ * the entry's own change is its character's line
+ */
+function tradeBalanced(change: InventoryChange): boolean {
+  const transfer = change.transfer ?? {};
+  const lines = Object.values(transfer);
+  const own = change.characterId ? transfer[change.characterId] : undefined;
+  return lines.length === 2 && !!own && sameLine(change, own) && !lines.some(isEmptyLine) && isEmptyLine(sumLines(lines));
+}
+
+/** The lines of a trade: what each character gives away (positive counts) and what it gets */
+export function tradeSides(change: InventoryChange): { gets: TransferLine; gives: TransferLine } {
+  const gets: TransferLine = { coins: {}, items: [] };
+  const gives: TransferLine = { coins: {}, items: [] };
+  for (const [coin, count] of Object.entries(change.coins)) {
+    if (count > 0) gets.coins[coin] = count;
+    else if (count < 0) gives.coins[coin] = -count;
+  }
+  for (const item of change.items) (item.quantity > 0 ? gets : gives).items.push({ ...item, quantity: Math.abs(item.quantity) });
+  return { gets, gives };
+}
+
+/** The other character of a trade */
+export const tradePartner = (change: InventoryChange): string | null =>
+  Object.keys(change.transfer ?? {}).find((id) => id !== change.characterId) ?? null;
+
+/**
  * Whether a change counts for its author. DM roles change anything. The
  * server records who wrote it; the client checks what it may do:
  * owners exchange coins at equal value, deposit from their character and
@@ -251,6 +280,8 @@ export function changeAllowed(change: InventoryChange, author: ChangeAuthor, boo
       return author === 'owner' && (party ? onlyLosses(change) && balanced(change, 'gain') && Object.keys(change.transfer ?? {}).length === 1 : onlyGains(change));
     case 'leader':
       return author === 'leader' && (party ? onlyLosses(change) && balanced(change, 'gain') : onlyGains(change));
+    case 'trade':
+      return author === 'owner' && !party && tradeBalanced(change);
     default:
       return false;
   }

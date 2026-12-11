@@ -20,10 +20,11 @@ import {
   toStoredChange,
   type Holdings,
   type InventoryChange,
+  type TransferLine,
 } from './inventory';
 import type { CurrencyBook } from './currency';
 import type { CharacterSheet } from '../rules/srd521/types';
-import type { InventoryEntryWrite, InventoryResponse, InventoryWrite, RequestDecision, StaleInventoryEntry, StoredInventoryEntry, TransferKind } from './inventoryWire';
+import type { CharacterEntryWrite, InventoryEntryWrite, InventoryResponse, InventoryWrite, RequestDecision, StaleInventoryEntry, StoredInventoryEntry, TransferKind } from './inventoryWire';
 
 export class InventoryError extends Error {
   readonly status: number;
@@ -113,10 +114,31 @@ export async function openInventory(
 export const storageSideOf = (opened: OpenedEntry, all: readonly OpenedEntry[]): OpenedEntry | undefined =>
   opened.entry.distributionId ? all.find((other) => other.entry.distributionId === opened.entry.distributionId && other.entry.partyId && other.change.transfer) : undefined;
 
+/** The other character's side of the trade an entry belongs to, if the reader can see it */
+const tradeSideOf = (opened: OpenedEntry, all: readonly OpenedEntry[]): OpenedEntry | undefined =>
+  opened.entry.distributionId
+    ? all.find((other) => other !== opened && other.entry.distributionId === opened.entry.distributionId && other.entry.characterId && other.entry.characterId !== opened.entry.characterId)
+    : undefined;
+
+function sameTransfer(a: InventoryChange, b: InventoryChange): boolean {
+  const left = Object.entries(a.transfer ?? {});
+  const right = b.transfer ?? {};
+  return left.length === Object.keys(right).length && left.every(([id, line]) => right[id] !== undefined && sameLine(line, right[id]));
+}
+
+/** Open trades of a character: offers it made or received that wait for the receiving side */
+export const openTrades = (entries: readonly OpenedEntry[], characterId: string, book: CurrencyBook): OpenedEntry[] =>
+  entries.filter((opened) => opened.entry.status === 'pending' && opened.entry.characterId === characterId && opened.change.kind === 'trade' && entryValid(opened, entries, book));
+
 /** Whether an opened entry may count once applied: allowed for its author, and matching its storage side */
 export function entryValid(opened: OpenedEntry, all: readonly OpenedEntry[], book: CurrencyBook): boolean {
   const { entry, change } = opened;
   if (!changeAllowed(change, entry.authorRole, book)) return false;
+  // Both sides of a trade list the same lines and come from the same author (when the reader sees both)
+  if (change.kind === 'trade') {
+    const other = tradeSideOf(opened, all);
+    return !other || (other.entry.authorId === entry.authorId && sameTransfer(change, other.change));
+  }
   // A character side of a transfer must be what the storage side lists for it (when the reader sees it)
   if (entry.characterId && entry.authorRole !== 'dm' && change.kind !== 'exchange') {
     const storage = storageSideOf(opened, all);
@@ -250,6 +272,47 @@ export async function recordPartyTransfer(
 /** A DM role or the leader decides a withdrawal; the member who asked may withdraw it */
 export async function decidePartyRequest(campaignId: string, distributionId: string, decision: RequestDecision): Promise<void> {
   const body: InventoryWrite = { decide: { distributionId, decision } };
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+}
+
+/**
+ * Offers coins and items from one character to another, optionally for
+ * coins in return. `give` and `ask` hold positive counts. Both sides get an
+ * entry listing both lines; the receiving side confirms. Returns the
+ * distribution id.
+ */
+export async function recordCharacterTrade(
+  campaignId: string,
+  keys: CampaignKeys,
+  identity: Identity,
+  recipients: Recipients,
+  fromId: string,
+  toId: string,
+  give: TransferLine,
+  ask: TransferLine,
+  reason: string,
+): Promise<string> {
+  const negate = (line: TransferLine): TransferLine => ({
+    coins: Object.fromEntries(Object.entries(line.coins).map(([coin, count]) => [coin, -count])),
+    items: line.items.map((item) => ({ ...item, quantity: -item.quantity })),
+  });
+  const fromLine = sumLines([negate(give), ask]);
+  const toLine = sumLines([give, negate(ask)]);
+  const transfer = { [fromId]: fromLine, [toId]: toLine };
+  const drafts: ChangeDraft[] = [
+    { id: uuidV7(), characterId: fromId, ...fromLine, reason, kind: 'trade', transfer },
+    { id: uuidV7(), characterId: toId, ...toLine, reason, kind: 'trade', transfer },
+  ];
+  const entries = await Promise.all(drafts.map((draft) => sealDraft(campaignId, keys, identity, recipients, draft)));
+  const characterEntries = entries.filter((entry): entry is CharacterEntryWrite => 'characterId' in entry);
+  const body: InventoryWrite = { trade: { fromId, toId, entries: characterEntries } };
+  const result = await request<{ distributionId: string }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  return result.distributionId;
+}
+
+/** The receiving side accepts or declines an offer; the member who offered may withdraw it */
+export async function decideCharacterTrade(campaignId: string, distributionId: string, decision: RequestDecision): Promise<void> {
+  const body: InventoryWrite = { decideTrade: { distributionId, decision } };
   await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
 }
 
