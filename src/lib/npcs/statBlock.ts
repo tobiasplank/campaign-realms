@@ -12,6 +12,7 @@
  */
 import { parseLocalizedText, type LocalizedText } from '../srd/content';
 import { MONSTER_SECTIONS, validateContentData, type MonsterData, type MonsterEntry, type MonsterSection } from '../srd/schema';
+import { parseEncounterMarker } from '../play/state';
 import { creatureAttack, parseCompanionPlay, restCompanion, type CompanionPlay, type CreatureAttack } from '../play/companions';
 
 export const NPC_STATBLOCK_VERSION = 1;
@@ -42,6 +43,8 @@ export interface NpcStatBlockPlay extends CompanionPlay {
   inLair?: true;
   /** Spent uses of limited entries (Recharge, X/Day) by `limitedEntries` key; absent when none */
   used?: Record<string, number>;
+  /** The last event of a running encounter booked into this state, so each change counts once */
+  encounter?: { id: string; seq: number };
 }
 
 /** Most limited entries tracked, and the longest key */
@@ -72,7 +75,7 @@ export const emptyStatBlockPlay = (): NpcStatBlockPlay => ({ version: NPC_STATBL
 /** Strict parser of the stat block play state */
 export function parseNpcStatBlockPlay(value: unknown): NpcStatBlockPlay | null {
   if (!isObject(value) || value.version !== NPC_STATBLOCK_VERSION || value.kind !== 'statblock') return null;
-  const { version: _version, kind: _kind, legendaryActions, legendaryResistances, inLair, used, ...rest } = value;
+  const { version: _version, kind: _kind, legendaryActions, legendaryResistances, inLair, used, encounter, ...rest } = value;
   const companion = parseCompanionPlay(rest);
   if (!companion) return null;
   if (used !== undefined) {
@@ -84,7 +87,9 @@ export function parseNpcStatBlockPlay(value: unknown): NpcStatBlockPlay | null {
   if (legendaryActions !== undefined && !isCount(legendaryActions, LEGENDARY_LIMIT)) return null;
   if (legendaryResistances !== undefined && !isCount(legendaryResistances, LEGENDARY_LIMIT)) return null;
   if (inLair !== undefined && inLair !== true) return null;
-  return compact({ ...emptyStatBlockPlay(), ...companion, legendaryActions, legendaryResistances, inLair, used: used as Record<string, number> | undefined } as NpcStatBlockPlay);
+  const marker = encounter === undefined ? undefined : parseEncounterMarker(encounter);
+  if (marker === null) return null;
+  return compact({ ...emptyStatBlockPlay(), ...companion, legendaryActions, legendaryResistances, inLair, used: used as Record<string, number> | undefined, encounter: marker } as NpcStatBlockPlay);
 }
 
 /** Drops counters at 0 and undefined fields, so the stored JSON stays minimal */

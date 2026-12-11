@@ -67,6 +67,15 @@ async function statBlockStats(record: NpcRecord, list: NpcListResponse, keys: Ca
   return play?.ok ? wounded(stats, companionHp(play.value, stats.hpMax), play.value.tempHp) : stats;
 }
 
+/** Rules content of NPCs with class levels: every campaign option counts as unlocked, as on the NPC page */
+export async function npcRulesContent(campaignId: string, keys: CampaignKeys, identity: Identity, sources: readonly ContentSource[]): Promise<RulesContent> {
+  // Without campaign content the SRD alone counts
+  const library = await loadCampaignLibrary(campaignId, keys, identity).catch(() => null);
+  return createRulesContent(
+    library ? commonerContentSources(sources, library.ruleset.manifest, library.entries, new Map(library.entries.map((entry) => [entry.id, entry.handle.revision]))) : sources,
+  );
+}
+
 export interface NpcCombatInput {
   campaignId: string;
   keys: CampaignKeys;
@@ -101,13 +110,7 @@ export async function loadNpcCombatStats(input: NpcCombatInput): Promise<Map<str
   );
   if (builds.length === 0) return result;
 
-  // Without campaign content the SRD alone counts, as on the NPC page
-  const library = await loadCampaignLibrary(campaignId, keys, identity).catch(() => null);
-  const content = createRulesContent(
-    library
-      ? commonerContentSources(input.sources, library.ruleset.manifest, library.entries, new Map(library.entries.map((entry) => [entry.id, entry.handle.revision])))
-      : input.sources,
-  );
+  const content = await npcRulesContent(campaignId, keys, identity, input.sources);
   await Promise.all(
     builds.map(async ({ record, build }) => {
       try {

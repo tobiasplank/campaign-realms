@@ -1,0 +1,78 @@
+/**
+ * Books changes to NPCs in a running encounter into their play state:
+ * damage, healing, temporary hit points and conditions. Pure: a DM role's
+ * browser calls it with the derived encounter state. Like player
+ * characters, the play state remembers the last booked event, so each
+ * change counts once even with several DM roles or tabs. Stat block NPCs
+ * follow the companion rules, NPCs with class levels the character rules.
+ */
+import { withCompanion, type NpcStatBlockPlay } from '../npcs/statBlock';
+import { damageCompanion, healCompanion, setCompanionCondition, setCompanionTempHp } from '../play/companions';
+import { applyDamage, heal, setCondition, setTempHp, type CharacterPlayState, type PlayLimits } from '../play/state';
+import type { EncounterState, NpcEffect } from './state';
+
+export interface BookedNpc<T> {
+  state: T;
+  /** Changes booked this time */
+  booked: number;
+}
+
+/** NPC ids in the encounter with the number of their latest change */
+export function npcChanges(derived: EncounterState): Map<string, number> {
+  const npcOf = new Map(derived.combatants.flatMap((item) => (item.npcId ? [[item.pid, item.npcId] as const] : [])));
+  const latest = new Map<string, number>();
+  for (const effect of derived.npcEffects) {
+    const npcId = npcOf.get(effect.pid);
+    if (npcId) latest.set(npcId, Math.max(latest.get(npcId) ?? 0, effect.seq));
+  }
+  return latest;
+}
+
+function book<T extends { encounter?: { id: string; seq: number } }>(state: T, encounterId: string, derived: EncounterState, npcId: string, apply: (state: T, effect: NpcEffect) => T): BookedNpc<T> {
+  const pids = new Set(derived.combatants.filter((item) => item.npcId === npcId).map((item) => item.pid));
+  const after = state.encounter?.id === encounterId ? state.encounter.seq : 0;
+  let next = state;
+  let booked = 0;
+  let last = after;
+  for (const effect of derived.npcEffects) {
+    if (effect.seq <= after || !pids.has(effect.pid)) continue;
+    next = apply(next, effect);
+    booked++;
+    last = effect.seq;
+  }
+  return booked === 0 ? { state, booked } : { state: { ...next, encounter: { id: encounterId, seq: last } }, booked };
+}
+
+/** NPCs with class levels: the character rules (death saves, massive damage) */
+export function bookNpcBuild(state: CharacterPlayState, limits: PlayLimits, encounterId: string, derived: EncounterState, npcId: string): BookedNpc<CharacterPlayState> {
+  return book(state, encounterId, derived, npcId, (next, effect) => {
+    switch (effect.change) {
+      case 'damage':
+        return applyDamage(next, limits, effect.amount, effect.critical);
+      case 'heal':
+        return heal(next, limits, effect.amount);
+      case 'temp':
+        return setTempHp(next, effect.amount);
+      case 'condition':
+        return setCondition(next, effect.condition, effect.on);
+    }
+  });
+}
+
+/** Stat block NPCs: the companion rules within the stat block's hit points */
+export function bookNpcStatBlock(play: NpcStatBlockPlay, maxHp: number, encounterId: string, derived: EncounterState, npcId: string): BookedNpc<NpcStatBlockPlay> {
+  return book(play, encounterId, derived, npcId, (next, effect) =>
+    withCompanion(next, (companion) => {
+      switch (effect.change) {
+        case 'damage':
+          return damageCompanion(companion, maxHp, effect.amount);
+        case 'heal':
+          return healCompanion(companion, effect.amount);
+        case 'temp':
+          return setCompanionTempHp(companion, effect.amount);
+        case 'condition':
+          return setCompanionCondition(companion, effect.condition, effect.on);
+      }
+    }),
+  );
+}

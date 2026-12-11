@@ -73,6 +73,9 @@ export type PcEffect =
   | { seq: number; pid: string; change: 'condition'; condition: ToggleCondition; on: boolean }
   | { seq: number; pid: string; change: 'deathsave'; die: number };
 
+/** A change to an NPC's hit points or conditions a DM role's browser books into the NPC's play state */
+export type NpcEffect = Exclude<PcEffect, { change: 'deathsave' }>;
+
 export interface EncounterState {
   title: string;
   round: number;
@@ -85,6 +88,8 @@ export interface EncounterState {
   accepted: number[];
   attacks: AttackRecord[];
   pcEffects: PcEffect[];
+  /** DM roles only: changes to NPCs (their id is in the DM-only stats) */
+  npcEffects: NpcEffect[];
 }
 
 export interface Authority {
@@ -97,7 +102,7 @@ export interface Authority {
 /** Conditions that end concentration (they include Incapacitated) */
 const INCAPACITATING = new Set<ToggleCondition>(['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious']);
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, combatants: [], ended: false, notes: null, accepted: [], attacks: [], pcEffects: [] });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, combatants: [], ended: false, notes: null, accepted: [], attacks: [], pcEffects: [], npcEffects: [] });
 
 const byInitiative = (a: Combatant, b: Combatant): number => {
   if (a.initiative === null || b.initiative === null) return a.initiative === null ? (b.initiative === null ? a.joined - b.joined : 1) : -1;
@@ -149,7 +154,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     const isDm = entry.authorId !== null && authority.dmIds.has(entry.authorId);
     if (entry.scope === 'gm') {
       if (isDm) {
-        applyDm(entry.event as DmEvent);
+        applyDm(entry.event as DmEvent, entry.seq);
         state.accepted.push(entry.seq);
       }
       continue;
@@ -256,6 +261,8 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         if (item.kind === 'pc') {
           item.pendingHp++;
           state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: 'condition', condition: event.condition, on: event.on });
+        } else if (item.kind === 'npc') {
+          state.npcEffects.push({ seq: entry.seq, pid: item.pid, change: 'condition', condition: event.condition, on: event.on });
         }
         break;
       }
@@ -309,6 +316,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
           state.pcEffects.push({ seq: entry.seq, pid: target.pid, change: delta > 0 ? 'damage' : 'heal', amount: Math.abs(delta), critical: delta > 0 && first && record.critical });
         } else if (target.hp) {
           target.hp = applyHpChange(target.hp, delta > 0 ? 'damage' : 'heal', Math.abs(delta));
+          if (target.kind === 'npc') state.npcEffects.push({ seq: entry.seq, pid: target.pid, change: delta > 0 ? 'damage' : 'heal', amount: Math.abs(delta), critical: delta > 0 && first && record.critical });
         }
         if (delta > 0) damaged(target, delta);
         break;
@@ -330,7 +338,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
   }
   return state;
 
-  function applyDm(event: DmEvent) {
+  function applyDm(event: DmEvent, seq: number) {
     if (event.t === 'notes') {
       state.notes = event.text;
       return;
@@ -339,6 +347,8 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       const item = find(event.pid);
       if (item && item.kind !== 'pc') {
         item.hp = applyHpChange(item.hp, event.change, event.amount);
+        // The maximum stays the NPC sheet's; only changes within it are booked
+        if (item.kind === 'npc' && item.hp && event.change !== 'max') state.npcEffects.push({ seq, pid: item.pid, change: event.change, amount: event.amount, critical: false });
         if (event.change === 'damage') damaged(item, event.amount);
       }
       return;

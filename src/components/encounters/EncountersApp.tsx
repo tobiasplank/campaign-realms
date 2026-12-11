@@ -44,6 +44,7 @@ import { usePartyData } from '../campaign/workspace/CampaignParties';
 import EncounterEditor from './EncounterEditor';
 import EncounterRun from './EncounterRun';
 import ParticipantPicker from './ParticipantPicker';
+import { useNpcBooking } from './useNpcBooking';
 
 interface EncountersAppProps {
   lang: Locale;
@@ -160,6 +161,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const [run, setRun] = useState(0);
   const parties = usePartyData(props.campaignId, identity, props.lang);
   const running = useRunningEncounter(props.campaignId, identity);
+  useNpcBooking({ campaignId: props.campaignId, identity, keys, loaded: running.loaded, sources: props.sources, enabled: true });
   const sheets = useCharacterSheets(props, identity, keys);
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const combat = useSheetCombat(sheets, dictionary, props.lang);

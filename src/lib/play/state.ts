@@ -527,13 +527,8 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     if (!parsed) return null;
     restChoices = parsed;
   }
-  const { encounter } = value;
-  if (
-    encounter !== undefined &&
-    (!isObject(encounter) || !hasExactKeys(encounter, ['id', 'seq']) || typeof encounter.id !== 'string' || !UUID_PATTERN.test(encounter.id) || !isCount(encounter.seq, 1_000_000))
-  ) {
-    return null;
-  }
+  const encounter = value.encounter === undefined ? undefined : parseEncounterMarker(value.encounter);
+  if (encounter === null) return null;
   return {
     version: PLAY_STATE_VERSION,
     damage,
@@ -552,8 +547,14 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(companions ? { companions } : {}),
     ...(summons ? { summons } : {}),
     ...(restChoices ? { restChoices } : {}),
-    ...(encounter !== undefined ? { encounter: { id: (encounter as { id: string }).id, seq: (encounter as { seq: number }).seq } } : {}),
+    ...(encounter ? { encounter } : {}),
   };
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** The last booked encounter event (`encounter` of play states), or null when malformed */
+export function parseEncounterMarker(value: unknown): { id: string; seq: number } | null {
+  if (!isObject(value) || !hasExactKeys(value, ['id', 'seq']) || typeof value.id !== 'string' || !UUID_PATTERN.test(value.id) || !isCount(value.seq, 1_000_000)) return null;
+  return { id: value.id, seq: value.seq as number };
+}
