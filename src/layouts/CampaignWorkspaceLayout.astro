@@ -48,13 +48,13 @@ const settingsHref =
   campaign.public_id && canManageCampaign(userRole) ? `${campaignPath(campaign.public_id)}/settings` : undefined;
 // The content area is for DM roles (same rule as writing campaign content)
 const contentHref = campaign.public_id && isCampaignDm(userRole) ? `${campaignPath(campaign.public_id)}/content` : undefined;
-// Player management: a fixed area for DM roles, with a counter of open items
-const playersHref = campaign.public_id && isCampaignDm(userRole) ? `${campaignPath(campaign.public_id)}/players` : undefined;
+// Player management: a fixed area for every member; DM roles see a counter of open items
+const playersHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/players` : undefined;
 // The log: a fixed area for every member (DM roles see all entries)
 const logsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/logs` : undefined;
 // The dashboard: always the first ribbon entry
 const overviewHref = campaign.public_id ? campaignPath(campaign.public_id) : undefined;
-const playersAttention = playersHref && campaign.id ? await countPlayerAttention(createSupabaseServerClient(Astro), campaign.id).catch(() => 0) : 0;
+const playersAttention = playersHref && campaign.id && isCampaignDm(userRole) ? await countPlayerAttention(createSupabaseServerClient(Astro), campaign.id).catch(() => 0) : 0;
 ---
 
 <BaseDocument

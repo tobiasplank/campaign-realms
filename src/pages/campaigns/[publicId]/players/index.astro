@@ -1,27 +1,27 @@
 ---
 /**
- * Player management (plan section 7.11, phase 10c): a fixed area of every
- * campaign for DM roles, not a module. Members, their characters, approval,
- * problems of each sheet and adventuring parties. Sheets are decrypted and
- * checked in the browser.
+ * Player management (plan section 7.11, phase 10c; plan 20261211 section 3):
+ * a fixed area of every campaign, not a module. Every member sees the
+ * adventuring parties with their characters and players; DM roles also
+ * check sheets and award experience. Sheets are decrypted and checked in
+ * the browser.
  */
 import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
-import Icon from '../../../../components/base/Icon.astro';
 import PlayerManagement from '../../../../components/campaign/players/PlayerManagement';
-import { contentPage } from '../../../../lib/campaignContent/pages';
-import { campaignPath } from '../../../../lib/campaign/invites';
+import { memberPage } from '../../../../lib/campaignContent/pages';
+import { isCampaignDm } from '../../../../lib/rbac';
 import { loadCampaignPlayers } from '../../../../lib/characters/server';
-import { parseCharacterRules } from '../../../../lib/campaign/rules';
 import { loadWizardContent } from '../../../../lib/srd/load';
 import { t } from '../../../../i18n';
 
-const page = await contentPage(Astro);
+const page = await memberPage(Astro);
 if (page instanceof Response) return page;
 const { campaign, locale, publicId } = page;
-const [{ members, records }, sources, { data: rules }] = await Promise.all([
+const isDm = isCampaignDm(page.role);
+// Content for the sheet check only for DM roles
+const [{ members, records }, sources] = await Promise.all([
   loadCampaignPlayers(page.supabase, campaign.id),
-  loadWizardContent(page.supabase, locale),
-  page.supabase.from('campaigns').select('character_rules').eq('id', campaign.id).maybeSingle(),
+  isDm ? loadWizardContent(page.supabase, locale) : Promise.resolve([]),
 ]);
 ---
 
@@ -30,7 +30,7 @@ const [{ members, records }, sources, { data: rules }] = await Promise.all([
     <header class="space-y-2">
       <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
       <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('players.heading', {}, locale)}</h1>
-      <p class="max-w-3xl text-sm text-fg-secondary">{t('players.intro', {}, locale)}</p>
+      <p class="max-w-3xl text-sm text-fg-secondary">{t(isDm ? 'players.intro' : 'players.introPlayer', {}, locale)}</p>
     </header>
     <PlayerManagement
       client:only="react"
@@ -38,8 +38,9 @@ const [{ members, records }, sources, { data: rules }] = await Promise.all([
       userId={page.userId}
       campaignId={campaign.id}
       campaignPublicId={publicId}
+      isDm={isDm}
       sources={sources}
-      rules={parseCharacterRules(rules?.character_rules)}
+      rules={page.workspace.character_rules}
       members={members}
       records={records}
     />

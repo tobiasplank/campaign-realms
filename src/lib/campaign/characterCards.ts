@@ -11,6 +11,7 @@ import { ensureCampaignKeys } from './keys';
 export interface CardSummary {
   name: string;
   level: number;
+  classLabel: string;
 }
 
 export async function openCharacterCards(campaignId: string, records: readonly CampaignCharacterRecord[], identity: Identity): Promise<Map<string, CardSummary>> {
@@ -20,7 +21,7 @@ export async function openCharacterCards(campaignId: string, records: readonly C
   await Promise.all(
     records.map(async (record) => {
       const card = await openGrantedSection(record.id, 'card', record.sections.card, record.owner.signingKeys, keys).catch(() => null);
-      if (card?.ok && card.value.name) cards.set(record.id, { name: card.value.name, level: card.value.level });
+      if (card?.ok && card.value.name) cards.set(record.id, { name: card.value.name, level: card.value.level, classLabel: card.value.classLabel });
     }),
   );
   return cards;

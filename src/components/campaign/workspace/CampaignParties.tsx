@@ -108,48 +108,109 @@ export function PartyFilter({ data, value, onChange, labels }: { data: PartyData
   );
 }
 
-/** Create, rename and dissolve parties (DM roles) */
-export function PartyManager({ campaignId, identity, locale, data, labels }: { campaignId: string; identity: Identity; locale: string; data: PartyData; labels: Labels }) {
-  const [editing, setEditing] = useState<{ party: OpenParty | null; name: string; description: string } | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+/**
+ * Dissolves a party: its unlocks end with it (plan section 7.9), so the
+ * ruleset manifest forgets the party first; without a manifest there are none.
+ */
+export async function dissolveParty(campaignId: string, identity: Identity, partyId: string): Promise<void> {
+  const keys = cachedCampaignKeys(campaignId) ?? (await ensureCampaignKeys(campaignId, identity));
+  const records = await fetchCampaignContent(campaignId, ['ruleset']);
+  const record = records[0];
+  if (record) {
+    const result = await openCampaignContent(record, keys, identity);
+    if (result.ok && result.value.kind === 'ruleset') {
+      await updateRulesetManifest(campaignId, keys, identity, { manifest: result.value.payload, handle: result.handle }, (manifest) => forgetParty(manifest, partyId));
+    }
+  }
+  await deleteParty(campaignId, partyId);
+}
+
+/** Form to create a party or change its name and description (DM roles) */
+export function PartyForm({
+  campaignId,
+  identity,
+  locale,
+  party,
+  data,
+  labels,
+  onDone,
+}: {
+  campaignId: string;
+  identity: Identity;
+  locale: string;
+  /** null: a new party */
+  party: OpenParty | null;
+  data: PartyData;
+  labels: Labels;
+  onDone: () => void;
+}) {
+  const [name, setName] = useState(party ? data.nameOf(party.name) : '');
+  const [description, setDescription] = useState(party ? data.nameOf(party.description) : '');
+  const [busy, setBusy] = useState(false);
   const [nameError, setNameError] = useState(false);
 
-  const keys = async () => cachedCampaignKeys(campaignId) ?? ensureCampaignKeys(campaignId, identity);
-
   const save = async () => {
-    if (!editing) return;
-    if (!editing.name.trim()) {
+    if (!name.trim()) {
       setNameError(true);
       return;
     }
-    setBusy('save');
+    setBusy(true);
     try {
-      await saveParty(campaignId, { previous: editing.party, locale, name: editing.name, description: editing.description }, await keys(), identity);
-      showToast(editing.party ? labels.renamed : labels.created);
-      setEditing(null);
+      const keys = cachedCampaignKeys(campaignId) ?? (await ensureCampaignKeys(campaignId, identity));
+      await saveParty(campaignId, { previous: party, locale, name, description }, keys, identity);
+      showToast(party ? labels.renamed : labels.created);
       data.reload();
+      onDone();
     } catch (err) {
       console.error('[parties] Saving a party failed:', err);
       showToast(labels.failed, 'danger');
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
+
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <TextField
+        label={labels.name}
+        value={name}
+        maxLength={PARTY_LIMITS.name}
+        required
+        error={nameError ? labels.nameRequired : null}
+        onChange={(value) => {
+          setNameError(false);
+          setName(value);
+        }}
+      />
+      <TextField label={labels.description} value={description} rows={2} maxLength={PARTY_LIMITS.description} onChange={setDescription} />
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" size="sm" onClick={onDone}>
+          {labels.cancel}
+        </Button>
+        <Button variant="primary" size="sm" icon="check" type="submit" busy={busy}>
+          {labels.save}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Create, rename and dissolve parties (DM roles) */
+export function PartyManager({ campaignId, identity, locale, data, labels }: { campaignId: string; identity: Identity; locale: string; data: PartyData; labels: Labels }) {
+  // undefined: no form; null: a new party
+  const [editing, setEditing] = useState<OpenParty | null | undefined>(undefined);
+  const [busy, setBusy] = useState<string | null>(null);
 
   const dissolve = async (party: OpenParty) => {
     setBusy(party.id);
     try {
-      const opened = await keys();
-      // Unlocks for this party end with it (plan section 7.9); without a manifest there are none
-      const records = await fetchCampaignContent(campaignId, ['ruleset']);
-      const record = records[0];
-      if (record) {
-        const result = await openCampaignContent(record, opened, identity);
-        if (result.ok && result.value.kind === 'ruleset') {
-          await updateRulesetManifest(campaignId, opened, identity, { manifest: result.value.payload, handle: result.handle }, (manifest) => forgetParty(manifest, party.id));
-        }
-      }
-      await deleteParty(campaignId, party.id);
+      await dissolveParty(campaignId, identity, party.id);
       showToast(labels.dissolved);
       data.reload();
     } catch (err) {
@@ -164,8 +225,8 @@ export function PartyManager({ campaignId, identity, locale, data, labels }: { c
     <div className="space-y-3 rounded-xl border border-line-subtle bg-surface-sunken p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="max-w-2xl text-xs text-fg-muted">{labels.manageIntro}</p>
-        {!editing && (
-          <Button variant="secondary" size="sm" icon="plus" onClick={() => setEditing({ party: null, name: '', description: '' })}>
+        {editing === undefined && (
+          <Button variant="secondary" size="sm" icon="plus" onClick={() => setEditing(null)}>
             {labels.create}
           </Button>
         )}
@@ -180,12 +241,7 @@ export function PartyManager({ campaignId, identity, locale, data, labels }: { c
                 {data.nameOf(party.description) && <p className="text-xs text-fg-muted">{data.nameOf(party.description)}</p>}
               </div>
               <div className="flex gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon="pencil"
-                  onClick={() => setEditing({ party, name: data.nameOf(party.name), description: data.nameOf(party.description) })}
-                >
+                <Button variant="ghost" size="sm" icon="pencil" onClick={() => setEditing(party)}>
                   {labels.rename}
                 </Button>
                 <ConfirmButton variant="ghost" size="sm" icon="trash" confirmLabel={labels.dissolveConfirm} busy={busy === party.id} onConfirm={() => dissolve(party)}>
@@ -197,41 +253,17 @@ export function PartyManager({ campaignId, identity, locale, data, labels }: { c
         </ul>
       )}
 
-      {editing && (
-        <form
-          className="space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-        >
-          <TextField
-            label={labels.name}
-            value={editing.name}
-            maxLength={PARTY_LIMITS.name}
-            required
-            error={nameError ? labels.nameRequired : null}
-            onChange={(name) => {
-              setNameError(false);
-              setEditing({ ...editing, name });
-            }}
-          />
-          <TextField
-            label={labels.description}
-            value={editing.description}
-            rows={2}
-            maxLength={PARTY_LIMITS.description}
-            onChange={(description) => setEditing({ ...editing, description })}
-          />
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setEditing(null)}>
-              {labels.cancel}
-            </Button>
-            <Button variant="primary" size="sm" icon="check" type="submit" busy={busy === 'save'}>
-              {labels.save}
-            </Button>
-          </div>
-        </form>
+      {editing !== undefined && (
+        <PartyForm
+          key={editing?.id ?? 'new'}
+          campaignId={campaignId}
+          identity={identity}
+          locale={locale}
+          party={editing}
+          data={data}
+          labels={labels}
+          onDone={() => setEditing(undefined)}
+        />
       )}
     </div>
   );

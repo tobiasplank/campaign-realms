@@ -27,6 +27,8 @@ export const LOG_EVENTS = [
   'character.sheet_changed',
   'character.story_changed',
   'character.card_changed',
+  'character.deactivated',
+  'character.reactivated',
   'approval.granted',
   'proposal.sent',
   'proposal.answered',
@@ -37,6 +39,11 @@ export const LOG_EVENTS = [
   'party.requested',
   'party.accepted',
   'party.left',
+  'party.deactivated',
+  'party.reactivated',
+  'party.leader_appointed',
+  'party.leader_elected',
+  'party.leader_removed',
 ] as const;
 export type LogEvent = (typeof LOG_EVENTS)[number];
 

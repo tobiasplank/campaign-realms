@@ -258,6 +258,38 @@ export type Database = {
           },
         ]
       }
+      campaign_inactive_characters: {
+        Row: {
+          campaign_id: string
+          character_id: string
+          since: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          character_id: string
+          since?: string
+        }
+        Update: {
+          campaign_id?: string
+          character_id?: string
+          since?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_inactive_characters_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_inactive_characters_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_invites: {
         Row: {
           campaign_id: string
@@ -578,6 +610,100 @@ export type Database = {
             columns: ["party_id", "campaign_id"]
             referencedRelation: "campaign_content"
             referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
+      campaign_party_settings: {
+        Row: {
+          campaign_id: string
+          inactive_since: string | null
+          leader_character_id: string | null
+          leader_since: string | null
+          leader_source: string | null
+          party_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          inactive_since?: string | null
+          leader_character_id?: string | null
+          leader_since?: string | null
+          leader_source?: string | null
+          party_id: string
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          inactive_since?: string | null
+          leader_character_id?: string | null
+          leader_since?: string | null
+          leader_source?: string | null
+          party_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_party_settings_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_party_settings_leader_character_id_fkey"
+            columns: ["leader_character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_party_settings_party_id_campaign_id_fkey"
+            columns: ["party_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
+      campaign_party_votes: {
+        Row: {
+          campaign_id: string
+          choice_character_id: string | null
+          party_id: string
+          updated_at: string
+          voter_character_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          choice_character_id?: string | null
+          party_id: string
+          updated_at?: string
+          voter_character_id: string
+        }
+        Update: {
+          campaign_id?: string
+          choice_character_id?: string | null
+          party_id?: string
+          updated_at?: string
+          voter_character_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_party_votes_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_party_votes_party_id_choice_character_id_fkey"
+            columns: ["party_id", "choice_character_id"]
+            referencedRelation: "campaign_party_members"
+            referencedColumns: ["party_id", "character_id"]
+          },
+          {
+            foreignKeyName: "campaign_party_votes_party_id_voter_character_id_fkey"
+            columns: ["party_id", "voter_character_id"]
+            referencedRelation: "campaign_party_members"
+            referencedColumns: ["party_id", "character_id"]
           },
         ]
       }
@@ -1838,6 +1964,10 @@ export type Database = {
           username: string
         }[]
       }
+      appoint_party_leader: {
+        Args: { p_character_id?: string; p_party_id: string }
+        Returns: undefined
+      }
       approve_character: {
         Args: {
           p_character_id: string
@@ -1887,6 +2017,15 @@ export type Database = {
       can_read_media: {
         Args: { p_bucket_id: string; p_object_path: string; p_user_id: string }
         Returns: boolean
+      }
+      cast_party_vote: {
+        Args: {
+          p_choice_character_id?: string
+          p_party_id: string
+          p_voter_character_id: string
+          p_withdraw?: boolean
+        }
+        Returns: undefined
       }
       confirm_media: {
         Args: { p_bucket_id: string; p_object_path: string }
@@ -1990,8 +2129,16 @@ export type Database = {
         }
         Returns: number
       }
+      set_character_inactive: {
+        Args: { p_character_id: string; p_inactive: boolean }
+        Returns: undefined
+      }
       set_log_notify_level: {
         Args: { p_campaign_id: string; p_level: string }
+        Returns: undefined
+      }
+      set_party_inactive: {
+        Args: { p_inactive: boolean; p_party_id: string }
         Returns: undefined
       }
       transfer_campaign_ownership: {

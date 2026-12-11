@@ -725,6 +725,65 @@
   background-color: var(--realm-dropdown-divider);
 }
 
+/* Three-dot menu of rows and cards (src/components/base/ActionMenu.tsx) */
+.realm-action-menu__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.625rem;
+  border: 1px solid transparent;
+  color: var(--realm-text-muted);
+  transition: color 150ms, background-color 150ms, border-color 150ms;
+}
+
+.realm-action-menu__trigger:hover,
+.realm-action-menu__trigger[aria-expanded="true"] {
+  color: var(--realm-text-primary);
+  background-color: var(--realm-bg-card-hover);
+  border-color: var(--realm-border-accent);
+}
+
+.realm-action-menu {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  z-index: 50;
+  min-width: 15rem;
+  padding: 0.375rem;
+  border-radius: 0.75rem;
+  background-color: var(--realm-dropdown-bg);
+  border: 1px solid var(--realm-dropdown-border);
+  box-shadow: var(--realm-dropdown-shadow);
+  backdrop-filter: blur(12px);
+}
+
+.realm-action-menu__item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.9375rem;
+  text-align: left;
+  color: var(--realm-text-secondary);
+  transition: color 150ms, background-color 150ms;
+}
+
+.realm-action-menu__item:hover,
+.realm-action-menu__item:focus-visible {
+  outline: none;
+  color: var(--realm-text-primary);
+  background-color: var(--realm-bg-card-hover);
+}
+
+.realm-action-menu__item--danger:hover,
+.realm-action-menu__item--danger:focus-visible {
+  color: var(--realm-status-danger-text);
+  background-color: var(--realm-status-danger-bg);
+}
+
 /* ==========================================================================
    Notification bell (src/components/navigation/NotificationBell.tsx)
    ========================================================================== */

@@ -1,8 +1,9 @@
 /**
- * Player management (plan section 7.11, phase 10c): a fixed area of every
- * campaign for DM roles. Members with their role and characters, approval
- * state, problems of each sheet sorted by dependency, party requests and
- * party management.
+ * Player management (plan section 7.11, phase 10c; plan 20261211 section 3):
+ * a fixed area of every campaign. Every member sees the adventuring parties
+ * with their characters and players (PartyRoster) and manages what is
+ * theirs. DM roles also see members with approval state, problems of each
+ * sheet sorted by dependency, and experience.
  *
  * Sheets are opened with the DM key and checked against the content the
  * character may use (SRD as the campaign changed it plus its unlocks), all
@@ -27,7 +28,9 @@ import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { createRulesLabels } from '../../character/labels';
 import AdvancementManager, { type AdvancementCharacter } from './AdvancementManager';
-import { PartyAssign, PartyLine, PartyManager, usePartyData } from '../workspace/CampaignParties';
+import { PartyAssign, PartyLine, usePartyData } from '../workspace/CampaignParties';
+import PartyRoster from './PartyRoster';
+import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import type { CharacterCardSection, CharacterSheetSection } from '../../../lib/rules/srd521/parse';
@@ -37,6 +40,9 @@ interface PlayerManagementProps {
   userId: string;
   campaignId: string;
   campaignPublicId: string;
+  /** DM roles check sheets and award experience; players see the parties */
+  isDm: boolean;
+  /** Content and rules for the sheet check (DM roles only) */
   sources: ContentSource[];
   rules: CampaignCharacterRules;
   members: CampaignPlayer[];
@@ -54,6 +60,7 @@ interface CharacterRow {
 }
 
 const LIVE_TABLES = ['characters', 'character_approvals', 'character_key_grants', 'campaign_content', 'campaign_party_members', 'campaign_members'] as const;
+const NO_ROWS: CharacterRow[] = [];
 
 async function openRows(
   props: PlayerManagementProps,
@@ -95,6 +102,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
   const [rows, setRows] = useState<CharacterRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [cards, setCards] = useState<Map<string, CardSummary>>(new Map());
   const parties = usePartyData(props.campaignId, identity, props.lang);
 
   const reload = useCallback(async () => {
@@ -102,6 +110,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
       const response = await fetch(`/api/campaigns/${props.campaignId}/characters?players=1`);
       if (!response.ok) return;
       const body = (await response.json()) as { members: CampaignPlayer[]; records: CampaignCharacterRecord[] };
+      if (!Array.isArray(body.members) || !Array.isArray(body.records)) return;
       setMembers(body.members);
       setRecords(body.records);
     } catch (err) {
@@ -111,6 +120,20 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
   useRealtime(props.campaignId, LIVE_TABLES, () => void reload(), { throttleMs: 1500 });
 
   useEffect(() => {
+    let active = true;
+    openCharacterCards(props.campaignId, records, identity)
+      .then((next) => active && setCards(next))
+      .catch((err) => console.warn('[players] Opening character cards failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [props.campaignId, records, identity]);
+
+  useEffect(() => {
+    if (!props.isDm) {
+      setRows(NO_ROWS);
+      return;
+    }
     let active = true;
     openRows(props, records, identity, dictionary)
       .then((next) => {
@@ -144,12 +167,31 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
     }));
   const sorted = [...members].sort((a, b) => roleOrder.indexOf(a.role) - roleOrder.indexOf(b.role) || a.name.localeCompare(b.name));
 
+  const roster = (
+    <PartyRoster
+      campaignId={props.campaignId}
+      campaignPublicId={props.campaignPublicId}
+      userId={props.userId}
+      identity={identity}
+      lang={props.lang}
+      isDm={props.isDm}
+      parties={parties}
+      records={records}
+      cards={cards}
+      memberNames={memberNames}
+      dictionary={dictionary}
+    />
+  );
+  if (!props.isDm) return roster;
+
   return (
     <div className="space-y-8">
       {failed && <Alert tone="danger">{t.failed}</Alert>}
       {requests > 0 && (
         <Alert tone="warning">{formatMessage(t.requestsOpen, { count: requests })}</Alert>
       )}
+
+      {roster}
 
       <section className="space-y-3" aria-labelledby="players-members">
         <h2 id="players-members" className="font-serif text-lg font-bold text-heading">
@@ -213,13 +255,6 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
           />
         </section>
       )}
-
-      <section className="space-y-3" aria-labelledby="players-parties">
-        <h2 id="players-parties" className="font-serif text-lg font-bold text-heading">
-          {dictionary.parties.heading}
-        </h2>
-        <PartyManager campaignId={props.campaignId} identity={identity} locale={props.lang} data={parties} labels={dictionary.parties} />
-      </section>
     </div>
   );
 }
