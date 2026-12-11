@@ -5,6 +5,7 @@
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { docHeadings, safeHref, veilVariant, type WikiDoc, type WikiMark, type WikiNode } from '../../lib/wiki/doc';
+import Bubble from '../base/Bubble';
 
 export interface WikiDocViewProps {
   doc: WikiDoc;
@@ -37,7 +38,9 @@ export function Veil({
   fill?: boolean;
 }) {
   const ref = useRef<HTMLElement>(null);
+  const markRef = useRef<HTMLSpanElement>(null);
   const [active, setActive] = useState(false);
+  const [bubble, setBubble] = useState<DOMRect | null>(null);
   useEffect(() => {
     const element = ref.current;
     if (!element || typeof IntersectionObserver === 'undefined') return;
@@ -45,8 +48,21 @@ export function Veil({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+  // The bubble belongs to one place on screen; scrolling hides it
+  useEffect(() => {
+    if (!bubble) return;
+    const hide = () => setBubble(null);
+    window.addEventListener('scroll', hide, true);
+    return () => window.removeEventListener('scroll', hide, true);
+  }, [bubble]);
+  /** Shows the whole text above the veil when it is cut off */
+  const show = () => {
+    const mark = markRef.current;
+    if (mark && ref.current && mark.scrollWidth > mark.clientWidth + 1) setBubble(ref.current.getBoundingClientRect());
+  };
   const Tag = block ? 'div' : 'span';
   const shape = fill ? 'realm-veil--fill' : block ? `realm-veil--block realm-veil--size-${size}` : `realm-veil--inline realm-veil--size-${size}`;
+  const cut = Boolean(hint) && !block && !fill;
   return (
     <Tag
       ref={ref as never}
@@ -54,13 +70,14 @@ export function Veil({
       data-active={active ? 'true' : 'false'}
       role="img"
       aria-label={hint ? `${label}: ${hint}` : label}
-      title={hint}
+      {...(cut ? { tabIndex: 0, onMouseEnter: show, onMouseLeave: () => setBubble(null), onFocus: show, onBlur: () => setBubble(null) } : {})}
     >
       {hint && (
-        <span className="realm-veil__mark" aria-hidden="true">
+        <span ref={markRef} className="realm-veil__mark" aria-hidden="true">
           {hint}
         </span>
       )}
+      {bubble && hint && <Bubble anchor={bubble}>{hint}</Bubble>}
     </Tag>
   );
 }

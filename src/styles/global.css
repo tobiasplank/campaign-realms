@@ -3258,6 +3258,8 @@ textarea.realm-input {
 }
 .realm-veil--inline.realm-veil--text {
   min-width: var(--veil-w);
+  /* Longer texts end in an ellipsis; hovering shows them in a bubble */
+  max-width: min(100%, 24em);
   padding: 0 0.5em;
   line-height: 1.05em;
   white-space: nowrap;
@@ -3302,6 +3304,48 @@ textarea.realm-input {
   font-size: 1.125rem;
   text-align: center;
   max-width: 40rem;
+}
+.realm-veil--inline.realm-veil--text:focus-visible {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: 2px;
+}
+
+/* Speech bubble above an element (Bubble.tsx), e.g. a cut-off veil text */
+.realm-bubble {
+  position: fixed;
+  z-index: 60;
+  max-width: min(22rem, calc(100vw - 2rem));
+  padding: 0.5rem 0.75rem;
+  transform: translate(-50%, calc(-100% - 0.625rem));
+  border: 1px solid var(--realm-dropdown-border);
+  border-radius: 0.5rem;
+  background: var(--realm-dropdown-bg);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--realm-dropdown-shadow);
+  color: var(--realm-text-primary);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  white-space: normal;
+  pointer-events: none;
+  animation: realm-bubble-in 120ms ease-out;
+}
+.realm-bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 0.625rem;
+  height: 0.625rem;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-right: 1px solid var(--realm-dropdown-border);
+  border-bottom: 1px solid var(--realm-dropdown-border);
+  background: var(--realm-dropdown-bg);
+}
+@keyframes realm-bubble-in {
+  from { opacity: 0; transform: translate(-50%, calc(-100% - 0.25rem)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .realm-bubble { animation: none; }
 }
 .ProseMirror .realm-veil.ProseMirror-selectednode {
   outline: 2px solid var(--realm-border-accent);
