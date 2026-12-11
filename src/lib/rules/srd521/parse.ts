@@ -31,7 +31,13 @@ export const SECTION_VERSION = 1;
 export const LIMITS = {
   choices: 200,
   choiceId: 200,
-  picksPerChoice: 32,
+  /**
+   * Picks of one stored choice. The largest slot is a spellbook: 44 spells
+   * for an SRD Wizard at level 20, up to 20 + 10 x 19 = 210 for homebrew
+   * classes (src/lib/srd/schema.ts). A lower limit makes stored sheets
+   * unreadable after a level up.
+   */
+  picksPerChoice: 256,
   purchases: 100,
   /** Hit die rolls are 1 to 12 for every class */
   hitDieMax: 12,

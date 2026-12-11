@@ -182,6 +182,8 @@ export async function storeSection<S extends CharacterSectionName>(
   identity: Identity,
   ownerWrappedKey: string | null = null,
 ): Promise<{ handle: SectionHandle; stored: StoredSection; logId: string | null }> {
+  // Never store what this browser could not read back (the parsers bound every list)
+  if (!PARSERS[section](JSON.parse(JSON.stringify(value)))) throw new CharacterApiError(400, 'invalid-section');
   const revision = handle.revision + 1;
   const envelope: SectionEnvelope = await sealSection(
     handle.key,

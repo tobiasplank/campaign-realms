@@ -34,7 +34,7 @@ describe('parseCharacterBuild', () => {
     ['bonus on unknown ability', (b) => (b.backgroundBonus = { luck: 1 })],
     ['choice id with spaces', (b) => (b.choices['class skills'] = ['arcana'])],
     ['pick with markup', (b) => (b.choices['class.skills'] = ['<script>'])],
-    ['too many picks', (b) => (b.choices['class.skills'] = Array.from({ length: 33 }, () => 'arcana'))],
+    ['too many picks', (b) => (b.choices['class.skills'] = Array.from({ length: 257 }, () => 'arcana'))],
     ['too many choices', (b) => (b.choices = Object.fromEntries(Array.from({ length: 201 }, (_, i) => [`c${i}`, []])))],
     ['choices as array', (b) => (b.choices = [])],
     ['hit die roll 13', (b) => (b.hitPoints = { method: 'rolled', rolls: [13] })],
