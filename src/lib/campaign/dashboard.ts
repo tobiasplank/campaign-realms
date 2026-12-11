@@ -8,6 +8,7 @@ import { campaignCharacterPath, characterPath } from '../characters/paths';
 import { severityRank, type LogCategory, type LogEntry, type LogSeverity } from './logs';
 import type { CampaignAttention } from './players';
 import { codexPath } from '../wiki/titles';
+import { encountersPath } from '../encounters/titles';
 
 /** Entries of one subject and category, newest first */
 export interface LogGroup {
@@ -62,6 +63,8 @@ export interface TargetContext {
   ownCharacterIds: ReadonlySet<string>;
   /** Codex module on */
   codex?: boolean;
+  /** Encounters module on */
+  encounters?: boolean;
 }
 
 export const campaignLogsPath = (campaignPublicId: string): string => `${campaignPath(campaignPublicId)}/logs`;
@@ -87,6 +90,7 @@ export function logGroupTarget(group: LogGroup, ctx: TargetContext): string {
     const single = group.entries.every((entry) => entry.contentId !== null && entry.contentId === group.contentId);
     return codexPath(ctx.campaignPublicId, single ? group.contentId : null);
   }
+  if (group.category === 'encounter' && ctx.encounters) return encountersPath(ctx.campaignPublicId);
   const logs = campaignLogsPath(ctx.campaignPublicId);
   return ctx.isDm && group.userId ? `${logs}?player=${group.userId}` : logs;
 }

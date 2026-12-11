@@ -611,6 +611,7 @@ export type Database = {
           character_id: string | null
           content_id: string | null
           created_at: string
+          encounter_id: string | null
           encrypted_details: string | null
           event: string
           id: string
@@ -629,6 +630,7 @@ export type Database = {
           character_id?: string | null
           content_id?: string | null
           created_at?: string
+          encounter_id?: string | null
           encrypted_details?: string | null
           event: string
           id?: string
@@ -646,6 +648,7 @@ export type Database = {
           character_id?: string | null
           content_id?: string | null
           created_at?: string
+          encounter_id?: string | null
           encrypted_details?: string | null
           event?: string
           id?: string
@@ -678,6 +681,12 @@ export type Database = {
             foreignKeyName: "campaign_logs_content_id_fkey"
             columns: ["content_id"]
             referencedRelation: "campaign_content"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_logs_encounter_id_fkey"
+            columns: ["encounter_id"]
+            referencedRelation: "campaign_encounters"
             referencedColumns: ["id"]
           },
           {

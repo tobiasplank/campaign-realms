@@ -54,6 +54,7 @@ if (campaignError || !campaign) {
 
 const campaignId = campaign.id;
 const codexOn = parseCampaignModules(campaign.modules).codex;
+const encountersOn = parseCampaignModules(campaign.modules).encounters;
 
 // Retrieve User Role in this Campaign
 const { data: member } = await db
@@ -166,6 +167,7 @@ const sessionSince = runningSession
         campaignPublicId={campaign.public_id}
         isDm={isDm}
         codex={codexOn}
+        encounters={encountersOn}
         members={members}
         records={records}
       />

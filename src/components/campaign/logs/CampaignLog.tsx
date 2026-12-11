@@ -41,6 +41,7 @@ import type { CampaignPlayer } from '../../../lib/characters/server';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
 import { codexPath, loadWikiTitles } from '../../../lib/wiki/titles';
+import { encountersPath, useEncounterTitles } from '../../../lib/encounters/titles';
 import { showToast } from '../../../lib/ui/toast';
 
 interface CampaignLogProps {
@@ -50,6 +51,8 @@ interface CampaignLogProps {
   campaignPublicId: string;
   /** Codex module on: wiki entries are named and linked */
   codex: boolean;
+  /** Encounters module on: encounter entries link to the encounters page */
+  encounters: boolean;
   isDm: boolean;
   members: CampaignPlayer[];
   records: CampaignCharacterRecord[];
@@ -103,6 +106,8 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
         setTitles(new Map());
       });
   }, [needsTitles, props.campaignId, identity]);
+
+  const encounterTitles = useEncounterTitles(props.campaignId, identity, (entries ?? []).some((entry) => entry.encounterId !== null));
 
   const load = useCallback(
     async (offset: number) => {
@@ -163,6 +168,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
       member: (entry.subjectUserId && people[entry.subjectUserId]) || t.someone,
       character: (entry.characterId && names.get(entry.characterId)) || entry.details?.character || t.unknownCharacter,
       entry: (entry.contentId && titles?.get(entry.contentId)) || t.unknownEntry,
+      encounter: (entry.encounterId && encounterTitles.get(entry.encounterId)) || t.unknownEncounter,
     });
 
   return (
@@ -252,6 +258,11 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
                     <span className={`font-semibold ${style.text}`}>{t.severities[entry.severity]}</span>
                     <span>{t.categories[entry.category]}</span>
                     <time dateTime={entry.createdAt}>{time.format(new Date(entry.createdAt))}</time>
+                    {entry.category === 'encounter' && props.encounters && (
+                      <a href={encountersPath(props.campaignPublicId)} className="font-semibold text-accent hover:underline">
+                        {t.openEncounters}
+                      </a>
+                    )}
                     {entry.contentId && titles?.has(entry.contentId) && (
                       <a href={codexPath(props.campaignPublicId, entry.contentId)} className="font-semibold text-accent hover:underline">
                         {t.openEntry}

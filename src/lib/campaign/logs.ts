@@ -18,7 +18,7 @@ import { ensureCampaignKeys } from './keys';
 export const LOG_SEVERITIES = ['error', 'warning', 'info'] as const;
 export type LogSeverity = (typeof LOG_SEVERITIES)[number];
 
-export const LOG_CATEGORIES = ['character', 'approval', 'proposal', 'advancement', 'membership', 'party', 'inventory', 'npc', 'wiki'] as const;
+export const LOG_CATEGORIES = ['character', 'approval', 'proposal', 'advancement', 'membership', 'party', 'inventory', 'npc', 'wiki', 'encounter'] as const;
 export type LogCategory = (typeof LOG_CATEGORIES)[number];
 
 export const LOG_EVENTS = [
@@ -61,6 +61,8 @@ export const LOG_EVENTS = [
   'wiki.changed',
   'wiki.deleted',
   'wiki.commented',
+  'encounter.started',
+  'encounter.ended',
 ] as const;
 export type LogEvent = (typeof LOG_EVENTS)[number];
 
@@ -303,6 +305,8 @@ export interface LogEnvelope {
   characterId: string | null;
   /** The wiki entry an entry is about (wiki.created, wiki.changed) */
   contentId: string | null;
+  /** The encounter an entry is about (encounter.started, encounter.ended) */
+  encounterId: string | null;
   category: LogCategory;
   severity: LogSeverity;
   event: LogEvent;

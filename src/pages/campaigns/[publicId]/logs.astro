@@ -22,6 +22,7 @@ const { campaign, locale, publicId, role } = page;
 const isDm = isCampaignDm(role);
 const { members, records } = await loadCampaignPlayers(page.supabase, campaign.id);
 const codex = (page.workspace.modules || DEFAULT_CAMPAIGN_MODULES).codex;
+const encounters = (page.workspace.modules || DEFAULT_CAMPAIGN_MODULES).encounters;
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('campaignLogs.pageTitle', {}, locale)}`} current="logs">
@@ -38,6 +39,7 @@ const codex = (page.workspace.modules || DEFAULT_CAMPAIGN_MODULES).codex;
       campaignId={campaign.id}
       campaignPublicId={publicId}
       codex={codex}
+      encounters={encounters}
       isDm={isDm}
       members={members}
       records={records}

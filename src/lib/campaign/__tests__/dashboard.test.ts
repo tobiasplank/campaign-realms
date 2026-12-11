@@ -8,6 +8,7 @@ const entry = (overrides: Partial<LogEntry>): LogEntry => ({
   subjectUserId: null,
   characterId: null,
   contentId: null,
+  encounterId: null,
   category: 'character',
   severity: 'info',
   event: 'character.sheet_changed',
@@ -70,6 +71,12 @@ describe('logGroupTarget', () => {
     ])[0];
     expect(logGroupTarget(several, codexCtx)).toBe('/campaigns/y73hj5bsbn/codex');
     expect(logGroupTarget(group({ category: 'wiki', event: 'wiki.changed', contentId: id }), ctx)).toBe('/campaigns/y73hj5bsbn/logs?player=actor');
+  });
+
+  it('leads encounter rows to the encounters page when the module is on', () => {
+    const row = group({ category: 'encounter', event: 'encounter.started', encounterId: '01a2425b-785b-7000-8000-0000000000e1' });
+    expect(logGroupTarget(row, { ...ctx, isDm: false, encounters: true })).toBe('/campaigns/y73hj5bsbn/encounters');
+    expect(logGroupTarget(row, { ...ctx, isDm: false })).toBe('/campaigns/y73hj5bsbn/logs');
   });
 
   it('leads owners to their own sheet', () => {

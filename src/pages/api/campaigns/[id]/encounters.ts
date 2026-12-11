@@ -20,10 +20,35 @@ import type { EncounterEnvelope, RunningEncounter } from '../../../../lib/encoun
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
+/** Encounters the log names at most */
+const TITLES_MAX = 200;
+
 export const GET: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId } = request;
+
+  // ?titles=1: the start event of the latest encounters, so the log can name them
+  if (context.url.searchParams.has('titles')) {
+    const { data: rows, error: listError } = await supabase.from('campaign_encounters').select('id').eq('campaign_id', campaignId).order('started_at', { ascending: false }).limit(TITLES_MAX);
+    if (listError) {
+      console.error('[encounters] Loading the list failed:', listError.code, listError.message);
+      return contentError('loadFailed', 500, locale);
+    }
+    const ids = (rows ?? []).map((row) => row.id);
+    if (ids.length === 0) return json({ success: true, starts: [] });
+    const { data: starts, error: startError } = await supabase
+      .from('campaign_encounter_events')
+      .select('encounter_id, key_version, iv, ciphertext')
+      .in('encounter_id', ids)
+      .eq('seq', 1)
+      .eq('scope', 'all');
+    if (startError) {
+      console.error('[encounters] Loading start events failed:', startError.code, startError.message);
+      return contentError('loadFailed', 500, locale);
+    }
+    return json({ success: true, starts: (starts ?? []).map((row) => ({ encounterId: row.encounter_id, keyVersion: row.key_version, iv: row.iv, ciphertext: row.ciphertext })) });
+  }
 
   const [{ data: encounter, error }, { data: members }, { data: characters }] = await Promise.all([
     supabase.from('campaign_encounters').select('id, started_at, started_by').eq('campaign_id', campaignId).eq('status', 'running').maybeSingle(),

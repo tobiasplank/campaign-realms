@@ -46,7 +46,7 @@ export const GET: APIRoute = async (context) => {
 
   let query = supabase
     .from('campaign_logs')
-    .select('id, actor_id, subject_user_id, character_id, content_id, category, severity, event, created_at, key_version, iv, encrypted_details')
+    .select('id, actor_id, subject_user_id, character_id, content_id, encounter_id, category, severity, event, created_at, key_version, iv, encrypted_details')
     .eq('campaign_id', campaignId);
   if (filter.severities.length > 0) query = query.in('severity', filter.severities);
   if (filter.categories.length > 0) query = query.in('category', filter.categories);
@@ -78,6 +78,7 @@ export const GET: APIRoute = async (context) => {
       subjectUserId: row.subject_user_id,
       characterId: row.character_id,
       contentId: row.content_id,
+      encounterId: row.encounter_id,
       category: row.category,
       severity: row.severity,
       event: row.event,

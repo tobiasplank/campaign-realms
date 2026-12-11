@@ -40,6 +40,7 @@ import { usePartyData } from '../workspace/CampaignParties';
 import { loadWiki } from '../../../lib/wiki/store';
 import { fetchWikiReads, newWikiEntries } from '../../../lib/wiki/reads';
 import { wikiTitlesOf } from '../../../lib/wiki/titles';
+import { useEncounterTitles } from '../../../lib/encounters/titles';
 import { campaignPath } from '../../../lib/campaign/invites';
 
 interface CampaignDashboardProps {
@@ -50,6 +51,8 @@ interface CampaignDashboardProps {
   isDm: boolean;
   /** Codex module on: show new wiki entries */
   codex: boolean;
+  /** Encounters module on: encounter rows lead to the encounters page */
+  encounters: boolean;
   members: CampaignPlayer[];
   /** Every character of the campaign (sections as RLS allows) */
   records: CampaignCharacterRecord[];
@@ -237,6 +240,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   useRealtime(campaignId, ATTENTION_TABLES, () => setAttentionRun((count) => count + 1), { throttleMs: 1000 });
   useRealtime(campaignId, LOG_TABLES, () => setLogRun((count) => count + 1), { throttleMs: 1000 });
 
+  const encounterTitles = useEncounterTitles(campaignId, identity, (entries ?? []).some((entry) => entry.encounterId !== null));
+
   const owners = useMemo(() => new Map(records.map((record) => [record.id, record.owner.id])), [records]);
   const target: TargetContext = useMemo(
     () => ({
@@ -245,8 +250,9 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       characterPublicIds: new Map(records.map((record) => [record.id, record.publicId])),
       ownCharacterIds: new Set(records.filter((record) => record.owner.id === props.userId).map((record) => record.id)),
       codex: props.codex,
+      encounters: props.encounters,
     }),
-    [campaignPublicId, isDm, records, props.userId, props.codex],
+    [campaignPublicId, isDm, records, props.userId, props.codex, props.encounters],
   );
 
   const characterName = (id: string) => cards.get(id)?.name ?? logT.unknownCharacter;
@@ -299,6 +305,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       member: (entry.subjectUserId && people[entry.subjectUserId]) || logT.someone,
       character: (entry.characterId && cards.get(entry.characterId)?.name) || entry.details?.character || logT.unknownCharacter,
       entry: (entry.contentId && wikiTitles.get(entry.contentId)) || logT.unknownEntry,
+      encounter: (entry.encounterId && encounterTitles.get(entry.encounterId)) || logT.unknownEncounter,
     });
     return group.entries.length > 1 ? `${text} ${formatMessage(t.since.more, { count: group.entries.length - 1 })}` : text;
   };
