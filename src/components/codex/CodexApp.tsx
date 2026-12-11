@@ -29,7 +29,10 @@ import CodexTextEdit from './CodexTextEdit';
 import WikiComments from './WikiComments';
 import { commentsOf, type OpenWikiComment } from '../../lib/wiki/comments';
 import { editorsOf, fetchWikiEditors, type WikiEditors } from '../../lib/wiki/editors';
-import { fetchUnlockRecipients } from '../../lib/campaignContent/unlocks';
+import { fetchUnlockRecipients, type UnlockRecipientsResponse } from '../../lib/campaignContent/unlocks';
+import { characterReach, knowledgeOf } from '../../lib/wiki/knowledge';
+import { fetchWikiReads, markWikiRead, newWikiEntries } from '../../lib/wiki/reads';
+import SelectField from '../base/SelectField';
 import CodexEntry from './CodexEntry';
 import CodexHome from './CodexHome';
 import { parseRoute, routeQuery, type CodexRoute, type SecretView } from './shared';
@@ -39,14 +42,18 @@ interface CodexAppProps {
   userId: string;
   campaignId: string;
   isDm: boolean;
-  /** Characters of the campaign (names for audiences, DM roles) */
+  /** Characters of the campaign: names for audiences (DM roles), the own ones for the knowledge view (players) */
   records: CampaignCharacterRecord[];
 }
+
+/** Knowledge view: everything the player's characters see together */
+const ALL = 'all';
 
 const LIVE_TABLES = ['campaign_content', 'wiki_editors', 'campaign_party_members'] as const;
 
 function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: Identity; dictionary: TranslationDictionary }) {
   const t = dictionary.codex;
+  const ownRecords = useMemo(() => props.records.filter((record) => record.owner.id === props.userId), [props.records, props.userId]);
   const [keys, setKeys] = useState<CampaignKeys | null>(null);
   const [items, setItems] = useState<OpenWikiItem[] | null>(null);
   const [unreadable, setUnreadable] = useState(0);
@@ -55,6 +62,10 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
   const [editors, setEditors] = useState<WikiEditors>({ editors: [], editable: [] });
   /** Parties the reader may address a comment to */
   const [commentParties, setCommentParties] = useState<string[]>([]);
+  /** Party memberships of the player's parties (knowledge view) */
+  const [memberships, setMemberships] = useState<UnlockRecipientsResponse['memberships']>([]);
+  const [reads, setReads] = useState<Map<string, string>>(new Map());
+  const [knowledge, setKnowledge] = useState<string>(() => window.localStorage.getItem(`codex-knowledge:${props.campaignId}`) ?? ALL);
   const [audiences, setAudiences] = useState<AudienceOptions>({ parties: [], characters: [] });
   const [failed, setFailed] = useState(false);
   const [route, setRoute] = useState<CodexRoute>(() => parseRoute(window.location.search));
@@ -62,8 +73,13 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
   const reload = useCallback(async () => {
     try {
       const campaignKeys = await ensureCampaignKeys(props.campaignId, identity);
-      const [result, rights] = await Promise.all([loadWiki(props.campaignId, campaignKeys, identity), fetchWikiEditors(props.campaignId).catch(() => null)]);
+      const [result, rights, readState] = await Promise.all([
+        loadWiki(props.campaignId, campaignKeys, identity),
+        fetchWikiEditors(props.campaignId).catch(() => null),
+        fetchWikiReads(props.campaignId).catch(() => null),
+      ]);
       setKeys(campaignKeys);
+      if (readState) setReads(readState);
       setComments(result.comments);
       if (rights) setEditors(rights);
       setItems(result.items);
@@ -88,7 +104,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
     const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, props.lang);
     void Promise.all([
       loadParties(props.campaignId, keys, identity, (text) => localize(text, props.lang, ['en'])).catch(() => []),
-      props.isDm ? characterNames(props.campaignId, props.records, identity).catch(() => new Map<string, string>()) : Promise.resolve(new Map<string, string>()),
+      characterNames(props.campaignId, props.isDm ? props.records : ownRecords, identity).catch(() => new Map<string, string>()),
       props.isDm ? Promise.resolve(null) : fetchUnlockRecipients(props.campaignId).catch(() => null),
     ]).then(([parties, characters, own]) => {
       if (!active) return;
@@ -97,11 +113,42 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
         characters: [...characters].map(([id, name]) => ({ id, name })).sort(byName),
       });
       setCommentParties(props.isDm ? parties.map((party) => party.id) : [...new Set((own?.memberships ?? []).map((row) => row.partyId))]);
+      setMemberships(own?.memberships ?? []);
     });
     return () => {
       active = false;
     };
-  }, [props.isDm, props.campaignId, props.records, props.lang, keys, identity, items]);
+  }, [props.isDm, props.campaignId, props.records, ownRecords, props.lang, keys, identity, items]);
+
+  // The player's own characters; with two or more the wiki can show what one of them knows
+  const ownCharacters = useMemo(
+    () => (props.isDm ? [] : ownRecords.map((record) => ({ id: record.id, name: audiences.characters.find((character) => character.id === record.id)?.name ?? '' })).filter((character) => character.name)),
+    [props.isDm, ownRecords, audiences],
+  );
+  const knownAs = ownCharacters.length >= 2 && ownCharacters.some((character) => character.id === knowledge) ? knowledge : ALL;
+  const chooseKnowledge = (value: string) => {
+    setKnowledge(value);
+    window.localStorage.setItem(`codex-knowledge:${props.campaignId}`, value);
+  };
+  const viewItems = useMemo(() => (!items || knownAs === ALL ? items : knowledgeOf(items, characterReach(knownAs, memberships))), [items, knownAs, memberships]);
+
+  // New is per member: everything any of their characters sees counts
+  const newIds = useMemo(() => newWikiEntries(items ?? [], comments, reads, props.userId), [items, comments, reads, props.userId]);
+
+  // Opening an entry marks it read
+  const openedId = route.page === 'entry' ? items?.find((item) => item.code === route.code)?.id : undefined;
+  useEffect(() => {
+    if (!openedId || (!newIds.has(openedId) && reads.has(openedId))) return;
+    let active = true;
+    void markWikiRead(props.campaignId, openedId)
+      .then((readAt) => {
+        if (active) setReads((current) => new Map(current).set(openedId, readAt));
+      })
+      .catch((err: unknown) => console.error('[codex] Marking the entry read failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [openedId, newIds, reads, props.campaignId]);
 
   const secretView: SecretView = useMemo(() => {
     const names = { parties: new Map(audiences.parties.map((party) => [party.id, party.name])), characters: new Map(audiences.characters.map((character) => [character.id, character.name])) };
@@ -131,7 +178,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
   /** Links inside the codex are handled without a page load */
   const openHref = useCallback((href: string) => navigate(parseRoute(new URL(href, window.location.href).search)), [navigate]);
 
-  const graph = useMemo(() => buildWikiGraph(items ?? [], props.lang), [items, props.lang]);
+  const graph = useMemo(() => buildWikiGraph(viewItems ?? [], props.lang), [viewItems, props.lang]);
 
   if (failed && !items) return <Alert tone="danger">{t.failed}</Alert>;
   if (!items || !keys) {
@@ -198,12 +245,23 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
       />
     );
   } else {
-    page = <CodexHome {...common} dictionary={dictionary} view={route.view} />;
+    page = <CodexHome {...common} dictionary={dictionary} view={route.view} newIds={newIds} />;
   }
 
   return (
     <div className="space-y-4">
       {unreadable > 0 && <Alert tone="warning">{formatMessage(t.unreadable, { count: unreadable })}</Alert>}
+      {ownCharacters.length >= 2 && route.page !== 'edit' && (
+        <div className="max-w-sm">
+          <SelectField
+            label={t.knowledge.label}
+            value={knownAs}
+            options={[{ value: ALL, label: t.knowledge.all }, ...ownCharacters.map((character) => ({ value: character.id, label: character.name }))]}
+            onChange={chooseKnowledge}
+            hint={knownAs === ALL ? t.knowledge.allHint : t.knowledge.oneHint}
+          />
+        </div>
+      )}
       {page}
     </div>
   );

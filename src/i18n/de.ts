@@ -3843,6 +3843,16 @@ export const de: TranslationDictionary = {
       dmOnly: "Nur SL",
       chosen: "Gewählte Gruppen und Charaktere",
     },
+    reads: {
+      new: "Neu",
+      onlyNew: "Nur Neues für dich ({count})",
+    },
+    knowledge: {
+      label: "Wissen von",
+      all: "Allen meinen Charakteren",
+      allHint: "Alles, was einer deiner Charaktere weiß.",
+      oneHint: "Nur, was dieser Charakter weiß: Einträge und Stellen, die mit ihm oder einer seiner Gruppen geteilt sind.",
+    },
     comments: {
       title: "Kommentare",
       empty: "Noch keine Kommentare.",

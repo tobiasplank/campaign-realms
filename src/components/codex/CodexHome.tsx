@@ -9,6 +9,7 @@ import SearchField from '../base/SearchField';
 import SelectField from '../base/SelectField';
 import Tabs from '../base/Tabs';
 import Tag from '../base/Tag';
+import Toggle from '../base/Toggle';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import { GROUP_TYPES, PLACE_TYPES, WIKI_STATUSES, WIKI_TYPES } from '../../lib/wiki/entry';
@@ -23,6 +24,8 @@ interface CodexHomeProps {
   view: CodexView;
   navigate: (route: CodexRoute, replace?: boolean) => void;
   secretView: SecretView;
+  /** Entries with something new for the reader */
+  newIds: ReadonlySet<string>;
 }
 
 const VIEW_ICONS = { list: 'list', geography: 'map', organization: 'network', relations: 'heart-handshake' } as const;
@@ -63,20 +66,42 @@ function VisibilityTag({ item, t }: { item: WikiItem; t: CodexLabels }) {
   return <Tag variant="gold">{t.gmOnly}</Tag>;
 }
 
-function EntryRow({ item, t, navigate }: { item: WikiItem; t: CodexLabels; navigate: CodexHomeProps['navigate'] }) {
+/** Something changed for the reader since they last opened the entry */
+function NewTag({ item, t, newIds }: { item: WikiItem; t: CodexLabels; newIds: ReadonlySet<string> }) {
+  return newIds.has(item.id) ? <Tag variant="primary">{t.reads.new}</Tag> : null;
+}
+
+function EntryRow({ item, t, navigate, newIds }: { item: WikiItem; t: CodexLabels; navigate: CodexHomeProps['navigate']; newIds: ReadonlySet<string> }) {
   return (
     <li className="rounded-lg border border-line-subtle bg-surface px-4 py-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <EntryLink item={item} navigate={navigate} className="font-serif text-base font-semibold text-heading hover:text-accent" />
         <Meta item={item} t={t} />
         <VisibilityTag item={item} t={t} />
+        <NewTag item={item} t={t} newIds={newIds} />
       </div>
       {item.payload.summary && <p className="mt-1 text-sm text-fg-secondary">{item.payload.summary}</p>}
     </li>
   );
 }
 
-function Tree({ nodes, t, graph, navigate, members, depth = 0 }: { nodes: WikiTreeNode[]; t: CodexLabels; graph: WikiGraph; navigate: CodexHomeProps['navigate']; members: boolean; depth?: number }) {
+function Tree({
+  nodes,
+  t,
+  graph,
+  navigate,
+  members,
+  newIds,
+  depth = 0,
+}: {
+  nodes: WikiTreeNode[];
+  t: CodexLabels;
+  graph: WikiGraph;
+  navigate: CodexHomeProps['navigate'];
+  members: boolean;
+  newIds: ReadonlySet<string>;
+  depth?: number;
+}) {
   return (
     <ul className={depth === 0 ? 'space-y-2' : 'mt-2 space-y-2 border-l border-line-subtle pl-4'}>
       {nodes.map((node) => {
@@ -87,6 +112,7 @@ function Tree({ nodes, t, graph, navigate, members, depth = 0 }: { nodes: WikiTr
               <EntryLink item={node.item} navigate={navigate} />
               <Meta item={node.item} t={t} />
               <VisibilityTag item={node.item} t={t} />
+              <NewTag item={node.item} t={t} newIds={newIds} />
             </div>
             {people.length > 0 && (
               <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-fg-secondary">
@@ -99,7 +125,7 @@ function Tree({ nodes, t, graph, navigate, members, depth = 0 }: { nodes: WikiTr
                 ))}
               </p>
             )}
-            {node.children.length > 0 && <Tree nodes={node.children} t={t} graph={graph} navigate={navigate} members={members} depth={depth + 1} />}
+            {node.children.length > 0 && <Tree nodes={node.children} t={t} graph={graph} navigate={navigate} members={members} newIds={newIds} depth={depth + 1} />}
           </li>
         );
       })}
@@ -134,18 +160,19 @@ function Relations({ graph, t, navigate }: { graph: WikiGraph; t: CodexLabels; n
   );
 }
 
-export default function CodexHome({ t, dictionary, graph, isDm, view, navigate }: CodexHomeProps) {
+export default function CodexHome({ t, dictionary, graph, isDm, view, navigate, newIds }: CodexHomeProps) {
   const [query, setQuery] = useState('');
   const [type, setType] = useState('');
   const [status, setStatus] = useState('');
   const [visibility, setVisibility] = useState('');
+  const [onlyNew, setOnlyNew] = useState(false);
 
   const found = useMemo(
     () =>
       searchWiki(graph, query).filter(
-        (item) => (!type || item.payload.type === type) && (!status || item.payload.status === status) && (!visibility || (item.payload.audience ? 'selected' : item.visibility) === visibility),
+        (item) => (!onlyNew || newIds.has(item.id)) && (!type || item.payload.type === type) && (!status || item.payload.status === status) && (!visibility || (item.payload.audience ? 'selected' : item.visibility) === visibility),
       ),
-    [graph, query, type, status, visibility],
+    [graph, query, type, status, visibility, onlyNew, newIds],
   );
   const searching = query.trim().length > 0;
   const shown = searching ? 'list' : view;
@@ -164,10 +191,10 @@ export default function CodexHome({ t, dictionary, graph, isDm, view, navigate }
     body = <p className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-sm text-fg-muted">{isDm ? t.empty : t.emptyPlayer}</p>;
   } else if (shown === 'geography') {
     const nodes = wikiTree(graph, 'locatedIn', (item) => PLACE_TYPES.has(item.payload.type));
-    body = nodes.length > 0 ? <Tree nodes={nodes} t={t} graph={graph} navigate={navigate} members={false} /> : <p className="text-sm text-fg-muted">{t.noGeography}</p>;
+    body = nodes.length > 0 ? <Tree nodes={nodes} t={t} graph={graph} navigate={navigate} members={false} newIds={newIds} /> : <p className="text-sm text-fg-muted">{t.noGeography}</p>;
   } else if (shown === 'organization') {
     const nodes = wikiTree(graph, 'partOf', (item) => GROUP_TYPES.has(item.payload.type) || graph.members.has(item.id));
-    body = nodes.length > 0 ? <Tree nodes={nodes} t={t} graph={graph} navigate={navigate} members /> : <p className="text-sm text-fg-muted">{t.noOrganization}</p>;
+    body = nodes.length > 0 ? <Tree nodes={nodes} t={t} graph={graph} navigate={navigate} members newIds={newIds} /> : <p className="text-sm text-fg-muted">{t.noOrganization}</p>;
   } else if (shown === 'relations') {
     body = <Relations graph={graph} t={t} navigate={navigate} />;
   } else {
@@ -178,13 +205,14 @@ export default function CodexHome({ t, dictionary, graph, isDm, view, navigate }
           <SelectField label={t.filters.status} value={status} options={statusOptions} onChange={setStatus} />
           {isDm && <SelectField label={t.filters.visibility} value={visibility} options={visibilityOptions} onChange={setVisibility} />}
         </div>
+        <Toggle checked={onlyNew} onChange={setOnlyNew} label={formatMessage(t.reads.onlyNew, { count: newIds.size })} disabled={newIds.size === 0 && !onlyNew} />
         <p className="text-2xs text-fg-muted" role="status">
           {formatMessage(t.count, { count: found.length })}
         </p>
         {found.length > 0 ? (
           <ul className="space-y-2">
             {found.map((item) => (
-              <EntryRow key={item.id} item={item} t={t} navigate={navigate} />
+              <EntryRow key={item.id} item={item} t={t} navigate={navigate} newIds={newIds} />
             ))}
           </ul>
         ) : (

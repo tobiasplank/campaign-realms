@@ -19,8 +19,9 @@ const { campaign, locale, publicId, role } = page;
 const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
 if (!modules.codex) return Astro.redirect(campaignPath(publicId));
 const isDm = isCampaignDm(role);
-// Character names for audiences come from the cards, decrypted in the DM's browser
-const { records } = isDm ? await loadCampaignPlayers(page.supabase, campaign.id) : { records: [] };
+// Character names come from the cards, decrypted in the browser: all of them for DM
+// audiences, the player's own for the knowledge view
+const { records } = await loadCampaignPlayers(page.supabase, campaign.id);
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('codex.pageTitle', {}, locale)} current="codex">

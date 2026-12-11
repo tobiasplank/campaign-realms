@@ -2174,6 +2174,41 @@ export type Database = {
           },
         ]
       }
+      wiki_reads: {
+        Row: {
+          campaign_id: string
+          content_id: string
+          read_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          content_id: string
+          read_at?: string
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string
+          content_id?: string
+          read_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wiki_reads_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wiki_reads_content_id_fkey"
+            columns: ["content_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -2304,6 +2339,10 @@ export type Database = {
         }[]
       }
       mark_campaign_visit: { Args: { p_campaign_id: string }; Returns: string }
+      mark_wiki_read: {
+        Args: { p_campaign_id: string; p_content_id: string }
+        Returns: string
+      }
       notify_advancement: {
         Args: {
           p_campaign_id: string

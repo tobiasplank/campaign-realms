@@ -3841,6 +3841,16 @@ export const en = {
       dmOnly: "DM only",
       chosen: "Chosen parties and characters",
     },
+    reads: {
+      new: "New",
+      onlyNew: "Only new for you ({count})",
+    },
+    knowledge: {
+      label: "Knowledge of",
+      all: "All my characters",
+      allHint: "Everything any of your characters knows.",
+      oneHint: "Only what this character knows: entries and passages shared with it or one of its parties.",
+    },
     comments: {
       title: "Comments",
       empty: "No comments yet.",

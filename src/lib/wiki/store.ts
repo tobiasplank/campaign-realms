@@ -45,6 +45,20 @@ const toFragment = ({ id, payload }: OpenWikiFragment): WikiFragment => {
   return { id, ...rest };
 };
 
+/** JSON with sorted keys, so equal payloads compare equal */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, inner: unknown) =>
+    inner && typeof inner === 'object' && !Array.isArray(inner) ? Object.fromEntries(Object.entries(inner as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))) : inner,
+  );
+}
+
+/** The entry as a reader with only these passages sees it */
+export function withFragments(item: OpenWikiItem, fragments: OpenWikiFragment[]): OpenWikiItem {
+  const parts = fragments.map(toFragment);
+  const merged = mergeWikiDoc(item.stored.doc, parts);
+  return { ...item, payload: { ...item.stored, doc: merged.doc, ...mergeWikiExtras(item.stored, parts) }, fragments, moved: merged.moved };
+}
+
 /** Image files an entry and its fragments use */
 const imagePaths = (stored: WikiPayload | undefined, fragments: readonly { payload: WikiFragmentPayload }[]) =>
   new Set([
@@ -181,7 +195,9 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
     visibility = target.visibility;
     if (target.visibility === 'selected' && (target.stale || previous?.visibility !== 'selected')) entryRecipients = target.recipients;
   }
-  const handle = await saveWithRetry(() =>
+  // An entry row that would store the same again is left alone: its time of change tells readers what is new
+  const unchanged = previous !== null && !previous.record.rekeyRequired && visibility === previous.record.visibility && !entryRecipients && canonical(payload) === canonical(previous.stored);
+  const handle = unchanged ? previous.handle : await saveWithRetry(() =>
     saveCampaignContent(
       {
         campaignId,
