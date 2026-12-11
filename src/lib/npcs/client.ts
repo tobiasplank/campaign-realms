@@ -20,9 +20,10 @@ import {
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import { CharacterApiError, newSectionHandle, parseSectionValue, recordRevision, request, type OpenResult, type SectionHandle, type SectionValues } from '../characters/client';
-import { SECTION_VERSION, type CharacterCardSection, type CharacterStorySection } from '../rules/srd521/parse';
+import { SECTION_VERSION, type CharacterCardSection, type CharacterSheetSection, type CharacterStorySection } from '../rules/srd521/parse';
+import { emptyPlayState } from '../play/state';
 import { shareNpcEntries } from '../campaign/inventoryStore';
-import type { NpcAction, NpcGrantWrite, NpcListResponse, NpcRecord } from './wire';
+import type { NpcAction, NpcCombat, NpcGrantWrite, NpcListResponse, NpcRecord } from './wire';
 
 const base = (campaignId: string) => `/api/campaigns/${campaignId}/npcs`;
 
@@ -240,6 +241,51 @@ export async function assignNpc(record: NpcRecord, userId: string | null, canPla
     grants.push({ section, recipientKind: 'controller', wrappedKey: await wrapKeyForController(key, wrapContext(record.id, section, record.keyVersion, 'controller', userId), publicKeys) });
   }
   if (grants.length) await post(record.campaignId, record.id, { action: 'grants', grants });
+}
+
+/** How the NPC fights: no sheet, class levels (the player character sheet) or a stat block */
+export async function setNpcCombat(record: NpcRecord, combat: NpcCombat): Promise<void> {
+  await post(record.campaignId, record.id, { action: 'combat', combat });
+}
+
+/**
+ * A DM role stores the NPC's sheet with class levels. The first sheet also
+ * gets an empty play state, because only DM roles may add sections with
+ * their grants; the assigned member with play permission gets both keys.
+ * The card follows the sheet's level.
+ */
+export async function saveNpcSheet(
+  record: NpcRecord,
+  sheet: CharacterSheetSection,
+  current: { handle: SectionHandle } | null,
+  card: { value: CharacterCardSection; handle: SectionHandle } | null,
+  list: NpcListResponse,
+  keys: CampaignKeys,
+  identity: Identity,
+): Promise<void> {
+  const { campaignId, id, keyVersion } = record;
+  const sheetHandle = await saveNpcSection(campaignId, id, 'sheet', sheet, current?.handle ?? newSectionHandle(keyVersion), keys, identity);
+  let stateKey: Uint8Array | null = null;
+  if (!record.sections.state) {
+    const stateHandle = newSectionHandle(keyVersion);
+    await saveNpcSection(campaignId, id, 'state', emptyPlayState(), stateHandle, keys, identity);
+    stateKey = stateHandle.key;
+  }
+  if (record.settings.combat !== 'build') await setNpcCombat(record, 'build');
+  const controllerId = record.settings.controllerId;
+  const controllerKeys = controllerId ? list.memberKeys[controllerId] : null;
+  if (!current && controllerId && controllerKeys && record.settings.canPlay) {
+    const grants: NpcGrantWrite[] = [
+      { section: 'sheet', recipientKind: 'controller', wrappedKey: await wrapKeyForController(sheetHandle.key, wrapContext(id, 'sheet', keyVersion, 'controller', controllerId), controllerKeys) },
+    ];
+    if (stateKey) {
+      grants.push({ section: 'state', recipientKind: 'controller', wrappedKey: await wrapKeyForController(stateKey, wrapContext(id, 'state', keyVersion, 'controller', controllerId), controllerKeys) });
+    }
+    await post(campaignId, id, { action: 'grants', grants });
+  }
+  if (card && card.value.level !== sheet.build.level) {
+    await saveNpcSection(campaignId, id, 'card', { ...card.value, level: sheet.build.level }, card.handle, keys, identity);
+  }
 }
 
 export async function deleteNpc(record: NpcRecord): Promise<void> {

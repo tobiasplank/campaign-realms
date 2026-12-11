@@ -5,9 +5,7 @@
  * section and second.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Identity } from '../../lib/crypto/identity';
-import { newSectionHandle, storeSection, type SectionHandle } from '../../lib/characters/client';
-import type { CharacterRecord, StoredSection } from '../../lib/characters/wire';
+import { newSectionHandle, type SectionHandle } from '../../lib/characters/client';
 import { normalizePlayState, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 
 const SAVE_DELAY_MS = 1200;
@@ -26,30 +24,34 @@ export interface PlayStateStore {
   failed: boolean;
 }
 
+/** Seals and stores one revision of the play state; returns the new handle */
+export type PlayStateWriter = (value: CharacterPlayState, handle: SectionHandle) => Promise<SectionHandle>;
+
 export function usePlayState({
-  record,
-  identity,
+  keyVersion,
   initial,
   handle: initialHandle,
   limits,
   enabled,
-  onStored,
+  store,
 }: {
-  record: CharacterRecord;
-  identity: Identity;
+  /** Key version for a new section */
+  keyVersion: number;
   initial: CharacterPlayState;
   /** Handle of the stored section, null when there is none yet */
   handle: SectionHandle | null;
   limits: PlayLimits | null;
   /** False when the section can't be written (damaged, rekey pending) */
   enabled: boolean;
-  onStored: (stored: StoredSection) => void;
+  /** Owner characters and NPCs store differently (grants, signer) */
+  store: PlayStateWriter;
 }): PlayStateStore {
   const [state, setState] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
-  const handle = useRef<SectionHandle>(initialHandle ?? newSectionHandle(record.keyVersion));
-  const wrappedKey = useRef<string | null>(record.sections.state?.wrappedKey ?? null);
+  const handle = useRef<SectionHandle>(initialHandle ?? newSectionHandle(keyVersion));
+  const writer = useRef(store);
+  writer.current = store;
   const pending = useRef<CharacterPlayState | null>(null);
   const running = useRef(false);
   const timer = useRef<number | null>(null);
@@ -67,11 +69,8 @@ export function usePlayState({
       if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
       const show = window.setTimeout(() => setSaving(true), SHOW_SAVING_AFTER_MS);
       try {
-        const result = await storeSection(record.id, 'state', value, handle.current, identity, wrappedKey.current);
-        handle.current = result.handle;
-        wrappedKey.current = result.stored.wrappedKey;
+        handle.current = await writer.current(value, handle.current);
         lastSave.current = Date.now();
-        onStored(result.stored);
         setFailed(false);
       } catch (err) {
         console.error('[play] Saving the play state failed:', err);
@@ -84,7 +83,7 @@ export function usePlayState({
       }
     }
     running.current = false;
-  }, [record.id, identity, onStored]);
+  }, []);
 
   const update = useCallback(
     (next: CharacterPlayState) => {

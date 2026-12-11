@@ -3,7 +3,7 @@
  * inventory. DM roles edit name, role and story and set what the NPC
  * carries through the distribution wizard; the assigned member reads both.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
@@ -11,7 +11,17 @@ import Tabs, { tabPanelProps, type TabItem } from '../../base/Tabs';
 import TextField from '../../base/TextField';
 import IdentityGate from '../../identity/IdentityGate';
 import CoinPurse from '../currency/CoinPurse';
-import { itemsText, loadItemLabels } from '../distribution/shared';
+import { itemsText } from '../distribution/shared';
+import SegmentedControl from '../../base/SegmentedControl';
+import { createRulesLabels } from '../../character/labels';
+import { useInventoryLedger } from '../../character/useInventoryLedger';
+import { PlaySession, PlayableSheet, type PlayOpened } from '../../play/PlayableSheet';
+import type { PlayStateWriter } from '../../play/usePlayState';
+import { loadCampaignContext } from '../../../lib/characters/campaignCheck';
+import { characterContentSources } from '../../../lib/campaignContent/characterContent';
+import { createRulesContent, type RulesContent } from '../../../lib/rules/srd521/content';
+import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
+import type { CharacterPlayState } from '../../../lib/play/state';
 import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
@@ -21,10 +31,10 @@ import type { CurrencyBook } from '../../../lib/campaign/currency';
 import type { HeldItem, Holdings, ItemChange } from '../../../lib/campaign/inventory';
 import { fetchInventory, holdingsOf, openInventory } from '../../../lib/campaign/inventoryStore';
 import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
-import { fetchNpcs, npcCard, openNpcSection, saveNpcSection } from '../../../lib/npcs/client';
-import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
+import { fetchNpcs, npcCard, openNpcSection, saveNpcSection, setNpcCombat } from '../../../lib/npcs/client';
+import type { NpcCombat, NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
 import type { SectionHandle } from '../../../lib/characters/client';
-import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterStorySection } from '../../../lib/rules/srd521/parse';
+import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterSheetSection, type CharacterStorySection } from '../../../lib/rules/srd521/parse';
 import type { ContentSource } from '../../../lib/rules/srd521/content';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { showToast } from '../../../lib/ui/toast';
@@ -39,7 +49,8 @@ export interface NpcPageProps {
   sources: ContentSource[];
 }
 
-type NpcTab = 'profile' | 'inventory';
+type NpcTab = 'profile' | 'sheet' | 'inventory';
+const NPC_TABS: readonly NpcTab[] = ['profile', 'sheet', 'inventory'];
 const TAB_PREFIX = 'npc';
 const LIVE = ['campaign_npcs', 'campaign_inventory_entries', 'characters', 'character_key_grants'] as const;
 const STORY_INPUTS = ['appearance', 'personality', 'ideals', 'bonds', 'flaws', 'backstory'] as const;
@@ -51,6 +62,10 @@ interface Loaded {
   keys: CampaignKeys;
   card: { value: CharacterCardSection; handle: SectionHandle } | null;
   story: { value: CharacterStorySection; handle: SectionHandle } | null;
+  sheet: { value: CharacterSheetSection; handle: SectionHandle } | null;
+  state: { value: CharacterPlayState; handle: SectionHandle } | null;
+  stateDamaged: boolean;
+  content: RulesContent;
   holdings: Holdings;
   book: CurrencyBook;
   labelOf: (item: HeldItem | ItemChange) => string;
@@ -70,7 +85,10 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
   const t = dictionary.npcs;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [state, setState] = useState<'loading' | 'missing' | 'failed' | 'ready'>('loading');
-  const [tab, setTab] = useState<NpcTab>('profile');
+  const [tab, setTab] = useState<NpcTab>(() => {
+    const requested = new URLSearchParams(window.location.search).get('tab');
+    return NPC_TABS.find((candidate) => candidate === requested) ?? 'profile';
+  });
   const [run, setRun] = useState(0);
   const reload = useCallback(() => setRun((value) => value + 1), []);
   useRealtime(campaignId, LIVE, reload, { throttleMs: 1500 });
@@ -81,13 +99,20 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
       const [list, keys] = await Promise.all([fetchNpcs(campaignId), ensureCampaignKeys(campaignId, identity)]);
       const record = list.records.find((entry) => entry.publicId === props.npcPublicId);
       if (!record) return null;
-      const [card, story, response, { book }, labelOf] = await Promise.all([
+      const [card, story, sheet, playState, response, { book }, context] = await Promise.all([
         openNpcSection(record, 'card', list, keys, identity),
         openNpcSection(record, 'story', list, keys, identity),
+        openNpcSection(record, 'sheet', list, keys, identity),
+        openNpcSection(record, 'state', list, keys, identity),
         fetchInventory(campaignId, [record.id], []),
         loadCurrencyBook(campaignId, keys, identity),
-        loadItemLabels(campaignId, keys, identity, props.sources, dictionary, lang),
+        loadCampaignContext(campaignId, keys, identity),
       ]);
+      const content = createRulesContent(
+        characterContentSources(props.sources, context.library.ruleset.manifest, context.library.entries, context.revisions, { characterId: record.id, partyIds: [] }),
+      );
+      const itemLabels = createRulesLabels(dictionary, lang, content);
+      const labelOf = (item: HeldItem | ItemChange) => ('ref' in item ? itemLabels.entry('item', item.ref) : item.name);
       // DM roles read through the DM key, the assigned member as the reader of the NPC
       const { entries } = await openInventory(campaignId, response, isDm ? { kind: 'dm', keys } : { kind: 'owner', identity });
       return {
@@ -96,6 +121,10 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
         keys,
         card: card.ok ? { value: card.value, handle: card.handle } : null,
         story: story.ok ? { value: story.value, handle: story.handle } : null,
+        sheet: sheet.ok ? { value: sheet.value, handle: sheet.handle } : null,
+        state: playState.ok ? { value: playState.value, handle: playState.handle } : null,
+        stateDamaged: !playState.ok && playState.reason === 'damaged',
+        content,
         holdings: holdingsOf(entries, record.id, book),
         book,
         labelOf,
@@ -136,8 +165,12 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
   }
 
   const { record, card, holdings, book, labelOf } = loaded;
+  // The assigned member plays the sheet only with play permission (and then holds its key)
+  const showSheet = isDm || (record.settings.canPlay && record.settings.controllerId === identity.userId && loaded.sheet !== null);
+  const activeTab: NpcTab = tab === 'sheet' && !showSheet ? 'profile' : tab;
   const tabs: TabItem<NpcTab>[] = [
     { id: 'profile', label: t.tabs.profile, icon: 'user' },
+    ...(showSheet ? [{ id: 'sheet' as const, label: t.tabs.sheet, icon: 'swords' as const }] : []),
     { id: 'inventory', label: t.tabs.inventory, icon: 'package' },
   ];
   const empty = Object.keys(holdings.coins).length === 0 && holdings.items.length === 0;
@@ -150,10 +183,10 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
         <h1 className="font-serif text-2xl sm:text-3xl font-bold text-heading">{card.value.name || t.unnamed}</h1>
         {card.value.classLabel && <p className="text-sm text-fg-secondary">{card.value.classLabel}</p>}
       </header>
-      <Tabs tabs={tabs} value={tab} onChange={setTab} label={t.tabs.label} idPrefix={TAB_PREFIX} />
+      <Tabs tabs={tabs} value={activeTab} onChange={setTab} label={t.tabs.label} idPrefix={TAB_PREFIX} />
 
-      <div {...tabPanelProps(TAB_PREFIX, 'profile', tab === 'profile')}>
-        {tab === 'profile' &&
+      <div {...tabPanelProps(TAB_PREFIX, 'profile', activeTab === 'profile')}>
+        {activeTab === 'profile' &&
           (isDm ? (
             <ProfileForm key={`${card.handle.revision}-${loaded.story?.handle.revision ?? 0}`} loaded={loaded} campaignId={campaignId} identity={identity} dictionary={dictionary} onSaved={reload} />
           ) : (
@@ -161,8 +194,25 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
           ))}
       </div>
 
-      <div {...tabPanelProps(TAB_PREFIX, 'inventory', tab === 'inventory')}>
-        {tab === 'inventory' && (
+      {showSheet && (
+        <div {...tabPanelProps(TAB_PREFIX, 'sheet', activeTab === 'sheet')}>
+          {activeTab === 'sheet' && (
+            <NpcSheetTab
+              loaded={loaded}
+              campaignId={campaignId}
+              campaignPublicId={props.campaignPublicId}
+              identity={identity}
+              isDm={isDm}
+              dictionary={dictionary}
+              lang={lang}
+              onChanged={reload}
+            />
+          )}
+        </div>
+      )}
+
+      <div {...tabPanelProps(TAB_PREFIX, 'inventory', activeTab === 'inventory')}>
+        {activeTab === 'inventory' && (
           <div className="space-y-4 rounded-xl border border-line bg-surface p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-fg-muted max-w-2xl">{isDm ? t.inventoryIntro : t.inventoryIntroPlayer}</p>
@@ -270,5 +320,95 @@ function ProfileForm({
         {t.saveProfile}
       </Button>
     </form>
+  );
+}
+
+/**
+ * Combat sheet of the NPC. DM roles choose how it fights and build the sheet
+ * with class levels; the sheet plays like a character's (hit points, rests,
+ * rolls), with the play state sealed into the NPC's `state` section.
+ */
+function NpcSheetTab({
+  loaded,
+  campaignId,
+  campaignPublicId,
+  identity,
+  isDm,
+  dictionary,
+  lang,
+  onChanged,
+}: {
+  loaded: Loaded;
+  campaignId: string;
+  campaignPublicId: string;
+  identity: Identity;
+  isDm: boolean;
+  dictionary: TranslationDictionary;
+  lang: Locale;
+  onChanged: () => void;
+}) {
+  const t = dictionary.npcs;
+  const { record, content } = loaded;
+  const [busy, setBusy] = useState(false);
+  const sheetHref = `${campaignPlayersPath(campaignPublicId)}/npcs/${record.publicId}/sheet`;
+  const references = loaded.sheet?.value.references;
+  const labels = useMemo(() => createRulesLabels(dictionary, lang, content, references), [dictionary, lang, content, references]);
+  const sheet = useMemo(() => (loaded.sheet ? deriveCharacterSheet(loaded.sheet.value.build, content) : null), [loaded.sheet, content]);
+  const inventory = useInventoryLedger(campaignId, record.id, identity, lang, isDm ? 'dm' : 'owner');
+  const store = useCallback<PlayStateWriter>(
+    (value, handle) => saveNpcSection(campaignId, record.id, 'state', value, handle, loaded.keys, identity),
+    [campaignId, record.id, loaded.keys, identity],
+  );
+
+  const chooseCombat = async (combat: NpcCombat) => {
+    setBusy(true);
+    try {
+      await setNpcCombat(record, combat);
+      onChanged();
+    } catch (err) {
+      console.error('[npc] Changing the combat kind failed:', err);
+      showToast(t.failedAction, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const combat = record.settings.combat;
+  const opened: PlayOpened = { sheet: loaded.sheet?.value ?? null, story: loaded.story?.value ?? null, state: loaded.state, stateDamaged: loaded.stateDamaged };
+  const name = loaded.card?.value.name || t.unnamed;
+
+  return (
+    <div className="space-y-5">
+      {isDm && (
+        <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-line-subtle bg-surface-sunken p-4">
+          <div className="space-y-2">
+            <p className="text-sm font-semibold text-fg">{t.combatLabel}</p>
+            <SegmentedControl
+              label={t.combatLabel}
+              value={combat === 'statblock' ? 'none' : combat}
+              onChange={(next) => void chooseCombat(next)}
+              options={[
+                { value: 'none', label: t.combat.none },
+                { value: 'build', label: t.combat.build },
+              ]}
+            />
+            <p className="text-2xs text-fg-muted">{t.combatHint}</p>
+          </div>
+          {combat === 'build' && (
+            <a className={`realm-btn realm-btn--${loaded.sheet ? 'secondary' : 'primary'} realm-btn--sm${busy ? ' pointer-events-none opacity-60' : ''}`} href={sheetHref}>
+              <Icon name={loaded.sheet ? 'pencil' : 'plus'} />
+              {loaded.sheet ? t.sheetEdit : t.sheetCreate}
+            </a>
+          )}
+        </div>
+      )}
+      {combat === 'none' && isDm && <p className="text-sm text-fg-muted">{t.noCombat}</p>}
+      {combat === 'build' && !loaded.sheet && <p className="text-sm text-fg-muted">{t.noSheet}</p>}
+      {combat !== 'none' && loaded.sheet && sheet && (
+        <PlaySession keyVersion={record.keyVersion} writable store={store} userId={identity.userId} opened={opened} sheet={sheet} content={content} dictionary={dictionary} name={name} dropOwnXp={false}>
+          {(session) => <PlayableSheet session={session} opened={opened} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} inventory={inventory} />}
+        </PlaySession>
+      )}
+    </div>
   );
 }

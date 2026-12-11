@@ -32,7 +32,11 @@ export interface InventoryLedgerView {
 
 const LIVE_TABLES = ['campaign_inventory_entries', 'campaign_content', 'campaign_party_members'] as const;
 
-export function useInventoryLedger(campaignId: string | null, characterId: string, identity: Identity, locale = 'en'): InventoryLedgerView | null {
+/**
+ * `reader` 'dm': DM roles open the entries through the DM key (NPC sheets);
+ * 'owner': the owner, or the member an NPC is assigned to, through their own keys.
+ */
+export function useInventoryLedger(campaignId: string | null, characterId: string, identity: Identity, locale = 'en', reader: 'owner' | 'dm' = 'owner'): InventoryLedgerView | null {
   const [state, setState] = useState<Omit<InventoryLedgerView, 'exchange' | 'deposit'> | null>(null);
   const [run, setRun] = useState(0);
   useRealtime(campaignId, LIVE_TABLES, () => setRun((count) => count + 1), { enabled: campaignId !== null, throttleMs: 1200 });
@@ -52,7 +56,7 @@ export function useInventoryLedger(campaignId: string | null, characterId: strin
         loadParties(campaignId, keys, identity, (text) => localize(text, locale, ['en'])).catch(() => []),
       ]);
       const book = opened?.book ?? defaultCurrencyBook();
-      const { entries, unreadable } = await openInventory(campaignId, response, { kind: 'owner', identity });
+      const { entries, unreadable } = await openInventory(campaignId, response, reader === 'dm' ? { kind: 'dm', keys } : { kind: 'owner', identity });
       const mine = new Set(memberships.filter((row) => row.characterId === characterId && row.status === 'active').map((row) => row.partyId));
       const ownParties = parties.filter((party) => mine.has(party.id)).map((party) => ({ id: party.id, name: localize(party.name, locale, ['en']) }));
       return { changes: countingChanges(entries, characterId, book), unreadable, book, parties: ownParties };
@@ -62,7 +66,7 @@ export function useInventoryLedger(campaignId: string | null, characterId: strin
     return () => {
       active = false;
     };
-  }, [campaignId, characterId, identity, locale, run]);
+  }, [campaignId, characterId, identity, locale, reader, run]);
 
   const exchange = useCallback(
     async (coins: Purse) => {
