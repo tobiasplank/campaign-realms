@@ -21,12 +21,14 @@ const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
 if (!modules.encounters) return Astro.redirect(campaignPath(publicId));
 const isDm = isCampaignDm(role);
 // The sheets give initiative modifiers; the play states take hit point changes (P6b)
-const [{ records }, own, sources] = await Promise.all([
+const [{ records: allRecords }, own, sources] = await Promise.all([
   loadCampaignPlayers(page.supabase, campaign.id),
   loadOwnCharacters(page.supabase, page.userId, { sections: ['sheet', 'state'] }),
   loadWizardContent(page.supabase, locale),
 ]);
-const ownRecords = own.filter((record) => record.campaignId === campaign.id);
+// Drafts (sheets still in the wizard) never take part; missing DM approval doesn't matter
+const records = allRecords.filter((record) => record.status === 'complete');
+const ownRecords = own.filter((record) => record.campaignId === campaign.id && record.status === 'complete');
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('encounters.pageTitle', {}, locale)} current="encounters">
