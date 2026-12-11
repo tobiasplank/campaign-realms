@@ -234,7 +234,8 @@
     --realm-coin-neutral: var(--realm-text-secondary);
 
     /* Wiki veil ("magic lava lamp", phase P4): placeholder of a secret
-       passage or image. Tight, slowly flowing spots of color with a question mark;
+       passage or image. Tight, slowly flowing spots of color, optionally with a text the DM
+       wrote (a tip or a riddle);
        each veil picks one of six palettes from its id, so neighbouring
        veils differ. Secret passages the reader can open get a tinted
        background and a dashed underline. */
@@ -3233,32 +3234,54 @@ textarea.realm-input {
   animation-play-state: paused;
 }
 /* Sits on the text line like a word: centered between cap height and descenders */
-/* The question mark is taken out of the flow, so the veil's bottom edge
-   (not the mark's baseline) sits 0.2em below the text baseline */
+/* Size steps: an empty veil takes exactly this size; a veil with text grows
+   past it when the text needs more room. */
+.realm-veil--size-1 { --veil-w: 3em; --veil-h: 2.5rem; }
+.realm-veil--size-2 { --veil-w: 7em; --veil-h: 4rem; }
+.realm-veil--size-3 { --veil-w: 12em; --veil-h: 6rem; }
+.realm-veil--size-4 { --veil-w: 18em; --veil-h: 9rem; }
+.realm-veil--size-5 { --veil-w: 24em; --veil-h: 13rem; }
 .realm-veil--inline {
   display: inline-block;
-  height: 1.05em;
-  vertical-align: -0.2em;
+  max-width: 100%;
   border-radius: 0.25em;
 }
-.realm-veil--inline.realm-veil--size-1 { width: 3em; }
-.realm-veil--inline.realm-veil--size-2 { width: 7em; }
-.realm-veil--inline.realm-veil--size-3 { width: 12em; }
-.realm-veil--inline.realm-veil--size-4 { width: 18em; }
-.realm-veil--inline.realm-veil--size-5 { width: min(24em, 100%); }
+/* overflow: hidden puts an inline veil's baseline at its bottom edge, so
+   both kinds sit 0.2em below the text baseline and cover the line like a
+   word, from cap height to descenders */
+.realm-veil--inline {
+  height: 1.05em;
+  vertical-align: -0.2em;
+}
+.realm-veil--inline.realm-veil--empty {
+  width: var(--veil-w);
+}
+.realm-veil--inline.realm-veil--text {
+  min-width: var(--veil-w);
+  padding: 0 0.5em;
+  line-height: 1.05em;
+  white-space: nowrap;
+  text-align: center;
+}
+/* A block of its own, so its line box uses the mark's font only and the
+   text sits centered in the veil */
+.realm-veil--inline .realm-veil__mark {
+  display: block;
+  line-height: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .realm-veil--block {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
   margin: 0.75em 0;
+  padding: 1rem 1.5rem;
   border-radius: 0.5rem;
 }
-.realm-veil--block.realm-veil--size-1 { height: 2.5rem; }
-.realm-veil--block.realm-veil--size-2 { height: 4rem; }
-.realm-veil--block.realm-veil--size-3 { height: 6rem; }
-.realm-veil--block.realm-veil--size-4 { height: 9rem; }
-.realm-veil--block.realm-veil--size-5 { height: 13rem; }
+.realm-veil--block.realm-veil--empty { height: var(--veil-h); }
+.realm-veil--block.realm-veil--text { min-height: var(--veil-h); }
 .realm-veil--fill {
   display: flex;
   align-items: center;
@@ -3270,20 +3293,15 @@ textarea.realm-input {
 .realm-veil__mark {
   font-family: var(--font-serif);
   font-weight: 700;
-  font-size: 0.85em;
-  line-height: 1;
+  font-size: 0.9em;
+  line-height: 1.25;
   color: var(--realm-veil-mark);
   text-shadow: var(--realm-veil-mark-shadow);
 }
-.realm-veil--inline .realm-veil__mark {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
 .realm-veil--block .realm-veil__mark {
-  font-size: 1.75rem;
+  font-size: 1.125rem;
+  text-align: center;
+  max-width: 40rem;
 }
 .ProseMirror .realm-veil.ProseMirror-selectednode {
   outline: 2px solid var(--realm-border-accent);

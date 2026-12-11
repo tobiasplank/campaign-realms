@@ -10,7 +10,7 @@
  * - `memberOf`: factions a person or group belongs to,
  * - `relations`: directed relations with a kind or a free label.
  */
-import { emptyWikiDoc, isAudienceKey, parseWikiDoc, type WikiDoc, type WikiVeil } from './doc';
+import { cleanVeilHint, emptyWikiDoc, isAudienceKey, parseWikiDoc, type WikiDoc, type WikiVeil } from './doc';
 import { parseWikiImage, WIKI_IMAGE_LIMITS, type WikiImage } from './images';
 
 export const WIKI_PAYLOAD_VERSION = 1;
@@ -71,10 +71,12 @@ export interface WikiImageSecret {
   fid: string;
   audience: string;
   veil: WikiVeil;
+  /** Text on the veil (tip or riddle) */
+  hint?: string;
 }
 
 /** A slot of the gallery: an image, or the veil of a secret image */
-export type WikiGallerySlot = { kind: 'image'; image: WikiImage; secret?: WikiImageSecret } | { kind: 'veil'; id: string };
+export type WikiGallerySlot = { kind: 'image'; image: WikiImage; secret?: WikiImageSecret } | { kind: 'veil'; id: string; hint?: string };
 
 export interface WikiLinks {
   locatedIn?: string;
@@ -132,8 +134,10 @@ function parseGallery(value: unknown): WikiGallerySlot[] | null {
       const image = parseWikiImage(slot.image);
       if (!image) return null;
       slots.push({ kind: 'image', image });
-    } else if (slot.kind === 'veil' && Object.keys(slot).every((key) => key === 'kind' || key === 'id') && isId(slot.id)) {
-      slots.push({ kind: 'veil', id: slot.id.toLowerCase() });
+    } else if (slot.kind === 'veil' && Object.keys(slot).every((key) => key === 'kind' || key === 'id' || key === 'hint') && isId(slot.id)) {
+      if (slot.hint !== undefined && cleanVeilHint(slot.hint) !== slot.hint) return null;
+      const hint = slot.hint as string | undefined;
+      slots.push({ kind: 'veil', id: slot.id.toLowerCase(), ...(hint ? { hint } : {}) });
     } else {
       return null;
     }
@@ -281,7 +285,10 @@ export function cleanWikiPayload(payload: WikiPayload, selfId: string): WikiPayl
     if (slot.kind !== 'image') return slot;
     const alt = slot.image.alt?.trim().slice(0, WIKI_IMAGE_LIMITS.alt);
     const image: WikiImage = { path: slot.image.path, key: slot.image.key, width: slot.image.width, height: slot.image.height, ...(alt ? { alt } : {}) };
-    return slot.secret ? { kind: 'image' as const, image, secret: slot.secret } : { kind: 'image' as const, image };
+    if (!slot.secret) return { kind: 'image' as const, image };
+    const { hint: rawHint, ...secret } = slot.secret;
+    const hint = secret.veil === 'veiled' ? cleanVeilHint(rawHint) : undefined;
+    return { kind: 'image' as const, image, secret: { ...secret, ...(hint ? { hint } : {}) } };
   });
   if (gallery.length > 0) result.gallery = gallery;
   return result;

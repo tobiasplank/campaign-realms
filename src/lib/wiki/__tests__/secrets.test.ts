@@ -39,6 +39,18 @@ describe('splitWikiDoc / mergeWikiDoc', () => {
     expect(mergeWikiDoc(main, []).doc.content[1].type).toBe('veilBlock');
   });
 
+  it('shows the veil text to everyone and keeps it for readers with the key', () => {
+    const veiled = { type: 'secret' as const, attrs: { fid: F1, audience: C1, veil: 'veiled' as const, hint: 'Ask the ferryman' } };
+    const original = doc(paragraph(text('He wants '), text('a black pearl', [veiled]), text('.')));
+    const { main, fragments } = splitWikiDoc(original, newId);
+    expect(main.content[0].content?.[1]).toEqual({ type: 'veil', attrs: { id: F1, size: 1, hint: 'Ask the ferryman' } });
+    expect(parseWikiDoc(main)).toEqual(main);
+    const stored = parseWikiFragment(fragmentPayload('01a24300-0000-7000-8000-0000000000ee', fragments[0]));
+    expect(stored?.hint).toBe('Ask the ferryman');
+    expect(mergeWikiDoc(main, fragments).doc).toEqual(original);
+    expect(parseWikiDoc(original, { secrets: true })).toEqual(original);
+  });
+
   it('finds the place again after the text around it changed', () => {
     const original = doc(paragraph(text('The captain '), text('secretly ', [secret(F1)]), text('serves the syndicate.')));
     const { fragments } = splitWikiDoc(original, newId);

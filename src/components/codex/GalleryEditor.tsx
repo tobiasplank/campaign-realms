@@ -86,11 +86,12 @@ export default function GalleryEditor({ campaignId, slots, onChange, options, ne
                     label={t.secrets.knownTo}
                     audience={slot.secret?.audience}
                     veil={slot.secret?.veil}
+                    hint={slot.secret?.hint}
                     allowVeil
                     options={options}
                     t={t}
-                    onChange={(audience, veil) =>
-                      replace(index, audience ? { ...slot, secret: { fid: slot.secret?.fid ?? newId(), audience, veil } } : { kind: 'image', image: slot.image })
+                    onChange={(audience, veil, hint) =>
+                      replace(index, audience ? { ...slot, secret: { fid: slot.secret?.fid ?? newId(), audience, veil, ...(hint ? { hint } : {}) } } : { kind: 'image', image: slot.image })
                     }
                   />
                 </>

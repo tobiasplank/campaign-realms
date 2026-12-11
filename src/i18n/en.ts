@@ -3830,6 +3830,8 @@ export const en = {
       hiddenHint: "Others see nothing; the passage does not exist for them.",
       apply: "Keep secret",
       reveal: "Visible to everyone",
+      veilText: "Text on the veil (optional)",
+      veilTextHint: "A tip or riddle everyone else sees on the veil, e.g. \"?\". Leave it empty for a plain veil.",
       veilLabel: "Hidden",
       visibleTo: "Visible to: {names}",
       shared: "Shared only with some",

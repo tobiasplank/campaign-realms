@@ -27,11 +27,21 @@ export interface WikiMark {
    * `href` for links, `id` (campaign_content id of the entry) for wiki links;
    * `fid` (fragment id), `audience` (audience key) and `veil` for secrets
    */
-  attrs?: { href?: string; id?: string; fid?: string; audience?: string; veil?: WikiVeil };
+  attrs?: { href?: string; id?: string; fid?: string; audience?: string; veil?: WikiVeil; hint?: string };
 }
 
 /** Steps of a veil's length; never the real length */
 export const VEIL_SIZES = [1, 2, 3, 4, 5] as const;
+
+/** Longest text the DM may write on a veil (a tip or a riddle) */
+export const VEIL_HINT_MAX = 160;
+
+/** A veil's text: trimmed, at most VEIL_HINT_MAX characters, undefined when empty */
+export function cleanVeilHint(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const text = value.replace(/\s+/g, ' ').trim().slice(0, VEIL_HINT_MAX).trim();
+  return text || undefined;
+}
 
 /** Number of veil palettes (`.realm-veil--v1` to `--v6` in global.css) */
 export const VEIL_VARIANTS = 6;
@@ -47,7 +57,7 @@ export type VeilSize = (typeof VEIL_SIZES)[number];
 export interface WikiNode {
   type: string;
   /** `level` of headings, `start` of ordered lists, `id` (fragment) and `size` of veils */
-  attrs?: { level?: number; start?: number; id?: string; size?: VeilSize };
+  attrs?: { level?: number; start?: number; id?: string; size?: VeilSize; hint?: string };
   content?: WikiNode[];
   text?: string;
   marks?: WikiMark[];
@@ -137,7 +147,8 @@ export function parseWikiDoc(value: unknown, options: ParseWikiDocOptions = {}):
       } else if (type === 'secret') {
         if (!options.secrets) return null;
         if (typeof attrs.fid !== 'string' || !UUID.test(attrs.fid) || !isAudienceKey(attrs.audience) || !WIKI_VEILS.includes(attrs.veil as WikiVeil)) return null;
-        result.push({ type, attrs: { fid: attrs.fid.toLowerCase(), audience: attrs.audience, veil: attrs.veil as WikiVeil } });
+        const hint = attrs.veil === 'veiled' ? cleanVeilHint(attrs.hint) : undefined;
+        result.push({ type, attrs: { fid: attrs.fid.toLowerCase(), audience: attrs.audience, veil: attrs.veil as WikiVeil, ...(hint ? { hint } : {}) } });
       } else {
         result.push({ type });
       }
@@ -180,7 +191,8 @@ export function parseWikiDoc(value: unknown, options: ParseWikiDocOptions = {}):
     }
     if (type === 'veil' || type === 'veilBlock') {
       if (typeof attrs.id !== 'string' || !UUID.test(attrs.id) || !VEIL_SIZES.includes(attrs.size as VeilSize)) return null;
-      result.attrs = { id: attrs.id.toLowerCase(), size: attrs.size as VeilSize };
+      const hint = cleanVeilHint(attrs.hint);
+      result.attrs = { id: attrs.id.toLowerCase(), size: attrs.size as VeilSize, ...(hint ? { hint } : {}) };
     }
     if (type === 'orderedList' && attrs.start !== undefined && attrs.start !== null) {
       const start = attrs.start;

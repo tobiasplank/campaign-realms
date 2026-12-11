@@ -67,7 +67,7 @@ export default function WikiGallery({ slots, t, secretView }: WikiGalleryProps) 
           <WikiImageView image={current.image} t={g} className="h-80 w-full sm:h-96" />
         ) : (
           <div className="p-3">
-            <Veil size={5} block seed={current.id} label={secretView.veilLabel} />
+            <Veil size={5} block seed={current.id} hint={current.hint} label={secretView.veilLabel} />
           </div>
         )}
         <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle px-3 py-2 text-2xs text-fg-muted">

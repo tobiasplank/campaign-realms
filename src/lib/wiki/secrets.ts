@@ -10,7 +10,7 @@
  * text changed in between (a player with write access edited it), the
  * context finds the spot again; failing that, the passage goes to the end.
  */
-import { isAudienceKey, nodeText, parseWikiDoc, WIKI_VEILS, type VeilSize, type WikiDoc, type WikiNode, type WikiVeil } from './doc';
+import { cleanVeilHint, isAudienceKey, nodeText, parseWikiDoc, WIKI_VEILS, type VeilSize, type WikiDoc, type WikiNode, type WikiVeil } from './doc';
 import { parseRelations, type WikiGallerySlot, type WikiPayload, type WikiRelation } from './entry';
 import { parseWikiImage, type WikiImage } from './images';
 
@@ -39,6 +39,8 @@ export interface WikiFragmentPayload {
   entryId: string;
   audience: string;
   veil: WikiVeil;
+  /** Text on the veil (tip or riddle), shown to everyone outside the audience */
+  hint?: string;
   part: 'inline' | 'block' | 'links' | 'image';
   /** Order of fragments at the same place */
   seq: number;
@@ -55,12 +57,12 @@ export interface WikiFragment extends Omit<WikiFragmentPayload, 'v' | 'entryId'>
   id: string;
 }
 
-type Secret = { fid: string; audience: string; veil: WikiVeil };
+type Secret = { fid: string; audience: string; veil: WikiVeil; hint?: string };
 
 function secretOf(node: WikiNode): Secret | null {
   const mark = node.marks?.find((candidate) => candidate.type === 'secret');
   const attrs = mark?.attrs;
-  return attrs?.fid && attrs.audience && attrs.veil ? { fid: attrs.fid, audience: attrs.audience, veil: attrs.veil } : null;
+  return attrs?.fid && attrs.audience && attrs.veil ? { fid: attrs.fid, audience: attrs.audience, veil: attrs.veil, ...(attrs.hint ? { hint: attrs.hint } : {}) } : null;
 }
 
 function stripSecret(node: WikiNode): WikiNode {
@@ -76,7 +78,7 @@ function stripSecret(node: WikiNode): WikiNode {
 
 function addSecret(node: WikiNode, secret: Secret): WikiNode {
   const copy: WikiNode = { ...node };
-  if (node.type === 'text') copy.marks = [...(node.marks ?? []).filter((mark) => mark.type !== 'secret'), { type: 'secret', attrs: { fid: secret.fid, audience: secret.audience, veil: secret.veil } }];
+  if (node.type === 'text') copy.marks = [...(node.marks ?? []).filter((mark) => mark.type !== 'secret'), { type: 'secret', attrs: { fid: secret.fid, audience: secret.audience, veil: secret.veil, ...(secret.hint ? { hint: secret.hint } : {}) } }];
   if (node.content) copy.content = node.content.map((child) => addSecret(child, secret));
   return copy;
 }
@@ -163,6 +165,7 @@ export function splitWikiDoc(doc: WikiDoc, newId: () => string, reserved: Readon
         id,
         audience: secret.audience,
         veil: secret.veil,
+        ...(secret.veil === 'veiled' && secret.hint ? { hint: secret.hint } : {}),
         part: 'inline',
         seq: seq++,
         anchor: { path, offset: units.length, before: units.slice(-CONTEXT), after: '' },
@@ -171,7 +174,7 @@ export function splitWikiDoc(doc: WikiDoc, newId: () => string, reserved: Readon
       fragments.push(fragment);
       placed.push(fragment);
       if (secret.veil === 'veiled') {
-        out.push({ type: 'veil', attrs: { id, size: veilSize(run.map(nodeText).join('').length) } });
+        out.push({ type: 'veil', attrs: { id, size: veilSize(run.map(nodeText).join('').length), ...(secret.hint ? { hint: secret.hint } : {}) } });
         units += VEIL_UNIT;
       }
     }
@@ -221,6 +224,7 @@ export function splitWikiDoc(doc: WikiDoc, newId: () => string, reserved: Readon
         id,
         audience: secret.audience,
         veil: secret.veil,
+        ...(secret.veil === 'veiled' && secret.hint ? { hint: secret.hint } : {}),
         part: 'block',
         seq: seq++,
         anchor: { path, offset, before: offset > 0 ? nodeText(out[offset - 1]).slice(-CONTEXT) : '', after: '' },
@@ -228,7 +232,7 @@ export function splitWikiDoc(doc: WikiDoc, newId: () => string, reserved: Readon
       };
       fragments.push(fragment);
       placed.push(fragment);
-      if (secret.veil === 'veiled') out.push({ type: 'veilBlock', attrs: { id, size: veilSize(group.map(nodeText).join(' ').length) } });
+      if (secret.veil === 'veiled') out.push({ type: 'veilBlock', attrs: { id, size: veilSize(group.map(nodeText).join(' ').length), ...(secret.hint ? { hint: secret.hint } : {}) } });
     }
     for (const fragment of placed) {
       const next = out[fragment.anchor.offset + (fragment.veil === 'veiled' ? 1 : 0)];
@@ -435,7 +439,7 @@ export function mergeWikiDoc(main: WikiDoc, fragments: readonly WikiFragment[]):
   const tail: WikiNode[][] = [];
   for (const fragment of [...fragments].sort((a, b) => a.seq - b.seq)) {
     if (fragment.part !== 'inline' && fragment.part !== 'block') continue;
-    const secret: Secret = { fid: fragment.id, audience: fragment.audience, veil: fragment.veil };
+    const secret: Secret = { fid: fragment.id, audience: fragment.audience, veil: fragment.veil, ...(fragment.hint ? { hint: fragment.hint } : {}) };
     const content = fragment.content.map((node) => addSecret(node, secret));
     const placeholder = fragment.veil === 'veiled' ? findPlaceholder(doc, fragment.id, fragment.part) : null;
     const place = placeholder ?? (fragment.part === 'inline' ? findInline(doc, fragment.anchor) : findBlock(doc, fragment.anchor));
@@ -470,7 +474,7 @@ export function mergeWikiDoc(main: WikiDoc, fragments: readonly WikiFragment[]):
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
-const FRAGMENT_KEYS = ['v', 'entryId', 'audience', 'veil', 'part', 'seq', 'anchor', 'content', 'relations', 'image'];
+const FRAGMENT_KEYS = ['v', 'entryId', 'audience', 'veil', 'hint', 'part', 'seq', 'anchor', 'content', 'relations', 'image'];
 const PARTS: readonly string[] = ['inline', 'block', 'links', 'image'];
 
 function parseAnchor(value: unknown): WikiAnchor | null {
@@ -497,7 +501,9 @@ export function parseWikiFragment(value: unknown): WikiFragmentPayload | null {
   const part = value.part as WikiFragmentPayload['part'];
   const anchor = parseAnchor(value.anchor);
   if (!anchor) return null;
-  const base = { v: 1 as const, entryId: value.entryId.toLowerCase(), audience: value.audience, veil: value.veil as WikiVeil, part, seq: value.seq, anchor };
+  if (value.hint !== undefined && (value.veil !== 'veiled' || cleanVeilHint(value.hint) !== value.hint)) return null;
+  const hint = value.hint as string | undefined;
+  const base = { v: 1 as const, entryId: value.entryId.toLowerCase(), audience: value.audience, veil: value.veil as WikiVeil, ...(hint ? { hint } : {}), part, seq: value.seq, anchor };
   if (part === 'links') {
     const relations = parseRelations(value.relations);
     if (!relations || value.image !== undefined || !Array.isArray(value.content) || value.content.length > 0 || value.veil !== 'hidden') return null;
@@ -519,6 +525,7 @@ export const fragmentPayload = (entryId: string, fragment: WikiFragment): WikiFr
   entryId,
   audience: fragment.audience,
   veil: fragment.veil,
+  ...(fragment.hint ? { hint: fragment.hint } : {}),
   part: fragment.part,
   seq: fragment.seq,
   anchor: fragment.anchor,
@@ -576,13 +583,14 @@ export function splitWikiExtras(
       id,
       audience: slot.secret.audience,
       veil: slot.secret.veil,
+      ...(slot.secret.veil === 'veiled' && slot.secret.hint ? { hint: slot.secret.hint } : {}),
       part: 'image',
       seq: index,
       anchor: { ...NO_ANCHOR, offset: gallery.length },
       content: [],
       image: slot.image,
     });
-    if (slot.secret.veil === 'veiled') gallery.push({ kind: 'veil', id });
+    if (slot.secret.veil === 'veiled') gallery.push({ kind: 'veil', id, ...(slot.secret.hint ? { hint: slot.secret.hint } : {}) });
   });
   return { relations, gallery, fragments };
 }
@@ -597,7 +605,7 @@ export function mergeWikiExtras(payload: Pick<WikiPayload, 'links' | 'gallery'>,
   const inserts: { offset: number; seq: number; slot: WikiGallerySlot }[] = [];
   for (const fragment of fragments) {
     if (fragment.part !== 'image' || !fragment.image) continue;
-    const slot: WikiGallerySlot = { kind: 'image', image: fragment.image, secret: { fid: fragment.id, audience: fragment.audience, veil: fragment.veil } };
+    const slot: WikiGallerySlot = { kind: 'image', image: fragment.image, secret: { fid: fragment.id, audience: fragment.audience, veil: fragment.veil, ...(fragment.hint ? { hint: fragment.hint } : {}) } };
     const veil = gallery.findIndex((candidate) => candidate.kind === 'veil' && candidate.id === fragment.id);
     if (veil >= 0) gallery[veil] = slot;
     else inserts.push({ offset: fragment.anchor.offset, seq: fragment.seq, slot });

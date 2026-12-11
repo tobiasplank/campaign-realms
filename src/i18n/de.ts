@@ -3832,6 +3832,8 @@ export const de: TranslationDictionary = {
       hiddenHint: "Andere sehen nichts; die Stelle existiert für sie nicht.",
       apply: "Geheim halten",
       reveal: "Für alle sichtbar",
+      veilText: "Text auf dem Schleier (optional)",
+      veilTextHint: "Ein Tipp oder Rätsel, das alle anderen auf dem Schleier sehen, z. B. \"?\". Leer lassen für einen schlichten Schleier.",
       veilLabel: "Verborgen",
       visibleTo: "Sichtbar für: {names}",
       shared: "Nur mit manchen geteilt",

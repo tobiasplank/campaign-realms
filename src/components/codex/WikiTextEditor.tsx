@@ -22,7 +22,7 @@ import SearchField from '../base/SearchField';
 import TextField from '../base/TextField';
 import Toggle from '../base/Toggle';
 import type { TranslationDictionary } from '../../i18n/en';
-import { parseWikiDoc, safeHref, veilVariant, type WikiDoc, type WikiVeil } from '../../lib/wiki/doc';
+import { cleanVeilHint, parseWikiDoc, safeHref, VEIL_HINT_MAX, veilVariant, type WikiDoc, type WikiVeil } from '../../lib/wiki/doc';
 import type { WikiItem } from '../../lib/wiki/graph';
 import AudiencePicker, { type AudienceOptions } from './AudiencePicker';
 
@@ -110,6 +110,7 @@ const Secret = Mark.create<SecretOptions>({
       fid: { default: null, rendered: false },
       audience: { default: 'gm', rendered: false },
       veil: { default: 'hidden', rendered: false },
+      hint: { default: null, rendered: false },
     };
   },
   parseHTML() {
@@ -125,7 +126,16 @@ interface VeilOptions {
   label: string;
 }
 
-const veilAttributes = () => ({ id: { default: null, rendered: false }, size: { default: 1, rendered: false } });
+const veilAttributes = () => ({ id: { default: null, rendered: false }, size: { default: 1, rendered: false }, hint: { default: null, rendered: false } });
+
+/** DOM of a veil placeholder; the same classes as the reader's veil */
+function veilDom(tag: 'span' | 'div', attrs: Record<string, unknown>, label: string, shape: string) {
+  const hint = typeof attrs.hint === 'string' && attrs.hint ? attrs.hint : null;
+  const className = `realm-veil realm-veil--v${veilVariant(attrs.id as string)} ${shape} realm-veil--size-${attrs.size} ${hint ? 'realm-veil--text' : 'realm-veil--empty'}`;
+  const dom: [string, Record<string, string>, ...unknown[]] = [tag, { class: className, role: 'img', 'aria-label': hint ? `${label}: ${hint}` : label }];
+  if (hint) dom.push(['span', { class: 'realm-veil__mark' }, hint]);
+  return dom as never;
+}
 
 /** Placeholder of a passage the editor can't open */
 const Veil = Node.create<VeilOptions>({
@@ -142,7 +152,7 @@ const Veil = Node.create<VeilOptions>({
     return [];
   },
   renderHTML({ node }) {
-    return ['span', { class: `realm-veil realm-veil--v${veilVariant(node.attrs.id)} realm-veil--inline realm-veil--size-${node.attrs.size}`, role: 'img', 'aria-label': this.options.label }, ['span', { class: 'realm-veil__mark' }, '?']];
+    return veilDom('span', node.attrs, this.options.label, 'realm-veil--inline');
   },
 });
 
@@ -159,7 +169,7 @@ const VeilBlock = Node.create<VeilOptions>({
     return [];
   },
   renderHTML({ node }) {
-    return ['div', { class: `realm-veil realm-veil--v${veilVariant(node.attrs.id)} realm-veil--block realm-veil--size-${node.attrs.size}`, role: 'img', 'aria-label': this.options.label }, ['span', { class: 'realm-veil__mark' }, '?']];
+    return veilDom('div', node.attrs, this.options.label, 'realm-veil--block');
   },
 });
 
@@ -376,16 +386,18 @@ function LinkInput({ editor, labels, onClose }: { editor: Editor; labels: Labels
 function SecretPicker({ editor, config, labels, onClose }: { editor: Editor; config: WikiSecretsConfig; labels: Labels; onClose: () => void }) {
   const t = config.t.secrets;
   const active = editor.isActive('secret');
-  const current = editor.getAttributes('secret') as { fid?: string; audience?: string; veil?: WikiVeil };
+  const current = editor.getAttributes('secret') as { fid?: string; audience?: string; veil?: WikiVeil; hint?: string | null };
   const [audience, setAudience] = useState(active && current.audience ? current.audience : 'gm');
   const [veiled, setVeiled] = useState(active ? current.veil === 'veiled' : false);
+  const [hint, setHint] = useState(active ? (current.hint ?? '') : '');
   const empty = editor.state.selection.empty && !active;
 
   const apply = () => {
     const chain = editor.chain().focus();
     if (active) chain.extendMarkRange('secret');
     // A passage keeps its id, so saving updates its fragment instead of replacing it
-    chain.setMark('secret', { fid: active && current.fid ? current.fid : config.newId(), audience, veil: veiled ? 'veiled' : 'hidden' }).run();
+    const text = veiled ? (cleanVeilHint(hint) ?? null) : null;
+    chain.setMark('secret', { fid: active && current.fid ? current.fid : config.newId(), audience, veil: veiled ? 'veiled' : 'hidden', hint: text }).run();
     onClose();
   };
   const reveal = () => {
@@ -401,6 +413,7 @@ function SecretPicker({ editor, config, labels, onClose }: { editor: Editor; con
         <>
           <AudiencePicker value={audience} onChange={setAudience} options={config.options} t={config.t.audience} />
           <Toggle checked={veiled} onChange={setVeiled} label={t.veiled} description={veiled ? t.veiledHint : t.hiddenHint} />
+          {veiled && <TextField label={t.veilText} value={hint} onChange={setHint} maxLength={VEIL_HINT_MAX} hint={t.veilTextHint} />}
         </>
       )}
       <div className="flex flex-wrap gap-2">
