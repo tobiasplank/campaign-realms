@@ -7,6 +7,8 @@
  *   otherwise (reviews, proposals).
  * - "Since your last visit": log entries after the previous visit, bundled
  *   per character and category; on the first visit the newest entries.
+ *   With the codex on, a row above them names the wiki entries that are new
+ *   for the member (wiki/reads.ts).
  *
  * Names are decrypted in the browser; the server sees ids only.
  */
@@ -35,6 +37,9 @@ import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { usePartyData } from '../workspace/CampaignParties';
+import { loadWiki } from '../../../lib/wiki/store';
+import { fetchWikiReads, newWikiEntries } from '../../../lib/wiki/reads';
+import { campaignPath } from '../../../lib/campaign/invites';
 
 interface CampaignDashboardProps {
   lang: Locale;
@@ -42,6 +47,8 @@ interface CampaignDashboardProps {
   campaignId: string;
   campaignPublicId: string;
   isDm: boolean;
+  /** Codex module on: show new wiki entries */
+  codex: boolean;
   members: CampaignPlayer[];
   /** Every character of the campaign (sections as RLS allows) */
   records: CampaignCharacterRecord[];
@@ -50,6 +57,8 @@ interface CampaignDashboardProps {
 
 const ATTENTION_TABLES = ['campaign_party_members', 'characters', 'character_approvals', 'character_proposals', 'campaign_messages', 'campaign_content'] as const;
 const LOG_TABLES = ['campaign_logs'] as const;
+/** Titles of new wiki entries named in the dashboard row */
+const WIKI_TITLES_SHOWN = 3;
 /** Groups shown before "Show all in the log" */
 const GROUPS_SHOWN = 8;
 
@@ -136,6 +145,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const [busy, setBusy] = useState<string | null>(null);
   const [attentionRun, setAttentionRun] = useState(0);
   const [logRun, setLogRun] = useState(0);
+  const [wikiNews, setWikiNews] = useState<{ code: string; title: string }[]>([]);
   const parties = usePartyData(campaignId, identity, props.lang);
 
   useEffect(() => {
@@ -199,6 +209,27 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       active = false;
     };
   }, [campaignId, identity, since, logRun]);
+
+  // New wiki entries: decrypted here like in the codex, compared with the member's read marks
+  useEffect(() => {
+    if (!props.codex) return;
+    let active = true;
+    void (async () => {
+      const keys = await ensureCampaignKeys(campaignId, identity);
+      const [wiki, reads] = await Promise.all([loadWiki(campaignId, keys, identity), fetchWikiReads(campaignId)]);
+      if (!active) return;
+      const ids = newWikiEntries(wiki.items, wiki.comments, reads, props.userId);
+      setWikiNews(
+        wiki.items
+          .filter((item) => ids.has(item.id))
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+          .map((item) => ({ code: item.code, title: item.payload.title })),
+      );
+    })().catch((err) => console.warn('[dashboard] Loading new wiki entries failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [campaignId, identity, props.codex, props.userId, attentionRun]);
 
   useRealtime(campaignId, ATTENTION_TABLES, () => setAttentionRun((count) => count + 1), { throttleMs: 1000 });
   useRealtime(campaignId, LOG_TABLES, () => setLogRun((count) => count + 1), { throttleMs: 1000 });
@@ -269,6 +300,10 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
 
   const groups = entries ? groupLogEntries(entries) : [];
   const logsHref = campaignLogsPath(campaignPublicId);
+  const codexHref = `${campaignPath(campaignPublicId)}/codex`;
+  const wikiTitles =
+    wikiNews.slice(0, WIKI_TITLES_SHOWN).map((entry) => entry.title).join(', ') +
+    (wikiNews.length > WIKI_TITLES_SHOWN ? ` ${formatMessage(t.since.more, { count: wikiNews.length - WIKI_TITLES_SHOWN })}` : '');
 
   return (
     <div className="mb-6 grid gap-6">
@@ -369,7 +404,18 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
         {since && <p className="text-2xs text-fg-muted">{formatMessage(t.since.window, { time: when(since) })}</p>}
         {logFailed && <Alert tone="danger">{t.loadFailed}</Alert>}
         {entries === null && !logFailed && <Icon name="loader" className="animate-spin text-accent" />}
-        {entries !== null && groups.length === 0 && <p className="text-sm text-fg-muted">{since ? t.since.empty : t.since.emptyFirst}</p>}
+        {wikiNews.length > 0 && (
+          <a href={wikiNews.length === 1 ? `${codexHref}?entry=${wikiNews[0].code}` : `${codexHref}?new=1`} className="realm-dashboard-row">
+            <Icon name="book-open" className="shrink-0 text-accent" />
+            <span className="min-w-0 flex-1 text-sm text-fg">
+              {wikiNews.length === 1 ? t.since.wikiOne : formatMessage(t.since.wikiMany, { count: wikiNews.length })}
+              <span className="block truncate text-xs text-fg-muted">{wikiTitles}</span>
+            </span>
+            <span className="shrink-0 text-2xs text-fg-muted">{t.since.wikiCategory}</span>
+            <Icon name="chevron-right" className="shrink-0 text-fg-faint" />
+          </a>
+        )}
+        {entries !== null && groups.length === 0 && wikiNews.length === 0 && <p className="text-sm text-fg-muted">{since ? t.since.empty : t.since.emptyFirst}</p>}
         {groups.length > 0 && (
           <ul className="space-y-1">
             {groups.slice(0, GROUPS_SHOWN).map((group) => {

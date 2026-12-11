@@ -165,7 +165,8 @@ export default function CodexHome({ t, dictionary, graph, isDm, view, navigate, 
   const [type, setType] = useState('');
   const [status, setStatus] = useState('');
   const [visibility, setVisibility] = useState('');
-  const [onlyNew, setOnlyNew] = useState(false);
+  // The dashboard links here with ?new=1
+  const [onlyNew, setOnlyNew] = useState(() => new URLSearchParams(window.location.search).has('new'));
 
   const found = useMemo(
     () =>
