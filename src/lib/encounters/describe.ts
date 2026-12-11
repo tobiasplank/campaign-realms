@@ -49,6 +49,8 @@ export function describeEncounter(events: readonly EncounterEvent[], authority: 
         return formatMessage(t.reveal, { name: name(event.pid), ac: event.ac, hp: event.hp, hpMax: event.hpMax });
       case 'hide':
         return formatMessage(t.hide, { name: name(event.pid) });
+      case 'pchp':
+        return formatMessage(event.change === 'damage' ? t.pcDamage : event.change === 'heal' ? t.pcHeal : t.pcTemp, { name: name(event.pid), amount: event.amount });
       case 'end':
         return t.end;
       default:

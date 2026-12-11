@@ -1,0 +1,71 @@
+/**
+ * Keeps one of the reader's own characters linked to the running encounter
+ * while the encounters page is open (phase P6b): renders nothing, books
+ * changes by DM roles into the play state and reports hit points. The
+ * character page does the same through its play session.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { TranslationDictionary } from '../../i18n/en';
+import { openOwnSection, storeSection, type SectionHandle } from '../../lib/characters/client';
+import type { CharacterRecord } from '../../lib/characters/wire';
+import type { Identity } from '../../lib/crypto/identity';
+import type { DerivedSheet } from '../../lib/encounters/initiative';
+import { emptyPlayState, normalizePlayState, playLimits, type CharacterPlayState } from '../../lib/play/state';
+import { usePlayState, type PlayStateWriter } from '../play/usePlayState';
+import { useEncounterLink } from './useEncounterLink';
+
+interface CharacterLinkProps {
+  campaignId: string;
+  record: CharacterRecord;
+  derived: DerivedSheet;
+  identity: Identity;
+  dictionary: TranslationDictionary;
+}
+
+type Opened = { value: CharacterPlayState | null; handle: SectionHandle | null; damaged: boolean };
+
+export default function CharacterLink(props: CharacterLinkProps) {
+  const { record, identity } = props;
+  const [opened, setOpened] = useState<Opened | null>(null);
+  useEffect(() => {
+    let active = true;
+    openOwnSection(record.id, 'state', record.sections.state, identity)
+      .then((result) => active && setOpened(result.ok ? { value: result.value, handle: result.handle, damaged: false } : { value: null, handle: null, damaged: result.reason === 'damaged' }))
+      .catch((err) => console.error('[encounters] Opening the play state failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [record, identity]);
+  return opened ? <Linked {...props} opened={opened} /> : null;
+}
+
+function Linked({ campaignId, record, derived, identity, dictionary, opened }: CharacterLinkProps & { opened: Opened }) {
+  const limits = useMemo(() => playLimits(derived.sheet, derived.content), [derived]);
+  const stateKey = useRef<string | null>(record.sections.state?.wrappedKey ?? null);
+  const store = useCallback<PlayStateWriter>(
+    async (value, handle) => {
+      const result = await storeSection(record.id, 'state', value, handle, identity, stateKey.current);
+      stateKey.current = result.stored.wrappedKey;
+      return result.handle;
+    },
+    [record.id, identity],
+  );
+  const writable = !opened.damaged && !record.rekeyRequired;
+  const play = usePlayState({
+    keyVersion: record.keyVersion,
+    initial: normalizePlayState(opened.value ?? emptyPlayState(), limits),
+    handle: opened.handle,
+    limits,
+    enabled: writable,
+    store,
+  });
+  useEncounterLink({
+    link: { campaignId, characterId: record.id, identity },
+    state: play.state,
+    update: play.update,
+    limits,
+    enabled: writable,
+    bookedText: dictionary.encounters.run.booked,
+  });
+  return null;
+}

@@ -17,7 +17,8 @@ import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignCharacterRecord, CharacterRecord } from '../../lib/characters/wire';
 import type { ContentSource } from '../../lib/rules/srd521/content';
-import { loadInitiativeModifiers } from '../../lib/encounters/initiative';
+import { loadCharacterSheets, type DerivedSheet } from '../../lib/encounters/initiative';
+import CharacterLink from './CharacterLink';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
@@ -60,20 +61,36 @@ const RUNNING_TABLES = ['campaign_encounters', 'campaign_encounter_events', 'cam
 type Surprise = 'none' | EncounterSide;
 type Editing = { id: string | null } | { quick: true } | null;
 
-/** Initiative modifiers from the character sheets the reader can open */
-function useInitiativeMods(props: EncountersAppProps, identity: Identity, keys: CampaignKeys | null): ReadonlyMap<string, number> {
-  const [mods, setMods] = useState<ReadonlyMap<string, number>>(new Map());
+/** Character sheets the reader can open, derived (initiative, hit points) */
+function useCharacterSheets(props: EncountersAppProps, identity: Identity, keys: CampaignKeys | null): ReadonlyMap<string, DerivedSheet> {
+  const [sheets, setSheets] = useState<ReadonlyMap<string, DerivedSheet>>(new Map());
   useEffect(() => {
     if (!keys) return;
     let active = true;
-    loadInitiativeModifiers({ campaignId: props.campaignId, keys, identity, sources: props.sources, own: props.ownRecords, shared: props.isDm ? props.records : [] })
-      .then((loaded) => active && setMods(loaded))
+    loadCharacterSheets({ campaignId: props.campaignId, keys, identity, sources: props.sources, own: props.ownRecords, shared: props.isDm ? props.records : [] })
+      .then((loaded) => active && setSheets(loaded))
       .catch((err) => console.error('[encounters] Reading the sheets failed:', err));
     return () => {
       active = false;
     };
   }, [props.campaignId, props.sources, props.ownRecords, props.records, props.isDm, identity, keys]);
-  return mods;
+  return sheets;
+}
+
+/** Links the reader's own characters in the running encounter to their play state */
+function OwnCharacterLinks({ props, identity, dictionary, sheets, loaded }: { props: EncountersAppProps; identity: Identity; dictionary: TranslationDictionary; sheets: ReadonlyMap<string, DerivedSheet>; loaded: LoadedEncounter | null }) {
+  const present = useMemo(
+    () => (loaded?.encounter ? new Set(deriveState(loaded.events, loaded.authority).combatants.flatMap((item) => (item.characterId ? [item.characterId] : []))) : new Set<string>()),
+    [loaded],
+  );
+  return (
+    <>
+      {props.ownRecords.map((record) => {
+        const derived = sheets.get(record.id);
+        return derived && present.has(record.id) ? <CharacterLink key={record.id} campaignId={props.campaignId} record={record} derived={derived} identity={identity} dictionary={dictionary} /> : null;
+      })}
+    </>
+  );
 }
 
 /** The running encounter, reloaded live */
@@ -126,7 +143,8 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const [run, setRun] = useState(0);
   const parties = usePartyData(props.campaignId, identity, props.lang);
   const running = useRunningEncounter(props.campaignId, identity);
-  const initiativeMods = useInitiativeMods(props, identity, keys);
+  const sheets = useCharacterSheets(props, identity, keys);
+  const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
 
   useEffect(() => {
     let active = true;
@@ -273,6 +291,8 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     const state = deriveState(live.events, live.authority);
     const taken = new Set(state.combatants.flatMap((item) => (item.characterId ? [sourceKey('pc', item.characterId)] : [])));
     return (
+      <>
+      <OwnCharacterLinks props={props} identity={identity} dictionary={dictionary} sheets={sheets} loaded={live} />
       <EncounterRun
         dictionary={dictionary}
         campaignId={props.campaignId}
@@ -284,6 +304,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         onChanged={running.reload}
         addPanel={<ParticipantPicker t={t} ui={dictionary.ui} options={options} taken={taken} onAdd={(option) => void addToRunning(option)} />}
       />
+      </>
     );
   }
 
@@ -398,12 +419,15 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
       .then(setKeys)
       .catch((err) => console.error('[encounters] Opening the keys failed:', err));
   }, [props.campaignId, identity]);
-  const initiativeMods = useInitiativeMods(props, identity, keys);
+  const sheets = useCharacterSheets(props, identity, keys);
+  const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
 
   if (running.failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!running.loaded || !keys) return <Icon name="loader" className="animate-spin text-accent" />;
   if (!running.loaded.encounter) return <p className="text-sm text-fg-muted">{t.playerWaiting}</p>;
   return (
+    <>
+    <OwnCharacterLinks props={props} identity={identity} dictionary={dictionary} sheets={sheets} loaded={running.loaded} />
     <EncounterRun
       dictionary={dictionary}
       campaignId={props.campaignId}
@@ -414,6 +438,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
       loaded={{ ...running.loaded, encounter: running.loaded.encounter }}
       onChanged={running.reload}
     />
+    </>
   );
 }
 

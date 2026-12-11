@@ -50,7 +50,24 @@ export type PublicEvent =
   | { t: 'health'; pid: string; state: HealthState }
   | ({ t: 'reveal'; pid: string } & Revealed)
   | { t: 'hide'; pid: string }
+  /** DM roles change a player character's hit points; the owner's browser books it into the sheet (phase P6b) */
+  | { t: 'pchp'; pid: string; change: PcHpChange; amount: number; critical?: true }
+  /** The owner's browser reports the character's hit points after a change */
+  | ({ t: 'pcstate'; pid: string } & PcHitPoints)
   | { t: 'end' };
+
+export const PC_HP_CHANGES = ['damage', 'heal', 'temp'] as const;
+export type PcHpChange = (typeof PC_HP_CHANGES)[number];
+
+/** Hit points of a player character as its sheet has them */
+export interface PcHitPoints {
+  hp: number;
+  hpMax: number;
+  temp: number;
+  /** At 0 hit points and not stable */
+  dying: boolean;
+  dead: boolean;
+}
 
 /** Events only DM roles read */
 export interface StatsEntry {
@@ -211,6 +228,20 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
     case 'reveal':
       return only(value, ['t', 'pid', 'ac', 'hp', 'hpMax']) && isPid(value.pid) && isInt(value.ac, 0, 50) && isInt(value.hpMax, 1, 10_000) && isInt(value.hp, 0, value.hpMax as number)
         ? { t: 'reveal', pid: value.pid, ac: value.ac as number, hp: value.hp as number, hpMax: value.hpMax as number }
+        : null;
+    case 'pchp':
+      if (!only(value, ['t', 'pid', 'change', 'amount', 'critical']) || !isPid(value.pid) || !(PC_HP_CHANGES as readonly unknown[]).includes(value.change)) return null;
+      if (!isInt(value.amount, value.change === 'temp' ? 0 : 1, HP_MAX) || (value.critical !== undefined && (value.critical !== true || value.change !== 'damage'))) return null;
+      return { t: 'pchp', pid: value.pid, change: value.change as PcHpChange, amount: value.amount, ...(value.critical ? { critical: true as const } : {}) };
+    case 'pcstate':
+      return only(value, ['t', 'pid', 'hp', 'hpMax', 'temp', 'dying', 'dead']) &&
+        isPid(value.pid) &&
+        isInt(value.hpMax, 1, HP_MAX) &&
+        isInt(value.hp, 0, value.hpMax as number) &&
+        isInt(value.temp, 0, HP_MAX) &&
+        typeof value.dying === 'boolean' &&
+        typeof value.dead === 'boolean'
+        ? { t: 'pcstate', pid: value.pid, hp: value.hp as number, hpMax: value.hpMax as number, temp: value.temp as number, dying: value.dying, dead: value.dead }
         : null;
     case 'end':
       return only(value, ['t']) ? { t: 'end' } : null;

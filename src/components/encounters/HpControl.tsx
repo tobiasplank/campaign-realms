@@ -13,12 +13,14 @@ import { AmountField } from '../play/PlayPanel';
 interface HpControlProps {
   name: string;
   hp: HitPoints | null;
+  /** Player characters: no maximum (it comes from the sheet); changes wait for the owner's browser */
+  pc?: { pending: number; dying: boolean; dead: boolean };
   busy: boolean;
   dictionary: TranslationDictionary;
   onChange: (change: HpChange, amount: number) => void;
 }
 
-export default function HpControl({ name, hp, busy, dictionary, onChange }: HpControlProps) {
+export default function HpControl({ name, hp, pc, busy, dictionary, onChange }: HpControlProps) {
   const t = dictionary.encounters.run;
   const play = dictionary.characters.play;
   const [amount, setAmount] = useState('');
@@ -36,24 +38,29 @@ export default function HpControl({ name, hp, busy, dictionary, onChange }: HpCo
       <span className="min-w-24 font-mono text-sm text-fg-secondary">
         {hp ? formatMessage(t.hpValue, { hp: hp.hp, hpMax: hp.hpMax }) : t.hpUnknown}
         {hp && hp.temp > 0 && <span className="ml-1 text-accent">{formatMessage(t.hpTemp, { temp: hp.temp })}</span>}
+        {pc?.dead && <span className="ml-1 text-danger">{t.dead}</span>}
+        {pc?.dying && !pc.dead && <span className="ml-1 text-warning">{t.dying}</span>}
       </span>
+      {pc && pc.pending > 0 && <span className="text-2xs text-fg-muted">{formatMessage(t.pendingHp, { count: pc.pending })}</span>}
       <div className="w-28">
-        <AmountField value={amount} onChange={setAmount} onEnter={() => apply(hp ? 'damage' : 'max')} inputRef={input} t={play} />
+        <AmountField value={amount} onChange={setAmount} onEnter={() => apply(hp || pc ? 'damage' : 'max')} inputRef={input} t={play} />
       </div>
-      {hp ? (
+      {hp || pc ? (
         <>
           <Button size="sm" variant="danger" icon="swords" disabled={!valid || busy} onClick={() => apply('damage')}>
             {play.damage}
           </Button>
-          <Button size="sm" variant="primary" icon="heart" disabled={!valid || busy || hp.hp >= hp.hpMax} onClick={() => apply('heal')}>
+          <Button size="sm" variant="primary" icon="heart" disabled={!valid || busy || (!pc && !!hp && hp.hp >= hp.hpMax)} onClick={() => apply('heal')}>
             {play.heal}
           </Button>
           <Button size="sm" variant="ghost" icon="shield" disabled={!valid || busy} onClick={() => apply('temp')}>
             {t.tempHp}
           </Button>
-          <Button size="sm" variant="ghost" icon="pencil" disabled={!valid || busy} onClick={() => apply('max')}>
-            {t.setMaxHp}
-          </Button>
+          {!pc && (
+            <Button size="sm" variant="ghost" icon="pencil" disabled={!valid || busy} onClick={() => apply('max')}>
+              {t.setMaxHp}
+            </Button>
+          )}
         </>
       ) : (
         <Button size="sm" variant="primary" icon="heart" disabled={!valid || busy} onClick={() => apply('max')}>

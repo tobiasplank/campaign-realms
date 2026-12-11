@@ -26,6 +26,7 @@ import PlayPanel, { RollModeSwitch } from './PlayPanel';
 import RestChoicesPanel from './RestChoicesPanel';
 import ConditionsBar from './ConditionsBar';
 import { usePlayState, type PlayStateStore, type PlayStateWriter } from './usePlayState';
+import { useEncounterLink, type EncounterLinkTarget } from '../encounters/useEncounterLink';
 import { useRoller, type Roller, type RollConditions } from './useRoller';
 
 /** The opened sections the playable sheet needs */
@@ -64,8 +65,11 @@ export function PlaySession({
   dictionary,
   name,
   dropOwnXp,
+  encounterLink = null,
   children,
 }: {
+  /** In a campaign: books changes from the running encounter and reports hit points (phase P6b) */
+  encounterLink?: EncounterLinkTarget | null;
   /** The character plays in a campaign: its own XP lapse (plan section 12.2) */
   dropOwnXp: boolean;
   /** Key version for a new play state section */
@@ -94,6 +98,7 @@ export function PlaySession({
     store,
   });
   const { state, update } = play;
+  useEncounterLink({ link: encounterLink, state, update, limits, enabled: !opened.stateDamaged && writable, bookedText: dictionary.encounters.run.booked });
   const zeroHp = isDying(state, limits);
   const conditions = useMemo(
     () => ({ active: activeConditions(state.conditions ?? [], state.exhaustion ?? 0, zeroHp), exhaustion: state.exhaustion ?? 0 }),

@@ -15,7 +15,8 @@ import type { CampaignCharacterRecord, CharacterRecord } from '../characters/wir
 import type { Identity } from '../crypto/identity';
 import { createRulesContent, type ContentSource } from '../rules/srd521/content';
 import { deriveCharacterSheet } from '../rules/srd521/derive';
-import type { CharacterBuild } from '../rules/srd521/types';
+import type { CharacterBuild, CharacterSheet } from '../rules/srd521/types';
+import type { RulesContent } from '../rules/srd521/content';
 
 export interface InitiativeInput {
   campaignId: string;
@@ -28,8 +29,19 @@ export interface InitiativeInput {
   shared: readonly CampaignCharacterRecord[];
 }
 
+/** A derived sheet with the rules content it was derived with */
+export interface DerivedSheet {
+  sheet: CharacterSheet;
+  content: RulesContent;
+}
+
 /** Initiative modifier by character id; characters that can't be read are left out */
 export async function loadInitiativeModifiers(input: InitiativeInput): Promise<Map<string, number>> {
+  return new Map([...(await loadCharacterSheets(input))].map(([id, derived]) => [id, derived.sheet.initiative]));
+}
+
+/** Derived sheets by character id; characters that can't be read are left out */
+export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<string, DerivedSheet>> {
   const builds = new Map<string, CharacterBuild>();
   await Promise.all([
     ...input.own.map(async (record) => {
@@ -41,7 +53,7 @@ export async function loadInitiativeModifiers(input: InitiativeInput): Promise<M
       if (sheet?.ok && !builds.has(record.id)) builds.set(record.id, sheet.value.build);
     }),
   ]);
-  const result = new Map<string, number>();
+  const result = new Map<string, DerivedSheet>();
   if (builds.size === 0) return result;
 
   // Without campaign content the SRD alone counts, as on the character page
@@ -51,7 +63,7 @@ export async function loadInitiativeModifiers(input: InitiativeInput): Promise<M
   });
   for (const [characterId, build] of builds) {
     try {
-      let content;
+      let content: RulesContent;
       if (campaign) {
         const [library, memberships] = campaign;
         const revisions = new Map(library.entries.map((entry) => [entry.id, entry.handle.revision]));
@@ -59,7 +71,7 @@ export async function loadInitiativeModifiers(input: InitiativeInput): Promise<M
       } else {
         content = createRulesContent(input.sources);
       }
-      result.set(characterId, deriveCharacterSheet(build, content).initiative);
+      result.set(characterId, { sheet: deriveCharacterSheet(build, content), content });
     } catch (err) {
       console.error('[encounters] Deriving a sheet failed:', err);
     }

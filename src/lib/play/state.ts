@@ -67,6 +67,11 @@ export interface CharacterPlayState {
    * the rules allow the change. Absent when none.
    */
   restChoices?: Record<string, string[]>;
+  /**
+   * The last event of a running encounter booked into this state (phase
+   * P6b), so each change by a DM counts once. Absent outside encounters.
+   */
+  encounter?: { id: string; seq: number };
 }
 
 /** Longest play notes, as long as the notes of the sheet */
@@ -449,7 +454,7 @@ const COUNT_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  * `tempMax` came later; states stored before it are still read. `trackers`
  * (the player's own counters) were removed; stored ones are dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'companions', 'summons', 'restChoices'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'companions', 'summons', 'restChoices', 'encounter'];
 /** Highest Experience Point total a play state keeps */
 export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
@@ -522,6 +527,13 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     if (!parsed) return null;
     restChoices = parsed;
   }
+  const { encounter } = value;
+  if (
+    encounter !== undefined &&
+    (!isObject(encounter) || !hasExactKeys(encounter, ['id', 'seq']) || typeof encounter.id !== 'string' || !UUID_PATTERN.test(encounter.id) || !isCount(encounter.seq, 1_000_000))
+  ) {
+    return null;
+  }
   return {
     version: PLAY_STATE_VERSION,
     damage,
@@ -540,5 +552,8 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(companions ? { companions } : {}),
     ...(summons ? { summons } : {}),
     ...(restChoices ? { restChoices } : {}),
+    ...(encounter !== undefined ? { encounter: { id: (encounter as { id: string }).id, seq: (encounter as { seq: number }).seq } } : {}),
   };
 }
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

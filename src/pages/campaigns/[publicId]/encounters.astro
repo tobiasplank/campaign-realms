@@ -20,10 +20,10 @@ const { campaign, locale, publicId, role } = page;
 const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
 if (!modules.encounters) return Astro.redirect(campaignPath(publicId));
 const isDm = isCampaignDm(role);
-// The sheets give the player characters' initiative modifiers
+// The sheets give initiative modifiers; the play states take hit point changes (P6b)
 const [{ records }, own, sources] = await Promise.all([
   loadCampaignPlayers(page.supabase, campaign.id),
-  loadOwnCharacters(page.supabase, page.userId, { sections: ['sheet'] }),
+  loadOwnCharacters(page.supabase, page.userId, { sections: ['sheet', 'state'] }),
   loadWizardContent(page.supabase, locale),
 ]);
 const ownRecords = own.filter((record) => record.campaignId === campaign.id);

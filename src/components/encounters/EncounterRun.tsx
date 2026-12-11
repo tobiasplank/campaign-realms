@@ -115,6 +115,11 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
     if (item.revealed) events.push({ scope: 'all', event: { t: 'reveal', pid: item.pid, ac: item.revealed.ac, hp: next.hp, hpMax: next.hpMax } });
     void send(`hp:${item.pid}`, events);
   };
+  /** Player characters: the owner's browser books the change into the sheet (P6b) */
+  const changePcHp = (item: Combatant, change: HpChange, amount: number) => {
+    if (change === 'max') return;
+    void send(`hp:${item.pid}`, [{ scope: 'all', event: { t: 'pchp', pid: item.pid, change, amount } }]);
+  };
   const move = (item: Combatant, by: -1 | 1) => {
     const ranked = state.combatants.filter((other) => other.initiative !== null).map((other) => other.pid);
     const index = ranked.indexOf(item.pid);
@@ -219,6 +224,7 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
                   <p className="text-2xs text-fg-muted">
                     {sides[item.side]}
                     {isMonster && !isDm && ` · ${t.health[item.health]}`}
+                    {!isMonster && !isDm && item.pc && ` · ${formatMessage(t.hpValue, { hp: item.pc.hp, hpMax: item.pc.hpMax })}${item.pc.temp > 0 ? ` ${formatMessage(t.hpTemp, { temp: item.pc.temp })}` : ''}${item.pc.dead ? ` · ${t.dead}` : item.pc.dying ? ` · ${t.dying}` : ''}`}
                     {item.revealed && ` · ${formatMessage(t.values, { ac: item.revealed.ac, hp: item.revealed.hp, hpMax: item.revealed.hpMax })}`}
                     {isDm && item.stats?.ac != null && !item.revealed && ` · ${formatMessage(t.secretAc, { ac: item.stats.ac })}`}
                   </p>
@@ -311,9 +317,20 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
                   </div>
                 )}
 
-                {isDm && isMonster && (
+                {isDm && (
                   <div className="basis-full pl-13">
-                    <HpControl name={item.name} hp={item.hp} busy={busy !== null} dictionary={dictionary} onChange={(change, amount) => changeHp(item, change, amount)} />
+                    {isMonster ? (
+                      <HpControl name={item.name} hp={item.hp} busy={busy !== null} dictionary={dictionary} onChange={(change, amount) => changeHp(item, change, amount)} />
+                    ) : (
+                      <HpControl
+                        name={item.name}
+                        hp={item.pc ? { hp: item.pc.hp, hpMax: item.pc.hpMax, temp: item.pc.temp } : null}
+                        pc={{ pending: item.pendingHp, dying: item.pc?.dying ?? false, dead: item.pc?.dead ?? false }}
+                        busy={busy !== null}
+                        dictionary={dictionary}
+                        onChange={(change, amount) => changePcHp(item, change, amount)}
+                      />
+                    )}
                   </div>
                 )}
               </li>

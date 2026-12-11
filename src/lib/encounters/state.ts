@@ -13,7 +13,7 @@
  * initiative among them. Combatants without initiative come last.
  */
 import type { EncounterSide } from './prepared';
-import { applyHpChange, type CombatantKind, type DmEvent, type EncounterEvent, type HealthState, type HitPoints, type PublicEvent, type Revealed } from './events';
+import { applyHpChange, type CombatantKind, type DmEvent, type EncounterEvent, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type Revealed } from './events';
 
 export interface Combatant {
   pid: string;
@@ -32,6 +32,10 @@ export interface Combatant {
   stats: { ac: number | null; hpMax: number | null } | null;
   /** DM roles only: tracked hit points of monsters and NPCs (phase P6a) */
   hp: HitPoints | null;
+  /** Player characters: hit points the owner's browser last reported (phase P6b) */
+  pc: PcHitPoints | null;
+  /** Player characters: changes by DM roles the owner's browser hasn't confirmed yet */
+  pendingHp: number;
   /** Order of joining, for ties */
   joined: number;
 }
@@ -136,6 +140,8 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
             revealed: null,
             stats: null,
             hp: null,
+            pc: null,
+            pendingHp: 0,
             joined: joined++,
           });
         }
@@ -187,6 +193,19 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         if (item) item.revealed = null;
         break;
       }
+      case 'pchp': {
+        const item = find(event.pid);
+        if (item?.kind === 'pc') item.pendingHp++;
+        break;
+      }
+      case 'pcstate': {
+        const item = find(event.pid);
+        if (item?.kind === 'pc') {
+          item.pc = { hp: event.hp, hpMax: event.hpMax, temp: event.temp, dying: event.dying, dead: event.dead };
+          item.pendingHp = 0;
+        }
+        break;
+      }
       case 'end':
         state.ended = true;
         break;
@@ -218,6 +237,10 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if (event.t === 'init') {
       const item = find(event.pid);
       return !!item?.characterId && authority.owners.get(item.characterId) === authorId && item.initiative === null;
+    }
+    if (event.t === 'pcstate') {
+      const item = find(event.pid);
+      return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
     }
     if (event.t === 'turn') {
       const current = state.turn ? find(state.turn) : undefined;

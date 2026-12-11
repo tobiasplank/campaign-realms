@@ -473,6 +473,7 @@ function View({
       dictionary={dictionary}
       name={name}
       dropOwnXp={inCampaign}
+      encounterLink={inCampaign && record.campaignId ? { campaignId: record.campaignId, characterId: record.id, identity } : null}
     >
       {body}
     </PlaySession>
