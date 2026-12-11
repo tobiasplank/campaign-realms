@@ -32,6 +32,16 @@ export interface WikiMark {
 
 /** Steps of a veil's length; never the real length */
 export const VEIL_SIZES = [1, 2, 3, 4, 5] as const;
+
+/** Number of veil palettes (`.realm-veil--v1` to `--v6` in global.css) */
+export const VEIL_VARIANTS = 6;
+
+/** Palette of a veil, stable for its id, so neighbouring veils differ */
+export function veilVariant(id: string | null | undefined): number {
+  let hash = 0;
+  for (const char of id ?? '') hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return (hash % VEIL_VARIANTS) + 1;
+}
 export type VeilSize = (typeof VEIL_SIZES)[number];
 
 export interface WikiNode {

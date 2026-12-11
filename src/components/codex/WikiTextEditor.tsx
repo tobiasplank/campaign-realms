@@ -22,7 +22,7 @@ import SearchField from '../base/SearchField';
 import TextField from '../base/TextField';
 import Toggle from '../base/Toggle';
 import type { TranslationDictionary } from '../../i18n/en';
-import { parseWikiDoc, safeHref, type WikiDoc, type WikiVeil } from '../../lib/wiki/doc';
+import { parseWikiDoc, safeHref, veilVariant, type WikiDoc, type WikiVeil } from '../../lib/wiki/doc';
 import type { WikiItem } from '../../lib/wiki/graph';
 import AudiencePicker, { type AudienceOptions } from './AudiencePicker';
 
@@ -142,7 +142,7 @@ const Veil = Node.create<VeilOptions>({
     return [];
   },
   renderHTML({ node }) {
-    return ['span', { class: `realm-veil realm-veil--inline realm-veil--size-${node.attrs.size}`, role: 'img', 'aria-label': this.options.label }, ['span', { class: 'realm-veil__mark' }, '?']];
+    return ['span', { class: `realm-veil realm-veil--v${veilVariant(node.attrs.id)} realm-veil--inline realm-veil--size-${node.attrs.size}`, role: 'img', 'aria-label': this.options.label }];
   },
 });
 
@@ -159,7 +159,7 @@ const VeilBlock = Node.create<VeilOptions>({
     return [];
   },
   renderHTML({ node }) {
-    return ['div', { class: `realm-veil realm-veil--block realm-veil--size-${node.attrs.size}`, role: 'img', 'aria-label': this.options.label }, ['span', { class: 'realm-veil__mark' }, '?']];
+    return ['div', { class: `realm-veil realm-veil--v${veilVariant(node.attrs.id)} realm-veil--block realm-veil--size-${node.attrs.size}`, role: 'img', 'aria-label': this.options.label }];
   },
 });
 

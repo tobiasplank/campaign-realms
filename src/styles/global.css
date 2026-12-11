@@ -234,18 +234,19 @@
     --realm-coin-neutral: var(--realm-text-secondary);
 
     /* Wiki veil ("magic lava lamp", phase P4): placeholder of a secret
-       passage or image. Six slowly flowing color fields; muted so they sit
-       on every dark palette. Secret passages the reader can open get a
-       tinted background and a dashed underline. */
-    --realm-veil-1: #e9e4d8;
-    --realm-veil-2: #4f9a74;
-    --realm-veil-3: #4a78b5;
-    --realm-veil-4: #8a5cb8;
-    --realm-veil-5: #b5524f;
-    --realm-veil-6: #c9a54a;
-    --realm-veil-base: var(--realm-bg-sunken);
-    --realm-veil-mark: var(--realm-text-primary);
-    --realm-veil-mark-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+       passage or image. Soft, slowly flowing color fields without text;
+       each veil picks one of six palettes from its id, so neighbouring
+       veils differ. Secret passages the reader can open get a tinted
+       background and a dashed underline. */
+    --realm-veil-sky: #8fc8f5;
+    --realm-veil-amber: #f1c36e;
+    --realm-veil-violet: #8a7cf0;
+    --realm-veil-rose: #e592b4;
+    --realm-veil-mint: #86d9b8;
+    --realm-veil-teal: #4fa9c2;
+    --realm-veil-peach: #f2a37f;
+    --realm-veil-indigo: #5f6fdc;
+    --realm-veil-border: color-mix(in srgb, #ffffff 14%, transparent);
     --realm-wiki-secret-bg: color-mix(in srgb, var(--realm-gold) 12%, transparent);
     --realm-wiki-secret-line: color-mix(in srgb, var(--realm-gold) 70%, transparent);
 
@@ -3189,32 +3190,40 @@ textarea.realm-input {
 }
 
 .realm-veil {
+  --veil-a: var(--realm-veil-sky);
+  --veil-b: var(--realm-veil-amber);
+  --veil-c: var(--realm-veil-violet);
+  --veil-d: var(--realm-veil-sky);
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  background-color: var(--realm-veil-base);
+  background-color: var(--veil-c);
   background-image:
-    radial-gradient(circle at 20% 30%, color-mix(in srgb, var(--realm-veil-1) 55%, transparent) 0, transparent 38%),
-    radial-gradient(circle at 75% 25%, color-mix(in srgb, var(--realm-veil-2) 70%, transparent) 0, transparent 42%),
-    radial-gradient(circle at 40% 80%, color-mix(in srgb, var(--realm-veil-3) 70%, transparent) 0, transparent 40%),
-    radial-gradient(circle at 85% 75%, color-mix(in srgb, var(--realm-veil-4) 70%, transparent) 0, transparent 45%),
-    radial-gradient(circle at 10% 90%, color-mix(in srgb, var(--realm-veil-5) 60%, transparent) 0, transparent 35%),
-    radial-gradient(circle at 60% 50%, color-mix(in srgb, var(--realm-veil-6) 55%, transparent) 0, transparent 40%);
-  background-size: 220% 220%;
-  animation: realm-veil-flow 18s ease-in-out infinite alternate;
-  border: 1px solid var(--realm-border-subtle);
+    radial-gradient(ellipse at var(--veil-p1, 15% 40%), var(--veil-a) 0, transparent 55%),
+    radial-gradient(ellipse at var(--veil-p2, 45% 15%), var(--veil-b) 0, transparent 50%),
+    radial-gradient(ellipse at var(--veil-p3, 80% 70%), var(--veil-d) 0, transparent 55%),
+    radial-gradient(ellipse at var(--veil-p4, 95% 20%), var(--veil-b) 0, transparent 40%),
+    linear-gradient(var(--veil-angle, 110deg), var(--veil-a), var(--veil-c) 45%, var(--veil-d));
+  background-size: 260% 260%;
+  animation: realm-veil-flow var(--veil-speed, 16s) ease-in-out infinite alternate;
+  animation-delay: var(--veil-delay, 0s);
+  border: 1px solid var(--realm-veil-border);
   user-select: none;
 }
+.realm-veil--v2 { --veil-a: var(--realm-veil-rose); --veil-b: var(--realm-veil-sky); --veil-c: var(--realm-veil-violet); --veil-d: var(--realm-veil-indigo); --veil-p1: 70% 30%; --veil-p2: 20% 80%; --veil-p3: 40% 40%; --veil-angle: 200deg; --veil-speed: 19s; --veil-delay: -6s; }
+.realm-veil--v3 { --veil-a: var(--realm-veil-mint); --veil-b: var(--realm-veil-amber); --veil-c: var(--realm-veil-teal); --veil-d: var(--realm-veil-sky); --veil-p1: 30% 80%; --veil-p2: 75% 20%; --veil-p3: 10% 10%; --veil-angle: 60deg; --veil-speed: 14s; --veil-delay: -3s; }
+.realm-veil--v4 { --veil-a: var(--realm-veil-peach); --veil-b: var(--realm-veil-rose); --veil-c: var(--realm-veil-indigo); --veil-d: var(--realm-veil-amber); --veil-p1: 85% 60%; --veil-p2: 35% 35%; --veil-p3: 15% 85%; --veil-angle: 150deg; --veil-speed: 21s; --veil-delay: -11s; }
+.realm-veil--v5 { --veil-a: var(--realm-veil-amber); --veil-b: var(--realm-veil-mint); --veil-c: var(--realm-veil-sky); --veil-d: var(--realm-veil-violet); --veil-p1: 50% 90%; --veil-p2: 10% 20%; --veil-p3: 90% 40%; --veil-angle: 20deg; --veil-speed: 17s; --veil-delay: -8s; }
+.realm-veil--v6 { --veil-a: var(--realm-veil-violet); --veil-b: var(--realm-veil-rose); --veil-c: var(--realm-veil-indigo); --veil-d: var(--realm-veil-teal); --veil-p1: 25% 25%; --veil-p2: 65% 75%; --veil-p3: 95% 10%; --veil-angle: 250deg; --veil-speed: 23s; --veil-delay: -14s; }
 .realm-veil[data-active="false"] {
   animation-play-state: paused;
 }
+/* Sits on the text line like a word: centered between cap height and descenders */
 .realm-veil--inline {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 1.3em;
-  vertical-align: -0.25em;
-  border-radius: 0.4em;
+  display: inline-block;
+  height: 1.05em;
+  vertical-align: -0.2em;
+  border-radius: 999px;
 }
 .realm-veil--inline.realm-veil--size-1 { width: 3em; }
 .realm-veil--inline.realm-veil--size-2 { width: 7em; }
@@ -3222,12 +3231,10 @@ textarea.realm-input {
 .realm-veil--inline.realm-veil--size-4 { width: 18em; }
 .realm-veil--inline.realm-veil--size-5 { width: min(24em, 100%); }
 .realm-veil--block {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   width: 100%;
   margin: 0.75em 0;
-  border-radius: 0.75rem;
+  border-radius: 1rem;
 }
 .realm-veil--block.realm-veil--size-1 { height: 2.5rem; }
 .realm-veil--block.realm-veil--size-2 { height: 4rem; }
@@ -3235,23 +3242,10 @@ textarea.realm-input {
 .realm-veil--block.realm-veil--size-4 { height: 9rem; }
 .realm-veil--block.realm-veil--size-5 { height: 13rem; }
 .realm-veil--fill {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   width: 100%;
   height: 100%;
   border: 0;
-}
-.realm-veil__mark {
-  font-family: var(--font-serif);
-  font-weight: 700;
-  color: var(--realm-veil-mark);
-  text-shadow: var(--realm-veil-mark-shadow);
-  font-size: 1em;
-  line-height: 1;
-}
-.realm-veil--block .realm-veil__mark {
-  font-size: 1.75rem;
 }
 .ProseMirror .realm-veil.ProseMirror-selectednode {
   outline: 2px solid var(--realm-border-accent);

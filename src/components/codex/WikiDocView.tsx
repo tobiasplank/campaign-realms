@@ -4,7 +4,7 @@
  * reader can see it and stay plain text otherwise.
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
-import { docHeadings, safeHref, type WikiDoc, type WikiMark, type WikiNode } from '../../lib/wiki/doc';
+import { docHeadings, safeHref, veilVariant, type WikiDoc, type WikiMark, type WikiNode } from '../../lib/wiki/doc';
 
 export interface WikiDocViewProps {
   doc: WikiDoc;
@@ -18,7 +18,7 @@ export interface WikiDocViewProps {
 }
 
 /** Placeholder of a passage the reader can't open: the veil. It flows only while on screen. */
-export function Veil({ size, block, label, fill = false }: { size: number; block: boolean; label: string; /** Fills its box (gallery previews) */ fill?: boolean }) {
+export function Veil({ size, block, label, seed, fill = false }: { size: number; block: boolean; label: string; /** Id of the hidden passage or image; picks the palette */ seed?: string; /** Fills its box (gallery previews) */ fill?: boolean }) {
   const ref = useRef<HTMLElement>(null);
   const [active, setActive] = useState(false);
   useEffect(() => {
@@ -32,15 +32,11 @@ export function Veil({ size, block, label, fill = false }: { size: number; block
   return (
     <Tag
       ref={ref as never}
-      className={`realm-veil ${fill ? 'realm-veil--fill' : block ? `realm-veil--block realm-veil--size-${size}` : `realm-veil--inline realm-veil--size-${size}`}`}
+      className={`realm-veil realm-veil--v${veilVariant(seed)} ${fill ? 'realm-veil--fill' : block ? `realm-veil--block realm-veil--size-${size}` : `realm-veil--inline realm-veil--size-${size}`}`}
       data-active={active ? 'true' : 'false'}
       role="img"
       aria-label={label}
-    >
-      <span className="realm-veil__mark" aria-hidden="true">
-        ?
-      </span>
-    </Tag>
+    />
   );
 }
 
@@ -94,7 +90,7 @@ function applyMark(mark: WikiMark, children: ReactNode, props: WikiDocViewProps,
 
 function renderInline(node: WikiNode, index: number, props: WikiDocViewProps): ReactNode {
   if (node.type === 'hardBreak') return <br key={index} />;
-  if (node.type === 'veil') return <Veil key={index} size={node.attrs?.size ?? 1} block={false} label={props.veilLabel} />;
+  if (node.type === 'veil') return <Veil key={index} size={node.attrs?.size ?? 1} block={false} seed={node.attrs?.id} label={props.veilLabel} />;
   let element: ReactNode = node.text ?? '';
   // Links outermost, so bold text inside a link stays one link
   const weight = (type: string) => (type === 'secret' ? 2 : type === 'link' || type === 'wikiLink' ? 1 : 0);
@@ -141,7 +137,7 @@ export default function WikiDocView(props: WikiDocViewProps) {
       case 'horizontalRule':
         return <hr key={index} />;
       case 'veilBlock':
-        return <Veil key={index} size={node.attrs?.size ?? 1} block label={props.veilLabel} />;
+        return <Veil key={index} size={node.attrs?.size ?? 1} block seed={node.attrs?.id} label={props.veilLabel} />;
       default:
         return null;
     }

@@ -67,7 +67,7 @@ export default function WikiGallery({ slots, t, secretView }: WikiGalleryProps) 
           <WikiImageView image={current.image} t={g} className="h-80 w-full sm:h-96" />
         ) : (
           <div className="p-3">
-            <Veil size={5} block label={secretView.veilLabel} />
+            <Veil size={5} block seed={current.id} label={secretView.veilLabel} />
           </div>
         )}
         <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle px-3 py-2 text-2xs text-fg-muted">
@@ -94,7 +94,7 @@ export default function WikiGallery({ slots, t, secretView }: WikiGalleryProps) 
                 aria-current={at === index}
                 onClick={() => setIndex(at)}
               >
-                {slot.kind === 'image' ? <WikiImageView image={slot.image} t={g} className="h-full w-full" /> : <Veil size={1} block fill label={secretView.veilLabel} />}
+                {slot.kind === 'image' ? <WikiImageView image={slot.image} t={g} className="h-full w-full" /> : <Veil size={1} block fill seed={slot.id} label={secretView.veilLabel} />}
               </button>
             </li>
           ))}
