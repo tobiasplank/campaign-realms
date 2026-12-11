@@ -23,9 +23,11 @@ interface AudiencePickerProps {
   onChange: (key: string) => void;
   options: AudienceOptions;
   t: CodexLabels['audience'];
+  /** Replaces the hint below the choice */
+  hint?: string;
 }
 
-export default function AudiencePicker({ value, onChange, options, t }: AudiencePickerProps) {
+export default function AudiencePicker({ value, onChange, options, t, hint }: AudiencePickerProps) {
   const current = parseAudience(value);
   const set = (field: 'parties' | 'characters', id: string, on: boolean) => {
     const list = on ? [...current[field], id] : current[field].filter((other) => other !== id);
@@ -49,7 +51,7 @@ export default function AudiencePicker({ value, onChange, options, t }: Audience
     <div className="space-y-3">
       {group('parties', t.parties, t.noParties)}
       {group('characters', t.characters, t.noCharacters)}
-      <p className="text-2xs text-fg-muted">{value === 'gm' ? t.dmOnlyHint : t.dmAlwaysHint}</p>
+      <p className="text-2xs text-fg-muted">{hint ?? (value === 'gm' ? t.dmOnlyHint : t.dmAlwaysHint)}</p>
     </div>
   );
 }

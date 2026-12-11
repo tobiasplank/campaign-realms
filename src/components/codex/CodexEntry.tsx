@@ -26,6 +26,10 @@ interface CodexEntryProps {
   secretView: SecretView;
   /** Secret passages of this entry that lost their place (DM roles) */
   moved?: number;
+  /** DM roles, and players with write rights for this entry */
+  canEdit: boolean;
+  /** The comment section below the text */
+  comments?: ReactNode;
 }
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -53,7 +57,7 @@ function LinkList({ items, navigate, detail }: { items: WikiItem[]; navigate: Co
   );
 }
 
-export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openHref, secretView, moved = 0 }: CodexEntryProps) {
+export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openHref, secretView, moved = 0, canEdit, comments }: CodexEntryProps) {
   const item = graph.byCode.get(code);
   const back = (
     <Button variant="ghost" size="sm" icon="arrow-left" onClick={() => navigate({ page: 'home', view: 'list' })}>
@@ -97,9 +101,9 @@ export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openH
     <article className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {back}
-        {isDm && (
+        {canEdit && (
           <Button variant="secondary" size="sm" icon="pencil" onClick={() => navigate({ page: 'edit', code: item.code })}>
-            {t.entry.edit}
+            {isDm ? t.entry.edit : t.editors.editText}
           </Button>
         )}
       </div>
@@ -150,6 +154,7 @@ export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openH
             </nav>
           )}
           {hasText ? <WikiDocView doc={payload.doc} linkTarget={linkTarget} onOpen={openHref} secretTitle={secretView.title} veilLabel={secretView.veilLabel} /> : <p className="text-sm text-fg-muted">{t.entry.noText}</p>}
+          {comments}
         </div>
 
         <aside className="space-y-4 rounded-lg border border-line-subtle bg-surface p-4 lg:self-start">

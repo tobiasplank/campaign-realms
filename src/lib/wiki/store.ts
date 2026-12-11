@@ -14,7 +14,9 @@ import { saveWithRetry } from '../campaignContent/library';
 import { fetchUnlockRecipients, type UnlockRecipientsResponse } from '../campaignContent/unlocks';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
-import type { WikiPayload } from './entry';
+import { cleanWikiPayload, type WikiPayload } from './entry';
+import { parseWikiDoc, type WikiDoc } from './doc';
+import type { OpenWikiComment } from './comments';
 import { audienceUsers, audienceVisibility, toRecipients } from './audience';
 import { deleteWikiImage } from './images';
 import { fragmentPayload, mergeWikiDoc, mergeWikiExtras, splitWikiDoc, splitWikiExtras, type WikiFragment, type WikiFragmentPayload } from './secrets';
@@ -56,14 +58,17 @@ export interface WikiLoad {
   unreadable: number;
   /** Ids of every fragment row the reader sees (new fragments avoid them) */
   fragmentIds: Set<string>;
+  /** Comments the reader can open, of every entry */
+  comments: OpenWikiComment[];
 }
 
 export type WikiVisibility = Extract<CampaignContentVisibility, 'party' | 'gm' | 'selected'>;
 
 export async function loadWiki(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<WikiLoad> {
-  const records = await fetchCampaignContent(campaignId, ['wiki', 'wiki_fragment']);
+  const records = await fetchCampaignContent(campaignId, ['wiki', 'wiki_fragment', 'wiki_comment']);
   const entries: { record: ContentRecord; payload: WikiPayload; handle: ContentHandle }[] = [];
   const fragments = new Map<string, OpenWikiFragment[]>();
+  const comments: OpenWikiComment[] = [];
   let unreadable = 0;
   await Promise.all(
     records.map(async (record) => {
@@ -78,7 +83,7 @@ export async function loadWiki(campaignId: string, keys: CampaignKeys, identity:
         const list = fragments.get(opened.value.payload.entryId) ?? [];
         list.push({ id: record.id, payload: opened.value.payload, handle: opened.handle, record });
         fragments.set(opened.value.payload.entryId, list);
-      }
+      } else if (opened.value.kind === 'wiki_comment') comments.push({ id: record.id, payload: opened.value.payload, handle: opened.handle, record });
     }),
   );
   const items = entries.map(({ record, payload, handle }): OpenWikiItem => {
@@ -99,7 +104,7 @@ export async function loadWiki(campaignId: string, keys: CampaignKeys, identity:
     };
   });
   const fragmentIds = new Set(records.filter((record) => record.kind === 'wiki_fragment').map((record) => record.id));
-  return { items, unreadable, fragmentIds };
+  return { items, unreadable, fragmentIds, comments };
 }
 
 // ---------------------------------------------------------------------------
@@ -223,7 +228,23 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
   return handle;
 }
 
-export async function deleteWikiEntry(campaignId: string, item: OpenWikiItem): Promise<void> {
+/**
+ * Players with write rights (phase P4c): stores a new text and summary with
+ * the entry's current key. Secret passages are not part of what they edit;
+ * veil placeholders stay where they are, and passages whose place is lost
+ * are put back at the end when the entry is read.
+ */
+export async function saveWikiText(campaignId: string, item: OpenWikiItem, patch: { summary?: string; doc: WikiDoc }, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
+  const doc = parseWikiDoc(patch.doc);
+  if (!doc) throw new Error('The text holds secret passages');
+  const payload = cleanWikiPayload({ ...item.stored, summary: patch.summary, doc }, item.id);
+  const visibility = item.record.visibility;
+  return saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'wiki', visibility, payload, previous: item.handle }, keys, identity));
+}
+
+/** Removes an entry with its passages, comments (those the DM sees: all) and image files */
+export async function deleteWikiEntry(campaignId: string, item: OpenWikiItem, comments: readonly OpenWikiComment[] = []): Promise<void> {
+  for (const comment of comments) if (comment.payload.entryId === item.id) await deleteCampaignContent(campaignId, comment.id);
   for (const fragment of item.fragments) await deleteCampaignContent(campaignId, fragment.id);
   await deleteCampaignContent(campaignId, item.id);
   for (const path of imagePaths(item.stored, item.fragments)) await deleteWikiImage(path);

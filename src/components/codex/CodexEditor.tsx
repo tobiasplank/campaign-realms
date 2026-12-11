@@ -21,6 +21,9 @@ import { showToast } from '../../lib/ui/toast';
 import { docWikiLinks } from '../../lib/wiki/doc';
 import { splitWikiDoc } from '../../lib/wiki/secrets';
 import AudiencePicker from './AudiencePicker';
+import { audienceKey, parseAudience, type Audience } from '../../lib/wiki/audience';
+import type { OpenWikiComment } from '../../lib/wiki/comments';
+import { saveWikiEditors } from '../../lib/wiki/editors';
 import GalleryEditor from './GalleryEditor';
 import SecretScope from './SecretScope';
 import { deleteWikiImage } from '../../lib/wiki/images';
@@ -47,13 +50,17 @@ interface CodexEditorProps {
   /** Fragment ids in use (new passages avoid them) */
   reserved: ReadonlySet<string>;
   secretView: SecretView;
+  /** Characters and parties with write rights for this entry */
+  editors: Audience;
+  /** Comments of this entry (deleted with it) */
+  comments: OpenWikiComment[];
   navigate: (route: CodexRoute, replace?: boolean) => void;
   onSaved: () => Promise<void>;
 }
 
 const reachOf = (item: { visibility: string; payload: WikiPayload }): Visibility => (item.payload.audience ? 'selected' : item.visibility === 'gm' ? 'gm' : 'party');
 
-export default function CodexEditor({ t, dictionary, graph, campaignId, keys, identity, current, reserved, secretView, navigate, onSaved }: CodexEditorProps) {
+export default function CodexEditor({ t, dictionary, graph, campaignId, keys, identity, current, reserved, secretView, editors: initialEditors, comments, navigate, onSaved }: CodexEditorProps) {
   const e = t.editor;
   // A new entry gets its id now, so links to itself can be filtered out
   const [id] = useState(() => current?.id ?? uuidV7());
@@ -61,6 +68,7 @@ export default function CodexEditor({ t, dictionary, graph, campaignId, keys, id
   const [aliases, setAliases] = useState(() => (current?.payload.aliases ?? []).join('\n'));
   const [visibility, setVisibility] = useState<Visibility>(current ? reachOf(current) : 'party');
   const [audience, setAudience] = useState(current?.payload.audience ?? 'gm');
+  const [editors, setEditors] = useState(() => audienceKey(initialEditors));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -113,6 +121,12 @@ export default function CodexEditor({ t, dictionary, graph, campaignId, keys, id
       const payload = cleanWikiPayload({ ...draft, aliases: aliases.split('\n'), audience: visibility === 'selected' ? audience : undefined }, id);
       const recipients = await fetchWikiRecipients(campaignId, identity);
       await saveWikiEntry({ campaignId, payload, visibility, previous: current, id, reserved }, recipients, keys, identity);
+      if (editors !== audienceKey(initialEditors)) {
+        await saveWikiEditors(campaignId, id, parseAudience(editors)).catch((err: unknown) => {
+          console.error('[codex] Saving the write rights failed:', err);
+          showToast(t.editors.failed, 'danger');
+        });
+      }
       await onSaved();
       showToast(e.saved);
       navigate({ page: 'entry', code: wikiCode(id) }, true);
@@ -128,7 +142,7 @@ export default function CodexEditor({ t, dictionary, graph, campaignId, keys, id
     if (!current) return;
     setBusy(true);
     try {
-      await deleteWikiEntry(campaignId, current);
+      await deleteWikiEntry(campaignId, current, comments);
       await onSaved();
       showToast(e.deleted);
       navigate({ page: 'home', view: 'list' }, true);
@@ -201,6 +215,11 @@ export default function CodexEditor({ t, dictionary, graph, campaignId, keys, id
         )}
         <p className="text-2xs text-fg-muted">{e.visibilityHint}</p>
         {linksHidden && <Alert tone="warning">{e.hiddenLinks}</Alert>}
+      </section>
+
+      <section className="space-y-2">
+        <h3 className="font-serif text-lg font-semibold text-heading">{t.editors.title}</h3>
+        <AudiencePicker value={editors} onChange={setEditors} options={secretView.options} t={t.audience} hint={editors === 'gm' ? t.editors.none : t.editors.hint} />
       </section>
 
       <section className="space-y-4">

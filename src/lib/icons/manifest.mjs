@@ -108,6 +108,7 @@ export const ICON_MANIFEST = {
   download: 'lucide:download',
   save: 'lucide:save',
   trash: 'lucide:trash-2',
+  send: 'lucide:send',
   'log-in': 'lucide:log-in',
   'user-plus': 'lucide:user-plus',
   link: 'lucide:link',

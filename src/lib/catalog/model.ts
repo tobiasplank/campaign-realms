@@ -73,6 +73,7 @@ function parseEntry(value: unknown): CatalogEntry | null {
     kind === 'currencies' ||
     kind === 'wiki' ||
     kind === 'wiki_fragment' ||
+    kind === 'wiki_comment' ||
     typeof value.lineageId !== 'string' ||
     value.lineageId.length > 128 ||
     !name ||

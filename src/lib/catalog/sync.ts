@@ -104,14 +104,14 @@ export async function saveIndex(index: CatalogIndex, identity: Identity, revisio
 
 interface OpenedRow {
   record: ContentRecord;
-  payload: ContentPayload & { kind: Exclude<ContentPayload['kind'], 'ruleset' | 'party' | 'advancements' | 'currencies' | 'wiki' | 'wiki_fragment'> };
+  payload: ContentPayload & { kind: Exclude<ContentPayload['kind'], 'ruleset' | 'party' | 'advancements' | 'currencies' | 'wiki' | 'wiki_fragment' | 'wiki_comment'> };
   readonly: boolean;
 }
 
 /** Opened rows the catalog lists: no ruleset, party, advancement ledger or wiki entry, and the DM part of a commoner belongs to its profile */
 function listed(record: ContentRecord, value: ContentPayload): value is OpenedRow['payload'] {
-  if (value.kind === 'ruleset' || value.kind === 'party' || value.kind === 'advancements' || value.kind === 'currencies' || value.kind === 'wiki' || value.kind === 'wiki_fragment') return false;
-  if (record.kind === 'ruleset' || record.kind === 'party' || record.kind === 'advancements' || record.kind === 'currencies' || record.kind === 'wiki' || record.kind === 'wiki_fragment') return false;
+  if (value.kind === 'ruleset' || value.kind === 'party' || value.kind === 'advancements' || value.kind === 'currencies' || value.kind === 'wiki' || value.kind === 'wiki_fragment' || value.kind === 'wiki_comment') return false;
+  if (record.kind === 'ruleset' || record.kind === 'party' || record.kind === 'advancements' || record.kind === 'currencies' || record.kind === 'wiki' || record.kind === 'wiki_fragment' || record.kind === 'wiki_comment') return false;
   return !(value.kind !== 'note' && record.kind === 'commoner' && value.payload.data.part === 'gm');
 }
 
@@ -132,7 +132,7 @@ async function toEntry({ record, payload, readonly }: OpenedRow, lineages: Reado
 /** Rows of a campaign the catalog shows, and whether they are read-only */
 async function rowsInScope(campaign: CatalogCampaign, records: readonly ContentRecord[], keys: CampaignKeys, identity: Identity): Promise<{ record: ContentRecord; readonly: boolean }[]> {
   if (isCampaignDm(campaign.role)) {
-    return records.filter((record) => record.kind !== 'ruleset' && record.kind !== 'advancements' && record.kind !== 'currencies' && record.kind !== 'wiki' && record.kind !== 'wiki_fragment' && record.creatorId === identity.userId).map((record) => ({ record, readonly: false }));
+    return records.filter((record) => record.kind !== 'ruleset' && record.kind !== 'advancements' && record.kind !== 'currencies' && record.kind !== 'wiki' && record.kind !== 'wiki_fragment' && record.kind !== 'wiki_comment' && record.creatorId === identity.userId).map((record) => ({ record, readonly: false }));
   }
   // Players: what the DM unlocked for characters, and the SRD variants in use, as far as the whole party can read them
   const ruleset = records.find((record) => record.kind === 'ruleset');

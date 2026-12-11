@@ -2121,6 +2121,59 @@ export type Database = {
         }
         Relationships: []
       }
+      wiki_editors: {
+        Row: {
+          campaign_id: string
+          character_id: string | null
+          content_id: string
+          created_at: string
+          id: string
+          party_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          character_id?: string | null
+          content_id: string
+          created_at?: string
+          id?: string
+          party_id?: string | null
+        }
+        Update: {
+          campaign_id?: string
+          character_id?: string | null
+          content_id?: string
+          created_at?: string
+          id?: string
+          party_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wiki_editors_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wiki_editors_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wiki_editors_content_id_fkey"
+            columns: ["content_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wiki_editors_party_id_fkey"
+            columns: ["party_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never

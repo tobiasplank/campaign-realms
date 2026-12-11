@@ -124,7 +124,7 @@ export default function HistoryPanel({ campaignId, handle, current, keys, identi
               const version = state.versions.find((candidate) => candidate.revision === selected);
               if (!version) return null;
               if (!version.ok) return <Alert tone="warning">{version.reason === 'no-key' ? t.unreadable : t.damaged}</Alert>;
-              if (version.value.kind === 'note' || version.value.kind === 'ruleset' || version.value.kind === 'party' || version.value.kind === 'advancements' || version.value.kind === 'currencies' || version.value.kind === 'wiki' || version.value.kind === 'wiki_fragment') return null;
+              if (version.value.kind === 'note' || version.value.kind === 'ruleset' || version.value.kind === 'party' || version.value.kind === 'advancements' || version.value.kind === 'currencies' || version.value.kind === 'wiki' || version.value.kind === 'wiki_fragment' || version.value.kind === 'wiki_comment') return null;
               const payload = version.value.payload;
               const changes = diffFields(payload, current);
               return (

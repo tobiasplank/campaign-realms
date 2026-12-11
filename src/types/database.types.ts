@@ -62,6 +62,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'wiki',
   /** A secret passage of a wiki entry, readable by its audience only (phase P4) */
   'wiki_fragment',
+  /** A comment on a wiki entry, written by any member (phase P4c) */
+  'wiki_comment',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

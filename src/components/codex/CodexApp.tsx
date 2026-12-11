@@ -25,6 +25,11 @@ import { buildWikiGraph } from '../../lib/wiki/graph';
 import { loadWiki, type OpenWikiItem } from '../../lib/wiki/store';
 import type { AudienceOptions } from './AudiencePicker';
 import CodexEditor from './CodexEditor';
+import CodexTextEdit from './CodexTextEdit';
+import WikiComments from './WikiComments';
+import { commentsOf, type OpenWikiComment } from '../../lib/wiki/comments';
+import { editorsOf, fetchWikiEditors, type WikiEditors } from '../../lib/wiki/editors';
+import { fetchUnlockRecipients } from '../../lib/campaignContent/unlocks';
 import CodexEntry from './CodexEntry';
 import CodexHome from './CodexHome';
 import { parseRoute, routeQuery, type CodexRoute, type SecretView } from './shared';
@@ -38,7 +43,7 @@ interface CodexAppProps {
   records: CampaignCharacterRecord[];
 }
 
-const LIVE_TABLES = ['campaign_content'] as const;
+const LIVE_TABLES = ['campaign_content', 'wiki_editors', 'campaign_party_members'] as const;
 
 function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: Identity; dictionary: TranslationDictionary }) {
   const t = dictionary.codex;
@@ -46,6 +51,10 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
   const [items, setItems] = useState<OpenWikiItem[] | null>(null);
   const [unreadable, setUnreadable] = useState(0);
   const [fragmentIds, setFragmentIds] = useState<Set<string>>(new Set());
+  const [comments, setComments] = useState<OpenWikiComment[]>([]);
+  const [editors, setEditors] = useState<WikiEditors>({ editors: [], editable: [] });
+  /** Parties the reader may address a comment to */
+  const [commentParties, setCommentParties] = useState<string[]>([]);
   const [audiences, setAudiences] = useState<AudienceOptions>({ parties: [], characters: [] });
   const [failed, setFailed] = useState(false);
   const [route, setRoute] = useState<CodexRoute>(() => parseRoute(window.location.search));
@@ -53,8 +62,10 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
   const reload = useCallback(async () => {
     try {
       const campaignKeys = await ensureCampaignKeys(props.campaignId, identity);
-      const result = await loadWiki(props.campaignId, campaignKeys, identity);
+      const [result, rights] = await Promise.all([loadWiki(props.campaignId, campaignKeys, identity), fetchWikiEditors(props.campaignId).catch(() => null)]);
       setKeys(campaignKeys);
+      setComments(result.comments);
+      if (rights) setEditors(rights);
       setItems(result.items);
       setUnreadable(result.unreadable);
       setFragmentIds(result.fragmentIds);
@@ -70,25 +81,27 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
   }, [reload]);
   useRealtime(props.campaignId, LIVE_TABLES, () => void reload());
 
-  // DM roles choose audiences by name: parties and characters of the campaign
+  // Names of parties for everyone (comments); DM roles also choose audiences of characters
   useEffect(() => {
-    if (!props.isDm || !keys) return;
+    if (!keys) return;
     let active = true;
     const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, props.lang);
     void Promise.all([
       loadParties(props.campaignId, keys, identity, (text) => localize(text, props.lang, ['en'])).catch(() => []),
-      characterNames(props.campaignId, props.records, identity).catch(() => new Map<string, string>()),
-    ]).then(([parties, characters]) => {
+      props.isDm ? characterNames(props.campaignId, props.records, identity).catch(() => new Map<string, string>()) : Promise.resolve(new Map<string, string>()),
+      props.isDm ? Promise.resolve(null) : fetchUnlockRecipients(props.campaignId).catch(() => null),
+    ]).then(([parties, characters, own]) => {
       if (!active) return;
       setAudiences({
         parties: parties.map((party) => ({ id: party.id, name: localize(party.name, props.lang, ['en']) })).sort(byName),
         characters: [...characters].map(([id, name]) => ({ id, name })).sort(byName),
       });
+      setCommentParties(props.isDm ? parties.map((party) => party.id) : [...new Set((own?.memberships ?? []).map((row) => row.partyId))]);
     });
     return () => {
       active = false;
     };
-  }, [props.isDm, props.campaignId, props.records, props.lang, keys, identity]);
+  }, [props.isDm, props.campaignId, props.records, props.lang, keys, identity, items]);
 
   const secretView: SecretView = useMemo(() => {
     const names = { parties: new Map(audiences.parties.map((party) => [party.id, party.name])), characters: new Map(audiences.characters.map((character) => [character.id, character.name])) };
@@ -132,10 +145,13 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
 
   const common = { t, graph, isDm: props.isDm, navigate, openHref, secretView };
   let page;
+  const partyNames = new Map(audiences.parties.map((party) => [party.id, party.name]));
   if (route.page === 'edit') {
     const current = route.code ? (items.find((item) => item.code === route.code) ?? null) : null;
     page =
-      props.isDm && (route.code === null || current) ? (
+      !props.isDm && current && editors.editable.includes(current.id) ? (
+        <CodexTextEdit key={current.code} t={t} dictionary={dictionary} graph={graph} campaignId={props.campaignId} keys={keys} identity={identity} item={current} navigate={navigate} onSaved={reload} />
+      ) : props.isDm && (route.code === null || current) ? (
         <CodexEditor
           key={route.code ?? 'new'}
           {...common}
@@ -145,6 +161,8 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
           identity={identity}
           current={current}
           reserved={fragmentIds}
+          editors={current ? editorsOf(editors.editors, current.id) : { parties: [], characters: [] }}
+          comments={current ? commentsOf(comments, current.id) : []}
           onSaved={reload}
         />
       ) : (
@@ -152,7 +170,33 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
       );
   } else if (route.page === 'entry') {
     const shown = items.find((item) => item.code === route.code);
-    page = <CodexEntry key={route.code} {...common} lang={props.lang} code={route.code} moved={shown?.moved.length ?? 0} />;
+    page = (
+      <CodexEntry
+        key={route.code}
+        {...common}
+        lang={props.lang}
+        code={route.code}
+        moved={shown?.moved.length ?? 0}
+        canEdit={props.isDm || (shown ? editors.editable.includes(shown.id) : false)}
+        comments={
+          shown && (
+            <WikiComments
+              t={t}
+              lang={props.lang}
+              campaignId={props.campaignId}
+              entryId={shown.id}
+              keys={keys}
+              identity={identity}
+              isDm={props.isDm}
+              comments={commentsOf(comments, shown.id)}
+              parties={audiences.parties.filter((party) => commentParties.includes(party.id))}
+              partyNames={partyNames}
+              onChanged={reload}
+            />
+          )
+        }
+      />
+    );
   } else {
     page = <CodexHome {...common} dictionary={dictionary} view={route.view} />;
   }

@@ -21,6 +21,7 @@
  */
 import { parseWikiPayload, type WikiPayload } from '../wiki/entry';
 import { parseWikiFragment, type WikiFragmentPayload } from '../wiki/secrets';
+import { parseWikiComment, type WikiCommentPayload } from '../wiki/comments';
 import { parseAdvancementLedger, type AdvancementLedger } from '../campaign/advancements';
 import { parseCurrencyBook, type CurrencyBook } from '../campaign/currency';
 import { CONTENT_KINDS, parseContentRef, parseLocalizedText, SRD_RULESET, type ContentKind, type LocalizedText } from '../srd/content';
@@ -94,7 +95,8 @@ export type ContentPayload =
   | { kind: 'currencies'; payload: CurrencyBook }
   /** A wiki entry of the codex (src/lib/wiki/entry.ts) */
   | { kind: 'wiki'; payload: WikiPayload }
-  | { kind: 'wiki_fragment'; payload: WikiFragmentPayload };
+  | { kind: 'wiki_fragment'; payload: WikiFragmentPayload }
+  | { kind: 'wiki_comment'; payload: WikiCommentPayload };
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 
@@ -268,6 +270,10 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
   if (kind === 'wiki_fragment') {
     const payload = parseWikiFragment(value);
     return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['wiki_fragment'] };
+  }
+  if (kind === 'wiki_comment') {
+    const payload = parseWikiComment(value);
+    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['wiki_comment'] };
   }
   if (kind === 'note' || kind === 'party') {
     const result = parseNote(value);
