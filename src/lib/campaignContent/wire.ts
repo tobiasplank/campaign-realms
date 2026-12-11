@@ -158,7 +158,7 @@ export function parseSaveContentBody(value: unknown): SaveContentBody | null {
   const envelope = parseContentEnvelope(record.envelope);
   const grants = parseGrantInputs(record.grants ?? []);
   if (!kind || !visibility || !envelope || !grants) return null;
-  if ((kind === 'ruleset' || kind === 'advancements') && visibility !== 'party') return null;
+  if ((kind === 'ruleset' || kind === 'advancements' || kind === 'currencies') && visibility !== 'party') return null;
   return { kind, visibility, envelope, grants };
 }
 

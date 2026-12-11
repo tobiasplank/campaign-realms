@@ -20,6 +20,7 @@
  * (NpcData in src/lib/srd/schema.ts, phase 10.4).
  */
 import { parseAdvancementLedger, type AdvancementLedger } from '../campaign/advancements';
+import { parseCurrencyBook, type CurrencyBook } from '../campaign/currency';
 import { CONTENT_KINDS, parseContentRef, parseLocalizedText, SRD_RULESET, type ContentKind, type LocalizedText } from '../srd/content';
 import { validateContentData, validateNpcData } from '../srd/schema';
 import { parseCharacterBuild } from '../rules/srd521/parse';
@@ -86,7 +87,9 @@ export type ContentPayload =
   | { kind: 'party'; payload: NotePayload }
   | { kind: 'ruleset'; payload: RulesetManifest }
   /** The DM's ledger of Experience Points and granted levels (src/lib/campaign/advancements.ts) */
-  | { kind: 'advancements'; payload: AdvancementLedger };
+  | { kind: 'advancements'; payload: AdvancementLedger }
+  /** The campaign's currencies and coins (src/lib/campaign/currency.ts) */
+  | { kind: 'currencies'; payload: CurrencyBook };
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 
@@ -248,6 +251,10 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
   if (kind === 'advancements') {
     const result = parseAdvancementLedger(value);
     return result.ok ? { ok: true, value: { kind, payload: result.value } } : result;
+  }
+  if (kind === 'currencies') {
+    const book = parseCurrencyBook(value);
+    return book ? { ok: true, value: { kind, payload: book } } : { ok: false, problems: ['currencies'] };
   }
   if (kind === 'note' || kind === 'party') {
     const result = parseNote(value);

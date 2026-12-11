@@ -223,6 +223,16 @@
     --realm-inspiration-glow: 0 0 18px color-mix(in srgb, var(--realm-gold-light) 55%, transparent), 0 0 6px color-mix(in srgb, var(--realm-gold) 80%, transparent);
     --realm-inspiration-flash: 0 0 36px color-mix(in srgb, var(--realm-gold-shimmer) 85%, transparent), 0 0 12px var(--realm-gold-light);
 
+    /* Coins (currency.ts tones): metal colors of the built-in coin icons.
+       Gold follows the theme's gold; the others are metals and stay
+       readable on every dark palette. */
+    --realm-coin-copper: #c98a5c;
+    --realm-coin-silver: #c3cad1;
+    --realm-coin-electrum: #d8cf96;
+    --realm-coin-gold: var(--realm-text-gold);
+    --realm-coin-platinum: #e3eaee;
+    --realm-coin-neutral: var(--realm-text-secondary);
+
     /* Step slider (StepSlider.tsx): free, chosen and locked steps */
     --realm-slider-step: var(--realm-bg-sunken);
     --realm-slider-step-border: var(--realm-border-default);
@@ -3050,4 +3060,22 @@ textarea.realm-input {
 .realm-wizard-nav__item[aria-current="step"] .realm-wizard-nav__dot {
   background-color: var(--realm-text-accent);
   box-shadow: 0 0 6px var(--realm-text-accent);
+}
+
+/* Coin icons (CoinIcon.tsx): built-in icons in a metal tone, or an own
+   round image at icon size */
+.realm-coin--copper { color: var(--realm-coin-copper); }
+.realm-coin--silver { color: var(--realm-coin-silver); }
+.realm-coin--electrum { color: var(--realm-coin-electrum); }
+.realm-coin--gold { color: var(--realm-coin-gold); }
+.realm-coin--platinum { color: var(--realm-coin-platinum); }
+.realm-coin--neutral { color: var(--realm-coin-neutral); }
+.realm-coin-image {
+  display: inline-block;
+  width: max(1.25em, 16px);
+  height: max(1.25em, 16px);
+  border-radius: 9999px;
+  object-fit: cover;
+  vertical-align: middle;
+  border: 1px solid var(--realm-border-subtle);
 }

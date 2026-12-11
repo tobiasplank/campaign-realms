@@ -15,6 +15,7 @@ import StepDeletion from './StepDeletion';
 import StepStorage from './StepStorage';
 import StepSettings from './StepSettings';
 import StepTransfer from './StepTransfer';
+import CurrencyEditor from '../currency/CurrencyEditor';
 import CampaignPreviewCard from './CampaignPreviewCard';
 import { getTranslations } from '../../../i18n';
 import { campaignPath } from '../../../lib/campaign/invites';
@@ -84,6 +85,7 @@ export default function CampaignWizard({
   transferCandidates,
   identity,
   draftKey,
+  userId,
 }: CampaignWizardProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.campaignWizard;
@@ -160,6 +162,17 @@ export default function CampaignWizard({
       },
     ];
 
+    if (mode === 'settings' && campaignId && userId) {
+      list.push({
+        key: 'currencies',
+        label: t.steps.currencies,
+        icon: 'coins',
+        hideAside: true,
+        hideFooterActions: true,
+        render: () => <CurrencyEditor campaignId={campaignId} userId={userId} lang={lang} />,
+      });
+    }
+
     if (mode === 'settings' && storage) {
       list.push({
         key: 'storage',
@@ -215,7 +228,7 @@ export default function CampaignWizard({
 
     return list;
     // Only the set of active modules changes the step list.
-  }, [data.modules, mode, canDelete, campaignId, publicId, initial.title, t, dictionary.imageUpload, dictionary.roles, storage, transferCandidates, lang]);
+  }, [data.modules, mode, canDelete, campaignId, publicId, initial.title, t, dictionary.imageUpload, dictionary.roles, storage, transferCandidates, lang, userId]);
 
   const handleSubmit = async () => {
     setIsSubmitting(true);

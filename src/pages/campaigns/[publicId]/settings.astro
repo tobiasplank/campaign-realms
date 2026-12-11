@@ -93,6 +93,7 @@ if (isOwner) {
     mode="settings"
     lang={locale}
     campaignId={campaign.id}
+    userId={currentUser.id}
     publicId={campaign.public_id}
     canDelete={hasCampaignPermission(userRole, 'delete_campaign')}
     cancelHref={campaignPath(campaign.public_id)}

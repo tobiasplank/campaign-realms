@@ -43,6 +43,8 @@ export interface CampaignWizardProps {
   canDelete?: boolean;
   /** Where Cancel leads */
   cancelHref: string;
+  /** Signed-in user (settings mode): unlocks the keys for encrypted settings such as currencies */
+  userId?: string;
   /** Quota overview (settings mode) */
   storage?: CampaignStorageInfo;
   /** Members who can take over the campaign; set only for the owner (settings mode) */
