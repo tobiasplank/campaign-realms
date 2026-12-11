@@ -67,9 +67,51 @@ export interface InitEntry {
   mod: number;
 }
 
+/** Hit point changes DM roles make to monsters and NPCs (phase P6a) */
+export const HP_CHANGES = ['damage', 'heal', 'temp', 'max'] as const;
+export type HpChange = (typeof HP_CHANGES)[number];
+export const HP_MAX = 10_000;
+
 export type DmEvent =
   | { t: 'stats'; entries: StatsEntry[] }
-  | { t: 'notes'; text: string };
+  | { t: 'notes'; text: string }
+  /** 'temp' sets temporary hit points (they don't stack), 'max' sets the maximum (NPCs without values) */
+  | { t: 'hp'; pid: string; change: HpChange; amount: number };
+
+/** Hit points DM roles track for a monster or NPC */
+export interface HitPoints {
+  hp: number;
+  hpMax: number;
+  temp: number;
+}
+
+/** Applies one change; temporary hit points absorb damage first (SRD 5.2.1) */
+export function applyHpChange(current: HitPoints | null, change: HpChange, amount: number): HitPoints | null {
+  if (change === 'max') return { hpMax: amount, hp: current ? Math.min(amount, current.hp + Math.max(0, amount - current.hpMax)) : amount, temp: current?.temp ?? 0 };
+  if (!current) return null;
+  switch (change) {
+    case 'damage': {
+      const absorbed = Math.min(current.temp, amount);
+      return { ...current, temp: current.temp - absorbed, hp: Math.max(0, current.hp - (amount - absorbed)) };
+    }
+    case 'heal':
+      return { ...current, hp: Math.min(current.hpMax, current.hp + amount) };
+    case 'temp':
+      return { ...current, temp: amount };
+  }
+}
+
+/**
+ * What players see, derived from the hit points: unhurt at full, scratched
+ * above half, bloodied above a quarter, nearly defeated above 0, defeated at 0.
+ */
+export function healthOf(hp: number, hpMax: number): HealthState {
+  if (hp <= 0) return 'defeated';
+  if (hp >= hpMax) return 'unhurt';
+  if (hp * 2 > hpMax) return 'scratched';
+  if (hp * 4 > hpMax) return 'bloodied';
+  return 'nearly';
+}
 
 export type EventScope = 'all' | 'gm';
 
@@ -185,6 +227,11 @@ export function parseDmEvent(value: unknown): DmEvent | null {
     return entries.every((item) => item !== null) ? { t: 'stats', entries: entries as StatsEntry[] } : null;
   }
   if (value.t === 'notes') return only(value, ['t', 'text']) && isText(value.text, 4000) ? { t: 'notes', text: value.text } : null;
+  if (value.t === 'hp') {
+    if (!only(value, ['t', 'pid', 'change', 'amount']) || !isPid(value.pid) || !(HP_CHANGES as readonly unknown[]).includes(value.change)) return null;
+    const min = value.change === 'max' ? 1 : value.change === 'temp' ? 0 : 1;
+    return isInt(value.amount, min, HP_MAX) ? { t: 'hp', pid: value.pid, change: value.change as HpChange, amount: value.amount } : null;
+  }
   return null;
 }
 

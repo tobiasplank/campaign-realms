@@ -18,7 +18,8 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { appendEvents, endEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
-import { HEALTH_STATES, manualInitiative, rollInitiative, type HealthState } from '../../lib/encounters/events';
+import { applyHpChange, healthOf, HEALTH_STATES, manualInitiative, rollInitiative, type HealthState, type HpChange } from '../../lib/encounters/events';
+import HpControl from './HpControl';
 import { deriveState, nextTurn, type Combatant } from '../../lib/encounters/state';
 
 interface EncounterRunProps {
@@ -103,6 +104,16 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
   const setValue = (item: Combatant) => {
     setEditing(null);
     void send(`set:${item.pid}`, [{ scope: 'all', event: { t: 'init', pid: item.pid, ...manualInitiative(manual) } }]);
+  };
+  /** Secret hit points change; the description players see and revealed values follow */
+  const changeHp = (item: Combatant, change: HpChange, amount: number) => {
+    const next = applyHpChange(item.hp, change, amount);
+    if (!next) return;
+    const events: OutgoingEvent[] = [{ scope: 'gm', event: { t: 'hp', pid: item.pid, change, amount } }];
+    const health = healthOf(next.hp, next.hpMax);
+    if (health !== item.health) events.push({ scope: 'all', event: { t: 'health', pid: item.pid, state: health } });
+    if (item.revealed) events.push({ scope: 'all', event: { t: 'reveal', pid: item.pid, ac: item.revealed.ac, hp: next.hp, hpMax: next.hpMax } });
+    void send(`hp:${item.pid}`, events);
   };
   const move = (item: Combatant, by: -1 | 1) => {
     const ranked = state.combatants.filter((other) => other.initiative !== null).map((other) => other.pid);
@@ -209,7 +220,7 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
                     {sides[item.side]}
                     {isMonster && !isDm && ` · ${t.health[item.health]}`}
                     {item.revealed && ` · ${formatMessage(t.values, { ac: item.revealed.ac, hp: item.revealed.hp, hpMax: item.revealed.hpMax })}`}
-                    {isDm && item.stats && !item.revealed && (item.stats.ac !== null || item.stats.hpMax !== null) && ` · ${formatMessage(t.secretValues, { ac: item.stats.ac ?? '?', hp: item.stats.hpMax ?? '?' })}`}
+                    {isDm && item.stats?.ac != null && !item.revealed && ` · ${formatMessage(t.secretAc, { ac: item.stats.ac })}`}
                   </p>
                 </div>
 
@@ -247,7 +258,7 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
                         className="w-44"
                       />
                     )}
-                    {isMonster && item.stats?.ac != null && item.stats.hpMax != null && (
+                    {isMonster && item.stats?.ac != null && item.hp && (
                       <Button
                         size="sm"
                         variant="ghost"
@@ -257,7 +268,7 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
                           void send(`reveal:${item.pid}`, [
                             item.revealed
                               ? { scope: 'all', event: { t: 'hide', pid: item.pid } }
-                              : { scope: 'all', event: { t: 'reveal', pid: item.pid, ac: item.stats!.ac!, hp: item.stats!.hpMax!, hpMax: item.stats!.hpMax! } },
+                              : { scope: 'all', event: { t: 'reveal', pid: item.pid, ac: item.stats!.ac!, hp: item.hp!.hp, hpMax: item.hp!.hpMax } },
                           ])
                         }
                       >
@@ -297,6 +308,12 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
                     <ConfirmButton size="sm" variant="ghost" icon="close" confirmLabel={t.confirmRemove} ariaLabel={formatMessage(t.removeNamed, { name: item.name })} onConfirm={() => send(`leave:${item.pid}`, [{ scope: 'all', event: { t: 'leave', pid: item.pid } }])}>
                       {t.remove}
                     </ConfirmButton>
+                  </div>
+                )}
+
+                {isDm && isMonster && (
+                  <div className="basis-full pl-13">
+                    <HpControl name={item.name} hp={item.hp} busy={busy !== null} dictionary={dictionary} onChange={(change, amount) => changeHp(item, change, amount)} />
                   </div>
                 )}
               </li>

@@ -119,3 +119,21 @@ describe('deriveState', () => {
     expect(state.title).toBe('Ambush');
   });
 });
+
+describe('hit points (phase P6a)', () => {
+  it('tracks damage, temporary hit points, healing and the maximum', async () => {
+    const { applyHpChange, healthOf } = await import('../events');
+    let hp = applyHpChange(null, 'max', 20);
+    expect(hp).toEqual({ hp: 20, hpMax: 20, temp: 0 });
+    hp = applyHpChange(hp, 'temp', 5);
+    hp = applyHpChange(hp, 'damage', 8);
+    expect(hp).toEqual({ hp: 17, hpMax: 20, temp: 0 });
+    hp = applyHpChange(hp, 'damage', 30);
+    expect(hp?.hp).toBe(0);
+    hp = applyHpChange(hp, 'heal', 50);
+    expect(hp?.hp).toBe(20);
+    hp = applyHpChange(applyHpChange(hp, 'damage', 10), 'max', 30);
+    expect(hp).toEqual({ hp: 20, hpMax: 30, temp: 0 });
+    expect([30, 29, 16, 15, 8, 7, 1, 0].map((value) => healthOf(value, 30))).toEqual(['unhurt', 'scratched', 'scratched', 'bloodied', 'bloodied', 'nearly', 'nearly', 'defeated']);
+  });
+});

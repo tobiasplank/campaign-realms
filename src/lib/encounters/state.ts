@@ -13,7 +13,7 @@
  * initiative among them. Combatants without initiative come last.
  */
 import type { EncounterSide } from './prepared';
-import type { CombatantKind, DmEvent, EncounterEvent, HealthState, PublicEvent, Revealed } from './events';
+import { applyHpChange, type CombatantKind, type DmEvent, type EncounterEvent, type HealthState, type HitPoints, type PublicEvent, type Revealed } from './events';
 
 export interface Combatant {
   pid: string;
@@ -30,6 +30,8 @@ export interface Combatant {
   revealed: Revealed | null;
   /** DM roles only (scope gm) */
   stats: { ac: number | null; hpMax: number | null } | null;
+  /** DM roles only: tracked hit points of monsters and NPCs (phase P6a) */
+  hp: HitPoints | null;
   /** Order of joining, for ties */
   joined: number;
 }
@@ -133,6 +135,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
             health: 'unhurt',
             revealed: null,
             stats: null,
+            hp: null,
             joined: joined++,
           });
         }
@@ -196,10 +199,16 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       state.notes = event.text;
       return;
     }
+    if (event.t === 'hp') {
+      const item = find(event.pid);
+      if (item && item.kind !== 'pc') item.hp = applyHpChange(item.hp, event.change, event.amount);
+      return;
+    }
     for (const entry of event.entries) {
       const item = find(entry.pid);
       if (!item) continue;
       item.stats = { ac: entry.ac, hpMax: entry.hpMax };
+      if (!item.hp && entry.hpMax !== null && item.kind !== 'pc') item.hp = { hp: entry.hpMax, hpMax: entry.hpMax, temp: 0 };
       if (item.initiative === null) item.initMod = entry.initMod;
     }
   }
