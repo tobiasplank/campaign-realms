@@ -19,6 +19,7 @@ export const REALTIME_TABLES = [
   'campaign_inactive_characters',
   'campaign_party_settings',
   'campaign_party_votes',
+  'campaign_inventory_entries',
 ] as const;
 
 export type RealtimeTable = (typeof REALTIME_TABLES)[number];

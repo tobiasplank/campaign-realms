@@ -28,6 +28,7 @@ import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { createRulesLabels } from '../../character/labels';
 import AdvancementManager, { type AdvancementCharacter } from './AdvancementManager';
+import DistributionPanel from './DistributionPanel';
 import { PartyAssign, PartyLine, usePartyData } from '../workspace/CampaignParties';
 import PartyRoster from './PartyRoster';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
@@ -237,6 +238,24 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
           </ul>
         )}
       </section>
+
+      {rows && (
+        <section className="space-y-3" aria-labelledby="players-distribution">
+          <h2 id="players-distribution" className="font-serif text-lg font-bold text-heading">
+            {dictionary.distribution.heading}
+          </h2>
+          <DistributionPanel
+            campaignId={props.campaignId}
+            identity={identity}
+            rules={props.rules}
+            characters={advancing}
+            parties={parties}
+            sources={props.sources}
+            dictionary={dictionary}
+            lang={props.lang}
+          />
+        </section>
+      )}
 
       {props.rules.advancement !== 'free' && rows && (
         <section className="space-y-3" aria-labelledby="players-advancement">

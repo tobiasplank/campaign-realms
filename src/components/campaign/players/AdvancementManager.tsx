@@ -218,7 +218,9 @@ export default function AdvancementManager({ campaignId, identity, rules, charac
             </tbody>
           </table>
 
-          <section className="space-y-3 rounded-xl border border-line-subtle bg-surface-sunken/40 p-4" aria-label={isXp ? t.awardXp : t.grantLevel}>
+          {/* XP are awarded in the distribution; levels (milestones) here */}
+          {!isXp && (
+          <section className="space-y-3 rounded-xl border border-line-subtle bg-surface-sunken/40 p-4" aria-label={t.grantLevel}>
             <fieldset className="space-y-2">
               <legend className="text-sm font-semibold text-fg">{t.recipients}</legend>
               <div className="flex flex-wrap gap-2">
@@ -272,6 +274,7 @@ export default function AdvancementManager({ campaignId, identity, rules, charac
               {isXp ? t.awardXp : t.grantLevel}
             </Button>
           </section>
+          )}
         </>
       )}
 

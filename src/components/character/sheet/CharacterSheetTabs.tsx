@@ -30,6 +30,7 @@ import AbilitiesTab from './AbilitiesTab';
 import ActionsTab from './ActionsTab';
 import FeaturesTab from './FeaturesTab';
 import InventoryTab from './InventoryTab';
+import type { InventoryLedgerView } from '../useInventoryLedger';
 import PersonaTab from './PersonaTab';
 import { SheetSearchContext } from './searchContext';
 import CompanionsTab, { companionSearchNames, type CompanionEdit } from './CompanionsTab';
@@ -85,10 +86,12 @@ interface CharacterSheetTabsProps {
   companionEdit?: CompanionEdit;
   /** The owner may copy spells into a spellbook */
   spellbookEdit?: SpellbookEdit;
+  /** Gold and items from the campaign's inventory ledger */
+  inventory?: InventoryLedgerView | null;
 }
 
 export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
-  const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, companions = [], companionEdit, spellbookEdit } = props;
+  const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, companions = [], companionEdit, spellbookEdit, inventory = null } = props;
   const t = dictionary.characters.sheet;
   const s = dictionary.characters.search;
   // Spells of the character that summon a creature (only playable characters summon)
@@ -249,7 +252,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                       select('companions');
                     }}
                   />)}
-              {panel('inventory', <InventoryTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} />)}
+              {panel('inventory', <InventoryTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} ledger={inventory} />)}
               {panel('features', <FeaturesTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} />)}
               {panel(
                 'persona',

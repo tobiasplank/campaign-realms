@@ -10,6 +10,7 @@ import type { ConformRules } from '../rules/srd521/conform';
 import type { Json } from '../../types/database.types';
 import { ABILITY_METHODS, ADVANCEMENTS, type AbilityMethod, type Advancement } from '../rules/srd521/types';
 import { MAX_LEVEL, MIN_LEVEL, type RulesOptions } from '../rules/srd521/validate';
+import { FREE_TEXT_ITEM_RULES, type FreeTextItemRule } from './inventory';
 
 export interface CampaignCharacterRules {
   /** Allowed methods for ability scores, at least one */
@@ -23,6 +24,8 @@ export interface CampaignCharacterRules {
   advancement: Advancement;
   /** What players may do themselves; always `none` with `free`, `trusted` only with `xp` */
   playerAdvancement: PlayerAdvancement;
+  /** Who may create items without rules values (phase P2c, DM roles only by default) */
+  freeTextItems: FreeTextItemRule;
 }
 
 export const PLAYER_ADVANCEMENTS = ['none', 'propose', 'trusted'] as const;
@@ -48,16 +51,18 @@ export const DEFAULT_CHARACTER_RULES: CampaignCharacterRules = {
   multiclass: false,
   advancement: 'milestone',
   playerAdvancement: 'none',
+  freeTextItems: 'dm',
 };
 
 const isMethod = (value: unknown): value is AbilityMethod => (ABILITY_METHODS as readonly unknown[]).includes(value);
 const isAdvancement = (value: unknown): value is Advancement => (ADVANCEMENTS as readonly unknown[]).includes(value);
 const isPlayerAdvancement = (value: unknown): value is PlayerAdvancement => (PLAYER_ADVANCEMENTS as readonly unknown[]).includes(value);
+const isFreeTextItemRule = (value: unknown): value is FreeTextItemRule => (FREE_TEXT_ITEM_RULES as readonly unknown[]).includes(value);
 
 /** Validates untrusted input (API bodies); null when invalid */
 export function parseCharacterRulesInput(value: unknown): CampaignCharacterRules | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const { abilityMethods, maxStartingLevel, homebrew, multiclass, advancement, playerAdvancement } = value as Record<string, unknown>;
+  const { abilityMethods, maxStartingLevel, homebrew, multiclass, advancement, playerAdvancement, freeTextItems } = value as Record<string, unknown>;
   if (!Array.isArray(abilityMethods) || abilityMethods.length === 0 || !abilityMethods.every(isMethod)) return null;
   if (new Set(abilityMethods).size !== abilityMethods.length) return null;
   if (!Number.isInteger(maxStartingLevel) || (maxStartingLevel as number) < MIN_LEVEL || (maxStartingLevel as number) > MAX_LEVEL) return null;
@@ -67,6 +72,8 @@ export function parseCharacterRulesInput(value: unknown): CampaignCharacterRules
   // Optional: rules stored before level advancement count as milestones, players without freedoms.
   if (advancement !== undefined && !isAdvancement(advancement)) return null;
   if (playerAdvancement !== undefined && !isPlayerAdvancement(playerAdvancement)) return null;
+  // Optional: rules stored before the inventory ledger leave free-text items to DM roles.
+  if (freeTextItems !== undefined && !isFreeTextItemRule(freeTextItems)) return null;
   const kind = advancement ?? 'milestone';
   const player = playerAdvancement ?? 'none';
   if (player !== 'none' && fitPlayerAdvancement(kind, player) !== player) return null;
@@ -78,6 +85,7 @@ export function parseCharacterRulesInput(value: unknown): CampaignCharacterRules
     multiclass: multiclass === true,
     advancement: kind,
     playerAdvancement: player,
+    freeTextItems: freeTextItems ?? 'dm',
   };
 }
 

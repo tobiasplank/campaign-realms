@@ -13,6 +13,7 @@ import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
 import IdentityGate from '../identity/IdentityGate';
+import { useInventoryLedger, type InventoryLedgerView } from './useInventoryLedger';
 import CharacterSheetTabs from './sheet/CharacterSheetTabs';
 import CoreStats from './sheet/CoreStats';
 import { PortraitImage } from './wizard/StepDetails';
@@ -203,9 +204,11 @@ function PlayableSheet({
   userId,
   companionEdit,
   spellbookEdit,
+  inventory,
 }: {
   companionEdit?: CompanionEdit;
   spellbookEdit?: SpellbookEdit;
+  inventory: InventoryLedgerView | null;
   session: PlaySessionValue;
   opened: Opened;
   content: RulesContent;
@@ -272,6 +275,7 @@ function PlayableSheet({
         companions={opened.sheet?.companions ?? []}
         companionEdit={companionEdit}
         spellbookEdit={spellbookEdit}
+        inventory={inventory}
       />
     </>
   );
@@ -319,6 +323,8 @@ function View({
     () => (inCampaign && campaign ? { advancement: campaign.advancement, playerAdvancement: campaign.playerAdvancement } : { advancement: 'free' as const, playerAdvancement: 'none' as const }),
     [inCampaign, campaign],
   );
+  // Gold and items DM roles gave or took in the campaign (inventory ledger)
+  const inventory = useInventoryLedger(inCampaign && !record.rekeyRequired ? record.campaignId : null, record.id, identity);
   const advancementState = useAdvancement({
     campaignId: inCampaign && record.status === 'complete' && !record.rekeyRequired ? record.campaignId : null,
     characterId: record.id,
@@ -570,7 +576,7 @@ function View({
       <div className={`grid gap-6${showAdvancement || showSharing ? ' lg:grid-cols-[2fr_1fr]' : ''}`}>
         <div className="space-y-6 min-w-0">
           {session && sheet ? (
-            <PlayableSheet session={session} opened={opened} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} companionEdit={companionEdit} spellbookEdit={spellbookEdit} />
+            <PlayableSheet session={session} opened={opened} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} companionEdit={companionEdit} spellbookEdit={spellbookEdit} inventory={inventory} />
           ) : sheet ? (
             <>
               <div className="flex flex-wrap items-stretch gap-2">
@@ -589,6 +595,7 @@ function View({
                 userId={identity.userId}
                 companions={opened.sheet?.companions ?? []}
                 companionEdit={companionEdit}
+                inventory={inventory}
               />
             </>
           ) : (

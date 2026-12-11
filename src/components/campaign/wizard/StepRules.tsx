@@ -2,6 +2,7 @@ import Checkbox from '../../base/Checkbox';
 import SegmentedControl from '../../base/SegmentedControl';
 import Toggle from '../../base/Toggle';
 import { fitPlayerAdvancement, playerAdvancementsFor } from '../../../lib/campaign/rules';
+import { FREE_TEXT_ITEM_RULES } from '../../../lib/campaign/inventory';
 import { ABILITY_METHODS, ADVANCEMENTS, type AbilityMethod, type Advancement } from '../../../lib/rules/srd521/types';
 import type { CampaignStepProps } from './types';
 
@@ -94,6 +95,17 @@ export default function StepRules({ data, update, t }: CampaignStepProps) {
           </p>
         </div>
       )}
+
+      <div className="space-y-2.5">
+        <p className="text-sm font-medium text-fg">{r.freeTextItemsLabel}</p>
+        <SegmentedControl
+          label={r.freeTextItemsLabel}
+          value={rules.freeTextItems}
+          onChange={(freeTextItems) => set({ freeTextItems })}
+          options={FREE_TEXT_ITEM_RULES.map((value) => ({ value, label: r.freeTextItems[value] }))}
+        />
+        <p className="text-xs text-fg-muted max-w-2xl leading-relaxed">{r.freeTextItemsHint}</p>
+      </div>
     </div>
   );
 }

@@ -20,8 +20,14 @@ describe('campaign character rules', () => {
       multiclass: false,
       advancement: 'milestone',
       playerAdvancement: 'none',
+      freeTextItems: 'dm',
     });
     expect(DEFAULT_CHARACTER_RULES.multiclass).toBe(false);
+  });
+
+  it('leaves free-text items to DM roles unless the rules open them to players', () => {
+    expect(parseCharacterRulesInput({ ...stored, freeTextItems: 'everyone' })?.freeTextItems).toBe('everyone');
+    expect(parseCharacterRulesInput({ ...stored, freeTextItems: 'players' })).toBeNull();
   });
 
   it('accepts a boolean multiclass option and rejects other values', () => {

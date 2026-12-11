@@ -290,6 +290,112 @@ export type Database = {
           },
         ]
       }
+      campaign_inventory_entries: {
+        Row: {
+          author_id: string
+          campaign_id: string
+          ciphertext: string
+          created_at: string
+          decided_at: string | null
+          distribution_id: string | null
+          dm_key_version: number
+          dm_wrapped_key: string
+          id: string
+          iv: string
+          signature: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          campaign_id: string
+          ciphertext: string
+          created_at?: string
+          decided_at?: string | null
+          distribution_id?: string | null
+          dm_key_version: number
+          dm_wrapped_key: string
+          id?: string
+          iv: string
+          signature: string
+          status?: string
+        }
+        Update: {
+          author_id?: string
+          campaign_id?: string
+          ciphertext?: string
+          created_at?: string
+          decided_at?: string | null
+          distribution_id?: string | null
+          dm_key_version?: number
+          dm_wrapped_key?: string
+          id?: string
+          iv?: string
+          signature?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_inventory_entries_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_inventory_parties: {
+        Row: {
+          campaign_id: string
+          character_id: string
+          confirmed_at: string | null
+          entry_id: string
+          id: string
+          must_confirm: boolean
+          recipient_id: string
+          wrapped_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          character_id: string
+          confirmed_at?: string | null
+          entry_id: string
+          id?: string
+          must_confirm?: boolean
+          recipient_id: string
+          wrapped_key: string
+        }
+        Update: {
+          campaign_id?: string
+          character_id?: string
+          confirmed_at?: string | null
+          entry_id?: string
+          id?: string
+          must_confirm?: boolean
+          recipient_id?: string
+          wrapped_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_inventory_parties_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_inventory_parties_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_inventory_parties_entry_id_fkey"
+            columns: ["entry_id"]
+            referencedRelation: "campaign_inventory_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_invites: {
         Row: {
           campaign_id: string
@@ -2072,6 +2178,14 @@ export type Database = {
       notify_character_leveled: {
         Args: { p_character_id: string }
         Returns: undefined
+      }
+      record_inventory_changes: {
+        Args: {
+          p_campaign_id: string
+          p_distribution_id?: string
+          p_entries: Json
+        }
+        Returns: string[]
       }
       redeem_campaign_invite: { Args: { p_code: string }; Returns: string }
       rekey_character: {

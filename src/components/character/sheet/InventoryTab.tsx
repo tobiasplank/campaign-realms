@@ -1,7 +1,8 @@
 /**
  * "Inventory" tab: equipment with quantities, the armor and shield that
  * count toward Armor Class marked as equipped, and coins. Item texts open
- * in the detail drawer.
+ * in the detail drawer. In a campaign, gold and items DM roles gave or took
+ * (inventory ledger, phase P2c) are added to the starting equipment.
  */
 import { useCallback, useState } from 'react';
 import DetailDrawer from '../../base/DetailDrawer';
@@ -11,6 +12,8 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
+import { applyInventoryChanges } from '../../../lib/campaign/inventory';
+import type { InventoryLedgerView } from '../useInventoryLedger';
 import type { RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter } from './searchContext';
@@ -20,37 +23,57 @@ interface InventoryTabProps {
   content: RulesContent;
   labels: RulesLabels;
   dictionary: TranslationDictionary;
+  /** Changes from the campaign's inventory ledger; null outside a campaign or while loading */
+  ledger?: InventoryLedgerView | null;
 }
 
-export default function InventoryTab({ sheet, content, labels, dictionary }: InventoryTabProps) {
+export default function InventoryTab({ sheet, content, labels, dictionary, ledger = null }: InventoryTabProps) {
   const t = dictionary.characters.sheet;
   const view = dictionary.characters.view;
   const [detailRef, setDetailRef] = useState<string | null>(null);
   const close = useCallback(() => setDetailRef(null), []);
   const item = detailRef ? content.get('item', detailRef) : null;
   const equipped = new Set([sheet.armorClass.armor, sheet.armorClass.shield].filter((ref): ref is string => ref !== null));
-  const { items, coins } = sheet.equipment;
+  const { items, coins } = applyInventoryChanges(sheet.equipment, ledger?.changes ?? []);
+  // Search ids belong to the lines of the starting equipment; lines from the ledger have none
+  const baseIndex = new Map(sheet.equipment.items.map((entry, index) => [entry.item, index]));
   const visible = useSearchFilter();
 
   return (
     <section>
       <h3 className="font-serif font-bold text-heading mb-2">{t.equipment}</h3>
+      {ledger && ledger.changes.length > 0 && (
+        <p className="mb-2 flex items-center gap-1.5 text-2xs text-fg-muted">
+          <Icon name="package" />
+          {formatMessage(t.campaignInventoryChanges, { count: ledger.changes.length })}
+        </p>
+      )}
+      {ledger && ledger.unreadable > 0 && <p className="mb-2 text-2xs text-warning">{formatMessage(t.campaignInventoryUnreadable, { count: ledger.unreadable })}</p>}
       {items.length === 0 && coins === 0 ? (
         <p className="text-xs text-fg-muted">{t.noEquipment}</p>
       ) : (
         <ul className="divide-y divide-line-subtle text-xs">
-          {items.map((entry, index) => {
-            if (!visible(searchId.item(index))) return null;
-            const description = labels.text(content.get('item', entry.item)?.description);
+          {items.map((entry) => {
+            if (!('ref' in entry)) {
+              return (
+                <li key={`name:${entry.name}`} className="flex items-center gap-2 py-1.5">
+                  {entry.quantity > 1 && <span className="font-mono text-fg-muted">{entry.quantity}</span>}
+                  <span className="text-fg">{entry.name}</span>
+                </li>
+              );
+            }
+            const index = baseIndex.get(entry.ref);
+            if (index !== undefined && !visible(searchId.item(index))) return null;
+            const description = labels.text(content.get('item', entry.ref)?.description);
             return (
-              <li key={`${entry.item}:${index}`} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+              <li key={`ref:${entry.ref}`} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                 <span className="flex items-center gap-2 min-w-0">
                   {entry.quantity > 1 && <span className="font-mono text-fg-muted">{entry.quantity}</span>}
                   <span className="text-fg">
-                    {labels.entry('item', entry.item)}
-                    <SearchAlias id={searchId.item(index)} />
+                    {labels.entry('item', entry.ref)}
+                    {index !== undefined && <SearchAlias id={searchId.item(index)} />}
                   </span>
-                  {equipped.has(entry.item) && (
+                  {equipped.has(entry.ref) && (
                     <span className="flex items-center gap-1 text-2xs text-accent">
                       <Icon name="shield-check" />
                       {t.equipped}
@@ -58,7 +81,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary }: Inv
                   )}
                 </span>
                 {description && (
-                  <button type="button" className="realm-details-link" aria-haspopup="dialog" onClick={() => setDetailRef(entry.item)}>
+                  <button type="button" className="realm-details-link" aria-haspopup="dialog" onClick={() => setDetailRef(entry.ref)}>
                     <Icon name="info" />
                     {dictionary.ui.details}
                   </button>
