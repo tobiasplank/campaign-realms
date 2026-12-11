@@ -690,6 +690,53 @@ export type Database = {
           },
         ]
       }
+      campaign_npcs: {
+        Row: {
+          campaign_id: string
+          character_id: string
+          combat: string
+          controller_can_play: boolean
+          controller_id: string | null
+          created_at: string
+          revealed: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          character_id: string
+          combat?: string
+          controller_can_play?: boolean
+          controller_id?: string | null
+          created_at?: string
+          revealed?: boolean
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          character_id?: string
+          combat?: string
+          controller_can_play?: boolean
+          controller_id?: string | null
+          created_at?: string
+          revealed?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_npcs_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_npcs_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_party_members: {
         Row: {
           campaign_id: string
@@ -1218,6 +1265,7 @@ export type Database = {
           revision: number
           saved_at: string
           section: string
+          signed_by: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1230,6 +1278,7 @@ export type Database = {
           revision: number
           saved_at: string
           section: string
+          signed_by?: string | null
         }
         Update: {
           character_id?: string
@@ -1241,6 +1290,7 @@ export type Database = {
           revision?: number
           saved_at?: string
           section?: string
+          signed_by?: string | null
         }
         Relationships: [
           {
@@ -1261,6 +1311,7 @@ export type Database = {
           owner_signature: string
           revision: number
           section: string
+          signed_by: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -1273,6 +1324,7 @@ export type Database = {
           owner_signature: string
           revision: number
           section: string
+          signed_by?: string | null
           updated_at?: string
         }
         Update: {
@@ -1284,6 +1336,7 @@ export type Database = {
           owner_signature?: string
           revision?: number
           section?: string
+          signed_by?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1301,6 +1354,7 @@ export type Database = {
           created_at: string
           id: string
           key_version: number
+          kind: string
           owner_id: string
           public_id: string
           rekey_required: boolean
@@ -1315,6 +1369,7 @@ export type Database = {
           created_at?: string
           id?: string
           key_version?: number
+          kind?: string
           owner_id: string
           public_id?: string
           rekey_required?: boolean
@@ -1328,6 +1383,7 @@ export type Database = {
           created_at?: string
           id?: string
           key_version?: number
+          kind?: string
           owner_id?: string
           public_id?: string
           rekey_required?: boolean
@@ -2152,10 +2208,19 @@ export type Database = {
         Args: { p_bucket_id: string; p_object_path: string }
         Returns: undefined
       }
+      create_npc: {
+        Args: { p_campaign_id: string }
+        Returns: {
+          id: string
+          key_version: number
+          public_id: string
+        }[]
+      }
       decide_party_request: {
         Args: { p_decision: string; p_distribution_id: string }
         Returns: undefined
       }
+      delete_npc: { Args: { p_character_id: string }; Returns: undefined }
       enrich_campaign_log: {
         Args: {
           p_details: string
@@ -2288,6 +2353,18 @@ export type Database = {
       }
       set_log_notify_level: {
         Args: { p_campaign_id: string; p_level: string }
+        Returns: undefined
+      }
+      set_npc_combat: {
+        Args: { p_character_id: string; p_combat: string }
+        Returns: undefined
+      }
+      set_npc_controller: {
+        Args: { p_can_play: boolean; p_character_id: string; p_user_id: string }
+        Returns: undefined
+      }
+      set_npc_revealed: {
+        Args: { p_character_id: string; p_revealed: boolean }
         Returns: undefined
       }
       set_party_inactive: {
