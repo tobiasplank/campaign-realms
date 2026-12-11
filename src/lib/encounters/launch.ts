@@ -9,7 +9,7 @@
 import { loadStatBlock } from '../companions/creatures';
 import { newPid, rollInitiative, type InitEntry, type JoinedCombatant, type StatsEntry } from './events';
 import type { EncounterSide, PreparedParticipant } from './prepared';
-import { sourceKey, type CombatStats } from './sources';
+import { attackOptionsOf, sourceKey, type CombatStats } from './sources';
 
 export interface LaunchContext {
   /** Names by `source:ref` */
@@ -25,8 +25,10 @@ export interface LaunchContext {
   unknownName: string;
   /** Initiative modifiers from the character sheets, by character id */
   characterInitMods?: ReadonlyMap<string, number>;
+  /** Language of attack names */
+  locale?: string;
   /** Loads an SRD stat block's values (injectable for tests) */
-  srdStats?: (slug: string) => Promise<CombatStats | null>;
+  srdStats?: (slug: string, locale: string) => Promise<CombatStats | null>;
 }
 
 export interface Launch {
@@ -35,9 +37,11 @@ export interface Launch {
   initiatives: InitEntry[];
 }
 
-async function loadSrdStats(slug: string): Promise<CombatStats | null> {
+async function loadSrdStats(slug: string, locale: string): Promise<CombatStats | null> {
   const block = await loadStatBlock(slug);
-  return block ? { ac: block.data.armorClass, hpMax: block.data.hitPoints.average, initMod: block.data.initiative } : null;
+  if (!block) return null;
+  const attacks = attackOptionsOf(block.data as unknown as Record<string, unknown>, locale);
+  return { ac: block.data.armorClass, hpMax: block.data.hitPoints.average, initMod: block.data.initiative, ...(attacks.length > 0 ? { attacks } : {}) };
 }
 
 export async function buildLaunch(participants: readonly PreparedParticipant[], ctx: LaunchContext, existingCharacters: ReadonlySet<string> = new Set()): Promise<Launch> {
@@ -72,7 +76,7 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
       continue;
     }
     const base = (participant.label ?? ctx.names.get(sourceKey(participant.source, participant.ref)) ?? ctx.unknownName).slice(0, 70);
-    const stats = participant.source === 'srd' ? await srdStats(participant.ref) : participant.source === 'creature' ? (ctx.creatureStats.get(participant.ref) ?? null) : null;
+    const stats = participant.source === 'srd' ? await srdStats(participant.ref, ctx.locale ?? 'en') : participant.source === 'creature' ? (ctx.creatureStats.get(participant.ref) ?? null) : null;
     for (let index = 1; index <= participant.count; index++) {
       const pid = newPid();
       launch.combatants.push({
@@ -83,7 +87,7 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
         ...(surprised ? { surprised: true } : {}),
       });
       const initMod = stats?.initMod ?? 0;
-      launch.stats.push({ pid, ac: stats?.ac ?? null, hpMax: stats?.hpMax ?? null, initMod });
+      launch.stats.push({ pid, ac: stats?.ac ?? null, hpMax: stats?.hpMax ?? null, initMod, ...(stats?.attacks ? { attacks: stats.attacks } : {}) });
       launch.initiatives.push({ pid, ...rollInitiative(initMod, surprised) });
     }
   }

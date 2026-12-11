@@ -14,20 +14,28 @@ export interface EventLine {
   text: string;
 }
 
-export function describeEncounter(events: readonly EncounterEvent[], authority: Authority, t: TranslationDictionary['cockpitChat']['encounter'], health: Record<string, string>): EventLine[] {
-  const accepted = new Set(deriveState(events, authority).accepted);
+export function describeEncounter(
+  events: readonly EncounterEvent[],
+  authority: Authority,
+  t: TranslationDictionary['cockpitChat']['encounter'],
+  health: Record<string, string>,
+  outcomes: Record<string, string>,
+): EventLine[] {
+  const derived = deriveState(events, authority);
+  const accepted = new Set(derived.accepted);
+  const attacks = new Map(derived.attacks.map((record) => [record.seq, record]));
   const names = new Map<string, string>();
   for (const entry of events) if (entry.scope === 'all' && entry.event.t === 'join') for (const item of entry.event.combatants) names.set(item.pid, item.name);
   const name = (pid: string) => names.get(pid) ?? t.someone;
   const lines: EventLine[] = [];
   for (const entry of [...events].sort((a, b) => a.seq - b.seq)) {
     if (entry.scope !== 'all' || !accepted.has(entry.seq)) continue;
-    const text = line(entry.event as PublicEvent);
+    const text = line(entry.event as PublicEvent, entry.seq);
     if (text) lines.push({ seq: entry.seq, createdAt: entry.createdAt, text });
   }
   return lines;
 
-  function line(event: PublicEvent): string | null {
+  function line(event: PublicEvent, seq: number): string | null {
     switch (event.t) {
       case 'start':
         return formatMessage(t.start, { title: event.title });
@@ -51,6 +59,18 @@ export function describeEncounter(events: readonly EncounterEvent[], authority: 
         return formatMessage(t.hide, { name: name(event.pid) });
       case 'pchp':
         return formatMessage(event.change === 'damage' ? t.pcDamage : event.change === 'heal' ? t.pcHeal : t.pcTemp, { name: name(event.pid), amount: event.amount });
+      case 'attack': {
+        const record = attacks.get(seq);
+        return record ? formatMessage(record.critical ? t.attackCritical : t.attack, { attacker: name(event.pid), target: name(event.target), attack: event.name, total: record.total }) : null;
+      }
+      case 'resolve': {
+        const record = attacks.get(event.attack);
+        if (!record) return null;
+        const outcome = outcomes[event.outcome];
+        return event.outcome === 'miss' || event.outcome === 'none'
+          ? formatMessage(t.resolvedNoDamage, { attacker: name(record.pid), target: name(record.target), outcome })
+          : formatMessage(t.resolved, { attacker: name(record.pid), target: name(record.target), outcome, amount: event.amount });
+      }
       case 'end':
         return t.end;
       default:

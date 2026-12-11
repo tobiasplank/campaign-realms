@@ -13,7 +13,7 @@
  * initiative among them. Combatants without initiative come last.
  */
 import type { EncounterSide } from './prepared';
-import { applyHpChange, type CombatantKind, type DmEvent, type EncounterEvent, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type Revealed } from './events';
+import { applyHpChange, attackTotal, damageTotal, isCritical, naturalOf, type AttackOption, type AttackOutcome, type CombatantKind, type DmEvent, type EncounterEvent, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type Revealed } from './events';
 
 export interface Combatant {
   pid: string;
@@ -36,8 +36,35 @@ export interface Combatant {
   pc: PcHitPoints | null;
   /** Player characters: changes by DM roles the owner's browser hasn't confirmed yet */
   pendingHp: number;
+  /** DM roles only: attacks from the stat block (phase P6c) */
+  attacks: AttackOption[];
   /** Order of joining, for ties */
   joined: number;
+}
+
+/** An attack and how it was resolved (phase P6c) */
+export interface AttackRecord {
+  seq: number;
+  pid: string;
+  target: string;
+  name: string;
+  natural: number;
+  total: number;
+  critical: boolean;
+  /** Rolled damage */
+  damage: number;
+  outcome: AttackOutcome | 'pending';
+  /** Damage the outcome applied */
+  applied: number;
+}
+
+/** A change to a player character's hit points the owner's browser books (phase P6b, P6c) */
+export interface PcEffect {
+  seq: number;
+  pid: string;
+  change: 'damage' | 'heal' | 'temp';
+  amount: number;
+  critical: boolean;
 }
 
 export interface EncounterState {
@@ -50,6 +77,8 @@ export interface EncounterState {
   notes: string | null;
   /** Numbers of the events that took effect, in order */
   accepted: number[];
+  attacks: AttackRecord[];
+  pcEffects: PcEffect[];
 }
 
 export interface Authority {
@@ -59,7 +88,7 @@ export interface Authority {
   owners: ReadonlyMap<string, string>;
 }
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, combatants: [], ended: false, notes: null, accepted: [] });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, combatants: [], ended: false, notes: null, accepted: [], attacks: [], pcEffects: [] });
 
 const byInitiative = (a: Combatant, b: Combatant): number => {
   if (a.initiative === null || b.initiative === null) return a.initiative === null ? (b.initiative === null ? a.joined - b.joined : 1) : -1;
@@ -118,6 +147,8 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     }
     const event = entry.event as PublicEvent;
     if (!isDm && !playerMayApply(event, entry.authorId)) continue;
+    if (event.t === 'resolve' && !resolvable(event.attack, event.override === true)) continue;
+    if (event.t === 'attack' && (!find(event.pid) || !find(event.target))) continue;
     state.accepted.push(entry.seq);
     switch (event.t) {
       case 'start':
@@ -142,6 +173,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
             hp: null,
             pc: null,
             pendingHp: 0,
+            attacks: [],
             joined: joined++,
           });
         }
@@ -195,7 +227,40 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       }
       case 'pchp': {
         const item = find(event.pid);
-        if (item?.kind === 'pc') item.pendingHp++;
+        if (item?.kind === 'pc') {
+          item.pendingHp++;
+          state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: event.change, amount: event.amount, critical: event.critical === true });
+        }
+        break;
+      }
+      case 'attack':
+        state.attacks.push({
+          seq: entry.seq,
+          pid: event.pid,
+          target: event.target,
+          name: event.name,
+          natural: naturalOf(event.mode, event.dice),
+          total: attackTotal(event),
+          critical: isCritical(event),
+          damage: damageTotal(event),
+          outcome: 'pending',
+          applied: 0,
+        });
+        break;
+      case 'resolve': {
+        const record = state.attacks.find((item) => item.seq === event.attack)!;
+        const delta = event.amount - record.applied;
+        const first = record.outcome === 'pending';
+        record.outcome = event.outcome;
+        record.applied = event.amount;
+        const target = find(record.target);
+        if (!target || delta === 0) break;
+        if (target.kind === 'pc') {
+          target.pendingHp++;
+          state.pcEffects.push({ seq: entry.seq, pid: target.pid, change: delta > 0 ? 'damage' : 'heal', amount: Math.abs(delta), critical: delta > 0 && first && record.critical });
+        } else if (target.hp) {
+          target.hp = applyHpChange(target.hp, delta > 0 ? 'damage' : 'heal', Math.abs(delta));
+        }
         break;
       }
       case 'pcstate': {
@@ -227,13 +292,24 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       const item = find(entry.pid);
       if (!item) continue;
       item.stats = { ac: entry.ac, hpMax: entry.hpMax };
+      if (entry.attacks) item.attacks = entry.attacks;
       if (!item.hp && entry.hpMax !== null && item.kind !== 'pc') item.hp = { hp: entry.hpMax, hpMax: entry.hpMax, temp: 0 };
       if (item.initiative === null) item.initMod = entry.initMod;
     }
   }
 
+  /** An attack resolves once; later outcomes must say they replace it */
+  function resolvable(seq: number, override: boolean): boolean {
+    const record = state.attacks.find((item) => item.seq === seq);
+    return !!record && (record.outcome === 'pending') !== override;
+  }
+
   function playerMayApply(event: PublicEvent, authorId: string | null): boolean {
     if (authorId === null) return false;
+    if (event.t === 'attack') {
+      const item = find(event.pid);
+      return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
+    }
     if (event.t === 'init') {
       const item = find(event.pid);
       return !!item?.characterId && authority.owners.get(item.characterId) === authorId && item.initiative === null;

@@ -6,7 +6,7 @@
  * participants. Players roll the initiative of their own characters and end
  * their own turn. Players never see monster values unless revealed.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
@@ -18,9 +18,10 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { appendEvents, endEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
-import { applyHpChange, healthOf, HEALTH_STATES, manualInitiative, rollInitiative, type HealthState, type HpChange } from '../../lib/encounters/events';
+import { applyHpChange, attackOutcome, healthOf, HEALTH_STATES, manualInitiative, outcomeAmount, rollInitiative, type AttackOption, type AttackOutcome, type HealthState, type HpChange } from '../../lib/encounters/events';
+import { AttackLog, AttackPanel } from './EncounterAttacks';
 import HpControl from './HpControl';
-import { deriveState, nextTurn, type Combatant } from '../../lib/encounters/state';
+import { deriveState, nextTurn, type AttackRecord, type Combatant } from '../../lib/encounters/state';
 
 interface EncounterRunProps {
   dictionary: TranslationDictionary;
@@ -32,6 +33,10 @@ interface EncounterRunProps {
   onChanged: () => void;
   /** Initiative modifiers from the character sheets, by character id */
   initiativeMods: ReadonlyMap<string, number>;
+  /** Attacks of player characters from their sheets, by character id (phase P6c) */
+  pcAttacks: ReadonlyMap<string, AttackOption[]>;
+  /** DM roles: armor class of player characters from their sheets */
+  pcArmor: ReadonlyMap<string, number>;
   /** DM roles: the panel that adds participants */
   addPanel?: ReactNode;
 }
@@ -50,7 +55,7 @@ function storedMod(characterId: string): number {
   }
 }
 
-export default function EncounterRun({ dictionary, campaignId, userId, isDm, keys, initiativeMods, loaded, onChanged, addPanel }: EncounterRunProps) {
+export default function EncounterRun({ dictionary, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, loaded, onChanged, addPanel }: EncounterRunProps) {
   const t = dictionary.encounters.run;
   const sides = dictionary.encounters.sides;
   const state = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
@@ -109,12 +114,43 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
   const changeHp = (item: Combatant, change: HpChange, amount: number) => {
     const next = applyHpChange(item.hp, change, amount);
     if (!next) return;
-    const events: OutgoingEvent[] = [{ scope: 'gm', event: { t: 'hp', pid: item.pid, change, amount } }];
-    const health = healthOf(next.hp, next.hpMax);
-    if (health !== item.health) events.push({ scope: 'all', event: { t: 'health', pid: item.pid, state: health } });
-    if (item.revealed) events.push({ scope: 'all', event: { t: 'reveal', pid: item.pid, ac: item.revealed.ac, hp: next.hp, hpMax: next.hpMax } });
-    void send(`hp:${item.pid}`, events);
+    void send(`hp:${item.pid}`, [{ scope: 'gm', event: { t: 'hp', pid: item.pid, change, amount } }, ...followHp(item, next)]);
   };
+  /** Follow-up events when a monster's hit points change: the description and revealed values */
+  const followHp = (item: Combatant, hp: { hp: number; hpMax: number } | null): OutgoingEvent[] => {
+    if (!hp || item.kind === 'pc') return [];
+    const events: OutgoingEvent[] = [];
+    const health = healthOf(hp.hp, hp.hpMax);
+    if (health !== item.health) events.push({ scope: 'all', event: { t: 'health', pid: item.pid, state: health } });
+    if (item.revealed) events.push({ scope: 'all', event: { t: 'reveal', pid: item.pid, ac: item.revealed.ac, hp: hp.hp, hpMax: hp.hpMax } });
+    return events;
+  };
+  /** DM roles: sets or replaces the outcome of an attack */
+  const resolve = (record: AttackRecord, outcome: AttackOutcome) => {
+    const amount = outcomeAmount(outcome, record.damage);
+    const target = state.combatants.find((item) => item.pid === record.target);
+    const delta = amount - record.applied;
+    const nextHp = target?.hp && delta !== 0 ? applyHpChange(target.hp, delta > 0 ? 'damage' : 'heal', Math.abs(delta)) : null;
+    return send(`resolve:${record.seq}`, [
+      { scope: 'all', event: { t: 'resolve', attack: record.seq, outcome, amount, ...(record.outcome !== 'pending' ? { override: true as const } : {}) } },
+      ...(target && nextHp ? followHp(target, nextHp) : []),
+    ]);
+  };
+  // DM roles resolve attacks against a known armor class right away
+  const resolving = useRef(new Set<number>());
+  useEffect(() => {
+    if (!isDm || busy !== null) return;
+    const record = state.attacks.find((item) => item.outcome === 'pending' && !resolving.current.has(item.seq));
+    if (!record) return;
+    const target = state.combatants.find((item) => item.pid === record.target);
+    const ac = target ? (target.characterId ? pcArmor.get(target.characterId) : target.stats?.ac) : undefined;
+    if (ac === undefined || ac === null) return;
+    resolving.current.add(record.seq);
+    const roll = { mode: 'normal' as const, dice: [record.natural], mod: record.total - record.natural };
+    void resolve(record, attackOutcome(roll, ac));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDm, busy, state.attacks, pcArmor]);
+
   /** Player characters: the owner's browser books the change into the sheet (P6b) */
   const changePcHp = (item: Combatant, change: HpChange, amount: number) => {
     if (change === 'max') return;
@@ -196,6 +232,19 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
           {state.notes}
         </p>
       )}
+
+      {!state.ended && state.combatants.length > 1 && (
+        <AttackPanel
+          dictionary={dictionary}
+          state={state}
+          isDm={isDm}
+          canAttackWith={(item) => isDm || mine(item)}
+          pcAttacks={pcAttacks}
+          busy={busy !== null}
+          onAttack={(event) => void send('attack', [{ scope: 'all', event }])}
+        />
+      )}
+      <AttackLog dictionary={dictionary} state={state} isDm={isDm} busy={busy !== null} onResolve={(record, outcome) => void resolve(record, outcome)} />
 
       {state.combatants.length === 0 ? (
         <p className="text-sm text-fg-muted">{t.empty}</p>

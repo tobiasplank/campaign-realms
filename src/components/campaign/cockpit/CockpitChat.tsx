@@ -94,8 +94,8 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
   }, [campaignId, identity, run, encounters]);
 
   const encounterLines = useMemo(
-    () => (encounter?.encounter ? describeEncounter(encounter.events, encounter.authority, t.encounter, dictionary.encounters.run.health) : []),
-    [encounter, t.encounter, dictionary.encounters.run.health],
+    () => (encounter?.encounter ? describeEncounter(encounter.events, encounter.authority, t.encounter, dictionary.encounters.run.health, dictionary.encounters.attack.outcomes) : []),
+    [encounter, t.encounter, dictionary.encounters.run.health, dictionary.encounters.attack.outcomes],
   );
 
   // Oldest first, like a chat

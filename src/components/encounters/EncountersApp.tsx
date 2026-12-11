@@ -19,6 +19,9 @@ import type { CampaignCharacterRecord, CharacterRecord } from '../../lib/charact
 import type { ContentSource } from '../../lib/rules/srd521/content';
 import { loadCharacterSheets, type DerivedSheet } from '../../lib/encounters/initiative';
 import CharacterLink from './CharacterLink';
+import { weaponAttacks, UNARMED_STRIKE } from '../../lib/play/attacks';
+import { localize } from '../../lib/srd/content';
+import { ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, type AttackOption } from '../../lib/encounters/events';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
@@ -75,6 +78,24 @@ function useCharacterSheets(props: EncountersAppProps, identity: Identity, keys:
     };
   }, [props.campaignId, props.sources, props.ownRecords, props.records, props.isDm, identity, keys]);
   return sheets;
+}
+
+/** Weapon attacks and armor class from the derived sheets (phase P6c) */
+function useSheetCombat(sheets: ReadonlyMap<string, DerivedSheet>, dictionary: TranslationDictionary, lang: string) {
+  return useMemo(() => {
+    const attacks = new Map<string, AttackOption[]>();
+    const armor = new Map<string, number>();
+    for (const [id, { sheet, content }] of sheets) {
+      armor.set(id, sheet.armorClass.value);
+      const options = weaponAttacks(sheet, content).map((attack): AttackOption => {
+        const item = attack.ref === UNARMED_STRIKE ? null : content.get('item', attack.ref);
+        const name = (item ? localize(item.name, lang) : dictionary.characters.play.unarmedStrike).slice(0, ATTACK_NAME_MAX);
+        return { name, toHit: attack.attackBonus, damage: attack.damage === '0' ? null : attack.damage };
+      });
+      attacks.set(id, options.slice(0, ATTACK_OPTIONS_MAX));
+    }
+    return { attacks, armor };
+  }, [sheets, dictionary, lang]);
 }
 
 /** Links the reader's own characters in the running encounter to their play state */
@@ -145,6 +166,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const running = useRunningEncounter(props.campaignId, identity);
   const sheets = useCharacterSheets(props, identity, keys);
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
+  const combat = useSheetCombat(sheets, dictionary, props.lang);
 
   useEffect(() => {
     let active = true;
@@ -199,6 +221,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     surprised: new Set<EncounterSide>(surprised === 'none' ? [] : [surprised]),
     unknownName: t.unknownParticipant,
     characterInitMods: initiativeMods,
+    locale: props.lang,
   });
 
   /** Starts a running encounter from a prepared or quick one */
@@ -300,6 +323,10 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         isDm
         keys={keys}
         initiativeMods={initiativeMods}
+      pcAttacks={combat.attacks}
+      pcArmor={combat.armor}
+        pcAttacks={combat.attacks}
+        pcArmor={combat.armor}
         loaded={live}
         onChanged={running.reload}
         addPanel={<ParticipantPicker t={t} ui={dictionary.ui} options={options} taken={taken} onAdd={(option) => void addToRunning(option)} />}
@@ -421,6 +448,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
   }, [props.campaignId, identity]);
   const sheets = useCharacterSheets(props, identity, keys);
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
+  const combat = useSheetCombat(sheets, dictionary, props.lang);
 
   if (running.failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!running.loaded || !keys) return <Icon name="loader" className="animate-spin text-accent" />;
@@ -435,6 +463,8 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
       isDm={false}
       keys={keys}
       initiativeMods={initiativeMods}
+      pcAttacks={combat.attacks}
+      pcArmor={combat.armor}
       loaded={{ ...running.loaded, encounter: running.loaded.encounter }}
       onChanged={running.reload}
     />

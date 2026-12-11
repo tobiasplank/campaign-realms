@@ -23,21 +23,18 @@ export function bookEncounterChanges(
   characterId: string,
 ): BookedChanges {
   const derived = deriveState(events, authority);
-  const accepted = new Set(derived.accepted);
   const pids = new Set(derived.combatants.filter((item) => item.characterId === characterId).map((item) => item.pid));
   const after = state.encounter?.id === encounterId ? state.encounter.seq : 0;
   let next = state;
   let booked = 0;
   let last = after;
-  for (const entry of [...events].sort((a, b) => a.seq - b.seq)) {
-    if (entry.seq <= after || entry.scope !== 'all' || !accepted.has(entry.seq)) continue;
-    const event = entry.event;
-    if (event.t !== 'pchp' || !pids.has(event.pid)) continue;
-    if (event.change === 'damage') next = applyDamage(next, limits, event.amount, event.critical === true);
-    else if (event.change === 'heal') next = heal(next, limits, event.amount);
-    else next = setTempHp(next, event.amount);
+  for (const effect of derived.pcEffects) {
+    if (effect.seq <= after || !pids.has(effect.pid)) continue;
+    if (effect.change === 'damage') next = applyDamage(next, limits, effect.amount, effect.critical);
+    else if (effect.change === 'heal') next = heal(next, limits, effect.amount);
+    else next = setTempHp(next, effect.amount);
     booked++;
-    last = entry.seq;
+    last = effect.seq;
   }
   return booked === 0 ? { state, booked } : { state: { ...next, encounter: { id: encounterId, seq: last } }, booked };
 }

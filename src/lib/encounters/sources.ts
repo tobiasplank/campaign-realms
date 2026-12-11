@@ -14,6 +14,9 @@ import { loadMonsterIndex } from '../companions/creatures';
 import { localize } from '../srd/content';
 import { saveWithRetry } from '../campaignContent/library';
 import type { EncounterPayload, ParticipantSource } from './prepared';
+import { creatureAttack } from '../play/companions';
+import { ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, type AttackOption } from './events';
+import type { LocalizedText } from '../srd/content';
 
 export interface SourceOption {
   source: ParticipantSource;
@@ -30,6 +33,25 @@ export interface CombatStats {
   ac: number;
   hpMax: number;
   initMod: number;
+  /** Attack rolls of the stat block's actions (phase P6c) */
+  attacks?: AttackOption[];
+}
+
+/**
+ * Attack rolls among a stat block's actions and bonus actions, read from the
+ * English rules text (the numbers are the same in every language).
+ */
+export function attackOptionsOf(data: Record<string, unknown>, locale: string): AttackOption[] {
+  const sections = data.sections as Partial<Record<string, { entries?: readonly { name: LocalizedText; text: LocalizedText }[] }>> | undefined;
+  const options: AttackOption[] = [];
+  for (const key of ['actions', 'bonusActions']) {
+    for (const entry of sections?.[key]?.entries ?? []) {
+      const attack = creatureAttack(entry.text.en ?? localize(entry.text, locale));
+      const name = localize(entry.name, locale).trim().slice(0, ATTACK_NAME_MAX);
+      if (attack && name && attack.toHit >= -10 && attack.toHit <= 30) options.push({ name, toHit: attack.toHit, damage: attack.damage });
+    }
+  }
+  return options.slice(0, ATTACK_OPTIONS_MAX);
 }
 
 /** Combat values of a stat block (MonsterData), or null when it lacks them */
@@ -76,7 +98,9 @@ export async function loadEncounterSources(
       const opened = await openCampaignContent(record, keys, identity).catch(() => null);
       if (opened?.ok && opened.value.kind === 'creature') {
         const challenge = Number(opened.value.payload.data.challengeRating);
-        const stats = combatStatsOf(opened.value.payload.data);
+        const values = combatStatsOf(opened.value.payload.data);
+        const attacks = attackOptionsOf(opened.value.payload.data, locale);
+        const stats = values && attacks.length > 0 ? { ...values, attacks } : values;
         creatures.push({
           ...(stats ? { stats } : {}),
           source: 'creature',

@@ -5,6 +5,7 @@
  * scope 'gm' events (exact monster values, notes) by DM roles only.
  */
 import { ENCOUNTER_SIDES, type EncounterSide } from './prepared';
+import { parseDice, type DiceFormula } from '../play/dice';
 
 export const EVENT_VERSION = 1;
 export const COMBATANT_NAME_MAX = 80;
@@ -54,7 +55,69 @@ export type PublicEvent =
   | { t: 'pchp'; pid: string; change: PcHpChange; amount: number; critical?: true }
   /** The owner's browser reports the character's hit points after a change */
   | ({ t: 'pcstate'; pid: string } & PcHitPoints)
+  /** An attack roll with its damage roll (phase P6c); DM roles resolve it against the target's AC */
+  | AttackEvent
+  /** DM roles: outcome and damage of an attack; `override` replaces an earlier outcome */
+  | { t: 'resolve'; attack: number; outcome: AttackOutcome; amount: number; override?: true }
   | { t: 'end' };
+
+export const ROLL_MODES = ['normal', 'advantage', 'disadvantage'] as const;
+export type AttackMode = (typeof ROLL_MODES)[number];
+export const ATTACK_NAME_MAX = 80;
+
+export interface AttackEvent {
+  t: 'attack';
+  /** Attacker */
+  pid: string;
+  target: string;
+  name: string;
+  mode: AttackMode;
+  /** One d20, two with advantage or disadvantage */
+  dice: number[];
+  mod: number;
+  /** Damage roll; dice doubled on a natural 20 */
+  damage: { formula: string; dice: number[]; mod: number } | null;
+}
+
+/** 'half': resistance or a saved effect; 'none': the DM rules it has no effect */
+export const ATTACK_OUTCOMES = ['hit', 'miss', 'half', 'none'] as const;
+export type AttackOutcome = (typeof ATTACK_OUTCOMES)[number];
+
+/** An attack option of a combatant (sheet weapons, stat block actions, entered by hand) */
+export interface AttackOption {
+  name: string;
+  toHit: number;
+  /** Damage formula (`1d8+3`), null when the attack deals none */
+  damage: string | null;
+}
+
+export const ATTACK_OPTIONS_MAX = 8;
+
+/** Damage as dice (`1d8+3`) or a fixed amount (`2`, Unarmed Strike) */
+export function parseDamage(text: string): DiceFormula | null {
+  const fixed = /^\d{1,3}$/.exec(text.trim());
+  return fixed ? { terms: [], modifier: Number(text.trim()) } : parseDice(text);
+}
+
+/** The d20 that counts */
+export const naturalOf = (mode: AttackMode, dice: readonly number[]) => (mode === 'advantage' ? Math.max(...dice) : mode === 'disadvantage' ? Math.min(...dice) : dice[0]);
+export const attackTotal = (event: Pick<AttackEvent, 'mode' | 'dice' | 'mod'>) => naturalOf(event.mode, event.dice) + event.mod;
+export const isCritical = (event: Pick<AttackEvent, 'mode' | 'dice'>) => naturalOf(event.mode, event.dice) === 20;
+export const damageTotal = (event: Pick<AttackEvent, 'damage'>) => (event.damage ? Math.max(0, event.damage.dice.reduce((sum, die) => sum + die, 0) + event.damage.mod) : 0);
+
+/**
+ * Outcome against an armor class (SRD 5.2.1): a natural 20 always hits, a
+ * natural 1 always misses, otherwise the total must reach the AC.
+ */
+export function attackOutcome(event: Pick<AttackEvent, 'mode' | 'dice' | 'mod'>, ac: number): 'hit' | 'miss' {
+  const natural = naturalOf(event.mode, event.dice);
+  if (natural === 20) return 'hit';
+  if (natural === 1) return 'miss';
+  return attackTotal(event) >= ac ? 'hit' : 'miss';
+}
+
+/** Damage an outcome applies */
+export const outcomeAmount = (outcome: AttackOutcome, damage: number) => (outcome === 'hit' ? damage : outcome === 'half' ? Math.floor(damage / 2) : 0);
 
 export const PC_HP_CHANGES = ['damage', 'heal', 'temp'] as const;
 export type PcHpChange = (typeof PC_HP_CHANGES)[number];
@@ -75,6 +138,8 @@ export interface StatsEntry {
   ac: number | null;
   hpMax: number | null;
   initMod: number;
+  /** Attacks from the stat block (phase P6c); absent when none */
+  attacks?: AttackOption[];
 }
 
 export interface InitEntry {
@@ -183,11 +248,42 @@ function parseInitEntry(value: unknown): InitEntry | null {
   return { pid, value: value.value as number, dice: dice as number[], mod };
 }
 
+export function parseAttackOption(value: unknown): AttackOption | null {
+  if (!isObject(value) || !only(value, ['name', 'toHit', 'damage']) || !isText(value.name, ATTACK_NAME_MAX) || !isInt(value.toHit, -10, 30)) return null;
+  if (value.damage !== null && (typeof value.damage !== 'string' || !parseDamage(value.damage))) return null;
+  return { name: value.name, toHit: value.toHit, damage: value.damage as string | null };
+}
+
 function parseStatsEntry(value: unknown): StatsEntry | null {
-  if (!isObject(value) || !only(value, ['pid', 'ac', 'hpMax', 'initMod']) || !isPid(value.pid) || !isInt(value.initMod, -10, 30)) return null;
+  if (!isObject(value) || !only(value, ['pid', 'ac', 'hpMax', 'initMod', 'attacks']) || !isPid(value.pid) || !isInt(value.initMod, -10, 30)) return null;
   if (value.ac !== null && !isInt(value.ac, 0, 50)) return null;
   if (value.hpMax !== null && !isInt(value.hpMax, 1, 10_000)) return null;
-  return { pid: value.pid, ac: value.ac as number | null, hpMax: value.hpMax as number | null, initMod: value.initMod };
+  let attacks: AttackOption[] | undefined;
+  if (value.attacks !== undefined) {
+    if (!Array.isArray(value.attacks) || value.attacks.length === 0 || value.attacks.length > ATTACK_OPTIONS_MAX) return null;
+    const parsed = value.attacks.map(parseAttackOption);
+    if (parsed.some((item) => item === null)) return null;
+    attacks = parsed as AttackOption[];
+  }
+  return { pid: value.pid, ac: value.ac as number | null, hpMax: value.hpMax as number | null, initMod: value.initMod, ...(attacks ? { attacks } : {}) };
+}
+
+/** The damage dice must match the formula (twice the dice on a natural 20) */
+function parseAttack(value: Unknown): AttackEvent | null {
+  if (!only(value, ['t', 'pid', 'target', 'name', 'mode', 'dice', 'mod', 'damage'])) return null;
+  const { pid, target, name, mode, dice, mod, damage } = value;
+  if (!isPid(pid) || !isPid(target) || !isText(name, ATTACK_NAME_MAX) || !(ROLL_MODES as readonly unknown[]).includes(mode) || !isInt(mod, -10, 30)) return null;
+  const count = mode === 'normal' ? 1 : 2;
+  if (!Array.isArray(dice) || dice.length !== count || !dice.every((die) => isInt(die, 1, 20))) return null;
+  const attackMode = mode as AttackMode;
+  if (damage === null) return { t: 'attack', pid, target, name, mode: attackMode, dice: dice as number[], mod, damage: null };
+  if (!isObject(damage) || !only(damage, ['formula', 'dice', 'mod']) || typeof damage.formula !== 'string') return null;
+  const formula = parseDamage(damage.formula);
+  if (!formula || !isInt(damage.mod, -30, 300) || damage.mod !== formula.modifier) return null;
+  const factor = naturalOf(attackMode, dice as number[]) === 20 ? 2 : 1;
+  const sides = formula.terms.flatMap((term) => Array.from({ length: term.count * factor }, () => term.sides));
+  if (!Array.isArray(damage.dice) || damage.dice.length !== sides.length || !damage.dice.every((die, index) => isInt(die, 1, sides[index]))) return null;
+  return { t: 'attack', pid, target, name, mode: attackMode, dice: dice as number[], mod, damage: { formula: damage.formula, dice: damage.dice as number[], mod: damage.mod } };
 }
 
 export function parsePublicEvent(value: unknown): PublicEvent | null {
@@ -243,6 +339,12 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
         typeof value.dead === 'boolean'
         ? { t: 'pcstate', pid: value.pid, hp: value.hp as number, hpMax: value.hpMax as number, temp: value.temp as number, dying: value.dying, dead: value.dead }
         : null;
+    case 'attack':
+      return parseAttack(value);
+    case 'resolve':
+      if (!only(value, ['t', 'attack', 'outcome', 'amount', 'override']) || !isInt(value.attack, 1, 1_000_000) || !(ATTACK_OUTCOMES as readonly unknown[]).includes(value.outcome)) return null;
+      if (!isInt(value.amount, 0, HP_MAX) || (value.override !== undefined && value.override !== true)) return null;
+      return { t: 'resolve', attack: value.attack, outcome: value.outcome as AttackOutcome, amount: value.amount, ...(value.override ? { override: true as const } : {}) };
     case 'end':
       return only(value, ['t']) ? { t: 'end' } : null;
     default:
