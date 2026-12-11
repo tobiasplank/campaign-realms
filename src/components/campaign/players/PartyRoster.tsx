@@ -211,7 +211,8 @@ export default function PartyRoster(props: PartyRosterProps) {
               ? [
                   dictionary.npcs.npcLabel,
                   npc?.role,
-                  npc ? (npc.controllerId ? formatMessage(t.playedBy, { player: props.memberNames.get(npc.controllerId) || t.unknownPlayer }) : dictionary.npcs.withDm) : null,
+                  // A hidden NPC shows nothing beyond being one
+                  npc?.name ? (npc.controllerId ? formatMessage(t.playedBy, { player: props.memberNames.get(npc.controllerId) || t.unknownPlayer }) : dictionary.npcs.withDm) : null,
                 ]
               : [card?.classLabel, card ? formatMessage(dictionary.characters.card.level, { level: card.level }) : null, record ? formatMessage(t.playedBy, { player: props.memberNames.get(record.owner.id) || t.unknownPlayer }) : null]
             )
