@@ -1,0 +1,85 @@
+/**
+ * Turns a prepared encounter into the first events of a running one (phase
+ * P5d): parties become their active characters, counted monsters get
+ * numbered names, monster values go into DM-only 'stats' events and
+ * monsters and NPCs roll initiative right away (surprised ones with
+ * disadvantage). Player characters roll their own.
+ */
+import { loadStatBlock } from '../companions/creatures';
+import { newPid, rollInitiative, type InitEntry, type JoinedCombatant, type StatsEntry } from './events';
+import type { EncounterSide, PreparedParticipant } from './prepared';
+import { sourceKey, type CombatStats } from './sources';
+
+export interface LaunchContext {
+  /** Names by `source:ref` */
+  names: ReadonlyMap<string, string>;
+  /** Values of campaign creatures by id */
+  creatureStats: ReadonlyMap<string, CombatStats>;
+  /** Active characters of each party (inactive ones left out) */
+  partyMembers: ReadonlyMap<string, readonly string[]>;
+  /** Player characters of the campaign that may take part */
+  characters: ReadonlySet<string>;
+  /** Sides that are surprised */
+  surprised: ReadonlySet<EncounterSide>;
+  unknownName: string;
+  /** Loads an SRD stat block's values (injectable for tests) */
+  srdStats?: (slug: string) => Promise<CombatStats | null>;
+}
+
+export interface Launch {
+  combatants: JoinedCombatant[];
+  stats: StatsEntry[];
+  initiatives: InitEntry[];
+}
+
+async function loadSrdStats(slug: string): Promise<CombatStats | null> {
+  const block = await loadStatBlock(slug);
+  return block ? { ac: block.data.armorClass, hpMax: block.data.hitPoints.average, initMod: block.data.initiative } : null;
+}
+
+export async function buildLaunch(participants: readonly PreparedParticipant[], ctx: LaunchContext, existingCharacters: ReadonlySet<string> = new Set()): Promise<Launch> {
+  const srdStats = ctx.srdStats ?? loadSrdStats;
+  const launch: Launch = { combatants: [], stats: [], initiatives: [] };
+  const seen = new Set(existingCharacters);
+
+  const addCharacter = (characterId: string, side: EncounterSide) => {
+    if (seen.has(characterId) || !ctx.characters.has(characterId)) return;
+    seen.add(characterId);
+    launch.combatants.push({
+      pid: newPid(),
+      name: ctx.names.get(sourceKey('pc', characterId)) ?? ctx.unknownName,
+      side,
+      kind: 'pc',
+      characterId,
+      ...(ctx.surprised.has(side) ? { surprised: true } : {}),
+    });
+  };
+
+  for (const participant of participants) {
+    const surprised = ctx.surprised.has(participant.side);
+    if (participant.source === 'pc') {
+      addCharacter(participant.ref, participant.side);
+      continue;
+    }
+    if (participant.source === 'party') {
+      for (const characterId of ctx.partyMembers.get(participant.ref) ?? []) addCharacter(characterId, participant.side);
+      continue;
+    }
+    const base = (participant.label ?? ctx.names.get(sourceKey(participant.source, participant.ref)) ?? ctx.unknownName).slice(0, 70);
+    const stats = participant.source === 'srd' ? await srdStats(participant.ref) : participant.source === 'creature' ? (ctx.creatureStats.get(participant.ref) ?? null) : null;
+    for (let index = 1; index <= participant.count; index++) {
+      const pid = newPid();
+      launch.combatants.push({
+        pid,
+        name: participant.count > 1 ? `${base} ${index}` : base,
+        side: participant.side,
+        kind: participant.source === 'npc' ? 'npc' : 'monster',
+        ...(surprised ? { surprised: true } : {}),
+      });
+      const initMod = stats?.initMod ?? 0;
+      launch.stats.push({ pid, ac: stats?.ac ?? null, hpMax: stats?.hpMax ?? null, initMod });
+      launch.initiatives.push({ pid, ...rollInitiative(initMod, surprised) });
+    }
+  }
+  return launch;
+}

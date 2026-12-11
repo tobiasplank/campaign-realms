@@ -21,6 +21,23 @@ export interface SourceOption {
   name: string;
   /** Challenge rating of monsters and creatures, as the list shows it */
   detail?: string;
+  /** Values of campaign creatures (SRD stat blocks are loaded when the encounter starts) */
+  stats?: CombatStats;
+}
+
+/** What the DM's browser needs of a monster: armor class, average hit points, initiative modifier */
+export interface CombatStats {
+  ac: number;
+  hpMax: number;
+  initMod: number;
+}
+
+/** Combat values of a stat block (MonsterData), or null when it lacks them */
+export function combatStatsOf(data: Record<string, unknown>): CombatStats | null {
+  const ac = data.armorClass;
+  const init = data.initiative;
+  const hp = (data.hitPoints as { average?: unknown } | undefined)?.average;
+  return Number.isInteger(ac) && Number.isInteger(init) && Number.isInteger(hp) ? { ac: ac as number, hpMax: hp as number, initMod: init as number } : null;
 }
 
 export interface EncounterSources {
@@ -59,7 +76,9 @@ export async function loadEncounterSources(
       const opened = await openCampaignContent(record, keys, identity).catch(() => null);
       if (opened?.ok && opened.value.kind === 'creature') {
         const challenge = Number(opened.value.payload.data.challengeRating);
+        const stats = combatStatsOf(opened.value.payload.data);
         creatures.push({
+          ...(stats ? { stats } : {}),
           source: 'creature',
           ref: record.id,
           name: localize(opened.value.payload.name, locale),

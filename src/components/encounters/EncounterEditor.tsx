@@ -2,7 +2,7 @@
  * Editor of a prepared encounter (phase P5c): name, notes and the
  * participants with their count and side. Saved as DM-only campaign content.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import NumberStepper from '../base/NumberStepper';
@@ -35,9 +35,13 @@ interface EncounterEditorProps {
   busy: boolean;
   onSave: (payload: EncounterPayload) => void;
   onCancel: () => void;
+  /** Quick encounters start instead of saving */
+  saveLabel?: string;
+  /** Shown above the buttons (start options of quick encounters) */
+  extra?: ReactNode;
 }
 
-export default function EncounterEditor({ dictionary, initial, options, nameOf, busy, onSave, onCancel }: EncounterEditorProps) {
+export default function EncounterEditor({ dictionary, initial, options, nameOf, busy, onSave, onCancel, saveLabel, extra }: EncounterEditorProps) {
   const t = dictionary.encounters;
   const [name, setName] = useState(initial?.name ?? '');
   const [notes, setNotes] = useState(initial?.notes ?? '');
@@ -123,9 +127,11 @@ export default function EncounterEditor({ dictionary, initial, options, nameOf, 
         )}
       </section>
 
+      {extra}
+
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" icon="save" busy={busy} onClick={save}>
-          {t.save}
+        <Button variant="primary" icon={saveLabel ? 'swords' : 'save'} busy={busy} onClick={save}>
+          {saveLabel ?? t.save}
         </Button>
         <Button variant="ghost" onClick={onCancel} disabled={busy}>
           {t.cancel}

@@ -1,13 +1,16 @@
 /**
- * Encounters page (phase P5): DM roles prepare encounters (P5c) and run
- * them (P5d); players follow the running one. Prepared encounters are
- * DM-only campaign content, decrypted in the browser.
+ * Encounters page (phase P5): DM roles prepare encounters (P5c), start a
+ * prepared or a quick one and run it (P5d); players follow the running one
+ * and roll their own initiative. Prepared encounters are DM-only campaign
+ * content; running encounters are encrypted events. Everything is
+ * decrypted in the browser.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
+import SelectField from '../base/SelectField';
 import IdentityGate from '../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -17,19 +20,25 @@ import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
-import type { EncounterPayload, ParticipantSource, PreparedParticipant } from '../../lib/encounters/prepared';
+import { participantKey, type EncounterPayload, type EncounterSide, type ParticipantSource, type PreparedParticipant } from '../../lib/encounters/prepared';
 import {
   deletePreparedEncounter,
   loadEncounterSources,
   loadPreparedEncounters,
   savePreparedEncounter,
   sourceKey,
+  type CombatStats,
   type EncounterSources,
   type OpenEncounter,
   type SourceOption,
 } from '../../lib/encounters/sources';
+import { appendEvents, loadRunningEncounter, startEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { buildLaunch } from '../../lib/encounters/launch';
+import { deriveState } from '../../lib/encounters/state';
 import { usePartyData } from '../campaign/workspace/CampaignParties';
 import EncounterEditor from './EncounterEditor';
+import EncounterRun from './EncounterRun';
+import ParticipantPicker from './ParticipantPicker';
 
 interface EncountersAppProps {
   lang: Locale;
@@ -39,9 +48,48 @@ interface EncountersAppProps {
   records: CampaignCharacterRecord[];
 }
 
-const LIVE_TABLES = ['campaign_content'] as const;
+const PREPARED_TABLES = ['campaign_content'] as const;
+const RUNNING_TABLES = ['campaign_encounters', 'campaign_encounter_events', 'campaign_keys'] as const;
 
-type Editing = { id: string | null } | null;
+type Surprise = 'none' | EncounterSide;
+type Editing = { id: string | null } | { quick: true } | null;
+
+/** The running encounter, reloaded live */
+function useRunningEncounter(campaignId: string, identity: Identity) {
+  const [loaded, setLoaded] = useState<LoadedEncounter | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [run, setRun] = useState(0);
+  useEffect(() => {
+    let active = true;
+    loadRunningEncounter(campaignId, identity)
+      .then((result) => {
+        if (!active) return;
+        setLoaded(result);
+        setFailed(false);
+      })
+      .catch((err) => {
+        console.error('[encounters] Loading the running encounter failed:', err);
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [campaignId, identity, run]);
+  const reload = useCallback(() => setRun((count) => count + 1), []);
+  useRealtime(campaignId, RUNNING_TABLES, reload, { throttleMs: 250 });
+  return { loaded, failed, reload };
+}
+
+function SurpriseField({ t, value, onChange }: { t: TranslationDictionary['encounters']; value: Surprise; onChange: (value: Surprise) => void }) {
+  const options: { value: Surprise; label: string }[] = [
+    { value: 'none', label: t.surpriseNone },
+    { value: 'players', label: t.sides.players },
+    { value: 'enemies', label: t.sides.enemies },
+    { value: 'allies', label: t.sides.allies },
+    { value: 'neutral', label: t.sides.neutral },
+  ];
+  return <SelectField<Surprise> label={t.surprise} value={value} options={options} onChange={onChange} hint={t.surpriseHint} className="max-w-xs" />;
+}
 
 function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & { identity: Identity; dictionary: TranslationDictionary }) {
   const t = dictionary.encounters;
@@ -50,9 +98,12 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const [sources, setSources] = useState<EncounterSources | null>(null);
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState<Editing>(null);
+  const [starting, setStarting] = useState<string | null>(null);
+  const [surprise, setSurprise] = useState<Surprise>('none');
   const [busy, setBusy] = useState(false);
   const [run, setRun] = useState(0);
   const parties = usePartyData(props.campaignId, identity, props.lang);
+  const running = useRunningEncounter(props.campaignId, identity);
 
   useEffect(() => {
     let active = true;
@@ -77,7 +128,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   }, [props.campaignId, props.records, props.lang, identity, run]);
 
   const reload = useCallback(() => setRun((count) => count + 1), []);
-  useRealtime(props.campaignId, LIVE_TABLES, reload, { throttleMs: 1000, enabled: editing === null });
+  useRealtime(props.campaignId, PREPARED_TABLES, reload, { throttleMs: 1000, enabled: editing === null });
 
   const options = useMemo<Record<ParticipantSource, SourceOption[]>>(
     () => ({
@@ -97,8 +148,73 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const summary = (payload: EncounterPayload) =>
     payload.participants.length === 0 ? t.noParticipants : payload.participants.map((item) => (item.count > 1 ? `${item.count} × ${nameOf(item)}` : nameOf(item))).join(', ');
 
+  const launchContext = (surprised: Surprise) => ({
+    names,
+    creatureStats: new Map((sources?.creatures ?? []).flatMap((option): [string, CombatStats][] => (option.stats ? [[option.ref, option.stats]] : []))),
+    partyMembers: new Map(
+      parties.parties.map((party) => [party.id, parties.memberships.filter((member) => member.partyId === party.id && member.status === 'active').map((member) => member.characterId)]),
+    ),
+    characters: new Set(props.records.map((record) => record.id)),
+    surprised: new Set<EncounterSide>(surprised === 'none' ? [] : [surprised]),
+    unknownName: t.unknownParticipant,
+  });
+
+  /** Starts a running encounter from a prepared or quick one */
+  const start = async (payload: EncounterPayload, surprised: Surprise) => {
+    if (!keys) return;
+    setBusy(true);
+    try {
+      const launch = await buildLaunch(payload.participants, launchContext(surprised));
+      const encounterId = await startEncounter(props.campaignId);
+      const events: OutgoingEvent[] = [{ scope: 'all', event: { t: 'start', title: payload.name } }];
+      if (launch.combatants.length > 0) events.push({ scope: 'all', event: { t: 'join', combatants: launch.combatants } });
+      if (launch.stats.length > 0) events.push({ scope: 'gm', event: { t: 'stats', entries: launch.stats } });
+      if (payload.notes) events.push({ scope: 'gm', event: { t: 'notes', text: payload.notes } });
+      if (launch.initiatives.length > 0) events.push({ scope: 'all', event: { t: 'inits', rolls: launch.initiatives } });
+      await appendEvents(props.campaignId, encounterId, keys, events);
+      showToast(t.started);
+      setEditing(null);
+      setStarting(null);
+      running.reload();
+    } catch (err) {
+      console.error('[encounters] Starting failed:', err);
+      showToast(t.startFailed, 'danger');
+      running.reload();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Adds participants to the running encounter (monsters roll at once) */
+  const addToRunning = async (option: SourceOption) => {
+    const encounter = running.loaded?.encounter;
+    if (!keys || !encounter || !running.loaded) return;
+    const state = deriveState(running.loaded.events, running.loaded.authority);
+    const present = new Set(state.combatants.flatMap((item) => (item.characterId ? [item.characterId] : [])));
+    const participant: PreparedParticipant = { key: participantKey(), source: option.source, ref: option.ref, count: 1, side: option.source === 'pc' || option.source === 'party' ? 'players' : 'enemies' };
+    try {
+      const launch = await buildLaunch([participant], launchContext('none'), present);
+      if (launch.combatants.length === 0) {
+        showToast(t.alreadyIn);
+        return;
+      }
+      // Monsters of the same kind are numbered on
+      const same = state.combatants.filter((item) => item.name === launch.combatants[0].name || item.name.startsWith(`${launch.combatants[0].name} `)).length;
+      if (launch.combatants.length === 1 && launch.combatants[0].kind !== 'pc' && same > 0) launch.combatants[0].name = `${launch.combatants[0].name} ${same + 1}`;
+      const events: OutgoingEvent[] = [{ scope: 'all', event: { t: 'join', combatants: launch.combatants } }];
+      if (launch.stats.length > 0) events.push({ scope: 'gm', event: { t: 'stats', entries: launch.stats } });
+      if (launch.initiatives.length > 0) events.push({ scope: 'all', event: { t: 'inits', rolls: launch.initiatives } });
+      await appendEvents(props.campaignId, encounter.id, keys, events);
+      showToast(formatMessage(t.joined, { name: option.name }));
+      running.reload();
+    } catch (err) {
+      console.error('[encounters] Adding failed:', err);
+      showToast(t.run.sendFailed, 'danger');
+    }
+  };
+
   const save = async (payload: EncounterPayload) => {
-    if (!keys || !editing) return;
+    if (!keys || !editing || 'quick' in editing) return;
     setBusy(true);
     try {
       const previous = editing.id ? (prepared?.find((item) => item.id === editing.id)?.handle ?? null) : null;
@@ -125,10 +241,52 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     }
   };
 
-  if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
-  if (!prepared || !sources) return <Icon name="loader" className="animate-spin text-accent" />;
+  if (failed || running.failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+  if (!prepared || !sources || !keys || !running.loaded) return <Icon name="loader" className="animate-spin text-accent" />;
+
+  const live = running.loaded.encounter ? { ...running.loaded, encounter: running.loaded.encounter } : null;
+  if (live) {
+    const state = deriveState(live.events, live.authority);
+    const taken = new Set(state.combatants.flatMap((item) => (item.characterId ? [sourceKey('pc', item.characterId)] : [])));
+    return (
+      <EncounterRun
+        dictionary={dictionary}
+        campaignId={props.campaignId}
+        userId={props.userId}
+        isDm
+        keys={keys}
+        loaded={live}
+        onChanged={running.reload}
+        addPanel={<ParticipantPicker t={t} ui={dictionary.ui} options={options} taken={taken} onAdd={(option) => void addToRunning(option)} />}
+      />
+    );
+  }
 
   if (editing) {
+    if ('quick' in editing) {
+      // Quick encounter: every player character of the campaign against what the DM picks
+      const initial: EncounterPayload = {
+        v: 1,
+        name: t.quickName,
+        participants: (sources.characters ?? []).map((option) => ({ key: participantKey(), source: 'pc' as const, ref: option.ref, count: 1, side: 'players' as const })),
+      };
+      return (
+        <section className="space-y-4 rounded-xl border border-line bg-surface p-5">
+          <h2 className="font-serif text-xl font-semibold text-heading">{t.quickTitle}</h2>
+          <EncounterEditor
+            dictionary={dictionary}
+            initial={initial}
+            options={options}
+            nameOf={nameOf}
+            busy={busy}
+            onSave={(payload) => void start(payload, surprise)}
+            onCancel={() => setEditing(null)}
+            saveLabel={t.startNow}
+            extra={<SurpriseField t={t} value={surprise} onChange={setSurprise} />}
+          />
+        </section>
+      );
+    }
     const current = editing.id ? (prepared.find((item) => item.id === editing.id)?.payload ?? null) : null;
     return (
       <section className="space-y-4 rounded-xl border border-line bg-surface p-5">
@@ -144,28 +302,60 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         <h2 id="prepared-encounters" className="font-serif text-xl font-semibold text-heading">
           {t.prepared}
         </h2>
-        <Button variant="primary" icon="plus" onClick={() => setEditing({ id: null })}>
-          {t.newEncounter}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            icon="swords"
+            onClick={() => {
+              setSurprise('players');
+              setEditing({ quick: true });
+            }}
+          >
+            {t.quickEncounter}
+          </Button>
+          <Button variant="primary" icon="plus" onClick={() => setEditing({ id: null })}>
+            {t.newEncounter}
+          </Button>
+        </div>
       </div>
       {prepared.length === 0 ? (
         <p className="text-sm text-fg-muted">{t.noPrepared}</p>
       ) : (
         <ul className="space-y-2">
           {prepared.map((item) => (
-            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="font-serif text-base font-semibold text-heading">{item.payload.name}</p>
-                <p className="truncate text-xs text-fg-muted">{summary(item.payload)}</p>
+            <li key={item.id} className="space-y-3 rounded-lg border border-line-subtle bg-surface px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="font-serif text-base font-semibold text-heading">{item.payload.name}</p>
+                  <p className="truncate text-xs text-fg-muted">{summary(item.payload)}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    icon="swords"
+                    onClick={() => {
+                      setSurprise('none');
+                      setStarting(starting === item.id ? null : item.id);
+                    }}
+                  >
+                    {t.start}
+                  </Button>
+                  <Button size="sm" variant="ghost" icon="pencil" onClick={() => setEditing({ id: item.id })}>
+                    {t.edit}
+                  </Button>
+                  <ConfirmButton size="sm" variant="ghost" icon="trash" confirmLabel={t.confirmDelete} onConfirm={() => remove(item.id)} ariaLabel={formatMessage(t.deleteNamed, { name: item.payload.name })}>
+                    {t.delete}
+                  </ConfirmButton>
+                </div>
               </div>
-              <div className="flex gap-2">
-                <Button size="sm" variant="ghost" icon="pencil" onClick={() => setEditing({ id: item.id })}>
-                  {t.edit}
-                </Button>
-                <ConfirmButton size="sm" variant="ghost" icon="trash" confirmLabel={t.confirmDelete} onConfirm={() => remove(item.id)} ariaLabel={formatMessage(t.deleteNamed, { name: item.payload.name })}>
-                  {t.delete}
-                </ConfirmButton>
-              </div>
+              {starting === item.id && (
+                <div className="flex flex-wrap items-end gap-3 border-t border-line-subtle pt-3">
+                  <SurpriseField t={t} value={surprise} onChange={setSurprise} />
+                  <Button variant="primary" icon="swords" busy={busy} onClick={() => void start(item.payload, surprise)}>
+                    {t.startNow}
+                  </Button>
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -174,15 +364,37 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   );
 }
 
-function PlayerEncounters({ dictionary }: { dictionary: TranslationDictionary }) {
-  return <p className="text-sm text-fg-muted">{dictionary.encounters.playerWaiting}</p>;
+function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps & { identity: Identity; dictionary: TranslationDictionary }) {
+  const t = dictionary.encounters;
+  const running = useRunningEncounter(props.campaignId, identity);
+  const [keys, setKeys] = useState<CampaignKeys | null>(null);
+  useEffect(() => {
+    void ensureCampaignKeys(props.campaignId, identity)
+      .then(setKeys)
+      .catch((err) => console.error('[encounters] Opening the keys failed:', err));
+  }, [props.campaignId, identity]);
+
+  if (running.failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+  if (!running.loaded || !keys) return <Icon name="loader" className="animate-spin text-accent" />;
+  if (!running.loaded.encounter) return <p className="text-sm text-fg-muted">{t.playerWaiting}</p>;
+  return (
+    <EncounterRun
+      dictionary={dictionary}
+      campaignId={props.campaignId}
+      userId={props.userId}
+      isDm={false}
+      keys={keys}
+      loaded={{ ...running.loaded, encounter: running.loaded.encounter }}
+      onChanged={running.reload}
+    />
+  );
 }
 
 export default function EncountersApp(props: EncountersAppProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
-      {(identity) => (props.isDm ? <DmEncounters {...props} identity={identity} dictionary={dictionary} /> : <PlayerEncounters dictionary={dictionary} />)}
+      {(identity) => (props.isDm ? <DmEncounters {...props} identity={identity} dictionary={dictionary} /> : <PlayerEncounters {...props} identity={identity} dictionary={dictionary} />)}
     </IdentityGate>
   );
 }

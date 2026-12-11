@@ -1,7 +1,8 @@
 /**
  * Chat of the session cockpit (phase P5a): chat messages and the campaign's
  * dice stream in one list, filtered by tabs. "Encounter only" appears with
- * the encounters module; its events arrive with phase P5d. Members write in
+ * the encounters module and lists the events of the running encounter
+ * (phase P5d); they also appear in "All messages". Members write in
  * "All messages" and "Chat only". Everything is decrypted in the browser.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -11,6 +12,8 @@ import { getTranslations, type Locale } from '../../../i18n';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
 import { CHAT_TEXT_MAX, loadChat, sendChatMessage, type ChatEntry } from '../../../lib/campaign/chat';
 import { loadRolls, rollTotal, type StreamRoll } from '../../../lib/campaign/rollStream';
+import { describeEncounter, type EventLine } from '../../../lib/encounters/describe';
+import { loadRunningEncounter, type LoadedEncounter } from '../../../lib/encounters/client';
 import { onIdentityUnlocked } from '../../../lib/realtime/events';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
@@ -28,9 +31,13 @@ interface CockpitChatProps {
 
 type ChatTab = 'all' | 'chat' | 'roll' | 'encounter';
 
-type StreamItem = { kind: 'chat'; at: string; id: string; chat: ChatEntry } | { kind: 'roll'; at: string; id: string; roll: StreamRoll };
+type StreamItem =
+  | { kind: 'chat'; at: string; id: string; chat: ChatEntry }
+  | { kind: 'roll'; at: string; id: string; roll: StreamRoll }
+  | { kind: 'encounter'; at: string; id: string; line: EventLine };
 
 const LIVE_TABLES = ['campaign_messages', 'campaign_keys'] as const;
+const LIVE_TABLES_ENCOUNTERS = ['campaign_messages', 'campaign_keys', 'campaign_encounters', 'campaign_encounter_events'] as const;
 
 export default function CockpitChat({ lang, userId, campaignId, encounters }: CockpitChatProps) {
   const dictionary = getTranslations(lang);
@@ -39,6 +46,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [chat, setChat] = useState<ChatEntry[] | null>(null);
   const [rolls, setRolls] = useState<StreamRoll[] | null>(null);
+  const [encounter, setEncounter] = useState<LoadedEncounter | null>(null);
   const [failed, setFailed] = useState(false);
   const [tab, setTab] = useState<ChatTab>('all');
   const [draft, setDraft] = useState('');
@@ -56,16 +64,24 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
     return onIdentityUnlocked(checkIdentity);
   }, [checkIdentity]);
 
-  useRealtime(campaignId, LIVE_TABLES, () => setRun((count) => count + 1), { enabled: identity !== null, throttleMs: 300 });
+  useRealtime(campaignId, encounters ? LIVE_TABLES_ENCOUNTERS : LIVE_TABLES, () => setRun((count) => count + 1), { enabled: identity !== null, throttleMs: 300 });
 
   useEffect(() => {
     if (!identity) return;
     let active = true;
-    Promise.all([loadChat(campaignId, identity), loadRolls(campaignId, identity)])
-      .then(([loadedChat, loadedRolls]) => {
+    // A failing encounter request must not hide the chat
+    const running = encounters
+      ? loadRunningEncounter(campaignId, identity).catch((err: unknown) => {
+          console.error('[cockpit] Loading the encounter failed:', err);
+          return null;
+        })
+      : Promise.resolve(null);
+    Promise.all([loadChat(campaignId, identity), loadRolls(campaignId, identity), running])
+      .then(([loadedChat, loadedRolls, loadedEncounter]) => {
         if (!active) return;
         setChat(loadedChat);
         setRolls(loadedRolls);
+        setEncounter(loadedEncounter);
         setFailed(false);
       })
       .catch((err) => {
@@ -75,17 +91,23 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
     return () => {
       active = false;
     };
-  }, [campaignId, identity, run]);
+  }, [campaignId, identity, run, encounters]);
+
+  const encounterLines = useMemo(
+    () => (encounter?.encounter ? describeEncounter(encounter.events, encounter.authority, t.encounter, dictionary.encounters.run.health) : []),
+    [encounter, t.encounter, dictionary.encounters.run.health],
+  );
 
   // Oldest first, like a chat
   const items = useMemo(() => {
     const merged: StreamItem[] = [
       ...(chat ?? []).map((entry) => ({ kind: 'chat' as const, at: entry.createdAt, id: entry.id, chat: entry })),
       ...(rolls ?? []).map((roll) => ({ kind: 'roll' as const, at: roll.createdAt, id: roll.id, roll })),
+      ...encounterLines.map((line) => ({ kind: 'encounter' as const, at: line.createdAt, id: `e${String(line.seq).padStart(6, '0')}`, line })),
     ];
     return merged.sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
-  }, [chat, rolls]);
-  const shown = tab === 'encounter' ? [] : items.filter((item) => tab === 'all' || item.kind === tab);
+  }, [chat, rolls, encounterLines]);
+  const shown = items.filter((item) => tab === 'all' || item.kind === tab);
 
   // New messages and tab changes keep the newest message in view
   useLayoutEffect(() => {
@@ -131,7 +153,15 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
           <ol ref={list} className="h-full space-y-2 overflow-y-auto pr-1" aria-live="polite" aria-label={t.streamLabel}>
             {shown.length === 0 && <li className="text-2xs text-fg-muted">{empty}</li>}
             {shown.map((item) =>
-              item.kind === 'chat' ? (
+              item.kind === 'encounter' ? (
+                <li key={item.id} className="flex items-baseline gap-1.5 rounded-lg border border-line-subtle bg-surface-sunken px-2.5 py-1.5 text-xs">
+                  <Icon name="swords" className="shrink-0 self-center text-gold" />
+                  <span className="min-w-0 flex-1 break-words text-fg-secondary">{item.line.text}</span>
+                  <time className="shrink-0 text-2xs text-fg-faint" dateTime={item.at}>
+                    {time.format(new Date(item.at))}
+                  </time>
+                </li>
+              ) : item.kind === 'chat' ? (
                 <li key={item.id} className={`rounded-lg border px-2.5 py-1.5 ${item.chat.senderId === userId ? 'border-line-accent bg-surface-hover' : 'border-line-subtle bg-surface'}`}>
                   <p className="flex items-baseline justify-between gap-2 text-2xs">
                     <span className="truncate font-semibold text-fg-secondary">{item.chat.senderName || t.someone}</span>

@@ -1,0 +1,220 @@
+/**
+ * State of a running encounter (phase P5d), derived from its events in
+ * order. Pure; every reader computes the same state from the same events.
+ *
+ * Authority: DM roles may write every event. A player may only roll the
+ * initiative of their own character (once) and end their own turn (the
+ * next turn must be the one the order gives). Other events by players are
+ * ignored, so a manipulated client can't change the fight.
+ *
+ * Order: initiative high to low; ties by initiative modifier, then by when
+ * the combatant joined. An 'order' event by a DM role fixes the order of the
+ * listed combatants; others (joined or rolled later) are placed by their
+ * initiative among them. Combatants without initiative come last.
+ */
+import type { EncounterSide } from './prepared';
+import type { CombatantKind, DmEvent, EncounterEvent, HealthState, PublicEvent, Revealed } from './events';
+
+export interface Combatant {
+  pid: string;
+  name: string;
+  side: EncounterSide;
+  kind: CombatantKind;
+  characterId?: string;
+  surprised: boolean;
+  initiative: number | null;
+  initMod: number;
+  /** Dice of the initiative roll (two when surprised) */
+  dice: number[];
+  health: HealthState;
+  revealed: Revealed | null;
+  /** DM roles only (scope gm) */
+  stats: { ac: number | null; hpMax: number | null } | null;
+  /** Order of joining, for ties */
+  joined: number;
+}
+
+export interface EncounterState {
+  title: string;
+  round: number;
+  /** Whose turn it is; null before the first turn */
+  turn: string | null;
+  combatants: Combatant[];
+  ended: boolean;
+  notes: string | null;
+  /** Numbers of the events that took effect, in order */
+  accepted: number[];
+}
+
+export interface Authority {
+  /** DM roles of the campaign */
+  dmIds: ReadonlySet<string>;
+  /** Owner of each player character */
+  owners: ReadonlyMap<string, string>;
+}
+
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, combatants: [], ended: false, notes: null, accepted: [] });
+
+const byInitiative = (a: Combatant, b: Combatant): number => {
+  if (a.initiative === null || b.initiative === null) return a.initiative === null ? (b.initiative === null ? a.joined - b.joined : 1) : -1;
+  return b.initiative - a.initiative || b.initMod - a.initMod || a.joined - b.joined;
+};
+
+/** Combatants in turn order */
+export function turnOrder(combatants: readonly Combatant[], fixed: readonly string[]): Combatant[] {
+  const sorted = [...combatants].sort(byInitiative);
+  const pinned = fixed.map((pid) => combatants.find((item) => item.pid === pid)).filter((item): item is Combatant => item !== undefined && item.initiative !== null);
+  if (pinned.length === 0) return sorted;
+  const pinnedSet = new Set(pinned.map((item) => item.pid));
+  const result = [...pinned];
+  for (const item of sorted) {
+    if (pinnedSet.has(item.pid)) continue;
+    if (item.initiative === null) {
+      result.push(item);
+      continue;
+    }
+    // Before the first ranked combatant that would come after it
+    const index = result.findIndex((other) => other.initiative === null || byInitiative(item, other) < 0);
+    result.splice(index === -1 ? result.length : index, 0, item);
+  }
+  return result;
+}
+
+/** Who acts after `pid`, and in which round; the first in order when nobody acted yet */
+export function nextTurn(state: EncounterState): { pid: string; round: number } | null {
+  const ready = state.combatants.filter((item) => item.initiative !== null);
+  if (ready.length === 0) return null;
+  const index = state.turn ? ready.findIndex((item) => item.pid === state.turn) : -1;
+  if (index === -1) return { pid: ready[0].pid, round: Math.max(1, state.round) };
+  const next = index + 1 < ready.length ? ready[index + 1] : ready[0];
+  return { pid: next.pid, round: index + 1 < ready.length ? state.round : state.round + 1 };
+}
+
+/** Folds the events (sorted by seq) into the state */
+export function deriveState(events: readonly EncounterEvent[], authority: Authority): EncounterState {
+  const state = emptyState();
+  let fixed: string[] = [];
+  let joined = 0;
+  const find = (pid: string) => state.combatants.find((item) => item.pid === pid);
+  const reorder = () => {
+    state.combatants = turnOrder(state.combatants, fixed);
+  };
+
+  for (const entry of [...events].sort((a, b) => a.seq - b.seq)) {
+    if (state.ended) break;
+    const isDm = entry.authorId !== null && authority.dmIds.has(entry.authorId);
+    if (entry.scope === 'gm') {
+      if (isDm) {
+        applyDm(entry.event as DmEvent);
+        state.accepted.push(entry.seq);
+      }
+      continue;
+    }
+    const event = entry.event as PublicEvent;
+    if (!isDm && !playerMayApply(event, entry.authorId)) continue;
+    state.accepted.push(entry.seq);
+    switch (event.t) {
+      case 'start':
+        state.title = event.title;
+        break;
+      case 'join':
+        for (const item of event.combatants) {
+          if (find(item.pid)) continue;
+          state.combatants.push({
+            pid: item.pid,
+            name: item.name,
+            side: item.side,
+            kind: item.kind,
+            ...(item.characterId ? { characterId: item.characterId } : {}),
+            surprised: item.surprised === true,
+            initiative: null,
+            initMod: 0,
+            dice: [],
+            health: 'unhurt',
+            revealed: null,
+            stats: null,
+            joined: joined++,
+          });
+        }
+        reorder();
+        break;
+      case 'leave':
+        if (state.turn === event.pid) {
+          // The turn passes on before the combatant leaves
+          const next = nextTurn(state);
+          state.turn = next && next.pid !== event.pid ? next.pid : null;
+          if (next && next.pid !== event.pid) state.round = next.round;
+        }
+        state.combatants = state.combatants.filter((item) => item.pid !== event.pid);
+        fixed = fixed.filter((pid) => pid !== event.pid);
+        break;
+      case 'init':
+      case 'inits':
+        for (const roll of event.t === 'init' ? [event] : event.rolls) {
+          const item = find(roll.pid);
+          if (!item) continue;
+          item.initiative = roll.value;
+          item.initMod = roll.mod;
+          item.dice = roll.dice;
+        }
+        reorder();
+        break;
+      case 'order':
+        fixed = event.pids.filter((pid) => find(pid));
+        reorder();
+        break;
+      case 'turn':
+        if (find(event.pid)) {
+          state.turn = event.pid;
+          state.round = event.round;
+        }
+        break;
+      case 'health': {
+        const item = find(event.pid);
+        if (item) item.health = event.state;
+        break;
+      }
+      case 'reveal': {
+        const item = find(event.pid);
+        if (item) item.revealed = { ac: event.ac, hp: event.hp, hpMax: event.hpMax };
+        break;
+      }
+      case 'hide': {
+        const item = find(event.pid);
+        if (item) item.revealed = null;
+        break;
+      }
+      case 'end':
+        state.ended = true;
+        break;
+    }
+  }
+  return state;
+
+  function applyDm(event: DmEvent) {
+    if (event.t === 'notes') {
+      state.notes = event.text;
+      return;
+    }
+    for (const entry of event.entries) {
+      const item = find(entry.pid);
+      if (!item) continue;
+      item.stats = { ac: entry.ac, hpMax: entry.hpMax };
+      if (item.initiative === null) item.initMod = entry.initMod;
+    }
+  }
+
+  function playerMayApply(event: PublicEvent, authorId: string | null): boolean {
+    if (authorId === null) return false;
+    if (event.t === 'init') {
+      const item = find(event.pid);
+      return !!item?.characterId && authority.owners.get(item.characterId) === authorId && item.initiative === null;
+    }
+    if (event.t === 'turn') {
+      const current = state.turn ? find(state.turn) : undefined;
+      const next = nextTurn(state);
+      return !!current?.characterId && authority.owners.get(current.characterId) === authorId && !!next && next.pid === event.pid && next.round === event.round;
+    }
+    return false;
+  }
+}

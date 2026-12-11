@@ -1,0 +1,297 @@
+/**
+ * A running encounter (phase P5d), for DM roles and players. The state is
+ * derived from the events (src/lib/encounters/state.ts); every action
+ * appends an event. DM roles run turns, roll the missing initiatives, set
+ * values, reorder, describe monster health, reveal values and add or remove
+ * participants. Players roll the initiative of their own characters and end
+ * their own turn. Players never see monster values unless revealed.
+ */
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import Button from '../base/Button';
+import ConfirmButton from '../base/ConfirmButton';
+import Icon from '../base/Icon';
+import NumberStepper from '../base/NumberStepper';
+import SelectField from '../base/SelectField';
+import Tag from '../base/Tag';
+import type { TranslationDictionary } from '../../i18n/en';
+import type { CampaignKeys } from '../../lib/campaign/keys';
+import { formatMessage } from '../../lib/ui/format';
+import { showToast } from '../../lib/ui/toast';
+import { appendEvents, endEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { HEALTH_STATES, manualInitiative, rollInitiative, type HealthState } from '../../lib/encounters/events';
+import { deriveState, nextTurn, type Combatant } from '../../lib/encounters/state';
+
+interface EncounterRunProps {
+  dictionary: TranslationDictionary;
+  campaignId: string;
+  userId: string;
+  isDm: boolean;
+  keys: CampaignKeys;
+  loaded: LoadedEncounter & { encounter: NonNullable<LoadedEncounter['encounter']> };
+  onChanged: () => void;
+  /** DM roles: the panel that adds participants */
+  addPanel?: ReactNode;
+}
+
+const MOD_KEY = (characterId: string) => `realm-initiative-mod:${characterId}`;
+
+function storedMod(characterId: string): number {
+  try {
+    const value = Number(localStorage.getItem(MOD_KEY(characterId)));
+    return Number.isInteger(value) && value >= -5 && value <= 15 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export default function EncounterRun({ dictionary, campaignId, userId, isDm, keys, loaded, onChanged, addPanel }: EncounterRunProps) {
+  const t = dictionary.encounters.run;
+  const sides = dictionary.encounters.sides;
+  const state = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
+  const next = nextTurn(state);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [manual, setManual] = useState(10);
+  const [mods, setMods] = useState<Record<string, number>>({});
+
+  const mine = (item: Combatant) => !!item.characterId && loaded.authority.owners.get(item.characterId) === userId;
+  const current = state.turn ? state.combatants.find((item) => item.pid === state.turn) : undefined;
+  const missing = state.combatants.filter((item) => item.initiative === null);
+
+  useEffect(() => {
+    const initial: Record<string, number> = {};
+    for (const item of state.combatants) if (item.characterId && mine(item)) initial[item.pid] = storedMod(item.characterId);
+    setMods((previous) => ({ ...initial, ...previous }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.combatants.length]);
+
+  const send = async (label: string, events: OutgoingEvent[]) => {
+    setBusy(label);
+    try {
+      await appendEvents(campaignId, loaded.encounter.id, keys, events);
+      onChanged();
+    } catch (err) {
+      console.error('[encounters] Sending failed:', err);
+      showToast(t.sendFailed, 'danger');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const advance = () => next && void send('turn', [{ scope: 'all', event: { t: 'turn', pid: next.pid, round: next.round } }]);
+  const rollMissing = () =>
+    missing.length > 0 &&
+    void send('missing', [{ scope: 'all', event: { t: 'inits', rolls: missing.map((item) => ({ pid: item.pid, ...rollInitiative(item.initMod, item.surprised) })) } }]);
+  const rollOwn = (item: Combatant) => {
+    const mod = mods[item.pid] ?? 0;
+    try {
+      if (item.characterId) localStorage.setItem(MOD_KEY(item.characterId), String(mod));
+    } catch {
+      // Private mode: the modifier is not remembered
+    }
+    void send(`roll:${item.pid}`, [{ scope: 'all', event: { t: 'init', pid: item.pid, ...rollInitiative(mod, item.surprised) } }]);
+  };
+  const setValue = (item: Combatant) => {
+    setEditing(null);
+    void send(`set:${item.pid}`, [{ scope: 'all', event: { t: 'init', pid: item.pid, ...manualInitiative(manual) } }]);
+  };
+  const move = (item: Combatant, by: -1 | 1) => {
+    const ranked = state.combatants.filter((other) => other.initiative !== null).map((other) => other.pid);
+    const index = ranked.indexOf(item.pid);
+    const target = index + by;
+    if (index === -1 || target < 0 || target >= ranked.length) return;
+    [ranked[index], ranked[target]] = [ranked[target], ranked[index]];
+    void send(`move:${item.pid}`, [{ scope: 'all', event: { t: 'order', pids: ranked } }]);
+  };
+  const end = async () => {
+    setBusy('end');
+    try {
+      await appendEvents(campaignId, loaded.encounter.id, keys, [{ scope: 'all', event: { t: 'end' } }]);
+      await endEncounter(campaignId, loaded.encounter.id);
+      showToast(t.ended);
+      onChanged();
+    } catch (err) {
+      console.error('[encounters] Ending failed:', err);
+      showToast(t.sendFailed, 'danger');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const healthOptions = HEALTH_STATES.map((value) => ({ value, label: t.health[value] }));
+  const ranked = state.combatants.filter((item) => item.initiative !== null);
+
+  return (
+    <section className="space-y-4 rounded-xl border border-line-accent bg-surface p-5" aria-labelledby="running-encounter">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h2 id="running-encounter" className="flex items-center gap-2 font-serif text-xl font-semibold text-heading">
+            <Icon name="swords" className="text-accent" />
+            {state.title || t.untitled}
+          </h2>
+          <p className="text-sm text-fg-secondary">
+            {state.round > 0 ? formatMessage(t.round, { round: state.round }) : t.notStarted}
+            {current && ` · ${formatMessage(t.turnOf, { name: current.name })}`}
+          </p>
+          {loaded.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.unreadable, { count: loaded.unreadable })}</p>}
+        </div>
+        {isDm ? (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={!next || busy !== null} onClick={advance}>
+              {state.turn ? t.nextTurn : t.firstTurn}
+            </Button>
+            {missing.length > 0 && (
+              <Button icon="dices" busy={busy === 'missing'} disabled={busy !== null} onClick={rollMissing}>
+                {formatMessage(t.rollMissing, { count: missing.length })}
+              </Button>
+            )}
+            <Button variant="ghost" icon="plus" onClick={() => setAdding((open) => !open)}>
+              {t.addParticipants}
+            </Button>
+            <ConfirmButton variant="danger" icon="flag" confirmLabel={t.confirmEnd} busy={busy === 'end'} onConfirm={end}>
+              {t.end}
+            </ConfirmButton>
+          </div>
+        ) : (
+          current &&
+          mine(current) &&
+          next && (
+            <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={busy !== null} onClick={advance}>
+              {t.endMyTurn}
+            </Button>
+          )
+        )}
+      </div>
+
+      {isDm && adding && addPanel}
+
+      {isDm && state.notes && (
+        <p className="whitespace-pre-wrap rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2 text-xs text-fg-secondary">
+          <span className="font-semibold text-fg">{t.notes}: </span>
+          {state.notes}
+        </p>
+      )}
+
+      {state.combatants.length === 0 ? (
+        <p className="text-sm text-fg-muted">{t.empty}</p>
+      ) : (
+        <ol className="space-y-1.5">
+          {state.combatants.map((item) => {
+            const active = item.pid === state.turn;
+            const own = mine(item);
+            const rankIndex = ranked.findIndex((other) => other.pid === item.pid);
+            const isMonster = item.kind !== 'pc';
+            return (
+              <li
+                key={item.pid}
+                aria-current={active ? 'true' : undefined}
+                className={`flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 ${active ? 'border-line-accent bg-surface-hover' : 'border-line-subtle bg-surface'}`}
+              >
+                <span className="w-10 shrink-0 text-center font-mono text-lg font-bold text-gold" title={item.dice.length > 0 ? formatMessage(t.diceTitle, { dice: item.dice.join(', '), mod: item.initMod }) : undefined}>
+                  {item.initiative ?? '–'}
+                </span>
+                <div className="min-w-32 flex-1">
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
+                    {active && <Icon name="chevron-right" className="text-accent" />}
+                    {item.name}
+                    {item.surprised && item.initiative === null && <Tag variant="warning">{t.surprised}</Tag>}
+                  </p>
+                  <p className="text-2xs text-fg-muted">
+                    {sides[item.side]}
+                    {isMonster && !isDm && ` · ${t.health[item.health]}`}
+                    {item.revealed && ` · ${formatMessage(t.values, { ac: item.revealed.ac, hp: item.revealed.hp, hpMax: item.revealed.hpMax })}`}
+                    {isDm && item.stats && !item.revealed && (item.stats.ac !== null || item.stats.hpMax !== null) && ` · ${formatMessage(t.secretValues, { ac: item.stats.ac ?? '?', hp: item.stats.hpMax ?? '?' })}`}
+                  </p>
+                </div>
+
+                {/* Players roll their own initiative */}
+                {!isDm && own && item.initiative === null && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <NumberStepper
+                      value={mods[item.pid] ?? 0}
+                      min={-5}
+                      max={15}
+                      onChange={(value) => setMods((previous) => ({ ...previous, [item.pid]: value }))}
+                      label={t.modifier}
+                      decreaseLabel={t.modLess}
+                      increaseLabel={t.modMore}
+                      format={(value) => (value >= 0 ? `+${value}` : String(value))}
+                    />
+                    <Button size="sm" variant="primary" icon="dices" busy={busy === `roll:${item.pid}`} disabled={busy !== null} onClick={() => rollOwn(item)}>
+                      {item.surprised ? t.rollDisadvantage : t.rollInitiative}
+                    </Button>
+                  </div>
+                )}
+
+                {isDm && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {isMonster && (
+                      <SelectField<HealthState>
+                        label={t.healthLabel}
+                        value={item.health}
+                        options={healthOptions}
+                        onChange={(value) => void send(`health:${item.pid}`, [{ scope: 'all', event: { t: 'health', pid: item.pid, state: value } }])}
+                        className="w-44"
+                      />
+                    )}
+                    {isMonster && item.stats?.ac != null && item.stats.hpMax != null && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={item.revealed ? 'eye-off' : 'eye'}
+                        disabled={busy !== null}
+                        onClick={() =>
+                          void send(`reveal:${item.pid}`, [
+                            item.revealed
+                              ? { scope: 'all', event: { t: 'hide', pid: item.pid } }
+                              : { scope: 'all', event: { t: 'reveal', pid: item.pid, ac: item.stats!.ac!, hp: item.stats!.hpMax!, hpMax: item.stats!.hpMax! } },
+                          ])
+                        }
+                      >
+                        {item.revealed ? t.hideValues : t.revealValues}
+                      </Button>
+                    )}
+                    {editing === item.pid ? (
+                      <>
+                        <NumberStepper value={manual} min={-5} max={40} onChange={setManual} label={t.setInitiative} decreaseLabel={t.modLess} increaseLabel={t.modMore} />
+                        <Button size="sm" variant="primary" onClick={() => setValue(item)}>
+                          {t.set}
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon="pencil"
+                        aria-label={formatMessage(t.setFor, { name: item.name })}
+                        onClick={() => {
+                          setManual(item.initiative ?? 10);
+                          setEditing(item.pid);
+                        }}
+                      >
+                        {t.set}
+                      </Button>
+                    )}
+                    <Button size="sm" variant="ghost" icon="chevron-up" aria-label={formatMessage(t.moveUp, { name: item.name })} disabled={rankIndex <= 0 || busy !== null} onClick={() => move(item, -1)} />
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon="chevron-down"
+                      aria-label={formatMessage(t.moveDown, { name: item.name })}
+                      disabled={rankIndex === -1 || rankIndex >= ranked.length - 1 || busy !== null}
+                      onClick={() => move(item, 1)}
+                    />
+                    <ConfirmButton size="sm" variant="ghost" icon="close" confirmLabel={t.confirmRemove} ariaLabel={formatMessage(t.removeNamed, { name: item.name })} onConfirm={() => send(`leave:${item.pid}`, [{ scope: 'all', event: { t: 'leave', pid: item.pid } }])}>
+                      {t.remove}
+                    </ConfirmButton>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}

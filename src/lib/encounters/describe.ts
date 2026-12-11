@@ -1,0 +1,58 @@
+/**
+ * One line per public encounter event for the cockpit's "Encounter" tab
+ * (phase P5d). Only events that took effect are described; names come from
+ * the join events.
+ */
+import type { TranslationDictionary } from '../../i18n/en';
+import { formatMessage } from '../ui/format';
+import type { EncounterEvent, PublicEvent } from './events';
+import { deriveState, type Authority } from './state';
+
+export interface EventLine {
+  seq: number;
+  createdAt: string;
+  text: string;
+}
+
+export function describeEncounter(events: readonly EncounterEvent[], authority: Authority, t: TranslationDictionary['cockpitChat']['encounter'], health: Record<string, string>): EventLine[] {
+  const accepted = new Set(deriveState(events, authority).accepted);
+  const names = new Map<string, string>();
+  for (const entry of events) if (entry.scope === 'all' && entry.event.t === 'join') for (const item of entry.event.combatants) names.set(item.pid, item.name);
+  const name = (pid: string) => names.get(pid) ?? t.someone;
+  const lines: EventLine[] = [];
+  for (const entry of [...events].sort((a, b) => a.seq - b.seq)) {
+    if (entry.scope !== 'all' || !accepted.has(entry.seq)) continue;
+    const text = line(entry.event as PublicEvent);
+    if (text) lines.push({ seq: entry.seq, createdAt: entry.createdAt, text });
+  }
+  return lines;
+
+  function line(event: PublicEvent): string | null {
+    switch (event.t) {
+      case 'start':
+        return formatMessage(t.start, { title: event.title });
+      case 'join':
+        return formatMessage(t.join, { names: event.combatants.map((item) => item.name).join(', ') });
+      case 'leave':
+        return formatMessage(t.leave, { name: name(event.pid) });
+      case 'init':
+        return formatMessage(t.init, { name: name(event.pid), value: event.value });
+      case 'inits':
+        return formatMessage(t.inits, { list: event.rolls.map((roll) => `${name(roll.pid)} ${roll.value}`).join(', ') });
+      case 'order':
+        return t.order;
+      case 'turn':
+        return formatMessage(t.turn, { round: event.round, name: name(event.pid) });
+      case 'health':
+        return formatMessage(t.health, { name: name(event.pid), state: health[event.state] ?? event.state });
+      case 'reveal':
+        return formatMessage(t.reveal, { name: name(event.pid), ac: event.ac, hp: event.hp, hpMax: event.hpMax });
+      case 'hide':
+        return formatMessage(t.hide, { name: name(event.pid) });
+      case 'end':
+        return t.end;
+      default:
+        return null;
+    }
+  }
+}
