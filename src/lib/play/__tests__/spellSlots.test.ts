@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyPlayState, type PlayLimits } from '../state';
-import { castWithSlot, slotOptions, slotShape, slotShapeCorners } from '../spellSlots';
+import { castWithSlot, slotOptions } from '../spellSlots';
 
 const limits = (slots: number[], pact: PlayLimits['pact'] = null): PlayLimits => ({
   maxHp: 20,
@@ -79,31 +79,5 @@ describe('castWithSlot', () => {
   it('never spends more slots than the level has', () => {
     const state = { ...emptyPlayState(), spentSlots: [1] };
     expect(castWithSlot(state, limits([1]), { kind: 'slot', level: 1, left: 1 }).spentSlots[0]).toBe(1);
-  });
-});
-
-describe('slot shapes', () => {
-  it('is a circle for one or two slots and has one corner per slot above', () => {
-    expect([1, 2, 3, 4, 5, 9, 20].map(slotShapeCorners)).toEqual([0, 0, 3, 4, 5, 9, 12]);
-  });
-
-  it('fills the box with a square standing on a side', () => {
-    const square = slotShape(4);
-    expect(square.outer).toBe('polygon(100% 0%, 100% 100%, 0% 100%, 0% 0%)');
-    expect(square.center).toEqual({ x: 50, y: 50 });
-    expect(square.from).toBe(45);
-  });
-
-  it('puts a triangle on its base with the corner at the top and the center below the middle', () => {
-    const triangle = slotShape(3);
-    expect(triangle.from).toBe(0);
-    expect(triangle.outer.startsWith('polygon(50% ')).toBe(true);
-    expect(triangle.center.x).toBe(50);
-    expect(triangle.center.y).toBeGreaterThan(50);
-  });
-
-  it('uses circles for one or two slots', () => {
-    expect(slotShape(2).outer).toBe('circle(50% at 50% 50%)');
-    expect(slotShape(1, 5).inner).toBe('circle(45% at 50% 50%)');
   });
 });

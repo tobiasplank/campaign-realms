@@ -15,7 +15,7 @@ import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { setSpentPact, setSpentSlots, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
 import { formatMessage } from '../../../lib/ui/format';
 import { Uses, type PlayLabels } from '../../play/PlayPanel';
-import { castWithSlot, slotOptions, slotShape, type SlotOption } from '../../../lib/play/spellSlots';
+import { castWithSlot, slotOptions, type SlotOption } from '../../../lib/play/spellSlots';
 import { showToast } from '../../../lib/ui/toast';
 import { summonSpellOf, type SummonSpell } from '../../../lib/play/summons';
 import type { Roller } from '../../play/useRoller';
@@ -52,19 +52,12 @@ interface SlotRow {
   onSpent: (spent: number) => void;
 }
 
-/** One slot level: a shape with a corner per slot and a frame showing the share left */
-function SlotShape({ row, open, onToggle, t }: { row: SlotRow; open: boolean; onToggle: () => void; t: PlayLabels }) {
-  const shape = slotShape(row.count);
+/** One slot level: a ring with a segment per slot; spent segments turn grey */
+function SlotRing({ row, open, onToggle, t }: { row: SlotRow; open: boolean; onToggle: () => void; t: PlayLabels }) {
   const left = row.count - row.spent;
   const style = {
     '--realm-slot-spent': `${Math.round((row.spent / row.count) * 1000) / 10}%`,
     '--realm-slot-count': String(Math.max(row.count, 1)),
-    '--realm-slot-outer': shape.outer,
-    '--realm-slot-inner': shape.inner,
-    '--realm-slot-center': `${shape.center.x}% ${shape.center.y}%`,
-    '--realm-slot-x': `${shape.center.x}%`,
-    '--realm-slot-y': `${shape.center.y}%`,
-    '--realm-slot-from': `${shape.from}deg`,
   } as CSSProperties;
   const classes = ['realm-slot', left === 0 ? 'realm-slot--empty' : '', row.count === 1 ? 'realm-slot--single' : ''].filter(Boolean).join(' ');
   return (
@@ -129,7 +122,7 @@ function SpellSlots({ play, dictionary }: { play: NonNullable<SpellbookTabProps[
       <h3 className="font-serif font-bold text-heading mb-2">{dictionary.characters.sheet.spellSlots}</h3>
       <ul className="flex flex-wrap gap-4">
         {rows.map((row) => (
-          <SlotShape key={row.key} row={row} open={row.key === open} onToggle={() => setOpen(row.key === open ? null : row.key)} t={t} />
+          <SlotRing key={row.key} row={row} open={row.key === open} onToggle={() => setOpen(row.key === open ? null : row.key)} t={t} />
         ))}
       </ul>
       {selected && (

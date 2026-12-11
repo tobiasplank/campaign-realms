@@ -2286,14 +2286,12 @@ button.realm-save-pill:hover {
   outline-offset: 2px;
 }
 
-/* Spell slot shapes (SpellbookTab.tsx): one shape per slot level, a circle
-   for one or two slots, otherwise one corner per slot. The frame is a conic
-   gradient like the hit point ring: spent slots first from the first
-   corner, then the slots left. Gaps at the corners separate the slots. The
-   component sets the geometry from slotShape() (src/lib/play/spellSlots.ts):
-   --realm-slot-outer / --realm-slot-inner (clip-paths), --realm-slot-center
-   (and -x / -y), --realm-slot-from, plus --realm-slot-spent (0%..100%) and
-   --realm-slot-count. */
+/* Spell slots (SpellbookTab.tsx): one ring per slot level, like the hit
+   point ring. The ring has a segment per slot, separated by small gaps;
+   spent slots turn grey from the top, clockwise. The value fades from the
+   accent to grey as slots are spent (never to the danger color: spending
+   slots is normal play). The component sets --realm-slot-spent (0%..100%)
+   and --realm-slot-count. */
 @property --realm-slot-spent {
   syntax: '<percentage>';
   inherits: true;
@@ -2309,6 +2307,7 @@ button.realm-save-pill:hover {
   height: 4.5rem;
   padding: 0;
   border: none;
+  border-radius: 9999px;
   background: none;
   cursor: pointer;
   transition: --realm-slot-spent 600ms ease;
@@ -2321,18 +2320,14 @@ button.realm-save-pill:hover {
 .realm-slot__frame,
 .realm-slot__face {
   position: absolute;
-  inset: 0;
+  border-radius: 9999px;
 }
 
 .realm-slot__frame {
-  clip-path: var(--realm-slot-outer);
-  background: conic-gradient(
-    from var(--realm-slot-from) at var(--realm-slot-center),
-    var(--realm-border-subtle) 0% var(--realm-slot-spent),
-    var(--realm-slot-color) var(--realm-slot-spent) 100%
-  );
+  inset: 0;
+  background: conic-gradient(var(--realm-border-subtle) 0% var(--realm-slot-spent), var(--realm-slot-color) var(--realm-slot-spent) 100%);
   mask-image: repeating-conic-gradient(
-    from calc(var(--realm-slot-from) - var(--realm-slot-gap) / 2) at var(--realm-slot-center),
+    from calc(var(--realm-slot-gap) / -2),
     transparent 0deg var(--realm-slot-gap),
     black var(--realm-slot-gap) calc(360deg / var(--realm-slot-count))
   );
@@ -2344,7 +2339,7 @@ button.realm-save-pill:hover {
 }
 
 .realm-slot__face {
-  clip-path: var(--realm-slot-inner);
+  inset: 4px;
   background: linear-gradient(var(--realm-bg-sunken), var(--realm-bg-sunken)), var(--realm-bg-canvas);
   transition: background 120ms;
 }
@@ -2354,11 +2349,10 @@ button.realm-save-pill:hover {
   background: linear-gradient(var(--realm-bg-card-hover), var(--realm-bg-card-hover)), var(--realm-bg-canvas);
 }
 
-/* Slots left at the center of the shape (below the middle for triangles) */
 .realm-slot__label {
   position: absolute;
-  left: var(--realm-slot-x);
-  top: var(--realm-slot-y);
+  left: 50%;
+  top: 50%;
   transform: translate(-50%, -50%);
 }
 
@@ -2369,7 +2363,6 @@ button.realm-save-pill:hover {
 .realm-slot:focus-visible {
   outline: 2px solid var(--realm-border-accent-strong);
   outline-offset: 4px;
-  border-radius: 0.5rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
