@@ -407,6 +407,7 @@ export type Database = {
           dm_wrapped_key: string
           id: string
           iv: string
+          reader_key_version: number
           signature: string
           status: string
         }
@@ -424,6 +425,7 @@ export type Database = {
           dm_wrapped_key: string
           id?: string
           iv: string
+          reader_key_version: number
           signature: string
           status?: string
         }
@@ -440,6 +442,7 @@ export type Database = {
           dm_wrapped_key?: string
           id?: string
           iv?: string
+          reader_key_version?: number
           signature?: string
           status?: string
         }
@@ -2474,6 +2477,16 @@ export type Database = {
           role: string
         }[]
       }
+      inventory_dm_stale: {
+        Args: { p_campaign_id: string }
+        Returns: {
+          character_id: string
+          entry_id: string
+          party_id: string
+          reader_key_version: number
+          wrapped_key: string
+        }[]
+      }
       mark_campaign_visit: { Args: { p_campaign_id: string }; Returns: string }
       mark_wiki_read: {
         Args: { p_campaign_id: string; p_content_id: string }
@@ -2551,6 +2564,10 @@ export type Database = {
       }
       reshare_character: {
         Args: { p_character_id: string; p_grants: Json; p_sections: Json }
+        Returns: number
+      }
+      rewrap_inventory_for_dm: {
+        Args: { p_campaign_id: string; p_dm_key_version: number; p_rows: Json }
         Returns: number
       }
       rotate_campaign_key: {

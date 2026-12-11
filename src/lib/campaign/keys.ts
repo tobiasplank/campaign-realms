@@ -351,7 +351,32 @@ export async function ensureCampaignKeys(campaignId: string, identity: Identity)
   const { delivered, keyChanges } = await deliverKeys(state, keys, identity);
   const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, delivered, rotated, keyChanges };
   cache.set(campaignId, result);
+  rewrapInventoryOnce(result, identity);
   return result;
+}
+
+/** `campaignId:dmVersion` pairs whose inventory was checked in this tab */
+const inventoryChecked = new Set<string>();
+
+/**
+ * After a DM key rotation, every member wraps the inventory entries they
+ * read for the new DM key (once per tab and DM key version, in the background).
+ */
+function rewrapInventoryOnce(keys: CampaignKeys, identity: Identity): void {
+  const version = keys.state.versions.dm;
+  const marker = `${keys.campaignId}:${version}`;
+  // Before the first rotation (version 1) nothing can be stale
+  if (version < 2 || inventoryChecked.has(marker)) return;
+  inventoryChecked.add(marker);
+  void import('./inventoryStore')
+    .then(({ rewrapInventoryForDm }) => rewrapInventoryForDm(keys.campaignId, keys, identity))
+    .then((count) => {
+      if (count > 0) console.info(`[campaign-keys] ${count} inventory entries wrapped for the new DM key.`);
+    })
+    .catch((err: unknown) => {
+      inventoryChecked.delete(marker);
+      console.warn('[campaign-keys] Wrapping inventory entries for the new DM key failed:', err);
+    });
 }
 
 /** Keys opened earlier in this tab, if any */

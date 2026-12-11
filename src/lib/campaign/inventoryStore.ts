@@ -23,7 +23,7 @@ import {
 } from './inventory';
 import type { CurrencyBook } from './currency';
 import type { CharacterSheet } from '../rules/srd521/types';
-import type { InventoryEntryWrite, InventoryResponse, InventoryWrite, RequestDecision, StoredInventoryEntry, TransferKind } from './inventoryWire';
+import type { InventoryEntryWrite, InventoryResponse, InventoryWrite, RequestDecision, StaleInventoryEntry, StoredInventoryEntry, TransferKind } from './inventoryWire';
 
 export class InventoryError extends Error {
   readonly status: number;
@@ -77,7 +77,7 @@ async function entryKey(campaignId: string, entry: StoredInventoryEntry, reader:
   }
   if (!entry.readerWrappedKey) throw new InventoryError(409, 'no-key');
   const recipient = entry.partyId ? { member: reader.identity.userId } : ('owner' as const);
-  return unwrapInventoryKey(entry.readerWrappedKey, ctx, recipient, entry.dmKeyVersion, reader.identity.privateKeys);
+  return unwrapInventoryKey(entry.readerWrappedKey, ctx, recipient, entry.readerKeyVersion, reader.identity.privateKeys);
 }
 
 /**
@@ -268,7 +268,7 @@ export async function shareWithNewMembers(campaignId: string, partyId: string, r
     if (!entry || !publicKeys) continue;
     try {
       const key = await entryKey(campaignId, entry, reader);
-      rows.push({ entryId, userId, wrappedKey: await wrapInventoryKeyFor(key, contextOf(campaignId, entry), { member: userId }, entry.dmKeyVersion, publicKeys) });
+      rows.push({ entryId, userId, wrappedKey: await wrapInventoryKeyFor(key, contextOf(campaignId, entry), { member: userId }, entry.readerKeyVersion, publicKeys) });
     } catch (err) {
       console.warn('[inventory] Sharing an entry failed:', entryId, err);
     }
@@ -299,7 +299,7 @@ export async function shareNpcEntries(
     if (!entry) continue;
     try {
       const key = await entryKey(campaignId, entry, { kind: 'dm', keys });
-      rows.push({ entryId, wrappedKey: await wrapInventoryKeyFor(key, contextOf(campaignId, entry), 'owner', entry.dmKeyVersion, readerKeys) });
+      rows.push({ entryId, wrappedKey: await wrapInventoryKeyFor(key, contextOf(campaignId, entry), 'owner', entry.readerKeyVersion, readerKeys) });
     } catch (err) {
       console.warn('[inventory] Sharing an NPC entry failed:', entryId, err);
     }
@@ -308,4 +308,39 @@ export async function shareNpcEntries(
   const body: InventoryWrite = { shareNpc: { characterId, rows } };
   const result = await request<{ shared: number }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
   return result.shared;
+}
+
+/**
+ * After a DM key rotation, wraps the entries this member reads for the
+ * current DM key, so DM roles can open them again. Runs in every member's
+ * browser; the readers' own wraps stay as they are. Returns the number of
+ * entries re-wrapped.
+ */
+export async function rewrapInventoryForDm(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
+  const dmVersion = keys.state.versions.dm;
+  const dmPublicKeys = keys.state.dmPublicKeys;
+  if (!dmVersion || !dmPublicKeys) return 0;
+  let total = 0;
+  // Up to 200 per round; stops when nothing is left or a round makes no progress
+  for (let round = 0; round < 50; round++) {
+    const { stale } = await request<{ stale: StaleInventoryEntry[] }>(`${url(campaignId)}?dmStale=1`);
+    if (stale.length === 0) break;
+    const rows: { entryId: string; wrappedKey: string }[] = [];
+    for (const item of stale) {
+      const ctx = contextOf(campaignId, item);
+      try {
+        const recipient = item.partyId ? { member: identity.userId } : ('owner' as const);
+        const key = await unwrapInventoryKey(item.wrappedKey, ctx, recipient, item.readerKeyVersion, identity.privateKeys);
+        rows.push({ entryId: item.entryId, wrappedKey: await wrapInventoryKeyFor(key, ctx, 'dm', dmVersion, dmPublicKeys) });
+      } catch (err) {
+        console.warn('[inventory] Re-wrapping an entry for the DM key failed:', item.entryId, err);
+      }
+    }
+    if (rows.length === 0) break;
+    const body: InventoryWrite = { rewrapDm: { dmKeyVersion: dmVersion, rows } };
+    const result = await request<{ rewrapped: number }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+    total += result.rewrapped;
+    if (result.rewrapped === 0 || stale.length < 200) break;
+  }
+  return total;
 }

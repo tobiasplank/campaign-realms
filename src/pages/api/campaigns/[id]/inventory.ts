@@ -8,7 +8,10 @@
  * POST DM roles record changes that count at once; owners exchange their
  *      coins; members deposit and ask for withdrawals; leaders hand out from
  *      the storage; DM roles and leaders decide withdrawals; members share
- *      party entries with newcomers. See InventoryWrite.
+ *      party entries with newcomers; readers re-wrap entries for a new DM
+ *      key (`rewrapDm`). See InventoryWrite.
+ * GET  ?dmStale=1  entries the caller reads that are still wrapped for an
+ *      older DM key (after a rotation).
  *
  * Contents are end-to-end encrypted; the server checks sizes and roles only.
  */
@@ -34,6 +37,8 @@ import type { Json } from '../../../../types/database.types';
 const MAX_HOLDERS = 200;
 const MAX_RECIPIENTS = 100;
 const MAX_SHARE_ROWS = 500;
+/** Matches the limit of rewrap_inventory_for_dm and inventory_dm_stale */
+const MAX_REWRAP_ROWS = 200;
 const MAX_BODY_BYTES = 4_000_000;
 /** Tiers up to 64 KiB, the column limit */
 const TIERS = CIPHERTEXT_TIERS.filter((tier) => tier <= 64 * 1024) as readonly number[];
@@ -103,6 +108,16 @@ export const GET: APIRoute = async (context) => {
     return json({ success: true, missing: (data ?? []).map((row) => ({ entryId: row.entry_id, userId: row.user_id })) });
   }
 
+  if (context.url.searchParams.get('dmStale') === '1') {
+    if (!UUID.test(campaignId)) return errorResponse('notFound', 404, locale);
+    const { data, error } = await supabase.rpc('inventory_dm_stale', { p_campaign_id: campaignId });
+    if (error) return rpcError(error, locale, 'Listing entries for the new DM key');
+    return json({
+      success: true,
+      stale: (data ?? []).map((row) => ({ entryId: row.entry_id, characterId: row.character_id, partyId: row.party_id, wrappedKey: row.wrapped_key, readerKeyVersion: row.reader_key_version })),
+    });
+  }
+
   const missing = context.url.searchParams.get('missing');
   if (missing !== null) {
     if (!UUID.test(campaignId) || !UUID.test(missing)) return errorResponse('notFound', 404, locale);
@@ -142,7 +157,7 @@ export const GET: APIRoute = async (context) => {
   let query = supabase
     .from('campaign_inventory_parties')
     .select(
-      'character_id, party_id, recipient_id, wrapped_key, entry:campaign_inventory_entries!inner(id, author_id, author_role, status, distribution_id, dm_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at, decided_by)',
+      'character_id, party_id, recipient_id, wrapped_key, entry:campaign_inventory_entries!inner(id, author_id, author_role, status, distribution_id, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at, decided_by)',
     )
     .eq('campaign_id', campaignId);
   if (!all) {
@@ -178,6 +193,7 @@ export const GET: APIRoute = async (context) => {
       status,
       distributionId: entry.distribution_id,
       dmKeyVersion: entry.dm_key_version,
+      readerKeyVersion: entry.reader_key_version,
       dmWrappedKey,
       readerWrappedKey: mine ? byteaToBase64(row.wrapped_key) : null,
       sealed: { iv, ciphertext, signature },
@@ -220,6 +236,7 @@ export const GET: APIRoute = async (context) => {
 
 function rpcError(error: { code?: string; message: string }, locale: Parameters<typeof errorResponse>[2], what: string): Response {
   if (error.code === '42501') return errorResponse('forbidden', 403, locale);
+  if (error.code === '40001') return errorResponse('revisionConflict', 409, locale);
   if (error.code === '23514' || error.code === '22023') return errorResponse('invalidRequest', 400, locale);
   if (error.code === 'P0002') return errorResponse('notFound', 404, locale);
   console.error(`[inventory] ${what} failed:`, error.message);
@@ -298,6 +315,30 @@ export const POST: APIRoute = async (context) => {
     });
     if (error) return rpcError(error, locale, 'Sharing NPC entries');
     return json({ success: true, shared: data ?? 0 });
+  }
+
+  if ('rewrapDm' in input) {
+    const rewrap = input.rewrapDm;
+    const rows = isObject(rewrap) ? rewrap.rows : null;
+    if (
+      Object.keys(input).length !== 1 ||
+      !isObject(rewrap) ||
+      !Number.isInteger(rewrap.dmKeyVersion) ||
+      (rewrap.dmKeyVersion as number) < 1 ||
+      !Array.isArray(rows) ||
+      rows.length === 0 ||
+      rows.length > MAX_REWRAP_ROWS ||
+      !rows.every((row) => isObject(row) && Object.keys(row).length === 2 && isUuid(row.entryId) && isWrapped(row.wrappedKey))
+    ) {
+      return errorResponse('invalidRequest', 400, locale);
+    }
+    const { data, error } = await supabase.rpc('rewrap_inventory_for_dm', {
+      p_campaign_id: campaignId,
+      p_dm_key_version: rewrap.dmKeyVersion as number,
+      p_rows: rows.map((row) => ({ entryId: row.entryId as string, wrappedKey: row.wrappedKey as string })),
+    });
+    if (error) return rpcError(error, locale, 'Re-wrapping entries for the DM key');
+    return json({ success: true, rewrapped: data ?? 0 });
   }
 
   if ('share' in input) {

@@ -19,7 +19,10 @@ export interface StoredInventoryEntry {
   status: InventoryStatus;
   /** Groups the entries of one distribution or transfer */
   distributionId: string | null;
+  /** DM key version the DM wrap is for; follows the current DM key after a re-wrap */
   dmKeyVersion: number;
+  /** DM key version the readers' wraps are bound to (the version at insert, never changes) */
+  readerKeyVersion: number;
   dmWrappedKey: string;
   /** Key wrapped for the caller: the character's owner or this party member; null for others */
   readerWrappedKey: string | null;
@@ -77,7 +80,19 @@ export type InventoryWrite =
   | { decide: { distributionId: string; decision: RequestDecision } }
   /** Wraps party entries for members who joined later */
   | { share: { partyId: string; rows: { entryId: string; userId: string; wrappedKey: string }[] } }
-  | { shareNpc: { characterId: string; rows: { entryId: string; wrappedKey: string }[] } };
+  | { shareNpc: { characterId: string; rows: { entryId: string; wrappedKey: string }[] } }
+  /** Readers wrap their entries for the current DM key after a rotation */
+  | { rewrapDm: { dmKeyVersion: number; rows: { entryId: string; wrappedKey: string }[] } };
+
+/** An entry the caller reads that is still wrapped for an older DM key */
+export interface StaleInventoryEntry {
+  entryId: string;
+  characterId: string | null;
+  partyId: string | null;
+  /** The key wrapped for the caller */
+  wrappedKey: string;
+  readerKeyVersion: number;
+}
 
 export const INVENTORY_STATUSES = ['pending', 'applied', 'declined', 'withdrawn'] as const;
 export const toInventoryStatus = (value: unknown): InventoryStatus | null =>
