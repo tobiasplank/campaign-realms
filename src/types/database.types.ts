@@ -42,7 +42,7 @@ export const toCampaignKeyKind = (value: unknown): CampaignKeyKind | null =>
 
 /** `campaign_content.kind`: what a content row holds (plaintext, so lists can filter) */
 export const CAMPAIGN_CONTENT_KINDS = [
-  'npc',
+  'commoner',
   'creature',
   'spell',
   'item',
@@ -75,9 +75,9 @@ export type CharacterOptionKind = (typeof CHARACTER_OPTION_KINDS)[number];
 export const CAMPAIGN_CONTENT_VISIBILITIES = ['party', 'gm', 'selected'] as const;
 export type CampaignContentVisibility = (typeof CAMPAIGN_CONTENT_VISIBILITIES)[number];
 
-/** Narrows `campaign_content.kind`; null for anything unexpected. */
+/** Narrows `campaign_content.kind`; null for anything unexpected. Catalog indexes written before the rename still say 'npc'. */
 export const toCampaignContentKind = (value: unknown): CampaignContentKind | null =>
-  (CAMPAIGN_CONTENT_KINDS as readonly unknown[]).includes(value) ? (value as CampaignContentKind) : null;
+  value === 'npc' ? 'commoner' : (CAMPAIGN_CONTENT_KINDS as readonly unknown[]).includes(value) ? (value as CampaignContentKind) : null;
 
 /** Narrows `campaign_content.visibility`; null for anything unexpected. */
 export const toCampaignContentVisibility = (value: unknown): CampaignContentVisibility | null =>

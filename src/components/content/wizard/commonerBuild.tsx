@@ -1,8 +1,8 @@
 /**
- * NPCs with class levels (plan section 7.2): the build steps of the
- * character wizard inside the NPC wizard. The SRD rules content is loaded
- * only once an NPC has class levels; campaign content counts as unlocked,
- * because NPCs are DM content.
+ * Commoners with class levels (plan section 7.2): the build steps of the
+ * character wizard inside the commoner wizard. The SRD rules content is loaded
+ * only once a commoner has class levels; campaign content counts as unlocked,
+ * because commoners are DM content.
  */
 import { useEffect, useMemo, useState } from 'react';
 import Alert from '../../base/Alert';
@@ -15,7 +15,7 @@ import CharacterSheetView, { AbilityGrid, CombatStats } from '../../character/Ch
 import { createRulesLabels } from '../../character/labels';
 import { BuildIssues, embedSteps, stepLabelsOf, useBuildSteps } from '../../character/wizard/buildSteps';
 import type { CharacterDraft } from '../../character/wizard/types';
-import { npcContentSources } from '../../../lib/campaignContent/characterContent';
+import { commonerContentSources } from '../../../lib/campaignContent/characterContent';
 import type { CampaignLibrary } from '../../../lib/campaignContent/library';
 import { createRulesContent, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { createEmptyBuild } from '../../../lib/rules/srd521/index';
@@ -47,16 +47,16 @@ function loadSources(): Promise<ContentSource[]> {
 const EMPTY_CONTENT = createRulesContent([]);
 const emptyStory = () => Object.fromEntries(STORY_FIELDS.map((field) => [field, ''])) as Record<StoryField, string>;
 
-export interface NpcBuild {
+export interface CommonerBuild {
   /** Steps below the combat step; empty without class levels */
   steps: WizardStep<ContentDraft>[];
   /** Loading notice or failure for the combat step */
   status: React.ReactNode;
-  /** Preview column while the NPC has class levels */
+  /** Preview column while the commoner has class levels */
   aside: React.ReactNode;
 }
 
-export function useNpcBuild({
+export function useCommonerBuild({
   data,
   setBuild,
   library,
@@ -68,9 +68,9 @@ export function useNpcBuild({
   library: CampaignLibrary;
   lang: string;
   dictionary: TranslationDictionary;
-}): NpcBuild {
-  const t = dictionary.contentWizard.npc;
-  const build = data.npc.build;
+}): CommonerBuild {
+  const t = dictionary.contentWizard.commoner;
+  const build = data.commoner.build;
   const [state, setState] = useState<SourcesState>({ kind: 'idle' });
 
   useEffect(() => {
@@ -87,13 +87,13 @@ export function useNpcBuild({
   const content: RulesContent = useMemo(() => {
     if (state.kind !== 'ready') return EMPTY_CONTENT;
     const revisions = new Map(library.entries.map((entry) => [entry.id, entry.handle.revision]));
-    return createRulesContent(npcContentSources(state.sources, library.ruleset.manifest, library.entries, revisions));
+    return createRulesContent(commonerContentSources(state.sources, library.ruleset.manifest, library.entries, revisions));
   }, [state, library]);
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content), [dictionary, lang, content]);
 
   const story = useMemo(emptyStory, []);
   const view = (draft: ContentDraft): CharacterDraft => ({
-    build: draft.npc.build ?? createEmptyBuild(),
+    build: draft.commoner.build ?? createEmptyBuild(),
     notes: '',
     name: draft.name,
     portrait: null,
@@ -104,12 +104,12 @@ export function useNpcBuild({
   const update = (patch: Partial<CharacterDraft>) => {
     if (patch.build) setBuild(patch.build);
   };
-  const steps = useBuildSteps({ data: current, update, content, labels, dictionary, rulesOptions: {}, keyPrefix: 'npc-' });
+  const steps = useBuildSteps({ data: current, update, content, labels, dictionary, rulesOptions: {}, keyPrefix: 'commoner-' });
 
   const ready = Boolean(build) && state.kind === 'ready';
   const inner: WizardStep<CharacterDraft>[] = ready ? [steps.classStep, steps.originStep, steps.abilitiesStep, steps.alignmentStep] : [];
   const sheetStep: WizardStep<CharacterDraft> = {
-    key: 'npc-sheet',
+    key: 'commoner-sheet',
     label: t.sheetStep,
     hideAside: true,
     render: ({ goTo }) => (
@@ -150,15 +150,15 @@ export function useNpcBuild({
       </div>
     ) : null;
 
-  // Open points don't block saving: the DM may finish an NPC later
+  // Open points don't block saving: the DM may finish a commoner later
   const optional = (list: WizardStep<ContentDraft>[]): WizardStep<ContentDraft>[] =>
     list.map((step) => ({ ...step, validate: undefined, children: step.children ? optional(step.children) : undefined }));
   return { steps: ready ? optional(embedSteps([...inner, sheetStep], view, update)) : [], status, aside };
 }
 
-/** The sheet of an NPC with class levels, for the content area */
-export function NpcSheet({ build, library, lang, dictionary }: { build: CharacterBuild; library: CampaignLibrary; lang: string; dictionary: TranslationDictionary }) {
-  const t = dictionary.contentWizard.npc;
+/** The sheet of a commoner with class levels, for the content area */
+export function CommonerSheet({ build, library, lang, dictionary }: { build: CharacterBuild; library: CampaignLibrary; lang: string; dictionary: TranslationDictionary }) {
+  const t = dictionary.contentWizard.commoner;
   const [state, setState] = useState<SourcesState>({ kind: 'loading' });
   useEffect(() => {
     let active = true;
@@ -175,7 +175,7 @@ export function NpcSheet({ build, library, lang, dictionary }: { build: Characte
   const content = useMemo(() => {
     if (state.kind !== 'ready') return null;
     const revisions = new Map(library.entries.map((entry) => [entry.id, entry.handle.revision]));
-    return createRulesContent(npcContentSources(state.sources, library.ruleset.manifest, library.entries, revisions));
+    return createRulesContent(commonerContentSources(state.sources, library.ruleset.manifest, library.entries, revisions));
   }, [state, library]);
   const labels = useMemo(() => (content ? createRulesLabels(dictionary, lang, content) : null), [dictionary, lang, content]);
   const sheet = useMemo(() => (content ? deriveCharacterSheet(build, content) : null), [build, content]);

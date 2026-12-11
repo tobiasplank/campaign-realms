@@ -1,7 +1,7 @@
 /**
  * The build steps of the character wizard (class with subclass, options and
  * spells; origin with species and languages; abilities; alignment) and the
- * list of open points, shared by the character wizard and NPCs with class
+ * list of open points, shared by the character wizard and commoners with class
  * levels (plan section 7.2).
  *
  * The steps read the draft from the hook's arguments, not from the step

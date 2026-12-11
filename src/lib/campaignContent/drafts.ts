@@ -23,8 +23,8 @@ import {
   type MonsterData,
   type MonsterDetail,
   type MonsterSection,
-  type NpcGmData,
-  type NpcProfileData,
+  type CommonerGmData,
+  type CommonerProfileData,
   type Size,
   type SpeedMode,
   type SpellComponent,
@@ -118,7 +118,7 @@ export const payloadLanguage = (payload: Pick<EntryPayload, 'name'>, preferred: 
   Object.hasOwn(payload.name, preferred) ? preferred : (Object.keys(payload.name)[0] ?? preferred);
 
 // ---------------------------------------------------------------------------
-// Creatures (and NPC stat blocks)
+// Creatures (and commoner stat blocks)
 // ---------------------------------------------------------------------------
 
 export interface EntryForm {
@@ -577,10 +577,10 @@ export function itemToData(form: ItemForm, lang: string): ItemData {
 }
 
 // ---------------------------------------------------------------------------
-// NPCs
+// Commoners
 // ---------------------------------------------------------------------------
 
-export interface NpcForm {
+export interface CommonerForm {
   role: string;
   appearance: string;
   /** The profile is visible to the party (otherwise DM roles only) */
@@ -594,15 +594,15 @@ export interface NpcForm {
   build: CharacterBuild | null;
 }
 
-export const blankNpc = (): NpcForm => ({ role: '', appearance: '', revealed: false, motives: '', secrets: '', gmNotes: '', statBlock: null, build: null });
+export const blankCommoner = (): CommonerForm => ({ role: '', appearance: '', revealed: false, motives: '', secrets: '', gmNotes: '', statBlock: null, build: null });
 
-export function npcProfileData(form: NpcForm, lang: string): NpcProfileData {
+export function commonerProfileData(form: CommonerForm, lang: string): CommonerProfileData {
   const role = optional(form.role, lang);
   const appearance = optional(form.appearance, lang);
   return { part: 'profile', ...(role ? { role } : {}), ...(appearance ? { appearance } : {}) };
 }
 
-export function npcGmData(form: NpcForm, profileId: string, lang: string): NpcGmData {
+export function commonerGmData(form: CommonerForm, profileId: string, lang: string): CommonerGmData {
   const motives = optional(form.motives, lang);
   const secrets = optional(form.secrets, lang);
   return {
@@ -615,13 +615,13 @@ export function npcGmData(form: NpcForm, profileId: string, lang: string): NpcGm
   };
 }
 
-export function npcFromData(
-  profile: NpcProfileData | null,
-  gm: NpcGmData | null,
+export function commonerFromData(
+  profile: CommonerProfileData | null,
+  gm: CommonerGmData | null,
   gmDescription: LocalizedText | null,
   lang: string,
   names: StatBlockNames = NO_STAT_BLOCK_NAMES,
-): NpcForm {
+): CommonerForm {
   return {
     role: textIn(profile?.role, lang),
     appearance: textIn(profile?.appearance, lang),
@@ -644,12 +644,12 @@ export const entryPayload = (lineageId: string, name: string, description: strin
 });
 
 /** Content kinds with a wizard (phases 10.4 and 10.5) */
-export const WIZARD_KINDS = ['npc', 'creature', 'spell', 'item', 'class', 'subclass', 'species', 'background', 'feat'] as const;
+export const WIZARD_KINDS = ['commoner', 'creature', 'spell', 'item', 'class', 'subclass', 'species', 'background', 'feat'] as const;
 export type WizardKind = (typeof WIZARD_KINDS)[number];
 
 /** Kinds a DM can use for player characters (plan section 7.9) */
 export const OPTION_WIZARD_KINDS = ['class', 'subclass', 'species', 'background', 'feat'] as const satisfies readonly WizardKind[];
 
-/** SRD kind of a wizard kind's templates and variants (creatures start from monsters); null for NPCs */
-export const templateKindOf = (kind: WizardKind): Exclude<WizardKind, 'npc' | 'creature'> | 'monster' | null =>
-  kind === 'npc' ? null : kind === 'creature' ? 'monster' : kind;
+/** SRD kind of a wizard kind's templates and variants (creatures start from monsters); null for commoners */
+export const templateKindOf = (kind: WizardKind): Exclude<WizardKind, 'commoner' | 'creature'> | 'monster' | null =>
+  kind === 'commoner' ? null : kind === 'creature' ? 'monster' : kind;

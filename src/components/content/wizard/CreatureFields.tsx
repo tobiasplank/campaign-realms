@@ -1,6 +1,6 @@
 /**
  * Form parts of a stat block (CreatureForm, src/lib/campaignContent/drafts.ts),
- * shared by the creature wizard and the stat block of NPCs: type, vitals,
+ * shared by the creature wizard and the stat block of commoners: type, vitals,
  * abilities and details, traits and actions.
  */
 import Button from '../../base/Button';

@@ -1,7 +1,7 @@
 /**
  * The SRD rules content the character wizard works with (all character
  * options, spells and items), for islands that need it only sometimes: the
- * NPC wizard loads it once the DM gives an NPC class levels. Pages that
+ * Commoner wizard loads it once the DM gives a commoner class levels. Pages that
  * always need it render it into the page instead (`loadWizardContent`).
  *
  * GET /api/srd/wizard

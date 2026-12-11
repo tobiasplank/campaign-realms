@@ -6,6 +6,7 @@ import { base64ToBytes } from '../../crypto/encoding';
 import { HYBRID_WRAPPED_BYTES, KeyWrapError, SYMMETRIC_WRAPPED_BYTES } from '../../crypto/keyWrap';
 import {
   ContentError,
+  contentAad,
   generateContentKey,
   openContent,
   sealContent,
@@ -49,6 +50,11 @@ describe('content envelope', () => {
       await expect(openContent(key, moved, envelope, authorPublic)).rejects.toBeInstanceOf(ContentError);
     }
     await expect(openContent(key, { ...ctx, revision: 2 }, envelope, authorPublic)).rejects.toMatchObject({ code: 'context-mismatch' });
+  });
+
+  it('keeps the old kind label for commoners so rows sealed as NPCs still open', () => {
+    const text = new TextDecoder().decode(contentAad({ ...ctx, kind: 'commoner' }));
+    expect(text.split('|')[3]).toBe('npc');
   });
 });
 
@@ -116,13 +122,13 @@ describe('payload parsers', () => {
     expect(parseContentPayload('item', creature).ok).toBe(false);
   });
 
-  it('checks the two parts of an NPC', () => {
+  it('checks the two parts of a commoner', () => {
     const lineageId = '0193a1b2-0000-7000-8000-0000000000e2';
     const profile = { v: 1, lineageId, name: { de: 'Wirtin Hanna' }, description: { de: 'Freundlich.' }, data: { part: 'profile', role: { de: 'Wirtin' } } };
-    expect(parseContentPayload('npc', profile).ok).toBe(true);
+    expect(parseContentPayload('commoner', profile).ok).toBe(true);
     // Texts in another language than the name, unknown fields
-    expect(parseContentPayload('npc', { ...profile, data: { part: 'profile', role: { en: 'Innkeeper' } } }).ok).toBe(false);
-    expect(parseContentPayload('npc', { ...profile, data: { part: 'profile', secrets: { de: 'x' } } }).ok).toBe(false);
+    expect(parseContentPayload('commoner', { ...profile, data: { part: 'profile', role: { en: 'Innkeeper' } } }).ok).toBe(false);
+    expect(parseContentPayload('commoner', { ...profile, data: { part: 'profile', secrets: { de: 'x' } } }).ok).toBe(false);
 
     const monsters = JSON.parse(readFileSync(new URL('../../../data/srd/5.2.1/monsters.json', import.meta.url), 'utf8'));
     const guard = monsters.find((monster: { slug: string }) => monster.slug === 'guard');
@@ -130,9 +136,9 @@ describe('payload parsers', () => {
       value && typeof value === 'object' && typeof value.en === 'string' && typeof value.de === 'string' ? { de: value.de } : value,
     );
     const gm = { ...profile, data: { part: 'gm', profile: CONTENT, secrets: { de: 'Spioniert für den Baron.' }, statBlock: german } };
-    expect(parseContentPayload('npc', gm).ok).toBe(true);
-    expect(parseContentPayload('npc', { ...gm, data: { ...gm.data, profile: 'not-an-id' } }).ok).toBe(false);
-    expect(parseContentPayload('npc', { ...gm, data: { ...gm.data, statBlock: { ...german, armorClass: 0 } } }).ok).toBe(false);
+    expect(parseContentPayload('commoner', gm).ok).toBe(true);
+    expect(parseContentPayload('commoner', { ...gm, data: { ...gm.data, profile: 'not-an-id' } }).ok).toBe(false);
+    expect(parseContentPayload('commoner', { ...gm, data: { ...gm.data, statBlock: { ...german, armorClass: 0 } } }).ok).toBe(false);
   });
 
   it('parses the ruleset manifest strictly', () => {

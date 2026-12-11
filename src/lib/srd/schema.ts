@@ -740,21 +740,21 @@ export interface MonsterData {
 }
 
 /**
- * A campaign NPC is two rows of kind `npc` with the same lineage
+ * A campaign commoner is two rows of kind `commoner` with the same lineage
  * (plan section 7.1): the profile the party may learn (`part: 'profile'`,
  * visibility party once revealed, gm before) and the DM part (`part: 'gm'`,
  * always visibility gm) with motives, secrets and an optional stat block.
  * The DM part names its profile, so revealing the profile never reveals
  * anything else.
  */
-export interface NpcProfileData {
+export interface CommonerProfileData {
   part: 'profile';
   /** Role or title as the party knows it ("Innkeeper of the Gilded Goose") */
   role?: LocalizedText;
   appearance?: LocalizedText;
 }
 
-export interface NpcGmData {
+export interface CommonerGmData {
   part: 'gm';
   /** campaign_content id of the profile */
   profile: string;
@@ -770,7 +770,7 @@ export interface NpcGmData {
   build?: Record<string, unknown>;
 }
 
-export type NpcData = NpcProfileData | NpcGmData;
+export type CommonerData = CommonerProfileData | CommonerGmData;
 
 export interface ContentDataByKind {
   class: ClassData;
@@ -1509,8 +1509,8 @@ const CHECKS: Partial<Record<ContentKind, (c: Checker, data: Unknown) => void>> 
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** Checks the `data` of a campaign NPC row (NpcData); returns the problems found */
-export function validateNpcData(data: unknown, languages: readonly string[] = ['en']): string[] {
+/** Checks the `data` of a campaign commoner row (CommonerData); returns the problems found */
+export function validateCommonerData(data: unknown, languages: readonly string[] = ['en']): string[] {
   if (!isObject(data)) return ['data: not an object'];
   const c = new Checker(languages);
   const allowed = data.part === 'profile' ? ['part', 'role', 'appearance'] : ['part', 'profile', 'motives', 'secrets', 'statBlock', 'build'];

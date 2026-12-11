@@ -15,14 +15,14 @@
  * Notes: { v: 1, lineageId, name, body } (plan section 7.4).
  * Ruleset manifest: { v: 1, ruleset, excluded, overrides, characterOptions }.
  *
- * Creatures use the stat block schema of SRD monsters (phase 10.2). NPCs
+ * Creatures use the stat block schema of SRD monsters (phase 10.2). Commoners
  * are two rows with the same lineage, the profile and the DM part
- * (NpcData in src/lib/srd/schema.ts, phase 10.4).
+ * (CommonerData in src/lib/srd/schema.ts, phase 10.4).
  */
 import { parseAdvancementLedger, type AdvancementLedger } from '../campaign/advancements';
 import { parseCurrencyBook, type CurrencyBook } from '../campaign/currency';
 import { CONTENT_KINDS, parseContentRef, parseLocalizedText, SRD_RULESET, type ContentKind, type LocalizedText } from '../srd/content';
-import { validateContentData, validateNpcData } from '../srd/schema';
+import { validateContentData, validateCommonerData } from '../srd/schema';
 import { parseCharacterBuild } from '../rules/srd521/parse';
 import type { Json } from '../../types/supabase.generated';
 import { CHARACTER_OPTION_KINDS, type CampaignContentKind, type CharacterOptionKind } from '../../types/database.types';
@@ -38,11 +38,11 @@ const MAX_MANIFEST_ENTRIES = 5000;
 const MAX_SCOPE_ENTRIES = 200;
 
 /** Kinds whose entries share the SRD data schema */
-export const ENTRY_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'creature', 'npc'] as const satisfies readonly CampaignContentKind[];
+export const ENTRY_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'creature', 'commoner'] as const satisfies readonly CampaignContentKind[];
 export type EntryKind = (typeof ENTRY_KINDS)[number];
 
-/** SRD schema of an entry kind's `data` (creatures are stat blocks like SRD monsters); null for NPCs */
-const schemaKindOf = (kind: EntryKind): ContentKind | null => (kind === 'creature' ? 'monster' : kind === 'npc' ? null : kind);
+/** SRD schema of an entry kind's `data` (creatures are stat blocks like SRD monsters); null for commoners */
+const schemaKindOf = (kind: EntryKind): ContentKind | null => (kind === 'creature' ? 'monster' : kind === 'commoner' ? null : kind);
 
 export interface EntryPayload {
   v: typeof PAYLOAD_VERSION;
@@ -141,8 +141,8 @@ function parseEntry(kind: EntryKind, value: Unknown): ParseResult<EntryPayload> 
   for (const lang of languages) if (!name![lang].trim()) problems.push(`name.${lang}: empty`);
   const description = text(problems, 'description', value.description, MAX_DESCRIPTION_CHARS, languages);
   if (!isObject(value.data)) problems.push('data: not an object');
-  else problems.push(...(schemaKind ? validateContentData(schemaKind, value.data, languages) : validateNpcData(value.data, languages)));
-  // NPC class levels use the strict build parser of player characters
+  else problems.push(...(schemaKind ? validateContentData(schemaKind, value.data, languages) : validateCommonerData(value.data, languages)));
+  // Commoner class levels use the strict build parser of player characters
   if (!schemaKind && isObject(value.data) && value.data.build !== undefined && !parseCharacterBuild(value.data.build)) problems.push('data.build: invalid');
   if (problems.length > 0 || !name || !description) return { ok: false, problems };
   return { ok: true, value: { v: PAYLOAD_VERSION, lineageId: value.lineageId as string, name, description, data: value.data as Unknown } };

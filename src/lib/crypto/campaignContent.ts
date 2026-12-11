@@ -68,11 +68,17 @@ function assertContext(ctx: ContentContext): void {
   if (!valid) throw new ContentError('context-invalid');
 }
 
-/** AAD: `campaign-realms/campaign-content/v1|<campaign>|<id>|<kind>|<visibility>|<key version>|<revision>` */
+/**
+ * The kind label inside the AAD. Commoners were called 'npc' when their rows
+ * were sealed; the label stays so existing rows keep opening.
+ */
+export const contentAadKind = (kind: ContentContext['kind']): string => (kind === 'commoner' ? 'npc' : kind);
+
+/** AAD: `campaign-realms/campaign-content/v1|<campaign>|<id>|<kind label>|<visibility>|<key version>|<revision>` */
 export function contentAad(ctx: ContentContext): Uint8Array {
   assertContext(ctx);
   return utf8ToBytes(
-    `campaign-realms/campaign-content/v1|${ctx.campaignId}|${ctx.contentId}|${ctx.kind}|${ctx.visibility}|${ctx.keyVersion}|${ctx.revision}`,
+    `campaign-realms/campaign-content/v1|${ctx.campaignId}|${ctx.contentId}|${contentAadKind(ctx.kind)}|${ctx.visibility}|${ctx.keyVersion}|${ctx.revision}`,
   );
 }
 

@@ -68,19 +68,19 @@ describe('resolveCampaignContent', () => {
   });
 });
 
-describe('NPCs', () => {
+describe('commoners', () => {
   it('lists the DM part with its profile', () => {
     const PROFILE = '0193a1b2-0000-7000-8000-0000000000b1';
     const GM = '0193a1b2-0000-7000-8000-0000000000b2';
-    const npc: OpenEntry[] = [
-      { id: PROFILE, kind: 'npc', visibility: 'party', updatedAt: '', payload: payload('Hanna', { part: 'profile' }) },
-      { id: GM, kind: 'npc', visibility: 'gm', updatedAt: '', payload: payload('Hanna', { part: 'gm', profile: PROFILE }) },
+    const commoner: OpenEntry[] = [
+      { id: PROFILE, kind: 'commoner', visibility: 'party', updatedAt: '', payload: payload('Hanna', { part: 'profile' }) },
+      { id: GM, kind: 'commoner', visibility: 'gm', updatedAt: '', payload: payload('Hanna', { part: 'gm', profile: PROFILE }) },
     ];
-    const resolved = resolveCampaignContent([], emptyRulesetManifest(), npc);
+    const resolved = resolveCampaignContent([], emptyRulesetManifest(), commoner);
     expect(resolved.entries).toHaveLength(1);
-    expect(resolved.entries[0]).toMatchObject({ contentId: PROFILE, gmContentId: GM, kind: 'npc' });
+    expect(resolved.entries[0]).toMatchObject({ contentId: PROFILE, gmContentId: GM, kind: 'commoner' });
     // Without its profile the DM part is still listed
-    expect(resolveCampaignContent([], emptyRulesetManifest(), npc.slice(1)).entries[0].contentId).toBe(GM);
+    expect(resolveCampaignContent([], emptyRulesetManifest(), commoner.slice(1)).entries[0].contentId).toBe(GM);
   });
 });
 

@@ -12,8 +12,8 @@ import { parseContentRef, type ContentKind, type LocalizedText } from '../srd/co
 import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
 import type { EntryPayload, RulesetManifest } from './payload';
 
-/** Kinds of the effective content: SRD kinds (creatures count as monsters) and NPCs */
-export const LIBRARY_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'monster', 'npc'] as const;
+/** Kinds of the effective content: SRD kinds (creatures count as monsters) and commoners */
+export const LIBRARY_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'monster', 'commoner'] as const;
 export type LibraryKind = (typeof LIBRARY_KINDS)[number];
 
 /** Kinds of SRD entries a campaign can remove or override */
@@ -64,7 +64,7 @@ export interface ResolvedEntry {
   contentId?: string;
   visibility?: CampaignContentVisibility;
   updatedAt?: string;
-  /** NPCs: the DM part that belongs to this profile, if the caller can open it */
+  /** Commoners: the DM part that belongs to this profile, if the caller can open it */
   gmContentId?: string;
 }
 
@@ -129,14 +129,14 @@ export function resolveCampaignContent(srd: readonly SrdIndexEntry[], manifest: 
     entries.push({ key, kind: entry.kind, source: 'srd', name: entry.name, facts: entry.facts, srdKey: key });
   }
 
-  // NPCs: the DM part is listed with its profile; without a readable profile it stands alone
+  // Commoners: the DM part is listed with its profile; without a readable profile it stands alone
   const gmParts = new Map<string, OpenEntry>();
   for (const row of content) {
-    if (row.kind === 'npc' && row.payload.data.part === 'gm' && typeof row.payload.data.profile === 'string') gmParts.set(row.payload.data.profile, row);
+    if (row.kind === 'commoner' && row.payload.data.part === 'gm' && typeof row.payload.data.profile === 'string') gmParts.set(row.payload.data.profile, row);
   }
   const attached = new Set<string>();
   for (const row of content) {
-    if (row.kind !== 'npc' || row.payload.data.part !== 'profile') continue;
+    if (row.kind !== 'commoner' || row.payload.data.part !== 'profile') continue;
     const gm = gmParts.get(row.id);
     if (gm) attached.add(gm.id);
   }
@@ -146,7 +146,7 @@ export function resolveCampaignContent(srd: readonly SrdIndexEntry[], manifest: 
     const kind = libraryKindOf(row.kind);
     if (!kind) continue;
     const entry = toEntry(row, kind, 'campaign');
-    const gm = row.kind === 'npc' ? gmParts.get(row.id) : undefined;
+    const gm = row.kind === 'commoner' ? gmParts.get(row.id) : undefined;
     entries.push(gm ? { ...entry, gmContentId: gm.id } : entry);
   }
 

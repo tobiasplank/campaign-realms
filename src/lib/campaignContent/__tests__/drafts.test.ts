@@ -8,15 +8,15 @@ import {
   averageOfDice,
   blankCreature,
   blankItem,
-  blankNpc,
+  blankCommoner,
   challengeDefaults,
   creatureFromMonster,
   creatureToMonster,
   itemFromData,
   itemToData,
-  npcFromData,
-  npcGmData,
-  npcProfileData,
+  commonerFromData,
+  commonerGmData,
+  commonerProfileData,
   speedLine,
   spellFromData,
   spellToData,
@@ -186,20 +186,20 @@ describe('spell and item forms', () => {
   });
 });
 
-describe('NPC forms', () => {
+describe('commoner forms', () => {
   it('leaves blank texts out', () => {
-    const form = { ...blankNpc(), role: 'Wirtin', secrets: '  ' };
-    expect(npcProfileData(form, 'de')).toEqual({ part: 'profile', role: { de: 'Wirtin' } });
-    expect(npcGmData(form, '0193a1b2-0000-7000-8000-0000000000b1', 'de')).toEqual({ part: 'gm', profile: '0193a1b2-0000-7000-8000-0000000000b1' });
+    const form = { ...blankCommoner(), role: 'Wirtin', secrets: '  ' };
+    expect(commonerProfileData(form, 'de')).toEqual({ part: 'profile', role: { de: 'Wirtin' } });
+    expect(commonerGmData(form, '0193a1b2-0000-7000-8000-0000000000b1', 'de')).toEqual({ part: 'gm', profile: '0193a1b2-0000-7000-8000-0000000000b1' });
   });
 
   it('stores class levels with the strict build parser', () => {
     const profile = '0193a1b2-0000-7000-8000-0000000000b1';
     const build = { ...createEmptyBuild(3), class: 'srd:class:fighter' };
-    const data = npcGmData({ ...blankNpc(), build }, profile, 'en');
+    const data = commonerGmData({ ...blankCommoner(), build }, profile, 'en');
     expect(data.build).toEqual(build);
-    expect(npcFromData(null, data, null, 'en').build).toEqual(build);
-    const payload = (gm: object) => parseContentPayload('npc', { v: 1, lineageId: profile, name: { en: 'Sergeant' }, description: { en: '' }, data: gm });
+    expect(commonerFromData(null, data, null, 'en').build).toEqual(build);
+    const payload = (gm: object) => parseContentPayload('commoner', { v: 1, lineageId: profile, name: { en: 'Sergeant' }, description: { en: '' }, data: gm });
     expect(payload(data).ok).toBe(true);
     expect(payload({ ...data, build: { ...build, level: 99 } }).ok).toBe(false);
     expect(payload({ ...data, statBlock: {} }).ok).toBe(false);

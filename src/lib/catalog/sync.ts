@@ -108,11 +108,11 @@ interface OpenedRow {
   readonly: boolean;
 }
 
-/** Opened rows the catalog lists: no ruleset, party or advancement ledger, and the DM part of an NPC belongs to its profile */
+/** Opened rows the catalog lists: no ruleset, party or advancement ledger, and the DM part of a commoner belongs to its profile */
 function listed(record: ContentRecord, value: ContentPayload): value is OpenedRow['payload'] {
   if (value.kind === 'ruleset' || value.kind === 'party' || value.kind === 'advancements' || value.kind === 'currencies') return false;
   if (record.kind === 'ruleset' || record.kind === 'party' || record.kind === 'advancements' || record.kind === 'currencies') return false;
-  return !(value.kind !== 'note' && record.kind === 'npc' && value.payload.data.part === 'gm');
+  return !(value.kind !== 'note' && record.kind === 'commoner' && value.payload.data.part === 'gm');
 }
 
 async function toEntry({ record, payload, readonly }: OpenedRow, lineages: ReadonlyMap<string, string>): Promise<CatalogEntry> {

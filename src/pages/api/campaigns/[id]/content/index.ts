@@ -1,7 +1,7 @@
 /**
  * Campaign content of one campaign (plan section 7, phase 10.1).
  *
- * GET  ?kind=npc,note  the content the caller may read (RLS), with the grants
+ * GET  ?kind=commoner,note  the content the caller may read (RLS), with the grants
  *      of the current key version the caller may use and the authors'
  *      public signing keys. Decryption happens in the browser.
  *

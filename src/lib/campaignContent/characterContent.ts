@@ -183,11 +183,11 @@ export function approvalRequiredPicks(build: CharacterBuild, content: RulesConte
 }
 
 /**
- * Sources for an NPC with class levels (plan section 7.2): NPCs are DM
+ * Sources for a commoner with class levels (plan section 7.2): commoners are DM
  * content, so every campaign option counts as unlocked, whatever its
  * visibility, and no unlock is stored.
  */
-export function npcContentSources(
+export function commonerContentSources(
   srd: readonly ContentSource[],
   manifest: RulesetManifest,
   rows: readonly OpenEntry[],

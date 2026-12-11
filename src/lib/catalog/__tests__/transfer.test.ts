@@ -56,9 +56,9 @@ describe('planCopy', () => {
     expect(planCopy(id(2), [reef], [], ME, counter())).toMatchObject({ ok: false, reason: 'missing-dependency' });
   });
 
-  it('brings the DM part of an NPC and names SRD variants for the manifest', () => {
-    const profile = row(3, 'npc', { part: 'profile' });
-    const secret = row(4, 'npc', { part: 'gm', profile: id(3) }, { visibility: 'selected' });
+  it('brings the DM part of a commoner and names SRD variants for the manifest', () => {
+    const profile = row(3, 'commoner', { part: 'profile' });
+    const secret = row(4, 'commoner', { part: 'gm', profile: id(3) }, { visibility: 'selected' });
     const variant = row(5, 'species', { speed: 35 }, { payload: { v: 1, lineageId: 'srd:species:human', name: { en: 'Coast Human' }, description: {}, data: { speed: 35 } } });
     const plan = planCopy(id(3), [profile, secret], [], ME, counter());
     if (!plan.ok) throw new Error(plan.reason);

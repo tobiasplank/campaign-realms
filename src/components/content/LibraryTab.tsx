@@ -40,7 +40,7 @@ interface LibraryTabProps {
 const SOURCE_VARIANT = { srd: 'neutral', campaign: 'primary', variant: 'gold' } as const;
 
 const CREATE_ICONS: Record<WizardKind, IconName> = {
-  npc: 'user',
+  commoner: 'user',
   creature: 'skull',
   spell: 'wand',
   item: 'package',
@@ -112,7 +112,7 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
     });
 
   // The manifest forgets the row first: if deleting fails, the row shows up again as own content.
-  // An NPC loses its DM part first, so a failure never leaves the DM part without its profile.
+  // A commoner loses its DM part first, so a failure never leaves the DM part without its profile.
   const deleteEntry = (entry: ResolvedEntry) =>
     run(entry.key, async () => {
       const id = entry.contentId;

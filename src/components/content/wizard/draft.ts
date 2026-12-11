@@ -8,7 +8,7 @@ import type { BackgroundData, ClassData, FeatData, ItemData, MonsterData, Specie
 import {
   blankCreature,
   blankItem,
-  blankNpc,
+  blankCommoner,
   blankSpell,
   creatureFromMonster,
   creatureToMonster,
@@ -19,7 +19,7 @@ import {
   spellToData,
   type CreatureForm,
   type ItemForm,
-  type NpcForm,
+  type CommonerForm,
   type SpellForm,
   type WizardKind,
 } from '../../../lib/campaignContent/drafts';
@@ -57,7 +57,7 @@ export interface ContentDraft {
   creature: CreatureForm;
   spell: SpellForm;
   item: ItemForm;
-  npc: NpcForm;
+  commoner: CommonerForm;
   class: ClassForm;
   subclass: SubclassForm;
   species: SpeciesForm;
@@ -78,7 +78,7 @@ export function blankDraft(kind: WizardKind, lang: string): ContentDraft {
     creature: blankCreature(lang),
     spell: blankSpell(),
     item: blankItem(),
-    npc: blankNpc(),
+    commoner: blankCommoner(),
     class: blankClass(),
     subclass: blankSubclass(),
     species: blankSpecies(),
@@ -114,8 +114,8 @@ export function withData(draft: ContentDraft, kind: WizardKind, data: Record<str
   }
 }
 
-/** Payload data of every kind except NPCs */
-export function draftData(kind: Exclude<WizardKind, 'npc'>, draft: ContentDraft, lang: string): object {
+/** Payload data of every kind except commoners */
+export function draftData(kind: Exclude<WizardKind, 'commoner'>, draft: ContentDraft, lang: string): object {
   switch (kind) {
     case 'creature':
       return creatureToMonster(draft.creature, lang);

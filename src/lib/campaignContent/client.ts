@@ -170,7 +170,7 @@ export interface SaveContentInput {
   payload: unknown;
   /** The open row for updates; omitted for new content */
   previous?: ContentHandle;
-  /** Id of new content when another row must name it first (the DM part of an NPC names its profile) */
+  /** Id of new content when another row must name it first (the DM part of a commoner names its profile) */
   id?: string;
   /** Members of 'selected' content (DM roles get the key through the DM key) */
   recipients?: ContentRecipient[];

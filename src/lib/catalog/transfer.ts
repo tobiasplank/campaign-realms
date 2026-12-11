@@ -5,7 +5,7 @@
  * - Copying: only the creator copies, into campaigns where they hold a DM
  *   role (the insert policy of `campaign_content` enforces both). Campaign
  *   content the entry needs is reused when the target already has the same
- *   lineage, otherwise copied along. An NPC brings its DM part.
+ *   lineage, otherwise copied along. A commoner brings its DM part.
  * - Transferring corrections: the change between two versions of one copy
  *   becomes a field patch; each other copy takes fields that still hold the
  *   old value, and fields changed there on their own are conflicts.
@@ -75,7 +75,7 @@ export interface CopyStep {
 export type CopyPlan =
   | {
       ok: true;
-      /** In saving order: what an entry needs comes first, an NPC's DM part after its profile */
+      /** In saving order: what an entry needs comes first, a commoner's DM part after its profile */
       steps: CopyStep[];
       /** Dependencies the target already has (source id -> target reference) */
       reused: Map<string, string>;
@@ -84,7 +84,7 @@ export type CopyPlan =
     }
   | { ok: false; reason: 'already-there' | 'missing-dependency' | 'foreign-dependency'; names: string[] };
 
-const isNpcPart = (row: CopyRow, part: 'profile' | 'gm') => row.kind === 'npc' && row.payload.data?.part === part;
+const isCommonerPart = (row: CopyRow, part: 'profile' | 'gm') => row.kind === 'commoner' && row.payload.data?.part === part;
 
 export function planCopy(rootId: string, source: readonly CopyRow[], target: readonly TargetRow[], userId: string, newId: () => string): CopyPlan {
   const rows = new Map(source.map((row) => [row.id, row]));
@@ -117,10 +117,10 @@ export function planCopy(rootId: string, source: readonly CopyRow[], target: rea
     planned.set(id, newId());
     for (const dependency of campaignRefIds(row.payload.data ?? {})) visit(dependency, false);
     steps.push({ sourceId: id, newId: planned.get(id) as string, kind: row.kind, visibility: row.visibility === 'selected' ? 'gm' : row.visibility, payload: row.payload });
-    // The DM part of an NPC names its profile and travels with it
-    if (isNpcPart(row, 'profile')) {
+    // The DM part of a commoner names its profile and travels with it
+    if (isCommonerPart(row, 'profile')) {
       for (const part of source) {
-        if (isNpcPart(part, 'gm') && part.payload.data?.profile === id && part.creatorId === userId && !planned.has(part.id)) {
+        if (isCommonerPart(part, 'gm') && part.payload.data?.profile === id && part.creatorId === userId && !planned.has(part.id)) {
           planned.set(part.id, newId());
           for (const dependency of campaignRefIds(part.payload.data ?? {})) visit(dependency, false);
           steps.push({ sourceId: part.id, newId: planned.get(part.id) as string, kind: part.kind, visibility: part.visibility === 'selected' ? 'gm' : part.visibility, payload: part.payload });
@@ -141,7 +141,7 @@ export function planCopy(rootId: string, source: readonly CopyRow[], target: rea
   for (const step of steps) {
     let payload = remapCampaignRefs(step.payload, refs);
     const profile = payload.data?.profile;
-    if (isNpcPart(step as unknown as CopyRow, 'gm') && typeof profile === 'string' && planned.has(profile)) {
+    if (isCommonerPart(step as unknown as CopyRow, 'gm') && typeof profile === 'string' && planned.has(profile)) {
       payload = { ...payload, data: { ...payload.data, profile: planned.get(profile) } };
     }
     step.payload = payload;

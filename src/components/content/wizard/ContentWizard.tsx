@@ -1,15 +1,15 @@
 /**
  * ContentWizard (phases 10.4 and 10.5): creates and edits campaign content
- * of the kinds NPC, creature, spell, item, class, subclass, species,
+ * of the kinds commoner, creature, spell, item, class, subclass, species,
  * background and feat. Everything is encrypted in the browser; the server
  * only sees kind, visibility, sizes and timestamps.
  *
  * - The wizard writes in one language: the user's language for new content,
  *   the language an entry was written in when editing it.
- * - Every kind except NPCs can start from an SRD entry. As a variant the new
+ * - Every kind except commoners can start from an SRD entry. As a variant the new
  *   entry takes the original's place in the campaign (lineage
  *   `srd:<kind>:<slug>` plus a manifest override).
- * - NPCs are two rows of one lineage: the profile (party once revealed) and
+ * - commoners are two rows of one lineage: the profile (party once revealed) and
  *   the DM part (always DM roles only) with motives, secrets, notes and an
  *   optional stat block.
  * - Nothing is saved before the last step; payloads are checked with the
@@ -28,7 +28,7 @@ import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
 import IdentityGate from '../../identity/IdentityGate';
 import StatBlock, { formatChallengeRating } from '../StatBlock';
-import { useNpcBuild } from './npcBuild';
+import { useCommonerBuild } from './commonerBuild';
 import { createEmptyBuild } from '../../../lib/rules/srd521/index';
 import { CreatureAbilityFields, creatureProblem, CreatureSectionFields, CreatureTypeFields, CreatureVitalsFields } from './CreatureFields';
 import { ItemBasicsFields, itemProblem, ItemPropertiesFields, SpellBasicsFields, SpellMechanicsFields, spellProblem } from './SpellItemFields';
@@ -61,7 +61,7 @@ import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/key
 import type { Identity } from '../../../lib/crypto/identity';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { localize, parseContentRef, type ContentKind } from '../../../lib/srd/content';
-import type { ClassData, FeatData, NpcGmData, NpcProfileData } from '../../../lib/srd/schema';
+import type { ClassData, FeatData, CommonerGmData, CommonerProfileData } from '../../../lib/srd/schema';
 import type { CampaignContentVisibility } from '../../../types/database.types';
 import { saveCampaignContent, type ContentHandle } from '../../../lib/campaignContent/client';
 import { loadCampaignLibrary, saveWithRetry, updateRulesetManifest, type CampaignLibrary } from '../../../lib/campaignContent/library';
@@ -72,9 +72,9 @@ import {
   creatureFromMonster,
   creatureToMonster,
   entryPayload,
-  npcFromData,
-  npcGmData,
-  npcProfileData,
+  commonerFromData,
+  commonerGmData,
+  commonerProfileData,
   payloadLanguage,
   syncCreature,
   templateKindOf,
@@ -108,9 +108,9 @@ interface ContentWizardProps {
 /** Stored rows of the content being edited */
 interface Stored {
   lineageId: string;
-  /** The entry, or the profile of an NPC */
+  /** The entry, or the profile of a commoner */
   main: ContentHandle | null;
-  /** The DM part of an NPC */
+  /** The DM part of a commoner */
   gm: ContentHandle | null;
 }
 
@@ -126,7 +126,7 @@ interface Session {
 }
 
 const KIND_ICONS: Record<WizardKind, IconName> = {
-  npc: 'user',
+  commoner: 'user',
   creature: 'skull',
   spell: 'wand',
   item: 'package',
@@ -182,7 +182,7 @@ function withCreatedGear(stash: StashedDraft<ContentDraft>, ref: string | null, 
   const draft = stash.data;
   const add = (form: CreatureForm): CreatureForm => (!ref || form.gear.includes(ref) ? form : syncCreature({ ...form, gear: [...form.gear, ref] }, lang, names));
   if (stash.field === 'creature.gear') return { ...draft, creature: add(draft.creature) };
-  return draft.npc.statBlock ? { ...draft, npc: { ...draft.npc, statBlock: add(draft.npc.statBlock) } } : draft;
+  return draft.commoner.statBlock ? { ...draft, commoner: { ...draft.commoner, statBlock: add(draft.commoner.statBlock) } } : draft;
 }
 
 async function openStored(props: ContentWizardProps, identity: Identity): Promise<LoadState> {
@@ -214,14 +214,14 @@ async function openStored(props: ContentWizardProps, identity: Identity): Promis
   if (!row || !(WIZARD_KINDS as readonly string[]).includes(row.kind)) return { kind: 'not-found' };
   const kind = row.kind as WizardKind;
 
-  if (kind === 'npc') {
+  if (kind === 'commoner') {
     const profile = row.payload.data.part === 'gm' ? library.entries.find((entry) => entry.id === row.payload.data.profile) : row;
     if (!profile) return { kind: 'not-found' };
-    const gm = library.entries.find((entry) => entry.kind === 'npc' && entry.payload.data.part === 'gm' && entry.payload.data.profile === profile.id);
+    const gm = library.entries.find((entry) => entry.kind === 'commoner' && entry.payload.data.part === 'gm' && entry.payload.data.profile === profile.id);
     const lang = payloadLanguage(profile.payload, props.lang);
-    const npc = npcFromData(
-      profile.payload.data as unknown as NpcProfileData,
-      gm ? (gm.payload.data as unknown as NpcGmData) : null,
+    const commoner = commonerFromData(
+      profile.payload.data as unknown as CommonerProfileData,
+      gm ? (gm.payload.data as unknown as CommonerGmData) : null,
       gm ? gm.payload.description : null,
       lang,
       namesIn(lang),
@@ -230,7 +230,7 @@ async function openStored(props: ContentWizardProps, identity: Identity): Promis
       ...blankDraft(kind, lang),
       name: textOf(profile.payload.name, lang),
       description: textOf(profile.payload.description, lang),
-      npc: { ...npc, revealed: profile.visibility === 'party' },
+      commoner: { ...commoner, revealed: profile.visibility === 'party' },
     };
     return {
       kind: 'ready',
@@ -331,14 +331,14 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   };
   /** Changes one kind's form */
   const setForm =
-    <K extends 'creature' | 'npc' | 'spell' | 'item' | 'class' | 'subclass' | 'species' | 'background' | 'feat'>(key: K) =>
+    <K extends 'creature' | 'commoner' | 'spell' | 'item' | 'class' | 'subclass' | 'species' | 'background' | 'feat'>(key: K) =>
     (patch: Partial<ContentDraft[K]>) => {
       setNotice(null);
       setData((current) => ({ ...current, [key]: { ...current[key], ...patch } }));
     };
   const setCreature = setForm('creature');
-  const setNpc = setForm('npc');
-  const npcBuild = useNpcBuild({ data, setBuild: (build) => setNpc({ build }), library, lang, dictionary });
+  const setCommoner = setForm('commoner');
+  const commonerBuild = useCommonerBuild({ data, setBuild: (build) => setCommoner({ build }), library, lang, dictionary });
   const [requestedStep, setRequestedStep] = useState<{ key: string; nonce: number } | null>(() =>
     session.resumeStep ? { key: session.resumeStep, nonce: Date.now() } : null,
   );
@@ -365,7 +365,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
     setLeaveTo(target.pathname + target.search);
   };
   const setStatBlock = (patch: Partial<CreatureForm>) =>
-    setData((current) => (current.npc.statBlock ? { ...current, npc: { ...current.npc, statBlock: { ...current.npc.statBlock, ...patch } } } : current));
+    setData((current) => (current.commoner.statBlock ? { ...current, commoner: { ...current.commoner, statBlock: { ...current.commoner.statBlock, ...patch } } } : current));
 
   const variantKey = isNew && templateKind && data.variant && data.template ? srdKey(templateKind, data.template) : null;
 
@@ -464,7 +464,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   });
 
   // -------------------------------------------------------------------------
-  // Template step (every kind except NPCs, new content only)
+  // Template step (every kind except commoners, new content only)
   // -------------------------------------------------------------------------
 
   const factsOf = (entry: SrdIndexEntry): string => {
@@ -523,12 +523,12 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   };
 
   // -------------------------------------------------------------------------
-  // Stat block steps (creatures and NPC stat blocks)
+  // Stat block steps (creatures and commoner stat blocks)
   // -------------------------------------------------------------------------
 
   const statBlockSteps = (form: CreatureForm, onChange: (patch: Partial<CreatureForm>) => void, prefix: string, withEntryFields: boolean): WizardStep<ContentDraft>[] => {
-    const fields = { form, onChange, lang, dictionary, refs, onCreateItem: createItem(prefix ? 'npc.gear' : 'creature.gear', `${prefix}abilities`) };
-    const pick = (draft: ContentDraft) => (prefix ? draft.npc.statBlock : draft.creature);
+    const fields = { form, onChange, lang, dictionary, refs, onCreateItem: createItem(prefix ? 'commoner.gear' : 'creature.gear', `${prefix}abilities`) };
+    const pick = (draft: ContentDraft) => (prefix ? draft.commoner.statBlock : draft.creature);
     const check = (part: 'type' | 'vitals' | 'sections') => (draft: ContentDraft) => {
       const current = pick(draft);
       return current ? creatureProblem(current, part, dictionary) : null;
@@ -567,8 +567,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
 
   if (kind === 'creature') steps.push(...statBlockSteps(data.creature, setCreature, '', true));
 
-  if (kind === 'npc') {
-    const statBlock = data.npc.statBlock;
+  if (kind === 'commoner') {
+    const statBlock = data.commoner.statBlock;
     steps.push(
       {
         key: 'profile',
@@ -576,12 +576,12 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         validate: nameProblem,
         render: () => (
           <div className="space-y-5">
-            {header(t.steps.profile, t.npc.intro)}
+            {header(t.steps.profile, t.commoner.intro)}
             <TextField label={t.fields.name} value={data.name} onChange={(value) => update({ name: value })} required maxLength={200} />
-            <TextField label={t.npc.role} value={data.npc.role} onChange={(role) => setNpc({ role })} hint={t.npc.roleHint} maxLength={200} />
-            <TextField label={t.npc.appearance} value={data.npc.appearance} onChange={(appearance) => setNpc({ appearance })} rows={3} maxLength={4000} />
-            <TextField label={t.npc.publicDescription} value={data.description} onChange={(description) => update({ description })} hint={t.fields.descriptionHint} rows={6} maxLength={20000} />
-            <Toggle checked={data.npc.revealed} onChange={(revealed) => setNpc({ revealed })} label={t.npc.revealed} description={t.npc.revealedHint} />
+            <TextField label={t.commoner.role} value={data.commoner.role} onChange={(role) => setCommoner({ role })} hint={t.commoner.roleHint} maxLength={200} />
+            <TextField label={t.commoner.appearance} value={data.commoner.appearance} onChange={(appearance) => setCommoner({ appearance })} rows={3} maxLength={4000} />
+            <TextField label={t.commoner.publicDescription} value={data.description} onChange={(description) => update({ description })} hint={t.fields.descriptionHint} rows={6} maxLength={20000} />
+            <Toggle checked={data.commoner.revealed} onChange={(revealed) => setCommoner({ revealed })} label={t.commoner.revealed} description={t.commoner.revealedHint} />
           </div>
         ),
       },
@@ -589,9 +589,9 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         'gm',
         t.steps.gm,
         <>
-          <TextField label={t.npc.motives} value={data.npc.motives} onChange={(motives) => setNpc({ motives })} rows={3} maxLength={4000} />
-          <TextField label={t.npc.secrets} value={data.npc.secrets} onChange={(secrets) => setNpc({ secrets })} rows={3} maxLength={4000} />
-          <TextField label={t.npc.gmNotes} value={data.npc.gmNotes} onChange={(gmNotes) => setNpc({ gmNotes })} hint={t.fields.descriptionHint} rows={6} maxLength={20000} />
+          <TextField label={t.commoner.motives} value={data.commoner.motives} onChange={(motives) => setCommoner({ motives })} rows={3} maxLength={4000} />
+          <TextField label={t.commoner.secrets} value={data.commoner.secrets} onChange={(secrets) => setCommoner({ secrets })} rows={3} maxLength={4000} />
+          <TextField label={t.commoner.gmNotes} value={data.commoner.gmNotes} onChange={(gmNotes) => setCommoner({ gmNotes })} hint={t.fields.descriptionHint} rows={6} maxLength={20000} />
         </>,
       ),
       {
@@ -600,11 +600,11 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
           t.steps.combat,
           <>
             <section className="space-y-2 rounded-lg border border-line-subtle bg-surface-sunken p-4">
-              <h3 className="text-sm font-semibold text-heading">{t.npc.classLevels}</h3>
-              <p className="text-xs text-fg-muted">{t.npc.classLevelsHint}</p>
-              {data.npc.build ? (
-                <Button type="button" size="sm" variant="danger" icon="trash" onClick={() => setNpc({ build: null })}>
-                  {t.npc.removeClassLevels}
+              <h3 className="text-sm font-semibold text-heading">{t.commoner.classLevels}</h3>
+              <p className="text-xs text-fg-muted">{t.commoner.classLevelsHint}</p>
+              {data.commoner.build ? (
+                <Button type="button" size="sm" variant="danger" icon="trash" onClick={() => setCommoner({ build: null })}>
+                  {t.commoner.removeClassLevels}
                 </Button>
               ) : (
                 <Button
@@ -613,32 +613,32 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
                   variant="secondary"
                   icon="plus"
                   onClick={() => {
-                    update({ template: null, npc: { ...data.npc, statBlock: null, build: createEmptyBuild() } });
-                    setRequestedStep({ key: 'npc-class', nonce: Date.now() });
+                    update({ template: null, commoner: { ...data.commoner, statBlock: null, build: createEmptyBuild() } });
+                    setRequestedStep({ key: 'commoner-class', nonce: Date.now() });
                   }}
                 >
-                  {t.npc.useClassLevels}
+                  {t.commoner.useClassLevels}
                 </Button>
               )}
-              {npcBuild.status}
+              {commonerBuild.status}
             </section>
-            {!data.npc.build && (
+            {!data.commoner.build && (
             <>
             <div className="flex flex-wrap gap-3">
               {statBlock ? (
-                <Button type="button" size="sm" variant="danger" icon="trash" onClick={() => update({ template: null, npc: { ...data.npc, statBlock: null } })}>
-                  {t.npc.removeStatBlock}
+                <Button type="button" size="sm" variant="danger" icon="trash" onClick={() => update({ template: null, commoner: { ...data.commoner, statBlock: null } })}>
+                  {t.commoner.removeStatBlock}
                 </Button>
               ) : (
                 <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => {
-                    setNpc({ statBlock: syncCreature(blankCreature(lang), lang, refs.names) });
+                    setCommoner({ statBlock: syncCreature(blankCreature(lang), lang, refs.names) });
                     setRequestedStep({ key: 'statBlock-basics', nonce: Date.now() });
                   }}>
-                  {t.npc.blankStatBlock}
+                  {t.commoner.blankStatBlock}
                 </Button>
               )}
             </div>
-            <h3 className="text-sm font-semibold text-heading">{t.npc.fromTemplate}</h3>
+            <h3 className="text-sm font-semibold text-heading">{t.commoner.fromTemplate}</h3>
             <TemplatePicker
               entries={monsters}
               selected={data.template}
@@ -646,16 +646,16 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
               dictionary={dictionary}
               facts={factsOf}
               onApply={(picked) =>
-                setData((current) => ({ ...current, template: picked.slug, npc: { ...current.npc, statBlock: creatureFromMonster(picked.data as unknown as MonsterData, lang, refs.names) } }))
+                setData((current) => ({ ...current, template: picked.slug, commoner: { ...current.commoner, statBlock: creatureFromMonster(picked.data as unknown as MonsterData, lang, refs.names) } }))
               }
             />
             </>
             )}
           </>,
           undefined,
-          t.npc.statBlockIntro,
+          t.commoner.statBlockIntro,
         ),
-        children: statBlock ? statBlockSteps(statBlock, setStatBlock, 'statBlock-', false) : data.npc.build ? npcBuild.steps : undefined,
+        children: statBlock ? statBlockSteps(statBlock, setStatBlock, 'statBlock-', false) : data.commoner.build ? commonerBuild.steps : undefined,
       },
     );
   }
@@ -761,9 +761,9 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const buildPayloads = (lineageId: string, profileId: string): { main: EntryPayload; gm: EntryPayload | null } | { problems: string[] } => {
     let main: EntryPayload;
     let gm: EntryPayload | null = null;
-    if (kind === 'npc') {
-      main = entryPayload(lineageId, data.name, data.description, npcProfileData(data.npc, lang), lang);
-      gm = entryPayload(lineageId, data.name, data.npc.gmNotes, npcGmData(data.npc, profileId, lang), lang);
+    if (kind === 'commoner') {
+      main = entryPayload(lineageId, data.name, data.description, commonerProfileData(data.commoner, lang), lang);
+      gm = entryPayload(lineageId, data.name, data.commoner.gmNotes, commonerGmData(data.commoner, profileId, lang), lang);
     } else {
       main = entryPayload(lineageId, data.name, data.description, draftData(kind, data, lang), lang);
     }
@@ -787,7 +787,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       return;
     }
     try {
-      const visibility: CampaignContentVisibility = kind === 'npc' ? (data.npc.revealed ? 'party' : 'gm') : data.visibility;
+      const visibility: CampaignContentVisibility = kind === 'commoner' ? (data.commoner.revealed ? 'party' : 'gm') : data.visibility;
       const previous = current?.main ?? null;
       const main = await saveWithRetry(() =>
         saveCampaignContent(
@@ -826,8 +826,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   // Preview
   // -------------------------------------------------------------------------
 
-  const previewForm = kind === 'creature' ? data.creature : kind === 'npc' ? data.npc.statBlock : null;
-  const aside = kind === 'npc' && npcBuild.aside ? npcBuild.aside : previewForm ? (
+  const previewForm = kind === 'creature' ? data.creature : kind === 'commoner' ? data.commoner.statBlock : null;
+  const aside = kind === 'commoner' && commonerBuild.aside ? commonerBuild.aside : previewForm ? (
     data.name.trim() ? (
       <StatBlock name={{ [lang]: data.name.trim() }} data={creatureToMonster(previewForm, lang)} locale={lang} dictionary={dictionary} />
     ) : (

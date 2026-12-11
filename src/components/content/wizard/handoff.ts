@@ -55,7 +55,7 @@ export interface StashedDraft<T> {
   contentId: string | null;
   data: T;
   step: string;
-  field: 'creature.gear' | 'npc.gear';
+  field: 'creature.gear' | 'commoner.gear';
 }
 
 export function stashDraft<T>(draft: StashedDraft<T>): boolean {
@@ -74,7 +74,7 @@ export function takeStashedDraft<T>(campaignId: string): StashedDraft<T> | null 
     sessionStorage.removeItem(DRAFT_KEY);
     if (typeof value !== 'object' || value === null) return null;
     const draft = value as Partial<StashedDraft<T>>;
-    if (draft.campaignId !== campaignId || typeof draft.step !== 'string' || (draft.field !== 'creature.gear' && draft.field !== 'npc.gear') || !draft.data) return null;
+    if (draft.campaignId !== campaignId || typeof draft.step !== 'string' || (draft.field !== 'creature.gear' && draft.field !== 'commoner.gear') || !draft.data) return null;
     return draft as StashedDraft<T>;
   } catch {
     return null;
