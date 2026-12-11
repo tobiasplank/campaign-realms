@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { docText, parseWikiDoc, type WikiDoc, type WikiNode } from '../doc';
-import { fragmentPayload, mergeWikiDoc, parseWikiFragment, splitWikiDoc } from '../secrets';
+import { fragmentPayload, mergeWikiDoc, mergeWikiExtras, parseWikiFragment, splitWikiDoc, splitWikiExtras } from '../secrets';
 
 const P1 = 'p:01a2425b-785b-7f9e-8066-0e75393dc0ea';
 const C1 = 'c:01a2425b-785b-7f9e-8066-0e75393dc0eb';
@@ -87,5 +87,41 @@ describe('splitWikiDoc / mergeWikiDoc', () => {
     expect(parseWikiFragment({ ...payload, audience: 'c:x p:y' })).toBeNull();
     expect(parseWikiDoc(original)).toBeNull();
     expect(parseWikiDoc(original, { secrets: true })).toEqual(original);
+  });
+});
+
+describe('splitWikiExtras / mergeWikiExtras', () => {
+  const E1 = '01a24300-0000-7000-8000-0000000000e1';
+  const E2 = '01a24300-0000-7000-8000-0000000000e2';
+  const image = (n: number) => ({ path: `01a24300-0000-7000-8000-00000000000${n}/01a24300-0000-7000-8000-00000000000${n}.bin`, key: 'A'.repeat(43) + '=', width: 10, height: 10 });
+
+  it('keeps secret relations and images for their audience', () => {
+    const payload = {
+      links: { relations: [{ id: E1, kind: 'allied' as const }, { id: E2, kind: 'hostile' as const, audience: 'gm' }] },
+      gallery: [
+        { kind: 'image' as const, image: image(1) },
+        { kind: 'image' as const, image: image(2), secret: { fid: F1, audience: C1, veil: 'veiled' as const } },
+        { kind: 'image' as const, image: image(3), secret: { fid: F2, audience: 'gm', veil: 'hidden' as const } },
+        { kind: 'image' as const, image: image(4) },
+      ],
+    };
+    const split = splitWikiExtras(payload, [], newId);
+    expect(split.relations).toEqual([{ id: E1, kind: 'allied' }]);
+    expect(split.gallery.map((slot) => slot.kind)).toEqual(['image', 'veil', 'image']);
+    expect(split.fragments.map((fragment) => fragment.part)).toEqual(['links', 'image', 'image']);
+    for (const fragment of split.fragments) expect(parseWikiFragment(JSON.parse(JSON.stringify(fragmentPayload(E1, fragment))))).not.toBeNull();
+
+    const stored = { links: { relations: split.relations }, gallery: split.gallery };
+    expect(mergeWikiExtras(stored, split.fragments)).toEqual(payload);
+    // A reader with none of the fragments: the public relation, the veil, the public images
+    const reader = mergeWikiExtras(stored, []);
+    expect(reader.links.relations).toEqual([{ id: E1, kind: 'allied' }]);
+    expect(reader.gallery?.map((slot) => slot.kind)).toEqual(['image', 'veil', 'image']);
+  });
+
+  it('reuses the fragment of an audience for its relations', () => {
+    const payload = { links: { relations: [{ id: E2, kind: 'hostile' as const, audience: 'gm' }] } };
+    const split = splitWikiExtras(payload, [{ id: F3, audience: 'gm', part: 'links' }], newId);
+    expect(split.fragments[0].id).toBe(F3);
   });
 });

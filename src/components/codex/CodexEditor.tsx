@@ -21,6 +21,9 @@ import { showToast } from '../../lib/ui/toast';
 import { docWikiLinks } from '../../lib/wiki/doc';
 import { splitWikiDoc } from '../../lib/wiki/secrets';
 import AudiencePicker from './AudiencePicker';
+import GalleryEditor from './GalleryEditor';
+import SecretScope from './SecretScope';
+import { deleteWikiImage } from '../../lib/wiki/images';
 import { cleanWikiPayload, newWikiPayload, WIKI_LIMITS, WIKI_RELATIONS, WIKI_STATUSES, WIKI_TYPES, type WikiPayload, type WikiRelationKind } from '../../lib/wiki/entry';
 import { wikiCode, type WikiGraph } from '../../lib/wiki/graph';
 import { deleteWikiEntry, fetchWikiRecipients, saveWikiEntry, type OpenWikiItem, type WikiVisibility } from '../../lib/wiki/store';
@@ -79,7 +82,7 @@ export default function CodexEditor({ t, dictionary, graph, campaignId, keys, id
     if (visibility === 'gm') return false;
     const { links } = draft;
     const open = splitWikiDoc(draft.doc, () => crypto.randomUUID()).main;
-    const ids = [links.locatedIn, links.partOf?.id, ...(links.memberOf ?? []), ...(links.relations ?? []).map((relation) => relation.id), ...docWikiLinks(open)];
+    const ids = [links.locatedIn, links.partOf?.id, ...(links.memberOf ?? []), ...(links.relations ?? []).filter((relation) => !relation.audience).map((relation) => relation.id), ...docWikiLinks(open)];
     return ids.some((target) => {
       const linked = target ? graph.byId.get(target) : undefined;
       if (!linked) return false;
@@ -96,7 +99,7 @@ export default function CodexEditor({ t, dictionary, graph, campaignId, keys, id
   const relationOptions = WIKI_RELATIONS.map((value) => ({ value, label: t.relations[value] }));
   const relations = draft.links.relations ?? [];
 
-  const setRelation = (index: number, patch: Partial<{ kind: WikiRelationKind; label: string }>) =>
+  const setRelation = (index: number, patch: Partial<{ kind: WikiRelationKind; label: string; audience: string | undefined }>) =>
     updateLinks({ relations: relations.map((relation, at) => (at === index ? { ...relation, ...patch } : relation)) });
 
   const save = async () => {
@@ -136,7 +139,12 @@ export default function CodexEditor({ t, dictionary, graph, campaignId, keys, id
     }
   };
 
-  const cancel = () => navigate(current ? { page: 'entry', code: current.code } : { page: 'home', view: 'list' });
+  const cancel = () => {
+    // Images uploaded in this session and not saved are removed again
+    const stored = new Set((current?.payload.gallery ?? []).flatMap((slot) => (slot.kind === 'image' ? [slot.image.path] : [])));
+    for (const slot of draft.gallery ?? []) if (slot.kind === 'image' && !stored.has(slot.image.path)) void deleteWikiImage(slot.image.path);
+    navigate(current ? { page: 'entry', code: current.code } : { page: 'home', view: 'list' });
+  };
 
   return (
     <form
@@ -244,10 +252,13 @@ export default function CodexEditor({ t, dictionary, graph, campaignId, keys, id
               {relations.map((relation, index) => {
                 const name = labelOf(relation.id) ?? relation.id;
                 return (
-                  <li key={`${relation.id}-${index}`} className="grid items-end gap-3 rounded-lg border border-line-subtle bg-surface p-3 sm:grid-cols-[1fr_12rem_1fr_auto]">
-                    <p className="pb-2 text-sm font-medium text-fg">{name}</p>
+                  <li key={`${relation.id}-${index}`} className="grid items-start gap-3 rounded-lg border border-line-subtle bg-surface p-3 sm:grid-cols-[1fr_12rem_1fr_auto]">
+                    <p className="pt-8 text-sm font-medium text-fg">{name}</p>
                     <SelectField label={e.relationKind} value={relation.kind} options={relationOptions} onChange={(kind) => setRelation(index, { kind })} />
                     <TextField label={e.relationLabel} value={relation.label ?? ''} onChange={(label) => setRelation(index, { label })} maxLength={WIKI_LIMITS.label} />
+                    <div className="sm:col-span-3 sm:col-start-1 sm:row-start-2">
+                      <SecretScope label={t.secrets.knownTo} audience={relation.audience} options={secretView.options} t={t} onChange={(audience) => setRelation(index, { audience })} />
+                    </div>
                     <Button
                       type="button"
                       variant="ghost"
@@ -272,6 +283,16 @@ export default function CodexEditor({ t, dictionary, graph, campaignId, keys, id
           />
         </div>
       </section>
+
+      <GalleryEditor
+        campaignId={campaignId}
+        slots={draft.gallery ?? []}
+        onChange={(gallery) => update({ gallery })}
+        options={secretView.options}
+        newId={() => uuidV7()}
+        t={t}
+        veilLabel={secretView.veilLabel}
+      />
 
       <section className="space-y-2">
         <h3 className="font-serif text-lg font-semibold text-heading">{e.text}</h3>

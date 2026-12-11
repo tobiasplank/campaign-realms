@@ -12,6 +12,7 @@ import { docHeadings } from '../../lib/wiki/doc';
 import { ancestors, type WikiGraph, type WikiItem } from '../../lib/wiki/graph';
 import { EntryLink } from './CodexHome';
 import WikiDocView from './WikiDocView';
+import WikiGallery from './WikiGallery';
 import { routeQuery, statusName, typeName, type CodexLabels, type CodexRoute, type SecretView } from './shared';
 
 interface CodexEntryProps {
@@ -77,7 +78,7 @@ export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openH
   const memberOf = (payload.links.memberOf ?? []).map((id) => graph.byId.get(id)).filter((entry): entry is WikiItem => Boolean(entry));
   const relations = (payload.links.relations ?? []).flatMap((relation) => {
     const target = graph.byId.get(relation.id);
-    return target ? [{ target, label: relation.label ?? t.relations[relation.kind] }] : [];
+    return target ? [{ target, label: relation.label ?? t.relations[relation.kind], audience: relation.audience }] : [];
   });
   const incoming = graph.incoming.get(item.id) ?? [];
   const located = graph.located.get(item.id) ?? [];
@@ -133,6 +134,7 @@ export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openH
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="min-w-0 space-y-6">
+          {payload.gallery && <WikiGallery slots={payload.gallery} t={t} secretView={secretView} />}
           {headings.length >= 2 && (
             <nav aria-label={t.entry.contents} className="rounded-lg border border-line-subtle bg-surface-sunken px-4 py-3">
               <p className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{t.entry.contents}</p>
@@ -190,10 +192,16 @@ export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openH
             {relations.length > 0 && (
               <Fact label={t.entry.relations}>
                 <ul className="space-y-1">
-                  {relations.map(({ target, label }, index) => (
+                  {relations.map(({ target, label, audience }, index) => (
                     <li key={index}>
                       <span className="text-fg-muted">{label}: </span>
                       <EntryLink item={target} navigate={navigate} className="text-fg hover:text-accent" />
+                      {audience && (
+                        <span className="ml-1 inline-flex align-middle text-gold" title={secretView.title(audience)}>
+                          <Icon name="eye-off" />
+                          <span className="sr-only">{secretView.title(audience)}</span>
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>

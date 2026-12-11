@@ -14,10 +14,10 @@ import { saveWithRetry } from '../campaignContent/library';
 import { fetchUnlockRecipients, type UnlockRecipientsResponse } from '../campaignContent/unlocks';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
-import type { WikiDoc } from './doc';
 import type { WikiPayload } from './entry';
 import { audienceUsers, audienceVisibility, toRecipients } from './audience';
-import { fragmentPayload, mergeWikiDoc, splitWikiDoc, type WikiFragmentPayload } from './secrets';
+import { deleteWikiImage } from './images';
+import { fragmentPayload, mergeWikiDoc, mergeWikiExtras, splitWikiDoc, splitWikiExtras, type WikiFragment, type WikiFragmentPayload } from './secrets';
 import { wikiCode, type WikiItem } from './graph';
 
 export interface OpenWikiFragment {
@@ -30,13 +30,25 @@ export interface OpenWikiFragment {
 export interface OpenWikiItem extends WikiItem {
   handle: ContentHandle;
   record: ContentRecord;
-  /** The stored text: no secrets, veil placeholders where the DM chose them */
-  main: WikiDoc;
+  /** The entry as stored: no secrets, veil placeholders where the DM chose them */
+  stored: WikiPayload;
   /** Secret passages the reader can open */
   fragments: OpenWikiFragment[];
   /** Passages whose place in the text was lost; they were appended */
   moved: string[];
 }
+
+const toFragment = ({ id, payload }: OpenWikiFragment): WikiFragment => {
+  const { v: _version, entryId: _entry, ...rest } = payload;
+  return { id, ...rest };
+};
+
+/** Image files an entry and its fragments use */
+const imagePaths = (stored: WikiPayload | undefined, fragments: readonly { payload: WikiFragmentPayload }[]) =>
+  new Set([
+    ...(stored?.gallery ?? []).flatMap((slot) => (slot.kind === 'image' ? [slot.image.path] : [])),
+    ...fragments.flatMap((fragment) => (fragment.payload.image ? [fragment.payload.image.path] : [])),
+  ]);
 
 export interface WikiLoad {
   items: OpenWikiItem[];
@@ -71,19 +83,17 @@ export async function loadWiki(campaignId: string, keys: CampaignKeys, identity:
   );
   const items = entries.map(({ record, payload, handle }): OpenWikiItem => {
     const own = fragments.get(record.id) ?? [];
-    const merged = mergeWikiDoc(
-      payload.doc,
-      own.map(({ id, payload: fragment }) => ({ id, audience: fragment.audience, veil: fragment.veil, part: fragment.part, seq: fragment.seq, anchor: fragment.anchor, content: fragment.content })),
-    );
+    const parts = own.map(toFragment);
+    const merged = mergeWikiDoc(payload.doc, parts);
     return {
       id: record.id,
       code: wikiCode(record.id),
       visibility: record.visibility,
-      payload: { ...payload, doc: merged.doc },
+      payload: { ...payload, doc: merged.doc, ...mergeWikiExtras(payload, parts) },
       updatedAt: record.updatedAt,
       handle,
       record,
-      main: payload.doc,
+      stored: payload,
       fragments: own,
       moved: merged.moved,
     };
@@ -148,9 +158,16 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
   const entryId = previous?.id ?? input.id;
   const ownIds = new Set(previous?.fragments.map((fragment) => fragment.id) ?? []);
   const reserved = new Set([...input.reserved].filter((id) => !ownIds.has(id)));
-  const { main, fragments } = splitWikiDoc(input.payload.doc, () => uuidV7(), reserved);
+  const text = splitWikiDoc(input.payload.doc, () => uuidV7(), reserved);
+  const stored = previous?.fragments.map((fragment) => ({ id: fragment.id, audience: fragment.payload.audience, part: fragment.payload.part })) ?? [];
+  const extras = splitWikiExtras(input.payload, stored, () => uuidV7(), reserved);
+  const fragments = [...text.fragments, ...extras.fragments];
 
-  const payload: WikiPayload = { ...input.payload, doc: main };
+  const payload: WikiPayload = { ...input.payload, doc: text.main, links: { ...input.payload.links } };
+  if (extras.relations.length > 0) payload.links.relations = extras.relations;
+  else delete payload.links.relations;
+  if (extras.gallery.length > 0) payload.gallery = extras.gallery;
+  else delete payload.gallery;
   if (input.visibility !== 'selected') delete payload.audience;
   let visibility: CampaignContentVisibility = input.visibility;
   let entryRecipients: ReturnType<typeof plan>['recipients'] | undefined;
@@ -199,12 +216,17 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
     );
   }
   for (const id of existing.keys()) await deleteCampaignContent(campaignId, id);
+
+  // Image files no longer in the gallery
+  const kept = imagePaths(payload, fragments.map((fragment) => ({ payload: fragmentPayload(entryId, fragment) })));
+  for (const path of imagePaths(previous?.stored, previous?.fragments ?? [])) if (!kept.has(path)) await deleteWikiImage(path);
   return handle;
 }
 
 export async function deleteWikiEntry(campaignId: string, item: OpenWikiItem): Promise<void> {
   for (const fragment of item.fragments) await deleteCampaignContent(campaignId, fragment.id);
   await deleteCampaignContent(campaignId, item.id);
+  for (const path of imagePaths(item.stored, item.fragments)) await deleteWikiImage(path);
 }
 
 /**
@@ -218,7 +240,7 @@ export async function reconcileWiki(campaignId: string, items: readonly OpenWiki
     if (item.payload.audience) {
       const target = plan(item.payload.audience, recipients, item.record);
       if (target.stale) {
-        const payload: WikiPayload = { ...item.payload, doc: item.main };
+        const payload = item.stored;
         await saveWithRetry(() =>
           saveCampaignContent(
             { campaignId, kind: 'wiki', visibility: target.visibility, payload, previous: item.handle, rekey: true, ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}) },

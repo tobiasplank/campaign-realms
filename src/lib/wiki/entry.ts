@@ -10,7 +10,8 @@
  * - `memberOf`: factions a person or group belongs to,
  * - `relations`: directed relations with a kind or a free label.
  */
-import { emptyWikiDoc, isAudienceKey, parseWikiDoc, type WikiDoc } from './doc';
+import { emptyWikiDoc, isAudienceKey, parseWikiDoc, type WikiDoc, type WikiVeil } from './doc';
+import { parseWikiImage, WIKI_IMAGE_LIMITS, type WikiImage } from './images';
 
 export const WIKI_PAYLOAD_VERSION = 1;
 
@@ -58,7 +59,22 @@ export interface WikiRelation {
   kind: WikiRelationKind;
   /** Free label for `custom`, optional otherwise ("sworn enemy") */
   label?: string;
+  /**
+   * Secret relation (phase P4): who knows of it. Only in the editor and the
+   * merged view; stored in a fragment for that audience, never in the entry.
+   */
+  audience?: string;
 }
+
+/** Where a secret image sits in the gallery: its fragment, audience and veil (merged views only) */
+export interface WikiImageSecret {
+  fid: string;
+  audience: string;
+  veil: WikiVeil;
+}
+
+/** A slot of the gallery: an image, or the veil of a secret image */
+export type WikiGallerySlot = { kind: 'image'; image: WikiImage; secret?: WikiImageSecret } | { kind: 'veil'; id: string };
 
 export interface WikiLinks {
   locatedIn?: string;
@@ -91,6 +107,8 @@ export interface WikiPayload {
    * in line with it.
    */
   audience?: string;
+  /** Images shown above the text (phase P4) */
+  gallery?: WikiGallerySlot[];
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -99,10 +117,42 @@ const isId = (value: unknown): value is string => typeof value === 'string' && U
 const isLabel = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= max && value === value.trim();
 const includes = <T extends string>(list: readonly T[], value: unknown): value is T => (list as readonly unknown[]).includes(value);
 
-const PAYLOAD_KEYS = ['v', 'lineageId', 'title', 'type', 'typeLabel', 'status', 'statusLabel', 'rank', 'summary', 'aliases', 'links', 'doc', 'audience'];
+const PAYLOAD_KEYS = ['v', 'lineageId', 'title', 'type', 'typeLabel', 'status', 'statusLabel', 'rank', 'summary', 'aliases', 'links', 'doc', 'audience', 'gallery'];
 
 export function newWikiPayload(lineageId: string, title = ''): WikiPayload {
   return { v: WIKI_PAYLOAD_VERSION, lineageId, title, type: 'lore', links: {}, doc: emptyWikiDoc() };
+}
+
+function parseGallery(value: unknown): WikiGallerySlot[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > WIKI_IMAGE_LIMITS.gallery) return null;
+  const slots: WikiGallerySlot[] = [];
+  for (const slot of value) {
+    if (!isObject(slot)) return null;
+    if (slot.kind === 'image' && Object.keys(slot).every((key) => key === 'kind' || key === 'image')) {
+      const image = parseWikiImage(slot.image);
+      if (!image) return null;
+      slots.push({ kind: 'image', image });
+    } else if (slot.kind === 'veil' && Object.keys(slot).every((key) => key === 'kind' || key === 'id') && isId(slot.id)) {
+      slots.push({ kind: 'veil', id: slot.id.toLowerCase() });
+    } else {
+      return null;
+    }
+  }
+  return slots;
+}
+
+/** Relations as stored: in an entry or in a fragment for their audience */
+export function parseRelations(list: unknown): WikiRelation[] | null {
+  if (!Array.isArray(list) || list.length === 0 || list.length > WIKI_LIMITS.relations) return null;
+  const relations: WikiRelation[] = [];
+  for (const relation of list) {
+    if (!isObject(relation) || !isId(relation.id) || !includes(WIKI_RELATIONS, relation.kind)) return null;
+    if (!Object.keys(relation).every((key) => ['id', 'kind', 'label'].includes(key))) return null;
+    if (relation.label !== undefined && !isLabel(relation.label, WIKI_LIMITS.label)) return null;
+    if (relation.kind === 'custom' && relation.label === undefined) return null;
+    relations.push({ id: relation.id.toLowerCase(), kind: relation.kind, ...(relation.label !== undefined ? { label: relation.label as string } : {}) });
+  }
+  return relations;
 }
 
 function parseLinks(value: unknown): WikiLinks | null {
@@ -126,16 +176,8 @@ function parseLinks(value: unknown): WikiLinks | null {
     links.memberOf = ids;
   }
   if (value.relations !== undefined) {
-    const list = value.relations;
-    if (!Array.isArray(list) || list.length === 0 || list.length > WIKI_LIMITS.relations) return null;
-    const relations: WikiRelation[] = [];
-    for (const relation of list) {
-      if (!isObject(relation) || !isId(relation.id) || !includes(WIKI_RELATIONS, relation.kind)) return null;
-      if (!Object.keys(relation).every((key) => ['id', 'kind', 'label'].includes(key))) return null;
-      if (relation.label !== undefined && !isLabel(relation.label, WIKI_LIMITS.label)) return null;
-      if (relation.kind === 'custom' && relation.label === undefined) return null;
-      relations.push({ id: relation.id.toLowerCase(), kind: relation.kind, ...(relation.label !== undefined ? { label: relation.label as string } : {}) });
-    }
+    const relations = parseRelations(value.relations);
+    if (!relations) return null;
     links.relations = relations;
   }
   return links;
@@ -171,6 +213,11 @@ export function parseWikiPayload(value: unknown): WikiPayload | null {
   if (value.audience !== undefined) {
     if (!isAudienceKey(value.audience) || value.audience === 'gm') return null;
     payload.audience = value.audience;
+  }
+  if (value.gallery !== undefined) {
+    const gallery = parseGallery(value.gallery);
+    if (!gallery) return null;
+    payload.gallery = gallery;
   }
   return payload;
 }
@@ -222,12 +269,20 @@ export function cleanWikiPayload(payload: WikiPayload, selfId: string): WikiPayl
   for (const relation of payload.links.relations ?? []) {
     const label = trim(relation.label, WIKI_LIMITS.label);
     if (relation.id === selfId || (relation.kind === 'custom' && !label)) continue;
-    const key = `${relation.id}|${relation.kind}|${label ?? ''}`;
+    const audience = relation.audience && isAudienceKey(relation.audience) ? relation.audience : undefined;
+    const key = `${relation.id}|${relation.kind}|${label ?? ''}|${audience ?? ''}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    relations.push({ id: relation.id, kind: relation.kind, ...(label ? { label } : {}) });
+    relations.push({ id: relation.id, kind: relation.kind, ...(label ? { label } : {}), ...(audience ? { audience } : {}) });
   }
   if (relations.length > 0) result.links.relations = relations.slice(0, WIKI_LIMITS.relations);
   if (payload.audience && payload.audience !== 'gm') result.audience = payload.audience;
+  const gallery = (payload.gallery ?? []).slice(0, WIKI_IMAGE_LIMITS.gallery).map((slot) => {
+    if (slot.kind !== 'image') return slot;
+    const alt = slot.image.alt?.trim().slice(0, WIKI_IMAGE_LIMITS.alt);
+    const image: WikiImage = { path: slot.image.path, key: slot.image.key, width: slot.image.width, height: slot.image.height, ...(alt ? { alt } : {}) };
+    return slot.secret ? { kind: 'image' as const, image, secret: slot.secret } : { kind: 'image' as const, image };
+  });
+  if (gallery.length > 0) result.gallery = gallery;
   return result;
 }

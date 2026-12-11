@@ -11,6 +11,8 @@
  * context finds the spot again; failing that, the passage goes to the end.
  */
 import { isAudienceKey, nodeText, parseWikiDoc, WIKI_VEILS, type VeilSize, type WikiDoc, type WikiNode, type WikiVeil } from './doc';
+import { parseRelations, type WikiGallerySlot, type WikiPayload, type WikiRelation } from './entry';
+import { parseWikiImage, type WikiImage } from './images';
 
 const CONTEXT = 32;
 /** Inline placeholders and line breaks count as one character */
@@ -26,19 +28,28 @@ export interface WikiAnchor {
   after: string;
 }
 
-/** What a fragment row stores (its id is the row id) */
+/**
+ * What a fragment row stores (its id is the row id). `inline` and `block`
+ * are text passages; `links` holds relations only its audience knows of;
+ * `image` is a gallery image, its anchor offset the place in the gallery.
+ */
 export interface WikiFragmentPayload {
   v: 1;
   /** campaign_content id of the entry */
   entryId: string;
   audience: string;
   veil: WikiVeil;
-  part: 'inline' | 'block';
+  part: 'inline' | 'block' | 'links' | 'image';
   /** Order of fragments at the same place */
   seq: number;
   anchor: WikiAnchor;
+  /** Text of `inline` and `block` fragments, empty otherwise */
   content: WikiNode[];
+  relations?: WikiRelation[];
+  image?: WikiImage;
 }
+
+export const NO_ANCHOR: WikiAnchor = { path: [], offset: 0, before: '', after: '' };
 
 export interface WikiFragment extends Omit<WikiFragmentPayload, 'v' | 'entryId'> {
   id: string;
@@ -423,6 +434,7 @@ export function mergeWikiDoc(main: WikiDoc, fragments: readonly WikiFragment[]):
   const moved: string[] = [];
   const tail: WikiNode[][] = [];
   for (const fragment of [...fragments].sort((a, b) => a.seq - b.seq)) {
+    if (fragment.part !== 'inline' && fragment.part !== 'block') continue;
     const secret: Secret = { fid: fragment.id, audience: fragment.audience, veil: fragment.veil };
     const content = fragment.content.map((node) => addSecret(node, secret));
     const placeholder = fragment.veil === 'veiled' ? findPlaceholder(doc, fragment.id, fragment.part) : null;
@@ -458,7 +470,8 @@ export function mergeWikiDoc(main: WikiDoc, fragments: readonly WikiFragment[]):
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
-const FRAGMENT_KEYS = ['v', 'entryId', 'audience', 'veil', 'part', 'seq', 'anchor', 'content'];
+const FRAGMENT_KEYS = ['v', 'entryId', 'audience', 'veil', 'part', 'seq', 'anchor', 'content', 'relations', 'image'];
+const PARTS: readonly string[] = ['inline', 'block', 'links', 'image'];
 
 function parseAnchor(value: unknown): WikiAnchor | null {
   if (!isObject(value) || !Object.keys(value).every((key) => ['path', 'offset', 'before', 'after'].includes(key))) return null;
@@ -480,11 +493,25 @@ function parseContent(value: unknown, part: 'inline' | 'block'): WikiNode[] | nu
 export function parseWikiFragment(value: unknown): WikiFragmentPayload | null {
   if (!isObject(value) || value.v !== 1 || !Object.keys(value).every((key) => FRAGMENT_KEYS.includes(key))) return null;
   if (typeof value.entryId !== 'string' || !UUID.test(value.entryId) || !isAudienceKey(value.audience)) return null;
-  if (!WIKI_VEILS.includes(value.veil as WikiVeil) || (value.part !== 'inline' && value.part !== 'block') || !isCount(value.seq, 100_000)) return null;
+  if (!WIKI_VEILS.includes(value.veil as WikiVeil) || !PARTS.includes(value.part as string) || !isCount(value.seq, 100_000)) return null;
+  const part = value.part as WikiFragmentPayload['part'];
   const anchor = parseAnchor(value.anchor);
-  const content = parseContent(value.content, value.part);
-  if (!anchor || !content) return null;
-  return { v: 1, entryId: value.entryId.toLowerCase(), audience: value.audience, veil: value.veil as WikiVeil, part: value.part, seq: value.seq, anchor, content };
+  if (!anchor) return null;
+  const base = { v: 1 as const, entryId: value.entryId.toLowerCase(), audience: value.audience, veil: value.veil as WikiVeil, part, seq: value.seq, anchor };
+  if (part === 'links') {
+    const relations = parseRelations(value.relations);
+    if (!relations || value.image !== undefined || !Array.isArray(value.content) || value.content.length > 0 || value.veil !== 'hidden') return null;
+    return { ...base, content: [], relations };
+  }
+  if (part === 'image') {
+    const image = parseWikiImage(value.image);
+    if (!image || value.relations !== undefined || !Array.isArray(value.content) || value.content.length > 0) return null;
+    return { ...base, content: [], image };
+  }
+  if (value.relations !== undefined || value.image !== undefined) return null;
+  const content = parseContent(value.content, part);
+  if (!content) return null;
+  return { ...base, content };
 }
 
 export const fragmentPayload = (entryId: string, fragment: WikiFragment): WikiFragmentPayload => ({
@@ -496,4 +523,90 @@ export const fragmentPayload = (entryId: string, fragment: WikiFragment): WikiFr
   seq: fragment.seq,
   anchor: fragment.anchor,
   content: fragment.content,
+  ...(fragment.relations ? { relations: fragment.relations } : {}),
+  ...(fragment.image ? { image: fragment.image } : {}),
 });
+
+// ---------------------------------------------------------------------------
+// Relations and gallery
+// ---------------------------------------------------------------------------
+
+export interface SplitWikiExtras {
+  /** Relations everyone who reads the entry knows of */
+  relations: WikiRelation[];
+  /** Gallery without secret images, with veils where the DM chose them */
+  gallery: WikiGallerySlot[];
+  fragments: WikiFragment[];
+}
+
+/**
+ * Cuts secret relations (one fragment per audience, reusing the id of the
+ * stored fragment for that audience) and secret images (one fragment each)
+ * out of an edited payload.
+ */
+export function splitWikiExtras(
+  payload: Pick<WikiPayload, 'links' | 'gallery'>,
+  stored: readonly Pick<WikiFragment, 'id' | 'audience' | 'part'>[],
+  newId: () => string,
+  reserved: ReadonlySet<string> = new Set(),
+): SplitWikiExtras {
+  const fragments: WikiFragment[] = [];
+  const relations: WikiRelation[] = [];
+  const secret = new Map<string, WikiRelation[]>();
+  for (const relation of payload.links.relations ?? []) {
+    const { audience, ...plain } = relation;
+    if (!audience) relations.push(plain);
+    else secret.set(audience, [...(secret.get(audience) ?? []), plain]);
+  }
+  for (const [audience, list] of secret) {
+    const id = stored.find((fragment) => fragment.part === 'links' && fragment.audience === audience)?.id ?? newId();
+    fragments.push({ id, audience, veil: 'hidden', part: 'links', seq: 0, anchor: NO_ANCHOR, content: [], relations: list });
+  }
+
+  const gallery: WikiGallerySlot[] = [];
+  const used = new Set<string>();
+  (payload.gallery ?? []).forEach((slot, index) => {
+    if (slot.kind === 'veil' || !slot.secret) {
+      gallery.push(slot.kind === 'veil' ? slot : { kind: 'image', image: slot.image });
+      return;
+    }
+    const id = used.has(slot.secret.fid) || reserved.has(slot.secret.fid) ? newId() : slot.secret.fid;
+    used.add(id);
+    fragments.push({
+      id,
+      audience: slot.secret.audience,
+      veil: slot.secret.veil,
+      part: 'image',
+      seq: index,
+      anchor: { ...NO_ANCHOR, offset: gallery.length },
+      content: [],
+      image: slot.image,
+    });
+    if (slot.secret.veil === 'veiled') gallery.push({ kind: 'veil', id });
+  });
+  return { relations, gallery, fragments };
+}
+
+/** Puts the secret relations and images the reader can open back into the payload */
+export function mergeWikiExtras(payload: Pick<WikiPayload, 'links' | 'gallery'>, fragments: readonly WikiFragment[]): Pick<WikiPayload, 'links' | 'gallery'> {
+  const relations = [...(payload.links.relations ?? [])];
+  for (const fragment of fragments) {
+    if (fragment.part === 'links') relations.push(...(fragment.relations ?? []).map((relation) => ({ ...relation, audience: fragment.audience })));
+  }
+  const gallery: WikiGallerySlot[] = [...(payload.gallery ?? [])];
+  const inserts: { offset: number; seq: number; slot: WikiGallerySlot }[] = [];
+  for (const fragment of fragments) {
+    if (fragment.part !== 'image' || !fragment.image) continue;
+    const slot: WikiGallerySlot = { kind: 'image', image: fragment.image, secret: { fid: fragment.id, audience: fragment.audience, veil: fragment.veil } };
+    const veil = gallery.findIndex((candidate) => candidate.kind === 'veil' && candidate.id === fragment.id);
+    if (veil >= 0) gallery[veil] = slot;
+    else inserts.push({ offset: fragment.anchor.offset, seq: fragment.seq, slot });
+  }
+  // Back to front, so earlier places stay valid
+  inserts.sort((a, b) => b.offset - a.offset || b.seq - a.seq);
+  for (const insert of inserts) gallery.splice(Math.min(insert.offset, gallery.length), 0, insert.slot);
+  const links = { ...payload.links };
+  if (relations.length > 0) links.relations = relations;
+  else delete links.relations;
+  return { links, ...(gallery.length > 0 ? { gallery } : {}) };
+}

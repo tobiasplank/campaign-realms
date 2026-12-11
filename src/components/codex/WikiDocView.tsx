@@ -18,7 +18,7 @@ export interface WikiDocViewProps {
 }
 
 /** Placeholder of a passage the reader can't open: the veil. It flows only while on screen. */
-export function Veil({ size, block, label }: { size: number; block: boolean; label: string }) {
+export function Veil({ size, block, label, fill = false }: { size: number; block: boolean; label: string; /** Fills its box (gallery previews) */ fill?: boolean }) {
   const ref = useRef<HTMLElement>(null);
   const [active, setActive] = useState(false);
   useEffect(() => {
@@ -32,7 +32,7 @@ export function Veil({ size, block, label }: { size: number; block: boolean; lab
   return (
     <Tag
       ref={ref as never}
-      className={`realm-veil ${block ? 'realm-veil--block' : 'realm-veil--inline'} realm-veil--size-${size}`}
+      className={`realm-veil ${fill ? 'realm-veil--fill' : block ? `realm-veil--block realm-veil--size-${size}` : `realm-veil--inline realm-veil--size-${size}`}`}
       data-active={active ? 'true' : 'false'}
       role="img"
       aria-label={label}
