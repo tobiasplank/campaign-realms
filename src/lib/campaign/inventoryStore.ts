@@ -278,3 +278,34 @@ export async function shareWithNewMembers(campaignId: string, partyId: string, r
   const result = await request<{ shared: number }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
   return result.shared;
 }
+
+/**
+ * DM roles: wraps the entries of an NPC for its current reader (the member
+ * it is assigned to, or its owner) after the assignment changed. Returns
+ * the number of entries shared.
+ */
+export async function shareNpcEntries(
+  campaignId: string,
+  characterId: string,
+  keys: CampaignKeys,
+  readerKeys: HybridPublicKeys,
+): Promise<number> {
+  const { missing } = await request<{ missing: { entryId: string; userId: string }[] }>(`${url(campaignId)}?npcMissing=${characterId}`);
+  if (missing.length === 0) return 0;
+  const response = await fetchInventory(campaignId, [characterId]);
+  const rows: { entryId: string; wrappedKey: string }[] = [];
+  for (const { entryId } of missing) {
+    const entry = response.entries.find((candidate) => candidate.id === entryId);
+    if (!entry) continue;
+    try {
+      const key = await entryKey(campaignId, entry, { kind: 'dm', keys });
+      rows.push({ entryId, wrappedKey: await wrapInventoryKeyFor(key, contextOf(campaignId, entry), 'owner', entry.dmKeyVersion, readerKeys) });
+    } catch (err) {
+      console.warn('[inventory] Sharing an NPC entry failed:', entryId, err);
+    }
+  }
+  if (rows.length === 0) return 0;
+  const body: InventoryWrite = { shareNpc: { characterId, rows } };
+  const result = await request<{ shared: number }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  return result.shared;
+}

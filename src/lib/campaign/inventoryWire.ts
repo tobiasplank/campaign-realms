@@ -76,7 +76,8 @@ export type InventoryWrite =
   /** A DM role or the leader decides a withdrawal; the member who asked may withdraw it */
   | { decide: { distributionId: string; decision: RequestDecision } }
   /** Wraps party entries for members who joined later */
-  | { share: { partyId: string; rows: { entryId: string; userId: string; wrappedKey: string }[] } };
+  | { share: { partyId: string; rows: { entryId: string; userId: string; wrappedKey: string }[] } }
+  | { shareNpc: { characterId: string; rows: { entryId: string; wrappedKey: string }[] } };
 
 export const INVENTORY_STATUSES = ['pending', 'applied', 'declined', 'withdrawn'] as const;
 export const toInventoryStatus = (value: unknown): InventoryStatus | null =>

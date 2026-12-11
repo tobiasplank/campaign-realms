@@ -64,6 +64,7 @@ import { loadCampaignContext } from '../../../lib/characters/campaignCheck';
 import { characterContentSources } from '../../../lib/campaignContent/characterContent';
 import { createRulesContent, type ContentSource } from '../../../lib/rules/srd521/content';
 import { xpForLevel } from '../../../lib/rules/srd521/advancement';
+import { fetchNpcs, openNpcSection } from '../../../lib/npcs/client';
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
 import { createRulesLabels } from '../../character/labels';
@@ -81,6 +82,8 @@ export interface DistributionWizardProps {
   leaderPartyId: string | null;
   /** Player management, where the wizard returns to */
   backHref: string;
+  /** DM roles: NPC chosen in advance (from the NPC page) */
+  preselectNpc?: string | null;
 }
 
 interface ItemRow {
@@ -96,6 +99,8 @@ interface ItemRow {
 interface DistributionData {
   direction: 'give' | 'take';
   characters: string[];
+  /** DM roles: NPCs as holders (coins and items, no Experience Points) */
+  npcs: string[];
   storages: string[];
   xp: number | null;
   xpShare: ShareChoice;
@@ -113,6 +118,7 @@ interface DistributionData {
 const INITIAL: DistributionData = {
   direction: 'give',
   characters: [],
+  npcs: [],
   storages: [],
   xp: null,
   xpShare: { mode: 'each', split: 'equal' },
@@ -143,6 +149,8 @@ interface WizardContext {
   equipment: Map<string, StartingEquipment>;
   /** DM roles in XP campaigns */
   ledger: OpenLedger | null;
+  /** DM roles: the campaign's NPCs with their card names */
+  npcs: { id: string; name: string; role: string }[];
 }
 
 const MATCHES_SHOWN = 8;
@@ -192,22 +200,34 @@ function Loader(props: Inner) {
 
       if (isDm) {
         const partyIds = roster.settings.map((entry) => entry.partyId);
+        const npcList = await fetchNpcs(campaignId);
+        const npcs = (
+          await Promise.all(
+            npcList.records.map(async (record) => {
+              const card = await openNpcSection(record, 'card', npcList, keys, identity);
+              return card.ok ? { id: record.id, name: card.value.name, role: card.value.classLabel } : null;
+            }),
+          )
+        )
+          .filter((npc): npc is { id: string; name: string; role: string } => npc !== null)
+          .sort((a, b) => a.name.localeCompare(b.name, lang));
+        for (const npc of npcs) names.set(npc.id, npc.name);
         const [response, equipment, ledger] = await Promise.all([
           fetchInventory(
             campaignId,
-            props.records.map((record) => record.id),
+            [...props.records.map((record) => record.id), ...npcs.map((npc) => npc.id)],
             [...new Set(partyIds)],
           ),
           loadStartingEquipment(campaignId, props.records, keys, identity, props.sources),
           props.rules.advancement === 'xp' ? loadLedger(campaignId, keys, identity) : Promise.resolve(null),
         ]);
         const { entries } = await openInventory(campaignId, response, { kind: 'dm', keys });
-        return { keys, book, roster, names, levels, itemOptions, labelOf, response, entries, equipment, ledger };
+        return { keys, book, roster, names, levels, itemOptions, labelOf, response, entries, equipment, ledger, npcs };
       }
       if (!leaderPartyId) throw new InventoryError(403, 'not-allowed');
       const response = await fetchInventory(campaignId, [], [leaderPartyId]);
       const { entries } = await openInventory(campaignId, response, { kind: 'owner', identity });
-      return { keys, book, roster, names, levels, itemOptions, labelOf, response, entries, equipment: new Map(), ledger: null };
+      return { keys, book, roster, names, levels, itemOptions, labelOf, response, entries, equipment: new Map(), ledger: null, npcs: [] };
     })()
       .then((loaded) => active && setContext(loaded))
       .catch((err) => {
@@ -284,7 +304,9 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const t = dictionary.distribution;
   const c = dictionary.currencies;
   const { book, roster } = context;
-  const [data, setData] = useState<DistributionData>(INITIAL);
+  const [data, setData] = useState<DistributionData>(() =>
+    props.preselectNpc && context.npcs.some((npc) => npc.id === props.preselectNpc) ? { ...INITIAL, npcs: [props.preselectNpc] } : INITIAL,
+  );
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'danger' | 'warning'; message: string } | null>(null);
   const [search, setSearch] = useState('');
@@ -318,8 +340,9 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
 
   const characters = data.characters.filter((id) => !inactive.has(id) && pickable.some((entry) => entry.id === id));
   const storages = leaderPartyId ? [] : data.storages.filter((id) => !inactive.has(id));
+  const npcs = leaderPartyId ? [] : data.npcs.filter((id) => context.npcs.some((npc) => npc.id === id));
   const characterRecipients: Recipient[] = characters.map((id) => ({ key: id, name: nameOf(id) }));
-  const recipients: Recipient[] = [...characterRecipients, ...storages.map((id) => ({ key: partyHolder(id), name: storageName(id) }))];
+  const recipients: Recipient[] = [...characterRecipients, ...npcs.map((id) => ({ key: id, name: nameOf(id) })), ...storages.map((id) => ({ key: partyHolder(id), name: storageName(id) }))];
   const currency = currencyOf(book, data.currencyId) ?? book.currencies[0];
   const xpUsed = isDm && rules.advancement === 'xp';
 
@@ -387,7 +410,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     };
     // `before` reads context, which is stable for the wizard's life
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, book, direction, characters.join(), storages.join()]);
+  }, [data, book, direction, characters.join(), npcs.join(), storages.join()]);
 
   const remainderText = (remainder: Record<string, number>) =>
     Object.entries(remainder)
@@ -434,6 +457,23 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           onChange={(next) => update({ characters: next })}
           labels={{ legend: t.recipients, all: t.all, none: t.none, party: t.party, empty: t.noCharacters }}
         />
+        {!leaderPartyId && context.npcs.length > 0 && (
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-semibold text-fg">{t.npcs}</legend>
+            <p className="text-2xs text-fg-muted">{t.npcsHint}</p>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {context.npcs.map((npc) => (
+                <Checkbox
+                  key={npc.id}
+                  checked={data.npcs.includes(npc.id)}
+                  onChange={(on) => update({ npcs: on ? [...data.npcs, npc.id] : data.npcs.filter((id) => id !== npc.id) })}
+                  label={npc.name}
+                  description={npc.role || undefined}
+                />
+              ))}
+            </div>
+          </fieldset>
+        )}
         {!leaderPartyId && (
           <fieldset className="space-y-2">
             <legend className="text-sm font-semibold text-fg">{t.storages}</legend>

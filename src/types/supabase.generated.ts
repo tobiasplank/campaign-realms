@@ -2263,6 +2263,13 @@ export type Database = {
         Args: { p_character_id: string }
         Returns: undefined
       }
+      npc_inventory_missing: {
+        Args: { p_character_id: string }
+        Returns: {
+          entry_id: string
+          user_id: string
+        }[]
+      }
       party_inventory_missing: {
         Args: { p_party_id: string }
         Returns: {
@@ -2370,6 +2377,10 @@ export type Database = {
       set_party_inactive: {
         Args: { p_inactive: boolean; p_party_id: string }
         Returns: undefined
+      }
+      share_npc_inventory: {
+        Args: { p_character_id: string; p_rows: Json }
+        Returns: number
       }
       share_party_inventory: {
         Args: { p_campaign_id: string; p_party_id: string; p_rows: Json }

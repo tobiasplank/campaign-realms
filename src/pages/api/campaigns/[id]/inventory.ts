@@ -77,11 +77,32 @@ const toJson = (entry: InventoryEntryWrite): Json => {
 
 const ids = (value: string | null) => [...new Set((value ?? '').split(',').filter(Boolean))];
 
+// Who reads a character's entries: the owner, for an NPC its controller while it has one
+const READER_COLUMNS = 'id, owner_id, kind, npc:campaign_npcs(controller_id)';
+interface ReaderRow {
+  id: string;
+  owner_id: string;
+  kind: string;
+  npc: { controller_id: string | null } | { controller_id: string | null }[] | null;
+}
+function readerOf(row: ReaderRow): string {
+  const npc = Array.isArray(row.npc) ? row.npc[0] : row.npc;
+  return row.kind === 'npc' && npc?.controller_id ? npc.controller_id : row.owner_id;
+}
+
 export const GET: APIRoute = async (context) => {
   const request = await characterRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale, userId } = request;
   const campaignId = context.params.id ?? '';
+  const npcMissing = context.url.searchParams.get('npcMissing');
+  if (npcMissing !== null) {
+    if (!UUID.test(campaignId) || !UUID.test(npcMissing)) return errorResponse('notFound', 404, locale);
+    const { data, error } = await supabase.rpc('npc_inventory_missing', { p_character_id: npcMissing });
+    if (error) return rpcError(error, locale, 'Listing missing NPC keys');
+    return json({ success: true, missing: (data ?? []).map((row) => ({ entryId: row.entry_id, userId: row.user_id })) });
+  }
+
   const missing = context.url.searchParams.get('missing');
   if (missing !== null) {
     if (!UUID.test(campaignId) || !UUID.test(missing)) return errorResponse('notFound', 404, locale);
@@ -103,19 +124,19 @@ export const GET: APIRoute = async (context) => {
 
   // RLS: members see the characters of their campaign
   const { data: characters } = characterIds.length
-    ? await supabase.from('characters').select('id, owner_id').eq('campaign_id', campaignId).in('id', characterIds)
-    : { data: [] as { id: string; owner_id: string }[] };
+    ? await supabase.from('characters').select(READER_COLUMNS).eq('campaign_id', campaignId).in('id', characterIds)
+    : { data: [] as ReaderRow[] };
   const found = (characters ?? []).map((character) => character.id);
 
   // Owners of the active member characters of each party
   const { data: memberRows } = partyIds.length
     ? await supabase
         .from('campaign_party_members')
-        .select('party_id, character:characters!inner(id, owner_id)')
+        .select(`party_id, character:characters!inner(${READER_COLUMNS})`)
         .eq('campaign_id', campaignId)
         .eq('status', 'active')
         .in('party_id', partyIds)
-    : { data: [] as { party_id: string; character: { id: string; owner_id: string } }[] };
+    : { data: [] as { party_id: string; character: ReaderRow }[] };
 
   // RLS: DM roles read every row, owners the rows of their characters, members those of their parties
   let query = supabase
@@ -166,8 +187,8 @@ export const GET: APIRoute = async (context) => {
   }
   const entries = [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
 
-  const memberOwners = (memberRows ?? []).map((row) => row.character.owner_id);
-  const userIds = [...new Set([...(characters ?? []).map((character) => character.owner_id), ...memberOwners, ...entries.map((entry) => entry.authorId)])];
+  const memberOwners = (memberRows ?? []).map((row) => readerOf(row.character));
+  const userIds = [...new Set([...(characters ?? []).map(readerOf), ...memberOwners, ...entries.map((entry) => entry.authorId)])];
   const { data: profiles } = userIds.length
     ? await supabase.from('profiles').select('id, public_key_ed25519, public_key_mldsa, public_key_x25519, public_key_mlkem').in('id', userIds)
     : { data: [] };
@@ -185,12 +206,13 @@ export const GET: APIRoute = async (context) => {
   const ownerOf = (id: string): InventoryOwner => ({ id, publicKeys: hybrid.get(id) ?? null });
   // Owners of the requested characters and of every member character of the requested parties (the leader hands out to them)
   const owners: InventoryResponse['owners'] = Object.fromEntries(
-    [...(characters ?? []), ...(memberRows ?? []).map((row) => row.character)].map((character) => [character.id, ownerOf(character.owner_id)]),
+    [...(characters ?? []), ...(memberRows ?? []).map((row) => row.character)].map((character) => [character.id, ownerOf(readerOf(character))]),
   );
   const members: InventoryResponse['members'] = Object.fromEntries(partyIds.map((partyId) => [partyId, [] as InventoryOwner[]]));
   for (const row of memberRows ?? []) {
     const list = members[row.party_id];
-    if (list && !list.some((owner) => owner.id === row.character.owner_id)) list.push(ownerOf(row.character.owner_id));
+    const reader = readerOf(row.character);
+    if (list && !list.some((owner) => owner.id === reader)) list.push(ownerOf(reader));
   }
   const body: InventoryResponse = { entries, authors, owners, members };
   return json({ success: true, ...body });
@@ -254,6 +276,28 @@ export const POST: APIRoute = async (context) => {
     const { error } = await supabase.rpc('decide_party_request', { p_distribution_id: decide.distributionId, p_decision: decide.decision as string });
     if (error) return rpcError(error, locale, 'Deciding a request');
     return json({ success: true });
+  }
+
+  if ('shareNpc' in input) {
+    const share = input.shareNpc;
+    const rows = isObject(share) ? share.rows : null;
+    if (
+      Object.keys(input).length !== 1 ||
+      !isObject(share) ||
+      !isUuid(share.characterId) ||
+      !Array.isArray(rows) ||
+      rows.length === 0 ||
+      rows.length > MAX_SHARE_ROWS ||
+      !rows.every((row) => isObject(row) && Object.keys(row).length === 2 && isUuid(row.entryId) && isWrapped(row.wrappedKey))
+    ) {
+      return errorResponse('invalidRequest', 400, locale);
+    }
+    const { data, error } = await supabase.rpc('share_npc_inventory', {
+      p_character_id: share.characterId,
+      p_rows: rows.map((row) => ({ entryId: row.entryId as string, wrappedKey: row.wrappedKey as string })),
+    });
+    if (error) return rpcError(error, locale, 'Sharing NPC entries');
+    return json({ success: true, shared: data ?? 0 });
   }
 
   if ('share' in input) {

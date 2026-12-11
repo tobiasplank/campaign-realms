@@ -3,7 +3,7 @@
  * Distribution wizard (plan 20261211, section 3, phase P2c). DM roles give
  * or take Experience Points, coins and items for characters and party
  * storages. With ?party=<id> the leader of that party hands out from its
- * storage to the members.
+ * storage to the members. With ?npc=<id> DM roles start with that NPC chosen.
  */
 import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
 import DistributionWizard from '../../../../components/campaign/distribution/DistributionWizard';
@@ -33,6 +33,9 @@ if (partyParam && UUID.test(partyParam)) {
   if (settings?.leader?.owner_id === page.userId) leaderPartyId = settings.party_id;
 }
 if (!isDm && !leaderPartyId) return Astro.redirect(backHref);
+// DM roles: ?npc=<id> chooses that NPC in advance
+const npcParam = Astro.url.searchParams.get('npc');
+const preselectNpc = npcParam && UUID.test(npcParam) ? npcParam : null;
 
 const [{ members, records }, sources] = await Promise.all([loadCampaignPlayers(page.supabase, campaign.id), loadWizardContent(page.supabase, locale)]);
 ---
@@ -50,5 +53,6 @@ const [{ members, records }, sources] = await Promise.all([loadCampaignPlayers(p
     isDm={isDm && !leaderPartyId}
     leaderPartyId={leaderPartyId}
     backHref={backHref}
+    preselectNpc={preselectNpc}
   />
 </CampaignAreaLayout>

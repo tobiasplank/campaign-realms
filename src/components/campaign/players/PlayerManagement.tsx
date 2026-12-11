@@ -240,7 +240,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
 
       <div {...tabPanelProps(TAB_PREFIX, 'npcs', tab === 'npcs')}>
         {tab === 'npcs' && (
-          <NpcOverview campaignId={props.campaignId} isDm={props.isDm} identity={identity} members={members} parties={parties} dictionary={dictionary} />
+          <NpcOverview campaignId={props.campaignId} campaignPublicId={props.campaignPublicId} lang={props.lang} isDm={props.isDm} identity={identity} members={members} parties={parties} dictionary={dictionary} />
         )}
       </div>
 

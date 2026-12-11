@@ -20,6 +20,10 @@ import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/key
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { showToast } from '../../../lib/ui/toast';
 import { formatMessage } from '../../../lib/ui/format';
+import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
+import { loadCampaignLibrary } from '../../../lib/campaignContent/library';
+import { localize } from '../../../lib/srd/content';
+import type { CommonerProfileData } from '../../../lib/srd/schema';
 import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterStorySection } from '../../../lib/rules/srd521/parse';
 import { assignNpc, createNpc, deleteNpc, fetchNpcs, npcCard, openNpcSection, setNpcRevealed } from '../../../lib/npcs/client';
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
@@ -37,6 +41,8 @@ interface NpcRow {
 
 interface Props {
   campaignId: string;
+  campaignPublicId: string;
+  lang: string;
   isDm: boolean;
   identity: Identity;
   members: CampaignPlayer[];
@@ -44,10 +50,18 @@ interface Props {
   dictionary: TranslationDictionary;
 }
 
+/** A commoner profile to start a new NPC from */
+interface Template {
+  id: string;
+  name: string;
+  role: string;
+  appearance: string;
+}
+
 const STORY_INPUTS = ['appearance', 'personality', 'ideals', 'bonds', 'flaws', 'backstory'] as const;
 type StoryInput = (typeof STORY_INPUTS)[number];
 
-export default function NpcOverview({ campaignId, isDm, identity, members, parties, dictionary }: Props) {
+export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, identity, members, parties, dictionary }: Props) {
   const t = dictionary.npcs;
   const [view, setView] = useOverviewView('realm.players.npcs.view');
   const [list, setList] = useState<NpcListResponse | null>(null);
@@ -56,6 +70,33 @@ export default function NpcOverview({ campaignId, isDm, identity, members, parti
   const [failed, setFailed] = useState(false);
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [templates, setTemplates] = useState<Template[] | null>(null);
+
+  // Commoner profiles as templates, loaded once the DM starts a new NPC
+  useEffect(() => {
+    if (!creating || templates || !keys) return;
+    loadCampaignLibrary(campaignId, keys, identity)
+      .then((library) =>
+        setTemplates(
+          library.entries
+            .filter((entry) => entry.kind === 'commoner' && entry.payload.data.part === 'profile')
+            .map((entry) => {
+              const data = entry.payload.data as unknown as CommonerProfileData;
+              return {
+                id: entry.id,
+                name: localize(entry.payload.name, lang),
+                role: data.role ? localize(data.role, lang) : '',
+                appearance: data.appearance ? localize(data.appearance, lang) : '',
+              };
+            })
+            .sort((a, b) => a.name.localeCompare(b.name, lang)),
+        ),
+      )
+      .catch((err) => {
+        console.warn('[npcs] Loading commoners failed:', err);
+        setTemplates([]);
+      });
+  }, [creating, templates, keys, campaignId, identity, lang]);
 
   const load = useCallback(async () => {
     try {
@@ -83,6 +124,15 @@ export default function NpcOverview({ campaignId, isDm, identity, members, parti
 
   const memberName = (id: string | null) => (id ? members.find((member) => member.id === id)?.name || dictionary.players.unnamedMember : null);
   const nameOf = (row: NpcRow) => (row.card ? row.card.name || t.unnamed : t.unknown);
+  // Hidden NPCs stay plain text: there is nothing to open
+  const nameLink = (row: NpcRow) =>
+    row.card ? (
+      <a className="font-semibold text-fg underline-offset-4 hover:text-accent hover:underline" href={`${campaignPlayersPath(campaignPublicId)}/npcs/${row.record.publicId}`}>
+        {nameOf(row)}
+      </a>
+    ) : (
+      nameOf(row)
+    );
 
   const act = async (action: () => Promise<unknown>, message: string) => {
     try {
@@ -117,7 +167,7 @@ export default function NpcOverview({ campaignId, isDm, identity, members, parti
             icon={row.record.settings.revealed ? 'eye-off' : 'eye'}
             onClick={() =>
               void act(
-                () => setNpcRevealed(row.record, !row.record.settings.revealed, keys, identity),
+                () => setNpcRevealed(row.record, !row.record.settings.revealed, list, keys, identity),
                 row.record.settings.revealed ? t.hiddenToast : t.revealedToast,
               )
             }
@@ -162,6 +212,7 @@ export default function NpcOverview({ campaignId, isDm, identity, members, parti
       {creating && keys && (
         <CreateForm
           dictionary={dictionary}
+          templates={templates ?? []}
           onCancel={() => setCreating(false)}
           onCreate={async (card, story, revealed) => {
             try {
@@ -205,7 +256,7 @@ export default function NpcOverview({ campaignId, isDm, identity, members, parti
               {rows.map((row) => (
                 <Fragment key={row.record.id}>
                   <tr className="border-t border-line-subtle align-top">
-                    <td className="px-4 py-3 font-semibold text-fg">{nameOf(row)}</td>
+                    <td className="px-4 py-3 font-semibold text-fg">{nameLink(row)}</td>
                     <td className="px-4 py-3 text-fg-secondary">{row.card?.classLabel ?? ''}</td>
                     <td className="px-4 py-3 text-fg-secondary">{assignment(row)}</td>
                     <td className="px-4 py-3">
@@ -232,7 +283,7 @@ export default function NpcOverview({ campaignId, isDm, identity, members, parti
             <li key={row.record.id} className="rounded-xl border border-line bg-surface p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 space-y-0.5">
-                  <p className="font-semibold text-fg truncate">{nameOf(row)}</p>
+                  <p className="font-semibold text-fg truncate">{nameLink(row)}</p>
                   {row.card?.classLabel && <p className="text-xs text-fg-muted">{row.card.classLabel}</p>}
                   <p className="flex items-center gap-1.5 text-xs text-fg-secondary">
                     <Icon name="user" className="text-fg-faint" />
@@ -254,10 +305,12 @@ export default function NpcOverview({ campaignId, isDm, identity, members, parti
 
 function CreateForm({
   dictionary,
+  templates,
   onCancel,
   onCreate,
 }: {
   dictionary: TranslationDictionary;
+  templates: Template[];
   onCancel: () => void;
   onCreate: (card: CharacterCardSection, story: CharacterStorySection, revealed: boolean) => Promise<void>;
 }) {
@@ -267,6 +320,17 @@ function CreateForm({
   const [story, setStory] = useState<Record<StoryInput, string>>({ appearance: '', personality: '', ideals: '', bonds: '', flaws: '', backstory: '' });
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [template, setTemplate] = useState('');
+
+  // An independent copy: later changes to the commoner don't reach the NPC
+  const applyTemplate = (id: string) => {
+    setTemplate(id);
+    const chosen = templates.find((entry) => entry.id === id);
+    if (!chosen) return;
+    setName(chosen.name);
+    setRole(chosen.role);
+    setStory((current) => ({ ...current, appearance: chosen.appearance }));
+  };
 
   const submit = async () => {
     setBusy(true);
@@ -287,6 +351,16 @@ function CreateForm({
         <h3 className="font-serif text-lg font-bold text-heading">{t.createTitle}</h3>
         <p className="text-xs text-fg-muted">{t.createIntro}</p>
       </div>
+      {templates.length > 0 && (
+        <SelectField
+          className="max-w-md"
+          label={t.template}
+          hint={t.templateHint}
+          value={template}
+          onChange={applyTemplate}
+          options={[{ value: '', label: t.noTemplate }, ...templates.map((entry) => ({ value: entry.id, label: entry.role ? `${entry.name} (${entry.role})` : entry.name }))]}
+        />
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField label={t.name} value={name} onChange={setName} required maxLength={80} />
         <TextField label={t.role} value={role} onChange={setRole} hint={t.roleHint} maxLength={80} />

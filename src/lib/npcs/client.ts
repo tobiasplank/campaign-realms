@@ -21,6 +21,7 @@ import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import { CharacterApiError, newSectionHandle, parseSectionValue, recordRevision, request, type OpenResult, type SectionHandle, type SectionValues } from '../characters/client';
 import { SECTION_VERSION, type CharacterCardSection, type CharacterStorySection } from '../rules/srd521/parse';
+import { shareNpcEntries } from '../campaign/inventoryStore';
 import type { NpcAction, NpcGrantWrite, NpcListResponse, NpcRecord } from './wire';
 
 const base = (campaignId: string) => `/api/campaigns/${campaignId}/npcs`;
@@ -165,10 +166,14 @@ async function revealWithKey(campaignId: string, npcId: string, keyVersion: numb
   await post(campaignId, npcId, { action: 'reveal', revealed: true });
 }
 
-/** Reveals the card to all members or hides it again */
-export async function setNpcRevealed(record: NpcRecord, revealed: boolean, keys: CampaignKeys, identity: Identity): Promise<void> {
+/**
+ * Reveals the card to all members or hides it again. Hiding seals the card
+ * with a new key, so members who kept the old one can't read later changes.
+ */
+export async function setNpcRevealed(record: NpcRecord, revealed: boolean, list: NpcListResponse, keys: CampaignKeys, identity: Identity): Promise<void> {
   if (!revealed) {
     await post(record.campaignId, record.id, { action: 'reveal', revealed: false });
+    await rekeyCard(record, list, keys, identity);
     return;
   }
   const key = await sectionKey(record, 'card', keys, identity);
@@ -177,11 +182,53 @@ export async function setNpcRevealed(record: NpcRecord, revealed: boolean, keys:
 }
 
 /**
+ * Seals the card's next revision with a new key at the same key version and
+ * replaces the DM and controller grants. The grants go first; when the
+ * section can't be stored, the old grants are put back.
+ */
+async function rekeyCard(record: NpcRecord, list: NpcListResponse, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const opened = await openNpcSection(record, 'card', list, keys, identity);
+  if (!opened.ok) throw new CharacterApiError(422, 'locked');
+  const dm = dmTarget(keys);
+  const controllerId = record.settings.controllerId;
+  const controllerKeys = controllerId ? list.memberKeys[controllerId] : null;
+  const grantsFor = async (key: Uint8Array): Promise<NpcGrantWrite[]> => {
+    const grants: NpcGrantWrite[] = [
+      {
+        section: 'card',
+        recipientKind: 'campaign_gm',
+        campaignKeyVersion: dm.version,
+        wrappedKey: await wrapKeyForDm(key, wrapContext(record.id, 'card', record.keyVersion, 'campaign_gm', record.campaignId), dm.publicKeys),
+      },
+    ];
+    if (controllerId && controllerKeys) {
+      grants.push({
+        section: 'card',
+        recipientKind: 'controller',
+        wrappedKey: await wrapKeyForController(key, wrapContext(record.id, 'card', record.keyVersion, 'controller', controllerId), controllerKeys),
+      });
+    }
+    return grants;
+  };
+  const fresh = newSectionHandle(record.keyVersion);
+  await post(record.campaignId, record.id, { action: 'grants', grants: await grantsFor(fresh.key) });
+  try {
+    await saveNpcSection(record.campaignId, record.id, 'card', opened.value, { ...fresh, revision: opened.handle.revision }, keys, identity);
+  } catch (err) {
+    await post(record.campaignId, record.id, { action: 'grants', grants: await grantsFor(opened.handle.key) });
+    throw err;
+  }
+}
+
+/**
  * Assigns the NPC to a member (or nobody). The member gets card and story,
  * and with play permission also sheet and play state.
  */
 export async function assignNpc(record: NpcRecord, userId: string | null, canPlay: boolean, list: NpcListResponse, keys: CampaignKeys, identity: Identity): Promise<void> {
   await post(record.campaignId, record.id, { action: 'controller', userId, canPlay });
+  // The ledger entries follow the reader: the member, or the owner again
+  const readerKeys = list.memberKeys[userId ?? record.ownerId];
+  if (readerKeys) await shareNpcEntries(record.campaignId, record.id, keys, readerKeys);
   if (!userId) return;
   const publicKeys = list.memberKeys[userId];
   if (!publicKeys) throw new CharacterApiError(422, 'member keys missing');
