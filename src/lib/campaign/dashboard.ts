@@ -7,6 +7,7 @@ import { campaignPath } from './invites';
 import { campaignCharacterPath, characterPath } from '../characters/paths';
 import { severityRank, type LogCategory, type LogEntry, type LogSeverity } from './logs';
 import type { CampaignAttention } from './players';
+import { codexPath } from '../wiki/titles';
 
 /** Entries of one subject and category, newest first */
 export interface LogGroup {
@@ -15,6 +16,8 @@ export interface LogGroup {
   characterId: string | null;
   /** Member the entries are about when no character is involved */
   userId: string | null;
+  /** Wiki entry of the newest entry, if any */
+  contentId: string | null;
   entries: LogEntry[];
   latest: string;
   severity: LogSeverity;
@@ -41,6 +44,7 @@ export function groupLogEntries(entries: readonly LogEntry[]): LogGroup[] {
       category: entry.category,
       characterId: entry.characterId,
       userId: entry.characterId ? null : (entry.subjectUserId ?? entry.actorId),
+      contentId: entry.contentId,
       entries: [entry],
       latest: entry.createdAt,
       severity: entry.severity,
@@ -56,6 +60,8 @@ export interface TargetContext {
   characterPublicIds: ReadonlyMap<string, string>;
   /** Ids of the caller's own characters */
   ownCharacterIds: ReadonlySet<string>;
+  /** Codex module on */
+  codex?: boolean;
 }
 
 export const campaignLogsPath = (campaignPublicId: string): string => `${campaignPath(campaignPublicId)}/logs`;
@@ -76,6 +82,11 @@ export function logGroupTarget(group: LogGroup, ctx: TargetContext): string {
     return campaignCharacterPath(ctx.campaignPublicId, publicId);
   }
   if (group.category === 'party' && ctx.isDm) return campaignPlayersPath(ctx.campaignPublicId);
+  // One wiki entry leads to it, several to the codex
+  if (group.category === 'wiki' && ctx.codex) {
+    const single = group.entries.every((entry) => entry.contentId !== null && entry.contentId === group.contentId);
+    return codexPath(ctx.campaignPublicId, single ? group.contentId : null);
+  }
   const logs = campaignLogsPath(ctx.campaignPublicId);
   return ctx.isDm && group.userId ? `${logs}?player=${group.userId}` : logs;
 }

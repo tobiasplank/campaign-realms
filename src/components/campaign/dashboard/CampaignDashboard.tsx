@@ -39,6 +39,7 @@ import { showToast } from '../../../lib/ui/toast';
 import { usePartyData } from '../workspace/CampaignParties';
 import { loadWiki } from '../../../lib/wiki/store';
 import { fetchWikiReads, newWikiEntries } from '../../../lib/wiki/reads';
+import { wikiTitlesOf } from '../../../lib/wiki/titles';
 import { campaignPath } from '../../../lib/campaign/invites';
 
 interface CampaignDashboardProps {
@@ -146,6 +147,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const [attentionRun, setAttentionRun] = useState(0);
   const [logRun, setLogRun] = useState(0);
   const [wikiNews, setWikiNews] = useState<{ code: string; title: string }[]>([]);
+  const [wikiTitles, setWikiTitles] = useState<Map<string, string>>(new Map());
   const parties = usePartyData(campaignId, identity, props.lang);
 
   useEffect(() => {
@@ -219,6 +221,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       const [wiki, reads] = await Promise.all([loadWiki(campaignId, keys, identity), fetchWikiReads(campaignId)]);
       if (!active) return;
       const ids = newWikiEntries(wiki.items, wiki.comments, reads, props.userId);
+      setWikiTitles(wikiTitlesOf(wiki));
       setWikiNews(
         wiki.items
           .filter((item) => ids.has(item.id))
@@ -241,8 +244,9 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       isDm,
       characterPublicIds: new Map(records.map((record) => [record.id, record.publicId])),
       ownCharacterIds: new Set(records.filter((record) => record.owner.id === props.userId).map((record) => record.id)),
+      codex: props.codex,
     }),
-    [campaignPublicId, isDm, records, props.userId],
+    [campaignPublicId, isDm, records, props.userId, props.codex],
   );
 
   const characterName = (id: string) => cards.get(id)?.name ?? logT.unknownCharacter;
@@ -294,6 +298,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       actor: (entry.actorId && people[entry.actorId]) || logT.someone,
       member: (entry.subjectUserId && people[entry.subjectUserId]) || logT.someone,
       character: (entry.characterId && cards.get(entry.characterId)?.name) || entry.details?.character || logT.unknownCharacter,
+      entry: (entry.contentId && wikiTitles.get(entry.contentId)) || logT.unknownEntry,
     });
     return group.entries.length > 1 ? `${text} ${formatMessage(t.since.more, { count: group.entries.length - 1 })}` : text;
   };
@@ -301,7 +306,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const groups = entries ? groupLogEntries(entries) : [];
   const logsHref = campaignLogsPath(campaignPublicId);
   const codexHref = `${campaignPath(campaignPublicId)}/codex`;
-  const wikiTitles =
+  const wikiNewsTitles =
     wikiNews.slice(0, WIKI_TITLES_SHOWN).map((entry) => entry.title).join(', ') +
     (wikiNews.length > WIKI_TITLES_SHOWN ? ` ${formatMessage(t.since.more, { count: wikiNews.length - WIKI_TITLES_SHOWN })}` : '');
 
@@ -409,7 +414,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
             <Icon name="book-open" className="shrink-0 text-accent" />
             <span className="min-w-0 flex-1 text-sm text-fg">
               {wikiNews.length === 1 ? t.since.wikiOne : formatMessage(t.since.wikiMany, { count: wikiNews.length })}
-              <span className="block truncate text-xs text-fg-muted">{wikiTitles}</span>
+              <span className="block truncate text-xs text-fg-muted">{wikiNewsTitles}</span>
             </span>
             <span className="shrink-0 text-2xs text-fg-muted">{t.since.wikiCategory}</span>
             <Icon name="chevron-right" className="shrink-0 text-fg-faint" />

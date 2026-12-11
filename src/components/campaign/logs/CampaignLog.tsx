@@ -40,12 +40,16 @@ import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
+import { codexPath, loadWikiTitles } from '../../../lib/wiki/titles';
 import { showToast } from '../../../lib/ui/toast';
 
 interface CampaignLogProps {
   lang: Locale;
   userId: string;
   campaignId: string;
+  campaignPublicId: string;
+  /** Codex module on: wiki entries are named and linked */
+  codex: boolean;
   isDm: boolean;
   members: CampaignPlayer[];
   records: CampaignCharacterRecord[];
@@ -74,6 +78,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
   const [failed, setFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [names, setNames] = useState<Map<string, string>>(new Map());
+  const [titles, setTitles] = useState<Map<string, string> | null>(null);
   // Answers of an older filter are dropped
   const request = useRef(0);
 
@@ -86,6 +91,18 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
       .then(([characters, npcs]) => setNames(new Map([...npcs, ...characters])))
       .catch((err) => console.warn('[logs] Opening character cards failed:', err));
   }, [props.campaignId, props.records, identity]);
+
+  // Wiki titles are opened once the log shows a wiki entry
+  const needsTitles = props.codex && titles === null && (entries ?? []).some((entry) => entry.contentId !== null);
+  useEffect(() => {
+    if (!needsTitles) return;
+    loadWikiTitles(props.campaignId, identity)
+      .then(setTitles)
+      .catch((err) => {
+        console.warn('[logs] Opening wiki titles failed:', err);
+        setTitles(new Map());
+      });
+  }, [needsTitles, props.campaignId, identity]);
 
   const load = useCallback(
     async (offset: number) => {
@@ -145,6 +162,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
       actor: (entry.actorId && people[entry.actorId]) || t.someone,
       member: (entry.subjectUserId && people[entry.subjectUserId]) || t.someone,
       character: (entry.characterId && names.get(entry.characterId)) || entry.details?.character || t.unknownCharacter,
+      entry: (entry.contentId && titles?.get(entry.contentId)) || t.unknownEntry,
     });
 
   return (
@@ -234,6 +252,11 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
                     <span className={`font-semibold ${style.text}`}>{t.severities[entry.severity]}</span>
                     <span>{t.categories[entry.category]}</span>
                     <time dateTime={entry.createdAt}>{time.format(new Date(entry.createdAt))}</time>
+                    {entry.contentId && titles?.has(entry.contentId) && (
+                      <a href={codexPath(props.campaignPublicId, entry.contentId)} className="font-semibold text-accent hover:underline">
+                        {t.openEntry}
+                      </a>
+                    )}
                   </p>
                   {details && (details.level || details.companions || details.changes || details.issues) && (
                     <div className="space-y-1 pt-1 text-xs text-fg-secondary">

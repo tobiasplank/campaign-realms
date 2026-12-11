@@ -4045,6 +4045,7 @@ export const en = {
       party: "Adventuring parties",
       inventory: "Inventory",
       npc: "NPCs",
+      wiki: "Codex",
     },
     events: {
       "character.submitted": "{actor} brought {character} into the campaign.",
@@ -4082,9 +4083,15 @@ export const en = {
       "npc.hidden": "{actor} hid the NPC {character} from the members again.",
       "npc.assigned": "{actor} assigned the NPC {character} to {member}.",
       "npc.unassigned": "{actor} took the NPC {character} away from {member}.",
+      "wiki.created": "{actor} created the codex entry {entry}.",
+      "wiki.changed": "{actor} changed the codex entry {entry}.",
+      "wiki.deleted": "{actor} deleted a codex entry.",
+      "wiki.commented": "{actor} commented on a codex entry.",
     },
     someone: "Someone",
     unknownCharacter: "a character",
+    unknownEntry: "a codex entry",
+    openEntry: "Open entry",
     notifyLabel: "Notify me from",
     notifyLevels: {
       error: "Errors",

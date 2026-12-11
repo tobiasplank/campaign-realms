@@ -4047,6 +4047,7 @@ export const de: TranslationDictionary = {
       party: "Abenteurergruppen",
       inventory: "Inventar",
       npc: "NPCs",
+      wiki: "Codex",
     },
     events: {
       "character.submitted": "{actor} hat {character} in die Kampagne gebracht.",
@@ -4084,9 +4085,15 @@ export const de: TranslationDictionary = {
       "npc.hidden": "{actor} hat den NPC {character} wieder vor den Mitgliedern verborgen.",
       "npc.assigned": "{actor} hat den NPC {character} an {member} zugewiesen.",
       "npc.unassigned": "{actor} hat {member} den NPC {character} wieder abgenommen.",
+      "wiki.created": "{actor} hat den Codex-Eintrag {entry} angelegt.",
+      "wiki.changed": "{actor} hat den Codex-Eintrag {entry} geändert.",
+      "wiki.deleted": "{actor} hat einen Codex-Eintrag gelöscht.",
+      "wiki.commented": "{actor} hat einen Codex-Eintrag kommentiert.",
     },
     someone: "Jemand",
     unknownCharacter: "ein Charakter",
+    unknownEntry: "einen Codex-Eintrag",
+    openEntry: "Eintrag öffnen",
     notifyLabel: "Benachrichtigen ab",
     notifyLevels: {
       error: "Fehler",

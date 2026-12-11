@@ -7,6 +7,7 @@ const entry = (overrides: Partial<LogEntry>): LogEntry => ({
   actorId: 'actor',
   subjectUserId: null,
   characterId: null,
+  contentId: null,
   category: 'character',
   severity: 'info',
   event: 'character.sheet_changed',
@@ -57,6 +58,18 @@ describe('logGroupTarget', () => {
 
   it('leads DM roles to the review of other characters', () => {
     expect(logGroupTarget(group({ characterId: 'c1' }), ctx)).toBe('/campaigns/y73hj5bsbn/players/aaaaaaaaaa/review');
+  });
+
+  it('leads wiki rows to the entry, or to the codex for several entries', () => {
+    const id = '01a2660c-ee12-7c36-958e-7175bd966121';
+    const codexCtx = { ...ctx, codex: true };
+    expect(logGroupTarget(group({ category: 'wiki', event: 'wiki.changed', contentId: id }), codexCtx)).toMatch(/^\/campaigns\/y73hj5bsbn\/codex\?entry=[0-9a-z]{10}$/);
+    const several = groupLogEntries([
+      entry({ category: 'wiki', event: 'wiki.changed', contentId: id }),
+      entry({ category: 'wiki', event: 'wiki.commented', contentId: null }),
+    ])[0];
+    expect(logGroupTarget(several, codexCtx)).toBe('/campaigns/y73hj5bsbn/codex');
+    expect(logGroupTarget(group({ category: 'wiki', event: 'wiki.changed', contentId: id }), ctx)).toBe('/campaigns/y73hj5bsbn/logs?player=actor');
   });
 
   it('leads owners to their own sheet', () => {

@@ -14,12 +14,14 @@ import { loadCampaignPlayers } from '../../../lib/characters/server';
 import { parseLogFilter } from '../../../lib/campaign/logs';
 import { isCampaignDm } from '../../../lib/rbac';
 import { t } from '../../../i18n';
+import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 
 const page = await memberPage(Astro);
 if (page instanceof Response) return page;
 const { campaign, locale, publicId, role } = page;
 const isDm = isCampaignDm(role);
 const { members, records } = await loadCampaignPlayers(page.supabase, campaign.id);
+const codex = (page.workspace.modules || DEFAULT_CAMPAIGN_MODULES).codex;
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('campaignLogs.pageTitle', {}, locale)}`} current="logs">
@@ -34,6 +36,8 @@ const { members, records } = await loadCampaignPlayers(page.supabase, campaign.i
       lang={locale}
       userId={page.userId}
       campaignId={campaign.id}
+      campaignPublicId={publicId}
+      codex={codex}
       isDm={isDm}
       members={members}
       records={records}
