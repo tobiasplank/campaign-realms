@@ -41,6 +41,8 @@ export interface Combatant {
   attacks: AttackOption[];
   /** DM roles only: Constitution save bonus from the stat block (phase P6d) */
   conSave: number | null;
+  /** DM roles only: the NPC behind the combatant */
+  npcId: string | null;
   conditions: ToggleCondition[];
   concentrating: boolean;
   /** DCs of Constitution saves the combatant still owes after damage */
@@ -182,6 +184,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
             pendingHp: 0,
             attacks: [],
             conSave: null,
+            npcId: null,
             conditions: [],
             concentrating: false,
             concChecks: [],
@@ -346,7 +349,8 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       item.stats = { ac: entry.ac, hpMax: entry.hpMax };
       if (entry.attacks) item.attacks = entry.attacks;
       if (entry.conSave !== undefined) item.conSave = entry.conSave;
-      if (!item.hp && entry.hpMax !== null && item.kind !== 'pc') item.hp = { hp: entry.hpMax, hpMax: entry.hpMax, temp: 0 };
+      if (entry.npcId && item.kind === 'npc') item.npcId = entry.npcId;
+      if (!item.hp && entry.hpMax !== null && item.kind !== 'pc') item.hp = { hp: entry.hp ?? entry.hpMax, hpMax: entry.hpMax, temp: entry.temp ?? 0 };
       if (item.initiative === null) item.initMod = entry.initMod;
     }
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildLaunch } from '../launch';
-import { parsePublicEvent } from '../events';
+import { parseEventBody, parsePublicEvent } from '../events';
 import type { PreparedParticipant } from '../prepared';
 
 const BRAM = '01a24f67-bae7-77a8-bb61-c224b3b185b8';
@@ -48,5 +48,20 @@ describe('buildLaunch', () => {
   it('skips characters already in the encounter or outside the campaign', async () => {
     const launch = await buildLaunch([{ key: 'c', source: 'party', ref: PARTY, count: 1, side: 'players' }], { ...ctx, characters: new Set([TAMSIN]) }, new Set([TAMSIN]));
     expect(launch.combatants).toEqual([]);
+  });
+
+  it('takes NPC values from their own sheet, wounds included', async () => {
+    const NPC = '01a24f67-bae7-77a8-bb61-c224b3b18500';
+    const npcStats = new Map([[NPC, { ac: 15, hpMax: 27, initMod: 2, conSave: 1, hp: 9, temp: 4, attacks: [{ name: 'Longsword', toHit: 5, damage: '1d8+3' }] }]]);
+    const launch = await buildLaunch([{ key: 'n', source: 'npc', ref: NPC, count: 1, side: 'enemies' }], { ...ctx, names: new Map([[`npc:${NPC}`, 'Edda']]), npcStats });
+    expect(launch.combatants).toMatchObject([{ name: 'Edda', kind: 'npc' }]);
+    expect(launch.stats).toEqual([{ pid: launch.combatants[0].pid, ac: 15, hpMax: 27, initMod: 2, conSave: 1, hp: 9, temp: 4, attacks: [{ name: 'Longsword', toHit: 5, damage: '1d8+3' }], npcId: NPC }]);
+    expect(parseEventBody({ v: 1, event: { t: 'stats', entries: launch.stats } }, 'gm')).not.toBeNull();
+    expect(launch.initiatives[0].mod).toBe(2);
+  });
+
+  it('leaves NPCs without readable values for the DM to fill in', async () => {
+    const launch = await buildLaunch([{ key: 'n', source: 'npc', ref: BRAM, count: 1, side: 'neutral' }], ctx);
+    expect(launch.stats).toEqual([{ pid: launch.combatants[0].pid, ac: null, hpMax: null, initMod: 0, npcId: BRAM }]);
   });
 });

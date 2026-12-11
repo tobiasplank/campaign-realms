@@ -37,6 +37,10 @@ export interface CombatStats {
   attacks?: AttackOption[];
   /** Constitution save bonus (phase P6d) */
   conSave?: number;
+  /** Current hit points when below the maximum (NPCs read from their play state) */
+  hp?: number;
+  /** Temporary hit points (NPCs read from their play state) */
+  temp?: number;
 }
 
 /**

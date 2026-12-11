@@ -157,6 +157,12 @@ export interface StatsEntry {
   attacks?: AttackOption[];
   /** Constitution save bonus from the stat block (phase P6d) */
   conSave?: number;
+  /** Current hit points when below the maximum (NPCs enter wounded) */
+  hp?: number;
+  /** Temporary hit points at the start */
+  temp?: number;
+  /** NPCs: the NPC behind the combatant (kept from players, unlike `characterId`) */
+  npcId?: string;
 }
 
 export interface InitEntry {
@@ -273,10 +279,13 @@ export function parseAttackOption(value: unknown): AttackOption | null {
 }
 
 function parseStatsEntry(value: unknown): StatsEntry | null {
-  if (!isObject(value) || !only(value, ['pid', 'ac', 'hpMax', 'initMod', 'attacks', 'conSave']) || !isPid(value.pid) || !isInt(value.initMod, -10, 30)) return null;
+  if (!isObject(value) || !only(value, ['pid', 'ac', 'hpMax', 'initMod', 'attacks', 'conSave', 'hp', 'temp', 'npcId']) || !isPid(value.pid) || !isInt(value.initMod, -10, 30)) return null;
   if (value.conSave !== undefined && !isInt(value.conSave, -10, 30)) return null;
   if (value.ac !== null && !isInt(value.ac, 0, 50)) return null;
   if (value.hpMax !== null && !isInt(value.hpMax, 1, 10_000)) return null;
+  if (value.hp !== undefined && (value.hpMax === null || !isInt(value.hp, 0, (value.hpMax as number) - 1))) return null;
+  if (value.temp !== undefined && !isInt(value.temp, 1, 10_000)) return null;
+  if (value.npcId !== undefined && (typeof value.npcId !== 'string' || !UUID.test(value.npcId))) return null;
   let attacks: AttackOption[] | undefined;
   if (value.attacks !== undefined) {
     if (!Array.isArray(value.attacks) || value.attacks.length === 0 || value.attacks.length > ATTACK_OPTIONS_MAX) return null;
@@ -291,6 +300,9 @@ function parseStatsEntry(value: unknown): StatsEntry | null {
     initMod: value.initMod,
     ...(attacks ? { attacks } : {}),
     ...(value.conSave !== undefined ? { conSave: value.conSave as number } : {}),
+    ...(value.hp !== undefined ? { hp: value.hp as number } : {}),
+    ...(value.temp !== undefined ? { temp: value.temp as number } : {}),
+    ...(value.npcId !== undefined ? { npcId: value.npcId as string } : {}),
   };
 }
 

@@ -2,7 +2,7 @@
  * Turns a prepared encounter into the first events of a running one (phase
  * P5d): parties become their active characters, counted monsters get
  * numbered names, monster values go into DM-only 'stats' events and
- * monsters and NPCs roll initiative right away (surprised ones with
+ * monsters and NPCs (with the values of their own sheet) roll initiative right away (surprised ones with
  * disadvantage). Player characters roll their own; their modifier from the
  * sheet goes into the 'stats' event so DM roles can roll for them.
  */
@@ -16,6 +16,8 @@ export interface LaunchContext {
   names: ReadonlyMap<string, string>;
   /** Values of campaign creatures by id */
   creatureStats: ReadonlyMap<string, CombatStats>;
+  /** Values of NPCs from their own sheet, by NPC id */
+  npcStats?: ReadonlyMap<string, CombatStats>;
   /** Active characters of each party (inactive ones left out) */
   partyMembers: ReadonlyMap<string, readonly string[]>;
   /** Player characters of the campaign that may take part */
@@ -76,7 +78,12 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
       continue;
     }
     const base = (participant.label ?? ctx.names.get(sourceKey(participant.source, participant.ref)) ?? ctx.unknownName).slice(0, 70);
-    const stats = participant.source === 'srd' ? await srdStats(participant.ref, ctx.locale ?? 'en') : participant.source === 'creature' ? (ctx.creatureStats.get(participant.ref) ?? null) : null;
+    const stats =
+      participant.source === 'srd'
+        ? await srdStats(participant.ref, ctx.locale ?? 'en')
+        : participant.source === 'creature'
+          ? (ctx.creatureStats.get(participant.ref) ?? null)
+          : (ctx.npcStats?.get(participant.ref) ?? null);
     for (let index = 1; index <= participant.count; index++) {
       const pid = newPid();
       launch.combatants.push({
@@ -87,7 +94,17 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
         ...(surprised ? { surprised: true } : {}),
       });
       const initMod = stats?.initMod ?? 0;
-      launch.stats.push({ pid, ac: stats?.ac ?? null, hpMax: stats?.hpMax ?? null, initMod, ...(stats?.attacks ? { attacks: stats.attacks } : {}), ...(stats?.conSave !== undefined ? { conSave: stats.conSave } : {}) });
+      launch.stats.push({
+        pid,
+        ac: stats?.ac ?? null,
+        hpMax: stats?.hpMax ?? null,
+        initMod,
+        ...(stats?.attacks ? { attacks: stats.attacks } : {}),
+        ...(stats?.conSave !== undefined ? { conSave: stats.conSave } : {}),
+        ...(stats?.hp !== undefined ? { hp: stats.hp } : {}),
+        ...(stats?.temp ? { temp: stats.temp } : {}),
+        ...(participant.source === 'npc' ? { npcId: participant.ref } : {}),
+      });
       launch.initiatives.push({ pid, ...rollInitiative(initMod, surprised) });
     }
   }

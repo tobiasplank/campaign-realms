@@ -1,0 +1,124 @@
+/**
+ * Combat values of NPCs, read from their own sheet when an encounter starts:
+ * a stat block gives armor class, hit points, initiative, attacks and the
+ * Constitution save as for monsters; class levels are derived like a
+ * character sheet (every campaign option counts as unlocked, as on the NPC
+ * page). Current hit points come from the NPC's play state, so a wounded
+ * NPC enters the fight wounded. Opened in the DM's browser through the DM
+ * key; NPCs without combat values or whose sheet can't be read are left out.
+ */
+import type { CampaignKeys } from '../campaign/keys';
+import { commonerContentSources } from '../campaignContent/characterContent';
+import { loadCampaignLibrary } from '../campaignContent/library';
+import type { Identity } from '../crypto/identity';
+import { fetchNpcs, openNpcSection, openNpcSectionWith } from '../npcs/client';
+import { parseNpcStatBlockPlay, parseNpcStatBlockSheet } from '../npcs/statBlock';
+import type { NpcListResponse, NpcRecord } from '../npcs/wire';
+import { UNARMED_STRIKE, weaponAttacks } from '../play/attacks';
+import { companionHp } from '../play/companions';
+import { currentHp, playLimits } from '../play/state';
+import { createRulesContent, type ContentSource, type RulesContent } from '../rules/srd521/content';
+import { deriveCharacterSheet } from '../rules/srd521/derive';
+import type { CharacterBuild, CharacterSheet } from '../rules/srd521/types';
+import { localize } from '../srd/content';
+import { ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, type AttackOption } from './events';
+import { attackOptionsOf, combatStatsOf, type CombatStats } from './sources';
+
+/** Weapon attacks of a derived sheet as encounter attack options */
+export function sheetAttackOptions(sheet: CharacterSheet, content: RulesContent, locale: string, unarmedName: string): AttackOption[] {
+  return weaponAttacks(sheet, content)
+    .map((attack): AttackOption => {
+      const item = attack.ref === UNARMED_STRIKE ? null : content.get('item', attack.ref);
+      const name = (item ? localize(item.name, locale) : unarmedName).slice(0, ATTACK_NAME_MAX);
+      return { name, toHit: attack.attackBonus, damage: attack.damage === '0' ? null : attack.damage };
+    })
+    .slice(0, ATTACK_OPTIONS_MAX);
+}
+
+/** Combat values of a derived sheet; `hp` is left at the maximum */
+export function sheetCombatStats(sheet: CharacterSheet, content: RulesContent, locale: string, unarmedName: string): CombatStats {
+  const attacks = sheetAttackOptions(sheet, content, locale, unarmedName);
+  return {
+    ac: sheet.armorClass.value,
+    hpMax: Math.max(1, sheet.hitPoints.max),
+    initMod: sheet.initiative,
+    conSave: sheet.abilities.con.save,
+    ...(attacks.length > 0 ? { attacks } : {}),
+  };
+}
+
+/** Current hit points within the maximum, or nothing when the NPC is unhurt */
+const wounded = (stats: CombatStats, hp: number, temp: number): CombatStats => {
+  const current = Math.min(stats.hpMax, Math.max(0, hp));
+  return { ...stats, ...(current < stats.hpMax ? { hp: current } : {}), ...(temp > 0 ? { temp } : {}) };
+};
+
+async function statBlockStats(record: NpcRecord, list: NpcListResponse, keys: CampaignKeys, identity: Identity, locale: string): Promise<CombatStats | null> {
+  const [sheet, play] = await Promise.all([
+    openNpcSectionWith(record, 'sheet', parseNpcStatBlockSheet, list, keys, identity),
+    openNpcSectionWith(record, 'state', parseNpcStatBlockPlay, list, keys, identity).catch(() => null),
+  ]);
+  if (!sheet.ok) return null;
+  const data = sheet.value.statBlock as unknown as Record<string, unknown>;
+  const values = combatStatsOf(data);
+  if (!values) return null;
+  const attacks = attackOptionsOf(data, locale);
+  const stats = attacks.length > 0 ? { ...values, attacks } : values;
+  return play?.ok ? wounded(stats, companionHp(play.value, stats.hpMax), play.value.tempHp) : stats;
+}
+
+export interface NpcCombatInput {
+  campaignId: string;
+  keys: CampaignKeys;
+  identity: Identity;
+  /** SRD content as the campaign page loads it */
+  sources: readonly ContentSource[];
+  locale: string;
+  /** Name of the Unarmed Strike attack */
+  unarmedName: string;
+}
+
+/** Combat values by NPC id */
+export async function loadNpcCombatStats(input: NpcCombatInput): Promise<Map<string, CombatStats>> {
+  const { campaignId, keys, identity, locale } = input;
+  const list = await fetchNpcs(campaignId);
+  const result = new Map<string, CombatStats>();
+  const builds: { record: NpcRecord; build: CharacterBuild }[] = [];
+  await Promise.all(
+    list.records.map(async (record) => {
+      try {
+        if (record.settings.combat === 'statblock') {
+          const stats = await statBlockStats(record, list, keys, identity, locale);
+          if (stats) result.set(record.id, stats);
+        } else if (record.settings.combat === 'build') {
+          const sheet = await openNpcSection(record, 'sheet', list, keys, identity);
+          if (sheet.ok) builds.push({ record, build: sheet.value.build });
+        }
+      } catch (err) {
+        console.warn('[encounters] Reading an NPC sheet failed:', err);
+      }
+    }),
+  );
+  if (builds.length === 0) return result;
+
+  // Without campaign content the SRD alone counts, as on the NPC page
+  const library = await loadCampaignLibrary(campaignId, keys, identity).catch(() => null);
+  const content = createRulesContent(
+    library
+      ? commonerContentSources(input.sources, library.ruleset.manifest, library.entries, new Map(library.entries.map((entry) => [entry.id, entry.handle.revision])))
+      : input.sources,
+  );
+  await Promise.all(
+    builds.map(async ({ record, build }) => {
+      try {
+        const sheet = deriveCharacterSheet(build, content);
+        const stats = sheetCombatStats(sheet, content, locale, input.unarmedName);
+        const play = await openNpcSection(record, 'state', list, keys, identity).catch(() => null);
+        result.set(record.id, play?.ok ? wounded(stats, currentHp(play.value, playLimits(sheet, content)), play.value.tempHp) : stats);
+      } catch (err) {
+        console.warn('[encounters] Deriving an NPC sheet failed:', err);
+      }
+    }),
+  );
+  return result;
+}

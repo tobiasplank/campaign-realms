@@ -136,4 +136,17 @@ describe('hit points (phase P6a)', () => {
     expect(hp).toEqual({ hp: 20, hpMax: 30, temp: 0 });
     expect([30, 29, 16, 15, 8, 7, 1, 0].map((value) => healthOf(value, 30))).toEqual(['unhurt', 'scratched', 'scratched', 'bloodied', 'bloodied', 'nearly', 'nearly', 'defeated']);
   });
+
+  it('starts wounded combatants at their current hit points', () => {
+    const stats = (entry: Record<string, unknown>) => parseEventBody({ v: 1, event: { t: 'stats', entries: [{ pid: 'b2', ac: 12, hpMax: 11, initMod: 1, ...entry }] } }, 'gm');
+    expect(stats({ hp: 11 })).toBeNull();
+    expect(stats({ hp: -1 })).toBeNull();
+    expect(stats({ temp: 0 })).toBeNull();
+    const body = stats({ hp: 4, temp: 3 });
+    expect(body).not.toBeNull();
+    const state = deriveState([...opening(), ev(body as DmEvent, DM, 'gm')], authority);
+    expect(state.combatants.find((item) => item.pid === 'b2')?.hp).toEqual({ hp: 4, hpMax: 11, temp: 3 });
+    expect(state.combatants.find((item) => item.pid === 'b1')?.hp).toEqual({ hp: 11, hpMax: 11, temp: 0 });
+  });
 });
+

@@ -19,9 +19,8 @@ import type { CampaignCharacterRecord, CharacterRecord } from '../../lib/charact
 import type { ContentSource } from '../../lib/rules/srd521/content';
 import { loadCharacterSheets, type DerivedSheet } from '../../lib/encounters/initiative';
 import CharacterLink from './CharacterLink';
-import { weaponAttacks, UNARMED_STRIKE } from '../../lib/play/attacks';
-import { localize } from '../../lib/srd/content';
-import { ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, type AttackOption } from '../../lib/encounters/events';
+import { loadNpcCombatStats, sheetAttackOptions } from '../../lib/encounters/npcCombat';
+import type { AttackOption } from '../../lib/encounters/events';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
@@ -89,12 +88,7 @@ function useSheetCombat(sheets: ReadonlyMap<string, DerivedSheet>, dictionary: T
     for (const [id, { sheet, content }] of sheets) {
       armor.set(id, sheet.armorClass.value);
       conSaves.set(id, sheet.abilities.con.save);
-      const options = weaponAttacks(sheet, content).map((attack): AttackOption => {
-        const item = attack.ref === UNARMED_STRIKE ? null : content.get('item', attack.ref);
-        const name = (item ? localize(item.name, lang) : dictionary.characters.play.unarmedStrike).slice(0, ATTACK_NAME_MAX);
-        return { name, toHit: attack.attackBonus, damage: attack.damage === '0' ? null : attack.damage };
-      });
-      attacks.set(id, options.slice(0, ATTACK_OPTIONS_MAX));
+      attacks.set(id, sheetAttackOptions(sheet, content, lang, dictionary.characters.play.unarmedStrike));
     }
     return { attacks, armor, conSaves };
   }, [sheets, dictionary, lang]);
@@ -213,7 +207,17 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const summary = (payload: EncounterPayload) =>
     payload.participants.length === 0 ? t.noParticipants : payload.participants.map((item) => (item.count > 1 ? `${item.count} × ${nameOf(item)}` : nameOf(item))).join(', ');
 
-  const launchContext = (surprised: Surprise) => ({
+  /** NPC values are read fresh from their sheets on every start, so wounds carry over */
+  const npcStatsFor = async (participants: readonly PreparedParticipant[]): Promise<Map<string, CombatStats>> => {
+    if (!keys || !participants.some((item) => item.source === 'npc')) return new Map();
+    return loadNpcCombatStats({ campaignId: props.campaignId, keys, identity, sources: props.sources, locale: props.lang, unarmedName: dictionary.characters.play.unarmedStrike }).catch((err: unknown) => {
+      console.error('[encounters] Loading NPC values failed:', err);
+      return new Map<string, CombatStats>();
+    });
+  };
+
+  const launchContext = (surprised: Surprise, npcStats: ReadonlyMap<string, CombatStats>) => ({
+    npcStats,
     names,
     creatureStats: new Map((sources?.creatures ?? []).flatMap((option): [string, CombatStats][] => (option.stats ? [[option.ref, option.stats]] : []))),
     partyMembers: new Map(
@@ -231,7 +235,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     if (!keys) return;
     setBusy(true);
     try {
-      const launch = await buildLaunch(payload.participants, launchContext(surprised));
+      const launch = await buildLaunch(payload.participants, launchContext(surprised, await npcStatsFor(payload.participants)));
       const encounterId = await startEncounter(props.campaignId);
       const events: OutgoingEvent[] = [{ scope: 'all', event: { t: 'start', title: payload.name } }];
       if (launch.combatants.length > 0) events.push({ scope: 'all', event: { t: 'join', combatants: launch.combatants } });
@@ -260,7 +264,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     const present = new Set(state.combatants.flatMap((item) => (item.characterId ? [item.characterId] : [])));
     const participant: PreparedParticipant = { key: participantKey(), source: option.source, ref: option.ref, count: 1, side: option.source === 'pc' || option.source === 'party' ? 'players' : 'enemies' };
     try {
-      const launch = await buildLaunch([participant], launchContext('none'), present);
+      const launch = await buildLaunch([participant], launchContext('none', await npcStatsFor([participant])), present);
       if (launch.combatants.length === 0) {
         showToast(t.alreadyIn);
         return;
@@ -314,7 +318,10 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const live = running.loaded.encounter ? { ...running.loaded, encounter: running.loaded.encounter } : null;
   if (live) {
     const state = deriveState(live.events, live.authority);
-    const taken = new Set(state.combatants.flatMap((item) => (item.characterId ? [sourceKey('pc', item.characterId)] : [])));
+    // Characters and NPCs are single persons: once in the encounter, they can't be added again
+    const taken = new Set(
+      state.combatants.flatMap((item) => (item.characterId ? [sourceKey('pc', item.characterId)] : item.npcId ? [sourceKey('npc', item.npcId)] : [])),
+    );
     return (
       <>
       <OwnCharacterLinks props={props} identity={identity} dictionary={dictionary} sheets={sheets} loaded={live} />
