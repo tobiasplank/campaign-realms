@@ -11,7 +11,7 @@
  * Resistance (per day). Their limits are read from the stat block text.
  */
 import { parseLocalizedText, type LocalizedText } from '../srd/content';
-import { validateContentData, type MonsterData, type MonsterEntry } from '../srd/schema';
+import { MONSTER_SECTIONS, validateContentData, type MonsterData, type MonsterEntry, type MonsterSection } from '../srd/schema';
 import { creatureAttack, parseCompanionPlay, restCompanion, type CompanionPlay, type CreatureAttack } from '../play/companions';
 
 export const NPC_STATBLOCK_VERSION = 1;
@@ -40,7 +40,12 @@ export interface NpcStatBlockPlay extends CompanionPlay {
   legendaryResistances?: number;
   /** The creature fights in its lair (higher legendary limits); absent otherwise */
   inLair?: true;
+  /** Spent uses of limited entries (Recharge, X/Day) by `limitedEntries` key; absent when none */
+  used?: Record<string, number>;
 }
+
+/** Most limited entries tracked, and the longest key */
+const USED_LIMITS = { entries: 64, key: 160 } as const;
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= max;
@@ -67,27 +72,40 @@ export const emptyStatBlockPlay = (): NpcStatBlockPlay => ({ version: NPC_STATBL
 /** Strict parser of the stat block play state */
 export function parseNpcStatBlockPlay(value: unknown): NpcStatBlockPlay | null {
   if (!isObject(value) || value.version !== NPC_STATBLOCK_VERSION || value.kind !== 'statblock') return null;
-  const { version: _version, kind: _kind, legendaryActions, legendaryResistances, inLair, ...rest } = value;
+  const { version: _version, kind: _kind, legendaryActions, legendaryResistances, inLair, used, ...rest } = value;
   const companion = parseCompanionPlay(rest);
   if (!companion) return null;
+  if (used !== undefined) {
+    if (!isObject(used)) return null;
+    const entries = Object.entries(used);
+    if (entries.length === 0 || entries.length > USED_LIMITS.entries) return null;
+    if (!entries.every(([key, count]) => key.length > 0 && key.length <= USED_LIMITS.key && isCount(count, LEGENDARY_LIMIT))) return null;
+  }
   if (legendaryActions !== undefined && !isCount(legendaryActions, LEGENDARY_LIMIT)) return null;
   if (legendaryResistances !== undefined && !isCount(legendaryResistances, LEGENDARY_LIMIT)) return null;
   if (inLair !== undefined && inLair !== true) return null;
-  return compact({ ...emptyStatBlockPlay(), ...companion, legendaryActions, legendaryResistances, inLair } as NpcStatBlockPlay);
+  return compact({ ...emptyStatBlockPlay(), ...companion, legendaryActions, legendaryResistances, inLair, used: used as Record<string, number> | undefined } as NpcStatBlockPlay);
 }
 
 /** Drops counters at 0 and undefined fields, so the stored JSON stays minimal */
 function compact(play: NpcStatBlockPlay): NpcStatBlockPlay {
   const result: Record<string, unknown> = { ...play };
-  for (const [key, value] of Object.entries(result)) if (value === undefined || value === 0 && (key === 'legendaryActions' || key === 'legendaryResistances')) delete result[key];
+  for (const [key, value] of Object.entries(result)) {
+    if (value === undefined || (value === 0 && (key === 'legendaryActions' || key === 'legendaryResistances'))) delete result[key];
+  }
+  if (play.used) {
+    const used = Object.fromEntries(Object.entries(play.used).filter(([, count]) => count > 0));
+    if (Object.keys(used).length > 0) result.used = used;
+    else delete result.used;
+  }
   return result as unknown as NpcStatBlockPlay;
 }
 
 /** Applies a companion operation (damage, healing, conditions, notes) to the play state */
 export function withCompanion(play: NpcStatBlockPlay, change: (companion: CompanionPlay) => CompanionPlay): NpcStatBlockPlay {
-  const { version: _version, kind: _kind, legendaryActions, legendaryResistances, inLair, ...companion } = play;
+  const { version: _version, kind: _kind, legendaryActions, legendaryResistances, inLair, used, ...companion } = play;
   const next = change(companion);
-  return compact({ ...emptyStatBlockPlay(), conditions: undefined, notes: undefined, ...next, legendaryActions, legendaryResistances, inLair });
+  return compact({ ...emptyStatBlockPlay(), conditions: undefined, notes: undefined, ...next, legendaryActions, legendaryResistances, inLair, used });
 }
 
 // ---------------------------------------------------------------------------
@@ -149,9 +167,70 @@ export const startTurn = (play: NpcStatBlockPlay): NpcStatBlockPlay => compact({
 
 export const setInLair = (play: NpcStatBlockPlay, inLair: boolean): NpcStatBlockPlay => compact({ ...play, inLair: inLair ? true : undefined });
 
-/** Long rest: hit points back, temporary hit points end, legendary uses return */
+/** Long rest: hit points back, temporary hit points end, legendary and limited uses return */
 export const restStatBlock = (play: NpcStatBlockPlay): NpcStatBlockPlay =>
-  compact({ ...withCompanion(play, restCompanion), legendaryActions: 0, legendaryResistances: 0 });
+  compact({ ...withCompanion(play, restCompanion), legendaryActions: 0, legendaryResistances: 0, used: undefined });
+
+// ---------------------------------------------------------------------------
+// Limited entries: Recharge and X/Day
+// ---------------------------------------------------------------------------
+
+export type UseLimit =
+  /** Regained when a d6 at the start of the creature's turn shows `min` or higher */
+  | { kind: 'recharge'; min: number }
+  /** Regained after a short or long rest */
+  | { kind: 'rest' }
+  | { kind: 'day'; uses: number };
+
+export interface LimitedEntry {
+  key: string;
+  section: MonsterSection;
+  entry: MonsterEntry;
+  limit: UseLimit;
+}
+
+/** The use limit printed in an entry's name: "(Recharge 5–6)", "(Aufladung 6)", "(2/Day)", "(1-mal täglich)" */
+export function entryLimit(entry: MonsterEntry): UseLimit | null {
+  if (isLegendaryResistance(entry)) return null;
+  for (const name of texts(entry.name)) {
+    const recharge = /\((?:Recharge|Aufladung)\s+(\d)(?:\s*[–-]\s*6)?\)/i.exec(name);
+    if (recharge) {
+      const min = Number(recharge[1]);
+      if (min >= 2 && min <= 6) return { kind: 'recharge', min };
+    }
+    if (/\((?:Recharge after|Aufladung nach)[^)]*\)/i.test(name)) return { kind: 'rest' };
+    const day = /\((\d{1,2})(?:\/Day|-mal täglich)/i.exec(name);
+    if (day) {
+      const uses = Number(day[1]);
+      if (uses >= 1 && uses <= LEGENDARY_LIMIT) return { kind: 'day', uses };
+    }
+  }
+  return null;
+}
+
+export const usesOf = (limit: UseLimit): number => (limit.kind === 'day' ? limit.uses : 1);
+
+/** Entries of a stat block with a use limit, keyed by section and name */
+export function limitedEntries(data: MonsterData): LimitedEntry[] {
+  const result: LimitedEntry[] = [];
+  const seen = new Set<string>();
+  for (const section of MONSTER_SECTIONS) {
+    for (const entry of data.sections[section]?.entries ?? []) {
+      const limit = entryLimit(entry);
+      if (!limit) continue;
+      const key = `${section}:${(texts(entry.name)[0] ?? '').trim().toLowerCase()}`.slice(0, USED_LIMITS.key);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push({ key, section, entry, limit });
+    }
+  }
+  return result;
+}
+
+export function setUsed(play: NpcStatBlockPlay, key: string, count: number, limit: UseLimit): NpcStatBlockPlay {
+  const value = Math.min(usesOf(limit), Math.max(0, Math.trunc(count)));
+  return compact({ ...play, used: { ...play.used, [key]: value } });
+}
 
 // ---------------------------------------------------------------------------
 // Attacks

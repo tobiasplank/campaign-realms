@@ -35,19 +35,26 @@ import {
   emptyStatBlockPlay,
   entryAttack,
   legendaryLimits,
+  limitedEntries,
   limitIn,
+  setUsed,
+  usesOf,
   restStatBlock,
   setInLair,
   spendLegendary,
   startTurn,
   withCompanion,
+  type LimitedEntry,
   type NpcStatBlockPlay as PlayState,
   type NpcStatBlockSheet,
 } from '../../../lib/npcs/statBlock';
 import { localize } from '../../../lib/srd/content';
 import { ABILITIES, MONSTER_SECTIONS } from '../../../lib/srd/schema';
 import { formatMessage } from '../../../lib/ui/format';
+import { showToast } from '../../../lib/ui/toast';
 
+/** An entry name without its usage note: "Fire Breath (Recharge 5–6)" becomes "Fire Breath" */
+const plainName = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, '');
 const signed = (value: number) => (value >= 0 ? `+${value}` : `-${Math.abs(value)}`);
 const ATTACK_SECTIONS = ['actions', 'bonusActions', 'reactions', 'legendaryActions'] as const;
 
@@ -93,6 +100,34 @@ export default function NpcStatBlockPlay({ name, sheet, state: opened, stateDama
   const actionLimit = limitIn(limits.actions, inLair);
   const resistanceLimit = limitIn(limits.resistances, inLair);
   const hasLair = Boolean(limits.actions?.lair || limits.resistances?.lair);
+  const limited = useMemo(() => limitedEntries(data), [data]);
+  const recharges = limited.filter((entry) => entry.limit.kind === 'recharge');
+  const turnStart = Boolean(limits.actions) || recharges.length > 0;
+
+  /** Rolls a d6 for a spent Recharge entry; returns the state with the entry regained on a success */
+  const rollRecharge = (current: PlayState, entry: LimitedEntry): PlayState => {
+    if (entry.limit.kind !== 'recharge' || !current.used?.[entry.key]) return current;
+    const entryName = plainName(text(entry.entry.name));
+    const roll = roller.formula('dice', formatMessage(s.rechargeRoll, { name: entryName }), '1d6');
+    if (!roll) return current;
+    const success = roll.total >= entry.limit.min;
+    showToast(formatMessage(success ? s.recharged : s.notRecharged, { name: entryName, roll: roll.total }), success ? 'success' : 'info');
+    return success ? setUsed(current, entry.key, 0, entry.limit) : current;
+  };
+
+  /** Start of the NPC's turn: legendary actions return, spent Recharge entries roll */
+  const beginTurn = () => {
+    let next = startTurn(state);
+    for (const entry of recharges) next = rollRecharge(next, entry);
+    update(next);
+  };
+
+  const limitLabel = (entry: LimitedEntry) =>
+    entry.limit.kind === 'recharge'
+      ? formatMessage(s.recharge, { range: entry.limit.min === 6 ? '6' : `${entry.limit.min}–6` })
+      : entry.limit.kind === 'rest'
+        ? s.afterRest
+        : formatMessage(s.perDay, { count: entry.limit.uses });
 
   const applyAmount = (kind: 'damage' | 'heal') => {
     if (!validAmount) return;
@@ -125,6 +160,11 @@ export default function NpcStatBlockPlay({ name, sheet, state: opened, stateDama
           <Button variant="ghost" size="sm" icon="scroll-text" disabled={!hasSections} onClick={() => setStatOpen(true)}>
             {t.statBlock}
           </Button>
+          {enabled && turnStart && (
+            <Button variant="secondary" size="sm" icon="rotate-ccw" onClick={beginTurn}>
+              {s.startTurn}
+            </Button>
+          )}
           {enabled && (
             <Button variant="secondary" size="sm" icon="bed" onClick={() => update(restStatBlock(state))}>
               {s.longRest}
@@ -189,11 +229,6 @@ export default function NpcStatBlockPlay({ name, sheet, state: opened, stateDama
                     onSpent={(spent) => enabled && update(spendLegendary(state, 'legendaryActions', actionLimit, spent - (state.legendaryActions ?? 0)))}
                     t={p}
                   />
-                  {enabled && (
-                    <Button variant="ghost" size="sm" icon="rotate-ccw" disabled={!state.legendaryActions} onClick={() => update(startTurn(state))}>
-                      {s.startTurn}
-                    </Button>
-                  )}
                 </div>
                 <p className="text-2xs text-fg-muted">{s.legendaryActionsHint}</p>
               </div>
@@ -212,6 +247,36 @@ export default function NpcStatBlockPlay({ name, sheet, state: opened, stateDama
               </div>
             )}
           </div>
+        </section>
+      )}
+
+      {limited.length > 0 && (
+        <section className="space-y-3 rounded-lg border border-line-subtle bg-surface-sunken p-4" aria-label={s.limited}>
+          <h3 className="text-sm font-semibold text-heading">{s.limited}</h3>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {limited.map((entry) => {
+              const count = usesOf(entry.limit);
+              const spent = Math.min(count, state.used?.[entry.key] ?? 0);
+              const entryName = text(entry.entry.name);
+              return (
+                <li key={entry.key} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line-subtle bg-surface px-3 py-2">
+                  <span className="min-w-0">
+                    <span className="block text-sm text-fg">{plainName(entryName)}</span>
+                    <span className="block text-2xs text-fg-muted">{limitLabel(entry)}</span>
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <Uses name={entryName} count={count} spent={spent} onSpent={(next) => enabled && update(setUsed(state, entry.key, next, entry.limit))} t={p} />
+                    {enabled && entry.limit.kind === 'recharge' && spent > 0 && (
+                      <Button variant="ghost" size="sm" icon="dices" onClick={() => update(rollRecharge(state, entry))}>
+                        {s.rollRecharge}
+                      </Button>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="text-2xs text-fg-muted">{s.limitedHint}</p>
         </section>
       )}
 

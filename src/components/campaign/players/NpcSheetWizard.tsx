@@ -26,7 +26,7 @@ import { queueToast } from '../../../lib/ui/toast';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
 import { loadCampaignContext } from '../../../lib/characters/campaignCheck';
-import { characterContentSources } from '../../../lib/campaignContent/characterContent';
+import { commonerContentSources } from '../../../lib/campaignContent/characterContent';
 import { createRulesContent, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { collectReferences } from '../../../lib/rules/srd521/references';
 import { createEmptyBuild } from '../../../lib/rules/srd521/index';
@@ -53,6 +53,8 @@ interface Loaded {
   content: RulesContent;
   card: { value: CharacterCardSection; handle: SectionHandle } | null;
   sheet: { value: CharacterSheetSection; handle: SectionHandle } | null;
+  /** The sheet section holds a stat block, which the class levels replace */
+  replacesStatBlock: boolean;
 }
 
 const emptyStory = () => Object.fromEntries(STORY_FIELDS.map((field) => [field, ''])) as Record<StoryField, string>;
@@ -87,7 +89,8 @@ function Loader(props: NpcSheetWizardProps & { identity: Identity; dictionary: T
       const statBlock = !sheet.ok && sheet.reason === 'damaged' ? await openNpcSectionWith(record, 'sheet', parseNpcStatBlockSheet, list, keys, identity) : null;
       if (!sheet.ok && sheet.reason !== 'missing' && !statBlock?.ok) throw new Error(`sheet ${sheet.reason}`);
       const content = createRulesContent(
-        characterContentSources(props.sources, context.library.ruleset.manifest, context.library.entries, context.revisions, { characterId: record.id, partyIds: [] }),
+        // NPCs are DM content: every campaign option counts as unlocked, as for commoners
+        commonerContentSources(props.sources, context.library.ruleset.manifest, context.library.entries, context.revisions),
       );
       return {
         record,
@@ -96,6 +99,7 @@ function Loader(props: NpcSheetWizardProps & { identity: Identity; dictionary: T
         content,
         card: card.ok ? { value: card.value, handle: card.handle } : null,
         sheet: sheet.ok ? { value: sheet.value, handle: sheet.handle } : null,
+        replacesStatBlock: Boolean(statBlock?.ok),
       };
     })()
       .then((next) => active && setLoaded(next))
@@ -169,6 +173,7 @@ function Editor(props: NpcSheetWizardProps & { identity: Identity; dictionary: T
       render: ({ goTo }) => (
         <div className="space-y-6">
           <WizardStepHeader title={t.summaryStep.title} description={n.sheetSummary} />
+          {loaded.replacesStatBlock && <Alert tone="warning">{n.sheetReplacesStatBlock}</Alert>}
           <BuildIssues issues={issues} labels={labels} t={t.summaryStep} issueTarget={build.issueTarget} stepLabels={stepLabelsOf(steps)} goTo={goTo} />
           <h3 className="font-serif text-xl font-bold text-heading">{name}</h3>
           <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} />

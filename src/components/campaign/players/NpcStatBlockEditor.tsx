@@ -266,6 +266,8 @@ function Editor(props: NpcStatBlockEditorProps & { identity: Identity; dictionar
     return { name, data: unchanged ? original.data : creatureToMonster(draft.form, lang) };
   };
 
+  /** A new base (another stat block or an empty one) starts with full hit points and unused counters */
+  const rebased = (draft: Draft) => loaded.sheet !== null && (draft.basedOn !== null || (draft.source === 'new' && draft.original === null));
   const header = (title: string, description?: string) => <WizardStepHeader title={title} description={description} />;
   const check = (part: 'type' | 'vitals' | 'sections') => (draft: Draft) => (draft.form ? creatureProblem(draft.form, part, dictionary) : s.pickFirst);
   const step = (key: string, label: string, body: React.ReactNode, validate?: (draft: Draft) => string | null): WizardStep<Draft> => ({
@@ -323,6 +325,7 @@ function Editor(props: NpcStatBlockEditorProps & { identity: Identity; dictionar
       <div className="space-y-5">
         {header(s.summaryStep, s.summaryIntro)}
         {loaded.replacesBuild && <Alert tone="warning">{s.replacesBuild}</Alert>}
+        {rebased(data) && <Alert tone="info">{s.resetsPlay}</Alert>}
         {preview && <StatBlock name={preview.name} data={preview.data} locale={lang} dictionary={dictionary} />}
       </div>
     ),
@@ -334,7 +337,7 @@ function Editor(props: NpcStatBlockEditorProps & { identity: Identity; dictionar
     setSubmitting(true);
     setNotice(null);
     try {
-      await saveNpcStatBlock(record, npcStatBlockSheet(block.name, block.data, data.source), loaded.sheet, loaded.list, loaded.keys, identity);
+      await saveNpcStatBlock(record, npcStatBlockSheet(block.name, block.data, data.source), loaded.sheet, rebased(data), loaded.list, loaded.keys, identity);
       queueToast(s.saved);
       window.location.assign(npcHref);
     } catch (err) {

@@ -18,7 +18,7 @@ import { useInventoryLedger } from '../../character/useInventoryLedger';
 import { PlaySession, PlayableSheet, type PlayOpened } from '../../play/PlayableSheet';
 import type { PlayStateWriter } from '../../play/usePlayState';
 import { loadCampaignContext } from '../../../lib/characters/campaignCheck';
-import { characterContentSources } from '../../../lib/campaignContent/characterContent';
+import { commonerContentSources } from '../../../lib/campaignContent/characterContent';
 import { createRulesContent, type RulesContent } from '../../../lib/rules/srd521/content';
 import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
 import type { CharacterPlayState } from '../../../lib/play/state';
@@ -117,7 +117,8 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
         loadCampaignContext(campaignId, keys, identity),
       ]);
       const content = createRulesContent(
-        characterContentSources(props.sources, context.library.ruleset.manifest, context.library.entries, context.revisions, { characterId: record.id, partyIds: [] }),
+        // NPCs are DM content: every campaign option counts as unlocked, as for commoners
+        commonerContentSources(props.sources, context.library.ruleset.manifest, context.library.entries, context.revisions),
       );
       const itemLabels = createRulesLabels(dictionary, lang, content);
       const labelOf = (item: HeldItem | ItemChange) => ('ref' in item ? itemLabels.entry('item', item.ref) : item.name);

@@ -289,7 +289,7 @@ async function saveCombat<Sheet, State>(
   record: NpcRecord,
   combat: 'build' | 'statblock',
   sheet: { value: Sheet; handle: SectionHandle | null },
-  state: { empty: () => State; parse: (value: unknown) => unknown },
+  state: { empty: () => State; parse: (value: unknown) => unknown; reset?: boolean },
   list: NpcListResponse,
   keys: CampaignKeys,
   identity: Identity,
@@ -300,7 +300,7 @@ async function saveCombat<Sheet, State>(
   await saveNpcSection(campaignId, id, 'sheet', sheet.value as never, sheetHandle, keys, identity);
   if (!record.sections.sheet) created.push({ section: 'sheet', key: sheetHandle.key });
 
-  const current = record.sections.state ? await openNpcSectionWith(record, 'state', state.parse, list, keys, identity) : null;
+  const current = record.sections.state && !state.reset ? await openNpcSectionWith(record, 'state', state.parse, list, keys, identity) : null;
   if (!current?.ok) {
     const stateHandle = await nextHandle(record, 'state', keys, identity);
     await saveNpcSection(campaignId, id, 'state', state.empty() as never, stateHandle, keys, identity);
@@ -343,16 +343,21 @@ export async function saveNpcSheet(
   }
 }
 
-/** A DM role stores the NPC's stat block; see `saveNpcSheet` */
+/**
+ * A DM role stores the NPC's stat block; see `saveNpcSheet`. `freshState`
+ * starts the play state anew (another stat block was chosen as the base).
+ */
 export async function saveNpcStatBlock(
   record: NpcRecord,
   sheet: NpcStatBlockSheet,
   current: { handle: SectionHandle } | null,
+  freshState: boolean,
   list: NpcListResponse,
   keys: CampaignKeys,
   identity: Identity,
 ): Promise<void> {
-  await saveCombat(record, 'statblock', { value: sheet, handle: current?.handle ?? null }, { empty: emptyStatBlockPlay, parse: parseNpcStatBlockPlay }, list, keys, identity);
+  const state = { empty: emptyStatBlockPlay, parse: parseNpcStatBlockPlay, reset: freshState };
+  await saveCombat(record, 'statblock', { value: sheet, handle: current?.handle ?? null }, state, list, keys, identity);
 }
 
 export async function deleteNpc(record: NpcRecord): Promise<void> {

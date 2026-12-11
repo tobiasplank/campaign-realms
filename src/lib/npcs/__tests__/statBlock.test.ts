@@ -6,6 +6,9 @@ import { parseSectionValue } from '../../characters/client';
 import {
   emptyStatBlockPlay,
   entryAttack,
+  entryLimit,
+  limitedEntries,
+  setUsed,
   legendaryLimits,
   limitIn,
   npcStatBlockSheet,
@@ -139,5 +142,35 @@ describe('kinds of the combat sections', () => {
     expect(parsePlayState(emptyStatBlockPlay())).toBeNull();
     expect(parseNpcStatBlockPlay(emptyPlayState())).toBeNull();
     expect(parseSectionValue('sheet', npcStatBlockSheet({ en: 'Goblin' }, goblin, 'new'))).toBeNull();
+  });
+});
+
+describe('limited entries', () => {
+  const entry = (en: string, de?: string) => ({ name: { en, ...(de ? { de } : {}) }, text: { en: 'Text' } });
+  it('reads Recharge, rest and per-day limits in both languages', () => {
+    expect(entryLimit(entry('Fire Breath (Recharge 5–6)'))).toEqual({ kind: 'recharge', min: 5 });
+    expect(entryLimit({ name: { de: 'Verstörendes Antlitz (Aufladung 6)' }, text: { de: 'Text' } })).toEqual({ kind: 'recharge', min: 6 });
+    expect(entryLimit(entry('Phantoms (Recharge after a Short or Long Rest)'))).toEqual({ kind: 'rest' });
+    expect(entryLimit({ name: { de: 'Wüten (1-mal täglich)' }, text: { de: 'Text' } })).toEqual({ kind: 'day', uses: 1 });
+    expect(entryLimit(entry('Nightmare Haunting (1/Day; Requires Soul Bag)'))).toEqual({ kind: 'day', uses: 1 });
+    expect(entryLimit(entry('Legendary Resistance (3/Day)'))).toBeNull();
+    expect(entryLimit(entry('Bite (Wolf or Hybrid Form Only)'))).toBeNull();
+  });
+
+  it('tracks spent uses and returns them with a long rest', () => {
+    const data: MonsterData = { ...goblin, sections: { ...goblin.sections, bonusActions: { entries: [entry('Rage (2/Day)'), entry('Roar (Recharge 6)')] } } };
+    const limited = limitedEntries(data);
+    expect(limited.map(({ key, limit }) => [key, limit])).toEqual([
+      ['bonusActions:rage (2/day)', { kind: 'day', uses: 2 }],
+      ['bonusActions:roar (recharge 6)', { kind: 'recharge', min: 6 }],
+    ]);
+    let play = setUsed(emptyStatBlockPlay(), limited[0].key, 5, limited[0].limit);
+    play = setUsed(play, limited[1].key, 1, limited[1].limit);
+    expect(play.used).toEqual({ 'bonusActions:rage (2/day)': 2, 'bonusActions:roar (recharge 6)': 1 });
+    expect(parseNpcStatBlockPlay(play)).toEqual(play);
+    expect(setUsed(play, limited[1].key, 0, limited[1].limit).used).toEqual({ 'bonusActions:rage (2/day)': 2 });
+    expect(restStatBlock(play)).toEqual(emptyStatBlockPlay());
+    expect(parseNpcStatBlockPlay({ ...play, used: {} })).toBeNull();
+    expect(parseNpcStatBlockPlay({ ...play, used: { x: 0 } })).toBeNull();
   });
 });

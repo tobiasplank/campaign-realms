@@ -225,9 +225,19 @@ function Loader(props: Inner) {
         return { keys, book, roster, names, levels, itemOptions, labelOf, response, entries, equipment, ledger, npcs };
       }
       if (!leaderPartyId) throw new InventoryError(403, 'not-allowed');
-      const response = await fetchInventory(campaignId, [], [leaderPartyId]);
+      // NPC members the leader knows (revealed or assigned to them) receive like characters
+      const [response, npcList] = await Promise.all([fetchInventory(campaignId, [], [leaderPartyId]), fetchNpcs(campaignId)]);
+      const npcs = (
+        await Promise.all(
+          npcList.records.map(async (record) => {
+            const card = await openNpcSection(record, 'card', npcList, keys, identity).catch(() => null);
+            return card?.ok ? { id: record.id, name: card.value.name, role: card.value.classLabel } : null;
+          }),
+        )
+      ).filter((npc): npc is { id: string; name: string; role: string } => npc !== null);
+      for (const npc of npcs) names.set(npc.id, npc.name);
       const { entries } = await openInventory(campaignId, response, { kind: 'owner', identity });
-      return { keys, book, roster, names, levels, itemOptions, labelOf, response, entries, equipment: new Map(), ledger: null, npcs: [] };
+      return { keys, book, roster, names, levels, itemOptions, labelOf, response, entries, equipment: new Map(), ledger: null, npcs };
     })()
       .then((loaded) => active && setContext(loaded))
       .catch((err) => {
@@ -333,7 +343,13 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const pickable = props.records
     .filter((record) => (leaderPartyId ? leaderMembers.includes(record.id) : true))
     .filter((record) => record.status === 'complete')
-    .map((record) => ({ id: record.id, name: nameOf(record.id), detail: props.members.find((member) => member.id === record.owner.id)?.name }));
+    .map((record) => ({ id: record.id, name: nameOf(record.id), detail: props.members.find((member) => member.id === record.owner.id)?.name }))
+    // Leader mode: NPC members receive like characters (their reader holds the key)
+    .concat(
+      leaderPartyId
+        ? context.npcs.filter((npc) => leaderMembers.includes(npc.id) && context.response.owners[npc.id]?.publicKeys).map((npc) => ({ id: npc.id, name: npc.name, detail: dictionary.npcs.npcLabel }))
+        : [],
+    );
   const storageHeld: Holdings | null = leaderPartyId ? holdingsOf(context.entries, partyHolder(leaderPartyId), book) : null;
   const direction = leaderPartyId ? 'give' : data.direction;
   const sign = direction === 'give' ? 1 : -1;
