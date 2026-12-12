@@ -1013,6 +1013,7 @@ export type Database = {
       campaign_party_settings: {
         Row: {
           campaign_id: string
+          deputy_character_id: string | null
           inactive_since: string | null
           leader_character_id: string | null
           leader_since: string | null
@@ -1023,6 +1024,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           campaign_id: string
+          deputy_character_id?: string | null
           inactive_since?: string | null
           leader_character_id?: string | null
           leader_since?: string | null
@@ -1032,6 +1034,7 @@ export type Database = {
         }
         Update: {
           campaign_id?: string
+          deputy_character_id?: string | null
           inactive_since?: string | null
           leader_character_id?: string | null
           leader_since?: string | null
@@ -1044,6 +1047,12 @@ export type Database = {
             foreignKeyName: "campaign_party_settings_campaign_id_fkey"
             columns: ["campaign_id"]
             referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_party_settings_deputy_character_id_fkey"
+            columns: ["deputy_character_id"]
+            referencedRelation: "characters"
             referencedColumns: ["id"]
           },
           {
@@ -1101,6 +1110,59 @@ export type Database = {
             columns: ["party_id", "voter_character_id"]
             referencedRelation: "campaign_party_members"
             referencedColumns: ["party_id", "character_id"]
+          },
+        ]
+      }
+      campaign_quest_acceptances: {
+        Row: {
+          accepted_by: string
+          campaign_id: string
+          character_id: string | null
+          created_at: string
+          party_id: string | null
+          quest_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_by: string
+          campaign_id: string
+          character_id?: string | null
+          created_at?: string
+          party_id?: string | null
+          quest_id: string
+        }
+        Update: {
+          accepted_by?: string
+          campaign_id?: string
+          character_id?: string | null
+          created_at?: string
+          party_id?: string | null
+          quest_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_quest_acceptances_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_quest_acceptances_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_quest_acceptances_party_id_campaign_id_fkey"
+            columns: ["party_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+          {
+            foreignKeyName: "campaign_quest_acceptances_quest_id_campaign_id_fkey"
+            columns: ["quest_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
           },
         ]
       }
@@ -2602,6 +2664,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_quest: {
+        Args: {
+          p_character_id?: string
+          p_party_id?: string
+          p_quest_id: string
+        }
+        Returns: undefined
+      }
       admin_list_users: {
         Args: { p_limit?: number; p_query?: string }
         Returns: {
@@ -2630,6 +2700,10 @@ export type Database = {
           id: string
           seq: number
         }[]
+      }
+      appoint_party_deputy: {
+        Args: { p_character_id?: string; p_party_id: string }
+        Returns: undefined
       }
       appoint_party_leader: {
         Args: { p_character_id?: string; p_party_id: string }
@@ -2961,6 +3035,10 @@ export type Database = {
           p_new_owner_id: string
           p_previous_role: string
         }
+        Returns: undefined
+      }
+      withdraw_quest_acceptance: {
+        Args: { p_quest_id: string }
         Returns: undefined
       }
     }

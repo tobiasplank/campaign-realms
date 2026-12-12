@@ -6,6 +6,7 @@ import DmRibbon from '../components/campaign/workspace/DmRibbon.astro';
 import DmWidgetSidebar from '../components/campaign/workspace/DmWidgetSidebar.astro';
 import CampaignInviteModal from '../components/campaign/invites/CampaignInviteModal';
 import SessionTimer from '../components/campaign/workspace/SessionTimer';
+import QuestAutomat from '../components/quests/QuestAutomat';
 import ShopAutomat from '../components/shops/ShopAutomat';
 import type { RunningSession } from '../lib/campaign/sessionTimer';
 import { canManageCampaign, hasCampaignPermission, isCampaignDm } from '../lib/rbac';
@@ -133,6 +134,7 @@ if (campaign.id) {
     </header>
 
     {campaign.id && user?.id && isCampaignDm(userRole) && modules.shops && <ShopAutomat client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} />}
+    {campaign.id && user?.id && isCampaignDm(userRole) && modules.quests && <QuestAutomat client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} />}
 
     {campaign.id && (
       <SessionTimer client:only="react" lang={locale} campaignId={campaign.id} isDm={isCampaignDm(userRole)} initial={runningSession} />

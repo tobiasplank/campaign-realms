@@ -137,7 +137,10 @@ export default function PartyRoster(props: PartyRosterProps) {
     const card = cards.get(characterId);
     const mine = own.has(characterId);
     const inactive = isCharacterInactive(roster, characterId);
-    const leader = party ? settingsOf(roster, party.id)?.leaderCharacterId === characterId : false;
+    const partySettings = party ? settingsOf(roster, party.id) : null;
+    const leader = partySettings?.leaderCharacterId === characterId;
+    const deputy = partySettings?.deputyCharacterId === characterId;
+    const leadsParty = partySettings?.leaderCharacterId ? own.has(partySettings.leaderCharacterId) : false;
     const npc = npcIds.has(characterId) ? (npcById.get(characterId) ?? null) : null;
     const isNpc = npcIds.has(characterId);
     // NPCs don't vote; DM roles may still appoint an active NPC member
@@ -168,6 +171,13 @@ export default function PartyRoster(props: PartyRosterProps) {
       }
       if (isDm && eligible && !leader) {
         items.push({ id: 'lead', label: t.appoint, icon: 'crown', onSelect: () => void change(key, { action: 'appoint', partyId: party.id, characterId }, formatMessage(t.appointed, { character: name })) });
+      }
+      // The deputy acts for the party when the leader is away (quest acceptance)
+      if ((isDm || leadsParty) && eligible && !leader && !deputy) {
+        items.push({ id: 'deputy', label: t.appointDeputy, icon: 'shield', onSelect: () => void change(key, { action: 'deputy', partyId: party.id, characterId }, formatMessage(t.deputyAppointed, { character: name })) });
+      }
+      if ((isDm || leadsParty) && deputy) {
+        items.push({ id: 'undeputy', label: t.removeDeputy, icon: 'shield', onSelect: () => void change(key, { action: 'deputy', partyId: party.id, characterId: null }, t.deputyRemoved) });
       }
       if (isDm || (mine && !isNpc)) {
         const label = membership.status === 'requested' && !isDm ? t.withdrawRequest : t.removeFromParty;
@@ -280,6 +290,12 @@ export default function PartyRoster(props: PartyRosterProps) {
               {leader ? formatMessage(settings?.leaderSource === 'dm' ? t.leaderAppointed : t.leaderElected, { character: nameOf(leader) }) : t.noLeader}
               {tally.eligible > 0 && <span className="text-fg-muted">· {formatMessage(leader ? t.votesToRemove : t.votesNeeded, { needed: tally.needed, eligible: tally.eligible })}</span>}
             </p>
+            {settings?.deputyCharacterId && (
+              <p className="flex flex-wrap items-center gap-x-2 text-xs text-fg-secondary">
+                <Icon name="shield" className="text-fg-muted" />
+                {formatMessage(t.deputy, { character: nameOf(settings.deputyCharacterId) })}
+              </p>
+            )}
           </div>
           <ActionMenu label={formatMessage(t.partyActions, { party: name })} items={items} busy={busy === key} />
         </div>

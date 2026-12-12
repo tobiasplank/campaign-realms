@@ -13,6 +13,7 @@
  */
 import { absoluteDay, isValidDate, type CalendarPayload, type GameDate } from '../calendar';
 import { isAudienceKey } from '../wiki/doc';
+import { parseVeilHints, type VeilHints } from '../textFragments/fragment';
 
 export const QUEST_VERSION = 1;
 
@@ -24,6 +25,14 @@ export const OPEN_QUEST_STATUSES: readonly QuestStatus[] = ['offered', 'active']
 
 export const OBJECTIVE_STATES = ['open', 'done', 'failed'] as const;
 export type ObjectiveState = (typeof OBJECTIVE_STATES)[number];
+
+/** Party quests are accepted by a party's leader or deputy (or a DM role), single quests by one character */
+export const QUEST_KINDS = ['party', 'single'] as const;
+export type QuestKind = (typeof QUEST_KINDS)[number];
+
+/** Built-in categories: 'main' can't be removed, 'side' can */
+export const MAIN_CATEGORY = 'main';
+export const SIDE_CATEGORY = 'side';
 
 export const INVOLVED_ROLES = ['support', 'rival'] as const;
 export type InvolvedRole = (typeof INVOLVED_ROLES)[number];
@@ -43,12 +52,17 @@ export const QUEST_LIMITS = {
   xp: 1_000_000,
   coins: 100_000_000,
   quantity: 10_000,
+  categories: 30,
+  categoryName: 60,
+  veilHint: 160,
 } as const;
 
 export interface QuestObjective {
   id: string;
   text: string;
   state: ObjectiveState;
+  /** Partial reward, handed out when the objective is done (phase Q2) */
+  reward?: QuestReward;
 }
 
 /** Someone else involved: a node of the world register, a party, or a free name */
@@ -90,20 +104,63 @@ export interface QuestPayload {
   deadline: GameDate | null;
   /** Readers when the row is 'selected' (wiki audience key) */
   audience?: string;
+  /** Party or single quest; missing means party (phase Q2) */
+  kind?: QuestKind;
+  /** Category id (quest settings); missing means main */
+  category?: string;
+  /**
+   * Who reads the quest once released: everyone or the audience. A quest
+   * that isn't released (draft) is stored for DM roles only.
+   */
+  share?: 'party' | 'selected';
+  /** Members outside the audience see a veil with this hint (null: nothing) */
+  veil?: { hint: string } | null;
+  /** Hints of veiled passages in the text (src/lib/textFragments) */
+  veils?: VeilHints;
+  /** Advance: paid when the quest is accepted */
+  advance?: QuestReward;
 }
+
+/** Reward parts already handed out: 'advance', objective ids, 'final' */
+export type PaidPart = string;
 
 export interface QuestSecretPayload {
   v: 1;
   questId: string;
   notes: string;
   objectives: QuestObjective[];
+  paid?: PaidPart[];
 }
+
+/** What members outside a quest's audience see (kind 'quest_veil') */
+export interface QuestVeilPayload {
+  v: 1;
+  questId: string;
+  category: string;
+  kind: QuestKind;
+  hint: string;
+}
+
+export interface QuestCategory {
+  id: string;
+  /** '' for the built-in name of 'main' and 'side' */
+  name: string;
+}
+
+/** Quest categories of the campaign (kind 'quest_settings') */
+export interface QuestSettingsPayload {
+  v: 1;
+  categories: QuestCategory[];
+}
+
+export const DEFAULT_QUEST_SETTINGS: QuestSettingsPayload = { v: 1, categories: [{ id: MAIN_CATEGORY, name: '' }, { id: SIDE_CATEGORY, name: '' }] };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ITEM_REF = /^(srd|campaign):\S{1,200}$/;
 const INVOLVED_REF = /^(world|party):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COIN_ID = /^[a-z0-9_-]{1,20}$/;
 const STAGE_ID = /^[a-z0-9_-]{1,40}$/;
+const CATEGORY_ID = /^(main|side|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
 type Unknown = Record<string, unknown>;
 const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -122,12 +179,14 @@ export function parseObjectives(value: unknown): QuestObjective[] | null {
   const result: QuestObjective[] = [];
   const seen = new Set<string>();
   for (const item of value) {
-    if (!isObject(item) || !hasOnly(item, ['id', 'text', 'state'])) return null;
+    if (!isObject(item) || !hasOnly(item, ['id', 'text', 'state', 'reward'])) return null;
     const objective = text(item.text, QUEST_LIMITS.objective);
     if (typeof item.id !== 'string' || !UUID.test(item.id) || seen.has(item.id.toLowerCase()) || !objective) return null;
     if (!(OBJECTIVE_STATES as readonly unknown[]).includes(item.state)) return null;
+    const reward = item.reward === undefined ? undefined : parseReward(item.reward);
+    if (reward === null) return null;
     seen.add(item.id.toLowerCase());
-    result.push({ id: item.id.toLowerCase(), text: objective, state: item.state as ObjectiveState });
+    result.push({ id: item.id.toLowerCase(), text: objective, state: item.state as ObjectiveState, ...(reward && hasReward(reward) ? { reward } : {}) });
   }
   return result;
 }
@@ -176,7 +235,7 @@ function parseDate(value: unknown): GameDate | null | undefined {
   return { year: year as number, month: month as number, day: day as number };
 }
 
-const QUEST_KEYS = ['v', 'title', 'summary', 'text', 'status', 'origin', 'contractors', 'involved', 'objectives', 'reward', 'deadline', 'audience'];
+const QUEST_KEYS = ['v', 'title', 'summary', 'text', 'status', 'origin', 'contractors', 'involved', 'objectives', 'reward', 'deadline', 'audience', 'kind', 'category', 'share', 'veil', 'veils', 'advance'];
 
 export function parseQuest(value: unknown): QuestPayload | null {
   if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, QUEST_KEYS)) return null;
@@ -198,6 +257,20 @@ export function parseQuest(value: unknown): QuestPayload | null {
   const deadline = parseDate(value.deadline);
   if (!parties || !characters || !involved || !objectives || !reward || deadline === undefined) return null;
   if (value.audience !== undefined && !isAudienceKey(value.audience)) return null;
+  if (value.kind !== undefined && !(QUEST_KINDS as readonly unknown[]).includes(value.kind)) return null;
+  if (value.category !== undefined && (typeof value.category !== 'string' || !CATEGORY_ID.test(value.category))) return null;
+  if (value.share !== undefined && value.share !== 'party' && value.share !== 'selected') return null;
+  let veil: { hint: string } | null | undefined;
+  if (value.veil !== undefined && value.veil !== null) {
+    if (!isObject(value.veil) || !hasOnly(value.veil, ['hint'])) return null;
+    const hint = text(value.veil.hint, QUEST_LIMITS.veilHint);
+    if (hint === null) return null;
+    veil = { hint };
+  }
+  const veils = value.veils === undefined ? undefined : parseVeilHints(value.veils);
+  if (value.veils !== undefined && !veils) return null;
+  const advance = value.advance === undefined ? undefined : parseReward(value.advance);
+  if (advance === null) return null;
   return {
     v: QUEST_VERSION,
     title,
@@ -211,15 +284,87 @@ export function parseQuest(value: unknown): QuestPayload | null {
     reward,
     deadline,
     ...(value.audience !== undefined ? { audience: value.audience as string } : {}),
+    ...(value.kind !== undefined ? { kind: value.kind as QuestKind } : {}),
+    ...(value.category !== undefined ? { category: value.category as string } : {}),
+    ...(value.share !== undefined ? { share: value.share as 'party' | 'selected' } : {}),
+    ...(veil ? { veil } : {}),
+    ...(veils && Object.keys(veils).length > 0 ? { veils } : {}),
+    ...(advance && hasReward(advance) ? { advance } : {}),
   };
 }
 
 export function parseQuestSecret(value: unknown): QuestSecretPayload | null {
-  if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, ['v', 'questId', 'notes', 'objectives'])) return null;
+  if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, ['v', 'questId', 'notes', 'objectives', 'paid'])) return null;
   const notes = text(value.notes, QUEST_LIMITS.notes);
   const objectives = parseObjectives(value.objectives);
   if (typeof value.questId !== 'string' || !UUID.test(value.questId) || notes === null || !objectives) return null;
-  return { v: QUEST_VERSION, questId: value.questId.toLowerCase(), notes, objectives };
+  let paid: string[] | undefined;
+  if (value.paid !== undefined) {
+    if (!Array.isArray(value.paid) || value.paid.length > QUEST_LIMITS.objectives + 2) return null;
+    if (!value.paid.every((part) => part === 'advance' || part === 'final' || (typeof part === 'string' && UUID.test(part)))) return null;
+    paid = [...new Set(value.paid.map((part: string) => part.toLowerCase()))];
+  }
+  return { v: QUEST_VERSION, questId: value.questId.toLowerCase(), notes, objectives, ...(paid && paid.length > 0 ? { paid } : {}) };
+}
+
+export function parseQuestVeil(value: unknown): QuestVeilPayload | null {
+  if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, ['v', 'questId', 'category', 'kind', 'hint'])) return null;
+  const hint = text(value.hint, QUEST_LIMITS.veilHint);
+  if (typeof value.questId !== 'string' || !UUID.test(value.questId) || typeof value.category !== 'string' || !CATEGORY_ID.test(value.category) || hint === null) return null;
+  if (!(QUEST_KINDS as readonly unknown[]).includes(value.kind)) return null;
+  return { v: QUEST_VERSION, questId: value.questId.toLowerCase(), category: value.category, kind: value.kind as QuestKind, hint };
+}
+
+export function parseQuestSettings(value: unknown): QuestSettingsPayload | null {
+  if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, ['v', 'categories'])) return null;
+  if (!Array.isArray(value.categories) || value.categories.length > QUEST_LIMITS.categories) return null;
+  const categories: QuestCategory[] = [];
+  const seen = new Set<string>();
+  for (const item of value.categories) {
+    if (!isObject(item) || !hasOnly(item, ['id', 'name']) || typeof item.id !== 'string' || !CATEGORY_ID.test(item.id) || seen.has(item.id)) return null;
+    const name = text(item.name, QUEST_LIMITS.categoryName);
+    if (name === null || (!name && item.id !== MAIN_CATEGORY && item.id !== SIDE_CATEGORY)) return null;
+    seen.add(item.id);
+    categories.push({ id: item.id, name });
+  }
+  // The main category always exists and comes first
+  if (categories[0]?.id !== MAIN_CATEGORY) return null;
+  return { v: QUEST_VERSION, categories };
+}
+
+export const questKindOf = (quest: Pick<QuestPayload, 'kind'>): QuestKind => quest.kind ?? 'party';
+export const questCategoryOf = (quest: Pick<QuestPayload, 'category'>, settings: QuestSettingsPayload): string =>
+  quest.category && settings.categories.some((category) => category.id === quest.category) ? quest.category : MAIN_CATEGORY;
+
+/**
+ * Whether the quest is released: not a draft and stored for its readers. An
+ * audience without anyone in it (only its veil is shared) is stored for DM
+ * roles but counts as released; older quests stored that way don't.
+ */
+export const isReleased = (quest: Pick<QuestPayload, 'status' | 'share'>, visibility: string): boolean => quest.status !== 'draft' && (visibility !== 'gm' || quest.share === 'selected');
+
+/** Reward parts that are earned but not handed out yet */
+export function duePayments(quest: QuestPayload, secret: Pick<QuestSecretPayload, 'paid'> | null, accepted: boolean): { part: PaidPart; reward: QuestReward; objective?: QuestObjective }[] {
+  const paid = new Set(secret?.paid ?? []);
+  const due: { part: PaidPart; reward: QuestReward; objective?: QuestObjective }[] = [];
+  if (quest.advance && accepted && !paid.has('advance')) due.push({ part: 'advance', reward: quest.advance });
+  for (const objective of quest.objectives) if (objective.reward && objective.state === 'done' && !paid.has(objective.id)) due.push({ part: objective.id, reward: objective.reward, objective });
+  return due;
+}
+
+/** Sum of reward parts (for the distribution wizard) */
+export function sumRewards(rewards: readonly QuestReward[]): QuestReward {
+  const total = emptyReward();
+  for (const reward of rewards) {
+    total.xp += reward.xp;
+    for (const [coin, amount] of Object.entries(reward.coins)) total.coins[coin] = (total.coins[coin] ?? 0) + amount;
+    for (const item of reward.items) {
+      const same = total.items.find((entry) => entry.ref === item.ref && entry.condition === item.condition);
+      if (same) same.quantity += item.quantity;
+      else total.items.push({ ...item });
+    }
+  }
+  return total;
 }
 
 export const emptyReward = (): QuestReward => ({ xp: 0, coins: {}, items: [], text: '' });

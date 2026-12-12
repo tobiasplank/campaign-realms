@@ -22,11 +22,13 @@ export type MentionSrdKind = (typeof MENTION_SRD_KINDS)[number];
 
 export type MentionRef =
   | { kind: 'world' | 'character' | 'quest'; id: string }
-  | { kind: 'srd'; srdKind: MentionSrdKind; slug: string };
+  | { kind: 'srd'; srdKind: MentionSrdKind; slug: string }
+  /** A secret passage (src/lib/textFragments), not a mention of something */
+  | { kind: 'veil'; id: string };
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const SLUG = '[a-z0-9]+(?:-[a-z0-9]+)*';
-const REF_SOURCE = `(?:(?:world|character|quest):${UUID}|srd:(?:monster|spell|item):${SLUG})`;
+const REF_SOURCE = `(?:(?:world|character|quest|veil):${UUID}|srd:(?:monster|spell|item):${SLUG})`;
 const REF = new RegExp(`^${REF_SOURCE}$`);
 /** `@[ref]` anywhere in a text */
 const TOKEN = new RegExp(`@\\[(${REF_SOURCE})\\]`, 'g');
@@ -35,7 +37,7 @@ export function parseMentionRef(value: unknown): MentionRef | null {
   if (typeof value !== 'string' || value.length > 120 || !REF.test(value)) return null;
   const [kind, ...rest] = value.split(':');
   if (kind === 'srd') return { kind, srdKind: rest[0] as MentionSrdKind, slug: rest[1] };
-  return { kind: kind as 'world' | 'character' | 'quest', id: rest[0] };
+  return { kind: kind as 'world' | 'character' | 'quest' | 'veil', id: rest[0] };
 }
 
 export const isMentionRef = (value: unknown): value is string => parseMentionRef(value) !== null;

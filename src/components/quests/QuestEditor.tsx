@@ -1,7 +1,8 @@
 /**
- * Quest editor (phase Q, DM roles): text, status, visibility, origin,
- * contractors, others involved, objectives (visible or hidden), reward,
- * deadline and DM notes.
+ * Quest editor (phase Q, DM roles): text with secret passages, status,
+ * kind, category, visibility with an optional veil, origin, contractors,
+ * others involved, objectives (visible or hidden, with partial rewards),
+ * advance, reward, deadline and DM notes.
  */
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import Alert from '../base/Alert';
@@ -14,37 +15,49 @@ import TextField from '../base/TextField';
 import AudiencePicker from '../codex/AudiencePicker';
 import WorldPicker from '../world/WorldPicker';
 import MentionTextEditor from '../mentions/MentionTextEditor';
+import { useSecretPassages } from '../mentions/SecretPassages';
+import RewardFields, { rewardState, toReward, type RewardState } from './RewardFields';
+import { audienceLabel } from '../../lib/wiki/audience';
+import type { FragmentDraft } from '../../lib/textFragments';
 import type { QuestContext } from './QuestsApp';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
-import { STANDARD_COINS } from '../../lib/campaign/currency';
 import { clampDate, type CalendarPayload, type GameDate } from '../../lib/calendar';
 import { stageName } from '../../lib/items/conditions';
 import { parseWorldRef, worldRef, type WorldGraph } from '../../lib/world';
 import {
   INVOLVED_ROLES,
+  MAIN_CATEGORY,
   OBJECTIVE_STATES,
+  QUEST_KINDS,
   QUEST_LIMITS,
   QUEST_STATUSES,
   emptyReward,
+  hasReward,
+  questCategoryOf,
+  questKindOf,
   type InvolvedRole,
   type ObjectiveState,
+  type QuestKind,
   type QuestPayload,
   type QuestObjective,
-  type QuestRewardItem,
+  type QuestSettingsPayload,
   type QuestStatus,
 } from '../../lib/quests/quest';
-import type { OpenQuest, QuestVisibility } from '../../lib/quests';
+import { questShare, type OpenQuest, type QuestVisibility } from '../../lib/quests';
 
 export interface QuestDraft {
   payload: QuestPayload;
   visibility: QuestVisibility;
   notes: string;
   hiddenObjectives: QuestObjective[];
+  fragments: FragmentDraft[];
 }
 
 interface QuestEditorProps {
+  settings: QuestSettingsPayload;
+  categoryName: (id: string) => string;
   lang: string;
   dictionary: TranslationDictionary;
   campaignId: string;
@@ -59,8 +72,10 @@ interface QuestEditorProps {
   onSave: (draft: QuestDraft) => void;
 }
 
-interface ObjectiveRow extends QuestObjective {
+interface ObjectiveRow extends Omit<QuestObjective, 'reward'> {
   hidden: boolean;
+  /** Partial reward; null for none */
+  reward: RewardState | null;
 }
 
 interface InvolvedRow {
@@ -70,10 +85,6 @@ interface InvolvedRow {
   id: string | null;
   name: string;
   role: InvolvedRole;
-}
-
-interface ItemRow extends QuestRewardItem {
-  key: string;
 }
 
 function Fieldset({ legend, children, hint }: { legend: string; children: ReactNode; hint?: string }) {
@@ -102,25 +113,39 @@ export default function QuestEditor(props: QuestEditorProps) {
   const [summary, setSummary] = useState(start?.summary ?? '');
   const [text, setText] = useState(start?.text ?? '');
   const [status, setStatus] = useState<QuestStatus>(start?.status ?? 'draft');
-  const [visibility, setVisibility] = useState<QuestVisibility>(start?.audience ? 'selected' : quest?.visibility === 'party' ? 'party' : quest ? 'gm' : 'party');
+  const [visibility, setVisibility] = useState<QuestVisibility>(quest ? questShare(quest) : 'party');
   const [audience, setAudience] = useState(start?.audience ?? 'gm');
+  const [kind, setKind] = useState<QuestKind>(start ? questKindOf(start) : 'party');
+  const [category, setCategory] = useState(start ? questCategoryOf(start, props.settings) : MAIN_CATEGORY);
+  const [veilOn, setVeilOn] = useState(Boolean(start?.veil));
+  const [veilHint, setVeilHint] = useState(start?.veil?.hint ?? '');
   const [originId, setOriginId] = useState<string | null>(start?.origin.worldId ?? null);
   const [originText, setOriginText] = useState(start?.origin.text ?? '');
   const [parties, setParties] = useState<string[]>(start?.contractors.parties ?? []);
   const [characters, setCharacters] = useState<string[]>(start?.contractors.characters ?? []);
   const [involved, setInvolved] = useState<InvolvedRow[]>(() => (start?.involved ?? []).map(involvedRow));
   const [objectives, setObjectives] = useState<ObjectiveRow[]>(() => [
-    ...(start?.objectives ?? []).map((objective) => ({ ...objective, hidden: false })),
-    ...(quest?.secret?.payload.objectives ?? []).map((objective) => ({ ...objective, hidden: true })),
+    ...(start?.objectives ?? []).map((objective) => ({ ...objective, hidden: false, reward: objective.reward ? rewardState(objective.reward) : null })),
+    ...(quest?.secret?.payload.objectives ?? []).map((objective) => ({ ...objective, hidden: true, reward: objective.reward ? rewardState(objective.reward) : null })),
   ]);
   const reward = start?.reward ?? emptyReward();
-  const [xp, setXp] = useState<number | null>(reward.xp || null);
-  const [coins, setCoins] = useState<Record<string, number | null>>(reward.coins);
-  const [items, setItems] = useState<ItemRow[]>(() => reward.items.map((item) => ({ ...item, key: uuidV7() })));
+  const [rewardInput, setRewardInput] = useState<RewardState>(() => rewardState(reward));
   const [rewardText, setRewardText] = useState(reward.text);
+  const [advance, setAdvance] = useState<RewardState | null>(() => (start?.advance ? rewardState(start.advance) : null));
   const [deadline, setDeadline] = useState<GameDate | null>(start?.deadline ?? null);
   const [notes, setNotes] = useState(quest?.secret?.payload.notes ?? '');
   const [error, setError] = useState<string | null>(null);
+  const names = useMemo(() => ({ parties: new Map(context.parties.map((party) => [party.id, party.name])), characters: new Map(context.characters.map((character) => [character.id, character.name])) }), [context]);
+  const labelOf = useMemo(() => (key: string) => audienceLabel(key, names, { dmOnly: dictionary.codex.audience.dmOnly, unknown: dictionary.codex.audience.unknown }), [names, dictionary]);
+  const passages = useSecretPassages({
+    dictionary,
+    initial: quest?.fragments ?? [],
+    initialHints: start?.veils,
+    audiences: { parties: context.parties, characters: context.characters },
+    labelOf,
+    text,
+    setText,
+  });
 
   const worldCreate = useMemo(() => ({ campaignId: props.campaignId, keys: context.keys, identity: props.identity, onCreated: props.reloadGraph }), [props.campaignId, context.keys, props.identity, props.reloadGraph]);
   const toggle = (list: string[], id: string, on: boolean) => (on ? [...new Set([...list, id])] : list.filter((other) => other !== id));
@@ -134,13 +159,20 @@ export default function QuestEditor(props: QuestEditorProps) {
       setError(f.titleRequired);
       return;
     }
-    const cleanObjectives = objectives.filter((objective) => objective.text.trim()).map(({ hidden, ...objective }) => ({ ...objective, text: objective.text.trim(), hidden }));
-    const cleanCoins = Object.fromEntries(Object.entries(coins).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0));
+    const cleanObjectives = objectives
+      .filter((objective) => objective.text.trim())
+      .map(({ hidden, reward: partial, ...objective }) => {
+        const part = partial ? toReward(partial) : null;
+        return { ...objective, text: objective.text.trim(), hidden, ...(part && hasReward(part) ? { reward: part } : {}) };
+      });
+    const advanceReward = advance ? toReward(advance) : null;
+    const cleanText = text.trim();
+    const hints = Object.fromEntries(Object.entries(passages.hints).filter(([id]) => cleanText.includes(`@[veil:${id}]`)));
     const payload: QuestPayload = {
       v: 1,
       title: cleanTitle,
       summary: summary.trim(),
-      text: text.trim(),
+      text: cleanText,
       status,
       origin: { worldId: originId, text: originText.trim() },
       contractors: { parties, characters },
@@ -148,14 +180,13 @@ export default function QuestEditor(props: QuestEditorProps) {
         .filter((row) => (row.kind === 'name' ? row.name.trim() : row.id))
         .map((row) => ({ ref: row.kind === 'world' && row.id ? worldRef(row.id) : row.kind === 'party' && row.id ? `party:${row.id}` : null, name: row.kind === 'name' ? row.name.trim() : '', role: row.role })),
       objectives: cleanObjectives.filter((objective) => !objective.hidden).map(({ hidden: _hidden, ...objective }) => objective),
-      reward: {
-        xp: xp ?? 0,
-        coins: cleanCoins,
-        items: items.filter((item) => item.ref && item.quantity > 0).map(({ key: _key, ...item }) => ({ ref: item.ref, quantity: item.quantity, ...(item.condition ? { condition: item.condition } : {}) })),
-        text: rewardText.trim(),
-      },
+      reward: toReward(rewardInput, rewardText.trim()),
       deadline: deadline && props.calendar ? clampDate(props.calendar, deadline) : null,
-      ...(visibility === 'selected' ? { audience } : {}),
+      ...(visibility === 'selected' ? { audience, ...(veilOn ? { veil: { hint: veilHint.trim().slice(0, QUEST_LIMITS.veilHint) } } : {}) } : {}),
+      kind,
+      category,
+      ...(Object.keys(hints).length > 0 ? { veils: hints } : {}),
+      ...(advanceReward && hasReward(advanceReward) ? { advance: advanceReward } : {}),
     };
     setError(null);
     props.onSave({
@@ -163,6 +194,7 @@ export default function QuestEditor(props: QuestEditorProps) {
       visibility,
       notes,
       hiddenObjectives: cleanObjectives.filter((objective) => objective.hidden).map(({ hidden: _hidden, ...objective }) => objective),
+      fragments: passages.drafts,
     });
   };
 
@@ -174,23 +206,33 @@ export default function QuestEditor(props: QuestEditorProps) {
       <Fieldset legend={f.basics}>
         <TextField label={f.title} value={title} onChange={setTitle} required maxLength={QUEST_LIMITS.title} />
         <TextField label={f.summary} value={summary} onChange={setSummary} maxLength={QUEST_LIMITS.summary} hint={f.summaryHint} />
-        <MentionTextEditor label={f.text} value={text} onChange={setText} maxLength={QUEST_LIMITS.text} />
+        <MentionTextEditor label={f.text} value={text} onChange={setText} maxLength={QUEST_LIMITS.text} secrets={passages.secrets} hint={f.textHint} />
+        {passages.drawer}
         <SelectField label={t.statusLabel} value={status} onChange={setStatus} options={QUEST_STATUSES.map((value) => ({ value, label: t.statuses[value] }))} hint={f.statusHint} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <SegmentedControl label={f.kind} value={kind} onChange={setKind} options={QUEST_KINDS.map((value) => ({ value, label: t.kinds[value] }))} />
+          <SelectField label={f.category} value={category} onChange={setCategory} options={props.settings.categories.map((entry) => ({ value: entry.id, label: props.categoryName(entry.id) }))} />
+        </div>
+        <p className="text-2xs text-fg-muted">{kind === 'party' ? f.kindPartyHint : f.kindSingleHint}</p>
       </Fieldset>
 
-      <Fieldset legend={f.visibility}>
+      <Fieldset legend={f.visibility} hint={f.releaseHint}>
         <SegmentedControl
           label={f.visibility}
-          value={visibility}
+          value={visibility === 'gm' ? 'party' : visibility}
           onChange={setVisibility}
           options={[
             { value: 'party', label: f.visibilityAll },
             { value: 'selected', label: f.visibilitySelected },
-            { value: 'gm', label: f.visibilityDm },
           ]}
         />
-        {visibility === 'selected' && <AudiencePicker value={audience} onChange={setAudience} options={{ parties: context.parties, characters: context.characters }} t={dictionary.codex.audience} />}
-        {visibility === 'gm' && <p className="text-2xs text-fg-muted">{f.visibilityDmHint}</p>}
+        {visibility === 'selected' && (
+          <>
+            <AudiencePicker value={audience} onChange={setAudience} options={{ parties: context.parties, characters: context.characters }} t={dictionary.codex.audience} />
+            <Checkbox label={f.questVeil} description={f.questVeilHint} checked={veilOn} onChange={setVeilOn} />
+            {veilOn && <TextField label={f.questVeilText} value={veilHint} onChange={setVeilHint} maxLength={QUEST_LIMITS.veilHint} hint={f.questVeilTextHint} />}
+          </>
+        )}
       </Fieldset>
 
       <Fieldset legend={f.people}>
@@ -248,52 +290,32 @@ export default function QuestEditor(props: QuestEditorProps) {
         {objectives.map((row, index) => {
           const update = (change: Partial<ObjectiveRow>) => setObjectives((list) => list.map((entry) => (entry.id === row.id ? { ...entry, ...change } : entry)));
           return (
-            <div key={row.id} className="grid gap-2 rounded-md border border-line-subtle bg-surface-sunken p-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto_auto] sm:items-end">
-              <TextField label={`${f.objective} ${index + 1}`} value={row.text} onChange={(value) => update({ text: value })} maxLength={QUEST_LIMITS.objective} />
-              <SelectField label={f.objectiveState} value={row.state} onChange={(state: ObjectiveState) => update({ state })} options={OBJECTIVE_STATES.map((state) => ({ value: state, label: t.objectiveStates[state] }))} />
-              <Checkbox label={f.hidden} checked={row.hidden} onChange={(hidden) => update({ hidden })} className="sm:pb-2" />
-              <Button type="button" variant="ghost" icon="trash" aria-label={f.remove} onClick={() => setObjectives((list) => list.filter((entry) => entry.id !== row.id))} />
+            <div key={row.id} className="space-y-3 rounded-md border border-line-subtle bg-surface-sunken p-3">
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_auto_auto] sm:items-end">
+                <TextField label={`${f.objective} ${index + 1}`} value={row.text} onChange={(value) => update({ text: value })} maxLength={QUEST_LIMITS.objective} />
+                <SelectField label={f.objectiveState} value={row.state} onChange={(state: ObjectiveState) => update({ state })} options={OBJECTIVE_STATES.map((state) => ({ value: state, label: t.objectiveStates[state] }))} />
+                <Checkbox label={f.hidden} checked={row.hidden} onChange={(hidden) => update({ hidden })} className="sm:pb-2" />
+                <Button type="button" variant="ghost" icon="trash" aria-label={f.remove} onClick={() => setObjectives((list) => list.filter((entry) => entry.id !== row.id))} />
+              </div>
+              <Checkbox label={f.partialReward} checked={row.reward !== null} onChange={(on) => update({ reward: on ? rewardState(undefined) : null })} />
+              {row.reward && <RewardFields value={row.reward} onChange={(value) => update({ reward: value })} dictionary={dictionary} itemOptions={itemOptions} stageOptions={context.stages.length > 0 ? stageOptions : null} />}
             </div>
           );
         })}
         {objectives.length < QUEST_LIMITS.objectives && (
-          <Button type="button" variant="secondary" size="sm" icon="plus" onClick={() => setObjectives((list) => [...list, { id: uuidV7(), text: '', state: 'open', hidden: false }])}>
+          <Button type="button" variant="secondary" size="sm" icon="plus" onClick={() => setObjectives((list) => [...list, { id: uuidV7(), text: '', state: 'open', hidden: false, reward: null }])}>
             {f.addObjective}
           </Button>
         )}
       </Fieldset>
 
+      <Fieldset legend={f.advance} hint={f.advanceHint}>
+        <Checkbox label={f.hasAdvance} checked={advance !== null} onChange={(on) => setAdvance(on ? rewardState(undefined) : null)} />
+        {advance && <RewardFields value={advance} onChange={setAdvance} dictionary={dictionary} itemOptions={itemOptions} stageOptions={context.stages.length > 0 ? stageOptions : null} />}
+      </Fieldset>
+
       <Fieldset legend={t.reward} hint={f.rewardHint}>
-        <NumberField label={f.xp} value={xp} onChange={setXp} min={0} max={QUEST_LIMITS.xp} optional />
-        <div className="grid gap-2 sm:grid-cols-5">
-          {STANDARD_COINS.map((coin) => (
-            <NumberField
-              key={coin}
-              label={dictionary.currencies.coins[coin].name}
-              value={coins[coin] ?? null}
-              onChange={(value) => setCoins((current) => ({ ...current, [coin]: value }))}
-              min={0}
-              max={QUEST_LIMITS.coins}
-              optional
-            />
-          ))}
-        </div>
-        {items.map((row) => {
-          const update = (change: Partial<ItemRow>) => setItems((list) => list.map((entry) => (entry.key === row.key ? { ...entry, ...change } : entry)));
-          return (
-            <div key={row.key} className="grid gap-2 rounded-md border border-line-subtle bg-surface-sunken p-3 sm:grid-cols-[minmax(0,1fr)_7rem_10rem_auto] sm:items-end">
-              <SelectField label={f.item} value={row.ref} onChange={(ref) => update({ ref })} options={itemOptions} />
-              <NumberField label={f.quantity} value={row.quantity} onChange={(value) => update({ quantity: value ?? 1 })} min={1} max={QUEST_LIMITS.quantity} />
-              {context.stages.length > 0 ? <SelectField label={f.condition} value={row.condition ?? ''} onChange={(condition) => update({ condition: condition || undefined })} options={stageOptions} /> : <span />}
-              <Button type="button" variant="ghost" icon="trash" aria-label={f.remove} onClick={() => setItems((list) => list.filter((entry) => entry.key !== row.key))} />
-            </div>
-          );
-        })}
-        {items.length < QUEST_LIMITS.rewardItems && (
-          <Button type="button" variant="secondary" size="sm" icon="plus" onClick={() => setItems((list) => [...list, { key: uuidV7(), ref: '', quantity: 1 }])}>
-            {f.addItem}
-          </Button>
-        )}
+        <RewardFields value={rewardInput} onChange={setRewardInput} dictionary={dictionary} itemOptions={itemOptions} stageOptions={context.stages.length > 0 ? stageOptions : null} />
         <TextField label={f.rewardText} value={rewardText} onChange={setRewardText} rows={2} maxLength={QUEST_LIMITS.rewardText} hint={f.rewardTextHint} />
       </Fieldset>
 

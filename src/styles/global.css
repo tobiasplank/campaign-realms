@@ -3235,6 +3235,9 @@ textarea.realm-input {
 .realm-mention:hover,
 .realm-mention:focus-visible { color: var(--realm-text-accent-hover); background-color: var(--realm-bg-card-hover); }
 .realm-mention--unknown { border-style: dashed; border-color: var(--realm-border-subtle); color: var(--realm-text-muted); cursor: default; }
+.realm-mention--secret { border-style: dashed; border-color: var(--realm-wiki-secret-line); background-color: var(--realm-wiki-secret-bg); }
+.realm-mention__secret { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.realm-mention__secret:hover { text-decoration: underline; }
 .realm-mention-wrap { position: relative; display: inline-block; }
 .realm-mention-card {
   position: absolute;
@@ -3290,6 +3293,10 @@ textarea.realm-input {
 
 /* Wiki secrets (phase P4): passages the reader can open, and the veil over
    the ones they can't */
+.realm-text-secret {
+  background-color: var(--realm-wiki-secret-bg);
+  border-bottom: 1px dashed var(--realm-wiki-secret-line);
+}
 .realm-wiki-text .realm-wiki-secret {
   background-color: var(--realm-wiki-secret-bg);
   border-bottom: 1px dashed var(--realm-wiki-secret-line);

@@ -87,6 +87,12 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'shop',
   /** Merchant cash, DM notes and the trade journal of a shop (phase H, DM roles only) */
   'shop_secret',
+  /** What members outside a quest's audience see: hint and category (phase Q2) */
+  'quest_veil',
+  /** A secret passage of a quest or journal text for an audience (phase Q2) */
+  'text_fragment',
+  /** Quest categories of the campaign (phase Q2, DM roles write) */
+  'quest_settings',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

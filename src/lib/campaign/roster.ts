@@ -14,6 +14,8 @@ export interface PartySettings {
   leaderCharacterId: string | null;
   leaderSource: 'dm' | 'vote' | null;
   leaderSince: string | null;
+  /** Deputy leader (phase Q2): acts for the party when the leader is away */
+  deputyCharacterId?: string | null;
 }
 
 export interface PartyVote {
@@ -89,6 +91,7 @@ export type RosterAction =
   | { action: 'vote'; partyId: string; voterCharacterId: string; choiceCharacterId: string | null }
   | { action: 'withdrawVote'; partyId: string; voterCharacterId: string }
   | { action: 'appoint'; partyId: string; characterId: string | null }
+  | { action: 'deputy'; partyId: string; characterId: string | null }
   | { action: 'characterInactive'; characterId: string; inactive: boolean }
   | { action: 'partyInactive'; partyId: string; inactive: boolean };
 

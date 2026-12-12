@@ -161,6 +161,8 @@ export const ICON_MANIFEST = {
   quote: 'lucide:text-quote',
   network: 'lucide:network',
   'heart-handshake': 'lucide:heart-handshake',
+  handshake: 'lucide:handshake',
+  tags: 'lucide:tags',
   'map-pin': 'lucide:map-pin',
   calendar: 'lucide:calendar-days',
   heading: 'lucide:heading',

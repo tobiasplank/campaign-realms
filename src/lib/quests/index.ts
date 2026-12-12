@@ -15,7 +15,21 @@ import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
 import { parseAudience } from '../wiki/audience';
-import { OPEN_QUEST_STATUSES, questLogStatus, type QuestObjective, type QuestPayload, type QuestSecretPayload } from './quest';
+import { loadFragments, saveFragments, deleteFragments, type FragmentDraft, type OpenFragment } from '../textFragments';
+import {
+  DEFAULT_QUEST_SETTINGS,
+  OPEN_QUEST_STATUSES,
+  isReleased,
+  questCategoryOf,
+  questKindOf,
+  questLogStatus,
+  type PaidPart,
+  type QuestObjective,
+  type QuestPayload,
+  type QuestSecretPayload,
+  type QuestSettingsPayload,
+  type QuestVeilPayload,
+} from './quest';
 
 export type QuestVisibility = Extract<CampaignContentVisibility, 'party' | 'gm' | 'selected'>;
 
@@ -28,24 +42,67 @@ export interface OpenQuest {
   record: ContentRecord;
   /** DM roles: hidden objectives and notes */
   secret: { id: string; payload: QuestSecretPayload; handle: ContentHandle } | null;
+  /** The veil members outside the audience see (DM roles read it too) */
+  veilRow: { id: string; payload: QuestVeilPayload; handle: ContentHandle } | null;
+  /** Secret passages of the text the reader can open */
+  fragments: OpenFragment[];
 }
 
-export async function loadQuests(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenQuest[]> {
-  const records = await fetchCampaignContent(campaignId, ['quest', 'quest_secret']);
-  const quests: Omit<OpenQuest, 'secret'>[] = [];
+/** A quest the reader can't open, only its veil */
+export interface VeiledQuest {
+  id: string;
+  questId: string;
+  payload: QuestVeilPayload;
+}
+
+export interface QuestBook {
+  quests: OpenQuest[];
+  /** Veils of quests the reader can't open */
+  veiled: VeiledQuest[];
+  settings: QuestSettingsPayload;
+  settingsHandle: ContentHandle | null;
+}
+
+/** Quests, veils, categories and secret passages the reader can open */
+export async function loadQuestBook(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<QuestBook> {
+  const [records, fragments] = await Promise.all([fetchCampaignContent(campaignId, ['quest', 'quest_secret', 'quest_veil', 'quest_settings']), loadFragments(campaignId, keys, identity)]);
+  const quests: Omit<OpenQuest, 'secret' | 'veilRow' | 'fragments'>[] = [];
   const secrets = new Map<string, NonNullable<OpenQuest['secret']>>();
+  const veils = new Map<string, NonNullable<OpenQuest['veilRow']>>();
+  let settings: { payload: QuestSettingsPayload; handle: ContentHandle; at: string } | null = null;
   await Promise.all(
     records.map(async (record) => {
       const opened = await openCampaignContent(record, keys, identity).catch(() => null);
       if (!opened?.ok) return;
-      if (opened.value.kind === 'quest') quests.push({ id: record.id, visibility: record.visibility, payload: opened.value.payload, updatedAt: record.updatedAt, handle: opened.handle, record });
-      else if (opened.value.kind === 'quest_secret') {
-        const current = secrets.get(opened.value.payload.questId);
-        if (!current) secrets.set(opened.value.payload.questId, { id: record.id, payload: opened.value.payload, handle: opened.handle });
+      const { value } = opened;
+      if (value.kind === 'quest') quests.push({ id: record.id, visibility: record.visibility, payload: value.payload, updatedAt: record.updatedAt, handle: opened.handle, record });
+      else if (value.kind === 'quest_secret') {
+        if (!secrets.has(value.payload.questId)) secrets.set(value.payload.questId, { id: record.id, payload: value.payload, handle: opened.handle });
+      } else if (value.kind === 'quest_veil') {
+        if (!veils.has(value.payload.questId)) veils.set(value.payload.questId, { id: record.id, payload: value.payload, handle: opened.handle });
+      } else if (value.kind === 'quest_settings') {
+        // One row per campaign; the newest wins
+        if (!settings || record.updatedAt > settings.at) settings = { payload: value.payload, handle: opened.handle, at: record.updatedAt };
       }
     }),
   );
-  return quests.map((quest) => ({ ...quest, secret: secrets.get(quest.id) ?? null }));
+  const own = new Set(quests.map((quest) => quest.id));
+  const chosen = settings as { payload: QuestSettingsPayload; handle: ContentHandle } | null;
+  return {
+    quests: quests.map((quest) => ({ ...quest, secret: secrets.get(quest.id) ?? null, veilRow: veils.get(quest.id) ?? null, fragments: fragments.get(quest.id) ?? [] })),
+    veiled: [...veils.entries()].filter(([questId]) => !own.has(questId)).map(([questId, row]) => ({ id: row.id, questId, payload: row.payload })),
+    settings: chosen?.payload ?? DEFAULT_QUEST_SETTINGS,
+    settingsHandle: chosen?.handle ?? null,
+  };
+}
+
+export async function loadQuests(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenQuest[]> {
+  return (await loadQuestBook(campaignId, keys, identity)).quests;
+}
+
+/** DM roles: stores the quest categories */
+export async function saveQuestSettings(campaignId: string, settings: QuestSettingsPayload, previous: ContentHandle | null, keys: CampaignKeys, identity: Identity): Promise<void> {
+  await saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'quest_settings', visibility: 'party', payload: settings, ...(previous ? { previous } : { id: uuidV7() }) }, keys, identity));
 }
 
 export { fetchWikiRecipients as fetchQuestRecipients };
@@ -60,17 +117,39 @@ export interface SaveQuestInput {
   notes: string;
   hiddenObjectives: QuestObjective[];
   previous: OpenQuest | null;
+  /** Secret passages of the text; missing keeps the stored ones */
+  fragments?: FragmentDraft[];
+  /** Reward parts handed out; missing keeps the stored list */
+  paid?: PaidPart[];
+  /** False when the change is logged elsewhere (acceptance) */
+  logStatus?: boolean;
 }
 
-/** Stores the quest row and its secret row; logs a status change. Returns the quest id. */
+/** The secret passages as stored, for saves that don't edit them */
+export const storedFragments = (quest: OpenQuest | null): FragmentDraft[] =>
+  (quest?.fragments ?? []).map((fragment) => ({ id: fragment.id, audience: fragment.payload.audience, text: fragment.payload.text }));
+
+/** The visibility a quest is meant for once released */
+export const questShare = (quest: OpenQuest): QuestVisibility => quest.payload.share ?? (quest.payload.audience ? 'selected' : quest.visibility === 'party' ? 'party' : 'party');
+
+/**
+ * Stores the quest row, its secret row, its veil and its secret passages;
+ * logs a status change. A draft is stored for DM roles only, and so are its
+ * passages, until it is released. Returns the quest id.
+ */
 export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipients, keys: CampaignKeys, identity: Identity): Promise<string> {
   const { campaignId, previous } = input;
   const id = previous?.id ?? input.id;
-  const payload: QuestPayload = { ...input.payload };
-  if (input.visibility !== 'selected') delete payload.audience;
-  let visibility: CampaignContentVisibility = input.visibility;
+  const share: 'party' | 'selected' = input.visibility === 'selected' ? 'selected' : 'party';
+  const released = input.payload.status !== 'draft' && input.visibility !== 'gm';
+  const payload: QuestPayload = { ...input.payload, share };
+  if (share !== 'selected') {
+    delete payload.audience;
+    delete payload.veil;
+  }
+  let visibility: CampaignContentVisibility = released ? input.visibility : 'gm';
   let questRecipients: ReturnType<typeof audiencePlan>['recipients'] | undefined;
-  if (input.visibility === 'selected') {
+  if (released && input.visibility === 'selected') {
     const target = audiencePlan(payload.audience ?? 'gm', recipients, previous?.record ?? null);
     visibility = target.visibility;
     if (target.visibility === 'selected' && (target.stale || previous?.visibility !== 'selected')) questRecipients = target.recipients;
@@ -83,8 +162,9 @@ export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipien
     ),
   );
 
-  const secret: QuestSecretPayload = { v: 1, questId: id, notes: input.notes.trim(), objectives: input.hiddenObjectives };
-  const empty = !secret.notes && secret.objectives.length === 0;
+  const paid = input.paid ?? previous?.secret?.payload.paid ?? [];
+  const secret: QuestSecretPayload = { v: 1, questId: id, notes: input.notes.trim(), objectives: input.hiddenObjectives, ...(paid.length > 0 ? { paid } : {}) };
+  const empty = !secret.notes && secret.objectives.length === 0 && paid.length === 0;
   if (previous?.secret) {
     if (empty) await deleteCampaignContent(campaignId, previous.secret.id);
     else if (JSON.stringify(previous.secret.payload) !== JSON.stringify(secret)) {
@@ -95,8 +175,28 @@ export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipien
     await saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'quest_secret', visibility: 'gm', payload: secret, id: uuidV7() }, keys, identity));
   }
 
-  const event = questLogStatus(previous?.payload.status ?? null, payload.status);
-  if (event) await logQuestStatus(campaignId, id, event);
+  // The veil for members outside the audience, only once released
+  const veil: QuestVeilPayload | null =
+    released && share === 'selected' && payload.veil ? { v: 1, questId: id, category: payload.category ?? 'main', kind: questKindOf(payload), hint: payload.veil.hint } : null;
+  if (veil) {
+    if (!previous?.veilRow || JSON.stringify(previous.veilRow.payload) !== JSON.stringify(veil)) {
+      const handle = previous?.veilRow?.handle;
+      await saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'quest_veil', visibility: 'party', payload: veil, ...(handle ? { previous: handle } : { id: uuidV7() }) }, keys, identity));
+    }
+  } else if (previous?.veilRow) {
+    await deleteCampaignContent(campaignId, previous.veilRow.id);
+  }
+
+  const drafts = input.fragments ?? storedFragments(previous);
+  if (drafts.length > 0 || (previous?.fragments.length ?? 0) > 0) {
+    await saveFragments(campaignId, id, payload.text, drafts, previous?.fragments ?? [], recipients, keys, identity, released ? undefined : 'gm');
+  }
+
+  if (input.logStatus !== false) {
+    const wasReleased = previous ? isReleased(previous.payload, previous.visibility) : false;
+    const event = released ? questLogStatus(wasReleased ? previous!.payload.status : 'draft', payload.status) : null;
+    if (event) await logQuestStatus(campaignId, id, event);
+  }
   return id;
 }
 
@@ -115,6 +215,8 @@ async function logQuestStatus(campaignId: string, questId: string, status: NonNu
 }
 
 export async function deleteQuest(campaignId: string, quest: OpenQuest): Promise<void> {
+  await deleteFragments(campaignId, quest.fragments);
+  if (quest.veilRow) await deleteCampaignContent(campaignId, quest.veilRow.id);
   if (quest.secret) await deleteCampaignContent(campaignId, quest.secret.id);
   await deleteCampaignContent(campaignId, quest.id);
 }
@@ -123,7 +225,8 @@ export async function deleteQuest(campaignId: string, quest: OpenQuest): Promise
 export async function reconcileQuests(campaignId: string, quests: readonly OpenQuest[], recipients: QuestRecipients, keys: CampaignKeys, identity: Identity): Promise<number> {
   let stored = 0;
   for (const quest of quests) {
-    if (!quest.payload.audience) continue;
+    // Drafts stay with DM roles until they are released
+    if (!quest.payload.audience || !isReleased(quest.payload, quest.visibility)) continue;
     const target = audiencePlan(quest.payload.audience, recipients, quest.record);
     if (!target.stale) continue;
     await saveWithRetry(() =>
@@ -176,3 +279,110 @@ export async function loadQuestTitles(campaignId: string, identity: Identity): P
 
 /** The quest page, or one quest on it */
 export const questsPath = (campaignPublicId: string, questId?: string | null): string => `${campaignPath(campaignPublicId)}/quests${questId ? `?quest=${questId}` : ''}`;
+
+// ---------------------------------------------------------------------------
+// Acceptance (phase Q2)
+// ---------------------------------------------------------------------------
+
+export interface QuestAcceptance {
+  questId: string;
+  characterId: string | null;
+  partyId: string | null;
+  acceptedBy: string;
+  createdAt: string;
+}
+
+export class QuestRequestError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message);
+  }
+}
+
+const acceptUrl = (campaignId: string) => `/api/campaigns/${campaignId}/quest-acceptances`;
+
+async function acceptRequest<T>(url: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers } });
+  const body = (await response.json().catch(() => ({}))) as { error?: string; code?: string } & T;
+  if (!response.ok) throw new QuestRequestError(response.status, body.error ?? response.statusText, body.code);
+  return body;
+}
+
+export async function fetchAcceptances(campaignId: string): Promise<QuestAcceptance[]> {
+  return (await acceptRequest<{ acceptances: QuestAcceptance[] }>(acceptUrl(campaignId))).acceptances;
+}
+
+export async function acceptQuest(campaignId: string, questId: string, characterId: string | null, partyId: string | null): Promise<void> {
+  await acceptRequest(acceptUrl(campaignId), { method: 'POST', body: JSON.stringify({ questId, characterId, partyId }) });
+}
+
+export async function withdrawAcceptance(campaignId: string, questId: string): Promise<void> {
+  await acceptRequest(`${acceptUrl(campaignId)}?quest=${encodeURIComponent(questId)}`, { method: 'DELETE' });
+}
+
+/** Whether an acceptance fits the quest: a character for single quests, a party for party quests */
+export function acceptanceFits(quest: QuestPayload, acceptance: QuestAcceptance): boolean {
+  return questKindOf(quest) === 'single' ? acceptance.partyId === null && acceptance.characterId !== null : acceptance.partyId !== null;
+}
+
+/** The quest after its acceptance: active, with the acceptor as contractor */
+export function acceptedPayload(quest: QuestPayload, acceptance: QuestAcceptance): QuestPayload {
+  const contractors = { parties: [...quest.contractors.parties], characters: [...quest.contractors.characters] };
+  if (acceptance.partyId) contractors.parties = [...new Set([...contractors.parties, acceptance.partyId])];
+  else if (acceptance.characterId) contractors.characters = [...new Set([...contractors.characters, acceptance.characterId])];
+  return { ...quest, status: 'active', contractors };
+}
+
+/**
+ * DM browsers: applies new acceptances (quest becomes active, acceptor a
+ * contractor) and withdraws those that don't fit the quest. Returns how
+ * many quests changed.
+ */
+const handledAcceptances = new Set<string>();
+const acceptanceKey = (acceptance: QuestAcceptance) => `${acceptance.questId}|${acceptance.createdAt}`;
+
+export async function processAcceptances(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
+  const acceptances = (await fetchAcceptances(campaignId)).filter((acceptance) => !handledAcceptances.has(acceptanceKey(acceptance)));
+  if (acceptances.length === 0) return 0;
+  const book = await loadQuestBook(campaignId, keys, identity);
+  // Quests that are no longer offered were handled before (here or in another DM browser)
+  for (const acceptance of acceptances) {
+    const quest = book.quests.find((entry) => entry.id === acceptance.questId);
+    if (quest && quest.payload.status !== 'offered') handledAcceptances.add(acceptanceKey(acceptance));
+  }
+  let recipients: QuestRecipients | null = null;
+  let changed = 0;
+  for (const acceptance of acceptances) {
+    const quest = book.quests.find((entry) => entry.id === acceptance.questId);
+    if (!quest || quest.payload.status !== 'offered') continue;
+    if (!acceptanceFits(quest.payload, acceptance)) {
+      await withdrawAcceptance(campaignId, acceptance.questId);
+      continue;
+    }
+    recipients ??= await fetchWikiRecipients(campaignId, identity);
+    await saveQuest(
+      {
+        campaignId,
+        id: quest.id,
+        payload: acceptedPayload(quest.payload, acceptance),
+        visibility: questShare(quest),
+        notes: quest.secret?.payload.notes ?? '',
+        hiddenObjectives: quest.secret?.payload.objectives ?? [],
+        previous: quest,
+          logStatus: false,
+      },
+      recipients,
+      keys,
+      identity,
+    );
+    handledAcceptances.add(acceptanceKey(acceptance));
+    changed++;
+  }
+  return changed;
+}
+
+/** Category of a quest (or its veil) for grouping */
+export { questCategoryOf };

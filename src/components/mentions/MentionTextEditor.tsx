@@ -5,7 +5,7 @@
  * show as chips with the name the reader resolves; the stored text never
  * holds a name.
  */
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Node, mergeAttributes, type Range } from '@tiptap/core';
 import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type NodeViewProps } from '@tiptap/react';
@@ -15,9 +15,46 @@ import Icon from '../base/Icon';
 import { MENTION_ICONS, MentionPicker, searchMentions, useMentions, type MentionGroup, type MentionTarget } from './mentions';
 import { isMentionRef, mentionDocToText, mentionQuery, mentionToken, textToMentionDoc } from '../../lib/mentions';
 
-function MentionNodeView({ node }: NodeViewProps) {
+/**
+ * Secret passages in the editor (phase Q2, src/lib/textFragments): the
+ * toolbar button turns the selection (or nothing, at the cursor) into a
+ * passage the parent stores for an audience; chips open it for editing.
+ */
+export interface EditorSecrets {
+  buttonLabel: string;
+  /** Chip text of a passage ("Secret: Party A") */
+  chipLabel: (id: string) => string;
+  /** The parent asks for audience and text; `place` puts the token where the selection was */
+  onRequest: (selected: string, place: (id: string) => void) => void;
+  onEdit: (id: string) => void;
+}
+
+const SecretsContext = createContext<EditorSecrets | null>(null);
+
+function SecretNodeView({ id }: { id: string }) {
+  const secrets = useContext(SecretsContext);
+  return (
+    <NodeViewWrapper as="span" className="realm-mention realm-mention--secret" data-mention="">
+      <Icon name="eye-off" size="1em" />
+      {secrets ? (
+        <button type="button" className="realm-mention__secret" onClick={() => secrets.onEdit(id)}>
+          {secrets.chipLabel(id)}
+        </button>
+      ) : (
+        <span>...</span>
+      )}
+    </NodeViewWrapper>
+  );
+}
+
+function MentionNodeView(props: NodeViewProps) {
+  const ref = String(props.node.attrs.ref ?? '');
+  if (ref.startsWith('veil:')) return <SecretNodeView id={ref.slice('veil:'.length)} />;
+  return <MentionChipView refValue={ref} />;
+}
+
+function MentionChipView({ refValue: ref }: { refValue: string }) {
   const directory = useMentions();
-  const ref = String(node.attrs.ref ?? '');
   const target = directory?.resolve(ref) ?? null;
   const needsSrd = !target && ref.startsWith('srd:') && directory?.srdState === 'idle';
   const loadSrd = directory?.loadSrd;
@@ -72,6 +109,8 @@ interface MentionTextEditorProps {
   /** Smaller editor for comments */
   compact?: boolean;
   className?: string;
+  /** DM roles: secret passages */
+  secrets?: EditorSecrets;
 }
 
 interface PickerState {
@@ -190,6 +229,17 @@ export default function MentionTextEditor(props: MentionTextEditorProps) {
     setLength(props.value.length);
   }, [editor, props.value]);
 
+  function requestSecret() {
+    if (!editor || !props.secrets) return;
+    const { from, to } = editor.state.selection;
+    const content = editor.state.doc.slice(from, to).content.toJSON() as { type: string }[] | null;
+    const blocks = (content ?? []).some((node) => node.type === 'paragraph') ? content ?? [] : [{ type: 'paragraph', content: content ?? [] }];
+    const selected = mentionDocToText({ content: blocks as Parameters<typeof mentionDocToText>[0]['content'] }).trim();
+    props.secrets.onRequest(selected, (id) => {
+      editor.chain().focus().insertContentAt({ from, to }, [{ type: 'mention', attrs: { ref: `veil:${id}` } }]).run();
+    });
+  }
+
   function pick(target: MentionTarget) {
     if (!editor) return;
     const range = state.current.picker?.range;
@@ -207,15 +257,24 @@ export default function MentionTextEditor(props: MentionTextEditorProps) {
         <span id={labelId} className={props.hideLabel ? 'sr-only' : 'block text-xs font-medium text-fg-secondary'}>
           {props.label}
         </span>
-        {labels && directory && (
-          <Button type="button" size="sm" variant="ghost" icon="at-sign" onClick={() => setPicker((open) => (open ? null : { query: '', range: null }))} aria-expanded={picker !== null}>
-            {labels.insert}
-          </Button>
-        )}
+        <span className="flex flex-wrap gap-1">
+          {props.secrets && (
+            <Button type="button" size="sm" variant="ghost" icon="eye-off" onMouseDown={(event) => event.preventDefault()} onClick={requestSecret}>
+              {props.secrets.buttonLabel}
+            </Button>
+          )}
+          {labels && directory && (
+            <Button type="button" size="sm" variant="ghost" icon="at-sign" onClick={() => setPicker((open) => (open ? null : { query: '', range: null }))} aria-expanded={picker !== null}>
+              {labels.insert}
+            </Button>
+          )}
+        </span>
       </div>
       <div className="rounded-lg border border-line bg-surface-sunken focus-within:border-line-accent">
         {editor ? (
+          <SecretsContext.Provider value={props.secrets ?? null}>
           <EditorContent editor={editor} className={`realm-mention-editor text-sm text-fg ${props.compact ? 'realm-mention-editor--compact' : ''}`} />
+          </SecretsContext.Provider>
         ) : (
           <div className={`realm-mention-editor ${props.compact ? 'min-h-14' : 'min-h-32'}`} />
         )}

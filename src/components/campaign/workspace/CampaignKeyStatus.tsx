@@ -21,6 +21,7 @@ import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { notifyCampaignKeysChanged, onIdentityUnlocked } from '../../../lib/realtime/events';
 import { reconcileWikiAudiences } from '../../../lib/wiki/store';
 import { reconcileQuestAudiences } from '../../../lib/quests';
+import { reconcileFragmentAudiences } from '../../../lib/textFragments';
 import { reconcileShopAudiences } from '../../../lib/shops';
 import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 import { KEY_FINGERPRINTS_ANCHOR } from './KeyFingerprints';
@@ -84,6 +85,9 @@ function UnlockReconciler({ campaignId, keys, identity }: { campaignId: string; 
       // And shops
       .then(() => reconcileShopAudiences(campaignId, keys, identity))
       .catch((err) => console.error('[campaign-keys] Updating shop audiences failed:', err))
+      // And secret passages of quests and journal entries
+      .then(() => reconcileFragmentAudiences(campaignId, keys, identity))
+      .catch((err) => console.error('[campaign-keys] Updating passage audiences failed:', err))
       .finally(() => {
         running.current = false;
         if (again.current) {

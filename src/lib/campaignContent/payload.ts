@@ -27,7 +27,8 @@ import { parseWorldNode, type WorldNodePayload } from '../world/node';
 import { parseCalendar, type CalendarPayload } from '../calendar';
 import { parsePlanEntry, parsePlanFolder, type PlanEntryPayload, type PlanFolderPayload } from '../planning/entry';
 import { parseConditionSettings, type ConditionSettings } from '../items/conditions';
-import { parseQuest, parseQuestSecret, type QuestPayload, type QuestSecretPayload } from '../quests/quest';
+import { parseQuest, parseQuestSecret, parseQuestSettings, parseQuestVeil, type QuestPayload, type QuestSecretPayload, type QuestSettingsPayload, type QuestVeilPayload } from '../quests/quest';
+import { parseTextFragment, type TextFragmentPayload } from '../textFragments/fragment';
 import { parseShop, parseShopSecret, type ShopPayload, type ShopSecretPayload } from '../shops/shop';
 import { parseJournalComment, parseJournalEntry, type JournalCommentPayload, type JournalEntryPayload } from '../journal/entry';
 import { parseAdvancementLedger, type AdvancementLedger } from '../campaign/advancements';
@@ -119,7 +120,10 @@ export type ContentPayload =
   | { kind: 'quest'; payload: QuestPayload }
   | { kind: 'quest_secret'; payload: QuestSecretPayload }
   | { kind: 'shop'; payload: ShopPayload }
-  | { kind: 'shop_secret'; payload: ShopSecretPayload };
+  | { kind: 'shop_secret'; payload: ShopSecretPayload }
+  | { kind: 'quest_veil'; payload: QuestVeilPayload }
+  | { kind: 'text_fragment'; payload: TextFragmentPayload }
+  | { kind: 'quest_settings'; payload: QuestSettingsPayload };
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 
@@ -337,6 +341,18 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
   if (kind === 'shop') {
     const payload = parseShop(value);
     return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['shop'] };
+  }
+  if (kind === 'quest_veil') {
+    const payload = parseQuestVeil(value);
+    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['quest_veil'] };
+  }
+  if (kind === 'text_fragment') {
+    const payload = parseTextFragment(value);
+    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['text_fragment'] };
+  }
+  if (kind === 'quest_settings') {
+    const payload = parseQuestSettings(value);
+    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['quest_settings'] };
   }
   if (kind === 'shop_secret') {
     const payload = parseShopSecret(value);

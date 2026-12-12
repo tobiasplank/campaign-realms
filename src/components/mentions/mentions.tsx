@@ -21,6 +21,8 @@ import { wikiCode } from '../../lib/wiki/graph';
 import { loadQuests } from '../../lib/quests';
 import { formatMessage } from '../../lib/ui/format';
 import { parseMentionRef, splitMentions } from '../../lib/mentions';
+import type { VeilHints } from '../../lib/textFragments/fragment';
+import { Veil } from '../codex/WikiDocView';
 
 export const MENTION_GROUPS = ['place', 'group', 'person', 'character', 'quest', 'monster', 'spell', 'item'] as const;
 export type MentionGroup = (typeof MENTION_GROUPS)[number];
@@ -274,12 +276,67 @@ function MentionDetails({ target, directory, onClose }: { target: MentionTarget;
 
 /** A plain text with mentions as chips; line breaks kept */
 export function MentionText({ text, className }: { text: string; className?: string }) {
-  const segments = useMemo(() => splitMentions(text), [text]);
   return (
     <p className={`whitespace-pre-line ${className ?? ''}`}>
-      {segments.map((segment, index) => ('ref' in segment ? <MentionChip key={index} refValue={segment.ref} /> : <span key={index}>{segment.text}</span>))}
+      <MentionSegments text={text} />
     </p>
   );
+}
+
+function MentionSegments({ text, depth = 0 }: { text: string; depth?: number }) {
+  const segments = useMemo(() => splitMentions(text), [text]);
+  return (
+    <>
+      {segments.map((segment, index) =>
+        'ref' in segment ? (
+          segment.ref.startsWith('veil:') ? (
+            depth === 0 ? <VeilSegment key={index} id={segment.ref.slice('veil:'.length)} /> : null
+          ) : (
+            <MentionChip key={index} refValue={segment.ref} />
+          )
+        ) : (
+          <span key={index}>{segment.text}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Secret passages (src/lib/textFragments)
+// ---------------------------------------------------------------------------
+
+export interface VeilScope {
+  /** Passages the reader can open, by fragment id */
+  passages: ReadonlyMap<string, string>;
+  /** Hints of veiled passages; ids missing here are hidden */
+  hints?: VeilHints;
+  /** Accessible name of a veil */
+  veilLabel: string;
+  /** "Only for ..." of an open passage, for readers who see it */
+  secretTitle?: (id: string) => string | undefined;
+}
+
+const VeilContext = createContext<VeilScope | null>(null);
+
+/** Passages and veils for the `@[veil:<id>]` tokens of the texts inside */
+export function VeilProvider({ value, children }: { value: VeilScope; children: ReactNode }) {
+  return <VeilContext.Provider value={value}>{children}</VeilContext.Provider>;
+}
+
+function VeilSegment({ id }: { id: string }) {
+  const scope = useContext(VeilContext);
+  if (!scope) return null;
+  const passage = scope.passages.get(id);
+  if (passage !== undefined) {
+    return (
+      <span className="realm-text-secret" title={scope.secretTitle?.(id)}>
+        <MentionSegments text={passage} depth={1} />
+      </span>
+    );
+  }
+  if (scope.hints && id in scope.hints) return <Veil size={2} block={false} seed={id} hint={scope.hints[id] || undefined} label={scope.veilLabel} />;
+  return null;
 }
 
 // ---------------------------------------------------------------------------

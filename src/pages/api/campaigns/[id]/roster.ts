@@ -7,6 +7,7 @@
  *       { action: 'vote', partyId, voterCharacterId, choiceCharacterId | null }
  *       { action: 'withdrawVote', partyId, voterCharacterId }
  *       { action: 'appoint', partyId, characterId | null }        DM roles
+ *       { action: 'deputy', partyId, characterId | null }         DM roles or the leader
  *       { action: 'characterInactive', characterId, inactive }    DM roles
  *       { action: 'partyInactive', partyId, inactive }            DM roles
  */
@@ -32,6 +33,8 @@ function parseAction(body: unknown): RosterAction | null {
       return isId(value.partyId) && isId(value.voterCharacterId) ? { action: 'withdrawVote', partyId: value.partyId, voterCharacterId: value.voterCharacterId } : null;
     case 'appoint':
       return isId(value.partyId) && isIdOrNull(value.characterId) ? { action: 'appoint', partyId: value.partyId, characterId: value.characterId } : null;
+    case 'deputy':
+      return isId(value.partyId) && isIdOrNull(value.characterId) ? { action: 'deputy', partyId: value.partyId, characterId: value.characterId } : null;
     case 'characterInactive':
       return isId(value.characterId) && typeof value.inactive === 'boolean' ? { action: 'characterInactive', characterId: value.characterId, inactive: value.inactive } : null;
     case 'partyInactive':
@@ -48,7 +51,7 @@ export const GET: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId } = request;
   const [settings, votes, inactive] = await Promise.all([
-    supabase.from('campaign_party_settings').select('party_id, inactive_since, leader_character_id, leader_source, leader_since').eq('campaign_id', campaignId),
+    supabase.from('campaign_party_settings').select('party_id, inactive_since, leader_character_id, leader_source, leader_since, deputy_character_id').eq('campaign_id', campaignId),
     supabase.from('campaign_party_votes').select('party_id, voter_character_id, choice_character_id').eq('campaign_id', campaignId),
     supabase.from('campaign_inactive_characters').select('character_id').eq('campaign_id', campaignId),
   ]);
@@ -64,6 +67,7 @@ export const GET: APIRoute = async (context) => {
       leaderCharacterId: row.leader_character_id,
       leaderSource: toSource(row.leader_source),
       leaderSince: row.leader_since,
+      deputyCharacterId: row.deputy_character_id,
     })),
     votes: (votes.data ?? []).map((row) => ({ partyId: row.party_id, voterCharacterId: row.voter_character_id, choiceCharacterId: row.choice_character_id })),
     inactiveCharacters: (inactive.data ?? []).map((row) => row.character_id),
@@ -91,6 +95,8 @@ export const POST: APIRoute = async (context) => {
         return supabase.rpc('cast_party_vote', { p_party_id: change.partyId, p_voter_character_id: change.voterCharacterId, p_withdraw: true });
       case 'appoint':
         return supabase.rpc('appoint_party_leader', { p_party_id: change.partyId, ...(change.characterId ? { p_character_id: change.characterId } : {}) });
+      case 'deputy':
+        return supabase.rpc('appoint_party_deputy', { p_party_id: change.partyId, ...(change.characterId ? { p_character_id: change.characterId } : {}) });
       case 'characterInactive':
         return supabase.rpc('set_character_inactive', { p_character_id: change.characterId, p_inactive: change.inactive });
       case 'partyInactive':
