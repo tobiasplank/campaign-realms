@@ -41,7 +41,7 @@ import { activeStages } from '../items/conditions';
 import { loadConditionSettings } from '../items/conditionStore';
 import type { ItemData } from '../srd/schema';
 import { addJournalEvent, emptyShopSecret, type BaseStockLine, type ShopEvent, type ShopPayload, type ShopSecretPayload } from './shop';
-import { bookCash, bookStock, checkTrade, restockShop, itemInfoOf, orderItems, type Customer, type ItemInfo, type PricedOrder, type ShopOrder } from './order';
+import { bookCash, bookStock, checkTrade, restockShop, plunderShop, itemInfoOf, orderItems, type Customer, type ItemInfo, type PricedOrder, type ShopOrder } from './order';
 
 export type ShopVisibility = Extract<CampaignContentVisibility, 'party' | 'gm' | 'selected'>;
 
@@ -465,4 +465,21 @@ export async function restockFromBase(campaignId: string, shopId: string, keys: 
     identity,
   );
   return changed;
+}
+
+/** DM roles: empties a shop (stock and cash) and returns what it held (question 17) */
+export async function plunderFromShop(campaignId: string, shopId: string, keys: CampaignKeys, identity: Identity): Promise<Pick<ReturnType<typeof plunderShop>, 'items' | 'coins'>> {
+  let taken: Pick<ReturnType<typeof plunderShop>, 'items' | 'coins'> = { items: [], coins: {} };
+  await updateShop(
+    campaignId,
+    shopId,
+    (shop, secret) => {
+      const result = plunderShop(shop, secret);
+      taken = { items: result.items, coins: result.coins };
+      return { shop: result.shop, secret: result.secret };
+    },
+    keys,
+    identity,
+  );
+  return taken;
 }

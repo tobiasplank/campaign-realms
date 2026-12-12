@@ -93,6 +93,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'text_fragment',
   /** Quest categories of the campaign (phase Q2, DM roles write) */
   'quest_settings',
+  /** DM-only links of a world person to an NPC sheet and a stat block (questions 7 and 17) */
+  'world_secret',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

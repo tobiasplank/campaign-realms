@@ -48,6 +48,8 @@ const ownRecords = own.filter((record) => record.campaignId === campaign.id && r
       ownRecords={ownRecords}
       sources={sources}
       codexHref={modules.codex ? `${base}/codex` : null}
+      encountersHref={isDm && modules.encounters ? `${base}/encounters` : null}
+      distributeHref={isDm ? `${base}/players/distribute` : null}
     />
   </div>
 </CampaignAreaLayout>

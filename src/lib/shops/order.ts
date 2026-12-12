@@ -323,3 +323,32 @@ export function restockShop(shop: ShopPayload, base: readonly BaseStockLine[], n
 export function bookCash(cash: number | null, total: number, sign: 1 | -1 = 1): number | null {
   return cash === null ? null : Math.max(0, cash + sign * total);
 }
+
+/** What a plundered shop hands to the distribution wizard */
+export interface ShopPlunder {
+  shop: ShopPayload;
+  secret: ShopSecretPayload;
+  items: { ref: string; quantity: number; condition?: string }[];
+  /** Standard coins of the cash, largest first (gold, silver, copper) */
+  coins: Record<string, number>;
+}
+
+/**
+ * Empties a shop after its merchant was defeated or robbed (question 17):
+ * every counted stock line goes out with its condition and drops to 0, the
+ * cash goes out as gold, silver and copper and drops to 0. Lines with
+ * unlimited quantity and unlimited cash can't be handed out and stay.
+ */
+export function plunderShop(shop: ShopPayload, secret: ShopSecretPayload): ShopPlunder {
+  const items = shop.stock.flatMap((line) => (line.quantity && line.quantity > 0 ? [{ ref: line.ref, quantity: line.quantity, ...(line.condition ? { condition: line.condition } : {}) }] : []));
+  const stock = shop.stock.map((line) => (line.quantity && line.quantity > 0 ? { ...line, quantity: 0 } : line));
+  const cash = secret.cash ?? 0;
+  const coins: Record<string, number> = {};
+  const gp = Math.floor(cash / 100);
+  const sp = Math.floor((cash % 100) / 10);
+  const cp = cash % 10;
+  if (gp > 0) coins.gp = gp;
+  if (sp > 0) coins.sp = sp;
+  if (cp > 0) coins.cp = cp;
+  return { shop: { ...shop, stock }, secret: secret.cash === null ? secret : { ...secret, cash: 0 }, items, coins };
+}

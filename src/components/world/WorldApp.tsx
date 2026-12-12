@@ -19,6 +19,7 @@ import IdentityGate from '../identity/IdentityGate';
 import CalendarPanel from '../calendar/CalendarPanel';
 import WorldPicker, { WorldBreadcrumb } from './WorldPicker';
 import { useWorldGraph } from './useWorldGraph';
+import { PersonLinkFields, PersonLinkSummary, fightHref, usePersonLinks, type PersonLinkData } from './PersonLinks';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
@@ -33,8 +34,12 @@ import { loadPartyJournal } from '../../lib/journal/store';
 import { mentionsOf } from '../../lib/mentions';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { wikiCode } from '../../lib/wiki/graph';
-import { deleteWorldNode, descendantIds, planWikiImport, saveWorldNode, searchWorld, worldIcon, worldTree, type WorldGraph, type WorldKind, type WorldNode, type WorldTreeNode, type WikiSource } from '../../lib/world';
-import { WORLD_LIMITS, WORLD_TYPES, type WorldType } from '../../lib/world/node';
+import { deleteWorldNode, descendantIds, planWikiImport, saveWorldNode, saveWorldSecret, searchWorld, worldIcon, worldTree, type WorldGraph, type WorldKind, type WorldNode, type WorldTreeNode, type WikiSource } from '../../lib/world';
+import { WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_TYPES, type WorldType } from '../../lib/world/node';
+import type { WorldSecretPayload } from '../../lib/world/secret';
+
+type PersonLinkValue = Pick<WorldSecretPayload, 'npcId' | 'statBlock'>;
+const isPersonType = (type: WorldType): boolean => (WORLD_PERSON_TYPES as readonly string[]).includes(type);
 
 interface WorldAppProps {
   lang: Locale;
@@ -49,6 +54,8 @@ interface WorldAppProps {
   shopsHref?: string | null;
   /** Journal page when the module is on: nodes list the entries that mention them */
   journalHref?: string | null;
+  /** Encounters page (module on): persons with a sheet or stat block join fights from here */
+  encountersHref?: string | null;
 }
 
 type Dictionary = TranslationDictionary;
@@ -86,6 +93,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const [tab, setTab] = useState<'register' | 'calendar'>('register');
   const world = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const graph = world.graph;
+  const links = usePersonLinks(props.campaignId, keys, identity, props.lang, props.isDm);
 
   useEffect(() => {
     let active = true;
@@ -276,10 +284,20 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
               editing={editing}
               graph={graph}
               wiki={wiki}
+              links={links}
               dictionary={dictionary}
               onCancel={() => setEditing(null)}
-              onSave={async (input, previous) => {
+              onSave={async (input, previous, personLinks) => {
                 const id = await saveWorldNode({ campaignId: props.campaignId, ...input }, previous, keys, identity);
+                if (links && (personLinks || links.secrets.has(id))) {
+                  try {
+                    await saveWorldSecret(props.campaignId, id, personLinks ?? { npcId: null, statBlock: null }, links.secrets.get(id) ?? null, keys, identity);
+                    await links.reload();
+                  } catch (err) {
+                    console.error('[world] Saving person links failed:', err);
+                    showToast(dictionary.world.combat.saveFailed, 'danger');
+                  }
+                }
                 await world.reload();
                 setEditing(null);
                 setSelected(id);
@@ -292,6 +310,8 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
               graph={graph}
               dictionary={dictionary}
               isDm={props.isDm}
+              links={links}
+              encountersHref={props.encountersHref ?? null}
               codexHref={props.codexHref}
               questsHref={props.questsHref ?? null}
               board={props.questsHref ? questBoard(quests, node.id, descendantIds(graph, node.id)) : []}
@@ -304,6 +324,8 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
               onDelete={async () => {
                 try {
                   await deleteWorldNode(props.campaignId, node.id);
+                  const secret = links?.secrets.get(node.id);
+                  if (secret && keys) await saveWorldSecret(props.campaignId, node.id, { npcId: null, statBlock: null }, secret, keys, identity).catch(() => undefined);
                   setSelected(node.payload.parentId);
                   await world.reload();
                   showToast(t.deleted, 'success');
@@ -328,6 +350,8 @@ function NodeDetails(props: {
   graph: WorldGraph;
   dictionary: Dictionary;
   isDm: boolean;
+  links: PersonLinkData | null;
+  encountersHref: string | null;
   codexHref: string | null;
   questsHref: string | null;
   /** Offered quests from this node and the nodes inside it */
@@ -364,6 +388,20 @@ function NodeDetails(props: {
         </p>
       </header>
       {node.payload.summary ? <p className="whitespace-pre-line text-sm text-fg">{node.payload.summary}</p> : <p className="text-sm text-fg-muted">{dictionary.world.noSummary}</p>}
+      {props.isDm && props.links && isPersonType(node.payload.type) && (
+        <div className="space-y-2">
+          <PersonLinkSummary labels={dictionary.world.combat} data={props.links} secret={props.links.secrets.get(node.id)} />
+          {(() => {
+            const href = fightHref(props.encountersHref, props.links.secrets.get(node.id)?.payload, node.payload.title);
+            return href ? (
+              <a className="realm-details-link inline-flex items-center gap-1 text-sm" href={href} title={dictionary.world.combat.fightHint}>
+                <Icon name="swords" />
+                {dictionary.world.combat.fight}
+              </a>
+            ) : null;
+          })()}
+        </div>
+      )}
       {node.payload.wikiId && props.codexHref && (
         <a className="inline-flex items-center gap-1 text-sm text-accent hover:underline" href={`${props.codexHref}?entry=${wikiCode(node.payload.wikiId)}`}>
           <Icon name="book-open" />
@@ -468,9 +506,11 @@ function NodeForm(props: {
   editing: Editing;
   graph: WorldGraph;
   wiki: WikiSource[] | null;
+  links: PersonLinkData | null;
   dictionary: Dictionary;
   onCancel: () => void;
-  onSave: (input: NodeFormInput, previous: WorldNode | null) => Promise<void>;
+  /** `personLinks` only for persons while the DM's links are loaded */
+  onSave: (input: NodeFormInput, previous: WorldNode | null, personLinks: PersonLinkValue | null) => Promise<void>;
 }) {
   const { dictionary, graph } = props;
   const t = dictionary.world.page;
@@ -484,6 +524,8 @@ function NodeForm(props: {
   const [visibility, setVisibility] = useState<'party' | 'gm'>(previous && previous.visibility !== 'party' ? 'gm' : 'party');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const storedLinks = previous ? props.links?.secrets.get(previous.id)?.payload : undefined;
+  const [personLinks, setPersonLinks] = useState<PersonLinkValue>({ npcId: storedLinks?.npcId ?? null, statBlock: storedLinks?.statBlock ?? null });
 
   const wikiOptions = useMemo(() => {
     const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
@@ -502,7 +544,9 @@ function NodeForm(props: {
     setBusy(true);
     setError(null);
     try {
-      await props.onSave({ title, type, parentId, summary, wikiId: wikiId || null, visibility }, previous);
+      // Changing a person into a place drops its links
+      const linksToSave = props.links ? (isPersonType(type) ? personLinks : { npcId: null, statBlock: null }) : null;
+      await props.onSave({ title, type, parentId, summary, wikiId: wikiId || null, visibility }, previous, linksToSave);
     } catch (err) {
       console.error('[world] Saving a node failed:', err);
       setError(err instanceof ContentRequestError && err.status === 403 ? labels.forbidden : t.saveFailed);
@@ -536,6 +580,7 @@ function NodeForm(props: {
       <WorldPicker label={labels.parent} graph={graph} value={parentId} onChange={setParentId} kind="any" labels={{ ...labels, none: t.topLevel }} types={dictionary.codex.types} />
       <TextField label={t.summary} value={summary} onChange={setSummary} rows={4} maxLength={WORLD_LIMITS.summary} showCounter />
       {(props.wiki || wikiId) && <SelectField label={t.wiki} value={wikiId} options={wikiOptions} onChange={setWikiId} hint={t.wikiHint} />}
+      {props.links && isPersonType(type) && <PersonLinkFields labels={dictionary.world.combat} data={props.links} value={personLinks} onChange={setPersonLinks} />}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" icon="save" busy={busy}>
           {t.save}

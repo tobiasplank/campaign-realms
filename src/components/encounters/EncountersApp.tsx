@@ -25,7 +25,8 @@ import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
-import { participantKey, type EncounterPayload, type EncounterSide, type ParticipantSource, type PreparedParticipant } from '../../lib/encounters/prepared';
+import { PARTICIPANT_LABEL_MAX, participantKey, type EncounterPayload, type EncounterSide, type ParticipantSource, type PreparedParticipant } from '../../lib/encounters/prepared';
+import { parseFightParam } from '../../lib/world/secret';
 import {
   deletePreparedEncounter,
   loadEncounterSources,
@@ -66,7 +67,7 @@ const PREPARED_TABLES = ['campaign_content'] as const;
 const RUNNING_TABLES = ['campaign_encounters', 'campaign_encounter_events', 'campaign_keys'] as const;
 
 type Surprise = 'none' | EncounterSide;
-type Editing = { id: string | null } | { quick: true } | null;
+type Editing = { id: string | null } | { quick: true; extra?: PreparedParticipant } | null;
 
 /** Character sheets the reader can open, derived (initiative, hit points) */
 function useCharacterSheets(props: EncountersAppProps, identity: Identity, keys: CampaignKeys | null): ReadonlyMap<string, DerivedSheet> {
@@ -221,6 +222,30 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     setLinked(null);
   }, [linked, prepared]);
 
+  // `?fight=<source>:<ref>&label=` (world persons, merchants): joins the running encounter or opens a quick one
+  const [fight, setFight] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    const fighter = parseFightParam(params.get('fight'));
+    return fighter ? { ...fighter, label: (params.get('label') ?? '').trim().slice(0, PARTICIPANT_LABEL_MAX) } : null;
+  });
+  useEffect(() => {
+    if (!fight || !sources || !keys || !running.loaded) return;
+    setFight(null);
+    window.history.replaceState(null, '', window.location.pathname);
+    const option = [...sources.srd, ...sources.creatures, ...sources.npcs].find((item) => item.source === fight.source && item.ref === fight.ref);
+    if (!option) {
+      showToast(t.fightMissing, 'warning');
+      return;
+    }
+    if (running.loaded.encounter) void addToRunning(option, fight.label || undefined);
+    else {
+      setSurprise('none');
+      setEditing({ quick: true, extra: { key: participantKey(), source: fight.source, ref: fight.ref, count: 1, side: 'enemies', ...(fight.label ? { label: fight.label } : {}) } });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fight, sources, keys, running.loaded]);
+
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -314,12 +339,12 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   };
 
   /** Adds participants to the running encounter (monsters roll at once) */
-  const addToRunning = async (option: SourceOption) => {
+  const addToRunning = async (option: SourceOption, label?: string) => {
     const encounter = running.loaded?.encounter;
     if (!keys || !encounter || !running.loaded) return;
     const state = deriveState(running.loaded.events, running.loaded.authority);
     const present = new Set(state.combatants.flatMap((item) => (item.characterId ? [item.characterId] : [])));
-    const participant: PreparedParticipant = { key: participantKey(), source: option.source, ref: option.ref, count: 1, side: option.source === 'pc' || option.source === 'party' ? 'players' : 'enemies' };
+    const participant: PreparedParticipant = { key: participantKey(), source: option.source, ref: option.ref, count: 1, side: option.source === 'pc' || option.source === 'party' ? 'players' : 'enemies', ...(label ? { label } : {}) };
     try {
       const launch = await buildLaunch([participant], launchContext('none', await npcStatsFor([participant])), present);
       if (launch.combatants.length === 0) {
@@ -333,7 +358,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       if (launch.stats.length > 0) events.push({ scope: 'gm', event: { t: 'stats', entries: launch.stats } });
       if (launch.initiatives.length > 0) events.push({ scope: 'all', event: { t: 'inits', rolls: launch.initiatives } });
       await appendEvents(props.campaignId, encounter.id, keys, events);
-      showToast(formatMessage(t.joined, { name: option.name }));
+      showToast(formatMessage(t.joined, { name: label || option.name }));
       running.reload();
     } catch (err) {
       console.error('[encounters] Adding failed:', err);
@@ -407,7 +432,10 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       const initial: EncounterPayload = {
         v: 1,
         name: t.quickName,
-        participants: (sources.characters ?? []).map((option) => ({ key: participantKey(), source: 'pc' as const, ref: option.ref, count: 1, side: 'players' as const })),
+        participants: [
+          ...(sources.characters ?? []).map((option) => ({ key: participantKey(), source: 'pc' as const, ref: option.ref, count: 1, side: 'players' as const })),
+          ...(editing.extra ? [editing.extra] : []),
+        ],
       };
       return (
         <section className="space-y-4 rounded-xl border border-line bg-surface p-5">

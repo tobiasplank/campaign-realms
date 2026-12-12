@@ -17,6 +17,7 @@ import { uuidV7 } from '../crypto/campaignContent';
 import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
+import type { WorldSecretPayload } from './secret';
 import { WORLD_GROUP_TYPES, WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_PLACE_TYPES, WORLD_TYPES, type WorldNodePayload, type WorldType } from './node';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -249,4 +250,45 @@ export function planWikiImport(campaignId: string, items: readonly WikiSource[],
       visibility: item.visibility === 'party' ? 'party' : 'gm',
     };
   });
+}
+
+// ---------------------------------------------------------------------------
+// DM-only links of persons (questions 7 and 17, secret.ts)
+// ---------------------------------------------------------------------------
+
+export interface OpenWorldSecret {
+  id: string;
+  payload: WorldSecretPayload;
+  handle: ContentHandle;
+}
+
+/** Links of every person, by world node id (DM roles; newest row wins) */
+export async function loadWorldSecrets(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Map<string, OpenWorldSecret>> {
+  const records = await fetchCampaignContent(campaignId, ['world_secret']);
+  const result = new Map<string, OpenWorldSecret>();
+  // Newest first from the server: the first row per node wins
+  for (const record of records) {
+    const opened = await openCampaignContent(record, keys, identity).catch(() => null);
+    if (!opened?.ok || opened.value.kind !== 'world_secret' || result.has(opened.value.payload.worldId)) continue;
+    result.set(opened.value.payload.worldId, { id: record.id, payload: opened.value.payload, handle: opened.handle });
+  }
+  return result;
+}
+
+/** Stores the links of a person; without any link the row is deleted */
+export async function saveWorldSecret(
+  campaignId: string,
+  worldId: string,
+  links: Pick<WorldSecretPayload, 'npcId' | 'statBlock'>,
+  previous: OpenWorldSecret | null,
+  keys: CampaignKeys,
+  identity: Identity,
+): Promise<void> {
+  if (!links.npcId && !links.statBlock) {
+    if (previous) await deleteCampaignContent(campaignId, previous.id);
+    return;
+  }
+  if (previous && previous.payload.npcId === links.npcId && JSON.stringify(previous.payload.statBlock) === JSON.stringify(links.statBlock)) return;
+  const payload: WorldSecretPayload = { v: 1, worldId: worldId.toLowerCase(), npcId: links.npcId, statBlock: links.statBlock };
+  await saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'world_secret', visibility: 'gm', payload, ...(previous ? { previous: previous.handle } : { id: uuidV7() }) }, keys, identity));
 }

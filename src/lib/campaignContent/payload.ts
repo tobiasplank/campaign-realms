@@ -27,6 +27,7 @@ import { parseWorldNode, type WorldNodePayload } from '../world/node';
 import { parseCalendar, type CalendarPayload } from '../calendar';
 import { parsePlanEntry, parsePlanFolder, type PlanEntryPayload, type PlanFolderPayload } from '../planning/entry';
 import { parseConditionSettings, type ConditionSettings } from '../items/conditions';
+import { parseWorldSecret, type WorldSecretPayload } from '../world/secret';
 import { parseQuest, parseQuestSecret, parseQuestSettings, parseQuestVeil, type QuestPayload, type QuestSecretPayload, type QuestSettingsPayload, type QuestVeilPayload } from '../quests/quest';
 import { parseTextFragment, type TextFragmentPayload } from '../textFragments/fragment';
 import { parseShop, parseShopSecret, type ShopPayload, type ShopSecretPayload } from '../shops/shop';
@@ -123,7 +124,8 @@ export type ContentPayload =
   | { kind: 'shop_secret'; payload: ShopSecretPayload }
   | { kind: 'quest_veil'; payload: QuestVeilPayload }
   | { kind: 'text_fragment'; payload: TextFragmentPayload }
-  | { kind: 'quest_settings'; payload: QuestSettingsPayload };
+  | { kind: 'quest_settings'; payload: QuestSettingsPayload }
+  | { kind: 'world_secret'; payload: WorldSecretPayload };
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 
@@ -349,6 +351,10 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
   if (kind === 'text_fragment') {
     const payload = parseTextFragment(value);
     return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['text_fragment'] };
+  }
+  if (kind === 'world_secret') {
+    const payload = parseWorldSecret(value);
+    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['world_secret'] };
   }
   if (kind === 'quest_settings') {
     const payload = parseQuestSettings(value);

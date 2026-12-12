@@ -14,6 +14,9 @@ import SearchField from '../base/SearchField';
 import Tag from '../base/Tag';
 import IdentityGate from '../identity/IdentityGate';
 import { WorldLink } from '../world/WorldPicker';
+import { fightHref } from '../world/PersonLinks';
+import { loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
+import { storeLootPrefill } from '../../lib/items/loot';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { createRulesLabels } from '../character/labels';
 import { formatPurse } from '../campaign/currency/labels';
@@ -43,7 +46,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { itemInfoOf, type ItemInfo } from '../../lib/shops/order';
 import type { ShopCategory, ShopEvent } from '../../lib/shops/shop';
-import { deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
+import { deleteShop, fetchShopRecipients, loadShops, plunderFromShop, previewUndo, restockFromBase, saveShop, undoShopTrade, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
 
 interface ShopsAppProps {
   lang: Locale;
@@ -57,6 +60,10 @@ interface ShopsAppProps {
   /** SRD content: item prices, labels and the sheets of own characters */
   sources: ContentSource[];
   codexHref: string | null;
+  /** DM roles with the encounters module: linked merchants join fights */
+  encountersHref?: string | null;
+  /** DM roles: the distribution wizard, where a plundered shop's goods go */
+  distributeHref?: string | null;
 }
 
 type Dictionary = TranslationDictionary;
@@ -110,6 +117,18 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
   const [busy, setBusy] = useState(false);
   const keys = context?.keys ?? null;
   const { graph, reload: reloadGraph } = useWorldGraph(props.campaignId, keys, identity, props.lang);
+  // DM roles: which merchants can fight (links of their world person)
+  const [personLinks, setPersonLinks] = useState<Map<string, OpenWorldSecret>>(new Map());
+  useEffect(() => {
+    if (!isDm || !keys || !props.encountersHref) return;
+    let active = true;
+    loadWorldSecrets(props.campaignId, keys, identity)
+      .then((loaded) => active && setPersonLinks(loaded))
+      .catch((err) => console.error('[shops] Loading person links failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [isDm, keys, identity, props.campaignId, props.encountersHref]);
 
   // Names, items, stages and coins: loaded once
   useEffect(() => {
@@ -245,6 +264,26 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
     }
   };
 
+  /** Hands stock and cash to the distribution wizard and empties the shop */
+  const plunder = async (shop: OpenShop) => {
+    if (!context || !props.distributeHref) return;
+    setBusy(true);
+    try {
+      const taken = await plunderFromShop(props.campaignId, shop.id, context.keys, identity);
+      if (taken.items.length === 0 && Object.keys(taken.coins).length === 0) {
+        showToast(t.plunderEmpty, 'warning');
+        setBusy(false);
+        return;
+      }
+      storeLootPrefill(props.campaignId, { v: 1, title: formatMessage(t.plunderTitle, { name: shop.payload.name }), characters: [], xp: 0, gear: [], items: taken.items, ...(Object.keys(taken.coins).length > 0 ? { coins: taken.coins } : {}) });
+      window.location.assign(`${props.distributeHref}?loot=1`);
+    } catch (err) {
+      console.error('[shops] Plundering failed:', err);
+      showToast(t.saveFailed, 'danger');
+      setBusy(false);
+    }
+  };
+
   const remove = async (shop: OpenShop) => {
     setBusy(true);
     try {
@@ -338,6 +377,28 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
                     <Button variant="secondary" size="sm" icon="package" title={t.restockHint} onClick={() => void restock(current)} disabled={busy}>
                       {t.restock}
                     </Button>
+                    {(() => {
+                      const merchant = current.payload.merchant;
+                      const href = merchant.worldId ? fightHref(props.encountersHref ?? null, personLinks.get(merchant.worldId)?.payload, merchant.name || (graph?.byId.get(merchant.worldId)?.payload.title ?? '')) : null;
+                      if (href) {
+                        return (
+                          <a className="realm-btn realm-btn--secondary realm-btn--sm" href={href}>
+                            <Icon name="swords" />
+                            {t.fight}
+                          </a>
+                        );
+                      }
+                      return props.encountersHref ? (
+                        <Button variant="ghost" size="sm" icon="swords" title={t.fightMissing} onClick={() => showToast(t.fightMissing)} disabled={busy}>
+                          {t.fight}
+                        </Button>
+                      ) : null;
+                    })()}
+                    {props.distributeHref && (
+                      <ConfirmButton variant="secondary" size="sm" icon="hand-coins" confirmLabel={t.plunderConfirm} onConfirm={() => plunder(current)} busy={busy}>
+                        {t.plunder}
+                      </ConfirmButton>
+                    )}
                     <ConfirmButton variant="danger" size="sm" icon="trash" confirmLabel={t.deleteConfirm} onConfirm={() => remove(current)} busy={busy}>
                       {t.delete}
                     </ConfirmButton>
