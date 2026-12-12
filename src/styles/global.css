@@ -223,6 +223,17 @@
     --realm-inspiration-glow: 0 0 18px color-mix(in srgb, var(--realm-gold-light) 55%, transparent), 0 0 6px color-mix(in srgb, var(--realm-gold) 80%, transparent);
     --realm-inspiration-flash: 0 0 36px color-mix(in srgb, var(--realm-gold-shimmer) 85%, transparent), 0 0 12px var(--realm-gold-light);
 
+    /* Co-editing in planning (phase R): caret, name label and avatar ring
+       of each person editing the same entry. Derived from the palette, so
+       every data-theme recolors them. */
+    --realm-collab-1: var(--realm-text-gold);
+    --realm-collab-2: var(--realm-text-accent);
+    --realm-collab-3: var(--alert-success-icon);
+    --realm-collab-4: #c98a5c;
+    --realm-collab-5: color-mix(in oklab, var(--realm-text-accent), #8b5cf6 55%);
+    --realm-collab-6: color-mix(in oklab, var(--realm-text-gold), #dc2626 50%);
+    --realm-collab-label-text: var(--realm-bg-canvas);
+
     /* Coins (currency.ts tones): metal colors of the built-in coin icons.
        Gold follows the theme's gold; the others are metals and stay
        readable on every dark palette. */
@@ -3520,3 +3531,52 @@ textarea.realm-input {
     animation: none;
   }
 }
+
+/* Co-editing in planning (phase R): carets, selections and avatars of the
+   other editors. The slot picks one of the --realm-collab-* colors. */
+.realm-collab-slot-1 { --realm-collab-current: var(--realm-collab-1); }
+.realm-collab-slot-2 { --realm-collab-current: var(--realm-collab-2); }
+.realm-collab-slot-3 { --realm-collab-current: var(--realm-collab-3); }
+.realm-collab-slot-4 { --realm-collab-current: var(--realm-collab-4); }
+.realm-collab-slot-5 { --realm-collab-current: var(--realm-collab-5); }
+.realm-collab-slot-6 { --realm-collab-current: var(--realm-collab-6); }
+.realm-collab-caret {
+  position: relative;
+  margin-left: -1px;
+  margin-right: -1px;
+  border-left: 2px solid var(--realm-collab-current);
+  word-break: normal;
+  pointer-events: none;
+}
+.realm-collab-caret__label {
+  position: absolute;
+  top: -1.45em;
+  left: -2px;
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.25rem 0.25rem 0.25rem 0;
+  background-color: var(--realm-collab-current);
+  color: var(--realm-collab-label-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  user-select: none;
+}
+.realm-collab-selection {
+  background-color: color-mix(in srgb, var(--realm-collab-current) 25%, transparent);
+}
+.realm-collab-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  border: 2px solid var(--realm-collab-current);
+  background-color: var(--realm-bg-card-hover);
+  color: var(--realm-text-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.realm-collab-avatar img { width: 100%; height: 100%; object-fit: cover; }

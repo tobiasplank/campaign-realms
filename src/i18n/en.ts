@@ -1535,6 +1535,8 @@ export const en = {
       campaignKeysMissing: "The campaign has no encryption keys yet.",
       saveFailed: "The content could not be saved.",
       loadFailed: "The content could not be loaded.",
+      liveRateLimited: "Too many live changes in a short time. Please wait a moment.",
+      liveUnavailable: "Live editing is not available right now.",
     },
   },
   srdEntry: {
@@ -5089,6 +5091,14 @@ export const en = {
     deleteFailed: "Deleting failed.",
     saved: "Entry saved.",
     saveFailed: "Saving failed.",
+    live: {
+      editingNow: "Editing with you",
+      editing: "{name} is editing this entry",
+      someone: "Another DM",
+      connecting: "Connecting to live editing...",
+      offline: "Live editing is not available right now. You edit alone; if another DM saves this entry meanwhile, your save asks you to reload.",
+      sharedText: "The text is edited live with the other DMs; title and settings come from whoever saves last.",
+    },
     conflict: "Another DM changed this in the meantime. Copy your text, cancel and open it again.",
     titleRequired: "Give it a title first.",
     dateInvalid: "Choose a valid date.",

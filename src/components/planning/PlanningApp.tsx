@@ -21,6 +21,7 @@ import WorldPicker, { WorldLink } from '../world/WorldPicker';
 import { useWorldGraph } from '../world/useWorldGraph';
 import PlanDocView from './PlanDocView';
 import PlanTextEditor from './PlanTextEditor';
+import LivePlanText, { type PlanEditor } from './LivePlanText';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
@@ -59,6 +60,8 @@ interface PlanningAppProps {
   encountersHref: string | null;
   codexHref: string | null;
   journalHref: string | null;
+  /** DM roles of the campaign, for the avatars of live co-editing */
+  editors: PlanEditor[];
 }
 
 type Dictionary = TranslationDictionary;
@@ -437,9 +440,19 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
                 dictionary={dictionary}
                 world={world}
                 create={{ campaignId: props.campaignId, keys, identity }}
+                userId={props.userId}
+                editors={props.editors}
                 onCancel={() => setEditing(null)}
-                onSave={async (payload, id) => {
-                  const saved = await savePlanEntry(props.campaignId, payload, editing.entry, keys, identity, id);
+                onSave={async (payload, id, shared) => {
+                  let saved: OpenPlanEntry;
+                  try {
+                    saved = await savePlanEntry(props.campaignId, payload, editing.entry, keys, identity, id);
+                  } catch (err) {
+                    // Live text: another DM saved the shared state meanwhile; the last save writes it
+                    const fresh = shared && err instanceof ContentRequestError && err.status === 409 ? (await reload())?.entries.find((entry) => entry.id === id) : undefined;
+                    if (!fresh) throw err;
+                    saved = await savePlanEntry(props.campaignId, payload, fresh, keys, identity, id);
+                  }
                   await reload();
                   setEditing(null);
                   setFolderId(saved.payload.folderId);
@@ -626,8 +639,10 @@ function EntryForm(props: {
   dictionary: Dictionary;
   world: ReturnType<typeof useWorldGraph>;
   create: { campaignId: string; keys: CampaignKeys; identity: Identity };
+  userId: string;
+  editors: PlanEditor[];
   onCancel: () => void;
-  onSave: (payload: PlanEntryPayload, id: string) => Promise<void>;
+  onSave: (payload: PlanEntryPayload, id: string, shared: boolean) => Promise<void>;
 }) {
   const { dictionary } = props;
   // New entries get their id now, so their text can link to their own sections
@@ -642,6 +657,12 @@ function EntryForm(props: {
   const [doc, setDoc] = useState<PlanDoc>(previous?.doc ?? emptyPlanDoc());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const sharedRef = useRef(false);
+  const onShared = useCallback((shared: boolean) => {
+    sharedRef.current = shared;
+  }, []);
+  // Stored entries with the DM key are edited live (phase R)
+  const live = props.entry !== null && Boolean(props.create.keys.keys.dm);
 
   const submit = async () => {
     if (!title.trim()) return setError(t.titleRequired);
@@ -661,7 +682,7 @@ function EntryForm(props: {
         played: previous?.played ?? false,
         encounterId: encounterId || null,
         placeId,
-      }, entryId);
+      }, entryId, sharedRef.current);
     } catch (err) {
       console.error('[planning] Saving an entry failed:', err);
       setError(err instanceof ContentRequestError && err.status === 409 ? t.conflict : t.saveFailed);
@@ -704,7 +725,26 @@ function EntryForm(props: {
           />
         ) : null}
       </div>
-      <PlanTextEditor initial={doc} onChange={setDoc} entries={props.entries} selfId={entryId} labels={t.editor} clearLabel={t.clearSearch} placeholder={t.editor.placeholder} />
+      {live ? (
+        <LivePlanText
+          campaignId={props.create.campaignId}
+          entryId={entryId}
+          keys={props.create.keys}
+          userId={props.userId}
+          editors={props.editors}
+          liveLabels={t.live}
+          onShared={onShared}
+          initial={doc}
+          onChange={setDoc}
+          entries={props.entries}
+          selfId={entryId}
+          labels={t.editor}
+          clearLabel={t.clearSearch}
+          placeholder={t.editor.placeholder}
+        />
+      ) : (
+        <PlanTextEditor initial={doc} onChange={setDoc} entries={props.entries} selfId={entryId} labels={t.editor} clearLabel={t.clearSearch} placeholder={t.editor.placeholder} />
+      )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" icon="save" busy={busy}>
           {t.save}

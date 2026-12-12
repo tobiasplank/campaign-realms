@@ -6,7 +6,12 @@
  * working. The document is checked with `parsePlanDoc` before it is stored.
  */
 import { useMemo, useRef, useState } from 'react';
-import { Extension, Mark, mergeAttributes } from '@tiptap/core';
+import { Extension, Mark, getSchema, mergeAttributes, type AnyExtension } from '@tiptap/core';
+import Collaboration from '@tiptap/extension-collaboration';
+import CollaborationCaret from '@tiptap/extension-collaboration-caret';
+import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap';
+import * as Y from 'yjs';
+import type { Awareness } from 'y-protocols/awareness';
 import { Placeholder } from '@tiptap/extensions';
 import { Plugin } from '@tiptap/pm/state';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
@@ -19,6 +24,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import { safeHref } from '../../lib/wiki/doc';
 import { newHeadingId, parsePlanDoc, planHeadings, type PlanDoc } from '../../lib/planning/doc';
 import type { OpenPlanEntry } from '../../lib/planning/store';
+import { SEED_CLIENT_ID, type LiveStart } from './usePlanLive';
 
 type Labels = TranslationDictionary['planning']['editor'];
 
@@ -92,8 +98,69 @@ function cleanJson(value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).filter(([, item]) => item !== null).map(([key, item]) => [key, cleanJson(item)]));
 }
 
+/** Shared document of a live session (phase R); without it the editor works alone */
+export interface PlanTextLive {
+  doc: Y.Doc;
+  awareness: Awareness;
+  /** Decided ('synced' or 'seed') before the editor is shown */
+  start: Exclude<LiveStart, 'pending'>;
+  /** Name and color slot at this editor's caret */
+  user: { name: string; slot: number };
+}
+
+const FIELD = 'default';
+
+/** Extensions shared by the editor and the seed schema */
+function baseExtensions(placeholder: string, live: boolean): AnyExtension[] {
+  return [
+    StarterKit.configure({
+      heading: { levels: [...HEADINGS] },
+      code: false,
+      codeBlock: false,
+      // Collaboration brings its own undo, which only undoes one's own changes
+      ...(live ? { undoRedo: false as const } : {}),
+      link: { openOnClick: false, autolink: true, protocols: ['http', 'https', 'mailto'], isAllowedUri: (url) => safeHref(url) !== null },
+    }),
+    HeadingIds,
+    PlanLink,
+    Placeholder.configure({ placeholder }),
+  ];
+}
+
+/**
+ * Fills an empty shared document from the stored text. The items get a
+ * fixed client id, so two editors seeding the same revision at once create
+ * the same items, which Yjs merges.
+ */
+export function seedDoc(doc: Y.Doc, initial: PlanDoc, placeholder: string) {
+  if (doc.getXmlFragment(FIELD).length > 0) return;
+  const seed = new Y.Doc();
+  seed.clientID = SEED_CLIENT_ID;
+  prosemirrorJSONToYXmlFragment(getSchema(baseExtensions(placeholder, true)), initial, seed.getXmlFragment(FIELD));
+  Y.applyUpdate(doc, Y.encodeStateAsUpdate(seed));
+  seed.destroy();
+}
+
+/** Caret of another editor: name label and color slot (--realm-collab-<slot>) */
+function renderCaret(user: Record<string, unknown>): HTMLElement {
+  const slot = typeof user.slot === 'number' && user.slot >= 1 && user.slot <= 6 ? Math.floor(user.slot) : 1;
+  const caret = document.createElement('span');
+  caret.classList.add('realm-collab-caret', `realm-collab-slot-${slot}`);
+  const label = document.createElement('span');
+  label.classList.add('realm-collab-caret__label');
+  label.textContent = typeof user.name === 'string' ? user.name.slice(0, 60) : '';
+  caret.append(label);
+  return caret;
+}
+
+function renderSelection(user: Record<string, unknown>) {
+  const slot = typeof user.slot === 'number' && user.slot >= 1 && user.slot <= 6 ? Math.floor(user.slot) : 1;
+  return { class: `realm-collab-selection realm-collab-slot-${slot}` };
+}
+
 export interface PlanTextEditorProps {
   initial: PlanDoc;
+  live?: PlanTextLive;
   onChange: (doc: PlanDoc) => void;
   /** Entries (and their sections) a link may point to */
   entries: readonly OpenPlanEntry[];
@@ -168,26 +235,29 @@ function Toolbar({ editor, labels, onPlanLink, onLink }: { editor: Editor; label
   );
 }
 
-export default function PlanTextEditor({ initial, onChange, entries, selfId, labels, clearLabel, placeholder }: PlanTextEditorProps) {
+export default function PlanTextEditor({ initial, live, onChange, entries, selfId, labels, clearLabel, placeholder }: PlanTextEditorProps) {
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
   const [picker, setPicker] = useState<'plan' | 'link' | null>(null);
   const [doc, setDoc] = useState(initial);
+  // The shared document is filled once, before the editor binds to it
+  useState(() => {
+    if (live?.start === 'seed') seedDoc(live.doc, initial, placeholder);
+    return true;
+  });
 
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit.configure({
-        heading: { levels: [...HEADINGS] },
-        code: false,
-        codeBlock: false,
-        link: { openOnClick: false, autolink: true, protocols: ['http', 'https', 'mailto'], isAllowedUri: (url) => safeHref(url) !== null },
-      }),
-      HeadingIds,
-      PlanLink,
-      Placeholder.configure({ placeholder }),
+      ...baseExtensions(placeholder, Boolean(live)),
+      ...(live
+        ? [
+            Collaboration.configure({ document: live.doc, field: FIELD }),
+            CollaborationCaret.configure({ provider: { awareness: live.awareness }, user: live.user, render: renderCaret, selectionRender: renderSelection }),
+          ]
+        : []),
     ],
-    content: initial,
+    ...(live ? {} : { content: initial }),
     onUpdate: ({ editor: current }) => {
       const parsed = parsePlanDoc(cleanJson(current.getJSON()));
       if (parsed) {

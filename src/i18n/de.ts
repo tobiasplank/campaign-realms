@@ -1537,6 +1537,8 @@ export const de: TranslationDictionary = {
       campaignKeysMissing: "Die Kampagne hat noch keine Schlüssel.",
       saveFailed: "Der Inhalt konnte nicht gespeichert werden.",
       loadFailed: "Der Inhalt konnte nicht geladen werden.",
+      liveRateLimited: "Zu viele Live-Änderungen in kurzer Zeit. Bitte warte einen Moment.",
+      liveUnavailable: "Live-Bearbeiten ist gerade nicht verfügbar.",
     },
   },
   srdEntry: {
@@ -5091,6 +5093,14 @@ export const de: TranslationDictionary = {
     deleteFailed: "Löschen fehlgeschlagen.",
     saved: "Eintrag gespeichert.",
     saveFailed: "Speichern fehlgeschlagen.",
+    live: {
+      editingNow: "Bearbeiten gerade mit dir",
+      editing: "{name} bearbeitet diesen Eintrag",
+      someone: "Eine andere Spielleitung",
+      connecting: "Verbinde mit dem Live-Bearbeiten...",
+      offline: "Live-Bearbeiten ist gerade nicht verfügbar. Du bearbeitest allein; speichert eine andere Spielleitung den Eintrag inzwischen, fragt dein Speichern nach einem Neuladen.",
+      sharedText: "Der Text wird live mit den anderen Spielleitungen bearbeitet; Titel und Einstellungen kommen von der Person, die zuletzt speichert.",
+    },
     conflict: "Eine andere Spielleitung hat das inzwischen geändert. Kopiere deinen Text, brich ab und öffne den Eintrag neu.",
     titleRequired: "Gib zuerst einen Titel ein.",
     dateInvalid: "Wähle ein gültiges Datum.",
