@@ -57,6 +57,7 @@ const logsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/logs`
 const codexHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/codex` : undefined;
 const encountersHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/encounters` : undefined;
 const journalHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/journal` : undefined;
+const worldHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/world` : undefined;
 // The dashboard: always the first ribbon entry
 const overviewHref = campaign.public_id ? campaignPath(campaign.public_id) : undefined;
 const playersAttention = playersHref && campaign.id && isCampaignDm(userRole) ? await countPlayerAttention(createSupabaseServerClient(Astro), campaign.id).catch(() => 0) : 0;
@@ -134,7 +135,7 @@ if (campaign.id) {
     <!-- Main Workspace Viewport -->
     <div class="flex-1 flex overflow-hidden relative">
       <!-- Left Navigation Ribbon -->
-      <DmRibbon modules={modules} overviewHref={overviewHref} current={current} locale={locale} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} codexHref={codexHref} encountersHref={encountersHref} journalHref={journalHref} />
+      <DmRibbon modules={modules} overviewHref={overviewHref} current={current} locale={locale} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} codexHref={codexHref} encountersHref={encountersHref} journalHref={journalHref} worldHref={worldHref} />
 
       <!-- Center Main Workspace / Stage -->
       <main class="flex-1 overflow-auto relative flex flex-col bg-surface-sunken">

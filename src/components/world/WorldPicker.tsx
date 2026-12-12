@@ -16,8 +16,8 @@ import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { ContentRequestError } from '../../lib/campaignContent/client';
-import { WIKI_LIMITS, type WikiType } from '../../lib/wiki/entry';
 import { wikiCode } from '../../lib/wiki/graph';
+import { WORLD_LIMITS, type WorldType } from '../../lib/world/node';
 import { createWorldNode, searchWorld, typesOf, worldPath, worldTree, type WorldGraph, type WorldKind, type WorldTreeNode } from '../../lib/world';
 
 type Labels = TranslationDictionary['world'];
@@ -40,23 +40,23 @@ export function WorldBreadcrumb({ graph, id, labels, className }: { graph: World
 }
 
 /**
- * A chosen node in a list: links to its wiki page when the codex is on,
- * otherwise opens a small card with type, place and summary.
+ * A chosen node in a list: links to its wiki article when it has one and
+ * the codex is on, otherwise opens a small card with type, place and summary.
  */
 export function WorldLink(props: { graph: WorldGraph | null; id: string; labels: Labels; types: TypeLabels; codexHref: string | null }) {
   const [open, setOpen] = useState(false);
   const item = props.graph?.byId.get(props.id);
   const crumb = <WorldBreadcrumb graph={props.graph} id={props.id} labels={props.labels} />;
   if (!item) return <span className="inline-flex items-center gap-1 text-fg-muted"><Icon name="map-pin" />{crumb}</span>;
-  if (props.codexHref) {
+  if (props.codexHref && item.payload.wikiId) {
     return (
-      <a className="inline-flex items-center gap-1 text-accent hover:underline" href={`${props.codexHref}?entry=${wikiCode(item.id)}`}>
+      <a className="inline-flex items-center gap-1 text-accent hover:underline" href={`${props.codexHref}?entry=${wikiCode(item.payload.wikiId)}`}>
         <Icon name="map-pin" />
         {crumb}
       </a>
     );
   }
-  const type = item.payload.typeLabel || props.types[item.payload.type as keyof TypeLabels] || '';
+  const type = props.types[item.payload.type];
   return (
     <>
       <button type="button" className="realm-details-link inline-flex items-center gap-1" onClick={() => setOpen(true)}>
@@ -116,7 +116,7 @@ export default function WorldPicker(props: WorldPickerProps) {
     </li>
   );
   const renderTree = (nodes: WorldTreeNode[], depth: number): ReactElement[] =>
-    nodes.flatMap((node) => [row(node.item.id, node.item.payload.title, depth), ...renderTree(node.children, depth + 1)]);
+    nodes.flatMap((node) => [row(node.node.id, node.node.payload.title, depth), ...renderTree(node.children, depth + 1)]);
 
   return (
     <div className="space-y-1.5">
@@ -179,12 +179,12 @@ function CreateNode(props: {
   graph: WorldGraph | null;
   initialTitle: string;
   onCancel: () => void;
-  onCreate: (input: { title: string; type: WikiType; parentId: string | null; visibility: 'party' | 'gm' }) => Promise<void>;
+  onCreate: (input: { title: string; type: WorldType; parentId: string | null; visibility: 'party' | 'gm' }) => Promise<void>;
 }) {
   const { labels } = props;
   const types = typesOf(props.kind);
   const [title, setTitle] = useState(props.initialTitle);
-  const [type, setType] = useState<WikiType>(types[0]);
+  const [type, setType] = useState<WorldType>(types[0]);
   const [visibility, setVisibility] = useState<'party' | 'gm'>('party');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -209,9 +209,9 @@ function CreateNode(props: {
           {labels.parent}: <WorldBreadcrumb graph={props.graph} id={props.parentId} labels={labels} />
         </p>
       )}
-      <TextField label={labels.title} value={title} onChange={setTitle} maxLength={WIKI_LIMITS.title} required />
+      <TextField label={labels.title} value={title} onChange={setTitle} maxLength={WORLD_LIMITS.title} required />
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label={labels.type} value={type} options={types.map((value) => ({ value, label: props.types[value as keyof TypeLabels] ?? value }))} onChange={setType} />
+        <SelectField label={labels.type} value={type} options={types.map((value) => ({ value, label: props.types[value] }))} onChange={setType} />
         <SelectField
           label={labels.visibility}
           value={visibility}

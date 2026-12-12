@@ -1,0 +1,378 @@
+/**
+ * World register page (phase W0): every member browses the places,
+ * organizations and persons they may see; DM roles create, edit, link to
+ * codex articles and take the codex geography over once. Everything is
+ * decrypted in the browser.
+ */
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
+import Alert from '../base/Alert';
+import Button from '../base/Button';
+import ConfirmButton from '../base/ConfirmButton';
+import Icon from '../base/Icon';
+import SearchField from '../base/SearchField';
+import SegmentedControl from '../base/SegmentedControl';
+import SelectField from '../base/SelectField';
+import Tag from '../base/Tag';
+import TextField from '../base/TextField';
+import IdentityGate from '../identity/IdentityGate';
+import WorldPicker, { WorldBreadcrumb } from './WorldPicker';
+import { useWorldGraph } from './useWorldGraph';
+import { getTranslations, type Locale } from '../../i18n';
+import type { TranslationDictionary } from '../../i18n/en';
+import type { Identity } from '../../lib/crypto/identity';
+import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
+import { ContentRequestError } from '../../lib/campaignContent/client';
+import { formatMessage } from '../../lib/ui/format';
+import { showToast } from '../../lib/ui/toast';
+import { loadWiki } from '../../lib/wiki/store';
+import { wikiCode } from '../../lib/wiki/graph';
+import { deleteWorldNode, descendantIds, planWikiImport, saveWorldNode, searchWorld, worldIcon, worldTree, type WorldGraph, type WorldKind, type WorldNode, type WorldTreeNode, type WikiSource } from '../../lib/world';
+import { WORLD_LIMITS, WORLD_TYPES, type WorldType } from '../../lib/world/node';
+
+interface WorldAppProps {
+  lang: Locale;
+  userId: string;
+  campaignId: string;
+  isDm: boolean;
+  /** Codex page when the module is on: linked articles open there */
+  codexHref: string | null;
+}
+
+type Dictionary = TranslationDictionary;
+type Editing = { mode: 'new'; parentId: string | null } | { mode: 'edit'; node: WorldNode };
+
+export default function WorldApp(props: WorldAppProps) {
+  const dictionary = getTranslations(props.lang);
+  return (
+    <IdentityGate userId={props.userId} labels={dictionary.identity}>
+      {(identity) => <World {...props} identity={identity} dictionary={dictionary} />}
+    </IdentityGate>
+  );
+}
+
+function World(props: WorldAppProps & { identity: Identity; dictionary: Dictionary }) {
+  const { dictionary, identity } = props;
+  const t = dictionary.world.page;
+  const [keys, setKeys] = useState<CampaignKeys | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [kind, setKind] = useState<WorldKind>('any');
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [wiki, setWiki] = useState<WikiSource[] | null>(null);
+  const [importing, setImporting] = useState(false);
+  const world = useWorldGraph(props.campaignId, keys, identity, props.lang);
+  const graph = world.graph;
+
+  useEffect(() => {
+    let active = true;
+    ensureCampaignKeys(props.campaignId, identity)
+      .then((campaignKeys) => active && setKeys(campaignKeys))
+      .catch((err) => {
+        console.error('[world] Opening the campaign keys failed:', err);
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [props.campaignId, identity]);
+
+  // DM roles link nodes to codex articles and take the codex over
+  useEffect(() => {
+    if (!props.isDm || !props.codexHref || !keys) return;
+    let active = true;
+    loadWiki(props.campaignId, keys, identity)
+      .then((load) => active && setWiki(load.items.map((item) => ({ id: item.id, visibility: item.visibility, payload: item.payload }))))
+      .catch((err) => console.error('[world] Loading the codex failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [props.isDm, props.codexHref, props.campaignId, keys, identity]);
+
+  const tree = useMemo(() => (graph ? worldTree(graph, kind) : []), [graph, kind]);
+  const results = useMemo(() => (graph && query.trim() ? searchWorld(graph, query, kind) : []), [graph, query, kind]);
+  const importPlan = useMemo(() => (graph && wiki ? planWikiImport(props.campaignId, wiki, graph) : []), [graph, wiki, props.campaignId]);
+  const node = selected && graph ? graph.byId.get(selected) ?? null : null;
+
+  const runImport = async () => {
+    if (!keys || importPlan.length === 0) return;
+    setImporting(true);
+    let done = 0;
+    try {
+      for (const input of importPlan) {
+        await saveWorldNode(input, null, keys, identity);
+        done++;
+      }
+      showToast(formatMessage(t.imported, { count: done }), 'success');
+    } catch (err) {
+      console.error('[world] Taking the codex over failed:', err);
+      showToast(done > 0 ? formatMessage(t.importPartial, { count: done }) : t.importFailed, 'danger');
+    } finally {
+      await world.reload();
+      setImporting(false);
+    }
+  };
+
+  if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+
+  const row = (item: WorldNode, label: string, depth: number) => (
+    <li key={item.id}>
+      <button
+        type="button"
+        className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-surface-hover ${selected === item.id ? 'bg-surface-hover text-accent' : 'text-fg'}`}
+        style={{ paddingLeft: `${0.5 + depth * 1.25}rem` }}
+        onClick={() => {
+          setSelected(item.id);
+          setEditing(null);
+        }}
+        aria-current={selected === item.id ? 'true' : undefined}
+      >
+        <Icon name={worldIcon(item.payload.type)} className="text-fg-muted" />
+        <span className="truncate">{label}</span>
+        <span className="ml-auto shrink-0 text-2xs text-fg-faint">{dictionary.codex.types[item.payload.type]}</span>
+      </button>
+    </li>
+  );
+  const renderTree = (nodes: WorldTreeNode[], depth: number): ReactElement[] => nodes.flatMap((entry) => [row(entry.node, entry.node.payload.title, depth), ...renderTree(entry.children, depth + 1)]);
+
+  const filters: { value: WorldKind; label: string }[] = [
+    { value: 'any', label: t.filterAll },
+    { value: 'place', label: t.filterPlaces },
+    { value: 'group', label: t.filterGroups },
+    { value: 'person', label: t.filterPersons },
+  ];
+
+  return (
+    <div className="space-y-4">
+      {props.isDm && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="primary" icon="plus" onClick={() => setEditing({ mode: 'new', parentId: null })} disabled={!keys}>
+            {t.newEntry}
+          </Button>
+          {importPlan.length > 0 && (
+            <Button variant="secondary" icon="link" busy={importing} onClick={() => void runImport()} title={t.importHint}>
+              {formatMessage(t.importCodex, { count: importPlan.length })}
+            </Button>
+          )}
+        </div>
+      )}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <section className="space-y-3 rounded-xl border border-line bg-surface p-4" aria-label={t.listLabel}>
+          <SegmentedControl options={filters} value={kind} onChange={setKind} label={t.filterLabel} />
+          <SearchField label={dictionary.world.search} value={query} onChange={setQuery} placeholder={dictionary.world.search} clearLabel={dictionary.world.clearSearch} hideLabel />
+          {!graph ? (
+            <p className="text-xs text-fg-muted">{dictionary.world.loading}</p>
+          ) : graph.nodes.length === 0 ? (
+            <p className="text-sm text-fg-muted">{props.isDm ? t.emptyDm : t.empty}</p>
+          ) : (
+            <ul className="max-h-[70vh] overflow-y-auto">
+              {query.trim() ? results.map((item) => row(item, item.payload.title, 0)) : renderTree(tree, 0)}
+            </ul>
+          )}
+          {graph && graph.nodes.length > 0 && (query.trim() ? results.length === 0 : tree.length === 0) && <p className="text-xs text-fg-muted">{dictionary.world.empty}</p>}
+        </section>
+        <section className="rounded-xl border border-line bg-surface p-5">
+          {editing && keys && graph ? (
+            <NodeForm
+              key={editing.mode === 'edit' ? editing.node.id : `new-${editing.parentId ?? ''}`}
+              editing={editing}
+              graph={graph}
+              wiki={wiki}
+              dictionary={dictionary}
+              onCancel={() => setEditing(null)}
+              onSave={async (input, previous) => {
+                const id = await saveWorldNode({ campaignId: props.campaignId, ...input }, previous, keys, identity);
+                await world.reload();
+                setEditing(null);
+                setSelected(id);
+                showToast(t.saved, 'success');
+              }}
+            />
+          ) : node && graph ? (
+            <NodeDetails
+              node={node}
+              graph={graph}
+              dictionary={dictionary}
+              isDm={props.isDm}
+              codexHref={props.codexHref}
+              onSelect={setSelected}
+              onEdit={() => setEditing({ mode: 'edit', node })}
+              onAddInside={() => setEditing({ mode: 'new', parentId: node.id })}
+              onDelete={async () => {
+                try {
+                  await deleteWorldNode(props.campaignId, node.id);
+                  setSelected(node.payload.parentId);
+                  await world.reload();
+                  showToast(t.deleted, 'success');
+                } catch (err) {
+                  console.error('[world] Deleting a node failed:', err);
+                  showToast(t.deleteFailed, 'danger');
+                }
+              }}
+            />
+          ) : (
+            <p className="text-sm text-fg-muted">{t.nothingSelected}</p>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function NodeDetails(props: {
+  node: WorldNode;
+  graph: WorldGraph;
+  dictionary: Dictionary;
+  isDm: boolean;
+  codexHref: string | null;
+  onSelect: (id: string) => void;
+  onEdit: () => void;
+  onAddInside: () => void;
+  onDelete: () => Promise<void>;
+}) {
+  const { node, dictionary } = props;
+  const t = dictionary.world.page;
+  const children = props.graph.children.get(node.id) ?? [];
+  const parent = node.payload.parentId ? props.graph.byId.get(node.payload.parentId) : undefined;
+  return (
+    <article className="space-y-4">
+      <header className="space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-serif text-xl font-bold text-heading">{node.payload.title}</h2>
+          {node.visibility !== 'party' && <Tag variant="gold">{t.gmOnly}</Tag>}
+        </div>
+        <p className="text-xs text-fg-secondary">
+          {dictionary.codex.types[node.payload.type]}
+          {parent && (
+            <>
+              {' · '}
+              <WorldBreadcrumb graph={props.graph} id={parent.id} labels={dictionary.world} />
+            </>
+          )}
+        </p>
+      </header>
+      {node.payload.summary ? <p className="whitespace-pre-line text-sm text-fg">{node.payload.summary}</p> : <p className="text-sm text-fg-muted">{dictionary.world.noSummary}</p>}
+      {node.payload.wikiId && props.codexHref && (
+        <a className="inline-flex items-center gap-1 text-sm text-accent hover:underline" href={`${props.codexHref}?entry=${wikiCode(node.payload.wikiId)}`}>
+          <Icon name="book-open" />
+          {t.openWiki}
+        </a>
+      )}
+      {children.length > 0 && (
+        <div className="space-y-1">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-muted">{t.inside}</h3>
+          <ul className="flex flex-wrap gap-2">
+            {children.map((child) => (
+              <li key={child.id}>
+                <button type="button" className="realm-details-link inline-flex items-center gap-1 text-sm" onClick={() => props.onSelect(child.id)}>
+                  <Icon name={worldIcon(child.payload.type)} />
+                  {child.payload.title}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {props.isDm && (
+        <div className="flex flex-wrap gap-2 border-t border-line-subtle pt-4">
+          <Button size="sm" variant="secondary" icon="pencil" onClick={props.onEdit}>
+            {t.edit}
+          </Button>
+          <Button size="sm" variant="ghost" icon="plus" onClick={props.onAddInside}>
+            {t.newInside}
+          </Button>
+          <ConfirmButton size="sm" variant="danger" icon="trash" confirmLabel={t.deleteConfirm} onConfirm={props.onDelete}>
+            {t.delete}
+          </ConfirmButton>
+          {children.length > 0 && <p className="w-full text-2xs text-fg-muted">{t.deleteHint}</p>}
+        </div>
+      )}
+    </article>
+  );
+}
+
+type NodeFormInput = { title: string; type: WorldType; parentId: string | null; summary: string; wikiId: string | null; visibility: 'party' | 'gm' };
+
+function NodeForm(props: {
+  editing: Editing;
+  graph: WorldGraph;
+  wiki: WikiSource[] | null;
+  dictionary: Dictionary;
+  onCancel: () => void;
+  onSave: (input: NodeFormInput, previous: WorldNode | null) => Promise<void>;
+}) {
+  const { dictionary, graph } = props;
+  const t = dictionary.world.page;
+  const labels = dictionary.world;
+  const previous = props.editing.mode === 'edit' ? props.editing.node : null;
+  const [title, setTitle] = useState(previous?.payload.title ?? '');
+  const [type, setType] = useState<WorldType>(previous?.payload.type ?? 'city');
+  const [parentId, setParentId] = useState<string | null>(previous ? previous.payload.parentId : props.editing.mode === 'new' ? props.editing.parentId : null);
+  const [summary, setSummary] = useState(previous?.payload.summary ?? '');
+  const [wikiId, setWikiId] = useState<string>(previous?.payload.wikiId ?? '');
+  const [visibility, setVisibility] = useState<'party' | 'gm'>(previous && previous.visibility !== 'party' ? 'gm' : 'party');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const wikiOptions = useMemo(() => {
+    const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+    const options = (props.wiki ?? [])
+      .filter((item) => item.id === wikiId || !graph.byWikiId.has(item.id) || graph.byWikiId.get(item.id)?.id === previous?.id)
+      .sort((a, b) => collator.compare(a.payload.title, b.payload.title))
+      .map((item) => ({ value: item.id, label: item.payload.title }));
+    // A linked article the reader can't open (or without the codex) keeps its value
+    if (wikiId && !options.some((option) => option.value === wikiId)) options.unshift({ value: wikiId, label: t.wikiHidden });
+    return [{ value: '', label: t.wikiNone }, ...options];
+  }, [props.wiki, graph, wikiId, previous?.id, t.wikiHidden, t.wikiNone]);
+
+  const submit = async () => {
+    if (!title.trim()) return setError(labels.titleRequired);
+    if (previous && parentId && (parentId === previous.id || descendantIds(graph, previous.id).has(parentId))) return setError(t.parentLoop);
+    setBusy(true);
+    setError(null);
+    try {
+      await props.onSave({ title, type, parentId, summary, wikiId: wikiId || null, visibility }, previous);
+    } catch (err) {
+      console.error('[world] Saving a node failed:', err);
+      setError(err instanceof ContentRequestError && err.status === 403 ? labels.forbidden : t.saveFailed);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <h2 className="font-serif text-xl font-bold text-heading">{previous ? t.editTitle : t.newTitle}</h2>
+      {error && <Alert tone="danger">{error}</Alert>}
+      <TextField label={labels.title} value={title} onChange={setTitle} maxLength={WORLD_LIMITS.title} required />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <SelectField label={labels.type} value={type} options={WORLD_TYPES.map((value) => ({ value, label: dictionary.codex.types[value] }))} onChange={setType} />
+        <SelectField
+          label={labels.visibility}
+          value={visibility}
+          options={[
+            { value: 'party', label: labels.visibilityParty },
+            { value: 'gm', label: labels.visibilityGm },
+          ]}
+          onChange={setVisibility}
+        />
+      </div>
+      <WorldPicker label={labels.parent} graph={graph} value={parentId} onChange={setParentId} kind="any" labels={{ ...labels, none: t.topLevel }} types={dictionary.codex.types} />
+      <TextField label={t.summary} value={summary} onChange={setSummary} rows={4} maxLength={WORLD_LIMITS.summary} showCounter />
+      {(props.wiki || wikiId) && <SelectField label={t.wiki} value={wikiId} options={wikiOptions} onChange={setWikiId} hint={t.wikiHint} />}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" icon="save" busy={busy}>
+          {t.save}
+        </Button>
+        <Button type="button" variant="ghost" onClick={props.onCancel} disabled={busy}>
+          {labels.cancel}
+        </Button>
+      </div>
+    </form>
+  );
+}

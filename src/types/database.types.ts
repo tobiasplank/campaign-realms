@@ -70,6 +70,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'journal',
   /** A comment on a party journal entry (alpha A4) */
   'journal_comment',
+  /** An entry of the world register: place, organization or person (phase W0) */
+  'world',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

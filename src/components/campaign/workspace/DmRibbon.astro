@@ -28,6 +28,8 @@ interface Props {
   encountersHref?: string;
   /** Link to the journal (every member, when the module is on) */
   journalHref?: string;
+  /** Link to the world register (every member, always there) */
+  worldHref?: string;
 }
 
 const {
@@ -43,6 +45,7 @@ const {
   codexHref,
   encountersHref,
   journalHref,
+  worldHref,
 } = Astro.props;
 
 const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
@@ -71,6 +74,7 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
     )}
     {modules.codex && codexHref && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.codex} label={tr('codex')} href={codexHref} current={current === 'codex'} />}
     {modules.journal && journalHref && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.journal} label={tr('journal')} href={journalHref} current={current === 'journal'} />}
+    {worldHref && <RibbonItem icon="globe" label={tr('world')} href={worldHref} current={current === 'world'} />}
   </div>
 
   {(settingsHref || contentHref || playersHref || logsHref) && (
