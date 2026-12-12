@@ -7,7 +7,7 @@ import type { IconName } from '../lib/icons/registry.generated';
 import MeterRow from '../components/base/MeterRow.astro';
 import AppNavbar from '../components/base/AppNavbar.astro';
 import MetricCard from '../components/admin/MetricCard.astro';
-import { CAMPAIGN_MODULES } from '../lib/campaign/modules';
+import { AVAILABLE_CAMPAIGN_MODULES } from '../lib/campaign/modules';
 import type { CampaignModules } from '../types/database.types';
 import Layout from '../layouts/Layout.astro';
 import Card from '../components/base/Card.astro';
@@ -161,7 +161,7 @@ const totalStorageBytes = campaigns.reduce((acc, c) => acc + (c.storage_bytes ||
 const totalStorageMB = (totalStorageBytes / (1024 * 1024)).toFixed(2);
 
 // Modules count as enabled unless explicitly switched off.
-const moduleAdoption = CAMPAIGN_MODULES.map((module) => ({
+const moduleAdoption = AVAILABLE_CAMPAIGN_MODULES.map((module) => ({
   ...module,
   count: campaigns.filter((c) => (c.modules as Partial<CampaignModules> | null)?.[module.id] !== false).length,
 }));

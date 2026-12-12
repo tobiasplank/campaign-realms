@@ -1,7 +1,5 @@
 ---
 import { t, type Locale } from '../../i18n';
-import Card from '../base/Card.astro';
-import Tag from '../base/Tag.astro';
 import Heading from '../base/Heading.astro';
 import Icon from '../base/Icon.astro';
 import IconBadge from '../base/IconBadge.astro';
@@ -15,7 +13,7 @@ import AppearanceSettingsTab from './AppearanceSettingsTab.astro';
 import StorageUsageSection from './StorageUsageSection.astro';
 import type { IconName } from '../../lib/icons/registry.generated';
 
-type SettingsTab = 'account' | 'appearance' | 'vault' | 'notifications';
+type SettingsTab = 'account' | 'appearance' | 'vault';
 
 interface Props {
   user?: {
@@ -37,7 +35,6 @@ const tabs: { id: SettingsTab; icon: IconName }[] = [
   { id: 'account', icon: 'shield-check' },
   { id: 'appearance', icon: 'palette' },
   { id: 'vault', icon: 'key' },
-  { id: 'notifications', icon: 'bell' },
 ];
 ---
 
@@ -116,24 +113,6 @@ const tabs: { id: SettingsTab; icon: IconName }[] = [
         <KeyVaultSettingsTab user={user} />
       </div>
 
-      <div id="tab-pane-notifications" data-tab-pane="notifications" class="space-y-4" role="tabpanel" hidden>
-        <Card variant="subtle" shape="rounded" padding="md">
-          <div class="flex items-start gap-4">
-            <IconBadge icon="bell" tone="accent" />
-            <div class="space-y-1">
-              <div class="flex items-center gap-2">
-                <Heading tagName="h3" tagSize="h4" variant="default" class="!mb-0">
-                  {t('settings.placeholders.notificationsTitle', {}, locale)}
-                </Heading>
-                <Tag variant="secondary" size="sm" shape="pill">{t('settings.placeholders.plannedBadge', {}, locale)}</Tag>
-              </div>
-              <p class="text-xs text-fg-muted leading-relaxed font-sans">
-                {t('settings.placeholders.notificationsText', {}, locale)}
-              </p>
-            </div>
-          </div>
-        </Card>
-      </div>
     </div>
   </div>
 </div>

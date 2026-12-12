@@ -4,7 +4,7 @@
  */
 import { cropStyle } from '../../../lib/images/crop';
 import Icon from '../../base/Icon';
-import { CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
+import { AVAILABLE_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import type { CampaignWizardFormData, CampaignWizardText, WizardMode } from './types';
 
 interface CampaignPreviewCardProps {
@@ -16,7 +16,7 @@ interface CampaignPreviewCardProps {
 }
 
 export default function CampaignPreviewCard({ data, t, compact = false }: CampaignPreviewCardProps) {
-  const activeModules = CAMPAIGN_MODULES.filter(({ id }) => data.modules[id]);
+  const activeModules = AVAILABLE_CAMPAIGN_MODULES.filter(({ id }) => data.modules[id]);
   const title = data.title.trim() || t.summary.untitledCampaign;
 
   return (
@@ -56,7 +56,7 @@ export default function CampaignPreviewCard({ data, t, compact = false }: Campai
 
         <div className="pt-2 border-t border-line-subtle">
           <span className="text-xs text-fg-muted font-medium block mb-2">
-            {t.summary.activeModules} ({activeModules.length}/{CAMPAIGN_MODULES.length})
+            {t.summary.activeModules} ({activeModules.length}/{AVAILABLE_CAMPAIGN_MODULES.length})
           </span>
           {activeModules.length > 0 ? (
             <div className={compact ? 'flex flex-col gap-1.5' : 'grid grid-cols-1 sm:grid-cols-2 gap-2'}>

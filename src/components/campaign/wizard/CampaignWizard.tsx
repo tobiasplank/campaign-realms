@@ -9,7 +9,6 @@ import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import type { WizardStep } from '../../base/wizard/types';
 import StepBasicInfo from './StepBasicInfo';
 import StepModules from './StepModules';
-import StepModuleConfig from './StepModuleConfig';
 import StepSummary from './StepSummary';
 import StepDeletion from './StepDeletion';
 import StepStorage from './StepStorage';
@@ -19,7 +18,7 @@ import CurrencyEditor from '../currency/CurrencyEditor';
 import CampaignPreviewCard from './CampaignPreviewCard';
 import { getTranslations } from '../../../i18n';
 import { campaignPath } from '../../../lib/campaign/invites';
-import { CAMPAIGN_MODULES, DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
+import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import { saveCampaign, validateCampaignBasics } from '../../../lib/campaign/wizard';
 import { DEFAULT_LOG_RETENTION, DEFAULT_MESSAGE_RETENTION } from '../../../lib/campaign/messages';
 import { DEFAULT_CHARACTER_RULES } from '../../../lib/campaign/rules';
@@ -29,7 +28,6 @@ import { queueToast } from '../../../lib/ui/toast';
 
 type Data = CampaignWizardFormData;
 
-const moduleStepKey = (id: string) => `module:${id}`;
 
 function toInitialData(lang: string, initial?: Partial<Data>): Data {
   return {
@@ -124,14 +122,6 @@ export default function CampaignWizard({
   };
 
   const steps = useMemo<WizardStep<Data>[]>(() => {
-    const moduleSteps: WizardStep<Data>[] = CAMPAIGN_MODULES.filter(({ id }) => data.modules[id]).map(({ id }) => ({
-      key: moduleStepKey(id),
-      label: t.modules[id].name,
-      render: ({ data, update, goTo }) => (
-        <StepModuleConfig moduleKey={id} data={data} update={update} t={t} onBackToModules={() => goTo('modules')} />
-      ),
-    }));
-
     const list: WizardStep<Data>[] = [
       {
         key: 'basic',
@@ -144,10 +134,7 @@ export default function CampaignWizard({
       {
         key: 'modules',
         label: t.steps.modules,
-        children: moduleSteps,
-        render: ({ data, update, goTo }) => (
-          <StepModules data={data} update={update} t={t} onConfigureModule={(id) => goTo(moduleStepKey(id))} />
-        ),
+        render: ({ data, update }) => <StepModules data={data} update={update} t={t} />,
       },
       {
         key: 'rules',

@@ -26,22 +26,32 @@ export interface CampaignModuleDefinition {
   nameKey: string;
   /** i18n key of the description */
   descriptionKey: string;
+  /**
+   * False for modules that are planned but not built yet. Their flags stay
+   * in CampaignModules (stored values remain valid), but no UI offers them;
+   * setting this to true brings a module back everywhere.
+   */
+  available: boolean;
 }
 
 export const CAMPAIGN_MODULES: CampaignModuleDefinition[] = (
   [
-    ['battlemaps', 'map'],
-    ['audio', 'music'],
-    ['codex', 'book-open'],
-    ['handouts', 'key'],
-    ['encounters', 'swords'],
+    ['battlemaps', 'map', false],
+    ['audio', 'music', false],
+    ['codex', 'book-open', true],
+    ['handouts', 'key', false],
+    ['encounters', 'swords', true],
   ] as const
-).map(([id, icon]) => ({
+).map(([id, icon, available]) => ({
   id,
   icon,
   nameKey: `campaignWizard.modules.${id}.name`,
   descriptionKey: `campaignWizard.modules.${id}.desc`,
+  available,
 }));
+
+/** Modules the UI offers (wizard, settings, admin, previews) */
+export const AVAILABLE_CAMPAIGN_MODULES = CAMPAIGN_MODULES.filter((module) => module.available);
 
 export const CAMPAIGN_MODULE_ICONS: Record<CampaignModuleId, IconName> = Object.fromEntries(
   CAMPAIGN_MODULES.map((module) => [module.id, module.icon])

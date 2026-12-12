@@ -1,10 +1,9 @@
 ---
 import { t, type Locale } from '../../../i18n';
-import { isCampaignDm } from '../../../lib/rbac';
 import { CAMPAIGN_MODULE_ICONS, DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import Icon from '../../base/Icon.astro';
 import RibbonItem from './RibbonItem.astro';
-import type { CampaignModules, CampaignRole } from '../../../types/database.types';
+import type { CampaignModules } from '../../../types/database.types';
 import type { RibbonArea } from '../../../lib/campaign/modules';
 
 interface Props {
@@ -13,7 +12,6 @@ interface Props {
   overviewHref?: string;
   /** The area the page shows */
   current?: RibbonArea;
-  userRole?: CampaignRole;
   locale?: Locale;
   /** Link to the campaign settings page; omitted for roles without access */
   settingsHref?: string;
@@ -34,7 +32,6 @@ const {
   modules = DEFAULT_CAMPAIGN_MODULES,
   overviewHref,
   current,
-  userRole = 'owner',
   locale = Astro.locals.locale || 'en',
   settingsHref,
   contentHref,
@@ -45,7 +42,6 @@ const {
   encountersHref,
 } = Astro.props;
 
-const isDm = isCampaignDm(userRole);
 const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
 ---
 
@@ -67,15 +63,10 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
     {overviewHref && <RibbonItem icon="layout-dashboard" label={tr('overview')} href={overviewHref} current={current === 'overview'} />}
     {overviewHref && <div class="realm-ribbon__group-divider" aria-hidden="true" />}
 
-    <RibbonItem icon={CAMPAIGN_MODULE_ICONS.battlemaps} label={tr('scenes')} view="scenes" />
-    {modules.encounters && encountersHref ? (
-      <RibbonItem icon="swords" label={tr('encounters')} href={encountersHref} current={current === 'encounters'} />
-    ) : (
-      <RibbonItem icon={isDm ? 'swords' : 'users'} label={isDm ? tr('encounters') : tr('party')} view="encounters" />
+    {modules.encounters && encountersHref && (
+      <RibbonItem icon={CAMPAIGN_MODULE_ICONS.encounters} label={tr('encounters')} href={encountersHref} current={current === 'encounters'} />
     )}
-    {modules.codex && (codexHref ? <RibbonItem icon={CAMPAIGN_MODULE_ICONS.codex} label={tr('codex')} href={codexHref} current={current === 'codex'} /> : <RibbonItem icon={CAMPAIGN_MODULE_ICONS.codex} label={tr('codex')} view="codex" />)}
-    {modules.audio && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.audio} label={tr('audio')} view="audio" />}
-    {modules.handouts && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.handouts} label={tr('handouts')} view="handouts" />}
+    {modules.codex && codexHref && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.codex} label={tr('codex')} href={codexHref} current={current === 'codex'} />}
   </div>
 
   {(settingsHref || contentHref || playersHref || logsHref) && (

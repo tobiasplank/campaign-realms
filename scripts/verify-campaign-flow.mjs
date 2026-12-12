@@ -62,11 +62,9 @@ assert(de.campaignWizard.deletion.warning.length > 20);
 assert(en.campaignWizard.deletion.confirmPrompt.length > 10);
 assert(de.campaignWizard.deletion.confirmPrompt.length > 10);
 
-// Module Config & WIP Preview i18n
-assert(en.campaignWizard.moduleConfig.wipBadge, 'EN wipBadge must exist');
-assert(de.campaignWizard.moduleConfig.wipBadge, 'DE wipBadge must exist');
-assert(en.campaignWizard.moduleConfig.battlemaps.setting1Title, 'EN battlemaps setting1Title must exist');
-assert(de.campaignWizard.moduleConfig.battlemaps.setting1Title, 'DE battlemaps setting1Title must exist');
+// Module names stay translated, including planned modules (hidden until available)
+assert(en.campaignWizard.modules.battlemaps.name, 'EN battlemaps name must exist');
+assert(de.campaignWizard.modules.battlemaps.name, 'DE battlemaps name must exist');
 console.log('  [ok] i18n keys for wizard & Campaign Board verified.');
 
 // 2. Verify RBAC Permissions
