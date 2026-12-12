@@ -1,0 +1,485 @@
+/**
+ * Browser side of the inventory ledger (phase P2c): loading, opening and
+ * recording changes of characters and party storages. See inventory.ts for
+ * the content and crypto/inventory.ts for the encryption.
+ */
+import { generateRawAesKey } from '../crypto/aes';
+import { uuidV7 } from '../crypto/campaignContent';
+import { inventoryHolder, openInventoryChange, sealInventoryChange, unwrapInventoryKey, wrapInventoryKeyFor, type InventoryContext } from '../crypto/inventory';
+import type { Identity } from '../crypto/identity';
+import type { HybridPublicKeys } from '../crypto/types';
+import type { CampaignKeys } from './keys';
+import {
+  INVENTORY_VERSION,
+  applyInventoryChanges,
+  changeAllowed,
+  holderKey,
+  parseInventoryChange,
+  sameLine,
+  sumLines,
+  toStoredChange,
+  type Holdings,
+  type InventoryChange,
+  type TransferLine,
+} from './inventory';
+import type { CurrencyBook } from './currency';
+import type { CharacterSheet } from '../rules/srd521/types';
+import type {
+  CharacterEntryWrite,
+  ConditionChangeMode,
+  InventoryEntryWrite,
+  InventoryResponse,
+  InventoryWrite,
+  RequestDecision,
+  StaleInventoryEntry,
+  StoredInventoryEntry,
+  TransferKind,
+} from './inventoryWire';
+
+export class InventoryError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const url = (campaignId: string) => `/api/campaigns/${campaignId}/inventory`;
+
+async function request<T>(target: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(target, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers } });
+  const body = (await response.json().catch(() => ({}))) as { error?: string } & T;
+  if (!response.ok) throw new InventoryError(response.status, body.error ?? response.statusText);
+  return body;
+}
+
+/** Entries of characters and party storages the caller may read */
+export function fetchInventory(campaignId: string, characterIds: readonly string[], partyIds: readonly string[] = []): Promise<InventoryResponse> {
+  const params = new URLSearchParams();
+  if (characterIds.length) params.set('characters', characterIds.join(','));
+  if (partyIds.length) params.set('parties', partyIds.join(','));
+  return request<InventoryResponse>(`${url(campaignId)}?${params}`);
+}
+
+/** DM roles: open requests of the campaign (automatic shop booking) */
+export const fetchPendingInventory = (campaignId: string): Promise<InventoryResponse> => request<InventoryResponse>(`${url(campaignId)}?pending=1`);
+
+/** DM roles: every entry of the campaign (distribution history) */
+export const fetchAllInventory = (campaignId: string): Promise<InventoryResponse> => request<InventoryResponse>(`${url(campaignId)}?all=1`);
+
+export interface OpenedEntry {
+  entry: StoredInventoryEntry;
+  change: InventoryChange;
+}
+
+/** Who opens: DM roles with the DM keypair, everyone else with their identity */
+export type InventoryReader = { kind: 'dm'; keys: CampaignKeys } | { kind: 'owner'; identity: Identity };
+
+/** Ledger key of a stored entry's holder: the character id, or `party:<id>` */
+export const entryHolder = (entry: Pick<StoredInventoryEntry, 'characterId' | 'partyId'>): string =>
+  entry.partyId ? inventoryHolder({ partyId: entry.partyId }) : (entry.characterId ?? '');
+export const partyHolder = (partyId: string) => inventoryHolder({ partyId });
+
+const contextOf = (campaignId: string, entry: Pick<StoredInventoryEntry, 'characterId' | 'partyId'>): InventoryContext => ({ campaignId, holder: entryHolder(entry) });
+
+async function entryKey(campaignId: string, entry: StoredInventoryEntry, reader: InventoryReader): Promise<Uint8Array> {
+  const ctx = contextOf(campaignId, entry);
+  if (reader.kind === 'dm') {
+    if (!reader.keys.dmKeypair || reader.keys.keys.dm?.version !== entry.dmKeyVersion) throw new InventoryError(409, 'dm-key-version');
+    return unwrapInventoryKey(entry.dmWrappedKey, ctx, 'dm', entry.dmKeyVersion, reader.keys.dmKeypair.privateKeys);
+  }
+  if (!entry.readerWrappedKey) throw new InventoryError(409, 'no-key');
+  const recipient = entry.partyId ? { member: reader.identity.userId } : ('owner' as const);
+  return unwrapInventoryKey(entry.readerWrappedKey, ctx, recipient, entry.readerKeyVersion, reader.identity.privateKeys);
+}
+
+/**
+ * Opens the entries the reader can open. Entries with a broken signature,
+ * an unreadable key or content that doesn't match their holder are left
+ * out and counted in `unreadable`.
+ */
+export async function openInventory(
+  campaignId: string,
+  response: InventoryResponse,
+  reader: InventoryReader,
+): Promise<{ entries: OpenedEntry[]; unreadable: number }> {
+  const opened: OpenedEntry[] = [];
+  let unreadable = 0;
+  for (const entry of response.entries) {
+    const ctx = contextOf(campaignId, entry);
+    const author = response.authors[entry.authorId];
+    try {
+      if (!author) throw new InventoryError(422, 'author-keys-missing');
+      const key = await entryKey(campaignId, entry, reader);
+      const change = parseInventoryChange(await openInventoryChange(key, ctx, entry.sealed, author));
+      if (!change || holderKey(change) !== ctx.holder) throw new InventoryError(422, 'damaged');
+      opened.push({ entry, change });
+    } catch (err) {
+      unreadable += 1;
+      console.warn('[inventory] An entry could not be opened:', entry.id, err);
+    }
+  }
+  return { entries: opened, unreadable };
+}
+
+/** The storage side of the transfer an entry belongs to, if the reader can see it */
+export const storageSideOf = (opened: OpenedEntry, all: readonly OpenedEntry[]): OpenedEntry | undefined =>
+  opened.entry.distributionId ? all.find((other) => other.entry.distributionId === opened.entry.distributionId && other.entry.partyId && other.change.transfer) : undefined;
+
+/** The other character's side of the trade an entry belongs to, if the reader can see it */
+const tradeSideOf = (opened: OpenedEntry, all: readonly OpenedEntry[]): OpenedEntry | undefined =>
+  opened.entry.distributionId
+    ? all.find((other) => other !== opened && other.entry.distributionId === opened.entry.distributionId && other.entry.characterId && other.entry.characterId !== opened.entry.characterId)
+    : undefined;
+
+function sameTransfer(a: InventoryChange, b: InventoryChange): boolean {
+  const left = Object.entries(a.transfer ?? {});
+  const right = b.transfer ?? {};
+  return left.length === Object.keys(right).length && left.every(([id, line]) => right[id] !== undefined && sameLine(line, right[id]));
+}
+
+/** Open trades of a character: offers it made or received that wait for the receiving side */
+export const openTrades = (entries: readonly OpenedEntry[], characterId: string, book: CurrencyBook): OpenedEntry[] =>
+  entries.filter((opened) => opened.entry.status === 'pending' && opened.entry.characterId === characterId && opened.change.kind === 'trade' && entryValid(opened, entries, book));
+
+/** Whether an opened entry may count once applied: allowed for its author, and matching its storage side */
+export function entryValid(opened: OpenedEntry, all: readonly OpenedEntry[], book: CurrencyBook): boolean {
+  const { entry, change } = opened;
+  if (!changeAllowed(change, entry.authorRole, book)) return false;
+  // Both sides of a trade list the same lines and come from the same author (when the reader sees both)
+  if (change.kind === 'trade') {
+    const other = tradeSideOf(opened, all);
+    return !other || (other.entry.authorId === entry.authorId && sameTransfer(change, other.change));
+  }
+  // A character side of a transfer must be what the storage side lists for it (when the reader sees it)
+  if (entry.characterId && entry.authorRole !== 'dm' && change.kind !== 'exchange') {
+    const storage = storageSideOf(opened, all);
+    const line = storage?.change.transfer?.[entry.characterId];
+    if (storage && (!line || !sameLine(change, line) || storage.entry.authorId !== entry.authorId)) return false;
+  }
+  return true;
+}
+
+/** Whether an opened entry counts */
+export const entryCounts = (opened: OpenedEntry, all: readonly OpenedEntry[], book: CurrencyBook): boolean =>
+  opened.entry.status === 'applied' && entryValid(opened, all, book);
+
+/** Changes that count for a holder (character id or `party:<id>`), in the order they were made */
+export const countingChanges = (entries: readonly OpenedEntry[], holder: string, book: CurrencyBook): InventoryChange[] =>
+  entries.filter((opened) => entryHolder(opened.entry) === holder && entryCounts(opened, entries, book)).map((opened) => opened.change);
+
+const NO_EQUIPMENT: CharacterSheet['equipment'] = { items: [], coins: 0 };
+
+/**
+ * What a holder holds: its starting equipment (characters) plus the changes
+ * that count. `defaultCondition`: with item conditions on, the stage of lines
+ * without one (see `applyInventoryChanges`).
+ */
+export function holdingsOf(
+  entries: readonly OpenedEntry[],
+  holder: string,
+  book: CurrencyBook,
+  base: CharacterSheet['equipment'] = NO_EQUIPMENT,
+  defaultCondition: string | null = null,
+): Holdings {
+  return applyInventoryChanges(base, countingChanges(entries, holder, book), book, defaultCondition);
+}
+
+export type ChangeDraft = Omit<InventoryChange, 'v'>;
+type Recipients = Pick<InventoryResponse, 'owners' | 'members'>;
+
+/** Public DM key to wrap for: the keypair (DM roles) or the key state (members) */
+function dmWrapTarget(keys: CampaignKeys): { version: number; publicKeys: HybridPublicKeys } {
+  if (keys.dmKeypair && keys.keys.dm) return { version: keys.keys.dm.version, publicKeys: keys.dmKeypair.publicKeys };
+  const publicKeys = keys.state.dmPublicKeys;
+  const version = keys.state.versions.dm;
+  if (!publicKeys || !version) throw new InventoryError(409, 'dm-key-missing');
+  return { version, publicKeys };
+}
+
+/** Seals a draft for its holder: the DM key plus the owner, or every member of the party */
+async function sealDraft(campaignId: string, keys: CampaignKeys, identity: Identity, recipients: Recipients, draft: ChangeDraft): Promise<InventoryEntryWrite> {
+  const change = toStoredChange({ v: INVENTORY_VERSION, ...draft } as InventoryChange);
+  if (!parseInventoryChange(change)) throw new InventoryError(400, 'invalid-change');
+  const dm = dmWrapTarget(keys);
+  const ctx: InventoryContext = { campaignId, holder: holderKey(change) };
+  const key = generateRawAesKey();
+  const dmWrappedKey = await wrapInventoryKeyFor(key, ctx, 'dm', dm.version, dm.publicKeys);
+  const sealed = await sealInventoryChange(key, ctx, change, identity.signingKeys);
+  const base = { dmKeyVersion: dm.version, dmWrappedKey, ...sealed };
+  if (change.partyId) {
+    const wrapped: { userId: string; wrappedKey: string }[] = [];
+    for (const member of recipients.members[change.partyId] ?? []) {
+      if (!member.publicKeys) continue;
+      wrapped.push({ userId: member.id, wrappedKey: await wrapInventoryKeyFor(key, ctx, { member: member.id }, dm.version, member.publicKeys) });
+    }
+    return { ...base, partyId: change.partyId, recipients: wrapped };
+  }
+  const characterId = change.characterId ?? '';
+  const owner = recipients.owners[characterId];
+  if (!owner?.publicKeys) throw new InventoryError(409, 'owner-keys-missing');
+  return { ...base, characterId, ownerWrappedKey: await wrapInventoryKeyFor(key, ctx, 'owner', dm.version, owner.publicKeys) };
+}
+
+/**
+ * DM roles: records one change per holder (a distribution when there are
+ * several). Every entry gets its own key, wrapped for the DM keypair and
+ * the character's owner or the party's members.
+ */
+export async function recordInventoryChanges(
+  campaignId: string,
+  keys: CampaignKeys,
+  identity: Identity,
+  recipients: Recipients,
+  drafts: readonly ChangeDraft[],
+  distributionId: string | null,
+): Promise<string[]> {
+  if (!keys.dmKeypair) throw new InventoryError(409, 'dm-key-missing');
+  const entries = await Promise.all(drafts.map((draft) => sealDraft(campaignId, keys, identity, recipients, draft)));
+  const body: InventoryWrite = { distributionId, entries };
+  const result = await request<{ ids: string[] }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  return result.ids;
+}
+
+/** The owner exchanges coins of their own character within one currency */
+export async function recordOwnExchange(campaignId: string, keys: CampaignKeys, identity: Identity, draft: ChangeDraft): Promise<void> {
+  if (!draft.characterId) throw new InventoryError(400, 'invalid-change');
+  const recipients: Recipients = { members: {}, owners: { [draft.characterId]: { id: identity.userId, publicKeys: identity.publicKeys } } };
+  const entry = await sealDraft(campaignId, keys, identity, recipients, { ...draft, items: [], kind: 'exchange' });
+  if (!('characterId' in entry)) throw new InventoryError(400, 'invalid-change');
+  const body: InventoryWrite = { exchange: entry };
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+}
+
+/**
+ * The owner moves own items to another condition stage (phase L2, L3).
+ * `wear` and `repair` count at once (automatic wear); `request` waits for a
+ * DM role. Returns the distribution id of a request.
+ */
+export async function recordOwnConditionChange(
+  campaignId: string,
+  keys: CampaignKeys,
+  identity: Identity,
+  draft: ChangeDraft,
+  mode: ConditionChangeMode,
+): Promise<string | null> {
+  if (!draft.characterId) throw new InventoryError(400, 'invalid-change');
+  const recipients: Recipients = { members: {}, owners: { [draft.characterId]: { id: identity.userId, publicKeys: identity.publicKeys } } };
+  const entry = await sealDraft(campaignId, keys, identity, recipients, { ...draft, kind: 'condition' });
+  if (!('characterId' in entry)) throw new InventoryError(400, 'invalid-change');
+  const body: InventoryWrite = { condition: { mode, entry } };
+  const result = await request<{ distributionId: string | null }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  return result.distributionId;
+}
+
+export async function decideConditionRequest(campaignId: string, distributionId: string, decision: RequestDecision): Promise<void> {
+  const body: InventoryWrite = { decideCondition: { distributionId, decision } };
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+}
+
+/**
+ * The owner asks to buy or sell in a shop (phase H): a pending entry of kind
+ * 'shop' that an open DM browser checks and books. Returns the distribution id.
+ */
+export async function recordShopRequest(campaignId: string, keys: CampaignKeys, identity: Identity, shopId: string, draft: ChangeDraft): Promise<string | null> {
+  if (!draft.characterId || draft.kind !== 'shop') throw new InventoryError(400, 'invalid-change');
+  const recipients: Recipients = { members: {}, owners: { [draft.characterId]: { id: identity.userId, publicKeys: identity.publicKeys } } };
+  const entry = await sealDraft(campaignId, keys, identity, recipients, draft);
+  if (!('characterId' in entry)) throw new InventoryError(400, 'invalid-change');
+  const body: InventoryWrite = { shopRequest: { shopId, entry } };
+  const result = await request<{ distributionId: string | null }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  return result.distributionId;
+}
+
+export async function decideShopRequest(campaignId: string, distributionId: string, decision: RequestDecision): Promise<void> {
+  const body: InventoryWrite = { decideShop: { distributionId, decision } };
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** Open shop requests among opened entries */
+export const openShopRequests = (entries: readonly OpenedEntry[], book: CurrencyBook): OpenedEntry[] =>
+  entries.filter((opened) => opened.entry.status === 'pending' && opened.change.kind === 'shop' && opened.entry.distributionId !== null && entryValid(opened, entries, book));
+
+/** Open repair requests among opened entries (owner entries of kind `condition` waiting for a DM role) */
+export const openConditionRequests = (entries: readonly OpenedEntry[], book: CurrencyBook): OpenedEntry[] =>
+  entries.filter((opened) => opened.entry.status === 'pending' && opened.change.kind === 'condition' && opened.entry.distributionId !== null && entryValid(opened, entries, book));
+
+/** One character's side of a transfer */
+export interface TransferPart {
+  characterId: string;
+  coins: InventoryChange['coins'];
+  items: InventoryChange['items'];
+}
+
+/**
+ * A transfer between a party storage and member characters: a member's
+ * deposit or withdrawal request, or the leader handing out. The storage
+ * side moves the opposite and lists the characters' lines. Returns the
+ * distribution id.
+ */
+export async function recordPartyTransfer(
+  campaignId: string,
+  keys: CampaignKeys,
+  identity: Identity,
+  recipients: Recipients,
+  partyId: string,
+  kind: TransferKind,
+  parts: readonly TransferPart[],
+  reason: string,
+): Promise<string> {
+  const total = sumLines(parts);
+  const storage: ChangeDraft = {
+    id: uuidV7(),
+    partyId,
+    coins: Object.fromEntries(Object.entries(total.coins).map(([coin, count]) => [coin, -count])),
+    items: total.items.map((item) => ({ ...item, quantity: -item.quantity })),
+    reason,
+    kind,
+    transfer: Object.fromEntries(parts.map((part) => [part.characterId, { coins: part.coins, items: part.items }])),
+  };
+  const characters: ChangeDraft[] = parts.map((part) => ({ id: uuidV7(), characterId: part.characterId, coins: part.coins, items: part.items, reason, kind }));
+  const entries = await Promise.all([storage, ...characters].map((draft) => sealDraft(campaignId, keys, identity, recipients, draft)));
+  const body: InventoryWrite = { transfer: { partyId, kind, entries } };
+  const result = await request<{ distributionId: string }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  return result.distributionId;
+}
+
+/** A DM role or the leader decides a withdrawal; the member who asked may withdraw it */
+export async function decidePartyRequest(campaignId: string, distributionId: string, decision: RequestDecision): Promise<void> {
+  const body: InventoryWrite = { decide: { distributionId, decision } };
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+}
+
+/**
+ * Offers coins and items from one character to another, optionally for
+ * coins in return. `give` and `ask` hold positive counts. Both sides get an
+ * entry listing both lines; the receiving side confirms. Returns the
+ * distribution id.
+ */
+export async function recordCharacterTrade(
+  campaignId: string,
+  keys: CampaignKeys,
+  identity: Identity,
+  recipients: Recipients,
+  fromId: string,
+  toId: string,
+  give: TransferLine,
+  ask: TransferLine,
+  reason: string,
+): Promise<string> {
+  const negate = (line: TransferLine): TransferLine => ({
+    coins: Object.fromEntries(Object.entries(line.coins).map(([coin, count]) => [coin, -count])),
+    items: line.items.map((item) => ({ ...item, quantity: -item.quantity })),
+  });
+  const fromLine = sumLines([negate(give), ask]);
+  const toLine = sumLines([give, negate(ask)]);
+  const transfer = { [fromId]: fromLine, [toId]: toLine };
+  const drafts: ChangeDraft[] = [
+    { id: uuidV7(), characterId: fromId, ...fromLine, reason, kind: 'trade', transfer },
+    { id: uuidV7(), characterId: toId, ...toLine, reason, kind: 'trade', transfer },
+  ];
+  const entries = await Promise.all(drafts.map((draft) => sealDraft(campaignId, keys, identity, recipients, draft)));
+  const characterEntries = entries.filter((entry): entry is CharacterEntryWrite => 'characterId' in entry);
+  const body: InventoryWrite = { trade: { fromId, toId, entries: characterEntries } };
+  const result = await request<{ distributionId: string }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  return result.distributionId;
+}
+
+/** The receiving side accepts or declines an offer; the member who offered may withdraw it */
+export async function decideCharacterTrade(campaignId: string, distributionId: string, decision: RequestDecision): Promise<void> {
+  const body: InventoryWrite = { decideTrade: { distributionId, decision } };
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+}
+
+/**
+ * Wraps the party entries this reader can open for members who joined
+ * later. Returns the number of keys shared.
+ */
+export async function shareWithNewMembers(campaignId: string, partyId: string, reader: InventoryReader, response: InventoryResponse): Promise<number> {
+  const { missing } = await request<{ missing: { entryId: string; userId: string }[] }>(`${url(campaignId)}?missing=${partyId}`);
+  if (missing.length === 0) return 0;
+  const members = new Map((response.members[partyId] ?? []).map((member) => [member.id, member.publicKeys]));
+  const rows: { entryId: string; userId: string; wrappedKey: string }[] = [];
+  for (const { entryId, userId } of missing) {
+    const entry = response.entries.find((candidate) => candidate.id === entryId);
+    const publicKeys = members.get(userId);
+    if (!entry || !publicKeys) continue;
+    try {
+      const key = await entryKey(campaignId, entry, reader);
+      rows.push({ entryId, userId, wrappedKey: await wrapInventoryKeyFor(key, contextOf(campaignId, entry), { member: userId }, entry.readerKeyVersion, publicKeys) });
+    } catch (err) {
+      console.warn('[inventory] Sharing an entry failed:', entryId, err);
+    }
+  }
+  if (rows.length === 0) return 0;
+  const body: InventoryWrite = { share: { partyId, rows } };
+  const result = await request<{ shared: number }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  return result.shared;
+}
+
+/**
+ * DM roles: wraps the entries of an NPC for its current reader (the member
+ * it is assigned to, or its owner) after the assignment changed. Returns
+ * the number of entries shared.
+ */
+export async function shareNpcEntries(
+  campaignId: string,
+  characterId: string,
+  keys: CampaignKeys,
+  readerKeys: HybridPublicKeys,
+): Promise<number> {
+  const { missing } = await request<{ missing: { entryId: string; userId: string }[] }>(`${url(campaignId)}?npcMissing=${characterId}`);
+  if (missing.length === 0) return 0;
+  const response = await fetchInventory(campaignId, [characterId]);
+  const rows: { entryId: string; wrappedKey: string }[] = [];
+  for (const { entryId } of missing) {
+    const entry = response.entries.find((candidate) => candidate.id === entryId);
+    if (!entry) continue;
+    try {
+      const key = await entryKey(campaignId, entry, { kind: 'dm', keys });
+      rows.push({ entryId, wrappedKey: await wrapInventoryKeyFor(key, contextOf(campaignId, entry), 'owner', entry.readerKeyVersion, readerKeys) });
+    } catch (err) {
+      console.warn('[inventory] Sharing an NPC entry failed:', entryId, err);
+    }
+  }
+  if (rows.length === 0) return 0;
+  const body: InventoryWrite = { shareNpc: { characterId, rows } };
+  const result = await request<{ shared: number }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  return result.shared;
+}
+
+/**
+ * After a DM key rotation, wraps the entries this member reads for the
+ * current DM key, so DM roles can open them again. Runs in every member's
+ * browser; the readers' own wraps stay as they are. Returns the number of
+ * entries re-wrapped.
+ */
+export async function rewrapInventoryForDm(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
+  const dmVersion = keys.state.versions.dm;
+  const dmPublicKeys = keys.state.dmPublicKeys;
+  if (!dmVersion || !dmPublicKeys) return 0;
+  let total = 0;
+  // Up to 200 per round; stops when nothing is left or a round makes no progress
+  for (let round = 0; round < 50; round++) {
+    const { stale } = await request<{ stale: StaleInventoryEntry[] }>(`${url(campaignId)}?dmStale=1`);
+    if (stale.length === 0) break;
+    const rows: { entryId: string; wrappedKey: string }[] = [];
+    for (const item of stale) {
+      const ctx = contextOf(campaignId, item);
+      try {
+        const recipient = item.partyId ? { member: identity.userId } : ('owner' as const);
+        const key = await unwrapInventoryKey(item.wrappedKey, ctx, recipient, item.readerKeyVersion, identity.privateKeys);
+        rows.push({ entryId: item.entryId, wrappedKey: await wrapInventoryKeyFor(key, ctx, 'dm', dmVersion, dmPublicKeys) });
+      } catch (err) {
+        console.warn('[inventory] Re-wrapping an entry for the DM key failed:', item.entryId, err);
+      }
+    }
+    if (rows.length === 0) break;
+    const body: InventoryWrite = { rewrapDm: { dmKeyVersion: dmVersion, rows } };
+    const result = await request<{ rewrapped: number }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+    total += result.rewrapped;
+    if (result.rewrapped === 0 || stale.length < 200) break;
+  }
+  return total;
+}

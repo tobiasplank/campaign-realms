@@ -1,0 +1,145 @@
+/**
+ * Server-side helpers for campaign content: API preamble, error mapping and
+ * loading rows with the grants the caller may use. Ciphertext only.
+ */
+import type { APIContext } from 'astro';
+import { t, resolveLocale, type Locale } from '../../i18n';
+import { json } from '../http';
+import { createSupabaseServerClient } from '../supabase';
+import { limitErrorResponse } from '../storage/media';
+import { loadPeople, UUID } from '../characters/server';
+import { toCampaignContentKind, toCampaignContentVisibility, type CampaignContentKind } from '../../types/database.types';
+import { rowToEnvelope, rowToGrant, type ContentGrant, type ContentRecord, type ContentRevisionRecord } from './wire';
+
+type ServerClient = ReturnType<typeof createSupabaseServerClient>;
+
+export interface ContentRequest {
+  supabase: ServerClient;
+  userId: string;
+  locale: Locale;
+  campaignId: string;
+}
+
+export const contentError = (key: string, status: number, locale: Locale): Response =>
+  json({ success: false, error: t(`campaignContent.errors.${key}`, {}, locale) }, status);
+
+/** Signed-in user and a well-formed campaign id, or the response to send instead */
+export async function contentRequest(context: APIContext): Promise<ContentRequest | Response> {
+  const locale = context.locals.locale || resolveLocale(context);
+  const supabase = createSupabaseServerClient(context);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return contentError('signInRequired', 401, locale);
+  const campaignId = context.params.id ?? '';
+  if (!UUID.test(campaignId)) return contentError('notFound', 404, locale);
+  return { supabase, userId: user.id, locale, campaignId };
+}
+
+/** Reasons save_campaign_content and its triggers report in `detail` */
+const DETAILS: Record<string, [key: string, status: number]> = {
+  revision_conflict: ['revisionConflict', 409],
+  key_version_conflict: ['keyVersionConflict', 409],
+  grants_missing: ['grantsMissing', 400],
+  campaign_inactive: ['campaignInactive', 409],
+  campaign_keys_missing: ['campaignKeysMissing', 409],
+};
+
+export function contentWriteError(error: { code?: string | null; message?: string | null; details?: string | null }, locale: Locale): Response {
+  const limit = limitErrorResponse(error, locale);
+  if (limit) return limit;
+  const known = error.details ? DETAILS[error.details] : undefined;
+  if (known) return contentError(known[0], known[1], locale);
+  if (error.code === '40001' || error.code === '23505') return contentError('revisionConflict', 409, locale);
+  if (error.code === '42501') return contentError('forbidden', 403, locale);
+  if (['23514', '23503', '22023', '22P02'].includes(error.code ?? '')) return contentError('invalidRequest', 400, locale);
+  console.error('[campaign-content] Write failed:', error.code, error.message);
+  return contentError('saveFailed', 500, locale);
+}
+
+const CONTENT_COLUMNS =
+  'id, campaign_id, kind, visibility, key_version, revision, iv, ciphertext, signature, author_id, creator_id, rekey_required, created_at, updated_at';
+
+/**
+ * Content of a campaign the caller may read (RLS), newest first, with the
+ * grants of the current key version RLS shows the caller and the authors'
+ * public signing keys. Rows that fail the strict envelope check are left out.
+ */
+export async function loadCampaignContent(
+  supabase: ServerClient,
+  campaignId: string,
+  options: { kinds?: readonly CampaignContentKind[]; id?: string } = {},
+): Promise<ContentRecord[] | null> {
+  let query = supabase.from('campaign_content').select(CONTENT_COLUMNS).eq('campaign_id', campaignId).order('updated_at', { ascending: false });
+  if (options.kinds?.length) query = query.in('kind', [...options.kinds]);
+  if (options.id) query = query.eq('id', options.id);
+  const { data: rows, error } = await query;
+  if (error) {
+    console.error('[campaign-content] Load failed:', error.code, error.message);
+    return null;
+  }
+  if (!rows?.length) return [];
+
+  const ids = rows.map((row) => row.id);
+  const [{ data: grantRows }, people] = await Promise.all([
+    supabase
+      .from('campaign_content_key_grants')
+      .select('id, content_id, key_version, recipient_kind, recipient_id, campaign_key_version, wrapped_key')
+      .in('content_id', ids),
+    loadPeople(
+      supabase,
+      rows.flatMap((row) => (row.author_id ? [row.author_id] : [])),
+    ),
+  ]);
+
+  const grantsByContent = new Map<string, ContentGrant[]>();
+  for (const row of grantRows ?? []) {
+    const grant = rowToGrant(row);
+    if (!grant) continue;
+    const list = grantsByContent.get(row.content_id) ?? [];
+    list.push(grant);
+    grantsByContent.set(row.content_id, list);
+  }
+
+  return rows.flatMap((row) => {
+    const kind = toCampaignContentKind(row.kind);
+    const visibility = toCampaignContentVisibility(row.visibility);
+    const envelope = rowToEnvelope(row);
+    if (!kind || !visibility || !envelope) return [];
+    const record: ContentRecord = {
+      id: row.id,
+      campaignId: row.campaign_id,
+      kind,
+      visibility,
+      envelope,
+      author: row.author_id ? (people.get(row.author_id) ?? null) : null,
+      creatorId: row.creator_id,
+      rekeyRequired: row.rekey_required,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      grants: (grantsByContent.get(row.id) ?? []).filter((grant) => grant.keyVersion === row.key_version),
+    };
+    return [record];
+  });
+}
+
+/** Older versions of one content row, newest first (RLS: DM roles only) */
+export async function loadContentRevisions(supabase: ServerClient, campaignId: string, contentId: string): Promise<ContentRevisionRecord[]> {
+  const { data: rows } = await supabase
+    .from('campaign_content_revisions')
+    .select('revision, visibility, key_version, iv, ciphertext, signature, author_id, saved_at')
+    .eq('campaign_id', campaignId)
+    .eq('content_id', contentId)
+    .order('revision', { ascending: false });
+  if (!rows?.length) return [];
+  const people = await loadPeople(
+    supabase,
+    rows.flatMap((row) => (row.author_id ? [row.author_id] : [])),
+  );
+  return rows.flatMap((row) => {
+    const visibility = toCampaignContentVisibility(row.visibility);
+    const envelope = rowToEnvelope(row);
+    if (!visibility || !envelope) return [];
+    return [{ revision: row.revision, visibility, envelope, author: row.author_id ? (people.get(row.author_id) ?? null) : null, savedAt: row.saved_at }];
+  });
+}

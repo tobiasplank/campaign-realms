@@ -1,0 +1,188 @@
+/**
+ * ComboboxField: picks several values from a known list (phase F7), e.g.
+ * damage types, conditions, languages or gear of a stat block. Selected
+ * values show as removable chips; typing filters the list (SearchField).
+ * With `create`, a value that is not in the list can be created elsewhere
+ * (the content wizard with a return to this one).
+ */
+import { useId, useMemo, useRef, useState } from 'react';
+import Icon from './Icon';
+import SearchField from './SearchField';
+
+export interface ComboboxOption {
+  value: string;
+  label: string;
+}
+
+interface ComboboxFieldProps {
+  label: string;
+  options: readonly ComboboxOption[];
+  value: readonly string[];
+  onChange: (value: string[]) => void;
+  /** Label of the selected values that are not among the options (older revisions) */
+  labelOf?: (value: string) => string | null;
+  /** Accessible label of the filter input */
+  searchLabel: string;
+  placeholder?: string;
+  clearLabel: string;
+  /** Accessible label of a chip's remove button; `{name}` is replaced */
+  removeLabel: string;
+  noMatches: string;
+  hint?: string;
+  max?: number;
+  /** "Create '{name}'" below the matches; gets the typed text */
+  create?: { label: string; onCreate: (query: string) => void };
+}
+
+/** Case and accent insensitive form for filtering */
+const fold = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+
+export default function ComboboxField({
+  label,
+  options,
+  value,
+  onChange,
+  labelOf,
+  searchLabel,
+  placeholder,
+  clearLabel,
+  removeLabel,
+  noMatches,
+  hint,
+  max,
+  create,
+}: ComboboxFieldProps) {
+  const id = useId();
+  const listId = `${id}-list`;
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const closeTimer = useRef<number | null>(null);
+
+  const selected = new Set(value);
+  const matches = useMemo(() => {
+    const folded = fold(query.trim());
+    return options.filter((option) => !selected.has(option.value) && (!folded || fold(option.label).includes(folded))).slice(0, 50);
+    // `selected` is derived from `value`
+  }, [options, value, query]);
+  const full = max !== undefined && value.length >= max;
+  const canCreate = Boolean(create && query.trim());
+  const count = matches.length + (canCreate ? 1 : 0);
+  const expanded = open && !full && (count > 0 || query.trim() !== '');
+
+  const labelFor = (entry: string) => options.find((option) => option.value === entry)?.label ?? labelOf?.(entry) ?? entry;
+  const add = (entry: string) => {
+    onChange([...value, entry]);
+    setQuery('');
+    setActive(0);
+  };
+  const choose = (index: number) => {
+    if (index < matches.length) add(matches[index].value);
+    else if (canCreate && create) create.onCreate(query.trim());
+  };
+
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-sm font-medium text-fg">{label}</legend>
+      {value.length > 0 && (
+        <ul className="flex flex-wrap gap-2">
+          {value.map((entry) => {
+            const name = labelFor(entry);
+            return (
+              <li key={entry} className="realm-chip">
+                {name}
+                <button
+                  type="button"
+                  className="realm-chip__remove"
+                  aria-label={removeLabel.replace('{name}', name)}
+                  onClick={() => onChange(value.filter((other) => other !== entry))}
+                >
+                  <Icon name="close" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {!full && (
+        <div className="relative">
+          <SearchField
+            label={searchLabel}
+            hideLabel
+            value={query}
+            placeholder={placeholder}
+            clearLabel={clearLabel}
+            onChange={(next) => {
+              setQuery(next);
+              setActive(0);
+              setOpen(true);
+            }}
+            combobox={{ listId, expanded, activeId: expanded && count > 0 ? `${id}-option-${active}` : undefined }}
+            onFocus={() => {
+              if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+              setOpen(true);
+            }}
+            // Clicks on an option land after the blur
+            onBlur={() => {
+              closeTimer.current = window.setTimeout(() => setOpen(false), 150);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                setOpen(true);
+                setActive((current) => (count === 0 ? 0 : (current + 1) % count));
+              } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                setActive((current) => (count === 0 ? 0 : (current - 1 + count) % count));
+              } else if (event.key === 'Enter' && expanded && count > 0) {
+                event.preventDefault();
+                choose(Math.min(active, count - 1));
+              } else if (event.key === 'Escape' && open) {
+                event.preventDefault();
+                setOpen(false);
+              }
+            }}
+          />
+          {expanded && (
+            <ul id={listId} role="listbox" aria-label={label} className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-line bg-surface py-1 shadow-lg">
+              {matches.map((option, index) => (
+                <li
+                  key={option.value}
+                  id={`${id}-option-${index}`}
+                  role="option"
+                  aria-selected={index === active}
+                  className={`cursor-pointer px-3 py-1.5 text-sm text-fg ${index === active ? 'bg-surface-hover' : ''}`}
+                  onMouseEnter={() => setActive(index)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => choose(index)}
+                >
+                  {option.label}
+                </li>
+              ))}
+              {matches.length === 0 && <li className="px-3 py-1.5 text-xs text-fg-muted">{noMatches}</li>}
+              {canCreate && create && (
+                <li
+                  id={`${id}-option-${matches.length}`}
+                  role="option"
+                  aria-selected={active === matches.length}
+                  className={`flex cursor-pointer items-center gap-2 border-t border-line-subtle px-3 py-1.5 text-sm text-accent ${active === matches.length ? 'bg-surface-hover' : ''}`}
+                  onMouseEnter={() => setActive(matches.length)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => choose(matches.length)}
+                >
+                  <Icon name="plus" />
+                  {create.label.replace('{name}', query.trim())}
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+      )}
+      {hint && <p className="text-2xs text-fg-faint">{hint}</p>}
+    </fieldset>
+  );
+}

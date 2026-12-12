@@ -1,0 +1,917 @@
+/**
+ * ContentWizard (phases 10.4 and 10.5): creates and edits campaign content
+ * of the kinds commoner, creature, spell, item, class, subclass, species,
+ * background and feat. Everything is encrypted in the browser; the server
+ * only sees kind, visibility, sizes and timestamps.
+ *
+ * - The wizard writes in one language: the user's language for new content,
+ *   the language an entry was written in when editing it.
+ * - Every kind except commoners can start from an SRD entry. As a variant the new
+ *   entry takes the original's place in the campaign (lineage
+ *   `srd:<kind>:<slug>` plus a manifest override).
+ * - commoners are two rows of one lineage: the profile (party once revealed) and
+ *   the DM part (always DM roles only) with motives, secrets, notes and an
+ *   optional stat block.
+ * - Nothing is saved before the last step; payloads are checked with the
+ *   strict parser first.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Alert from '../../base/Alert';
+import Button from '../../base/Button';
+import Checkbox from '../../base/Checkbox';
+import Icon, { type IconName } from '../../base/Icon';
+import SegmentedControl from '../../base/SegmentedControl';
+import TextField from '../../base/TextField';
+import Toggle from '../../base/Toggle';
+import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
+import WizardStepHeader from '../../base/wizard/WizardStepHeader';
+import type { WizardStep } from '../../base/wizard/types';
+import IdentityGate from '../../identity/IdentityGate';
+import StatBlock, { formatChallengeRating } from '../StatBlock';
+import { useCommonerBuild } from './commonerBuild';
+import { createEmptyBuild } from '../../../lib/rules/srd521/index';
+import { CreatureAbilityFields, creatureProblem, CreatureSectionFields, CreatureTypeFields, CreatureVitalsFields } from './CreatureFields';
+import { ItemBasicsFields, itemProblem, ItemPropertiesFields, SpellBasicsFields, SpellMechanicsFields, spellProblem } from './SpellItemFields';
+import {
+  BackgroundFields,
+  backgroundProblem,
+  ClassCoreFields,
+  classProblem,
+  ClassProficiencyFields,
+  ClassProgressionFields,
+  ClassSpellcastingFields,
+  FeatFields,
+  FeatureListFields,
+  featureProblem,
+  SpeciesFields,
+  speciesProblem,
+  SubclassClassField,
+  type ClassChoice,
+  type FeatChoice,
+} from './OptionFields';
+import TemplatePicker, { fetchSrdEntry, type SrdTemplate } from './TemplatePicker';
+import { blankDraft, draftData, textOf, withData, type ContentDraft } from './draft';
+import { clearEditTarget, getEditTarget, setEditTarget, stashDraft, takeStashedDraft, type StashedDraft } from './handoff';
+import { statBlockChoices } from './statBlockRefs';
+import type { SrdName } from '../../../lib/srd/load';
+import { getTranslations, type Locale } from '../../../i18n';
+import type { TranslationDictionary } from '../../../i18n/en';
+import { formatMessage } from '../../../lib/ui/format';
+import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
+import type { Identity } from '../../../lib/crypto/identity';
+import { uuidV7 } from '../../../lib/crypto/campaignContent';
+import { localize, parseContentRef, type ContentKind } from '../../../lib/srd/content';
+import type { ClassData, FeatData, CommonerGmData, CommonerProfileData } from '../../../lib/srd/schema';
+import type { CampaignContentVisibility } from '../../../types/database.types';
+import { saveCampaignContent, type ContentHandle } from '../../../lib/campaignContent/client';
+import { loadCampaignLibrary, saveWithRetry, updateRulesetManifest, type CampaignLibrary } from '../../../lib/campaignContent/library';
+import { parseContentPayload, type EntryPayload } from '../../../lib/campaignContent/payload';
+import { restoreSrdEntries, srdKey, type SrdIndexEntry } from '../../../lib/campaignContent/resolve';
+import {
+  blankCreature,
+  creatureFromMonster,
+  creatureToMonster,
+  entryPayload,
+  commonerFromData,
+  commonerGmData,
+  commonerProfileData,
+  payloadLanguage,
+  syncCreature,
+  templateKindOf,
+  WIZARD_KINDS,
+  type CreatureForm,
+  type StatBlockNames,
+  type WizardKind,
+} from '../../../lib/campaignContent/drafts';
+import type { MonsterData } from '../../../lib/srd/schema';
+
+export type WizardMode = { type: 'new'; template: string | null; variant: boolean } | { type: 'edit' };
+
+interface ContentWizardProps {
+  lang: Locale;
+  userId: string;
+  campaignId: string;
+  /** Kind of new content; null on the edit page (the stored row decides) */
+  kind: WizardKind | null;
+  mode: WizardMode;
+  /** SRD index: templates, spell lists, classes of subclasses, origin feats, items for stat blocks */
+  srd: SrdIndexEntry[];
+  /** SRD languages for stat blocks (phase F7) */
+  srdLanguages: SrdName[];
+  cancelHref: string;
+  /** New content: name to start with (character takeover, phase 10c) */
+  prefillName?: string;
+  /** New content: page to return to after saving; gets `created=<content id>` */
+  returnHref?: string;
+}
+
+/** Stored rows of the content being edited */
+interface Stored {
+  lineageId: string;
+  /** The entry, or the profile of a commoner */
+  main: ContentHandle | null;
+  /** The DM part of a commoner */
+  gm: ContentHandle | null;
+}
+
+interface Session {
+  kind: WizardKind;
+  lang: string;
+  keys: CampaignKeys;
+  library: CampaignLibrary;
+  stored: Stored | null;
+  initial: ContentDraft;
+  /** Step to open after returning from another wizard (phase F7) */
+  resumeStep?: string;
+}
+
+const KIND_ICONS: Record<WizardKind, IconName> = {
+  commoner: 'user',
+  creature: 'skull',
+  spell: 'wand',
+  item: 'package',
+  class: 'swords',
+  subclass: 'layers',
+  species: 'trees',
+  background: 'scroll-text',
+  feat: 'sparkles',
+};
+
+/** Draft from an SRD template: name, description and the kind's form */
+function withTemplate(draft: ContentDraft, kind: WizardKind, template: SrdTemplate, lang: string, srd: readonly SrdIndexEntry[], names: StatBlockNames): ContentDraft {
+  const category = srd.find((entry) => entry.kind === template.kind && entry.slug === template.slug)?.facts.category;
+  return {
+    ...withData(draft, kind, template.data, lang, category, names),
+    template: template.slug,
+    name: textOf(template.name, lang),
+    description: textOf(template.description, lang),
+  };
+}
+
+const hasVariant = (library: CampaignLibrary, kind: ContentKind, slug: string | null): boolean =>
+  slug !== null && Object.hasOwn(library.ruleset.manifest.overrides, srdKey(kind, slug));
+
+type LoadState = { kind: 'loading' } | { kind: 'failed' } | { kind: 'missing' } | { kind: 'not-found' } | { kind: 'ready'; session: Session };
+
+/**
+ * Opens the campaign and, when editing, the content named by the content
+ * area. Back from creating a referenced entry (`resume=1`), the stashed
+ * draft replaces the stored state and gets the new entry (`created`).
+ */
+async function openSession(props: ContentWizardProps, identity: Identity): Promise<LoadState> {
+  const params = new URLSearchParams(window.location.search);
+  const stash = params.get('resume') === '1' ? takeStashedDraft<ContentDraft>(props.campaignId) : null;
+  if (stash?.contentId) setEditTarget({ campaignId: props.campaignId, contentId: stash.contentId });
+  const state = await openStored(props, identity);
+  if (params.has('resume') || params.has('created')) {
+    const clean = new URL(window.location.href);
+    clean.searchParams.delete('resume');
+    clean.searchParams.delete('created');
+    window.history.replaceState(null, '', clean.pathname + clean.search);
+  }
+  if (!stash || state.kind !== 'ready') return state;
+  const { session } = state;
+  const names = statBlockChoices(props.srd, props.srdLanguages, session.library, session.lang).names;
+  const created = session.library.entries.find((entry) => entry.id === params.get('created') && entry.kind === 'item');
+  const ref = created ? `campaign:${created.handle.id}@${created.handle.revision}` : null;
+  return { kind: 'ready', session: { ...session, initial: withCreatedGear(stash, ref, names, session.lang), resumeStep: stash.step } };
+}
+
+/** The stashed draft with the created item in the gear it was created for */
+function withCreatedGear(stash: StashedDraft<ContentDraft>, ref: string | null, names: StatBlockNames, lang: string): ContentDraft {
+  const draft = stash.data;
+  const add = (form: CreatureForm): CreatureForm => (!ref || form.gear.includes(ref) ? form : syncCreature({ ...form, gear: [...form.gear, ref] }, lang, names));
+  if (stash.field === 'creature.gear') return { ...draft, creature: add(draft.creature) };
+  return draft.commoner.statBlock ? { ...draft, commoner: { ...draft.commoner, statBlock: add(draft.commoner.statBlock) } } : draft;
+}
+
+async function openStored(props: ContentWizardProps, identity: Identity): Promise<LoadState> {
+  const keys = await ensureCampaignKeys(props.campaignId, identity);
+  const library = await loadCampaignLibrary(props.campaignId, keys, identity);
+  const namesIn = (lang: string) => statBlockChoices(props.srd, props.srdLanguages, library, lang).names;
+
+  if (props.mode.type === 'new') {
+    const kind = props.kind ?? 'creature';
+    const templateKind = templateKindOf(kind);
+    let initial = blankDraft(kind, props.lang);
+    if (props.prefillName) initial = { ...initial, name: props.prefillName };
+    if (templateKind && props.mode.template) {
+      try {
+        const template = await fetchSrdEntry(templateKind, props.mode.template);
+        // A second variant of the same SRD entry would push the first one out of the manifest
+        initial = { ...withTemplate(initial, kind, template, props.lang, props.srd, namesIn(props.lang)), variant: props.mode.variant && !hasVariant(library, templateKind, props.mode.template) };
+      } catch (err) {
+        // The template step stays open to pick another one
+        console.error('[content] Loading the template failed:', err);
+      }
+    }
+    return { kind: 'ready', session: { kind, lang: props.lang, keys, library, stored: null, initial } };
+  }
+
+  const id = getEditTarget(props.campaignId);
+  if (!id) return { kind: 'missing' };
+  const row = library.entries.find((entry) => entry.id === id);
+  if (!row || !(WIZARD_KINDS as readonly string[]).includes(row.kind)) return { kind: 'not-found' };
+  const kind = row.kind as WizardKind;
+
+  if (kind === 'commoner') {
+    const profile = row.payload.data.part === 'gm' ? library.entries.find((entry) => entry.id === row.payload.data.profile) : row;
+    if (!profile) return { kind: 'not-found' };
+    const gm = library.entries.find((entry) => entry.kind === 'commoner' && entry.payload.data.part === 'gm' && entry.payload.data.profile === profile.id);
+    const lang = payloadLanguage(profile.payload, props.lang);
+    const commoner = commonerFromData(
+      profile.payload.data as unknown as CommonerProfileData,
+      gm ? (gm.payload.data as unknown as CommonerGmData) : null,
+      gm ? gm.payload.description : null,
+      lang,
+      namesIn(lang),
+    );
+    const initial: ContentDraft = {
+      ...blankDraft(kind, lang),
+      name: textOf(profile.payload.name, lang),
+      description: textOf(profile.payload.description, lang),
+      commoner: { ...commoner, revealed: profile.visibility === 'party' },
+    };
+    return {
+      kind: 'ready',
+      session: { kind, lang, keys, library, stored: { lineageId: profile.payload.lineageId, main: profile.handle, gm: gm?.handle ?? null }, initial },
+    };
+  }
+
+  const lang = payloadLanguage(row.payload, props.lang);
+  const initial: ContentDraft = {
+    ...withData(blankDraft(kind, lang), kind, row.payload.data, lang, undefined, namesIn(lang)),
+    name: textOf(row.payload.name, lang),
+    description: textOf(row.payload.description, lang),
+    visibility: row.visibility,
+  };
+  return { kind: 'ready', session: { kind, lang, keys, library, stored: { lineageId: row.payload.lineageId, main: row.handle, gm: null }, initial } };
+}
+
+// ---------------------------------------------------------------------------
+// Data of other entries (classes of subclasses, origin feats of backgrounds)
+// ---------------------------------------------------------------------------
+
+/** Campaign reference of a stored row, as data of other entries names it */
+const campaignRef = (handle: ContentHandle): string => `campaign:${handle.id}@${handle.revision}`;
+
+/** Data of an SRD entry or campaign entry, loaded on demand; variants replace their SRD original */
+function useEntryData<T>(library: CampaignLibrary, kind: ContentKind, value: string | null): T | null | undefined {
+  const [loaded, setLoaded] = useState<Record<string, T | null>>({});
+  const local = useMemo(() => {
+    if (!value) return null;
+    const ref = parseContentRef(value);
+    const id = ref?.source === 'campaign' ? ref.contentId : library.ruleset.manifest.overrides[srdKey(kind, value)];
+    const row = id ? library.entries.find((entry) => entry.id === id) : undefined;
+    return row ? (row.payload.data as T) : null;
+  }, [library, kind, value]);
+
+  useEffect(() => {
+    if (!value || local || parseContentRef(value) || Object.hasOwn(loaded, value)) return;
+    let active = true;
+    fetchSrdEntry(kind, value)
+      .then((entry) => active && setLoaded((current) => ({ ...current, [value]: entry.data as T })))
+      .catch((err) => {
+        console.error('[content] Loading an SRD entry failed:', err);
+        if (active) setLoaded((current) => ({ ...current, [value]: null }));
+      });
+    return () => {
+      active = false;
+    };
+  }, [kind, value, local, loaded]);
+
+  if (!value) return null;
+  if (local) return local;
+  return Object.hasOwn(loaded, value) ? loaded[value] : undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Editor
+// ---------------------------------------------------------------------------
+
+interface EditorProps {
+  props: ContentWizardProps;
+  identity: Identity;
+  session: Session;
+  dictionary: TranslationDictionary;
+}
+
+function Editor({ props, identity, session, dictionary }: EditorProps) {
+  const t = dictionary.contentWizard;
+  const { kind, lang, keys, library } = session;
+  const [data, setData] = useState<ContentDraft>(session.initial);
+  const [submitting, setSubmitting] = useState(false);
+  const [notice, setNotice] = useState<WizardNotice | null>(null);
+  const [done, setDone] = useState(false);
+  const stored = useRef<Stored | null>(session.stored);
+  const initialJson = useMemo(() => JSON.stringify(session.initial), [session.initial]);
+  const isNew = props.mode.type === 'new';
+  const templateKind = templateKindOf(kind);
+  const excluded = useMemo(() => new Set(library.ruleset.manifest.excluded), [library]);
+
+  const srdOf = (of: ContentKind) => props.srd.filter((entry) => entry.kind === of);
+  const monsters = useMemo(() => props.srd.filter((entry) => entry.kind === 'monster'), [props.srd]);
+  const srdClasses = useMemo(() => props.srd.filter((entry) => entry.kind === 'class'), [props.srd]);
+
+  useEffect(() => {
+    if (!done) return;
+    const created = stored.current?.main?.id;
+    if (props.returnHref && created) {
+      const target = new URL(props.returnHref, window.location.origin);
+      target.searchParams.set('created', created);
+      window.location.assign(target.pathname + target.search);
+      return;
+    }
+    window.location.assign(props.cancelHref);
+  }, [done, props.cancelHref, props.returnHref]);
+
+  const update = (patch: Partial<ContentDraft>) => {
+    setNotice(null);
+    setData((current) => ({ ...current, ...patch }));
+  };
+  /** Changes one kind's form */
+  const setForm =
+    <K extends 'creature' | 'commoner' | 'spell' | 'item' | 'class' | 'subclass' | 'species' | 'background' | 'feat'>(key: K) =>
+    (patch: Partial<ContentDraft[K]>) => {
+      setNotice(null);
+      setData((current) => ({ ...current, [key]: { ...current[key], ...patch } }));
+    };
+  const setCreature = setForm('creature');
+  const setCommoner = setForm('commoner');
+  const commonerBuild = useCommonerBuild({ data, setBuild: (build) => setCommoner({ build }), library, lang, dictionary });
+  const [requestedStep, setRequestedStep] = useState<{ key: string; nonce: number } | null>(() =>
+    session.resumeStep ? { key: session.resumeStep, nonce: Date.now() } : null,
+  );
+  const refs = useMemo(() => statBlockChoices(props.srd, props.srdLanguages, library, lang), [props.srd, props.srdLanguages, library, lang]);
+  /** Leaving for another wizard; unsaved changes are stashed, so no warning */
+  const [leaveTo, setLeaveTo] = useState<string | null>(null);
+  useEffect(() => {
+    if (leaveTo) window.location.assign(leaveTo);
+  }, [leaveTo]);
+  /** Creates an item for a stat block's gear in the item wizard, then returns here with the draft */
+  const createItem = (field: StashedDraft<ContentDraft>['field'], step: string) => (name: string) => {
+    const contentId = props.mode.type === 'edit' ? (stored.current?.main?.id ?? null) : null;
+    if (!stashDraft({ campaignId: props.campaignId, contentId, data, step, field })) {
+      setNotice({ tone: 'danger', message: t.saveFailed });
+      return;
+    }
+    const back = new URL(window.location.href);
+    back.searchParams.set('resume', '1');
+    back.searchParams.delete('created');
+    const target = new URL(window.location.pathname.replace(/\/(new|edit)$/, '/new'), window.location.origin);
+    target.searchParams.set('kind', 'item');
+    target.searchParams.set('name', name);
+    target.searchParams.set('return', back.pathname + back.search);
+    setLeaveTo(target.pathname + target.search);
+  };
+  const setStatBlock = (patch: Partial<CreatureForm>) =>
+    setData((current) => (current.commoner.statBlock ? { ...current, commoner: { ...current.commoner, statBlock: { ...current.commoner.statBlock, ...patch } } } : current));
+
+  const variantKey = isNew && templateKind && data.variant && data.template ? srdKey(templateKind, data.template) : null;
+
+  const required = (field: string) => formatMessage(t.required, { field });
+  const nameProblem = (draft: ContentDraft) => (draft.name.trim() ? null : required(t.fields.name));
+  const name = (entry: { name: Parameters<typeof localize>[0] }) => localize(entry.name, lang);
+
+  // -------------------------------------------------------------------------
+  // Choices that come from other entries
+  // -------------------------------------------------------------------------
+
+  const classChoices: ClassChoice[] = useMemo(
+    () => [
+      ...srdClasses.filter((entry) => !excluded.has(srdKey('class', entry.slug))).map((entry) => ({ value: entry.slug, label: name(entry) })),
+      ...library.entries
+        .filter((entry) => entry.kind === 'class' && !parseContentRef(entry.payload.lineageId))
+        .map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload) })),
+    ],
+    // eslint-free: labels only depend on the language
+    [srdClasses, library, excluded, lang],
+  );
+  const subclassClass = useEntryData<ClassData>(library, 'class', kind === 'subclass' ? data.subclass.classRef || null : null);
+  const subclassLevels = subclassClass ? subclassClass.subclassFeatureLevels : null;
+
+  const featChoices: FeatChoice[] = useMemo(
+    () => [
+      ...srdOf('feat')
+        .filter((entry) => entry.facts.category === 'origin' && !excluded.has(srdKey('feat', entry.slug)))
+        .map((entry) => ({ value: entry.slug, label: name(entry), variants: null })),
+      ...library.entries
+        .filter((entry) => entry.kind === 'feat' && !parseContentRef(entry.payload.lineageId) && (entry.payload.data as unknown as FeatData).category === 'origin')
+        .map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload), variants: null })),
+    ],
+    [props.srd, library, excluded, lang],
+  );
+  const backgroundFeat = useEntryData<FeatData>(library, 'feat', kind === 'background' ? data.background.feat || null : null);
+  const featsWithVariants: FeatChoice[] = featChoices.map((choice) =>
+    choice.value === data.background.feat && backgroundFeat?.variants
+      ? { ...choice, variants: backgroundFeat.variants.map((variant) => ({ key: variant.key, label: localize(variant.name, lang) })) }
+      : choice,
+  );
+
+  // -------------------------------------------------------------------------
+  // Shared fields
+  // -------------------------------------------------------------------------
+
+  const nameAndDescription = (descriptionLabel = t.fields.description) => (
+    <>
+      <TextField label={t.fields.name} value={data.name} onChange={(value) => update({ name: value })} required maxLength={200} />
+      <TextField label={descriptionLabel} value={data.description} onChange={(description) => update({ description })} hint={t.fields.descriptionHint} rows={6} maxLength={20000} />
+    </>
+  );
+
+  const visibilityField = () => {
+    const options: CampaignContentVisibility[] = session.initial.visibility === 'selected' ? ['party', 'gm', 'selected'] : ['party', 'gm'];
+    return (
+      <div className="space-y-1.5">
+        <SegmentedControl<CampaignContentVisibility>
+          label={t.fields.visibility}
+          value={data.visibility}
+          onChange={(visibility) => update({ visibility })}
+          options={options.map((value) => ({ value, label: dictionary.contentManager.visibility[value] }))}
+        />
+        <p className="text-2xs text-fg-faint">{t.fields.visibilityHint}</p>
+      </div>
+    );
+  };
+
+  const header = (title: string, description?: string) => <WizardStepHeader title={title} description={description} />;
+
+  /** Basics step: name, description, visibility and the kind's own fields */
+  const basicsStep = (fields: React.ReactNode, validate?: (draft: ContentDraft) => string | null): WizardStep<ContentDraft> => ({
+    key: 'basics',
+    label: t.steps.basics,
+    validate: (draft) => nameProblem(draft) ?? validate?.(draft) ?? null,
+    render: () => (
+      <div className="space-y-5">
+        {header(t.steps.basics)}
+        {nameAndDescription()}
+        {visibilityField()}
+        {fields}
+      </div>
+    ),
+  });
+
+  const step = (key: string, label: string, body: React.ReactNode, validate?: (draft: ContentDraft) => string | null, description?: string): WizardStep<ContentDraft> => ({
+    key,
+    label,
+    ...(validate ? { validate } : {}),
+    render: () => (
+      <div className="space-y-5">
+        {header(label, description)}
+        {body}
+      </div>
+    ),
+  });
+
+  // -------------------------------------------------------------------------
+  // Template step (every kind except commoners, new content only)
+  // -------------------------------------------------------------------------
+
+  const factsOf = (entry: SrdIndexEntry): string => {
+    if (entry.facts.challengeRating !== undefined) return formatMessage(dictionary.contentManager.challengeRating, { cr: formatChallengeRating(entry.facts.challengeRating) });
+    if (entry.facts.level !== undefined) return entry.facts.level === 0 ? dictionary.rules.cantrip : formatMessage(dictionary.rules.spellLevel, { level: entry.facts.level });
+    if (entry.kind === 'feat' && entry.facts.category) return t.feat.categories[entry.facts.category as keyof typeof t.feat.categories] ?? '';
+    return '';
+  };
+
+  const templateStep = (): WizardStep<ContentDraft> | null => {
+    if (!isNew || !templateKind) return null;
+    const creature = kind === 'creature';
+    const exists = hasVariant(library, templateKind, data.template);
+    return step(
+      'template',
+      t.steps.template,
+      <>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            size="sm"
+            variant={data.template === null ? 'primary' : 'secondary'}
+            icon="plus"
+            onClick={() => setData((current) => ({ ...blankDraft(kind, lang), visibility: current.visibility, name: props.prefillName ?? '' }))}
+          >
+            {creature ? t.template.blank : t.template.blankEntry}
+          </Button>
+          {data.template && <span className="text-xs text-fg-muted">{formatMessage(t.template.selected, { name: data.name })}</span>}
+        </div>
+        <TemplatePicker
+          entries={srdOf(templateKind)}
+          selected={data.template}
+          locale={lang}
+          dictionary={dictionary}
+          facts={factsOf}
+          onApply={(template) =>
+            setData((current) => ({ ...withTemplate(current, kind, template, lang, props.srd, refs.names), variant: current.variant && !hasVariant(library, templateKind, template.slug) }))
+          }
+        />
+        {data.template && (
+          <div className="space-y-2 rounded-xl border border-line-subtle bg-surface p-4">
+            <Checkbox
+              checked={data.variant}
+              onChange={(variant) => update({ variant })}
+              label={t.template.variant}
+              description={creature ? t.template.variantHint : t.template.variantHintEntry}
+              disabled={exists}
+            />
+            {exists && <p className="text-2xs text-warning">{creature ? t.template.variantExists : t.template.variantExistsEntry}</p>}
+          </div>
+        )}
+      </>,
+      undefined,
+      creature ? t.template.intro : t.template.introEntry,
+    );
+  };
+
+  // -------------------------------------------------------------------------
+  // Stat block steps (creatures and commoner stat blocks)
+  // -------------------------------------------------------------------------
+
+  const statBlockSteps = (form: CreatureForm, onChange: (patch: Partial<CreatureForm>) => void, prefix: string, withEntryFields: boolean): WizardStep<ContentDraft>[] => {
+    const fields = { form, onChange, lang, dictionary, refs, onCreateItem: createItem(prefix ? 'commoner.gear' : 'creature.gear', `${prefix}abilities`) };
+    const pick = (draft: ContentDraft) => (prefix ? draft.commoner.statBlock : draft.creature);
+    const check = (part: 'type' | 'vitals' | 'sections') => (draft: ContentDraft) => {
+      const current = pick(draft);
+      return current ? creatureProblem(current, part, dictionary) : null;
+    };
+    return [
+      {
+        key: `${prefix}basics`,
+        label: t.steps.basics,
+        validate: (draft) => (withEntryFields ? nameProblem(draft) : null) ?? check('type')(draft),
+        render: () => (
+          <div className="space-y-5">
+            {header(t.steps.basics)}
+            {withEntryFields && (
+              <>
+                {nameAndDescription()}
+                {visibilityField()}
+              </>
+            )}
+            <CreatureTypeFields {...fields} />
+          </div>
+        ),
+      },
+      step(`${prefix}statistics`, t.steps.statistics, <CreatureVitalsFields {...fields} />, check('vitals')),
+      step(`${prefix}abilities`, t.steps.abilities, <CreatureAbilityFields {...fields} />),
+      step(`${prefix}actions`, t.steps.actions, <CreatureSectionFields {...fields} />, check('sections')),
+    ];
+  };
+
+  // -------------------------------------------------------------------------
+  // Steps per kind
+  // -------------------------------------------------------------------------
+
+  const steps: WizardStep<ContentDraft>[] = [];
+  const template = templateStep();
+  if (template) steps.push(template);
+
+  if (kind === 'creature') steps.push(...statBlockSteps(data.creature, setCreature, '', true));
+
+  if (kind === 'commoner') {
+    const statBlock = data.commoner.statBlock;
+    steps.push(
+      {
+        key: 'profile',
+        label: t.steps.profile,
+        validate: nameProblem,
+        render: () => (
+          <div className="space-y-5">
+            {header(t.steps.profile, t.commoner.intro)}
+            <TextField label={t.fields.name} value={data.name} onChange={(value) => update({ name: value })} required maxLength={200} />
+            <TextField label={t.commoner.role} value={data.commoner.role} onChange={(role) => setCommoner({ role })} hint={t.commoner.roleHint} maxLength={200} />
+            <TextField label={t.commoner.appearance} value={data.commoner.appearance} onChange={(appearance) => setCommoner({ appearance })} rows={3} maxLength={4000} />
+            <TextField label={t.commoner.publicDescription} value={data.description} onChange={(description) => update({ description })} hint={t.fields.descriptionHint} rows={6} maxLength={20000} />
+            <Toggle checked={data.commoner.revealed} onChange={(revealed) => setCommoner({ revealed })} label={t.commoner.revealed} description={t.commoner.revealedHint} />
+          </div>
+        ),
+      },
+      step(
+        'gm',
+        t.steps.gm,
+        <>
+          <TextField label={t.commoner.motives} value={data.commoner.motives} onChange={(motives) => setCommoner({ motives })} rows={3} maxLength={4000} />
+          <TextField label={t.commoner.secrets} value={data.commoner.secrets} onChange={(secrets) => setCommoner({ secrets })} rows={3} maxLength={4000} />
+          <TextField label={t.commoner.gmNotes} value={data.commoner.gmNotes} onChange={(gmNotes) => setCommoner({ gmNotes })} hint={t.fields.descriptionHint} rows={6} maxLength={20000} />
+        </>,
+      ),
+      {
+        ...step(
+          'statBlock',
+          t.steps.combat,
+          <>
+            <section className="space-y-2 rounded-lg border border-line-subtle bg-surface-sunken p-4">
+              <h3 className="text-sm font-semibold text-heading">{t.commoner.classLevels}</h3>
+              <p className="text-xs text-fg-muted">{t.commoner.classLevelsHint}</p>
+              {data.commoner.build ? (
+                <Button type="button" size="sm" variant="danger" icon="trash" onClick={() => setCommoner({ build: null })}>
+                  {t.commoner.removeClassLevels}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  icon="plus"
+                  onClick={() => {
+                    update({ template: null, commoner: { ...data.commoner, statBlock: null, build: createEmptyBuild() } });
+                    setRequestedStep({ key: 'commoner-class', nonce: Date.now() });
+                  }}
+                >
+                  {t.commoner.useClassLevels}
+                </Button>
+              )}
+              {commonerBuild.status}
+            </section>
+            {!data.commoner.build && (
+            <>
+            <div className="flex flex-wrap gap-3">
+              {statBlock ? (
+                <Button type="button" size="sm" variant="danger" icon="trash" onClick={() => update({ template: null, commoner: { ...data.commoner, statBlock: null } })}>
+                  {t.commoner.removeStatBlock}
+                </Button>
+              ) : (
+                <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => {
+                    setCommoner({ statBlock: syncCreature(blankCreature(lang), lang, refs.names) });
+                    setRequestedStep({ key: 'statBlock-basics', nonce: Date.now() });
+                  }}>
+                  {t.commoner.blankStatBlock}
+                </Button>
+              )}
+            </div>
+            <h3 className="text-sm font-semibold text-heading">{t.commoner.fromTemplate}</h3>
+            <TemplatePicker
+              entries={monsters}
+              selected={data.template}
+              locale={lang}
+              dictionary={dictionary}
+              facts={factsOf}
+              onApply={(picked) =>
+                setData((current) => ({ ...current, template: picked.slug, commoner: { ...current.commoner, statBlock: creatureFromMonster(picked.data as unknown as MonsterData, lang, refs.names) } }))
+              }
+            />
+            </>
+            )}
+          </>,
+          undefined,
+          t.commoner.statBlockIntro,
+        ),
+        children: statBlock ? statBlockSteps(statBlock, setStatBlock, 'statBlock-', false) : data.commoner.build ? commonerBuild.steps : undefined,
+      },
+    );
+  }
+
+  if (kind === 'spell') {
+    const setSpell = setForm('spell');
+    steps.push(
+      basicsStep(
+        <SpellBasicsFields form={data.spell} onChange={setSpell} dictionary={dictionary} classes={classChoices} />,
+        (draft) => spellProblem(draft.spell, 'basics', dictionary),
+      ),
+      step('mechanics', t.steps.mechanics, <SpellMechanicsFields form={data.spell} onChange={setSpell} dictionary={dictionary} />, (draft) =>
+        spellProblem(draft.spell, 'mechanics', dictionary),
+      ),
+    );
+  }
+
+  if (kind === 'item') {
+    const setItem = setForm('item');
+    steps.push(basicsStep(<ItemBasicsFields form={data.item} onChange={setItem} dictionary={dictionary} />));
+    if (data.item.itemKind !== 'gear') {
+      steps.push(step('properties', t.steps.properties, <ItemPropertiesFields form={data.item} onChange={setItem} dictionary={dictionary} />, (draft) => itemProblem(draft.item, dictionary)));
+    }
+  }
+
+  if (kind === 'class') {
+    const setClass = setForm('class');
+    const fields = { form: data.class, onChange: setClass, dictionary };
+    steps.push(
+      basicsStep(<ClassCoreFields {...fields} />, (draft) => classProblem(draft.class, 'core', dictionary)),
+      step('proficiencies', t.steps.proficiencies, <ClassProficiencyFields {...fields} />, (draft) => classProblem(draft.class, 'proficiencies', dictionary)),
+      step('spellcasting', t.steps.spellcasting, <ClassSpellcastingFields {...fields} />, (draft) => classProblem(draft.class, 'spellcasting', dictionary)),
+      step('progression', t.steps.progression, <ClassProgressionFields {...fields} />, (draft) => classProblem(draft.class, 'progression', dictionary)),
+      step(
+        'features',
+        t.steps.features,
+        <FeatureListFields features={data.class.features} onChange={(features) => setClass({ features })} levelMode={{ type: 'multi' }} dictionary={dictionary} />,
+        (draft) => featureProblem(draft.class.features, dictionary),
+      ),
+    );
+  }
+
+  if (kind === 'subclass') {
+    const setSubclass = setForm('subclass');
+    steps.push(
+      basicsStep(
+        <SubclassClassField form={data.subclass} onChange={setSubclass} dictionary={dictionary} classes={classChoices} classLevels={subclassLevels} />,
+        (draft) => (draft.subclass.classRef ? null : t.subclass.classRequired),
+      ),
+      step(
+        'features',
+        t.steps.features,
+        <FeatureListFields
+          features={data.subclass.features}
+          onChange={(features) => setSubclass({ features })}
+          levelMode={subclassLevels ? { type: 'select', levels: subclassLevels } : { type: 'single' }}
+          dictionary={dictionary}
+        />,
+        (draft) => featureProblem(draft.subclass.features, dictionary, subclassLevels ?? undefined),
+      ),
+    );
+  }
+
+  if (kind === 'species') {
+    const setSpecies = setForm('species');
+    steps.push(
+      basicsStep(<SpeciesFields form={data.species} onChange={setSpecies} dictionary={dictionary} />, (draft) => speciesProblem(draft.species, dictionary)),
+      step(
+        'traits',
+        t.steps.traits,
+        <FeatureListFields features={data.species.traits} onChange={(traits) => setSpecies({ traits })} levelMode={{ type: 'single' }} dictionary={dictionary} />,
+        (draft) => featureProblem(draft.species.traits, dictionary),
+      ),
+    );
+  }
+
+  if (kind === 'background') {
+    steps.push(
+      basicsStep(<BackgroundFields form={data.background} onChange={setForm('background')} dictionary={dictionary} feats={featsWithVariants} />, (draft) =>
+        backgroundProblem(draft.background, dictionary, featsWithVariants),
+      ),
+    );
+  }
+
+  if (kind === 'feat') {
+    const setFeat = setForm('feat');
+    steps.push(
+      basicsStep(<FeatFields form={data.feat} onChange={setFeat} dictionary={dictionary} />),
+      step(
+        'benefits',
+        t.steps.benefits,
+        <FeatureListFields features={data.feat.benefits} onChange={(benefits) => setFeat({ benefits })} levelMode={{ type: 'none' }} dictionary={dictionary} />,
+        (draft) => featureProblem(draft.feat.benefits, dictionary),
+      ),
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Saving
+  // -------------------------------------------------------------------------
+
+  /** Payloads to store, or the parser's problems */
+  const buildPayloads = (lineageId: string, profileId: string): { main: EntryPayload; gm: EntryPayload | null } | { problems: string[] } => {
+    let main: EntryPayload;
+    let gm: EntryPayload | null = null;
+    if (kind === 'commoner') {
+      main = entryPayload(lineageId, data.name, data.description, commonerProfileData(data.commoner, lang), lang);
+      gm = entryPayload(lineageId, data.name, data.commoner.gmNotes, commonerGmData(data.commoner, profileId, lang), lang);
+    } else {
+      main = entryPayload(lineageId, data.name, data.description, draftData(kind, data, lang), lang);
+    }
+    const problems = [main, ...(gm ? [gm] : [])].flatMap((payload) => {
+      const result = parseContentPayload(kind, payload);
+      return result.ok ? [] : result.problems;
+    });
+    return problems.length > 0 ? { problems } : { main, gm };
+  };
+
+  const submit = async () => {
+    setSubmitting(true);
+    setNotice(null);
+    const current = stored.current;
+    const lineageId = current?.lineageId ?? variantKey ?? uuidV7();
+    const profileId = current?.main?.id ?? uuidV7();
+    const payloads = buildPayloads(lineageId, profileId);
+    if ('problems' in payloads) {
+      setNotice({ tone: 'danger', message: formatMessage(t.invalid, { problems: payloads.problems.slice(0, 5).join('; ') }) });
+      setSubmitting(false);
+      return;
+    }
+    try {
+      const visibility: CampaignContentVisibility = kind === 'commoner' ? (data.commoner.revealed ? 'party' : 'gm') : data.visibility;
+      const previous = current?.main ?? null;
+      const main = await saveWithRetry(() =>
+        saveCampaignContent(
+          { campaignId: props.campaignId, kind, visibility, payload: payloads.main, ...(previous ? { previous } : { id: profileId }) },
+          keys,
+          identity,
+        ),
+      );
+      // A retry after a later failure updates the stored rows instead of creating new ones
+      stored.current = { lineageId, main, gm: current?.gm ?? null };
+
+      if (payloads.gm) {
+        const previousGm = current?.gm ?? null;
+        const gmPayload = payloads.gm;
+        const gm = await saveWithRetry(() =>
+          saveCampaignContent({ campaignId: props.campaignId, kind, visibility: 'gm', payload: gmPayload, ...(previousGm ? { previous: previousGm } : {}) }, keys, identity),
+        );
+        stored.current = { lineageId, main, gm };
+      }
+
+      if (variantKey) {
+        await updateRulesetManifest(props.campaignId, keys, identity, library.ruleset, (manifest) =>
+          restoreSrdEntries({ ...manifest, overrides: { ...manifest.overrides, [variantKey]: main.id } }, [variantKey]),
+        );
+      }
+      clearEditTarget();
+      setDone(true);
+    } catch (err) {
+      console.error('[content] Saving failed:', err);
+      setNotice({ tone: 'danger', message: t.saveFailed });
+      setSubmitting(false);
+    }
+  };
+
+  // -------------------------------------------------------------------------
+  // Preview
+  // -------------------------------------------------------------------------
+
+  const previewForm = kind === 'creature' ? data.creature : kind === 'commoner' ? data.commoner.statBlock : null;
+  const aside = kind === 'commoner' && commonerBuild.aside ? commonerBuild.aside : previewForm ? (
+    data.name.trim() ? (
+      <StatBlock name={{ [lang]: data.name.trim() }} data={creatureToMonster(previewForm, lang)} locale={lang} dictionary={dictionary} />
+    ) : (
+      <p className="text-xs text-fg-muted">{t.preview.empty}</p>
+    )
+  ) : undefined;
+
+  const title = (isNew ? t.titles.new : t.titles.edit)[kind];
+  const languageName = (t.languages as Partial<Record<string, string>>)[lang] ?? lang;
+
+  return (
+    <Wizard<ContentDraft>
+      title={title}
+      subtitle={formatMessage(t.subtitle, { language: languageName })}
+      icon={KIND_ICONS[kind]}
+      steps={steps}
+      data={data}
+      onUpdate={update}
+      labels={dictionary.wizard}
+      submitLabel={t.submit}
+      submittingLabel={t.submitting}
+      isSubmitting={submitting || done}
+      onSubmit={() => void submit()}
+      cancelHref={props.cancelHref}
+      isDirty={!done && !leaveTo && JSON.stringify(data) !== initialJson}
+      notice={notice}
+      aside={aside}
+      navFooterNote={<p className="text-2xs text-fg-faint">{t.navNote}</p>}
+      requestedStep={requestedStep}
+    />
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Loading
+// ---------------------------------------------------------------------------
+
+function Loader({ props, identity }: { props: ContentWizardProps; identity: Identity }) {
+  const dictionary = getTranslations(props.lang);
+  const t = dictionary.contentWizard;
+  const [state, setState] = useState<LoadState>({ kind: 'loading' });
+
+  useEffect(() => {
+    let active = true;
+    openSession(props, identity)
+      .then((next) => active && setState(next))
+      .catch((err) => {
+        console.error('[content] Opening the wizard failed:', err);
+        if (active) setState({ kind: 'failed' });
+      });
+    return () => {
+      active = false;
+    };
+    // The page props never change; the identity is fixed once unlocked
+  }, [identity]);
+
+  if (state.kind === 'loading') {
+    return (
+      <p className="flex items-center justify-center gap-2 py-16 text-sm text-fg-muted">
+        <Icon name="loader" className="animate-spin text-accent" />
+        {t.loading}
+      </p>
+    );
+  }
+  if (state.kind !== 'ready') {
+    const message = state.kind === 'missing' ? t.editMissing : state.kind === 'not-found' ? t.notFound : t.loadFailed;
+    return (
+      <div className="space-y-3">
+        <Alert tone={state.kind === 'failed' ? 'danger' : 'info'}>{message}</Alert>
+        <a href={props.cancelHref} className="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-accent">
+          <Icon name="arrow-left" />
+          {dictionary.contentManager.heading}
+        </a>
+      </div>
+    );
+  }
+  return <Editor props={props} identity={identity} session={state.session} dictionary={dictionary} />;
+}
+
+export default function ContentWizard(props: ContentWizardProps) {
+  const dictionary = getTranslations(props.lang);
+  return (
+    <IdentityGate userId={props.userId} labels={dictionary.identity}>
+      {(identity) => <Loader props={props} identity={identity} />}
+    </IdentityGate>
+  );
+}

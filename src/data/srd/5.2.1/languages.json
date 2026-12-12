@@ -1,0 +1,322 @@
+[
+  {
+    "slug": "common",
+    "name": {
+      "en": "Common",
+      "de": "Gemeinsprache"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "rarity": "standard"
+    }
+  },
+  {
+    "slug": "common-sign-language",
+    "name": {
+      "en": "Common Sign Language",
+      "de": "Gebärden-Gemeinsprache"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "rarity": "standard",
+      "roll": [
+        1,
+        1
+      ]
+    }
+  },
+  {
+    "slug": "draconic",
+    "name": {
+      "en": "Draconic",
+      "de": "Drakonisch"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "rarity": "standard",
+      "roll": [
+        2,
+        2
+      ]
+    }
+  },
+  {
+    "slug": "dwarvish",
+    "name": {
+      "en": "Dwarvish",
+      "de": "Zwergisch"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "rarity": "standard",
+      "roll": [
+        3,
+        4
+      ]
+    }
+  },
+  {
+    "slug": "elvish",
+    "name": {
+      "en": "Elvish",
+      "de": "Elfisch"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "rarity": "standard",
+      "roll": [
+        5,
+        6
+      ]
+    }
+  },
+  {
+    "slug": "giant",
+    "name": {
+      "en": "Giant",
+      "de": "Riesisch"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "rarity": "standard",
+      "roll": [
+        7,
+        7
+      ]
+    }
+  },
+  {
+    "slug": "gnomish",
+    "name": {
+      "en": "Gnomish",
+      "de": "Gnomisch"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "rarity": "standard",
+      "roll": [
+        8,
+        8
+      ]
+    }
+  },
+  {
+    "slug": "goblin",
+    "name": {
+      "en": "Goblin",
+      "de": "Goblinisch"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "rarity": "standard",
+      "roll": [
+        9,
+        9
+      ]
+    }
+  },
+  {
+    "slug": "halfling",
+    "name": {
+      "en": "Halfling",
+      "de": "Halblingisch"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "rarity": "standard",
+      "roll": [
+        10,
+        11
+      ]
+    }
+  },
+  {
+    "slug": "orc",
+    "name": {
+      "en": "Orc",
+      "de": "Orkisch"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "rarity": "standard",
+      "roll": [
+        12,
+        12
+      ]
+    }
+  },
+  {
+    "slug": "abyssal",
+    "name": {
+      "en": "Abyssal",
+      "de": "Abyssisch"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "rarity": "rare"
+    }
+  },
+  {
+    "slug": "celestial",
+    "name": {
+      "en": "Celestial",
+      "de": "Celestisch"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "rarity": "rare"
+    }
+  },
+  {
+    "slug": "deep-speech",
+    "name": {
+      "en": "Deep Speech",
+      "de": "Tiefensprache"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "rarity": "rare"
+    }
+  },
+  {
+    "slug": "druidic",
+    "name": {
+      "en": "Druidic",
+      "de": "Druidisch"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "rarity": "rare"
+    }
+  },
+  {
+    "slug": "infernal",
+    "name": {
+      "en": "Infernal",
+      "de": "Infernalisch"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "rarity": "rare"
+    }
+  },
+  {
+    "slug": "primordial",
+    "name": {
+      "en": "Primordial",
+      "de": "Urtümlich"
+    },
+    "description": {
+      "en": "Primordial includes the Aquan, Auran, Ignan, and Terran dialects. Creatures that know one of these dialects can communicate with those that know a different one.",
+      "de": "Urtümlich umfasst die Dialekte Aqual, Aural, Ignal und Terral. Kreaturen, die einen dieser Dialekte sprechen, können mit Kreaturen kommunizieren, die einen anderen sprechen."
+    },
+    "data": {
+      "rarity": "rare",
+      "dialects": [
+        {
+          "en": "Aquan",
+          "de": "Aqual"
+        },
+        {
+          "en": "Auran",
+          "de": "Aural"
+        },
+        {
+          "en": "Ignan",
+          "de": "Ignal"
+        },
+        {
+          "en": "Terran",
+          "de": "Terral"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "sylvan",
+    "name": {
+      "en": "Sylvan",
+      "de": "Sylvanisch"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "rarity": "rare"
+    }
+  },
+  {
+    "slug": "thieves-cant",
+    "name": {
+      "en": "Thieves’ Cant",
+      "de": "Diebessprache"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "rarity": "rare"
+    }
+  },
+  {
+    "slug": "undercommon",
+    "name": {
+      "en": "Undercommon",
+      "de": "Gemeinsprache der Unterreiche"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "rarity": "rare"
+    }
+  }
+]

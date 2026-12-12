@@ -4,42 +4,83 @@ import BaseDocument from './BaseDocument.astro';
 import { t, type Locale } from '../i18n';
 import DmRibbon from '../components/campaign/workspace/DmRibbon.astro';
 import DmWidgetSidebar from '../components/campaign/workspace/DmWidgetSidebar.astro';
-import CampaignWizardModal from '../components/campaign/wizard/CampaignWizardModal';
 import CampaignInviteModal from '../components/campaign/invites/CampaignInviteModal';
-import { hasCampaignPermission } from '../lib/rbac';
+import SessionTimer from '../components/campaign/workspace/SessionTimer';
+import QuestAutomat from '../components/quests/QuestAutomat';
+import ShopAutomat from '../components/shops/ShopAutomat';
+import type { RunningSession } from '../lib/campaign/sessionTimer';
+import { canManageCampaign, hasCampaignPermission, isCampaignDm } from '../lib/rbac';
+import { campaignPath } from '../lib/campaign/invites';
+import { countPlayerAttention } from '../lib/campaign/players';
+import { createSupabaseServerClient } from '../lib/supabase';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
 import SettingsModal from '../components/settings/SettingsModal.astro';
-import { toAssetProxyUrl } from '../lib/assets';
 import { DEFAULT_CAMPAIGN_MODULES } from '../lib/campaign/modules';
 import type { Campaign, CampaignRole } from '../types/database.types';
+import type { RibbonArea } from '../lib/campaign/modules';
 
 interface Props {
   campaign?: Partial<Campaign>;
   userRole?: CampaignRole;
   user?: any;
-  isCreationMode?: boolean;
   locale?: Locale;
+  /** The area the page shows, highlighted in the ribbon */
+  current?: RibbonArea;
+  /** Name of the area for the browser tab (the campaign title follows) */
+  pageTitle?: string;
+  /** Area pages start with the session cockpit collapsed */
+  sidebarCollapsed?: boolean;
 }
 
 const {
   campaign = { languages: ['de', 'en'] },
   userRole = 'owner',
   user = Astro.locals.user,
-  isCreationMode = false,
   locale = Astro.locals.locale || 'en',
+  current,
+  pageTitle,
+  sidebarCollapsed = false,
 } = Astro.props;
 
-const campaignTitle =
-  campaign.title ||
-  t(isCreationMode ? 'campaignWorkspace.topBar.newCampaign' : 'campaignWorkspace.topBar.untitledCampaign', {}, locale);
+const campaignTitle = campaign.title || t('campaignWorkspace.topBar.untitledCampaign', {}, locale);
 const modules = campaign.modules || DEFAULT_CAMPAIGN_MODULES;
 const boardTitle = t('campaignWorkspace.topBar.boardTitle', {}, locale);
 // Invites need a saved campaign and the same right the database checks (owner / co-owner).
-const canInvite = !isCreationMode && !!campaign.id && hasCampaignPermission(userRole, 'manage_members');
+const canInvite = !!campaign.id && hasCampaignPermission(userRole, 'manage_members');
+// Settings are a page of their own; same rule as the settings API.
+const settingsHref =
+  campaign.public_id && canManageCampaign(userRole) ? `${campaignPath(campaign.public_id)}/settings` : undefined;
+// The content area is for DM roles (same rule as writing campaign content)
+const contentHref = campaign.public_id && isCampaignDm(userRole) ? `${campaignPath(campaign.public_id)}/content` : undefined;
+// Player management: a fixed area for every member; DM roles see a counter of open items
+const playersHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/players` : undefined;
+// The log: a fixed area for every member (DM roles see all entries)
+const logsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/logs` : undefined;
+const codexHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/codex` : undefined;
+const encountersHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/encounters` : undefined;
+const journalHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/journal` : undefined;
+const worldHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/world` : undefined;
+const questsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/quests` : undefined;
+const shopsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/shops` : undefined;
+const planningHref = campaign.public_id && isCampaignDm(userRole) ? `${campaignPath(campaign.public_id)}/planning` : undefined;
+// The dashboard: always the first ribbon entry
+const overviewHref = campaign.public_id ? campaignPath(campaign.public_id) : undefined;
+const playersAttention = playersHref && campaign.id && isCampaignDm(userRole) ? await countPlayerAttention(createSupabaseServerClient(Astro), campaign.id).catch(() => 0) : 0;
+// Running play session with its planned end: the timer bar under the navbar (phase S)
+let runningSession: RunningSession | null = null;
+if (campaign.id) {
+  const { data } = await createSupabaseServerClient(Astro)
+    .from('campaign_sessions')
+    .select('id, started_at, planned_end_at')
+    .eq('campaign_id', campaign.id)
+    .is('ended_at', null)
+    .maybeSingle();
+  if (data) runningSession = { id: data.id, startedAt: data.started_at, plannedEndAt: data.planned_end_at };
+}
 ---
 
 <BaseDocument
-  title={`${campaignTitle} | ${boardTitle}`}
+  title={pageTitle ? `${pageTitle} | ${campaignTitle}` : `${campaignTitle} | ${boardTitle}`}
   lang={locale}
   htmlClass="h-full overflow-hidden"
   bodyClass="h-full w-full overflow-hidden flex flex-col font-sans select-none bg-canvas text-heading"
@@ -92,10 +133,17 @@ const canInvite = !isCreationMode && !!campaign.id && hasCampaignPermission(user
       </div>
     </header>
 
+    {campaign.id && user?.id && isCampaignDm(userRole) && modules.shops && <ShopAutomat client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} />}
+    {campaign.id && user?.id && isCampaignDm(userRole) && modules.quests && <QuestAutomat client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} />}
+
+    {campaign.id && (
+      <SessionTimer client:only="react" lang={locale} campaignId={campaign.id} isDm={isCampaignDm(userRole)} initial={runningSession} />
+    )}
+
     <!-- Main Workspace Viewport -->
     <div class="flex-1 flex overflow-hidden relative">
       <!-- Left Navigation Ribbon -->
-      <DmRibbon modules={modules} userRole={userRole} locale={locale} />
+      <DmRibbon modules={modules} overviewHref={overviewHref} current={current} locale={locale} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} codexHref={codexHref} encountersHref={encountersHref} journalHref={journalHref} worldHref={worldHref} planningHref={planningHref} questsHref={questsHref} shopsHref={shopsHref} />
 
       <!-- Center Main Workspace / Stage -->
       <main class="flex-1 overflow-auto relative flex flex-col bg-surface-sunken">
@@ -103,63 +151,17 @@ const canInvite = !isCreationMode && !!campaign.id && hasCampaignPermission(user
       </main>
 
       <!-- Right Widget Sidebar -->
-      <DmWidgetSidebar userRole={userRole} locale={locale} />
+      <DmWidgetSidebar userRole={userRole} locale={locale} collapsedByDefault={sidebarCollapsed} campaignId={campaign.id} userId={user?.id} encounters={modules.encounters} journal={modules.journal} journalHref={modules.journal ? journalHref : undefined} planningHref={modules.planning ? planningHref : undefined} />
     </div>
 
     <!-- Account Settings Modal for Profile Dropdown -->
     {user && <SettingsModal user={user} />}
 
-    <!-- Campaign Creation / Settings Wizard Island -->
-    {isCreationMode ? (
-      <CampaignWizardModal
-        client:load
-        mode="create"
-        isOpen={true}
-        lang={locale}
-        userRole={userRole}
-      />
-    ) : (
-      <CampaignWizardModal
-        client:idle
-        mode="settings"
-        campaignId={campaign.id}
-        initialData={{
-          title: campaign.title || '',
-          description: campaign.description || '',
-          languages: campaign.languages || ['de', 'en'],
-          thumbnailUrl: toAssetProxyUrl(campaign.thumbnail_url) || '',
-          modules: modules,
-        }}
-        isOpen={false}
-        lang={locale}
-        userRole={userRole}
-      />
-    )}
-
     {canInvite && <CampaignInviteModal client:load campaignId={campaign.id!} lang={locale} />}
 
-    <!-- Global Client Script to Wire Settings Buttons -->
     <script>
-      function wireCampaignSettingsButtons() {
-        document.querySelectorAll('[data-open-campaign-invites]').forEach((btn) => {
-          btn.addEventListener('click', () => window.dispatchEvent(new CustomEvent('open-campaign-invites')));
-        });
-
-        const triggers = document.querySelectorAll(
-          '#dm-ribbon-settings-btn, #campaign-ribbon-settings-btn, [data-open-campaign-settings]'
-        );
-        triggers.forEach((btn) => {
-          btn.addEventListener('click', (e) => {
-            e.preventDefault();
-            window.dispatchEvent(new CustomEvent('open-campaign-settings'));
-          });
-        });
-      }
-
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', wireCampaignSettingsButtons);
-      } else {
-        wireCampaignSettingsButtons();
-      }
+      document.querySelectorAll('[data-open-campaign-invites]').forEach((btn) => {
+        btn.addEventListener('click', () => window.dispatchEvent(new CustomEvent('open-campaign-invites')));
+      });
     </script>
 </BaseDocument>

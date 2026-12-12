@@ -1,0 +1,34 @@
+---
+/**
+ * Wizard for editing campaign content (phases 10.4 and 10.5). The content area hands
+ * the content id over in sessionStorage, so the URL never shows it.
+ * DM roles only.
+ */
+import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
+import ContentWizard from '../../../../components/content/wizard/ContentWizard';
+import { contentAreaPath, contentPage } from '../../../../lib/campaignContent/pages';
+import { loadSrdIndex, loadSrdLanguageNames } from '../../../../lib/srd/load';
+import { t } from '../../../../i18n';
+
+const page = await contentPage(Astro);
+if (page instanceof Response) return page;
+const { campaign, locale, publicId } = page;
+// The stored row decides the kind: monsters for commoner stat blocks, classes and feats for references
+// Items and languages for the gear and languages of stat blocks (phase F7)
+const [index, srdLanguages] = await Promise.all([loadSrdIndex(page.supabase, locale), loadSrdLanguageNames(page.supabase, locale)]);
+const srd = index.filter((entry) => entry.kind === 'monster' || entry.kind === 'class' || entry.kind === 'feat' || entry.kind === 'item');
+---
+
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('contentManager.pageTitle', {}, locale)}`} current="content" width="wide">
+  <ContentWizard
+    client:only="react"
+    lang={locale}
+    userId={page.userId}
+    campaignId={campaign.id}
+    kind={null}
+    mode={{ type: 'edit' }}
+    srd={srd}
+    srdLanguages={srdLanguages}
+    cancelHref={contentAreaPath(publicId)}
+  />
+</CampaignAreaLayout>

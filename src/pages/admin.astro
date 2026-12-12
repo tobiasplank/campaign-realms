@@ -7,7 +7,7 @@ import type { IconName } from '../lib/icons/registry.generated';
 import MeterRow from '../components/base/MeterRow.astro';
 import AppNavbar from '../components/base/AppNavbar.astro';
 import MetricCard from '../components/admin/MetricCard.astro';
-import { CAMPAIGN_MODULES } from '../lib/campaign/modules';
+import { AVAILABLE_CAMPAIGN_MODULES } from '../lib/campaign/modules';
 import type { CampaignModules } from '../types/database.types';
 import Layout from '../layouts/Layout.astro';
 import Card from '../components/base/Card.astro';
@@ -21,6 +21,9 @@ import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
 import { createSupabaseServiceClient } from '../lib/supabase';
 import { getSystemSettings } from '../lib/settings';
 import { t, getTranslations } from '../i18n';
+import { PLAN_LIMIT_FIELDS, toFormValue } from '../lib/storage/planLimits';
+import RegistrationInvites from '../components/admin/RegistrationInvites';
+import AdminReports from '../components/admin/AdminReports';
 
 const user = Astro.locals.user;
 if (!user || !user.isAdmin) {
@@ -47,11 +50,14 @@ const settings = await getSystemSettings(db, true);
 // 2. Preload Users
 let users: any[] = [];
 try {
-  const { data: userData } = await db
-    .from('profiles')
-    .select('id, username, display_name, email, avatar_url, is_admin, is_banned, mfa_enabled, created_at')
-    .order('created_at', { ascending: false })
-    .limit(100);
+  // Email addresses live only in auth.users; admin_list_users joins them for the service role.
+  const { data: userData } = serviceClient
+    ? await serviceClient.rpc('admin_list_users', { p_limit: 100 })
+    : await db
+        .from('profiles')
+        .select('id, username, display_name, avatar_url, is_admin, is_banned, mfa_enabled, created_at')
+        .order('created_at', { ascending: false })
+        .limit(100);
   if (userData) users = userData;
 } catch {
   // fallback empty
@@ -62,7 +68,7 @@ let campaigns: any[] = [];
 try {
   const { data: campaignData } = await db
     .from('campaigns')
-    .select('id, owner_id, title, description, max_seats, storage_bytes_used, modules, is_suspended, suspension_reason, is_archived, created_at')
+    .select('id, owner_id, title, description, modules, is_suspended, suspension_reason, is_archived, created_at')
     .order('created_at', { ascending: false })
     .limit(100);
 
@@ -85,10 +91,19 @@ try {
       });
     }
 
+    // Text and media bytes from the quota table (plan section 8)
+    const { data: usageRows } = await db
+      .from('storage_usage')
+      .select('subject_id, text_bytes, media_bytes')
+      .eq('subject_type', 'campaign')
+      .in('subject_id', campaignData.map((c) => c.id));
+    const usage = new Map((usageRows ?? []).map((u) => [u.subject_id, u.text_bytes + u.media_bytes]));
+
     campaigns = campaignData.map((c) => ({
       ...c,
       owner_username: ownersMap.get(c.owner_id) || 'Unknown Owner',
       member_count: memberCounts.get(c.id) || 1,
+      storage_bytes: usage.get(c.id) ?? 0,
     }));
   }
 } catch {
@@ -138,13 +153,16 @@ const suspendedCampaigns = campaigns.filter((c) => c.is_suspended).length;
 const archivedCampaigns = campaigns.filter((c) => c.is_archived).length;
 
 const totalSeatsOccupied = campaigns.reduce((acc, c) => acc + (c.member_count || 1), 0);
-const totalSeatsMax = campaigns.reduce((acc, c) => acc + (c.max_seats || 6), 0);
+// Seats per campaign are a platform limit (plan_limits.max_campaign_seats)
+const { data: seatRow } = await db.from('plan_limits').select('max_campaign_seats').eq('plan', 'free').maybeSingle();
+const seatLimit = seatRow?.max_campaign_seats ?? 0;
+const totalSeatsMax = campaigns.length * seatLimit;
 const seatUtilizationPercent = totalSeatsMax > 0 ? Math.round((totalSeatsOccupied / totalSeatsMax) * 100) : 0;
-const totalStorageBytes = campaigns.reduce((acc, c) => acc + (c.storage_bytes_used || 0), 0);
+const totalStorageBytes = campaigns.reduce((acc, c) => acc + (c.storage_bytes || 0), 0);
 const totalStorageMB = (totalStorageBytes / (1024 * 1024)).toFixed(2);
 
 // Modules count as enabled unless explicitly switched off.
-const moduleAdoption = CAMPAIGN_MODULES.map((module) => ({
+const moduleAdoption = AVAILABLE_CAMPAIGN_MODULES.map((module) => ({
   ...module,
   count: campaigns.filter((c) => (c.modules as Partial<CampaignModules> | null)?.[module.id] !== false).length,
 }));
@@ -233,10 +251,19 @@ const metricCards: Array<ComponentProps<typeof MetricCard>> = [
 ];
 
 
+// Platform limits (plan_limits, plan section 8.3)
+const { data: planLimits } = await db.from('plan_limits').select('*').eq('plan', 'free').maybeSingle();
+const limitFields = planLimits
+  ? PLAN_LIMIT_FIELDS.map((field) => ({ ...field, value: toFormValue(field.key, planLimits[field.key]) }))
+  : [];
+
 const adminTabs: { id: string; icon: IconName }[] = [
   { id: 'metrics', icon: 'layout-dashboard' },
   { id: 'system', icon: 'settings' },
+  { id: 'limits', icon: 'hard-drive' },
   { id: 'users', icon: 'users' },
+  { id: 'invites', icon: 'user-plus' },
+  { id: 'reports', icon: 'message-square' },
   { id: 'campaigns', icon: 'castle' },
   { id: 'audit', icon: 'scroll-text' },
 ];
@@ -254,8 +281,6 @@ const adminMessages = Object.fromEntries(
 
     <!-- Main Content Area -->
     <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8" data-admin-root data-i18n={JSON.stringify(adminMessages)}>
-      <!-- Status toast -->
-      <Alert id="admin-toast" class="fixed top-20 right-6 z-50 max-w-md shadow-2xl text-xs backdrop-blur-md" hidden />
 
       <!-- Hero Header Banner -->
       <Card variant="hero" shape="rounded" padding="lg">
@@ -372,6 +397,27 @@ const adminMessages = Object.fromEntries(
             </div>
           </Card>
         </div>
+      </section>
+
+      <!-- Registration links (closed alpha) -->
+      <section id="tab-invites" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="invites" hidden>
+        <Card variant="default" shape="rounded" padding="lg">
+          <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.registrationInvites.title', {}, Astro.locals.locale)}</Heading>
+          <RegistrationInvites
+            client:load
+            labels={getTranslations(Astro.locals.locale).admin.registrationInvites}
+            locale={Astro.locals.locale || 'en'}
+            registrationOpen={settings.registration_open}
+          />
+        </Card>
+      </section>
+
+      <!-- Feedback and bug reports (phase F) -->
+      <section id="tab-reports" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="reports" hidden>
+        <Card variant="default" shape="rounded" padding="lg">
+          <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.tabs.reports', {}, Astro.locals.locale)}</Heading>
+          <AdminReports client:visible lang={Astro.locals.locale || 'en'} />
+        </Card>
       </section>
 
       <!-- Tab 1: System Settings & Killswitches -->
@@ -509,6 +555,56 @@ const adminMessages = Object.fromEntries(
                 id="btn-save-settings"
               >
                 <span>{t('admin.systemSection.saveSettingsBtn')}</span>
+              </Button>
+            </div>
+          </form>
+        </Card>
+      </section>
+
+      <!-- Tab: Platform Limits (quotas and ownership) -->
+      <section id="tab-limits" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="limits" hidden>
+        <Card variant="default" shape="rounded" padding="lg">
+          <form id="plan-limits-form" class="space-y-6" novalidate>
+            <div class="space-y-1">
+              <Heading tagName="h2" tagSize="h3" variant="gold">
+                {t('admin.limitsSection.heading')}
+              </Heading>
+              <p class="text-xs text-fg-muted font-sans">
+                {t('admin.limitsSection.description')}
+              </p>
+            </div>
+
+            {limitFields.length === 0 ? (
+              <Alert tone="warning">{t('admin.limitsSection.unavailable')}</Alert>
+            ) : (
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {limitFields.map((field) => (
+                  <div class="p-4 rounded-xl bg-canvas border border-line-subtle">
+                    <Input
+                      name={field.key}
+                      type="number"
+                      label={t(`admin.limitsSection.fields.${field.key}`)}
+                      hint={t(field.unit === 'mb' ? 'admin.limitsSection.rangeMb' : 'admin.limitsSection.rangeCount', {
+                        min: field.min,
+                        max: field.max,
+                      })}
+                      value={String(field.value)}
+                      min={field.min}
+                      max={field.max}
+                      step="1"
+                      required
+                      shape="rounded"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <Alert tone="info">{t('admin.limitsSection.lowerNote')}</Alert>
+
+            <div class="pt-2 flex justify-end">
+              <Button type="submit" variant="gold" shape="rounded" size="md" id="btn-save-limits" disabled={limitFields.length === 0}>
+                <span>{t('admin.limitsSection.saveBtn')}</span>
               </Button>
             </div>
           </form>
@@ -699,9 +795,9 @@ const adminMessages = Object.fromEntries(
                     <div class="flex items-center gap-3 text-xs text-fg-muted font-sans flex-wrap">
                       <span>Owner: <strong class="text-fg-secondary font-mono">@{c.owner_username}</strong></span>
                       <span>•</span>
-                      <span>Seats: <strong class="text-fg-secondary">{c.member_count}/{c.max_seats}</strong></span>
+                      <span>Seats: <strong class="text-fg-secondary">{c.member_count}/{seatLimit}</strong></span>
                       <span>•</span>
-                      <span>Storage: <strong class="text-fg-secondary">{(Number(c.storage_bytes_used) / (1024 * 1024)).toFixed(1)} MB</strong></span>
+                      <span>Storage: <strong class="text-fg-secondary">{(Number(c.storage_bytes) / (1024 * 1024)).toFixed(1)} MB</strong></span>
                     </div>
 
                     {c.suspension_reason && (
@@ -838,8 +934,8 @@ const adminMessages = Object.fromEntries(
 </Layout>
 
 <script>
-  import { showAlert } from '../lib/ui/alert';
   import { formatMessage } from '../lib/ui/format';
+  import { showToast as showRealmToast } from '../lib/ui/toast';
   import { setupTabs, switchTab } from '../lib/ui/tabs';
 
   function setupAdminDashboard() {
@@ -849,9 +945,7 @@ const adminMessages = Object.fromEntries(
     const msg = (key: string, params?: Record<string, string | number>) => formatMessage(strings[key] ?? key, params);
 
     // 1. Toast
-    const TOAST_DURATION_MS = 4000;
-    const showToast = (message: string, isError = false) =>
-      showAlert('admin-toast', message, isError ? 'danger' : 'success', TOAST_DURATION_MS);
+    const showToast = (message: string, isError = false) => showRealmToast(message, isError ? 'danger' : 'success');
 
     // 2. Tabs (tab bar + shortcut buttons on the metrics page)
     const selectTab = (tabId: string | null) => {
@@ -908,6 +1002,38 @@ const adminMessages = Object.fromEntries(
         }
       });
     }
+
+    // 3b. Platform limits form
+    const limitsForm = document.getElementById('plan-limits-form') as HTMLFormElement | null;
+    const limitsBtn = document.getElementById('btn-save-limits') as HTMLButtonElement | null;
+    limitsForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (limitsBtn) limitsBtn.disabled = true;
+      const payload = Object.fromEntries(
+        [...new FormData(limitsForm).entries()].map(([key, value]) => [key, Number(value)])
+      );
+      try {
+        const res = await fetch('/api/admin/plan-limits', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          showToast(msg('limitsSaved'));
+        } else if (data.error === 'invalidLimits') {
+          const input = data.field ? limitsForm.querySelector<HTMLInputElement>(`[name="${data.field}"]`) : null;
+          input?.focus();
+          showToast(msg('limitsInvalid'), true);
+        } else {
+          showToast(msg('limitsError'), true);
+        }
+      } catch {
+        showToast(msg('networkError'), true);
+      } finally {
+        if (limitsBtn) limitsBtn.disabled = false;
+      }
+    });
 
     // 4. User Search Filter
     const userSearchInput = document.getElementById('user-search-input') as HTMLInputElement | null;

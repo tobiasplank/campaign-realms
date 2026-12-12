@@ -1,0 +1,229 @@
+/**
+ * Reusing content across campaigns (plan sections 7.3 and 7.7, phase 11c).
+ * Pure planning; the catalog UI seals and stores the results.
+ *
+ * - Copying: only the creator copies, into campaigns where they hold a DM
+ *   role (the insert policy of `campaign_content` enforces both). Campaign
+ *   content the entry needs is reused when the target already has the same
+ *   lineage, otherwise copied along. A commoner brings its DM part.
+ * - Transferring corrections: the change between two versions of one copy
+ *   becomes a field patch; each other copy takes fields that still hold the
+ *   old value, and fields changed there on their own are conflicts.
+ */
+import { parseContentRef } from '../srd/content';
+import { diffFields, flattenFields, sameValue, type FieldPath, type FieldValue } from '../campaignContent/diff';
+import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
+
+// ---------------------------------------------------------------------------
+// Campaign references
+// ---------------------------------------------------------------------------
+
+/** Ids of all campaign content a value refers to (`campaign:<id>@<revision>` anywhere inside) */
+export function campaignRefIds(value: unknown, into = new Set<string>()): Set<string> {
+  if (typeof value === 'string') {
+    const ref = parseContentRef(value);
+    if (ref?.source === 'campaign') into.add(ref.contentId);
+  } else if (Array.isArray(value)) {
+    for (const item of value) campaignRefIds(item, into);
+  } else if (typeof value === 'object' && value !== null) {
+    for (const item of Object.values(value)) campaignRefIds(item, into);
+  }
+  return into;
+}
+
+/** Replaces campaign references by the reference the map names for their id; others stay */
+export function remapCampaignRefs<T>(value: T, map: ReadonlyMap<string, string>): T {
+  if (typeof value === 'string') {
+    const ref = parseContentRef(value);
+    return (ref?.source === 'campaign' && map.has(ref.contentId) ? map.get(ref.contentId) : value) as T;
+  }
+  if (Array.isArray(value)) return value.map((item) => remapCampaignRefs(item, map)) as T;
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, remapCampaignRefs(item, map)])) as T;
+  }
+  return value;
+}
+
+// ---------------------------------------------------------------------------
+// Copying
+// ---------------------------------------------------------------------------
+
+export interface CopyRow {
+  id: string;
+  kind: Exclude<CampaignContentKind, 'ruleset'>;
+  visibility: CampaignContentVisibility;
+  creatorId: string | null;
+  payload: { lineageId: string; name: Record<string, string>; data?: Record<string, unknown> } & Record<string, unknown>;
+}
+
+/** Content the target campaign already has */
+export interface TargetRow {
+  id: string;
+  kind: CampaignContentKind;
+  lineageId: string;
+  revision: number;
+}
+
+export interface CopyStep {
+  sourceId: string;
+  newId: string;
+  kind: CopyRow['kind'];
+  visibility: CampaignContentVisibility;
+  payload: CopyRow['payload'];
+}
+
+export type CopyPlan =
+  | {
+      ok: true;
+      /** In saving order: what an entry needs comes first, a commoner's DM part after its profile */
+      steps: CopyStep[];
+      /** Dependencies the target already has (source id -> target reference) */
+      reused: Map<string, string>;
+      /** SRD variants among the copies (`srd:<kind>:<slug>` -> new id), for the target's manifest */
+      variants: Record<string, string>;
+    }
+  | { ok: false; reason: 'already-there' | 'missing-dependency' | 'foreign-dependency'; names: string[] };
+
+const isCommonerPart = (row: CopyRow, part: 'profile' | 'gm') => row.kind === 'commoner' && row.payload.data?.part === part;
+
+export function planCopy(rootId: string, source: readonly CopyRow[], target: readonly TargetRow[], userId: string, newId: () => string): CopyPlan {
+  const rows = new Map(source.map((row) => [row.id, row]));
+  const root = rows.get(rootId);
+  if (!root) return { ok: false, reason: 'missing-dependency', names: [] };
+  if (target.some((row) => row.lineageId === root.payload.lineageId && row.kind === root.kind)) return { ok: false, reason: 'already-there', names: [] };
+
+  const steps: CopyStep[] = [];
+  const reused = new Map<string, string>();
+  const planned = new Map<string, string>();
+  const problems: { reason: 'missing-dependency' | 'foreign-dependency'; name: string }[] = [];
+  const nameOf = (row: CopyRow) => Object.values(row.payload.name).find(Boolean) ?? '';
+
+  const visit = (id: string, isRoot: boolean) => {
+    if (planned.has(id) || reused.has(id)) return;
+    const row = rows.get(id);
+    if (!row) {
+      problems.push({ reason: 'missing-dependency', name: '' });
+      return;
+    }
+    const existing = isRoot ? undefined : target.find((candidate) => candidate.lineageId === row.payload.lineageId && candidate.kind === row.kind);
+    if (existing) {
+      reused.set(id, `campaign:${existing.id}@${existing.revision}`);
+      return;
+    }
+    if (row.creatorId !== userId) {
+      problems.push({ reason: 'foreign-dependency', name: nameOf(row) });
+      return;
+    }
+    planned.set(id, newId());
+    for (const dependency of campaignRefIds(row.payload.data ?? {})) visit(dependency, false);
+    steps.push({ sourceId: id, newId: planned.get(id) as string, kind: row.kind, visibility: row.visibility === 'selected' ? 'gm' : row.visibility, payload: row.payload });
+    // The DM part of a commoner names its profile and travels with it
+    if (isCommonerPart(row, 'profile')) {
+      for (const part of source) {
+        if (isCommonerPart(part, 'gm') && part.payload.data?.profile === id && part.creatorId === userId && !planned.has(part.id)) {
+          planned.set(part.id, newId());
+          for (const dependency of campaignRefIds(part.payload.data ?? {})) visit(dependency, false);
+          steps.push({ sourceId: part.id, newId: planned.get(part.id) as string, kind: part.kind, visibility: part.visibility === 'selected' ? 'gm' : part.visibility, payload: part.payload });
+        }
+      }
+    }
+  };
+  visit(rootId, true);
+
+  if (problems.length > 0) {
+    const reason = problems.some((problem) => problem.reason === 'foreign-dependency') ? 'foreign-dependency' : 'missing-dependency';
+    return { ok: false, reason, names: [...new Set(problems.map((problem) => problem.name).filter(Boolean))] };
+  }
+
+  const refs = new Map(reused);
+  for (const [sourceId, id] of planned) refs.set(sourceId, `campaign:${id}@1`);
+  const variants: Record<string, string> = {};
+  for (const step of steps) {
+    let payload = remapCampaignRefs(step.payload, refs);
+    const profile = payload.data?.profile;
+    if (isCommonerPart(step as unknown as CopyRow, 'gm') && typeof profile === 'string' && planned.has(profile)) {
+      payload = { ...payload, data: { ...payload.data, profile: planned.get(profile) } };
+    }
+    step.payload = payload;
+    if (step.payload.lineageId.startsWith('srd:')) variants[step.payload.lineageId] = step.newId;
+  }
+  return { ok: true, steps, reused, variants };
+}
+
+// ---------------------------------------------------------------------------
+// Transferring corrections
+// ---------------------------------------------------------------------------
+
+export type FieldState = 'apply' | 'same' | 'conflict' | 'blocked';
+
+export interface PlannedField {
+  path: FieldPath;
+  before: FieldValue | undefined;
+  after: FieldValue | undefined;
+  /** The field in the target copy */
+  target: FieldValue | undefined;
+  /**
+   * apply: the target still holds the old value; same: it already holds the
+   * new one; conflict: it was changed there on its own; blocked: the new
+   * value names campaign content the target campaign doesn't have.
+   */
+  state: FieldState;
+}
+
+/**
+ * Plans the change from `before` to `after` (one copy's versions) for
+ * `target` (another copy). Campaign references are first moved to the
+ * target campaign with `refs` (source id -> target reference).
+ */
+export function planTransfer(before: unknown, after: unknown, target: unknown, refs: ReadonlyMap<string, string>, sourceIds: ReadonlySet<string>): PlannedField[] {
+  const changes = diffFields(remapCampaignRefs(before, refs), remapCampaignRefs(after, refs));
+  const fields = flattenFields(target);
+  return changes.map((change) => {
+    const current = fields.get(change.path.join('/'))?.value;
+    const unresolved = [...campaignRefIds(change.after ?? null)].some((id) => sourceIds.has(id));
+    const state: FieldState = sameValue(current, change.after) ? 'same' : unresolved ? 'blocked' : sameValue(current, change.before) ? 'apply' : 'conflict';
+    return { ...change, target: current, state };
+  });
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function setAt(container: unknown, path: FieldPath, value: FieldValue | undefined): unknown {
+  if (path.length === 0) return value;
+  const [segment, ...rest] = path;
+  if (segment.startsWith('#')) {
+    const key = segment.slice(1);
+    const list = Array.isArray(container) ? [...container] : [];
+    const position = list.findIndex((item) => isRecord(item) && item.key === key);
+    const current = position >= 0 ? list[position] : { key };
+    // The key identifies the element: it goes with the element's last field, never on its own
+    const item = rest.length === 1 && rest[0] === 'key' ? current : setAt(current, rest, value);
+    // A keyed element left with nothing but its key is gone
+    const empty = isRecord(item) && Object.keys(item).every((name) => name === 'key');
+    if (position >= 0) {
+      if (empty) list.splice(position, 1);
+      else list[position] = item;
+    } else if (!empty) list.push(item);
+    return list;
+  }
+  if (/^\d+$/.test(segment)) {
+    const list = Array.isArray(container) ? [...container] : [];
+    const position = Number(segment);
+    const item = setAt(list[position], rest, value);
+    if (item === undefined && position === list.length - 1) list.pop();
+    else if (position <= list.length) list[position] = item;
+    return list;
+  }
+  const record = isRecord(container) ? { ...container } : {};
+  const item = setAt(record[segment], rest, value);
+  if (item === undefined) delete record[segment];
+  else record[segment] = item;
+  return record;
+}
+
+/** Writes leaf values (undefined removes the field) into a copy of `target` */
+export function applyFields<T>(target: T, fields: readonly { path: FieldPath; value: FieldValue | undefined }[]): T {
+  let result: unknown = target;
+  for (const field of fields) result = setAt(result, field.path, field.value);
+  return result as T;
+}

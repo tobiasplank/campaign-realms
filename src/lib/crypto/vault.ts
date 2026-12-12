@@ -14,6 +14,7 @@ import {
   serializePublicKeys,
 } from './hybridKem';
 import { deriveVaultKeyArgon2id } from './kdf';
+import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys, signingPublicKeysFromPrivate } from './signing';
 import { cryptoMemoryStore } from './memoryStore';
 import { deriveVaultKeyFromMnemonic, generateRecoveryMnemonic } from './recoverySeed';
 import type {
@@ -21,6 +22,7 @@ import type {
   HybridKeypair,
   HybridPrivateKeys,
   HybridPublicKeys,
+  SigningPublicKeys,
 } from './types';
 
 export interface GeneratedVaultBundle {
@@ -47,8 +49,15 @@ export async function createNewIdentityVault(
   iterations: number = 3
 ): Promise<GeneratedVaultBundle> {
   const hybridKeypair = generateHybridKeypair();
-  const publicKeys = serializePublicKeys(hybridKeypair);
-  const privateKeys = serializePrivateKeys(hybridKeypair);
+  const signingKeypair = generateSigningKeypair();
+  const publicKeys: HybridPublicKeys = {
+    ...serializePublicKeys(hybridKeypair),
+    ...serializeSigningPublicKeys(signingKeypair),
+  };
+  const privateKeys: HybridPrivateKeys = {
+    ...serializePrivateKeys(hybridKeypair),
+    ...serializeSigningPrivateKeys(signingKeypair),
+  };
 
   // 1. Password Vault (Argon2id)
   const passwordSalt = crypto.getRandomValues(new Uint8Array(32));
@@ -145,4 +154,70 @@ export async function reencryptPasswordVault(
     kdfSalt: bytesToBase64(newSalt),
     iterations,
   };
+}
+
+/**
+ * Adds a hybrid signing keypair to private keys from a vault created before
+ * signing keys existed. Returns `null` if the keys already have one. The
+ * caller re-encrypts every vault with the returned private keys and stores
+ * the returned public keys in `profiles` (see /api/crypto/vault).
+ */
+export function ensureSigningKeys(
+  privateKeys: HybridPrivateKeys
+): { privateKeys: HybridPrivateKeys; signingPublicKeys: SigningPublicKeys } | null {
+  if (privateKeys.ed25519PrivateKey && privateKeys.mldsaSecretKey) return null;
+  const keypair = generateSigningKeypair();
+  return {
+    privateKeys: { ...privateKeys, ...serializeSigningPrivateKeys(keypair) },
+    signingPublicKeys: serializeSigningPublicKeys(keypair),
+  };
+}
+
+/**
+ * Re-encrypts the recovery seed vault (new salt). Only possible while the
+ * browser holds the 12 words, i.e. during a recovery.
+ */
+export async function reencryptRecoveryVault(
+  mnemonic: string,
+  privateKeys: HybridPrivateKeys
+): Promise<{ encryptedPrivateKey: string; kdfSalt: string; iterations: number }> {
+  const salt = crypto.getRandomValues(new Uint8Array(32));
+  const vaultKey = await deriveVaultKeyFromMnemonic(mnemonic, '', salt);
+  const encrypted = await encryptJson(vaultKey, privateKeys);
+  return { encryptedPrivateKey: JSON.stringify(encrypted), kdfSalt: bytesToBase64(salt), iterations: 1 };
+}
+
+/** Whether the private signing keys belong to the stored public signing keys */
+export function signingKeysMatch(privateKeys: HybridPrivateKeys, publicKeys: HybridPublicKeys): boolean {
+  if (!privateKeys.ed25519PrivateKey || !privateKeys.mldsaSecretKey) return false;
+  const derived = signingPublicKeysFromPrivate({ ed25519PrivateKey: privateKeys.ed25519PrivateKey, mldsaSecretKey: privateKeys.mldsaSecretKey });
+  return derived.ed25519PublicKey === publicKeys.ed25519PublicKey && derived.mldsaPublicKey === publicKeys.mldsaPublicKey;
+}
+
+export type SeedRecoveryPlan =
+  /** The seed vault holds every key the account uses */
+  | { kind: 'complete' }
+  /** Seed vault and account predate signing keys: add them and rewrite both vaults */
+  | { kind: 'upgrade'; privateKeys: HybridPrivateKeys; signingPublicKeys: SigningPublicKeys }
+  /**
+   * The seed vault predates signing keys the account already has (they were
+   * added on a password unlock and live in the password vault only). The
+   * server refuses to replace signing keys, and new ones would break every
+   * signature made so far, so the seed can't restore this account.
+   */
+  | { kind: 'outdated' }
+  /** The vault's signing keys don't belong to this account */
+  | { kind: 'mismatch' };
+
+/** What a recovery with the keys from the seed vault has to do */
+export function planSeedRecovery(privateKeys: HybridPrivateKeys, publicKeys: HybridPublicKeys): SeedRecoveryPlan {
+  const accountHasSigning = Boolean(publicKeys.ed25519PublicKey || publicKeys.mldsaPublicKey);
+  const upgrade = ensureSigningKeys(privateKeys);
+  if (upgrade) return accountHasSigning ? { kind: 'outdated' } : { kind: 'upgrade', ...upgrade };
+  // The account lacks the public half (shouldn't happen): store it now
+  if (!accountHasSigning) {
+    const signing = { ed25519PrivateKey: privateKeys.ed25519PrivateKey as string, mldsaSecretKey: privateKeys.mldsaSecretKey as string };
+    return { kind: 'upgrade', privateKeys, signingPublicKeys: signingPublicKeysFromPrivate(signing) };
+  }
+  return signingKeysMatch(privateKeys, publicKeys) ? { kind: 'complete' } : { kind: 'mismatch' };
 }

@@ -1,14 +1,10 @@
 ---
-import Icon from '../../components/base/Icon.astro';
-import CampaignWorkspaceLayout from '../../layouts/CampaignWorkspaceLayout.astro';
+import WizardLayout from '../../layouts/WizardLayout.astro';
+import CampaignCreateWizard from '../../components/campaign/wizard/CampaignCreateWizard';
 import { createSupabaseServerClient } from '../../lib/supabase';
 import { t, resolveLocale } from '../../i18n';
-import { CAMPAIGN_MODULES, DEFAULT_CAMPAIGN_MODULES } from '../../lib/campaign/modules';
-import ModuleTile from '../../components/campaign/ModuleTile.astro';
 
 const supabase = createSupabaseServerClient(Astro);
-
-// Authenticate user
 const {
   data: { user: currentUser },
 } = await supabase.auth.getUser();
@@ -17,88 +13,14 @@ if (!currentUser) {
   return Astro.redirect('/login?redirect=' + encodeURIComponent(Astro.url.pathname));
 }
 
-const locale = Astro.locals.locale || resolveLocale(Astro);
-const draftCampaign = {
-  title: t('campaignWorkspace.topBar.newCampaign', {}, locale),
-  description: t('campaignWorkspace.topBar.newCampaignTagline', {}, locale),
-  languages: ['de', 'en'],
-  modules: { ...DEFAULT_CAMPAIGN_MODULES },
-};
-const user = Astro.locals.user || currentUser;
-
 // Administrators cannot create campaigns or play; redirect to admin control center
 if (Astro.locals.user?.isAdmin) {
   return Astro.redirect('/admin');
 }
+
+const locale = Astro.locals.locale || resolveLocale(Astro);
 ---
 
-<CampaignWorkspaceLayout
-  campaign={draftCampaign}
-  userRole="owner"
-  user={user}
-  isCreationMode={true}
-  locale={locale}
->
-  <!-- Background Workspace Preview while Creation Modal is in Focus -->
-  <div class="h-full w-full flex flex-col p-4 sm:p-6 overflow-y-auto filter blur-[1px] opacity-80 pointer-events-none select-none">
-    <!-- Hero / Stage Banner Preview -->
-    <div
-      class="relative w-full rounded-2xl overflow-hidden border shadow-xl shrink-0 min-h-[200px] flex flex-col justify-end p-6 mb-6"
-      style="background-color: var(--realm-bg-card); border-color: var(--realm-border-default);"
-    >
-      <div class="absolute inset-0 bg-gradient-to-r from-slate-950 via-emerald-950/40 to-slate-950 opacity-70" />
-      <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-transparent" />
-
-      <div class="relative z-10">
-        <div class="flex items-center gap-2 mb-2">
-          <span
-            class="px-2.5 py-0.5 rounded text-2xs font-bold uppercase tracking-wider"
-            style="background-color: rgba(226, 194, 117, 0.2); color: #faedcd; border: 1px solid rgba(197, 160, 89, 0.5);"
-          >
-            {t('campaignWorkspace.topBar.previewNotice', {}, locale)}
-          </span>
-        </div>
-
-        <h2
-          class="text-2xl sm:text-3xl font-serif font-bold tracking-wide text-heading"
-        >
-          {draftCampaign.title}
-        </h2>
-        <p class="text-xs sm:text-sm text-fg-muted max-w-2xl mt-1">
-          {draftCampaign.description}
-        </p>
-      </div>
-    </div>
-
-    <!-- Active Modules Cockpit Tiles Preview -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 shrink-0">
-      {CAMPAIGN_MODULES.map((module) => (
-        <ModuleTile module={module} status={t('campaignWorkspace.moduleStatus.pendingLaunch', {}, locale)} locale={locale} />
-      ))}
-    </div>
-
-    <!-- Canvas Preview Stage -->
-    <div
-      class="flex-1 min-h-[300px] rounded-2xl border flex flex-col items-center justify-center p-8 text-center relative overflow-hidden bg-surface-sunken border-line-subtle"
-    >
-      <div
-        class="absolute inset-0 opacity-60 pointer-events-none realm-grid-pattern"
-      />
-      <div class="relative z-10 max-w-sm">
-        <Icon name="emblem-castle" size="3rem" class="block mx-auto mb-3 text-fg-muted" />
-        <h3 class="text-base font-serif font-bold text-fg-secondary">
-          {t('campaignWorkspace.topBar.boardTitle', {}, locale)}
-        </h3>
-        <p class="text-xs text-fg-faint mt-1">
-          {t('campaignWorkspace.moduleStatus.canvasCreationNotice', {}, locale)}
-        </p>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    window.addEventListener('close-campaign-wizard', () => {
-      window.location.href = '/dashboard';
-    });
-  </script>
-</CampaignWorkspaceLayout>
+<WizardLayout title={`${t('campaignWizard.createTitle', {}, locale)} | ${t('nav.brand', {}, locale)}`}>
+  <CampaignCreateWizard client:only="react" lang={locale} userId={currentUser.id} cancelHref="/dashboard" />
+</WizardLayout>

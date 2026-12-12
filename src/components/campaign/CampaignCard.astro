@@ -2,6 +2,7 @@
 /**
  * CampaignCard: campaign tile with cover image, role and languages.
  */
+import { cropStyleAttribute, type ImageCrop } from '../../lib/images/crop';
 import Card from '../base/Card.astro';
 import Tag from '../base/Tag.astro';
 import Icon from '../base/Icon.astro';
@@ -16,6 +17,8 @@ export interface CampaignCardData {
   name: string;
   description?: string | null;
   thumbnailUrl?: string | null;
+  /** Card crop of the image (phase F8) */
+  thumbnailCrop?: ImageCrop | null;
   languages?: string[] | null;
   role: CampaignRole;
   isGameMaster: boolean;
@@ -36,6 +39,7 @@ const { campaign, locale = Astro.locals.locale || 'en' } = Astro.props;
       <img
         src={campaign.thumbnailUrl}
         alt={campaign.name}
+        style={cropStyleAttribute(campaign.thumbnailCrop)}
         class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
       />
     ) : (

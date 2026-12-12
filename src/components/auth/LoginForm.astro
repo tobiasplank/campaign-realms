@@ -3,13 +3,19 @@ import Form from '../base/Form.astro';
 import Input from '../base/Input.astro';
 import Link from '../base/Link.astro';
 import { t } from '../../i18n';
+import { PASSWORD_FORGOT_PATH } from '../../lib/auth/passwordReset';
 
 interface Props {
   redirect?: string;
   errorMessage?: string;
+  /** Closed alpha: no register link, only a hint that an invite is needed */
+  registrationOpen?: boolean;
 }
 
-const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
+const { redirect = '/dashboard', errorMessage = '', registrationOpen = true } = Astro.props;
+// Only known error codes from the URL; free text there could be anything
+const errorKey = `auth.errors.${errorMessage}`;
+const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
 ---
 
 <Form
@@ -22,9 +28,9 @@ const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
   loadingText={t('auth.login.loadingButton')}
   submitVariant="primary"
   submitShape="octagon"
-  errorMessage={errorMessage ? t(`auth.errors.${errorMessage}`) || errorMessage : ''}
-  footerText={t('auth.login.noAccountPrompt')}
-  footerLinkText={t('auth.login.registerLink')}
+  errorMessage={urlError}
+  footerText={registrationOpen ? t('auth.login.noAccountPrompt') : t('auth.login.noAccountClosed')}
+  footerLinkText={registrationOpen ? t('auth.login.registerLink') : undefined}
   footerLinkHref={`/register${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`}
 >
   <input type="hidden" name="redirect" value={redirect} />
@@ -50,7 +56,7 @@ const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
   />
 
   <div class="flex items-center justify-end text-xs">
-    <Link href="/login/recovery" variant="ghost" class="text-xs">
+    <Link href={PASSWORD_FORGOT_PATH} variant="ghost" class="text-xs">
       {t('auth.login.forgotPasswordLink')}
     </Link>
   </div>
@@ -58,6 +64,7 @@ const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
 
 <script>
   import { t } from '../../i18n';
+  import { rememberPendingEmail } from '../../lib/auth/pendingEmail';
 
   const form = document.getElementById('login-form') as HTMLFormElement | null;
   const submitBtn = document.getElementById('login-form-submit-btn') as HTMLButtonElement | null;
@@ -114,11 +121,16 @@ const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ identifier, password }),
+          body: JSON.stringify({ identifier, password, redirect }),
         });
 
         const data = await response.json();
 
+        if (data.error === 'emailNotConfirmed' && typeof data.email === 'string') {
+          rememberPendingEmail(data.email);
+          window.location.href = `/register/check-email?redirect=${encodeURIComponent(redirect)}`;
+          return;
+        }
         if (!response.ok || data.error) {
           showError(data.error || 'invalidCredentials');
           setLoading(false);

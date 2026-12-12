@@ -1,180 +1,34 @@
-import React from 'react';
-import Icon from '../../base/Icon';
-import { CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
-import type { CampaignWizardFormData } from './types';
+import OptionCard from '../../base/OptionCard';
+import WizardStepHeader from '../../base/wizard/WizardStepHeader';
+import { AVAILABLE_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import type { CampaignModules } from '../../../types/database.types';
+import type { CampaignStepProps } from './types';
 
-interface StepModulesProps {
-  data: CampaignWizardFormData;
-  onChange: (updates: Partial<CampaignWizardFormData>) => void;
-  i18n: any;
-  onConfigureModule?: (moduleKey: keyof CampaignModules) => void;
-}
-
-export const StepModules: React.FC<StepModulesProps> = ({
-  data,
-  onChange,
-  i18n,
-  onConfigureModule,
-}) => {
-  const t = i18n.campaignWizard;
-
-  const toggleModule = (moduleKey: keyof CampaignModules) => {
-    onChange({
-      modules: {
-        ...data.modules,
-        [moduleKey]: !data.modules[moduleKey],
-      },
-    });
-  };
+export default function StepModules({ data, update, t }: CampaignStepProps) {
+  const toggleModule = (key: keyof CampaignModules) =>
+    update({ modules: { ...data.modules, [key]: !data.modules[key] } });
 
   return (
-    <div className="space-y-5 animate-in fade-in duration-150">
-      <div className="mb-1">
-        <h4
-          className="text-base font-semibold tracking-wide"
-          style={{ color: 'var(--realm-text-heading)' }}
-        >
-          {t.modules.title}
-        </h4>
-        <p className="text-xs text-fg-muted mt-1 max-w-2xl leading-relaxed">
-          {t.modules.subtitle}
-        </p>
-      </div>
+    <div>
+      <WizardStepHeader title={t.modules.title} description={t.modules.subtitle} />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {CAMPAIGN_MODULES.map(({ id: key, icon }) => {
-          const isEnabled = Boolean(data.modules[key]);
-          const modI18n = t.modules[key];
-
+      <div role="group" aria-label={t.modules.groupLabel} className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {AVAILABLE_CAMPAIGN_MODULES.map(({ id: key, icon }) => {
+          const enabled = Boolean(data.modules[key]);
           return (
-            <div
+            <OptionCard
               key={key}
-              className="group relative select-none rounded-2xl p-5 border transition-all flex flex-col justify-between min-h-[155px]"
-              style={{
-                backgroundColor: isEnabled
-                  ? 'rgba(15, 23, 34, 0.9)'
-                  : 'rgba(11, 17, 26, 0.65)',
-                borderColor: isEnabled
-                  ? 'var(--realm-border-accent-strong)'
-                  : 'var(--realm-border-subtle)',
-                boxShadow: isEnabled
-                  ? '0 0 20px rgba(45, 106, 79, 0.22)'
-                  : 'none',
-              }}
-            >
-              <div>
-                <div className="flex items-start justify-between gap-3 mb-2.5">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="w-10 h-10 rounded-xl flex items-center justify-center transition-transform group-hover:scale-105 shrink-0"
-                      style={{
-                        backgroundColor: isEnabled
-                          ? 'rgba(45, 106, 79, 0.25)'
-                          : 'rgba(15, 23, 42, 0.5)',
-                        border: '1px solid var(--realm-border-subtle)',
-                        color: isEnabled
-                          ? 'var(--realm-text-brand-hover)'
-                          : '#94a3b8',
-                      }}
-                    >
-                      <Icon name={icon} size={20} />
-                    </div>
-                    <div>
-                      <h5
-                        className="text-sm font-semibold tracking-wide"
-                        style={{
-                          color: isEnabled
-                            ? 'var(--realm-text-brand-hover)'
-                            : 'var(--realm-text-subheading)',
-                        }}
-                      >
-                        {modI18n.name}
-                      </h5>
-                      <span
-                        className="inline-block text-2xs font-bold uppercase tracking-wider px-2 py-0.5 rounded mt-0.5 font-mono"
-                        style={{
-                          backgroundColor: isEnabled
-                            ? 'rgba(45, 106, 79, 0.3)'
-                            : 'rgba(51, 65, 85, 0.25)',
-                          color: isEnabled
-                            ? 'var(--realm-text-accent)'
-                            : '#64748b',
-                        }}
-                      >
-                        {isEnabled ? 'Aktiv' : 'Deaktiviert'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Toggle Switch Component */}
-                  <div
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleModule(key);
-                    }}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Toggle ${modI18n.name}`}
-                    onKeyDown={(e) => {
-                      if (e.key === ' ' || e.key === 'Enter') {
-                        e.preventDefault();
-                        toggleModule(key);
-                      }
-                    }}
-                    className="relative w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer shrink-0"
-                    style={{
-                      background: isEnabled
-                        ? 'var(--toggle-default-active-track)'
-                        : 'var(--toggle-track-bg)',
-                      border: isEnabled
-                        ? '1px solid var(--toggle-default-active-border)'
-                        : '1px solid var(--toggle-track-border)',
-                      boxShadow: isEnabled
-                        ? 'var(--toggle-default-active-glow)'
-                        : 'inset 0 2px 4px rgba(0, 0, 0, 0.6)',
-                    }}
-                  >
-                    <div
-                      className="w-4 h-4 rounded-full transition-transform transform"
-                      style={{
-                        transform: isEnabled ? 'translateX(20px)' : 'translateX(0px)',
-                        background: isEnabled
-                          ? 'var(--toggle-default-active-thumb)'
-                          : 'var(--toggle-thumb-bg)',
-                        border: isEnabled
-                          ? '1px solid var(--toggle-default-active-thumb-border)'
-                          : '1px solid var(--toggle-thumb-border)',
-                        boxShadow: '0 2px 6px rgba(0, 0, 0, 0.6)',
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <p className="text-xs text-fg-muted leading-relaxed mt-2 line-clamp-3">
-                  {modI18n.desc}
-                </p>
-              </div>
-
-              {/* Direct Configuration Jump Link if Module is Enabled */}
-              {isEnabled && onConfigureModule && (
-                <div className="pt-3 mt-2 border-t border-slate-800/60 flex items-center justify-end">
-                  <button
-                    type="button"
-                    onClick={() => onConfigureModule(key)}
-                    className="text-2xs font-semibold text-emerald-400 hover:text-emerald-300 transition-colors flex items-center gap-1 group/btn"
-                  >
-                    <span>{t.modules.viewSettings}</span>
-                    <Icon name="arrow-right" className="transition-transform group-hover/btn:translate-x-0.5" />
-                  </button>
-                </div>
-              )}
-            </div>
+              role="checkbox"
+              checked={enabled}
+              onSelect={() => toggleModule(key)}
+              title={t.modules[key].name}
+              description={t.modules[key].desc}
+              icon={icon}
+              activeLabel={t.modules.active}
+            />
           );
         })}
       </div>
     </div>
   );
-};
-
-export default StepModules;
+}

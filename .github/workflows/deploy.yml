@@ -1,0 +1,151 @@
+# Deploys CampaignRealms to the Incus host (infra repo: containers realms and
+# realms-db). Same flow as the portfolio: build a tarball, reach the host over
+# Tailscale, apply migrations through `incus exec`, switch the release symlink.
+name: Deploy CampaignRealms
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      # Keep the major in sync with realms_node_major in the infra repo
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install, check and test
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec astro check
+          pnpm exec vitest run
+
+      # No Supabase values at build time: the server reads them from the
+      # .env on the container at runtime.
+      - name: Build release
+        run: |
+          pnpm build
+          mkdir bundle
+          cp package.json pnpm-lock.yaml bundle/
+          cp -r dist bundle/dist
+          (cd bundle && pnpm install --prod --frozen-lockfile --ignore-scripts)
+          tar -czf release.tar.gz -C bundle .
+
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v2
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+          tags: tag:ci-cd
+
+      - name: Setup Incus remote
+        env:
+          INCUS_CERT: ${{ secrets.INCUS_ACTIONS_CERT }}
+          INCUS_KEY: ${{ secrets.INCUS_ACTIONS_KEY }}
+          INCUS_HOST: ${{ secrets.INCUS_GATEWAY_IP }}
+        run: |
+          sudo mkdir -p /etc/apt/keyrings
+          sudo curl -fsSL https://pkgs.zabbly.com/key.asc -o /etc/apt/keyrings/zabbly.asc
+          echo "deb [signed-by=/etc/apt/keyrings/zabbly.asc] https://pkgs.zabbly.com/incus/stable $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/zabbly-incus-stable.list
+          sudo apt-get update && sudo apt-get install -y incus-client
+
+          mkdir -p ~/.config/incus
+          printf '%s' "$INCUS_CERT" > ~/.config/incus/client.crt
+          printf '%s' "$INCUS_KEY" > ~/.config/incus/client.key
+          chmod 600 ~/.config/incus/client.key
+
+          incus remote add production "https://${INCUS_HOST}:8443" --accept-certificate --auth-type tls
+
+      # SUPABASE_URL=http://realms-db.incus:8000, SUPABASE_ANON_KEY,
+      # SUPABASE_SERVICE_ROLE_KEY (values from the infra secrets REALMS_DB_*)
+      - name: Push server environment
+        env:
+          REALMS_ENV: ${{ secrets.REALMS_ENV }}
+        run: |
+          umask 077
+          printf '%s\n' "$REALMS_ENV" > /tmp/realms.env
+          incus file push /tmp/realms.env production:realms/var/www/realms/shared/.env --mode=0640
+          rm -f /tmp/realms.env
+          # Readable by the service user only (group "realms"), not by Caddy
+          incus exec production:realms -- chown root:realms /var/www/realms/shared/.env
+
+      # Auth reads the templates through the realms-db gateway; it only picks
+      # up changed files after a restart.
+      - name: Push email templates
+        run: |
+          local_sums="$(cd supabase/templates && sha256sum *.html | sort)"
+          remote_sums="$(incus exec production:realms-db -- sh -c 'cd /opt/realms-db/templates && sha256sum *.html 2>/dev/null | sort' || true)"
+          if [ "$local_sums" = "$remote_sums" ]; then
+            echo "email templates unchanged"
+            exit 0
+          fi
+          for file in supabase/templates/*.html; do
+            incus file push "$file" "production:realms-db/opt/realms-db/templates/$(basename "$file")" --mode=0644
+          done
+          incus exec production:realms-db -- docker compose -f /opt/realms-db/compose.yml restart auth
+          echo "email templates updated, auth restarted"
+
+      # Before the new release goes live; runs via incus exec, so no database
+      # port or password in CI.
+      - name: Apply database migrations
+        run: scripts/db-migrate.sh production
+
+      - name: Switch release
+        run: |
+          RELEASE_ID=$(date +%Y%m%d%H%M%S)
+          RELEASE_DIR="/var/www/realms/releases/$RELEASE_ID"
+
+          echo "creating release $RELEASE_DIR"
+          incus exec production:realms -- mkdir -p "$RELEASE_DIR"
+          incus file push release.tar.gz "production:realms/tmp/release-$RELEASE_ID.tar.gz"
+
+          incus exec production:realms -- sh -c "
+            tar -xzf /tmp/release-$RELEASE_ID.tar.gz -C '$RELEASE_DIR' && \
+            rm -f /tmp/release-$RELEASE_ID.tar.gz && \
+            ln -snf /var/www/realms/shared/.env '$RELEASE_DIR/.env' && \
+            ln -sfn '$RELEASE_DIR' /var/www/realms/current_tmp && \
+            mv -Tf /var/www/realms/current_tmp /var/www/realms/current
+          "
+
+          incus exec production:realms -- systemctl restart realms
+
+      - name: Health check
+        run: |
+          for attempt in $(seq 1 20); do
+            if incus exec production:realms -- curl -fsS -o /dev/null http://127.0.0.1:4321/login; then
+              echo "realms is up"
+              exit 0
+            fi
+            sleep 3
+          done
+          incus exec production:realms -- journalctl -u realms -n 50 --no-pager
+          exit 1
+
+      - name: Remove old releases (keep 5)
+        run: |
+          incus exec production:realms -- sh -c "
+            cd /var/www/realms/releases && ls -1t | tail -n +6 | xargs -r rm -rf
+          "

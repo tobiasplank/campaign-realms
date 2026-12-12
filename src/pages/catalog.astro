@@ -1,0 +1,37 @@
+---
+/**
+ * Personal catalog (plan section 7.6, phase 11b): the caller's content
+ * across all campaigns. The server hands over campaign memberships and the
+ * SRD index; the catalog itself is decrypted and synced in the browser.
+ */
+import WizardLayout from '../layouts/WizardLayout.astro';
+import Icon from '../components/base/Icon.astro';
+import Catalog from '../components/catalog/Catalog';
+import { createSupabaseServerClient } from '../lib/supabase';
+import { loadSrdIndex } from '../lib/srd/load';
+import { loadCatalogCampaigns } from '../lib/catalog/server';
+import { t, resolveLocale, type Locale } from '../i18n';
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/login?redirect=' + encodeURIComponent(Astro.url.pathname));
+
+const locale = (Astro.locals.locale || resolveLocale(Astro)) as Locale;
+const supabase = createSupabaseServerClient(Astro);
+
+const campaigns = await loadCatalogCampaigns(supabase, user.id);
+const srd = await loadSrdIndex(supabase, locale);
+---
+
+<WizardLayout title={`${t('catalog.pageTitle', {}, locale)} | ${t('nav.brand', {}, locale)}`}>
+  <div class="space-y-6">
+    <a href="/dashboard" class="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-accent">
+      <Icon name="arrow-left" />
+      {t('catalog.back', {}, locale)}
+    </a>
+    <header class="space-y-2">
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('catalog.heading', {}, locale)}</h1>
+      <p class="max-w-3xl text-sm text-fg-secondary">{t('catalog.intro', {}, locale)}</p>
+    </header>
+    <Catalog client:only="react" lang={locale} userId={user.id} campaigns={campaigns} srd={srd} />
+  </div>
+</WizardLayout>

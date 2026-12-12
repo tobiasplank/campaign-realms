@@ -1,680 +1,299 @@
-import React, { useState, useEffect } from 'react';
-import Icon from '../../base/Icon';
-import type { CampaignWizardProps, CampaignWizardFormData } from './types';
-import type { CampaignModules } from '../../../types/database.types';
-import { StepBasicInfo } from './StepBasicInfo';
-import { StepModules } from './StepModules';
-import { StepModuleConfig } from './StepModuleConfig';
-import { StepSummary } from './StepSummary';
-import { StepDeletion } from './StepDeletion';
-import { de } from '../../../i18n/de';
-import { en } from '../../../i18n/en';
+/**
+ * CampaignWizard: create a campaign or edit its settings.
+ * Describes its steps as data for the shared Wizard (src/components/base/wizard).
+ */
+import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../../../lib/images/crop';
+import { useEffect, useMemo, useState } from 'react';
+import Button from '../../base/Button';
+import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
+import type { WizardStep } from '../../base/wizard/types';
+import StepBasicInfo from './StepBasicInfo';
+import StepModules from './StepModules';
+import StepSummary from './StepSummary';
+import StepDeletion from './StepDeletion';
+import StepStorage from './StepStorage';
+import StepSettings from './StepSettings';
+import StepTransfer from './StepTransfer';
+import CurrencyEditor from '../currency/CurrencyEditor';
+import ConditionEditor from '../conditions/ConditionEditor';
+import CampaignPreviewCard from './CampaignPreviewCard';
+import { getTranslations } from '../../../i18n';
 import { campaignPath } from '../../../lib/campaign/invites';
+import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
+import { saveCampaign, validateCampaignBasics } from '../../../lib/campaign/wizard';
+import { DEFAULT_LOG_RETENTION, DEFAULT_MESSAGE_RETENTION } from '../../../lib/campaign/messages';
+import { DEFAULT_CHARACTER_RULES } from '../../../lib/campaign/rules';
+import { ensureCampaignKeys } from '../../../lib/campaign/keys';
+import type { CampaignWizardFormData, CampaignWizardProps } from './types';
+import { queueToast } from '../../../lib/ui/toast';
 
-type WizardStepKey =
-  | 'basic'
-  | 'modules'
-  | 'module:battlemaps'
-  | 'module:audio'
-  | 'module:codex'
-  | 'module:handouts'
-  | 'summary'
-  | 'deletion';
+type Data = CampaignWizardFormData;
 
-const MODULE_KEYS: (keyof CampaignModules)[] = ['battlemaps', 'audio', 'codex', 'handouts'];
 
-export const CampaignWizard: React.FC<CampaignWizardProps> = ({
-  mode = 'create',
-  campaignId,
-  initialData,
-  isOpen = true,
-  onClose,
-  onSuccess,
-  lang = 'de',
-  userRole,
-}) => {
-  const i18n = lang === 'en' ? en : de;
-  const t = i18n.campaignWizard;
-
-  const canDelete = mode === 'settings' && userRole === 'owner';
-
-  const [currentStep, setCurrentStep] = useState<WizardStepKey>('basic');
-  const [formData, setFormData] = useState<CampaignWizardFormData>({
-    title: initialData?.title || '',
-    description: initialData?.description || '',
-    languages: initialData?.languages && initialData.languages.length > 0 ? initialData.languages : ['de', 'en'],
-    thumbnailUrl: initialData?.thumbnailUrl || '',
-    modules: initialData?.modules || {
-      battlemaps: true,
-      audio: true,
-      codex: true,
-      handouts: true,
-    },
-  });
-
-  const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
-  // Sync initialData if updated externally
-  useEffect(() => {
-    if (initialData) {
-      setFormData((prev) => ({
-        ...prev,
-        title: initialData.title ?? prev.title,
-        description: initialData.description ?? prev.description,
-        languages: initialData.languages ?? prev.languages,
-        thumbnailUrl: initialData.thumbnailUrl ?? prev.thumbnailUrl,
-        modules: initialData.modules ?? prev.modules,
-      }));
-    }
-  }, [initialData]);
-
-  const handleDismiss = () => {
-    if (onClose) {
-      onClose();
-    } else if (mode === 'create' && typeof window !== 'undefined') {
-      window.location.href = '/dashboard';
-    }
+function toInitialData(lang: string, initial?: Partial<Data>): Data {
+  return {
+    title: initial?.title ?? '',
+    description: initial?.description ?? '',
+    // A new campaign starts with the creator's language (feedback 2.1).
+    languages: initial?.languages?.length ? initial.languages : [lang],
+    thumbnail: initial?.thumbnail ?? { url: '', stats: null },
+    modules: initial?.modules ?? { ...DEFAULT_CAMPAIGN_MODULES },
+    retention: initial?.retention ?? { ...DEFAULT_MESSAGE_RETENTION },
+    logRetention: initial?.logRetention ?? { ...DEFAULT_LOG_RETENTION },
+    rules: initial?.rules ?? { ...DEFAULT_CHARACTER_RULES, abilityMethods: [...DEFAULT_CHARACTER_RULES.abilityMethods] },
   };
+}
 
-  // Handle escape key to close
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        handleDismiss();
-      }
+/**
+ * Reads a create draft from localStorage. Only the shape is checked here;
+ * the API validates everything again on submit.
+ */
+function readDraft(key: string | undefined, defaults: Data): Data | null {
+  if (!key) return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+    const draft = parsed as Partial<Data>;
+    return {
+      ...defaults,
+      ...(typeof draft.title === 'string' ? { title: draft.title } : {}),
+      ...(typeof draft.description === 'string' ? { description: draft.description } : {}),
+      ...(Array.isArray(draft.languages) && draft.languages.every((value) => typeof value === 'string') ? { languages: draft.languages } : {}),
+      ...(draft.thumbnail && typeof draft.thumbnail.url === 'string' ? { thumbnail: draft.thumbnail } : {}),
+      ...(draft.modules && typeof draft.modules === 'object' ? { modules: { ...defaults.modules, ...draft.modules } } : {}),
+      ...(draft.retention && typeof draft.retention === 'object' ? { retention: { ...defaults.retention, ...draft.retention } } : {}),
+      ...(draft.logRetention && typeof draft.logRetention === 'object' ? { logRetention: { ...defaults.logRetention, ...draft.logRetention } } : {}),
+      ...(draft.rules && typeof draft.rules === 'object' ? { rules: { ...defaults.rules, ...draft.rules } } : {}),
     };
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-    }
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose, mode]);
+  } catch {
+    return null;
+  }
+}
 
-  // Ordered list of currently activated modules
-  const activeModuleKeys = MODULE_KEYS.filter((key) => Boolean(formData.modules[key]));
+export default function CampaignWizard({
+  mode,
+  lang,
+  campaignId,
+  publicId,
+  initialData,
+  canDelete = false,
+  cancelHref,
+  storage,
+  transferCandidates,
+  identity,
+  draftKey,
+  userId,
+}: CampaignWizardProps) {
+  const dictionary = getTranslations(lang);
+  const t = dictionary.campaignWizard;
 
-  // Auto-fallback if the user deactivates a module while viewing its config
+  const [initial] = useState(() => toInitialData(lang, initialData));
+  // Create mode keeps a draft in this browser, so leaving loses nothing (feedback 2.1).
+  const draftStorage = mode === 'create' ? draftKey : undefined;
+  const [data, setData] = useState<Data>(() => readDraft(draftStorage, initial) ?? initial);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [notice, setNotice] = useState<WizardNotice | null>(null);
+  // Set after saving or deleting, so the unsaved-changes guard lets the redirect through.
+  const [isLeaving, setIsLeaving] = useState(false);
+
+  const changed = JSON.stringify(data) !== JSON.stringify(initial);
+  // Only settings mode can lose work: a create draft is stored locally.
+  const isDirty = !isLeaving && changed && !draftStorage;
+
   useEffect(() => {
-    if (currentStep.startsWith('module:')) {
-      const modKey = currentStep.replace('module:', '') as keyof CampaignModules;
-      if (!formData.modules[modKey]) {
-        setCurrentStep('modules');
-      }
+    if (!draftStorage || isLeaving) return;
+    try {
+      if (changed) window.localStorage.setItem(draftStorage, JSON.stringify(data));
+      else window.localStorage.removeItem(draftStorage);
+    } catch (err) {
+      console.error('[campaign] Storing the draft failed:', err);
     }
-  }, [formData.modules, currentStep]);
+  }, [draftStorage, data, changed, isLeaving]);
 
-  if (!isOpen) return null;
-
-  const handleUpdate = (updates: Partial<CampaignWizardFormData>) => {
-    setFormData((prev) => ({ ...prev, ...updates }));
-    setErrorMessage(null);
+  const discardDraft = () => {
+    setNotice(null);
+    setData(initial);
   };
 
-  const validateBasicInfo = (): boolean => {
-    const trimmedTitle = formData.title.trim();
-    if (!trimmedTitle) {
-      setErrorMessage(t.validation.titleRequired);
-      return false;
-    }
-    if (trimmedTitle.length < 3) {
-      setErrorMessage(t.validation.titleMinLength);
-      return false;
-    }
-    if (trimmedTitle.length > 60) {
-      setErrorMessage(t.validation.titleMaxLength);
-      return false;
-    }
-    if (formData.languages.length === 0) {
-      setErrorMessage(t.validation.languageRequired);
-      return false;
-    }
-    return true;
+  const update = (patch: Partial<Data>) => {
+    setNotice(null);
+    setData((prev) => ({ ...prev, ...patch }));
   };
 
-  const handleNavigate = (targetStep: WizardStepKey) => {
-    if (targetStep === currentStep) return;
-    if (targetStep !== 'basic' && !validateBasicInfo()) {
-      setCurrentStep('basic');
-      return;
-    }
-    setErrorMessage(null);
-    setCurrentStep(targetStep);
-  };
+  const steps = useMemo<WizardStep<Data>[]>(() => {
+    const list: WizardStep<Data>[] = [
+      {
+        key: 'basic',
+        label: t.steps.basicInfo,
+        validate: (data) => validateCampaignBasics(data, t.validation),
+        render: ({ data, update }) => (
+          <StepBasicInfo data={data} update={update} t={t} imageLabels={dictionary.imageUpload} campaignId={campaignId} />
+        ),
+      },
+      {
+        key: 'modules',
+        label: t.steps.modules,
+        render: ({ data, update }) => <StepModules data={data} update={update} t={t} />,
+      },
+      {
+        key: 'rules',
+        label: t.steps.settings,
+        render: ({ data, update }) => <StepSettings data={data} update={update} t={t} />,
+      },
+      {
+        key: 'summary',
+        label: t.steps.summary,
+        hideAside: true,
+        render: ({ data }) => <StepSummary data={data} mode={mode} t={t} />,
+      },
+    ];
 
-  const handleNext = () => {
-    if (currentStep === 'basic') {
-      if (validateBasicInfo()) {
-        setErrorMessage(null);
-        setCurrentStep('modules');
-      }
-      return;
-    }
-
-    if (currentStep === 'modules') {
-      setErrorMessage(null);
-      // Advance to the first activated module if available, otherwise jump directly to summary
-      if (activeModuleKeys.length > 0) {
-        setCurrentStep(`module:${activeModuleKeys[0]}`);
-      } else {
-        setCurrentStep('summary');
-      }
-      return;
-    }
-
-    if (currentStep.startsWith('module:')) {
-      setErrorMessage(null);
-      const modKey = currentStep.replace('module:', '') as keyof CampaignModules;
-      const currentIdx = activeModuleKeys.indexOf(modKey);
-      if (currentIdx !== -1 && currentIdx < activeModuleKeys.length - 1) {
-        setCurrentStep(`module:${activeModuleKeys[currentIdx + 1]}`);
-      } else {
-        setCurrentStep('summary');
-      }
-      return;
-    }
-
-    if (currentStep === 'summary') {
-      handleSubmit();
-      return;
-    }
-  };
-
-  const handleBack = () => {
-    setErrorMessage(null);
-
-    if (currentStep === 'modules') {
-      setCurrentStep('basic');
-      return;
+    if (mode === 'settings' && campaignId && userId) {
+      list.push({
+        key: 'currencies',
+        label: t.steps.currencies,
+        icon: 'coins',
+        hideAside: true,
+        hideFooterActions: true,
+        render: () => <CurrencyEditor campaignId={campaignId} userId={userId} lang={lang} />,
+      });
+      list.push({
+        key: 'item-conditions',
+        label: t.steps.itemConditions,
+        icon: 'wrench',
+        hideAside: true,
+        hideFooterActions: true,
+        render: () => <ConditionEditor campaignId={campaignId} userId={userId} lang={lang} />,
+      });
     }
 
-    if (currentStep.startsWith('module:')) {
-      const modKey = currentStep.replace('module:', '') as keyof CampaignModules;
-      const currentIdx = activeModuleKeys.indexOf(modKey);
-      if (currentIdx > 0) {
-        setCurrentStep(`module:${activeModuleKeys[currentIdx - 1]}`);
-      } else {
-        setCurrentStep('modules');
-      }
-      return;
+    if (mode === 'settings' && storage) {
+      list.push({
+        key: 'storage',
+        label: t.steps.storage,
+        placement: 'footer',
+        icon: 'hard-drive',
+        hideAside: true,
+        hideFooterActions: true,
+        render: () => <StepStorage storage={storage} lang={lang} t={t} />,
+      });
     }
 
-    if (currentStep === 'summary') {
-      if (activeModuleKeys.length > 0) {
-        setCurrentStep(`module:${activeModuleKeys[activeModuleKeys.length - 1]}`);
-      } else {
-        setCurrentStep('modules');
-      }
-      return;
+    if (mode === 'settings' && transferCandidates && campaignId) {
+      list.push({
+        key: 'transfer',
+        label: t.steps.transfer,
+        placement: 'footer',
+        icon: 'crown',
+        hideAside: true,
+        hideFooterActions: true,
+        render: () => (
+          <StepTransfer
+            campaignId={campaignId}
+            candidates={transferCandidates}
+            roleNames={dictionary.roles}
+            t={t}
+            onTransferred={() => setIsLeaving(true)}
+            redirectHref={publicId ? campaignPath(publicId) : '/dashboard'}
+          />
+        ),
+      });
     }
 
-    if (currentStep === 'deletion') {
-      setCurrentStep('summary');
-      return;
+    if (mode === 'settings' && canDelete && campaignId) {
+      list.push({
+        key: 'deletion',
+        label: t.steps.deletion,
+        placement: 'footer',
+        tone: 'danger',
+        icon: 'trash',
+        hideAside: true,
+        hideFooterActions: true,
+        render: () => (
+          <StepDeletion
+            campaignId={campaignId}
+            campaignTitle={initial.title}
+            t={t}
+            onDeleted={() => setIsLeaving(true)}
+          />
+        ),
+      });
     }
-  };
+
+    return list;
+    // Only the set of active modules changes the step list.
+  }, [data.modules, mode, canDelete, campaignId, publicId, initial.title, t, dictionary.imageUpload, dictionary.roles, storage, transferCandidates, lang, userId]);
 
   const handleSubmit = async () => {
-    if (!validateBasicInfo()) {
-      setCurrentStep('basic');
+    setIsSubmitting(true);
+    setNotice(null);
+
+    const result = await saveCampaign(
+      mode,
+      {
+        title: data.title.trim(),
+        description: data.description.trim() || null,
+        languages: data.languages,
+        thumbnail_url: data.thumbnail.url || null,
+        thumbnail_crops: data.thumbnail.url ? parseImageCrops(data.thumbnail.crops, CAMPAIGN_IMAGE_USES) : {},
+        modules: data.modules,
+        message_retention: data.retention,
+        log_retention: data.logRetention,
+        character_rules: data.rules,
+      },
+      campaignId
+    );
+
+    if (!result.ok) {
+      setNotice({ tone: 'danger', message: result.error || t.notifications.genericError });
+      setIsSubmitting(false);
       return;
     }
 
-    setIsLoading(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      if (mode === 'create') {
-        const payload = {
-          title: formData.title.trim(),
-          description: formData.description.trim() || null,
-          languages: formData.languages,
-          thumbnail_url: formData.thumbnailUrl || null,
-          modules: formData.modules,
-        };
-
-        const res = await fetch('/api/campaigns/create', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-
-        const json = await res.json();
-
-        if (!res.ok || !json.success) {
-          throw new Error(json.error || t.notifications.genericError);
-        }
-
-        setSuccessMessage(t.notifications.createSuccess);
-
-        if (onSuccess) {
-          onSuccess(json);
-        }
-
-        window.location.href = campaignPath(json.publicId);
-      } else {
-        // Mode === 'settings'
-        if (!campaignId) {
-          throw new Error('Missing campaign ID for settings update.');
-        }
-
-        const payload = {
-          title: formData.title.trim(),
-          description: formData.description.trim() || null,
-          languages: formData.languages,
-          thumbnail_url: formData.thumbnailUrl || null,
-          modules: formData.modules,
-        };
-
-        const res = await fetch(`/api/campaigns/${campaignId}/settings`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-
-        const json = await res.json();
-
-        if (!res.ok || !json.success) {
-          throw new Error(json.error || t.notifications.genericError);
-        }
-
-        setSuccessMessage(t.notifications.updateSuccess);
-
-        if (onSuccess) {
-          onSuccess(json.campaign);
-        }
-
-        setTimeout(() => {
-          if (onClose) onClose();
-        }, 1200);
-      }
-    } catch (err: any) {
-      console.error('Wizard submission error:', err);
-      setErrorMessage(err?.message || t.notifications.genericError);
-    } finally {
-      setIsLoading(false);
+    // A new campaign gets its campaign and DM keys right away. If that fails,
+    // the workspace creates them on the owner's next visit.
+    if (mode === 'create' && identity && result.campaignId) {
+      await ensureCampaignKeys(result.campaignId, identity).catch((err) => console.error('[campaign] Creating keys failed:', err));
     }
+
+    queueToast(mode === 'create' ? t.notifications.createSuccess : t.notifications.updateSuccess);
+    setIsLeaving(true);
+    if (draftStorage) window.localStorage.removeItem(draftStorage);
+    const targetPublicId = result.publicId ?? publicId;
+    window.location.assign(targetPublicId ? campaignPath(targetPublicId) : '/dashboard');
   };
 
-  const mainSteps: {
-    key: 'basic' | 'modules' | 'summary';
-    num: number;
-    label: string;
-  }[] = [
-    { key: 'basic', num: 1, label: t.steps.basicInfo },
-    { key: 'modules', num: 2, label: t.steps.modules },
-    { key: 'summary', num: 3, label: t.steps.summary },
-  ];
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-slate-950/85 backdrop-blur-md transition-opacity animate-in fade-in duration-200"
-        onClick={handleDismiss}
-      />
-
-      {/* Modal Dialog Card - Roomy & Generous Max-Width */}
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="relative w-full max-w-5xl xl:max-w-6xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col my-auto transition-all transform animate-in zoom-in-95 duration-200"
-        style={{
-          backgroundColor: 'rgba(13, 19, 27, 0.98)',
-          borderColor: 'var(--realm-border-accent)',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.85), 0 0 35px rgba(45, 106, 79, 0.22)',
-        }}
-      >
-        {/* Subtle Ambient Radial Glow on Modal Header */}
-        <div
-          className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-32 pointer-events-none opacity-40 blur-3xl"
-          style={{ background: 'radial-gradient(circle, var(--realm-forest) 0%, transparent 70%)' }}
-        />
-
-        {/* Modal Header */}
-        <div className="relative px-6 sm:px-8 pt-5 pb-4 border-b border-slate-800/80 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-              style={{
-                backgroundColor: 'rgba(45, 106, 79, 0.3)',
-                border: '1px solid var(--realm-border-accent-strong)',
-                color: 'var(--realm-text-brand-hover)',
-              }}
-            >
-              {mode === 'create' ? (
-                <Icon name="plus" size={20} />
-              ) : (
-                <Icon name="settings" size={20} />
-              )}
-            </div>
-            <div>
-              <h2
-                className="text-lg font-serif font-bold tracking-wide"
-                style={{ color: 'var(--realm-text-heading)' }}
-              >
-                {mode === 'create' ? t.createTitle : t.settingsTitle}
-              </h2>
-              <p className="text-xs text-fg-muted">
-                {mode === 'create' ? t.createSubtitle : t.settingsSubtitle}
-              </p>
-            </div>
-          </div>
-
-          {(onClose || mode === 'create') && (
-            <button
-              type="button"
-              onClick={handleDismiss}
-              aria-label={t.actions.close}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-fg-muted hover:text-white hover:bg-slate-800/60 transition-colors"
-            >
-              <Icon name="close" size={18} />
-            </button>
-          )}
-        </div>
-
-        {/* Main Content Layout: Left Table of Contents Pill + Right Form Area */}
-        <div className="flex flex-col md:flex-row flex-1 overflow-hidden min-h-[540px]">
-          {/* Left Vertical Table of Contents Pill */}
-          <div className="w-full md:w-72 lg:w-80 shrink-0 p-4 sm:p-5 border-b md:border-b-0 md:border-r border-slate-800/80 bg-slate-950/60 flex flex-col justify-between">
-            <div className="space-y-3">
-              {/* Table of Contents Header - No Emojis */}
-              <div className="flex items-center justify-between px-2 pb-2 border-b border-slate-800/60">
-                <span className="text-2xs font-bold uppercase tracking-wider text-fg-muted">
-                  {t.tocTitle || 'Inhaltsverzeichnis'}
-                </span>
-                <span className="text-2xs font-semibold text-fg-faint font-mono">
-                  {currentStep === 'basic'
-                    ? '1 / 3'
-                    : currentStep === 'modules' || currentStep.startsWith('module:')
-                    ? '2 / 3'
-                    : currentStep === 'summary'
-                    ? '3 / 3'
-                    : t.deletion.navLabel}
-                </span>
-              </div>
-
-              {/* Vertical Navigation Container */}
-              <div className="rounded-2xl p-2 border border-slate-800/80 bg-slate-900/50 flex flex-col gap-1.5 shadow-inner">
-                {mainSteps.map((step) => {
-                  const isMainActive =
-                    step.key === 'basic'
-                      ? currentStep === 'basic'
-                      : step.key === 'modules'
-                      ? currentStep === 'modules' || currentStep.startsWith('module:')
-                      : currentStep === 'summary';
-
-                  const isPast =
-                    step.key === 'basic'
-                      ? currentStep !== 'basic' && formData.title.trim().length >= 3
-                      : step.key === 'modules'
-                      ? currentStep === 'summary' || currentStep === 'deletion'
-                      : step.key === 'summary'
-                      ? currentStep === 'deletion'
-                      : false;
-
-                  return (
-                    <React.Fragment key={step.key}>
-                      <button
-                        type="button"
-                        onClick={() => handleNavigate(step.key)}
-                        className="w-full text-left flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all group"
-                        style={{
-                          backgroundColor: isMainActive
-                            ? 'rgba(45, 106, 79, 0.4)'
-                            : isPast
-                            ? 'rgba(15, 23, 42, 0.5)'
-                            : 'transparent',
-                          border: isMainActive
-                            ? '1px solid var(--realm-border-accent-strong)'
-                            : isPast
-                            ? '1px solid var(--realm-border-subtle)'
-                            : '1px solid transparent',
-                          color: isMainActive
-                            ? 'var(--realm-text-brand-hover)'
-                            : isPast
-                            ? 'var(--realm-text-accent)'
-                            : 'var(--realm-text-subheading)',
-                        }}
-                      >
-                        <div className="flex items-center gap-2.5 truncate">
-                          <span
-                            className="w-5 h-5 rounded-full flex items-center justify-center text-2xs font-bold shrink-0 transition-colors"
-                            style={{
-                              backgroundColor: isMainActive
-                                ? 'var(--realm-forest)'
-                                : isPast
-                                ? 'rgba(45, 106, 79, 0.5)'
-                                : 'rgba(51, 65, 85, 0.5)',
-                              color: '#ffffff',
-                            }}
-                          >
-                            {isPast ? <Icon name="check" /> : step.num}
-                          </span>
-                          <span className="truncate">{step.label}</span>
-                        </div>
-                      </button>
-
-                      {/* Active modules under step 2 without numbering - Roomy & Clickable */}
-                      {step.key === 'modules' && activeModuleKeys.length > 0 && (
-                        <div className="pl-6 pr-1 py-1.5 space-y-1.5 my-0.5">
-                          {activeModuleKeys.map((modKey) => {
-                            const isModActive = currentStep === `module:${modKey}`;
-                            const modName = t.modules[modKey]?.name || modKey;
-
-                            return (
-                              <button
-                                key={modKey}
-                                type="button"
-                                onClick={() => handleNavigate(`module:${modKey}`)}
-                                className="w-full text-left px-3 py-2 rounded-xl text-xs font-medium transition-all flex items-center justify-between group border"
-                                style={{
-                                  backgroundColor: isModActive
-                                    ? 'rgba(45, 106, 79, 0.35)'
-                                    : 'rgba(15, 23, 42, 0.45)',
-                                  borderColor: isModActive
-                                    ? 'var(--realm-border-accent-strong)'
-                                    : 'var(--realm-border-subtle)',
-                                  color: isModActive
-                                    ? 'var(--realm-text-brand-hover)'
-                                    : '#94a3b8',
-                                }}
-                              >
-                                <div className="flex items-center gap-2.5 truncate">
-                                  <span
-                                    className={`w-2 h-2 rounded-full shrink-0 transition-all ${
-                                      isModActive
-                                        ? 'bg-emerald-400 shadow-sm shadow-emerald-400/80 scale-110'
-                                        : 'bg-emerald-600/70 group-hover:bg-emerald-500'
-                                    }`}
-                                  />
-                                  <span className="truncate">{modName}</span>
-                                </div>
-
-                                <span className="text-2xs font-mono text-fg-faint group-hover:text-fg-secondary">
-                                  <Icon name={isModActive ? 'sparkle' : 'chevron-right'} />
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Bottom Deletion Area for Owner (Replaces settings owner footer) */}
-            {canDelete ? (
-              <div className="pt-3 border-t border-slate-800/70">
-                <button
-                  type="button"
-                  onClick={() => handleNavigate('deletion')}
-                  className={`w-full text-left flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all group border ${
-                    currentStep === 'deletion'
-                      ? 'bg-red-950/40 border-red-800/60 text-red-200 shadow-sm'
-                      : 'bg-slate-900/40 hover:bg-red-950/20 border-slate-800/80 hover:border-red-900/40 text-fg-muted hover:text-red-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 truncate">
-                    <span
-                      className={`w-5 h-5 rounded-md flex items-center justify-center text-2xs shrink-0 transition-colors ${
-                        currentStep === 'deletion'
-                          ? 'bg-red-900/70 text-red-100 border border-red-700/60'
-                          : 'bg-slate-800/80 text-fg-muted group-hover:bg-red-950/60 group-hover:text-red-300'
-                      }`}
-                    >
-                      <Icon name="trash" size={12} />
-                    </span>
-                    <span className="truncate font-medium">{t.steps.deletion || 'Kampagne löschen'}</span>
-                  </div>
-                  <span className="text-2xs font-mono uppercase px-1.5 py-0.5 rounded bg-red-950/60 border border-red-900/50 text-red-400/90 shrink-0">
-                    {t.deletion.navLabel}
-                  </span>
-                </button>
-              </div>
-            ) : mode === 'create' ? (
-              <div className="pt-3 hidden md:block border-t border-slate-800/60">
-                <div className="px-3 py-2 rounded-xl bg-slate-900/40 border border-slate-800/60 text-2xs text-fg-muted flex items-center justify-between">
-                  <span>{t.createTitle}</span>
-                  <span className="font-mono uppercase text-2xs px-1.5 py-0.5 rounded bg-slate-800 text-fg-secondary">
-                    Draft
-                  </span>
-                </div>
-              </div>
-            ) : null}
-          </div>
-
-          {/* Right Main Body & Footer */}
-          <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-            {/* Scrollable Content Viewport */}
-            <div className="p-6 sm:p-8 flex-1 overflow-y-auto min-h-[460px] max-h-[70vh]">
-              {errorMessage && currentStep !== 'summary' && currentStep !== 'deletion' && (
-                <div className="mb-4 p-3 rounded-lg bg-red-950/60 border border-red-800/80 text-red-200 text-xs flex items-center gap-2">
-                  <span>{errorMessage}</span>
-                </div>
-              )}
-
-              {currentStep === 'basic' && (
-                <StepBasicInfo data={formData} onChange={handleUpdate} i18n={i18n} />
-              )}
-
-              {currentStep === 'modules' && (
-                <StepModules
-                  data={formData}
-                  onChange={handleUpdate}
-                  i18n={i18n}
-                  onConfigureModule={(modKey) => handleNavigate(`module:${modKey}`)}
-                />
-              )}
-
-              {currentStep.startsWith('module:') && (
-                <StepModuleConfig
-                  moduleKey={currentStep.replace('module:', '') as keyof CampaignModules}
-                  data={formData}
-                  onChange={handleUpdate}
-                  i18n={i18n}
-                  onBackToModules={() => setCurrentStep('modules')}
-                />
-              )}
-
-              {currentStep === 'summary' && (
-                <StepSummary
-                  data={formData}
-                  mode={mode}
-                  onSubmit={handleSubmit}
-                  isLoading={isLoading}
-                  errorMessage={errorMessage}
-                  successMessage={successMessage}
-                  i18n={i18n}
-                />
-              )}
-
-              {currentStep === 'deletion' && canDelete && (
-                <StepDeletion
-                  campaignId={campaignId}
-                  campaignTitle={initialData?.title || formData.title}
-                  i18n={i18n}
-                  onSuccess={onClose}
-                />
-              )}
-            </div>
-
-            {/* Modal Footer Controls */}
-            <div className="px-6 sm:px-8 py-4 bg-slate-950/70 border-t border-slate-800/80 flex items-center justify-between">
-              <div>
-                {currentStep !== 'basic' ? (
-                  <button
-                    type="button"
-                    onClick={handleBack}
-                    disabled={isLoading}
-                    className="px-4 py-2 rounded-lg text-xs font-semibold tracking-wider text-fg-secondary hover:text-white bg-slate-900/60 hover:bg-slate-800/80 border border-slate-700/60 transition-all flex items-center gap-1.5"
-                  >
-                    <Icon name="arrow-left" />
-                    <span>{t.actions.back}</span>
-                  </button>
-                ) : (onClose || mode === 'create') ? (
-                  <button
-                    type="button"
-                    onClick={handleDismiss}
-                    disabled={isLoading}
-                    className="px-4 py-2 rounded-lg text-xs font-semibold tracking-wider text-fg-muted hover:text-fg transition-colors"
-                  >
-                    {t.actions.cancel}
-                  </button>
-                ) : <div />}
-              </div>
-
-              <div className="flex items-center gap-3">
-                {currentStep !== 'summary' && currentStep !== 'deletion' && (
-                  <button
-                    type="button"
-                    onClick={handleNext}
-                    className="px-5 py-2.5 rounded-lg text-xs font-bold tracking-wider uppercase transition-all flex items-center gap-2 shadow-lg"
-                    style={{
-                      background: 'var(--btn-primary-bg)',
-                      border: '1px solid var(--btn-primary-border)',
-                      color: 'var(--btn-primary-color)',
-                      boxShadow: 'var(--btn-primary-shadow)',
-                    }}
-                  >
-                    <span>{t.actions.next}</span>
-                    <Icon name="arrow-right" />
-                  </button>
-                )}
-
-                {currentStep === 'summary' && (
-                  <button
-                    type="button"
-                    onClick={handleSubmit}
-                    disabled={isLoading}
-                    className="px-6 py-2.5 rounded-lg text-xs font-bold tracking-wider uppercase transition-all flex items-center gap-2 shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
-                    style={{
-                      background: mode === 'create' ? 'var(--btn-primary-bg)' : 'var(--btn-gold-bg)',
-                      border:
-                        mode === 'create'
-                          ? '1px solid var(--btn-primary-border)'
-                          : '1px solid var(--btn-gold-border)',
-                      color: mode === 'create' ? 'var(--btn-primary-color)' : 'var(--btn-gold-color)',
-                      boxShadow: mode === 'create' ? 'var(--btn-primary-shadow)' : 'var(--btn-gold-shadow)',
-                    }}
-                  >
-                    {isLoading ? (
-                      <span>{mode === 'create' ? t.actions.creating : t.actions.saving}</span>
-                    ) : (
-                      <span>{mode === 'create' ? t.actions.create : t.actions.save}</span>
-                    )}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <Wizard
+      title={mode === 'create' ? t.createTitle : t.settingsTitle}
+      subtitle={mode === 'create' ? t.createSubtitle : t.settingsSubtitle}
+      icon={mode === 'create' ? 'plus' : 'settings'}
+      steps={steps}
+      data={data}
+      onUpdate={update}
+      labels={dictionary.wizard}
+      submitLabel={mode === 'create' ? t.actions.create : t.actions.save}
+      submittingLabel={mode === 'create' ? t.actions.creating : t.actions.saving}
+      isSubmitting={isSubmitting}
+      onSubmit={handleSubmit}
+      cancelHref={cancelHref}
+      isDirty={isDirty}
+      notice={notice}
+      aside={<CampaignPreviewCard data={data} mode={mode} t={t} compact />}
+      navFooterNote={
+        mode === 'create' ? (
+          <span className="space-y-2 block">
+            <span className="block">{t.draftNote}</span>
+            {changed && (
+              <Button variant="ghost" size="sm" icon="rotate-ccw" onClick={discardDraft}>
+                {t.actions.discardDraft}
+              </Button>
+            )}
+          </span>
+        ) : undefined
+      }
+    />
   );
-};
-
-export default CampaignWizard;
+}

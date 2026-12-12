@@ -1,0 +1,33 @@
+---
+/**
+ * CampaignAreaLayout: frame of the fixed campaign areas (players, log,
+ * content, settings, character views). Same workspace as the dashboard,
+ * with the ribbon marking the area and the session cockpit collapsed, so
+ * lists and forms get the width.
+ */
+import CampaignWorkspaceLayout from './CampaignWorkspaceLayout.astro';
+import type { RibbonArea } from '../lib/campaign/modules';
+import type { Locale } from '../i18n';
+import type { Campaign, CampaignRole } from '../types/database.types';
+
+interface Props {
+  campaign: Partial<Campaign>;
+  userRole: CampaignRole;
+  locale: Locale;
+  /** Name of the area for the browser tab */
+  title: string;
+  current?: RibbonArea;
+  /** 'wide' for tables and editors; 'default' for reading width */
+  width?: 'default' | 'wide';
+}
+
+const { campaign, userRole, locale, title, current, width = 'default' } = Astro.props;
+---
+
+<CampaignWorkspaceLayout campaign={campaign} userRole={userRole} locale={locale} current={current} pageTitle={title} sidebarCollapsed>
+  <div class="h-full w-full overflow-y-auto select-text">
+    <div class:list={['mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8', width === 'wide' ? 'max-w-7xl' : 'max-w-5xl']}>
+      <slot />
+    </div>
+  </div>
+</CampaignWorkspaceLayout>

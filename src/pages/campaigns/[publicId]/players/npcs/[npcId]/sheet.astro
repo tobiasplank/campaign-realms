@@ -1,0 +1,25 @@
+---
+/**
+ * NPC sheet with class levels (plan 20261211_plan_phaseP2e_npcs, phase
+ * P2e-4): the build steps of the character wizard. DM roles only.
+ */
+import CampaignAreaLayout from '../../../../../../layouts/CampaignAreaLayout.astro';
+import NpcSheetWizard from '../../../../../../components/campaign/players/NpcSheetWizard';
+import { memberPage } from '../../../../../../lib/campaignContent/pages';
+import { isCampaignDm } from '../../../../../../lib/rbac';
+import { loadWizardContent } from '../../../../../../lib/srd/load';
+import { campaignPath } from '../../../../../../lib/campaign/invites';
+import { t } from '../../../../../../i18n';
+
+const page = await memberPage(Astro);
+if (page instanceof Response) return page;
+const { campaign, locale, publicId } = page;
+const npcId = Astro.params.npcId ?? '';
+const back = `${campaignPath(publicId)}/players?tab=npcs`;
+if (!isCampaignDm(page.role) || !/^[0-9a-z]{6,20}$/i.test(npcId)) return Astro.redirect(back);
+const sources = await loadWizardContent(page.supabase, locale);
+---
+
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('players.tabs.npcs', {}, locale)} current="players" width="wide">
+  <NpcSheetWizard client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignPublicId={publicId} npcPublicId={npcId} sources={sources} />
+</CampaignAreaLayout>

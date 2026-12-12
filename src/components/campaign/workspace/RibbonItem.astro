@@ -2,6 +2,7 @@
 /**
  * RibbonItem: entry in the collapsible campaign ribbon. Collapsed, only the
  * icon is shown (with the label as tooltip); expanded, icon and label.
+ * Every entry is a link to a campaign area.
  */
 import Icon from '../../base/Icon.astro';
 import type { IconName } from '../../../lib/icons/registry.generated';
@@ -9,22 +10,24 @@ import type { IconName } from '../../../lib/icons/registry.generated';
 interface Props {
   icon: IconName;
   label: string;
-  view?: string;
   id?: string;
   tone?: 'default' | 'gold';
+  href: string;
+  /** Number of open items; hidden at 0 */
+  badge?: number;
+  /** Accessible text for the badge, e.g. "3 open items" */
+  badgeLabel?: string;
+  /** The page shows this area */
+  current?: boolean;
 }
 
-const { icon, label, view, id, tone = 'default' } = Astro.props;
+const { icon, label, id, tone = 'default', href, badge = 0, badgeLabel, current = false } = Astro.props;
+const title = badge > 0 && badgeLabel ? `${label} (${badgeLabel})` : label;
+const classes = ['realm-ribbon__item', { 'realm-ribbon__item--gold': tone === 'gold' }];
 ---
 
-<button
-  type="button"
-  id={id}
-  class:list={['realm-ribbon__item', { 'realm-ribbon__item--gold': tone === 'gold' }]}
-  title={label}
-  aria-label={label}
-  data-view={view}
->
+<a href={href} id={id} class:list={classes} title={title} aria-label={title} aria-current={current ? 'page' : undefined}>
   <Icon name={icon} size="1.25rem" />
   <span class="realm-ribbon__label">{label}</span>
-</button>
+  {badge > 0 && <span class="realm-ribbon__badge" aria-hidden="true">{badge > 99 ? '99+' : badge}</span>}
+</a>

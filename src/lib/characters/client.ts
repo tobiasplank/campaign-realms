@@ -1,0 +1,428 @@
+/**
+ * Browser side of encrypted characters (plan sections 6.3 to 6.10):
+ * section keys, sealing and opening sections, the API calls and portraits.
+ *
+ * Every section has its own random AES-256 key, wrapped for the owner in
+ * `character_key_grants`. Opening a section verifies the owner's signature
+ * before decrypting, then the strict parsers from the rules engine run; a
+ * section that fails any step is reported as damaged, never shown in part.
+ */
+import { generateRawAesKey } from '../crypto/aes';
+import { base64ToBytes, bytesToBase64 } from '../crypto/encoding';
+import { openSection, sealSection, type CharacterSectionName, type SectionEnvelope } from '../crypto/characterSections';
+import { checkRevision, localStorageRevisionStore } from '../crypto/revisionGuard';
+import {
+  decryptPortrait,
+  encryptPortrait,
+  unwrapKeyForOwner,
+  wrapKeyForDm,
+  wrapKeyForOwner,
+  wrapKeyWithCampaignKey,
+  type KeyWrapContext,
+} from '../crypto/keyWrap';
+import { CHARACTER_SECTIONS } from '../crypto/characterSections';
+import type { CampaignKeys } from '../campaign/keys';
+import { LIMITS, parseCharacterCard, parseCharacterSheet, parseCharacterStory } from '../rules/srd521/parse';
+import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection } from '../rules/srd521/parse';
+import type { Identity } from '../crypto/identity';
+import { parsePlayState, type CharacterPlayState } from '../play/state';
+import { buildRefs, isFormerRef, reduceReferences } from '../rules/srd521/references';
+import type { CampaignRecipientKind, CharacterRecord, CharacterStatus, StoredSection } from './wire';
+
+export interface SectionValues {
+  card: CharacterCardSection;
+  sheet: CharacterSheetSection;
+  story: CharacterStorySection;
+  state: CharacterPlayState;
+}
+
+const PARSERS: { [S in CharacterSectionName]: (value: unknown) => SectionValues[S] | null } = {
+  card: parseCharacterCard,
+  sheet: parseCharacterSheet,
+  story: parseCharacterStory,
+  state: parsePlayState,
+};
+
+/** Key and revision of a section the browser holds open */
+export interface SectionHandle {
+  key: Uint8Array;
+  keyVersion: number;
+  /** Last stored revision, 0 when the section doesn't exist yet */
+  revision: number;
+}
+
+export type OpenResult<S extends CharacterSectionName, Failure extends string = 'missing' | 'damaged'> =
+  | {
+      ok: true;
+      value: SectionValues[S];
+      handle: SectionHandle;
+      rollback: boolean;
+      /** Decrypted JSON as stored, for re-encrypting without changing a byte */
+      raw: unknown;
+      /** Unpadded plaintext, for approval hashes */
+      plaintext: Uint8Array;
+    }
+  | { ok: false; reason: Failure };
+
+/** Error with the server's translated message (413 quota, 429 rate limit, 409 conflict) */
+export class CharacterApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const revisionStore = localStorageRevisionStore();
+
+/** Remembers the highest verified revision of a section (rollback warning) */
+export const recordRevision = (characterId: string, section: CharacterSectionName, revision: number) =>
+  checkRevision(revisionStore, characterId, section, revision);
+
+/** Strict parser of a decrypted section value */
+export const parseSectionValue = <S extends CharacterSectionName>(section: S, value: unknown): SectionValues[S] | null => PARSERS[section](value);
+
+export function ownerContext(characterId: string, section: CharacterSectionName, keyVersion: number, identity: Identity): KeyWrapContext {
+  return { characterId, section, keyVersion, recipientKind: 'owner', recipientId: identity.userId };
+}
+
+export function newSectionHandle(keyVersion: number): SectionHandle {
+  return { key: generateRawAesKey(), keyVersion, revision: 0 };
+}
+
+export async function openOwnSection<S extends CharacterSectionName>(
+  characterId: string,
+  section: S,
+  stored: StoredSection | undefined,
+  identity: Identity,
+): Promise<OpenResult<S>> {
+  if (!stored) return { ok: false, reason: 'missing' };
+  if (!stored.wrappedKey) return { ok: false, reason: 'damaged' };
+  const { envelope } = stored;
+  try {
+    const key = await unwrapKeyForOwner(stored.wrappedKey, ownerContext(characterId, section, envelope.keyVersion, identity), identity.privateKeys);
+    const opened = await openSection(
+      key,
+      { characterId, section, keyVersion: envelope.keyVersion, revision: envelope.revision },
+      envelope,
+      identity.publicKeys,
+    );
+    const value = PARSERS[section](opened.value);
+    if (!value) return { ok: false, reason: 'damaged' };
+    // Recorded only after the signature was verified (revisionGuard.ts)
+    const rollback = checkRevision(revisionStore, characterId, section, envelope.revision) === 'rollback';
+    return {
+      ok: true,
+      value,
+      handle: { key, keyVersion: envelope.keyVersion, revision: envelope.revision },
+      rollback,
+      raw: opened.value,
+      plaintext: opened.plaintext,
+    };
+  } catch {
+    return { ok: false, reason: 'damaged' };
+  }
+}
+
+export async function request<T>(url: string, init: RequestInit): Promise<T> {
+  const response = await fetch(url, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers },
+  });
+  const body = (await response.json().catch(() => ({}))) as { error?: string } & T;
+  if (!response.ok) throw new CharacterApiError(response.status, body.error ?? response.statusText);
+  return body;
+}
+
+export async function createCharacter(): Promise<{ id: string; publicId: string; keyVersion: number }> {
+  return request('/api/characters', { method: 'POST', body: '{}' });
+}
+
+/**
+ * Seals the next revision of a section and stores it. Returns the handle
+ * with the new revision; the first save also stores the owner grant.
+ */
+export async function saveSection<S extends CharacterSectionName>(
+  characterId: string,
+  section: S,
+  value: SectionValues[S],
+  handle: SectionHandle,
+  identity: Identity,
+): Promise<SectionHandle> {
+  return (await storeSection(characterId, section, value, handle, identity)).handle;
+}
+
+/**
+ * Like `saveSection`, but also returns the campaign log entry the save
+ * wrote (null outside a campaign), so the owner can add details to it
+ * (src/components/character/logReport.ts).
+ */
+export async function saveSectionWithLog<S extends CharacterSectionName>(
+  characterId: string,
+  section: S,
+  value: SectionValues[S],
+  handle: SectionHandle,
+  identity: Identity,
+): Promise<{ handle: SectionHandle; logId: string | null }> {
+  const { handle: next, logId } = await storeSection(characterId, section, value, handle, identity);
+  return { handle: next, logId };
+}
+
+/**
+ * Like `saveSection`, but also returns the stored section as the server now
+ * holds it, so a page can keep its record current (rekey and reshare need
+ * the latest envelope of every section).
+ */
+export async function storeSection<S extends CharacterSectionName>(
+  characterId: string,
+  section: S,
+  value: SectionValues[S],
+  handle: SectionHandle,
+  identity: Identity,
+  ownerWrappedKey: string | null = null,
+): Promise<{ handle: SectionHandle; stored: StoredSection; logId: string | null }> {
+  // Never store what this browser could not read back (the parsers bound every list)
+  if (!PARSERS[section](JSON.parse(JSON.stringify(value)))) throw new CharacterApiError(400, 'invalid-section');
+  const revision = handle.revision + 1;
+  const envelope: SectionEnvelope = await sealSection(
+    handle.key,
+    { characterId, section, keyVersion: handle.keyVersion, revision },
+    value,
+    identity.signingKeys,
+  );
+  const wrappedKey =
+    revision === 1
+      ? await wrapKeyForOwner(handle.key, ownerContext(characterId, section, handle.keyVersion, identity), identity.publicKeys)
+      : undefined;
+  const body = await request<{ logId?: unknown }>(`/api/characters/${characterId}/sections/${section}`, {
+    method: 'PUT',
+    body: JSON.stringify({ envelope, ...(wrappedKey ? { wrappedKey } : {}) }),
+  });
+  checkRevision(revisionStore, characterId, section, revision);
+  const logId = typeof body.logId === 'string' ? body.logId : null;
+  return { handle: { ...handle, revision }, stored: { envelope, wrappedKey: wrappedKey ?? ownerWrappedKey }, logId };
+}
+
+export async function setCharacterStatus(characterId: string, status: CharacterStatus): Promise<void> {
+  await request(`/api/characters/${characterId}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+}
+
+export async function deleteCharacter(characterId: string, media: string[]): Promise<void> {
+  await request(`/api/characters/${characterId}`, { method: 'DELETE', body: JSON.stringify({ media }) });
+}
+
+export async function deleteOlderVersions(characterId: string): Promise<number> {
+  const body = await request<{ deleted: number }>(`/api/characters/${characterId}/revisions`, { method: 'DELETE' });
+  return body.deleted;
+}
+
+// ---------------------------------------------------------------------------
+// Campaigns (plan section 6.10): a character belongs to at most one campaign.
+// ---------------------------------------------------------------------------
+
+/**
+ * Wraps a section key for the campaign key ('campaign', all members) or the
+ * DM public key ('campaign_gm', DM roles), with the key version it used.
+ */
+export async function wrapForCampaign(
+  key: Uint8Array,
+  characterId: string,
+  section: CharacterSectionName,
+  keyVersion: number,
+  recipientKind: CampaignRecipientKind,
+  campaign: CampaignKeys,
+): Promise<{ campaignKeyVersion: number; wrappedKey: string }> {
+  const ctx: KeyWrapContext = { characterId, section, keyVersion, recipientKind, recipientId: campaign.campaignId };
+  if (recipientKind === 'campaign') {
+    const campaignKey = campaign.keys.campaign;
+    if (!campaignKey) throw new CharacterApiError(422, 'campaign keys missing');
+    return { campaignKeyVersion: campaignKey.version, wrappedKey: await wrapKeyWithCampaignKey(key, ctx, campaignKey.key) };
+  }
+  const dmPublicKeys = campaign.state.dmPublicKeys;
+  if (!dmPublicKeys || campaign.state.versions.dm === 0) throw new CharacterApiError(422, 'campaign keys missing');
+  return { campaignKeyVersion: campaign.state.versions.dm, wrappedKey: await wrapKeyForDm(key, ctx, dmPublicKeys) };
+}
+
+/**
+ * Assigns a complete character to a campaign. The card key is wrapped with
+ * the campaign key (all members), the sheet key for the DM public key (DM
+ * roles). The story stays private until the player shares it (phase 8d).
+ */
+export async function assignCharacter(record: CharacterRecord, campaign: CampaignKeys, identity: Identity): Promise<void> {
+  const [card, sheet] = await Promise.all([
+    openOwnSection(record.id, 'card', record.sections.card, identity),
+    openOwnSection(record.id, 'sheet', record.sections.sheet, identity),
+  ]);
+  if (!card.ok || !sheet.ok) throw new CharacterApiError(422, 'damaged');
+  await assignSections(record.id, { card: card.handle, sheet: sheet.handle }, campaign);
+}
+
+/** Assigns with section keys the caller already holds (the wizard after completing) */
+export async function assignSections(
+  characterId: string,
+  handles: { card: SectionHandle; sheet: SectionHandle },
+  campaign: CampaignKeys,
+): Promise<void> {
+  // Callers check the keys first; reaching this is a programming error.
+  if (!campaign.keys.campaign || !campaign.state.dmPublicKeys || campaign.state.versions.dm === 0) {
+    throw new CharacterApiError(422, 'campaign keys missing');
+  }
+  const grants = [
+    { section: 'card', recipientKind: 'campaign', ...(await wrapForCampaign(handles.card.key, characterId, 'card', handles.card.keyVersion, 'campaign', campaign)) },
+    { section: 'sheet', recipientKind: 'campaign_gm', ...(await wrapForCampaign(handles.sheet.key, characterId, 'sheet', handles.sheet.keyVersion, 'campaign_gm', campaign)) },
+  ];
+  await request(`/api/characters/${characterId}/assign`, {
+    method: 'POST',
+    body: JSON.stringify({ campaignId: campaign.campaignId, grants }),
+  });
+}
+
+/**
+ * Plan section 7.9: outside its campaign, a sheet names campaign content only
+ * as `former:<lineageId>` with kind and name. Returns whether the build now
+ * contains such references (the character is then incomplete).
+ */
+export function reduceSheet(sheet: CharacterSheetSection): { sheet: CharacterSheetSection; hasFormer: boolean } {
+  const { build, references } = reduceReferences(sheet.build, sheet.references);
+  const hasFormer = buildRefs(build).some(isFormerRef);
+  const next: CharacterSheetSection = { ...sheet, build };
+  if (Object.keys(references).length > 0) next.references = references;
+  else delete next.references;
+  return { sheet: next, hasFormer };
+}
+
+/**
+ * Re-encrypts every section with new keys (key version + 1) and leaves the
+ * campaign. Used when the owner removes the character and after a DM
+ * released it. `record` must carry all stored sections. Campaign references
+ * in the sheet are reduced (plan section 7.9).
+ */
+export async function rekeyCharacter(record: CharacterRecord, identity: Identity): Promise<void> {
+  const nextVersion = record.keyVersion + 1;
+  const present = CHARACTER_SECTIONS.filter((section) => record.sections[section]);
+  const sections = [];
+  const ownerGrants = [];
+  let hasFormer = false;
+  for (const section of present) {
+    const opened = await openOwnSection(record.id, section, record.sections[section], identity);
+    if (!opened.ok) throw new CharacterApiError(422, 'damaged');
+    let value: SectionValues[CharacterSectionName] = opened.value;
+    if (section === 'sheet') {
+      const reduced = reduceSheet(opened.value as CharacterSheetSection);
+      value = reduced.sheet;
+      hasFormer = reduced.hasFormer;
+    }
+    const key = generateRawAesKey();
+    const revision = opened.handle.revision + 1;
+    const envelope = await sealSection(key, { characterId: record.id, section, keyVersion: nextVersion, revision }, value, identity.signingKeys);
+    sections.push({ section, envelope });
+    ownerGrants.push({
+      section,
+      wrappedKey: await wrapKeyForOwner(key, ownerContext(record.id, section, nextVersion, identity), identity.publicKeys),
+    });
+  }
+  await request(`/api/characters/${record.id}/rekey`, { method: 'POST', body: JSON.stringify({ sections, ownerGrants }) });
+  for (const { section, envelope } of sections) checkRevision(revisionStore, record.id, section, envelope.revision);
+  if (hasFormer && record.status === 'complete') await setCharacterStatus(record.id, 'draft');
+}
+
+/** A DM role removes someone else's character from their campaign */
+export async function releaseCharacter(characterId: string): Promise<void> {
+  await request(`/api/characters/${characterId}/release`, { method: 'POST', body: '{}' });
+}
+
+// ---------------------------------------------------------------------------
+// Portraits: compressed to WebP in the browser, then encrypted with their
+// own key; the bucket only ever holds ciphertext (plan section 6.6).
+// ---------------------------------------------------------------------------
+
+const PORTRAIT_BUCKET = 'character-avatars';
+/** Upper bound of a decrypted portrait before it is decoded */
+const MAX_PORTRAIT_BYTES = 512 * 1024;
+const MAX_PORTRAIT_EDGE = 1024;
+
+export async function uploadPortrait(webp: Blob): Promise<{ path: string; key: string }> {
+  const key = generateRawAesKey();
+  const encrypted = await encryptPortrait(new Uint8Array(await webp.arrayBuffer()), key);
+  const form = new FormData();
+  form.append('bucket', PORTRAIT_BUCKET);
+  form.append('file', new File([encrypted.slice().buffer], 'portrait.bin', { type: 'application/octet-stream' }));
+  const response = await fetch('/api/assets/upload', { method: 'POST', body: form });
+  const body = (await response.json().catch(() => ({}))) as { path?: string; error?: string };
+  if (!response.ok || !body.path) throw new CharacterApiError(response.status, body.error ?? response.statusText);
+  return { path: body.path, key: bytesToBase64(key) };
+}
+
+export async function deletePortrait(path: string): Promise<void> {
+  await fetch(`/api/assets/${PORTRAIT_BUCKET}/${path}`, { method: 'DELETE' }).catch(() => undefined);
+}
+
+/**
+ * Downloads and decrypts a portrait; returns an object URL of a WebP blob,
+ * or null when the file is missing, damaged or not a reasonable image.
+ */
+export async function loadPortraitUrl(portrait: { path: string; key: string }): Promise<string | null> {
+  try {
+    const response = await fetch(`/api/assets/${PORTRAIT_BUCKET}/${portrait.path}`);
+    if (!response.ok) return null;
+    const encrypted = new Uint8Array(await response.arrayBuffer());
+    if (encrypted.length > MAX_PORTRAIT_BYTES + 64) return null;
+    const bytes = await decryptPortrait(encrypted, base64ToBytes(portrait.key));
+    const blob = new Blob([bytes.slice().buffer], { type: 'image/webp' });
+    const bitmap = await createImageBitmap(blob);
+    const fits = bitmap.width <= MAX_PORTRAIT_EDGE && bitmap.height <= MAX_PORTRAIT_EDGE;
+    bitmap.close();
+    return fits ? URL.createObjectURL(blob) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Downloads, decrypts and re-encrypts a portrait under a new key (duplicates) */
+export async function copyPortrait(portrait: { path: string; key: string }): Promise<{ path: string; key: string } | null> {
+  try {
+    const response = await fetch(`/api/assets/${PORTRAIT_BUCKET}/${portrait.path}`);
+    if (!response.ok) return null;
+    const bytes = await decryptPortrait(new Uint8Array(await response.arrayBuffer()), base64ToBytes(portrait.key));
+    return await uploadPortrait(new Blob([bytes.slice().buffer], { type: 'image/webp' }));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Duplicates a character (plan section 6.10): the browser decrypts every
+ * section, creates a new character with fresh keys and stores the copies.
+ * The server sees an unrelated new character.
+ */
+export async function duplicateCharacter(
+  source: CharacterRecord,
+  identity: Identity,
+  copySuffix: (name: string) => string,
+): Promise<{ id: string; publicId: string; handles: Partial<Record<CharacterSectionName, SectionHandle>> }> {
+  const [card, sheet, story] = await Promise.all([
+    openOwnSection(source.id, 'card', source.sections.card, identity),
+    openOwnSection(source.id, 'sheet', source.sections.sheet, identity),
+    openOwnSection(source.id, 'story', source.sections.story, identity),
+  ]);
+  if ((source.sections.card && !card.ok) || (source.sections.sheet && !sheet.ok) || (source.sections.story && !story.ok)) {
+    throw new CharacterApiError(422, 'damaged');
+  }
+
+  const created = await createCharacter();
+  const handles: Partial<Record<CharacterSectionName, SectionHandle>> = {};
+  if (card.ok) {
+    const copied = card.value.portrait ? await copyPortrait(card.value.portrait) : null;
+    // The copy keeps the chosen square
+    const portrait = copied && card.value.portrait?.crop ? { ...copied, crop: card.value.portrait.crop } : copied;
+    const value: CharacterCardSection = { ...card.value, name: copySuffix(card.value.name).slice(0, LIMITS.name), portrait };
+    handles.card = await saveSection(created.id, 'card', value, newSectionHandle(created.keyVersion), identity);
+  }
+  // The copy belongs to no campaign: campaign references are reduced
+  const reduced = sheet.ok ? reduceSheet(sheet.value) : null;
+  if (reduced) handles.sheet = await saveSection(created.id, 'sheet', reduced.sheet, newSectionHandle(created.keyVersion), identity);
+  if (story.ok) handles.story = await saveSection(created.id, 'story', story.value, newSectionHandle(created.keyVersion), identity);
+  if (source.status === 'complete' && card.ok && reduced && !reduced.hasFormer) await setCharacterStatus(created.id, 'complete');
+  return { id: created.id, publicId: created.publicId, handles };
+}

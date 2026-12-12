@@ -1,0 +1,24 @@
+---
+/**
+ * Vault step (unlock). See src/components/identity/VaultFlow.tsx.
+ */
+import AuthLayout from '../../layouts/AuthLayout.astro';
+import VaultFlow from '../../components/identity/VaultFlow';
+import { getTranslations, t } from '../../i18n';
+import { safeRedirectPath } from '../../lib/http';
+
+const user = Astro.locals.user;
+const requested = safeRedirectPath(Astro.url.searchParams.get('redirect'));
+// Never back into an auth or vault step (would loop)
+const redirect = /^\/(onboarding|login|register)(\/|\?|$)/.test(requested) ? '/dashboard' : requested;
+if (!user) {
+  return Astro.redirect(`/login?redirect=${encodeURIComponent(Astro.url.pathname + Astro.url.search)}`);
+}
+// Admins manage the platform and never hold campaign keys
+if (user.isAdmin) return Astro.redirect(redirect);
+const locale = Astro.locals.locale;
+---
+
+<AuthLayout title={t('identity.unlockTitle', {}, locale)}>
+  <VaultFlow client:only="react" mode="unlock" userId={user.id} labels={getTranslations(locale).identity} redirect={redirect} />
+</AuthLayout>

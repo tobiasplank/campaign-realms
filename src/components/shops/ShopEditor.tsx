@@ -1,0 +1,302 @@
+/**
+ * Shop editor (phase H, DM roles): name, location, merchant, visibility,
+ * price factor, buyback, haggling, discounts and surcharges, stock, the
+ * merchant's cash and DM notes. Prices are entered in gold and stored in
+ * copper. Campaign items in the stock keep their name, category and price
+ * as stocked, so customers who can't open the item see the same price.
+ */
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import Alert from '../base/Alert';
+import Button from '../base/Button';
+import Checkbox from '../base/Checkbox';
+import NumberField from '../base/NumberField';
+import SegmentedControl from '../base/SegmentedControl';
+import SelectField from '../base/SelectField';
+import TextField from '../base/TextField';
+import AudiencePicker from '../codex/AudiencePicker';
+import WorldPicker from '../world/WorldPicker';
+import type { ShopContext } from './ShopsApp';
+import type { TranslationDictionary } from '../../i18n/en';
+import type { Identity } from '../../lib/crypto/identity';
+import { uuidV7 } from '../../lib/crypto/campaignContent';
+import { stageName } from '../../lib/items/conditions';
+import type { WorldGraph } from '../../lib/world';
+import { DEFAULT_BUYBACK, DEFAULT_HAGGLE_DC, DEFAULT_SHOP_FACTOR, SHOP_CATEGORIES, SHOP_LIMITS, type AdjustmentTarget, type ShopCategory, type ShopPayload, type StockLine, type BaseStockLine, baseStockKey } from '../../lib/shops/shop';
+import type { OpenShop, ShopVisibility } from '../../lib/shops';
+
+export interface ShopDraft {
+  payload: ShopPayload;
+  visibility: ShopVisibility;
+  cash: number | null;
+  notes: string;
+  baseStock: BaseStockLine[];
+}
+
+interface ShopEditorProps {
+  dictionary: TranslationDictionary;
+  campaignId: string;
+  identity: Identity;
+  context: ShopContext;
+  graph: WorldGraph | null;
+  reloadGraph: () => Promise<void>;
+  shop: OpenShop | null;
+  busy: boolean;
+  onCancel: () => void;
+  onSave: (draft: ShopDraft) => void;
+}
+
+type TargetKind = AdjustmentTarget['kind'];
+
+interface AdjustmentRow {
+  id: string;
+  kind: TargetKind;
+  /** Category, item reference or party / character id */
+  value: string;
+  percent: number | null;
+  note: string;
+}
+
+interface StockRow {
+  id: string;
+  ref: string;
+  condition: string;
+  unlimited: boolean;
+  quantity: number | null;
+  /** Gold pieces; null for the item's own price */
+  priceGp: number | null;
+  /** Default stock (phase H2); null for none */
+  base: number | null;
+}
+
+function Fieldset({ legend, children, hint }: { legend: string; children: ReactNode; hint?: string }) {
+  return (
+    <fieldset className="space-y-3 rounded-lg border border-line-subtle bg-surface p-4">
+      <legend className="px-1 text-sm font-semibold text-heading">{legend}</legend>
+      {hint && <p className="text-2xs text-fg-muted">{hint}</p>}
+      {children}
+    </fieldset>
+  );
+}
+
+const toGp = (copper: number | undefined | null) => (copper === undefined || copper === null ? null : copper / 100);
+const toCopper = (gp: number | null) => (gp === null ? null : Math.round(gp * 100));
+
+const targetValue = (target: AdjustmentTarget): string => (target.kind === 'category' ? target.category : target.kind === 'item' ? target.ref : target.id);
+
+export default function ShopEditor(props: ShopEditorProps) {
+  const { dictionary, context, shop } = props;
+  const t = dictionary.shops;
+  const f = t.form;
+  const start = shop?.payload;
+  const [name, setName] = useState(start?.name ?? '');
+  const [description, setDescription] = useState(start?.description ?? '');
+  const [worldId, setWorldId] = useState<string | null>(start?.worldId ?? null);
+  const [merchantId, setMerchantId] = useState<string | null>(start?.merchant.worldId ?? null);
+  const [merchantName, setMerchantName] = useState(start?.merchant.name ?? '');
+  const [open, setOpen] = useState(start?.open ?? true);
+  const [visibility, setVisibility] = useState<ShopVisibility>(start?.audience ? 'selected' : shop?.visibility === 'gm' ? 'gm' : 'party');
+  const [audience, setAudience] = useState(start?.audience ?? 'gm');
+  const [factor, setFactor] = useState<number | null>(start?.factor ?? DEFAULT_SHOP_FACTOR);
+  const [buyback, setBuyback] = useState<number | null>(start?.buyback ?? DEFAULT_BUYBACK);
+  const [haggleOn, setHaggleOn] = useState(start?.haggle.enabled ?? false);
+  const [dc, setDc] = useState<number | null>(start?.haggle.dc ?? DEFAULT_HAGGLE_DC);
+  const [adjustments, setAdjustments] = useState<AdjustmentRow[]>(() =>
+    (start?.adjustments ?? []).map((entry) => ({ id: entry.id, kind: entry.target.kind, value: targetValue(entry.target), percent: entry.percent, note: entry.note })),
+  );
+  const secret = shop?.secret?.payload;
+  const [stock, setStock] = useState<StockRow[]>(() => {
+    // Campaign items keep a snapshot price; only show it when it differs from the item
+    const ownPrice = (line: { ref: string; price?: number }) =>
+      line.price !== undefined && !(line.ref.startsWith('campaign:') && line.price === context.infoOf(line.ref)?.cost) ? toGp(line.price) : null;
+    const base = new Map((secret?.baseStock ?? []).map((line) => [baseStockKey(line), line]));
+    const rows: StockRow[] = (start?.stock ?? []).map((line) => {
+      const key = baseStockKey(line);
+      const entry = base.get(key);
+      base.delete(key);
+      return { id: line.id, ref: line.ref, condition: line.condition ?? '', unlimited: line.quantity === null, quantity: line.quantity, priceGp: ownPrice(line), base: entry?.quantity ?? null };
+    });
+    // Default lines whose stock line is gone come back as sold-out rows
+    for (const line of base.values()) rows.push({ id: uuidV7(), ref: line.ref, condition: line.condition ?? '', unlimited: false, quantity: 0, priceGp: ownPrice(line), base: line.quantity });
+    return rows;
+  });
+  const [cashUnlimited, setCashUnlimited] = useState(secret ? secret.cash === null : true);
+  const [cashGp, setCashGp] = useState<number | null>(toGp(secret?.cash ?? null));
+  const [notes, setNotes] = useState(secret?.notes ?? '');
+  const [error, setError] = useState<string | null>(null);
+
+  const worldCreate = useMemo(() => ({ campaignId: props.campaignId, keys: context.keys, identity: props.identity, onCreated: props.reloadGraph }), [props.campaignId, context.keys, props.identity, props.reloadGraph]);
+  const itemOptions = useMemo(() => [{ value: '', label: f.pickItem }, ...context.items.map((item) => ({ value: item.ref, label: item.label }))], [context.items, f.pickItem]);
+  const stageOptions = useMemo(() => [{ value: '', label: f.noCondition }, ...context.stages.map((stage) => ({ value: stage.id, label: stageName(stage, dictionary.itemConditions.stages) }))], [context.stages, dictionary, f.noCondition]);
+  const valueOptions = (kind: TargetKind) => {
+    if (kind === 'category') return SHOP_CATEGORIES.map((category) => ({ value: category, label: t.categories[category] }));
+    if (kind === 'item') return itemOptions;
+    const list = kind === 'party' ? context.parties : context.characters;
+    return [{ value: '', label: f.pickWho }, ...list.map((entry) => ({ value: entry.id, label: entry.name }))];
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const cleanName = name.trim();
+    if (!cleanName) {
+      setError(f.nameRequired);
+      return;
+    }
+    const baseStock: BaseStockLine[] = [];
+    const baseKeys = new Set<string>();
+    const lines: StockLine[] = stock
+      .filter((row) => row.ref)
+      .map((row) => {
+        const item = context.items.find((entry) => entry.ref === row.ref);
+        const campaign = row.ref.startsWith('campaign:');
+        const own = toCopper(row.priceGp);
+        const snapshot = campaign ? (item?.info.cost ?? undefined) : undefined;
+        const price = own ?? snapshot;
+        const line: StockLine = {
+          id: row.id,
+          ref: row.ref,
+          ...(row.condition ? { condition: row.condition } : {}),
+          quantity: row.unlimited ? null : Math.max(0, row.quantity ?? 0),
+          ...(price !== undefined && price !== null ? { price } : {}),
+          ...(campaign && item ? { name: item.label.slice(0, SHOP_LIMITS.name), category: item.info.category } : {}),
+        };
+        if (!row.unlimited && row.base !== null && row.base > 0 && !baseKeys.has(baseStockKey(line))) {
+          baseKeys.add(baseStockKey(line));
+          const { id: _id, ...rest } = line;
+          baseStock.push({ ...rest, quantity: Math.min(row.base, SHOP_LIMITS.quantity) });
+        }
+        return line;
+      });
+    const payload: ShopPayload = {
+      v: 1,
+      name: cleanName,
+      description: description.trim(),
+      worldId,
+      merchant: { worldId: merchantId, name: merchantId ? '' : merchantName.trim() },
+      open,
+      factor: factor ?? DEFAULT_SHOP_FACTOR,
+      buyback: buyback ?? 0,
+      adjustments: adjustments
+        .filter((row) => row.value && row.percent !== null && row.percent !== 0)
+        .map((row) => ({
+          id: row.id,
+          target: (row.kind === 'category' ? { kind: 'category', category: row.value as ShopCategory } : row.kind === 'item' ? { kind: 'item', ref: row.value } : { kind: row.kind, id: row.value }) as AdjustmentTarget,
+          percent: row.percent ?? 0,
+          note: row.note.trim(),
+        })),
+      haggle: { enabled: haggleOn, dc: dc ?? DEFAULT_HAGGLE_DC },
+      stock: lines,
+      ...(visibility === 'selected' ? { audience } : {}),
+    };
+    setError(null);
+    props.onSave({ payload, visibility, cash: cashUnlimited ? null : Math.max(0, toCopper(cashGp) ?? 0), notes, baseStock });
+  };
+
+  return (
+    <form className="space-y-5" onSubmit={submit} noValidate>
+      <h2 className="font-serif text-xl font-bold text-heading">{shop ? f.editTitle : f.createTitle}</h2>
+      {error && <Alert tone="danger">{error}</Alert>}
+
+      <Fieldset legend={f.basics}>
+        <TextField label={f.name} value={name} onChange={setName} required maxLength={SHOP_LIMITS.name} />
+        <TextField label={f.description} value={description} onChange={setDescription} rows={3} maxLength={SHOP_LIMITS.description} />
+        <WorldPicker label={f.location} graph={props.graph} value={worldId} onChange={setWorldId} kind="place" labels={dictionary.world} types={dictionary.codex.types} create={worldCreate} />
+        <p className="text-2xs text-fg-muted">{f.locationHint}</p>
+        <WorldPicker label={f.merchant} graph={props.graph} value={merchantId} onChange={setMerchantId} kind="person" labels={dictionary.world} types={dictionary.codex.types} create={worldCreate} />
+        {!merchantId && <TextField label={f.merchantName} value={merchantName} onChange={setMerchantName} maxLength={SHOP_LIMITS.merchant} hint={f.merchantNameHint} />}
+        <Checkbox label={f.open} description={f.openHint} checked={open} onChange={setOpen} />
+      </Fieldset>
+
+      <Fieldset legend={f.visibility}>
+        <SegmentedControl
+          label={f.visibility}
+          value={visibility}
+          onChange={setVisibility}
+          options={[
+            { value: 'party', label: f.visibilityAll },
+            { value: 'selected', label: f.visibilitySelected },
+            { value: 'gm', label: f.visibilityDm },
+          ]}
+        />
+        {visibility === 'selected' && <AudiencePicker value={audience} onChange={setAudience} options={{ parties: context.parties, characters: context.characters }} t={dictionary.codex.audience} />}
+        {visibility === 'gm' && <p className="text-2xs text-fg-muted">{f.visibilityDmHint}</p>}
+      </Fieldset>
+
+      <Fieldset legend={f.prices} hint={f.pricesHint}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <NumberField label={f.factor} value={factor} onChange={setFactor} min={SHOP_LIMITS.factor.min} max={SHOP_LIMITS.factor.max} hint={f.factorHint} />
+          <NumberField label={f.buyback} value={buyback} onChange={setBuyback} min={SHOP_LIMITS.buyback.min} max={SHOP_LIMITS.buyback.max} hint={f.buybackHint} />
+        </div>
+        <Checkbox label={f.haggle} description={f.haggleHint} checked={haggleOn} onChange={setHaggleOn} />
+        {haggleOn && <NumberField label={f.dc} value={dc} onChange={setDc} min={SHOP_LIMITS.dc.min} max={SHOP_LIMITS.dc.max} />}
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-fg-secondary">{f.adjustments}</p>
+          <p className="text-2xs text-fg-muted">{f.adjustmentsHint}</p>
+          {adjustments.map((row) => {
+            const update = (change: Partial<AdjustmentRow>) => setAdjustments((list) => list.map((entry) => (entry.id === row.id ? { ...entry, ...change } : entry)));
+            return (
+              <div key={row.id} className="grid gap-2 rounded-md border border-line-subtle bg-surface-sunken p-3 sm:grid-cols-[9rem_minmax(0,1fr)_7rem_minmax(0,1fr)_auto] sm:items-end">
+                <SelectField
+                  label={f.target}
+                  value={row.kind}
+                  onChange={(kind: TargetKind) => update({ kind, value: kind === 'category' ? SHOP_CATEGORIES[0] : '' })}
+                  options={(['category', 'item', 'party', 'character'] as const).map((kind) => ({ value: kind, label: f.targets[kind] }))}
+                />
+                <SelectField label={f.targetValue} value={row.value} onChange={(value) => update({ value })} options={valueOptions(row.kind)} />
+                <NumberField label={f.percent} value={row.percent} onChange={(percent) => update({ percent })} min={SHOP_LIMITS.adjustment.min} max={SHOP_LIMITS.adjustment.max} />
+                <TextField label={f.note} value={row.note} onChange={(note) => update({ note })} maxLength={SHOP_LIMITS.note} />
+                <Button type="button" variant="ghost" icon="trash" aria-label={f.remove} onClick={() => setAdjustments((list) => list.filter((entry) => entry.id !== row.id))} />
+              </div>
+            );
+          })}
+          {adjustments.length < SHOP_LIMITS.adjustments && (
+            <Button type="button" variant="secondary" size="sm" icon="plus" onClick={() => setAdjustments((list) => [...list, { id: uuidV7(), kind: 'category', value: SHOP_CATEGORIES[0], percent: null, note: '' }])}>
+              {f.addAdjustment}
+            </Button>
+          )}
+        </div>
+      </Fieldset>
+
+      <Fieldset legend={t.stock} hint={f.stockHint}>
+        {stock.map((row) => {
+          const update = (change: Partial<StockRow>) => setStock((list) => list.map((entry) => (entry.id === row.id ? { ...entry, ...change } : entry)));
+          return (
+            <div key={row.id} className="grid gap-2 rounded-md border border-line-subtle bg-surface-sunken p-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto_6rem_6rem_7rem_auto] sm:items-end">
+              <SelectField label={f.item} value={row.ref} onChange={(ref) => update({ ref })} options={itemOptions} />
+              {context.stages.length > 0 ? <SelectField label={f.condition} value={row.condition} onChange={(condition) => update({ condition })} options={stageOptions} /> : <span />}
+              <Checkbox label={t.unlimited} checked={row.unlimited} onChange={(unlimited) => update({ unlimited })} className="sm:pb-2" />
+              <NumberField label={f.quantity} value={row.unlimited ? null : row.quantity} onChange={(quantity) => update({ quantity })} min={0} max={SHOP_LIMITS.quantity} disabled={row.unlimited} optional />
+              <NumberField label={f.baseQuantity} value={row.unlimited ? null : row.base} onChange={(base) => update({ base })} min={0} max={SHOP_LIMITS.quantity} disabled={row.unlimited} optional />
+              <NumberField label={f.ownPrice} value={row.priceGp} onChange={(priceGp) => update({ priceGp })} min={0} max={SHOP_LIMITS.price / 100} step={0.01} optional />
+              <Button type="button" variant="ghost" icon="trash" aria-label={f.remove} onClick={() => setStock((list) => list.filter((entry) => entry.id !== row.id))} />
+            </div>
+          );
+        })}
+        {stock.length < SHOP_LIMITS.stock && (
+          <Button type="button" variant="secondary" size="sm" icon="plus" onClick={() => setStock((list) => [...list, { id: uuidV7(), ref: '', condition: '', unlimited: false, quantity: 1, priceGp: null, base: null }])}>
+            {f.addStock}
+          </Button>
+        )}
+        {stock.some((row) => !row.unlimited && row.ref) && (
+          <Button type="button" variant="ghost" size="sm" icon="copy" onClick={() => setStock((list) => list.map((row) => (row.unlimited ? row : { ...row, base: row.quantity && row.quantity > 0 ? row.quantity : row.base })))}>
+            {f.baseFromStock}
+          </Button>
+        )}
+      </Fieldset>
+
+      <Fieldset legend={f.secret} hint={f.secretHint}>
+        <Checkbox label={t.cashUnlimited} checked={cashUnlimited} onChange={setCashUnlimited} />
+        {!cashUnlimited && <NumberField label={f.cashGp} value={cashGp} onChange={setCashGp} min={0} max={SHOP_LIMITS.cash / 100} step={0.01} optional />}
+        <TextField label={f.notes} value={notes} onChange={setNotes} rows={3} maxLength={SHOP_LIMITS.notes} />
+      </Fieldset>
+
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" icon="save" busy={props.busy}>
+          {f.save}
+        </Button>
+        <Button type="button" variant="ghost" onClick={props.onCancel} disabled={props.busy}>
+          {f.cancel}
+        </Button>
+      </div>
+    </form>
+  );
+}

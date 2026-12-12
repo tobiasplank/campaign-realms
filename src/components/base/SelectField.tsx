@@ -1,0 +1,50 @@
+/**
+ * SelectField: labeled native select for React islands, styled like
+ * TextField (.realm-input).
+ */
+import { useId } from 'react';
+
+interface SelectOption<T extends string> {
+  value: T;
+  label: string;
+}
+
+interface SelectFieldProps<T extends string> {
+  label: string;
+  value: T;
+  options: readonly SelectOption<T>[];
+  onChange: (value: T) => void;
+  hint?: string;
+  disabled?: boolean;
+  className?: string;
+}
+
+export default function SelectField<T extends string>({ label, value, options, onChange, hint, disabled = false, className }: SelectFieldProps<T>) {
+  const id = useId();
+  return (
+    <div className={className ? `space-y-1.5 ${className}` : 'space-y-1.5'}>
+      <label htmlFor={id} className="block text-sm font-medium text-fg">
+        {label}
+      </label>
+      <select
+        id={id}
+        className="realm-input realm-select"
+        value={value}
+        disabled={disabled}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        onChange={(event) => onChange(event.target.value as T)}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      {hint && (
+        <p id={`${id}-hint`} className="text-2xs text-fg-faint">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}

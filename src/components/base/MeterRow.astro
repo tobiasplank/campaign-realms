@@ -1,6 +1,7 @@
 ---
 /**
  * MeterRow: labelled progress bar with "current / total (percent%)".
+ * `valueLabel` replaces that text, e.g. for formatted byte sizes.
  */
 import Icon from './Icon.astro';
 import type { IconName } from '../../lib/icons/registry.generated';
@@ -11,10 +12,11 @@ interface Props {
   total: number;
   icon?: IconName;
   tone?: 'brand' | 'gold';
+  valueLabel?: string;
 }
 
-const { label, current, total, icon, tone = 'brand' } = Astro.props;
-const percent = total > 0 ? Math.round((current / total) * 100) : 0;
+const { label, current, total, icon, tone = 'brand', valueLabel } = Astro.props;
+const percent = total > 0 ? Math.min(100, Math.round((current / total) * 100)) : 0;
 ---
 
 <div class="space-y-1">
@@ -23,7 +25,7 @@ const percent = total > 0 ? Math.round((current / total) * 100) : 0;
       {icon && <Icon name={icon} class="text-fg-muted" />}
       <span>{label}</span>
     </span>
-    <span class="text-fg-muted font-mono">{current} / {total} ({percent}%)</span>
+    <span class="text-fg-muted font-mono">{valueLabel ?? `${current} / ${total} (${percent}%)`}</span>
   </div>
   <div class="w-full bg-surface-sunken rounded-full h-2 overflow-hidden" role="meter" aria-valuenow={percent} aria-valuemin="0" aria-valuemax="100" aria-label={label}>
     <div class:list={['h-2 rounded-full transition-all', tone === 'gold' ? 'bg-gold' : 'bg-brand']} style={`width: ${percent}%`} />

@@ -1,0 +1,32 @@
+/**
+ * Browser URLs of characters (plan section 6.9). Characters are addressed by
+ * their `public_id` (10 characters Crockford Base32); UUIDs stay internal.
+ */
+import { isPublicId } from '../campaign/invites';
+
+export const NEW_CHARACTER_PATH = '/characters/new';
+
+/** Premade templates (phase 12) */
+export const PREMADE_CHARACTERS_PATH = '/characters/premade';
+
+export const characterPath = (publicId: string): string => `/characters/${publicId}`;
+
+/** Wizard for an existing character (drafts continue here) */
+export const characterEditPath = (publicId: string): string => `${characterPath(publicId)}/edit`;
+
+/** Level-up wizard of a complete character (plan level-up, section 5) */
+export const characterLevelUpPath = (publicId: string): string => `${characterPath(publicId)}/level-up`;
+
+/**
+ * Alignment with campaign rules (plan level-up, section 6): with
+ * `campaignPublicId` the character joins that campaign afterwards.
+ */
+export const characterConformPath = (publicId: string, campaignPublicId?: string): string =>
+  `${characterPath(publicId)}/conform${campaignPublicId ? `?campaign=${campaignPublicId}` : ''}`;
+
+/** Same format as campaign public ids (private.random_code) */
+export const isCharacterPublicId = isPublicId;
+
+/** A character as members of its campaign see it (review and approval) */
+export const campaignCharacterPath = (campaignPublicId: string, characterPublicId: string): string =>
+  `/campaigns/${campaignPublicId}/characters/${characterPublicId}`;

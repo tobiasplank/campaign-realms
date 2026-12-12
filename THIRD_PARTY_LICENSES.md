@@ -5,6 +5,9 @@
 All fonts and icons are bundled with the application and served from our own
 origin. No font or icon is loaded from an external service at runtime.
 
+Rules content is limited to the System Reference Document 5.2.1 (CC-BY-4.0).
+CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by Wizards of the Coast.
+
 ## Fonts
 
 ### Inter
@@ -34,11 +37,42 @@ origin. No font or icon is loaded from an external service at runtime.
 
 Attribution (required by CC BY 3.0): Icons by Lorc, Delapouite and contributors, from https://game-icons.net, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Icons are used unmodified except for color (currentColor) and size.
 
-Icons used: `castle`, `crossed-swords`, `shield`, `treasure-map`
+Icons used: `castle`, `crossed-swords`, `hood`, `shield`, `treasure-map`
+
+### Simple Icons
+
+- Author: Simple Icons Collaborators (https://github.com/simple-icons/simple-icons)
+- License: CC0 1.0 (https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md)
+
+Icons used: `github`, `google`
 
 ### Lucide
 
 - Author: Lucide Contributors (https://github.com/lucide-icons/lucide)
 - License: ISC (https://github.com/lucide-icons/lucide/blob/main/LICENSE)
 
-Icons used: `armchair`, `arrow-left`, `arrow-right`, `ban`, `bell`, `book-open`, `castle`, `check`, `chevron-down`, `chevron-left`, `chevron-right`, `circle-alert`, `circle-check`, `clock`, `coins`, `copy`, `crown`, `database`, `dices`, `download`, `eye`, `fingerprint`, `globe`, `hard-drive`, `house`, `image`, `info`, `key-round`, `layers`, `layout-dashboard`, `link`, `link-2-off`, `loader-circle`, `lock`, `log-in`, `log-out`, `map`, `menu`, `message-square`, `moon`, `moon-star`, `music`, `notebook-pen`, `palette`, `plus`, `rotate-ccw`, `save`, `scroll-text`, `settings`, `shield`, `shield-alert`, `shield-check`, `smartphone`, `sparkle`, `sparkles`, `sun`, `swords`, `trash-2`, `trees`, `triangle-alert`, `type`, `user`, `user-check`, `user-plus`, `users`, `wrench`, `x`, `zap`
+Icons used: `armchair`, `arrow-down`, `arrow-left`, `arrow-left-right`, `arrow-right`, `arrow-up`, `at-sign`, `backpack`, `ban`, `bed`, `bell`, `bold`, `book-open`, `brain`, `bug`, `calculator`, `calendar-days`, `castle`, `check`, `check-check`, `chevron-down`, `chevron-left`, `chevron-right`, `chevron-up`, `circle`, `circle-alert`, `circle-arrow-up`, `circle-check`, `circle-pause`, `circle-play`, `clock`, `coins`, `copy`, `crown`, `database`, `diamond`, `dices`, `download`, `ellipsis-vertical`, `eye`, `eye-off`, `files`, `fingerprint`, `flag`, `footprints`, `gem`, `globe`, `hand-coins`, `handshake`, `hard-drive`, `heading`, `heart`, `heart-handshake`, `heart-pulse`, `hexagon`, `hourglass`, `house`, `image`, `info`, `italic`, `key-round`, `landmark`, `layers`, `layout-dashboard`, `layout-grid`, `link`, `link-2-off`, `list`, `list-checks`, `list-ordered`, `loader-circle`, `lock`, `lock-open`, `log-in`, `log-out`, `mail`, `mail-check`, `map`, `map-pin`, `menu`, `message-square`, `minus`, `moon`, `moon-star`, `music`, `network`, `notebook-pen`, `octagon`, `package`, `palette`, `paw-print`, `pencil`, `plus`, `rotate-ccw`, `save`, `scroll-text`, `search`, `send`, `settings`, `shield`, `shield-alert`, `shield-check`, `shopping-cart`, `skull`, `smartphone`, `sparkle`, `sparkles`, `store`, `strikethrough`, `sun`, `swords`, `table-2`, `tags`, `text-quote`, `trash-2`, `trees`, `triangle-alert`, `type`, `underline`, `undo-2`, `upload`, `user`, `user-check`, `user-minus`, `user-plus`, `users`, `vote`, `wand-sparkles`, `wrench`, `x`, `zap`
+
+## Rules Content
+
+### System Reference Document 5.2.1
+
+- Author: Wizards of the Coast LLC (https://www.dndbeyond.com/srd)
+- License: Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/)
+- Used in: `src/data/srd/5.2.1/` and the SRD content tables seeded from it
+
+Attribution (English edition):
+
+> This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the
+> Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative
+> Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+Namensnennung (deutsche Ausgabe):
+
+> Dieses Werk enthält Material aus dem Systemreferenzdokument 5.2.1 („SRD 5.2.1“) von Wizards of the
+> Coast LLC, verfügbar unter https://www.dndbeyond.com/srd. Das SRD 5.2.1 ist lizenziert gemäß Creative
+> Commons Namensnennung 4.0 International Public License (verfügbar unter https://creativecommons.org/licenses/by/4.0/legalcode.de).
+
+Changes: the texts were extracted from the PDF editions, line breaks, hyphenation and emphasis were
+normalized, and the rules were split into structured data (names, mechanics, feature texts). The wording
+of the texts is unchanged.

@@ -1,21 +1,62 @@
 ---
 import { t, type Locale } from '../../../i18n';
-import { canManageCampaign, isCampaignDm } from '../../../lib/rbac';
 import { CAMPAIGN_MODULE_ICONS, DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import Icon from '../../base/Icon.astro';
 import RibbonItem from './RibbonItem.astro';
-import type { CampaignModules, CampaignRole } from '../../../types/database.types';
+import type { CampaignModules } from '../../../types/database.types';
+import type { RibbonArea } from '../../../lib/campaign/modules';
 
 interface Props {
   modules?: CampaignModules;
-  userRole?: CampaignRole;
+  /** Link to the campaign dashboard (always the first entry) */
+  overviewHref?: string;
+  /** The area the page shows */
+  current?: RibbonArea;
   locale?: Locale;
+  /** Link to the campaign settings page; omitted for roles without access */
+  settingsHref?: string;
+  /** Link to the content area (DM roles) */
+  contentHref?: string;
+  /** Link to player management (DM roles) and its open items */
+  playersHref?: string;
+  playersAttention?: number;
+  /** Link to the campaign log (every member) */
+  logsHref?: string;
+  /** Link to the codex (every member, when the module is on) */
+  codexHref?: string;
+  /** Link to the encounters page (every member, when the module is on) */
+  encountersHref?: string;
+  /** Link to the journal (every member, when the module is on) */
+  journalHref?: string;
+  /** Link to the world register (every member, always there) */
+  worldHref?: string;
+  /** Link to the planning (DM roles, when the module is on) */
+  planningHref?: string;
+  /** Link to the quests (every member, when the module is on) */
+  questsHref?: string;
+  /** Link to the shops (every member, when the module is on) */
+  shopsHref?: string;
 }
 
-const { modules = DEFAULT_CAMPAIGN_MODULES, userRole = 'owner', locale = Astro.locals.locale || 'en' } = Astro.props;
+const {
+  modules = DEFAULT_CAMPAIGN_MODULES,
+  overviewHref,
+  current,
+  locale = Astro.locals.locale || 'en',
+  settingsHref,
+  contentHref,
+  playersHref,
+  playersAttention = 0,
+  logsHref,
+  codexHref,
+  encountersHref,
+  journalHref,
+  worldHref,
+  planningHref,
+  questsHref,
+  shopsHref,
+} = Astro.props;
 
-const canManage = canManageCampaign(userRole);
-const isDm = isCampaignDm(userRole);
 const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
 ---
 
@@ -34,16 +75,35 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
       <span class="realm-ribbon__label">{tr('collapse')}</span>
     </button>
 
-    <RibbonItem icon={CAMPAIGN_MODULE_ICONS.battlemaps} label={tr('scenes')} view="scenes" />
-    <RibbonItem icon={isDm ? 'swords' : 'users'} label={isDm ? tr('encounters') : tr('party')} view="encounters" />
-    {modules.codex && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.codex} label={tr('codex')} view="codex" />}
-    {modules.audio && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.audio} label={tr('audio')} view="audio" />}
-    {modules.handouts && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.handouts} label={tr('handouts')} view="handouts" />}
+    {overviewHref && <RibbonItem icon="layout-dashboard" label={tr('overview')} href={overviewHref} current={current === 'overview'} />}
+    {overviewHref && <div class="realm-ribbon__group-divider" aria-hidden="true" />}
+
+    {modules.encounters && encountersHref && (
+      <RibbonItem icon={CAMPAIGN_MODULE_ICONS.encounters} label={tr('encounters')} href={encountersHref} current={current === 'encounters'} />
+    )}
+    {modules.codex && codexHref && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.codex} label={tr('codex')} href={codexHref} current={current === 'codex'} />}
+    {modules.journal && journalHref && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.journal} label={tr('journal')} href={journalHref} current={current === 'journal'} />}
+    {modules.quests && questsHref && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.quests} label={tr('quests')} href={questsHref} current={current === 'quests'} />}
+    {modules.shops && shopsHref && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.shops} label={tr('shops')} href={shopsHref} current={current === 'shops'} />}
+    {worldHref && <RibbonItem icon="globe" label={tr('world')} href={worldHref} current={current === 'world'} />}
+    {modules.planning && planningHref && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.planning} label={tr('planning')} href={planningHref} current={current === 'planning'} />}
   </div>
 
-  {canManage && (
+  {(settingsHref || contentHref || playersHref || logsHref) && (
     <div class="p-2 border-t border-line-subtle flex flex-col gap-1">
-      <RibbonItem id="dm-ribbon-settings-btn" icon="settings" label={tr('settings')} tone="gold" />
+      {playersHref && (
+        <RibbonItem
+          icon="users"
+          label={tr('players')}
+          href={playersHref}
+          badge={playersAttention}
+          badgeLabel={t('campaignWorkspace.ribbon.playersOpen', { count: playersAttention }, locale)}
+          current={current === 'players'}
+        />
+      )}
+      {logsHref && <RibbonItem icon="scroll-text" label={tr('logs')} href={logsHref} current={current === 'logs'} />}
+      {contentHref && <RibbonItem icon="book-open" label={tr('content')} href={contentHref} current={current === 'content'} />}
+      {settingsHref && <RibbonItem id="dm-ribbon-settings-btn" icon="settings" label={tr('settings')} tone="gold" href={settingsHref} current={current === 'settings'} />}
     </div>
   )}
 </nav>

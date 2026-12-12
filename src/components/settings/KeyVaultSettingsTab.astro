@@ -6,6 +6,7 @@ import Spinner from '../base/Spinner.astro';
 import Toggle from '../base/Toggle.astro';
 import SettingsSection from './SettingsSection.astro';
 import { t, type Locale } from '../../i18n';
+import OwnFingerprint from './OwnFingerprint';
 
 interface Props {
   user?: {
@@ -16,7 +17,7 @@ interface Props {
   locale?: Locale;
 }
 
-const { locale = Astro.locals.locale || 'en' } = Astro.props;
+const { locale = Astro.locals.locale || 'en', user } = Astro.props;
 const tr = (key: string, params?: Record<string, string | number>) => t(`settings.vault.${key}`, params, locale);
 
 // Strings the client script needs (templates keep their {placeholders}).
@@ -54,7 +55,6 @@ const roleLabels = Object.fromEntries(
   <SettingsSection
     title={tr('statusTitle')}
     subtitle={tr('subtitle')}
-    badge={tr('statusActiveBadge')}
     icon="shield-check"
     headingVariant="emerald"
     divided
@@ -70,6 +70,13 @@ const roleLabels = Object.fromEntries(
       </div>
     </div>
   </SettingsSection>
+
+  <!-- Own key fingerprint (phase 12): members compare it with what their browser shows -->
+  {user?.id && (
+    <SettingsSection title={t('fingerprints.ownTitle', {}, locale)} subtitle={t('fingerprints.ownText', {}, locale)} icon="fingerprint">
+      <OwnFingerprint client:only="react" lang={locale} userId={user.id} />
+    </SettingsSection>
+  )}
 
   <!-- 2. Recovery seed (12-word mnemonic) -->
   <SettingsSection

@@ -1,0 +1,39 @@
+---
+import WizardLayout from '../../../layouts/WizardLayout.astro';
+import CharacterPage from '../../../components/character/CharacterPage';
+import { characterPage, countRevisions, loadApprovals, loadOwnCharacters } from '../../../lib/characters/server';
+import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
+import { isCharacterPublicId } from '../../../lib/characters/paths';
+import { loadWizardContent } from '../../../lib/srd/load';
+import { parseCharacterRules } from '../../../lib/campaign/rules';
+import { t, resolveLocale } from '../../../i18n';
+
+const page = await characterPage(Astro);
+if (page instanceof Response) return page;
+
+const { publicId } = Astro.params;
+if (!isCharacterPublicId(publicId)) return new Response(null, { status: 404 });
+
+// Owners only; campaign members review characters under /campaigns/<id>/characters/<id>.
+const [record] = await loadOwnCharacters(page.supabase, page.userId, { sections: CHARACTER_SECTIONS, publicId });
+if (!record) return new Response(null, { status: 404 });
+
+const locale = Astro.locals.locale || resolveLocale(Astro);
+const [sources, revisionCount, campaignRow, approvals] = await Promise.all([
+  loadWizardContent(page.supabase, locale),
+  countRevisions(page.supabase, record.id),
+  record.campaignId
+    ? page.supabase.from('campaigns').select('id, title, character_rules').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
+    : Promise.resolve(null),
+  record.campaignId ? loadApprovals(page.supabase, [record.id]) : Promise.resolve(new Map()),
+]);
+const campaignRules = campaignRow ? parseCharacterRules(campaignRow.character_rules) : null;
+const campaign =
+  campaignRow && campaignRules
+    ? { id: campaignRow.id, title: campaignRow.title, advancement: campaignRules.advancement, playerAdvancement: campaignRules.playerAdvancement, rules: campaignRules }
+    : null;
+---
+
+<WizardLayout title={`${t('dashboard.charactersHeading', {}, locale)} | ${t('nav.brand', {}, locale)}`}>
+  <CharacterPage client:only="react" lang={locale} userId={page.userId} sources={sources} record={record} revisionCount={revisionCount} campaign={campaign} approvals={approvals.get(record.id) ?? []} />
+</WizardLayout>

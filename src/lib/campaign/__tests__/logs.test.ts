@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildChanges,
+  clampLogDetails,
+  DEFAULT_LOG_FILTER,
+  logFilterParams,
+  logOrder,
+  notifies,
+  parseLogDetails,
+  parseLogFilter,
+  severityFloor,
+  type LogFilter,
+} from '../logs';
+import type { CharacterBuild } from '../../rules/srd521/types';
+
+const player = '00000000-0000-7000-8000-000000000002';
+
+const build = (overrides: Partial<CharacterBuild> = {}): CharacterBuild =>
+  ({
+    version: 1,
+    level: 1,
+    class: 'srd:class:wizard',
+    background: 'srd:background:sage',
+    species: 'srd:species:elf',
+    abilities: null,
+    backgroundBonus: {},
+    choices: {},
+    purchases: [],
+    ...overrides,
+  }) as CharacterBuild;
+
+describe('severity', () => {
+  it('gives sheet changes, new characters and advancement a warning floor', () => {
+    expect(severityFloor('character.sheet_changed')).toBe('warning');
+    expect(severityFloor('character.submitted')).toBe('warning');
+    expect(severityFloor('advancement.requested')).toBe('warning');
+    expect(severityFloor('character.story_changed')).toBe('info');
+    expect(severityFloor('member.joined')).toBe('info');
+  });
+
+  it('notifies from the chosen level on, never with none', () => {
+    expect(notifies('error', 'error')).toBe(true);
+    expect(notifies('warning', 'error')).toBe(false);
+    expect(notifies('warning', 'warning')).toBe(true);
+    expect(notifies('info', 'warning')).toBe(false);
+    expect(notifies('info', 'info')).toBe(true);
+    expect(notifies('error', 'none')).toBe(false);
+  });
+});
+
+describe('filter', () => {
+  it('drops unknown values and duplicates', () => {
+    const filter = parseLogFilter(new URLSearchParams(`severity=error,bogus,error&category=party,nope&player=${player.toUpperCase()}&sort=sideways`));
+    expect(filter).toEqual({ severities: ['error'], categories: ['party'], player, sort: 'newest' });
+    expect(parseLogFilter(new URLSearchParams('player=not-a-uuid')).player).toBeNull();
+  });
+
+  it('round-trips through query parameters and leaves defaults out', () => {
+    const filter: LogFilter = { severities: ['error', 'warning'], categories: ['character'], player, sort: 'severity' };
+    const params = logFilterParams(filter, 50);
+    expect(params.get('offset')).toBe('50');
+    expect(parseLogFilter(params)).toEqual(filter);
+    expect(logFilterParams(DEFAULT_LOG_FILTER).toString()).toBe('');
+  });
+
+  it('orders by the sort key and then by time', () => {
+    expect(logOrder('newest')).toEqual([{ column: 'created_at', ascending: false }]);
+    expect(logOrder('oldest')).toEqual([{ column: 'created_at', ascending: true }]);
+    expect(logOrder('severity').map((order) => order.column)).toEqual(['severity_rank', 'created_at']);
+    expect(logOrder('severity')[0].ascending).toBe(false);
+    expect(logOrder('category')[0]).toEqual({ column: 'category_rank', ascending: true });
+  });
+});
+
+describe('details', () => {
+  it('accepts well-formed details and rejects others', () => {
+    const details = { v: 1, character: 'Elowen', level: { from: 4, to: 5 }, changes: [{ slot: 'Spells', added: ['Fireball'], removed: [] }], issues: ['Too many spells'] };
+    expect(parseLogDetails(details)).toEqual(details);
+    expect(parseLogDetails({ v: 2 })).toBeNull();
+    expect(parseLogDetails({ v: 1, level: { from: 4, to: 25 } })).toBeNull();
+    expect(parseLogDetails({ v: 1, character: '' })).toBeNull();
+    expect(parseLogDetails({ v: 1, changes: [{ slot: 'Spells', added: 'Fireball', removed: [] }] })).toBeNull();
+    expect(parseLogDetails({ v: 1, issues: Array.from({ length: 21 }, () => 'x') })).toBeNull();
+  });
+
+  it('clamps texts and lists so the parser accepts them', () => {
+    const clamped = clampLogDetails({
+      v: 1,
+      character: 'x'.repeat(500),
+      changes: [
+        { slot: 'Spells', added: Array.from({ length: 30 }, (_, i) => `Spell ${i}`), removed: [''] },
+        { slot: 'Feats', added: [], removed: [] },
+      ],
+      issues: [],
+    });
+    expect(clamped.character).toHaveLength(200);
+    expect(clamped.changes).toHaveLength(1);
+    expect(clamped.changes?.[0].added).toHaveLength(20);
+    expect(clamped.changes?.[0].removed).toEqual([]);
+    expect(clamped.issues).toBeUndefined();
+    expect(parseLogDetails(clamped)).toEqual(clamped);
+  });
+});
+
+describe('buildChanges', () => {
+  it('lists added and removed picks per slot and the level', () => {
+    const before = build({ level: 4, choices: { 'class.spells': ['a', 'b'], 'class.cantrips': ['c'] } });
+    const after = build({ level: 5, choices: { 'class.spells': ['a', 'd'], 'class.cantrips': ['c'], 'class.feat': ['e'] } });
+    expect(buildChanges(before, after)).toEqual({
+      level: { from: 4, to: 5 },
+      slots: [
+        { id: 'class.spells', added: ['d'], removed: ['b'] },
+        { id: 'class.feat', added: ['e'], removed: [] },
+      ],
+    });
+  });
+
+  it('reports changed fields and further classes', () => {
+    const before = build();
+    const after = build({ species: 'srd:species:dwarf', multiclass: [{ class: 'srd:class:fighter', level: 1 }] } as Partial<CharacterBuild>);
+    expect(buildChanges(before, after).slots).toEqual([
+      { id: 'species', added: ['srd:species:dwarf'], removed: ['srd:species:elf'] },
+      { id: 'multiclass', added: ['srd:class:fighter'], removed: [] },
+    ]);
+  });
+
+  it('treats a missing earlier build as all new and reports nothing for equal builds', () => {
+    expect(buildChanges(null, build()).level).toBeNull();
+    expect(buildChanges(null, build()).slots.map((slot) => slot.id)).toEqual(['class', 'species', 'background']);
+    expect(buildChanges(build(), build())).toEqual({ level: null, slots: [] });
+  });
+});

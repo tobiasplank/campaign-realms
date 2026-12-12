@@ -1,0 +1,492 @@
+/**
+ * Form parts of character options (phase 10.5): features, classes,
+ * subclasses, species, backgrounds and feats
+ * (src/lib/campaignContent/optionDrafts.ts).
+ */
+import { useEffect, useState } from 'react';
+import Alert from '../../base/Alert';
+import Button from '../../base/Button';
+import Checkbox from '../../base/Checkbox';
+import NumberField from '../../base/NumberField';
+import SegmentedControl from '../../base/SegmentedControl';
+import SelectField from '../../base/SelectField';
+import Tag from '../../base/Tag';
+import TextField from '../../base/TextField';
+import type { TranslationDictionary } from '../../../i18n/en';
+import { formatMessage } from '../../../lib/ui/format';
+import { FEAT_CATEGORIES } from '../../../lib/srd/content';
+import { ABILITIES, ARMOR_TRAINING, CREATURE_TYPES, SIZES, SKILLS, WEAPON_CATEGORIES, type Ability } from '../../../lib/srd/schema';
+import {
+  blankFeature,
+  HIT_DICE,
+  incompleteFeature,
+  parseLevels,
+  type BackgroundForm,
+  type ClassForm,
+  type FeatForm,
+  type FeatureForm,
+  type SpeciesForm,
+  type SubclassForm,
+  type SlotTable,
+} from '../../../lib/campaignContent/optionDrafts';
+
+interface FieldsProps<T> {
+  form: T;
+  onChange: (patch: Partial<T>) => void;
+  dictionary: TranslationDictionary;
+}
+
+/** Checkboxes for a subset of a fixed list */
+function CheckboxGroup<T extends string>({
+  legend,
+  hint,
+  values,
+  options,
+  onChange,
+  columns = 3,
+}: {
+  legend: string;
+  hint?: string;
+  values: readonly T[];
+  options: readonly { value: T; label: string }[];
+  onChange: (values: T[]) => void;
+  columns?: 2 | 3;
+}) {
+  const order = options.map((option) => option.value);
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-sm font-medium text-fg">{legend}</legend>
+      {hint && <p className="text-2xs text-fg-faint">{hint}</p>}
+      <div className={`grid gap-2 grid-cols-2 ${columns === 3 ? 'sm:grid-cols-3' : ''}`}>
+        {options.map((option) => (
+          <Checkbox
+            key={option.value}
+            checked={values.includes(option.value)}
+            label={option.label}
+            onChange={(on) => onChange(order.filter((value) => (value === option.value ? on : values.includes(value))))}
+          />
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Text field for a list of levels ("4, 8, 12"); keeps the typed text until it is valid */
+function LevelsField({ label, hint, levels, onChange, error }: { label: string; hint?: string; levels: number[]; onChange: (levels: number[]) => void; error: string }) {
+  const [text, setText] = useState(levels.join(', '));
+  const [invalid, setInvalid] = useState(false);
+  useEffect(() => {
+    if (JSON.stringify(parseLevels(text)) !== JSON.stringify(levels)) setText(levels.join(', '));
+    // Only outside changes matter; the typed text is compared, not tracked
+  }, [levels]);
+  return (
+    <TextField
+      label={label}
+      hint={hint}
+      value={text}
+      error={invalid ? error : null}
+      maxLength={80}
+      onChange={(value) => {
+        setText(value);
+        const parsed = parseLevels(value);
+        setInvalid(parsed === null);
+        if (parsed) onChange(parsed);
+      }}
+    />
+  );
+}
+
+const abilityOptions = (dictionary: TranslationDictionary) => ABILITIES.map((ability) => ({ value: ability, label: dictionary.rules.abilities[ability] }));
+const skillOptions = (dictionary: TranslationDictionary) =>
+  SKILLS.map((skill) => ({ value: skill, label: dictionary.rules.skills[skill] })).sort((a, b) => a.label.localeCompare(b.label));
+
+// ---------------------------------------------------------------------------
+// Features
+// ---------------------------------------------------------------------------
+
+/** How a feature list asks for levels */
+export type LevelMode = { type: 'none' } | { type: 'single' } | { type: 'multi' } | { type: 'select'; levels: readonly number[] };
+
+interface FeatureListProps {
+  features: FeatureForm[];
+  onChange: (features: FeatureForm[]) => void;
+  levelMode: LevelMode;
+  dictionary: TranslationDictionary;
+}
+
+export function FeatureListFields({ features, onChange, levelMode, dictionary }: FeatureListProps) {
+  const t = dictionary.contentWizard.features;
+  const set = (index: number, patch: Partial<FeatureForm>) => onChange(features.map((feature, at) => (at === index ? { ...feature, ...patch } : feature)));
+  const move = (index: number, by: number) => {
+    const next = [...features];
+    const [feature] = next.splice(index, 1);
+    next.splice(index + by, 0, feature);
+    onChange(next);
+  };
+  const firstLevel = levelMode.type === 'select' ? (levelMode.levels[0] ?? 1) : 1;
+  return (
+    <div className="space-y-4">
+      <p className="text-2xs text-fg-faint">{t.newHint}</p>
+      {features.length === 0 && <p className="text-xs text-fg-muted">{t.empty}</p>}
+      <ol className="space-y-3">
+        {features.map((feature, index) => (
+          <li key={index} className="space-y-3 rounded-xl border border-line-subtle bg-surface p-3">
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+              <TextField label={t.name} value={feature.name} onChange={(name) => set(index, { name })} maxLength={200} />
+              {levelMode.type === 'single' && (
+                <NumberField label={t.level} value={feature.levels[0] ?? 1} min={1} max={20} onChange={(level) => level !== null && set(index, { levels: [level] })} />
+              )}
+              {levelMode.type === 'multi' && (
+                <LevelsField label={t.levels} hint={t.levelsHint} levels={feature.levels} error={t.levelsInvalid} onChange={(levels) => set(index, { levels })} />
+              )}
+              {levelMode.type === 'select' && levelMode.levels.length > 0 && (
+                <SelectField
+                  label={t.level}
+                  value={String(feature.levels[0] ?? firstLevel)}
+                  options={[...new Set([...levelMode.levels, ...feature.levels])].sort((a, b) => a - b).map((level) => ({ value: String(level), label: String(level) }))}
+                  onChange={(level) => set(index, { levels: [Number(level)] })}
+                />
+              )}
+            </div>
+            <TextField label={t.text} value={feature.text} onChange={(text) => set(index, { text })} rows={5} maxLength={20000} hint={index === 0 ? dictionary.contentWizard.fields.descriptionHint : undefined} />
+            {feature.grants && feature.grants.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Tag variant="gold">{t.mechanics}</Tag>
+                <span className="text-2xs text-fg-muted">{t.mechanicsHint}</span>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant="ghost" icon="arrow-up" disabled={index === 0} onClick={() => move(index, -1)}>
+                {t.moveUp}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" icon="arrow-down" disabled={index === features.length - 1} onClick={() => move(index, 1)}>
+                {t.moveDown}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" icon="trash" onClick={() => onChange(features.filter((_, at) => at !== index))}>
+                {t.remove}
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => onChange([...features, blankFeature(firstLevel)])}>
+        {t.add}
+      </Button>
+    </div>
+  );
+}
+
+/** Problems of a feature list, translated; null when it can be saved */
+export function featureProblem(features: readonly FeatureForm[], dictionary: TranslationDictionary, allowedLevels?: readonly number[]): string | null {
+  const t = dictionary.contentWizard.features;
+  if (!features.some((feature) => feature.name.trim() && feature.text.trim())) return t.required;
+  if (incompleteFeature(features)) return t.incomplete;
+  if (allowedLevels && allowedLevels.length > 0 && features.some((feature) => !allowedLevels.includes(feature.levels[0]))) {
+    return formatMessage(dictionary.contentWizard.subclass.featureLevelInvalid, { levels: allowedLevels.join(', ') });
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Classes
+// ---------------------------------------------------------------------------
+
+export function ClassCoreFields({ form, onChange, dictionary }: FieldsProps<ClassForm>) {
+  const t = dictionary.contentWizard.class;
+  return (
+    <div className="space-y-5">
+      <SelectField
+        label={t.hitDie}
+        value={String(form.hitDie)}
+        options={HIT_DICE.map((sides) => ({ value: String(sides), label: formatMessage(t.hitDieValue, { sides }) }))}
+        onChange={(value) => onChange({ hitDie: Number(value) })}
+      />
+      <SegmentedControl
+        label={t.primaryMode}
+        value={form.primaryMode}
+        onChange={(primaryMode) => onChange({ primaryMode })}
+        options={(['any', 'all'] as const).map((value) => ({ value, label: t.primaryModes[value] }))}
+      />
+      <CheckboxGroup<Ability> legend={t.primaryAbilities} values={form.primaryAbilities} options={abilityOptions(dictionary)} onChange={(primaryAbilities) => onChange({ primaryAbilities })} />
+      <CheckboxGroup<Ability> legend={t.savingThrows} values={form.savingThrows} options={abilityOptions(dictionary)} onChange={(savingThrows) => onChange({ savingThrows })} />
+    </div>
+  );
+}
+
+export function ClassProficiencyFields({ form, onChange, dictionary }: FieldsProps<ClassForm>) {
+  const t = dictionary.contentWizard.class;
+  return (
+    <div className="space-y-5">
+      <NumberField label={t.skillCount} value={form.skillCount} min={0} max={18} onChange={(value) => value !== null && onChange({ skillCount: value })} />
+      <CheckboxGroup legend={t.skillFrom} values={form.skillFrom} options={skillOptions(dictionary)} onChange={(skillFrom) => onChange({ skillFrom })} />
+      <CheckboxGroup
+        legend={t.weapons}
+        values={form.weaponCategories}
+        options={WEAPON_CATEGORIES.map((value) => ({ value, label: dictionary.rules.weaponCategories[value] }))}
+        onChange={(weaponCategories) => onChange({ weaponCategories })}
+        columns={2}
+      />
+      <CheckboxGroup
+        legend={t.armor}
+        values={form.armor}
+        options={ARMOR_TRAINING.map((value) => ({ value, label: dictionary.rules.armorTraining[value] }))}
+        onChange={(armor) => onChange({ armor })}
+        columns={2}
+      />
+      {form.startingGold !== null ? (
+        <NumberField label={t.startingGold} hint={t.startingGoldHint} value={form.startingGold} min={0} max={100000} step={0.01} onChange={(value) => value !== null && onChange({ startingGold: value })} />
+      ) : (
+        <Alert tone="info">{t.keptEquipment}</Alert>
+      )}
+    </div>
+  );
+}
+
+export function ClassSpellcastingFields({ form, onChange, dictionary }: FieldsProps<ClassForm>) {
+  const t = dictionary.contentWizard.class;
+  const tables: SlotTable[] = form.casting === 'pact' ? ['pact'] : ['full', 'half'];
+  if (form.slotTable === 'custom') tables.push('custom');
+  const setColumn = (column: 'cantrips' | 'preparedSpells', index: number, value: number | null) =>
+    onChange({ [column]: form[column].map((entry, at) => (at === index ? value : entry)) } as Partial<ClassForm>);
+  return (
+    <div className="space-y-5">
+      <SegmentedControl
+        label={t.casting}
+        value={form.casting}
+        onChange={(casting) => onChange({ casting, slotTable: casting === 'none' ? 'none' : casting === 'pact' ? 'pact' : form.slotTable === 'pact' || form.slotTable === 'none' ? 'full' : form.slotTable })}
+        options={(['none', 'prepared', 'pact'] as const).map((value) => ({ value, label: t.castingKinds[value] }))}
+      />
+      {form.casting !== 'none' && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <SelectField label={t.castingAbility} value={form.castingAbility} options={abilityOptions(dictionary)} onChange={(castingAbility) => onChange({ castingAbility })} />
+            <SelectField<SlotTable> label={t.slotTable} value={form.slotTable} options={tables.map((value) => ({ value, label: t.slotTables[value] }))} onChange={(slotTable) => onChange({ slotTable })} />
+          </div>
+          <p className="text-2xs text-fg-faint">{t.spellTable}</p>
+          <div className="overflow-x-auto rounded-xl border border-line-subtle">
+            <table className="w-full text-sm">
+              <thead className="bg-surface-sunken text-2xs uppercase tracking-wider text-fg-muted">
+                <tr>
+                  <th scope="col" className="px-3 py-2 text-left">
+                    {t.level}
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-left">
+                    {t.cantrips}
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-left">
+                    {t.prepared}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-subtle">
+                {form.cantrips.map((cantrips, index) => (
+                  <tr key={index}>
+                    <th scope="row" className="px-3 py-1 text-left font-medium text-fg">
+                      {index + 1}
+                    </th>
+                    <td className="px-3 py-1">
+                      <NumberField hideLabel label={`${t.cantrips} ${index + 1}`} value={cantrips} min={0} max={10} optional onChange={(value) => setColumn('cantrips', index, value)} />
+                    </td>
+                    <td className="px-3 py-1">
+                      <NumberField
+                        hideLabel
+                        label={`${t.prepared} ${index + 1}`}
+                        value={form.preparedSpells[index]}
+                        min={0}
+                        max={30}
+                        optional
+                        onChange={(value) => setColumn('preparedSpells', index, value)}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function ClassProgressionFields({ form, onChange, dictionary }: FieldsProps<ClassForm>) {
+  const t = dictionary.contentWizard.class;
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <NumberField
+          label={t.subclassLevel}
+          value={form.subclassLevel}
+          min={1}
+          max={20}
+          onChange={(value) => value !== null && onChange({ subclassLevel: value, subclassFeatureLevels: [value, ...form.subclassFeatureLevels.filter((level) => level > value)] })}
+        />
+        <LevelsField
+          label={t.subclassFeatureLevels}
+          hint={t.subclassFeatureLevelsHint}
+          levels={form.subclassFeatureLevels}
+          error={dictionary.contentWizard.features.levelsInvalid}
+          onChange={(subclassFeatureLevels) => onChange({ subclassFeatureLevels })}
+        />
+      </div>
+      {form.kept.counters.length > 0 && <Alert tone="info">{t.keptCounters}</Alert>}
+    </div>
+  );
+}
+
+export function classProblem(form: ClassForm, step: 'core' | 'proficiencies' | 'spellcasting' | 'progression', dictionary: TranslationDictionary): string | null {
+  const t = dictionary.contentWizard.class;
+  if (step === 'core') return form.primaryAbilities.length === 0 ? t.primaryRequired : form.savingThrows.length === 0 ? t.savingThrowsRequired : null;
+  if (step === 'proficiencies') return form.skillFrom.length === 0 || form.skillFrom.length < form.skillCount ? t.skillsInvalid : null;
+  if (step === 'spellcasting') return form.casting !== 'none' && form.slotTable === 'none' ? t.slotTableRequired : null;
+  return form.subclassFeatureLevels[0] !== form.subclassLevel ? t.subclassLevelsInvalid : null;
+}
+
+// ---------------------------------------------------------------------------
+// Subclasses
+// ---------------------------------------------------------------------------
+
+export interface ClassChoice {
+  /** SRD slug or campaign reference, as stored in the subclass */
+  value: string;
+  label: string;
+}
+
+export function SubclassClassField({
+  form,
+  onChange,
+  dictionary,
+  classes,
+  classLevels,
+}: FieldsProps<SubclassForm> & { classes: readonly ClassChoice[]; classLevels: readonly number[] | null }) {
+  const t = dictionary.contentWizard.subclass;
+  return (
+    <div className="space-y-2">
+      <SelectField
+        label={t.class}
+        value={form.classRef}
+        options={[{ value: '', label: t.chooseClass }, ...classes]}
+        onChange={(classRef) => onChange({ classRef })}
+      />
+      {form.classRef && (
+        <p className="text-2xs text-fg-faint">{classLevels ? formatMessage(t.classLevels, { levels: classLevels.join(', ') }) : t.loadingClass}</p>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Species
+// ---------------------------------------------------------------------------
+
+export function SpeciesFields({ form, onChange, dictionary }: FieldsProps<SpeciesForm>) {
+  const t = dictionary.contentWizard.species;
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <SelectField
+          label={dictionary.contentWizard.creature.creatureType}
+          value={form.creatureType}
+          options={CREATURE_TYPES.map((type) => ({ value: type, label: dictionary.contentWizard.vocabulary.creatureTypes[type] }))}
+          onChange={(creatureType) => onChange({ creatureType })}
+        />
+        <TextField label={t.height} hint={t.heightHint} value={form.height} onChange={(height) => onChange({ height })} required maxLength={200} />
+        <NumberField label={t.speed} value={form.speed} min={0} max={120} onChange={(value) => value !== null && onChange({ speed: value })} />
+        <NumberField label={t.darkvision} value={form.darkvision} min={0} max={300} optional onChange={(darkvision) => onChange({ darkvision })} />
+      </div>
+      <CheckboxGroup legend={t.sizes} values={form.sizes} options={SIZES.map((value) => ({ value, label: dictionary.rules.sizes[value] }))} onChange={(sizes) => onChange({ sizes })} />
+      {form.kept.options && <Alert tone="info">{t.keptOptions}</Alert>}
+    </div>
+  );
+}
+
+export function speciesProblem(form: SpeciesForm, dictionary: TranslationDictionary): string | null {
+  const t = dictionary.contentWizard.species;
+  if (form.sizes.length === 0) return t.sizesRequired;
+  if (!form.height.trim()) return formatMessage(dictionary.contentWizard.required, { field: t.height });
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Backgrounds
+// ---------------------------------------------------------------------------
+
+export interface FeatChoice {
+  value: string;
+  label: string;
+  variants: readonly { key: string; label: string }[] | null;
+}
+
+export function BackgroundFields({ form, onChange, dictionary, feats }: FieldsProps<BackgroundForm> & { feats: readonly FeatChoice[] }) {
+  const t = dictionary.contentWizard.background;
+  const feat = feats.find((choice) => choice.value === form.feat);
+  return (
+    <div className="space-y-5">
+      <CheckboxGroup<Ability>
+        legend={t.abilityScores}
+        hint={t.abilityScoresHint}
+        values={form.abilityScores}
+        options={abilityOptions(dictionary)}
+        onChange={(abilityScores) => onChange({ abilityScores })}
+      />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <SelectField
+          label={t.feat}
+          value={form.feat}
+          options={feats.some((choice) => choice.value === form.feat) ? feats : [{ value: form.feat, label: form.feat }, ...feats]}
+          onChange={(value) => onChange({ feat: value, featVariant: null })}
+        />
+        {feat?.variants && feat.variants.length > 0 && (
+          <SelectField
+            label={t.featVariant}
+            value={form.featVariant ?? ''}
+            options={[{ value: '', label: '' }, ...feat.variants.map((variant) => ({ value: variant.key, label: variant.label }))]}
+            onChange={(value) => onChange({ featVariant: value || null })}
+          />
+        )}
+      </div>
+      <CheckboxGroup legend={t.skills} values={form.skills} options={skillOptions(dictionary)} onChange={(skills) => onChange({ skills })} />
+      {form.startingGold !== null ? (
+        <NumberField label={t.startingGold} hint={t.startingGoldHint} value={form.startingGold} min={0} max={100000} step={0.01} onChange={(value) => value !== null && onChange({ startingGold: value })} />
+      ) : (
+        <Alert tone="info">{t.keptEquipment}</Alert>
+      )}
+    </div>
+  );
+}
+
+export function backgroundProblem(form: BackgroundForm, dictionary: TranslationDictionary, feats: readonly FeatChoice[]): string | null {
+  const t = dictionary.contentWizard.background;
+  if (form.abilityScores.length !== 3) return t.abilityScoresInvalid;
+  if (form.skills.length === 0) return t.skillsRequired;
+  const feat = feats.find((choice) => choice.value === form.feat);
+  if (feat?.variants && feat.variants.length > 0 && !feat.variants.some((variant) => variant.key === form.featVariant)) return t.featVariantRequired;
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Feats
+// ---------------------------------------------------------------------------
+
+export function FeatFields({ form, onChange, dictionary }: FieldsProps<FeatForm>) {
+  const t = dictionary.contentWizard.feat;
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <SelectField label={t.category} value={form.category} options={FEAT_CATEGORIES.map((value) => ({ value, label: t.categories[value] }))} onChange={(category) => onChange({ category })} />
+        <NumberField label={t.prerequisiteLevel} value={form.prerequisiteLevel} min={1} max={20} optional onChange={(prerequisiteLevel) => onChange({ prerequisiteLevel })} />
+      </div>
+      <Checkbox checked={form.repeatable} onChange={(repeatable) => onChange({ repeatable })} label={t.repeatable} />
+      <CheckboxGroup<Ability>
+        legend={t.prerequisiteAbilities}
+        values={form.prerequisiteAbilities}
+        options={abilityOptions(dictionary)}
+        onChange={(prerequisiteAbilities) => onChange({ prerequisiteAbilities })}
+      />
+      {form.prerequisiteAbilities.length > 0 && (
+        <NumberField label={t.prerequisiteScore} value={form.prerequisiteScore} min={1} max={30} optional onChange={(prerequisiteScore) => onChange({ prerequisiteScore })} />
+      )}
+      {(form.kept.grants || form.kept.variants) && <Alert tone="info">{t.keptMechanics}</Alert>}
+    </div>
+  );
+}

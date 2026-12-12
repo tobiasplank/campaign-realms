@@ -1,0 +1,115 @@
+/**
+ * Wire format of /api/campaigns/<id>/inventory (phase P2c). Binary fields
+ * are base64; the server never sees coins or items.
+ */
+import type { SealedInventoryChange } from '../crypto/inventory';
+import type { HybridPublicKeys, SigningPublicKeys } from '../crypto/types';
+
+export type InventoryAuthorRole = 'dm' | 'owner' | 'leader';
+export type InventoryStatus = 'pending' | 'applied' | 'declined' | 'withdrawn';
+
+export interface StoredInventoryEntry {
+  id: string;
+  /** The holder: a character or a party storage (exactly one is set) */
+  characterId: string | null;
+  partyId: string | null;
+  authorId: string;
+  /** Who wrote it, as the server recorded it (see changeAllowed) */
+  authorRole: InventoryAuthorRole;
+  status: InventoryStatus;
+  /** Groups the entries of one distribution or transfer */
+  distributionId: string | null;
+  /** DM key version the DM wrap is for; follows the current DM key after a re-wrap */
+  dmKeyVersion: number;
+  /** DM key version the readers' wraps are bound to (the version at insert, never changes) */
+  readerKeyVersion: number;
+  dmWrappedKey: string;
+  /** Key wrapped for the caller: the character's owner or this party member; null for others */
+  readerWrappedKey: string | null;
+  sealed: SealedInventoryChange;
+  createdAt: string;
+  decidedBy: string | null;
+  /** The shop of a shop request (phase H) */
+  shopId: string | null;
+}
+
+export interface InventoryOwner {
+  id: string;
+  publicKeys: HybridPublicKeys | null;
+}
+
+export interface InventoryResponse {
+  entries: StoredInventoryEntry[];
+  /** Signing keys of the entries' authors */
+  authors: Record<string, SigningPublicKeys>;
+  /** Owner of each requested character with the keys to wrap for */
+  owners: Record<string, InventoryOwner>;
+  /** Owners of the active member characters of each requested party */
+  members: Record<string, InventoryOwner[]>;
+}
+
+interface SealedEntryWrite {
+  dmKeyVersion: number;
+  dmWrappedKey: string;
+  iv: string;
+  ciphertext: string;
+  signature: string;
+}
+
+export interface CharacterEntryWrite extends SealedEntryWrite {
+  characterId: string;
+  ownerWrappedKey: string;
+}
+
+export interface PartyEntryWrite extends SealedEntryWrite {
+  partyId: string;
+  recipients: { userId: string; wrappedKey: string }[];
+}
+
+export type InventoryEntryWrite = CharacterEntryWrite | PartyEntryWrite;
+
+export type TransferKind = 'deposit' | 'withdrawal' | 'leader';
+export type RequestDecision = 'applied' | 'declined' | 'withdrawn';
+export type ConditionChangeMode = 'wear' | 'repair' | 'request';
+
+export type InventoryWrite =
+  /** DM roles: changes that count at once */
+  | { distributionId: string | null; entries: InventoryEntryWrite[] }
+  /** The owner exchanges coins of their own character */
+  | { exchange: CharacterEntryWrite }
+  /** Between a party storage and member characters */
+  | { transfer: { partyId: string; kind: TransferKind; entries: InventoryEntryWrite[] } }
+  /** A DM role or the leader decides a withdrawal; the member who asked may withdraw it */
+  | { decide: { distributionId: string; decision: RequestDecision } }
+  /** A member offers from a character they play to another character; the receiving side confirms */
+  | { trade: { fromId: string; toId: string; entries: CharacterEntryWrite[] } }
+  /** The receiving side accepts or declines an offer; the member who offered may withdraw it */
+  | { decideTrade: { distributionId: string; decision: RequestDecision } }
+  /** The owner moves own items to another condition stage (phase L): at once (wear, repair) or as a request */
+  | { condition: { mode: ConditionChangeMode; entry: CharacterEntryWrite } }
+  /** DM roles decide a repair request; the member who asked may withdraw it */
+  | { decideCondition: { distributionId: string; decision: RequestDecision } }
+  /** The owner asks to buy or sell in a shop (phase H); a DM browser books it */
+  | { shopRequest: { shopId: string; entry: CharacterEntryWrite } }
+  /** DM roles book or decline a shop request; the member who asked may withdraw it */
+  | { decideShop: { distributionId: string; decision: RequestDecision } }
+  /** Wraps party entries for members who joined later */
+  | { share: { partyId: string; rows: { entryId: string; userId: string; wrappedKey: string }[] } }
+  | { shareNpc: { characterId: string; rows: { entryId: string; wrappedKey: string }[] } }
+  /** Readers wrap their entries for the current DM key after a rotation */
+  | { rewrapDm: { dmKeyVersion: number; rows: { entryId: string; wrappedKey: string }[] } };
+
+/** An entry the caller reads that is still wrapped for an older DM key */
+export interface StaleInventoryEntry {
+  entryId: string;
+  characterId: string | null;
+  partyId: string | null;
+  /** The key wrapped for the caller */
+  wrappedKey: string;
+  readerKeyVersion: number;
+}
+
+export const INVENTORY_STATUSES = ['pending', 'applied', 'declined', 'withdrawn'] as const;
+export const toInventoryStatus = (value: unknown): InventoryStatus | null =>
+  (INVENTORY_STATUSES as readonly unknown[]).includes(value) ? (value as InventoryStatus) : null;
+export const toAuthorRole = (value: unknown): InventoryAuthorRole => (value === 'owner' || value === 'leader' ? value : 'dm');

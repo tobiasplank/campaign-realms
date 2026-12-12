@@ -4,7 +4,8 @@ import Icon from '../base/Icon.astro';
 import MenuItem from '../base/MenuItem.astro';
 import { toAssetProxyUrl } from '../../lib/assets';
 import { CAMPAIGN_ROLE_ICONS, roleNameKey } from '../../lib/campaign/roles';
-import { t, type Locale } from '../../i18n';
+import { t, getTranslations, type Locale } from '../../i18n';
+import NotificationBell from './NotificationBell';
 import type { CampaignRole } from '../../types/database.types';
 
 interface Props {
@@ -30,6 +31,8 @@ const isAdmin = Boolean(user.isAdmin);
 const roleText = campaignRole ? t(roleNameKey(campaignRole), {}, locale) : null;
 ---
 
+<NotificationBell client:idle labels={getTranslations(locale).notifications} locale={locale} />
+
 <Dropdown align="right" shape="rounded" width="md" class={className}>
   <!-- Profile trigger -->
   <button
@@ -47,7 +50,7 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole), {}, locale) : null;
     </span>
 
     <span class="flex items-center gap-1.5 min-w-0">
-      <span class="text-xs font-serif font-semibold text-fg-secondary group-hover:text-accent transition-colors max-w-[110px] sm:max-w-[150px] truncate">
+      <span class="hidden sm:inline text-xs font-serif font-semibold text-fg-secondary group-hover:text-accent transition-colors max-w-[150px] truncate">
         {displayName}
       </span>
       {roleText && (
@@ -82,19 +85,36 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole), {}, locale) : null;
   <div class="h-px realm-dropdown-divider my-1 mx-1"></div>
 
   <MenuItem href="/dashboard" icon="home">{t('nav.dashboard', {}, locale)}</MenuItem>
+  {!isAdmin && <MenuItem href="/catalog" icon="layers">{t('catalog.navLink', {}, locale)}</MenuItem>}
   {isAdmin && (
     <MenuItem href="/admin" icon="shield-check" tone="gold" emphasis>{t('nav.adminConsole', {}, locale)}</MenuItem>
   )}
   <MenuItem icon="settings" data-open-settings>{t('dashboard.settingsButton', {}, locale)}</MenuItem>
+  <MenuItem icon="message-square" data-open-feedback>{t('reports.feedbackMenu', {}, locale)}</MenuItem>
+  <MenuItem icon="bug" data-open-bug-report>{t('reports.reportBug', {}, locale)}</MenuItem>
 
   <div class="h-px realm-dropdown-divider my-1 mx-1"></div>
 
-  <form action="/api/auth/logout" method="POST" class="w-full m-0">
+  <form action="/api/auth/logout" method="POST" class="w-full m-0" data-logout-form>
     <MenuItem type="submit" icon="log-out" tone="danger">{t('dashboard.logoutButton', {}, locale)}</MenuItem>
   </form>
 </Dropdown>
 
 <script>
+  import { clearIdentitySession } from '../../lib/crypto/identitySession';
+
+  // Logout forgets the unlocked identity of this tab before leaving.
+  function setupLogoutCleanup() {
+    document.querySelectorAll<HTMLFormElement>('[data-logout-form]').forEach((form) => {
+      form.addEventListener('submit', (event) => {
+        if (form.dataset.cleared) return;
+        event.preventDefault();
+        form.dataset.cleared = 'true';
+        clearIdentitySession().finally(() => form.submit());
+      });
+    });
+  }
+
   function setupProfileSettingsTrigger() {
     const triggers = document.querySelectorAll('[data-open-settings]');
     triggers.forEach((trigger) => {
@@ -112,9 +132,29 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole), {}, locale) : null;
     });
   }
 
+  /** Feedback and bug report dialogs (phase F, ReportDialogs.tsx) */
+  function setupReportTriggers() {
+    const open = (selector: string, event: string, detail?: unknown) =>
+      document.querySelectorAll(selector).forEach((trigger) =>
+        trigger.addEventListener('click', (e) => {
+          e.preventDefault();
+          window.dispatchEvent(new CustomEvent(event, { detail }));
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        }),
+      );
+    open('[data-open-feedback]', 'realm:feedback');
+    open('[data-open-bug-report]', 'realm:report-bug', { code: 'manual', message: '' });
+  }
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', setupProfileSettingsTrigger);
+    document.addEventListener('DOMContentLoaded', () => {
+      setupProfileSettingsTrigger();
+      setupLogoutCleanup();
+      setupReportTriggers();
+    });
   } else {
     setupProfileSettingsTrigger();
+    setupLogoutCleanup();
+    setupReportTriggers();
   }
 </script>

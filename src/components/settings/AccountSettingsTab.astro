@@ -21,9 +21,13 @@ const currentUsername = user?.username || '';
 const currentDisplayName = user?.displayName || user?.username || '';
 const currentEmail = user?.email || '';
 
-const clientStrings = Object.fromEntries(
-  ["profileSuccessMessage", "profileErrorMessage", "networkError"].map((key) => [key, t(`settings.account.${key}`)])
-);
+const PROFILE_ERRORS = ['unauthenticated', 'usernameLength', 'usernameCharacters', 'usernameTaken', 'displayNameLength', 'emailInvalid', 'passwordRequired', 'passwordInvalid', 'emailTaken', 'emailFailed', 'rateLimited', 'failed'];
+const clientStrings = {
+  ...Object.fromEntries(
+    ["profileSuccessMessage", "profileErrorMessage", "networkError", "emailChangePending"].map((key) => [key, t(`settings.account.${key}`)])
+  ),
+  errors: Object.fromEntries(PROFILE_ERRORS.map((code) => [code, t(`settings.account.profileErrors.${code}`)])),
+};
 ---
 
 <div class="space-y-6" data-account-settings-container>
@@ -121,6 +125,7 @@ const clientStrings = Object.fromEntries(
 
 <script>
   import { hideAlert, showAlert } from '../../lib/ui/alert';
+  import { showToast } from '../../lib/ui/toast';
   function setupAccountSettings() {
     const form = document.getElementById('account-profile-form') as HTMLFormElement | null;
     if (!form) return;
@@ -128,7 +133,10 @@ const clientStrings = Object.fromEntries(
     const emailInput = form.querySelector('#settings-email') as HTMLInputElement | null;
     const currentPassContainer = form.querySelector('#email-password-container');
     const alertBox = form.querySelector<HTMLElement>('#profile-alert');
-    const msg: Record<string, string> = JSON.parse(form.dataset.i18n || '{}');
+    const msg: { errors: Record<string, string>; profileSuccessMessage: string; profileErrorMessage: string; networkError: string; emailChangePending: string } = {
+      errors: {},
+      ...JSON.parse(form.dataset.i18n || '{}'),
+    };
     const submitBtn = form.querySelector('#profile-submit-btn') as HTMLButtonElement | null;
     const btnText = submitBtn?.querySelector('.btn-text');
     const btnLoading = submitBtn?.querySelector('.btn-loading');
@@ -175,7 +183,8 @@ const clientStrings = Object.fromEntries(
 
         if (alertBox) {
           if (res.ok && data.success) {
-            showAlert(alertBox, data.message || msg.profileSuccessMessage, 'success');
+            hideAlert(alertBox);
+            showToast(data.emailPending ? msg.emailChangePending : msg.profileSuccessMessage, data.emailPending ? 'info' : 'success');
 
             // Dispatch global event for updated profile
             window.dispatchEvent(
@@ -184,11 +193,11 @@ const clientStrings = Object.fromEntries(
               })
             );
           } else {
-            showAlert(alertBox, data.error || msg.profileErrorMessage, 'danger');
+            showAlert(alertBox, msg.errors[data.error] || msg.profileErrorMessage, 'danger');
           }
         }
       } catch (err: any) {
-        showAlert(alertBox, err?.message || msg.networkError, 'danger');
+        showAlert(alertBox, msg.networkError, 'danger');
       } finally {
         if (submitBtn) submitBtn.disabled = false;
         btnText?.classList.remove('hidden');

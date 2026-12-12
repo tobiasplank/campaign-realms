@@ -1,28 +1,56 @@
+import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignModules } from '../../../types/database.types';
+import type { ImageUploadValue } from '../../base/ImageUploadField';
+import type { TranslationDictionary } from '../../../i18n/en';
+import type { MessageRetention } from '../../../lib/campaign/messages';
+import type { CampaignStorageInfo } from './StepStorage';
+import type { TransferCandidate } from './StepTransfer';
+import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 
 export interface CampaignWizardFormData {
   title: string;
   description: string;
   languages: string[];
-  thumbnailUrl: string;
-  thumbnailFile?: File | null;
-  thumbnailStats?: {
-    originalSize: number;
-    compressedSize: number;
-    ratio: number;
-  } | null;
+  thumbnail: ImageUploadValue;
   modules: CampaignModules;
+  retention: MessageRetention;
+  /** Retention of the campaign log */
+  logRetention: MessageRetention;
+  rules: CampaignCharacterRules;
 }
 
 export type WizardMode = 'create' | 'settings';
 
+/** Translations of the campaign wizard section */
+export type CampaignWizardText = TranslationDictionary['campaignWizard'];
+
+/** Props shared by all campaign wizard steps */
+export interface CampaignStepProps {
+  data: CampaignWizardFormData;
+  update: (patch: Partial<CampaignWizardFormData>) => void;
+  t: CampaignWizardText;
+}
+
 export interface CampaignWizardProps {
-  mode?: WizardMode;
+  mode: WizardMode;
+  lang: 'de' | 'en';
+  /** Required in settings mode (internal UUID, used by the API) */
   campaignId?: string;
+  /** Public id for links back to the campaign (settings mode) */
+  publicId?: string;
   initialData?: Partial<CampaignWizardFormData>;
-  isOpen?: boolean;
-  onClose?: () => void;
-  onSuccess?: (campaign: any) => void;
-  lang?: 'de' | 'en';
-  userRole?: string;
+  /** Only the owner sees the deletion step */
+  canDelete?: boolean;
+  /** Where Cancel leads */
+  cancelHref: string;
+  /** Signed-in user (settings mode): unlocks the keys for encrypted settings such as currencies */
+  userId?: string;
+  /** Quota overview (settings mode) */
+  storage?: CampaignStorageInfo;
+  /** Members who can take over the campaign; set only for the owner (settings mode) */
+  transferCandidates?: TransferCandidate[];
+  /** Unlocked identity (create mode): the new campaign's keys are created with it */
+  identity?: Identity;
+  /** localStorage key for the create draft (create mode), scoped to the user */
+  draftKey?: string;
 }

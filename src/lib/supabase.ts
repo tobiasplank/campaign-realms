@@ -77,9 +77,9 @@ export function createSupabaseServerClient(context: { cookies: AstroCookies; req
   return client;
 }
 
-export function createSupabaseServiceClient() {
-  const { supabaseUrl } = getSupabaseConfig();
-  const serviceRoleKey =
+/** Service role key of the server (never sent to the browser) */
+export function getServiceRoleKey(): string {
+  return (
     import.meta.env.SUPABASE_SERVICE_ROLE_KEY ||
     import.meta.env.SUPABASE_SERVICE_KEY ||
     import.meta.env.SUPABASE_SECRET_KEY ||
@@ -89,7 +89,12 @@ export function createSupabaseServiceClient() {
         process.env.SUPABASE_SECRET_KEY ||
         process.env.SERVICE_ROLE_KEY
       : '') ||
-    '';
+    '');
+}
+
+export function createSupabaseServiceClient() {
+  const { supabaseUrl } = getSupabaseConfig();
+  const serviceRoleKey = getServiceRoleKey();
 
   if (!serviceRoleKey || !supabaseUrl) {
     return null;

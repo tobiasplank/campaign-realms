@@ -132,6 +132,11 @@ export function isCampaignDm(role: CampaignRole | null | undefined): boolean {
 /**
  * Returns true if the user has global platform administrator status.
  */
+/** Roles that may bring characters into a campaign (guests watch only) */
+export function canBringCharacters(role: CampaignRole | null | undefined): boolean {
+  return role === 'owner' || role === 'co_owner' || role === 'dm' || role === 'player';
+}
+
 export function isPlatformAdmin(user: { isAdmin?: boolean } | null | undefined): boolean {
   return Boolean(user && user.isAdmin === true);
 }

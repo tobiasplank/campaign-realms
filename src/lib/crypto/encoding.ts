@@ -54,3 +54,11 @@ export function bytesToUtf8(bytes: Uint8Array): string {
 export function zeroize(bytes: Uint8Array): void {
   bytes.fill(0);
 }
+
+/**
+ * Web Crypto accepts only views on an `ArrayBuffer`. Views on a
+ * `SharedArrayBuffer` (possible for any `Uint8Array` by type) are copied.
+ */
+export function toBufferSource(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+  return bytes.buffer instanceof ArrayBuffer ? (bytes as Uint8Array<ArrayBuffer>) : new Uint8Array(bytes);
+}

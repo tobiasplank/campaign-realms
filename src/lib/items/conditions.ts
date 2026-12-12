@@ -1,0 +1,180 @@
+/**
+ * Item conditions (phase L, plan 20261212_plan_alpha_launch section 13): a
+ * clearly marked house rule, the SRD knows no wear. A campaign switches
+ * conditions off, uses the standard stages or its own (2 to 10). Each stage
+ * lowers the value, the Armor Class contribution of armor and shields and,
+ * with the weapon penalty on, the damage of weapons; a stage may make an
+ * item unusable.
+ *
+ * The settings are campaign content of kind 'item_conditions' (one per
+ * campaign, visibility 'party', DM roles write), so own stage names stay
+ * encrypted. Inventory entries store the stage id, never its name.
+ */
+
+export const CONDITION_VERSION = 1;
+export const CONDITION_MODES = ['off', 'standard', 'custom'] as const;
+export type ConditionMode = (typeof CONDITION_MODES)[number];
+export const WEAR_MODES = ['manual', 'automatic'] as const;
+export type WearMode = (typeof WEAR_MODES)[number];
+export const CONDITION_LIMITS = { stages: { min: 2, max: 10 }, name: 60 } as const;
+
+/** Stage ids: lowercase letters, digits and dashes */
+export const STAGE_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
+export interface ConditionStage {
+  id: string;
+  /** Own name; standard stages have none (their name comes from the dictionary) */
+  name?: string;
+  /** Share of the base value in percent (0 to 100) */
+  value: number;
+  /** Loss of the Armor Class contribution in percent (0 to 100) */
+  armor: number;
+  /** Loss of weapon damage in percent (0 to 100), when the weapon penalty is on */
+  weapon: number;
+  /** The item can't be used (a broken weapon, armor without any protection) */
+  unusable: boolean;
+}
+
+export interface ConditionSettings {
+  v: 1;
+  mode: ConditionMode;
+  /** Own stages, best first; only used with mode 'custom' */
+  stages: ConditionStage[];
+  weaponPenalty: boolean;
+  wear: WearMode;
+  /** Repair rules (phase L3); absent means the defaults of `repairRules` */
+  repair?: RepairRules;
+}
+
+export const REPAIR_RESTS = ['short', 'long', 'free'] as const;
+export type RepairRest = (typeof REPAIR_RESTS)[number];
+
+export interface RepairRules {
+  /** Repair with the tool that fits the material (ability check) */
+  tools: boolean;
+  /** Repair with Mending (one stage, up to the stage below the default) */
+  spells: boolean;
+  /** One attempt per item and method until this rest */
+  rest: RepairRest;
+  /** Material cost per stage in percent of the base price */
+  costPercent: number;
+}
+
+export const DEFAULT_REPAIR: RepairRules = { tools: true, spells: true, rest: 'short', costPercent: 10 };
+export const repairRules = (settings: ConditionSettings | null | undefined): RepairRules => settings?.repair ?? DEFAULT_REPAIR;
+
+function parseRepair(value: unknown): RepairRules | null {
+  if (!isObject(value) || !Object.keys(value).every((key) => ['tools', 'spells', 'rest', 'costPercent'].includes(key))) return null;
+  if (typeof value.tools !== 'boolean' || typeof value.spells !== 'boolean' || !(REPAIR_RESTS as readonly unknown[]).includes(value.rest) || !isPercent(value.costPercent)) return null;
+  return { tools: value.tools, spells: value.spells, rest: value.rest as RepairRest, costPercent: value.costPercent };
+}
+
+/** Standard stages, best first (plan section 13, decided 12.12.) */
+export const STANDARD_STAGES: readonly ConditionStage[] = [
+  { id: 'excellent', value: 100, armor: 0, weapon: 0, unusable: false },
+  { id: 'good', value: 90, armor: 0, weapon: 0, unusable: false },
+  { id: 'worn', value: 75, armor: 10, weapon: 10, unusable: false },
+  { id: 'badly-worn', value: 50, armor: 25, weapon: 25, unusable: false },
+  { id: 'broken', value: 10, armor: 100, weapon: 100, unusable: true },
+];
+export type StandardStageId = 'excellent' | 'good' | 'worn' | 'badly-worn' | 'broken';
+export const isStandardStage = (id: string): id is StandardStageId => STANDARD_STAGES.some((stage) => stage.id === id);
+
+export const defaultConditionSettings = (): ConditionSettings => ({ v: CONDITION_VERSION, mode: 'off', stages: STANDARD_STAGES.map((stage) => ({ ...stage })), weaponPenalty: true, wear: 'manual' });
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isPercent = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 100;
+
+function parseStage(value: unknown): ConditionStage | null {
+  if (!isObject(value) || !Object.keys(value).every((key) => ['id', 'name', 'value', 'armor', 'weapon', 'unusable'].includes(key))) return null;
+  if (typeof value.id !== 'string' || !STAGE_ID.test(value.id)) return null;
+  if (!isPercent(value.value) || !isPercent(value.armor) || !isPercent(value.weapon) || typeof value.unusable !== 'boolean') return null;
+  let name: string | undefined;
+  if (value.name !== undefined) {
+    if (typeof value.name !== 'string' || !value.name.trim() || value.name.trim().length > CONDITION_LIMITS.name) return null;
+    name = value.name.trim();
+  }
+  return { id: value.id, ...(name ? { name } : {}), value: value.value, armor: value.armor, weapon: value.weapon, unusable: value.unusable };
+}
+
+export function parseConditionSettings(value: unknown): ConditionSettings | null {
+  if (!isObject(value) || value.v !== CONDITION_VERSION || !Object.keys(value).every((key) => ['v', 'mode', 'stages', 'weaponPenalty', 'wear', 'repair'].includes(key))) return null;
+  const repair = value.repair === undefined ? undefined : parseRepair(value.repair);
+  if (repair === null) return null;
+  if (!(CONDITION_MODES as readonly unknown[]).includes(value.mode) || !(WEAR_MODES as readonly unknown[]).includes(value.wear) || typeof value.weaponPenalty !== 'boolean') return null;
+  if (!Array.isArray(value.stages) || value.stages.length < CONDITION_LIMITS.stages.min || value.stages.length > CONDITION_LIMITS.stages.max) return null;
+  const stages: ConditionStage[] = [];
+  for (const item of value.stages) {
+    const stage = parseStage(item);
+    if (!stage || stages.some((other) => other.id === stage.id)) return null;
+    // Own stages need a name unless they keep a standard id
+    if (!stage.name && !isStandardStage(stage.id)) return null;
+    stages.push(stage);
+  }
+  return { v: CONDITION_VERSION, mode: value.mode as ConditionMode, stages, weaponPenalty: value.weaponPenalty, wear: value.wear as WearMode, ...(repair ? { repair } : {}) };
+}
+
+/** Stages in force: none when conditions are off */
+export function activeStages(settings: ConditionSettings | null | undefined): readonly ConditionStage[] {
+  if (!settings || settings.mode === 'off') return [];
+  return settings.mode === 'custom' ? settings.stages : STANDARD_STAGES;
+}
+
+/**
+ * The stage new entries start in and that entries without a stage count as:
+ * "good", or the second stage of own stages (the first when there is one).
+ */
+export function defaultStage(stages: readonly ConditionStage[]): ConditionStage | null {
+  return stages.find((stage) => stage.id === 'good') ?? stages[Math.min(1, stages.length - 1)] ?? null;
+}
+
+/** The stage of an entry; unknown or missing ids count as the default stage */
+export function stageOf(stages: readonly ConditionStage[], id: string | undefined | null): ConditionStage | null {
+  return (id ? stages.find((stage) => stage.id === id) : undefined) ?? defaultStage(stages);
+}
+
+/** The next worse stage, or null at the worst */
+export function worseStage(stages: readonly ConditionStage[], id: string | undefined): ConditionStage | null {
+  const current = stageOf(stages, id);
+  const index = current ? stages.indexOf(current) : -1;
+  return index >= 0 && index < stages.length - 1 ? stages[index + 1] : null;
+}
+
+/** The next better stage, not better than `cap` (a stage id); null when none */
+export function betterStage(stages: readonly ConditionStage[], id: string | undefined, cap: string | null = null): ConditionStage | null {
+  const current = stageOf(stages, id);
+  const index = current ? stages.indexOf(current) : -1;
+  const capIndex = cap ? stages.findIndex((stage) => stage.id === cap) : 0;
+  return index > 0 && index - 1 >= Math.max(0, capIndex) ? stages[index - 1] : null;
+}
+
+/** The best stage ("excellent"), for new goods from a shop */
+export const bestStage = (stages: readonly ConditionStage[]): ConditionStage | null => stages[0] ?? null;
+
+/** Display name: own name, or the dictionary's name of a standard stage */
+export function stageName(stage: ConditionStage, names: Record<StandardStageId, string>): string {
+  return stage.name ?? (isStandardStage(stage.id) ? names[stage.id] : stage.id);
+}
+
+/**
+ * Armor Class contribution after the stage: the reduced share is cut off
+ * (rounded down), an unusable item contributes nothing. Chain mail (16)
+ * badly worn: 6 minus 25 % = 4.5, so 4.
+ */
+export function armorContribution(contribution: number, stage: ConditionStage | null): number {
+  if (!stage || contribution <= 0) return contribution;
+  if (stage.unusable) return 0;
+  return Math.floor((contribution * (100 - stage.armor)) / 100);
+}
+
+/** Rolled damage after the weapon penalty (rounded down, at least 1) */
+export function weaponDamage(total: number, stage: ConditionStage | null, weaponPenalty: boolean): number {
+  if (!stage || !weaponPenalty || stage.weapon === 0 || total <= 0) return total;
+  return Math.max(1, Math.floor((total * (100 - stage.weapon)) / 100));
+}
+
+/** The weapon can't be used at this stage */
+export const weaponUnusable = (stage: ConditionStage | null, weaponPenalty: boolean): boolean => Boolean(stage && weaponPenalty && stage.unusable);
+
+/** Value of an item at a stage, in copper (rounded down) */
+export const stageValue = (copper: number, stage: ConditionStage | null): number => (stage ? Math.floor((copper * stage.value) / 100) : copper);

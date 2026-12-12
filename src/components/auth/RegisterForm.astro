@@ -1,14 +1,20 @@
 ---
 import Form from '../base/Form.astro';
 import Input from '../base/Input.astro';
+import Alert from '../base/Alert.astro';
 import { t } from '../../i18n';
 
 interface Props {
   redirect?: string;
   errorMessage?: string;
+  /** Valid registration code (closed alpha), sent with the sign-up */
+  inviteCode?: string | null;
 }
 
-const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
+const { redirect = '/dashboard', errorMessage = '', inviteCode = null } = Astro.props;
+// Only known error codes from the URL; free text there could be anything
+const errorKey = `auth.errors.${errorMessage}`;
+const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
 ---
 
 <Form
@@ -21,12 +27,16 @@ const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
   loadingText={t('auth.register.loadingButton')}
   submitVariant="primary"
   submitShape="octagon"
-  errorMessage={errorMessage ? t(`auth.errors.${errorMessage}`) || errorMessage : ''}
+  errorMessage={urlError}
   footerText={t('auth.register.hasAccountPrompt')}
   footerLinkText={t('auth.register.loginLink')}
   footerLinkHref={`/login${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`}
 >
   <input type="hidden" name="redirect" value={redirect} />
+  {inviteCode && <input type="hidden" name="invite" value={inviteCode} />}
+
+  <p class="text-2xs font-semibold uppercase tracking-wide text-fg-muted">{t('auth.register.stepAccount')}</p>
+  {inviteCode && <Alert tone="info">{t('auth.register.invitedNotice')}</Alert>}
 
   <Input
     label={t('auth.register.emailLabel')}
@@ -68,6 +78,10 @@ const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
     shape="default"
   />
 
+  <p class="text-2xs text-fg-muted leading-snug">
+    {t('auth.register.vaultNotice')}
+  </p>
+
   <p class="text-2xs text-fg-faint leading-tight">
     {t('auth.register.termsNotice')}
   </p>
@@ -75,6 +89,7 @@ const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
 
 <script>
   import { t } from '../../i18n';
+  import { rememberPendingEmail } from '../../lib/auth/pendingEmail';
 
   const form = document.getElementById('register-form') as HTMLFormElement | null;
   const submitBtn = document.getElementById('register-form-submit-btn') as HTMLButtonElement | null;
@@ -125,6 +140,7 @@ const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
       const password = formData.get('password')?.toString() || '';
       const confirmPassword = formData.get('confirmPassword')?.toString() || '';
       const redirect = formData.get('redirect')?.toString() || '/dashboard';
+      const invite = formData.get('invite')?.toString() || undefined;
 
       if (password !== confirmPassword) {
         showError('passwordMismatchError');
@@ -144,7 +160,7 @@ const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ email, username, password }),
+          body: JSON.stringify({ email, username, password, redirect, invite }),
         });
 
         const data = await response.json();
@@ -155,6 +171,11 @@ const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
           return;
         }
 
+        if (data.confirmationRequired) {
+          rememberPendingEmail(email.trim().toLowerCase());
+          window.location.href = `/register/check-email?redirect=${encodeURIComponent(data.redirect || redirect)}`;
+          return;
+        }
         window.location.href = data.redirect || redirect || '/dashboard';
       } catch (err) {
         showError('serverError');

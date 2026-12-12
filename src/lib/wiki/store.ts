@@ -1,0 +1,325 @@
+/**
+ * Loading and saving wiki entries. An entry is campaign content of kind
+ * 'wiki' (phase P3), visible to all members ('party'), DM roles ('gm') or an
+ * audience of parties and characters ('selected', phase P4). Its secret
+ * passages are rows of kind 'wiki_fragment', each readable by its own
+ * audience (secrets.ts); the reader's browser puts them back into the text.
+ */
+import type { Identity } from '../crypto/identity';
+import type { CampaignKeys } from '../campaign/keys';
+import { uuidV7 } from '../crypto/campaignContent';
+import { keyTrust } from '../crypto/keyTrust';
+import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { saveWithRetry } from '../campaignContent/library';
+import { fetchUnlockRecipients, type UnlockRecipientsResponse } from '../campaignContent/unlocks';
+import type { ContentRecord } from '../campaignContent/wire';
+import type { CampaignContentVisibility } from '../../types/database.types';
+import { cleanWikiPayload, type WikiPayload } from './entry';
+import { parseWikiDoc, type WikiDoc } from './doc';
+import type { OpenWikiComment } from './comments';
+import { audienceUsers, audienceVisibility, toRecipients } from './audience';
+import { deleteWikiImage } from './images';
+import { fragmentPayload, mergeWikiDoc, mergeWikiExtras, splitWikiDoc, splitWikiExtras, type WikiFragment, type WikiFragmentPayload } from './secrets';
+import { wikiCode, type WikiItem } from './graph';
+
+export interface OpenWikiFragment {
+  id: string;
+  payload: WikiFragmentPayload;
+  handle: ContentHandle;
+  record: ContentRecord;
+}
+
+export interface OpenWikiItem extends WikiItem {
+  handle: ContentHandle;
+  record: ContentRecord;
+  /** The entry as stored: no secrets, veil placeholders where the DM chose them */
+  stored: WikiPayload;
+  /** Secret passages the reader can open */
+  fragments: OpenWikiFragment[];
+  /** Passages whose place in the text was lost; they were appended */
+  moved: string[];
+}
+
+const toFragment = ({ id, payload }: OpenWikiFragment): WikiFragment => {
+  const { v: _version, entryId: _entry, ...rest } = payload;
+  return { id, ...rest };
+};
+
+/** JSON with sorted keys, so equal payloads compare equal */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, inner: unknown) =>
+    inner && typeof inner === 'object' && !Array.isArray(inner) ? Object.fromEntries(Object.entries(inner as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))) : inner,
+  );
+}
+
+/** The entry as a reader with only these passages sees it */
+export function withFragments(item: OpenWikiItem, fragments: OpenWikiFragment[]): OpenWikiItem {
+  const parts = fragments.map(toFragment);
+  const merged = mergeWikiDoc(item.stored.doc, parts);
+  return { ...item, payload: { ...item.stored, doc: merged.doc, ...mergeWikiExtras(item.stored, parts) }, fragments, moved: merged.moved };
+}
+
+/** Image files an entry and its fragments use */
+const imagePaths = (stored: WikiPayload | undefined, fragments: readonly { payload: WikiFragmentPayload }[]) =>
+  new Set([
+    ...(stored?.gallery ?? []).flatMap((slot) => (slot.kind === 'image' ? [slot.image.path] : [])),
+    ...fragments.flatMap((fragment) => (fragment.payload.image ? [fragment.payload.image.path] : [])),
+  ]);
+
+export interface WikiLoad {
+  items: OpenWikiItem[];
+  /** Rows the reader holds a key for but can't open (damaged or unsigned) */
+  unreadable: number;
+  /** Ids of every fragment row the reader sees (new fragments avoid them) */
+  fragmentIds: Set<string>;
+  /** Comments the reader can open, of every entry */
+  comments: OpenWikiComment[];
+}
+
+export type WikiVisibility = Extract<CampaignContentVisibility, 'party' | 'gm' | 'selected'>;
+
+export async function loadWiki(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<WikiLoad> {
+  const records = await fetchCampaignContent(campaignId, ['wiki', 'wiki_fragment', 'wiki_comment']);
+  const entries: { record: ContentRecord; payload: WikiPayload; handle: ContentHandle }[] = [];
+  const fragments = new Map<string, OpenWikiFragment[]>();
+  const comments: OpenWikiComment[] = [];
+  let unreadable = 0;
+  await Promise.all(
+    records.map(async (record) => {
+      const opened = await openCampaignContent(record, keys, identity).catch(() => null);
+      if (!opened?.ok) {
+        // Rows without a key are entries and passages the reader may not see
+        if (!opened || opened.reason !== 'no-key') unreadable++;
+        return;
+      }
+      if (opened.value.kind === 'wiki') entries.push({ record, payload: opened.value.payload, handle: opened.handle });
+      else if (opened.value.kind === 'wiki_fragment') {
+        const list = fragments.get(opened.value.payload.entryId) ?? [];
+        list.push({ id: record.id, payload: opened.value.payload, handle: opened.handle, record });
+        fragments.set(opened.value.payload.entryId, list);
+      } else if (opened.value.kind === 'wiki_comment') comments.push({ id: record.id, payload: opened.value.payload, handle: opened.handle, record });
+    }),
+  );
+  const items = entries.map(({ record, payload, handle }): OpenWikiItem => {
+    const own = fragments.get(record.id) ?? [];
+    const parts = own.map(toFragment);
+    const merged = mergeWikiDoc(payload.doc, parts);
+    return {
+      id: record.id,
+      code: wikiCode(record.id),
+      visibility: record.visibility,
+      payload: { ...payload, doc: merged.doc, ...mergeWikiExtras(payload, parts) },
+      updatedAt: record.updatedAt,
+      handle,
+      record,
+      stored: payload,
+      fragments: own,
+      moved: merged.moved,
+    };
+  });
+  const fragmentIds = new Set(records.filter((record) => record.kind === 'wiki_fragment').map((record) => record.id));
+  return { items, unreadable, fragmentIds, comments };
+}
+
+// ---------------------------------------------------------------------------
+// Recipients (DM roles)
+// ---------------------------------------------------------------------------
+
+/** Characters, party memberships and the trusted public keys of their players */
+export interface WikiRecipients extends UnlockRecipientsResponse {}
+
+export async function fetchWikiRecipients(campaignId: string, identity: Identity): Promise<WikiRecipients> {
+  const response = await fetchUnlockRecipients(campaignId);
+  // Players whose public keys changed since this browser pinned them get no copy until the change is accepted
+  const { trusted } = keyTrust(identity.userId).screen(response.publicKeys);
+  return { ...response, publicKeys: trusted };
+}
+
+/** Player ids holding a key of the row's current version */
+const grantedUsers = (record: ContentRecord) => new Set(record.grants.filter((grant) => grant.recipientKind === 'user' && grant.recipientId).map((grant) => grant.recipientId as string));
+
+const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((value) => b.has(value));
+
+/** What a row needs for its audience: visibility and recipients, and whether the stored row matches (wiki, quests) */
+export function audiencePlan(audience: string, recipients: WikiRecipients, record: ContentRecord | null, extra: readonly string[] = []) {
+  const wanted = audienceUsers(audience, recipients);
+  for (const userId of extra) wanted.add(userId);
+  // Only players who can receive a key count; the others get theirs on a later run
+  const reachable = new Set(toRecipients(wanted, recipients.publicKeys).map((recipient) => recipient.userId));
+  const visibility = audienceVisibility(reachable);
+  const stale = !record || record.visibility !== visibility || record.rekeyRequired || (visibility === 'selected' && !sameSet(grantedUsers(record), reachable));
+  return { visibility, recipients: toRecipients(reachable, recipients.publicKeys), stale };
+}
+
+// ---------------------------------------------------------------------------
+// Saving
+// ---------------------------------------------------------------------------
+
+export interface SaveWikiInput {
+  campaignId: string;
+  /** Edited payload; its text may hold secret marks */
+  payload: WikiPayload;
+  /** 'selected' takes the audience from `payload.audience` */
+  visibility: WikiVisibility;
+  previous: OpenWikiItem | null;
+  /** Id of a new entry */
+  id: string;
+  /** Fragment ids of other entries */
+  reserved: ReadonlySet<string>;
+}
+
+/**
+ * Stores an entry and its secret passages: the text without secrets in the
+ * entry row, each passage in its own fragment row for its audience.
+ * Unchanged passages are left alone; removed ones are deleted.
+ */
+export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipients, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
+  const { campaignId, previous } = input;
+  const entryId = previous?.id ?? input.id;
+  const ownIds = new Set(previous?.fragments.map((fragment) => fragment.id) ?? []);
+  const reserved = new Set([...input.reserved].filter((id) => !ownIds.has(id)));
+  const text = splitWikiDoc(input.payload.doc, () => uuidV7(), reserved);
+  const stored = previous?.fragments.map((fragment) => ({ id: fragment.id, audience: fragment.payload.audience, part: fragment.payload.part })) ?? [];
+  const extras = splitWikiExtras(input.payload, stored, () => uuidV7(), reserved);
+  const fragments = [...text.fragments, ...extras.fragments];
+
+  const payload: WikiPayload = { ...input.payload, doc: text.main, links: { ...input.payload.links } };
+  if (extras.relations.length > 0) payload.links.relations = extras.relations;
+  else delete payload.links.relations;
+  if (extras.gallery.length > 0) payload.gallery = extras.gallery;
+  else delete payload.gallery;
+  if (input.visibility !== 'selected') delete payload.audience;
+  let visibility: CampaignContentVisibility = input.visibility;
+  let entryRecipients: ReturnType<typeof audiencePlan>['recipients'] | undefined;
+  if (input.visibility === 'selected') {
+    const target = audiencePlan(payload.audience ?? 'gm', recipients, previous?.record ?? null);
+    visibility = target.visibility;
+    if (target.visibility === 'selected' && (target.stale || previous?.visibility !== 'selected')) entryRecipients = target.recipients;
+  }
+  // An entry row that would store the same again is left alone: its time of change tells readers what is new
+  const unchanged = previous !== null && !previous.record.rekeyRequired && visibility === previous.record.visibility && !entryRecipients && canonical(payload) === canonical(previous.stored);
+  const handle = unchanged ? previous.handle : await saveWithRetry(() =>
+    saveCampaignContent(
+      {
+        campaignId,
+        kind: 'wiki',
+        visibility,
+        payload,
+        ...(previous ? { previous: previous.handle } : { id: entryId }),
+        ...(entryRecipients ? { recipients: entryRecipients } : {}),
+      },
+      keys,
+      identity,
+    ),
+  );
+
+  const existing = new Map(previous?.fragments.map((fragment) => [fragment.id, fragment]) ?? []);
+  for (const fragment of fragments) {
+    const stored = fragmentPayload(entryId, fragment);
+    const before = existing.get(fragment.id) ?? null;
+    existing.delete(fragment.id);
+    const target = audiencePlan(fragment.audience, recipients, before?.record ?? null);
+    const changed = !before || JSON.stringify(before.payload) !== JSON.stringify(stored);
+    if (!changed && !target.stale) continue;
+    await saveWithRetry(() =>
+      saveCampaignContent(
+        {
+          campaignId,
+          kind: 'wiki_fragment',
+          visibility: target.visibility,
+          payload: stored,
+          ...(before ? { previous: before.handle } : { id: fragment.id }),
+          ...(target.visibility === 'selected' && target.stale ? { recipients: target.recipients } : {}),
+          ...(before && target.stale ? { rekey: true } : {}),
+        },
+        keys,
+        identity,
+      ),
+    );
+  }
+  for (const id of existing.keys()) await deleteCampaignContent(campaignId, id);
+
+  // Image files no longer in the gallery
+  const kept = imagePaths(payload, fragments.map((fragment) => ({ payload: fragmentPayload(entryId, fragment) })));
+  for (const path of imagePaths(previous?.stored, previous?.fragments ?? [])) if (!kept.has(path)) await deleteWikiImage(path);
+  return handle;
+}
+
+/**
+ * Players with write rights (phase P4c): stores a new text and summary with
+ * the entry's current key. Secret passages are not part of what they edit;
+ * veil placeholders stay where they are, and passages whose place is lost
+ * are put back at the end when the entry is read.
+ */
+export async function saveWikiText(campaignId: string, item: OpenWikiItem, patch: { summary?: string; doc: WikiDoc }, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
+  const doc = parseWikiDoc(patch.doc);
+  if (!doc) throw new Error('The text holds secret passages');
+  const payload = cleanWikiPayload({ ...item.stored, summary: patch.summary, doc }, item.id);
+  const visibility = item.record.visibility;
+  return saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'wiki', visibility, payload, previous: item.handle }, keys, identity));
+}
+
+/** Removes an entry with its passages, comments (those the DM sees: all) and image files */
+export async function deleteWikiEntry(campaignId: string, item: OpenWikiItem, comments: readonly OpenWikiComment[] = []): Promise<void> {
+  for (const comment of comments) if (comment.payload.entryId === item.id) await deleteCampaignContent(campaignId, comment.id);
+  for (const fragment of item.fragments) await deleteCampaignContent(campaignId, fragment.id);
+  await deleteCampaignContent(campaignId, item.id);
+  for (const path of imagePaths(item.stored, item.fragments)) await deleteWikiImage(path);
+}
+
+/**
+ * DM roles: brings every entry and passage with an audience in line with the
+ * current parties (a player joined or left). Removing a player always means
+ * a new key. Returns how many rows were stored.
+ */
+export async function reconcileWiki(campaignId: string, items: readonly OpenWikiItem[], recipients: WikiRecipients, keys: CampaignKeys, identity: Identity): Promise<number> {
+  let stored = 0;
+  for (const item of items) {
+    if (item.payload.audience) {
+      const target = audiencePlan(item.payload.audience, recipients, item.record);
+      if (target.stale) {
+        const payload = item.stored;
+        await saveWithRetry(() =>
+          saveCampaignContent(
+            { campaignId, kind: 'wiki', visibility: target.visibility, payload, previous: item.handle, rekey: true, ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}) },
+            keys,
+            identity,
+          ),
+        );
+        stored++;
+      }
+    }
+    for (const fragment of item.fragments) {
+      const target = audiencePlan(fragment.payload.audience, recipients, fragment.record);
+      if (!target.stale) continue;
+      await saveWithRetry(() =>
+        saveCampaignContent(
+          {
+            campaignId,
+            kind: 'wiki_fragment',
+            visibility: target.visibility,
+            payload: fragment.payload,
+            previous: fragment.handle,
+            rekey: true,
+            ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}),
+          },
+          keys,
+          identity,
+        ),
+      );
+      stored++;
+    }
+  }
+  return stored;
+}
+
+/**
+ * DM roles: the whole run for the campaign workspace's reconciler. Skips the
+ * decryption when no row can have an audience.
+ */
+export async function reconcileWikiAudiences(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
+  const records = await fetchCampaignContent(campaignId, ['wiki', 'wiki_fragment']);
+  if (!records.some((record) => record.kind === 'wiki_fragment' || record.visibility === 'selected' || record.rekeyRequired)) return 0;
+  const [{ items }, recipients] = await Promise.all([loadWiki(campaignId, keys, identity), fetchWikiRecipients(campaignId, identity)]);
+  return reconcileWiki(campaignId, items, recipients, keys, identity);
+}

@@ -1,0 +1,1079 @@
+[
+  {
+    "slug": "dragonborn",
+    "name": {
+      "en": "Dragonborn",
+      "de": "Drachenblütiger"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "creatureType": "humanoid",
+      "sizes": [
+        "medium"
+      ],
+      "height": {
+        "en": "about 5–7 feet tall",
+        "de": "150–210 cm"
+      },
+      "speed": 30,
+      "darkvision": 60,
+      "traits": [
+        {
+          "key": "draconic-ancestry",
+          "level": 1,
+          "name": {
+            "en": "Draconic Ancestry",
+            "de": "Drakonische Abstammung"
+          },
+          "description": {
+            "en": "Your lineage stems from a dragon progenitor. Choose the kind of dragon from the Draconic Ancestors table. Your choice affects your Breath Weapon and Damage Resistance traits as well as your appearance.",
+            "de": "Deine Abstammungslinie geht auf einen Drachenvorfahren zurück. Wähle die Art des Drachen aus der Tabelle „Drakonische Ahnen“ aus. Diese Entscheidung bestimmt deine Odemwaffe, deine Schadensresistenz sowie dein Erscheinungsbild."
+          }
+        },
+        {
+          "key": "breath-weapon",
+          "level": 1,
+          "name": {
+            "en": "Breath Weapon",
+            "de": "Odemwaffe"
+          },
+          "description": {
+            "en": "When you take the Attack action on your turn, you can replace one of your attacks with an exhalation of magical energy in either a 15-foot Cone or a 30-foot Line that is 5 feet wide (choose the shape each time). Each creature in that area must make a Dexterity saving throw (DC 8 plus your Constitution modifier and Proficiency Bonus). On a failed save, a creature takes 1d10 damage of the type determined by your Draconic Ancestry trait. On a successful save, a creature takes half as much damage. This damage increases by 1d10 when you reach character levels 5 (2d10), 11 (3d10), and 17 (4d10).\n\nYou can use this Breath Weapon a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest.",
+            "de": "Wenn du in deinem Zug die Angriffsaktion ausführst, kannst du einen der Angriffe durch ein Ausatmen magischer Energie ersetzen, die sich entweder in einem Kegel von 4,5 Metern oder in einer neun Meter langen, 1,5 Meter breiten Linie ausbreitet (wähle die Form bei jedem Einsatz aus). Jede Kreatur in diesem Bereich muss einen Geschicklichkeitsrettungswurf (SG 8 plus dein Konstitutionsmodifikator plus dein Übungsbonus) ausführen. Misslingt der Wurf, so erleidet die Kreatur 1W10 Schaden der Art, die deiner drakonischen Abstammung entspricht. Bei einem erfolgreichen Rettungswurf erleidet die Kreatur halb so viel Schaden. Dieser Schaden wird um jeweils 1W10 erhöht, wenn du die 5. (2W10), die 11. (3W10) und die 17. (4W10) Charakterstufe erreichst.\n\nDie Häufigkeit, mit der du diese Odemwaffe einsetzen kannst, entspricht deinem Übungsbonus. Du erhältst alle verbrauchten Anwendungen nach einer langen Rast zurück."
+          }
+        },
+        {
+          "key": "damage-resistance",
+          "level": 1,
+          "name": {
+            "en": "Damage Resistance",
+            "de": "Schadensresistenz"
+          },
+          "description": {
+            "en": "You have Resistance to the damage type determined by your Draconic Ancestry trait.",
+            "de": "Du bist gegen die Schadensart resistent, die mit deiner drakonischen Abstammung assoziiert ist."
+          }
+        },
+        {
+          "key": "darkvision",
+          "level": 1,
+          "name": {
+            "en": "Darkvision",
+            "de": "Dunkelsicht"
+          },
+          "description": {
+            "en": "You have Darkvision with a range of 60 feet.",
+            "de": "Du hast Dunkelsicht mit einer Reichweite von 18 Metern."
+          }
+        },
+        {
+          "key": "draconic-flight",
+          "level": 5,
+          "name": {
+            "en": "Draconic Flight",
+            "de": "Drakonischer Flug"
+          },
+          "description": {
+            "en": "When you reach character level 5, you can channel draconic magic to give yourself temporary flight. As a Bonus Action, you sprout spectral wings on your back that last for 10 minutes or until you retract the wings (no action required) or have the Incapacitated condition. During that time, you have a Fly Speed equal to your Speed. Your wings appear to be made of the same energy as your Breath Weapon. Once you use this trait, you can’t use it again until you finish a Long Rest.",
+            "de": "Wenn du die 5. Charakterstufe erreichst, kannst du drakonische Magie kanalisieren, um vorübergehend fliegen zu können. Als Bonusaktion kannst du dir geisterhafte Flügel wachsen lassen, die zehn Minuten lang erhalten bleiben, oder bis du die Flügel verwirfst (keine Aktion erforderlich) oder kampfunfähig wirst. Mit den Flügeln hast du eine Flugbewegungsrate in Höhe deiner Bewegungsrate. Das Erscheinungsbild deiner Flügel entspricht der Energie deiner Odemwaffe. Du kannst dieses Merkmal erst nach einer langen Rast erneut verwenden."
+          }
+        }
+      ],
+      "options": {
+        "draconic-ancestry": [
+          {
+            "key": "black",
+            "name": {
+              "en": "Black",
+              "de": "Schwarz"
+            },
+            "damageType": "acid",
+            "resistance": "acid"
+          },
+          {
+            "key": "blue",
+            "name": {
+              "en": "Blue",
+              "de": "Blau"
+            },
+            "damageType": "lightning",
+            "resistance": "lightning"
+          },
+          {
+            "key": "brass",
+            "name": {
+              "en": "Brass",
+              "de": "Messing"
+            },
+            "damageType": "fire",
+            "resistance": "fire"
+          },
+          {
+            "key": "bronze",
+            "name": {
+              "en": "Bronze",
+              "de": "Bronze"
+            },
+            "damageType": "lightning",
+            "resistance": "lightning"
+          },
+          {
+            "key": "copper",
+            "name": {
+              "en": "Copper",
+              "de": "Kupfer"
+            },
+            "damageType": "acid",
+            "resistance": "acid"
+          },
+          {
+            "key": "gold",
+            "name": {
+              "en": "Gold",
+              "de": "Gold"
+            },
+            "damageType": "fire",
+            "resistance": "fire"
+          },
+          {
+            "key": "green",
+            "name": {
+              "en": "Green",
+              "de": "Grün"
+            },
+            "damageType": "poison",
+            "resistance": "poison"
+          },
+          {
+            "key": "red",
+            "name": {
+              "en": "Red",
+              "de": "Rot"
+            },
+            "damageType": "fire",
+            "resistance": "fire"
+          },
+          {
+            "key": "silver",
+            "name": {
+              "en": "Silver",
+              "de": "Silber"
+            },
+            "damageType": "cold",
+            "resistance": "cold"
+          },
+          {
+            "key": "white",
+            "name": {
+              "en": "White",
+              "de": "Weiß"
+            },
+            "damageType": "cold",
+            "resistance": "cold"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "slug": "dwarf",
+    "name": {
+      "en": "Dwarf",
+      "de": "Zwerg"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "creatureType": "humanoid",
+      "sizes": [
+        "medium"
+      ],
+      "height": {
+        "en": "about 4–5 feet tall",
+        "de": "120–150 cm"
+      },
+      "speed": 30,
+      "darkvision": 120,
+      "traits": [
+        {
+          "key": "darkvision",
+          "level": 1,
+          "name": {
+            "en": "Darkvision",
+            "de": "Dunkelsicht"
+          },
+          "description": {
+            "en": "You have Darkvision with a range of 120 feet.",
+            "de": "Du hast Dunkelsicht mit einer Reichweite von 36 Metern."
+          }
+        },
+        {
+          "key": "dwarven-resilience",
+          "level": 1,
+          "name": {
+            "en": "Dwarven Resilience",
+            "de": "Zwergische Unverwüstlichkeit"
+          },
+          "description": {
+            "en": "You have Resistance to Poison damage. You also have Advantage on saving throws you make to avoid or end the Poisoned condition.",
+            "de": "Du bist gegen Giftschaden resistent. Außerdem bist du bei Rettungswürfen zum Vermeiden oder Beenden des Zustands Vergiftet im Vorteil."
+          },
+          "grants": [
+            {
+              "type": "resistance",
+              "damageTypes": [
+                "poison"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "dwarven-toughness",
+          "level": 1,
+          "name": {
+            "en": "Dwarven Toughness",
+            "de": "Zwergische Zähigkeit"
+          },
+          "description": {
+            "en": "Your Hit Point maximum increases by 1, and it increases by 1 again whenever you gain a level.",
+            "de": "Dein Trefferpunktemaximum wird um 1 und bei jedem Stufenaufstieg um 1 weiteren Punkt erhöht."
+          },
+          "grants": [
+            {
+              "type": "hit-points",
+              "perLevel": 1
+            }
+          ]
+        },
+        {
+          "key": "stonecunning",
+          "level": 1,
+          "name": {
+            "en": "Stonecunning",
+            "de": "Steingespür"
+          },
+          "description": {
+            "en": "As a Bonus Action, you gain Tremorsense with a range of 60 feet for 10 minutes. You must be on a stone surface or touching a stone surface to use this Tremorsense. The stone can be natural or worked.\n\nYou can use this Bonus Action a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest.",
+            "de": "Als Bonusaktion erhältst du zehn Minuten lang Erschütterungssinn mit einer Reichweite von 18 Metern. Du musst dich auf einer steinernen Oberfläche befinden oder eine solche berühren, um den Erschütterungssinn nutzen zu können. Es kann sich um naturbelassenen oder bearbeiteten Stein handeln.\n\nDie Häufigkeit, mit der du diese Bonusaktion ausführen kannst, entspricht deinem Übungsbonus. Du erhältst alle verbrauchten Anwendungen nach einer langen Rast zurück."
+          }
+        }
+      ]
+    }
+  },
+  {
+    "slug": "elf",
+    "name": {
+      "en": "Elf",
+      "de": "Elf"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "creatureType": "humanoid",
+      "sizes": [
+        "medium"
+      ],
+      "height": {
+        "en": "about 5–6 feet tall",
+        "de": "150–180 cm"
+      },
+      "speed": 30,
+      "darkvision": 60,
+      "spellcastingAbilities": [
+        "int",
+        "wis",
+        "cha"
+      ],
+      "traits": [
+        {
+          "key": "darkvision",
+          "level": 1,
+          "name": {
+            "en": "Darkvision",
+            "de": "Dunkelsicht"
+          },
+          "description": {
+            "en": "You have Darkvision with a range of 60 feet.",
+            "de": "Du hast Dunkelsicht mit einer Reichweite von 18 Metern."
+          }
+        },
+        {
+          "key": "elven-lineage",
+          "level": 1,
+          "name": {
+            "en": "Elven Lineage",
+            "de": "Elfische Abstammung"
+          },
+          "description": {
+            "en": "You are part of a lineage that grants you supernatural abilities. Choose a lineage from the Elven Lineages table. You gain the level 1 benefit of that lineage.\n\nWhen you reach character levels 3 and 5, you learn a higher-level spell, as shown on the table. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a Long Rest. You can also cast the spell using any spell slots you have of the appropriate level.\n\nIntelligence, Wisdom, or Charisma is your spellcasting ability for the spells you cast with this trait (choose the ability when you select the lineage).",
+            "de": "Du bist Teil einer Abstammungslinie, die dir übernatürliche Fähigkeiten gewährt. Wähle eine Abstammung aus der Tabelle „Elfische Abstammungen“ aus. Du erhältst durch diese Linie den Vorzug für die 1. Stufe.\n\nWenn du die 3. und 5. Charakterstufe erreichst, erlernst du einen Zauber eines höheren Grades wie in der Tabelle angegeben. Du hast diesen Zauber stets vorbereitet. Du kannst ihn einmal wirken, ohne einen Zauberplatz zu verbrauchen. Diese Fähigkeit erhältst du nach einer langen Rast zurück.\n\nDu kannst den Zauber auch mit einem beliebigen verfügbaren Zauberplatz des entsprechenden Grades wirken.\n\nIntelligenz, Weisheit oder Charisma ist dein Attribut zum Wirken der Zauber dieser Abstammungslinie (wähle das Attribut aus, wenn du dich für eine Linie entscheidest)."
+          }
+        },
+        {
+          "key": "fey-ancestry",
+          "level": 1,
+          "name": {
+            "en": "Fey Ancestry",
+            "de": "Feenblut"
+          },
+          "description": {
+            "en": "You have Advantage on saving throws you make to avoid or end the Charmed condition.",
+            "de": "Du bist bei Rettungswürfen zum Vermeiden oder Beenden des Zustands Bezaubert im Vorteil."
+          }
+        },
+        {
+          "key": "keen-senses",
+          "level": 1,
+          "name": {
+            "en": "Keen Senses",
+            "de": "Scharfe Sinne"
+          },
+          "description": {
+            "en": "You have proficiency in the Insight, Perception, or Survival skill.",
+            "de": "Du bist in einer der Fertigkeiten Motiv erkennen, Überlebenskunst oder Wahrnehmung geübt."
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "skill",
+              "choose": "skill",
+              "count": 1,
+              "from": [
+                "insight",
+                "perception",
+                "survival"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "trance",
+          "level": 1,
+          "name": {
+            "en": "Trance",
+            "de": "Trance"
+          },
+          "description": {
+            "en": "You don’t need to sleep, and magic can’t put you to sleep. You can finish a Long Rest in 4 hours if you spend those hours in a trancelike meditation, during which you retain consciousness.",
+            "de": "Du musst nicht schlafen und kannst nicht magisch zum Einschlafen gebracht werden. Du kannst eine lange Rast in vier Stunden beenden, wenn du diese Stunden in tranceartiger Meditation verbringst. Dabei bleibst du bei Bewusstsein."
+          }
+        }
+      ],
+      "options": {
+        "elven-lineage": [
+          {
+            "key": "drow",
+            "name": {
+              "en": "Drow",
+              "de": "Drow"
+            },
+            "description": {
+              "en": "The range of your Darkvision increases to 120 feet. You also know the *Dancing Lights* cantrip.",
+              "de": "Die Reichweite deiner Dunkelsicht ist auf 36 Meter erhöht. Außerdem kennst du den Zaubertrick *Tanzende Lichter*."
+            },
+            "darkvision": 120,
+            "spells": [
+              {
+                "level": 1,
+                "spell": "dancing-lights"
+              },
+              {
+                "level": 3,
+                "spell": "faerie-fire",
+                "free": 1
+              },
+              {
+                "level": 5,
+                "spell": "darkness",
+                "free": 1
+              }
+            ]
+          },
+          {
+            "key": "high-elf",
+            "name": {
+              "en": "High Elf",
+              "de": "Hochelf"
+            },
+            "description": {
+              "en": "You know the *Prestidigitation* cantrip. Whenever you finish a Long Rest, you can replace that cantrip with a different cantrip from the Wizard spell list.",
+              "de": "Du kennst den Zaubertrick *Taschenspielerei*. Wann immer du eine lange Rast beendest, kannst du diesen Zaubertrick durch einen anderen Zaubertrick von der Zauberliste des Magiers ersetzen."
+            },
+            "spells": [
+              {
+                "level": 1,
+                "spell": "prestidigitation",
+                "restSwap": "wizard"
+              },
+              {
+                "level": 3,
+                "spell": "detect-magic",
+                "free": 1
+              },
+              {
+                "level": 5,
+                "spell": "misty-step",
+                "free": 1
+              }
+            ]
+          },
+          {
+            "key": "wood-elf",
+            "name": {
+              "en": "Wood Elf",
+              "de": "Waldelf"
+            },
+            "description": {
+              "en": "Your Speed increases to 35 feet. You also know the *Druidcraft* cantrip.",
+              "de": "Deine Bewegungsrate ist auf zehn Meter erhöht. Außerdem kennst du den Zaubertrick *Druidenkunst*."
+            },
+            "speed": 35,
+            "spells": [
+              {
+                "level": 1,
+                "spell": "druidcraft"
+              },
+              {
+                "level": 3,
+                "spell": "longstrider",
+                "free": 1
+              },
+              {
+                "level": 5,
+                "spell": "pass-without-trace",
+                "free": 1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "slug": "gnome",
+    "name": {
+      "en": "Gnome",
+      "de": "Gnom"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "creatureType": "humanoid",
+      "sizes": [
+        "small"
+      ],
+      "height": {
+        "en": "about 3–4 feet tall",
+        "de": "90–120 cm"
+      },
+      "speed": 30,
+      "darkvision": 60,
+      "spellcastingAbilities": [
+        "int",
+        "wis",
+        "cha"
+      ],
+      "traits": [
+        {
+          "key": "darkvision",
+          "level": 1,
+          "name": {
+            "en": "Darkvision",
+            "de": "Dunkelsicht"
+          },
+          "description": {
+            "en": "You have Darkvision with a range of 60 feet.",
+            "de": "Du hast Dunkelsicht mit einer Reichweite von 18 Metern."
+          }
+        },
+        {
+          "key": "gnomish-cunning",
+          "level": 1,
+          "name": {
+            "en": "Gnomish Cunning",
+            "de": "Gnomische Gerissenheit"
+          },
+          "description": {
+            "en": "You have Advantage on Intelligence, Wisdom, and Charisma saving throws.",
+            "de": "Du bist bei Charisma-, Intelligenz- und Weisheitsrettungswürfen im Vorteil."
+          }
+        },
+        {
+          "key": "gnomish-lineage",
+          "level": 1,
+          "name": {
+            "en": "Gnomish Lineage",
+            "de": "Gnomische Abstammung"
+          },
+          "description": {
+            "en": "You are part of a lineage that grants you supernatural abilities. Choose one of the following options; whichever one you choose, Intelligence, Wisdom, or Charisma is your spellcasting ability for the spells you cast with this trait (choose the ability when you select the lineage):",
+            "de": "Du bist Teil einer Abstammungslinie, die dir übernatürliche Fähigkeiten gewährt. Wähle eine der folgenden Optionen aus. Charisma, Intelligenz oder Weisheit ist dein Attribut zum Wirken der Zauber dieser Abstammungslinie (wähle das Attribut aus, wenn du dich für eine Linie entscheidest)."
+          }
+        }
+      ],
+      "options": {
+        "gnomish-lineage": [
+          {
+            "key": "forest-gnome",
+            "name": {
+              "en": "Forest Gnome",
+              "de": "Waldgnom"
+            },
+            "description": {
+              "en": "You know the *Minor Illusion* cantrip. You also always have the *Speak with Animals* spell prepared. You can cast it without a spell slot a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest. You can also use any spell slots you have to cast the spell.",
+              "de": "Du kennst den Zaubertrick *Einfache Illusion*. Außerdem hast du den Zauber *Mit Tieren sprechen* stets vorbereitet. Die Anzahl der Male, die du den Zauber ohne Zauberplatz wirken kannst, entspricht deinem Übungsbonus. Du erhältst alle verbrauchten Anwendungen nach einer langen Rast zurück. Du kannst den Zauber auch mit einem verfügbaren Zauberplatz wirken."
+            },
+            "spells": [
+              {
+                "level": 1,
+                "spell": "minor-illusion"
+              },
+              {
+                "level": 1,
+                "spell": "speak-with-animals",
+                "free": "proficiency"
+              }
+            ]
+          },
+          {
+            "key": "rock-gnome",
+            "name": {
+              "en": "Rock Gnome",
+              "de": "Felsengnom"
+            },
+            "description": {
+              "en": "You know the *Mending* and *Prestidigitation* cantrips. In addition, you can spend 10 minutes casting *Prestidigitation* to create a Tiny clockwork device (AC 5, 1 HP), such as a toy, fire starter, or music box. When you create the device, you determine its function by choosing one effect from *Prestidigitation*; the device produces that effect whenever you or another creature takes a Bonus Action to activate it with a touch. If the chosen effect has options within it, you choose one of those options for the device when you create it. For example, if you choose the spell’s ignite-extinguish effect, you determine whether the device ignites or extinguishes fire; the device doesn’t do both. You can have three such devices in existence at a time, and each falls apart 8 hours after its creation or when you dismantle it with a touch as a Utilize action.",
+              "de": "Du kennst die Zaubertricks *Ausbessern* und *Taschenspielerei*. Außerdem kannst du zehn Minuten mit dem Zaubertrick *Taschenspielerei* verbringen, um ein winziges Uhrwerkgerät (RK 5, 1 TP) zu bauen, beispielsweise ein Spielzeug, einen Anzünder oder eine Spieluhr. Bestimme die Funktion des Geräts, indem du einen Effekt von *Taschenspielerei* auswählst. Das Gerät erzeugt den Effekt, wann immer du – oder eine andere Kreatur – eine Bonusaktion ausführst, um es mit einer Berührung zu aktivieren. Wenn der ausgewählte Effekt Optionen aufweist, entscheidest du dich für eine dieser Optionen, wenn du das Gerät baust. Beispiel: Wenn du den Entfachen- und Löschen-Effekt des Zaubers auswählst, entscheidest du, ob das Gerät Feuer entfacht oder löscht – das Gerät tut nicht beides. Du kannst bis zu drei dieser Geräte gleichzeitig verfügbar haben. Jedes Gerät fällt entweder acht Stunden nach seiner Erschaffung oder dann auseinander, wenn du es mit einer Berührung (eine Verwenden-Aktion) zerlegst."
+            },
+            "spells": [
+              {
+                "level": 1,
+                "spell": "mending"
+              },
+              {
+                "level": 1,
+                "spell": "prestidigitation"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "slug": "goliath",
+    "name": {
+      "en": "Goliath",
+      "de": "Goliath"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "creatureType": "humanoid",
+      "sizes": [
+        "medium"
+      ],
+      "height": {
+        "en": "about 7–8 feet tall",
+        "de": "210–240 cm"
+      },
+      "speed": 35,
+      "traits": [
+        {
+          "key": "giant-ancestry",
+          "level": 1,
+          "name": {
+            "en": "Giant Ancestry",
+            "de": "Riesische Abstammung"
+          },
+          "description": {
+            "en": "You are descended from Giants. Choose one of the following benefits—a supernatural boon from your ancestry; you can use the chosen benefit a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest:",
+            "de": "Du stammst von Riesen ab. Wähle einen der folgenden Vorzüge als übernatürliche Gabe durch deine Abstammung aus. Die Anzahl der möglichen Anwendungen dieses Vorzugs entspricht deinem Übungsbonus. Du erhältst alle verbrauchten Anwendungen nach einer langen Rast zurück."
+          }
+        },
+        {
+          "key": "large-form",
+          "level": 5,
+          "name": {
+            "en": "Large Form",
+            "de": "Große Gestalt"
+          },
+          "description": {
+            "en": "Starting at character level 5, you can change your size to Large as a Bonus Action if you’re in a big enough space. This transformation lasts for 10 minutes or until you end it (no action required). For that duration, you have Advantage on Strength checks, and your Speed increases by 10 feet. Once you use this trait, you can’t use it again until you finish a Long Rest.",
+            "de": "Ab die 5. Charakterstufe kannst du deine Größe als Bonusaktion in die Kategorie Groß ändern, sofern du genügend Platz dazu hast. Diese Verwandlung bleibt zehn Minuten lang bestehen, oder bis du sie beendest (keine Aktion erforderlich). Während dieser Dauer bist du bei Stärkewürfen im Vorteil, und deine Bewegungsrate ist um drei Meter erhöht. Du kannst dieses Merkmal erst nach einer langen Rast erneut verwenden."
+          }
+        },
+        {
+          "key": "powerful-build",
+          "level": 1,
+          "name": {
+            "en": "Powerful Build",
+            "de": "Kräftiger Körperbau"
+          },
+          "description": {
+            "en": "You have Advantage on any ability check you make to end the Grappled condition. You also count as one size larger when determining your carrying capacity.",
+            "de": "Du bist bei allen Attributswürfen zum Beenden des Zustands Gepackt im Vorteil. Außerdem gilt bei deiner Traglast die nächsthöhere Größenkategorie."
+          }
+        }
+      ],
+      "options": {
+        "giant-ancestry": [
+          {
+            "key": "clouds-jaunt",
+            "name": {
+              "en": "Cloud’s Jaunt",
+              "de": "Wolkensprung"
+            },
+            "description": {
+              "en": "As a Bonus Action, you magically teleport up to 30 feet to an unoccupied space you can see.",
+              "de": "Als Bonusaktion kannst du dich auf magische Art bis zu neun Meter weit in einen freien Bereich teleportieren, den du sehen kannst."
+            }
+          },
+          {
+            "key": "fires-burn",
+            "name": {
+              "en": "Fire’s Burn",
+              "de": "Feuersbrunst"
+            },
+            "description": {
+              "en": "When you hit a target with an attack roll and deal damage to it, you can also deal 1d10 Fire damage to that target.",
+              "de": "Wenn du ein Ziel mit einem Angriffswurf triffst und ihm Schaden zufügst, kannst du ihm zusätzlich 1W10 Feuerschaden zufügen."
+            }
+          },
+          {
+            "key": "frosts-chill",
+            "name": {
+              "en": "Frost’s Chill",
+              "de": "Eiseskälte"
+            },
+            "description": {
+              "en": "When you hit a target with an attack roll and deal damage to it, you can also deal 1d6 Cold damage to that target and reduce its Speed by 10 feet until the start of your next turn.",
+              "de": "Wenn du ein Ziel mit einem Angriffswurf triffst und ihm Schaden zufügst, kannst du ihm zusätzlich 1W6 Kälteschaden zufügen und seine Bewegungsrate bis zum Beginn deines nächsten Zugs um drei Meter verringern."
+            }
+          },
+          {
+            "key": "hills-tumble",
+            "name": {
+              "en": "Hill’s Tumble",
+              "de": "Hügelsturz"
+            },
+            "description": {
+              "en": "When you hit a Large or smaller creature with an attack roll and deal damage to it, you can give that target the Prone condition.",
+              "de": "Wenn du eine Kreatur von höchstens großer Größe mit einem Angriffswurf triffst und ihr Schaden zufügst, kannst du sie außerdem umstoßen."
+            }
+          },
+          {
+            "key": "stones-endurance",
+            "name": {
+              "en": "Stone’s Endurance",
+              "de": "Felsenfestigkeit"
+            },
+            "description": {
+              "en": "When you take damage, you can take a Reaction to roll 1d12. Add your Constitution modifier to the number rolled and reduce the damage by that total.",
+              "de": "Wenn du Schaden erleidest, kannst du eine Reaktion ausführen, um mit 1W12 zu würfeln. Füge dem Ergebnis deinen Konstitutionsmodifikator hinzu und ziehe die Summe vom erlittenen Schaden ab."
+            }
+          },
+          {
+            "key": "storms-thunder",
+            "name": {
+              "en": "Storm’s Thunder",
+              "de": "Sturmdonner"
+            },
+            "description": {
+              "en": "When you take damage from a creature within 60 feet of you, you can take a Reaction to deal 1d8 Thunder damage to that creature.",
+              "de": "Wenn dir eine Kreatur im Abstand von bis zu 18 Metern von dir Schaden zufügt, kannst du eine Reaktion ausführen, um dieser Kreatur 1W8 Schallschaden zuzufügen."
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "slug": "halfling",
+    "name": {
+      "en": "Halfling",
+      "de": "Halbling"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "creatureType": "humanoid",
+      "sizes": [
+        "small"
+      ],
+      "height": {
+        "en": "about 2–3 feet tall",
+        "de": "60–90 cm"
+      },
+      "speed": 30,
+      "traits": [
+        {
+          "key": "brave",
+          "level": 1,
+          "name": {
+            "en": "Brave",
+            "de": "Tapferkeit"
+          },
+          "description": {
+            "en": "You have Advantage on saving throws you make to avoid or end the Frightened condition.",
+            "de": "Du bist bei Rettungswürfen zum Vermeiden oder Beenden des Zustands Verängstigt im Vorteil."
+          }
+        },
+        {
+          "key": "halfling-nimbleness",
+          "level": 1,
+          "name": {
+            "en": "Halfling Nimbleness",
+            "de": "Halblingsgewandtheit"
+          },
+          "description": {
+            "en": "You can move through the space of any creature that is a size larger than you, but you can’t stop in the same space.",
+            "de": "Du kannst dich durch den Bereich jeder Kreatur bewegen, die mindestens eine Kategorie größer ist als du. Du kannst jedoch nicht in ihrem Bereich anhalten."
+          }
+        },
+        {
+          "key": "luck",
+          "level": 1,
+          "name": {
+            "en": "Luck",
+            "de": "Halblingsglück"
+          },
+          "description": {
+            "en": "When you roll a 1 on the d20 of a D20 Test, you can reroll the die, and you must use the new roll.",
+            "de": "Wenn du bei einer W20-Prüfung eine 1 würfelst, kannst du erneut würfeln. In diesem Fall musst du das neue Ergebnis verwenden."
+          }
+        },
+        {
+          "key": "naturally-stealthy",
+          "level": 1,
+          "name": {
+            "en": "Naturally Stealthy",
+            "de": "Angeborene Verstohlenheit"
+          },
+          "description": {
+            "en": "You can take the Hide action even when you are obscured only by a creature that is at least one size larger than you.",
+            "de": "Du kannst die Verstecken-Aktion auch dann ausführen, wenn du nur von einer Kreatur verdeckt wirst, die mindestens eine Kategorie größer ist als du."
+          }
+        }
+      ]
+    }
+  },
+  {
+    "slug": "human",
+    "name": {
+      "en": "Human",
+      "de": "Mensch"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "creatureType": "humanoid",
+      "sizes": [
+        "medium",
+        "small"
+      ],
+      "height": {
+        "en": "Medium (about 4–7 feet tall) or Small (about 2–4 feet tall)",
+        "de": "Mittelgroß (120–210 cm) oder klein (60–120 cm)"
+      },
+      "speed": 30,
+      "traits": [
+        {
+          "key": "resourceful",
+          "level": 1,
+          "name": {
+            "en": "Resourceful",
+            "de": "Einfallsreich"
+          },
+          "description": {
+            "en": "You gain Heroic Inspiration whenever you finish a Long Rest.",
+            "de": "Du erhältst Heldische Inspiration, wann immer du eine lange Rast beendest."
+          }
+        },
+        {
+          "key": "skillful",
+          "level": 1,
+          "name": {
+            "en": "Skillful",
+            "de": "Geschickt"
+          },
+          "description": {
+            "en": "You gain proficiency in one skill of your choice.",
+            "de": "Du bist in einer Fertigkeit deiner Wahl geübt."
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "skill",
+              "choose": "skill",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "key": "versatile",
+          "level": 1,
+          "name": {
+            "en": "Versatile",
+            "de": "Vielseitig"
+          },
+          "description": {
+            "en": "You gain an Origin feat of your choice (see “Feats”). Skilled is recommended.",
+            "de": "Du erhältst ein Herkunftstalent deiner Wahl (siehe „Talente“). Begabt wird empfohlen."
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "feat",
+              "choose": "feat",
+              "count": 1,
+              "featCategory": "origin"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "slug": "orc",
+    "name": {
+      "en": "Orc",
+      "de": "Ork"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "creatureType": "humanoid",
+      "sizes": [
+        "medium"
+      ],
+      "height": {
+        "en": "about 6–7 feet tall",
+        "de": "180–210 cm"
+      },
+      "speed": 30,
+      "darkvision": 120,
+      "traits": [
+        {
+          "key": "adrenaline-rush",
+          "level": 1,
+          "name": {
+            "en": "Adrenaline Rush",
+            "de": "Adrenalinrausch"
+          },
+          "description": {
+            "en": "You can take the Dash action as a Bonus Action. When you do so, you gain a number of Temporary Hit Points equal to your Proficiency Bonus.\n\nYou can use this trait a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Short or Long Rest.",
+            "de": "Du kannst die Spurt-Aktion als Bonusaktion ausführen. In diesem Fall erhältst du eine Anzahl von temporären Trefferpunkten in Höhe deines Übungsbonus.\n\nDie Häufigkeit, mit der du dieses Merkmal einsetzen kannst, entspricht deinem Übungsbonus. Du erhältst alle verbrauchten Anwendungen nach einer kurzen oder langen Rast zurück."
+          }
+        },
+        {
+          "key": "darkvision",
+          "level": 1,
+          "name": {
+            "en": "Darkvision",
+            "de": "Dunkelsicht"
+          },
+          "description": {
+            "en": "You have Darkvision with a range of 120 feet.",
+            "de": "Du hast Dunkelsicht mit einer Reichweite von 36 Metern."
+          }
+        },
+        {
+          "key": "relentless-endurance",
+          "level": 1,
+          "name": {
+            "en": "Relentless Endurance",
+            "de": "Durchhaltevermögen"
+          },
+          "description": {
+            "en": "When you are reduced to 0 Hit Points but not killed outright, you can drop to 1 Hit Point instead. Once you use this trait, you can’t do so again until you finish a Long Rest.",
+            "de": "Wenn deine Trefferpunkte auf 0 sinken, du aber nicht direkt stirbst, behältst du stattdessen 1 Trefferpunkt. Du kannst dieses Merkmal erst nach einer langen Rast erneut verwenden."
+          }
+        }
+      ]
+    }
+  },
+  {
+    "slug": "tiefling",
+    "name": {
+      "en": "Tiefling",
+      "de": "Tiefling"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "creatureType": "humanoid",
+      "sizes": [
+        "medium",
+        "small"
+      ],
+      "height": {
+        "en": "Medium (about 4–7 feet tall) or Small (about 3–4 feet tall)",
+        "de": "Mittelgroß (120–210 cm) oder klein (90–120 cm)"
+      },
+      "speed": 30,
+      "darkvision": 60,
+      "spellcastingAbilities": [
+        "int",
+        "wis",
+        "cha"
+      ],
+      "traits": [
+        {
+          "key": "darkvision",
+          "level": 1,
+          "name": {
+            "en": "Darkvision",
+            "de": "Dunkelsicht"
+          },
+          "description": {
+            "en": "You have Darkvision with a range of 60 feet.",
+            "de": "Du hast Dunkelsicht mit einer Reichweite von 18 Metern."
+          }
+        },
+        {
+          "key": "fiendish-legacy",
+          "level": 1,
+          "name": {
+            "en": "Fiendish Legacy",
+            "de": "Unholdisches Erbe"
+          },
+          "description": {
+            "en": "You are the recipient of a legacy that grants you supernatural abilities. Choose a legacy from the Fiendish Legacies table. You gain the level 1 benefit of the chosen legacy.\n\nWhen you reach character levels 3 and 5, you learn a higher-level spell, as shown on the table. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a Long Rest. You can also cast the spell using any spell slots you have of the appropriate level.\n\nIntelligence, Wisdom, or Charisma is your spellcasting ability for the spells you cast with this trait (choose the ability when you select the legacy).",
+            "de": "Dein Erbe gewährt dir übernatürliche Fähigkeiten. Wähle ein Erbe in der Tabelle „Unholdisches Erbe“ aus. Du erhältst durch dieses Erbe den Vorzug für die 1. Stufe.\n\nWenn du die 3. und 5. Charakterstufe erreichst, erlernst du einen Zauber eines höheren Grades wie in der Tabelle angegeben. Du hast diesen Zauber stets vorbereitet. Du kannst ihn einmal wirken, ohne einen Zauberplatz zu verbrauchen. Diese Fähigkeit erhältst du nach einer langen Rast zurück. Du kannst den Zauber auch mit einem beliebigen verfügbaren Zauberplatz des entsprechenden Grades wirken.\n\nWähle eine der folgenden Optionen aus. Charisma, Intelligenz oder Weisheit ist dein Attribut zum Wirken der Zauber dieser Abstammungslinie (wähle das Attribut aus, wenn du dich für ein Erbe entscheidest)."
+          }
+        },
+        {
+          "key": "otherworldly-presence",
+          "level": 1,
+          "name": {
+            "en": "Otherworldly Presence",
+            "de": "Außerweltliche Präsenz"
+          },
+          "description": {
+            "en": "You know the *Thaumaturgy* cantrip. When you cast it with this trait, the spell uses the same spellcasting ability you use for your Fiendish Legacy trait.",
+            "de": "Du kennst den Zaubertrick *Thaumaturgie*. Wenn du ihn mit diesem Merkmal wirkst, verwendest du das gleiche Attribut zum Zauberwirken wie bei deinem Merkmal Unholdisches Erbe."
+          },
+          "grants": [
+            {
+              "type": "cast-spells",
+              "spells": [
+                {
+                  "level": 1,
+                  "spell": "thaumaturgy"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "options": {
+        "fiendish-legacy": [
+          {
+            "key": "abyssal",
+            "name": {
+              "en": "Abyssal",
+              "de": "Abyssisch"
+            },
+            "description": {
+              "en": "You have Resistance to Poison damage. You also know the *Poison Spray* cantrip.",
+              "de": "Du bist gegen Giftschaden resistent. Außerdem kennst du den Zaubertrick *Gift versprühen*."
+            },
+            "resistance": "poison",
+            "spells": [
+              {
+                "level": 1,
+                "spell": "poison-spray"
+              },
+              {
+                "level": 3,
+                "spell": "ray-of-sickness",
+                "free": 1
+              },
+              {
+                "level": 5,
+                "spell": "hold-person",
+                "free": 1
+              }
+            ]
+          },
+          {
+            "key": "chthonic",
+            "name": {
+              "en": "Chthonic",
+              "de": "Chthonisch"
+            },
+            "description": {
+              "en": "You have Resistance to Necrotic damage. You also know the *Chill Touch* cantrip.",
+              "de": "Du bist gegen nekrotischen Schaden resistent. Außerdem kennst du den Zaubertrick *Kalte Hand*."
+            },
+            "resistance": "necrotic",
+            "spells": [
+              {
+                "level": 1,
+                "spell": "chill-touch"
+              },
+              {
+                "level": 3,
+                "spell": "false-life",
+                "free": 1
+              },
+              {
+                "level": 5,
+                "spell": "ray-of-enfeeblement",
+                "free": 1
+              }
+            ]
+          },
+          {
+            "key": "infernal",
+            "name": {
+              "en": "Infernal",
+              "de": "Infernalisch"
+            },
+            "description": {
+              "en": "You have Resistance to Fire damage. You also know the *Fire Bolt* cantrip.",
+              "de": "Du bist gegen Feuerschaden resistent. Außerdem kennst du den Zaubertrick *Feuerpfeil*."
+            },
+            "resistance": "fire",
+            "spells": [
+              {
+                "level": 1,
+                "spell": "fire-bolt"
+              },
+              {
+                "level": 3,
+                "spell": "hellish-rebuke",
+                "free": 1
+              },
+              {
+                "level": 5,
+                "spell": "darkness",
+                "free": 1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+]

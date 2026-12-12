@@ -1,0 +1,418 @@
+/**
+ * Inventory ledger of a campaign (plan 20261211_plan_campaign_dashboard_modules.md,
+ * section 3, phase P2c). Pure functions; storage is in inventoryStore.ts.
+ *
+ * Sheets are signed by their owner, so gold and items a character gains or
+ * loses in play are entries of the ledger (`campaign_inventory_entries`).
+ * The sheet adds them to its starting equipment. One entry holds the change
+ * of one character; its `id` lets clients drop copies the server might
+ * replay.
+ *
+ * Version 2 counts coins one by one (`Purse`, see currency.ts). Version 1
+ * entries held a copper value; they still count, as the largest SRD coins
+ * when given and through change when taken.
+ *
+ * A change belongs to a character or to a party storage. Transfers between
+ * a storage and member characters write one change per holder; the storage
+ * change lists the character changes (`transfer`), so every member can
+ * check that the storage gives or takes exactly what the characters get.
+ */
+import type { InventoryEntry } from '../rules/srd521/types';
+import { STAGE_ID } from '../items/conditions';
+import { parseShopTradeRef, type ShopTradeRef } from '../shops/order';
+import {
+  STANDARD_CURRENCY,
+  addPurses,
+  currencyOf,
+  defaultCurrencyBook,
+  isEvenExchange,
+  largestCoins,
+  parsePurse,
+  purseValue,
+  splitCoinKey,
+  takeFromPurse,
+  type CurrencyBook,
+  type Purse,
+} from './currency';
+
+export const INVENTORY_VERSION = 2;
+
+export const INVENTORY_LIMITS = {
+  /** Copper pieces in one change and in a total (10 million gp) */
+  coins: 1_000_000_000,
+  items: 50,
+  quantity: 10_000,
+  name: 120,
+  reason: 200,
+} as const;
+
+/** Who may create items without rules values (campaign rule `freeTextItems`) */
+export const FREE_TEXT_ITEM_RULES = ['dm', 'everyone'] as const;
+export type FreeTextItemRule = (typeof FREE_TEXT_ITEM_RULES)[number];
+
+/**
+ * One item of a change: a rules item (SRD or campaign content reference)
+ * or free text without rules values. Negative quantities take items away.
+ * `condition` is the stage id of the item condition (phase L); entries
+ * without one count as the campaign's default stage.
+ */
+export type ItemChange = ({ ref: string; quantity: number } | { name: string; quantity: number }) & { condition?: string };
+
+/**
+ * What a change is, when not written by a DM role:
+ * - exchange: the owner swaps coins of one currency at equal value
+ * - deposit: a member gives from their character to the party storage
+ * - withdrawal: a member takes from the storage, approved by a DM role or the leader
+ * - leader: the party leader hands out from the storage to member characters
+ * - trade: a gift or trade between two characters, confirmed by the receiving side
+ * - condition: the owner moves own items to another condition stage (wear,
+ *   repair; phase L), optionally paying material; every line has a stage and
+ *   the lines of each item add up to zero
+ * - shop: the owner buys or sells in a shop (phase H); always a request that
+ *   a DM browser checks against the shop and books
+ */
+export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader', 'trade', 'condition', 'shop'] as const;
+export type ChangeKind = (typeof CHANGE_KINDS)[number];
+
+/** Coins and items of one side of a transfer */
+export interface TransferLine {
+  coins: Purse;
+  items: ItemChange[];
+}
+
+interface ChangeBody {
+  v: typeof INVENTORY_VERSION;
+  /** Unique per change; copies with the same id count once */
+  id: string;
+  /** Coins to add (negative to take), keyed by `<currencyId>:<coinId>` */
+  coins: Purse;
+  items: ItemChange[];
+  reason: string;
+  kind?: ChangeKind;
+  /** Storage side of a transfer, or both sides of a trade: the change of each character, by character id */
+  transfer?: Record<string, TransferLine>;
+  /** Shop requests: the shop and the order (kind 'shop' only) */
+  shop?: ShopTradeRef;
+  /** Copper value of a version 1 entry (read only, never written) */
+  legacyCopper?: number;
+}
+
+export type InventoryChange = ChangeBody & ({ characterId: string; partyId?: undefined } | { partyId: string; characterId?: undefined });
+
+/** Ledger key of a holder: the character id, or `party:<id>` */
+export const holderKey = (change: Pick<InventoryChange, 'characterId' | 'partyId'>): string =>
+  change.partyId ? `party:${change.partyId}` : (change.characterId ?? '');
+
+/** A line of the inventory after all changes; `condition` only while conditions are on */
+export type HeldItem = ({ ref: string; quantity: number } | { name: string; quantity: number }) & { condition?: string };
+
+export interface Holdings {
+  coins: Purse;
+  items: HeldItem[];
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const REF = /^[a-z0-9:@._-]{1,200}$/i;
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isInt = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+
+export function parseItem(value: unknown): ItemChange | null {
+  if (!isObject(value)) return null;
+  const { ref, name, quantity, condition } = value;
+  if (!isInt(quantity, -INVENTORY_LIMITS.quantity, INVENTORY_LIMITS.quantity) || quantity === 0) return null;
+  if (condition !== undefined && (typeof condition !== 'string' || !STAGE_ID.test(condition))) return null;
+  const stage = typeof condition === 'string' ? { condition } : {};
+  if (typeof ref === 'string' && name === undefined && REF.test(ref)) return { ref, quantity, ...stage };
+  if (typeof name === 'string' && ref === undefined) {
+    const trimmed = name.trim();
+    if (trimmed.length > 0 && trimmed.length <= INVENTORY_LIMITS.name) return { name: trimmed, quantity, ...stage };
+  }
+  return null;
+}
+
+/** Ledger key of a line; the same item in another condition is another line */
+const itemKey = (item: HeldItem | ItemChange) => `${'ref' in item ? `ref:${item.ref}` : `name:${item.name.toLocaleLowerCase()}`}${item.condition ? `|${item.condition}` : ''}`;
+
+const V2_KEYS = ['v', 'id', 'characterId', 'partyId', 'coins', 'items', 'reason', 'kind', 'transfer', 'shop'];
+/** Characters in one transfer (a leader hands out to at most this many) */
+const MAX_TRANSFER = 100;
+
+function parseItems(value: unknown): ItemChange[] | null {
+  if (!Array.isArray(value) || value.length > INVENTORY_LIMITS.items) return null;
+  const parsed = value.map(parseItem);
+  return parsed.some((item) => item === null) ? null : (parsed as ItemChange[]);
+}
+
+function parseTransfer(value: unknown): Record<string, TransferLine> | null {
+  if (!isObject(value)) return null;
+  const entries = Object.entries(value);
+  if (entries.length === 0 || entries.length > MAX_TRANSFER) return null;
+  const result: Record<string, TransferLine> = {};
+  for (const [characterId, line] of entries) {
+    if (!UUID.test(characterId) || !isObject(line) || Object.keys(line).some((key) => key !== 'coins' && key !== 'items')) return null;
+    const coins = parsePurse(line.coins, true);
+    const items = parseItems(line.items);
+    if (!coins || !items) return null;
+    result[characterId] = { coins, items };
+  }
+  return result;
+}
+
+/** Checks a decrypted change; null when anything is off */
+export function parseInventoryChange(value: unknown): InventoryChange | null {
+  if (!isObject(value) || (value.v !== 1 && value.v !== INVENTORY_VERSION)) return null;
+  const { id, characterId, partyId, coins, reason, kind } = value;
+  if (typeof id !== 'string' || !UUID.test(id)) return null;
+  const holder =
+    typeof characterId === 'string' && UUID.test(characterId) && partyId === undefined
+      ? { characterId }
+      : typeof partyId === 'string' && UUID.test(partyId) && characterId === undefined && value.v === INVENTORY_VERSION
+        ? { partyId }
+        : null;
+  if (!holder) return null;
+  if (typeof reason !== 'string' || reason.length > INVENTORY_LIMITS.reason) return null;
+  const list = parseItems(value.items);
+  if (!list) return null;
+  if (value.v === 1) {
+    if (!isInt(coins, -INVENTORY_LIMITS.coins, INVENTORY_LIMITS.coins) || (coins === 0 && list.length === 0)) return null;
+    return { v: INVENTORY_VERSION, id, ...holder, coins: {}, items: list, reason, ...(coins !== 0 ? { legacyCopper: coins } : {}) };
+  }
+  if (!Object.keys(value).every((key) => V2_KEYS.includes(key))) return null;
+  if (kind !== undefined && !(CHANGE_KINDS as readonly unknown[]).includes(kind)) return null;
+  const purse = parsePurse(coins, true);
+  if (!purse || (Object.keys(purse).length === 0 && list.length === 0)) return null;
+  if (kind === 'exchange' && (list.length > 0 || 'partyId' in holder)) return null;
+  let transfer: Record<string, TransferLine> | undefined;
+  if (value.transfer !== undefined) {
+    // The storage side of a transfer lists the characters; both sides of a trade list each other
+    const parsed = parseTransfer(value.transfer);
+    if (!parsed || kind === undefined || kind === 'exchange' || ('partyId' in holder) === (kind === 'trade')) return null;
+    transfer = parsed;
+  }
+  if (kind === 'trade' && (!transfer || Object.keys(transfer).length !== 2)) return null;
+  let shop: ShopTradeRef | undefined;
+  if (value.shop !== undefined || kind === 'shop') {
+    const parsed = kind === 'shop' && !transfer && 'characterId' in holder ? parseShopTradeRef(value.shop) : null;
+    if (!parsed) return null;
+    shop = parsed;
+  }
+  return {
+    v: INVENTORY_VERSION,
+    id,
+    ...holder,
+    coins: purse,
+    items: list,
+    reason,
+    ...(kind ? { kind: kind as ChangeKind } : {}),
+    ...(transfer ? { transfer } : {}),
+    ...(shop ? { shop } : {}),
+  };
+}
+
+/** A change as stored: version 2, without read-only fields */
+export function toStoredChange(change: InventoryChange): InventoryChange {
+  const { legacyCopper: _legacy, ...stored } = change;
+  return stored;
+}
+
+/** Who wrote a change, as the server recorded it */
+export type ChangeAuthor = 'dm' | 'owner' | 'leader';
+
+const signsOf = (line: TransferLine) => [...Object.values(line.coins), ...line.items.map((item) => item.quantity)];
+const onlyGains = (line: TransferLine) => signsOf(line).every((value) => value >= 0);
+const onlyLosses = (line: TransferLine) => signsOf(line).every((value) => value <= 0);
+
+/** Sums lines: coins per kind, items per rules item or free-text name */
+export function sumLines(lines: readonly TransferLine[]): TransferLine {
+  const coins = addPurses(...lines.map((line) => line.coins));
+  const items = new Map<string, ItemChange>();
+  for (const line of lines) {
+    for (const item of line.items) {
+      const key = itemKey(item);
+      const current = items.get(key);
+      items.set(key, { ...item, quantity: (current?.quantity ?? 0) + item.quantity });
+    }
+  }
+  return { coins, items: [...items.values()].filter((item) => item.quantity !== 0) };
+}
+
+/** Whether two lines hold the same coins and items */
+export function sameLine(a: TransferLine, b: TransferLine): boolean {
+  const difference = sumLines([a, { coins: Object.fromEntries(Object.entries(b.coins).map(([key, count]) => [key, -count])), items: b.items.map((item) => ({ ...item, quantity: -item.quantity })) }]);
+  return Object.keys(difference.coins).length === 0 && difference.items.length === 0;
+}
+
+const EMPTY_LINE: TransferLine = { coins: {}, items: [] };
+const isEmptyLine = (line: TransferLine) => sameLine(line, EMPTY_LINE);
+
+/**
+ * The storage side moves exactly the opposite of what the characters get,
+ * and every character line points the way of the transfer
+ */
+function balanced(change: InventoryChange, characters: 'gain' | 'lose'): boolean {
+  const lines = Object.values(change.transfer ?? {});
+  if (lines.length === 0 || isEmptyLine(change)) return false;
+  if (!lines.every((line) => !isEmptyLine(line) && (characters === 'gain' ? onlyGains(line) : onlyLosses(line)))) return false;
+  return isEmptyLine(sumLines([change, ...lines]));
+}
+
+/**
+ * A trade lists both characters' lines: what one gives the other gets, and
+ * the entry's own change is its character's line
+ */
+function tradeBalanced(change: InventoryChange): boolean {
+  const transfer = change.transfer ?? {};
+  const lines = Object.values(transfer);
+  const own = change.characterId ? transfer[change.characterId] : undefined;
+  return lines.length === 2 && !!own && sameLine(change, own) && !lines.some(isEmptyLine) && isEmptyLine(sumLines(lines));
+}
+
+/** The lines of a trade: what each character gives away (positive counts) and what it gets */
+export function tradeSides(change: InventoryChange): { gets: TransferLine; gives: TransferLine } {
+  const gets: TransferLine = { coins: {}, items: [] };
+  const gives: TransferLine = { coins: {}, items: [] };
+  for (const [coin, count] of Object.entries(change.coins)) {
+    if (count > 0) gets.coins[coin] = count;
+    else if (count < 0) gives.coins[coin] = -count;
+  }
+  for (const item of change.items) (item.quantity > 0 ? gets : gives).items.push({ ...item, quantity: Math.abs(item.quantity) });
+  return { gets, gives };
+}
+
+/** The other character of a trade */
+export const tradePartner = (change: InventoryChange): string | null =>
+  Object.keys(change.transfer ?? {}).find((id) => id !== change.characterId) ?? null;
+
+/**
+ * Whether a change counts for its author. DM roles change anything. The
+ * server records who wrote it; the client checks what it may do:
+ * owners exchange coins at equal value, deposit from their character and
+ * receive approved withdrawals; leaders hand out from the storage. A
+ * storage side must balance the characters' side it lists.
+ */
+/**
+ * A condition change: coins only paid (material, change back allowed within a
+ * currency that loses value overall), stages on every line, each item adds
+ * up to zero; without items it only pays material (a failed repair).
+ */
+function conditionBalanced(change: InventoryChange, book: CurrencyBook): boolean {
+  if (change.transfer) return false;
+  const byCurrency = new Map<string, Purse>();
+  for (const [key, count] of Object.entries(change.coins)) {
+    const parts = splitCoinKey(key);
+    const currency = parts ? currencyOf(book, parts.currencyId) : null;
+    if (!parts || !currency) return false;
+    byCurrency.set(currency.id, { ...(byCurrency.get(currency.id) ?? {}), [key]: count });
+  }
+  for (const [id, purse] of byCurrency) if (purseValue(purse, currencyOf(book, id)!) >= 0) return false;
+  if (change.items.length === 0) return byCurrency.size > 0;
+  const sums = new Map<string, number>();
+  for (const item of change.items) {
+    if (!('ref' in item) || !item.condition) return false;
+    sums.set(item.ref, (sums.get(item.ref) ?? 0) + item.quantity);
+  }
+  return [...sums.values()].every((sum) => sum === 0);
+}
+
+export function changeAllowed(change: InventoryChange, author: ChangeAuthor, book: CurrencyBook): boolean {
+  if (author === 'dm') return true;
+  if (change.legacyCopper !== undefined) return false;
+  const party = change.partyId !== undefined;
+  switch (change.kind) {
+    case 'exchange':
+      return author === 'owner' && !party && change.items.length === 0 && isEvenExchange(change.coins, book);
+    case 'deposit':
+      return author === 'owner' && (party ? onlyGains(change) && balanced(change, 'lose') && Object.keys(change.transfer ?? {}).length === 1 : onlyLosses(change));
+    case 'withdrawal':
+      return author === 'owner' && (party ? onlyLosses(change) && balanced(change, 'gain') && Object.keys(change.transfer ?? {}).length === 1 : onlyGains(change));
+    case 'leader':
+      return author === 'leader' && (party ? onlyLosses(change) && balanced(change, 'gain') : onlyGains(change));
+    case 'trade':
+      return author === 'owner' && !party && tradeBalanced(change);
+    case 'condition':
+      return author === 'owner' && !party && conditionBalanced(change, book);
+    case 'shop':
+      // Always pending until a DM role books it after checking it against the shop
+      return author === 'owner' && !party && change.shop !== undefined && !change.transfer;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Copper pieces as gold, silver and copper (SRD prices are in gold); other
+ * coins only when the campaign archived one of those.
+ */
+export function copperToCoins(copper: number, book: CurrencyBook): Purse {
+  const standard = currencyOf(book, STANDARD_CURRENCY) ?? defaultCurrencyBook().currencies[0];
+  // Starting wealth reads as gold, silver and copper, as in the rules
+  const plain = { ...standard, coins: standard.coins.filter((coin) => ['gp', 'sp', 'cp'].includes(coin.id)) };
+  return plain.coins.some((coin) => coin.value === 1 && !coin.archived) ? largestCoins(copper, plain) : largestCoins(copper, standard);
+}
+
+/** Adds coins without letting any kind drop below zero */
+function addClamped(held: Purse, change: Purse): Purse {
+  const next: Purse = { ...held };
+  for (const [key, count] of Object.entries(change)) {
+    const value = Math.min(INVENTORY_LIMITS.coins, Math.max(0, (next[key] ?? 0) + count));
+    if (value === 0) delete next[key];
+    else next[key] = value;
+  }
+  return next;
+}
+
+
+/**
+ * The inventory after the changes, in order: the starting equipment of the
+ * sheet (its coins as the largest SRD coins) plus every change of the
+ * character. Changes with the same id count once. Coins and quantities
+ * never drop below zero; a line at zero goes.
+ *
+ * `defaultCondition`: with item conditions on, the stage of lines without
+ * one (starting equipment, entries from before phase L); lines then carry
+ * their condition. Without it conditions are ignored and lines merge.
+ */
+export function applyInventoryChanges(
+  base: { items: readonly InventoryEntry[]; coins: number },
+  changes: readonly InventoryChange[],
+  book: CurrencyBook = defaultCurrencyBook(),
+  defaultCondition: string | null = null,
+): Holdings {
+  const lines = new Map<string, HeldItem>();
+  const withCondition = <T extends HeldItem | ItemChange>(item: T): T => {
+    const { condition, ...rest } = item;
+    return (defaultCondition ? { ...rest, condition: condition ?? defaultCondition } : rest) as T;
+  };
+  for (const entry of base.items) {
+    const line = withCondition<HeldItem>({ ref: entry.item, quantity: entry.quantity });
+    const key = itemKey(line);
+    const current = lines.get(key);
+    lines.set(key, { ...line, quantity: (current?.quantity ?? 0) + entry.quantity });
+  }
+  let coins: Purse = copperToCoins(base.coins, book);
+  const seen = new Set<string>();
+  for (const change of changes) {
+    if (seen.has(change.id)) continue;
+    seen.add(change.id);
+    const legacy = change.legacyCopper ?? 0;
+    if (legacy > 0) coins = addPurses(coins, copperToCoins(legacy, book));
+    if (legacy < 0) {
+      const taken = takeFromPurse(coins, copperToCoins(-legacy, book), book);
+      coins = taken ? addPurses(coins, taken) : Object.fromEntries(Object.entries(coins).filter(([key]) => !key.startsWith(`${STANDARD_CURRENCY}:`)));
+    }
+    coins = addClamped(coins, change.coins);
+    for (const raw of change.items) {
+      const item = withCondition(raw);
+      const key = itemKey(item);
+      const current = lines.get(key);
+      const quantity = Math.max(0, (current?.quantity ?? 0) + item.quantity);
+      const stage = item.condition ? { condition: item.condition } : {};
+      if (quantity === 0) lines.delete(key);
+      else lines.set(key, 'ref' in item ? { ref: item.ref, quantity, ...stage } : { name: current && 'name' in current ? current.name : item.name, quantity, ...stage });
+    }
+  }
+  return { coins, items: [...lines.values()] };
+}
+
+/** Whether the role may create free-text items under the campaign rule */
+export const mayCreateFreeText = (rule: FreeTextItemRule, isDm: boolean) => isDm || rule === 'everyone';

@@ -14,6 +14,8 @@ import '@fontsource-variable/eb-garamond';
 import '../styles/global.css';
 import { APPEARANCE_FIELDS, appearanceToAttributes, resolveAppearance } from '../lib/appearance';
 import type { Locale } from '../i18n';
+import Toaster from '../components/base/Toaster.astro';
+import ReportDialogs from '../components/feedback/ReportDialogs';
 
 interface Props {
   title: string;
@@ -47,6 +49,11 @@ const appearanceFields = Object.values(APPEARANCE_FIELDS);
             value = legacyHeadingFonts[value];
           }
           if (field.attribute === 'data-body-font' && value === 'garamond') value = 'system';
+          // The red theme was replaced by the violet one
+          if (field.attribute === 'data-theme' && value === 'crimson-dungeon') {
+            value = 'amethyst-sanctum';
+            localStorage.setItem(field.storageKey, value);
+          }
           if (value) document.documentElement.setAttribute(field.attribute, value);
         }
       } catch (e) {}
@@ -55,5 +62,12 @@ const appearanceFields = Object.values(APPEARANCE_FIELDS);
   </head>
   <body class={bodyClass}>
     <slot />
+    <Toaster />
+    {Astro.locals.user && <ReportDialogs client:idle lang={lang} />}
+    <script>
+      // Page names for "Back to ..." links on the next page (src/lib/ui/backTarget.ts)
+      import { rememberPageName } from '../lib/ui/backTarget';
+      rememberPageName();
+    </script>
   </body>
 </html>

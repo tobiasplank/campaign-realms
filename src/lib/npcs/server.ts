@@ -1,0 +1,100 @@
+/**
+ * Server side of NPC characters: loads the NPCs of a campaign the caller may
+ * see (RLS: DM roles all; members revealed ones, their own and those that
+ * share a party with them) with the sections and grants the caller may use.
+ */
+import { createSupabaseServerClient } from '../supabase';
+import { byteaToBase64, sectionRowToEnvelope, toCharacterStatus } from '../characters/wire';
+import { toCharacterSection } from '../characters/wire';
+import { loadPeople } from '../characters/server';
+import { toNpcCombat, toNpcRecipientKind, type NpcGrantKey, type NpcListResponse, type NpcRecord } from './wire';
+
+type ServerClient = ReturnType<typeof createSupabaseServerClient>;
+
+const DM_ROLES = ['owner', 'co_owner', 'dm'];
+
+export async function loadCampaignNpcs(
+  supabase: ServerClient,
+  campaignId: string,
+  userId: string,
+  options: { publicId?: string } = {},
+): Promise<NpcListResponse> {
+  let query = supabase
+    .from('characters')
+    .select('id, public_id, owner_id, status, key_version, created_at, npc:campaign_npcs!inner(revealed, controller_id, controller_can_play, combat)')
+    .eq('campaign_id', campaignId)
+    .eq('kind', 'npc')
+    .order('created_at', { ascending: true });
+  if (options.publicId) query = query.eq('public_id', options.publicId);
+
+  const [{ data: characters, error }, { data: members }, { data: campaign }] = await Promise.all([
+    query,
+    supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
+    supabase.from('campaigns').select('owner_id').eq('id', campaignId).maybeSingle(),
+  ]);
+  const dmIds = [...new Set([...(members ?? []).filter((row) => DM_ROLES.includes(row.role)).map((row) => row.user_id), ...(campaign ? [campaign.owner_id] : [])])];
+  const memberKeys: NpcListResponse['memberKeys'] = {};
+  if (dmIds.includes(userId)) {
+    const ids = (members ?? []).map((row) => row.user_id);
+    const { data: profiles } = ids.length
+      ? await supabase.from('profiles').select('id, public_key_x25519, public_key_mlkem').in('id', ids)
+      : { data: [] };
+    for (const profile of profiles ?? []) {
+      memberKeys[profile.id] =
+        profile.public_key_x25519 && profile.public_key_mlkem ? { x25519PublicKey: profile.public_key_x25519, mlkemPublicKey: profile.public_key_mlkem } : null;
+    }
+  }
+  if (error || !characters?.length) return { records: [], signers: {}, dmIds, memberKeys };
+
+  const ids = characters.map((character) => character.id);
+  const [{ data: sections }, { data: grants }] = await Promise.all([
+    supabase.from('character_sections').select('character_id, section, key_version, revision, iv, ciphertext, owner_signature, signed_by').in('character_id', ids),
+    supabase
+      .from('character_key_grants')
+      .select('character_id, section, key_version, recipient_kind, recipient_id, campaign_key_version, wrapped_key')
+      .in('character_id', ids)
+      .in('recipient_kind', ['campaign', 'campaign_gm', 'controller']),
+  ]);
+
+  const records: NpcRecord[] = characters.flatMap((character) => {
+    const status = toCharacterStatus(character.status);
+    // One-to-one: PostgREST returns an object, the generated types an array
+    const embedded: unknown = character.npc;
+    const settings = (Array.isArray(embedded) ? embedded[0] : embedded) as (typeof character.npc)[number] | undefined;
+    const combat = toNpcCombat(settings?.combat);
+    if (!status || !settings || !combat) return [];
+    const record: NpcRecord = {
+      id: character.id,
+      publicId: character.public_id,
+      status,
+      keyVersion: character.key_version,
+      campaignId,
+      ownerId: character.owner_id,
+      createdAt: character.created_at,
+      settings: { revealed: settings.revealed, controllerId: settings.controller_id, canPlay: settings.controller_can_play, combat },
+      sections: {},
+    };
+    for (const row of sections ?? []) {
+      const section = toCharacterSection(row.section);
+      if (row.character_id !== character.id || !section || row.key_version !== character.key_version) continue;
+      const envelope = sectionRowToEnvelope(row);
+      if (!envelope) continue;
+      const keys = (grants ?? []).flatMap((grant): NpcGrantKey[] => {
+        const recipientKind = toNpcRecipientKind(grant.recipient_kind);
+        const wrappedKey = byteaToBase64(grant.wrapped_key);
+        if (grant.character_id !== character.id || grant.section !== section || grant.key_version !== row.key_version) return [];
+        if (!recipientKind || !wrappedKey) return [];
+        // Only grants addressed to this campaign or to the caller
+        if (recipientKind === 'controller' ? grant.recipient_id !== userId : grant.recipient_id !== campaignId) return [];
+        return [{ recipientKind, campaignKeyVersion: grant.campaign_key_version, wrappedKey }];
+      });
+      record.sections[section] = { envelope, signedBy: row.signed_by, grants: keys };
+    }
+    return [record];
+  });
+
+  const signerIds = records.flatMap((record) => Object.values(record.sections).flatMap((section) => (section?.signedBy ? [section.signedBy] : [])));
+  const people = await loadPeople(supabase, signerIds);
+  const signers: NpcListResponse['signers'] = Object.fromEntries([...people.values()].map((person) => [person.id, person.signingKeys]));
+  return { records, signers, dmIds, memberKeys };
+}

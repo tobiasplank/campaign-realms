@@ -1,21 +1,26 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServiceClient } from '../../../lib/supabase';
 import { getSystemSettings } from '../../../lib/settings';
+import { safeRedirectPath } from '../../../lib/http';
+import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   try {
     let identifier = '';
     let password = '';
+    let redirectTarget: string | null = null;
 
     const contentType = request.headers.get('content-type') || '';
     if (contentType.includes('application/json')) {
       const body = await request.json();
       identifier = (body.identifier || '').trim();
       password = body.password || '';
+      redirectTarget = typeof body.redirect === 'string' ? body.redirect : null;
     } else if (contentType.includes('application/x-www-form-urlencoded') || contentType.includes('multipart/form-data')) {
       const formData = await request.formData();
       identifier = (formData.get('identifier')?.toString() || '').trim();
       password = formData.get('password')?.toString() || '';
+      redirectTarget = formData.get('redirect')?.toString() ?? null;
     }
 
     if (!identifier || !password) {
@@ -40,90 +45,22 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const isEmail = identifier.includes('@');
     let emailToUse = identifier;
 
-    // If identifier is a username, resolve to email
+    // If identifier is a username, resolve to email. Email addresses live only
+    // in auth.users; find_user_by_identifier is executable by the service role only.
     if (!isEmail) {
       let resolvedEmail: string | null = null;
 
-      // 1. Try resolving via service role client (bypasses RLS on profiles)
       if (serviceClient) {
-        try {
-          const { data: profile, error: serviceProfileErr } = await serviceClient
-            .from('profiles')
-            .select('email')
-            .ilike('username', identifier)
-            .maybeSingle();
-
-          if (profile?.email) {
-            resolvedEmail = profile.email;
-          } else if (serviceProfileErr) {
-            console.warn('[Auth Login] Service client profiles lookup error:', serviceProfileErr.message);
-          }
-        } catch (e: any) {
-          console.warn('[Auth Login] Service client lookup exception:', e?.message);
-        }
-
-        // 2. If not found in profiles, search in Supabase Auth user metadata
-        if (!resolvedEmail) {
-          try {
-            const { data: usersData, error: adminListErr } = await serviceClient.auth.admin.listUsers({
-              perPage: 1000,
-            });
-
-            if (adminListErr) {
-              console.warn('[Auth Login] Admin listUsers error:', adminListErr.message);
-            }
-
-            const matchedUser = usersData?.users?.find((u) => {
-              const metaUsername = u.user_metadata?.username || u.user_metadata?.user_name;
-              return typeof metaUsername === 'string' && metaUsername.toLowerCase() === identifier.toLowerCase();
-            });
-
-            if (matchedUser?.email) {
-              resolvedEmail = matchedUser.email;
-            }
-          } catch (e: any) {
-            console.warn('[Auth Login] Admin listUsers exception:', e?.message);
-          }
-        }
-      }
-
-      // 3. Fallback: try RPC get_email_by_username if defined in Supabase
-      if (!resolvedEmail) {
-        try {
-          const { data: rpcEmail, error: rpcErr } = await (locals.supabase as any).rpc('get_email_by_username', {
-            p_username: identifier,
-          });
-          if (rpcEmail && typeof rpcEmail === 'string') {
-            resolvedEmail = rpcEmail;
-          } else if (rpcErr) {
-            console.warn('[Auth Login] get_email_by_username RPC lookup notice:', rpcErr.message);
-          }
-        } catch (e: any) {
-          console.warn('[Auth Login] RPC call exception:', e?.message);
-        }
-      }
-
-      // 4. Fallback: try anon locals.supabase client
-      if (!resolvedEmail) {
-        try {
-          const { data: profile, error: anonProfileErr } = await locals.supabase
-            .from('profiles')
-            .select('email')
-            .ilike('username', identifier)
-            .maybeSingle();
-
-          if (profile?.email) {
-            resolvedEmail = profile.email;
-          } else if (anonProfileErr) {
-            console.warn('[Auth Login] Anon client profiles lookup notice:', anonProfileErr.message);
-          }
-        } catch (e: any) {
-          console.warn('[Auth Login] Anon client lookup exception:', e?.message);
-        }
+        const { data: match, error: lookupError } = await serviceClient
+          .rpc('find_user_by_identifier', { p_identifier: identifier })
+          .maybeSingle();
+        if (lookupError) console.warn('[Auth Login] Username lookup failed:', lookupError.message);
+        resolvedEmail = match?.email ?? null;
+      } else {
+        console.warn('[Auth Login] Username login needs SUPABASE_SERVICE_ROLE_KEY on the server.');
       }
 
       if (!resolvedEmail) {
-        console.warn(`[Auth Login] Could not resolve username "${identifier}" to an email address. Ensure SUPABASE_SERVICE_ROLE_KEY is in .env or get_email_by_username is granted to anon.`);
         return new Response(
           JSON.stringify({ error: 'invalidCredentials' }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }
@@ -140,11 +77,15 @@ export const POST: APIRoute = async ({ request, locals }) => {
     });
 
     if (error || !data.user) {
+      // Only reported after a correct password, so it reveals nothing new
+      if (error?.code === 'email_not_confirmed') {
+        return new Response(JSON.stringify({ error: 'emailNotConfirmed', email: emailToUse }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
       return new Response(
-        JSON.stringify({
-          error: 'invalidCredentials',
-          details: error?.message,
-        }),
+        JSON.stringify({ error: 'invalidCredentials' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -176,7 +117,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
         await dbClient.from('profiles').upsert({
           id: data.user.id,
           username: finalUsername,
-          email: data.user.email,
         });
       } catch {
         // Non-blocking sync
@@ -222,7 +162,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
         JSON.stringify({
           success: true,
           mfaRequired: true,
-          redirect: '/login/mfa',
+          redirect: `/login/mfa?redirect=${encodeURIComponent(afterLoginPath(safeRedirectPath(redirectTarget)))}`,
           user: {
             id: data.user.id,
             email: data.user.email,
@@ -236,7 +176,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return new Response(
       JSON.stringify({
         success: true,
-        redirect: '/dashboard',
+        // Next step: unlock the vault for this browser (skippable)
+        redirect: afterLoginPath(safeRedirectPath(redirectTarget)),
         user: {
           id: data.user.id,
           email: data.user.email,

@@ -1,8 +1,8 @@
 ---
+import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../lib/images/crop';
 import Layout from '../layouts/Layout.astro';
 import Card from '../components/base/Card.astro';
 import Heading from '../components/base/Heading.astro';
-import Tag from '../components/base/Tag.astro';
 import Action from '../components/base/Action.astro';
 import AppNavbar from '../components/base/AppNavbar.astro';
 import EmptyState from '../components/base/EmptyState.astro';
@@ -10,12 +10,18 @@ import IconBadge from '../components/base/IconBadge.astro';
 import SectionHeader from '../components/base/SectionHeader.astro';
 import CampaignCard, { type CampaignCardData } from '../components/campaign/CampaignCard.astro';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
-import Icon from '../components/base/Icon.astro';
-import { isCampaignDm } from '../lib/rbac';
+import { canBringCharacters, isCampaignDm } from '../lib/rbac';
 import type { CampaignRole } from '../types/database.types';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../lib/supabase';
 import { toAssetProxyUrl } from '../lib/assets';
-import { t } from '../i18n';
+import { t, resolveLocale } from '../i18n';
+import CharacterCards, { type CampaignLink } from '../components/character/CharacterCards';
+import { loadOwnCharacters } from '../lib/characters/server';
+import { CHARACTER_SECTIONS } from '../lib/crypto/characterSections';
+import { PREMADE_CHARACTERS_PATH } from '../lib/characters/paths';
+import RollLogButton from '../components/play/RollLogButton';
+import LeftJournals from '../components/journal/LeftJournals';
+import type { LeftJournalSummary } from '../lib/journal/left';
 
 const user = Astro.locals.user;
 if (!user) {
@@ -55,6 +61,7 @@ try {
         name: c.title,
         description: c.description,
         thumbnailUrl: toAssetProxyUrl(c.thumbnail_url),
+        thumbnailCrop: parseImageCrops(c.thumbnail_crops, CAMPAIGN_IMAGE_USES).card ?? null,
         languages: c.languages,
         role,
         isGameMaster: isCampaignDm(role),
@@ -65,18 +72,22 @@ try {
   console.error('Error fetching campaigns for dashboard:', e);
 }
 
-// Placeholder / future data layer for user characters
-interface CharacterSummary {
-  id: string;
-  name: string;
-  race: string;
-  class: string;
-  level: number;
-  campaignName?: string;
-  avatarUrl?: string;
-}
+// Characters: only ciphertext and metadata here; the cards decrypt in the browser.
+const locale = Astro.locals.locale || resolveLocale(Astro);
+const characters = user.isAdmin ? [] : await loadOwnCharacters(supabase, user.id, { sections: CHARACTER_SECTIONS });
+const campaignLinks: CampaignLink[] = campaigns.map((campaign) => ({
+  id: campaign.id,
+  title: campaign.name,
+  publicId: campaign.publicId,
+  canBringCharacters: canBringCharacters(campaign.role),
+}));
 
-const characters: CharacterSummary[] = [];
+// Private journals of campaigns the user left, readable for 30 days (phase J2)
+let leftJournals: LeftJournalSummary[] = [];
+if (!user.isAdmin) {
+  const { data } = await supabase.rpc('left_private_journals');
+  leftJournals = (data ?? []).map((row) => ({ campaignId: row.campaign_id, title: row.title, leftAt: row.left_at, entries: row.entries }));
+}
 ---
 
 <Layout title={`${t('dashboard.title')} | ${t('nav.brand')}`}>
@@ -117,6 +128,7 @@ const characters: CharacterSummary[] = [];
         <SectionHeader title={t('dashboard.campaignsHeading')} subtitle={t('dashboard.campaignsSubtitle')} count={campaigns.length}>
           {!user.isAdmin && (
             <Fragment slot="actions">
+              <Action href="/catalog" variant="secondary" size="sm" icon="layers" label={t('catalog.navLink')} />
               <Action href="/campaigns/join" variant="secondary" size="sm" icon="log-in" label={t('dashboard.joinCampaign')} />
               <Action href="/campaigns/new" variant="primary" size="sm" icon="plus" label={t('dashboard.createCampaign')} />
             </Fragment>
@@ -152,7 +164,7 @@ const characters: CharacterSummary[] = [];
         <SectionHeader title={t('dashboard.charactersHeading')} subtitle={t('dashboard.charactersSubtitle')} count={characters.length}>
           {!user.isAdmin && (
             <Fragment slot="actions">
-              <Action href="/characters/premade" variant="secondary" size="sm" icon="user-check" label={t('dashboard.usePremade')} />
+              <Action href={PREMADE_CHARACTERS_PATH} variant="secondary" size="sm" icon="user-check" label={t('dashboard.usePremade')} />
               <Action href="/characters/new" variant="primary" size="sm" icon="plus" label={t('dashboard.createCharacter')} />
             </Fragment>
           )}
@@ -172,32 +184,23 @@ const characters: CharacterSummary[] = [];
               title={t('dashboard.emptyCharactersTitle')}
               description={t('dashboard.emptyCharactersText')}
               primaryAction={{ label: t('dashboard.emptyCreateCharacterBtn'), href: '/characters/new' }}
-              secondaryAction={{ label: t('dashboard.emptyUsePremadeBtn'), href: '/characters/premade', icon: 'user-check' }}
+              secondaryAction={{ label: t('dashboard.emptyUsePremadeBtn'), href: PREMADE_CHARACTERS_PATH, icon: 'user-check' }}
             />
           ) : (
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {characters.map((char) => (
-                <Card href={`/characters/${char.id}`} variant="interactive" shape="rounded" padding="md" class="group">
-                  <div class="flex items-start justify-between">
-                    <Tag variant="primary" size="sm" shape="pill">
-                      {t('dashboard.characterLevel', { level: char.level, className: char.class })}
-                    </Tag>
-                    <span class="text-xs text-fg-faint group-hover:text-accent transition-colors">
-                      <Icon name="arrow-right" />
-                    </span>
-                  </div>
-                  <div class="mt-4 space-y-1">
-                    <div class="font-serif font-bold text-fg group-hover:text-brand transition-colors text-lg">{char.name}</div>
-                    <p class="text-xs text-fg-muted">
-                      {char.race} · {char.campaignName || t('dashboard.unassignedCharacter')}
-                    </p>
-                  </div>
-                </Card>
-              ))}
-            </div>
+            <CharacterCards client:only="react" lang={locale} userId={user.id} records={characters} campaigns={campaignLinks} />
           )}
         </Card>
       </section>
+
+      {leftJournals.length > 0 && (
+        <section class="space-y-4">
+          <SectionHeader title={t('journal.left.heading')} subtitle={t('journal.left.subtitle')} count={leftJournals.length} />
+          <Card variant="default" shape="rounded" padding="lg">
+            <LeftJournals client:only="react" userId={user.id} lang={locale} journals={leftJournals} />
+          </Card>
+        </section>
+      )}
     </main>
+    {!user.isAdmin && <RollLogButton client:only="react" userId={user.id} lang={locale} />}
   </div>
 </Layout>

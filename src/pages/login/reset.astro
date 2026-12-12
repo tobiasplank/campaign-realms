@@ -1,0 +1,100 @@
+---
+/**
+ * New login password after the recovery link (see
+ * src/lib/auth/passwordReset.ts). The middleware requires a session and,
+ * with MFA, the second factor. The vault is not affected.
+ */
+import AuthLayout from '../../layouts/AuthLayout.astro';
+import Form from '../../components/base/Form.astro';
+import Input from '../../components/base/Input.astro';
+import EmptyState from '../../components/base/EmptyState.astro';
+import { t } from '../../i18n';
+import { hasRecentRecovery, PASSWORD_FORGOT_PATH } from '../../lib/auth/passwordReset';
+
+const { data } = await Astro.locals.supabase.auth.getClaims();
+const allowed = hasRecentRecovery(data?.claims?.amr as Parameters<typeof hasRecentRecovery>[0]);
+---
+
+<AuthLayout title={t('auth.reset.title')}>
+  {allowed ? (
+    <Form
+      id="reset-form"
+      title={t('auth.reset.title')}
+      subtitle={t('auth.reset.subtitle')}
+      submitText={t('auth.reset.submitButton')}
+      loadingText={t('auth.reset.loadingButton')}
+    >
+      <input type="text" name="username" autocomplete="username" value={Astro.locals.user?.email ?? ''} class="hidden" readonly />
+      <Input
+        label={t('auth.reset.passwordLabel')}
+        name="password"
+        type="password"
+        placeholder={t('auth.reset.passwordPlaceholder')}
+        required={true}
+        autocomplete="new-password"
+        shape="default"
+      />
+      <Input
+        label={t('auth.reset.confirmLabel')}
+        name="confirmPassword"
+        type="password"
+        placeholder={t('auth.reset.confirmPlaceholder')}
+        required={true}
+        autocomplete="new-password"
+        shape="default"
+      />
+      <p class="text-2xs text-fg-muted leading-relaxed">{t('auth.reset.vaultHint')}</p>
+    </Form>
+  ) : (
+    <EmptyState
+      icon="lock"
+      title={t('auth.reset.title')}
+      description={t('auth.errors.resetExpired')}
+      primaryAction={{ label: t('auth.forgot.submitButton'), href: PASSWORD_FORGOT_PATH, icon: 'mail' }}
+    />
+  )}
+</AuthLayout>
+
+<script>
+  import { t } from '../../i18n';
+
+  const form = document.getElementById('reset-form') as HTMLFormElement | null;
+  const submitBtn = document.getElementById('reset-form-submit-btn') as HTMLButtonElement | null;
+  const errorAlert = document.getElementById('reset-form-error-alert');
+  const errorText = document.getElementById('reset-form-error-text');
+
+  function showError(key: string) {
+    if (!errorAlert || !errorText) return;
+    const localized = t(`auth.errors.${key}`);
+    errorText.textContent = localized !== `auth.errors.${key}` ? localized : t('auth.errors.unknownError');
+    errorAlert.classList.remove('hidden');
+  }
+
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    errorAlert?.classList.add('hidden');
+    const fields = new FormData(form);
+    const password = fields.get('password')?.toString() ?? '';
+    const confirmPassword = fields.get('confirmPassword')?.toString() ?? '';
+    if (password !== confirmPassword) return showError('passwordMismatchError');
+    if (password.length < 8) return showError('passwordMinLengthError');
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const response = await fetch('/api/auth/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password, confirmPassword }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.error) {
+        showError(data.error ?? 'serverError');
+        if (submitBtn) submitBtn.disabled = false;
+        return;
+      }
+      window.location.href = data.redirect ?? '/dashboard';
+    } catch {
+      showError('serverError');
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+</script>

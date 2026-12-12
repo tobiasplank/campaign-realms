@@ -1,0 +1,629 @@
+/**
+ * Play state of a character: everything that changes at the table (hit
+ * points, death saves, expended spell slots, hit dice, feature uses,
+ * Heroic Inspiration, conditions, Exhaustion and the player's own notes).
+ *
+ * It is stored as its own encrypted section `state`, never in `sheet`, so
+ * playing doesn't change the sheet a DM approved. The state stores what was
+ * spent, not what is left: when the sheet changes (level up, new class), the
+ * limits come from the new sheet and the spent amounts are clamped to them.
+ *
+ * All operations are pure and return a new state.
+ */
+import type { RulesContent } from '../rules/srd521/content';
+import type { CharacterSheet, FreeCast } from '../rules/srd521/types';
+import type { LocalizedText } from '../srd/content';
+import type { CounterRecharge } from '../srd/schema';
+import { EXHAUSTION_MAX, TOGGLE_CONDITIONS, type ToggleCondition } from './conditions';
+import { emptyCompanionPlay, isUntouched, parseCompanionPlay, restCompanion, type CompanionPlay } from './companions';
+import { COMPANION_LIMITS, isCompanionId } from '../rules/srd521/companions';
+import { parseRestChoices } from '../rules/srd521/parse';
+import { addSummon, parseSummons, renameSummon, SUMMON_LIMITS, type Summon, type SummonSpell } from './summons';
+
+export const PLAY_STATE_VERSION = 1;
+export const SPELL_LEVELS = 9;
+
+export const PLAY_LIMITS = { hitPoints: 9999 } as const;
+
+export interface CharacterPlayState {
+  version: typeof PLAY_STATE_VERSION;
+  /** Hit points lost; current hit points are `max - damage` */
+  damage: number;
+  tempHp: number;
+  /**
+   * The 100% of the temporary hit point ring: set to a new value whenever it
+   * is higher than the current one, kept when a lower value is set or damage
+   * is taken, reset at 0.
+   */
+  tempMax: number;
+  deathSaves: { successes: number; failures: number };
+  /** Expended spell slots per spell level, index 0 = level 1 */
+  spentSlots: number[];
+  spentPact: number;
+  /** Spent hit dice per die size (`"8"`) */
+  spentHitDice: Record<string, number>;
+  /** Expended uses per class counter key (`rages`) */
+  spentUses: Record<string, number>;
+  /** Heroic Inspiration */
+  inspiration: boolean;
+  /**
+   * Experience Points the player keeps for a character outside a campaign
+   * (in a campaign only the DM's ledger counts); absent until set
+   */
+  xp?: number;
+  /** Conditions the player set (SRD order, without Exhaustion); absent when none */
+  conditions?: ToggleCondition[];
+  /** Exhaustion level 1..6; absent at 0 */
+  exhaustion?: number;
+  /** The player's own notes during play: no DM approval, only the owner reads them; absent when empty */
+  notes?: string;
+  /** Play state per companion id (companions in the sheet and summons); absent when every one is untouched */
+  companions?: Record<string, CompanionPlay>;
+  /** Creatures the character's spells summoned (Find Familiar, Animate Dead); absent when none */
+  summons?: Summon[];
+  /**
+   * Picks changed after Long Rests (prepared spells, Weapon Mastery, ...), by
+   * slot id; they override the build's picks at the table. No DM approval:
+   * the rules allow the change. Absent when none.
+   */
+  restChoices?: Record<string, string[]>;
+  /**
+   * The last event of a running encounter booked into this state (phase
+   * P6b), so each change by a DM counts once. Absent outside encounters.
+   */
+  encounter?: { id: string; seq: number };
+  /**
+   * Automatic wear of the item condition house rule (phase L2): uses counted
+   * since the item line last lost a stage, by line key (`<ref>|<stage>`).
+   * Absent when none.
+   */
+  wear?: Record<string, number>;
+  /**
+   * Repair attempts (phase L3) by `<method>:<line key>`, with the rest that
+   * frees the item for the next attempt. Absent when none.
+   */
+  repairs?: Record<string, 'short' | 'long'>;
+}
+
+/** Line key of the wear counter and repair attempts: `<ref>|<stage>` */
+export const wearKey = (ref: string, condition: string) => `${ref}|${condition}`;
+const WEAR_KEY = /^[a-z0-9:@._-]{1,200}\|[a-z0-9][a-z0-9-]{0,39}$/i;
+const REPAIR_KEY = /^(?:tool|spell):[a-z0-9:@._-]{1,200}\|[a-z0-9][a-z0-9-]{0,39}$/i;
+export const WEAR_LIMITS = { lines: 200, uses: 10_000 } as const;
+
+/** Longest play notes, as long as the notes of the sheet */
+export const PLAY_NOTES_MAX = 20_000;
+
+/**
+ * The play state without the player's own XP: in a campaign only the DM's
+ * ledger counts, and own XP lapse on joining (level-up plan, section 12.2).
+ */
+export function withoutOwnXp(state: CharacterPlayState): CharacterPlayState {
+  if (state.xp === undefined) return state;
+  const { xp: _dropped, ...rest } = state;
+  return rest;
+}
+
+export function emptyPlayState(): CharacterPlayState {
+  return {
+    version: PLAY_STATE_VERSION,
+    damage: 0,
+    tempHp: 0,
+    tempMax: 0,
+    deathSaves: { successes: 0, failures: 0 },
+    spentSlots: Array.from({ length: SPELL_LEVELS }, () => 0),
+    spentPact: 0,
+    spentHitDice: {},
+    spentUses: {},
+    inspiration: false,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Limits from the sheet
+// ---------------------------------------------------------------------------
+
+/** A class counter with uses (Rages, Channel Divinity, Focus Points, ...) */
+export interface PlayResource {
+  key: string;
+  name: LocalizedText;
+  max: number;
+  recharge: CounterRecharge;
+}
+
+export interface PlayLimits {
+  maxHp: number;
+  conModifier: number;
+  /** Spell slots per spell level, index 0 = level 1 */
+  slots: number[];
+  pact: { count: number; level: number } | null;
+  hitDice: { die: number; count: number }[];
+  uses: PlayResource[];
+  /** Casts without a spell slot (from the sheet); own resources are in `uses` too */
+  freeCasts: FreeCast[];
+}
+
+export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLimits {
+  const casting = sheet.spellcastingClasses;
+  const slots = casting.find((info) => info.spellSlots.length > 0)?.spellSlots ?? [];
+  const uses: PlayResource[] = [];
+  for (const cls of sheet.classes) {
+    for (const counter of content.get('class', cls.ref)?.data.counters ?? []) {
+      const value = sheet.counters[counter.key];
+      if (!counter.recharge || typeof value !== 'number' || value < 1 || uses.some((use) => use.key === counter.key)) continue;
+      uses.push({ key: counter.key, name: counter.name, max: value, recharge: counter.recharge });
+    }
+  }
+  // Casts without a spell slot that don't spend a class counter are own uses, named after the spell
+  for (const cast of sheet.freeCasts ?? []) {
+    if (cast.counter || uses.some((use) => use.key === cast.key)) continue;
+    const spell = content.get('spell', cast.spell);
+    if (spell) uses.push({ key: cast.key, name: spell.name, max: cast.max, recharge: 'long' });
+  }
+  return {
+    maxHp: sheet.hitPoints.max,
+    conModifier: sheet.abilities.con.modifier,
+    slots: Array.from({ length: SPELL_LEVELS }, (_, index) => slots[index] ?? 0),
+    pact: casting.find((info) => info.pactSlots)?.pactSlots ?? null,
+    hitDice: sheet.hitPoints.dice,
+    uses,
+    freeCasts: sheet.freeCasts ?? [],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Derived values
+// ---------------------------------------------------------------------------
+
+export const currentHp = (state: CharacterPlayState, limits: PlayLimits) => Math.max(0, limits.maxHp - state.damage);
+export const isDying = (state: CharacterPlayState, limits: PlayLimits) => limits.maxHp > 0 && currentHp(state, limits) === 0;
+export const isStable = (state: CharacterPlayState) => state.deathSaves.successes >= 3;
+/** Three failed death saves, or Exhaustion level 6 */
+export const isDead = (state: CharacterPlayState) => state.deathSaves.failures >= 3 || (state.exhaustion ?? 0) >= EXHAUSTION_MAX;
+export const spentHitDice = (state: CharacterPlayState, die: number) => state.spentHitDice[String(die)] ?? 0;
+export const spentUses = (state: CharacterPlayState, key: string) => state.spentUses[key] ?? 0;
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.trunc(value)));
+
+/** Clamps every spent amount to the limits of the current sheet */
+export function normalizePlayState(state: CharacterPlayState, limits: PlayLimits): CharacterPlayState {
+  const spentHitDiceByDie: Record<string, number> = {};
+  for (const group of limits.hitDice) {
+    const spent = clamp(state.spentHitDice[String(group.die)] ?? 0, 0, group.count);
+    if (spent > 0) spentHitDiceByDie[String(group.die)] = spent;
+  }
+  const uses: Record<string, number> = {};
+  for (const use of limits.uses) {
+    const spent = clamp(state.spentUses[use.key] ?? 0, 0, use.max);
+    if (spent > 0) uses[use.key] = spent;
+  }
+  return {
+    ...state,
+    damage: clamp(state.damage, 0, limits.maxHp),
+    spentSlots: limits.slots.map((count, index) => clamp(state.spentSlots[index] ?? 0, 0, count)),
+    spentPact: clamp(state.spentPact, 0, limits.pact?.count ?? 0),
+    spentHitDice: spentHitDiceByDie,
+    spentUses: uses,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Hit points and death saves
+// ---------------------------------------------------------------------------
+
+const resetDeathSaves = (state: CharacterPlayState): CharacterPlayState => ({ ...state, deathSaves: { successes: 0, failures: 0 } });
+
+/**
+ * Damage goes to temporary hit points first. Damage at 0 hit points is a
+ * failed death save (two on a critical hit); damage that leaves at least
+ * the hit point maximum after reaching 0 kills outright.
+ */
+export function applyDamage(state: CharacterPlayState, limits: PlayLimits, amount: number, critical = false): CharacterPlayState {
+  const value = clamp(amount, 0, PLAY_LIMITS.hitPoints);
+  if (value === 0) return state;
+  const absorbed = Math.min(state.tempHp, value);
+  const rest = value - absorbed;
+  const tempHp = state.tempHp - absorbed;
+  const next = { ...state, tempHp, tempMax: tempHp === 0 ? 0 : state.tempMax };
+  if (rest === 0) return next;
+  if (isDying(state, limits)) {
+    const failures = rest >= limits.maxHp ? 3 : Math.min(3, state.deathSaves.failures + (critical ? 2 : 1));
+    return { ...next, deathSaves: { ...state.deathSaves, failures, successes: isStable(state) ? 0 : state.deathSaves.successes } };
+  }
+  const hp = currentHp(state, limits);
+  const overflow = rest - hp;
+  const damage = Math.min(limits.maxHp, state.damage + rest);
+  if (overflow >= limits.maxHp) return { ...next, damage, deathSaves: { successes: 0, failures: 3 } };
+  return { ...next, damage };
+}
+
+/** Healing above 0 hit points ends dying and resets death saves */
+export function heal(state: CharacterPlayState, limits: PlayLimits, amount: number): CharacterPlayState {
+  const value = clamp(amount, 0, PLAY_LIMITS.hitPoints);
+  if (value === 0 || isDead(state)) return state;
+  const next = { ...state, damage: Math.max(0, state.damage - value) };
+  return isDying(state, limits) ? resetDeathSaves(next) : next;
+}
+
+/**
+ * Temporary hit points don't stack: the new value replaces the old one. A
+ * value higher than the current one becomes the new 100% of the ring; a lower
+ * one keeps the old maximum. `base` is the state when editing started, so
+ * the steps of typing a number (1, then 12) compare with the value before.
+ */
+export function setTempHp(state: CharacterPlayState, amount: number, base: Pick<CharacterPlayState, 'tempHp' | 'tempMax'> = state): CharacterPlayState {
+  const tempHp = clamp(amount, 0, PLAY_LIMITS.hitPoints);
+  const tempMax = tempHp === 0 ? 0 : tempHp > base.tempHp ? tempHp : Math.max(base.tempMax, tempHp);
+  return { ...state, tempHp, tempMax };
+}
+
+export function setDeathSaves(state: CharacterPlayState, successes: number, failures: number): CharacterPlayState {
+  return { ...state, deathSaves: { successes: clamp(successes, 0, 3), failures: clamp(failures, 0, 3) } };
+}
+
+/**
+ * A death saving throw with the natural d20: 20 regains 1 hit point, 1
+ * counts as two failures, 10 or higher is a success.
+ */
+export function applyDeathSave(state: CharacterPlayState, limits: PlayLimits, natural: number): CharacterPlayState {
+  if (!isDying(state, limits) || isDead(state) || isStable(state)) return state;
+  if (natural === 20) return resetDeathSaves({ ...state, damage: Math.max(0, limits.maxHp - 1) });
+  const { successes, failures } = state.deathSaves;
+  if (natural === 1) return setDeathSaves(state, successes, failures + 2);
+  return natural >= 10 ? setDeathSaves(state, successes + 1, failures) : setDeathSaves(state, successes, failures + 1);
+}
+
+// ---------------------------------------------------------------------------
+// Spell slots and uses
+// ---------------------------------------------------------------------------
+
+/** Sets the expended slots of a spell level (0..count) */
+export function setSpentSlots(state: CharacterPlayState, limits: PlayLimits, level: number, spent: number): CharacterPlayState {
+  if (level < 1 || level > SPELL_LEVELS) return state;
+  const spentSlots = [...state.spentSlots];
+  spentSlots[level - 1] = clamp(spent, 0, limits.slots[level - 1] ?? 0);
+  return { ...state, spentSlots };
+}
+
+export function setSpentPact(state: CharacterPlayState, limits: PlayLimits, spent: number): CharacterPlayState {
+  return { ...state, spentPact: clamp(spent, 0, limits.pact?.count ?? 0) };
+}
+
+export function setSpentUses(state: CharacterPlayState, limits: PlayLimits, key: string, spent: number): CharacterPlayState {
+  const use = limits.uses.find((candidate) => candidate.key === key);
+  if (!use) return state;
+  return { ...state, spentUses: { ...state.spentUses, [key]: clamp(spent, 0, use.max) } };
+}
+
+// ---------------------------------------------------------------------------
+// Rests (SRD 5.2.1, "Short Rest" and "Long Rest")
+// ---------------------------------------------------------------------------
+
+/**
+ * Spends hit dice of one size during a short rest, one roll per die: each
+ * die regains its roll plus the Constitution modifier (at least 1). Spent
+ * hit dice come back only with a long rest. Returns null when fewer dice of
+ * that size are left than rolled.
+ */
+export function spendHitDice(
+  state: CharacterPlayState,
+  limits: PlayLimits,
+  die: number,
+  rolls: readonly number[],
+): { state: CharacterPlayState; healed: number } | null {
+  const group = limits.hitDice.find((candidate) => candidate.die === die);
+  const spent = spentHitDice(state, die);
+  if (!group || rolls.length === 0 || spent + rolls.length > group.count || isDead(state)) return null;
+  const healed = rolls.reduce((sum, rolled) => sum + Math.max(1, rolled + limits.conModifier), 0);
+  const spentHitDiceByDie = { ...state.spentHitDice, [String(die)]: spent + rolls.length };
+  return { state: heal({ ...state, spentHitDice: spentHitDiceByDie }, limits, healed), healed };
+}
+
+/** Short rest: Pact Magic slots, `short` uses all, `short-one` uses one back */
+export function shortRest(state: CharacterPlayState, limits: PlayLimits): CharacterPlayState {
+  const uses: Record<string, number> = {};
+  for (const use of limits.uses) {
+    const spent = spentUses(state, use.key);
+    const left = use.recharge === 'short' ? 0 : use.recharge === 'short-one' ? Math.max(0, spent - 1) : spent;
+    if (left > 0) uses[use.key] = left;
+  }
+  return repairsAfter({ ...state, spentPact: 0, spentUses: uses }, 'short');
+}
+
+/**
+ * Long rest: all hit points, all spent hit dice, all slots and uses.
+ * Temporary hit points end. A dead character doesn't rest.
+ */
+export function longRest(state: CharacterPlayState, limits: PlayLimits): CharacterPlayState {
+  if (isDead(state)) return state;
+  return compact({
+    ...repairsAfter(state, 'long'),
+    damage: 0,
+    tempHp: 0,
+    tempMax: 0,
+    deathSaves: { successes: 0, failures: 0 },
+    spentSlots: limits.slots.map(() => 0),
+    spentPact: 0,
+    spentHitDice: {},
+    spentUses: {},
+    // A Long Rest removes one Exhaustion level
+    ...exhaustionField((state.exhaustion ?? 0) - 1),
+    companions: companionsField(Object.fromEntries(Object.entries(state.companions ?? {}).map(([id, play]) => [id, restCompanion(play)]))),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Conditions, Exhaustion and notes
+// ---------------------------------------------------------------------------
+
+const exhaustionField = (level: number) => (level > 0 ? { exhaustion: Math.min(level, EXHAUSTION_MAX) } : { exhaustion: undefined });
+
+/** Drops optional fields that are undefined, so the stored JSON stays minimal */
+function compact(state: CharacterPlayState): CharacterPlayState {
+  const result = { ...state };
+  for (const key of ['conditions', 'exhaustion', 'notes', 'xp', 'companions', 'summons', 'restChoices'] as const) if (result[key] === undefined) delete result[key];
+  return result;
+}
+
+/** Companion entries worth storing; undefined when none is left */
+function companionsField(companions: Record<string, CompanionPlay>): Record<string, CompanionPlay> | undefined {
+  const kept = Object.entries(companions).filter(([, play]) => !isUntouched(play));
+  return kept.length > 0 ? Object.fromEntries(kept) : undefined;
+}
+
+export const companionPlay = (state: CharacterPlayState, id: string): CompanionPlay => state.companions?.[id] ?? emptyCompanionPlay();
+
+/** The state with one companion's play state replaced (an untouched one is dropped) */
+export function setCompanionPlay(state: CharacterPlayState, id: string, play: CompanionPlay): CharacterPlayState {
+  if (!isCompanionId(id)) return state;
+  return compact({ ...state, companions: companionsField({ ...state.companions, [id]: play }) });
+}
+
+/**
+ * The state without the play state of companions that are no longer on the
+ * sheet (`ids`) and are no summons either
+ */
+export function keepCompanions(state: CharacterPlayState, ids: readonly string[]): CharacterPlayState {
+  const kept = new Set([...ids, ...(state.summons ?? []).map((summon) => summon.id)]);
+  if (!state.companions || Object.keys(state.companions).every((id) => kept.has(id))) return state;
+  return compact({ ...state, companions: companionsField(Object.fromEntries(Object.entries(state.companions).filter(([id]) => kept.has(id)))) });
+}
+
+// ---------------------------------------------------------------------------
+// Summoned creatures (src/lib/play/summons.ts)
+// ---------------------------------------------------------------------------
+
+const summonsField = (summons: readonly Summon[]): Summon[] | undefined => (summons.length > 0 ? [...summons] : undefined);
+
+/**
+ * The state with a creature summoned by a spell. A spell that allows one
+ * creature replaces the earlier one: it comes back at full hit points and
+ * without conditions, its notes stay.
+ */
+export function summonCreature(state: CharacterPlayState, spell: SummonSpell, creature: string, name: string, id?: string): CharacterPlayState {
+  const before = state.summons ?? [];
+  const summons = addSummon(before, spell, creature, name, id);
+  if (summons.length === before.length && summons.every((summon, index) => summon === before[index])) return state;
+  const replaced = summons.find((summon) => before.some((earlier) => earlier.id === summon.id && earlier !== summon));
+  let next = compact({ ...state, summons: summonsField(summons) });
+  if (replaced && state.companions?.[replaced.id]) {
+    const notes = state.companions[replaced.id].notes;
+    next = setCompanionPlay(next, replaced.id, { ...emptyCompanionPlay(), ...(notes ? { notes } : {}) });
+  }
+  return next;
+}
+
+export function renameSummoned(state: CharacterPlayState, id: string, name: string): CharacterPlayState {
+  return compact({ ...state, summons: summonsField(renameSummon(state.summons ?? [], id, name)) });
+}
+
+/** The state without the creature and its play state */
+export function dismissSummon(state: CharacterPlayState, id: string): CharacterPlayState {
+  const summons = (state.summons ?? []).filter((summon) => summon.id !== id);
+  const companions = state.companions ? companionsField(Object.fromEntries(Object.entries(state.companions).filter(([key]) => key !== id))) : undefined;
+  return compact({ ...state, summons: summonsField(summons), companions });
+}
+
+// Choices changed after a Long Rest (src/lib/rules/srd521/restChoices.ts)
+
+/**
+ * The state with the picks of one slot changed after a Long Rest; `picks`
+ * null drops the override, so the build's picks count again. The rules
+ * engine checks the picks against the slot when it applies them.
+ */
+export function setRestChoice(state: CharacterPlayState, slotId: string, picks: readonly string[] | null): CharacterPlayState {
+  const next = { ...(state.restChoices ?? {}) };
+  if (picks && picks.length > 0) next[slotId] = [...new Set(picks)];
+  else delete next[slotId];
+  const parsed = Object.keys(next).length > 0 ? parseRestChoices(next) : null;
+  if (Object.keys(next).length > 0 && !parsed) return state;
+  return compact({ ...state, restChoices: parsed ?? undefined });
+}
+
+/** The state without any Long Rest overrides */
+export const resetRestChoices = (state: CharacterPlayState): CharacterPlayState => compact({ ...state, restChoices: undefined });
+
+export function setCondition(state: CharacterPlayState, condition: ToggleCondition, on: boolean): CharacterPlayState {
+  const current = new Set(state.conditions ?? []);
+  if (on) current.add(condition);
+  else current.delete(condition);
+  const conditions = TOGGLE_CONDITIONS.filter((candidate) => current.has(candidate));
+  return compact({ ...state, conditions: conditions.length > 0 ? conditions : undefined });
+}
+
+export function setExhaustion(state: CharacterPlayState, level: number): CharacterPlayState {
+  return compact({ ...state, ...exhaustionField(clamp(Math.round(level), 0, EXHAUSTION_MAX)) });
+}
+
+export function setPlayNotes(state: CharacterPlayState, notes: string): CharacterPlayState {
+  const value = notes.slice(0, PLAY_NOTES_MAX);
+  return compact({ ...state, notes: value.trim() ? value : undefined });
+}
+
+// ---------------------------------------------------------------------------
+// Parser for the decrypted section
+// ---------------------------------------------------------------------------
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
+const COUNT_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/**
+ * `tempMax` came later; states stored before it are still read. `trackers`
+ * (the player's own counters) were removed; stored ones are dropped.
+ */
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'companions', 'summons', 'restChoices', 'encounter', 'wear', 'repairs'];
+/** Highest Experience Point total a play state keeps */
+export const PLAY_XP_MAX = 1_000_000;
+const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
+
+function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+  const own = Object.keys(value);
+  return own.length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+}
+
+function parseCounts(value: unknown, key: RegExp): Record<string, number> | null {
+  if (!isObject(value) || Object.keys(value).length > 40) return null;
+  const result: Record<string, number> = {};
+  for (const [name, count] of Object.entries(value)) {
+    if (!key.test(name) || !isCount(count, 100)) return null;
+    result[name] = count;
+  }
+  return result;
+}
+
+/** Strict parser of the decrypted `state` section */
+export function parsePlayState(value: unknown): CharacterPlayState | null {
+  if (!isObject(value) || value.version !== PLAY_STATE_VERSION) return null;
+  const keys = Object.keys(value);
+  if (!STATE_KEYS.every((key) => Object.hasOwn(value, key)) || !keys.every((key) => STATE_KEYS.includes(key) || OPTIONAL_STATE_KEYS.includes(key))) return null;
+  const { damage, tempHp, deathSaves, spentSlots, spentPact, inspiration } = value;
+  if (!isCount(damage, PLAY_LIMITS.hitPoints) || !isCount(tempHp, PLAY_LIMITS.hitPoints) || typeof inspiration !== 'boolean') return null;
+  const tempMax = value.tempMax ?? tempHp;
+  if (!isCount(tempMax, PLAY_LIMITS.hitPoints) || tempMax < tempHp) return null;
+  if (!isObject(deathSaves) || !hasExactKeys(deathSaves, ['successes', 'failures'])) return null;
+  if (!isCount(deathSaves.successes, 3) || !isCount(deathSaves.failures, 3)) return null;
+  if (!Array.isArray(spentSlots) || spentSlots.length !== SPELL_LEVELS || !spentSlots.every((count) => isCount(count, 10))) return null;
+  if (!isCount(spentPact, 10)) return null;
+  const hitDice = parseCounts(value.spentHitDice, /^(?:4|6|8|10|12|20)$/);
+  const uses = parseCounts(value.spentUses, COUNT_KEY);
+  if (!hitDice || !uses) return null;
+  const xp = value.xp;
+  if (xp !== undefined && !isCount(xp, PLAY_XP_MAX)) return null;
+  const { conditions, exhaustion, notes } = value;
+  if (
+    conditions !== undefined &&
+    (!Array.isArray(conditions) ||
+      conditions.length === 0 ||
+      !conditions.every((condition) => (TOGGLE_CONDITIONS as readonly unknown[]).includes(condition)) ||
+      new Set(conditions).size !== conditions.length)
+  ) {
+    return null;
+  }
+  if (exhaustion !== undefined && (!isCount(exhaustion, EXHAUSTION_MAX) || exhaustion === 0)) return null;
+  if (notes !== undefined && (typeof notes !== 'string' || notes.length > PLAY_NOTES_MAX)) return null;
+  let companions: Record<string, CompanionPlay> | undefined;
+  if (value.companions !== undefined) {
+    const entries = isObject(value.companions) ? Object.entries(value.companions) : null;
+    if (!entries || entries.length === 0 || entries.length > COMPANION_LIMITS.count + SUMMON_LIMITS.count) return null;
+    companions = {};
+    for (const [id, entry] of entries) {
+      const play = isCompanionId(id) ? parseCompanionPlay(entry) : null;
+      if (!play) return null;
+      companions[id] = play;
+    }
+  }
+  let summons: Summon[] | undefined;
+  if (value.summons !== undefined) {
+    const parsed = parseSummons(value.summons);
+    if (!parsed) return null;
+    summons = parsed;
+  }
+  let restChoices: Record<string, string[]> | undefined;
+  if (value.restChoices !== undefined) {
+    const parsed = parseRestChoices(value.restChoices);
+    if (!parsed) return null;
+    restChoices = parsed;
+  }
+  const encounter = value.encounter === undefined ? undefined : parseEncounterMarker(value.encounter);
+  if (encounter === null) return null;
+  let wear: Record<string, number> | undefined;
+  if (value.wear !== undefined) {
+    const entries = isObject(value.wear) ? Object.entries(value.wear) : null;
+    if (!entries || entries.length === 0 || entries.length > WEAR_LIMITS.lines) return null;
+    if (!entries.every(([key, count]) => WEAR_KEY.test(key) && isCount(count, WEAR_LIMITS.uses) && (count as number) > 0)) return null;
+    wear = Object.fromEntries(entries) as Record<string, number>;
+  }
+  let repairs: Record<string, 'short' | 'long'> | undefined;
+  if (value.repairs !== undefined) {
+    const entries = isObject(value.repairs) ? Object.entries(value.repairs) : null;
+    if (!entries || entries.length === 0 || entries.length > WEAR_LIMITS.lines) return null;
+    if (!entries.every(([key, rest]) => REPAIR_KEY.test(key) && (rest === 'short' || rest === 'long'))) return null;
+    repairs = Object.fromEntries(entries) as Record<string, 'short' | 'long'>;
+  }
+  return {
+    version: PLAY_STATE_VERSION,
+    damage,
+    tempHp,
+    tempMax,
+    deathSaves: { successes: deathSaves.successes, failures: deathSaves.failures },
+    spentSlots: spentSlots as number[],
+    spentPact,
+    spentHitDice: hitDice,
+    spentUses: uses,
+    inspiration,
+    ...(xp !== undefined ? { xp: xp as number } : {}),
+    ...(conditions !== undefined ? { conditions: TOGGLE_CONDITIONS.filter((condition) => (conditions as unknown[]).includes(condition)) } : {}),
+    ...(exhaustion !== undefined ? { exhaustion: exhaustion as number } : {}),
+    ...(notes !== undefined ? { notes: notes as string } : {}),
+    ...(companions ? { companions } : {}),
+    ...(summons ? { summons } : {}),
+    ...(restChoices ? { restChoices } : {}),
+    ...(encounter ? { encounter } : {}),
+    ...(wear ? { wear } : {}),
+    ...(repairs ? { repairs } : {}),
+  };
+}
+
+/** Counts uses of an item line; returns the state and whether the line lost a stage (counter starts over) */
+export function addWear(state: CharacterPlayState, key: string, points: number, durability: number): { state: CharacterPlayState; worn: boolean } {
+  const total = (state.wear?.[key] ?? 0) + points;
+  const worn = total >= durability;
+  const { [key]: _old, ...rest } = state.wear ?? {};
+  const next = worn ? (total - durability > 0 ? { ...rest, [key]: Math.min(WEAR_LIMITS.uses, total - durability) } : rest) : { ...rest, [key]: Math.min(WEAR_LIMITS.uses, total) };
+  if (Object.keys(next).length > WEAR_LIMITS.lines) return { state, worn };
+  return { state: withWear(state, next), worn };
+}
+
+/** Drops the counter of a line (its stage changed, the counter belongs to the old line) */
+export function clearWear(state: CharacterPlayState, key: string): CharacterPlayState {
+  if (!state.wear?.[key]) return state;
+  const { [key]: _old, ...rest } = state.wear;
+  return withWear(state, rest);
+}
+
+function withWear(state: CharacterPlayState, wear: Record<string, number>): CharacterPlayState {
+  const { wear: _old, ...rest } = state;
+  return Object.keys(wear).length > 0 ? { ...rest, wear } : rest;
+}
+
+/** Records a repair attempt that blocks the line until the given rest */
+export function addRepair(state: CharacterPlayState, key: string, rest: 'short' | 'long'): CharacterPlayState {
+  const repairs = { ...(state.repairs ?? {}), [key]: rest };
+  if (Object.keys(repairs).length > WEAR_LIMITS.lines) return state;
+  return { ...state, repairs };
+}
+
+function repairsAfter(state: CharacterPlayState, rest: 'short' | 'long'): CharacterPlayState {
+  const { repairs, ...others } = state;
+  if (!repairs) return state;
+  const kept = rest === 'long' ? {} : Object.fromEntries(Object.entries(repairs).filter(([, until]) => until === 'long'));
+  return Object.keys(kept).length > 0 ? { ...others, repairs: kept } : others;
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** The last booked encounter event (`encounter` of play states), or null when malformed */
+export function parseEncounterMarker(value: unknown): { id: string; seq: number } | null {
+  if (!isObject(value) || !hasExactKeys(value, ['id', 'seq']) || typeof value.id !== 'string' || !UUID_PATTERN.test(value.id) || !isCount(value.seq, 1_000_000)) return null;
+  return { id: value.id, seq: value.seq as number };
+}

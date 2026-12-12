@@ -3,6 +3,7 @@
  * Invite link landing page (/join/XXXXX-XXXXX): shows which campaign the
  * invite is for and lets the signed-in user accept it.
  */
+import { CAMPAIGN_IMAGE_USES, cropStyleAttribute, parseImageCrops } from '../../lib/images/crop';
 import Layout from '../../layouts/Layout.astro';
 import AppNavbar from '../../components/base/AppNavbar.astro';
 import Card from '../../components/base/Card.astro';
@@ -66,7 +67,7 @@ const errorStrings = Object.fromEntries(
         <Card variant="auth" shape="rounded" padding="none" class="w-full max-w-md overflow-hidden">
           <div class="relative aspect-[16/9] w-full bg-surface-sunken flex items-center justify-center border-b border-line-subtle">
             {thumbnail ? (
-              <img src={thumbnail} alt={invite.campaign_title} class="w-full h-full object-cover" />
+              <img src={thumbnail} alt={invite.campaign_title} class="w-full h-full object-cover" style={cropStyleAttribute(parseImageCrops(invite.campaign_thumbnail_crops, CAMPAIGN_IMAGE_USES).card)} />
             ) : (
               <div class="w-full h-full realm-cover-placeholder flex items-center justify-center text-fg-faint">
                 <Icon name="emblem-castle" size="3rem" />

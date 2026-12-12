@@ -1,0 +1,80 @@
+/**
+ * Messages of a campaign: the cockpit chat (type 'chat', phase P5a), the dice stream (type 'roll', plan
+ * 20261206_plan_level_up.md, section 5.3) and players' advancement entries
+ * (type 'advancement', step L5). Content is encrypted with the campaign key
+ * in the browser (src/lib/campaign/rollStream.ts, advancementStore.ts); the
+ * server stores and returns envelopes only.
+ *
+ * GET   ?type=roll|advancement|chat: the latest messages, newest first (RLS:
+ *       campaign members)
+ * POST  { type, keyVersion, iv, ciphertext }: the triggers set time and
+ *       session, check the key version, the campaign rules for players'
+ *       advancement entries and limit the rate
+ */
+import type { APIRoute } from 'astro';
+import { json } from '../../../../lib/http';
+import { loadPeople } from '../../../../lib/characters/server';
+import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
+import { ROLL_STREAM_LIMIT, type MessageEnvelope } from '../../../../lib/campaign/rollStream';
+import { CHAT_STREAM_LIMIT } from '../../../../lib/campaign/chat';
+
+/** Advancement entries wait for an answer; the ledger remembers up to 1000 handled ones */
+const LIMITS: Record<MessageType, number> = { roll: ROLL_STREAM_LIMIT, advancement: 500, chat: CHAT_STREAM_LIMIT };
+
+const MESSAGE_TYPES = ['roll', 'advancement', 'chat'] as const;
+type MessageType = (typeof MESSAGE_TYPES)[number];
+const isMessageType = (value: unknown): value is MessageType => MESSAGE_TYPES.includes(value as MessageType);
+
+/** Base64 of the stored columns; the database limits the sizes */
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
+export const GET: APIRoute = async (context) => {
+  const request = await contentRequest(context);
+  if (request instanceof Response) return request;
+  const { supabase, locale, campaignId } = request;
+  const type = context.url.searchParams.get('type') ?? 'roll';
+  if (!isMessageType(type)) return contentError('invalidRequest', 400, locale);
+  const { data, error } = await supabase
+    .from('campaign_messages')
+    .select('id, sender_id, created_at, key_version, iv, encrypted_content')
+    .eq('campaign_id', campaignId)
+    .eq('message_type', type)
+    .order('created_at', { ascending: false })
+    .limit(LIMITS[type]);
+  if (error) {
+    console.error('[messages] Loading failed:', error.code, error.message);
+    return contentError('loadFailed', 500, locale);
+  }
+  const rows = data ?? [];
+  const people = await loadPeople(supabase, rows.map((row) => row.sender_id));
+  const messages: MessageEnvelope[] = rows.map((row) => ({
+    id: row.id,
+    senderId: row.sender_id,
+    senderName: people.get(row.sender_id)?.name ?? '',
+    createdAt: row.created_at ?? '',
+    keyVersion: row.key_version,
+    iv: row.iv,
+    ciphertext: row.encrypted_content,
+  }));
+  return json({ success: true, messages });
+};
+
+export const POST: APIRoute = async (context) => {
+  const request = await contentRequest(context);
+  if (request instanceof Response) return request;
+  const { supabase, locale, campaignId, userId } = request;
+  const body = (await context.request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body || !isMessageType(body.type)) return contentError('invalidRequest', 400, locale);
+  const { keyVersion, iv, ciphertext } = body;
+  if (!Number.isInteger(keyVersion) || (keyVersion as number) < 1) return contentError('invalidRequest', 400, locale);
+  if (typeof iv !== 'string' || typeof ciphertext !== 'string' || !BASE64.test(iv) || !BASE64.test(ciphertext)) {
+    return contentError('invalidRequest', 400, locale);
+  }
+  const { data, error } = await supabase
+    .from('campaign_messages')
+    .insert({ campaign_id: campaignId, sender_id: userId, message_type: body.type, key_version: keyVersion as number, iv, encrypted_content: ciphertext })
+    .select('id, created_at')
+    .single();
+  if (error) return contentWriteError(error, locale);
+  return json({ success: true, id: data.id, createdAt: data.created_at });
+};

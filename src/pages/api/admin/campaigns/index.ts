@@ -16,7 +16,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
   try {
     let query = db
       .from('campaigns')
-      .select('id, owner_id, title, description, max_seats, storage_bytes_used, is_suspended, suspension_reason, is_archived, created_at, updated_at')
+      .select('id, owner_id, title, description, is_suspended, suspension_reason, is_archived, created_at, updated_at')
       .order('created_at', { ascending: false })
       .limit(100);
 
@@ -35,16 +35,16 @@ export const GET: APIRoute = async ({ locals, url }) => {
 
     // Enrich with owner information and member counts (Zero-Knowledge: counts only, no member identity leakage)
     const ownerIds = Array.from(new Set((campaigns || []).map((c) => c.owner_id)));
-    const ownersMap = new Map<string, { username: string; email: string }>();
+    const ownersMap = new Map<string, { username: string }>();
 
     if (ownerIds.length > 0) {
       const { data: owners } = await db
         .from('profiles')
-        .select('id, username, email')
+        .select('id, username')
         .in('id', ownerIds);
 
       if (owners) {
-        owners.forEach((o) => ownersMap.set(o.id, { username: o.username, email: o.email }));
+        owners.forEach((o) => ownersMap.set(o.id, { username: o.username }));
       }
     }
 
@@ -65,10 +65,19 @@ export const GET: APIRoute = async ({ locals, url }) => {
       }
     }
 
+    const { data: usageRows } = campaignIds.length
+      ? await db
+          .from('storage_usage')
+          .select('subject_id, text_bytes, media_bytes')
+          .eq('subject_type', 'campaign')
+          .in('subject_id', campaignIds)
+      : { data: [] };
+    const usage = new Map((usageRows ?? []).map((u) => [u.subject_id, u.text_bytes + u.media_bytes]));
+
     const enrichedCampaigns = (campaigns || []).map((c) => ({
       ...c,
+      storage_bytes: usage.get(c.id) ?? 0,
       owner_username: ownersMap.get(c.owner_id)?.username || 'Unknown',
-      owner_email: ownersMap.get(c.owner_id)?.email || '',
       member_count: memberCountsMap.get(c.id) || 1, // at least owner
     }));
 

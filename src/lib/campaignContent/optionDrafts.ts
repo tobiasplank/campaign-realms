@@ -1,0 +1,533 @@
+/**
+ * Form state of the wizards for character options (phase 10.5): classes,
+ * subclasses, species, backgrounds and feats.
+ *
+ * The forms edit what a DM typically changes: core rules values and the
+ * rules texts of features. Everything else (mechanical grants of features,
+ * equipment options, class counters, option lists, species options) is
+ * kept from the template or the stored entry (`kept`), so a variant of an
+ * SRD class keeps working in the rules engine. New features are rules text
+ * without mechanics.
+ *
+ * Like drafts.ts, a form is written in one language.
+ */
+import {
+  ABILITIES,
+  type Ability,
+  type ArmorTraining,
+  type BackgroundData,
+  type ClassData,
+  type ClassLevel,
+  type CreatureType,
+  type FeatData,
+  type Feature,
+  type Grant,
+  type Size,
+  type Skill,
+  type SpeciesData,
+  type SubclassData,
+  type WeaponCategory,
+} from '../srd/schema';
+import type { FeatCategory } from '../srd/content';
+import { textIn, wrap } from './drafts';
+
+// ---------------------------------------------------------------------------
+// Rules tables (SRD 5.2.1, checked against the class data in tests)
+// ---------------------------------------------------------------------------
+
+/** Spell slots of full casters (Wizard) per class level */
+export const FULL_CASTER_SLOTS: readonly (readonly number[])[] = [
+  [2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2],
+  [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1],
+  [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1],
+  [4, 3, 3, 3, 3, 2, 2, 1, 1],
+];
+
+/** Spell slots of half casters (Paladin, Ranger) per class level */
+export const HALF_CASTER_SLOTS: readonly (readonly number[])[] = [
+  [2], [2], [3], [3], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3, 2], [4, 3, 2],
+  [4, 3, 3], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 1],
+  [4, 3, 3, 3, 2], [4, 3, 3, 3, 2],
+];
+
+/** Pact Magic slots (Warlock) per class level: [count, slot level] */
+export const PACT_SLOTS: readonly (readonly [number, number])[] = [
+  [1, 1], [2, 1], [2, 2], [2, 2], [2, 3], [2, 3], [2, 4], [2, 4], [2, 5], [2, 5],
+  [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [4, 5], [4, 5], [4, 5], [4, 5],
+];
+
+export const proficiencyBonusAt = (level: number): number => Math.ceil(level / 4) + 1;
+
+export const HIT_DICE = [6, 8, 10, 12] as const;
+export const SLOT_TABLES = ['none', 'full', 'half', 'pact', 'custom'] as const;
+export type SlotTable = (typeof SLOT_TABLES)[number];
+
+const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8] as const;
+
+// ---------------------------------------------------------------------------
+// Features
+// ---------------------------------------------------------------------------
+
+export interface FeatureForm {
+  /** Stable key; empty for new features until saved */
+  key: string;
+  /** Levels the feature is gained or improved at; the first is the feature's level */
+  levels: number[];
+  name: string;
+  text: string;
+  /** Mechanics of template or stored features, kept unchanged */
+  grants?: readonly Grant[];
+}
+
+export const blankFeature = (level = 1): FeatureForm => ({ key: '', levels: [level], name: '', text: '' });
+
+/** A slug for a feature name in any language: "Wütender Angriff" -> "wutender-angriff" */
+export function slugify(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/g, '');
+}
+
+/** Features with keys: stored keys stay, new features get a unique key from their name */
+export function withKeys(features: readonly FeatureForm[]): FeatureForm[] {
+  const used = new Set(features.map((feature) => feature.key).filter(Boolean));
+  return features.map((feature, index) => {
+    if (feature.key) return feature;
+    const base = slugify(feature.name) || `feature-${index + 1}`;
+    let key = base;
+    for (let n = 2; used.has(key); n += 1) key = `${base}-${n}`;
+    used.add(key);
+    return { ...feature, key };
+  });
+}
+
+const featureFromData = (feature: Feature, lang: string, levels: number[] = [feature.level]): FeatureForm => ({
+  key: feature.key,
+  levels,
+  name: textIn(feature.name, lang),
+  text: textIn(feature.description, lang),
+  ...(feature.grants ? { grants: feature.grants } : {}),
+});
+
+/** Feature data; blank features (no name and no text) are left out */
+function featuresToData(features: readonly FeatureForm[], lang: string): Feature[] {
+  return withKeys(features.filter((feature) => feature.name.trim() || feature.text.trim())).map((feature) => ({
+    key: feature.key,
+    level: Math.min(...feature.levels),
+    name: wrap(feature.name, lang),
+    description: wrap(feature.text, lang),
+    ...(feature.grants ? { grants: feature.grants } : {}),
+  }));
+}
+
+/** A feature with only a name or only a text cannot be saved */
+export const incompleteFeature = (features: readonly FeatureForm[]): boolean =>
+  features.some((feature) => Boolean(feature.name.trim()) !== Boolean(feature.text.trim()));
+
+/** Starting equipment the wizard edits: a single option of coins only */
+const goldOnly = (options: ClassData['startingEquipment'] | undefined): boolean => !options || (options.length === 1 && options[0].items.length === 0);
+
+const goldOption = (gold: number) => [{ key: 'a', items: [], coins: Math.round(gold * 100) }];
+
+// ---------------------------------------------------------------------------
+// Classes
+// ---------------------------------------------------------------------------
+
+export interface ClassForm {
+  hitDie: number;
+  primaryMode: 'all' | 'any';
+  primaryAbilities: Ability[];
+  savingThrows: Ability[];
+  skillCount: number;
+  skillFrom: Skill[];
+  weaponCategories: WeaponCategory[];
+  armor: ArmorTraining[];
+  /** Traits for characters who take the class as a further class (phase 14) */
+  multiclassArmor: ArmorTraining[];
+  multiclassWeapons: WeaponCategory[];
+  casting: 'none' | 'prepared' | 'pact';
+  castingAbility: Ability;
+  slotTable: SlotTable;
+  /** Cantrips and prepared spells per class level (index 0 = level 1) */
+  cantrips: (number | null)[];
+  preparedSpells: (number | null)[];
+  subclassLevel: number;
+  subclassFeatureLevels: number[];
+  features: FeatureForm[];
+  /** Starting gold when the class has no equipment options of its own; null otherwise */
+  startingGold: number | null;
+  kept: Pick<ClassData, 'tools' | 'counters' | 'optionLists' | 'levelUpSwaps' | 'restSwaps'> & {
+    startingEquipment: ClassData['startingEquipment'] | null;
+    weaponsMartialWithAnyProperty?: ClassData['weapons']['martialWithAnyProperty'];
+    focus?: NonNullable<ClassData['spellcasting']>['focus'];
+    standardArray?: ClassData['standardArray'];
+    /** Counters and custom spell slots per level */
+    levels: readonly ClassLevel[];
+    /** Multiclass tools and skills, which the form doesn't edit */
+    multiclassTools?: NonNullable<ClassData['multiclass']>['tools'];
+    multiclassSkills?: NonNullable<ClassData['multiclass']>['skills'];
+    /** Spellcasting progression of a custom slot table */
+    progression?: NonNullable<ClassData['spellcasting']>['progression'];
+    /** Spellbook of the class, which the form doesn't edit */
+    spellbook?: NonNullable<ClassData['spellcasting']>['spellbook'];
+  };
+}
+
+const twenty = <T,>(value: (level: number) => T): T[] => Array.from({ length: 20 }, (_, index) => value(index + 1));
+
+export function blankClass(): ClassForm {
+  return {
+    hitDie: 8,
+    primaryMode: 'any',
+    primaryAbilities: ['str'],
+    savingThrows: ['str', 'con'],
+    skillCount: 2,
+    skillFrom: ['athletics', 'intimidation', 'perception', 'survival'],
+    weaponCategories: ['simple'],
+    armor: ['light'],
+    multiclassArmor: [],
+    multiclassWeapons: [],
+    casting: 'none',
+    castingAbility: 'int',
+    slotTable: 'none',
+    cantrips: twenty(() => null),
+    preparedSpells: twenty(() => null),
+    subclassLevel: 3,
+    subclassFeatureLevels: [3, 6, 10, 14],
+    features: [blankFeature(1)],
+    startingGold: 100,
+    kept: { tools: { fixed: [], choices: [] }, counters: [], startingEquipment: null, levels: [] },
+  };
+}
+
+function slotTableOf(levels: readonly ClassLevel[]): SlotTable {
+  const slots = JSON.stringify(levels.map((level) => level.spellSlots ?? null));
+  if (levels.some((level) => level.pactSlots)) {
+    const pact = JSON.stringify(levels.map((level) => (level.pactSlots ? [level.pactSlots.count, level.pactSlots.level] : null)));
+    return pact === JSON.stringify(PACT_SLOTS) ? 'pact' : 'custom';
+  }
+  if (levels.every((level) => !level.spellSlots)) return 'none';
+  if (slots === JSON.stringify(FULL_CASTER_SLOTS)) return 'full';
+  if (slots === JSON.stringify(HALF_CASTER_SLOTS)) return 'half';
+  return 'custom';
+}
+
+export function classFromData(data: ClassData, lang: string): ClassForm {
+  const levelsOf = (key: string) => data.levels.filter((level) => level.features.includes(key)).map((level) => level.level);
+  const byLevel = (level: number) => data.levels.find((entry) => entry.level === level);
+  return {
+    hitDie: data.hitDie,
+    primaryMode: data.primaryAbilities.mode,
+    primaryAbilities: [...data.primaryAbilities.abilities],
+    savingThrows: [...data.savingThrows],
+    skillCount: data.skills.count,
+    skillFrom: [...data.skills.from],
+    weaponCategories: [...data.weapons.categories],
+    armor: [...data.armor],
+    multiclassArmor: [...(data.multiclass?.armor ?? [])],
+    multiclassWeapons: [...(data.multiclass?.weapons ?? [])],
+    casting: data.spellcasting?.kind ?? 'none',
+    castingAbility: data.spellcasting?.ability ?? 'int',
+    slotTable: slotTableOf(data.levels),
+    cantrips: twenty((level) => byLevel(level)?.cantrips ?? null),
+    preparedSpells: twenty((level) => byLevel(level)?.preparedSpells ?? null),
+    subclassLevel: data.subclassLevel,
+    subclassFeatureLevels: [...data.subclassFeatureLevels],
+    features: data.features.map((feature) => {
+      const levels = levelsOf(feature.key);
+      return featureFromData(feature, lang, levels.length > 0 ? levels : [feature.level]);
+    }),
+    startingGold: goldOnly(data.startingEquipment) ? (data.startingEquipment[0]?.coins ?? 0) / 100 : null,
+    kept: {
+      tools: data.tools,
+      counters: data.counters,
+      ...(data.optionLists ? { optionLists: data.optionLists } : {}),
+      ...(data.levelUpSwaps ? { levelUpSwaps: data.levelUpSwaps } : {}),
+      ...(data.restSwaps ? { restSwaps: data.restSwaps } : {}),
+      startingEquipment: goldOnly(data.startingEquipment) ? null : data.startingEquipment,
+      ...(data.weapons.martialWithAnyProperty ? { weaponsMartialWithAnyProperty: data.weapons.martialWithAnyProperty } : {}),
+      ...(data.spellcasting?.focus ? { focus: data.spellcasting.focus } : {}),
+      standardArray: data.standardArray,
+      levels: data.levels,
+      ...(data.multiclass ? { multiclassTools: data.multiclass.tools } : {}),
+      ...(data.multiclass?.skills ? { multiclassSkills: data.multiclass.skills } : {}),
+      ...(data.spellcasting?.progression ? { progression: data.spellcasting.progression } : {}),
+      ...(data.spellcasting?.spellbook ? { spellbook: data.spellcasting.spellbook } : {}),
+    },
+  };
+}
+
+/** How the class counts for multiclass spell slots: from the slot table, or kept for a custom table */
+function progressionOf(form: ClassForm): NonNullable<ClassData['spellcasting']>['progression'] | undefined {
+  if (form.casting !== 'prepared') return undefined;
+  if (form.slotTable === 'full' || form.slotTable === 'half') return form.slotTable;
+  return form.kept.progression;
+}
+
+/** Standard array: 15 to the primary abilities, then Constitution, Dexterity and the rest */
+function suggestedArray(primary: readonly Ability[]): ClassData['standardArray'] {
+  const order = [...new Set<Ability>([...primary, 'con', 'dex', 'wis', 'str', 'cha', 'int', ...ABILITIES])];
+  return Object.fromEntries(order.map((ability, index) => [ability, STANDARD_ARRAY[index]])) as ClassData['standardArray'];
+}
+
+export function classToData(form: ClassForm, lang: string): ClassData {
+  const features = featuresToData(form.features, lang);
+  const keyed = withKeys(form.features.filter((feature) => feature.name.trim() || feature.text.trim()));
+  const casting = form.casting !== 'none';
+  const keptLevel = (level: number) => form.kept.levels.find((entry) => entry.level === level);
+  const levels: ClassLevel[] = twenty((level) => {
+    const kept = keptLevel(level);
+    const entry: { -readonly [K in keyof ClassLevel]: ClassLevel[K] } = {
+      level,
+      proficiencyBonus: proficiencyBonusAt(level),
+      features: keyed.filter((feature) => feature.levels.includes(level)).map((feature) => feature.key),
+    };
+    const cantrips = form.cantrips[level - 1];
+    const prepared = form.preparedSpells[level - 1];
+    if (casting && cantrips !== null) entry.cantrips = cantrips;
+    if (casting && prepared !== null) entry.preparedSpells = prepared;
+    if (casting && form.slotTable === 'full') entry.spellSlots = [...FULL_CASTER_SLOTS[level - 1]];
+    if (casting && form.slotTable === 'half') entry.spellSlots = [...HALF_CASTER_SLOTS[level - 1]];
+    if (casting && form.slotTable === 'pact') entry.pactSlots = { count: PACT_SLOTS[level - 1][0], level: PACT_SLOTS[level - 1][1] };
+    if (casting && form.slotTable === 'custom') {
+      if (kept?.spellSlots) entry.spellSlots = kept.spellSlots;
+      if (kept?.pactSlots) entry.pactSlots = kept.pactSlots;
+    }
+    if (kept?.counters && Object.keys(kept.counters).length > 0) entry.counters = kept.counters;
+    return entry;
+  });
+  // Option lists stay only while their feature exists
+  const featureKeys = new Set(features.map((feature) => feature.key));
+  const optionLists = form.kept.optionLists?.filter((list) => featureKeys.has(list.feature));
+  return {
+    hitDie: form.hitDie,
+    primaryAbilities: { mode: form.primaryMode, abilities: [...form.primaryAbilities] },
+    savingThrows: [...form.savingThrows],
+    skills: { count: form.skillCount, from: [...form.skillFrom] },
+    weapons: {
+      categories: [...form.weaponCategories],
+      ...(form.kept.weaponsMartialWithAnyProperty ? { martialWithAnyProperty: form.kept.weaponsMartialWithAnyProperty } : {}),
+    },
+    armor: [...form.armor],
+    tools: form.kept.tools,
+    startingEquipment: form.kept.startingEquipment ?? goldOption(form.startingGold ?? 0),
+    standardArray: form.kept.standardArray ?? suggestedArray(form.primaryAbilities),
+    ...(casting
+      ? {
+          spellcasting: {
+            ability: form.castingAbility,
+            kind: form.casting as 'prepared' | 'pact',
+            ...(form.kept.focus ? { focus: form.kept.focus } : {}),
+            ...(progressionOf(form) ? { progression: progressionOf(form)! } : {}),
+            ...(form.kept.spellbook && form.casting === 'prepared' ? { spellbook: form.kept.spellbook } : {}),
+          },
+        }
+      : {}),
+    multiclass: {
+      armor: [...form.multiclassArmor],
+      weapons: [...form.multiclassWeapons],
+      tools: form.kept.multiclassTools ?? { fixed: [], choices: [] },
+      ...(form.kept.multiclassSkills ? { skills: form.kept.multiclassSkills } : {}),
+    },
+    subclassLevel: form.subclassLevel,
+    subclassFeatureLevels: [...form.subclassFeatureLevels],
+    counters: form.kept.counters,
+    levels,
+    features,
+    ...(optionLists && optionLists.length > 0 ? { optionLists } : {}),
+    // Replacements on a level up stay as the copied class had them
+    ...(form.kept.levelUpSwaps && form.kept.levelUpSwaps.length > 0 ? { levelUpSwaps: form.kept.levelUpSwaps } : {}),
+    // Replacements after a Long Rest likewise
+    ...(form.kept.restSwaps && form.kept.restSwaps.length > 0 ? { restSwaps: form.kept.restSwaps } : {}),
+  };
+}
+
+/** Parses "3, 6, 10" into ascending, unique levels 1..20; null when invalid */
+export function parseLevels(text: string): number[] | null {
+  const parts = text.split(/[\s,;]+/).filter(Boolean);
+  if (parts.length === 0) return null;
+  const levels = parts.map(Number);
+  if (!levels.every((level) => Number.isInteger(level) && level >= 1 && level <= 20)) return null;
+  return [...new Set(levels)].sort((a, b) => a - b);
+}
+
+// ---------------------------------------------------------------------------
+// Subclasses
+// ---------------------------------------------------------------------------
+
+export interface SubclassForm {
+  /** Slug of an SRD class or reference of a campaign class */
+  classRef: string;
+  features: FeatureForm[];
+  /** Kept as the copied subclass had them */
+  kept?: Pick<SubclassData, 'restSwaps'>;
+}
+
+export const blankSubclass = (): SubclassForm => ({ classRef: '', features: [blankFeature(3)] });
+
+export const subclassFromData = (data: SubclassData, lang: string): SubclassForm => ({
+  classRef: data.class,
+  features: data.features.map((feature) => featureFromData(feature, lang)),
+  ...(data.restSwaps ? { kept: { restSwaps: data.restSwaps } } : {}),
+});
+
+export const subclassToData = (form: SubclassForm, lang: string): SubclassData => ({
+  class: form.classRef,
+  features: featuresToData(form.features, lang),
+  // Replacements after a Long Rest stay as the copied subclass had them
+  ...(form.kept?.restSwaps && form.kept.restSwaps.length > 0 ? { restSwaps: form.kept.restSwaps } : {}),
+});
+
+// ---------------------------------------------------------------------------
+// Species
+// ---------------------------------------------------------------------------
+
+export interface SpeciesForm {
+  creatureType: CreatureType;
+  sizes: Size[];
+  height: string;
+  speed: number;
+  darkvision: number | null;
+  traits: FeatureForm[];
+  kept: Pick<SpeciesData, 'options' | 'spellcastingAbilities'>;
+}
+
+export const blankSpecies = (): SpeciesForm => ({
+  creatureType: 'humanoid',
+  sizes: ['medium'],
+  height: '',
+  speed: 30,
+  darkvision: null,
+  traits: [blankFeature(1)],
+  kept: {},
+});
+
+export const speciesFromData = (data: SpeciesData, lang: string): SpeciesForm => ({
+  creatureType: data.creatureType,
+  sizes: [...data.sizes],
+  height: textIn(data.height, lang),
+  speed: data.speed,
+  darkvision: data.darkvision ?? null,
+  traits: data.traits.map((trait) => featureFromData(trait, lang)),
+  kept: { ...(data.options ? { options: data.options } : {}), ...(data.spellcastingAbilities ? { spellcastingAbilities: data.spellcastingAbilities } : {}) },
+});
+
+export function speciesToData(form: SpeciesForm, lang: string): SpeciesData {
+  const traits = featuresToData(form.traits, lang);
+  const keys = new Set(traits.map((trait) => trait.key));
+  // Options stay only while their trait exists
+  const options = form.kept.options ? Object.fromEntries(Object.entries(form.kept.options).filter(([key]) => keys.has(key))) : {};
+  return {
+    creatureType: form.creatureType,
+    sizes: [...form.sizes],
+    height: wrap(form.height, lang),
+    speed: form.speed,
+    ...(form.darkvision !== null ? { darkvision: form.darkvision } : {}),
+    traits,
+    ...(Object.keys(options).length > 0 ? { options } : {}),
+    ...(form.kept.spellcastingAbilities ? { spellcastingAbilities: form.kept.spellcastingAbilities } : {}),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Backgrounds
+// ---------------------------------------------------------------------------
+
+export interface BackgroundForm {
+  abilityScores: Ability[];
+  /** Slug of an SRD origin feat or reference of a campaign feat */
+  feat: string;
+  featVariant: string | null;
+  skills: Skill[];
+  startingGold: number | null;
+  kept: Pick<BackgroundData, 'tools'> & { startingEquipment: BackgroundData['startingEquipment'] | null };
+}
+
+export const blankBackground = (): BackgroundForm => ({
+  abilityScores: ['str', 'dex', 'con'],
+  feat: 'alert',
+  featVariant: null,
+  skills: [],
+  startingGold: 50,
+  kept: { tools: { fixed: [], choices: [] }, startingEquipment: null },
+});
+
+export const backgroundFromData = (data: BackgroundData): BackgroundForm => ({
+  abilityScores: [...data.abilityScores],
+  feat: data.feat.feat,
+  featVariant: data.feat.variant ?? null,
+  skills: [...data.skills],
+  startingGold: goldOnly(data.startingEquipment) ? (data.startingEquipment[0]?.coins ?? 0) / 100 : null,
+  kept: { tools: data.tools, startingEquipment: goldOnly(data.startingEquipment) ? null : data.startingEquipment },
+});
+
+export const backgroundToData = (form: BackgroundForm): BackgroundData => ({
+  abilityScores: [...form.abilityScores],
+  feat: { feat: form.feat, ...(form.featVariant ? { variant: form.featVariant } : {}) },
+  skills: [...form.skills],
+  tools: form.kept.tools,
+  startingEquipment: form.kept.startingEquipment ?? goldOption(form.startingGold ?? 0),
+});
+
+// ---------------------------------------------------------------------------
+// Feats
+// ---------------------------------------------------------------------------
+
+export interface FeatForm {
+  category: FeatCategory;
+  repeatable: boolean;
+  prerequisiteLevel: number | null;
+  prerequisiteAbilities: Ability[];
+  prerequisiteScore: number | null;
+  benefits: FeatureForm[];
+  kept: Pick<FeatData, 'variants' | 'grants' | 'levelUpSwaps'> & { prerequisiteFeature?: string };
+}
+
+export const blankFeat = (): FeatForm => ({
+  category: 'general',
+  repeatable: false,
+  prerequisiteLevel: 4,
+  prerequisiteAbilities: [],
+  prerequisiteScore: null,
+  benefits: [blankFeature(1)],
+  kept: {},
+});
+
+export const featFromData = (data: FeatData, category: FeatCategory, lang: string): FeatForm => ({
+  category,
+  repeatable: data.repeatable,
+  prerequisiteLevel: data.prerequisite?.level ?? null,
+  prerequisiteAbilities: [...(data.prerequisite?.abilities ?? [])],
+  prerequisiteScore: data.prerequisite?.minimumScore ?? null,
+  benefits: data.benefits.map((benefit) => featureFromData(benefit, lang)),
+  kept: {
+    ...(data.variants ? { variants: data.variants } : {}),
+    ...(data.grants ? { grants: data.grants } : {}),
+    ...(data.levelUpSwaps ? { levelUpSwaps: data.levelUpSwaps } : {}),
+    ...(data.prerequisite?.feature ? { prerequisiteFeature: data.prerequisite.feature } : {}),
+  },
+});
+
+export function featToData(form: FeatForm, lang: string): FeatData {
+  const abilities = form.prerequisiteScore !== null && form.prerequisiteAbilities.length > 0;
+  const prerequisite = {
+    ...(form.prerequisiteLevel !== null ? { level: form.prerequisiteLevel } : {}),
+    ...(abilities ? { abilities: [...form.prerequisiteAbilities], minimumScore: form.prerequisiteScore as number } : {}),
+    ...(form.kept.prerequisiteFeature ? { feature: form.kept.prerequisiteFeature } : {}),
+  };
+  return {
+    category: form.category,
+    repeatable: form.repeatable,
+    ...(Object.keys(prerequisite).length > 0 ? { prerequisite } : {}),
+    ...(form.kept.variants ? { variants: form.kept.variants } : {}),
+    benefits: featuresToData(form.benefits, lang),
+    ...(form.kept.grants ? { grants: form.kept.grants } : {}),
+    ...(form.kept.levelUpSwaps ? { levelUpSwaps: form.kept.levelUpSwaps } : {}),
+  };
+}

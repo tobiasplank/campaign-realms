@@ -1,0 +1,376 @@
+/**
+ * Server-side helpers for characters: API route preamble, error mapping and
+ * loading characters for pages. Everything here handles ciphertext only;
+ * decryption happens in the browser (plan section 6).
+ */
+import type { APIContext, AstroGlobal } from 'astro';
+import { t, resolveLocale, type Locale } from '../../i18n';
+import { json } from '../http';
+import { createSupabaseServerClient } from '../supabase';
+import { limitErrorResponse } from '../storage/media';
+import { isPublicId } from '../campaign/invites';
+import { toCampaignRole } from '../campaign/roles';
+import type { CampaignRole } from '../../types/database.types';
+import { canBringCharacters } from '../rbac';
+import { parseCharacterRules } from '../campaign/rules';
+import type { CharacterSectionName } from '../crypto/characterSections';
+import {
+  sectionRowToEnvelope,
+  toCampaignRecipientKind,
+  toCharacterSection,
+  toCharacterStatus,
+  byteaToBase64,
+  type ApprovalRecord,
+  type CampaignCharacterRecord,
+  type CharacterPerson,
+  type CharacterRecord,
+  type WizardCampaign,
+} from './wire';
+
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+type ServerClient = ReturnType<typeof createSupabaseServerClient>;
+
+export interface CharacterRequest {
+  supabase: ServerClient;
+  userId: string;
+  locale: Locale;
+}
+
+/** Signed-in, non-admin user, or the response to send instead */
+export async function characterRequest(context: APIContext): Promise<CharacterRequest | Response> {
+  const locale = context.locals.locale || resolveLocale(context);
+  const supabase = createSupabaseServerClient(context);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return json({ success: false, error: t('characters.errors.signInRequired', {}, locale) }, 401);
+  if (context.locals.user?.isAdmin) return json({ success: false, error: t('characters.errors.adminsCannotPlay', {}, locale) }, 403);
+  return { supabase, userId: user.id, locale };
+}
+
+export const errorResponse = (key: string, status: number, locale: Locale): Response =>
+  json({ success: false, error: t(`characters.errors.${key}`, {}, locale) }, status);
+
+/** Reasons the campaign functions (assign, rekey, release) report in `detail` */
+const CAMPAIGN_ERROR_DETAILS: Record<string, [key: string, status: number]> = {
+  already_assigned: ['alreadyAssigned', 409],
+  not_complete: ['notComplete', 400],
+  rekey_required: ['rekeyRequired', 409],
+  campaign_inactive: ['campaignInactive', 409],
+  campaign_keys_missing: ['campaignKeysMissing', 409],
+  key_version_conflict: ['keyVersionConflict', 409],
+  grants_missing: ['invalidRequest', 400],
+  sections_incomplete: ['sectionsIncomplete', 409],
+  not_assigned: ['notAssigned', 409],
+  sheet_changed: ['sheetChanged', 409],
+  self_approval: ['selfApproval', 403],
+};
+
+/** Maps database errors of character writes to HTTP responses */
+export function characterWriteError(
+  error: { code?: string | null; message?: string | null; details?: string | null },
+  locale: Locale,
+): Response {
+  const limit = limitErrorResponse(error, locale);
+  if (limit) return limit;
+  const known = error.details ? CAMPAIGN_ERROR_DETAILS[error.details] : undefined;
+  if (known) return errorResponse(known[0], known[1], locale);
+  if (error.code === '40001') return errorResponse('revisionConflict', 409, locale);
+  if (error.code === '42501') return errorResponse('forbidden', 403, locale);
+  if (error.code === '23505') return errorResponse('revisionConflict', 409, locale);
+  if (error.code === '23514' || error.code === '23503' || error.code === '22P02') return errorResponse('invalidRequest', 400, locale);
+  console.error('[characters] Write failed:', error.code, error.message);
+  return errorResponse('saveFailed', 500, locale);
+}
+
+const CHARACTER_COLUMNS = 'id, public_id, status, key_version, campaign_id, rekey_required, ruleset, updated_at';
+
+/**
+ * The user's own characters with the requested sections and the owner
+ * grants of their current key version. Rows that fail the strict envelope
+ * check are left out (shown as damaged by the browser).
+ */
+export async function loadOwnCharacters(
+  supabase: ServerClient,
+  userId: string,
+  options: { sections: readonly CharacterSectionName[]; publicId?: string },
+): Promise<CharacterRecord[]> {
+  let query = supabase.from('characters').select(CHARACTER_COLUMNS).eq('owner_id', userId).eq('kind', 'pc').order('updated_at', { ascending: false });
+  if (options.publicId) query = query.eq('public_id', options.publicId);
+  const { data: characters, error } = await query;
+  if (error || !characters?.length) return [];
+
+  const ids = characters.map((character) => character.id);
+  const [{ data: sections }, { data: grants }] = await Promise.all([
+    supabase
+      .from('character_sections')
+      .select('character_id, section, key_version, revision, iv, ciphertext, owner_signature')
+      .in('character_id', ids)
+      .in('section', [...options.sections]),
+    supabase
+      .from('character_key_grants')
+      .select('character_id, section, key_version, recipient_kind, recipient_id, wrapped_key')
+      .in('character_id', ids)
+      .eq('owner_id', userId),
+  ]);
+
+  return characters.flatMap((character) => {
+    const status = toCharacterStatus(character.status);
+    if (!status) return [];
+    const record: CharacterRecord = {
+      id: character.id,
+      publicId: character.public_id,
+      status,
+      keyVersion: character.key_version,
+      campaignId: character.campaign_id,
+      rekeyRequired: character.rekey_required,
+      ruleset: character.ruleset,
+      updatedAt: character.updated_at,
+      sections: {},
+      shares: [],
+    };
+    for (const grant of grants ?? []) {
+      const section = toCharacterSection(grant.section);
+      const recipientKind = toCampaignRecipientKind(grant.recipient_kind);
+      if (grant.character_id !== character.id || grant.key_version !== character.key_version || !section || !recipientKind) continue;
+      if (grant.recipient_id !== character.campaign_id) continue;
+      record.shares.push({ section, recipientKind });
+    }
+    for (const row of sections ?? []) {
+      const section = toCharacterSection(row.section);
+      if (row.character_id !== character.id || !section) continue;
+      const envelope = sectionRowToEnvelope(row);
+      if (!envelope) continue;
+      const grant = (grants ?? []).find(
+        (candidate) =>
+          candidate.character_id === character.id &&
+          candidate.section === section &&
+          candidate.key_version === row.key_version &&
+          candidate.recipient_kind === 'owner' &&
+          candidate.recipient_id === userId,
+      );
+      record.sections[section] = { envelope, wrappedKey: grant ? byteaToBase64(grant.wrapped_key) : null };
+    }
+    return [record];
+  });
+}
+
+/** Display names and public signing keys of the given users */
+export async function loadPeople(supabase: ServerClient, ids: string[]): Promise<Map<string, CharacterPerson>> {
+  const people = new Map<string, CharacterPerson>();
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return people;
+  const { data } = await supabase
+    .from('profiles')
+    .select('id, display_name, username, public_key_ed25519, public_key_mldsa')
+    .in('id', unique);
+  for (const row of data ?? []) {
+    people.set(row.id, {
+      id: row.id,
+      name: row.display_name || row.username,
+      signingKeys:
+        row.public_key_ed25519 && row.public_key_mldsa
+          ? { ed25519PublicKey: row.public_key_ed25519, mldsaPublicKey: row.public_key_mldsa }
+          : null,
+    });
+  }
+  return people;
+}
+
+export const unknownPerson = (id: string): CharacterPerson => ({ id, name: '', signingKeys: null });
+
+/**
+ * Approvals of the given characters, newest first. RLS returns them to the
+ * owner and to DM roles of the campaign; rows with malformed bytes are left
+ * out.
+ */
+export async function loadApprovals(supabase: ServerClient, characterIds: string[]): Promise<Map<string, ApprovalRecord[]>> {
+  const result = new Map<string, ApprovalRecord[]>();
+  if (characterIds.length === 0) return result;
+  const { data } = await supabase
+    .from('character_approvals')
+    .select('id, character_id, approver_id, revision, key_version, sheet_hash, signature, snapshot_iv, snapshot, approved_at')
+    .in('character_id', characterIds)
+    .order('approved_at', { ascending: false })
+    .order('id', { ascending: false });
+  const people = await loadPeople(supabase, (data ?? []).map((row) => row.approver_id));
+  for (const row of data ?? []) {
+    const sheetHash = byteaToBase64(row.sheet_hash);
+    const signature = byteaToBase64(row.signature);
+    const iv = byteaToBase64(row.snapshot_iv);
+    const ct = byteaToBase64(row.snapshot);
+    if (!sheetHash || !signature || !iv || !ct) continue;
+    const list = result.get(row.character_id) ?? [];
+    list.push({
+      id: row.id,
+      approver: people.get(row.approver_id) ?? unknownPerson(row.approver_id),
+      revision: row.revision,
+      keyVersion: row.key_version,
+      sheetHash,
+      signature,
+      snapshot: { iv, ct },
+      approvedAt: row.approved_at,
+    });
+    result.set(row.character_id, list);
+  }
+  return result;
+}
+
+/**
+ * Characters of a campaign with the sections the caller may read (RLS) and
+ * the campaign grants of their current key version.
+ */
+export async function loadCampaignCharacters(
+  supabase: ServerClient,
+  campaignId: string,
+  options: { publicId?: string; kind?: 'pc' | 'npc' } = {},
+): Promise<CampaignCharacterRecord[]> {
+  let query = supabase
+    .from('characters')
+    .select('id, public_id, owner_id, status, key_version, ruleset, updated_at')
+    .eq('campaign_id', campaignId)
+    .eq('kind', options.kind ?? 'pc')
+    .order('created_at', { ascending: true });
+  if (options.publicId) query = query.eq('public_id', options.publicId);
+  const { data: characters, error } = await query;
+  if (error || !characters?.length) return [];
+
+  const ids = characters.map((character) => character.id);
+  const [{ data: sections }, { data: grants }, approvals, people] = await Promise.all([
+    supabase
+      .from('character_sections')
+      .select('character_id, section, key_version, revision, iv, ciphertext, owner_signature')
+      .in('character_id', ids),
+    supabase
+      .from('character_key_grants')
+      .select('character_id, section, key_version, recipient_kind, campaign_key_version, wrapped_key')
+      .in('character_id', ids)
+      .eq('recipient_id', campaignId)
+      .in('recipient_kind', ['campaign', 'campaign_gm']),
+    loadApprovals(supabase, ids),
+    loadPeople(supabase, characters.map((character) => character.owner_id)),
+  ]);
+
+  return characters.flatMap((character) => {
+    const status = toCharacterStatus(character.status);
+    if (!status) return [];
+    const record: CampaignCharacterRecord = {
+      id: character.id,
+      publicId: character.public_id,
+      status,
+      keyVersion: character.key_version,
+      campaignId,
+      ruleset: character.ruleset,
+      owner: people.get(character.owner_id) ?? unknownPerson(character.owner_id),
+      updatedAt: character.updated_at,
+      sections: {},
+      approvals: approvals.get(character.id) ?? [],
+    };
+    for (const row of sections ?? []) {
+      const section = toCharacterSection(row.section);
+      if (row.character_id !== character.id || !section || row.key_version !== character.key_version) continue;
+      const envelope = sectionRowToEnvelope(row);
+      if (!envelope) continue;
+      const keys = (grants ?? []).flatMap((grant) => {
+        const recipientKind = toCampaignRecipientKind(grant.recipient_kind);
+        const wrappedKey = byteaToBase64(grant.wrapped_key);
+        if (grant.character_id !== character.id || grant.section !== section || grant.key_version !== row.key_version) return [];
+        if (!recipientKind || !wrappedKey || grant.campaign_key_version === null) return [];
+        return [{ recipientKind, campaignKeyVersion: grant.campaign_key_version, wrappedKey }];
+      });
+      record.sections[section] = { envelope, grants: keys };
+    }
+    return [record];
+  });
+}
+
+/** A member of the campaign for player management */
+export interface CampaignPlayer {
+  id: string;
+  name: string;
+  role: CampaignRole;
+}
+
+/** Members (with names and roles) and every character of the campaign (sections as RLS allows) */
+export async function loadCampaignPlayers(supabase: ServerClient, campaignId: string): Promise<{ members: CampaignPlayer[]; records: CampaignCharacterRecord[] }> {
+  const [{ data: rows }, records] = await Promise.all([
+    supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
+    loadCampaignCharacters(supabase, campaignId),
+  ]);
+  const people = await loadPeople(supabase, (rows ?? []).map((row) => row.user_id));
+  const members = (rows ?? []).flatMap((row) => {
+    const role = toCampaignRole(row.role);
+    return role ? [{ id: row.user_id, name: people.get(row.user_id)?.name ?? '', role }] : [];
+  });
+  return { members, records };
+}
+
+/** Number of older section versions the owner keeps (for "delete older versions") */
+/** Character lists of the campaign workspace (page and live reload). */
+export interface CampaignCharacterLists {
+  own: CharacterRecord[];
+  ownApprovals: Record<string, ApprovalRecord[]>;
+  others: CampaignCharacterRecord[];
+}
+
+/**
+ * Own characters in the campaign (with owner grants and approvals) and
+ * everyone else's (sections as RLS allows). `canBring` is false for guests.
+ */
+export async function loadCampaignCharacterLists(
+  supabase: ServerClient,
+  userId: string,
+  campaignId: string,
+  canBring: boolean
+): Promise<CampaignCharacterLists> {
+  const [own, campaignCharacters] = await Promise.all([
+    canBring
+      ? loadOwnCharacters(supabase, userId, { sections: ['card', 'sheet'] }).then((records) => records.filter((record) => record.campaignId === campaignId))
+      : Promise.resolve([]),
+    loadCampaignCharacters(supabase, campaignId),
+  ]);
+  const ownApprovals = Object.fromEntries(await loadApprovals(supabase, own.map((record) => record.id)));
+  return { own, ownApprovals, others: campaignCharacters.filter((record) => record.owner.id !== userId) };
+}
+
+export async function countRevisions(supabase: ServerClient, characterId: string): Promise<number> {
+  const { count } = await supabase
+    .from('character_section_revisions')
+    .select('revision', { count: 'exact', head: true })
+    .eq('character_id', characterId);
+  return count ?? 0;
+}
+
+/** Campaign a new character joins when the wizard completes (plan section 6.11) */
+export type { WizardCampaign };
+
+/**
+ * The campaign of `?campaign=<public_id>`, when the user is a member who may
+ * bring characters; null otherwise (the wizard then runs without context).
+ */
+export async function loadWizardCampaign(supabase: ServerClient, userId: string, publicId: string | null): Promise<WizardCampaign | null> {
+  const normalized = publicId?.toLowerCase() ?? null;
+  if (!isPublicId(normalized)) return null;
+  const { data: campaign } = await supabase.from('campaigns').select('id, public_id, title, character_rules').eq('public_id', normalized).maybeSingle();
+  if (!campaign) return null;
+  const { data: member } = await supabase
+    .from('campaign_members')
+    .select('role')
+    .eq('campaign_id', campaign.id)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (!canBringCharacters(toCampaignRole(member?.role))) return null;
+  return { id: campaign.id, publicId: campaign.public_id, title: campaign.title, rules: parseCharacterRules(campaign.character_rules) };
+}
+
+/** Page preamble: the signed-in user or a redirect */
+export async function characterPage(Astro: AstroGlobal): Promise<{ supabase: ServerClient; userId: string } | Response> {
+  const supabase = createSupabaseServerClient(Astro);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return Astro.redirect('/login?redirect=' + encodeURIComponent(Astro.url.pathname + Astro.url.search));
+  if (Astro.locals.user?.isAdmin) return Astro.redirect('/admin');
+  return { supabase, userId: user.id };
+}

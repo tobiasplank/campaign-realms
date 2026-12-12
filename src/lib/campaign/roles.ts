@@ -29,3 +29,10 @@ export const toCampaignRole = (value: string | null | undefined): CampaignRole |
 /** Same as toCampaignRole for roles an invite can grant; falls back to 'player'. */
 export const toInviteRole = (value: string | null | undefined): InviteRole =>
   INVITE_ROLE_VALUES.includes(value as InviteRole) ? (value as InviteRole) : 'player';
+
+/** Roles a new owner can be chosen from: they already hold the DM key */
+export const TRANSFER_TARGET_ROLES: readonly CampaignRole[] = ['co_owner', 'dm'];
+
+/** Roles the previous owner can keep after a transfer */
+export const TRANSFER_PREVIOUS_ROLES = ['co_owner', 'dm', 'player', 'guest'] as const satisfies readonly CampaignRole[];
+export type TransferPreviousRole = (typeof TRANSFER_PREVIOUS_ROLES)[number];

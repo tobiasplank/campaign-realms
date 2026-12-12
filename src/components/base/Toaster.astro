@@ -1,0 +1,55 @@
+---
+/**
+ * Toaster: the single toast stack of a page, rendered by BaseDocument.
+ * Messages come from showToast() / queueToast() in src/lib/ui/toast.ts.
+ */
+import Icon from './Icon.astro';
+import { t } from '../../i18n';
+import { NOTICES } from '../../lib/ui/notice';
+
+const locale = Astro.locals.locale || 'en';
+// Signed-in users can report errors from error toasts (phase F)
+const reportLabel = Astro.locals.user ? t('reports.reportBug', {}, locale) : undefined;
+const notices = Object.fromEntries(Object.keys(NOTICES).map((key) => [key, t(`auth.confirm.${key}`, {}, locale)]));
+---
+
+<section class="realm-toaster" data-toaster data-notices={JSON.stringify(notices)} data-report-label={reportLabel} aria-label={t('toast.region', {}, locale)} aria-live="polite">
+  <template data-toast-template>
+    <div class="realm-alert realm-toast" data-tone="info" role="status">
+      <span class="realm-alert__icon" data-alert-icon="success"><Icon name="check-circle" /></span>
+      <span class="realm-alert__icon" data-alert-icon="warning"><Icon name="warning" /></span>
+      <span class="realm-alert__icon" data-alert-icon="danger"><Icon name="alert-circle" /></span>
+      <span class="realm-alert__icon" data-alert-icon="info"><Icon name="info" /></span>
+      <span class="realm-alert__message" data-alert-message></span>
+      <button type="button" class="realm-toast__action" data-toast-report hidden></button>
+      <button type="button" class="realm-toast__close" data-toast-close aria-label={t('toast.dismiss', {}, locale)}>
+        <Icon name="close" />
+      </button>
+    </div>
+  </template>
+</section>
+
+<script>
+  import { initToaster, showToast } from '../../lib/ui/toast';
+  import { isNotice, NOTICES } from '../../lib/ui/notice';
+
+  const root = document.querySelector<HTMLElement>('[data-toaster]');
+  const template = root?.querySelector<HTMLTemplateElement>('[data-toast-template]');
+  if (root && template) {
+    template.remove();
+    initToaster(root, template);
+    showUrlNotice(root);
+  }
+
+  /** Turns ?notice=<key> into a toast once and drops it from the URL */
+  function showUrlNotice(element: HTMLElement) {
+    const url = new URL(window.location.href);
+    const notice = url.searchParams.get('notice');
+    if (!notice) return;
+    url.searchParams.delete('notice');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    if (!isNotice(notice)) return;
+    const texts: Record<string, string> = JSON.parse(element.dataset.notices || '{}');
+    if (texts[notice]) showToast(texts[notice], NOTICES[notice]);
+  }
+</script>

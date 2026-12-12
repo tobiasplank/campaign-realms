@@ -1,0 +1,45 @@
+---
+/**
+ * Character takeover (plan section 7.11, phase 10c): DM roles resolve the
+ * problems of one character and send the result to its player. Decryption
+ * and checks run in the browser.
+ */
+import CampaignAreaLayout from '../../../../../layouts/CampaignAreaLayout.astro';
+import CharacterTakeover from '../../../../../components/campaign/players/CharacterTakeover';
+import { contentPage } from '../../../../../lib/campaignContent/pages';
+import { loadCampaignCharacters } from '../../../../../lib/characters/server';
+import { isCharacterPublicId } from '../../../../../lib/characters/paths';
+import { parseCharacterRules } from '../../../../../lib/campaign/rules';
+import { loadWizardContent } from '../../../../../lib/srd/load';
+import { loadCatalogCampaigns } from '../../../../../lib/catalog/server';
+import { t } from '../../../../../i18n';
+
+const page = await contentPage(Astro);
+if (page instanceof Response) return page;
+const { campaign, locale, publicId } = page;
+const characterPublicId = Astro.params.characterId?.toLowerCase();
+if (!isCharacterPublicId(characterPublicId)) return new Response(null, { status: 404 });
+
+const [[record], sources, { data: rules }, catalogCampaigns] = await Promise.all([
+  loadCampaignCharacters(page.supabase, campaign.id, { publicId: characterPublicId }),
+  loadWizardContent(page.supabase, locale),
+  page.supabase.from('campaigns').select('character_rules').eq('id', campaign.id).maybeSingle(),
+  loadCatalogCampaigns(page.supabase, page.userId),
+]);
+if (!record) return new Response(null, { status: 404 });
+---
+
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('takeover.pageTitle', {}, locale)}`} current="players" width="wide">
+  <CharacterTakeover
+    client:only="react"
+    lang={locale}
+    userId={page.userId}
+    campaignId={campaign.id}
+    campaignPublicId={publicId}
+    playersHref={`/campaigns/${publicId}/players`}
+    sources={sources}
+    rules={parseCharacterRules(rules?.character_rules)}
+    record={record}
+    catalogCampaigns={catalogCampaigns.filter((entry) => entry.id !== campaign.id)}
+  />
+</CampaignAreaLayout>

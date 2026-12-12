@@ -1,7 +1,13 @@
 import type { APIRoute } from 'astro';
+import { CAMPAIGN_IMAGE_USES, cropsToJson, parseImageCrops } from '../../../lib/images/crop';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import type { CampaignModules } from '../../../types/database.types';
 import type { TablesInsert } from '../../../types/database.types';
+import { parseAssetProxyUrl } from '../../../lib/assets';
+import { DEFAULT_LOG_RETENTION, DEFAULT_MESSAGE_RETENTION, parseMessageRetention } from '../../../lib/campaign/messages';
+import { limitErrorResponse } from '../../../lib/storage/media';
+import { DEFAULT_CHARACTER_RULES, parseCharacterRulesInput } from '../../../lib/campaign/rules';
+import { t, resolveLocale } from '../../../i18n';
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -44,7 +50,8 @@ export const POST: APIRoute = async (context) => {
 
   try {
     const body = await context.request.json();
-    const { title, description, languages, thumbnail_url, modules } = body;
+    const { title, description, languages, thumbnail_url, thumbnail_crops, modules, message_retention, log_retention, character_rules } = body;
+    const locale = context.locals.locale || resolveLocale(context);
 
     // 2. Validate title (3 - 60 chars)
     const trimmedTitle = typeof title === 'string' ? title.trim() : '';
@@ -98,13 +105,37 @@ export const POST: APIRoute = async (context) => {
       audio: typeof modules?.audio === 'boolean' ? modules.audio : true,
       codex: typeof modules?.codex === 'boolean' ? modules.codex : true,
       handouts: typeof modules?.handouts === 'boolean' ? modules.handouts : true,
+      encounters: typeof modules?.encounters === 'boolean' ? modules.encounters : true,
+      journal: typeof modules?.journal === 'boolean' ? modules.journal : true,
+      planning: typeof modules?.planning === 'boolean' ? modules.planning : true,
+      quests: typeof modules?.quests === 'boolean' ? modules.quests : true,
+      shops: typeof modules?.shops === 'boolean' ? modules.shops : true,
     };
 
-    // 6. Validate thumbnail_url
-    const validThumbnail =
-      typeof thumbnail_url === 'string' && thumbnail_url.trim().length > 0
-        ? thumbnail_url.trim()
-        : null;
+    // 6. Thumbnail: only a cover uploaded through /api/campaigns/upload-thumbnail
+    //    (no external URLs, which would leak visitors' IP addresses).
+    const thumbnailRef =
+      typeof thumbnail_url === 'string' && thumbnail_url.trim().length > 0 ? parseAssetProxyUrl(thumbnail_url.trim()) : null;
+    const validThumbnail = thumbnailRef?.bucket === 'campaign-thumbnails' ? thumbnail_url.trim() : null;
+
+    // 6b. Message retention (the database enforces the same ranges)
+    const retention = message_retention === undefined ? DEFAULT_MESSAGE_RETENTION : parseMessageRetention(message_retention);
+    const logRetention = log_retention === undefined ? DEFAULT_LOG_RETENTION : parseMessageRetention(log_retention);
+    if (!retention || !logRetention) {
+      return new Response(
+        JSON.stringify({ success: false, error: t('campaignWizard.validation.retentionInvalid', {}, locale) }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // 6c. Rules for characters (the database enforces the same shape)
+    const characterRules = character_rules === undefined ? DEFAULT_CHARACTER_RULES : parseCharacterRulesInput(character_rules);
+    if (!characterRules) {
+      return new Response(
+        JSON.stringify({ success: false, error: t('campaignWizard.validation.rulesInvalid', {}, locale) }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
 
     // 7. Insert campaign record into Supabase
     const serviceClient = createSupabaseServiceClient();
@@ -116,9 +147,15 @@ export const POST: APIRoute = async (context) => {
       description: trimmedDescription,
       languages: cleanedLanguages,
       thumbnail_url: validThumbnail,
+      thumbnail_crops: validThumbnail ? cropsToJson(parseImageCrops(thumbnail_crops, CAMPAIGN_IMAGE_USES)) : {},
       modules: campaignModules,
-      max_seats: 6,
-      storage_bytes_used: 0,
+      message_retention_mode: retention.mode,
+      message_retention_days: retention.days,
+      message_retention_sessions: retention.sessions,
+      log_retention_mode: logRetention.mode,
+      log_retention_days: logRetention.days,
+      log_retention_sessions: logRetention.sessions,
+      character_rules: { ...characterRules },
       is_suspended: false,
       is_archived: false,
     };
@@ -128,6 +165,9 @@ export const POST: APIRoute = async (context) => {
       .insert(insertPayload)
       .select('id, public_id, title')
       .single();
+
+    const limitResponse = limitErrorResponse(campaignError, locale);
+    if (limitResponse) return limitResponse;
 
     if (campaignError || !campaign) {
       console.error('Error creating campaign:', campaignError);
@@ -152,6 +192,23 @@ export const POST: APIRoute = async (context) => {
     if (memberError) {
       console.error('Error adding owner to campaign_members:', memberError);
       // Even if member table fails, log warning; service client ensures permission
+    }
+
+    // 9. The cover was charged to the user while the campaign didn't exist yet;
+    //    move it (and its preview) to the campaign. A foreign or missing file
+    //    is dropped instead of being shown.
+    if (validThumbnail && thumbnailRef) {
+      const { data: assigned, error: assignError } = serviceClient
+        ? await serviceClient.rpc('assign_media_to_campaign', {
+            p_user_id: currentUser.id,
+            p_bucket_id: thumbnailRef.bucket,
+            p_object_path: thumbnailRef.path,
+            p_campaign_id: campaign.id,
+          })
+        : { data: false, error: null };
+      if (assignError || !assigned) {
+        await db.from('campaigns').update({ thumbnail_url: null }).eq('id', campaign.id);
+      }
     }
 
     return new Response(

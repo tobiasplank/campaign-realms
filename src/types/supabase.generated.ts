@@ -74,6 +74,510 @@ export type Database = {
         }
         Relationships: []
       }
+      backgrounds: {
+        Row: {
+          created_at: string
+          data: NonNullable<Json>
+          description: NonNullable<Json>
+          id: string
+          name: NonNullable<Json>
+          ruleset: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name: NonNullable<Json>
+          ruleset?: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name?: NonNullable<Json>
+          ruleset?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      bug_reports: {
+        Row: {
+          admin_note: string | null
+          code: string
+          comment: string
+          created_at: string
+          errors: NonNullable<Json>
+          id: string
+          locale: string
+          message: string
+          route: string
+          stack: string
+          status: string
+          updated_at: string
+          user_agent: string
+          version: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string | null
+          code?: string
+          comment?: string
+          created_at?: string
+          errors?: NonNullable<Json>
+          id?: string
+          locale?: string
+          message?: string
+          route?: string
+          stack?: string
+          status?: string
+          updated_at?: string
+          user_agent?: string
+          version?: string
+        }
+        Update: {
+          admin_note?: string | null
+          code?: string
+          comment?: string
+          created_at?: string
+          errors?: NonNullable<Json>
+          id?: string
+          locale?: string
+          message?: string
+          route?: string
+          stack?: string
+          status?: string
+          updated_at?: string
+          user_agent?: string
+          version?: string
+        }
+        Relationships: []
+      }
+      campaign_content: {
+        Row: {
+          author_id: string | null
+          campaign_id: string
+          ciphertext: string
+          created_at: string
+          creator_id: string | null
+          id: string
+          iv: string
+          key_version: number
+          kind: string
+          rekey_required: boolean
+          revision: number
+          signature: string
+          updated_at: string
+          visibility: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          campaign_id: string
+          ciphertext: string
+          created_at?: string
+          creator_id?: string | null
+          id?: string
+          iv: string
+          key_version: number
+          kind: string
+          rekey_required?: boolean
+          revision: number
+          signature: string
+          updated_at?: string
+          visibility: string
+        }
+        Update: {
+          author_id?: string | null
+          campaign_id?: string
+          ciphertext?: string
+          created_at?: string
+          creator_id?: string | null
+          id?: string
+          iv?: string
+          key_version?: number
+          kind?: string
+          rekey_required?: boolean
+          revision?: number
+          signature?: string
+          updated_at?: string
+          visibility?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_content_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_content_key_grants: {
+        Row: {
+          campaign_id: string
+          campaign_key_version: number | null
+          content_id: string
+          created_at: string
+          id: string
+          key_version: number
+          recipient_id: string
+          recipient_kind: string
+          wrapped_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          campaign_key_version?: number | null
+          content_id: string
+          created_at?: string
+          id?: string
+          key_version: number
+          recipient_id: string
+          recipient_kind: string
+          wrapped_key: string
+        }
+        Update: {
+          campaign_id?: string
+          campaign_key_version?: number | null
+          content_id?: string
+          created_at?: string
+          id?: string
+          key_version?: number
+          recipient_id?: string
+          recipient_kind?: string
+          wrapped_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_content_key_grants_content_id_campaign_id_fkey"
+            columns: ["content_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
+      campaign_content_revisions: {
+        Row: {
+          author_id: string | null
+          campaign_id: string
+          ciphertext: string
+          content_id: string
+          iv: string
+          key_version: number
+          revision: number
+          saved_at: string
+          signature: string
+          visibility: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          campaign_id: string
+          ciphertext: string
+          content_id: string
+          iv: string
+          key_version: number
+          revision: number
+          saved_at: string
+          signature: string
+          visibility: string
+        }
+        Update: {
+          author_id?: string | null
+          campaign_id?: string
+          ciphertext?: string
+          content_id?: string
+          iv?: string
+          key_version?: number
+          revision?: number
+          saved_at?: string
+          signature?: string
+          visibility?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_content_revisions_content_id_campaign_id_fkey"
+            columns: ["content_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
+      campaign_encounter_events: {
+        Row: {
+          author_id: string | null
+          campaign_id: string
+          ciphertext: string
+          created_at: string
+          encounter_id: string
+          id: string
+          iv: string
+          key_version: number
+          scope: string
+          seq: number
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          campaign_id: string
+          ciphertext: string
+          created_at?: string
+          encounter_id: string
+          id?: string
+          iv: string
+          key_version: number
+          scope: string
+          seq: number
+        }
+        Update: {
+          author_id?: string | null
+          campaign_id?: string
+          ciphertext?: string
+          created_at?: string
+          encounter_id?: string
+          id?: string
+          iv?: string
+          key_version?: number
+          scope?: string
+          seq?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_encounter_events_author_id_fkey"
+            columns: ["author_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_encounter_events_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_encounter_events_encounter_id_fkey"
+            columns: ["encounter_id"]
+            referencedRelation: "campaign_encounters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_encounters: {
+        Row: {
+          campaign_id: string
+          ended_at: string | null
+          id: string
+          last_seq: number
+          started_at: string
+          started_by: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          ended_at?: string | null
+          id?: string
+          last_seq?: number
+          started_at?: string
+          started_by?: string | null
+          status?: string
+        }
+        Update: {
+          campaign_id?: string
+          ended_at?: string | null
+          id?: string
+          last_seq?: number
+          started_at?: string
+          started_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_encounters_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_encounters_started_by_fkey"
+            columns: ["started_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_inactive_characters: {
+        Row: {
+          campaign_id: string
+          character_id: string
+          since: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          character_id: string
+          since?: string
+        }
+        Update: {
+          campaign_id?: string
+          character_id?: string
+          since?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_inactive_characters_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_inactive_characters_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_inventory_entries: {
+        Row: {
+          author_id: string
+          author_role: string
+          campaign_id: string
+          ciphertext: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          distribution_id: string | null
+          dm_key_version: number
+          dm_wrapped_key: string
+          id: string
+          iv: string
+          reader_key_version: number
+          shop_id: string | null
+          signature: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          author_role?: string
+          campaign_id: string
+          ciphertext: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          distribution_id?: string | null
+          dm_key_version: number
+          dm_wrapped_key: string
+          id?: string
+          iv: string
+          reader_key_version: number
+          shop_id?: string | null
+          signature: string
+          status?: string
+        }
+        Update: {
+          author_id?: string
+          author_role?: string
+          campaign_id?: string
+          ciphertext?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          distribution_id?: string | null
+          dm_key_version?: number
+          dm_wrapped_key?: string
+          id?: string
+          iv?: string
+          reader_key_version?: number
+          shop_id?: string | null
+          signature?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_inventory_entries_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_inventory_entries_shop_id_fkey"
+            columns: ["shop_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_inventory_parties: {
+        Row: {
+          campaign_id: string
+          character_id: string | null
+          confirmed_at: string | null
+          entry_id: string
+          id: string
+          must_confirm: boolean
+          party_id: string | null
+          recipient_id: string
+          wrapped_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          character_id?: string | null
+          confirmed_at?: string | null
+          entry_id: string
+          id?: string
+          must_confirm?: boolean
+          party_id?: string | null
+          recipient_id: string
+          wrapped_key: string
+        }
+        Update: {
+          campaign_id?: string
+          character_id?: string | null
+          confirmed_at?: string | null
+          entry_id?: string
+          id?: string
+          must_confirm?: boolean
+          party_id?: string | null
+          recipient_id?: string
+          wrapped_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_inventory_parties_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_inventory_parties_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_inventory_parties_entry_id_fkey"
+            columns: ["entry_id"]
+            referencedRelation: "campaign_inventory_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_inventory_parties_party_fk"
+            columns: ["party_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
       campaign_invites: {
         Row: {
           campaign_id: string
@@ -121,35 +625,212 @@ export type Database = {
           },
         ]
       }
-      campaign_keys: {
+      campaign_journal_private: {
         Row: {
           campaign_id: string
-          created_at: string | null
-          encrypted_campaign_key: string
+          ciphertext: string
+          created_at: string
           id: string
-          key_version: number | null
+          iv: string
+          kind: string
+          left_at: string | null
+          revision: number
+          updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           campaign_id: string
-          created_at?: string | null
-          encrypted_campaign_key: string
+          ciphertext: string
+          created_at?: string
           id?: string
-          key_version?: number | null
-          user_id: string
+          iv: string
+          kind?: string
+          left_at?: string | null
+          revision?: number
+          updated_at?: string
+          user_id?: string
         }
         Update: {
           campaign_id?: string
-          created_at?: string | null
-          encrypted_campaign_key?: string
+          ciphertext?: string
+          created_at?: string
           id?: string
-          key_version?: number | null
+          iv?: string
+          kind?: string
+          left_at?: string | null
+          revision?: number
+          updated_at?: string
           user_id?: string
         }
         Relationships: [
           {
+            foreignKeyName: "campaign_journal_private_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_keys: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          distributed_by: string | null
+          id: string
+          key_kind: string
+          key_version: number
+          user_id: string
+          wrapped_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          distributed_by?: string | null
+          id?: string
+          key_kind?: string
+          key_version?: number
+          user_id: string
+          wrapped_key: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          distributed_by?: string | null
+          id?: string
+          key_kind?: string
+          key_version?: number
+          user_id?: string
+          wrapped_key?: string
+        }
+        Relationships: [
+          {
             foreignKeyName: "campaign_keys_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_logs: {
+        Row: {
+          actor_id: string | null
+          campaign_id: string
+          category: string
+          category_rank: number | null
+          character_id: string | null
+          content_id: string | null
+          created_at: string
+          encounter_id: string | null
+          encrypted_details: string | null
+          event: string
+          id: string
+          iv: string | null
+          key_version: number | null
+          severity: string
+          severity_rank: number | null
+          subject_user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          campaign_id: string
+          category: string
+          category_rank?: never
+          character_id?: string | null
+          content_id?: string | null
+          created_at?: string
+          encounter_id?: string | null
+          encrypted_details?: string | null
+          event: string
+          id?: string
+          iv?: string | null
+          key_version?: number | null
+          severity: string
+          severity_rank?: never
+          subject_user_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          campaign_id?: string
+          category?: string
+          category_rank?: never
+          character_id?: string | null
+          content_id?: string | null
+          created_at?: string
+          encounter_id?: string | null
+          encrypted_details?: string | null
+          event?: string
+          id?: string
+          iv?: string | null
+          key_version?: number | null
+          severity?: string
+          severity_rank?: never
+          subject_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_logs_actor_id_fkey"
+            columns: ["actor_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_logs_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_logs_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_logs_content_id_fkey"
+            columns: ["content_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_logs_encounter_id_fkey"
+            columns: ["encounter_id"]
+            referencedRelation: "campaign_encounters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_logs_subject_user_id_fkey"
+            columns: ["subject_user_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_member_visits: {
+        Row: {
+          campaign_id: string
+          previous_seen_at: string | null
+          seen_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          previous_seen_at?: string | null
+          seen_at?: string
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string
+          previous_seen_at?: string | null
+          seen_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_member_visits_campaign_id_fkey"
             columns: ["campaign_id"]
             referencedRelation: "campaigns"
             referencedColumns: ["id"]
@@ -161,6 +842,7 @@ export type Database = {
           campaign_id: string
           id: string
           joined_at: string
+          log_notify_level: string
           role: string
           user_id: string
         }
@@ -169,6 +851,7 @@ export type Database = {
           campaign_id: string
           id?: string
           joined_at?: string
+          log_notify_level?: string
           role: string
           user_id: string
         }
@@ -176,6 +859,7 @@ export type Database = {
           campaign_id?: string
           id?: string
           joined_at?: string
+          log_notify_level?: string
           role?: string
           user_id?: string
         }
@@ -195,8 +879,10 @@ export type Database = {
           encrypted_content: string
           id: string
           iv: string
+          key_version: number
           message_type: string | null
           sender_id: string
+          session_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -205,8 +891,10 @@ export type Database = {
           encrypted_content: string
           id?: string
           iv: string
+          key_version: number
           message_type?: string | null
           sender_id: string
+          session_id?: string | null
         }
         Update: {
           campaign_id?: string
@@ -214,8 +902,10 @@ export type Database = {
           encrypted_content?: string
           id?: string
           iv?: string
+          key_version?: number
           message_type?: string | null
           sender_id?: string
+          session_id?: string | null
         }
         Relationships: [
           {
@@ -224,45 +914,298 @@ export type Database = {
             referencedRelation: "campaigns"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "campaign_messages_session_id_fkey"
+            columns: ["session_id"]
+            referencedRelation: "campaign_sessions"
+            referencedColumns: ["id"]
+          },
         ]
       }
-      campaign_secrets: {
+      campaign_npcs: {
         Row: {
           campaign_id: string
-          created_at: string | null
-          creator_id: string
-          encrypted_content: string
-          id: string
-          iv: string
-          title: string
-          updated_at: string | null
+          character_id: string
+          combat: string
+          controller_can_play: boolean
+          controller_id: string | null
+          created_at: string
+          revealed: boolean
+          updated_at: string
         }
         ComputedFields: never
         Insert: {
           campaign_id: string
-          created_at?: string | null
-          creator_id: string
-          encrypted_content: string
-          id?: string
-          iv: string
-          title: string
-          updated_at?: string | null
+          character_id: string
+          combat?: string
+          controller_can_play?: boolean
+          controller_id?: string | null
+          created_at?: string
+          revealed?: boolean
+          updated_at?: string
         }
         Update: {
           campaign_id?: string
-          created_at?: string | null
-          creator_id?: string
-          encrypted_content?: string
-          id?: string
-          iv?: string
-          title?: string
-          updated_at?: string | null
+          character_id?: string
+          combat?: string
+          controller_can_play?: boolean
+          controller_id?: string | null
+          created_at?: string
+          revealed?: boolean
+          updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: "campaign_secrets_campaign_id_fkey"
+            foreignKeyName: "campaign_npcs_campaign_id_fkey"
             columns: ["campaign_id"]
             referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_npcs_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_party_members: {
+        Row: {
+          campaign_id: string
+          character_id: string
+          created_at: string
+          party_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          character_id: string
+          created_at?: string
+          party_id: string
+          status?: string
+        }
+        Update: {
+          campaign_id?: string
+          character_id?: string
+          created_at?: string
+          party_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_party_members_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_party_members_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_party_members_party_id_campaign_id_fkey"
+            columns: ["party_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
+      campaign_party_settings: {
+        Row: {
+          campaign_id: string
+          deputy_character_id: string | null
+          inactive_since: string | null
+          leader_character_id: string | null
+          leader_since: string | null
+          leader_source: string | null
+          party_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          deputy_character_id?: string | null
+          inactive_since?: string | null
+          leader_character_id?: string | null
+          leader_since?: string | null
+          leader_source?: string | null
+          party_id: string
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          deputy_character_id?: string | null
+          inactive_since?: string | null
+          leader_character_id?: string | null
+          leader_since?: string | null
+          leader_source?: string | null
+          party_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_party_settings_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_party_settings_deputy_character_id_fkey"
+            columns: ["deputy_character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_party_settings_leader_character_id_fkey"
+            columns: ["leader_character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_party_settings_party_id_campaign_id_fkey"
+            columns: ["party_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
+      campaign_party_votes: {
+        Row: {
+          campaign_id: string
+          choice_character_id: string | null
+          party_id: string
+          updated_at: string
+          voter_character_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          choice_character_id?: string | null
+          party_id: string
+          updated_at?: string
+          voter_character_id: string
+        }
+        Update: {
+          campaign_id?: string
+          choice_character_id?: string | null
+          party_id?: string
+          updated_at?: string
+          voter_character_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_party_votes_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_party_votes_party_id_choice_character_id_fkey"
+            columns: ["party_id", "choice_character_id"]
+            referencedRelation: "campaign_party_members"
+            referencedColumns: ["party_id", "character_id"]
+          },
+          {
+            foreignKeyName: "campaign_party_votes_party_id_voter_character_id_fkey"
+            columns: ["party_id", "voter_character_id"]
+            referencedRelation: "campaign_party_members"
+            referencedColumns: ["party_id", "character_id"]
+          },
+        ]
+      }
+      campaign_quest_acceptances: {
+        Row: {
+          accepted_by: string
+          campaign_id: string
+          character_id: string | null
+          created_at: string
+          party_id: string | null
+          quest_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_by: string
+          campaign_id: string
+          character_id?: string | null
+          created_at?: string
+          party_id?: string | null
+          quest_id: string
+        }
+        Update: {
+          accepted_by?: string
+          campaign_id?: string
+          character_id?: string | null
+          created_at?: string
+          party_id?: string | null
+          quest_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_quest_acceptances_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_quest_acceptances_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_quest_acceptances_party_id_campaign_id_fkey"
+            columns: ["party_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+          {
+            foreignKeyName: "campaign_quest_acceptances_quest_id_campaign_id_fkey"
+            columns: ["quest_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
+      campaign_sessions: {
+        Row: {
+          campaign_id: string
+          ended_at: string | null
+          id: string
+          plan_folder_id: string | null
+          planned_end_at: string | null
+          started_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          ended_at?: string | null
+          id?: string
+          plan_folder_id?: string | null
+          planned_end_at?: string | null
+          started_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          ended_at?: string | null
+          id?: string
+          plan_folder_id?: string | null
+          planned_end_at?: string | null
+          started_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_sessions_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_sessions_plan_folder_id_fkey"
+            columns: ["plan_folder_id"]
+            referencedRelation: "campaign_content"
             referencedColumns: ["id"]
           },
         ]
@@ -342,55 +1285,461 @@ export type Database = {
       }
       campaigns: {
         Row: {
+          campaign_key_check: string | null
+          campaign_key_rotation_required: boolean
+          campaign_key_version: number
+          character_rules: NonNullable<Json>
           created_at: string
           description: string | null
+          dm_key_check: string | null
+          dm_key_rotation_required: boolean
+          dm_key_version: number
+          dm_public_key_mlkem: string | null
+          dm_public_key_x25519: string | null
           id: string
           is_archived: boolean
           is_suspended: boolean
           languages: string[]
-          max_seats: number
+          log_retention_days: number
+          log_retention_mode: string
+          log_retention_sessions: number
+          message_retention_days: number
+          message_retention_mode: string
+          message_retention_sessions: number
+          module_settings: NonNullable<Json>
           modules: NonNullable<Json>
           owner_id: string
           public_id: string
-          storage_bytes_used: number
           suspension_reason: string | null
+          thumbnail_crops: NonNullable<Json>
           thumbnail_url: string | null
           title: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          campaign_key_check?: string | null
+          campaign_key_rotation_required?: boolean
+          campaign_key_version?: number
+          character_rules?: NonNullable<Json>
           created_at?: string
           description?: string | null
+          dm_key_check?: string | null
+          dm_key_rotation_required?: boolean
+          dm_key_version?: number
+          dm_public_key_mlkem?: string | null
+          dm_public_key_x25519?: string | null
           id?: string
           is_archived?: boolean
           is_suspended?: boolean
           languages?: string[]
-          max_seats?: number
+          log_retention_days?: number
+          log_retention_mode?: string
+          log_retention_sessions?: number
+          message_retention_days?: number
+          message_retention_mode?: string
+          message_retention_sessions?: number
+          module_settings?: NonNullable<Json>
           modules?: NonNullable<Json>
           owner_id: string
           public_id?: string
-          storage_bytes_used?: number
           suspension_reason?: string | null
+          thumbnail_crops?: NonNullable<Json>
           thumbnail_url?: string | null
           title: string
           updated_at?: string
         }
         Update: {
+          campaign_key_check?: string | null
+          campaign_key_rotation_required?: boolean
+          campaign_key_version?: number
+          character_rules?: NonNullable<Json>
           created_at?: string
           description?: string | null
+          dm_key_check?: string | null
+          dm_key_rotation_required?: boolean
+          dm_key_version?: number
+          dm_public_key_mlkem?: string | null
+          dm_public_key_x25519?: string | null
           id?: string
           is_archived?: boolean
           is_suspended?: boolean
           languages?: string[]
-          max_seats?: number
+          log_retention_days?: number
+          log_retention_mode?: string
+          log_retention_sessions?: number
+          message_retention_days?: number
+          message_retention_mode?: string
+          message_retention_sessions?: number
+          module_settings?: NonNullable<Json>
           modules?: NonNullable<Json>
           owner_id?: string
           public_id?: string
-          storage_bytes_used?: number
           suspension_reason?: string | null
+          thumbnail_crops?: NonNullable<Json>
           thumbnail_url?: string | null
           title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      character_approvals: {
+        Row: {
+          approved_at: string
+          approver_id: string
+          campaign_id: string
+          character_id: string
+          id: string
+          key_version: number
+          revision: number
+          sheet_hash: string
+          signature: string
+          snapshot: string
+          snapshot_iv: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string
+          approver_id: string
+          campaign_id: string
+          character_id: string
+          id?: string
+          key_version: number
+          revision: number
+          sheet_hash: string
+          signature: string
+          snapshot: string
+          snapshot_iv: string
+        }
+        Update: {
+          approved_at?: string
+          approver_id?: string
+          campaign_id?: string
+          character_id?: string
+          id?: string
+          key_version?: number
+          revision?: number
+          sheet_hash?: string
+          signature?: string
+          snapshot?: string
+          snapshot_iv?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_approvals_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_approvals_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      character_key_grants: {
+        Row: {
+          campaign_key_version: number | null
+          character_id: string
+          created_at: string
+          id: string
+          key_version: number
+          owner_id: string
+          recipient_id: string
+          recipient_kind: string
+          section: string
+          wrapped_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_key_version?: number | null
+          character_id: string
+          created_at?: string
+          id?: string
+          key_version: number
+          owner_id: string
+          recipient_id: string
+          recipient_kind: string
+          section: string
+          wrapped_key: string
+        }
+        Update: {
+          campaign_key_version?: number | null
+          character_id?: string
+          created_at?: string
+          id?: string
+          key_version?: number
+          owner_id?: string
+          recipient_id?: string
+          recipient_kind?: string
+          section?: string
+          wrapped_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_key_grants_character_id_owner_id_fkey"
+            columns: ["character_id", "owner_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id", "owner_id"]
+          },
+        ]
+      }
+      character_proposals: {
+        Row: {
+          author_id: string
+          campaign_id: string
+          character_id: string
+          created_at: string
+          dm_ciphertext: string
+          dm_iv: string
+          dm_key_version: number
+          dm_signature: string
+          dm_wrapped_key: string
+          id: string
+          owner_wrapped_key: string
+          player_ciphertext: string | null
+          player_iv: string | null
+          player_revision: number
+          player_signature: string | null
+          revision: number
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          campaign_id: string
+          character_id: string
+          created_at?: string
+          dm_ciphertext: string
+          dm_iv: string
+          dm_key_version: number
+          dm_signature: string
+          dm_wrapped_key: string
+          id?: string
+          owner_wrapped_key: string
+          player_ciphertext?: string | null
+          player_iv?: string | null
+          player_revision?: number
+          player_signature?: string | null
+          revision?: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          campaign_id?: string
+          character_id?: string
+          created_at?: string
+          dm_ciphertext?: string
+          dm_iv?: string
+          dm_key_version?: number
+          dm_signature?: string
+          dm_wrapped_key?: string
+          id?: string
+          owner_wrapped_key?: string
+          player_ciphertext?: string | null
+          player_iv?: string | null
+          player_revision?: number
+          player_signature?: string | null
+          revision?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_proposals_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_proposals_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      character_section_revisions: {
+        Row: {
+          character_id: string
+          ciphertext: string
+          iv: string
+          key_version: number
+          owner_id: string
+          owner_signature: string
+          revision: number
+          saved_at: string
+          section: string
+          signed_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          character_id: string
+          ciphertext: string
+          iv: string
+          key_version: number
+          owner_id: string
+          owner_signature: string
+          revision: number
+          saved_at: string
+          section: string
+          signed_by?: string | null
+        }
+        Update: {
+          character_id?: string
+          ciphertext?: string
+          iv?: string
+          key_version?: number
+          owner_id?: string
+          owner_signature?: string
+          revision?: number
+          saved_at?: string
+          section?: string
+          signed_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_section_revisions_character_id_owner_id_fkey"
+            columns: ["character_id", "owner_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id", "owner_id"]
+          },
+        ]
+      }
+      character_sections: {
+        Row: {
+          character_id: string
+          ciphertext: string
+          iv: string
+          key_version: number
+          owner_id: string
+          owner_signature: string
+          revision: number
+          section: string
+          signed_by: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          character_id: string
+          ciphertext: string
+          iv: string
+          key_version: number
+          owner_id: string
+          owner_signature: string
+          revision: number
+          section: string
+          signed_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          character_id?: string
+          ciphertext?: string
+          iv?: string
+          key_version?: number
+          owner_id?: string
+          owner_signature?: string
+          revision?: number
+          section?: string
+          signed_by?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_sections_character_id_owner_id_fkey"
+            columns: ["character_id", "owner_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id", "owner_id"]
+          },
+        ]
+      }
+      characters: {
+        Row: {
+          campaign_id: string | null
+          created_at: string
+          id: string
+          key_version: number
+          kind: string
+          owner_id: string
+          public_id: string
+          rekey_required: boolean
+          revision: number
+          ruleset: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id?: string | null
+          created_at?: string
+          id?: string
+          key_version?: number
+          kind?: string
+          owner_id: string
+          public_id?: string
+          rekey_required?: boolean
+          revision?: number
+          ruleset?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string | null
+          created_at?: string
+          id?: string
+          key_version?: number
+          kind?: string
+          owner_id?: string
+          public_id?: string
+          rekey_required?: boolean
+          revision?: number
+          ruleset?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "characters_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      classes: {
+        Row: {
+          created_at: string
+          data: NonNullable<Json>
+          description: NonNullable<Json>
+          id: string
+          name: NonNullable<Json>
+          ruleset: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name: NonNullable<Json>
+          ruleset?: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name?: NonNullable<Json>
+          ruleset?: string
+          slug?: string
           updated_at?: string
         }
         Relationships: []
@@ -426,18 +1775,414 @@ export type Database = {
         }
         Relationships: []
       }
+      feats: {
+        Row: {
+          category: string
+          created_at: string
+          data: NonNullable<Json>
+          description: NonNullable<Json>
+          id: string
+          name: NonNullable<Json>
+          ruleset: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name: NonNullable<Json>
+          ruleset?: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name?: NonNullable<Json>
+          ruleset?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      feedback_reports: {
+        Row: {
+          admin_note: string | null
+          contact: string | null
+          created_at: string
+          id: string
+          kind: string
+          message: string
+          status: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string | null
+          contact?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          message: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          admin_note?: string | null
+          contact?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          message?: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      items: {
+        Row: {
+          category: string
+          created_at: string
+          data: NonNullable<Json>
+          description: NonNullable<Json>
+          id: string
+          name: NonNullable<Json>
+          ruleset: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name: NonNullable<Json>
+          ruleset?: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name?: NonNullable<Json>
+          ruleset?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      languages: {
+        Row: {
+          created_at: string
+          data: NonNullable<Json>
+          description: NonNullable<Json>
+          id: string
+          name: NonNullable<Json>
+          ruleset: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name: NonNullable<Json>
+          ruleset?: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name?: NonNullable<Json>
+          ruleset?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      media_objects: {
+        Row: {
+          bucket_id: string
+          byte_size: number
+          created_at: string
+          id: string
+          object_path: string
+          status: string
+          subject_id: string
+          subject_type: string
+          updated_at: string
+          uploaded_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bucket_id: string
+          byte_size: number
+          created_at?: string
+          id?: string
+          object_path: string
+          status?: string
+          subject_id: string
+          subject_type: string
+          updated_at?: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          bucket_id?: string
+          byte_size?: number
+          created_at?: string
+          id?: string
+          object_path?: string
+          status?: string
+          subject_id?: string
+          subject_type?: string
+          updated_at?: string
+          uploaded_by?: string | null
+        }
+        Relationships: []
+      }
+      monsters: {
+        Row: {
+          challenge_rating: number
+          created_at: string
+          data: NonNullable<Json>
+          description: NonNullable<Json>
+          id: string
+          name: NonNullable<Json>
+          ruleset: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          challenge_rating: number
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name: NonNullable<Json>
+          ruleset?: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          challenge_rating?: number
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name?: NonNullable<Json>
+          ruleset?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          actor_id: string | null
+          campaign_id: string
+          character_id: string | null
+          created_at: string
+          id: string
+          kind: string
+          read_at: string | null
+          subject_key: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          campaign_id: string
+          character_id?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          read_at?: string | null
+          subject_key: string
+          user_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          campaign_id?: string
+          character_id?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          read_at?: string | null
+          subject_key?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_actor_id_fkey"
+            columns: ["actor_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      password_seed_challenges: {
+        Row: {
+          attempts: number
+          created_at: string
+          expires_at: string
+          id: string
+          identifier_hash: string
+          secret_hash: string
+          used_at: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          created_at?: string
+          expires_at: string
+          id?: string
+          identifier_hash: string
+          secret_hash: string
+          used_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          expires_at?: string
+          id?: string
+          identifier_hash?: string
+          secret_hash?: string
+          used_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      plan_limits: {
+        Row: {
+          campaign_media_bytes: number
+          campaign_text_bytes: number
+          max_campaign_seats: number
+          max_owned_campaigns: number
+          max_owned_characters: number
+          max_revisions_per_item: number
+          max_rows_per_subject: number
+          plan: string
+          user_media_bytes: number
+          user_text_bytes: number
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_media_bytes: number
+          campaign_text_bytes: number
+          max_campaign_seats?: number
+          max_owned_campaigns: number
+          max_owned_characters?: number
+          max_revisions_per_item: number
+          max_rows_per_subject: number
+          plan: string
+          user_media_bytes: number
+          user_text_bytes: number
+        }
+        Update: {
+          campaign_media_bytes?: number
+          campaign_text_bytes?: number
+          max_campaign_seats?: number
+          max_owned_campaigns?: number
+          max_owned_characters?: number
+          max_revisions_per_item?: number
+          max_rows_per_subject?: number
+          plan?: string
+          user_media_bytes?: number
+          user_text_bytes?: number
+        }
+        Relationships: []
+      }
+      premade_characters: {
+        Row: {
+          build: NonNullable<Json>
+          created_at: string
+          id: string
+          name: NonNullable<Json>
+          slug: string
+          sort_order: number
+          story: NonNullable<Json>
+          summary: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          build: NonNullable<Json>
+          created_at?: string
+          id?: string
+          name: NonNullable<Json>
+          slug: string
+          sort_order?: number
+          story?: NonNullable<Json>
+          summary: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          build?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          name?: NonNullable<Json>
+          slug?: string
+          sort_order?: number
+          story?: NonNullable<Json>
+          summary?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
           created_at: string
           display_name: string | null
-          email: string
           id: string
           is_admin: boolean | null
           is_banned: boolean | null
           key_version: number | null
           last_password_change: string | null
           mfa_enabled: boolean | null
+          public_key_ed25519: string | null
+          public_key_mldsa: string | null
           public_key_mlkem: string | null
           public_key_x25519: string | null
           updated_at: string
@@ -448,13 +2193,14 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           display_name?: string | null
-          email: string
           id: string
           is_admin?: boolean | null
           is_banned?: boolean | null
           key_version?: number | null
           last_password_change?: string | null
           mfa_enabled?: boolean | null
+          public_key_ed25519?: string | null
+          public_key_mldsa?: string | null
           public_key_mlkem?: string | null
           public_key_x25519?: string | null
           updated_at?: string
@@ -464,19 +2210,239 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           display_name?: string | null
-          email?: string
           id?: string
           is_admin?: boolean | null
           is_banned?: boolean | null
           key_version?: number | null
           last_password_change?: string | null
           mfa_enabled?: boolean | null
+          public_key_ed25519?: string | null
+          public_key_mldsa?: string | null
           public_key_mlkem?: string | null
           public_key_x25519?: string | null
           updated_at?: string
           username?: string
         }
         Relationships: []
+      }
+      registration_invite_uses: {
+        Row: {
+          invite_id: string
+          used_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          invite_id: string
+          used_at?: string
+          user_id: string
+        }
+        Update: {
+          invite_id?: string
+          used_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "registration_invite_uses_invite_id_fkey"
+            columns: ["invite_id"]
+            referencedRelation: "registration_invites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      registration_invites: {
+        Row: {
+          campaign_invite_id: string | null
+          code: string
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          max_uses: number | null
+          note: string | null
+          revoked_at: string | null
+          use_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_invite_id?: string | null
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          max_uses?: number | null
+          note?: string | null
+          revoked_at?: string | null
+          use_count?: number
+        }
+        Update: {
+          campaign_invite_id?: string | null
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          max_uses?: number | null
+          note?: string | null
+          revoked_at?: string | null
+          use_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "registration_invites_campaign_invite_id_fkey"
+            columns: ["campaign_invite_id"]
+            referencedRelation: "campaign_invites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      species: {
+        Row: {
+          created_at: string
+          data: NonNullable<Json>
+          description: NonNullable<Json>
+          id: string
+          name: NonNullable<Json>
+          ruleset: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name: NonNullable<Json>
+          ruleset?: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name?: NonNullable<Json>
+          ruleset?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      spells: {
+        Row: {
+          created_at: string
+          data: NonNullable<Json>
+          description: NonNullable<Json>
+          id: string
+          level: number
+          name: NonNullable<Json>
+          ruleset: string
+          school: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          level: number
+          name: NonNullable<Json>
+          ruleset?: string
+          school: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          level?: number
+          name?: NonNullable<Json>
+          ruleset?: string
+          school?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      storage_usage: {
+        Row: {
+          media_bytes: number
+          row_count: number
+          subject_id: string
+          subject_type: string
+          text_bytes: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          media_bytes?: number
+          row_count?: number
+          subject_id: string
+          subject_type: string
+          text_bytes?: number
+          updated_at?: string
+        }
+        Update: {
+          media_bytes?: number
+          row_count?: number
+          subject_id?: string
+          subject_type?: string
+          text_bytes?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      subclasses: {
+        Row: {
+          class_id: string
+          created_at: string
+          data: NonNullable<Json>
+          description: NonNullable<Json>
+          id: string
+          name: NonNullable<Json>
+          ruleset: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id: string
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name: NonNullable<Json>
+          ruleset?: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          data?: NonNullable<Json>
+          description?: NonNullable<Json>
+          id?: string
+          name?: NonNullable<Json>
+          ruleset?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subclasses_class_id_fkey"
+            columns: ["class_id"]
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       system_settings: {
         Row: {
@@ -512,6 +2478,37 @@ export type Database = {
           registration_open?: boolean
           updated_at?: string
           updated_by?: string | null
+        }
+        Relationships: []
+      }
+      user_catalog_index: {
+        Row: {
+          ciphertext: string
+          id: string
+          iv: string
+          revision: number
+          updated_at: string
+          user_id: string
+          wrapped_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          ciphertext: string
+          id?: string
+          iv: string
+          revision?: number
+          updated_at?: string
+          user_id: string
+          wrapped_key: string
+        }
+        Update: {
+          ciphertext?: string
+          id?: string
+          iv?: string
+          revision?: number
+          updated_at?: string
+          user_id?: string
+          wrapped_key?: string
         }
         Relationships: []
       }
@@ -577,24 +2574,485 @@ export type Database = {
         }
         Relationships: []
       }
+      wiki_editors: {
+        Row: {
+          campaign_id: string
+          character_id: string | null
+          content_id: string
+          created_at: string
+          id: string
+          party_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          character_id?: string | null
+          content_id: string
+          created_at?: string
+          id?: string
+          party_id?: string | null
+        }
+        Update: {
+          campaign_id?: string
+          character_id?: string | null
+          content_id?: string
+          created_at?: string
+          id?: string
+          party_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wiki_editors_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wiki_editors_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wiki_editors_content_id_fkey"
+            columns: ["content_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wiki_editors_party_id_fkey"
+            columns: ["party_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wiki_reads: {
+        Row: {
+          campaign_id: string
+          content_id: string
+          read_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          content_id: string
+          read_at?: string
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string
+          content_id?: string
+          read_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wiki_reads_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wiki_reads_content_id_fkey"
+            columns: ["content_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      accept_quest: {
+        Args: {
+          p_character_id?: string
+          p_party_id?: string
+          p_quest_id: string
+        }
+        Returns: undefined
+      }
+      admin_list_users: {
+        Args: { p_limit?: number; p_query?: string }
+        Returns: {
+          avatar_url: string
+          created_at: string
+          display_name: string
+          email: string
+          id: string
+          is_admin: boolean
+          is_banned: boolean
+          mfa_enabled: boolean
+          updated_at: string
+          username: string
+        }[]
+      }
+      append_encounter_event: {
+        Args: {
+          p_ciphertext: string
+          p_encounter_id: string
+          p_iv: string
+          p_key_version: number
+          p_scope: string
+        }
+        Returns: {
+          created_at: string
+          id: string
+          seq: number
+        }[]
+      }
+      appoint_party_deputy: {
+        Args: { p_character_id?: string; p_party_id: string }
+        Returns: undefined
+      }
+      appoint_party_leader: {
+        Args: { p_character_id?: string; p_party_id: string }
+        Returns: undefined
+      }
+      approve_character: {
+        Args: {
+          p_character_id: string
+          p_revision: number
+          p_sheet_hash: string
+          p_signature: string
+          p_snapshot: string
+          p_snapshot_iv: string
+        }
+        Returns: string
+      }
+      assign_character: {
+        Args: { p_campaign_id: string; p_character_id: string; p_grants: Json }
+        Returns: undefined
+      }
+      assign_media_to_campaign: {
+        Args: {
+          p_bucket_id: string
+          p_campaign_id: string
+          p_object_path: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
+      campaign_key_recipients: {
+        Args: { p_campaign_id: string }
+        Returns: {
+          key_kind: string
+          key_version: number
+          public_key_mlkem: string
+          public_key_x25519: string
+          user_id: string
+        }[]
+      }
+      campaign_storage_breakdown: {
+        Args: { p_campaign_id: string }
+        Returns: {
+          module: string
+          row_count: number
+          text_bytes: number
+        }[]
+      }
+      can_delete_media: {
+        Args: { p_bucket_id: string; p_object_path: string; p_user_id: string }
+        Returns: boolean
+      }
+      can_read_media: {
+        Args: { p_bucket_id: string; p_object_path: string; p_user_id: string }
+        Returns: boolean
+      }
+      cast_party_vote: {
+        Args: {
+          p_choice_character_id?: string
+          p_party_id: string
+          p_voter_character_id: string
+          p_withdraw?: boolean
+        }
+        Returns: undefined
+      }
+      check_registration_invite: { Args: { p_code: string }; Returns: boolean }
+      claim_password_seed_challenge: {
+        Args: { p_id: string; p_max_attempts: number }
+        Returns: {
+          secret_hash: string
+          user_id: string
+        }[]
+      }
+      confirm_media: {
+        Args: { p_bucket_id: string; p_object_path: string }
+        Returns: undefined
+      }
+      create_npc: {
+        Args: { p_campaign_id: string }
+        Returns: {
+          id: string
+          key_version: number
+          public_id: string
+        }[]
+      }
+      decide_character_trade: {
+        Args: { p_decision: string; p_distribution_id: string }
+        Returns: undefined
+      }
+      decide_condition_request: {
+        Args: { p_decision: string; p_distribution_id: string }
+        Returns: undefined
+      }
+      decide_party_request: {
+        Args: { p_decision: string; p_distribution_id: string }
+        Returns: undefined
+      }
+      decide_shop_trade: {
+        Args: { p_decision: string; p_distribution_id: string }
+        Returns: undefined
+      }
+      delete_npc: { Args: { p_character_id: string }; Returns: undefined }
+      end_encounter: { Args: { p_encounter_id: string }; Returns: undefined }
+      enrich_campaign_log: {
+        Args: {
+          p_details: string
+          p_iv: string
+          p_key_version: number
+          p_log_id: string
+          p_severity: string
+        }
+        Returns: undefined
+      }
+      find_user_by_identifier: {
+        Args: { p_identifier: string }
+        Returns: {
+          email: string
+          id: string
+        }[]
+      }
       get_campaign_invite: {
         Args: { p_code: string }
         Returns: {
           already_member: boolean
           campaign_public_id: string
+          campaign_thumbnail_crops: Json
           campaign_thumbnail_url: string
           campaign_title: string
           expires_at: string
           role: string
         }[]
       }
-      get_email_by_username: { Args: { p_username: string }; Returns: string }
+      hook_before_user_created: { Args: { event: Json }; Returns: Json }
+      inventory_dm_stale: {
+        Args: { p_campaign_id: string }
+        Returns: {
+          character_id: string
+          entry_id: string
+          party_id: string
+          reader_key_version: number
+          wrapped_key: string
+        }[]
+      }
+      journal_private_counts: {
+        Args: { p_campaign_id: string }
+        Returns: {
+          entries: number
+          user_id: string
+        }[]
+      }
+      left_private_journals: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          campaign_id: string
+          entries: number
+          left_at: string
+          title: string
+        }[]
+      }
+      log_quest_status: {
+        Args: { p_campaign_id: string; p_content_id: string; p_status: string }
+        Returns: undefined
+      }
+      log_shop_event: {
+        Args: {
+          p_campaign_id: string
+          p_character_id: string
+          p_event: string
+          p_shop_id: string
+        }
+        Returns: undefined
+      }
+      mark_campaign_visit: { Args: { p_campaign_id: string }; Returns: string }
+      mark_wiki_read: {
+        Args: { p_campaign_id: string; p_content_id: string }
+        Returns: string
+      }
+      notify_advancement: {
+        Args: {
+          p_campaign_id: string
+          p_character_ids: string[]
+          p_kind: string
+        }
+        Returns: undefined
+      }
+      notify_character_leveled: {
+        Args: { p_character_id: string }
+        Returns: undefined
+      }
+      npc_inventory_missing: {
+        Args: { p_character_id: string }
+        Returns: {
+          entry_id: string
+          user_id: string
+        }[]
+      }
+      party_inventory_missing: {
+        Args: { p_party_id: string }
+        Returns: {
+          entry_id: string
+          user_id: string
+        }[]
+      }
+      record_character_trade: {
+        Args: {
+          p_campaign_id: string
+          p_entries: Json
+          p_from: string
+          p_to: string
+        }
+        Returns: string
+      }
+      record_inventory_changes: {
+        Args: {
+          p_campaign_id: string
+          p_distribution_id?: string
+          p_entries: Json
+        }
+        Returns: string[]
+      }
+      record_own_condition_change: {
+        Args: { p_campaign_id: string; p_entry: Json; p_mode: string }
+        Returns: string
+      }
+      record_own_inventory_exchange: {
+        Args: { p_campaign_id: string; p_entry: Json }
+        Returns: string
+      }
+      record_party_transfer: {
+        Args: {
+          p_campaign_id: string
+          p_entries: Json
+          p_kind: string
+          p_party_id: string
+        }
+        Returns: string
+      }
       redeem_campaign_invite: { Args: { p_code: string }; Returns: string }
+      registration_invite_target: { Args: { p_code: string }; Returns: string }
+      rekey_character: {
+        Args: { p_character_id: string; p_owner_grants: Json; p_sections: Json }
+        Returns: number
+      }
+      release_character: {
+        Args: { p_character_id: string }
+        Returns: undefined
+      }
+      release_media: {
+        Args: { p_bucket_id: string; p_object_path: string }
+        Returns: undefined
+      }
+      request_shop_trade: {
+        Args: { p_campaign_id: string; p_entry: Json; p_shop_id: string }
+        Returns: string
+      }
+      reserve_media: {
+        Args: {
+          p_bucket_id: string
+          p_byte_size: number
+          p_campaign_id?: string
+          p_object_path: string
+          p_user_id: string
+        }
+        Returns: string
+      }
+      reshare_character: {
+        Args: { p_character_id: string; p_grants: Json; p_sections: Json }
+        Returns: number
+      }
+      rewrap_inventory_for_dm: {
+        Args: { p_campaign_id: string; p_dm_key_version: number; p_rows: Json }
+        Returns: number
+      }
+      rotate_campaign_key: {
+        Args: {
+          p_campaign_id: string
+          p_dm_public_key_mlkem?: string
+          p_dm_public_key_x25519?: string
+          p_from_version: number
+          p_key_check: string
+          p_key_kind: string
+          p_rewrapped?: Json
+          p_rewrapped_content?: Json
+          p_wrapped_key: string
+        }
+        Returns: number
+      }
+      save_campaign_content: {
+        Args: {
+          p_campaign_id: string
+          p_ciphertext: string
+          p_content_id: string
+          p_grants?: Json
+          p_iv: string
+          p_key_version: number
+          p_kind: string
+          p_revision: number
+          p_signature: string
+          p_visibility: string
+        }
+        Returns: number
+      }
+      set_character_inactive: {
+        Args: { p_character_id: string; p_inactive: boolean }
+        Returns: undefined
+      }
+      set_log_notify_level: {
+        Args: { p_campaign_id: string; p_level: string }
+        Returns: undefined
+      }
+      set_npc_combat: {
+        Args: { p_character_id: string; p_combat: string }
+        Returns: undefined
+      }
+      set_npc_controller: {
+        Args: { p_can_play: boolean; p_character_id: string; p_user_id: string }
+        Returns: undefined
+      }
+      set_npc_revealed: {
+        Args: { p_character_id: string; p_revealed: boolean }
+        Returns: undefined
+      }
+      set_party_inactive: {
+        Args: { p_inactive: boolean; p_party_id: string }
+        Returns: undefined
+      }
+      share_npc_inventory: {
+        Args: { p_character_id: string; p_rows: Json }
+        Returns: number
+      }
+      share_party_inventory: {
+        Args: { p_campaign_id: string; p_party_id: string; p_rows: Json }
+        Returns: number
+      }
+      start_encounter: { Args: { p_campaign_id: string }; Returns: string }
+      transfer_campaign_ownership: {
+        Args: {
+          p_campaign_id: string
+          p_new_owner_id: string
+          p_previous_role: string
+        }
+        Returns: undefined
+      }
+      withdraw_quest_acceptance: {
+        Args: { p_quest_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
@@ -687,3 +3145,46 @@ export type TablesUpdate<
       ? U
       : never
     : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
+  public: {
+    Enums: {},
+  },
+} as const

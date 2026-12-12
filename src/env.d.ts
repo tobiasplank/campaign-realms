@@ -16,6 +16,8 @@ declare namespace App {
       mfaEnabled?: boolean;
       isAdmin?: boolean;
       isBanned?: boolean;
+      /** Whether the account has a vault (public keys); undefined when unknown */
+      hasIdentity?: boolean;
     } | null;
     supabase: SupabaseClient<Database>;
   }

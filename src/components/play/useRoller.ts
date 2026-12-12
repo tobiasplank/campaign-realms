@@ -1,0 +1,134 @@
+/**
+ * Rolling from the interactive sheet: rolls the dice, writes the roll log and
+ * shows the result as a toast. The advantage mode applies to the next d20
+ * roll only, then falls back to normal.
+ *
+ * With `conditions` the character's conditions change their own d20 rolls
+ * (src/lib/play/conditions.ts): Exhaustion lowers the result, Advantage and
+ * Disadvantage from conditions combine with the chosen mode, and saving
+ * throws that fail automatically are not rolled. The toast names why.
+ */
+import { useCallback, useMemo, useState } from 'react';
+import type { TranslationDictionary } from '../../i18n/en';
+import { combinedMode, rollAdjustment, type ActiveCondition, type RollAdjustment } from '../../lib/play/conditions';
+import { cryptoRng, parseDice, rollD20, rollFormula, type RollMode } from '../../lib/play/dice';
+import type { Ability, Condition } from '../../lib/srd/schema';
+import { pushRoll, type RollEntry, type RollKind } from '../../lib/play/rollLog';
+import { formatMessage } from '../../lib/ui/format';
+import { showToast } from '../../lib/ui/toast';
+
+type RollLabels = TranslationDictionary['characters']['rolls'];
+
+/** Dice as the player reads them: `12 | 7` for advantage, `3 + 5` for damage */
+export function rollDetail(entry: RollEntry, labels: RollLabels): string {
+  if (entry.dice.length === 0) return String(entry.total);
+  const dice = entry.formula.startsWith('1d20') && entry.dice.length === 2 ? entry.dice.join(' | ') : entry.dice.join(' + ');
+  const modifier = entry.modifier === 0 ? '' : entry.modifier > 0 ? `+ ${entry.modifier}` : `- ${Math.abs(entry.modifier)}`;
+  const mode = entry.mode === 'advantage' ? ` (${labels.advantage})` : entry.mode === 'disadvantage' ? ` (${labels.disadvantage})` : '';
+  return `${formatMessage(labels.detail, { dice, modifier }).trim()}${mode}`;
+}
+
+/** A formula in the reader's notation (`2W6+3` in German) */
+export const localDice = (formula: string, labels: RollLabels) => formula.replace(/(\d*)d(\d+)/g, `$1${labels.dieSymbol}$2`);
+
+export function announce(entry: RollEntry, labels: RollLabels, note?: string): void {
+  const natural = entry.natural === 'critical' ? ` · ${labels.critical}` : entry.natural === 'fumble' ? ` · ${labels.fumble}` : '';
+  const message = `${formatMessage(labels.result, { label: entry.label, total: entry.total })} (${rollDetail(entry, labels)})${natural}${note ? ` · ${note}` : ''}`;
+  showToast(message, entry.natural === 'fumble' ? 'warning' : 'success');
+}
+
+export interface Roller {
+  mode: RollMode;
+  setMode: (mode: RollMode) => void;
+  /** Null when the roll fails automatically (a condition) and nothing is rolled */
+  d20: (kind: RollKind, label: string, modifier: number, ability?: Ability) => RollEntry | null;
+  /** Rolls dice or a fixed amount (`3` for an unarmed strike); null for an invalid formula */
+  /** `percent`: share of the total that counts (worn weapons, phase L); rounded down, at least 1 */
+  formula: (kind: RollKind, label: string, formula: string, options?: { critical?: boolean; percent?: number }) => RollEntry | null;
+}
+
+/** The character's conditions for their own rolls */
+export interface RollConditions {
+  active: readonly ActiveCondition[];
+  exhaustion: number;
+}
+
+export function useRoller(userId: string, source: string, dictionary: TranslationDictionary, conditions?: RollConditions): Roller {
+  const labels = dictionary.characters.rolls;
+  const play = dictionary.characters.play;
+  const texts = dictionary.characters.conditions;
+  const conditionNames = dictionary.contentWizard.vocabulary.conditions;
+  const [mode, setMode] = useState<RollMode>('normal');
+
+  const d20 = useCallback(
+    (kind: RollKind, label: string, base: number, ability?: Ability) => {
+      const adjustment: RollAdjustment = conditions
+        ? rollAdjustment(conditions.active, conditions.exhaustion, kind, ability)
+        : { modifier: 0, advantage: [], disadvantage: [], autoFail: [] };
+      const names = (list: Condition[]) => list.map((condition) => conditionNames[condition]).join(', ');
+      if (adjustment.autoFail.length > 0) {
+        showToast(formatMessage(texts.autoFail, { label, reasons: names(adjustment.autoFail) }), 'warning');
+        setMode('normal');
+        return null;
+      }
+      const rollMode = combinedMode(mode, adjustment);
+      const modifier = base + adjustment.modifier;
+      const note = [
+        adjustment.advantage.length > 0 ? `${play.advantage}: ${names(adjustment.advantage)}` : null,
+        adjustment.disadvantage.length > 0 ? `${play.disadvantage}: ${names(adjustment.disadvantage)}` : null,
+        adjustment.modifier !== 0 ? formatMessage(texts.exhaustionNote, { value: adjustment.modifier }) : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      const result = rollD20(modifier, rollMode, cryptoRng);
+      const entry = pushRoll(userId, {
+        kind,
+        source,
+        label,
+        formula: `1d20${modifier === 0 ? '' : modifier > 0 ? `+${modifier}` : modifier}`,
+        mode: rollMode,
+        dice: result.rolls,
+        modifier,
+        total: result.total,
+        ...(result.natural === 20 ? { natural: 'critical' as const } : result.natural === 1 ? { natural: 'fumble' as const } : {}),
+      });
+      announce(entry, labels, note || undefined);
+      setMode('normal');
+      return entry;
+    },
+    [mode, userId, source, labels, conditions, conditionNames, texts, play],
+  );
+
+  const formula = useCallback(
+    (kind: RollKind, label: string, text: string, options: { critical?: boolean; percent?: number } = {}) => {
+      const parsed = parseDice(text);
+      const percent = options.percent !== undefined && options.percent < 100 ? Math.max(0, options.percent) : null;
+      const scaled = (total: number) => (percent === null ? total : Math.max(1, Math.floor((total * percent) / 100)));
+      const suffix = percent === null ? '' : ` ×${percent}%`;
+      let entry: RollEntry;
+      if (parsed) {
+        const result = rollFormula(parsed, cryptoRng, options.critical ?? false);
+        entry = pushRoll(userId, {
+          kind,
+          source,
+          label,
+          formula: `${result.formula}${suffix}`,
+          mode: 'normal',
+          dice: result.dice.map((die) => die.value),
+          modifier: result.modifier,
+          total: scaled(result.total),
+        });
+      } else if (/^\d{1,3}$/.test(text)) {
+        const value = Number(text);
+        entry = pushRoll(userId, { kind, source, label, formula: `${text}${suffix}`, mode: 'normal', dice: [], modifier: value, total: scaled(value) });
+      } else {
+        return null;
+      }
+      announce(entry, labels);
+      return entry;
+    },
+    [userId, source, labels],
+  );
+
+  return useMemo(() => ({ mode, setMode, d20, formula }), [mode, d20, formula]);
+}

@@ -1,13 +1,23 @@
 ---
+import { CAMPAIGN_IMAGE_USES, cropStyleAttribute, parseImageCrops } from '../../../lib/images/crop';
 import Icon from '../../../components/base/Icon.astro';
+import Action from '../../../components/base/Action.astro';
 import CampaignWorkspaceLayout from '../../../layouts/CampaignWorkspaceLayout.astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { t, resolveLocale } from '../../../i18n';
-import { canManageCampaign } from '../../../lib/rbac';
+import { canBringCharacters, canManageCampaign, isCampaignDm } from '../../../lib/rbac';
+import SessionControl from '../../../components/campaign/workspace/SessionControl.astro';
+import CampaignKeyStatus from '../../../components/campaign/workspace/CampaignKeyStatus';
+import KeyFingerprints from '../../../components/campaign/workspace/KeyFingerprints';
+import CampaignRollStream from '../../../components/campaign/workspace/CampaignRollStream';
+import CampaignCharacters from '../../../components/campaign/workspace/CampaignCharacters';
+import CampaignDashboard from '../../../components/campaign/dashboard/CampaignDashboard';
+import { loadCampaignCharacterLists, loadCampaignPlayers } from '../../../lib/characters/server';
 import { toAssetProxyUrl } from '../../../lib/assets';
-import { isPublicId } from '../../../lib/campaign/invites';
+import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaign } from '../../../lib/campaign/campaign';
 import { toCampaignRole } from '../../../lib/campaign/roles';
+import { parseCampaignModules } from '../../../lib/campaign/modules';
 import type { CampaignRole } from '../../../types/database.types';
 
 // Browser URLs use the compact public_id; the UUID stays internal.
@@ -43,6 +53,8 @@ if (campaignError || !campaign) {
 }
 
 const campaignId = campaign.id;
+const codexOn = parseCampaignModules(campaign.modules).codex;
+const encountersOn = parseCampaignModules(campaign.modules).encounters;
 
 // Retrieve User Role in this Campaign
 const { data: member } = await db
@@ -62,108 +74,136 @@ if (!isOwner && !member) {
 
 const locale = Astro.locals.locale || resolveLocale(Astro);
 const campaignData = toCampaign(campaign);
-const modules = campaignData.modules;
 const user = Astro.locals.user || currentUser;
 const canManage = canManageCampaign(userRole);
+const isDm = isCampaignDm(userRole);
+
+// Running play session: every member sees it, DM roles start and end it
+const { data: runningSession } = await db
+  .from('campaign_sessions')
+  .select('started_at, planned_end_at')
+  .eq('campaign_id', campaignId)
+  .is('ended_at', null)
+  .maybeSingle();
+
+// Characters of the campaign (RLS client: only readable sections). Own
+// characters come with their owner grants, the others with campaign grants.
+const isAdmin = Astro.locals.user?.isAdmin === true;
+const canBring = canBringCharacters(userRole);
+const [{ own: ownCharacters, ownApprovals, others: otherCharacters }, { members, records }] = isAdmin
+  ? [{ own: [], ownApprovals: {}, others: [] }, { members: [], records: [] }]
+  : await Promise.all([
+      loadCampaignCharacterLists(supabase, currentUser.id, campaignId, canBring),
+      // Dashboard: every character of the campaign (cards name them) and the members
+      loadCampaignPlayers(supabase, campaignId),
+    ]);
+const sessionSince = runningSession
+  ? new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(runningSession.started_at))
+  : null;
 ---
 
 <CampaignWorkspaceLayout
   campaign={campaignData}
   userRole={userRole}
   user={user}
-  isCreationMode={false}
   locale={locale}
+  current="overview"
 >
-  <!-- Main Workspace Center Stage -->
   <div class="h-full w-full flex flex-col p-4 sm:p-6 overflow-y-auto">
-    <!-- Hero / Stage Banner -->
-    <div
-      class="relative w-full rounded-2xl overflow-hidden border shadow-xl shrink-0 min-h-[220px] flex flex-col justify-end p-6 mb-6"
-      style="background-color: var(--realm-bg-card); border-color: var(--realm-border-default);"
-    >
+    <!-- Banner: title and what is going on right now -->
+    <div class="relative w-full rounded-2xl overflow-hidden border border-line bg-surface shadow-xl shrink-0 min-h-[180px] flex flex-col justify-end p-6 mb-6">
       {campaign.thumbnail_url ? (
         <img
           src={toAssetProxyUrl(campaign.thumbnail_url)}
           alt={campaign.title}
+          style={cropStyleAttribute(parseImageCrops(campaign.thumbnail_crops, CAMPAIGN_IMAGE_USES).banner)}
           class="absolute inset-0 w-full h-full object-cover filter brightness-[0.4]"
         />
       ) : (
-        <div class="absolute inset-0 bg-gradient-to-r from-slate-950 via-emerald-950/40 to-slate-950 opacity-60" />
+        <div class="absolute inset-0 realm-cover-placeholder" />
       )}
 
-      <!-- Ambient Glow & Overlay -->
-      <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-transparent" />
+      <div class="absolute inset-0 realm-cover-shade" />
 
-      <div class="relative z-10">
-        <div class="flex flex-wrap items-center gap-2 mb-2">
-          <span
-            class="px-2.5 py-0.5 rounded text-2xs font-bold uppercase tracking-wider"
-            style="background-color: rgba(45, 106, 79, 0.45); color: var(--realm-text-accent); border: 1px solid var(--realm-border-accent);"
-          >
-            {locale === 'de' ? 'D&D 5e Kampagne' : 'D&D 5e Campaign'}
-          </span>
-          {campaign.languages?.map((lang: string) => (
-            <span
-              class="px-2 py-0.5 rounded text-2xs font-bold uppercase tracking-wider text-fg-secondary bg-slate-900/80 border border-slate-700/60"
-            >
-              {lang}
-            </span>
-          ))}
-        </div>
-
-        <h2
-          class="text-2xl sm:text-3xl font-serif font-bold tracking-wide"
-          style="color: var(--realm-text-heading);"
-        >
-          {campaign.title}
-        </h2>
-
-        {campaign.description && (
-          <p class="text-xs sm:text-sm text-fg-secondary max-w-3xl mt-2 line-clamp-2 leading-relaxed">
-            {campaign.description}
-          </p>
-        )}
-      </div>
-    </div>
-
-    <!-- Interactive Canvas & Scene Viewport Area -->
-    <div
-      class="flex-1 min-h-[350px] rounded-2xl border flex flex-col items-center justify-center p-8 text-center relative overflow-hidden group"
-      style="background-color: rgba(10, 15, 22, 0.75); border-color: var(--realm-border-default);"
-    >
-      <!-- Atmospheric Grid Pattern -->
-      <div
-        class="absolute inset-0 opacity-60 pointer-events-none realm-grid-pattern"
-      />
-
-      <div class="relative z-10 max-w-md flex flex-col items-center">
-        <div class="w-20 h-20 rounded-2xl flex items-center justify-center mb-4 bg-brand/15 border border-line-accent text-brand">
-          <Icon name="emblem-castle" size="3rem" />
-        </div>
-        <h3
-          class="text-lg font-serif font-bold tracking-wide text-heading"
-        >
-          {t('campaignWorkspace.mainArea.canvasPlaceholder', {}, locale)}
-        </h3>
-
-        <p class="text-xs text-fg-muted mt-2 leading-relaxed">
-          {t('campaignWorkspace.mainArea.emptySubtitle', {}, locale)}
-        </p>
-
-        {canManage && (
-          <div class="flex items-center gap-3 mt-5">
-            <button
-              type="button"
-              data-open-campaign-settings
-              class="px-4 py-2 rounded-xl text-xs font-bold tracking-wider uppercase transition-all flex items-center gap-2"
-              style="background: var(--btn-primary-bg); border: 1px solid var(--btn-primary-border); color: var(--btn-primary-color); box-shadow: var(--btn-primary-shadow);"
-            >
-              <Icon name="settings" />
-              <span>{t('campaignWorkspace.topBar.openSettings', {}, locale)}</span>
-            </button>
+      <div class="relative z-10 flex flex-wrap items-end justify-between gap-4">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            {campaign.languages?.map((lang: string) => (
+              <span class="px-2 py-0.5 rounded text-2xs font-bold uppercase tracking-wider text-fg-secondary bg-surface border border-line">
+                {lang}
+              </span>
+            ))}
           </div>
+          <h2 class="text-2xl sm:text-3xl font-serif font-bold tracking-wide text-heading">{campaign.title}</h2>
+          {campaign.description && (
+            <p class="text-xs sm:text-sm text-fg-secondary max-w-3xl mt-2 line-clamp-2 leading-relaxed">{campaign.description}</p>
+          )}
+        </div>
+
+        <!-- Right now: the running session (DM roles start and end it) -->
+        {isDm ? (
+          <SessionControl campaignId={campaignId} runningSince={runningSession?.started_at ?? null} plannedEndAt={runningSession?.planned_end_at ?? null} locale={locale} inline />
+        ) : (
+          sessionSince && (
+            <p class="flex items-center gap-1.5 rounded-full border border-line-accent bg-surface px-3 py-1 text-xs text-fg-secondary">
+              <Icon name="clock" class="text-accent" />
+              {t('campaignSessions.runningSince', { time: sessionSince }, locale)}
+            </p>
+          )
         )}
       </div>
     </div>
+
+    <!-- Campaign keys: created, checked and handed on in the browser -->
+    {!isAdmin && <CampaignKeyStatus client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} />}
+
+    <!-- Dashboard: what needs the member and what changed since the last visit -->
+    {!isAdmin && (
+      <CampaignDashboard
+        client:only="react"
+        lang={locale}
+        userId={currentUser.id}
+        campaignId={campaignId}
+        campaignPublicId={campaign.public_id}
+        isDm={isDm}
+        codex={codexOn}
+        encounters={encountersOn}
+        members={members}
+        records={records}
+      />
+    )}
+
+    {!isAdmin && (
+      <CampaignCharacters
+        client:only="react"
+        lang={locale}
+        userId={currentUser.id}
+        campaignId={campaignId}
+        campaignPublicId={campaign.public_id}
+        isDm={isDm}
+        canBring={canBring}
+        own={ownCharacters}
+        ownApprovals={ownApprovals}
+        others={otherCharacters}
+      />
+    )}
+
+    <!-- Dice stream: rolls made for characters of this campaign -->
+    {!isAdmin && <CampaignRollStream client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} />}
+
+    <!-- Key fingerprints: compare once to rule out swapped keys (phase 12) -->
+    {!isAdmin && <KeyFingerprints client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} />}
+
+    {isAdmin && canManage && (
+      <div class="flex items-center gap-3">
+        <Action
+          href={`${campaignPath(campaign.public_id)}/settings`}
+          variant="primary"
+          size="sm"
+          icon="settings"
+          label={t('campaignWorkspace.topBar.openSettings', {}, locale)}
+        />
+      </div>
+    )}
   </div>
 </CampaignWorkspaceLayout>

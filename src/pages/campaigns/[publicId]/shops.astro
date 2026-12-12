@@ -1,0 +1,55 @@
+---
+/**
+ * Shops (phase H): the campaign's encrypted shops with merchant, prices and
+ * stock. DM roles write them and see cash and the trade journal; players
+ * buy and sell with their own characters, booked by an open DM browser.
+ * Only available when the shops module is on.
+ */
+import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
+import ShopsApp from '../../../components/shops/ShopsApp';
+import { memberPage } from '../../../lib/campaignContent/pages';
+import { campaignPath } from '../../../lib/campaign/invites';
+import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
+import { isCampaignDm } from '../../../lib/rbac';
+import { loadCampaignPlayers, loadOwnCharacters } from '../../../lib/characters/server';
+import { loadWizardContent } from '../../../lib/srd/load';
+import { t } from '../../../i18n';
+
+const page = await memberPage(Astro);
+if (page instanceof Response) return page;
+const { campaign, locale, publicId, role } = page;
+const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
+if (!modules.shops) return Astro.redirect(campaignPath(publicId));
+const isDm = isCampaignDm(role);
+const base = campaignPath(publicId);
+// The full SRD: item prices, and the sheets of own characters (Persuasion for haggling, starting equipment)
+const [{ records }, own, sources] = await Promise.all([
+  loadCampaignPlayers(page.supabase, campaign.id),
+  loadOwnCharacters(page.supabase, page.userId, { sections: ['sheet'] }),
+  loadWizardContent(page.supabase, locale),
+]);
+const ownRecords = own.filter((record) => record.campaignId === campaign.id && record.status === 'complete');
+---
+
+<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('shops.pageTitle', {}, locale)} current="shops" width="wide">
+  <div class="space-y-6">
+    <header class="space-y-2">
+      <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('shops.title', {}, locale)}</h1>
+      <p class="max-w-3xl text-sm text-fg-secondary">{t(isDm ? 'shops.intro' : 'shops.introPlayer', {}, locale)}</p>
+    </header>
+    <ShopsApp
+      client:only="react"
+      lang={locale}
+      userId={page.userId}
+      campaignId={campaign.id}
+      isDm={isDm}
+      records={records}
+      ownRecords={ownRecords}
+      sources={sources}
+      codexHref={modules.codex ? `${base}/codex` : null}
+      encountersHref={isDm && modules.encounters ? `${base}/encounters` : null}
+      distributeHref={isDm ? `${base}/players/distribute` : null}
+    />
+  </div>
+</CampaignAreaLayout>

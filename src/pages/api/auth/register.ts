@@ -1,12 +1,17 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServiceClient } from '../../../lib/supabase';
 import { getSystemSettings } from '../../../lib/settings';
+import { safeRedirectPath } from '../../../lib/http';
+import { confirmRedirectUrl } from '../../../lib/auth/confirm';
+import { isInviteCode, normalizeInviteCode } from '../../../lib/campaign/invites';
 
-export const POST: APIRoute = async ({ request, locals }) => {
+export const POST: APIRoute = async ({ request, locals, url }) => {
   try {
     let email = '';
     let username = '';
     let password = '';
+    let redirectTarget: string | null = null;
+    let inviteInput = '';
 
     const contentType = request.headers.get('content-type') || '';
     if (contentType.includes('application/json')) {
@@ -14,11 +19,15 @@ export const POST: APIRoute = async ({ request, locals }) => {
       email = (body.email || '').trim().toLowerCase();
       username = (body.username || '').trim();
       password = body.password || '';
+      redirectTarget = typeof body.redirect === 'string' ? body.redirect : null;
+      inviteInput = typeof body.invite === 'string' ? body.invite : '';
     } else if (contentType.includes('application/x-www-form-urlencoded') || contentType.includes('multipart/form-data')) {
       const formData = await request.formData();
       email = (formData.get('email')?.toString() || '').trim().toLowerCase();
       username = (formData.get('username')?.toString() || '').trim();
       password = formData.get('password')?.toString() || '';
+      redirectTarget = formData.get('redirect')?.toString() ?? null;
+      inviteInput = formData.get('invite')?.toString() ?? '';
     }
 
     if (!email || !username || !password) {
@@ -47,11 +56,25 @@ export const POST: APIRoute = async ({ request, locals }) => {
       );
     }
 
+    // Closed alpha: a valid registration code is required. The auth hook
+    // (public.hook_before_user_created) enforces the same rule for every
+    // sign-up path; this check only gives a clear answer early.
+    const normalizedInvite = normalizeInviteCode(inviteInput);
+    const inviteCode = isInviteCode(normalizedInvite) ? normalizedInvite : null;
     if (!settings.registration_open) {
-      return new Response(
-        JSON.stringify({ error: 'registrationClosed', message: 'Registration of new adventurer accounts is currently closed.' }),
-        { status: 403, headers: { 'Content-Type': 'application/json' } }
-      );
+      if (!inviteCode) {
+        return new Response(
+          JSON.stringify({ error: 'registrationClosed' }),
+          { status: 403, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      const { data: inviteValid } = await dbClient.rpc('check_registration_invite', { p_code: inviteCode });
+      if (inviteValid !== true) {
+        return new Response(
+          JSON.stringify({ error: 'registrationInviteInvalid' }),
+          { status: 403, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
     }
 
     // Check if username is already claimed in profiles table or user metadata
@@ -92,13 +115,20 @@ export const POST: APIRoute = async ({ request, locals }) => {
       );
     }
 
-    // Register user via Supabase Auth
+    // Register user via Supabase Auth. With email confirmations on there is
+    // no session yet; the link in the mail leads to /api/auth/confirm. The
+    // locale picks the language of the mail template.
+    const next = safeRedirectPath(redirectTarget);
     const { data, error } = await locals.supabase.auth.signUp({
       email,
       password,
       options: {
+        emailRedirectTo: confirmRedirectUrl(url.origin, next),
         data: {
           username,
+          locale: locals.locale === 'de' ? 'de' : 'en',
+          // Checked by the auth hook and consumed by handle_new_user
+          ...(inviteCode ? { registration_code: inviteCode } : {}),
         },
       },
     });
@@ -106,53 +136,41 @@ export const POST: APIRoute = async ({ request, locals }) => {
     if (error || !data.user) {
       let errorCode = 'unknownError';
       const msg = error?.message?.toLowerCase() || '';
-      if (msg.includes('already registered') || msg.includes('unique')) {
+      if (msg.includes('registration_invite_required') || (inviteCode && msg.includes('database error saving new user'))) {
+        // Hook rejection, or the last use was taken by a parallel sign-up
+        errorCode = 'registrationInviteInvalid';
+      } else if (msg.includes('already registered') || msg.includes('unique')) {
         errorCode = 'emailAlreadyInUse';
+      } else if (error?.status === 429) {
+        errorCode = 'rateLimited';
       }
 
+      const status = error?.status === 429 ? 429 : errorCode === 'registrationInviteInvalid' ? 403 : 400;
       return new Response(
-        JSON.stringify({ error: errorCode, details: error?.message }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
+        JSON.stringify({ error: errorCode }),
+        { status, headers: { 'Content-Type': 'application/json' } }
       );
     }
 
-    // Create profile record in profiles table
-    try {
-      await dbClient.from('profiles').upsert({
-        id: data.user.id,
-        username,
-        email,
+    // The profile is created by the handle_new_user trigger. No upsert here:
+    // for an address that already has an account, Supabase answers with that
+    // account (without identities) instead of an error, so writing would
+    // rename someone else's profile.
+    if (!data.session) {
+      // Same answer for new and existing addresses, so it reveals nothing
+      return new Response(JSON.stringify({ success: true, confirmationRequired: true, redirect: next }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
       });
-    } catch (profileErr) {
-      // Fallback: try via locals.supabase if serviceClient wasn't used
-      if (serviceClient) {
-        try {
-          await locals.supabase.from('profiles').upsert({
-            id: data.user.id,
-            username,
-            email,
-          });
-        } catch {
-          // Profile creation handled by triggers or non-blocking
-        }
-      }
     }
 
     return new Response(
-      JSON.stringify({
-        success: true,
-        redirect: '/dashboard',
-        user: {
-          id: data.user.id,
-          email: data.user.email,
-          username,
-        },
-      }),
+      JSON.stringify({ success: true, redirect: next }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ error: 'serverError', details: err?.message }),
+      JSON.stringify({ error: 'serverError' }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   }

@@ -9,9 +9,7 @@
 import { t, type Locale } from '../../i18n';
 import Card from '../base/Card.astro';
 import Heading from '../base/Heading.astro';
-import Tag from '../base/Tag.astro';
 import Toggle from '../base/Toggle.astro';
-import Alert from '../base/Alert.astro';
 import OptionCard from '../base/OptionCard.astro';
 import SegmentedControl from '../base/SegmentedControl.astro';
 import {
@@ -54,12 +52,9 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
       <Heading tagName="h3" tagSize="h4" variant="default" class="!mb-0">
         {tr('title')}
       </Heading>
-      <Tag variant="primary" size="sm" shape="pill">{tr('themeEngineBadge')}</Tag>
     </div>
     <p class="text-xs text-fg-muted font-sans">{tr('subtitle')}</p>
   </div>
-
-  <Alert id="appearance-status-alert" hidden />
 
   <!-- 1. Color themes -->
   <Card variant="default" shape="rounded" padding="md">
@@ -220,11 +215,10 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
     type AppearanceKey,
     type AppearanceSettings,
   } from '../../lib/appearance';
-  import { showAlert } from '../../lib/ui/alert';
+  import { showToast } from '../../lib/ui/toast';
   import { setChoice, type ChoiceChangeDetail } from '../../lib/ui/choice-group';
 
   const SYNC_DELAY_MS = 300;
-  const ALERT_DURATION_MS = 3500;
 
   function setupAppearanceSettings() {
     const tab = document.querySelector<HTMLElement>('[data-appearance-settings-tab]');
@@ -281,7 +275,7 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
 
       if (key === 'theme') {
         const message = themeChangedTemplate.replace('{theme}', themeLabels[value] ?? value);
-        showAlert('appearance-status-alert', message, 'success', ALERT_DURATION_MS);
+        showToast(message);
       }
     });
 

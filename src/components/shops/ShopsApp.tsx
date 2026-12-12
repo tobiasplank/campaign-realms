@@ -1,0 +1,589 @@
+/**
+ * Shops (phase H, plan 20261212_plan_alpha_launch section 15): the shops of a
+ * campaign with merchant, location, stock and prices. Players pick one of
+ * their characters, fill a cart (buy, sell, haggle) and send it as a
+ * request; an open DM browser books it (ShopAutomat). DM roles write shops,
+ * see cash and the trade journal and undo trades.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Alert from '../base/Alert';
+import Button from '../base/Button';
+import ConfirmButton from '../base/ConfirmButton';
+import Icon from '../base/Icon';
+import SearchField from '../base/SearchField';
+import Tag from '../base/Tag';
+import IdentityGate from '../identity/IdentityGate';
+import { WorldLink } from '../world/WorldPicker';
+import { fightHref } from '../world/PersonLinks';
+import { loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
+import { storeLootPrefill } from '../../lib/items/loot';
+import { useWorldGraph } from '../world/useWorldGraph';
+import { createRulesLabels } from '../character/labels';
+import { formatPurse } from '../campaign/currency/labels';
+import ShopEditor, { type ShopDraft } from './ShopEditor';
+import ShopCart from './ShopCart';
+import { getTranslations, type Locale } from '../../i18n';
+import type { TranslationDictionary } from '../../i18n/en';
+import type { Identity } from '../../lib/crypto/identity';
+import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
+import { characterNames } from '../../lib/campaign/characterCards';
+import { fetchMemberships, loadParties, type PartyMembership } from '../../lib/campaign/parties';
+import { loadCurrencyBook } from '../../lib/campaign/currencyStore';
+import { copperToCoins } from '../../lib/campaign/inventory';
+import { defaultCurrencyBook, type CurrencyBook } from '../../lib/campaign/currency';
+import { loadCampaignContext } from '../../lib/characters/campaignCheck';
+import { characterContentSources } from '../../lib/campaignContent/characterContent';
+import { ContentRequestError } from '../../lib/campaignContent/client';
+import type { CampaignCharacterRecord, CharacterRecord } from '../../lib/characters/wire';
+import { uuidV7 } from '../../lib/crypto/campaignContent';
+import { activeStages, stageName, type ConditionSettings, type ConditionStage } from '../../lib/items/conditions';
+import { defaultConditionOf } from '../../lib/items/carried';
+import { loadConditionSettings } from '../../lib/items/conditionStore';
+import { createRulesContent, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
+import { localize } from '../../lib/srd/content';
+import { useRealtime } from '../../lib/realtime/useRealtime';
+import { formatMessage } from '../../lib/ui/format';
+import { showToast } from '../../lib/ui/toast';
+import { itemInfoOf, type ItemInfo } from '../../lib/shops/order';
+import type { ShopCategory, ShopEvent } from '../../lib/shops/shop';
+import { deleteShop, fetchShopRecipients, loadShops, plunderFromShop, previewUndo, restockFromBase, saveShop, undoShopTrade, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
+
+interface ShopsAppProps {
+  lang: Locale;
+  userId: string;
+  campaignId: string;
+  isDm: boolean;
+  /** Characters of the campaign (names) */
+  records: CampaignCharacterRecord[];
+  /** The reader's own complete characters in this campaign, with their sheets */
+  ownRecords: CharacterRecord[];
+  /** SRD content: item prices, labels and the sheets of own characters */
+  sources: ContentSource[];
+  codexHref: string | null;
+  /** DM roles with the encounters module: linked merchants join fights */
+  encountersHref?: string | null;
+  /** DM roles: the distribution wizard, where a plundered shop's goods go */
+  distributeHref?: string | null;
+}
+
+type Dictionary = TranslationDictionary;
+export type ShopLabels = Dictionary['shops'];
+
+export interface NamedOption {
+  id: string;
+  name: string;
+}
+
+/** Everything list, details, cart and editor need besides the shops */
+export interface ShopContext {
+  keys: CampaignKeys;
+  parties: NamedOption[];
+  characters: NamedOption[];
+  memberships: PartyMembership[];
+  /** Items the DM may stock: reference, label, price info */
+  items: { ref: string; label: string; info: ItemInfo }[];
+  itemLabel: (ref: string) => string;
+  /** Prices as both sides compute them: SRD as seeded, campaign items by id */
+  infoOf: (ref: string) => ItemInfo | null;
+  stages: readonly ConditionStage[];
+  conditions: ConditionSettings | null;
+  defaultCondition: string | null;
+  book: CurrencyBook;
+  /** SRD content for deriving own sheets */
+  srd: RulesContent;
+}
+
+const LIVE_TABLES = ['campaign_content', 'campaign_party_members'] as const;
+
+export default function ShopsApp(props: ShopsAppProps) {
+  const dictionary = getTranslations(props.lang);
+  return (
+    <IdentityGate userId={props.userId} labels={dictionary.identity}>
+      {(identity) => <Shops {...props} identity={identity} dictionary={dictionary} />}
+    </IdentityGate>
+  );
+}
+
+function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictionary }) {
+  const { dictionary, identity, isDm } = props;
+  const t = dictionary.shops;
+  const [context, setContext] = useState<ShopContext | null>(null);
+  const [shops, setShops] = useState<OpenShop[] | null>(null);
+  const [recipients, setRecipients] = useState<ShopRecipients | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<string | null>(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('shop')));
+  const [editing, setEditing] = useState<{ shop: OpenShop | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const keys = context?.keys ?? null;
+  const { graph, reload: reloadGraph } = useWorldGraph(props.campaignId, keys, identity, props.lang);
+  // DM roles: which merchants can fight (links of their world person)
+  const [personLinks, setPersonLinks] = useState<Map<string, OpenWorldSecret>>(new Map());
+  useEffect(() => {
+    if (!isDm || !keys || !props.encountersHref) return;
+    let active = true;
+    loadWorldSecrets(props.campaignId, keys, identity)
+      .then((loaded) => active && setPersonLinks(loaded))
+      .catch((err) => console.error('[shops] Loading person links failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [isDm, keys, identity, props.campaignId, props.encountersHref]);
+
+  // Names, items, stages and coins: loaded once
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const campaignKeys = await ensureCampaignKeys(props.campaignId, identity);
+      const byName = (a: NamedOption, b: NamedOption) => a.name.localeCompare(b.name, props.lang);
+      const [parties, names, campaign, conditions, currencies, memberships] = await Promise.all([
+        loadParties(props.campaignId, campaignKeys, identity, (text) => localize(text, props.lang, ['en'])).catch(() => []),
+        characterNames(props.campaignId, props.records, identity).catch(() => new Map<string, string>()),
+        loadCampaignContext(props.campaignId, campaignKeys, identity).catch(() => null),
+        loadConditionSettings(props.campaignId, campaignKeys, identity)
+          .then((loaded) => loaded.settings)
+          .catch(() => null),
+        loadCurrencyBook(props.campaignId, campaignKeys, identity).catch(() => null),
+        fetchMemberships(props.campaignId).catch(() => [] as PartyMembership[]),
+      ]);
+      const srd = createRulesContent(props.sources);
+      const content = createRulesContent(
+        campaign ? characterContentSources(props.sources, campaign.library.ruleset.manifest, campaign.library.entries, campaign.revisions, { characterId: null, partyIds: [] }) : props.sources,
+      );
+      const labels = createRulesLabels(dictionary, props.lang, content);
+      // Campaign items by id, so a newer revision still prices the same line
+      const campaignInfo = new Map<string, ItemInfo>();
+      for (const entry of campaign?.library.entries ?? []) if (entry.kind === 'item') campaignInfo.set(`campaign:${entry.id}`, itemInfoOf(entry.payload.data));
+      const infoOf = (ref: string): ItemInfo | null => {
+        if (ref.startsWith('campaign:')) return campaignInfo.get(ref.split('@')[0]) ?? null;
+        const item = srd.get('item', ref);
+        return item ? itemInfoOf(item.data) : null;
+      };
+      const items = content
+        .list('item')
+        .map((entry) => ({ ref: entry.ref, label: labels.entry('item', entry.ref), info: infoOf(entry.ref) ?? itemInfoOf(entry.data) }))
+        .sort((a, b) => a.label.localeCompare(b.label, props.lang));
+      if (!active) return;
+      setContext({
+        keys: campaignKeys,
+        parties: parties.map((party) => ({ id: party.id, name: localize(party.name, props.lang, ['en']) })).sort(byName),
+        characters: [...names].map(([id, name]) => ({ id, name })).sort(byName),
+        memberships,
+        items,
+        itemLabel: (ref) => labels.entry('item', ref),
+        infoOf,
+        stages: activeStages(conditions),
+        conditions,
+        defaultCondition: defaultConditionOf(conditions),
+        book: currencies?.book ?? defaultCurrencyBook(),
+        srd,
+      });
+    })().catch((err) => {
+      console.error('[shops] Opening the shops failed:', err);
+      if (active) setFailed(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [props.campaignId, props.records, props.sources, props.lang, identity, dictionary]);
+
+  const reload = useCallback(async () => {
+    if (!keys) return;
+    try {
+      const [loaded, people] = await Promise.all([loadShops(props.campaignId, keys, identity), isDm ? fetchShopRecipients(props.campaignId, identity).catch(() => null) : Promise.resolve(null)]);
+      setShops(loaded);
+      if (people) setRecipients(people);
+      setFailed(false);
+    } catch (err) {
+      console.error('[shops] Loading the shops failed:', err);
+      setFailed(true);
+    }
+  }, [keys, props.campaignId, identity, isDm]);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+  useRealtime(props.campaignId, LIVE_TABLES, () => void reload(), { enabled: keys !== null, throttleMs: 1000 });
+
+  const visible = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return (shops ?? []).filter((shop) => {
+      const location = shop.payload.worldId ? (graph?.byId.get(shop.payload.worldId)?.payload.title ?? '') : '';
+      const text = `${shop.payload.name} ${shop.payload.merchant.name} ${location}`.toLowerCase();
+      return words.every((word) => text.includes(word));
+    });
+  }, [shops, query, graph]);
+  const current = shops?.find((shop) => shop.id === selected) ?? null;
+
+  const select = (id: string | null) => {
+    setSelected(id);
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set('shop', id);
+    else url.searchParams.delete('shop');
+    window.history.replaceState(null, '', url);
+  };
+
+  const save = async (draft: ShopDraft, previous: OpenShop | null) => {
+    if (!context || !recipients) return;
+    setBusy(true);
+    try {
+      const id = await saveShop(
+        { campaignId: props.campaignId, id: previous?.id ?? uuidV7(), payload: draft.payload, visibility: draft.visibility, cash: draft.cash, notes: draft.notes, baseStock: draft.baseStock, previous },
+        recipients,
+        context.keys,
+        identity,
+      );
+      showToast(t.saved);
+      setEditing(null);
+      await reload();
+      select(id);
+    } catch (err) {
+      console.error('[shops] Saving the shop failed:', err);
+      showToast(err instanceof ContentRequestError && err.message ? err.message : t.saveFailed, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const restock = async (shop: OpenShop) => {
+    if (!context) return;
+    if (!shop.secret?.payload.baseStock?.length) {
+      showToast(t.restockNoBase, 'warning');
+      return;
+    }
+    setBusy(true);
+    try {
+      const changed = await restockFromBase(props.campaignId, shop.id, context.keys, identity);
+      showToast(changed ? t.restocked.replace('{count}', String(changed)) : t.restockNothing);
+      if (changed) await reload();
+    } catch (err) {
+      console.error('[shops] Restocking failed:', err);
+      showToast(t.saveFailed, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Hands stock and cash to the distribution wizard and empties the shop */
+  const plunder = async (shop: OpenShop) => {
+    if (!context || !props.distributeHref) return;
+    setBusy(true);
+    try {
+      const taken = await plunderFromShop(props.campaignId, shop.id, context.keys, identity);
+      if (taken.items.length === 0 && Object.keys(taken.coins).length === 0) {
+        showToast(t.plunderEmpty, 'warning');
+        setBusy(false);
+        return;
+      }
+      storeLootPrefill(props.campaignId, { v: 1, title: formatMessage(t.plunderTitle, { name: shop.payload.name }), characters: [], xp: 0, gear: [], items: taken.items, ...(Object.keys(taken.coins).length > 0 ? { coins: taken.coins } : {}) });
+      window.location.assign(`${props.distributeHref}?loot=1`);
+    } catch (err) {
+      console.error('[shops] Plundering failed:', err);
+      showToast(t.saveFailed, 'danger');
+      setBusy(false);
+    }
+  };
+
+  const remove = async (shop: OpenShop) => {
+    setBusy(true);
+    try {
+      await deleteShop(props.campaignId, shop);
+      showToast(t.deleted);
+      select(null);
+      await reload();
+    } catch (err) {
+      console.error('[shops] Deleting the shop failed:', err);
+      showToast(t.saveFailed, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (failed && !shops) return <Alert tone="danger">{t.loadFailed}</Alert>;
+  if (!context || !shops) return <p className="text-sm text-fg-muted">{t.loading}</p>;
+
+  if (editing) {
+    return (
+      <ShopEditor
+        dictionary={dictionary}
+        campaignId={props.campaignId}
+        identity={identity}
+        context={context}
+        graph={graph}
+        reloadGraph={reloadGraph}
+        shop={editing.shop}
+        busy={busy || !recipients}
+        onCancel={() => setEditing(null)}
+        onSave={(draft) => void save(draft, editing.shop)}
+      />
+    );
+  }
+
+  const characterName = (id: string) => context.characters.find((character) => character.id === id)?.name ?? t.unknown;
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+      <section className="space-y-3" aria-label={t.listLabel}>
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchField value={query} onChange={setQuery} placeholder={t.search} label={t.search} clearLabel={t.clearSearch} hideLabel className="min-w-0 flex-1" />
+          {isDm && (
+            <Button variant="primary" icon="plus" onClick={() => setEditing({ shop: null })}>
+              {t.create}
+            </Button>
+          )}
+        </div>
+        {isDm && <p className="text-2xs text-fg-muted">{t.automatHint}</p>}
+        {visible.length === 0 ? (
+          <p className="rounded-lg border border-line-subtle bg-surface p-4 text-sm text-fg-muted">{shops.length === 0 ? (isDm ? t.emptyDm : t.empty) : t.noMatches}</p>
+        ) : (
+          <ul className="space-y-2">
+            {visible.map((shop) => {
+              const location = shop.payload.worldId ? graph?.byId.get(shop.payload.worldId)?.payload.title : null;
+              return (
+                <li key={shop.id}>
+                  <button
+                    type="button"
+                    onClick={() => select(shop.id)}
+                    aria-current={shop.id === selected ? 'true' : undefined}
+                    className={`w-full rounded-lg border p-3 text-left transition-colors ${shop.id === selected ? 'border-line-accent bg-surface-hover' : 'border-line-subtle bg-surface hover:bg-surface-hover'}`}
+                  >
+                    <span className="flex items-start gap-2">
+                      <Icon name="store" className="mt-0.5 text-fg-muted" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium text-heading">{shop.payload.name}</span>
+                        {(shop.payload.merchant.name || location) && <span className="block truncate text-xs text-fg-secondary">{[shop.payload.merchant.name, location].filter(Boolean).join(' · ')}</span>}
+                      </span>
+                      {!shop.payload.open && <Tag variant="warning">{t.closed}</Tag>}
+                      {isDm && shop.visibility === 'gm' && <Tag variant="neutral">{t.hidden}</Tag>}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section aria-live="polite">
+        {current ? (
+          <article className="space-y-5 rounded-lg border border-line-subtle bg-surface p-5">
+            <header className="space-y-2">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <h2 className="font-serif text-xl font-bold text-heading">{current.payload.name}</h2>
+                {isDm && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="secondary" size="sm" icon="pencil" onClick={() => setEditing({ shop: current })} disabled={busy}>
+                      {t.edit}
+                    </Button>
+                    <Button variant="secondary" size="sm" icon="package" title={t.restockHint} onClick={() => void restock(current)} disabled={busy}>
+                      {t.restock}
+                    </Button>
+                    {(() => {
+                      const merchant = current.payload.merchant;
+                      const href = merchant.worldId ? fightHref(props.encountersHref ?? null, personLinks.get(merchant.worldId)?.payload, merchant.name || (graph?.byId.get(merchant.worldId)?.payload.title ?? '')) : null;
+                      if (href) {
+                        return (
+                          <a className="realm-btn realm-btn--secondary realm-btn--sm" href={href}>
+                            <Icon name="swords" />
+                            {t.fight}
+                          </a>
+                        );
+                      }
+                      return props.encountersHref ? (
+                        <Button variant="ghost" size="sm" icon="swords" title={t.fightMissing} onClick={() => showToast(t.fightMissing)} disabled={busy}>
+                          {t.fight}
+                        </Button>
+                      ) : null;
+                    })()}
+                    {props.distributeHref && (
+                      <ConfirmButton variant="secondary" size="sm" icon="hand-coins" confirmLabel={t.plunderConfirm} onConfirm={() => plunder(current)} busy={busy}>
+                        {t.plunder}
+                      </ConfirmButton>
+                    )}
+                    <ConfirmButton variant="danger" size="sm" icon="trash" confirmLabel={t.deleteConfirm} onConfirm={() => remove(current)} busy={busy}>
+                      {t.delete}
+                    </ConfirmButton>
+                  </div>
+                )}
+              </div>
+              <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-secondary">
+                {current.payload.worldId ? (
+                  <WorldLink graph={graph} id={current.payload.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} />
+                ) : (
+                  <span className="text-fg-muted">{t.noLocation}</span>
+                )}
+                {(current.payload.merchant.worldId || current.payload.merchant.name) && (
+                  <span className="inline-flex items-center gap-1">
+                    <span className="text-fg-muted">{t.merchant}:</span>
+                    {current.payload.merchant.worldId ? (
+                      <WorldLink graph={graph} id={current.payload.merchant.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} />
+                    ) : (
+                      current.payload.merchant.name
+                    )}
+                  </span>
+                )}
+              </p>
+              {current.payload.description && <p className="whitespace-pre-line text-sm text-fg">{current.payload.description}</p>}
+              {!current.payload.open && <Alert tone="warning">{t.closedHint}</Alert>}
+            </header>
+
+            <ShopCart
+              key={current.id}
+              shop={current}
+              t={t}
+              dictionary={dictionary}
+              lang={props.lang}
+              userId={props.userId}
+              campaignId={props.campaignId}
+              identity={identity}
+              context={context}
+              ownRecords={props.ownRecords}
+              sources={props.sources}
+              isDm={isDm}
+            />
+
+            {isDm && <ShopJournal shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} onChanged={reload} />}
+          </article>
+        ) : (
+          <p className="rounded-lg border border-line-subtle bg-surface p-6 text-sm text-fg-muted">{t.pickHint}</p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** Price label: copper as the campaign's standard coins */
+export function priceLabel(copper: number, context: ShopContext, dictionary: Dictionary, lang: string): string {
+  if (copper === 0) return dictionary.shops.free;
+  return formatPurse(copperToCoins(copper, context.book), context.book, dictionary.currencies, lang);
+}
+
+export function stageLabel(context: ShopContext, dictionary: Dictionary, id: string | undefined): string | null {
+  const stage = id ? context.stages.find((entry) => entry.id === id) : undefined;
+  return stage ? stageName(stage, dictionary.itemConditions.stages) : null;
+}
+
+export const categoryLabel = (t: ShopLabels, category: ShopCategory) => t.categories[category];
+
+interface JournalProps {
+  shop: OpenShop;
+  t: ShopLabels;
+  dictionary: Dictionary;
+  lang: string;
+  context: ShopContext;
+  campaignId: string;
+  identity: Identity;
+  characterName: (id: string) => string;
+  onChanged: () => Promise<void>;
+}
+
+/** DM roles: cash, notes and the trade journal with undo */
+function ShopJournal(props: JournalProps) {
+  const { shop, t, dictionary, context } = props;
+  const secret = shop.secret?.payload ?? null;
+  const [undoing, setUndoing] = useState<{ event: ShopEvent; preview: UndoPreview | null; loading: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const price = (copper: number) => priceLabel(copper, context, dictionary, props.lang);
+  const lineText = (line: ShopEvent['bought'][number]) => {
+    const stage = stageLabel(context, dictionary, line.condition);
+    return `${line.quantity} x ${line.stockId ? (shop.payload.stock.find((entry) => entry.id === line.stockId)?.name ?? context.itemLabel(line.ref)) : context.itemLabel(line.ref)}${stage ? ` (${stage})` : ''}`;
+  };
+
+  const startUndo = async (event: ShopEvent) => {
+    setUndoing({ event, preview: null, loading: true });
+    try {
+      const preview = await previewUndo(props.campaignId, context.keys, props.identity, event.characterId, event);
+      setUndoing({ event, preview, loading: false });
+    } catch (err) {
+      console.error('[shops] Checking the undo failed:', err);
+      setUndoing({ event, preview: null, loading: false });
+    }
+  };
+
+  const undo = async (moneyOnly: boolean) => {
+    if (!undoing?.preview) return;
+    setBusy(true);
+    try {
+      await undoShopTrade(props.campaignId, shop.id, undoing.event, undoing.preview, moneyOnly, context.keys, props.identity);
+      showToast(t.undone);
+      setUndoing(null);
+      await props.onChanged();
+    } catch (err) {
+      console.error('[shops] Undoing the trade failed:', err);
+      showToast(t.undoFailed, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="space-y-3 border-t border-line-subtle pt-4" aria-labelledby="shop-journal">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 id="shop-journal" className="font-serif text-base font-bold text-heading">
+          {t.journal}
+        </h3>
+        <p className="text-xs text-fg-secondary">
+          {t.cash}: {secret?.cash === null || !secret ? t.cashUnlimited : price(secret.cash)}
+        </p>
+      </div>
+      {secret?.notes && <p className="whitespace-pre-line rounded-md border border-line-subtle bg-surface-sunken p-3 text-xs text-fg-secondary">{secret.notes}</p>}
+      {!secret || secret.journal.length === 0 ? (
+        <p className="text-sm text-fg-muted">{t.journalEmpty}</p>
+      ) : (
+        <ul className="space-y-2">
+          {secret.journal.map((event) => (
+            <li key={event.id} className="space-y-1 rounded-md border border-line-subtle bg-surface-sunken p-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-medium text-heading">{props.characterName(event.characterId)}</span>
+                <span className="flex items-center gap-2 text-2xs text-fg-muted">
+                  {new Date(event.at).toLocaleString(props.lang)}
+                  {event.status !== 'booked' && <Tag variant={event.status === 'declined' ? 'danger' : 'neutral'}>{t.statuses[event.status]}</Tag>}
+                </span>
+              </div>
+              {event.bought.length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(t.journalBought, { items: event.bought.map(lineText).join(', ') })}</p>}
+              {event.sold.length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(t.journalSold, { items: event.sold.map(lineText).join(', ') })}</p>}
+              <p className="text-xs text-fg">{event.total >= 0 ? formatMessage(t.journalPaid, { amount: price(event.total) }) : formatMessage(t.journalReceived, { amount: price(-event.total) })}</p>
+              {event.reason && <p className="text-2xs text-danger">{t.reasons[event.reason]}</p>}
+              {event.status === 'booked' && undoing?.event.id !== event.id && (
+                <Button variant="ghost" size="sm" icon="undo" onClick={() => void startUndo(event)} disabled={busy}>
+                  {t.undo}
+                </Button>
+              )}
+              {undoing?.event.id === event.id && (
+                <div className="space-y-2 rounded-md border border-warning-line bg-warning-surface p-3">
+                  {undoing.loading ? (
+                    <p className="text-xs text-fg-muted">{t.undoChecking}</p>
+                  ) : !undoing.preview ? (
+                    <p className="text-xs text-danger">{t.undoMissing}</p>
+                  ) : (
+                    <>
+                      <p className="text-xs text-fg">{t.undoIntro}</p>
+                      {undoing.preview.missingItems.length > 0 && (
+                        <p className="text-xs text-warning">{formatMessage(t.undoMissingItems, { items: undoing.preview.missingItems.map((item) => `${item.quantity} x ${context.itemLabel(item.ref)}`).join(', ') })}</p>
+                      )}
+                      {undoing.preview.missingCoins && <p className="text-xs text-warning">{t.undoMissingCoins}</p>}
+                    </>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {undoing.preview && (
+                      <>
+                        <Button variant="primary" size="sm" icon="undo" busy={busy} onClick={() => void undo(false)}>
+                          {t.undoFull}
+                        </Button>
+                        <Button variant="secondary" size="sm" icon="coins" disabled={busy} onClick={() => void undo(true)}>
+                          {t.undoMoneyOnly}
+                        </Button>
+                      </>
+                    )}
+                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => setUndoing(null)}>
+                      {t.undoCancel}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,130 @@
+/**
+ * Adventuring parties (plan section 7.10, phase 10d).
+ *
+ * A party's name and description are campaign content of kind 'party'
+ * (end-to-end encrypted with a content key under the campaign key). Who is in
+ * which party is plaintext in `campaign_party_members`, reached through
+ * /api/campaigns/<id>/parties. Parties structure roleplay; they have no keys
+ * and are no security boundary.
+ */
+import type { CampaignKeys } from './keys';
+import type { Identity } from '../crypto/identity';
+import type { LocalizedText } from '../srd/content';
+import type { PartyMemberStatus } from '../../types/database.types';
+import { uuidV7 } from '../crypto/campaignContent';
+import {
+  deleteCampaignContent,
+  fetchCampaignContent,
+  openCampaignContent,
+  saveCampaignContent,
+  type ContentHandle,
+} from '../campaignContent/client';
+import type { NotePayload, RulesetManifest } from '../campaignContent/payload';
+import { saveWithRetry } from '../campaignContent/library';
+
+export interface PartyMembership {
+  partyId: string;
+  characterId: string;
+  status: PartyMemberStatus;
+  createdAt: string;
+}
+
+export interface OpenParty {
+  id: string;
+  lineageId: string;
+  name: LocalizedText;
+  description: LocalizedText;
+  handle: ContentHandle;
+}
+
+const MAX_PARTY_NAME = 80;
+const MAX_PARTY_DESCRIPTION = 1000;
+export const PARTY_LIMITS = { name: MAX_PARTY_NAME, description: MAX_PARTY_DESCRIPTION } as const;
+
+const partiesUrl = (campaignId: string) => `/api/campaigns/${campaignId}/parties`;
+
+async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers } });
+  const body = (await response.json().catch(() => ({}))) as { success?: boolean; error?: string } & T;
+  if (!response.ok || body.success === false) throw new Error(body.error ?? response.statusText);
+  return body;
+}
+
+/** Parties the caller can open, sorted by name in `locale` */
+export async function loadParties(campaignId: string, keys: CampaignKeys, identity: Identity, nameOf: (text: LocalizedText) => string): Promise<OpenParty[]> {
+  const records = await fetchCampaignContent(campaignId, ['party']);
+  const opened = await Promise.all(records.map((record) => openCampaignContent(record, keys, identity)));
+  const parties: OpenParty[] = [];
+  for (const result of opened) {
+    if (!result.ok || result.value.kind !== 'party') continue;
+    parties.push({ id: result.handle.id, lineageId: result.value.payload.lineageId, name: result.value.payload.name, description: result.value.payload.body, handle: result.handle });
+  }
+  return parties.sort((a, b) => nameOf(a.name).localeCompare(nameOf(b.name)));
+}
+
+/** Creates or renames a party; texts in other languages are kept */
+export async function saveParty(
+  campaignId: string,
+  input: { previous: OpenParty | null; locale: string; name: string; description: string },
+  keys: CampaignKeys,
+  identity: Identity,
+): Promise<OpenParty> {
+  const { previous, locale } = input;
+  const payload: NotePayload = {
+    v: 1,
+    lineageId: previous?.lineageId ?? uuidV7(),
+    name: { ...previous?.name, [locale]: input.name.trim().slice(0, MAX_PARTY_NAME) },
+    body: { ...previous?.description, [locale]: input.description.trim().slice(0, MAX_PARTY_DESCRIPTION) },
+  };
+  const handle = await saveWithRetry(() =>
+    saveCampaignContent({ campaignId, kind: 'party', visibility: 'party', payload, ...(previous ? { previous: previous.handle } : {}) }, keys, identity),
+  );
+  return { id: handle.id, lineageId: payload.lineageId, name: payload.name, description: payload.body, handle };
+}
+
+/** Dissolves a party; its memberships go with it (foreign key cascade) */
+export async function deleteParty(campaignId: string, partyId: string): Promise<void> {
+  await deleteCampaignContent(campaignId, partyId);
+}
+
+/** Removes a dissolved party from the unlock scopes of the ruleset manifest */
+export function forgetParty(manifest: RulesetManifest, partyId: string): RulesetManifest {
+  let changed = false;
+  const characterOptions: RulesetManifest['characterOptions'] = {};
+  for (const [id, rule] of Object.entries(manifest.characterOptions)) {
+    if (rule.scope !== 'all' && rule.scope.parties.includes(partyId)) {
+      changed = true;
+      characterOptions[id] = { ...rule, scope: { ...rule.scope, parties: rule.scope.parties.filter((party) => party !== partyId) } };
+    } else {
+      characterOptions[id] = rule;
+    }
+  }
+  return changed ? { ...manifest, characterOptions } : manifest;
+}
+
+export async function fetchMemberships(campaignId: string): Promise<PartyMembership[]> {
+  return (await request<{ memberships: PartyMembership[] }>(partiesUrl(campaignId))).memberships;
+}
+
+/** DM roles add directly; for players the server stores a request */
+export async function joinParty(campaignId: string, partyId: string, characterId: string): Promise<PartyMembership> {
+  return (await request<{ membership: PartyMembership }>(partiesUrl(campaignId), { method: 'POST', body: JSON.stringify({ partyId, characterId }) })).membership;
+}
+
+export async function acceptPartyRequest(campaignId: string, partyId: string, characterId: string): Promise<void> {
+  await request(partiesUrl(campaignId), { method: 'PATCH', body: JSON.stringify({ partyId, characterId }) });
+}
+
+export async function leaveParty(campaignId: string, partyId: string, characterId: string): Promise<void> {
+  await request(partiesUrl(campaignId), { method: 'DELETE', body: JSON.stringify({ partyId, characterId }) });
+}
+
+/** Parties of a character; `activeOnly` leaves out open requests (unlocks only count accepted memberships) */
+export function partiesOf(characterId: string, memberships: readonly PartyMembership[], activeOnly = false): string[] {
+  return memberships.filter((row) => row.characterId === characterId && (!activeOnly || row.status === 'active')).map((row) => row.partyId);
+}
+
+/** Character ids in a party (accepted memberships) */
+export function membersOf(partyId: string, memberships: readonly PartyMembership[]): Set<string> {
+  return new Set(memberships.filter((row) => row.partyId === partyId && row.status === 'active').map((row) => row.characterId));
+}

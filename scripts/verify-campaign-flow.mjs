@@ -56,18 +56,15 @@ assert.strictEqual(de.campaignWorkspace.moduleStatus.pendingLaunch, 'In Vorberei
 // Wizard Deletion & TOC i18n
 assert.strictEqual(en.campaignWizard.steps.deletion, 'Delete Campaign');
 assert.strictEqual(de.campaignWizard.steps.deletion, 'Kampagne löschen');
-assert.strictEqual(en.campaignWizard.deletion.navLabel, 'Deletion');
-assert.strictEqual(de.campaignWizard.deletion.navLabel, 'Löschung');
+assert.deepStrictEqual(Object.keys(en.campaignWizard.deletion.consequences), Object.keys(de.campaignWizard.deletion.consequences));
 assert(en.campaignWizard.deletion.warning.length > 20);
 assert(de.campaignWizard.deletion.warning.length > 20);
 assert(en.campaignWizard.deletion.confirmPrompt.length > 10);
 assert(de.campaignWizard.deletion.confirmPrompt.length > 10);
 
-// Module Config & WIP Preview i18n
-assert(en.campaignWizard.moduleConfig.wipBadge, 'EN wipBadge must exist');
-assert(de.campaignWizard.moduleConfig.wipBadge, 'DE wipBadge must exist');
-assert(en.campaignWizard.moduleConfig.battlemaps.setting1Title, 'EN battlemaps setting1Title must exist');
-assert(de.campaignWizard.moduleConfig.battlemaps.setting1Title, 'DE battlemaps setting1Title must exist');
+// Module names stay translated, including planned modules (hidden until available)
+assert(en.campaignWizard.modules.battlemaps.name, 'EN battlemaps name must exist');
+assert(de.campaignWizard.modules.battlemaps.name, 'DE battlemaps name must exist');
 console.log('  [ok] i18n keys for wizard & Campaign Board verified.');
 
 // 2. Verify RBAC Permissions
@@ -106,6 +103,7 @@ console.log('  [ok] RBAC hierarchy, admin restrictions, and permission gates ver
 // 3. Verify Campaign Title & Module Validation logic
 console.log('3. Verifying payload validation boundary tests...');
 
+/** @param {unknown} title */
 function validateTitle(title) {
   const trimmed = typeof title === 'string' ? title.trim() : '';
   if (!trimmed || trimmed.length < 3 || trimmed.length > 60) {
@@ -120,6 +118,7 @@ assert.strictEqual(validateTitle('The Lost Mine'), true, 'Valid title passes');
 assert.strictEqual(validateTitle('A'.repeat(60)), true, '60 char title passes');
 assert.strictEqual(validateTitle('A'.repeat(61)), false, '61 char title fails');
 
+/** @param {any} input */
 function normalizeModules(input) {
   return {
     battlemaps: typeof input?.battlemaps === 'boolean' ? input.battlemaps : true,

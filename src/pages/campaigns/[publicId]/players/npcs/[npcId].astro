@@ -1,0 +1,35 @@
+---
+/**
+ * One NPC (plan 20261211_plan_phaseP2e_npcs, phase P2e-4): profile and
+ * inventory. Addressed by the NPC's public id; whether the caller may see
+ * it is decided by RLS and the keys they hold, so the page only needs
+ * campaign membership.
+ */
+import CampaignAreaLayout from '../../../../../layouts/CampaignAreaLayout.astro';
+import NpcPage from '../../../../../components/campaign/players/NpcPage';
+import { memberPage } from '../../../../../lib/campaignContent/pages';
+import { isCampaignDm } from '../../../../../lib/rbac';
+import { loadWizardContent } from '../../../../../lib/srd/load';
+import { campaignPath } from '../../../../../lib/campaign/invites';
+import { t } from '../../../../../i18n';
+
+const page = await memberPage(Astro);
+if (page instanceof Response) return page;
+const { campaign, locale, publicId } = page;
+const npcId = Astro.params.npcId ?? '';
+if (!/^[0-9a-z]{6,20}$/i.test(npcId)) return Astro.redirect(`${campaignPath(publicId)}/players?tab=npcs`);
+const sources = await loadWizardContent(page.supabase, locale);
+---
+
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('players.tabs.npcs', {}, locale)} current="players" width="wide">
+  <NpcPage
+    client:only="react"
+    lang={locale}
+    userId={page.userId}
+    campaignId={campaign.id}
+    campaignPublicId={publicId}
+    npcPublicId={npcId}
+    isDm={isCampaignDm(page.role)}
+    sources={sources}
+  />
+</CampaignAreaLayout>

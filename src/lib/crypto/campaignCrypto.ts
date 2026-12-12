@@ -36,6 +36,8 @@ export function createCampaignKeyHierarchy(): CampaignKeyHierarchy {
 
 /**
  * Packages a symmetric campaign key for distribution to an authorized member
+ * @deprecated Without AAD binding; campaign keys are distributed with
+ * `wrapCampaignKey` (campaignKeys.ts).
  */
 export async function encapsulateKeyForMember(
   rawKey: Uint8Array,
@@ -52,6 +54,7 @@ export async function encapsulateKeyForMember(
 
 /**
  * Decapsulates a campaign key package received by a member
+ * @deprecated Use `unwrapCampaignKey` (campaignKeys.ts).
  */
 export async function decapsulateKeyForMember(
   myPrivateKeys: HybridPrivateKeys,

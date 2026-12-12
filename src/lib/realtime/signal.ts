@@ -1,0 +1,56 @@
+/**
+ * Change signals sent by the database trigger private.broadcast_change()
+ * (migration realtime_broadcasts). A signal names the table and operation,
+ * never row data; clients reload through the API.
+ */
+export const REALTIME_TABLES = [
+  'campaigns',
+  'campaign_keys',
+  'campaign_members',
+  'characters',
+  'character_approvals',
+  'character_key_grants',
+  'campaign_content',
+  'campaign_party_members',
+  'character_proposals',
+  'notifications',
+  'campaign_messages',
+  'campaign_logs',
+  'campaign_inactive_characters',
+  'campaign_party_settings',
+  'campaign_party_votes',
+  'campaign_inventory_entries',
+  'campaign_npcs',
+  'wiki_editors',
+  'campaign_encounters',
+  'campaign_encounter_events',
+  'campaign_sessions',
+  'campaign_quest_acceptances',
+] as const;
+
+export type RealtimeTable = (typeof REALTIME_TABLES)[number];
+export type RealtimeOp = 'INSERT' | 'UPDATE' | 'DELETE';
+
+export interface ChangeSignal {
+  table: RealtimeTable;
+  op: RealtimeOp;
+  /** Campaign the row belongs to, null for rows outside a campaign */
+  campaign: string | null;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const OPS: readonly RealtimeOp[] = ['INSERT', 'UPDATE', 'DELETE'];
+
+export function isUuid(value: unknown): value is string {
+  return typeof value === 'string' && UUID.test(value);
+}
+
+/** Strict parser; anything else is dropped. */
+export function parseChangeSignal(value: unknown): ChangeSignal | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { table, op, campaign } = value as Record<string, unknown>;
+  if (!(REALTIME_TABLES as readonly unknown[]).includes(table)) return null;
+  if (!(OPS as readonly unknown[]).includes(op)) return null;
+  if (campaign !== null && campaign !== undefined && !isUuid(campaign)) return null;
+  return { table: table as RealtimeTable, op: op as RealtimeOp, campaign: (campaign as string | null | undefined) ?? null };
+}

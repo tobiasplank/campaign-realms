@@ -1,0 +1,57 @@
+---
+/**
+ * StorageUsageSection: the user's quota (plan section 8.6). Reads with the
+ * user's own session; RLS returns only their usage row.
+ */
+import { t, type Locale } from '../../i18n';
+import MeterRow from '../base/MeterRow.astro';
+import SettingsSection from './SettingsSection.astro';
+import { createSupabaseServerClient } from '../../lib/supabase';
+import { formatBytes, limitsFor } from '../../lib/storage/quota';
+
+interface Props {
+  userId: string;
+  locale: Locale;
+}
+
+const { userId, locale } = Astro.props;
+const supabase = createSupabaseServerClient(Astro);
+
+const [{ data: usage }, { data: planLimits }] = await Promise.all([
+  supabase.from('storage_usage').select('text_bytes, media_bytes').eq('subject_type', 'user').eq('subject_id', userId).maybeSingle(),
+  supabase.from('plan_limits').select('*').eq('plan', 'free').maybeSingle(),
+]);
+
+const limits = planLimits ? limitsFor('user', planLimits) : null;
+const textBytes = usage?.text_bytes ?? 0;
+const mediaBytes = usage?.media_bytes ?? 0;
+const value = (used: number, limit: number) =>
+  t('settings.storage.value', { used: formatBytes(used, locale), limit: formatBytes(limit, locale) }, locale);
+---
+
+{limits && (
+  <SettingsSection
+    title={t('settings.storage.title', {}, locale)}
+    subtitle={t('settings.storage.subtitle', {}, locale)}
+    icon="hard-drive"
+  >
+    <div class="space-y-4">
+      <MeterRow
+        icon="scroll-text"
+        label={t('settings.storage.text', {}, locale)}
+        current={textBytes}
+        total={limits.textBytes}
+        valueLabel={value(textBytes, limits.textBytes)}
+      />
+      <MeterRow
+        icon="image"
+        tone="gold"
+        label={t('settings.storage.media', {}, locale)}
+        current={mediaBytes}
+        total={limits.mediaBytes}
+        valueLabel={value(mediaBytes, limits.mediaBytes)}
+      />
+      <p class="text-xs text-fg-muted">{t('settings.storage.note', {}, locale)}</p>
+    </div>
+  </SettingsSection>
+)}

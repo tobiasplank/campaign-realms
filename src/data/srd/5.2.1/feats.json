@@ -1,0 +1,852 @@
+[
+  {
+    "slug": "alert",
+    "category": "origin",
+    "name": {
+      "en": "Alert",
+      "de": "Wachsam"
+    },
+    "description": {
+      "en": "You gain the following benefits.\n\n**Initiative Proficiency.** When you roll Initiative, you can add your Proficiency Bonus to the roll.\n\n**Initiative Swap.** Immediately after you roll Initiative, you can swap your Initiative with the Initiative of one willing ally in the same combat. You can’t make this swap if you or the ally has the Incapacitated condition.",
+      "de": "Du erhältst folgende Vorzüge:\n\n**Initiative-Übung:** Wenn du die Initiative auswürfelst, kannst du dem Ergebnis deinen Übungsbonus hinzufügen.\n\n**Initiativetausch:** Sofort nach dem Auswürfeln der Initiative kannst du deine Initiative mit der eines bereitwilligen Verbündeten im selben Kampf tauschen. Der Tausch ist nicht möglich, wenn mindestens einer von euch beiden kampfunfähig ist."
+    },
+    "data": {
+      "repeatable": false,
+      "benefits": [
+        {
+          "key": "initiative-proficiency",
+          "level": 1,
+          "name": {
+            "en": "Initiative Proficiency",
+            "de": "Initiative-Übung"
+          },
+          "description": {
+            "en": "When you roll Initiative, you can add your Proficiency Bonus to the roll.",
+            "de": "Wenn du die Initiative auswürfelst, kannst du dem Ergebnis deinen Übungsbonus hinzufügen."
+          }
+        },
+        {
+          "key": "initiative-swap",
+          "level": 1,
+          "name": {
+            "en": "Initiative Swap",
+            "de": "Initiativetausch"
+          },
+          "description": {
+            "en": "Immediately after you roll Initiative, you can swap your Initiative with the Initiative of one willing ally in the same combat. You can’t make this swap if you or the ally has the Incapacitated condition.",
+            "de": "Sofort nach dem Auswürfeln der Initiative kannst du deine Initiative mit der eines bereitwilligen Verbündeten im selben Kampf tauschen. Der Tausch ist nicht möglich, wenn mindestens einer von euch beiden kampfunfähig ist."
+          }
+        }
+      ],
+      "grants": [
+        {
+          "type": "initiative-proficiency"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "magic-initiate",
+    "category": "origin",
+    "name": {
+      "en": "Magic Initiate",
+      "de": "Eingeweihter der Magie"
+    },
+    "description": {
+      "en": "You gain the following benefits.\n\n**Two Cantrips.** You learn two cantrips of your choice from the Cleric, Druid, or Wizard spell list. Intelligence, Wisdom, or Charisma is your spellcasting ability for this feat’s spells (choose when you select this feat).\n\n**Level 1 Spell.** Choose a level 1 spell from the same list you selected for this feat’s cantrips. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a Long Rest. You can also cast the spell using any spell slots you have.\n\n**Spell Change.** Whenever you gain a new level, you can replace one of the spells you chose for this feat with a different spell of the same level from the chosen spell list.\n\n**Repeatable.** You can take this feat more than once, but you must choose a different spell list each time.",
+      "de": "Du erhältst folgende Vorzüge:\n\n**Zwei Zaubertricks:** Du beherrschst zwei Zaubertricks deiner Wahl aus der Zauberliste des Druiden, des Klerikers oder des Magiers. Dein Attribut zum Wirken der Zauber dieses Talents ist Intelligenz, Weisheit oder Charisma (wähle aus, wenn du dieses Talent auswählst).\n\n**Zauber des 1. Grades:** Wähle einen Zauber des 1. Grades von der Liste aus, die du für die Zaubertricks dieses Talents ausgewählt hast. Du hast diesen Zauber stets vorbereitet. Du kannst ihn einmal wirken, ohne einen Zauberplatz zu verbrauchen. Diese Fähigkeit erhältst du nach einer langen Rast zurück. Du kannst den Zauber auch mit einem beliebigen verfügbaren Zauberplatz wirken.\n\n**Zauberwechsel:** Wann immer du eine neue Stufe erhältst, kannst du einen der Zauber, die du für dieses Talent ausgewählt hast, durch einen anderen Zauber des gleichen Grades von der ausgewählten Zauberliste ersetzen.\n\n**Kann wiederholt werden:** Du kannst dieses Talent mehr als einmal verwenden, aber du musst jedes Mal eine andere Zauberliste auswählen."
+    },
+    "data": {
+      "repeatable": true,
+      "variants": [
+        {
+          "key": "cleric",
+          "name": {
+            "en": "Cleric",
+            "de": "Kleriker"
+          }
+        },
+        {
+          "key": "druid",
+          "name": {
+            "en": "Druid",
+            "de": "Druide"
+          }
+        },
+        {
+          "key": "wizard",
+          "name": {
+            "en": "Wizard",
+            "de": "Magier"
+          }
+        }
+      ],
+      "levelUpSwaps": [
+        {
+          "slot": "cantrips",
+          "group": "spells"
+        },
+        {
+          "slot": "spell",
+          "group": "spells"
+        }
+      ],
+      "benefits": [
+        {
+          "key": "two-cantrips",
+          "level": 1,
+          "name": {
+            "en": "Two Cantrips",
+            "de": "Zwei Zaubertricks"
+          },
+          "description": {
+            "en": "You learn two cantrips of your choice from the Cleric, Druid, or Wizard spell list. Intelligence, Wisdom, or Charisma is your spellcasting ability for this feat’s spells (choose when you select this feat).",
+            "de": "Du beherrschst zwei Zaubertricks deiner Wahl aus der Zauberliste des Druiden, des Klerikers oder des Magiers. Dein Attribut zum Wirken der Zauber dieses Talents ist Intelligenz, Weisheit oder Charisma (wähle aus, wenn du dieses Talent auswählst)."
+          }
+        },
+        {
+          "key": "level-1-spell",
+          "level": 1,
+          "name": {
+            "en": "Level 1 Spell",
+            "de": "Zauber des 1. Grades"
+          },
+          "description": {
+            "en": "Choose a level 1 spell from the same list you selected for this feat’s cantrips. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a Long Rest. You can also cast the spell using any spell slots you have.",
+            "de": "Wähle einen Zauber des 1. Grades von der Liste aus, die du für die Zaubertricks dieses Talents ausgewählt hast. Du hast diesen Zauber stets vorbereitet. Du kannst ihn einmal wirken, ohne einen Zauberplatz zu verbrauchen. Diese Fähigkeit erhältst du nach einer langen Rast zurück. Du kannst den Zauber auch mit einem beliebigen verfügbaren Zauberplatz wirken."
+          }
+        },
+        {
+          "key": "spell-change",
+          "level": 1,
+          "name": {
+            "en": "Spell Change",
+            "de": "Zauberwechsel"
+          },
+          "description": {
+            "en": "Whenever you gain a new level, you can replace one of the spells you chose for this feat with a different spell of the same level from the chosen spell list.",
+            "de": "Wann immer du eine neue Stufe erhältst, kannst du einen der Zauber, die du für dieses Talent ausgewählt hast, durch einen anderen Zauber des gleichen Grades von der ausgewählten Zauberliste ersetzen."
+          }
+        },
+        {
+          "key": "repeatable",
+          "level": 1,
+          "name": {
+            "en": "Repeatable",
+            "de": "Kann wiederholt werden"
+          },
+          "description": {
+            "en": "You can take this feat more than once, but you must choose a different spell list each time.",
+            "de": "Du kannst dieses Talent mehr als einmal verwenden, aber du musst jedes Mal eine andere Zauberliste auswählen."
+          }
+        }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "ability",
+          "choose": "ability",
+          "count": 1,
+          "from": [
+            "int",
+            "wis",
+            "cha"
+          ]
+        },
+        {
+          "type": "choice",
+          "key": "cantrips",
+          "choose": "cantrip",
+          "count": 2,
+          "spellListFromVariant": true
+        },
+        {
+          "type": "choice",
+          "key": "spell",
+          "choose": "spell",
+          "count": 1,
+          "spellLevel": 1,
+          "spellListFromVariant": true,
+          "freeCasts": 1
+        }
+      ]
+    }
+  },
+  {
+    "slug": "savage-attacker",
+    "category": "origin",
+    "name": {
+      "en": "Savage Attacker",
+      "de": "Wilder Angreifer"
+    },
+    "description": {
+      "en": "You’ve trained to deal particularly damaging strikes. Once per turn when you hit a target with a weapon, you can roll the weapon’s damage dice twice and use either roll against the target.",
+      "de": "Du bist darin ausgebildet, besonders schadensintensive Schläge auszuführen. Einmal pro Zug kannst du, wenn du ein Ziel mit einer Waffe triffst, zweimal mit den Schadenswürfeln der Waffe würfeln und dir eins der Ergebnisse aussuchen."
+    },
+    "data": {
+      "repeatable": false,
+      "benefits": []
+    }
+  },
+  {
+    "slug": "skilled",
+    "category": "origin",
+    "name": {
+      "en": "Skilled",
+      "de": "Begabt"
+    },
+    "description": {
+      "en": "You gain proficiency in any combination of three skills or tools of your choice.\n\n**Repeatable.** You can take this feat more than once.",
+      "de": "Du bist in drei Fertigkeiten oder Werkzeugen deiner Wahl in beliebiger Kombination geübt.\n\n**Kann wiederholt werden:** Du kannst dieses Talent mehr als einmal verwenden."
+    },
+    "data": {
+      "repeatable": true,
+      "benefits": [
+        {
+          "key": "repeatable",
+          "level": 1,
+          "name": {
+            "en": "Repeatable",
+            "de": "Kann wiederholt werden"
+          },
+          "description": {
+            "en": "You can take this feat more than once.",
+            "de": "Du kannst dieses Talent mehr als einmal verwenden."
+          }
+        }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "proficiencies",
+          "choose": "skill-or-tool",
+          "count": 3
+        }
+      ]
+    }
+  },
+  {
+    "slug": "ability-score-improvement",
+    "category": "general",
+    "name": {
+      "en": "Ability Score Improvement",
+      "de": "Attributswerterhöhung"
+    },
+    "description": {
+      "en": "Increase one ability score of your choice by 2, or increase two ability scores of your choice by 1. This feat can’t increase an ability score above 20.\n\n**Repeatable.** You can take this feat more than once.",
+      "de": "Erhöhe einen Attributswert deiner Wahl um 2 Punkte oder zwei Attributswerte deiner Wahl um je 1 Punkt. Kein Attribut kann dadurch einen Wert von 20 überschreiten.\n\n**Kann wiederholt werden:** Du kannst dieses Talent mehr als einmal verwenden."
+    },
+    "data": {
+      "repeatable": true,
+      "prerequisite": {
+        "level": 4
+      },
+      "benefits": [
+        {
+          "key": "repeatable",
+          "level": 1,
+          "name": {
+            "en": "Repeatable",
+            "de": "Kann wiederholt werden"
+          },
+          "description": {
+            "en": "You can take this feat more than once.",
+            "de": "Du kannst dieses Talent mehr als einmal verwenden."
+          }
+        }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "abilities",
+          "choose": "ability-increase",
+          "count": 2,
+          "perAbility": 2,
+          "maximum": 20
+        }
+      ]
+    }
+  },
+  {
+    "slug": "grappler",
+    "category": "general",
+    "name": {
+      "en": "Grappler",
+      "de": "Ringer"
+    },
+    "description": {
+      "en": "You gain the following benefits.\n\n**Ability Score Increase.** Increase your Strength or Dexterity score by 1, to a maximum of 20.\n\n**Punch and Grab.** When you hit a creature with an Unarmed Strike as part of the Attack action on your turn, you can use both the Damage and the Grapple option. You can use this benefit only once per turn.\n\n**Attack Advantage.** You have Advantage on attack rolls against a creature Grappled by you.\n\n**Fast Wrestler.** You don’t have to spend extra movement to move a creature Grappled by you if the creature is your size or smaller.",
+      "de": "Du erhältst folgende Vorzüge:\n\n**Attributswerterhöhung:** Dein Stärke- oder dein Geschicklichkeitswert wird um 1 Punkt erhöht (auf höchstens 20).\n\n**Zuschlagen und packen:** Wenn du eine Kreatur als Teil der Angriffsaktion in deinem Zug mit einem waffenlosen Angriff triffst, kannst du sowohl den Schaden bewirken als auch die Packen-Option verwenden. Du kannst diesen Vorzug nur einmal pro Zug anwenden.\n\n**Angriffsvorteil:** Du bist bei Angriffswürfen gegen eine Kreatur, die du gepackt hältst, im Vorteil.\n\n**Flinker Ringer:** Du musst keine zusätzliche Bewegung verbrauchen, wenn du eine Kreatur bewegst, die du gepackt hältst, sofern die Kreatur höchstens so groß ist wie du."
+    },
+    "data": {
+      "repeatable": false,
+      "prerequisite": {
+        "level": 4,
+        "abilities": [
+          "str",
+          "dex"
+        ],
+        "minimumScore": 13
+      },
+      "benefits": [
+        {
+          "key": "ability-score-increase",
+          "level": 1,
+          "name": {
+            "en": "Ability Score Increase",
+            "de": "Attributswerterhöhung"
+          },
+          "description": {
+            "en": "Increase your Strength or Dexterity score by 1, to a maximum of 20.",
+            "de": "Dein Stärke- oder dein Geschicklichkeitswert wird um 1 Punkt erhöht (auf höchstens 20)."
+          }
+        },
+        {
+          "key": "punch-and-grab",
+          "level": 1,
+          "name": {
+            "en": "Punch and Grab",
+            "de": "Zuschlagen und packen"
+          },
+          "description": {
+            "en": "When you hit a creature with an Unarmed Strike as part of the Attack action on your turn, you can use both the Damage and the Grapple option. You can use this benefit only once per turn.",
+            "de": "Wenn du eine Kreatur als Teil der Angriffsaktion in deinem Zug mit einem waffenlosen Angriff triffst, kannst du sowohl den Schaden bewirken als auch die Packen-Option verwenden. Du kannst diesen Vorzug nur einmal pro Zug anwenden."
+          }
+        },
+        {
+          "key": "attack-advantage",
+          "level": 1,
+          "name": {
+            "en": "Attack Advantage",
+            "de": "Angriffsvorteil"
+          },
+          "description": {
+            "en": "You have Advantage on attack rolls against a creature Grappled by you.",
+            "de": "Du bist bei Angriffswürfen gegen eine Kreatur, die du gepackt hältst, im Vorteil."
+          }
+        },
+        {
+          "key": "fast-wrestler",
+          "level": 1,
+          "name": {
+            "en": "Fast Wrestler",
+            "de": "Flinker Ringer"
+          },
+          "description": {
+            "en": "You don’t have to spend extra movement to move a creature Grappled by you if the creature is your size or smaller.",
+            "de": "Du musst keine zusätzliche Bewegung verbrauchen, wenn du eine Kreatur bewegst, die du gepackt hältst, sofern die Kreatur höchstens so groß ist wie du."
+          }
+        }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "abilities",
+          "choose": "ability-increase",
+          "count": 1,
+          "perAbility": 1,
+          "maximum": 20,
+          "from": [
+            "str",
+            "dex"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "slug": "archery",
+    "category": "fighting_style",
+    "name": {
+      "en": "Archery",
+      "de": "Bogenschießen"
+    },
+    "description": {
+      "en": "You gain a +2 bonus to attack rolls you make with Ranged weapons.",
+      "de": "Du erhältst einen Bonus von +2 auf alle Angriffswürfe mit Fernkampfwaffen."
+    },
+    "data": {
+      "repeatable": false,
+      "prerequisite": {
+        "feature": "fighting-style"
+      },
+      "benefits": []
+    }
+  },
+  {
+    "slug": "defense",
+    "category": "fighting_style",
+    "name": {
+      "en": "Defense",
+      "de": "Verteidigung"
+    },
+    "description": {
+      "en": "While you’re wearing Light, Medium, or Heavy armor, you gain a +1 bonus to Armor Class.",
+      "de": "Wenn du leichte, mittelschwere oder schwere Rüstung trägst, erhältst du einen Bonus von +1 auf die Rüstungsklasse."
+    },
+    "data": {
+      "repeatable": false,
+      "prerequisite": {
+        "feature": "fighting-style"
+      },
+      "benefits": [],
+      "grants": [
+        {
+          "type": "armor-class",
+          "bonus": 1,
+          "requiresArmor": true
+        }
+      ]
+    }
+  },
+  {
+    "slug": "great-weapon-fighting",
+    "category": "fighting_style",
+    "name": {
+      "en": "Great Weapon Fighting",
+      "de": "Kampf mit großen Waffen"
+    },
+    "description": {
+      "en": "When you roll damage for an attack you make with a Melee weapon that you are holding with two hands, you can treat any 1 or 2 on a damage die as a 3. The weapon must have the Two-Handed or Versatile property to gain this benefit.",
+      "de": "Wenn du den Schaden eines Angriffs mit einer Nahkampfwaffe auswürfelst, die du mit beiden Händen hältst, kannst du alle Ergebnisse des Schadens würfels von 1 oder 2 als 3 werten. Die Waffe muss die Eigenschaft Zweihändig oder Vielseitig besitzen, damit du diesen Vorzug erhältst."
+    },
+    "data": {
+      "repeatable": false,
+      "prerequisite": {
+        "feature": "fighting-style"
+      },
+      "benefits": []
+    }
+  },
+  {
+    "slug": "two-weapon-fighting",
+    "category": "fighting_style",
+    "name": {
+      "en": "Two-Weapon Fighting",
+      "de": "Zwei-Waffen-Kampf"
+    },
+    "description": {
+      "en": "When you make an extra attack as a result of using a weapon that has the Light property, you can add your ability modifier to the damage of that attack if you aren’t already adding it to the damage.",
+      "de": "Wenn du als Ergebnis der Eigenschaft Leicht einer Waffe einen zusätzlichen Angriff ausführst, kannst du dem Angriffsschaden deinen Attributsmodifikator hinzufügen, sofern du dies nicht ohnehin schon tust."
+    },
+    "data": {
+      "repeatable": false,
+      "prerequisite": {
+        "feature": "fighting-style"
+      },
+      "benefits": []
+    }
+  },
+  {
+    "slug": "boon-of-combat-prowess",
+    "category": "epic_boon",
+    "name": {
+      "en": "Boon of Combat Prowess",
+      "de": "Gabe der Kampffertigkeit"
+    },
+    "description": {
+      "en": "You gain the following benefits.\n\n**Ability Score Increase.** Increase one ability score of your choice by 1, to a maximum of 30.\n\n**Peerless Aim.** When you miss with an attack roll, you can hit instead. Once you use this benefit, you can’t use it again until the start of your next turn.",
+      "de": "Du erhältst folgende Vorzüge:\n\n**Attributswerterhöhung:** Ein Attributswert deiner Wahl wird um 1 Punkt erhöht (auf höchstens 30).\n\n**Unübertroffenes Zielen:** Wenn du bei einem Angriffswurf nicht triffst, kannst du den Wurf in einen Treffer verwandeln. Wenn du diesen Vorzug angewendet hast, ist dies erst nach Beginn deines nächsten Zugs erneut möglich."
+    },
+    "data": {
+      "repeatable": false,
+      "prerequisite": {
+        "level": 19
+      },
+      "benefits": [
+        {
+          "key": "ability-score-increase",
+          "level": 1,
+          "name": {
+            "en": "Ability Score Increase",
+            "de": "Attributswerterhöhung"
+          },
+          "description": {
+            "en": "Increase one ability score of your choice by 1, to a maximum of 30.",
+            "de": "Ein Attributswert deiner Wahl wird um 1 Punkt erhöht (auf höchstens 30)."
+          }
+        },
+        {
+          "key": "peerless-aim",
+          "level": 1,
+          "name": {
+            "en": "Peerless Aim",
+            "de": "Unübertroffenes Zielen"
+          },
+          "description": {
+            "en": "When you miss with an attack roll, you can hit instead. Once you use this benefit, you can’t use it again until the start of your next turn.",
+            "de": "Wenn du bei einem Angriffswurf nicht triffst, kannst du den Wurf in einen Treffer verwandeln. Wenn du diesen Vorzug angewendet hast, ist dies erst nach Beginn deines nächsten Zugs erneut möglich."
+          }
+        }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "abilities",
+          "choose": "ability-increase",
+          "count": 1,
+          "perAbility": 1,
+          "maximum": 30
+        }
+      ]
+    }
+  },
+  {
+    "slug": "boon-of-dimensional-travel",
+    "category": "epic_boon",
+    "name": {
+      "en": "Boon of Dimensional Travel",
+      "de": "Gabe des Dimensionsreisens"
+    },
+    "description": {
+      "en": "You gain the following benefits.\n\n**Ability Score Increase.** Increase one ability score of your choice by 1, to a maximum of 30.\n\n**Blink Steps.** Immediately after you take the Attack action or the Magic action, you can teleport up to 30 feet to an unoccupied space you can see.",
+      "de": "Du erhältst folgende Vorzüge:\n\n**Attributswerterhöhung:** Ein Attributswert deiner Wahl wird um 1 Punkt erhöht (auf höchstens 30).\n\n**Flimmerschritte:** Sofort, nachdem du die Angriffsaktion oder die magische Aktion ausgeführt hast, kannst du dich bis zu neun Meter weit in einen freien Bereich teleportieren, den du sehen kannst."
+    },
+    "data": {
+      "repeatable": false,
+      "prerequisite": {
+        "level": 19
+      },
+      "benefits": [
+        {
+          "key": "ability-score-increase",
+          "level": 1,
+          "name": {
+            "en": "Ability Score Increase",
+            "de": "Attributswerterhöhung"
+          },
+          "description": {
+            "en": "Increase one ability score of your choice by 1, to a maximum of 30.",
+            "de": "Ein Attributswert deiner Wahl wird um 1 Punkt erhöht (auf höchstens 30)."
+          }
+        },
+        {
+          "key": "blink-steps",
+          "level": 1,
+          "name": {
+            "en": "Blink Steps",
+            "de": "Flimmerschritte"
+          },
+          "description": {
+            "en": "Immediately after you take the Attack action or the Magic action, you can teleport up to 30 feet to an unoccupied space you can see.",
+            "de": "Sofort, nachdem du die Angriffsaktion oder die magische Aktion ausgeführt hast, kannst du dich bis zu neun Meter weit in einen freien Bereich teleportieren, den du sehen kannst."
+          }
+        }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "abilities",
+          "choose": "ability-increase",
+          "count": 1,
+          "perAbility": 1,
+          "maximum": 30
+        }
+      ]
+    }
+  },
+  {
+    "slug": "boon-of-fate",
+    "category": "epic_boon",
+    "name": {
+      "en": "Boon of Fate",
+      "de": "Gabe des Schicksals"
+    },
+    "description": {
+      "en": "You gain the following benefits.\n\n**Ability Score Increase.** Increase one ability score of your choice by 1, to a maximum of 30.\n\n**Improve Fate.** When you or another creature within 60 feet of you succeeds on or fails a D20 Test, you can roll 2d4 and apply the total rolled as a bonus or penalty to the d20 roll. Once you use this benefit, you can’t use it again until you roll Initiative or finish a Short or Long Rest.",
+      "de": "Du erhältst folgende Vorzüge:\n\n**Attributswerterhöhung:** Ein Attributswert deiner Wahl wird um 1 Punkt erhöht (auf höchstens 30).\n\n**Schicksal verbessern:** Wenn du oder eine andere Kreatur im Abstand von bis zu 18 Metern von dir eine W20-Prüfung ausführt, kannst du mit 2W4 würfeln und der W20-Prüfung das Gesamtergebnis als Bonus oder Malus hinzufügen. Du kannst diesen Vorzug erst nach einem Initiativewurf oder einer kurzen oder langen Rast erneut verwenden."
+    },
+    "data": {
+      "repeatable": false,
+      "prerequisite": {
+        "level": 19
+      },
+      "benefits": [
+        {
+          "key": "ability-score-increase",
+          "level": 1,
+          "name": {
+            "en": "Ability Score Increase",
+            "de": "Attributswerterhöhung"
+          },
+          "description": {
+            "en": "Increase one ability score of your choice by 1, to a maximum of 30.",
+            "de": "Ein Attributswert deiner Wahl wird um 1 Punkt erhöht (auf höchstens 30)."
+          }
+        },
+        {
+          "key": "improve-fate",
+          "level": 1,
+          "name": {
+            "en": "Improve Fate",
+            "de": "Schicksal verbessern"
+          },
+          "description": {
+            "en": "When you or another creature within 60 feet of you succeeds on or fails a D20 Test, you can roll 2d4 and apply the total rolled as a bonus or penalty to the d20 roll. Once you use this benefit, you can’t use it again until you roll Initiative or finish a Short or Long Rest.",
+            "de": "Wenn du oder eine andere Kreatur im Abstand von bis zu 18 Metern von dir eine W20-Prüfung ausführt, kannst du mit 2W4 würfeln und der W20-Prüfung das Gesamtergebnis als Bonus oder Malus hinzufügen. Du kannst diesen Vorzug erst nach einem Initiativewurf oder einer kurzen oder langen Rast erneut verwenden."
+          }
+        }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "abilities",
+          "choose": "ability-increase",
+          "count": 1,
+          "perAbility": 1,
+          "maximum": 30
+        }
+      ]
+    }
+  },
+  {
+    "slug": "boon-of-irresistible-offense",
+    "category": "epic_boon",
+    "name": {
+      "en": "Boon of Irresistible Offense",
+      "de": "Gabe des Unwiderstehlichen Angriffs"
+    },
+    "description": {
+      "en": "You gain the following benefits.\n\n**Ability Score Increase.** Increase your Strength or Dexterity score by 1, to a maximum of 30.\n\n**Overcome Defenses.** The Bludgeoning, Piercing, and Slashing damage you deal always ignores Resistance.\n\n**Overwhelming Strike.** When you roll a 20 on the d20 for an attack roll, you can deal extra damage to the target equal to the ability score increased by this feat. The extra damage’s type is the same as the attack’s type.",
+      "de": "Du erhältst folgende Vorzüge:\n\n**Attributswerterhöhung:** Dein Stärke- oder dein Geschicklichkeitswert wird um 1 Punkt erhöht (auf höchstens 30).\n\n**Verteidigung überwinden:** Jeder Hieb-, Stich- und Wuchtschaden, den du bewirkst, ignoriert entsprechende Resistenzen.\n\n**Überwältigender Schlag:** Wenn du bei einem Angriffswurf mit dem W20 eine 20 würfelst, kannst du dem Ziel zusätzlichen Schaden in Höhe des durch dieses Talent erhöhten Attributswerts zufügen. Der zusätzliche Schaden ist von der gleichen Art wie der Schaden des Angriffs."
+    },
+    "data": {
+      "repeatable": false,
+      "prerequisite": {
+        "level": 19
+      },
+      "benefits": [
+        {
+          "key": "ability-score-increase",
+          "level": 1,
+          "name": {
+            "en": "Ability Score Increase",
+            "de": "Attributswerterhöhung"
+          },
+          "description": {
+            "en": "Increase your Strength or Dexterity score by 1, to a maximum of 30.",
+            "de": "Dein Stärke- oder dein Geschicklichkeitswert wird um 1 Punkt erhöht (auf höchstens 30)."
+          }
+        },
+        {
+          "key": "overcome-defenses",
+          "level": 1,
+          "name": {
+            "en": "Overcome Defenses",
+            "de": "Verteidigung überwinden"
+          },
+          "description": {
+            "en": "The Bludgeoning, Piercing, and Slashing damage you deal always ignores Resistance.",
+            "de": "Jeder Hieb-, Stich- und Wuchtschaden, den du bewirkst, ignoriert entsprechende Resistenzen."
+          }
+        },
+        {
+          "key": "overwhelming-strike",
+          "level": 1,
+          "name": {
+            "en": "Overwhelming Strike",
+            "de": "Überwältigender Schlag"
+          },
+          "description": {
+            "en": "When you roll a 20 on the d20 for an attack roll, you can deal extra damage to the target equal to the ability score increased by this feat. The extra damage’s type is the same as the attack’s type.",
+            "de": "Wenn du bei einem Angriffswurf mit dem W20 eine 20 würfelst, kannst du dem Ziel zusätzlichen Schaden in Höhe des durch dieses Talent erhöhten Attributswerts zufügen. Der zusätzliche Schaden ist von der gleichen Art wie der Schaden des Angriffs."
+          }
+        }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "abilities",
+          "choose": "ability-increase",
+          "count": 1,
+          "perAbility": 1,
+          "maximum": 30,
+          "from": [
+            "str",
+            "dex"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "slug": "boon-of-spell-recall",
+    "category": "epic_boon",
+    "name": {
+      "en": "Boon of Spell Recall",
+      "de": "Gabe der Zaubererinnerung"
+    },
+    "description": {
+      "en": "You gain the following benefits.\n\n**Ability Score Increase.** Increase your Intelligence, Wisdom, or Charisma score by 1, to a maximum of 30.\n\n**Free Casting.** Whenever you cast a spell with a level 1–4 spell slot, roll 1d4. If the number you roll is the same as the slot’s level, the slot isn’t expended.",
+      "de": "Du erhältst folgende Vorzüge:\n\n**Attributswerterhöhung:** Dein Intelligenz-, dein Weisheits- oder dein Charismawert wird um 1 Punkt erhöht (auf maximal 30).\n\n**Freies Zauberwirken:** Wann immer du einen Zauber mit einem Zauberplatz des 1. bis 4. Grades wirkst, würfle mit 1W4. Wenn das Würfelergebnis dem Grad des Zauberplatzes entspricht, so wird dieser nicht verbraucht."
+    },
+    "data": {
+      "repeatable": false,
+      "prerequisite": {
+        "level": 19,
+        "feature": "spellcasting"
+      },
+      "benefits": [
+        {
+          "key": "ability-score-increase",
+          "level": 1,
+          "name": {
+            "en": "Ability Score Increase",
+            "de": "Attributswerterhöhung"
+          },
+          "description": {
+            "en": "Increase your Intelligence, Wisdom, or Charisma score by 1, to a maximum of 30.",
+            "de": "Dein Intelligenz-, dein Weisheits- oder dein Charismawert wird um 1 Punkt erhöht (auf maximal 30)."
+          }
+        },
+        {
+          "key": "free-casting",
+          "level": 1,
+          "name": {
+            "en": "Free Casting",
+            "de": "Freies Zauberwirken"
+          },
+          "description": {
+            "en": "Whenever you cast a spell with a level 1–4 spell slot, roll 1d4. If the number you roll is the same as the slot’s level, the slot isn’t expended.",
+            "de": "Wann immer du einen Zauber mit einem Zauberplatz des 1. bis 4. Grades wirkst, würfle mit 1W4. Wenn das Würfelergebnis dem Grad des Zauberplatzes entspricht, so wird dieser nicht verbraucht."
+          }
+        }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "abilities",
+          "choose": "ability-increase",
+          "count": 1,
+          "perAbility": 1,
+          "maximum": 30,
+          "from": [
+            "int",
+            "wis",
+            "cha"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "slug": "boon-of-the-night-spirit",
+    "category": "epic_boon",
+    "name": {
+      "en": "Boon of the Night Spirit",
+      "de": "Gabe des Nachtgeists"
+    },
+    "description": {
+      "en": "You gain the following benefits.\n\n**Ability Score Increase.** Increase one ability score of your choice by 1, to a maximum of 30.\n\n**Merge with Shadows.** While within Dim Light or Darkness, you can give yourself the Invisible condition as a Bonus Action. The condition ends on you immediately after you take an action, a Bonus Action, or a Reaction.\n\n**Shadowy Form.** While within Dim Light or Darkness, you have Resistance to all damage except Psychic and Radiant.",
+      "de": "Du erhältst folgende Vorzüge:\n\n**Attributswerterhöhung:** Ein Attributswert deiner Wahl wird um 1 Punkt erhöht (auf höchstens 30).\n\n**Schattentarnung:** In dämmrigem Licht oder Dunkelheit kannst du dich als Bonusaktion unsichtbar machen. Der Zustand endet sofort, nachdem du eine Aktion, eine Bonusaktion oder eine Reaktion ausgeführt hast.\n\n**Schattige Gestalt:** In dämmrigem Licht oder Dunkelheit bist du gegen alle Schadensarten außer Gleißend und Psychisch resistent."
+    },
+    "data": {
+      "repeatable": false,
+      "prerequisite": {
+        "level": 19
+      },
+      "benefits": [
+        {
+          "key": "ability-score-increase",
+          "level": 1,
+          "name": {
+            "en": "Ability Score Increase",
+            "de": "Attributswerterhöhung"
+          },
+          "description": {
+            "en": "Increase one ability score of your choice by 1, to a maximum of 30.",
+            "de": "Ein Attributswert deiner Wahl wird um 1 Punkt erhöht (auf höchstens 30)."
+          }
+        },
+        {
+          "key": "merge-with-shadows",
+          "level": 1,
+          "name": {
+            "en": "Merge with Shadows",
+            "de": "Schattentarnung"
+          },
+          "description": {
+            "en": "While within Dim Light or Darkness, you can give yourself the Invisible condition as a Bonus Action. The condition ends on you immediately after you take an action, a Bonus Action, or a Reaction.",
+            "de": "In dämmrigem Licht oder Dunkelheit kannst du dich als Bonusaktion unsichtbar machen. Der Zustand endet sofort, nachdem du eine Aktion, eine Bonusaktion oder eine Reaktion ausgeführt hast."
+          }
+        },
+        {
+          "key": "shadowy-form",
+          "level": 1,
+          "name": {
+            "en": "Shadowy Form",
+            "de": "Schattige Gestalt"
+          },
+          "description": {
+            "en": "While within Dim Light or Darkness, you have Resistance to all damage except Psychic and Radiant.",
+            "de": "In dämmrigem Licht oder Dunkelheit bist du gegen alle Schadensarten außer Gleißend und Psychisch resistent."
+          }
+        }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "abilities",
+          "choose": "ability-increase",
+          "count": 1,
+          "perAbility": 1,
+          "maximum": 30
+        }
+      ]
+    }
+  },
+  {
+    "slug": "boon-of-truesight",
+    "category": "epic_boon",
+    "name": {
+      "en": "Boon of Truesight",
+      "de": "Gabe des Wahren Blicks"
+    },
+    "description": {
+      "en": "You gain the following benefits.\n\n**Ability Score Increase.** Increase one ability score of your choice by 1, to a maximum of 30.\n\n**Truesight.** You have Truesight with a range of 60 feet.",
+      "de": "Du erhältst folgende Vorzüge:\n\n**Attributswerterhöhung:** Ein Attributswert deiner Wahl wird um 1 Punkt erhöht (auf höchstens 30).\n\n**Wahrer Blick:** Du hast Wahrer Blick mit einer Reichweite von 18 Metern."
+    },
+    "data": {
+      "repeatable": false,
+      "prerequisite": {
+        "level": 19
+      },
+      "benefits": [
+        {
+          "key": "ability-score-increase",
+          "level": 1,
+          "name": {
+            "en": "Ability Score Increase",
+            "de": "Attributswerterhöhung"
+          },
+          "description": {
+            "en": "Increase one ability score of your choice by 1, to a maximum of 30.",
+            "de": "Ein Attributswert deiner Wahl wird um 1 Punkt erhöht (auf höchstens 30)."
+          }
+        },
+        {
+          "key": "truesight",
+          "level": 1,
+          "name": {
+            "en": "Truesight",
+            "de": "Wahrer Blick"
+          },
+          "description": {
+            "en": "You have Truesight with a range of 60 feet.",
+            "de": "Du hast Wahrer Blick mit einer Reichweite von 18 Metern."
+          }
+        }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "key": "abilities",
+          "choose": "ability-increase",
+          "count": 1,
+          "perAbility": 1,
+          "maximum": 30
+        }
+      ]
+    }
+  }
+]

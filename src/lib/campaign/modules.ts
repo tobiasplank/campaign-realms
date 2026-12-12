@@ -8,11 +8,19 @@ import type { IconName } from '../icons/registry.generated';
 
 export type CampaignModuleId = keyof CampaignModules;
 
+/** Fixed campaign areas the ribbon links to (not modules) */
+export type RibbonArea = 'overview' | 'players' | 'logs' | 'codex' | 'encounters' | 'journal' | 'world' | 'planning' | 'quests' | 'shops' | 'content' | 'settings';
+
 export const DEFAULT_CAMPAIGN_MODULES: CampaignModules = {
   battlemaps: true,
   audio: true,
   codex: true,
   handouts: true,
+  encounters: true,
+  journal: true,
+  planning: true,
+  quests: true,
+  shops: true,
 };
 
 export interface CampaignModuleDefinition {
@@ -22,21 +30,36 @@ export interface CampaignModuleDefinition {
   nameKey: string;
   /** i18n key of the description */
   descriptionKey: string;
+  /**
+   * False for modules that are planned but not built yet. Their flags stay
+   * in CampaignModules (stored values remain valid), but no UI offers them;
+   * setting this to true brings a module back everywhere.
+   */
+  available: boolean;
 }
 
 export const CAMPAIGN_MODULES: CampaignModuleDefinition[] = (
   [
-    ['battlemaps', 'map'],
-    ['audio', 'music'],
-    ['codex', 'book-open'],
-    ['handouts', 'key'],
+    ['battlemaps', 'map', false],
+    ['audio', 'music', false],
+    ['codex', 'book-open', true],
+    ['handouts', 'key', false],
+    ['encounters', 'swords', true],
+    ['journal', 'notebook', true],
+    ['planning', 'list-checks', true],
+    ['quests', 'scroll-text', true],
+    ['shops', 'store', true],
   ] as const
-).map(([id, icon]) => ({
+).map(([id, icon, available]) => ({
   id,
   icon,
   nameKey: `campaignWizard.modules.${id}.name`,
   descriptionKey: `campaignWizard.modules.${id}.desc`,
+  available,
 }));
+
+/** Modules the UI offers (wizard, settings, admin, previews) */
+export const AVAILABLE_CAMPAIGN_MODULES = CAMPAIGN_MODULES.filter((module) => module.available);
 
 export const CAMPAIGN_MODULE_ICONS: Record<CampaignModuleId, IconName> = Object.fromEntries(
   CAMPAIGN_MODULES.map((module) => [module.id, module.icon])

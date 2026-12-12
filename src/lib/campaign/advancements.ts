@@ -1,0 +1,216 @@
+/**
+ * Experience Points and granted levels in a campaign (plan
+ * 20261206_plan_level_up.md, section 3, as built in step L5). Pure
+ * functions; storage is in advancementStore.ts.
+ *
+ * - The DM's ledger is campaign content of kind 'advancements' (one per
+ *   campaign, every member reads it). It holds the totals per character and
+ *   a log of the latest entries. DM clients write it; the content signature
+ *   shows which DM saved it.
+ * - Players' entries are signed campaign messages of type 'advancement'
+ *   (`AdvancementRequest`). With the campaign rule playerAdvancement
+ *   'trusted' they count right away until a DM client folds them into the
+ *   ledger; with 'propose' they count once a DM accepts them.
+ */
+import type { CampaignCharacterRules } from './rules';
+
+export const LEDGER_VERSION = 1;
+export const REQUEST_VERSION = 1;
+
+export const ADVANCEMENT_LIMITS = {
+  /** Log entries the ledger keeps (oldest go first); totals stay */
+  log: 300,
+  /** Answered request ids the ledger remembers */
+  handled: 1000,
+  reason: 200,
+  /** Highest XP total and the largest single award */
+  xp: 1_000_000,
+  characters: 200,
+} as const;
+
+export type AdvancementKind = 'xp' | 'level';
+
+/** One award or correction */
+export interface LedgerEntry {
+  id: string;
+  /** ISO time the DM client wrote it */
+  at: string;
+  /** User who gave it (the DM, or the player of a folded or accepted request) */
+  by: string;
+  kind: AdvancementKind;
+  characters: string[];
+  /** XP to add (may be negative to correct) or the granted level */
+  amount: number;
+  reason: string;
+  /** Request (message id) this entry answers */
+  request?: string;
+}
+
+export interface CharacterStanding {
+  xp: number;
+  /** Highest level the DM granted; null before the first grant */
+  level: number | null;
+}
+
+export interface AdvancementLedger {
+  v: typeof LEDGER_VERSION;
+  characters: Record<string, CharacterStanding>;
+  log: LedgerEntry[];
+  /** Requests accepted, rejected or folded in */
+  handled: string[];
+}
+
+/** A player's entry for their own character */
+export interface AdvancementRequest {
+  v: typeof REQUEST_VERSION;
+  kind: AdvancementKind;
+  characterId: string;
+  amount: number;
+  reason: string;
+}
+
+export const emptyLedger = (): AdvancementLedger => ({ v: LEDGER_VERSION, characters: {}, log: [], handled: [] });
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isInt = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+const isReason = (value: unknown): value is string => typeof value === 'string' && value.length <= ADVANCEMENT_LIMITS.reason;
+const isLevel = (value: unknown): value is number => isInt(value, 1, 20);
+
+/** XP of one entry: negative corrections allowed; levels 1 to 20 */
+const isAmount = (kind: AdvancementKind, value: unknown) =>
+  kind === 'xp' ? isInt(value, -ADVANCEMENT_LIMITS.xp, ADVANCEMENT_LIMITS.xp) && value !== 0 : isLevel(value);
+
+function parseEntry(value: unknown): LedgerEntry | null {
+  if (!isObject(value)) return null;
+  const { id, at, by, kind, characters, amount, reason, request } = value;
+  if (typeof id !== 'string' || !UUID.test(id) || typeof at !== 'string' || Number.isNaN(Date.parse(at))) return null;
+  if (typeof by !== 'string' || !UUID.test(by) || (kind !== 'xp' && kind !== 'level') || !isAmount(kind, amount) || !isReason(reason)) return null;
+  if (!Array.isArray(characters) || characters.length === 0 || characters.length > ADVANCEMENT_LIMITS.characters) return null;
+  if (!characters.every((entry) => typeof entry === 'string' && UUID.test(entry))) return null;
+  if (request !== undefined && (typeof request !== 'string' || !UUID.test(request))) return null;
+  return { id, at, by, kind, characters: [...characters], amount: amount as number, reason, ...(request ? { request } : {}) };
+}
+
+export type LedgerParse = { ok: true; value: AdvancementLedger } | { ok: false; problems: string[] };
+
+/** Checks a decrypted ledger; extra fields and invalid values are rejected */
+export function parseAdvancementLedger(value: unknown): LedgerParse {
+  if (!isObject(value) || value.v !== LEDGER_VERSION) return { ok: false, problems: ['v: unsupported'] };
+  const keys = Object.keys(value);
+  if (keys.length !== 4 || !['v', 'characters', 'log', 'handled'].every((key) => keys.includes(key))) return { ok: false, problems: ['fields'] };
+  const { characters, log, handled } = value;
+  if (!isObject(characters) || Object.keys(characters).length > ADVANCEMENT_LIMITS.characters) return { ok: false, problems: ['characters'] };
+  const standings: Record<string, CharacterStanding> = {};
+  for (const [id, standing] of Object.entries(characters)) {
+    if (!UUID.test(id) || !isObject(standing) || !isInt(standing.xp, 0, ADVANCEMENT_LIMITS.xp) || !(standing.level === null || isLevel(standing.level))) {
+      return { ok: false, problems: [`characters.${id}`] };
+    }
+    standings[id] = { xp: standing.xp, level: standing.level as number | null };
+  }
+  if (!Array.isArray(log) || log.length > ADVANCEMENT_LIMITS.log) return { ok: false, problems: ['log'] };
+  const entries = log.map(parseEntry);
+  if (entries.some((entry) => entry === null)) return { ok: false, problems: ['log.entry'] };
+  if (!Array.isArray(handled) || handled.length > ADVANCEMENT_LIMITS.handled || !handled.every((id) => typeof id === 'string' && UUID.test(id))) {
+    return { ok: false, problems: ['handled'] };
+  }
+  return { ok: true, value: { v: LEDGER_VERSION, characters: standings, log: entries as LedgerEntry[], handled: [...handled] } };
+}
+
+export function parseAdvancementRequest(value: unknown): AdvancementRequest | null {
+  if (!isObject(value) || value.v !== REQUEST_VERSION) return null;
+  const { kind, characterId, amount, reason } = value;
+  if ((kind !== 'xp' && kind !== 'level') || typeof characterId !== 'string' || !UUID.test(characterId)) return null;
+  // Players add XP or ask for a level; corrections are the DM's
+  if (!isAmount(kind, amount) || (kind === 'xp' && (amount as number) < 0) || !isReason(reason)) return null;
+  return { v: REQUEST_VERSION, kind, characterId, amount: amount as number, reason };
+}
+
+const clampXp = (xp: number) => Math.min(ADVANCEMENT_LIMITS.xp, Math.max(0, xp));
+
+/** The standing after one entry */
+function applyStanding(standing: CharacterStanding, entry: Pick<LedgerEntry, 'kind' | 'amount'>): CharacterStanding {
+  return entry.kind === 'xp' ? { ...standing, xp: clampXp(standing.xp + entry.amount) } : { ...standing, level: entry.amount };
+}
+
+/**
+ * XP a character has before its first ledger entry: the threshold of the
+ * level it joined or played at (plan section 12.1). Missing: 0.
+ */
+export type StartXp = (characterId: string) => number;
+const noStart: StartXp = () => 0;
+const startStanding = (id: string, startXp: StartXp): CharacterStanding => ({ xp: clampXp(startXp(id)), level: null });
+
+const remember = (handled: readonly string[], id: string | undefined) =>
+  id && !handled.includes(id) ? [...handled, id].slice(-ADVANCEMENT_LIMITS.handled) : [...handled];
+
+/**
+ * Adds an entry: totals change for every named character, the log keeps
+ * the latest entries, and the request it answers counts as handled. A level
+ * entry replaces the granted level (also lower, to correct a mistake). An
+ * entry for a request that is already handled changes nothing, so a retry
+ * after another DM client saved first can't count it twice.
+ */
+export function addLedgerEntry(ledger: AdvancementLedger, entry: LedgerEntry, startXp: StartXp = noStart): AdvancementLedger {
+  if (entry.request && ledger.handled.includes(entry.request)) return ledger;
+  const characters = { ...ledger.characters };
+  for (const id of new Set(entry.characters)) characters[id] = applyStanding(characters[id] ?? startStanding(id, startXp), entry);
+  return {
+    v: LEDGER_VERSION,
+    characters,
+    log: [...ledger.log, entry].slice(-ADVANCEMENT_LIMITS.log),
+    handled: remember(ledger.handled, entry.request),
+  };
+}
+
+/** Marks a request as answered without counting it */
+export const rejectRequest = (ledger: AdvancementLedger, requestId: string): AdvancementLedger => ({ ...ledger, handled: remember(ledger.handled, requestId) });
+
+/** A request with its message metadata, after the signature was checked */
+export interface OpenRequest {
+  id: string;
+  senderId: string;
+  createdAt: string;
+  request: AdvancementRequest;
+}
+
+/**
+ * Requests that still wait for an answer: not handled in the ledger and
+ * sent by the owner of the character. `owners` maps character ids to
+ * their owners.
+ */
+export function openRequests(ledger: AdvancementLedger, requests: readonly OpenRequest[], owners: ReadonlyMap<string, string>): OpenRequest[] {
+  const handled = new Set(ledger.handled);
+  return requests.filter((entry) => !handled.has(entry.id) && owners.get(entry.request.characterId) === entry.senderId);
+}
+
+/**
+ * Where a character stands: the ledger (or the start value before its first
+ * entry), plus (with 'trusted') the player's own XP entries no DM client has
+ * folded in yet.
+ */
+export function standingOf(
+  ledger: AdvancementLedger,
+  characterId: string,
+  pending: readonly OpenRequest[],
+  rules: Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>,
+  startXp: StartXp = noStart,
+): CharacterStanding {
+  let standing = ledger.characters[characterId] ?? startStanding(characterId, startXp);
+  if (rules.advancement === 'xp' && rules.playerAdvancement === 'trusted') {
+    for (const entry of pending) if (entry.request.characterId === characterId && entry.request.kind === 'xp') standing = applyStanding(standing, entry.request);
+  }
+  return standing;
+}
+
+/** The ledger entry for an accepted or folded request */
+export const entryForRequest = (request: OpenRequest, id: string, at: string): LedgerEntry => ({
+  id,
+  at,
+  by: request.senderId,
+  kind: request.request.kind,
+  characters: [request.request.characterId],
+  amount: request.request.amount,
+  reason: request.request.reason,
+  request: request.id,
+});

@@ -6,7 +6,7 @@
  */
 
 import { zeroize } from './encoding';
-import type { HybridPrivateKeys, HybridPublicKeys } from './types';
+import type { HybridPrivateKeys, HybridPublicKeys, SigningPrivateKeys } from './types';
 
 class CryptoMemoryStore {
   private userId: string | null = null;
@@ -43,6 +43,18 @@ class CryptoMemoryStore {
       throw new Error('Identity vault is locked. Unlock required.');
     }
     return this.hybridPrivateKeys;
+  }
+
+  /**
+   * Retrieves the unlocked signing keys (throws if locked or if the vault
+   * predates signing keys; see `ensureSigningKeys`)
+   */
+  public getSigningKeys(): SigningPrivateKeys {
+    const keys = this.getPrivateKeys();
+    if (!keys.ed25519PrivateKey || !keys.mldsaSecretKey) {
+      throw new Error('Identity vault has no signing keys. Upgrade required.');
+    }
+    return { ed25519PrivateKey: keys.ed25519PrivateKey, mldsaSecretKey: keys.mldsaSecretKey };
   }
 
   /**

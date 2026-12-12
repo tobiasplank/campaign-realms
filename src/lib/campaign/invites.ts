@@ -25,6 +25,8 @@ export const INVITE_ERROR_KEYS = ['invite_invalid', 'invite_expired', 'invite_us
 export type InviteErrorKey = (typeof INVITE_ERROR_KEYS)[number] | 'invite_unknown';
 
 export const campaignPath = (publicId: string): string => `/campaigns/${publicId}`;
+/** Choices after joining: create a character, bring one, or later (plan section 6.11) */
+export const campaignWelcomePath = (publicId: string): string => `${campaignPath(publicId)}/welcome`;
 export const invitePath = (code: string): string => `/join/${formatInviteCode(code)}`;
 
 export const isPublicId = (value: string | undefined | null): value is string =>

@@ -1,0 +1,56 @@
+---
+/**
+ * Wizard for new campaign content (phases 10.4 and 10.5): every wizard kind,
+ * blank or from an SRD template, optionally as a variant of it.
+ * `?kind=<wizard kind>`, optional `&template=<SRD slug>` and `&variant=1`.
+ * From the character takeover: `&name=<name>` and `&return=<path>`; after
+ * saving, the wizard returns there with `created=<content id>`.
+ * DM roles only.
+ */
+import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
+import ContentWizard from '../../../../components/content/wizard/ContentWizard';
+import { contentAreaPath, contentPage } from '../../../../lib/campaignContent/pages';
+import { templateKindOf, WIZARD_KINDS, type WizardKind } from '../../../../lib/campaignContent/drafts';
+import { isSlug } from '../../../../lib/srd/content';
+import { loadSrdIndex, loadSrdLanguageNames } from '../../../../lib/srd/load';
+import { t } from '../../../../i18n';
+import { safeRedirectPath } from '../../../../lib/http';
+
+const page = await contentPage(Astro);
+if (page instanceof Response) return page;
+const { campaign, locale, publicId } = page;
+
+const kindParam = Astro.url.searchParams.get('kind');
+if (!(WIZARD_KINDS as readonly string[]).includes(kindParam ?? '')) return Astro.redirect(contentAreaPath(publicId));
+const kind = kindParam as WizardKind;
+const templateParam = Astro.url.searchParams.get('template');
+const templateKind = templateKindOf(kind);
+const template = templateKind && isSlug(templateParam) ? templateParam : null;
+const variant = template !== null && Astro.url.searchParams.get('variant') === '1';
+const prefillName = (Astro.url.searchParams.get('name') ?? '').trim().slice(0, 200) || undefined;
+const returnParam = Astro.url.searchParams.get('return');
+const returnHref = returnParam ? safeRedirectPath(returnParam, '') || undefined : undefined;
+
+// Templates of the kind, monsters for commoner stat blocks, classes for spell lists and subclasses, feats for backgrounds
+// Items and languages for the gear and languages of stat blocks (phase F7)
+const statBlocks = kind === 'commoner' || kind === 'creature';
+const needed = new Set<string>([...(templateKind ? [templateKind] : []), 'class', 'feat', ...(kind === 'commoner' ? ['monster'] : []), ...(statBlocks ? ['item'] : [])]);
+const [index, srdLanguages] = await Promise.all([loadSrdIndex(page.supabase, locale), statBlocks ? loadSrdLanguageNames(page.supabase, locale) : Promise.resolve([])]);
+const srd = index.filter((entry) => needed.has(entry.kind));
+---
+
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t(`contentWizard.titles.new.${kind}`, {}, locale)}`} current="content" width="wide">
+  <ContentWizard
+    client:only="react"
+    lang={locale}
+    userId={page.userId}
+    campaignId={campaign.id}
+    kind={kind}
+    mode={{ type: 'new', template, variant }}
+    srd={srd}
+    srdLanguages={srdLanguages}
+    cancelHref={returnHref ?? contentAreaPath(publicId)}
+    prefillName={prefillName}
+    returnHref={returnHref}
+  />
+</CampaignAreaLayout>

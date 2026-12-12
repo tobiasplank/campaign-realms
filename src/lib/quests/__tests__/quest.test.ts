@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { daysLeft, hasReward, parseQuest, parseQuestSecret, questLogStatus, type QuestPayload } from '../quest';
+import { questBoard, rewardCharacters, type OpenQuest } from '..';
+
+const A = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
+const B = '01a240e4-26d7-79b3-b850-bfdd13a7bc2e';
+const C = '01a240e4-26d7-79b3-b850-bfdd13a7bc3f';
+
+const quest = (change: Partial<QuestPayload> = {}): QuestPayload => ({
+  v: 1,
+  title: 'Rats in the cellar',
+  summary: 'The innkeeper needs help.',
+  text: '',
+  status: 'offered',
+  origin: { worldId: A, text: '' },
+  contractors: { parties: [B], characters: [] },
+  involved: [{ ref: `world:${C}`, name: '', role: 'rival' }],
+  objectives: [{ id: C, text: 'Find the nest', state: 'open' }],
+  reward: { xp: 100, coins: { gp: 5 }, items: [{ ref: 'srd:item:dagger', quantity: 1, condition: 'good' }], text: '' },
+  deadline: { year: 1, month: 0, day: 10 },
+  ...change,
+});
+
+describe('parseQuest', () => {
+  it('accepts a full quest and round-trips', () => {
+    expect(parseQuest(quest())).toEqual(quest());
+    expect(parseQuest(JSON.parse(JSON.stringify(quest({ audience: `p:${B}` }))))).toEqual(quest({ audience: `p:${B}` }));
+  });
+
+  it('rejects unknown keys, statuses and bad references', () => {
+    expect(parseQuest({ ...quest(), extra: 1 })).toBeNull();
+    expect(parseQuest(quest({ status: 'won' as QuestPayload['status'] }))).toBeNull();
+    expect(parseQuest(quest({ title: '  ' }))).toBeNull();
+    expect(parseQuest(quest({ involved: [{ ref: 'campaign:x', name: '', role: 'support' }] }))).toBeNull();
+    expect(parseQuest(quest({ reward: { xp: -1, coins: {}, items: [], text: '' } }))).toBeNull();
+    expect(parseQuest(quest({ reward: { xp: 0, coins: {}, items: [{ ref: 'dagger', quantity: 1 }], text: '' } }))).toBeNull();
+    expect(parseQuest(quest({ audience: 'everyone' }))).toBeNull();
+    expect(parseQuest(quest({ objectives: [{ id: C, text: 'a', state: 'open' }, { id: C, text: 'b', state: 'open' }] }))).toBeNull();
+  });
+
+  it('drops empty coin amounts', () => {
+    expect(parseQuest(quest({ reward: { xp: 0, coins: { gp: 0, sp: 3 }, items: [], text: '' } }))?.reward.coins).toEqual({ sp: 3 });
+  });
+});
+
+describe('parseQuestSecret', () => {
+  it('keeps notes and hidden objectives', () => {
+    const secret = { v: 1, questId: A, notes: 'The innkeeper lies.', objectives: [{ id: B, text: 'Expose him', state: 'open' }] };
+    expect(parseQuestSecret(secret)).toEqual(secret);
+    expect(parseQuestSecret({ ...secret, questId: 'x' })).toBeNull();
+  });
+});
+
+describe('helpers', () => {
+  it('logs status changes except drafts', () => {
+    expect(questLogStatus(null, 'draft')).toBeNull();
+    expect(questLogStatus('draft', 'offered')).toBe('offered');
+    expect(questLogStatus('offered', 'active')).toBe('accepted');
+    expect(questLogStatus('active', 'active')).toBeNull();
+    expect(questLogStatus('active', 'completed')).toBe('completed');
+  });
+
+  it('knows whether there is something to distribute', () => {
+    expect(hasReward(quest().reward)).toBe(true);
+    expect(hasReward({ xp: 0, coins: {}, items: [], text: 'A title' })).toBe(false);
+  });
+
+  it('counts days to the deadline', () => {
+    const calendar = { months: [{ name: 'One', days: 30 }, { name: 'Two', days: 30 }] };
+    expect(daysLeft(calendar, { year: 1, month: 0, day: 5 }, { year: 1, month: 0, day: 10 })).toBe(5);
+    expect(daysLeft(calendar, { year: 1, month: 1, day: 1 }, { year: 1, month: 0, day: 30 })).toBe(-1);
+    expect(daysLeft(null, { year: 1, month: 0, day: 5 }, { year: 1, month: 0, day: 10 })).toBeNull();
+  });
+
+  it('pays direct contractors and active party members', () => {
+    const memberships = [
+      { partyId: B, characterId: 'c1', status: 'active' },
+      { partyId: B, characterId: 'c2', status: 'requested' },
+      { partyId: C, characterId: 'c3', status: 'active' },
+    ];
+    expect(rewardCharacters(quest({ contractors: { parties: [B], characters: ['c4'] } }), memberships).sort()).toEqual(['c1', 'c4']);
+  });
+
+  it('puts offered quests of a place and the places inside on its board', () => {
+    const open = (id: string, payload: QuestPayload) => ({ id, payload }) as OpenQuest;
+    const quests = [open('1', quest()), open('2', quest({ origin: { worldId: C, text: '' } })), open('3', quest({ status: 'active' })), open('4', quest({ origin: { worldId: null, text: 'x' } }))];
+    expect(questBoard(quests, A).map((entry) => entry.id)).toEqual(['1']);
+    expect(questBoard(quests, A, new Set([C])).map((entry) => entry.id)).toEqual(['1', '2']);
+  });
+});

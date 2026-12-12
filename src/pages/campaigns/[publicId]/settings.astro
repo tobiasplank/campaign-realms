@@ -1,0 +1,121 @@
+---
+import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
+import CampaignWizard from '../../../components/campaign/wizard/CampaignWizard';
+import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
+import { t, resolveLocale } from '../../../i18n';
+import { canManageCampaign, hasCampaignPermission } from '../../../lib/rbac';
+import { toAssetProxyUrl } from '../../../lib/assets';
+import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
+import { toCampaign } from '../../../lib/campaign/campaign';
+import { toCampaignRole, TRANSFER_TARGET_ROLES } from '../../../lib/campaign/roles';
+import type { TransferCandidate } from '../../../components/campaign/wizard/StepTransfer';
+import type { CampaignRole } from '../../../types/database.types';
+import { campaignStorageBreakdown, limitsFor } from '../../../lib/storage/quota';
+
+// Browser URLs use the compact public_id; the UUID stays internal.
+const publicId = Astro.params.publicId?.toLowerCase();
+if (!isPublicId(publicId)) {
+  return Astro.redirect('/dashboard');
+}
+
+const supabase = createSupabaseServerClient(Astro);
+const {
+  data: { user: currentUser },
+} = await supabase.auth.getUser();
+
+if (!currentUser) {
+  return Astro.redirect('/login?redirect=' + encodeURIComponent(Astro.url.pathname));
+}
+
+const db = createSupabaseServiceClient() || supabase;
+
+const { data: row } = await db.from('campaigns').select('*').eq('public_id', publicId).maybeSingle();
+if (!row) {
+  return Astro.redirect('/dashboard');
+}
+
+const { data: member } = await db
+  .from('campaign_members')
+  .select('role')
+  .eq('campaign_id', row.id)
+  .eq('user_id', currentUser.id)
+  .maybeSingle();
+
+const isOwner = row.owner_id === currentUser.id;
+const userRole: CampaignRole | null = isOwner ? 'owner' : toCampaignRole(member?.role);
+
+// Same rule as the settings API: only owners and co-owners manage settings.
+if (!userRole || !canManageCampaign(userRole)) {
+  return Astro.redirect(campaignPath(publicId));
+}
+
+const campaign = toCampaign(row);
+
+// Quota overview (plan section 8.6)
+// Breakdown per area (chat & rolls, log, content, other); the function checks membership with the caller's session
+const [{ data: usageRow }, { data: planLimits }, { data: breakdownRows }] = await Promise.all([
+  db.from('storage_usage').select('text_bytes, media_bytes').eq('subject_type', 'campaign').eq('subject_id', row.id).maybeSingle(),
+  db.from('plan_limits').select('*').eq('plan', 'free').maybeSingle(),
+  supabase.rpc('campaign_storage_breakdown', { p_campaign_id: row.id }),
+]);
+const storage = planLimits
+  ? {
+      usage: { textBytes: usageRow?.text_bytes ?? 0, mediaBytes: usageRow?.media_bytes ?? 0 },
+      limits: limitsFor('campaign', planLimits),
+      modules: campaignStorageBreakdown(breakdownRows ?? [], usageRow?.text_bytes ?? 0),
+    }
+  : undefined;
+const locale = Astro.locals.locale || resolveLocale(Astro);
+
+// Ownership transfer (owner only): co-owners and DMs can take over.
+let transferCandidates: TransferCandidate[] | undefined;
+if (isOwner) {
+  const { data: members } = await db
+    .from('campaign_members')
+    .select('user_id, role')
+    .eq('campaign_id', row.id)
+    .neq('user_id', currentUser.id)
+    .in('role', [...TRANSFER_TARGET_ROLES]);
+  const ids = (members ?? []).map((member) => member.user_id);
+  const { data: profiles } = ids.length ? await db.from('profiles').select('id, display_name, username').in('id', ids) : { data: [] };
+  transferCandidates = (members ?? []).flatMap((member) => {
+    const role = toCampaignRole(member.role);
+    if (!role) return [];
+    const profile = profiles?.find((candidate) => candidate.id === member.user_id);
+    return [{ userId: member.user_id, role, name: profile?.display_name || profile?.username || '' }];
+  });
+}
+---
+
+<CampaignAreaLayout campaign={campaign} userRole={userRole} locale={locale} title={`${t('campaignWizard.settingsTitle', {}, locale)}`} current="settings" width="wide">
+  <CampaignWizard
+    client:load
+    mode="settings"
+    lang={locale}
+    campaignId={campaign.id}
+    userId={currentUser.id}
+    publicId={campaign.public_id}
+    canDelete={hasCampaignPermission(userRole, 'delete_campaign')}
+    cancelHref={campaignPath(campaign.public_id)}
+    storage={storage}
+    transferCandidates={transferCandidates}
+    initialData={{
+      title: campaign.title,
+      description: campaign.description ?? '',
+      languages: campaign.languages ?? ['de', 'en'],
+      thumbnail: { url: toAssetProxyUrl(campaign.thumbnail_url) ?? '', stats: null, crops: campaign.thumbnail_crops },
+      modules: campaign.modules,
+      retention: {
+        mode: campaign.message_retention_mode,
+        days: campaign.message_retention_days,
+        sessions: campaign.message_retention_sessions,
+      },
+      logRetention: {
+        mode: campaign.log_retention_mode,
+        days: campaign.log_retention_days,
+        sessions: campaign.log_retention_sessions,
+      },
+      rules: campaign.character_rules,
+    }}
+  />
+</CampaignAreaLayout>

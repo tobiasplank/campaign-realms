@@ -1,0 +1,45 @@
+---
+/**
+ * Player management (plan section 7.11, phase 10c; plan 20261211 section 3):
+ * a fixed area of every campaign, not a module. Every member sees the
+ * adventuring parties with their characters and players; DM roles also
+ * check sheets and award experience. Sheets are decrypted and checked in
+ * the browser.
+ */
+import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
+import PlayerManagement from '../../../../components/campaign/players/PlayerManagement';
+import { memberPage } from '../../../../lib/campaignContent/pages';
+import { isCampaignDm } from '../../../../lib/rbac';
+import { loadCampaignPlayers } from '../../../../lib/characters/server';
+import { loadWizardContent } from '../../../../lib/srd/load';
+import { t } from '../../../../i18n';
+
+const page = await memberPage(Astro);
+if (page instanceof Response) return page;
+const { campaign, locale, publicId } = page;
+const isDm = isCampaignDm(page.role);
+// Rules content: the sheet check (DM roles) and item names in party storages
+const [{ members, records }, sources] = await Promise.all([loadCampaignPlayers(page.supabase, campaign.id), loadWizardContent(page.supabase, locale)]);
+---
+
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('players.pageTitle', {}, locale)}`} current="players" width="wide">
+  <div class="space-y-6">
+    <header class="space-y-2">
+      <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('players.heading', {}, locale)}</h1>
+      <p class="max-w-3xl text-sm text-fg-secondary">{t(isDm ? 'players.intro' : 'players.introPlayer', {}, locale)}</p>
+    </header>
+    <PlayerManagement
+      client:only="react"
+      lang={locale}
+      userId={page.userId}
+      campaignId={campaign.id}
+      campaignPublicId={publicId}
+      isDm={isDm}
+      sources={sources}
+      rules={page.workspace.character_rules}
+      members={members}
+      records={records}
+    />
+  </div>
+</CampaignAreaLayout>

@@ -1,0 +1,91 @@
+/**
+ * One line per public encounter event for the cockpit's "Encounter" tab
+ * (phase P5d). Only events that took effect are described; names come from
+ * the join events.
+ */
+import type { TranslationDictionary } from '../../i18n/en';
+import { formatMessage } from '../ui/format';
+import type { EncounterEvent, PublicEvent } from './events';
+import { deriveState, type Authority } from './state';
+
+export interface EventLine {
+  seq: number;
+  createdAt: string;
+  text: string;
+}
+
+export function describeEncounter(
+  events: readonly EncounterEvent[],
+  authority: Authority,
+  t: TranslationDictionary['cockpitChat']['encounter'],
+  health: Record<string, string>,
+  outcomes: Record<string, string>,
+  conditions: Record<string, string> = {},
+): EventLine[] {
+  const derived = deriveState(events, authority);
+  const accepted = new Set(derived.accepted);
+  const attacks = new Map(derived.attacks.map((record) => [record.seq, record]));
+  const names = new Map<string, string>();
+  for (const entry of events) if (entry.scope === 'all' && entry.event.t === 'join') for (const item of entry.event.combatants) names.set(item.pid, item.name);
+  const name = (pid: string) => names.get(pid) ?? t.someone;
+  const lines: EventLine[] = [];
+  for (const entry of [...events].sort((a, b) => a.seq - b.seq)) {
+    if (entry.scope !== 'all' || !accepted.has(entry.seq)) continue;
+    const text = line(entry.event as PublicEvent, entry.seq);
+    if (text) lines.push({ seq: entry.seq, createdAt: entry.createdAt, text });
+  }
+  return lines;
+
+  function line(event: PublicEvent, seq: number): string | null {
+    switch (event.t) {
+      case 'start':
+        return formatMessage(t.start, { title: event.title });
+      case 'join':
+        return formatMessage(t.join, { names: event.combatants.map((item) => item.name).join(', ') });
+      case 'leave':
+        return formatMessage(t.leave, { name: name(event.pid) });
+      case 'init':
+        return formatMessage(t.init, { name: name(event.pid), value: event.value });
+      case 'inits':
+        return formatMessage(t.inits, { list: event.rolls.map((roll) => `${name(roll.pid)} ${roll.value}`).join(', ') });
+      case 'order':
+        return t.order;
+      case 'turn':
+        return formatMessage(t.turn, { round: event.round, name: name(event.pid) });
+      case 'health':
+        return formatMessage(t.health, { name: name(event.pid), state: health[event.state] ?? event.state });
+      case 'reveal':
+        return formatMessage(t.reveal, { name: name(event.pid), ac: event.ac, hp: event.hp, hpMax: event.hpMax });
+      case 'hide':
+        return formatMessage(t.hide, { name: name(event.pid) });
+      case 'pchp':
+        return formatMessage(event.change === 'damage' ? t.pcDamage : event.change === 'heal' ? t.pcHeal : t.pcTemp, { name: name(event.pid), amount: event.amount });
+      case 'attack': {
+        const record = attacks.get(seq);
+        return record ? formatMessage(record.critical ? t.attackCritical : t.attack, { attacker: name(event.pid), target: name(event.target), attack: event.name, total: record.total }) : null;
+      }
+      case 'resolve': {
+        const record = attacks.get(event.attack);
+        if (!record) return null;
+        const outcome = outcomes[event.outcome];
+        return event.outcome === 'miss' || event.outcome === 'none'
+          ? formatMessage(t.resolvedNoDamage, { attacker: name(record.pid), target: name(record.target), outcome })
+          : formatMessage(t.resolved, { attacker: name(record.pid), target: name(record.target), outcome, amount: event.amount });
+      }
+      case 'cond':
+        return formatMessage(event.on ? t.conditionOn : t.conditionOff, { name: name(event.pid), condition: conditions[event.condition] ?? event.condition });
+      case 'conc':
+        return formatMessage(event.on ? t.concentrationOn : t.concentrationOff, { name: name(event.pid) });
+      case 'concsave': {
+        const total = (event.mode === 'advantage' ? Math.max(...event.dice) : event.mode === 'disadvantage' ? Math.min(...event.dice) : event.dice[0]) + event.mod;
+        return formatMessage(total >= event.dc ? t.concentrationKept : t.concentrationLost, { name: name(event.pid), total, dc: event.dc });
+      }
+      case 'deathsave':
+        return formatMessage(t.deathSave, { name: name(event.pid), die: event.die });
+      case 'end':
+        return t.end;
+      default:
+        return null;
+    }
+  }
+}

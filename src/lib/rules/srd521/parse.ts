@@ -1,0 +1,373 @@
+/**
+ * Strict parsers for decrypted character sections (plan section 6.6).
+ *
+ * Decrypted data comes from other clients and is untrusted: a section is
+ * accepted completely or not at all. The parsers check types, number ranges,
+ * string and list lengths, known keys and the format of content references.
+ * Whether a reference exists in the rules content is checked by
+ * `validateCharacterBuild`, because a removed SRD entry or a withdrawn unlock
+ * is a rules conflict the DM resolves, not damaged data.
+ */
+import { parseContentRef, type ContentKind } from '../../srd/content.ts';
+import { ABILITIES } from '../../srd/schema.ts';
+import { SCORE_MAX, SCORE_MIN } from './abilities.ts';
+import { MAX_PURCHASE_QUANTITY } from './equipment.ts';
+import {
+  ABILITY_METHODS,
+  ALIGNMENTS,
+  BUILD_VERSION,
+  HIT_POINT_METHODS,
+  type AbilityScores,
+  type CharacterBuild,
+} from './types.ts';
+import { MAX_LEVEL, MIN_LEVEL } from './validate.ts';
+import { MAX_MULTICLASSES } from './multiclass.ts';
+import { isFormerRef, MAX_REFERENCES, type CharacterReferences } from './references.ts';
+import { parseImageCrop, type ImageCrop } from '../../images/crop.ts';
+import { parseCompanions, type Companion } from './companions.ts';
+
+export const SECTION_VERSION = 1;
+
+export const LIMITS = {
+  choices: 200,
+  choiceId: 200,
+  /**
+   * Picks of one stored choice. The largest slot is a spellbook: 44 spells
+   * for an SRD Wizard at level 20, up to 20 + 10 x 19 = 210 for homebrew
+   * classes (src/lib/srd/schema.ts). A lower limit makes stored sheets
+   * unreadable after a level up.
+   */
+  picksPerChoice: 256,
+  purchases: 100,
+  /** Hit die rolls are 1 to 12 for every class */
+  hitDieMax: 12,
+  name: 80,
+  label: 80,
+  notes: 20_000,
+  storyField: 20_000,
+  portraitPath: 200,
+} as const;
+
+type Unknown = Record<string, unknown>;
+
+const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isInt = (value: unknown, min: number, max: number): value is number =>
+  Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+
+const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T =>
+  typeof value === 'string' && (list as readonly string[]).includes(value);
+
+/** Every key of `value` is in `allowed` and every key of `required` is present */
+function hasKeys(value: Unknown, allowed: readonly string[], required: readonly string[] = allowed): boolean {
+  return Object.keys(value).every((key) => allowed.includes(key)) && required.every((key) => Object.hasOwn(value, key));
+}
+
+/** Text without control characters except line breaks and tabs (when `multiline`) */
+function isText(value: unknown, max: number, multiline = false): value is string {
+  if (typeof value !== 'string' || value.length > max) return false;
+  const control = multiline ? /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/ : /[\u0000-\u001f\u007f]/;
+  return !control.test(value);
+}
+
+const PICK_KEY = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+/** Slot ids; a feature repeated at a later class level adds `@<level>` (`class.feature.ability-score-improvement@8.increase`) */
+const CHOICE_ID = /^[a-z0-9]+([.-][a-z0-9]+|@[0-9]{1,2})*$/;
+
+/** A content reference, or a choice from a previous campaign (`former:<lineageId>`) */
+function isRef(value: unknown, kind?: ContentKind): value is string {
+  if (isFormerRef(value)) return true;
+  const ref = parseContentRef(value);
+  return ref !== null && (!kind || ref.source === 'campaign' || ref.kind === kind);
+}
+
+/** A value a choice slot may hold: a plain key or a reference */
+export const isPickValue = (value: unknown): value is string =>
+  (typeof value === 'string' && value.length <= 64 && PICK_KEY.test(value)) || isRef(value);
+
+/** A choice slot id */
+export const isChoiceId = (value: unknown): value is string => typeof value === 'string' && value.length <= LIMITS.choiceId && CHOICE_ID.test(value);
+
+export { isRef as isBuildRef };
+
+const isRefOrNull = (value: unknown, kind: ContentKind): value is string | null => value === null || isRef(value, kind);
+
+function parseScores(value: unknown): AbilityScores | null {
+  if (!isObject(value) || !hasKeys(value, ABILITIES)) return null;
+  return ABILITIES.every((ability) => isInt(value[ability], SCORE_MIN, SCORE_MAX)) ? (value as unknown as AbilityScores) : null;
+}
+
+function parseAbilities(value: unknown): CharacterBuild['abilities'] | undefined {
+  if (value === null) return null;
+  if (!isObject(value) || !hasKeys(value, ['method', 'base', 'rolls'], ['method', 'base'])) return undefined;
+  if (!oneOf(ABILITY_METHODS, value.method)) return undefined;
+  const base = parseScores(value.base);
+  if (!base) return undefined;
+  if (value.rolls === undefined) return { method: value.method, base: { ...base } };
+  const rolls = value.rolls;
+  const validRolls =
+    Array.isArray(rolls) &&
+    rolls.length <= ABILITIES.length &&
+    rolls.every((dice) => Array.isArray(dice) && dice.length === 4 && dice.every((die) => isInt(die, 1, 6)));
+  if (!validRolls) return undefined;
+  return { method: value.method, base: { ...base }, rolls: (rolls as number[][]).map((dice) => [...dice]) };
+}
+
+function parseBackgroundBonus(value: unknown): CharacterBuild['backgroundBonus'] | null {
+  if (!isObject(value) || !hasKeys(value, ABILITIES, [])) return null;
+  const bonus: CharacterBuild['backgroundBonus'] = {};
+  for (const [ability, amount] of Object.entries(value)) {
+    if (!isInt(amount, 0, 2)) return null;
+    bonus[ability as keyof AbilityScores] = amount;
+  }
+  return bonus;
+}
+
+function parseChoices(value: unknown, max: number = LIMITS.choices): CharacterBuild['choices'] | null {
+  if (!isObject(value)) return null;
+  const entries = Object.entries(value);
+  if (entries.length > max) return null;
+  const choices: CharacterBuild['choices'] = {};
+  for (const [id, picks] of entries) {
+    if (id.length > LIMITS.choiceId || !CHOICE_ID.test(id)) return null;
+    if (!Array.isArray(picks) || picks.length > LIMITS.picksPerChoice) return null;
+    if (!picks.every((pick) => (typeof pick === 'string' && pick.length <= 64 && PICK_KEY.test(pick)) || isRef(pick))) return null;
+    choices[id] = [...(picks as string[])];
+  }
+  return choices;
+}
+
+/** Most slots a play state overrides after Long Rests (src/lib/rules/srd521/restChoices.ts) */
+export const REST_CHOICES_MAX = 20;
+
+/** Strict parser of the Long Rest overrides in the play state: choice map, no empty entries; null when malformed */
+export function parseRestChoices(value: unknown): CharacterBuild['choices'] | null {
+  const choices = parseChoices(value, REST_CHOICES_MAX);
+  if (!choices) return null;
+  const entries = Object.values(choices);
+  if (entries.length === 0 || entries.some((picks) => picks.length === 0 || new Set(picks).size !== picks.length)) return null;
+  return choices;
+}
+
+function parseHitPoints(value: unknown): CharacterBuild['hitPoints'] | null {
+  if (!isObject(value) || !hasKeys(value, ['method', 'rolls'])) return null;
+  if (!oneOf(HIT_POINT_METHODS, value.method)) return null;
+  const rolls = value.rolls;
+  if (!Array.isArray(rolls) || rolls.length > MAX_LEVEL - 1 || !rolls.every((roll) => isInt(roll, 1, LIMITS.hitDieMax))) return null;
+  return { method: value.method, rolls: [...(rolls as number[])] };
+}
+
+function parsePurchases(value: unknown): CharacterBuild['purchases'] | null {
+  if (!Array.isArray(value) || value.length > LIMITS.purchases) return null;
+  const purchases: CharacterBuild['purchases'] = [];
+  for (const entry of value) {
+    if (!isObject(entry) || !hasKeys(entry, ['item', 'quantity'])) return null;
+    if (!isRef(entry.item, 'item') || !isInt(entry.quantity, 1, MAX_PURCHASE_QUANTITY)) return null;
+    purchases.push({ item: entry.item, quantity: entry.quantity });
+  }
+  return purchases;
+}
+
+/** Further classes of a multiclass build; levels are checked against the rules by validation */
+function parseMulticlass(value: unknown): CharacterBuild['multiclass'] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_MULTICLASSES) return null;
+  const result: NonNullable<CharacterBuild['multiclass']> = [];
+  for (const entry of value) {
+    if (!isObject(entry) || !hasKeys(entry, ['class', 'level'])) return null;
+    if (!isRef(entry.class, 'class') || !isInt(entry.level, 1, MAX_LEVEL - 1)) return null;
+    result.push({ class: entry.class, level: entry.level });
+  }
+  return result;
+}
+
+/** Class of each level after the first; consistency with the class levels is checked by validation */
+function parseLevelOrder(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_LEVEL - 1) return null;
+  return value.every((ref) => isRef(ref, 'class')) ? [...(value as string[])] : null;
+}
+
+/** Keys a build may leave out: added after builds were first stored */
+const OPTIONAL_BUILD_KEYS = ['multiclass', 'levelOrder'] as const;
+
+const BUILD_KEYS = [
+  'version',
+  'level',
+  'class',
+  'multiclass',
+  'levelOrder',
+  'background',
+  'species',
+  'abilities',
+  'backgroundBonus',
+  'choices',
+  'hitPoints',
+  'alignment',
+  'purchases',
+] as const;
+
+export function parseCharacterBuild(value: unknown): CharacterBuild | null {
+  // `multiclass` (phase 14) and `levelOrder` (level-up) are optional: older builds stay as they were
+  const required = BUILD_KEYS.filter((key) => !(OPTIONAL_BUILD_KEYS as readonly string[]).includes(key));
+  if (!isObject(value) || !hasKeys(value, BUILD_KEYS, required)) return null;
+  if (value.version !== BUILD_VERSION || !isInt(value.level, MIN_LEVEL, MAX_LEVEL)) return null;
+  if (!isRefOrNull(value.class, 'class') || !isRefOrNull(value.background, 'background') || !isRefOrNull(value.species, 'species')) {
+    return null;
+  }
+  const abilities = parseAbilities(value.abilities);
+  const backgroundBonus = parseBackgroundBonus(value.backgroundBonus);
+  const choices = parseChoices(value.choices);
+  const hitPoints = parseHitPoints(value.hitPoints);
+  const purchases = parsePurchases(value.purchases);
+  const alignment = value.alignment === null || oneOf(ALIGNMENTS, value.alignment) ? value.alignment : undefined;
+  if (abilities === undefined || !backgroundBonus || !choices || !hitPoints || !purchases || alignment === undefined) return null;
+  const multiclass = value.multiclass === undefined ? undefined : parseMulticlass(value.multiclass);
+  if (multiclass === null) return null;
+  const levelOrder = value.levelOrder === undefined ? undefined : parseLevelOrder(value.levelOrder);
+  if (levelOrder === null) return null;
+  return {
+    version: BUILD_VERSION,
+    level: value.level,
+    class: value.class,
+    ...(multiclass ? { multiclass } : {}),
+    ...(levelOrder ? { levelOrder } : {}),
+    background: value.background,
+    species: value.species,
+    abilities,
+    backgroundBonus,
+    choices,
+    hitPoints,
+    alignment,
+    purchases,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Sections (plan section 6.3)
+// ---------------------------------------------------------------------------
+
+/** `sheet`: the rules decisions and the player's notes on the sheet */
+export interface CharacterSheetSection {
+  version: typeof SECTION_VERSION;
+  build: CharacterBuild;
+  notes: string;
+  /** Kind and name of the campaign content the build names, per lineage (plan section 7.9) */
+  references?: CharacterReferences;
+  /** Creatures the character owns (companions.ts); absent when none */
+  companions?: Companion[];
+}
+
+/**
+ * An encrypted portrait in the `character-portraits` bucket, its AES-256 key
+ * (base64) and the visible square (phase F8, fractions of the image)
+ */
+export interface PortraitRef {
+  path: string;
+  key: string;
+  crop?: ImageCrop;
+}
+
+/** `card`: what every campaign member sees on the character card */
+export interface CharacterCardSection {
+  version: typeof SECTION_VERSION;
+  name: string;
+  portrait: PortraitRef | null;
+  /** Display texts, so members without access to the sheet see class and species */
+  classLabel: string;
+  speciesLabel: string;
+  level: number;
+}
+
+export const STORY_FIELDS = ['appearance', 'personality', 'ideals', 'bonds', 'flaws', 'backstory', 'secrets'] as const;
+export type StoryField = (typeof STORY_FIELDS)[number];
+
+/** `story`: backstory and personality; missing fields are empty */
+export interface CharacterStorySection {
+  version: typeof SECTION_VERSION;
+  fields: Record<StoryField, string>;
+}
+
+const REFERENCE_KIND_SET: ReadonlySet<string> = new Set(['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item']);
+const LINEAGE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const LANGUAGE = /^[a-z]{2}(-[A-Z]{2})?$/;
+
+/** Kind, name (per language) and optional content id per lineage; null when malformed */
+function parseReferences(value: unknown): CharacterReferences | null {
+  if (!isObject(value)) return null;
+  const entries = Object.entries(value);
+  if (entries.length > MAX_REFERENCES) return null;
+  const result: CharacterReferences = {};
+  for (const [lineage, entry] of entries) {
+    if (!LINEAGE.test(lineage) || !isObject(entry) || !hasKeys(entry, ['kind', 'name', 'contentId'], ['kind', 'name'])) return null;
+    if (typeof entry.kind !== 'string' || !REFERENCE_KIND_SET.has(entry.kind)) return null;
+    if (!isObject(entry.name)) return null;
+    const names = Object.entries(entry.name);
+    if (names.length > 10 || !names.every(([lang, text]) => LANGUAGE.test(lang) && isText(text, LIMITS.name))) return null;
+    if (entry.contentId !== undefined && (typeof entry.contentId !== 'string' || !LINEAGE.test(entry.contentId))) return null;
+    result[lineage] = {
+      kind: entry.kind as ContentKind,
+      name: Object.fromEntries(names) as Record<string, string>,
+      ...(entry.contentId !== undefined ? { contentId: entry.contentId as string } : {}),
+    };
+  }
+  return result;
+}
+
+export function parseCharacterSheet(value: unknown): CharacterSheetSection | null {
+  if (!isObject(value) || !hasKeys(value, ['version', 'build', 'notes', 'references', 'companions'], ['version', 'build', 'notes'])) return null;
+  if (value.version !== SECTION_VERSION || !isText(value.notes, LIMITS.notes, true)) return null;
+  const build = parseCharacterBuild(value.build);
+  if (!build) return null;
+  const references = value.references === undefined ? undefined : parseReferences(value.references);
+  if (references === null) return null;
+  // An empty list is stored as no list, so the approval hash doesn't depend on it
+  const companions = value.companions === undefined ? undefined : parseCompanions(value.companions);
+  if (companions === null || (companions !== undefined && companions.length === 0)) return null;
+  return {
+    version: SECTION_VERSION,
+    build,
+    notes: value.notes,
+    ...(references ? { references } : {}),
+    ...(companions ? { companions } : {}),
+  };
+}
+
+const PORTRAIT_PATH = /^[a-z0-9-]+(\/[a-z0-9-]+)*\.bin$/;
+/** 32 bytes in base64 */
+const AES_KEY = /^[A-Za-z0-9+/]{43}=$/;
+
+export function parseCharacterCard(value: unknown): CharacterCardSection | null {
+  if (!isObject(value) || !hasKeys(value, ['version', 'name', 'portrait', 'classLabel', 'speciesLabel', 'level'])) return null;
+  if (value.version !== SECTION_VERSION || !isInt(value.level, MIN_LEVEL, MAX_LEVEL)) return null;
+  if (!isText(value.name, LIMITS.name) || value.name.trim().length === 0) return null;
+  if (!isText(value.classLabel, LIMITS.label) || !isText(value.speciesLabel, LIMITS.label)) return null;
+  let portrait: CharacterCardSection['portrait'] = null;
+  if (value.portrait !== null) {
+    const p = value.portrait;
+    if (!isObject(p) || !hasKeys(p, ['path', 'key', 'crop'], ['path', 'key'])) return null;
+    const validPath = typeof p.path === 'string' && p.path.length <= LIMITS.portraitPath && PORTRAIT_PATH.test(p.path);
+    if (!validPath || typeof p.key !== 'string' || !AES_KEY.test(p.key)) return null;
+    const crop = p.crop === undefined ? null : parseImageCrop(p.crop);
+    if (p.crop !== undefined && !crop) return null;
+    portrait = { path: p.path as string, key: p.key, ...(crop ? { crop } : {}) };
+  }
+  return {
+    version: SECTION_VERSION,
+    name: value.name,
+    portrait,
+    classLabel: value.classLabel,
+    speciesLabel: value.speciesLabel,
+    level: value.level,
+  };
+}
+
+export function parseCharacterStory(value: unknown): CharacterStorySection | null {
+  if (!isObject(value) || !hasKeys(value, ['version', 'fields'])) return null;
+  if (value.version !== SECTION_VERSION || !isObject(value.fields) || !hasKeys(value.fields, STORY_FIELDS, [])) return null;
+  const fields = {} as Record<StoryField, string>;
+  for (const field of STORY_FIELDS) {
+    const text = value.fields[field] ?? '';
+    if (!isText(text, LIMITS.storyField, true)) return null;
+    fields[field] = text;
+  }
+  return { version: SECTION_VERSION, fields };
+}
