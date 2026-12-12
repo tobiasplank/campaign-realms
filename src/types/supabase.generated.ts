@@ -633,6 +633,7 @@ export type Database = {
           id: string
           iv: string
           kind: string
+          left_at: string | null
           revision: number
           updated_at: string
           user_id: string
@@ -645,6 +646,7 @@ export type Database = {
           id?: string
           iv: string
           kind?: string
+          left_at?: string | null
           revision?: number
           updated_at?: string
           user_id?: string
@@ -656,6 +658,7 @@ export type Database = {
           id?: string
           iv?: string
           kind?: string
+          left_at?: string | null
           revision?: number
           updated_at?: string
           user_id?: string
@@ -2851,6 +2854,15 @@ export type Database = {
         Returns: {
           entries: number
           user_id: string
+        }[]
+      }
+      left_private_journals: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          campaign_id: string
+          entries: number
+          left_at: string
+          title: string
         }[]
       }
       log_quest_status: {

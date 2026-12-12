@@ -20,6 +20,8 @@ import { loadOwnCharacters } from '../lib/characters/server';
 import { CHARACTER_SECTIONS } from '../lib/crypto/characterSections';
 import { PREMADE_CHARACTERS_PATH } from '../lib/characters/paths';
 import RollLogButton from '../components/play/RollLogButton';
+import LeftJournals from '../components/journal/LeftJournals';
+import type { LeftJournalSummary } from '../lib/journal/left';
 
 const user = Astro.locals.user;
 if (!user) {
@@ -79,6 +81,13 @@ const campaignLinks: CampaignLink[] = campaigns.map((campaign) => ({
   publicId: campaign.publicId,
   canBringCharacters: canBringCharacters(campaign.role),
 }));
+
+// Private journals of campaigns the user left, readable for 30 days (phase J2)
+let leftJournals: LeftJournalSummary[] = [];
+if (!user.isAdmin) {
+  const { data } = await supabase.rpc('left_private_journals');
+  leftJournals = (data ?? []).map((row) => ({ campaignId: row.campaign_id, title: row.title, leftAt: row.left_at, entries: row.entries }));
+}
 ---
 
 <Layout title={`${t('dashboard.title')} | ${t('nav.brand')}`}>
@@ -182,6 +191,15 @@ const campaignLinks: CampaignLink[] = campaigns.map((campaign) => ({
           )}
         </Card>
       </section>
+
+      {leftJournals.length > 0 && (
+        <section class="space-y-4">
+          <SectionHeader title={t('journal.left.heading')} subtitle={t('journal.left.subtitle')} count={leftJournals.length} />
+          <Card variant="default" shape="rounded" padding="lg">
+            <LeftJournals client:only="react" userId={user.id} lang={locale} journals={leftJournals} />
+          </Card>
+        </section>
+      )}
     </main>
     {!user.isAdmin && <RollLogButton client:only="react" userId={user.id} lang={locale} />}
   </div>
