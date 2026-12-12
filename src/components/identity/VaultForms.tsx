@@ -36,6 +36,8 @@ function errorFor(labels: IdentityLabels, err: unknown): string {
       return labels.wrongSeed;
     case 'no-recovery-vault':
       return labels.noRecoveryVault;
+    case 'seed-outdated':
+      return labels.seedOutdated;
     default:
       return labels.loadFailed;
   }

@@ -1514,6 +1514,7 @@ export const en = {
     recoverButton: "Restore and unlock",
     recovering: "Restoring...",
     wrongSeed: "These words don't match your keys.",
+    seedOutdated: "This recovery seed is older than your signing keys and can't restore them. Unlock with your vault password instead.",
     noRecoveryVault: "Your keys have no recovery seed vault.",
     backToUnlock: "Back to the vault password",
     unlockLater: "Unlock later",

@@ -1516,6 +1516,7 @@ export const de: TranslationDictionary = {
     recoverButton: "Wiederherstellen und entsperren",
     recovering: "Wird wiederhergestellt...",
     wrongSeed: "Diese Wörter passen nicht zu deinen Schlüsseln.",
+    seedOutdated: "Dieser Wiederherstellungsschlüssel ist älter als deine Signaturschlüssel und kann sie nicht wiederherstellen. Entsperre stattdessen mit deinem Tresor-Passwort.",
     noRecoveryVault: "Für deine Schlüssel gibt es keinen Tresor für die Wiederherstellungsphrase.",
     backToUnlock: "Zurück zum Tresor-Passwort",
     unlockLater: "Später entsperren",

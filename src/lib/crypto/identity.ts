@@ -9,8 +9,16 @@
  */
 import { cryptoMemoryStore } from './memoryStore';
 import { clearIdentitySession, restoreIdentitySession, saveIdentitySession } from './identitySession';
-import { createNewIdentityVault, ensureSigningKeys, reencryptPasswordVault, unlockVaultWithPassword, unlockVaultWithRecoverySeed } from './vault';
-import { signingPublicKeysFromPrivate } from './signing';
+import {
+  createNewIdentityVault,
+  ensureSigningKeys,
+  planSeedRecovery,
+  reencryptPasswordVault,
+  reencryptRecoveryVault,
+  signingKeysMatch,
+  unlockVaultWithPassword,
+  unlockVaultWithRecoverySeed,
+} from './vault';
 import type { HybridPrivateKeys, HybridPublicKeys, SigningPrivateKeys, SigningPublicKeys } from './types';
 
 const VAULT_URL = '/api/crypto/vault';
@@ -38,7 +46,7 @@ export interface Identity {
 }
 
 export class IdentityError extends Error {
-  readonly code: 'request-failed' | 'wrong-password' | 'no-password-vault' | 'wrong-seed' | 'no-recovery-vault';
+  readonly code: 'request-failed' | 'wrong-password' | 'no-password-vault' | 'wrong-seed' | 'no-recovery-vault' | 'seed-outdated';
 
   constructor(code: IdentityError['code']) {
     super(`Identity: ${code}`);
@@ -142,7 +150,9 @@ export async function unlockIdentity(
   }
 
   let publicKeys = state.publicKeys;
-  // Vaults from before the signing keys existed get them now (password vault only).
+  // Vaults from before the signing keys existed get them now. Only the
+  // password vault can be rewritten here (the seed vault needs the 12 words),
+  // see recoverIdentityWithSeed for what that means for a later recovery.
   const upgrade = ensureSigningKeys(privateKeys);
   if (upgrade) {
     privateKeys = upgrade.privateKeys;
@@ -161,7 +171,11 @@ export async function unlockIdentity(
 /**
  * Forgotten vault password: unlocks with the recovery seed and sets a new
  * vault password. Everything happens in the browser; the seed and the new
- * password never leave it (only the re-encrypted password vault is stored).
+ * password never leave it (only re-encrypted vaults are stored). Every vault
+ * created since signing keys exist holds them in both vaults. A seed vault
+ * from before that is rewritten with new signing keys when the account has
+ * none yet; when the account already has them (added on a password unlock),
+ * the seed can't restore them and recovery fails with `seed-outdated`.
  */
 export async function recoverIdentityWithSeed(
   userId: string,
@@ -170,11 +184,12 @@ export async function recoverIdentityWithSeed(
   state: Extract<IdentityState, { state: 'locked' }>,
 ): Promise<Identity> {
   if (!state.recoveryVault) throw new IdentityError('no-recovery-vault');
+  const words = mnemonic.trim().toLowerCase().split(/\s+/).join(' ');
   let privateKeys: HybridPrivateKeys;
   try {
     privateKeys = await unlockVaultWithRecoverySeed(
       userId,
-      mnemonic.trim().toLowerCase().split(/\s+/).join(' '),
+      words,
       { encryptedPrivateKey: state.recoveryVault.encrypted_private_key, kdfSalt: state.recoveryVault.kdf_salt },
       state.publicKeys,
     );
@@ -183,16 +198,21 @@ export async function recoverIdentityWithSeed(
   }
 
   let publicKeys = state.publicKeys;
-  const upgrade = ensureSigningKeys(privateKeys);
-  if (upgrade) {
-    privateKeys = upgrade.privateKeys;
-    publicKeys = { ...publicKeys, ...upgrade.signingPublicKeys };
+  const plan = planSeedRecovery(privateKeys, publicKeys);
+  if (plan.kind === 'outdated' || plan.kind === 'mismatch') {
+    cryptoMemoryStore.lock();
+    throw new IdentityError(plan.kind === 'outdated' ? 'seed-outdated' : 'wrong-seed');
   }
-  // Only the password vault is replaced; the seed vault stays valid. Keys
-  // added by the signing upgrade live in the password vault only (as in
-  // unlockIdentity).
-  const passwordVault = await reencryptPasswordVault(newPassword, privateKeys);
-  await postVault({ publicKeys, vaults: [{ vaultType: PASSWORD_VAULT, ...passwordVault }] });
+  const vaults: Array<Record<string, unknown>> = [];
+  if (plan.kind === 'upgrade') {
+    // Seed vault and account predate signing keys: both vaults get them, so
+    // the seed keeps restoring every key the account uses
+    privateKeys = plan.privateKeys;
+    publicKeys = { ...publicKeys, ...plan.signingPublicKeys };
+    vaults.push({ vaultType: RECOVERY_VAULT, ...(await reencryptRecoveryVault(words, privateKeys)) });
+  }
+  vaults.push({ vaultType: PASSWORD_VAULT, ...(await reencryptPasswordVault(newPassword, privateKeys)) });
+  await postVault({ publicKeys, vaults });
   cryptoMemoryStore.setIdentity(userId, privateKeys, publicKeys);
 
   await saveIdentitySession(userId, privateKeys, publicKeys);
@@ -212,9 +232,7 @@ export async function adoptRecoveredKeys(userId: string, privateKeys: HybridPriv
   if (state?.state === 'unlocked') return true;
   if (state?.state !== 'locked') return false;
   const { publicKeys } = state;
-  if (!privateKeys.ed25519PrivateKey || !privateKeys.mldsaSecretKey) return false;
-  const derived = signingPublicKeysFromPrivate({ ed25519PrivateKey: privateKeys.ed25519PrivateKey, mldsaSecretKey: privateKeys.mldsaSecretKey });
-  if (derived.ed25519PublicKey !== publicKeys.ed25519PublicKey || derived.mldsaPublicKey !== publicKeys.mldsaPublicKey) return false;
+  if (!signingKeysMatch(privateKeys, publicKeys)) return false;
   cryptoMemoryStore.setIdentity(userId, privateKeys, publicKeys);
   await saveIdentitySession(userId, privateKeys, publicKeys);
   return true;
