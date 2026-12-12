@@ -1,39 +1,76 @@
 /**
- * The member's notes in the cockpit (alpha A4, journal module): one private
- * row per campaign, end-to-end encrypted for the member only (see
- * src/lib/journal/privateCrypto.ts). Notes kept in this browser before
- * (localStorage `realm_dm_quick_notes`) move into the first campaign that
- * has none yet.
+ * Quick notes in the cockpit (phase N, journal module): typed like a chat,
+ * every note becomes a bullet in one of the member's private journal
+ * entries. During a running session all notes go into the entry of that
+ * session; outside one into the entry of the day. Entries are sealed with
+ * the member's own key (src/lib/journal/privateCrypto.ts); editing and
+ * deleting happen in the journal.
+ *
+ * The free-text notes this block held before (private row kind 'notes', and
+ * the older localStorage notes) move into a private entry once.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
 import { onIdentityUnlocked } from '../../../lib/realtime/events';
-import { JOURNAL_LIMITS } from '../../../lib/journal/entry';
-import { loadCockpitNotes, saveCockpitNotes, type OpenCockpitNotes } from '../../../lib/journal/store';
+import { useRealtime } from '../../../lib/realtime/useRealtime';
+import { QUICK_NOTE_MAX, bulletsOf } from '../../../lib/journal/entry';
+import { JournalError, addQuickNote, loadQuickNotes, type QuickNotesState, type QuickNotesTitles } from '../../../lib/journal/store';
+import { showToast } from '../../../lib/ui/toast';
+import Icon from '../../base/Icon';
 
 const LEGACY_KEY = 'realm_dm_quick_notes';
-const SAVE_DELAY_MS = 1000;
-/** "Saving..." only shows when a request takes longer than this */
-const SHOW_SAVING_AFTER_MS = 300;
+/** Bullets shown in the block */
+const SHOWN = 8;
+const TABLES = ['campaign_sessions'] as const;
+
+export interface CockpitNotesLabels {
+  placeholder: string;
+  send: string;
+  failed: string;
+  full: string;
+  locked: string;
+  loading: string;
+  empty: string;
+  /** Where notes go: "{title}" */
+  target: string;
+  sessionTarget: string;
+  dayTarget: string;
+  openJournal: string;
+  migrated: string;
+  /** Entry titles with "{date}" */
+  sessionTitle: string;
+  dayTitle: string;
+  earlierTitle: string;
+}
 
 interface CockpitNotesProps {
   userId: string;
   campaignId: string;
-  labels: { placeholder: string; saving: string; failed: string; locked: string };
+  lang: string;
+  journalHref?: string;
+  labels: CockpitNotesLabels;
 }
 
-export default function CockpitNotes({ userId, campaignId, labels }: CockpitNotesProps) {
+export default function CockpitNotes({ userId, campaignId, lang, journalHref, labels }: CockpitNotesProps) {
   const [identity, setIdentity] = useState<Identity | null>(null);
-  const [text, setText] = useState<string | null>(null);
-  const [status, setStatus] = useState<'idle' | 'saving' | 'failed'>('idle');
-  const stored = useRef<OpenCockpitNotes | null>(null);
-  const pending = useRef<string | null>(null);
-  const saving = useRef<Promise<void> | null>(null);
-  const timer = useRef<number | undefined>(undefined);
+  const [state, setState] = useState<QuickNotesState | null>(null);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const list = useRef<HTMLUListElement | null>(null);
+
+  const titles = useMemo<QuickNotesTitles>(() => {
+    const date = (value: Date) => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric' }).format(value);
+    return {
+      session: (startedAt) => labels.sessionTitle.replace('{date}', date(new Date(startedAt))),
+      day: (now) => labels.dayTitle.replace('{date}', date(now)),
+      earlier: labels.earlierTitle,
+    };
+  }, [lang, labels.sessionTitle, labels.dayTitle, labels.earlierTitle]);
 
   const checkIdentity = useCallback(() => {
-    void loadIdentityState(userId).then((state) => {
-      if (state.state === 'unlocked') setIdentity(state.identity);
+    void loadIdentityState(userId).then((result) => {
+      if (result.state === 'unlocked') setIdentity(result.identity);
     });
   }, [userId]);
   useEffect(() => {
@@ -41,102 +78,116 @@ export default function CockpitNotes({ userId, campaignId, labels }: CockpitNote
     return onIdentityUnlocked(checkIdentity);
   }, [checkIdentity]);
 
-  const flush = useCallback(async () => {
-    if (!identity || saving.current) return;
-    const next = pending.current;
-    if (next === null || next === (stored.current?.text ?? '')) return;
-    pending.current = null;
-    const slow = window.setTimeout(() => setStatus('saving'), SHOW_SAVING_AFTER_MS);
-    saving.current = saveCockpitNotes(campaignId, next, stored.current, identity)
-      .then((saved) => {
-        stored.current = saved;
-        setStatus('idle');
-      })
-      .catch((err: unknown) => {
-        console.error('[cockpit-notes] Saving the notes failed:', err);
-        if (pending.current === null) pending.current = next;
-        setStatus('failed');
-      })
-      .finally(() => {
-        window.clearTimeout(slow);
-        saving.current = null;
-        // Typing went on while the request ran
-        if (pending.current !== null && pending.current !== next) void flush();
-      });
-    await saving.current;
-  }, [campaignId, identity]);
-
-  useEffect(() => {
+  const load = useCallback(async () => {
     if (!identity) return;
-    let active = true;
-    void loadCockpitNotes(campaignId, identity)
-      .then((notes) => {
-        if (!active) return;
-        stored.current = notes;
-        let legacy = '';
+    let legacy = '';
+    try {
+      legacy = window.localStorage.getItem(LEGACY_KEY) ?? '';
+    } catch {}
+    try {
+      const result = await loadQuickNotes(campaignId, identity, titles, legacy);
+      setState(result.state);
+      setFailed(false);
+      if (legacy) {
         try {
-          legacy = window.localStorage.getItem(LEGACY_KEY) ?? '';
+          window.localStorage.removeItem(LEGACY_KEY);
         } catch {}
-        if (!notes && legacy.trim()) {
-          setText(legacy);
-          pending.current = legacy;
-          void flush().then(() => {
-            try {
-              if (stored.current) window.localStorage.removeItem(LEGACY_KEY);
-            } catch {}
-          });
-          return;
-        }
-        setText(notes?.text ?? '');
-      })
-      .catch((err: unknown) => {
-        console.error('[cockpit-notes] Loading the notes failed:', err);
-        if (active) setStatus('failed');
-      });
-    return () => {
-      active = false;
-    };
-  }, [campaignId, identity, flush]);
+      }
+      if (result.migrated) showToast(labels.migrated);
+    } catch (err) {
+      console.error('[cockpit-notes] Loading the notes failed:', err);
+      setFailed(true);
+    }
+  }, [campaignId, identity, titles, labels.migrated]);
 
-  // Save what is still waiting when the page goes away
   useEffect(() => {
-    const leave = () => {
-      window.clearTimeout(timer.current);
-      void flush();
-    };
-    window.addEventListener('pagehide', leave);
-    return () => window.removeEventListener('pagehide', leave);
-  }, [flush]);
+    void load();
+  }, [load]);
+
+  // A session started or ended: notes go elsewhere now
+  useRealtime(identity ? campaignId : null, TABLES, () => void load());
+
+  const bullets = useMemo(() => bulletsOf(state?.entry?.payload.text ?? '').slice(-SHOWN), [state]);
+
+  useEffect(() => {
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [bullets]);
+
+  const send = async (event?: FormEvent) => {
+    event?.preventDefault();
+    const note = draft.trim();
+    if (!identity || !note || sending) return;
+    setSending(true);
+    try {
+      setState(await addQuickNote(campaignId, note, identity, titles));
+      setDraft('');
+      setFailed(false);
+    } catch (err) {
+      console.error('[cockpit-notes] Saving the note failed:', err);
+      showToast(err instanceof JournalError && err.status === 413 ? labels.full : labels.failed, 'danger');
+    } finally {
+      setSending(false);
+    }
+  };
 
   if (!identity) return <p className="text-2xs text-fg-muted">{labels.locked}</p>;
+  if (!state) return <p className={failed ? 'text-2xs text-danger' : 'text-2xs text-fg-muted'}>{failed ? labels.failed : labels.loading}</p>;
+
+  const target = state.entry?.payload.title || (state.sessionId ? labels.sessionTarget : labels.dayTarget);
 
   return (
-    <div className="flex flex-1 flex-col gap-1">
-      <textarea
-        rows={4}
-        value={text ?? ''}
-        disabled={text === null}
-        maxLength={JOURNAL_LIMITS.text}
-        placeholder={labels.placeholder}
-        aria-label={labels.placeholder}
-        onChange={(event) => {
-          const value = event.target.value;
-          setText(value);
-          pending.current = value;
-          window.clearTimeout(timer.current);
-          timer.current = window.setTimeout(() => void flush(), SAVE_DELAY_MS);
-        }}
-        onBlur={() => {
-          window.clearTimeout(timer.current);
-          void flush();
-        }}
-        className="w-full flex-1 resize-none rounded-lg border border-line bg-surface-sunken p-2.5 text-xs leading-relaxed text-fg-secondary outline-none transition-colors focus:border-line-gold"
-      />
-      {status !== 'idle' && (
-        <p className={status === 'failed' ? 'text-2xs text-danger' : 'text-2xs text-fg-faint'} role="status">
-          {status === 'failed' ? labels.failed : labels.saving}
-        </p>
+    <div className="flex flex-1 flex-col gap-2">
+      <p className="text-2xs text-fg-muted">
+        {labels.target.replace('{title}', target)}
+        {journalHref && (
+          <>
+            {' '}
+            <a href={journalHref} className="text-accent hover:underline">
+              {labels.openJournal}
+            </a>
+          </>
+        )}
+      </p>
+      {bullets.length > 0 ? (
+        <ul ref={list} className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-line-subtle bg-surface-sunken p-2.5 text-xs leading-relaxed text-fg-secondary">
+          {bullets.map((bullet, index) => (
+            <li key={`${index}-${bullet}`} className="flex gap-1.5">
+              <span aria-hidden="true" className="text-fg-faint">
+                -
+              </span>
+              <span className="min-w-0 break-words">{bullet}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-2xs text-fg-faint">{labels.empty}</p>
       )}
+      <form className="flex items-end gap-2" onSubmit={(event) => void send(event)}>
+        <textarea
+          rows={2}
+          value={draft}
+          maxLength={QUICK_NOTE_MAX}
+          placeholder={labels.placeholder}
+          aria-label={labels.placeholder}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              void send();
+            }
+          }}
+          className="min-w-0 flex-1 resize-none rounded-lg border border-line bg-surface-sunken p-2 text-xs leading-relaxed text-fg-secondary outline-none transition-colors focus:border-line-gold"
+        />
+        <button
+          type="submit"
+          disabled={sending || !draft.trim()}
+          title={labels.send}
+          aria-label={labels.send}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-50"
+        >
+          <Icon name="send" />
+        </button>
+      </form>
     </div>
   );
 }

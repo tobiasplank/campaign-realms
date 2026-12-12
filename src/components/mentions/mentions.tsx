@@ -174,15 +174,7 @@ export function useMentionDirectory(input: DirectoryInput): MentionDirectory {
   }, [graph, characters, quests, srd, lang, dictionary, t]);
 
   const byRef = useMemo(() => new Map(targets.map((target) => [target.ref, target])), [targets]);
-  // An SRD mention in a text loads the SRD names so it can be shown
-  const resolve = useCallback(
-    (ref: string) => {
-      const found = byRef.get(ref);
-      if (!found && ref.startsWith('srd:') && srdState === 'idle') loadSrd();
-      return found ?? null;
-    },
-    [byRef, srdState, loadSrd],
-  );
+  const resolve = useCallback((ref: string) => byRef.get(ref) ?? null, [byRef]);
 
   return { targets, resolve, loadSrd, srdState, graph, codexHref: input.codexHref, questsHref: input.questsHref, lang, dictionary };
 }
@@ -209,6 +201,12 @@ export function MentionChip({ refValue }: { refValue: string }) {
   const [open, setOpen] = useState(false);
   const target = directory?.resolve(refValue) ?? null;
   const t = directory?.dictionary.mentions;
+  // An SRD mention in a text loads the SRD names so it can be shown
+  const needsSrd = !target && refValue.startsWith('srd:') && directory?.srdState === 'idle';
+  const loadSrd = directory?.loadSrd;
+  useEffect(() => {
+    if (needsSrd) loadSrd?.();
+  }, [needsSrd, loadSrd]);
   if (!directory || !t || !target) {
     return <span className="realm-mention realm-mention--unknown">@{t?.unknown ?? '?'}</span>;
   }

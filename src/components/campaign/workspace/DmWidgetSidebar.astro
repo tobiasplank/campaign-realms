@@ -18,19 +18,32 @@ interface Props {
   encounters?: boolean;
   /** Journal module on: the member's encrypted notes show below the chat */
   journal?: boolean;
+  /** Journal page, for the quick notes link */
+  journalHref?: string;
   /** Planning page (DM roles, planning module): the running session's folder shows here */
   planningHref?: string;
 }
 
-const { userRole = 'owner', locale = Astro.locals.locale || 'en', collapsedByDefault = false, campaignId, userId, encounters = false, journal = false, planningHref } = Astro.props;
+const { userRole = 'owner', locale = Astro.locals.locale || 'en', collapsedByDefault = false, campaignId, userId, encounters = false, journal = false, planningHref, journalHref } = Astro.props;
 const isDm = isCampaignDm(userRole);
 const tr = (key: string, params?: Record<string, string | number>) => t(`dmWorkspace.sidebar.${key}`, params, locale);
 
 const notesLabels = {
-  placeholder: isDm ? t('campaignWorkspace.sidebar.quickNotesPlaceholder', {}, locale) : t('campaignWorkspace.sidebar.quickNotesPlaceholderPlayer', {}, locale),
-  saving: tr('notesSaving'),
+  placeholder: tr('notesPlaceholder'),
+  send: tr('notesSend'),
   failed: tr('notesFailed'),
+  full: tr('notesFull'),
   locked: tr('notesLocked'),
+  loading: tr('notesLoading'),
+  empty: tr('notesEmpty'),
+  target: tr('notesTarget'),
+  sessionTarget: tr('notesSessionTarget'),
+  dayTarget: tr('notesDayTarget'),
+  openJournal: tr('notesOpenJournal'),
+  migrated: tr('notesMigrated'),
+  sessionTitle: tr('notesSessionTitle'),
+  dayTitle: tr('notesDayTitle'),
+  earlierTitle: tr('notesEarlierTitle'),
 };
 
 ---
@@ -87,7 +100,7 @@ const notesLabels = {
             {isDm ? t('campaignWorkspace.sidebar.quickNotes', {}, locale) : t('campaignWorkspace.sidebar.quickNotesPlayer', {}, locale)}
           </span>
         </div>
-        <CockpitNotes client:only="react" userId={userId} campaignId={campaignId} labels={notesLabels} />
+        <CockpitNotes client:only="react" userId={userId} campaignId={campaignId} lang={locale} journalHref={journalHref} labels={notesLabels} />
       </div>
     )}
   </div>

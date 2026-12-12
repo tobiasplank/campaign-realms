@@ -19,6 +19,11 @@ function MentionNodeView({ node }: NodeViewProps) {
   const directory = useMentions();
   const ref = String(node.attrs.ref ?? '');
   const target = directory?.resolve(ref) ?? null;
+  const needsSrd = !target && ref.startsWith('srd:') && directory?.srdState === 'idle';
+  const loadSrd = directory?.loadSrd;
+  useEffect(() => {
+    if (needsSrd) loadSrd?.();
+  }, [needsSrd, loadSrd]);
   return (
     <NodeViewWrapper as="span" className={target ? 'realm-mention' : 'realm-mention realm-mention--unknown'} data-mention="">
       {target && <Icon name={MENTION_ICONS[target.group]} size="1em" />}

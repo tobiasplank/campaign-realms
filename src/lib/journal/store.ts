@@ -14,9 +14,10 @@ import type { ContentRecord } from '../campaignContent/wire';
 import type { JournalSessionRow, PrivateJournalRow } from '../../pages/api/campaigns/[id]/journal';
 import {
   JOURNAL_LIMITS,
+  appendBullet,
   parseCockpitNotes,
+  quickNoteKey,
   parseJournalPrivate,
-  type CockpitNotesPayload,
   type JournalCommentPayload,
   type JournalEntryPayload,
   type JournalModuleSettings,
@@ -178,34 +179,10 @@ async function openPrivateRow(key: CryptoKey, campaignId: string, row: PrivateJo
   return value;
 }
 
-export interface OpenCockpitNotes {
-  id: string;
-  revision: number;
-  text: string;
-}
-
-/** The member's cockpit notes in this campaign; null when none are stored yet */
-export async function loadCockpitNotes(campaignId: string, identity: Identity): Promise<OpenCockpitNotes | null> {
-  const state = await fetchJournalState(campaignId);
-  const row = state.entries.find((entry) => entry.kind === 'notes');
-  if (!row) return null;
-  const payload = parseCockpitNotes(await openPrivateRow(await privateKey(identity, campaignId), campaignId, row, identity));
-  if (!payload) throw new JournalError(422, 'malformed');
-  return { id: row.id, revision: row.revision, text: payload.text };
-}
-
-export async function saveCockpitNotes(campaignId: string, text: string, previous: OpenCockpitNotes | null, identity: Identity): Promise<OpenCockpitNotes> {
-  const payload: CockpitNotesPayload = { v: 1, text: text.slice(0, JOURNAL_LIMITS.text) };
-  const id = previous?.id ?? uuidV7();
-  const revision = (previous?.revision ?? 0) + 1;
-  const sealed = await sealPrivateEntry(await privateKey(identity, campaignId), { userId: identity.userId, campaignId, entryId: id, kind: 'notes', revision }, payload);
-  await request(journalUrl(campaignId), { method: 'PUT', body: JSON.stringify({ id, kind: 'notes', revision, iv: sealed.iv, ciphertext: sealed.ciphertext }) });
-  revisionStore.set(id, revision);
-  return { id, revision, text: payload.text };
-}
-
 /** Stores a private entry; returns its id and new revision */
 export async function savePrivateEntry(campaignId: string, payload: JournalPrivatePayload, previous: OpenPrivateEntry | null, identity: Identity): Promise<{ id: string; revision: number }> {
+  // The journal editor doesn't know the quick-notes marker; keep it
+  if (previous?.payload.quick && payload.quick === undefined) payload = { ...payload, quick: previous.payload.quick };
   if (!parseJournalPrivate(payload)) throw new JournalError(400, 'invalid');
   const id = previous?.id ?? uuidV7();
   const revision = (previous?.revision ?? 0) + 1;
@@ -222,4 +199,78 @@ export async function deletePrivateEntry(campaignId: string, id: string): Promis
 
 export async function saveJournalSettings(campaignId: string, authors: JournalAuthorMode): Promise<JournalModuleSettings> {
   return (await request<{ settings: JournalModuleSettings }>(journalUrl(campaignId), { method: 'PATCH', body: JSON.stringify({ authors }) })).settings;
+}
+
+// ---------------------------------------------------------------------------
+// Quick notes from the cockpit (phase N)
+// ---------------------------------------------------------------------------
+
+export interface QuickNotesTitles {
+  /** Title of a running session's entry */
+  session: (startedAt: string) => string;
+  /** Title of a day's entry outside a session */
+  day: (now: Date) => string;
+  /** Title for the free-text cockpit notes kept from before */
+  earlier: string;
+}
+
+export interface QuickNotesState {
+  key: string;
+  /** Running session, if any */
+  sessionId: string | null;
+  entry: OpenPrivateEntry | null;
+}
+
+async function quickState(campaignId: string, identity: Identity, now: Date): Promise<{ state: QuickNotesState; journal: JournalState; entries: OpenPrivateEntry[] }> {
+  const journal = await fetchJournalState(campaignId);
+  const { entries } = await openPrivateEntries(campaignId, journal.entries, identity);
+  const key = quickNoteKey(journal.sessions, now);
+  const sessionId = key.startsWith('session:') ? key.slice('session:'.length) : null;
+  return { state: { key, sessionId, entry: entries.find((entry) => entry.payload.quick === key) ?? null }, journal, entries };
+}
+
+/**
+ * Where quick notes go right now and what is already there. The free-text
+ * cockpit notes from before (row kind 'notes', and the older localStorage
+ * notes) move into a private entry once.
+ */
+export async function loadQuickNotes(campaignId: string, identity: Identity, titles: QuickNotesTitles, legacyText: string): Promise<{ state: QuickNotesState; migrated: boolean }> {
+  const { state, journal } = await quickState(campaignId, identity, new Date());
+  let migrated = false;
+  const notesRow = journal.entries.find((entry) => entry.kind === 'notes');
+  let earlier = legacyText.trim();
+  if (notesRow) {
+    const payload = parseCockpitNotes(await openPrivateRow(await privateKey(identity, campaignId), campaignId, notesRow, identity).catch(() => null));
+    if (payload?.text.trim()) earlier = [payload.text.trim(), earlier].filter(Boolean).join('\n\n');
+  }
+  if (earlier) {
+    await savePrivateEntry(campaignId, { v: 1, title: titles.earlier, text: earlier.slice(0, JOURNAL_LIMITS.text), sessionId: null }, null, identity);
+    migrated = true;
+  }
+  if (notesRow) await deletePrivateEntry(campaignId, notesRow.id);
+  return { state, migrated };
+}
+
+/** Adds one note as a bullet to the current quick-notes entry (created on the first note) */
+export async function addQuickNote(campaignId: string, note: string, identity: Identity, titles: QuickNotesTitles): Promise<QuickNotesState> {
+  if (!note.trim()) throw new JournalError(400, 'invalid');
+  for (let attempt = 0; ; attempt++) {
+    const now = new Date();
+    const { state, journal } = await quickState(campaignId, identity, now);
+    const previous = state.entry;
+    const text = appendBullet(previous?.payload.text ?? '', note);
+    if (text.length > JOURNAL_LIMITS.text) throw new JournalError(413, 'full');
+    const session = state.sessionId ? journal.sessions.find((entry) => entry.id === state.sessionId) : undefined;
+    const payload: JournalPrivatePayload = previous
+      ? { ...previous.payload, text }
+      : { v: 1, title: session ? titles.session(session.startedAt) : titles.day(now), text, sessionId: state.sessionId, quick: state.key };
+    try {
+      const saved = await savePrivateEntry(campaignId, payload, previous, identity);
+      const at = new Date().toISOString();
+      return { ...state, entry: { id: saved.id, revision: saved.revision, payload, createdAt: previous?.createdAt ?? at, updatedAt: at } };
+    } catch (err) {
+      // Another tab or device added a note at the same time
+      if (attempt >= 2 || !(err instanceof JournalError) || err.status !== 409) throw err;
+    }
+  }
 }

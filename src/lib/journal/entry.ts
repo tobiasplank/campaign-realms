@@ -53,7 +53,38 @@ export interface JournalPrivatePayload {
   title: string;
   text: string;
   sessionId: string | null;
+  /**
+   * Quick notes from the cockpit (phase N): `session:<id>` for the entry of a
+   * running session, `day:<YYYY-MM-DD>` for the notes of a day outside one
+   */
+  quick?: string;
 }
+
+export const QUICK_NOTE_MAX = 1000;
+const QUICK_KEY = /^(session:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|day:\d{4}-\d{2}-\d{2})$/i;
+
+/** The private entry quick notes go to: the running session, else the day */
+export function quickNoteKey(sessions: readonly { id: string; endedAt: string | null }[], now: Date): string {
+  const running = sessions.find((session) => !session.endedAt);
+  if (running) return `session:${running.id}`;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `day:${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** One note as a bullet: line breaks become spaces */
+export function quickNoteBullet(note: string): string {
+  return `- ${note.replace(/\s+/g, ' ').trim().slice(0, QUICK_NOTE_MAX)}`;
+}
+
+/** Appends a bullet to an entry text */
+export const appendBullet = (text: string, note: string): string => (text.trim() ? `${text.replace(/\s+$/, '')}\n${quickNoteBullet(note)}` : quickNoteBullet(note));
+
+/** The bullets of an entry text, oldest first */
+export const bulletsOf = (text: string): string[] =>
+  text
+    .split('\n')
+    .filter((line) => line.startsWith('- '))
+    .map((line) => line.slice(2));
 
 type Unknown = Record<string, unknown>;
 const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -107,13 +138,14 @@ export function parseJournalComment(value: unknown): JournalCommentPayload | nul
 }
 
 export function parseJournalPrivate(value: unknown): JournalPrivatePayload | null {
-  if (!isObject(value) || value.v !== 1 || !hasOnly(value, ['v', 'title', 'text', 'sessionId'])) return null;
+  if (!isObject(value) || value.v !== 1 || !hasOnly(value, ['v', 'title', 'text', 'sessionId', 'quick'])) return null;
+  if (value.quick !== undefined && (typeof value.quick !== 'string' || !QUICK_KEY.test(value.quick))) return null;
   const title = boundedText(value.title, JOURNAL_LIMITS.title, false);
   const text = boundedText(value.text, JOURNAL_LIMITS.text, false);
   const sessionId = optionalId(value.sessionId);
   if (title === null || text === null || sessionId === undefined) return null;
   if (!title && !text) return null;
-  return { v: 1, title, text, sessionId };
+  return { v: 1, title, text, sessionId, ...(typeof value.quick === 'string' ? { quick: value.quick } : {}) };
 }
 
 /** The member's cockpit notes: one private row of kind 'notes' per campaign */
