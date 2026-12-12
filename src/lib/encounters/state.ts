@@ -43,6 +43,8 @@ export interface Combatant {
   conSave: number | null;
   /** DM roles only: the NPC behind the combatant */
   npcId: string | null;
+  /** DM roles only: the stat block behind a monster (`srd:<slug>`, `creature:<id>`) */
+  source: string | null;
   /** DM roles only: limited abilities with their spent uses */
   resources: TrackedResource[];
   conditions: ToggleCondition[];
@@ -201,6 +203,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
             attacks: [],
             conSave: null,
             npcId: null,
+            source: null,
             resources: [],
             conditions: [],
             concentrating: false,
@@ -390,6 +393,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       if (entry.attacks) item.attacks = entry.attacks;
       if (entry.conSave !== undefined) item.conSave = entry.conSave;
       if (entry.npcId && item.kind === 'npc') item.npcId = entry.npcId;
+      if (entry.source && item.kind === 'monster') item.source = entry.source;
       if (entry.resources) item.resources = entry.resources.map((resource) => ({ ...resource, spent: resource.spent ?? 0, due: false }));
       if (!item.hp && entry.hpMax !== null && item.kind !== 'pc') item.hp = { hp: entry.hp ?? entry.hpMax, hpMax: entry.hpMax, temp: entry.temp ?? 0 };
       if (item.initiative === null) item.initMod = entry.initMod;

@@ -111,7 +111,7 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
         ...(stats?.conSave !== undefined ? { conSave: stats.conSave } : {}),
         ...(stats?.hp !== undefined ? { hp: stats.hp } : {}),
         ...(stats?.temp ? { temp: stats.temp } : {}),
-        ...(participant.source === 'npc' ? { npcId: participant.ref } : {}),
+        ...(participant.source === 'npc' ? { npcId: participant.ref } : { source: `${participant.source}:${participant.ref}` }),
         // Every combatant counts its own uses
         ...(stats?.resources ? { resources: stats.resources } : {}),
       });

@@ -165,6 +165,8 @@ export interface StatsEntry {
   npcId?: string;
   /** Limited abilities of the stat block: legendary actions and resistances, Recharge, X/Day */
   resources?: ResourceEntry[];
+  /** Monsters: the stat block behind the combatant (`srd:<slug>` or `creature:<id>`), for loot and XP (phase L4) */
+  source?: string;
 }
 
 /** Legendary Actions and Legendary Resistance; other keys name a limited stat block entry */
@@ -324,7 +326,8 @@ function parseResourceEntry(value: unknown): ResourceEntry | null {
 }
 
 function parseStatsEntry(value: unknown): StatsEntry | null {
-  if (!isObject(value) || !only(value, ['pid', 'ac', 'hpMax', 'initMod', 'attacks', 'conSave', 'hp', 'temp', 'npcId', 'resources']) || !isPid(value.pid) || !isInt(value.initMod, -10, 30)) return null;
+  if (!isObject(value) || !only(value, ['pid', 'ac', 'hpMax', 'initMod', 'attacks', 'conSave', 'hp', 'temp', 'npcId', 'resources', 'source']) || !isPid(value.pid) || !isInt(value.initMod, -10, 30)) return null;
+  if (value.source !== undefined && (typeof value.source !== 'string' || !STATS_SOURCE.test(value.source))) return null;
   if (value.conSave !== undefined && !isInt(value.conSave, -10, 30)) return null;
   if (value.ac !== null && !isInt(value.ac, 0, 50)) return null;
   if (value.hpMax !== null && !isInt(value.hpMax, 1, 10_000)) return null;
@@ -356,8 +359,11 @@ function parseStatsEntry(value: unknown): StatsEntry | null {
     ...(value.temp !== undefined ? { temp: value.temp as number } : {}),
     ...(value.npcId !== undefined ? { npcId: value.npcId as string } : {}),
     ...(resources ? { resources } : {}),
+    ...(value.source !== undefined ? { source: value.source as string } : {}),
   };
 }
+
+const STATS_SOURCE = /^(?:srd:[a-z0-9]+(?:-[a-z0-9]+)*|creature:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
 /** The damage dice must match the formula (twice the dice on a natural 20) */
 function parseAttack(value: Unknown): AttackEvent | null {

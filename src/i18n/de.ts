@@ -3644,6 +3644,8 @@ export const de: TranslationDictionary = {
       addParticipants: "Teilnehmer hinzufügen",
       end: "Begegnung beenden",
       confirmEnd: "Wirklich beenden?",
+      endLoot: "Beenden und Beute verteilen",
+      confirmEndLoot: "Encounter beenden und das Verteilen mit Ausrüstung und EP der besiegten Gegner öffnen?",
       ended: "Begegnung beendet.",
       endMyTurn: "Meinen Zug beenden",
       notes: "Notizen",

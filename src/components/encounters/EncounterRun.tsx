@@ -24,7 +24,7 @@ import CombatantStatus from './CombatantStatus';
 import CombatantResources, { resourceName } from './CombatantResources';
 import { rollD20 } from '../../lib/play/dice';
 import HpControl from './HpControl';
-import { deriveState, nextTurn, type AttackRecord, type Combatant } from '../../lib/encounters/state';
+import { deriveState, nextTurn, type AttackRecord, type Combatant, type EncounterState } from '../../lib/encounters/state';
 
 interface EncounterRunProps {
   dictionary: TranslationDictionary;
@@ -34,6 +34,8 @@ interface EncounterRunProps {
   keys: CampaignKeys;
   loaded: LoadedEncounter & { encounter: NonNullable<LoadedEncounter['encounter']> };
   onChanged: () => void;
+  /** DM roles: after ending, opens the distribution with the loot of the defeated opponents (phase L4) */
+  onLoot?: (state: EncounterState) => Promise<void>;
   /** Initiative modifiers from the character sheets, by character id */
   initiativeMods: ReadonlyMap<string, number>;
   /** Attacks of player characters from their sheets, by character id (phase P6c) */
@@ -60,7 +62,7 @@ function storedMod(characterId: string): number {
   }
 }
 
-export default function EncounterRun({ dictionary, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcConSaves, loaded, onChanged, addPanel }: EncounterRunProps) {
+export default function EncounterRun({ dictionary, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcConSaves, loaded, onChanged, addPanel, onLoot }: EncounterRunProps) {
   const t = dictionary.encounters.run;
   const sides = dictionary.encounters.sides;
   const state = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
@@ -212,12 +214,16 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
     [ranked[index], ranked[target]] = [ranked[target], ranked[index]];
     void send(`move:${item.pid}`, [{ scope: 'all', event: { t: 'order', pids: ranked } }]);
   };
-  const end = async () => {
-    setBusy('end');
+  const end = async (withLoot = false) => {
+    setBusy(withLoot ? 'loot' : 'end');
     try {
       await appendEvents(campaignId, loaded.encounter.id, keys, [{ scope: 'all', event: { t: 'end' } }]);
       await endEncounter(campaignId, loaded.encounter.id);
       showToast(t.ended);
+      if (withLoot && onLoot) {
+        await onLoot(state);
+        return;
+      }
       onChanged();
     } catch (err) {
       console.error('[encounters] Ending failed:', err);
@@ -257,7 +263,12 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
             <Button variant="ghost" icon="plus" onClick={() => setAdding((open) => !open)}>
               {t.addParticipants}
             </Button>
-            <ConfirmButton variant="danger" icon="flag" confirmLabel={t.confirmEnd} busy={busy === 'end'} onConfirm={end}>
+            {onLoot && (
+              <ConfirmButton variant="secondary" icon="package" confirmLabel={t.confirmEndLoot} busy={busy === 'loot'} onConfirm={() => end(true)}>
+                {t.endLoot}
+              </ConfirmButton>
+            )}
+            <ConfirmButton variant="danger" icon="flag" confirmLabel={t.confirmEnd} busy={busy === 'end'} onConfirm={() => end()}>
               {t.end}
             </ConfirmButton>
           </div>

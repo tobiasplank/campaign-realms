@@ -39,7 +39,11 @@ import {
 } from '../../lib/encounters/sources';
 import { appendEvents, loadRunningEncounter, startEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { buildLaunch } from '../../lib/encounters/launch';
-import { deriveState } from '../../lib/encounters/state';
+import { deriveState, type EncounterState } from '../../lib/encounters/state';
+import { storeLootPrefill } from '../../lib/items/loot';
+import { loadStatBlock } from '../../lib/companions/creatures';
+import { fetchCampaignContent, openCampaignContent } from '../../lib/campaignContent/client';
+import { localize, type LocalizedText } from '../../lib/srd/content';
 import { usePartyData } from '../campaign/workspace/CampaignParties';
 import EncounterEditor from './EncounterEditor';
 import EncounterRun from './EncounterRun';
@@ -165,6 +169,45 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const sheets = useCharacterSheets(props, identity, keys);
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const combat = useSheetCombat(sheets, dictionary, props.lang);
+
+  /** Loot of the defeated opponents for the distribution page (phase L4) */
+  const prepareLoot = useCallback(
+    async (state: EncounterState) => {
+      if (!keys) return;
+      const defeated = state.combatants.filter((item) => item.kind === 'monster' && item.side === 'enemies' && item.health === 'defeated' && item.source);
+      const creatureIds = new Set(defeated.flatMap((item) => (item.source?.startsWith('creature:') ? [item.source.slice('creature:'.length)] : [])));
+      const creatures = new Map<string, { xp: number; gear: string }>();
+      if (creatureIds.size > 0) {
+        const rows = (await fetchCampaignContent(props.campaignId, ['creature'])).filter((row) => creatureIds.has(row.id));
+        for (const row of rows) {
+          const opened = await openCampaignContent(row, keys, identity).catch(() => null);
+          if (!opened?.ok || opened.value.kind !== 'creature') continue;
+          const data = opened.value.payload.data as { xp?: unknown; details?: { gear?: LocalizedText } };
+          creatures.set(row.id, { xp: Number.isInteger(data.xp) ? (data.xp as number) : 0, gear: data.details?.gear ? localize(data.details.gear, props.lang) : '' });
+        }
+      }
+      let xp = 0;
+      const gear: string[] = [];
+      for (const item of defeated) {
+        const source = item.source ?? '';
+        if (source.startsWith('srd:')) {
+          const block = await loadStatBlock(source.slice(4));
+          if (!block) continue;
+          xp += block.data.xp;
+          if (block.data.details.gear) gear.push(localize(block.data.details.gear, props.lang));
+        } else {
+          const creature = creatures.get(source.slice('creature:'.length));
+          if (!creature) continue;
+          xp += creature.xp;
+          if (creature.gear) gear.push(creature.gear);
+        }
+      }
+      const characters = [...new Set(state.combatants.flatMap((item) => (item.kind === 'pc' && item.characterId ? [item.characterId] : [])))];
+      storeLootPrefill(props.campaignId, { v: 1, title: state.title, characters, xp, gear });
+      window.location.assign(window.location.pathname.replace(/\/encounters\/?$/, '/players/distribute') + '?loot=1');
+    },
+    [keys, identity, props.campaignId, props.lang],
+  );
 
   // `?start=<id>` (from the planning module) opens the start form of a prepared encounter once
   const [linked, setLinked] = useState(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('start')));
@@ -346,15 +389,12 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         isDm
         keys={keys}
         initiativeMods={initiativeMods}
-      pcAttacks={combat.attacks}
-      pcArmor={combat.armor}
-      pcConSaves={combat.conSaves}
         pcAttacks={combat.attacks}
         pcArmor={combat.armor}
-      pcConSaves={combat.conSaves}
         pcConSaves={combat.conSaves}
         loaded={live}
         onChanged={running.reload}
+        onLoot={prepareLoot}
         addPanel={<ParticipantPicker t={t} ui={dictionary.ui} options={options} taken={taken} onAdd={(option) => void addToRunning(option)} />}
       />
       </>

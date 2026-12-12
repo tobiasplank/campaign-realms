@@ -71,6 +71,7 @@ import { createRulesLabels } from '../../character/labels';
 import { activeStages, stageName, type ConditionStage } from '../../../lib/items/conditions';
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
 import { defaultConditionOf } from '../../../lib/items/carried';
+import { lootCondition, matchGear, mergeLoot, takeLootPrefill, type LootPrefill } from '../../../lib/items/loot';
 
 export interface DistributionWizardProps {
   lang: Locale;
@@ -138,6 +139,35 @@ const INITIAL: DistributionData = {
   reason: '',
 };
 
+/** The wizard after an encounter: its characters, the XP and the gear of the defeated opponents (phase L4) */
+function lootData(loot: LootPrefill, context: WizardContext, xpUsed: boolean): DistributionData {
+  const characters = loot.characters.filter((id) => context.names.has(id));
+  const armor = new Set(context.itemOptions.filter((option) => option.armor).map((option) => option.ref));
+  const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+  const found = loot.gear.flatMap((line) =>
+    matchGear(line, context.itemOptions).flatMap((item) =>
+      // Each piece gets its own condition; armor of the defeated is worn harder
+      Array.from({ length: item.quantity }, () => {
+        const stage = lootCondition(context.stages, random, armor.has(item.ref));
+        return { ref: item.ref, quantity: 1, ...(stage ? { condition: stage.id } : {}) };
+      }),
+    ),
+  );
+  const items: ItemRow[] = mergeLoot(found)
+    .slice(0, INVENTORY_LIMITS.items)
+    .map((item) => ({
+      key: `ref:${item.ref}|${item.condition ?? ''}`,
+      label: context.labelOf(item),
+      ref: item.ref,
+      ...(item.condition ? { condition: item.condition } : {}),
+      quantity: item.quantity,
+      // Loot is shared out, not given to everyone
+      mode: 'equal',
+      individual: {},
+    }));
+  return { ...INITIAL, characters, xp: xpUsed && loot.xp > 0 ? loot.xp : null, xpShare: { mode: 'split', split: 'equal' }, items, reason: loot.title.slice(0, INVENTORY_LIMITS.reason) };
+}
+
 /** Everything the steps need, loaded once */
 interface WizardContext {
   keys: CampaignKeys;
@@ -146,7 +176,7 @@ interface WizardContext {
   names: Map<string, string>;
   /** Level on each character's card (start XP before its first ledger entry) */
   levels: Map<string, number>;
-  itemOptions: { ref: string; label: string }[];
+  itemOptions: { ref: string; label: string; armor: boolean }[];
   /** Item name, with its condition while conditions are on */
   labelOf: (item: HeldItem | ItemChange) => string;
   /** Stages of the item conditions in force; empty while they are off */
@@ -207,7 +237,7 @@ function Loader(props: Inner) {
       const labels = createRulesLabels(dictionary, lang, content);
       const itemOptions = content
         .list('item')
-        .map((entry) => ({ ref: entry.ref, label: labels.entry('item', entry.ref) }))
+        .map((entry) => ({ ref: entry.ref, label: labels.entry('item', entry.ref), armor: Boolean(entry.data.armor) }))
         .sort((a, b) => a.label.localeCompare(b.label, lang));
       const labelOf = (item: HeldItem | ItemChange) => {
         if (!('ref' in item)) return item.name;
@@ -333,9 +363,11 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const t = dictionary.distribution;
   const c = dictionary.currencies;
   const { book, roster } = context;
-  const [data, setData] = useState<DistributionData>(() =>
-    props.preselectNpc && context.npcs.some((npc) => npc.id === props.preselectNpc) ? { ...INITIAL, npcs: [props.preselectNpc] } : INITIAL,
-  );
+  const [data, setData] = useState<DistributionData>(() => {
+    if (props.preselectNpc && context.npcs.some((npc) => npc.id === props.preselectNpc)) return { ...INITIAL, npcs: [props.preselectNpc] };
+    const loot = isDm && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('loot') ? takeLootPrefill(campaignId) : null;
+    return loot ? lootData(loot, context, isDm && rules.advancement === 'xp') : INITIAL;
+  });
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'danger' | 'warning'; message: string } | null>(null);
   const [search, setSearch] = useState('');

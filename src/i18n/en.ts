@@ -3642,6 +3642,8 @@ export const en = {
       addParticipants: "Add participants",
       end: "End encounter",
       confirmEnd: "Really end?",
+      endLoot: "End and distribute loot",
+      confirmEndLoot: "End the encounter and open the distribution with the gear and XP of the defeated opponents?",
       ended: "Encounter ended.",
       endMyTurn: "End my turn",
       notes: "Notes",
