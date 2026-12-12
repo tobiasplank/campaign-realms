@@ -134,7 +134,17 @@ export interface ShopSecretPayload {
   cash: number | null;
   notes: string;
   journal: ShopEvent[];
+  /**
+   * Default stock (phase H2): what "Restock" fills the stock up to. DM only,
+   * so customers don't see what the merchant plans to bring in.
+   */
+  baseStock?: BaseStockLine[];
 }
+
+/** A default stock line: matched to the stock by item and condition */
+export type BaseStockLine = Omit<StockLine, 'id' | 'quantity'> & { quantity: number };
+
+export const baseStockKey = (line: { ref: string; condition?: string }): string => `${line.ref}|${line.condition ?? ''}`;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const ITEM_REF = /^(srd|campaign):\S{1,200}$/;
@@ -178,6 +188,21 @@ function parseAdjustments(value: unknown): ShopAdjustment[] | null {
     const note = text(item.note, SHOP_LIMITS.note);
     if (!id || !target || percent === null || note === null) return null;
     result.push({ id, target, percent, note });
+  }
+  return result;
+}
+
+function parseBaseStock(value: unknown): BaseStockLine[] | null {
+  if (!Array.isArray(value) || value.length > SHOP_LIMITS.stock) return null;
+  const withIds = value.map((item, index) => (isObject(item) ? { ...item, id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}` } : item));
+  const lines = parseStock(withIds);
+  if (!lines) return null;
+  const seen = new Set<string>();
+  const result: BaseStockLine[] = [];
+  for (const { id: _id, ...line } of lines) {
+    if (line.quantity === null || seen.has(baseStockKey(line))) return null;
+    seen.add(baseStockKey(line));
+    result.push({ ...line, quantity: line.quantity });
   }
   return result;
 }
@@ -274,7 +299,7 @@ function parseEvent(value: unknown): ShopEvent | null {
 }
 
 export function parseShopSecret(value: unknown): ShopSecretPayload | null {
-  if (!isObject(value) || value.v !== SHOP_VERSION || !hasOnly(value, ['v', 'shopId', 'cash', 'notes', 'journal'])) return null;
+  if (!isObject(value) || value.v !== SHOP_VERSION || !hasOnly(value, ['v', 'shopId', 'cash', 'notes', 'journal', 'baseStock'])) return null;
   const shopId = uuid(value.shopId);
   const cash = value.cash === null ? null : int(value.cash, 0, SHOP_LIMITS.cash);
   const notes = text(value.notes, SHOP_LIMITS.notes);
@@ -285,7 +310,9 @@ export function parseShopSecret(value: unknown): ShopSecretPayload | null {
     if (!event) return null;
     journal.push(event);
   }
-  return { v: SHOP_VERSION, shopId, cash, notes, journal };
+  const baseStock = value.baseStock === undefined ? undefined : parseBaseStock(value.baseStock);
+  if (baseStock === null) return null;
+  return { v: SHOP_VERSION, shopId, cash, notes, journal, ...(baseStock && baseStock.length > 0 ? { baseStock } : {}) };
 }
 
 export const emptyShop = (name = ''): ShopPayload => ({

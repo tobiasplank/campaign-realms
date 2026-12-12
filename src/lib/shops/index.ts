@@ -40,8 +40,8 @@ import { applyInventoryChanges, type InventoryChange } from '../campaign/invento
 import { activeStages } from '../items/conditions';
 import { loadConditionSettings } from '../items/conditionStore';
 import type { ItemData } from '../srd/schema';
-import { addJournalEvent, emptyShopSecret, type ShopEvent, type ShopPayload, type ShopSecretPayload } from './shop';
-import { bookCash, bookStock, checkTrade, itemInfoOf, orderItems, type Customer, type ItemInfo, type PricedOrder, type ShopOrder } from './order';
+import { addJournalEvent, emptyShopSecret, type BaseStockLine, type ShopEvent, type ShopPayload, type ShopSecretPayload } from './shop';
+import { bookCash, bookStock, checkTrade, restockShop, itemInfoOf, orderItems, type Customer, type ItemInfo, type PricedOrder, type ShopOrder } from './order';
 
 export type ShopVisibility = Extract<CampaignContentVisibility, 'party' | 'gm' | 'selected'>;
 
@@ -84,6 +84,8 @@ export interface SaveShopInput {
   visibility: ShopVisibility;
   cash: number | null;
   notes: string;
+  /** Default stock (phase H2) */
+  baseStock: BaseStockLine[];
   previous: OpenShop | null;
 }
 
@@ -109,7 +111,8 @@ export async function saveShop(input: SaveShopInput, recipients: ShopRecipients,
   );
 
   const base = previous?.secret?.payload ?? emptyShopSecret(id);
-  const secret: ShopSecretPayload = { ...base, cash: input.cash, notes: input.notes.trim() };
+  const { baseStock: _old, ...rest } = base;
+  const secret: ShopSecretPayload = { ...rest, cash: input.cash, notes: input.notes.trim(), ...(input.baseStock.length > 0 ? { baseStock: input.baseStock } : {}) };
   if (previous?.secret) {
     if (JSON.stringify(previous.secret.payload) !== JSON.stringify(secret)) {
       const handle = previous.secret.handle;
@@ -442,4 +445,24 @@ export async function undoShopTrade(campaignId: string, shopId: string, event: S
     identity,
   );
   await logShopEvent(campaignId, shopId, 'shop.undone', event.characterId);
+}
+
+/**
+ * Restock (phase H2): fills the stock up to the default stock in one save.
+ * Returns how many stock lines changed (0: nothing to do).
+ */
+export async function restockFromBase(campaignId: string, shopId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
+  let changed = 0;
+  await updateShop(
+    campaignId,
+    shopId,
+    (shop, secret) => {
+      const result = restockShop(shop, secret.baseStock ?? [], uuidV7);
+      changed = result.changed;
+      return { shop: result.shop, secret };
+    },
+    keys,
+    identity,
+  );
+  return changed;
 }

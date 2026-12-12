@@ -21,7 +21,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import { stageName } from '../../lib/items/conditions';
 import type { WorldGraph } from '../../lib/world';
-import { DEFAULT_BUYBACK, DEFAULT_HAGGLE_DC, DEFAULT_SHOP_FACTOR, SHOP_CATEGORIES, SHOP_LIMITS, type AdjustmentTarget, type ShopCategory, type ShopPayload, type StockLine } from '../../lib/shops/shop';
+import { DEFAULT_BUYBACK, DEFAULT_HAGGLE_DC, DEFAULT_SHOP_FACTOR, SHOP_CATEGORIES, SHOP_LIMITS, type AdjustmentTarget, type ShopCategory, type ShopPayload, type StockLine, type BaseStockLine, baseStockKey } from '../../lib/shops/shop';
 import type { OpenShop, ShopVisibility } from '../../lib/shops';
 
 export interface ShopDraft {
@@ -29,6 +29,7 @@ export interface ShopDraft {
   visibility: ShopVisibility;
   cash: number | null;
   notes: string;
+  baseStock: BaseStockLine[];
 }
 
 interface ShopEditorProps {
@@ -63,6 +64,8 @@ interface StockRow {
   quantity: number | null;
   /** Gold pieces; null for the item's own price */
   priceGp: number | null;
+  /** Default stock (phase H2); null for none */
+  base: number | null;
 }
 
 function Fieldset({ legend, children, hint }: { legend: string; children: ReactNode; hint?: string }) {
@@ -100,18 +103,22 @@ export default function ShopEditor(props: ShopEditorProps) {
   const [adjustments, setAdjustments] = useState<AdjustmentRow[]>(() =>
     (start?.adjustments ?? []).map((entry) => ({ id: entry.id, kind: entry.target.kind, value: targetValue(entry.target), percent: entry.percent, note: entry.note })),
   );
-  const [stock, setStock] = useState<StockRow[]>(() =>
-    (start?.stock ?? []).map((line) => ({
-      id: line.id,
-      ref: line.ref,
-      condition: line.condition ?? '',
-      unlimited: line.quantity === null,
-      quantity: line.quantity,
-      // Campaign items keep a snapshot price; only show it when it differs from the item
-      priceGp: line.price !== undefined && !(line.ref.startsWith('campaign:') && line.price === context.infoOf(line.ref)?.cost) ? toGp(line.price) : null,
-    })),
-  );
   const secret = shop?.secret?.payload;
+  const [stock, setStock] = useState<StockRow[]>(() => {
+    // Campaign items keep a snapshot price; only show it when it differs from the item
+    const ownPrice = (line: { ref: string; price?: number }) =>
+      line.price !== undefined && !(line.ref.startsWith('campaign:') && line.price === context.infoOf(line.ref)?.cost) ? toGp(line.price) : null;
+    const base = new Map((secret?.baseStock ?? []).map((line) => [baseStockKey(line), line]));
+    const rows: StockRow[] = (start?.stock ?? []).map((line) => {
+      const key = baseStockKey(line);
+      const entry = base.get(key);
+      base.delete(key);
+      return { id: line.id, ref: line.ref, condition: line.condition ?? '', unlimited: line.quantity === null, quantity: line.quantity, priceGp: ownPrice(line), base: entry?.quantity ?? null };
+    });
+    // Default lines whose stock line is gone come back as sold-out rows
+    for (const line of base.values()) rows.push({ id: uuidV7(), ref: line.ref, condition: line.condition ?? '', unlimited: false, quantity: 0, priceGp: ownPrice(line), base: line.quantity });
+    return rows;
+  });
   const [cashUnlimited, setCashUnlimited] = useState(secret ? secret.cash === null : true);
   const [cashGp, setCashGp] = useState<number | null>(toGp(secret?.cash ?? null));
   const [notes, setNotes] = useState(secret?.notes ?? '');
@@ -134,6 +141,8 @@ export default function ShopEditor(props: ShopEditorProps) {
       setError(f.nameRequired);
       return;
     }
+    const baseStock: BaseStockLine[] = [];
+    const baseKeys = new Set<string>();
     const lines: StockLine[] = stock
       .filter((row) => row.ref)
       .map((row) => {
@@ -142,7 +151,7 @@ export default function ShopEditor(props: ShopEditorProps) {
         const own = toCopper(row.priceGp);
         const snapshot = campaign ? (item?.info.cost ?? undefined) : undefined;
         const price = own ?? snapshot;
-        return {
+        const line: StockLine = {
           id: row.id,
           ref: row.ref,
           ...(row.condition ? { condition: row.condition } : {}),
@@ -150,6 +159,12 @@ export default function ShopEditor(props: ShopEditorProps) {
           ...(price !== undefined && price !== null ? { price } : {}),
           ...(campaign && item ? { name: item.label.slice(0, SHOP_LIMITS.name), category: item.info.category } : {}),
         };
+        if (!row.unlimited && row.base !== null && row.base > 0 && !baseKeys.has(baseStockKey(line))) {
+          baseKeys.add(baseStockKey(line));
+          const { id: _id, ...rest } = line;
+          baseStock.push({ ...rest, quantity: Math.min(row.base, SHOP_LIMITS.quantity) });
+        }
+        return line;
       });
     const payload: ShopPayload = {
       v: 1,
@@ -173,7 +188,7 @@ export default function ShopEditor(props: ShopEditorProps) {
       ...(visibility === 'selected' ? { audience } : {}),
     };
     setError(null);
-    props.onSave({ payload, visibility, cash: cashUnlimited ? null : Math.max(0, toCopper(cashGp) ?? 0), notes });
+    props.onSave({ payload, visibility, cash: cashUnlimited ? null : Math.max(0, toCopper(cashGp) ?? 0), notes, baseStock });
   };
 
   return (
@@ -245,19 +260,25 @@ export default function ShopEditor(props: ShopEditorProps) {
         {stock.map((row) => {
           const update = (change: Partial<StockRow>) => setStock((list) => list.map((entry) => (entry.id === row.id ? { ...entry, ...change } : entry)));
           return (
-            <div key={row.id} className="grid gap-2 rounded-md border border-line-subtle bg-surface-sunken p-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto_7rem_8rem_auto] sm:items-end">
+            <div key={row.id} className="grid gap-2 rounded-md border border-line-subtle bg-surface-sunken p-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto_6rem_6rem_7rem_auto] sm:items-end">
               <SelectField label={f.item} value={row.ref} onChange={(ref) => update({ ref })} options={itemOptions} />
               {context.stages.length > 0 ? <SelectField label={f.condition} value={row.condition} onChange={(condition) => update({ condition })} options={stageOptions} /> : <span />}
               <Checkbox label={t.unlimited} checked={row.unlimited} onChange={(unlimited) => update({ unlimited })} className="sm:pb-2" />
               <NumberField label={f.quantity} value={row.unlimited ? null : row.quantity} onChange={(quantity) => update({ quantity })} min={0} max={SHOP_LIMITS.quantity} disabled={row.unlimited} optional />
+              <NumberField label={f.baseQuantity} value={row.unlimited ? null : row.base} onChange={(base) => update({ base })} min={0} max={SHOP_LIMITS.quantity} disabled={row.unlimited} optional />
               <NumberField label={f.ownPrice} value={row.priceGp} onChange={(priceGp) => update({ priceGp })} min={0} max={SHOP_LIMITS.price / 100} step={0.01} optional />
               <Button type="button" variant="ghost" icon="trash" aria-label={f.remove} onClick={() => setStock((list) => list.filter((entry) => entry.id !== row.id))} />
             </div>
           );
         })}
         {stock.length < SHOP_LIMITS.stock && (
-          <Button type="button" variant="secondary" size="sm" icon="plus" onClick={() => setStock((list) => [...list, { id: uuidV7(), ref: '', condition: '', unlimited: false, quantity: 1, priceGp: null }])}>
+          <Button type="button" variant="secondary" size="sm" icon="plus" onClick={() => setStock((list) => [...list, { id: uuidV7(), ref: '', condition: '', unlimited: false, quantity: 1, priceGp: null, base: null }])}>
             {f.addStock}
+          </Button>
+        )}
+        {stock.some((row) => !row.unlimited && row.ref) && (
+          <Button type="button" variant="ghost" size="sm" icon="copy" onClick={() => setStock((list) => list.map((row) => (row.unlimited ? row : { ...row, base: row.quantity && row.quantity > 0 ? row.quantity : row.base })))}>
+            {f.baseFromStock}
           </Button>
         )}
       </Fieldset>

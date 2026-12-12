@@ -16,7 +16,7 @@
  */
 import { stageOf, type ConditionStage } from '../items/conditions';
 import type { ItemData } from '../srd/schema';
-import { ITEM_REF, SHOP_LIMITS, type DeclineReason, type ShopCategory, type ShopPayload, type ShopSecretPayload, type StockLine, type TradeLine } from './shop';
+import { ITEM_REF, SHOP_LIMITS, baseStockKey, type BaseStockLine, type DeclineReason, type ShopCategory, type ShopPayload, type ShopSecretPayload, type StockLine, type TradeLine } from './shop';
 
 export interface Customer {
   characterId: string;
@@ -291,6 +291,32 @@ export function bookStock(shop: ShopPayload, bought: readonly TradeLine[], sign:
     ...shop,
     stock: shop.stock.map((line) => (line.quantity === null || !taken.has(line.id) ? line : { ...line, quantity: Math.max(0, line.quantity - sign * (taken.get(line.id) ?? 0)) })),
   };
+}
+
+/**
+ * Restock (phase H2): every default line raises the matching stock line
+ * (same item and condition) to at least its default quantity; missing lines
+ * are created with the default's price and snapshot. Unlimited lines and
+ * lines above the default stay as they are. Returns the shop and how many
+ * lines changed.
+ */
+export function restockShop(shop: ShopPayload, base: readonly BaseStockLine[], newId: () => string): { shop: ShopPayload; changed: number } {
+  let changed = 0;
+  const stock = [...shop.stock];
+  for (const line of base) {
+    const index = stock.findIndex((entry) => baseStockKey(entry) === baseStockKey(line));
+    if (index < 0) {
+      if (stock.length >= SHOP_LIMITS.stock) continue;
+      stock.push({ ...line, id: newId() });
+      changed++;
+      continue;
+    }
+    const current = stock[index];
+    if (current.quantity === null || current.quantity >= line.quantity) continue;
+    stock[index] = { ...current, quantity: line.quantity };
+    changed++;
+  }
+  return { shop: changed ? { ...shop, stock } : shop, changed };
 }
 
 /** The merchant's cash after a trade (or its undo with sign -1) */

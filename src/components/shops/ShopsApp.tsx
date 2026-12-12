@@ -43,7 +43,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { itemInfoOf, type ItemInfo } from '../../lib/shops/order';
 import type { ShopCategory, ShopEvent } from '../../lib/shops/shop';
-import { deleteShop, fetchShopRecipients, loadShops, previewUndo, saveShop, undoShopTrade, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
+import { deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
 
 interface ShopsAppProps {
   lang: Locale;
@@ -209,7 +209,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
     setBusy(true);
     try {
       const id = await saveShop(
-        { campaignId: props.campaignId, id: previous?.id ?? uuidV7(), payload: draft.payload, visibility: draft.visibility, cash: draft.cash, notes: draft.notes, previous },
+        { campaignId: props.campaignId, id: previous?.id ?? uuidV7(), payload: draft.payload, visibility: draft.visibility, cash: draft.cash, notes: draft.notes, baseStock: draft.baseStock, previous },
         recipients,
         context.keys,
         identity,
@@ -221,6 +221,25 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
     } catch (err) {
       console.error('[shops] Saving the shop failed:', err);
       showToast(err instanceof ContentRequestError && err.message ? err.message : t.saveFailed, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const restock = async (shop: OpenShop) => {
+    if (!context) return;
+    if (!shop.secret?.payload.baseStock?.length) {
+      showToast(t.restockNoBase, 'warning');
+      return;
+    }
+    setBusy(true);
+    try {
+      const changed = await restockFromBase(props.campaignId, shop.id, context.keys, identity);
+      showToast(changed ? t.restocked.replace('{count}', String(changed)) : t.restockNothing);
+      if (changed) await reload();
+    } catch (err) {
+      console.error('[shops] Restocking failed:', err);
+      showToast(t.saveFailed, 'danger');
     } finally {
       setBusy(false);
     }
@@ -315,6 +334,9 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
                   <div className="flex flex-wrap gap-2">
                     <Button variant="secondary" size="sm" icon="pencil" onClick={() => setEditing({ shop: current })} disabled={busy}>
                       {t.edit}
+                    </Button>
+                    <Button variant="secondary" size="sm" icon="package" title={t.restockHint} onClick={() => void restock(current)} disabled={busy}>
+                      {t.restock}
                     </Button>
                     <ConfirmButton variant="danger" size="sm" icon="trash" confirmLabel={t.deleteConfirm} onConfirm={() => remove(current)} busy={busy}>
                       {t.delete}

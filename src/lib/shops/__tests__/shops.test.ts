@@ -4,6 +4,7 @@ import { changeAllowed, parseInventoryChange } from '../../campaign/inventory';
 import { defaultCurrencyBook } from '../../campaign/currency';
 import { addJournalEvent, emptyShop, emptyShopSecret, parseShop, parseShopSecret, SHOP_LIMITS, type ShopEvent, type ShopPayload } from '../shop';
 import {
+  restockShop,
   bookCash,
   bookStock,
   buyPrice,
@@ -197,5 +198,39 @@ describe('ledger entries of kind shop', () => {
     const change = parseInventoryChange(base)!;
     expect(changeAllowed(change, 'owner', defaultCurrencyBook())).toBe(true);
     expect(changeAllowed(change, 'leader', defaultCurrencyBook())).toBe(false);
+  });
+});
+
+describe('restock (phase H2)', () => {
+  const longsword = 'srd:longsword';
+  const make = (stock: ShopPayload['stock']): ShopPayload => ({ ...emptyShop('Anvil'), stock });
+  let next = 0;
+  const newId = () => `00000000-0000-4000-8000-${String(++next).padStart(12, '0')}`;
+
+  it('raises lines below the default and leaves others alone', () => {
+    const shop = make([
+      { id: newId(), ref: longsword, quantity: 1 },
+      { id: newId(), ref: 'srd:dagger', quantity: 9 },
+      { id: newId(), ref: 'srd:rope', quantity: null },
+    ]);
+    const result = restockShop(shop, [{ ref: longsword, quantity: 4 }, { ref: 'srd:dagger', quantity: 5 }, { ref: 'srd:rope', quantity: 2 }], newId);
+    expect(result.changed).toBe(1);
+    expect(result.shop.stock.map((line) => line.quantity)).toEqual([4, 9, null]);
+  });
+
+  it('creates missing lines, matched by item and condition', () => {
+    const shop = make([{ id: newId(), ref: longsword, quantity: 2, condition: 'worn' }]);
+    const result = restockShop(shop, [{ ref: longsword, quantity: 3, price: 1200 }], newId);
+    expect(result.changed).toBe(1);
+    expect(result.shop.stock).toHaveLength(2);
+    expect(result.shop.stock[1]).toMatchObject({ ref: longsword, quantity: 3, price: 1200 });
+    expect(result.shop.stock[1].condition).toBeUndefined();
+  });
+
+  it('keeps the default stock in the secret row through the parser', () => {
+    const secret = { ...emptyShopSecret('00000000-0000-4000-8000-000000000001'), baseStock: [{ ref: longsword, quantity: 3 }] };
+    expect(parseShopSecret(JSON.parse(JSON.stringify(secret)))?.baseStock).toEqual([{ ref: longsword, quantity: 3 }]);
+    expect(parseShopSecret({ ...secret, baseStock: [{ ref: longsword, quantity: null }] })).toBeNull();
+    expect(parseShopSecret({ ...secret, baseStock: [{ ref: longsword, quantity: 1 }, { ref: longsword, quantity: 2 }] })).toBeNull();
   });
 });
