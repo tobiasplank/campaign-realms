@@ -333,6 +333,13 @@
     --color-realm-gold: var(--realm-gold);
     --color-realm-amber: var(--realm-gold-light);
     --color-realm-bronze: var(--realm-gold-dark);
+
+    /* Session timer bar under the navbar: theme color while plenty of time is left,
+       then amber from half the time, red for the last 15 percent */
+    --realm-session-bar-start: #52b788;
+    --realm-session-bar-mid: #e9c46a;
+    --realm-session-bar-end: #e76f51;
+    --realm-session-bar-track: rgba(2, 6, 23, 0.35);
   }
 
   /* ==========================================================================
@@ -423,6 +430,13 @@
     --brand-badge-border: rgba(226, 194, 117, 0.5);
     --brand-badge-shadow: 0 4px 12px rgba(33, 21, 4, 0.5);
     --brand-badge-text: #1a1205;
+
+    /* Session timer bar under the navbar: theme color while plenty of time is left,
+       then amber from half the time, red for the last 15 percent */
+    --realm-session-bar-start: #c5a059;
+    --realm-session-bar-mid: #e0a43a;
+    --realm-session-bar-end: #c0503a;
+    --realm-session-bar-track: rgba(2, 6, 23, 0.35);
   }
 
   /* ==========================================================================
@@ -513,6 +527,13 @@
     --brand-badge-border: rgba(96, 165, 250, 0.4);
     --brand-badge-shadow: 0 4px 12px rgba(6, 10, 24, 0.5);
     --brand-badge-text: #060911;
+
+    /* Session timer bar under the navbar: theme color while plenty of time is left,
+       then amber from half the time, red for the last 15 percent */
+    --realm-session-bar-start: #93c5fd;
+    --realm-session-bar-mid: #fcd34d;
+    --realm-session-bar-end: #f87171;
+    --realm-session-bar-track: rgba(2, 6, 23, 0.35);
   }
 
   /* ==========================================================================
@@ -604,6 +625,13 @@
     --brand-badge-border: rgba(167, 139, 219, 0.4);
     --brand-badge-shadow: 0 4px 12px rgba(16, 10, 24, 0.5);
     --brand-badge-text: #0b0910;
+
+    /* Session timer bar under the navbar: theme color while plenty of time is left,
+       then amber from half the time, red for the last 15 percent */
+    --realm-session-bar-start: #9d84c7;
+    --realm-session-bar-mid: #e6c27a;
+    --realm-session-bar-end: #d9705f;
+    --realm-session-bar-track: rgba(2, 6, 23, 0.35);
   }
 
   /* ==========================================================================
@@ -3362,6 +3390,54 @@ textarea.realm-input {
 }
 @media (prefers-reduced-motion: reduce) {
   .realm-veil {
+    animation: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Session timer bar (phase S): full width under the navbar, shrinks from
+   right to left between start and planned end. The browser runs one CSS
+   animation over the planned duration with a negative delay for the time
+   already gone, so no script updates it every second. Colors follow the
+   remaining share: theme color, amber from half the time, red for the last
+   15 percent. With reduced motion it moves in steps of one minute.
+   -------------------------------------------------------------------------- */
+.realm-session-bar {
+  position: relative;
+  height: 4px;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: var(--realm-session-bar-track);
+}
+.realm-session-bar__fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background: var(--realm-session-bar-start);
+  animation: realm-session-bar var(--realm-session-duration, 1s) linear var(--realm-session-delay, 0s) 1 both;
+}
+.realm-session-bar[data-overdue="true"] .realm-session-bar__fill {
+  transform: none;
+  background: var(--realm-session-bar-end);
+  animation: realm-session-overdue 2.4s ease-in-out infinite;
+}
+@keyframes realm-session-bar {
+  0% { transform: scaleX(1); background: var(--realm-session-bar-start); }
+  45% { background: var(--realm-session-bar-start); }
+  55% { background: var(--realm-session-bar-mid); }
+  80% { background: var(--realm-session-bar-mid); }
+  88% { background: var(--realm-session-bar-end); }
+  100% { transform: scaleX(0); background: var(--realm-session-bar-end); }
+}
+@keyframes realm-session-overdue {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .realm-session-bar__fill {
+    animation-timing-function: steps(var(--realm-session-minutes, 60), end);
+  }
+  .realm-session-bar[data-overdue="true"] .realm-session-bar__fill {
     animation: none;
   }
 }

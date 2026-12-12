@@ -1048,6 +1048,7 @@ export type Database = {
           campaign_id: string
           ended_at: string | null
           id: string
+          planned_end_at: string | null
           started_at: string
         }
         ComputedFields: never
@@ -1055,12 +1056,14 @@ export type Database = {
           campaign_id: string
           ended_at?: string | null
           id?: string
+          planned_end_at?: string | null
           started_at?: string
         }
         Update: {
           campaign_id?: string
           ended_at?: string | null
           id?: string
+          planned_end_at?: string | null
           started_at?: string
         }
         Relationships: [

@@ -5,6 +5,8 @@ import { t, type Locale } from '../i18n';
 import DmRibbon from '../components/campaign/workspace/DmRibbon.astro';
 import DmWidgetSidebar from '../components/campaign/workspace/DmWidgetSidebar.astro';
 import CampaignInviteModal from '../components/campaign/invites/CampaignInviteModal';
+import SessionTimer from '../components/campaign/workspace/SessionTimer';
+import type { RunningSession } from '../lib/campaign/sessionTimer';
 import { canManageCampaign, hasCampaignPermission, isCampaignDm } from '../lib/rbac';
 import { campaignPath } from '../lib/campaign/invites';
 import { countPlayerAttention } from '../lib/campaign/players';
@@ -58,6 +60,17 @@ const journalHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/jo
 // The dashboard: always the first ribbon entry
 const overviewHref = campaign.public_id ? campaignPath(campaign.public_id) : undefined;
 const playersAttention = playersHref && campaign.id && isCampaignDm(userRole) ? await countPlayerAttention(createSupabaseServerClient(Astro), campaign.id).catch(() => 0) : 0;
+// Running play session with its planned end: the timer bar under the navbar (phase S)
+let runningSession: RunningSession | null = null;
+if (campaign.id) {
+  const { data } = await createSupabaseServerClient(Astro)
+    .from('campaign_sessions')
+    .select('id, started_at, planned_end_at')
+    .eq('campaign_id', campaign.id)
+    .is('ended_at', null)
+    .maybeSingle();
+  if (data) runningSession = { id: data.id, startedAt: data.started_at, plannedEndAt: data.planned_end_at };
+}
 ---
 
 <BaseDocument
@@ -113,6 +126,10 @@ const playersAttention = playersHref && campaign.id && isCampaignDm(userRole) ? 
         )}
       </div>
     </header>
+
+    {campaign.id && (
+      <SessionTimer client:only="react" lang={locale} campaignId={campaign.id} isDm={isCampaignDm(userRole)} initial={runningSession} />
+    )}
 
     <!-- Main Workspace Viewport -->
     <div class="flex-1 flex overflow-hidden relative">

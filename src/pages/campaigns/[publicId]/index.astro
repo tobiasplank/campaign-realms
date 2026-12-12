@@ -81,7 +81,7 @@ const isDm = isCampaignDm(userRole);
 // Running play session: every member sees it, DM roles start and end it
 const { data: runningSession } = await db
   .from('campaign_sessions')
-  .select('started_at')
+  .select('started_at, planned_end_at')
   .eq('campaign_id', campaignId)
   .is('ended_at', null)
   .maybeSingle();
@@ -142,7 +142,7 @@ const sessionSince = runningSession
 
         <!-- Right now: the running session (DM roles start and end it) -->
         {isDm ? (
-          <SessionControl campaignId={campaignId} runningSince={runningSession?.started_at ?? null} locale={locale} inline />
+          <SessionControl campaignId={campaignId} runningSince={runningSession?.started_at ?? null} plannedEndAt={runningSession?.planned_end_at ?? null} locale={locale} inline />
         ) : (
           sessionSince && (
             <p class="flex items-center gap-1.5 rounded-full border border-line-accent bg-surface px-3 py-1 text-xs text-fg-secondary">
