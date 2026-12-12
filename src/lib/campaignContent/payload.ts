@@ -28,6 +28,7 @@ import { parseCalendar, type CalendarPayload } from '../calendar';
 import { parsePlanEntry, parsePlanFolder, type PlanEntryPayload, type PlanFolderPayload } from '../planning/entry';
 import { parseConditionSettings, type ConditionSettings } from '../items/conditions';
 import { parseQuest, parseQuestSecret, type QuestPayload, type QuestSecretPayload } from '../quests/quest';
+import { parseShop, parseShopSecret, type ShopPayload, type ShopSecretPayload } from '../shops/shop';
 import { parseJournalComment, parseJournalEntry, type JournalCommentPayload, type JournalEntryPayload } from '../journal/entry';
 import { parseAdvancementLedger, type AdvancementLedger } from '../campaign/advancements';
 import { parseCurrencyBook, type CurrencyBook } from '../campaign/currency';
@@ -116,7 +117,9 @@ export type ContentPayload =
   | { kind: 'plan_entry'; payload: PlanEntryPayload }
   | { kind: 'item_conditions'; payload: ConditionSettings }
   | { kind: 'quest'; payload: QuestPayload }
-  | { kind: 'quest_secret'; payload: QuestSecretPayload };
+  | { kind: 'quest_secret'; payload: QuestSecretPayload }
+  | { kind: 'shop'; payload: ShopPayload }
+  | { kind: 'shop_secret'; payload: ShopSecretPayload };
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 
@@ -330,6 +333,14 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
   if (kind === 'quest_secret') {
     const payload = parseQuestSecret(value);
     return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['quest_secret'] };
+  }
+  if (kind === 'shop') {
+    const payload = parseShop(value);
+    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['shop'] };
+  }
+  if (kind === 'shop_secret') {
+    const payload = parseShopSecret(value);
+    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['shop_secret'] };
   }
   if (kind === 'journal_comment') {
     const payload = parseJournalComment(value);

@@ -18,7 +18,7 @@ import { ensureCampaignKeys } from './keys';
 export const LOG_SEVERITIES = ['error', 'warning', 'info'] as const;
 export type LogSeverity = (typeof LOG_SEVERITIES)[number];
 
-export const LOG_CATEGORIES = ['character', 'approval', 'proposal', 'advancement', 'membership', 'party', 'inventory', 'npc', 'wiki', 'encounter', 'journal', 'item', 'quest'] as const;
+export const LOG_CATEGORIES = ['character', 'approval', 'proposal', 'advancement', 'membership', 'party', 'inventory', 'npc', 'wiki', 'encounter', 'journal', 'item', 'quest', 'shop'] as const;
 export type LogCategory = (typeof LOG_CATEGORIES)[number];
 
 export const LOG_EVENTS = [
@@ -75,6 +75,11 @@ export const LOG_EVENTS = [
   'quest.completed',
   'quest.failed',
   'quest.abandoned',
+  'shop.requested',
+  'shop.booked',
+  'shop.declined',
+  'shop.undone',
+  'shop.moved',
 ] as const;
 export type LogEvent = (typeof LOG_EVENTS)[number];
 

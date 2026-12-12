@@ -19,6 +19,7 @@
  */
 import type { InventoryEntry } from '../rules/srd521/types';
 import { STAGE_ID } from '../items/conditions';
+import { parseShopTradeRef, type ShopTradeRef } from '../shops/order';
 import {
   STANDARD_CURRENCY,
   addPurses,
@@ -67,8 +68,10 @@ export type ItemChange = ({ ref: string; quantity: number } | { name: string; qu
  * - condition: the owner moves own items to another condition stage (wear,
  *   repair; phase L), optionally paying material; every line has a stage and
  *   the lines of each item add up to zero
+ * - shop: the owner buys or sells in a shop (phase H); always a request that
+ *   a DM browser checks against the shop and books
  */
-export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader', 'trade', 'condition'] as const;
+export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader', 'trade', 'condition', 'shop'] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
 /** Coins and items of one side of a transfer */
@@ -88,6 +91,8 @@ interface ChangeBody {
   kind?: ChangeKind;
   /** Storage side of a transfer, or both sides of a trade: the change of each character, by character id */
   transfer?: Record<string, TransferLine>;
+  /** Shop requests: the shop and the order (kind 'shop' only) */
+  shop?: ShopTradeRef;
   /** Copper value of a version 1 entry (read only, never written) */
   legacyCopper?: number;
 }
@@ -128,7 +133,7 @@ export function parseItem(value: unknown): ItemChange | null {
 /** Ledger key of a line; the same item in another condition is another line */
 const itemKey = (item: HeldItem | ItemChange) => `${'ref' in item ? `ref:${item.ref}` : `name:${item.name.toLocaleLowerCase()}`}${item.condition ? `|${item.condition}` : ''}`;
 
-const V2_KEYS = ['v', 'id', 'characterId', 'partyId', 'coins', 'items', 'reason', 'kind', 'transfer'];
+const V2_KEYS = ['v', 'id', 'characterId', 'partyId', 'coins', 'items', 'reason', 'kind', 'transfer', 'shop'];
 /** Characters in one transfer (a leader hands out to at most this many) */
 const MAX_TRANSFER = 100;
 
@@ -185,6 +190,12 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
     transfer = parsed;
   }
   if (kind === 'trade' && (!transfer || Object.keys(transfer).length !== 2)) return null;
+  let shop: ShopTradeRef | undefined;
+  if (value.shop !== undefined || kind === 'shop') {
+    const parsed = kind === 'shop' && !transfer && 'characterId' in holder ? parseShopTradeRef(value.shop) : null;
+    if (!parsed) return null;
+    shop = parsed;
+  }
   return {
     v: INVENTORY_VERSION,
     id,
@@ -194,6 +205,7 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
     reason,
     ...(kind ? { kind: kind as ChangeKind } : {}),
     ...(transfer ? { transfer } : {}),
+    ...(shop ? { shop } : {}),
   };
 }
 
@@ -319,6 +331,9 @@ export function changeAllowed(change: InventoryChange, author: ChangeAuthor, boo
       return author === 'owner' && !party && tradeBalanced(change);
     case 'condition':
       return author === 'owner' && !party && conditionBalanced(change, book);
+    case 'shop':
+      // Always pending until a DM role books it after checking it against the shop
+      return author === 'owner' && !party && change.shop !== undefined && !change.transfer;
     default:
       return false;
   }

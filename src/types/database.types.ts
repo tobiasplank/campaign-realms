@@ -83,6 +83,10 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'quest',
   /** Hidden objectives and DM notes of a quest (phase Q, DM roles only) */
   'quest_secret',
+  /** A shop with merchant, prices and stock (phase H, DM roles write; audience like wiki entries) */
+  'shop',
+  /** Merchant cash, DM notes and the trade journal of a shop (phase H, DM roles only) */
+  'shop_secret',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 
@@ -172,6 +176,8 @@ export type CampaignModules = {
   planning: boolean;
   /** Quests with contractors, objectives and rewards (phase Q) */
   quests: boolean;
+  /** Shops with merchants, prices, stock and haggling (phase H) */
+  shops: boolean;
 };
 
 

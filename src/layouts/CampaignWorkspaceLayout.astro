@@ -6,6 +6,7 @@ import DmRibbon from '../components/campaign/workspace/DmRibbon.astro';
 import DmWidgetSidebar from '../components/campaign/workspace/DmWidgetSidebar.astro';
 import CampaignInviteModal from '../components/campaign/invites/CampaignInviteModal';
 import SessionTimer from '../components/campaign/workspace/SessionTimer';
+import ShopAutomat from '../components/shops/ShopAutomat';
 import type { RunningSession } from '../lib/campaign/sessionTimer';
 import { canManageCampaign, hasCampaignPermission, isCampaignDm } from '../lib/rbac';
 import { campaignPath } from '../lib/campaign/invites';
@@ -59,6 +60,7 @@ const encountersHref = campaign.public_id ? `${campaignPath(campaign.public_id)}
 const journalHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/journal` : undefined;
 const worldHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/world` : undefined;
 const questsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/quests` : undefined;
+const shopsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/shops` : undefined;
 const planningHref = campaign.public_id && isCampaignDm(userRole) ? `${campaignPath(campaign.public_id)}/planning` : undefined;
 // The dashboard: always the first ribbon entry
 const overviewHref = campaign.public_id ? campaignPath(campaign.public_id) : undefined;
@@ -130,6 +132,8 @@ if (campaign.id) {
       </div>
     </header>
 
+    {campaign.id && user?.id && isCampaignDm(userRole) && modules.shops && <ShopAutomat client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} />}
+
     {campaign.id && (
       <SessionTimer client:only="react" lang={locale} campaignId={campaign.id} isDm={isCampaignDm(userRole)} initial={runningSession} />
     )}
@@ -137,7 +141,7 @@ if (campaign.id) {
     <!-- Main Workspace Viewport -->
     <div class="flex-1 flex overflow-hidden relative">
       <!-- Left Navigation Ribbon -->
-      <DmRibbon modules={modules} overviewHref={overviewHref} current={current} locale={locale} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} codexHref={codexHref} encountersHref={encountersHref} journalHref={journalHref} worldHref={worldHref} planningHref={planningHref} questsHref={questsHref} />
+      <DmRibbon modules={modules} overviewHref={overviewHref} current={current} locale={locale} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} codexHref={codexHref} encountersHref={encountersHref} journalHref={journalHref} worldHref={worldHref} planningHref={planningHref} questsHref={questsHref} shopsHref={shopsHref} />
 
       <!-- Center Main Workspace / Stage -->
       <main class="flex-1 overflow-auto relative flex flex-col bg-surface-sunken">

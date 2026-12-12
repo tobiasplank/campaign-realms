@@ -127,7 +127,9 @@ export const GET: APIRoute = async (context) => {
     if (error) return rpcError(error, locale, 'Listing missing keys');
     return json({ success: true, missing: (data ?? []).map((row) => ({ entryId: row.entry_id, userId: row.user_id })) });
   }
-  const all = context.url.searchParams.get('all') === '1';
+  // DM roles: open requests of the campaign (the automatic shop booking, phase H)
+  const pending = context.url.searchParams.get('pending') === '1';
+  const all = pending || context.url.searchParams.get('all') === '1';
   const characterIds = ids(context.url.searchParams.get('characters'));
   const partyIds = ids(context.url.searchParams.get('parties'));
   if (
@@ -159,9 +161,10 @@ export const GET: APIRoute = async (context) => {
   let query = supabase
     .from('campaign_inventory_parties')
     .select(
-      'character_id, party_id, recipient_id, wrapped_key, entry:campaign_inventory_entries!inner(id, author_id, author_role, status, distribution_id, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at, decided_by)',
+      'character_id, party_id, recipient_id, wrapped_key, entry:campaign_inventory_entries!inner(id, author_id, author_role, status, distribution_id, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at, decided_by, shop_id)',
     )
     .eq('campaign_id', campaignId);
+  if (pending) query = query.eq('entry.status', 'pending');
   if (!all) {
     const filters = [found.length ? `character_id.in.(${found.join(',')})` : null, partyIds.length ? `party_id.in.(${partyIds.join(',')})` : null].filter(Boolean);
     if (filters.length === 0) return errorResponse('notFound', 404, locale);
@@ -201,6 +204,7 @@ export const GET: APIRoute = async (context) => {
       sealed: { iv, ciphertext, signature },
       createdAt: entry.created_at,
       decidedBy: entry.decided_by,
+      shopId: entry.shop_id,
     });
   }
   const entries = [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
@@ -238,7 +242,8 @@ export const GET: APIRoute = async (context) => {
 
 function rpcError(error: { code?: string; message: string }, locale: Parameters<typeof errorResponse>[2], what: string): Response {
   if (error.code === '42501') return errorResponse('forbidden', 403, locale);
-  if (error.code === '40001') return errorResponse('revisionConflict', 409, locale);
+  if (error.code === '40001' || error.code === '23505') return errorResponse('revisionConflict', 409, locale);
+  if (error.code === '23503') return errorResponse('notFound', 404, locale);
   if (error.code === '23514' || error.code === '22023') return errorResponse('invalidRequest', 400, locale);
   if (error.code === 'P0002') return errorResponse('notFound', 404, locale);
   console.error(`[inventory] ${what} failed:`, error.message);
@@ -271,6 +276,26 @@ export const POST: APIRoute = async (context) => {
     const { data, error } = await supabase.rpc('record_own_condition_change', { p_campaign_id: campaignId, p_entry: toJson(condition.entry), p_mode: condition.mode as string });
     if (error) return rpcError(error, locale, 'Recording a condition change');
     return json({ success: true, distributionId: data ?? null });
+  }
+
+  if ('shopRequest' in input) {
+    const shop = input.shopRequest;
+    if (Object.keys(input).length !== 1 || !isObject(shop) || Object.keys(shop).length !== 2 || !isUuid(shop.shopId) || !isCharacterEntry(shop.entry)) {
+      return errorResponse('invalidRequest', 400, locale);
+    }
+    const { data, error } = await supabase.rpc('request_shop_trade', { p_campaign_id: campaignId, p_shop_id: shop.shopId, p_entry: toJson(shop.entry) });
+    if (error) return rpcError(error, locale, 'Requesting a shop trade');
+    return json({ success: true, distributionId: data ?? null });
+  }
+
+  if ('decideShop' in input) {
+    const decide = input.decideShop;
+    if (Object.keys(input).length !== 1 || !isObject(decide) || !isUuid(decide.distributionId) || !['applied', 'declined', 'withdrawn'].includes(decide.decision as string)) {
+      return errorResponse('invalidRequest', 400, locale);
+    }
+    const { error } = await supabase.rpc('decide_shop_trade', { p_distribution_id: decide.distributionId, p_decision: decide.decision as string });
+    if (error) return rpcError(error, locale, 'Deciding a shop request');
+    return json({ success: true });
   }
 
   if ('decideCondition' in input) {

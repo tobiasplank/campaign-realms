@@ -408,6 +408,7 @@ export type Database = {
           id: string
           iv: string
           reader_key_version: number
+          shop_id: string | null
           signature: string
           status: string
         }
@@ -426,6 +427,7 @@ export type Database = {
           id?: string
           iv: string
           reader_key_version: number
+          shop_id?: string | null
           signature: string
           status?: string
         }
@@ -443,6 +445,7 @@ export type Database = {
           id?: string
           iv?: string
           reader_key_version?: number
+          shop_id?: string | null
           signature?: string
           status?: string
         }
@@ -451,6 +454,12 @@ export type Database = {
             foreignKeyName: "campaign_inventory_entries_campaign_id_fkey"
             columns: ["campaign_id"]
             referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_inventory_entries_shop_id_fkey"
+            columns: ["shop_id"]
+            referencedRelation: "campaign_content"
             referencedColumns: ["id"]
           },
         ]
@@ -2628,6 +2637,10 @@ export type Database = {
         Args: { p_decision: string; p_distribution_id: string }
         Returns: undefined
       }
+      decide_shop_trade: {
+        Args: { p_decision: string; p_distribution_id: string }
+        Returns: undefined
+      }
       delete_npc: { Args: { p_character_id: string }; Returns: undefined }
       end_encounter: { Args: { p_encounter_id: string }; Returns: undefined }
       enrich_campaign_log: {
@@ -2679,6 +2692,15 @@ export type Database = {
       }
       log_quest_status: {
         Args: { p_campaign_id: string; p_content_id: string; p_status: string }
+        Returns: undefined
+      }
+      log_shop_event: {
+        Args: {
+          p_campaign_id: string
+          p_character_id: string
+          p_event: string
+          p_shop_id: string
+        }
         Returns: undefined
       }
       mark_campaign_visit: { Args: { p_campaign_id: string }; Returns: string }
@@ -2759,6 +2781,10 @@ export type Database = {
       release_media: {
         Args: { p_bucket_id: string; p_object_path: string }
         Returns: undefined
+      }
+      request_shop_trade: {
+        Args: { p_campaign_id: string; p_entry: Json; p_shop_id: string }
+        Returns: string
       }
       reserve_media: {
         Args: {

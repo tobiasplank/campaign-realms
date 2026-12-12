@@ -29,6 +29,8 @@ export interface StoredInventoryEntry {
   sealed: SealedInventoryChange;
   createdAt: string;
   decidedBy: string | null;
+  /** The shop of a shop request (phase H) */
+  shopId: string | null;
 }
 
 export interface InventoryOwner {
@@ -87,6 +89,10 @@ export type InventoryWrite =
   | { condition: { mode: ConditionChangeMode; entry: CharacterEntryWrite } }
   /** DM roles decide a repair request; the member who asked may withdraw it */
   | { decideCondition: { distributionId: string; decision: RequestDecision } }
+  /** The owner asks to buy or sell in a shop (phase H); a DM browser books it */
+  | { shopRequest: { shopId: string; entry: CharacterEntryWrite } }
+  /** DM roles book or decline a shop request; the member who asked may withdraw it */
+  | { decideShop: { distributionId: string; decision: RequestDecision } }
   /** Wraps party entries for members who joined later */
   | { share: { partyId: string; rows: { entryId: string; userId: string; wrappedKey: string }[] } }
   | { shareNpc: { characterId: string; rows: { entryId: string; wrappedKey: string }[] } }

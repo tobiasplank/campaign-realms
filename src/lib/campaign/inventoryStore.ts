@@ -62,6 +62,9 @@ export function fetchInventory(campaignId: string, characterIds: readonly string
   return request<InventoryResponse>(`${url(campaignId)}?${params}`);
 }
 
+/** DM roles: open requests of the campaign (automatic shop booking) */
+export const fetchPendingInventory = (campaignId: string): Promise<InventoryResponse> => request<InventoryResponse>(`${url(campaignId)}?pending=1`);
+
 /** DM roles: every entry of the campaign (distribution history) */
 export const fetchAllInventory = (campaignId: string): Promise<InventoryResponse> => request<InventoryResponse>(`${url(campaignId)}?all=1`);
 
@@ -274,6 +277,29 @@ export async function decideConditionRequest(campaignId: string, distributionId:
   const body: InventoryWrite = { decideCondition: { distributionId, decision } };
   await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
 }
+
+/**
+ * The owner asks to buy or sell in a shop (phase H): a pending entry of kind
+ * 'shop' that an open DM browser checks and books. Returns the distribution id.
+ */
+export async function recordShopRequest(campaignId: string, keys: CampaignKeys, identity: Identity, shopId: string, draft: ChangeDraft): Promise<string | null> {
+  if (!draft.characterId || draft.kind !== 'shop') throw new InventoryError(400, 'invalid-change');
+  const recipients: Recipients = { members: {}, owners: { [draft.characterId]: { id: identity.userId, publicKeys: identity.publicKeys } } };
+  const entry = await sealDraft(campaignId, keys, identity, recipients, draft);
+  if (!('characterId' in entry)) throw new InventoryError(400, 'invalid-change');
+  const body: InventoryWrite = { shopRequest: { shopId, entry } };
+  const result = await request<{ distributionId: string | null }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  return result.distributionId;
+}
+
+export async function decideShopRequest(campaignId: string, distributionId: string, decision: RequestDecision): Promise<void> {
+  const body: InventoryWrite = { decideShop: { distributionId, decision } };
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** Open shop requests among opened entries */
+export const openShopRequests = (entries: readonly OpenedEntry[], book: CurrencyBook): OpenedEntry[] =>
+  entries.filter((opened) => opened.entry.status === 'pending' && opened.change.kind === 'shop' && opened.entry.distributionId !== null && entryValid(opened, entries, book));
 
 /** Open repair requests among opened entries (owner entries of kind `condition` waiting for a DM role) */
 export const openConditionRequests = (entries: readonly OpenedEntry[], book: CurrencyBook): OpenedEntry[] =>

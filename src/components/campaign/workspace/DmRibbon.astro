@@ -34,6 +34,8 @@ interface Props {
   planningHref?: string;
   /** Link to the quests (every member, when the module is on) */
   questsHref?: string;
+  /** Link to the shops (every member, when the module is on) */
+  shopsHref?: string;
 }
 
 const {
@@ -52,6 +54,7 @@ const {
   worldHref,
   planningHref,
   questsHref,
+  shopsHref,
 } = Astro.props;
 
 const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
@@ -81,6 +84,7 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
     {modules.codex && codexHref && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.codex} label={tr('codex')} href={codexHref} current={current === 'codex'} />}
     {modules.journal && journalHref && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.journal} label={tr('journal')} href={journalHref} current={current === 'journal'} />}
     {modules.quests && questsHref && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.quests} label={tr('quests')} href={questsHref} current={current === 'quests'} />}
+    {modules.shops && shopsHref && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.shops} label={tr('shops')} href={shopsHref} current={current === 'shops'} />}
     {worldHref && <RibbonItem icon="globe" label={tr('world')} href={worldHref} current={current === 'world'} />}
     {modules.planning && planningHref && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.planning} label={tr('planning')} href={planningHref} current={current === 'planning'} />}
   </div>

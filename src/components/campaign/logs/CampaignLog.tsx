@@ -43,6 +43,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { codexPath, loadWikiTitles } from '../../../lib/wiki/titles';
 import { encountersPath, useEncounterTitles } from '../../../lib/encounters/titles';
 import { loadQuestTitles, questsPath } from '../../../lib/quests';
+import { loadShopNames, shopsPath } from '../../../lib/shops';
 import { showToast } from '../../../lib/ui/toast';
 
 interface CampaignLogProps {
@@ -121,6 +122,19 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
       });
   }, [needsQuestTitles, props.campaignId, identity]);
 
+  // Shop names, once the log shows a shop entry
+  const [shopNames, setShopNames] = useState<Map<string, string> | null>(null);
+  const needsShopNames = shopNames === null && (entries ?? []).some((entry) => entry.contentId !== null && entry.category === 'shop');
+  useEffect(() => {
+    if (!needsShopNames) return;
+    loadShopNames(props.campaignId, identity)
+      .then(setShopNames)
+      .catch((err) => {
+        console.warn('[logs] Opening shop names failed:', err);
+        setShopNames(new Map());
+      });
+  }, [needsShopNames, props.campaignId, identity]);
+
   const encounterTitles = useEncounterTitles(props.campaignId, identity, (entries ?? []).some((entry) => entry.encounterId !== null));
 
   const load = useCallback(
@@ -183,6 +197,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
       character: (entry.characterId && names.get(entry.characterId)) || entry.details?.character || t.unknownCharacter,
       entry: (entry.contentId && titles?.get(entry.contentId)) || t.unknownEntry,
       quest: (entry.contentId && questTitles?.get(entry.contentId)) || t.unknownQuest,
+      shop: (entry.contentId && shopNames?.get(entry.contentId)) || t.unknownShop,
       encounter: (entry.encounterId && encounterTitles.get(entry.encounterId)) || t.unknownEncounter,
     });
 
@@ -281,6 +296,11 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
                     {entry.category === 'quest' && entry.contentId && questTitles?.has(entry.contentId) && (
                       <a href={questsPath(props.campaignPublicId, entry.contentId)} className="font-semibold text-accent hover:underline">
                         {t.openQuest}
+                      </a>
+                    )}
+                    {entry.category === 'shop' && entry.contentId && shopNames?.has(entry.contentId) && (
+                      <a href={shopsPath(props.campaignPublicId, entry.contentId)} className="font-semibold text-accent hover:underline">
+                        {t.openShop}
                       </a>
                     )}
                     {entry.category === 'wiki' && entry.contentId && titles?.has(entry.contentId) && (

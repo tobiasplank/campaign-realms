@@ -25,6 +25,6 @@ const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
       <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('world.page.title', {}, locale)}</h1>
       <p class="max-w-3xl text-sm text-fg-secondary">{t('world.page.intro', {}, locale)}</p>
     </header>
-    <WorldApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isCampaignDm(role)} codexHref={modules.codex ? `${campaignPath(page.publicId)}/codex` : null} questsHref={modules.quests ? `${campaignPath(page.publicId)}/quests` : null} journalHref={modules.journal ? `${campaignPath(page.publicId)}/journal` : null} />
+    <WorldApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isCampaignDm(role)} codexHref={modules.codex ? `${campaignPath(page.publicId)}/codex` : null} questsHref={modules.quests ? `${campaignPath(page.publicId)}/quests` : null} shopsHref={modules.shops ? `${campaignPath(page.publicId)}/shops` : null} journalHref={modules.journal ? `${campaignPath(page.publicId)}/journal` : null} />
   </div>
 </CampaignAreaLayout>

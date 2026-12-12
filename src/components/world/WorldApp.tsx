@@ -28,6 +28,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { loadWiki } from '../../lib/wiki/store';
 import { loadQuests, questBoard, type OpenQuest } from '../../lib/quests';
+import { loadShops, shopsAt, type OpenShop } from '../../lib/shops';
 import { loadPartyJournal } from '../../lib/journal/store';
 import { mentionsOf } from '../../lib/mentions';
 import { useRealtime } from '../../lib/realtime/useRealtime';
@@ -44,6 +45,8 @@ interface WorldAppProps {
   codexHref: string | null;
   /** Quest page when the module is on: places show their quest board */
   questsHref?: string | null;
+  /** Shop page (shops module): shops at places and of merchants */
+  shopsHref?: string | null;
   /** Journal page when the module is on: nodes list the entries that mention them */
   journalHref?: string | null;
 }
@@ -112,7 +115,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   // Quests for the quest boards of places
   const [quests, setQuests] = useState<OpenQuest[]>([]);
   const [questRun, setQuestRun] = useState(0);
-  useRealtime(props.campaignId, ['campaign_content'], () => setQuestRun((run) => run + 1), { enabled: Boolean((props.questsHref || props.journalHref) && keys), throttleMs: 1000 });
+  useRealtime(props.campaignId, ['campaign_content'], () => setQuestRun((run) => run + 1), { enabled: Boolean((props.questsHref || props.journalHref || props.shopsHref) && keys), throttleMs: 1000 });
   useEffect(() => {
     if (!props.questsHref || !keys) return;
     let active = true;
@@ -123,6 +126,19 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
       active = false;
     };
   }, [props.questsHref, props.campaignId, keys, identity, questRun]);
+
+  // Shops at places and of merchants
+  const [shops, setShops] = useState<OpenShop[]>([]);
+  useEffect(() => {
+    if (!props.shopsHref || !keys) return;
+    let active = true;
+    loadShops(props.campaignId, keys, identity)
+      .then((loaded) => active && setShops(loaded))
+      .catch((err) => console.error('[world] Loading the shops failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [props.shopsHref, props.campaignId, keys, identity, questRun]);
 
   // Journal entries for "mentioned in"
   const [journal, setJournal] = useState<MentionSource[]>([]);
@@ -279,6 +295,8 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
               codexHref={props.codexHref}
               questsHref={props.questsHref ?? null}
               board={props.questsHref ? questBoard(quests, node.id, descendantIds(graph, node.id)) : []}
+              shopsHref={props.shopsHref ?? null}
+              shops={props.shopsHref ? [...new Set([...shopsAt(shops, node.id, descendantIds(graph, node.id)), ...shops.filter((shop) => shop.payload.merchant.worldId === node.id)])] : []}
               mentionedIn={mentionsOf(`world:${node.id}`, mentionSources, (source) => source.texts)}
               onSelect={setSelected}
               onEdit={() => setEditing({ mode: 'edit', node })}
@@ -314,6 +332,9 @@ function NodeDetails(props: {
   questsHref: string | null;
   /** Offered quests from this node and the nodes inside it */
   board: OpenQuest[];
+  shopsHref: string | null;
+  /** Shops at this node, inside it, or run by this person */
+  shops: OpenShop[];
   /** Journal entries and quests that mention this node */
   mentionedIn: MentionSource[];
   onSelect: (id: string) => void;
@@ -384,6 +405,24 @@ function NodeDetails(props: {
               ))}
             </ul>
           )}
+        </div>
+      )}
+      {props.shopsHref && props.shops.length > 0 && (
+        <div className="space-y-1">
+          <h3 className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-fg-muted">
+            <Icon name="store" />
+            {dictionary.shops.board}
+          </h3>
+          <ul className="space-y-1">
+            {props.shops.map((shop) => (
+              <li key={shop.id}>
+                <a className="text-sm font-medium text-accent hover:underline" href={`${props.shopsHref}?shop=${shop.id}`}>
+                  {shop.payload.name}
+                </a>
+                {shop.payload.merchant.name && <p className="text-xs text-fg-secondary">{shop.payload.merchant.name}</p>}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {props.mentionedIn.length > 0 && (
