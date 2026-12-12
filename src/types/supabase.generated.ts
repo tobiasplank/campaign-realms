@@ -1969,6 +1969,79 @@ export type Database = {
         }
         Relationships: []
       }
+      registration_invite_uses: {
+        Row: {
+          invite_id: string
+          used_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          invite_id: string
+          used_at?: string
+          user_id: string
+        }
+        Update: {
+          invite_id?: string
+          used_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "registration_invite_uses_invite_id_fkey"
+            columns: ["invite_id"]
+            referencedRelation: "registration_invites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      registration_invites: {
+        Row: {
+          campaign_invite_id: string | null
+          code: string
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          max_uses: number | null
+          note: string | null
+          revoked_at: string | null
+          use_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_invite_id?: string | null
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          max_uses?: number | null
+          note?: string | null
+          revoked_at?: string | null
+          use_count?: number
+        }
+        Update: {
+          campaign_invite_id?: string | null
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          max_uses?: number | null
+          note?: string | null
+          revoked_at?: string | null
+          use_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "registration_invites_campaign_invite_id_fkey"
+            columns: ["campaign_invite_id"]
+            referencedRelation: "campaign_invites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       species: {
         Row: {
           created_at: string
@@ -2430,6 +2503,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      check_registration_invite: { Args: { p_code: string }; Returns: boolean }
       confirm_media: {
         Args: { p_bucket_id: string; p_object_path: string }
         Returns: undefined
@@ -2481,6 +2555,7 @@ export type Database = {
           role: string
         }[]
       }
+      hook_before_user_created: { Args: { event: Json }; Returns: Json }
       inventory_dm_stale: {
         Args: { p_campaign_id: string }
         Returns: {
@@ -2553,6 +2628,7 @@ export type Database = {
         Returns: string
       }
       redeem_campaign_invite: { Args: { p_code: string }; Returns: string }
+      registration_invite_target: { Args: { p_code: string }; Returns: string }
       rekey_character: {
         Args: { p_character_id: string; p_owner_grants: Json; p_sections: Json }
         Returns: number

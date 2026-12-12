@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { createSupabaseServiceClient } from '../../../lib/supabase';
 import { getSystemSettings } from '../../../lib/settings';
 import { safeRedirectPath } from '../../../lib/http';
+import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   try {
@@ -161,7 +162,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
         JSON.stringify({
           success: true,
           mfaRequired: true,
-          redirect: `/login/mfa?redirect=${encodeURIComponent(safeRedirectPath(redirectTarget))}`,
+          redirect: `/login/mfa?redirect=${encodeURIComponent(afterLoginPath(safeRedirectPath(redirectTarget)))}`,
           user: {
             id: data.user.id,
             email: data.user.email,
@@ -175,7 +176,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return new Response(
       JSON.stringify({
         success: true,
-        redirect: safeRedirectPath(redirectTarget),
+        // Next step: unlock the vault for this browser (skippable)
+        redirect: afterLoginPath(safeRedirectPath(redirectTarget)),
         user: {
           id: data.user.id,
           email: data.user.email,

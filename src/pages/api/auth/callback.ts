@@ -5,6 +5,7 @@
  */
 import type { APIRoute } from 'astro';
 import { safeRedirectPath } from '../../../lib/http';
+import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
 import { createSupabaseServiceClient } from '../../../lib/supabase';
 import { getSystemSettings } from '../../../lib/settings';
 
@@ -30,7 +31,7 @@ export const GET: APIRoute = async ({ url, locals, redirect }) => {
           await locals.supabase.auth.signOut();
           return fail('authDisabled');
         }
-        return redirect(next, 302);
+        return redirect(afterLoginPath(next), 302);
       }
       console.error('[auth] Code exchange failed:', error?.message);
     } catch (err) {

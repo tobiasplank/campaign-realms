@@ -265,6 +265,10 @@ content_path = "./supabase/templates/confirmation.html"
 subject = "Confirm your new email address / Neue E-Mail-Adresse bestätigen"
 content_path = "./supabase/templates/email_change.html"
 
+[auth.email.template.recovery]
+subject = "Reset your password / Passwort zurücksetzen"
+content_path = "./supabase/templates/recovery.html"
+
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
 # enabled = true
@@ -295,9 +299,11 @@ max_frequency = "5s"
 # inactivity_timeout = "8h"
 
 # This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
-# [auth.hook.before_user_created]
-# enabled = true
-# uri = "pg-functions://postgres/auth/before-user-created-hook"
+# Registration only with an invite while system_settings.registration_open is
+# false (migration 20261213080000_registration_invites.sql).
+[auth.hook.before_user_created]
+enabled = true
+uri = "pg-functions://postgres/public/hook_before_user_created"
 
 # This hook runs before a token is issued and allows you to add additional claims based on the authentication method used.
 # [auth.hook.custom_access_token]

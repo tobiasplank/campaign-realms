@@ -3,8 +3,10 @@ import { createSupabaseServerClient } from './lib/supabase';
 import { getSystemSettings } from './lib/settings';
 import { resolveLocale } from './i18n';
 import { safeRedirectPath } from './lib/http';
+import { needsVaultOnboarding, VAULT_ONBOARDING_PATH, VAULT_UNLOCK_PATH } from './lib/auth/vaultOnboarding';
+import { PASSWORD_RESET_PATH } from './lib/auth/passwordReset';
 
-const PROTECTED_ROUTES = ['/dashboard', '/campaigns', '/characters', '/profile', '/settings', '/admin'];
+const PROTECTED_ROUTES = ['/dashboard', '/campaigns', '/characters', '/profile', '/settings', '/admin', '/onboarding', VAULT_UNLOCK_PATH, PASSWORD_RESET_PATH];
 const AUTH_ROUTES = ['/login', '/register'];
 
 export const onRequest = defineMiddleware(async (context, next) => {
@@ -27,6 +29,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     mfaEnabled?: boolean;
     isAdmin?: boolean;
     isBanned?: boolean;
+    hasIdentity?: boolean;
   } | null = null;
 
   try {
@@ -45,12 +48,14 @@ export const onRequest = defineMiddleware(async (context, next) => {
       let mfaEnabled = authUser.user_metadata?.mfa_enabled || false;
       let isAdmin = Boolean(authUser.app_metadata?.is_admin);
       let isBanned = false;
+      // Unknown until the profile is read; unknown never forces the onboarding
+      let hasIdentity: boolean | undefined;
 
       // Try fetching latest profile details if available (single source of truth)
       try {
         const { data: profile } = await supabase
           .from('profiles')
-          .select('username, display_name, avatar_url, mfa_enabled, is_admin, is_banned')
+          .select('username, display_name, avatar_url, mfa_enabled, is_admin, is_banned, public_key_x25519')
           .eq('id', authUser.id)
           .maybeSingle();
 
@@ -61,6 +66,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
           if (typeof profile.mfa_enabled === 'boolean') mfaEnabled = profile.mfa_enabled;
           if (typeof profile.is_admin === 'boolean') isAdmin = profile.is_admin;
           if (typeof profile.is_banned === 'boolean') isBanned = profile.is_banned;
+          hasIdentity = Boolean(profile.public_key_x25519);
         }
       } catch {
         // Fallback to app_metadata if table is not accessible
@@ -75,6 +81,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
         mfaEnabled,
         isAdmin,
         isBanned,
+        hasIdentity,
       };
     }
   } catch (err) {
@@ -219,7 +226,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   const isMfaRoute = pathname === '/login/mfa' || pathname.startsWith('/login/mfa/');
   const isProtectedRoute = PROTECTED_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
-  const isAuthRoute = AUTH_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+  // The vault unlock step and the new password form are for signed-in users
+  const isAuthRoute =
+    pathname !== VAULT_UNLOCK_PATH &&
+    pathname !== PASSWORD_RESET_PATH &&
+    AUTH_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
 
   // Handle MFA challenge route specifically
   if (isMfaRoute) {
@@ -244,6 +255,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
       const redirectUrl = encodeURIComponent(`${pathname}${search}`);
       return context.redirect(`/login/mfa?redirect=${redirectUrl}`);
     }
+  }
+
+  // Accounts without a vault finish the registration first
+  if (needsVaultOnboarding(pathname, user)) {
+    return context.redirect(`${VAULT_ONBOARDING_PATH}?redirect=${encodeURIComponent(`${pathname}${search}`)}`);
   }
 
   // Redirect authenticated users away from login/register

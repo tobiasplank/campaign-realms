@@ -3,13 +3,16 @@ import Form from '../base/Form.astro';
 import Input from '../base/Input.astro';
 import Link from '../base/Link.astro';
 import { t } from '../../i18n';
+import { PASSWORD_FORGOT_PATH } from '../../lib/auth/passwordReset';
 
 interface Props {
   redirect?: string;
   errorMessage?: string;
+  /** Closed alpha: no register link, only a hint that an invite is needed */
+  registrationOpen?: boolean;
 }
 
-const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
+const { redirect = '/dashboard', errorMessage = '', registrationOpen = true } = Astro.props;
 // Only known error codes from the URL; free text there could be anything
 const errorKey = `auth.errors.${errorMessage}`;
 const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
@@ -26,8 +29,8 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
   submitVariant="primary"
   submitShape="octagon"
   errorMessage={urlError}
-  footerText={t('auth.login.noAccountPrompt')}
-  footerLinkText={t('auth.login.registerLink')}
+  footerText={registrationOpen ? t('auth.login.noAccountPrompt') : t('auth.login.noAccountClosed')}
+  footerLinkText={registrationOpen ? t('auth.login.registerLink') : undefined}
   footerLinkHref={`/register${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`}
 >
   <input type="hidden" name="redirect" value={redirect} />
@@ -53,7 +56,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
   />
 
   <div class="flex items-center justify-end text-xs">
-    <Link href="/login/recovery" variant="ghost" class="text-xs">
+    <Link href={PASSWORD_FORGOT_PATH} variant="ghost" class="text-xs">
       {t('auth.login.forgotPasswordLink')}
     </Link>
   </div>

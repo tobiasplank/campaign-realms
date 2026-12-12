@@ -1,14 +1,17 @@
 ---
 import Form from '../base/Form.astro';
 import Input from '../base/Input.astro';
+import Alert from '../base/Alert.astro';
 import { t } from '../../i18n';
 
 interface Props {
   redirect?: string;
   errorMessage?: string;
+  /** Valid registration code (closed alpha), sent with the sign-up */
+  inviteCode?: string | null;
 }
 
-const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
+const { redirect = '/dashboard', errorMessage = '', inviteCode = null } = Astro.props;
 // Only known error codes from the URL; free text there could be anything
 const errorKey = `auth.errors.${errorMessage}`;
 const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
@@ -30,6 +33,10 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
   footerLinkHref={`/login${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`}
 >
   <input type="hidden" name="redirect" value={redirect} />
+  {inviteCode && <input type="hidden" name="invite" value={inviteCode} />}
+
+  <p class="text-2xs font-semibold uppercase tracking-wide text-fg-muted">{t('auth.register.stepAccount')}</p>
+  {inviteCode && <Alert tone="info">{t('auth.register.invitedNotice')}</Alert>}
 
   <Input
     label={t('auth.register.emailLabel')}
@@ -70,6 +77,10 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
     autocomplete="new-password"
     shape="default"
   />
+
+  <p class="text-2xs text-fg-muted leading-snug">
+    {t('auth.register.vaultNotice')}
+  </p>
 
   <p class="text-2xs text-fg-faint leading-tight">
     {t('auth.register.termsNotice')}
@@ -129,6 +140,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
       const password = formData.get('password')?.toString() || '';
       const confirmPassword = formData.get('confirmPassword')?.toString() || '';
       const redirect = formData.get('redirect')?.toString() || '/dashboard';
+      const invite = formData.get('invite')?.toString() || undefined;
 
       if (password !== confirmPassword) {
         showError('passwordMismatchError');
@@ -148,7 +160,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ email, username, password, redirect }),
+          body: JSON.stringify({ email, username, password, redirect, invite }),
         });
 
         const data = await response.json();

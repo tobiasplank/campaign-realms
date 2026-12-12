@@ -1,15 +1,60 @@
 ---
+/**
+ * Registration. While system_settings.registration_open is false (closed
+ * alpha), the form only appears for a valid registration link
+ * (/register?invite=XXXXX-XXXXX). The database enforces the same rule in the
+ * auth hook, so this page is only the friendly front.
+ */
 import { safeRedirectPath } from '../lib/http';
 import AuthLayout from '../layouts/AuthLayout.astro';
 import RegisterForm from '../components/auth/RegisterForm.astro';
 import OAuthButtons from '../components/auth/OAuthButtons.astro';
+import EmptyState from '../components/base/EmptyState.astro';
 import { t } from '../i18n';
+import { getSystemSettings } from '../lib/settings';
+import { createSupabaseServerClient } from '../lib/supabase';
+import { invitePath, isInviteCode, normalizeInviteCode } from '../lib/campaign/invites';
 
-const redirect = safeRedirectPath(Astro.url.searchParams.get('redirect'));
+const requestedRedirect = Astro.url.searchParams.get('redirect');
 const errorParam = Astro.url.searchParams.get('error') || '';
+const inviteParam = Astro.url.searchParams.get('invite');
+const { registration_open: registrationOpen } = await getSystemSettings();
+
+let inviteCode: string | null = null;
+let inviteValid = false;
+let inviteTarget: string | null = null;
+if (inviteParam) {
+  const code = normalizeInviteCode(inviteParam);
+  if (isInviteCode(code)) {
+    const supabase = createSupabaseServerClient(Astro);
+    const [{ data: valid }, { data: target }] = await Promise.all([
+      supabase.rpc('check_registration_invite', { p_code: code }),
+      supabase.rpc('registration_invite_target', { p_code: code }),
+    ]);
+    inviteValid = valid === true;
+    inviteCode = inviteValid ? code : null;
+    inviteTarget = inviteValid && typeof target === 'string' && isInviteCode(target) ? target : null;
+  }
+}
+
+// A link coupled to a campaign invite leads to its join page after confirming
+const redirect = safeRedirectPath(requestedRedirect ?? (inviteTarget ? invitePath(inviteTarget) : null));
+const showForm = registrationOpen || inviteValid;
+const loginHref = `/login${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`;
 ---
 
 <AuthLayout title={t('auth.register.title')}>
-  <RegisterForm redirect={redirect} errorMessage={errorParam} />
-  <OAuthButtons redirect={redirect} />
+  {showForm ? (
+    <>
+      <RegisterForm redirect={redirect} errorMessage={errorParam} inviteCode={inviteCode} />
+      {registrationOpen && <OAuthButtons redirect={redirect} />}
+    </>
+  ) : (
+    <EmptyState
+      icon="lock"
+      title={inviteParam ? t('auth.register.inviteInvalidTitle') : t('auth.register.closedTitle')}
+      description={inviteParam ? t('auth.register.inviteInvalidText') : t('auth.register.closedText')}
+      primaryAction={{ label: t('auth.register.loginLink'), href: loginHref, icon: 'log-in' }}
+    />
+  )}
 </AuthLayout>

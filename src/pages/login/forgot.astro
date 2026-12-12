@@ -1,0 +1,84 @@
+---
+/**
+ * Requests the email to reset the login password (see
+ * src/lib/auth/passwordReset.ts). The vault is not affected.
+ */
+import AuthLayout from '../../layouts/AuthLayout.astro';
+import Form from '../../components/base/Form.astro';
+import Input from '../../components/base/Input.astro';
+import { t } from '../../i18n';
+
+const errorParam = Astro.url.searchParams.get('error');
+const errorMessage = errorParam === 'resetExpired' ? t('auth.errors.resetExpired') : '';
+---
+
+<AuthLayout title={t('auth.forgot.title')}>
+  <Form
+    id="forgot-form"
+    title={t('auth.forgot.title')}
+    subtitle={t('auth.forgot.subtitle')}
+    submitText={t('auth.forgot.submitButton')}
+    loadingText={t('auth.forgot.loadingButton')}
+    errorMessage={errorMessage}
+    successMessage=""
+    footerLinkText={t('auth.forgot.backToLogin')}
+    footerLinkHref="/login"
+  >
+    <Input
+      label={t('auth.forgot.emailLabel')}
+      name="email"
+      type="email"
+      placeholder={t('auth.forgot.emailPlaceholder')}
+      required={true}
+      autocomplete="email"
+      shape="default"
+    />
+    <p class="text-2xs text-fg-muted leading-relaxed">{t('auth.forgot.vaultHint')}</p>
+  </Form>
+</AuthLayout>
+
+<script>
+  import { t } from '../../i18n';
+
+  const form = document.getElementById('forgot-form') as HTMLFormElement | null;
+  const submitBtn = document.getElementById('forgot-form-submit-btn') as HTMLButtonElement | null;
+  const errorAlert = document.getElementById('forgot-form-error-alert');
+  const errorText = document.getElementById('forgot-form-error-text');
+  const successAlert = document.getElementById('forgot-form-success-alert');
+  const successText = document.getElementById('forgot-form-success-text');
+
+  function showError(key: string) {
+    if (!errorAlert || !errorText) return;
+    const localized = t(`auth.errors.${key}`);
+    errorText.textContent = localized !== `auth.errors.${key}` ? localized : t('auth.errors.unknownError');
+    errorAlert.classList.remove('hidden');
+  }
+
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    errorAlert?.classList.add('hidden');
+    if (submitBtn) submitBtn.disabled = true;
+    const email = new FormData(form).get('email')?.toString() ?? '';
+    try {
+      const response = await fetch('/api/auth/forgot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.error) {
+        showError(data.error ?? 'serverError');
+        if (submitBtn) submitBtn.disabled = false;
+        return;
+      }
+      form.classList.add('hidden');
+      if (successAlert && successText) {
+        successText.textContent = t('auth.forgot.sent');
+        successAlert.classList.remove('hidden');
+      }
+    } catch {
+      showError('serverError');
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+</script>

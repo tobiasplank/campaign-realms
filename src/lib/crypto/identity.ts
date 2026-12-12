@@ -9,7 +9,7 @@
  */
 import { cryptoMemoryStore } from './memoryStore';
 import { clearIdentitySession, restoreIdentitySession, saveIdentitySession } from './identitySession';
-import { createNewIdentityVault, ensureSigningKeys, reencryptPasswordVault, unlockVaultWithPassword } from './vault';
+import { createNewIdentityVault, ensureSigningKeys, reencryptPasswordVault, unlockVaultWithPassword, unlockVaultWithRecoverySeed } from './vault';
 import type { HybridPrivateKeys, HybridPublicKeys, SigningPrivateKeys, SigningPublicKeys } from './types';
 
 const VAULT_URL = '/api/crypto/vault';
@@ -26,7 +26,7 @@ interface VaultRow {
 
 export type IdentityState =
   | { state: 'missing' }
-  | { state: 'locked'; publicKeys: HybridPublicKeys; passwordVault: VaultRow | null }
+  | { state: 'locked'; publicKeys: HybridPublicKeys; passwordVault: VaultRow | null; recoveryVault: VaultRow | null }
   | { state: 'unlocked'; identity: Identity };
 
 export interface Identity {
@@ -37,7 +37,7 @@ export interface Identity {
 }
 
 export class IdentityError extends Error {
-  readonly code: 'request-failed' | 'wrong-password' | 'no-password-vault';
+  readonly code: 'request-failed' | 'wrong-password' | 'no-password-vault' | 'wrong-seed' | 'no-recovery-vault';
 
   constructor(code: IdentityError['code']) {
     super(`Identity: ${code}`);
@@ -86,6 +86,7 @@ export async function loadIdentityState(userId: string): Promise<IdentityState> 
     state: 'locked',
     publicKeys: body.publicKeys,
     passwordVault: body.vaults.find((vault) => vault.vault_type === PASSWORD_VAULT) ?? null,
+    recoveryVault: body.vaults.find((vault) => vault.vault_type === RECOVERY_VAULT) ?? null,
   };
 }
 
@@ -149,6 +150,49 @@ export async function unlockIdentity(
     await postVault({ publicKeys, vaults: [{ vaultType: PASSWORD_VAULT, ...passwordVault }] });
     cryptoMemoryStore.setIdentity(userId, privateKeys, publicKeys);
   }
+
+  await saveIdentitySession(userId, privateKeys, publicKeys);
+  const identity = currentIdentity(userId);
+  if (!identity) throw new IdentityError('request-failed');
+  return identity;
+}
+
+/**
+ * Forgotten vault password: unlocks with the recovery seed and sets a new
+ * vault password. Everything happens in the browser; the seed and the new
+ * password never leave it (only the re-encrypted password vault is stored).
+ */
+export async function recoverIdentityWithSeed(
+  userId: string,
+  mnemonic: string,
+  newPassword: string,
+  state: Extract<IdentityState, { state: 'locked' }>,
+): Promise<Identity> {
+  if (!state.recoveryVault) throw new IdentityError('no-recovery-vault');
+  let privateKeys: HybridPrivateKeys;
+  try {
+    privateKeys = await unlockVaultWithRecoverySeed(
+      userId,
+      mnemonic.trim().toLowerCase().split(/\s+/).join(' '),
+      { encryptedPrivateKey: state.recoveryVault.encrypted_private_key, kdfSalt: state.recoveryVault.kdf_salt },
+      state.publicKeys,
+    );
+  } catch {
+    throw new IdentityError('wrong-seed');
+  }
+
+  let publicKeys = state.publicKeys;
+  const upgrade = ensureSigningKeys(privateKeys);
+  if (upgrade) {
+    privateKeys = upgrade.privateKeys;
+    publicKeys = { ...publicKeys, ...upgrade.signingPublicKeys };
+  }
+  // Only the password vault is replaced; the seed vault stays valid. Keys
+  // added by the signing upgrade live in the password vault only (as in
+  // unlockIdentity).
+  const passwordVault = await reencryptPasswordVault(newPassword, privateKeys);
+  await postVault({ publicKeys, vaults: [{ vaultType: PASSWORD_VAULT, ...passwordVault }] });
+  cryptoMemoryStore.setIdentity(userId, privateKeys, publicKeys);
 
   await saveIdentitySession(userId, privateKeys, publicKeys);
   const identity = currentIdentity(userId);
