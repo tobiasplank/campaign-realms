@@ -5,10 +5,12 @@ import { t, resolveLocale } from '../../../../i18n';
 import { SESSION_EXTEND_STEPS, extendedEnd, validPlannedEnd, type RunningSession } from '../../../../lib/campaign/sessionTimer';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const COLUMNS = 'id, started_at, ended_at, planned_end_at';
+const COLUMNS = 'id, started_at, ended_at, planned_end_at, plan_folder_id';
 
-type SessionRow = { id: string; started_at: string; ended_at: string | null; planned_end_at: string | null };
-const toRunning = (row: SessionRow): RunningSession => ({ id: row.id, startedAt: row.started_at, plannedEndAt: row.planned_end_at });
+type SessionRow = { id: string; started_at: string; ended_at: string | null; planned_end_at: string | null; plan_folder_id: string | null };
+const toRunning = (row: SessionRow): RunningSession => ({ id: row.id, startedAt: row.started_at, plannedEndAt: row.planned_end_at, planFolderId: row.plan_folder_id });
+/** A planning folder id from the body: undefined when absent, false when invalid */
+const folderOf = (value: unknown): string | null | undefined | false => (value === undefined ? undefined : value === null ? null : typeof value === 'string' && UUID.test(value) ? value : false);
 
 /**
  * Play sessions (plan section 8.8, timer: phase S). Every member reads the
@@ -16,8 +18,10 @@ const toRunning = (row: SessionRow): RunningSession => ({ id: row.id, startedAt:
  * the user's session, so RLS decides who may; the database sets the times,
  * checks the planned end and allows only one running session per campaign.
  *
- * GET  the running session or null
- * POST { action: 'start', plannedEndAt?: ISO }
+ * GET  the running session or null; with ?folders=1 also the sessions
+ *      played from a planning folder (phase P)
+ * POST { action: 'start', plannedEndAt?: ISO, planFolderId?: uuid }
+ *      { action: 'folder', planFolderId: uuid | null } (running session)
  *      { action: 'plan', plannedEndAt: ISO | null } or { action: 'plan', extendMinutes: 15 | 30 }
  *      { action: 'end' }
  */
@@ -38,7 +42,19 @@ export const GET: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const { supabase, campaignId } = request;
   const { data } = await supabase.from('campaign_sessions').select(COLUMNS).eq('campaign_id', campaignId).is('ended_at', null).maybeSingle();
-  return json({ success: true, session: data ? toRunning(data) : null });
+  if (context.url.searchParams.get('folders') !== '1') return json({ success: true, session: data ? toRunning(data) : null });
+  const { data: linked } = await supabase
+    .from('campaign_sessions')
+    .select(COLUMNS)
+    .eq('campaign_id', campaignId)
+    .not('plan_folder_id', 'is', null)
+    .order('started_at', { ascending: false })
+    .limit(500);
+  return json({
+    success: true,
+    session: data ? toRunning(data) : null,
+    linked: (linked ?? []).map((row) => ({ id: row.id, startedAt: row.started_at, endedAt: row.ended_at, planFolderId: row.plan_folder_id })),
+  });
 };
 
 export const POST: APIRoute = async (context) => {
@@ -57,7 +73,13 @@ export const POST: APIRoute = async (context) => {
       if (!end) return invalidEnd();
       plannedEndAt = end.toISOString();
     }
-    const { data, error } = await supabase.from('campaign_sessions').insert({ campaign_id: campaignId, planned_end_at: plannedEndAt }).select(COLUMNS).single();
+    const planFolderId = folderOf(body?.planFolderId);
+    if (planFolderId === false) return json({ success: false, error: t('campaignSessions.invalidAction', {}, locale) }, 400);
+    const { data, error } = await supabase
+      .from('campaign_sessions')
+      .insert({ campaign_id: campaignId, planned_end_at: plannedEndAt, plan_folder_id: planFolderId ?? null })
+      .select(COLUMNS)
+      .single();
     if (error?.code === '23505') return json({ success: false, error: t('campaignSessions.alreadyRunning', {}, locale) }, 409);
     if (error?.code === '23514') return invalidEnd();
     if (error || !data) return json({ success: false, error: t('campaignSessions.forbidden', {}, locale) }, 403);
@@ -87,6 +109,21 @@ export const POST: APIRoute = async (context) => {
     if (error?.code === '23514') return invalidEnd();
     if (error) return json({ success: false, error: t('campaignSessions.forbidden', {}, locale) }, 403);
     if (!data?.length) return json({ success: false, error: t('campaignSessions.forbidden', {}, locale) }, 403);
+    return json({ success: true, session: toRunning(data[0]) });
+  }
+
+  if (action === 'folder') {
+    const planFolderId = folderOf(body?.planFolderId);
+    if (planFolderId === false || planFolderId === undefined) return json({ success: false, error: t('campaignSessions.invalidAction', {}, locale) }, 400);
+    const { data, error } = await supabase
+      .from('campaign_sessions')
+      .update({ plan_folder_id: planFolderId })
+      .eq('campaign_id', campaignId)
+      .is('ended_at', null)
+      .select(COLUMNS);
+    if (error?.code === '23514') return json({ success: false, error: t('campaignSessions.invalidAction', {}, locale) }, 400);
+    if (error) return json({ success: false, error: t('campaignSessions.forbidden', {}, locale) }, 403);
+    if (!data?.length) return json({ success: false, error: t('campaignSessions.noneRunning', {}, locale) }, 409);
     return json({ success: true, session: toRunning(data[0]) });
   }
 

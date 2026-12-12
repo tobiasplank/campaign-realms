@@ -102,7 +102,11 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
   const [privateUnreadable, setPrivateUnreadable] = useState(0);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [failed, setFailed] = useState(false);
-  const [tab, setTab] = useState<JournalTab>('party');
+  // `?tab=sessions` (from the planning module) opens a tab directly
+  const [tab, setTab] = useState<JournalTab>(() => {
+    const wanted = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('tab');
+    return wanted === 'private' || wanted === 'sessions' ? wanted : 'party';
+  });
   const [editing, setEditing] = useState<Editing | null>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState(FILTER_ALL);

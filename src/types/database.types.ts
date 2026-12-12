@@ -73,6 +73,10 @@ export const CAMPAIGN_CONTENT_KINDS = [
   /** An entry of the world register: place, organization or person (phase W0) */
   'world',
   'calendar',
+  /** A session folder of the planning module (phase P, DM roles) */
+  'plan_folder',
+  /** An entry in a planning folder (phase P, DM roles) */
+  'plan_entry',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 
@@ -158,6 +162,8 @@ export type CampaignModules = {
   encounters: boolean;
   /** Party and private journals, session timeline and cockpit notes (alpha A4) */
   journal: boolean;
+  /** Session folders with linked sections for DM roles (phase P) */
+  planning: boolean;
 };
 
 

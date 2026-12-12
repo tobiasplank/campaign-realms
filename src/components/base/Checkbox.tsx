@@ -11,10 +11,12 @@ interface CheckboxProps {
   label: string;
   description?: string;
   disabled?: boolean;
+  /** Keeps the label for screen readers only (a box next to a heading) */
+  hideLabel?: boolean;
   className?: string;
 }
 
-export default function Checkbox({ checked, onChange, label, description, disabled = false, className }: CheckboxProps) {
+export default function Checkbox({ checked, onChange, label, description, disabled = false, hideLabel = false, className }: CheckboxProps) {
   const id = useId();
   const classes = ['realm-checkbox', disabled && 'realm-checkbox--disabled', className].filter(Boolean).join(' ');
 
@@ -31,7 +33,7 @@ export default function Checkbox({ checked, onChange, label, description, disabl
       <span className="realm-checkbox__box" aria-hidden="true">
         <Icon name="check" size="0.875rem" className="realm-checkbox__check" />
       </span>
-      <span className="realm-checkbox__text">
+      <span className={hideLabel ? 'sr-only' : 'realm-checkbox__text'}>
         <span className="realm-checkbox__label">{label}</span>
         {description && <span className="realm-checkbox__description">{description}</span>}
       </span>

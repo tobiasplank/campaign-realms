@@ -4,6 +4,7 @@ import { isCampaignDm } from '../../../lib/rbac';
 import Icon from '../../base/Icon.astro';
 import CockpitChat from '../cockpit/CockpitChat';
 import CockpitNotes from '../cockpit/CockpitNotes';
+import CockpitPlan from '../cockpit/CockpitPlan';
 import type { CampaignRole } from '../../../types/database.types';
 
 interface Props {
@@ -17,9 +18,11 @@ interface Props {
   encounters?: boolean;
   /** Journal module on: the member's encrypted notes show below the chat */
   journal?: boolean;
+  /** Planning page (DM roles, planning module): the running session's folder shows here */
+  planningHref?: string;
 }
 
-const { userRole = 'owner', locale = Astro.locals.locale || 'en', collapsedByDefault = false, campaignId, userId, encounters = false, journal = false } = Astro.props;
+const { userRole = 'owner', locale = Astro.locals.locale || 'en', collapsedByDefault = false, campaignId, userId, encounters = false, journal = false, planningHref } = Astro.props;
 const isDm = isCampaignDm(userRole);
 const tr = (key: string, params?: Record<string, string | number>) => t(`dmWorkspace.sidebar.${key}`, params, locale);
 
@@ -55,6 +58,17 @@ const notesLabels = {
   </div>
 
   <div class="realm-sidebar__content flex-1 flex flex-col overflow-y-auto">
+    <!-- Planning folder of the running session (phase P, DM roles) -->
+    {isDm && planningHref && campaignId && userId && (
+      <CockpitPlan
+        client:only="react"
+        userId={userId}
+        campaignId={campaignId}
+        planningHref={planningHref}
+        labels={{ title: tr('planTitle'), open: tr('planOpen'), played: tr('planPlayed'), failed: tr('planFailed'), empty: tr('planEmpty') }}
+      />
+    )}
+
     <!-- Chat, dice stream and encounter events (phase P5a) -->
     <div class="flex-1 flex flex-col min-h-[320px] p-3 border-b border-line-subtle">
       {campaignId && userId ? (

@@ -166,6 +166,18 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const combat = useSheetCombat(sheets, dictionary, props.lang);
 
+  // `?start=<id>` (from the planning module) opens the start form of a prepared encounter once
+  const [linked, setLinked] = useState(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('start')));
+  useEffect(() => {
+    if (!linked || !prepared) return;
+    if (prepared.some((item) => item.id === linked)) {
+      setSurprise('none');
+      setStarting(linked);
+      requestAnimationFrame(() => document.getElementById(`prepared-${linked}`)?.scrollIntoView({ block: 'center' }));
+    }
+    setLinked(null);
+  }, [linked, prepared]);
+
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -409,7 +421,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       ) : (
         <ul className="space-y-2">
           {prepared.map((item) => (
-            <li key={item.id} className="space-y-3 rounded-lg border border-line-subtle bg-surface px-4 py-3">
+            <li key={item.id} id={`prepared-${item.id}`} className="space-y-3 rounded-lg border border-line-subtle bg-surface px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="font-serif text-base font-semibold text-heading">{item.payload.name}</p>

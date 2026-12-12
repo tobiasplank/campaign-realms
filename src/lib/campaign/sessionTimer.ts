@@ -18,6 +18,8 @@ export interface RunningSession {
   id: string;
   startedAt: string;
   plannedEndAt: string | null;
+  /** Planning folder the session is played from (phase P) */
+  planFolderId?: string | null;
 }
 
 export interface TimerState {

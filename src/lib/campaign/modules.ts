@@ -9,7 +9,7 @@ import type { IconName } from '../icons/registry.generated';
 export type CampaignModuleId = keyof CampaignModules;
 
 /** Fixed campaign areas the ribbon links to (not modules) */
-export type RibbonArea = 'overview' | 'players' | 'logs' | 'codex' | 'encounters' | 'journal' | 'world' | 'content' | 'settings';
+export type RibbonArea = 'overview' | 'players' | 'logs' | 'codex' | 'encounters' | 'journal' | 'world' | 'planning' | 'content' | 'settings';
 
 export const DEFAULT_CAMPAIGN_MODULES: CampaignModules = {
   battlemaps: true,
@@ -18,6 +18,7 @@ export const DEFAULT_CAMPAIGN_MODULES: CampaignModules = {
   handouts: true,
   encounters: true,
   journal: true,
+  planning: true,
 };
 
 export interface CampaignModuleDefinition {
@@ -43,6 +44,7 @@ export const CAMPAIGN_MODULES: CampaignModuleDefinition[] = (
     ['handouts', 'key', false],
     ['encounters', 'swords', true],
     ['journal', 'notebook', true],
+    ['planning', 'list-checks', true],
   ] as const
 ).map(([id, icon, available]) => ({
   id,

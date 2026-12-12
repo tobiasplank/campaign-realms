@@ -1,0 +1,40 @@
+---
+/**
+ * Planning (phase P): session folders and entries for DM roles. Players are
+ * sent to the campaign dashboard; the content is 'gm' content they could not
+ * open anyway. Only available when the planning module is on.
+ */
+import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
+import PlanningApp from '../../../components/planning/PlanningApp';
+import { memberPage } from '../../../lib/campaignContent/pages';
+import { campaignPath } from '../../../lib/campaign/invites';
+import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
+import { isCampaignDm } from '../../../lib/rbac';
+import { t } from '../../../i18n';
+
+const page = await memberPage(Astro);
+if (page instanceof Response) return page;
+const { campaign, locale, role } = page;
+const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
+if (!modules.planning || !isCampaignDm(role)) return Astro.redirect(campaignPath(page.publicId));
+const base = campaignPath(page.publicId);
+---
+
+<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('planning.pageTitle', {}, locale)} current="planning" width="wide">
+  <div class="space-y-6">
+    <header class="space-y-2">
+      <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('planning.title', {}, locale)}</h1>
+      <p class="max-w-3xl text-sm text-fg-secondary">{t('planning.intro', {}, locale)}</p>
+    </header>
+    <PlanningApp
+      client:only="react"
+      lang={locale}
+      userId={page.userId}
+      campaignId={campaign.id}
+      encountersHref={modules.encounters ? `${base}/encounters` : null}
+      codexHref={modules.codex ? `${base}/codex` : null}
+      journalHref={modules.journal ? `${base}/journal` : null}
+    />
+  </div>
+</CampaignAreaLayout>

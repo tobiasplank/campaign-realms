@@ -3189,6 +3189,11 @@ textarea.realm-input {
 }
 .realm-wiki-text a:hover,
 .realm-wiki-text .realm-wiki-link:hover { color: var(--realm-text-accent-hover); }
+/* Planning (phase P): a section the reader jumped to lights up briefly */
+.realm-plan-section { border-radius: 0.5rem; margin-top: 1.25em; transition: box-shadow 0.4s ease, background-color 0.4s ease; }
+.realm-plan-section:first-child { margin-top: 0; }
+.realm-wiki-text .realm-plan-section :is(h2, h3, h4, h5) { margin-top: 0; margin-bottom: 0.25em; }
+.realm-plan-section--target { box-shadow: 0 0 0 2px var(--realm-border-accent); background-color: var(--realm-bg-card-hover); }
 .realm-wiki-text .realm-wiki-link--missing {
   color: var(--realm-text-muted);
   text-decoration-style: dotted;

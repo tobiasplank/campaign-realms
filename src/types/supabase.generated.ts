@@ -1048,6 +1048,7 @@ export type Database = {
           campaign_id: string
           ended_at: string | null
           id: string
+          plan_folder_id: string | null
           planned_end_at: string | null
           started_at: string
         }
@@ -1056,6 +1057,7 @@ export type Database = {
           campaign_id: string
           ended_at?: string | null
           id?: string
+          plan_folder_id?: string | null
           planned_end_at?: string | null
           started_at?: string
         }
@@ -1063,6 +1065,7 @@ export type Database = {
           campaign_id?: string
           ended_at?: string | null
           id?: string
+          plan_folder_id?: string | null
           planned_end_at?: string | null
           started_at?: string
         }
@@ -1071,6 +1074,12 @@ export type Database = {
             foreignKeyName: "campaign_sessions_campaign_id_fkey"
             columns: ["campaign_id"]
             referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_sessions_plan_folder_id_fkey"
+            columns: ["plan_folder_id"]
+            referencedRelation: "campaign_content"
             referencedColumns: ["id"]
           },
         ]
