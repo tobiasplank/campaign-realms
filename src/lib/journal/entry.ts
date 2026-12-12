@@ -38,6 +38,8 @@ export interface JournalEntryPayload {
   /** Set by DM roles: the player or character the entry is meant for */
   assignedUserId: string | null;
   assignedCharacterId: string | null;
+  /** Where it happened: a node of the world register (src/lib/world), optional */
+  placeId?: string | null;
 }
 
 export interface JournalCommentPayload {
@@ -77,7 +79,7 @@ export function parseJournalAuthor(value: unknown): JournalAuthor | null {
 
 export function parseJournalEntry(value: unknown): JournalEntryPayload | null {
   if (!isObject(value) || value.v !== 1) return null;
-  if (!hasOnly(value, ['v', 'type', 'title', 'text', 'author', 'sessionId', 'inGameDate', 'assignedUserId', 'assignedCharacterId'])) return null;
+  if (!hasOnly(value, ['v', 'type', 'title', 'text', 'author', 'sessionId', 'inGameDate', 'assignedUserId', 'assignedCharacterId', 'placeId'])) return null;
   if (value.type !== 'entry' && value.type !== 'session') return null;
   const title = boundedText(value.title, JOURNAL_LIMITS.title, value.type === 'entry');
   const text = boundedText(value.text, JOURNAL_LIMITS.text, false);
@@ -86,12 +88,14 @@ export function parseJournalEntry(value: unknown): JournalEntryPayload | null {
   const sessionId = optionalId(value.sessionId);
   const assignedUserId = optionalId(value.assignedUserId);
   const assignedCharacterId = optionalId(value.assignedCharacterId);
+  const placeId = value.placeId === undefined ? null : optionalId(value.placeId);
+  if (placeId === undefined) return null;
   if (title === null || text === null || inGameDate === null || !author) return null;
   if (sessionId === undefined || assignedUserId === undefined || assignedCharacterId === undefined) return null;
   // A session report belongs to a session; an entry needs some content
   if (value.type === 'session' && !sessionId) return null;
   if (value.type === 'entry' && !text && !title) return null;
-  return { v: 1, type: value.type, title, text, author, sessionId, inGameDate, assignedUserId, assignedCharacterId };
+  return { v: 1, type: value.type, title, text, author, sessionId, inGameDate, assignedUserId, assignedCharacterId, ...(placeId ? { placeId } : {}) };
 }
 
 export function parseJournalComment(value: unknown): JournalCommentPayload | null {

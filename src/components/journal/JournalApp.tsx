@@ -16,6 +16,9 @@ import Tabs, { tabPanelProps } from '../base/Tabs';
 import Tag from '../base/Tag';
 import TextField from '../base/TextField';
 import IdentityGate from '../identity/IdentityGate';
+import WorldPicker, { WorldLink } from '../world/WorldPicker';
+import { useWorldGraph } from '../world/useWorldGraph';
+import type { WorldGraph } from '../../lib/world';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
@@ -67,6 +70,8 @@ interface JournalAppProps {
   members: JournalMember[];
   /** Characters of the campaign (names come from their encrypted cards) */
   records: CampaignCharacterRecord[];
+  /** Codex page of the campaign when the module is on: places link to their article */
+  codexHref: string | null;
 }
 
 type JournalTab = 'party' | 'private' | 'sessions';
@@ -96,6 +101,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
   const [editing, setEditing] = useState<Editing | null>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState(FILTER_ALL);
+  const world = useWorldGraph(props.campaignId, keys, identity, props.lang);
 
   const reload = useCallback(async () => {
     try {
@@ -211,6 +217,10 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
       names={names}
       members={props.members}
       records={props.records}
+      world={world.graph}
+      worldLabels={dictionary.world}
+      typeLabels={dictionary.codex.types}
+      worldCreate={props.isDm ? { campaignId: props.campaignId, keys, identity, onCreated: world.reload } : undefined}
       sessionOptions={sessions.map((session) => ({ value: session.id, label: formatMessage(t.filters.session, { date: dayFormat.format(new Date(session.startedAt)) }) }))}
       defaultSessionId={sessions.find((session) => !session.endedAt)?.id ?? null}
       onCancel={() => setEditing(null)}
@@ -257,6 +267,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                             <span>{dateFormat.format(new Date(entry.record.createdAt))}</span>
                             {sessionLabel(entry.payload.sessionId) && <span>{sessionLabel(entry.payload.sessionId)}</span>}
                             {entry.payload.inGameDate && <span>{formatMessage(t.entry.inGame, { date: entry.payload.inGameDate })}</span>}
+                            {entry.payload.placeId && <WorldLink graph={world.graph} id={entry.payload.placeId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} />}
                           </p>
                           {assignedName(entry) && <Tag variant="gold">{formatMessage(t.entry.assignedTo, { name: assignedName(entry) ?? '' })}</Tag>}
                         </header>
@@ -422,6 +433,10 @@ function EntryForm(props: {
   records: CampaignCharacterRecord[];
   sessionOptions: { value: string; label: string }[];
   defaultSessionId: string | null;
+  world: WorldGraph | null;
+  worldLabels: TranslationDictionary['world'];
+  typeLabels: TranslationDictionary['codex']['types'];
+  worldCreate?: Parameters<typeof WorldPicker>[0]['create'];
   onCancel: () => void;
   onSave: (result: SaveResult) => Promise<void>;
 }) {
@@ -439,6 +454,7 @@ function EntryForm(props: {
   const [inGameDate, setInGameDate] = useState(partyEntry?.payload.inGameDate ?? '');
   const [assignedUserId, setAssignedUserId] = useState(partyEntry?.payload.assignedUserId ?? NONE);
   const [assignedCharacterId, setAssignedCharacterId] = useState(partyEntry?.payload.assignedCharacterId ?? NONE);
+  const [placeId, setPlaceId] = useState<string | null>(partyEntry?.payload.placeId ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -474,6 +490,7 @@ function EntryForm(props: {
             inGameDate: inGameDate.trim(),
             assignedUserId: props.isDm ? assignedUserId || null : (partyEntry?.payload.assignedUserId ?? null),
             assignedCharacterId: props.isDm ? assignedCharacterId || null : (partyEntry?.payload.assignedCharacterId ?? null),
+            ...(placeId ? { placeId } : {}),
           },
         });
       }
@@ -496,6 +513,9 @@ function EntryForm(props: {
       <h3 className="font-serif text-lg font-semibold text-heading">{heading}</h3>
       {error && <Alert tone="danger">{error}</Alert>}
       {editing.kind !== 'report' && <TextField label={t.form.title} value={title} onChange={setTitle} maxLength={JOURNAL_LIMITS.title} required={editing.kind === 'party'} />}
+      {editing.kind === 'party' && (
+        <WorldPicker label={t.form.place} graph={props.world} value={placeId} onChange={setPlaceId} kind="place" labels={props.worldLabels} types={props.typeLabels} create={props.worldCreate} />
+      )}
       <TextField label={editing.kind === 'report' ? t.sessions.reportText : t.form.text} value={text} onChange={setText} rows={8} maxLength={JOURNAL_LIMITS.text} showCounter />
       <div className="grid gap-4 sm:grid-cols-2">
         {editing.kind === 'party' && authorOptions.length > 1 && <SelectField label={t.form.author} value={author} options={authorOptions} onChange={setAuthor} />}
