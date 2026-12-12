@@ -63,15 +63,23 @@ export async function saveFragments(
   identity: Identity,
   /** 'gm': the text isn't released, every passage stays with DM roles */
   hold?: 'gm',
+  /** Users who read every passage besides its audience (the author of a journal entry) */
+  alsoFor: readonly string[] = [],
 ): Promise<void> {
+  const also = [...new Set(alsoFor.map((id) => id.toLowerCase()))].sort();
   const used = new Set(veilIdsOf(text));
   const before = new Map(previous.map((fragment) => [fragment.id, fragment]));
   for (const draft of drafts) {
     if (!used.has(draft.id)) continue;
     const existing = before.get(draft.id) ?? null;
-    const payload: TextFragmentPayload = { v: 1, entryId, audience: draft.audience, text: draft.text, ...(hold ? { held: true as const } : {}) };
-    const target = audiencePlan(hold ?? draft.audience, recipients, existing?.record ?? null);
-    const changed = !existing || existing.payload.text !== draft.text || existing.payload.audience !== draft.audience || Boolean(existing.payload.held) !== Boolean(hold);
+    const payload: TextFragmentPayload = { v: 1, entryId, audience: draft.audience, text: draft.text, ...(hold ? { held: true as const } : {}), ...(also.length > 0 ? { also } : {}) };
+    const target = audiencePlan(hold ?? draft.audience, recipients, existing?.record ?? null, hold ? [] : also);
+    const changed =
+      !existing ||
+      existing.payload.text !== draft.text ||
+      existing.payload.audience !== draft.audience ||
+      Boolean(existing.payload.held) !== Boolean(hold) ||
+      (existing.payload.also ?? []).join() !== also.join();
     if (!changed && !target.stale) continue;
     await saveWithRetry(() =>
       saveCampaignContent(
@@ -104,7 +112,9 @@ export async function reconcileFragmentAudiences(campaignId: string, keys: Campa
   let stored = 0;
   for (const list of fragments.values()) {
     for (const fragment of list) {
-      const target = audiencePlan(fragment.payload.held ? 'gm' : fragment.payload.audience, recipients, fragment.record);
+      const target = fragment.payload.held
+        ? audiencePlan('gm', recipients, fragment.record)
+        : audiencePlan(fragment.payload.audience, recipients, fragment.record, fragment.payload.also ?? []);
       if (!target.stale) continue;
       await saveWithRetry(() =>
         saveCampaignContent(

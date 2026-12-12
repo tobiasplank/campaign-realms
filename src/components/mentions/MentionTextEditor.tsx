@@ -33,6 +33,7 @@ const SecretsContext = createContext<EditorSecrets | null>(null);
 
 function SecretNodeView({ id }: { id: string }) {
   const secrets = useContext(SecretsContext);
+  const directory = useMentions();
   return (
     <NodeViewWrapper as="span" className="realm-mention realm-mention--secret" data-mention="">
       <Icon name="eye-off" size="1em" />
@@ -41,7 +42,7 @@ function SecretNodeView({ id }: { id: string }) {
           {secrets.chipLabel(id)}
         </button>
       ) : (
-        <span>...</span>
+        <span>{directory?.dictionary.secretPassages.chipUnknown ?? '...'}</span>
       )}
     </NodeViewWrapper>
   );

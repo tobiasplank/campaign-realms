@@ -5186,6 +5186,13 @@ export const en = {
       empty: "Write a title or some text first.",
       tooLong: "The entry is too long.",
     },
+    secrets: {
+      intro: "Hide a passage of this entry: only the chosen parties and characters, DM roles and the author of the entry read it. Nothing is deleted; earlier versions stay in the history.",
+      audienceHint: "The author of the entry always reads the passage too.",
+      dmAndAuthor: "the DM and the author",
+      withAuthor: "{audience} and the author",
+      authorNotice: "The DM hid parts of this entry from the other readers. You still see them, marked as secret. They stay in the entry when you edit it.",
+    },
     entry: {
       by: "by {name}",
       edit: "Edit",

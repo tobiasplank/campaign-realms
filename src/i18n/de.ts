@@ -5188,6 +5188,13 @@ export const de: TranslationDictionary = {
       empty: "Schreibe zuerst einen Titel oder etwas Text.",
       tooLong: "Der Eintrag ist zu lang.",
     },
+    secrets: {
+      intro: "Verbirg eine Stelle dieses Eintrags: Nur die gewählten Gruppen und Charaktere, die SL-Rollen und der Autor des Eintrags lesen sie. Nichts wird gelöscht; frühere Fassungen bleiben in der Historie.",
+      audienceHint: "Der Autor des Eintrags liest die Stelle immer mit.",
+      dmAndAuthor: "die SL und den Autor",
+      withAuthor: "{audience} und den Autor",
+      authorNotice: "Die SL hat Teile dieses Eintrags vor den anderen Lesern verborgen. Du siehst sie weiterhin, als geheim markiert. Beim Bearbeiten bleiben sie im Eintrag erhalten.",
+    },
     entry: {
       by: "von {name}",
       edit: "Bearbeiten",

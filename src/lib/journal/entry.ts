@@ -13,6 +13,7 @@
  *   attach to a play session (summary and in-game time).
  */
 import type { Json } from '../../types/database.types';
+import { parseVeilHints, type VeilHints } from '../textFragments/fragment';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -40,6 +41,8 @@ export interface JournalEntryPayload {
   assignedCharacterId: string | null;
   /** Where it happened: a node of the world register (src/lib/world), optional */
   placeId?: string | null;
+  /** Hints of veiled secret passages by fragment id (phase J3, src/lib/textFragments) */
+  veils?: VeilHints;
 }
 
 export interface JournalCommentPayload {
@@ -110,8 +113,10 @@ export function parseJournalAuthor(value: unknown): JournalAuthor | null {
 
 export function parseJournalEntry(value: unknown): JournalEntryPayload | null {
   if (!isObject(value) || value.v !== 1) return null;
-  if (!hasOnly(value, ['v', 'type', 'title', 'text', 'author', 'sessionId', 'inGameDate', 'assignedUserId', 'assignedCharacterId', 'placeId'])) return null;
+  if (!hasOnly(value, ['v', 'type', 'title', 'text', 'author', 'sessionId', 'inGameDate', 'assignedUserId', 'assignedCharacterId', 'placeId', 'veils'])) return null;
   if (value.type !== 'entry' && value.type !== 'session') return null;
+  const veils = value.veils === undefined ? undefined : parseVeilHints(value.veils);
+  if (value.veils !== undefined && !veils) return null;
   const title = boundedText(value.title, JOURNAL_LIMITS.title, value.type === 'entry');
   const text = boundedText(value.text, JOURNAL_LIMITS.text, false);
   const inGameDate = boundedText(value.inGameDate, JOURNAL_LIMITS.inGameDate, false);
@@ -126,7 +131,7 @@ export function parseJournalEntry(value: unknown): JournalEntryPayload | null {
   // A session report belongs to a session; an entry needs some content
   if (value.type === 'session' && !sessionId) return null;
   if (value.type === 'entry' && !text && !title) return null;
-  return { v: 1, type: value.type, title, text, author, sessionId, inGameDate, assignedUserId, assignedCharacterId, ...(placeId ? { placeId } : {}) };
+  return { v: 1, type: value.type, title, text, author, sessionId, inGameDate, assignedUserId, assignedCharacterId, ...(placeId ? { placeId } : {}), ...(veils && Object.keys(veils).length > 0 ? { veils } : {}) };
 }
 
 export function parseJournalComment(value: unknown): JournalCommentPayload | null {

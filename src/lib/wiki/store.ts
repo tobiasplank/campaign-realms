@@ -141,8 +141,9 @@ const grantedUsers = (record: ContentRecord) => new Set(record.grants.filter((gr
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((value) => b.has(value));
 
 /** What a row needs for its audience: visibility and recipients, and whether the stored row matches (wiki, quests) */
-export function audiencePlan(audience: string, recipients: WikiRecipients, record: ContentRecord | null) {
+export function audiencePlan(audience: string, recipients: WikiRecipients, record: ContentRecord | null, extra: readonly string[] = []) {
   const wanted = audienceUsers(audience, recipients);
+  for (const userId of extra) wanted.add(userId);
   // Only players who can receive a key count; the others get theirs on a later run
   const reachable = new Set(toRecipients(wanted, recipients.publicKeys).map((recipient) => recipient.userId));
   const visibility = audienceVisibility(reachable);

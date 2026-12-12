@@ -19,7 +19,14 @@ import IdentityGate from '../identity/IdentityGate';
 import WorldPicker, { WorldLink } from '../world/WorldPicker';
 import { useWorldGraph } from '../world/useWorldGraph';
 import MentionTextEditor from '../mentions/MentionTextEditor';
-import { MentionProvider, MentionText, useMentionDirectory } from '../mentions/mentions';
+import { MentionProvider, MentionText, VeilProvider, useMentionDirectory, type VeilScope } from '../mentions/mentions';
+import { useSecretPassages } from '../mentions/SecretPassages';
+import type { AudienceOptions } from '../codex/AudiencePicker';
+import { loadFragments, passagesOf, resolveVeils, saveFragments, veilIdsOf, veilToken, keptHints, type FragmentDraft, type OpenFragment, type VeilHints } from '../../lib/textFragments';
+import { audienceLabel, DM_ONLY } from '../../lib/wiki/audience';
+import { fetchWikiRecipients } from '../../lib/wiki/store';
+import { loadParties } from '../../lib/campaign/parties';
+import { localize } from '../../lib/srd/content';
 import { replaceMentions } from '../../lib/mentions';
 import { useCalendar } from '../calendar/useCalendar';
 import { currentDateText } from '../calendar/CalendarPanel';
@@ -106,6 +113,8 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
   const [privateEntries, setPrivateEntries] = useState<OpenPrivateEntry[]>([]);
   const [privateUnreadable, setPrivateUnreadable] = useState(0);
   const [names, setNames] = useState<Map<string, string>>(new Map());
+  const [fragments, setFragments] = useState<Map<string, OpenFragment[]>>(new Map());
+  const [parties, setParties] = useState<{ id: string; name: string }[]>([]);
   const [failed, setFailed] = useState(false);
   // `?tab=sessions` (from the planning module) opens a tab directly
   const [tab, setTab] = useState<JournalTab>(() => {
@@ -131,15 +140,22 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
     characterNames: names,
   });
   // Exports resolve mentions to the names this reader sees
-  const plain = (text: string) => replaceMentions(text, (ref) => mentions.resolve(ref)?.name ?? dictionary.mentions.unknown);
+  // and secret passages to what this reader may read
+  const plain = (text: string, entry?: OpenJournalEntry) =>
+    replaceMentions(entry ? resolveVeils(text, passagesOf(fragments.get(entry.id)), entry.payload.veils, dictionary.secretPassages.veilLabel) : text, (ref) => mentions.resolve(ref)?.name ?? dictionary.mentions.unknown);
 
   const reload = useCallback(async () => {
     try {
       const campaignKeys = await ensureCampaignKeys(props.campaignId, identity);
-      const [journal, journalState] = await Promise.all([loadPartyJournal(props.campaignId, campaignKeys, identity), fetchJournalState(props.campaignId)]);
+      const [journal, journalState, passages] = await Promise.all([
+        loadPartyJournal(props.campaignId, campaignKeys, identity),
+        fetchJournalState(props.campaignId),
+        loadFragments(props.campaignId, campaignKeys, identity).catch(() => new Map<string, OpenFragment[]>()),
+      ]);
       const opened = await openPrivateEntries(props.campaignId, journalState.entries, identity);
       setKeys(campaignKeys);
       setParty(journal);
+      setFragments(passages);
       setState(journalState);
       setPrivateEntries(opened.entries);
       setPrivateUnreadable(opened.unreadable);
@@ -174,6 +190,43 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
       active = false;
     };
   }, [props.campaignId, props.records, identity]);
+
+  // Parties for the audience of secret passages (DM roles hide passages)
+  useEffect(() => {
+    if (!props.isDm || !keys) return;
+    let active = true;
+    void loadParties(props.campaignId, keys, identity, (text) => localize(text, props.lang, ['en']))
+      .catch(() => [])
+      .then((list) => {
+        if (active) setParties(list.map((entry) => ({ id: entry.id, name: localize(entry.name, props.lang, ['en']) })));
+      });
+    return () => {
+      active = false;
+    };
+  }, [props.isDm, props.campaignId, props.lang, keys, identity]);
+
+  const audienceNames = useMemo(() => ({ parties: new Map(parties.map((entry) => [entry.id, entry.name])), characters: names }), [parties, names]);
+  /** Names an audience; `withAuthor` when the entry's author reads every passage too */
+  const passageAudience = useCallback(
+    (key: string, withAuthor: boolean) => {
+      if (!withAuthor) return audienceLabel(key, audienceNames, { dmOnly: dictionary.codex.audience.dmOnly, unknown: dictionary.codex.audience.unknown });
+      if (key === DM_ONLY) return t.secrets.dmAndAuthor;
+      return formatMessage(t.secrets.withAuthor, { audience: audienceLabel(key, audienceNames, { dmOnly: dictionary.codex.audience.dmOnly, unknown: dictionary.codex.audience.unknown }) });
+    },
+    [audienceNames, dictionary, t],
+  );
+  const veilScopeOf = (entry: OpenJournalEntry): VeilScope => {
+    const list = fragments.get(entry.id) ?? [];
+    return {
+      passages: passagesOf(list),
+      hints: entry.payload.veils,
+      veilLabel: dictionary.secretPassages.veilLabel,
+      secretTitle: (id) => {
+        const fragment = list.find((item) => item.id === id);
+        return fragment ? formatMessage(dictionary.secretPassages.onlyFor, { audience: passageAudience(fragment.payload.audience, (fragment.payload.also ?? []).length > 0) }) : undefined;
+      },
+    };
+  };
 
   const memberNames = useMemo(() => new Map(props.members.map((member) => [member.id, member.name])), [props.members]);
   const ownCharacterIds = useMemo(() => props.records.filter((record) => record.owner.id === props.userId).map((record) => record.id), [props.records, props.userId]);
@@ -210,6 +263,12 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
     if (entry.payload.assignedCharacterId) return names.get(entry.payload.assignedCharacterId) ?? t.unknownCharacter;
     if (entry.payload.assignedUserId) return memberNames.get(entry.payload.assignedUserId) ?? t.unknownAuthor;
     return null;
+  };
+
+  /** The entry's author when it isn't this DM: they read every hidden passage of it */
+  const authorOf = (entry: OpenJournalEntry | null): string | null => {
+    const creator = entry?.record.creatorId ?? null;
+    return creator && creator !== props.userId ? creator : null;
   };
 
   const filteredEntries = entries.filter((entry) => {
@@ -254,7 +313,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
     } else {
       const toExport = (entry: OpenJournalEntry): ExportEntry => ({
         title: entry.payload.type === 'session' ? t.entry.sessionReport : entry.payload.title,
-        text: plain(entry.payload.text),
+        text: plain(entry.payload.text, entry),
         createdAt: entry.record.createdAt,
         meta: [
           entry.payload.type === 'entry' ? formatMessage(t.entry.by, { name: authorName(entry) }) : '',
@@ -308,6 +367,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
     <EntryForm
       key={`${editing.kind}:${editing.entry?.id ?? 'new'}:${editing.kind === 'report' ? editing.sessionId : ''}`}
       t={t}
+      dictionary={dictionary}
       editing={editing}
       isDm={props.isDm}
       mode={state.settings.authors}
@@ -324,9 +384,30 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
       sessionOptions={sessions.map((session) => ({ value: session.id, label: formatMessage(t.filters.session, { date: dayFormat.format(new Date(session.startedAt)) }) }))}
       defaultSessionId={sessions.find((session) => !session.endedAt)?.id ?? null}
       onCancel={() => setEditing(null)}
+      secrets={
+        props.isDm && editing.kind !== 'private'
+          ? {
+              initial: editing.entry ? (fragments.get(editing.entry.id) ?? []) : [],
+              audiences: { parties, characters: [...names].map(([id, name]) => ({ id, name })) },
+              withAuthor: authorOf(editing.entry) !== null,
+              labelOf: passageAudience,
+            }
+          : undefined
+      }
       onSave={async (result) => {
         if (result.kind === 'private') await savePrivateEntry(props.campaignId, result.payload, editing.kind === 'private' ? editing.entry : null, identity);
-        else await savePartyEntry(props.campaignId, result.payload, editing.kind !== 'private' ? editing.entry : null, keys, identity);
+        else {
+          const previous = editing.kind !== 'private' ? editing.entry : null;
+          const before = previous ? (fragments.get(previous.id) ?? []) : [];
+          let payload = result.payload;
+          if (!props.isDm && previous) payload = keepPassages(payload, previous);
+          const handle = await savePartyEntry(props.campaignId, payload, previous, keys, identity);
+          if (props.isDm && (result.fragments.length > 0 || before.length > 0)) {
+            const recipients = await fetchWikiRecipients(props.campaignId, identity);
+            const author = authorOf(previous);
+            await saveFragments(props.campaignId, handle.id, payload.text, result.fragments, before, recipients, keys, identity, undefined, author ? [author] : []);
+          }
+        }
         showToast(t.saved);
         setEditing(null);
         await reload();
@@ -357,7 +438,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                 </Button>
               )}
             </div>
-            {editing?.kind === 'party' && form}
+            {editing?.kind === 'party' && !editing.entry && form}
             {filteredEntries.length === 0 ? (
               <p className="text-sm text-fg-muted">{entries.length === 0 ? t.party.empty : t.party.noMatches}</p>
             ) : (
@@ -377,7 +458,11 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                           </p>
                           {assignedName(entry) && <Tag variant="gold">{formatMessage(t.entry.assignedTo, { name: assignedName(entry) ?? '' })}</Tag>}
                         </header>
-                        {entry.payload.text && <MentionText text={entry.payload.text} className="text-sm text-fg-secondary" />}
+                        {entry.payload.text && (
+                          <VeilProvider value={veilScopeOf(entry)}>
+                            <MentionText text={entry.payload.text} className="text-sm text-fg-secondary" />
+                          </VeilProvider>
+                        )}
                         {(entry.record.creatorId === props.userId || props.isDm) && (
                           <div className="flex flex-wrap gap-2">
                             <Button size="sm" variant="ghost" icon="pencil" onClick={() => setEditing({ kind: 'party', entry })}>
@@ -500,7 +585,11 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                       <div className="space-y-2 border-l-2 border-line-gold pl-3">
                         <p className="text-2xs font-semibold uppercase tracking-wider text-gold">{t.entry.sessionReport}</p>
                         {report.payload.inGameDate && <p className="text-2xs text-fg-muted">{formatMessage(t.entry.inGame, { date: report.payload.inGameDate })}</p>}
-                        {report.payload.text && <MentionText text={report.payload.text} className="text-sm text-fg-secondary" />}
+                        {report.payload.text && (
+                          <VeilProvider value={veilScopeOf(report)}>
+                            <MentionText text={report.payload.text} className="text-sm text-fg-secondary" />
+                          </VeilProvider>
+                        )}
                       </div>
                     ) : (
                       <p className="text-sm text-fg-muted">{t.sessions.noReport}</p>
@@ -527,7 +616,32 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
 // Entry form
 // ---------------------------------------------------------------------------
 
-type SaveResult = { kind: 'party'; payload: JournalEntryPayload } | { kind: 'private'; payload: JournalPrivatePayload };
+type SaveResult = { kind: 'party'; payload: JournalEntryPayload; fragments: FragmentDraft[] } | { kind: 'private'; payload: JournalPrivatePayload };
+
+/** Secret passages in the editor: DM roles hide parts of party entries and session reports (phase J3) */
+interface EntrySecrets {
+  initial: readonly OpenFragment[];
+  audiences: AudienceOptions;
+  /** The entry's author (not this DM) reads every passage too */
+  withAuthor: boolean;
+  labelOf: (audience: string, withAuthor: boolean) => string;
+}
+
+/** Veil hints of the passages the text still holds */
+function hintsFor(text: string, hints: VeilHints): { veils?: VeilHints } {
+  const veils = keptHints(text, hints);
+  return veils ? { veils } : {};
+}
+
+/** Players keep the DM's hidden passages when they edit: tokens they removed go back to the end, hints stay */
+function keepPassages(payload: JournalEntryPayload, previous: OpenJournalEntry): JournalEntryPayload {
+  const kept = new Set(veilIdsOf(payload.text));
+  const missing = veilIdsOf(previous.payload.text).filter((id) => !kept.has(id));
+  const text = missing.length > 0 ? `${payload.text}\n\n${missing.map(veilToken).join(' ')}`.trim() : payload.text;
+  const veils = keptHints(text, previous.payload.veils);
+  const { veils: _dropped, ...rest } = payload;
+  return { ...rest, text, ...(veils ? { veils } : {}) };
+}
 
 function EntryForm(props: {
   t: Labels;
@@ -547,6 +661,8 @@ function EntryForm(props: {
   currentDate: string | null;
   useCurrentLabel: string;
   worldCreate?: Parameters<typeof WorldPicker>[0]['create'];
+  secrets?: EntrySecrets;
+  dictionary: TranslationDictionary;
   onCancel: () => void;
   onSave: (result: SaveResult) => Promise<void>;
 }) {
@@ -568,6 +684,20 @@ function EntryForm(props: {
   const [placeId, setPlaceId] = useState<string | null>(partyEntry?.payload.placeId ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const secretConfig = props.secrets;
+  const passageLabel = useMemo(() => (key: string) => secretConfig?.labelOf(key, secretConfig.withAuthor) ?? key, [secretConfig]);
+  const passages = useSecretPassages({
+    dictionary: props.dictionary,
+    initial: secretConfig?.initial ?? [],
+    initialHints: partyEntry?.payload.veils,
+    audiences: secretConfig?.audiences ?? { parties: [], characters: [] },
+    labelOf: passageLabel,
+    text,
+    setText,
+    ...(secretConfig?.withAuthor ? { intro: t.secrets.intro, audienceHint: t.secrets.audienceHint } : {}),
+  });
+  // The author sees the DM's hidden passages of their own entry
+  const hasHidden = !props.isDm && !!partyEntry && veilIdsOf(partyEntry.payload.text).length > 0;
 
   const authorOptions = (existingAuthor && !choices.some((choice) => authorKey(choice) === authorKey(existingAuthor)) ? [existingAuthor, ...choices] : choices).map((choice: JournalAuthor) => ({
     value: authorKey(choice),
@@ -602,7 +732,9 @@ function EntryForm(props: {
             assignedUserId: props.isDm ? assignedUserId || null : (partyEntry?.payload.assignedUserId ?? null),
             assignedCharacterId: props.isDm ? assignedCharacterId || null : (partyEntry?.payload.assignedCharacterId ?? null),
             ...(placeId ? { placeId } : {}),
+            ...(secretConfig ? hintsFor(cleanText, passages.hints) : {}),
           },
+          fragments: secretConfig ? passages.drafts : [],
         });
       }
     } catch (err) {
@@ -627,7 +759,15 @@ function EntryForm(props: {
       {editing.kind === 'party' && (
         <WorldPicker label={t.form.place} graph={props.world} value={placeId} onChange={setPlaceId} kind="place" labels={props.worldLabels} types={props.typeLabels} create={props.worldCreate} />
       )}
-      <MentionTextEditor label={editing.kind === 'report' ? t.sessions.reportText : t.form.text} value={text} onChange={setText} maxLength={JOURNAL_LIMITS.text} />
+      {hasHidden && <Alert tone="info">{t.secrets.authorNotice}</Alert>}
+      <MentionTextEditor
+        label={editing.kind === 'report' ? t.sessions.reportText : t.form.text}
+        value={text}
+        onChange={setText}
+        maxLength={JOURNAL_LIMITS.text}
+        secrets={secretConfig ? passages.secrets : undefined}
+      />
+      {secretConfig && passages.drawer}
       <div className="grid gap-4 sm:grid-cols-2">
         {editing.kind === 'party' && authorOptions.length > 1 && <SelectField label={t.form.author} value={author} options={authorOptions} onChange={setAuthor} />}
         {editing.kind !== 'report' && <SelectField label={t.form.session} value={sessionId} options={sessionOptions} onChange={setSessionId} />}

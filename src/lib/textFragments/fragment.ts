@@ -24,6 +24,8 @@ export interface TextFragmentPayload {
   text: string;
   /** The text isn't released yet: stored for DM roles only, whatever the audience */
   held?: true;
+  /** Users who read the passage besides its audience, e.g. the author of a journal entry (phase J3) */
+  also?: string[];
 }
 
 /** Hints of veiled passages by fragment id ('' for a veil without hint) */
@@ -36,11 +38,13 @@ type Unknown = Record<string, unknown>;
 const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export function parseTextFragment(value: unknown): TextFragmentPayload | null {
-  if (!isObject(value) || value.v !== FRAGMENT_VERSION || !Object.keys(value).every((key) => ['v', 'entryId', 'audience', 'text', 'held'].includes(key))) return null;
+  if (!isObject(value) || value.v !== FRAGMENT_VERSION || !Object.keys(value).every((key) => ['v', 'entryId', 'audience', 'text', 'held', 'also'].includes(key))) return null;
   if (value.held !== undefined && value.held !== true) return null;
+  const also = value.also === undefined ? [] : value.also;
+  if (!Array.isArray(also) || also.length > 8 || !also.every((id) => typeof id === 'string' && UUID.test(id))) return null;
   if (typeof value.entryId !== 'string' || !UUID.test(value.entryId) || !isAudienceKey(value.audience)) return null;
   if (typeof value.text !== 'string' || value.text.length > FRAGMENT_LIMITS.text) return null;
-  return { v: FRAGMENT_VERSION, entryId: value.entryId.toLowerCase(), audience: value.audience as string, text: value.text, ...(value.held ? { held: true as const } : {}) };
+  return { v: FRAGMENT_VERSION, entryId: value.entryId.toLowerCase(), audience: value.audience as string, text: value.text, ...(value.held ? { held: true as const } : {}), ...(also.length > 0 ? { also: (also as string[]).map((id) => id.toLowerCase()) } : {}) };
 }
 
 /** Parses a `veils` map of a text payload; undefined when invalid */

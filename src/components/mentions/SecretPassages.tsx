@@ -47,6 +47,9 @@ export function useSecretPassages(options: {
   labelOf: (audience: string) => string;
   text: string;
   setText: (text: string) => void;
+  /** Replaces the intro of the drawer and the hint below the audience (the journal names the author) */
+  intro?: string;
+  audienceHint?: string;
 }): SecretPassagesState {
   const t = options.dictionary.secretPassages;
   const [drafts, setDrafts] = useState<FragmentDraft[]>(() => options.initial.map((fragment) => ({ id: fragment.id, audience: fragment.payload.audience, text: fragment.payload.text })));
@@ -146,12 +149,12 @@ export function useSecretPassages(options: {
     >
       {editing && (
         <div className="space-y-4">
-          <p className="text-2xs text-fg-muted">{t.intro}</p>
+          <p className="text-2xs text-fg-muted">{options.intro ?? t.intro}</p>
           {error && <Alert tone="danger">{t.empty}</Alert>}
           <MentionTextEditor label={t.text} value={editing.text} onChange={(text) => setEditing({ ...editing, text })} maxLength={FRAGMENT_LIMITS.text} compact />
           <div className="space-y-1.5">
             <p className="text-xs font-medium text-fg-secondary">{t.audience}</p>
-            <AudiencePicker value={editing.audience} onChange={(audience) => setEditing({ ...editing, audience })} options={options.audiences} t={options.dictionary.codex.audience} />
+            <AudiencePicker value={editing.audience} onChange={(audience) => setEditing({ ...editing, audience })} options={options.audiences} t={options.dictionary.codex.audience} hint={options.audienceHint} />
           </div>
           <Checkbox label={t.veil} description={editing.veiled ? undefined : t.veilHint} checked={editing.veiled} onChange={(veiled) => setEditing({ ...editing, veiled })} />
           {editing.veiled && <TextField label={t.hint} value={editing.hint} onChange={(hint) => setEditing({ ...editing, hint })} maxLength={FRAGMENT_LIMITS.hint} hint={t.hintHint} />}
