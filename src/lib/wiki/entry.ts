@@ -37,8 +37,44 @@ export const WIKI_TYPES = [
   'item',
   'event',
   'lore',
+  // Encyclopedia (phase E)
+  'monster',
+  'spell',
+  'people',
+  'deity',
+  'history',
 ] as const;
 export type WikiType = (typeof WIKI_TYPES)[number];
+
+/** Types shown in the encyclopedia view (phase E): general knowledge rather than single places or persons */
+export const ENCYCLOPEDIA_TYPES: readonly WikiType[] = ['monster', 'spell', 'item', 'people', 'deity', 'history', 'lore'];
+
+/** Where the original text goes relative to the DM's own text */
+export const WIKI_SOURCE_MODES = ['after', 'before', 'replace'] as const;
+export type WikiSourceMode = (typeof WIKI_SOURCE_MODES)[number];
+
+/**
+ * Original of an encyclopedia entry (phase E): an SRD entry
+ * (`srd:<monster|spell|item|species>:<slug>`) or a campaign entry
+ * (`campaign:<content id>`). Its description is shown live, never copied, so
+ * corrections of the original arrive; `mode` places it after the DM's text
+ * (the original first), before it, or replaces it with the DM's text.
+ */
+export interface WikiOriginRef {
+  ref: string;
+  mode: WikiSourceMode;
+}
+
+const ORIGIN_REF = /^(?:srd:(?:monster|spell|item|species):[a-z0-9]+(?:-[a-z0-9]+)*|campaign:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+
+export function parseWikiOrigin(value: unknown): WikiOriginRef | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (!Object.keys(record).every((key) => key === 'ref' || key === 'mode')) return null;
+  if (typeof record.ref !== 'string' || record.ref.length > 120 || !ORIGIN_REF.test(record.ref)) return null;
+  if (!(WIKI_SOURCE_MODES as readonly unknown[]).includes(record.mode)) return null;
+  return { ref: record.ref, mode: record.mode as WikiSourceMode };
+}
 
 /** Types shown in the geography view */
 export const PLACE_TYPES: ReadonlySet<string> = new Set<WikiType>(['plane', 'planet', 'continent', 'region', 'kingdom', 'duchy', 'city', 'village', 'cave', 'outpost', 'building']);
@@ -111,6 +147,8 @@ export interface WikiPayload {
   audience?: string;
   /** Images shown above the text (phase P4) */
   gallery?: WikiGallerySlot[];
+  /** Encyclopedia entries: the original shown live (phase E) */
+  source?: WikiOriginRef;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -119,7 +157,7 @@ const isId = (value: unknown): value is string => typeof value === 'string' && U
 const isLabel = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= max && value === value.trim();
 const includes = <T extends string>(list: readonly T[], value: unknown): value is T => (list as readonly unknown[]).includes(value);
 
-const PAYLOAD_KEYS = ['v', 'lineageId', 'title', 'type', 'typeLabel', 'status', 'statusLabel', 'rank', 'summary', 'aliases', 'links', 'doc', 'audience', 'gallery'];
+const PAYLOAD_KEYS = ['v', 'lineageId', 'title', 'type', 'typeLabel', 'status', 'statusLabel', 'rank', 'summary', 'aliases', 'links', 'doc', 'audience', 'gallery', 'source'];
 
 export function newWikiPayload(lineageId: string, title = ''): WikiPayload {
   return { v: WIKI_PAYLOAD_VERSION, lineageId, title, type: 'lore', links: {}, doc: emptyWikiDoc() };
@@ -223,6 +261,11 @@ export function parseWikiPayload(value: unknown): WikiPayload | null {
     if (!gallery) return null;
     payload.gallery = gallery;
   }
+  if (value.source !== undefined) {
+    const source = parseWikiOrigin(value.source);
+    if (!source) return null;
+    payload.source = source;
+  }
   return payload;
 }
 
@@ -291,5 +334,7 @@ export function cleanWikiPayload(payload: WikiPayload, selfId: string): WikiPayl
     return { kind: 'image' as const, image, secret: { ...secret, ...(hint ? { hint } : {}) } };
   });
   if (gallery.length > 0) result.gallery = gallery;
+  const source = payload.source ? parseWikiOrigin(payload.source) : null;
+  if (source) result.source = source;
   return result;
 }

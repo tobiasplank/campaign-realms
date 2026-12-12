@@ -18,7 +18,7 @@ export interface SecretView {
   veilLabel: string;
 }
 
-export const CODEX_VIEWS = ['list', 'geography', 'organization', 'relations'] as const;
+export const CODEX_VIEWS = ['list', 'encyclopedia', 'geography', 'organization', 'relations'] as const;
 export type CodexView = (typeof CODEX_VIEWS)[number];
 
 export type CodexRoute = { page: 'home'; view: CodexView } | { page: 'entry'; code: string } | { page: 'edit'; code: string | null };

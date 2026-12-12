@@ -203,6 +203,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
           key={route.code ?? 'new'}
           {...common}
           dictionary={dictionary}
+          lang={props.lang}
           campaignId={props.campaignId}
           keys={keys}
           identity={identity}
@@ -222,6 +223,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
         key={route.code}
         {...common}
         lang={props.lang}
+        origin={keys ? { campaignId: props.campaignId, keys, identity, lang: props.lang } : null}
         code={route.code}
         moved={shown?.moved.length ?? 0}
         canEdit={props.isDm || (shown ? editors.editable.includes(shown.id) : false)}

@@ -27,10 +27,11 @@ import { saveWikiEditors } from '../../lib/wiki/editors';
 import GalleryEditor from './GalleryEditor';
 import SecretScope from './SecretScope';
 import { deleteWikiImage } from '../../lib/wiki/images';
-import { cleanWikiPayload, newWikiPayload, WIKI_LIMITS, WIKI_RELATIONS, WIKI_STATUSES, WIKI_TYPES, type WikiPayload, type WikiRelationKind } from '../../lib/wiki/entry';
+import { cleanWikiPayload, ENCYCLOPEDIA_TYPES, newWikiPayload, WIKI_LIMITS, WIKI_RELATIONS, WIKI_STATUSES, WIKI_TYPES, type WikiPayload, type WikiRelationKind, type WikiType } from '../../lib/wiki/entry';
 import { wikiCode, type WikiGraph } from '../../lib/wiki/graph';
 import { deleteWikiEntry, fetchWikiRecipients, saveWikiEntry, type OpenWikiItem, type WikiVisibility } from '../../lib/wiki/store';
 import WikiTextEditor from './WikiTextEditor';
+import { WikiOriginEditor, takeOverText } from './WikiOrigin';
 import { typeName, type CodexLabels, type CodexRoute, type SecretView } from './shared';
 
 type Visibility = WikiVisibility;
@@ -41,6 +42,7 @@ const REACH: Record<Visibility, number> = { party: 2, selected: 1, gm: 0 };
 interface CodexEditorProps {
   t: CodexLabels;
   dictionary: TranslationDictionary;
+  lang: string;
   graph: WikiGraph;
   campaignId: string;
   keys: CampaignKeys;
@@ -60,7 +62,7 @@ interface CodexEditorProps {
 
 const reachOf = (item: { visibility: string; payload: WikiPayload }): Visibility => (item.payload.audience ? 'selected' : item.visibility === 'gm' ? 'gm' : 'party');
 
-export default function CodexEditor({ t, dictionary, graph, campaignId, keys, identity, current, reserved, secretView, editors: initialEditors, comments, navigate, onSaved }: CodexEditorProps) {
+export default function CodexEditor({ t, dictionary, lang, graph, campaignId, keys, identity, current, reserved, secretView, editors: initialEditors, comments, navigate, onSaved }: CodexEditorProps) {
   const e = t.editor;
   // A new entry gets its id now, so links to itself can be filtered out
   const [id] = useState(() => current?.id ?? uuidV7());
@@ -71,6 +73,9 @@ export default function CodexEditor({ t, dictionary, graph, campaignId, keys, id
   const [editors, setEditors] = useState(() => audienceKey(initialEditors));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Taking an original over replaces the text; the editor starts again with it
+  const [docVersion, setDocVersion] = useState(0);
+  const origin = useMemo(() => ({ campaignId, keys, identity, lang }), [campaignId, keys, identity, lang]);
 
   const others = useMemo(() => graph.items.filter((item) => item.id !== id), [graph, id]);
   // Entries with the same title are told apart by their type
@@ -313,9 +318,24 @@ export default function CodexEditor({ t, dictionary, graph, campaignId, keys, id
         veilLabel={secretView.veilLabel}
       />
 
+      {(ENCYCLOPEDIA_TYPES.includes(draft.type as WikiType) || draft.source) && (
+        <WikiOriginEditor
+          value={draft.source}
+          onChange={(source) => update({ source })}
+          onTakeOver={(text, mode) => {
+            update({ doc: takeOverText(draft.doc, text, mode), source: undefined });
+            setDocVersion((version) => version + 1);
+            showToast(t.encyclopedia.tookOver);
+          }}
+          context={origin}
+          t={t.encyclopedia}
+        />
+      )}
+
       <section className="space-y-2">
         <h3 className="font-serif text-lg font-semibold text-heading">{e.text}</h3>
         <WikiTextEditor
+          key={docVersion}
           initial={draft.doc}
           onChange={(doc) => update({ doc })}
           entries={others}

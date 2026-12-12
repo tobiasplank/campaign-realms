@@ -12,6 +12,7 @@ import { docHeadings } from '../../lib/wiki/doc';
 import { ancestors, type WikiGraph, type WikiItem } from '../../lib/wiki/graph';
 import { EntryLink } from './CodexHome';
 import WikiDocView from './WikiDocView';
+import { WikiOriginBlock, type OriginContext } from './WikiOrigin';
 import WikiGallery from './WikiGallery';
 import { routeQuery, statusName, typeName, type CodexLabels, type CodexRoute, type SecretView } from './shared';
 
@@ -30,6 +31,8 @@ interface CodexEntryProps {
   canEdit: boolean;
   /** The comment section below the text */
   comments?: ReactNode;
+  /** Opens the live original of encyclopedia entries */
+  origin: OriginContext | null;
 }
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -57,7 +60,7 @@ function LinkList({ items, navigate, detail }: { items: WikiItem[]; navigate: Co
   );
 }
 
-export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openHref, secretView, moved = 0, canEdit, comments }: CodexEntryProps) {
+export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openHref, secretView, moved = 0, canEdit, comments, origin }: CodexEntryProps) {
   const item = graph.byCode.get(code);
   const back = (
     <Button variant="ghost" size="sm" icon="arrow-left" onClick={() => navigate({ page: 'home', view: 'list' })}>
@@ -153,7 +156,13 @@ export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openH
               </ol>
             </nav>
           )}
-          {hasText ? <WikiDocView doc={payload.doc} linkTarget={linkTarget} onOpen={openHref} secretTitle={secretView.title} veilLabel={secretView.veilLabel} /> : <p className="text-sm text-fg-muted">{t.entry.noText}</p>}
+          {payload.source && payload.source.mode === 'after' && <WikiOriginBlock source={payload.source} context={origin} t={t.encyclopedia} />}
+          {hasText ? (
+            <WikiDocView doc={payload.doc} linkTarget={linkTarget} onOpen={openHref} secretTitle={secretView.title} veilLabel={secretView.veilLabel} />
+          ) : (
+            !payload.source && <p className="text-sm text-fg-muted">{t.entry.noText}</p>
+          )}
+          {payload.source && payload.source.mode !== 'after' && <WikiOriginBlock source={payload.source} context={origin} t={t.encyclopedia} />}
           {comments}
         </div>
 

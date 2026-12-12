@@ -12,7 +12,7 @@ import Tag from '../base/Tag';
 import Toggle from '../base/Toggle';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
-import { GROUP_TYPES, PLACE_TYPES, WIKI_STATUSES, WIKI_TYPES } from '../../lib/wiki/entry';
+import { ENCYCLOPEDIA_TYPES, GROUP_TYPES, PLACE_TYPES, WIKI_STATUSES, WIKI_TYPES } from '../../lib/wiki/entry';
 import { searchWiki, wikiTree, type WikiGraph, type WikiItem, type WikiTreeNode } from '../../lib/wiki/graph';
 import { CODEX_VIEWS, routeQuery, statusName, typeName, type CodexLabels, type CodexRoute, type CodexView, type SecretView } from './shared';
 
@@ -28,7 +28,7 @@ interface CodexHomeProps {
   newIds: ReadonlySet<string>;
 }
 
-const VIEW_ICONS = { list: 'list', geography: 'map', organization: 'network', relations: 'heart-handshake' } as const;
+const VIEW_ICONS = { list: 'list', encyclopedia: 'book-open', geography: 'map', organization: 'network', relations: 'heart-handshake' } as const;
 
 /** A link to an entry that opens inside the island */
 export function EntryLink({ item, navigate, className }: { item: WikiItem; navigate: CodexHomeProps['navigate']; className?: string }) {
@@ -196,6 +196,25 @@ export default function CodexHome({ t, dictionary, graph, isDm, view, navigate, 
   } else if (shown === 'organization') {
     const nodes = wikiTree(graph, 'partOf', (item) => GROUP_TYPES.has(item.payload.type) || graph.members.has(item.id));
     body = nodes.length > 0 ? <Tree nodes={nodes} t={t} graph={graph} navigate={navigate} members newIds={newIds} /> : <p className="text-sm text-fg-muted">{t.noOrganization}</p>;
+  } else if (shown === 'encyclopedia') {
+    const groups = ENCYCLOPEDIA_TYPES.map((kind) => ({ kind, items: graph.items.filter((item) => item.payload.type === kind) })).filter((group) => group.items.length > 0);
+    body =
+      groups.length > 0 ? (
+        <div className="space-y-5">
+          {groups.map((group) => (
+            <section key={group.kind} className="space-y-2" aria-label={t.types[group.kind]}>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-muted">{t.types[group.kind]}</h3>
+              <ul className="space-y-2">
+                {group.items.map((item) => (
+                  <EntryRow key={item.id} item={item} t={t} navigate={navigate} newIds={newIds} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-fg-muted">{t.noEncyclopedia}</p>
+      );
   } else if (shown === 'relations') {
     body = <Relations graph={graph} t={t} navigate={navigate} />;
   } else {
