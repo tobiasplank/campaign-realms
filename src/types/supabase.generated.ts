@@ -2677,6 +2677,10 @@ export type Database = {
           user_id: string
         }[]
       }
+      log_quest_status: {
+        Args: { p_campaign_id: string; p_content_id: string; p_status: string }
+        Returns: undefined
+      }
       mark_campaign_visit: { Args: { p_campaign_id: string }; Returns: string }
       mark_wiki_read: {
         Args: { p_campaign_id: string; p_content_id: string }

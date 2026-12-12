@@ -27,6 +27,7 @@ import { parseWorldNode, type WorldNodePayload } from '../world/node';
 import { parseCalendar, type CalendarPayload } from '../calendar';
 import { parsePlanEntry, parsePlanFolder, type PlanEntryPayload, type PlanFolderPayload } from '../planning/entry';
 import { parseConditionSettings, type ConditionSettings } from '../items/conditions';
+import { parseQuest, parseQuestSecret, type QuestPayload, type QuestSecretPayload } from '../quests/quest';
 import { parseJournalComment, parseJournalEntry, type JournalCommentPayload, type JournalEntryPayload } from '../journal/entry';
 import { parseAdvancementLedger, type AdvancementLedger } from '../campaign/advancements';
 import { parseCurrencyBook, type CurrencyBook } from '../campaign/currency';
@@ -113,7 +114,9 @@ export type ContentPayload =
   | { kind: 'calendar'; payload: CalendarPayload }
   | { kind: 'plan_folder'; payload: PlanFolderPayload }
   | { kind: 'plan_entry'; payload: PlanEntryPayload }
-  | { kind: 'item_conditions'; payload: ConditionSettings };
+  | { kind: 'item_conditions'; payload: ConditionSettings }
+  | { kind: 'quest'; payload: QuestPayload }
+  | { kind: 'quest_secret'; payload: QuestSecretPayload };
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 
@@ -319,6 +322,14 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
   if (kind === 'item_conditions') {
     const payload = parseConditionSettings(value);
     return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['item_conditions'] };
+  }
+  if (kind === 'quest') {
+    const payload = parseQuest(value);
+    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['quest'] };
+  }
+  if (kind === 'quest_secret') {
+    const payload = parseQuestSecret(value);
+    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['quest_secret'] };
   }
   if (kind === 'journal_comment') {
     const payload = parseJournalComment(value);

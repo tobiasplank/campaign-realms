@@ -22,12 +22,36 @@ export interface LootPrefill {
   xp: number;
   /** Gear lines of each defeated opponent, as printed in the reader's language */
   gear: string[];
+  /** Exact items (quest rewards, phase Q), with their condition stage */
+  items?: LootItem[];
+  /** Coins of the standard currency by denomination id (quest rewards) */
+  coins?: Record<string, number>;
 }
 
 export interface LootItem {
   ref: string;
   quantity: number;
   condition?: string;
+}
+
+const REF = /^(srd|campaign):[^\s]{1,200}$/;
+const DENOMINATION = /^[a-z0-9_-]{1,20}$/;
+
+function parseLootItems(value: unknown): LootItem[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value
+    .filter((item): item is LootItem =>
+      typeof item === 'object' && item !== null && typeof item.ref === 'string' && REF.test(item.ref) && Number.isInteger(item.quantity) && item.quantity > 0 && item.quantity <= 10_000 && (item.condition === undefined || (typeof item.condition === 'string' && item.condition.length <= 40)),
+    )
+    .slice(0, 200)
+    .map((item) => ({ ref: item.ref, quantity: item.quantity, ...(item.condition ? { condition: item.condition } : {}) }));
+}
+
+function parseLootCoins(value: unknown): Record<string, number> | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const coins: Record<string, number> = {};
+  for (const [id, amount] of Object.entries(value)) if (DENOMINATION.test(id) && Number.isInteger(amount) && (amount as number) > 0 && (amount as number) <= 100_000_000) coins[id] = amount as number;
+  return Object.keys(coins).length > 0 ? coins : undefined;
 }
 
 const STORAGE_KEY = (campaignId: string) => `realm-loot:${campaignId}`;
@@ -55,6 +79,8 @@ export function takeLootPrefill(campaignId: string): LootPrefill | null {
       characters: value.characters.filter((id): id is string => typeof id === 'string').slice(0, 100),
       xp: Math.max(0, Math.min(1_000_000, value.xp ?? 0)),
       gear: value.gear.filter((line): line is string => typeof line === 'string').slice(0, 200),
+      ...(parseLootItems(value.items) ? { items: parseLootItems(value.items) } : {}),
+      ...(parseLootCoins(value.coins) ? { coins: parseLootCoins(value.coins) } : {}),
     };
   } catch {
     return null;

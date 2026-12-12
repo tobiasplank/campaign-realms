@@ -79,6 +79,10 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'plan_entry',
   /** Item condition settings of the campaign (phase L, DM roles write) */
   'item_conditions',
+  /** A quest (phase Q, DM roles write; audience like wiki entries) */
+  'quest',
+  /** Hidden objectives and DM notes of a quest (phase Q, DM roles only) */
+  'quest_secret',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 
@@ -166,6 +170,8 @@ export type CampaignModules = {
   journal: boolean;
   /** Session folders with linked sections for DM roles (phase P) */
   planning: boolean;
+  /** Quests with contractors, objectives and rewards (phase Q) */
+  quests: boolean;
 };
 
 

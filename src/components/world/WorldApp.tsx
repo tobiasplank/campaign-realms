@@ -27,6 +27,8 @@ import { ContentRequestError } from '../../lib/campaignContent/client';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { loadWiki } from '../../lib/wiki/store';
+import { loadQuests, questBoard, type OpenQuest } from '../../lib/quests';
+import { useRealtime } from '../../lib/realtime/useRealtime';
 import { wikiCode } from '../../lib/wiki/graph';
 import { deleteWorldNode, descendantIds, planWikiImport, saveWorldNode, searchWorld, worldIcon, worldTree, type WorldGraph, type WorldKind, type WorldNode, type WorldTreeNode, type WikiSource } from '../../lib/world';
 import { WORLD_LIMITS, WORLD_TYPES, type WorldType } from '../../lib/world/node';
@@ -38,6 +40,8 @@ interface WorldAppProps {
   isDm: boolean;
   /** Codex page when the module is on: linked articles open there */
   codexHref: string | null;
+  /** Quest page when the module is on: places show their quest board */
+  questsHref?: string | null;
 }
 
 type Dictionary = TranslationDictionary;
@@ -91,6 +95,21 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
       active = false;
     };
   }, [props.isDm, props.codexHref, props.campaignId, keys, identity]);
+
+  // Quests for the quest boards of places
+  const [quests, setQuests] = useState<OpenQuest[]>([]);
+  const [questRun, setQuestRun] = useState(0);
+  useRealtime(props.campaignId, ['campaign_content'], () => setQuestRun((run) => run + 1), { enabled: Boolean(props.questsHref && keys), throttleMs: 1000 });
+  useEffect(() => {
+    if (!props.questsHref || !keys) return;
+    let active = true;
+    loadQuests(props.campaignId, keys, identity)
+      .then((loaded) => active && setQuests(loaded))
+      .catch((err) => console.error('[world] Loading the quests failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [props.questsHref, props.campaignId, keys, identity, questRun]);
 
   const tree = useMemo(() => (graph ? worldTree(graph, kind) : []), [graph, kind]);
   const results = useMemo(() => (graph && query.trim() ? searchWorld(graph, query, kind) : []), [graph, query, kind]);
@@ -212,6 +231,8 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
               dictionary={dictionary}
               isDm={props.isDm}
               codexHref={props.codexHref}
+              questsHref={props.questsHref ?? null}
+              board={props.questsHref ? questBoard(quests, node.id, descendantIds(graph, node.id)) : []}
               onSelect={setSelected}
               onEdit={() => setEditing({ mode: 'edit', node })}
               onAddInside={() => setEditing({ mode: 'new', parentId: node.id })}
@@ -243,6 +264,9 @@ function NodeDetails(props: {
   dictionary: Dictionary;
   isDm: boolean;
   codexHref: string | null;
+  questsHref: string | null;
+  /** Offered quests from this node and the nodes inside it */
+  board: OpenQuest[];
   onSelect: (id: string) => void;
   onEdit: () => void;
   onAddInside: () => void;
@@ -289,6 +313,28 @@ function NodeDetails(props: {
               </li>
             ))}
           </ul>
+        </div>
+      )}
+      {props.questsHref && (
+        <div className="space-y-1">
+          <h3 className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-fg-muted">
+            <Icon name="scroll-text" />
+            {dictionary.quests.board}
+          </h3>
+          {props.board.length === 0 ? (
+            <p className="text-sm text-fg-muted">{dictionary.quests.boardEmpty}</p>
+          ) : (
+            <ul className="space-y-1">
+              {props.board.map((quest) => (
+                <li key={quest.id}>
+                  <a className="text-sm font-medium text-accent hover:underline" href={`${props.questsHref}?quest=${quest.id}`}>
+                    {quest.payload.title}
+                  </a>
+                  {quest.payload.summary && <p className="text-xs text-fg-secondary">{quest.payload.summary}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       {props.isDm && (

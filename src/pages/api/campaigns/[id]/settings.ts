@@ -315,6 +315,7 @@ export const PATCH: APIRoute = async (context) => {
           typeof body.modules.planning === 'boolean'
             ? body.modules.planning
             : currentModules.planning,
+        quests: typeof body.modules.quests === 'boolean' ? body.modules.quests : currentModules.quests,
       };
 
       updates.modules = updatedModules;

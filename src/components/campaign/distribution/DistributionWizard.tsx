@@ -153,7 +153,10 @@ function lootData(loot: LootPrefill, context: WizardContext, xpUsed: boolean): D
       }),
     ),
   );
-  const items: ItemRow[] = mergeLoot(found)
+  // Exact items (quest rewards) keep the condition the DM chose
+  const known = new Set(context.itemOptions.map((option) => option.ref));
+  const exact = (loot.items ?? []).filter((item) => known.has(item.ref) && (!item.condition || context.stages.some((stage) => stage.id === item.condition)));
+  const items: ItemRow[] = mergeLoot([...found, ...exact])
     .slice(0, INVENTORY_LIMITS.items)
     .map((item) => ({
       key: `ref:${item.ref}|${item.condition ?? ''}`,
@@ -165,7 +168,19 @@ function lootData(loot: LootPrefill, context: WizardContext, xpUsed: boolean): D
       mode: 'equal',
       individual: {},
     }));
-  return { ...INITIAL, characters, xp: xpUsed && loot.xp > 0 ? loot.xp : null, xpShare: { mode: 'split', split: 'equal' }, items, reason: loot.title.slice(0, INVENTORY_LIMITS.reason) };
+  // Reward coins name coins of the standard currency
+  const standard = currencyOf(context.book, STANDARD_CURRENCY);
+  const coins = Object.fromEntries(Object.entries(loot.coins ?? {}).flatMap(([id, amount]) => (standard?.coins.some((coin) => coin.id === id) ? [[coinKey(STANDARD_CURRENCY, id), amount]] : [])));
+  return {
+    ...INITIAL,
+    characters,
+    xp: xpUsed && loot.xp > 0 ? loot.xp : null,
+    xpShare: { mode: 'split', split: 'equal' },
+    coins,
+    coinShare: { mode: 'split', split: 'equal' },
+    items,
+    reason: loot.title.slice(0, INVENTORY_LIMITS.reason),
+  };
 }
 
 /** Everything the steps need, loaded once */

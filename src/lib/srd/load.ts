@@ -44,10 +44,10 @@ export function pickLanguages(value: unknown, languages: readonly string[]): unk
   return Object.fromEntries(keys.map((key) => [key, pickLanguages(record[key], languages)]));
 }
 
-export async function loadWizardContent(supabase: ServerClient, locale: string): Promise<ContentSource[]> {
+export async function loadWizardContent(supabase: ServerClient, locale: string, kinds?: readonly string[]): Promise<ContentSource[]> {
   const languages = locale === 'en' ? ['en'] : [locale, 'en'];
   const results = await Promise.all(
-    WIZARD_TABLES.map(async ([kind, table]) => {
+    WIZARD_TABLES.filter(([kind]) => !kinds || kinds.includes(kind)).map(async ([kind, table]) => {
       const columns = table === 'feats' || table === 'items' ? 'id, ruleset, slug, name, description, data, category' : 'id, ruleset, slug, name, description, data';
       const { data, error } = await supabase.from(table).select(columns).eq('ruleset', SRD_RULESET).order('slug');
       if (error) {

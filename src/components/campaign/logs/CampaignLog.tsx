@@ -42,6 +42,7 @@ import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
 import { codexPath, loadWikiTitles } from '../../../lib/wiki/titles';
 import { encountersPath, useEncounterTitles } from '../../../lib/encounters/titles';
+import { loadQuestTitles, questsPath } from '../../../lib/quests';
 import { showToast } from '../../../lib/ui/toast';
 
 interface CampaignLogProps {
@@ -96,7 +97,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
   }, [props.campaignId, props.records, identity]);
 
   // Wiki titles are opened once the log shows a wiki entry
-  const needsTitles = props.codex && titles === null && (entries ?? []).some((entry) => entry.contentId !== null);
+  const needsTitles = props.codex && titles === null && (entries ?? []).some((entry) => entry.contentId !== null && entry.category === 'wiki');
   useEffect(() => {
     if (!needsTitles) return;
     loadWikiTitles(props.campaignId, identity)
@@ -106,6 +107,19 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
         setTitles(new Map());
       });
   }, [needsTitles, props.campaignId, identity]);
+
+  // Quest titles, once the log shows a quest entry
+  const [questTitles, setQuestTitles] = useState<Map<string, string> | null>(null);
+  const needsQuestTitles = questTitles === null && (entries ?? []).some((entry) => entry.contentId !== null && entry.category === 'quest');
+  useEffect(() => {
+    if (!needsQuestTitles) return;
+    loadQuestTitles(props.campaignId, identity)
+      .then(setQuestTitles)
+      .catch((err) => {
+        console.warn('[logs] Opening quest titles failed:', err);
+        setQuestTitles(new Map());
+      });
+  }, [needsQuestTitles, props.campaignId, identity]);
 
   const encounterTitles = useEncounterTitles(props.campaignId, identity, (entries ?? []).some((entry) => entry.encounterId !== null));
 
@@ -168,6 +182,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
       member: (entry.subjectUserId && people[entry.subjectUserId]) || t.someone,
       character: (entry.characterId && names.get(entry.characterId)) || entry.details?.character || t.unknownCharacter,
       entry: (entry.contentId && titles?.get(entry.contentId)) || t.unknownEntry,
+      quest: (entry.contentId && questTitles?.get(entry.contentId)) || t.unknownQuest,
       encounter: (entry.encounterId && encounterTitles.get(entry.encounterId)) || t.unknownEncounter,
     });
 
@@ -263,7 +278,12 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
                         {t.openEncounters}
                       </a>
                     )}
-                    {entry.contentId && titles?.has(entry.contentId) && (
+                    {entry.category === 'quest' && entry.contentId && questTitles?.has(entry.contentId) && (
+                      <a href={questsPath(props.campaignPublicId, entry.contentId)} className="font-semibold text-accent hover:underline">
+                        {t.openQuest}
+                      </a>
+                    )}
+                    {entry.category === 'wiki' && entry.contentId && titles?.has(entry.contentId) && (
                       <a href={codexPath(props.campaignPublicId, entry.contentId)} className="font-semibold text-accent hover:underline">
                         {t.openEntry}
                       </a>

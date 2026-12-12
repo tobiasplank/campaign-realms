@@ -140,8 +140,8 @@ const grantedUsers = (record: ContentRecord) => new Set(record.grants.filter((gr
 
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((value) => b.has(value));
 
-/** What a row needs for its audience: visibility and recipients, and whether the stored row matches */
-function plan(audience: string, recipients: WikiRecipients, record: ContentRecord | null) {
+/** What a row needs for its audience: visibility and recipients, and whether the stored row matches (wiki, quests) */
+export function audiencePlan(audience: string, recipients: WikiRecipients, record: ContentRecord | null) {
   const wanted = audienceUsers(audience, recipients);
   // Only players who can receive a key count; the others get theirs on a later run
   const reachable = new Set(toRecipients(wanted, recipients.publicKeys).map((recipient) => recipient.userId));
@@ -189,9 +189,9 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
   else delete payload.gallery;
   if (input.visibility !== 'selected') delete payload.audience;
   let visibility: CampaignContentVisibility = input.visibility;
-  let entryRecipients: ReturnType<typeof plan>['recipients'] | undefined;
+  let entryRecipients: ReturnType<typeof audiencePlan>['recipients'] | undefined;
   if (input.visibility === 'selected') {
-    const target = plan(payload.audience ?? 'gm', recipients, previous?.record ?? null);
+    const target = audiencePlan(payload.audience ?? 'gm', recipients, previous?.record ?? null);
     visibility = target.visibility;
     if (target.visibility === 'selected' && (target.stale || previous?.visibility !== 'selected')) entryRecipients = target.recipients;
   }
@@ -217,7 +217,7 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
     const stored = fragmentPayload(entryId, fragment);
     const before = existing.get(fragment.id) ?? null;
     existing.delete(fragment.id);
-    const target = plan(fragment.audience, recipients, before?.record ?? null);
+    const target = audiencePlan(fragment.audience, recipients, before?.record ?? null);
     const changed = !before || JSON.stringify(before.payload) !== JSON.stringify(stored);
     if (!changed && !target.stale) continue;
     await saveWithRetry(() =>
@@ -275,7 +275,7 @@ export async function reconcileWiki(campaignId: string, items: readonly OpenWiki
   let stored = 0;
   for (const item of items) {
     if (item.payload.audience) {
-      const target = plan(item.payload.audience, recipients, item.record);
+      const target = audiencePlan(item.payload.audience, recipients, item.record);
       if (target.stale) {
         const payload = item.stored;
         await saveWithRetry(() =>
@@ -289,7 +289,7 @@ export async function reconcileWiki(campaignId: string, items: readonly OpenWiki
       }
     }
     for (const fragment of item.fragments) {
-      const target = plan(fragment.payload.audience, recipients, fragment.record);
+      const target = audiencePlan(fragment.payload.audience, recipients, fragment.record);
       if (!target.stale) continue;
       await saveWithRetry(() =>
         saveCampaignContent(

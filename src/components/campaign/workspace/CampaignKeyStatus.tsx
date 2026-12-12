@@ -20,6 +20,7 @@ import { showToast } from '../../../lib/ui/toast';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { notifyCampaignKeysChanged, onIdentityUnlocked } from '../../../lib/realtime/events';
 import { reconcileWikiAudiences } from '../../../lib/wiki/store';
+import { reconcileQuestAudiences } from '../../../lib/quests';
 import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 import { KEY_FINGERPRINTS_ANCHOR } from './KeyFingerprints';
 
@@ -76,6 +77,9 @@ function UnlockReconciler({ campaignId, keys, identity }: { campaignId: string; 
       // Wiki entries and secret passages for parties or characters follow the same changes
       .then(() => reconcileWikiAudiences(campaignId, keys, identity))
       .catch((err) => console.error('[campaign-keys] Updating wiki audiences failed:', err))
+      // Quests for parties or characters too
+      .then(() => reconcileQuestAudiences(campaignId, keys, identity))
+      .catch((err) => console.error('[campaign-keys] Updating quest audiences failed:', err))
       .finally(() => {
         running.current = false;
         if (again.current) {
