@@ -27,6 +27,8 @@ import {
   isEvenExchange,
   largestCoins,
   parsePurse,
+  purseValue,
+  splitCoinKey,
   takeFromPurse,
   type CurrencyBook,
   type Purse,
@@ -62,8 +64,11 @@ export type ItemChange = ({ ref: string; quantity: number } | { name: string; qu
  * - withdrawal: a member takes from the storage, approved by a DM role or the leader
  * - leader: the party leader hands out from the storage to member characters
  * - trade: a gift or trade between two characters, confirmed by the receiving side
+ * - condition: the owner moves own items to another condition stage (wear,
+ *   repair; phase L), optionally paying material; every line has a stage and
+ *   the lines of each item add up to zero
  */
-export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader', 'trade'] as const;
+export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader', 'trade', 'condition'] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
 /** Coins and items of one side of a transfer */
@@ -273,6 +278,30 @@ export const tradePartner = (change: InventoryChange): string | null =>
  * receive approved withdrawals; leaders hand out from the storage. A
  * storage side must balance the characters' side it lists.
  */
+/**
+ * A condition change: coins only paid (material, change back allowed within a
+ * currency that loses value overall), stages on every line, each item adds
+ * up to zero; without items it only pays material (a failed repair).
+ */
+function conditionBalanced(change: InventoryChange, book: CurrencyBook): boolean {
+  if (change.transfer) return false;
+  const byCurrency = new Map<string, Purse>();
+  for (const [key, count] of Object.entries(change.coins)) {
+    const parts = splitCoinKey(key);
+    const currency = parts ? currencyOf(book, parts.currencyId) : null;
+    if (!parts || !currency) return false;
+    byCurrency.set(currency.id, { ...(byCurrency.get(currency.id) ?? {}), [key]: count });
+  }
+  for (const [id, purse] of byCurrency) if (purseValue(purse, currencyOf(book, id)!) >= 0) return false;
+  if (change.items.length === 0) return byCurrency.size > 0;
+  const sums = new Map<string, number>();
+  for (const item of change.items) {
+    if (!('ref' in item) || !item.condition) return false;
+    sums.set(item.ref, (sums.get(item.ref) ?? 0) + item.quantity);
+  }
+  return [...sums.values()].every((sum) => sum === 0);
+}
+
 export function changeAllowed(change: InventoryChange, author: ChangeAuthor, book: CurrencyBook): boolean {
   if (author === 'dm') return true;
   if (change.legacyCopper !== undefined) return false;
@@ -288,6 +317,8 @@ export function changeAllowed(change: InventoryChange, author: ChangeAuthor, boo
       return author === 'leader' && (party ? onlyLosses(change) && balanced(change, 'gain') : onlyGains(change));
     case 'trade':
       return author === 'owner' && !party && tradeBalanced(change);
+    case 'condition':
+      return author === 'owner' && !party && conditionBalanced(change, book);
     default:
       return false;
   }

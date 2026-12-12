@@ -14,7 +14,9 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
-import { applyInventoryChanges } from '../../../lib/campaign/inventory';
+import { applyInventoryChanges, copperToCoins } from '../../../lib/campaign/inventory';
+import { useItemCareContext } from '../useItemCare';
+import RepairDrawer from './RepairDrawer';
 import { defaultCurrencyBook } from '../../../lib/campaign/currency';
 import CoinPurse from '../../campaign/currency/CoinPurse';
 import TransferForm from '../../campaign/distribution/TransferForm';
@@ -67,6 +69,15 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const [offering, setOffering] = useState(false);
   const [deciding, setDeciding] = useState<string | null>(null);
   const p = dictionary.partyStorage;
+  const c = dictionary.itemConditions;
+  const care = useItemCareContext();
+  const [repairing, setRepairing] = useState<{ ref: string; condition: string } | null>(null);
+  const closeRepair = useCallback(() => setRepairing(null), []);
+  const labelWithCondition = (entry: Parameters<typeof itemsText>[0][number]) => {
+    const base = 'ref' in entry ? labels.entry('item', entry.ref) : entry.name;
+    const stage = conditionName(entry.condition);
+    return stage ? `${base} (${stage})` : base;
+  };
   const tr = dictionary.trades;
   // What open offers give away is set aside: forms offer only the rest
   const available = applyInventoryChanges(sheet.equipment, [...(ledger?.changes ?? []), ...(ledger?.reserved ?? [])], book, defaultCondition);
@@ -137,12 +148,25 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
                     </span>
                   )}
                 </span>
-                {description && (
-                  <button type="button" className="realm-details-link" aria-haspopup="dialog" onClick={() => setDetailRef(entry.ref)}>
-                    <Icon name="info" />
-                    {dictionary.ui.details}
-                  </button>
-                )}
+                <span className="flex items-center gap-3">
+                  {care && entry.condition && (
+                    <button
+                      type="button"
+                      className="realm-details-link"
+                      aria-haspopup="dialog"
+                      onClick={() => setRepairing({ ref: entry.ref, condition: entry.condition! })}
+                    >
+                      <Icon name="wrench" />
+                      {c.repair}
+                    </button>
+                  )}
+                  {description && (
+                    <button type="button" className="realm-details-link" aria-haspopup="dialog" onClick={() => setDetailRef(entry.ref)}>
+                      <Icon name="info" />
+                      {dictionary.ui.details}
+                    </button>
+                  )}
+                </span>
               </li>
             );
           })}
@@ -151,6 +175,35 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
               <CoinPurse purse={coins} book={book} labels={dictionary.currencies} lang={lang} onExchange={ledger?.exchange} />
             </li>
           )}
+        </ul>
+      )}
+      {ledger && ledger.repairRequests.length > 0 && (
+        <ul className="mt-3 space-y-2">
+          {ledger.repairRequests.map((request) => (
+            <li key={request.distributionId} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line-subtle bg-surface-sunken p-3 text-xs">
+              <span className="flex flex-wrap items-center gap-2">
+                <Tag variant="warning">{c.repairPending}</Tag>
+                <span className="text-fg-secondary">{itemsText(request.items.filter((line) => line.quantity > 0), labelWithCondition, lang)}</span>
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                icon="close"
+                busy={deciding === `repair:${request.distributionId}`}
+                disabled={deciding !== null}
+                onClick={() => {
+                  setDeciding(`repair:${request.distributionId}`);
+                  ledger
+                    .withdrawRepair(request.distributionId)
+                    .then(() => showToast(c.repairWithdrawn))
+                    .catch(() => showToast(tr.failed, 'danger'))
+                    .finally(() => setDeciding(null));
+                }}
+              >
+                {c.repairWithdraw}
+              </Button>
+            </li>
+          ))}
         </ul>
       )}
       {ledger && ledger.trades.length > 0 && (
@@ -251,6 +304,17 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       <DetailDrawer open={item !== null} title={item ? labels.text(item.name) : ''} onClose={close} closeLabel={dictionary.ui.close}>
         {item && <RulesText text={labels.text(item.description)} />}
       </DetailDrawer>
+      {care && (
+        <RepairDrawer
+          line={repairing}
+          care={care}
+          onClose={closeRepair}
+          labels={labels}
+          dictionary={dictionary}
+          stageLabel={(id) => conditionName(id) ?? id}
+          costLabel={(copper) => formatPurse(copperToCoins(copper, book), book, dictionary.currencies, lang)}
+        />
+      )}
     </section>
   );
 }

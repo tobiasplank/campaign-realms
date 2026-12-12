@@ -3,7 +3,8 @@
  * (hit points, uses, rests, conditions), the roller and the sheet tabs.
  * Where the play state is stored is up to the page (`store`).
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ItemCareContext, useItemCare } from '../character/useItemCare';
 import Alert from '../base/Alert';
 import CharacterSheetTabs from '../character/sheet/CharacterSheetTabs';
 import CoreStats from '../character/sheet/CoreStats';
@@ -159,8 +160,10 @@ export function PlayableSheet({
   const build = opened.sheet?.build ?? null;
   const playProps = { state: play.state, limits, onChange: play.update };
   const speed = speedWithConditions(sheet.speed, conditions.active, conditions.exhaustion);
+  const itemName = useCallback((ref: string) => labels.entry('item', ref), [labels]);
+  const care = useItemCare({ sheet, content, ledger: inventory, state: play.state, update: play.update, roller, dictionary, itemName });
   return (
-    <>
+    <ItemCareContext.Provider value={care}>
       {opened.stateDamaged && <Alert tone="warning">{t.stateDamaged}</Alert>}
       {play.failed && <Alert tone="danger">{t.saveFailed}</Alert>}
       <PlayPanel
@@ -207,7 +210,7 @@ export function PlayableSheet({
         spellbookEdit={spellbookEdit}
         inventory={inventory}
       />
-    </>
+    </ItemCareContext.Provider>
   );
 }
 

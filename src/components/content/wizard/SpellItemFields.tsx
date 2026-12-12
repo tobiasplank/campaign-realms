@@ -23,6 +23,7 @@ import {
 } from '../../../lib/srd/schema';
 import { AMMUNITION_SLUGS, averageOfDice, ITEM_FORM_KINDS, type ItemForm, type SpellForm } from '../../../lib/campaignContent/drafts';
 import type { ClassChoice } from './OptionFields';
+import { REPAIR_MATERIALS } from '../../../lib/rules/srd521/repair';
 
 const SPELL_LEVELS = Array.from({ length: 10 }, (_, level) => level);
 
@@ -173,6 +174,7 @@ export function ItemPropertiesFields({ form, onChange, dictionary }: ItemFieldsP
         />
         <NumberField label={t.strength} value={armor.strength} min={1} max={30} optional onChange={(strength) => setArmor({ strength })} />
         <Checkbox className="sm:col-span-2" checked={armor.stealthDisadvantage} onChange={(stealthDisadvantage) => setArmor({ stealthDisadvantage })} label={t.stealthDisadvantage} />
+        <DurabilityFields form={form} onChange={onChange} dictionary={dictionary} />
       </div>
     );
   }
@@ -228,7 +230,27 @@ export function ItemPropertiesFields({ form, onChange, dictionary }: ItemFieldsP
         <SelectField label={t.mastery} value={weapon.mastery} options={WEAPON_MASTERIES.map((mastery) => ({ value: mastery, label: vocabulary.masteries[mastery] }))} onChange={(mastery) => setWeapon({ mastery })} />
       </div>
       <TextField label={t.note} value={weapon.note} onChange={(note) => setWeapon({ note })} rows={2} maxLength={400} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <DurabilityFields form={form} onChange={onChange} dictionary={dictionary} />
+      </div>
     </div>
+  );
+}
+
+/** Item condition house rule (phase L): wear and repair of weapons and armor */
+function DurabilityFields({ form, onChange, dictionary }: ItemFieldsProps) {
+  const t = dictionary.itemConditions;
+  return (
+    <>
+      <NumberField label={t.durability} hint={t.durabilityHint} value={form.durabilityUses} min={1} max={10000} optional disabled={form.indestructible} onChange={(durabilityUses) => onChange({ durabilityUses })} />
+      <SelectField
+        label={t.material}
+        value={form.material}
+        options={(['auto', ...REPAIR_MATERIALS] as const).map((value) => ({ value, label: t.materials[value] }))}
+        onChange={(material) => onChange({ material })}
+      />
+      <Checkbox className="sm:col-span-2" checked={form.indestructible} onChange={(indestructible) => onChange({ indestructible })} label={t.indestructible} />
+    </>
   );
 }
 

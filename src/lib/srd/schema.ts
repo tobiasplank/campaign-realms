@@ -632,6 +632,12 @@ export interface ItemData {
   contents?: readonly { item: string; quantity: number }[];
   /** Ammunition: amount per purchase and storage item */
   bundle?: { quantity: number; storage?: string };
+  /**
+   * Item condition house rule (phase L): uses per stage before the item
+   * loses a stage (default by category, see durability.ts), indestructible
+   * items never wear, and the material that decides the repair tool.
+   */
+  durability?: { uses?: number; indestructible?: boolean; material?: 'metal' | 'leather' | 'wood' | 'cloth' | 'mechanism' };
   /** Magic items (campaign homebrew; the SRD 5.2.1 import has none) */
   magic?: {
     rarity: ItemRarity;
@@ -1396,6 +1402,13 @@ function checkItem(c: Checker, d: Unknown) {
     c.object('bundle', d.bundle, (b) => {
       c.int('bundle.quantity', b.quantity, 1, 100);
       if (b.storage !== undefined) c.slug('bundle.storage', b.storage);
+    });
+  }
+  if (d.durability !== undefined) {
+    c.object('durability', d.durability, (u) => {
+      if (u.uses !== undefined) c.int('durability.uses', u.uses, 1, 10_000);
+      if (u.indestructible !== undefined && typeof u.indestructible !== 'boolean') c.fail('durability.indestructible', 'not a boolean');
+      if (u.material !== undefined) c.oneOf('durability.material', ['metal', 'leather', 'wood', 'cloth', 'mechanism'], u.material);
     });
   }
   if (d.magic !== undefined) {

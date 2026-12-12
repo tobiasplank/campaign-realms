@@ -18,6 +18,7 @@ import { localDice, type Roller } from '../play/useRoller';
 import type { RulesLabels } from './labels';
 import SearchAlias from './sheet/SearchAlias';
 import { searchId, useSearchFilter } from './sheet/searchContext';
+import { useItemCareContext } from './useItemCare';
 
 interface SheetProps {
   sheet: CharacterSheet;
@@ -170,6 +171,7 @@ export function AttacksSection({ sheet, content, labels, dictionary, roller, hea
   const attacks = weaponAttacks(sheet, content).filter((attack) => visible(searchId.attack(attack.ref)));
   const nameOf = (ref: string) => (ref === UNARMED_STRIKE ? play.unarmedStrike : labels.entry('item', ref));
   const conditionTexts = dictionary.itemConditions;
+  const care = useItemCareContext();
   const stages = sheet.itemConditions?.stages ?? [];
   const conditionOf = (attack: WeaponAttack) => {
     const stage = attack.condition ? stages.find((entry) => entry.id === attack.condition) : undefined;
@@ -215,7 +217,10 @@ export function AttacksSection({ sheet, content, labels, dictionary, roller, hea
                     type="button"
                     className="realm-rollable px-1.5 py-0.5 font-mono font-semibold text-fg"
                     aria-label={formatMessage(play.roll, { label: formatMessage(play.attackLabel, { weapon }) })}
-                    onClick={() => roller.d20('attack', formatMessage(play.attackLabel, { weapon }), attack.attackBonus)}
+                    onClick={() => {
+                      const entry = roller.d20('attack', formatMessage(play.attackLabel, { weapon }), attack.attackBonus);
+                      if (entry && attack.ref !== UNARMED_STRIKE) care?.weaponUsed(attack.ref, attack.condition, entry.natural === 'fumble');
+                    }}
                   >
                     {labels.modifier(attack.attackBonus)}
                   </button>

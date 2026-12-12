@@ -72,7 +72,24 @@ export interface CharacterPlayState {
    * P6b), so each change by a DM counts once. Absent outside encounters.
    */
   encounter?: { id: string; seq: number };
+  /**
+   * Automatic wear of the item condition house rule (phase L2): uses counted
+   * since the item line last lost a stage, by line key (`<ref>|<stage>`).
+   * Absent when none.
+   */
+  wear?: Record<string, number>;
+  /**
+   * Repair attempts (phase L3) by `<method>:<line key>`, with the rest that
+   * frees the item for the next attempt. Absent when none.
+   */
+  repairs?: Record<string, 'short' | 'long'>;
 }
+
+/** Line key of the wear counter and repair attempts: `<ref>|<stage>` */
+export const wearKey = (ref: string, condition: string) => `${ref}|${condition}`;
+const WEAR_KEY = /^[a-z0-9:@._-]{1,200}\|[a-z0-9][a-z0-9-]{0,39}$/i;
+const REPAIR_KEY = /^(?:tool|spell):[a-z0-9:@._-]{1,200}\|[a-z0-9][a-z0-9-]{0,39}$/i;
+export const WEAR_LIMITS = { lines: 200, uses: 10_000 } as const;
 
 /** Longest play notes, as long as the notes of the sheet */
 export const PLAY_NOTES_MAX = 20_000;
@@ -310,7 +327,7 @@ export function shortRest(state: CharacterPlayState, limits: PlayLimits): Charac
     const left = use.recharge === 'short' ? 0 : use.recharge === 'short-one' ? Math.max(0, spent - 1) : spent;
     if (left > 0) uses[use.key] = left;
   }
-  return { ...state, spentPact: 0, spentUses: uses };
+  return repairsAfter({ ...state, spentPact: 0, spentUses: uses }, 'short');
 }
 
 /**
@@ -320,7 +337,7 @@ export function shortRest(state: CharacterPlayState, limits: PlayLimits): Charac
 export function longRest(state: CharacterPlayState, limits: PlayLimits): CharacterPlayState {
   if (isDead(state)) return state;
   return compact({
-    ...state,
+    ...repairsAfter(state, 'long'),
     damage: 0,
     tempHp: 0,
     tempMax: 0,
@@ -454,7 +471,7 @@ const COUNT_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  * `tempMax` came later; states stored before it are still read. `trackers`
  * (the player's own counters) were removed; stored ones are dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'companions', 'summons', 'restChoices', 'encounter'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'companions', 'summons', 'restChoices', 'encounter', 'wear', 'repairs'];
 /** Highest Experience Point total a play state keeps */
 export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
@@ -529,6 +546,20 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
   }
   const encounter = value.encounter === undefined ? undefined : parseEncounterMarker(value.encounter);
   if (encounter === null) return null;
+  let wear: Record<string, number> | undefined;
+  if (value.wear !== undefined) {
+    const entries = isObject(value.wear) ? Object.entries(value.wear) : null;
+    if (!entries || entries.length === 0 || entries.length > WEAR_LIMITS.lines) return null;
+    if (!entries.every(([key, count]) => WEAR_KEY.test(key) && isCount(count, WEAR_LIMITS.uses) && (count as number) > 0)) return null;
+    wear = Object.fromEntries(entries) as Record<string, number>;
+  }
+  let repairs: Record<string, 'short' | 'long'> | undefined;
+  if (value.repairs !== undefined) {
+    const entries = isObject(value.repairs) ? Object.entries(value.repairs) : null;
+    if (!entries || entries.length === 0 || entries.length > WEAR_LIMITS.lines) return null;
+    if (!entries.every(([key, rest]) => REPAIR_KEY.test(key) && (rest === 'short' || rest === 'long'))) return null;
+    repairs = Object.fromEntries(entries) as Record<string, 'short' | 'long'>;
+  }
   return {
     version: PLAY_STATE_VERSION,
     damage,
@@ -548,7 +579,45 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(summons ? { summons } : {}),
     ...(restChoices ? { restChoices } : {}),
     ...(encounter ? { encounter } : {}),
+    ...(wear ? { wear } : {}),
+    ...(repairs ? { repairs } : {}),
   };
+}
+
+/** Counts uses of an item line; returns the state and whether the line lost a stage (counter starts over) */
+export function addWear(state: CharacterPlayState, key: string, points: number, durability: number): { state: CharacterPlayState; worn: boolean } {
+  const total = (state.wear?.[key] ?? 0) + points;
+  const worn = total >= durability;
+  const { [key]: _old, ...rest } = state.wear ?? {};
+  const next = worn ? (total - durability > 0 ? { ...rest, [key]: Math.min(WEAR_LIMITS.uses, total - durability) } : rest) : { ...rest, [key]: Math.min(WEAR_LIMITS.uses, total) };
+  if (Object.keys(next).length > WEAR_LIMITS.lines) return { state, worn };
+  return { state: withWear(state, next), worn };
+}
+
+/** Drops the counter of a line (its stage changed, the counter belongs to the old line) */
+export function clearWear(state: CharacterPlayState, key: string): CharacterPlayState {
+  if (!state.wear?.[key]) return state;
+  const { [key]: _old, ...rest } = state.wear;
+  return withWear(state, rest);
+}
+
+function withWear(state: CharacterPlayState, wear: Record<string, number>): CharacterPlayState {
+  const { wear: _old, ...rest } = state;
+  return Object.keys(wear).length > 0 ? { ...rest, wear } : rest;
+}
+
+/** Records a repair attempt that blocks the line until the given rest */
+export function addRepair(state: CharacterPlayState, key: string, rest: 'short' | 'long'): CharacterPlayState {
+  const repairs = { ...(state.repairs ?? {}), [key]: rest };
+  if (Object.keys(repairs).length > WEAR_LIMITS.lines) return state;
+  return { ...state, repairs };
+}
+
+function repairsAfter(state: CharacterPlayState, rest: 'short' | 'long'): CharacterPlayState {
+  const { repairs, ...others } = state;
+  if (!repairs) return state;
+  const kept = rest === 'long' ? {} : Object.fromEntries(Object.entries(repairs).filter(([, until]) => until === 'long'));
+  return Object.keys(kept).length > 0 ? { ...others, repairs: kept } : others;
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

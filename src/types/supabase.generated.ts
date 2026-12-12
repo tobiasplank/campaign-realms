@@ -2620,6 +2620,10 @@ export type Database = {
         Args: { p_decision: string; p_distribution_id: string }
         Returns: undefined
       }
+      decide_condition_request: {
+        Args: { p_decision: string; p_distribution_id: string }
+        Returns: undefined
+      }
       decide_party_request: {
         Args: { p_decision: string; p_distribution_id: string }
         Returns: undefined
@@ -2720,6 +2724,10 @@ export type Database = {
           p_entries: Json
         }
         Returns: string[]
+      }
+      record_own_condition_change: {
+        Args: { p_campaign_id: string; p_entry: Json; p_mode: string }
+        Returns: string
       }
       record_own_inventory_exchange: {
         Args: { p_campaign_id: string; p_entry: Json }

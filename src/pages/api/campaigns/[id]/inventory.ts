@@ -263,6 +263,26 @@ export const POST: APIRoute = async (context) => {
     return json({ success: true, ids: data ? [data] : [] });
   }
 
+  if ('condition' in input) {
+    const condition = input.condition;
+    if (Object.keys(input).length !== 1 || !isObject(condition) || Object.keys(condition).length !== 2 || !['wear', 'repair', 'request'].includes(condition.mode as string) || !isCharacterEntry(condition.entry)) {
+      return errorResponse('invalidRequest', 400, locale);
+    }
+    const { data, error } = await supabase.rpc('record_own_condition_change', { p_campaign_id: campaignId, p_entry: toJson(condition.entry), p_mode: condition.mode as string });
+    if (error) return rpcError(error, locale, 'Recording a condition change');
+    return json({ success: true, distributionId: data ?? null });
+  }
+
+  if ('decideCondition' in input) {
+    const decide = input.decideCondition;
+    if (Object.keys(input).length !== 1 || !isObject(decide) || !isUuid(decide.distributionId) || !['applied', 'declined', 'withdrawn'].includes(decide.decision as string)) {
+      return errorResponse('invalidRequest', 400, locale);
+    }
+    const { error } = await supabase.rpc('decide_condition_request', { p_distribution_id: decide.distributionId, p_decision: decide.decision as string });
+    if (error) return rpcError(error, locale, 'Deciding a repair request');
+    return json({ success: true });
+  }
+
   if ('transfer' in input) {
     const transfer = input.transfer;
     if (

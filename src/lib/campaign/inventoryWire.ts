@@ -68,6 +68,7 @@ export type InventoryEntryWrite = CharacterEntryWrite | PartyEntryWrite;
 
 export type TransferKind = 'deposit' | 'withdrawal' | 'leader';
 export type RequestDecision = 'applied' | 'declined' | 'withdrawn';
+export type ConditionChangeMode = 'wear' | 'repair' | 'request';
 
 export type InventoryWrite =
   /** DM roles: changes that count at once */
@@ -82,6 +83,10 @@ export type InventoryWrite =
   | { trade: { fromId: string; toId: string; entries: CharacterEntryWrite[] } }
   /** The receiving side accepts or declines an offer; the member who offered may withdraw it */
   | { decideTrade: { distributionId: string; decision: RequestDecision } }
+  /** The owner moves own items to another condition stage (phase L): at once (wear, repair) or as a request */
+  | { condition: { mode: ConditionChangeMode; entry: CharacterEntryWrite } }
+  /** DM roles decide a repair request; the member who asked may withdraw it */
+  | { decideCondition: { distributionId: string; decision: RequestDecision } }
   /** Wraps party entries for members who joined later */
   | { share: { partyId: string; rows: { entryId: string; userId: string; wrappedKey: string }[] } }
   | { shareNpc: { characterId: string; rows: { entryId: string; wrappedKey: string }[] } }

@@ -42,6 +42,31 @@ export interface ConditionSettings {
   stages: ConditionStage[];
   weaponPenalty: boolean;
   wear: WearMode;
+  /** Repair rules (phase L3); absent means the defaults of `repairRules` */
+  repair?: RepairRules;
+}
+
+export const REPAIR_RESTS = ['short', 'long', 'free'] as const;
+export type RepairRest = (typeof REPAIR_RESTS)[number];
+
+export interface RepairRules {
+  /** Repair with the tool that fits the material (ability check) */
+  tools: boolean;
+  /** Repair with Mending (one stage, up to the stage below the default) */
+  spells: boolean;
+  /** One attempt per item and method until this rest */
+  rest: RepairRest;
+  /** Material cost per stage in percent of the base price */
+  costPercent: number;
+}
+
+export const DEFAULT_REPAIR: RepairRules = { tools: true, spells: true, rest: 'short', costPercent: 10 };
+export const repairRules = (settings: ConditionSettings | null | undefined): RepairRules => settings?.repair ?? DEFAULT_REPAIR;
+
+function parseRepair(value: unknown): RepairRules | null {
+  if (!isObject(value) || !Object.keys(value).every((key) => ['tools', 'spells', 'rest', 'costPercent'].includes(key))) return null;
+  if (typeof value.tools !== 'boolean' || typeof value.spells !== 'boolean' || !(REPAIR_RESTS as readonly unknown[]).includes(value.rest) || !isPercent(value.costPercent)) return null;
+  return { tools: value.tools, spells: value.spells, rest: value.rest as RepairRest, costPercent: value.costPercent };
 }
 
 /** Standard stages, best first (plan section 13, decided 12.12.) */
@@ -73,7 +98,9 @@ function parseStage(value: unknown): ConditionStage | null {
 }
 
 export function parseConditionSettings(value: unknown): ConditionSettings | null {
-  if (!isObject(value) || value.v !== CONDITION_VERSION || !Object.keys(value).every((key) => ['v', 'mode', 'stages', 'weaponPenalty', 'wear'].includes(key))) return null;
+  if (!isObject(value) || value.v !== CONDITION_VERSION || !Object.keys(value).every((key) => ['v', 'mode', 'stages', 'weaponPenalty', 'wear', 'repair'].includes(key))) return null;
+  const repair = value.repair === undefined ? undefined : parseRepair(value.repair);
+  if (repair === null) return null;
   if (!(CONDITION_MODES as readonly unknown[]).includes(value.mode) || !(WEAR_MODES as readonly unknown[]).includes(value.wear) || typeof value.weaponPenalty !== 'boolean') return null;
   if (!Array.isArray(value.stages) || value.stages.length < CONDITION_LIMITS.stages.min || value.stages.length > CONDITION_LIMITS.stages.max) return null;
   const stages: ConditionStage[] = [];
@@ -84,7 +111,7 @@ export function parseConditionSettings(value: unknown): ConditionSettings | null
     if (!stage.name && !isStandardStage(stage.id)) return null;
     stages.push(stage);
   }
-  return { v: CONDITION_VERSION, mode: value.mode as ConditionMode, stages, weaponPenalty: value.weaponPenalty, wear: value.wear as WearMode };
+  return { v: CONDITION_VERSION, mode: value.mode as ConditionMode, stages, weaponPenalty: value.weaponPenalty, wear: value.wear as WearMode, ...(repair ? { repair } : {}) };
 }
 
 /** Stages in force: none when conditions are off */
@@ -104,6 +131,21 @@ export function defaultStage(stages: readonly ConditionStage[]): ConditionStage 
 /** The stage of an entry; unknown or missing ids count as the default stage */
 export function stageOf(stages: readonly ConditionStage[], id: string | undefined | null): ConditionStage | null {
   return (id ? stages.find((stage) => stage.id === id) : undefined) ?? defaultStage(stages);
+}
+
+/** The next worse stage, or null at the worst */
+export function worseStage(stages: readonly ConditionStage[], id: string | undefined): ConditionStage | null {
+  const current = stageOf(stages, id);
+  const index = current ? stages.indexOf(current) : -1;
+  return index >= 0 && index < stages.length - 1 ? stages[index + 1] : null;
+}
+
+/** The next better stage, not better than `cap` (a stage id); null when none */
+export function betterStage(stages: readonly ConditionStage[], id: string | undefined, cap: string | null = null): ConditionStage | null {
+  const current = stageOf(stages, id);
+  const index = current ? stages.indexOf(current) : -1;
+  const capIndex = cap ? stages.findIndex((stage) => stage.id === cap) : 0;
+  return index > 0 && index - 1 >= Math.max(0, capIndex) ? stages[index - 1] : null;
 }
 
 /** The best stage ("excellent"), for new goods from a shop */

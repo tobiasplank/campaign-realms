@@ -20,8 +20,11 @@ import {
   recordCharacterTrade,
   recordOwnExchange,
   recordPartyTransfer,
+  recordOwnConditionChange,
+  decideConditionRequest,
+  openConditionRequests,
 } from '../../lib/campaign/inventoryStore';
-import type { RequestDecision } from '../../lib/campaign/inventoryWire';
+import type { ConditionChangeMode, RequestDecision } from '../../lib/campaign/inventoryWire';
 import { characterNames } from '../../lib/campaign/characterCards';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { fetchMemberships, loadParties } from '../../lib/campaign/parties';
@@ -55,6 +58,11 @@ export interface InventoryLedgerView {
   /** Offers coins and items (positive counts) to another character, optionally for coins */
   offer: (toId: string, coins: Purse, items: ItemChange[], reason: string, asked: Purse) => Promise<void>;
   decideTrade: (distributionId: string, decision: RequestDecision) => Promise<void>;
+  /** Own repair requests waiting for a DM role (phase L3) */
+  repairRequests: { distributionId: string; items: ItemChange[]; coins: Purse }[];
+  /** Moves own items to another condition stage (wear, repair) at once or as a request */
+  changeCondition: (items: ItemChange[], coins: Purse, mode: ConditionChangeMode, reason: string) => Promise<void>;
+  withdrawRepair: (distributionId: string) => Promise<void>;
 }
 
 export interface OpenTrade {
@@ -76,7 +84,7 @@ const LIVE_TABLES = ['campaign_inventory_entries', 'campaign_content', 'campaign
  * 'owner': the owner, or the member an NPC is assigned to, through their own keys.
  */
 export function useInventoryLedger(campaignId: string | null, characterId: string, identity: Identity, locale = 'en', reader: 'owner' | 'dm' = 'owner'): InventoryLedgerView | null {
-  const [state, setState] = useState<Omit<InventoryLedgerView, 'exchange' | 'deposit' | 'offer' | 'decideTrade'> | null>(null);
+  const [state, setState] = useState<Omit<InventoryLedgerView, 'exchange' | 'deposit' | 'offer' | 'decideTrade' | 'changeCondition' | 'withdrawRepair'> | null>(null);
   const [run, setRun] = useState(0);
   useRealtime(campaignId, LIVE_TABLES, () => setRun((count) => count + 1), { enabled: campaignId !== null, throttleMs: 1200 });
 
@@ -131,7 +139,10 @@ export function useInventoryLedger(campaignId: string | null, characterId: strin
           items: gives.items.map((entry) => ({ ...entry, quantity: -entry.quantity })),
         };
       });
-      return { changes: countingChanges(entries, characterId, book), unreadable, book, conditions, parties: ownParties, partners, trades, reserved };
+      const repairRequests = openConditionRequests(entries, book)
+        .filter((item) => item.entry.characterId === characterId && item.entry.distributionId)
+        .map((item) => ({ distributionId: item.entry.distributionId!, items: item.change.items, coins: item.change.coins }));
+      return { changes: countingChanges(entries, characterId, book), unreadable, book, conditions, repairRequests, parties: ownParties, partners, trades, reserved };
     })()
       .then((next) => active && setState(next))
       .catch((err) => console.warn('[inventory] Loading the ledger failed:', err));
@@ -182,7 +193,26 @@ export function useInventoryLedger(campaignId: string | null, characterId: strin
     [campaignId],
   );
 
-  return state ? { ...state, exchange, deposit, offer, decideTrade } : null;
+  const changeCondition = useCallback(
+    async (items: ItemChange[], coins: Purse, mode: ConditionChangeMode, reason: string) => {
+      if (!campaignId) return;
+      const keys = await ensureCampaignKeys(campaignId, identity);
+      await recordOwnConditionChange(campaignId, keys, identity, { id: uuidV7(), characterId, coins, items, reason }, mode);
+      setRun((count) => count + 1);
+    },
+    [campaignId, characterId, identity],
+  );
+
+  const withdrawRepair = useCallback(
+    async (distributionId: string) => {
+      if (!campaignId) return;
+      await decideConditionRequest(campaignId, distributionId, 'withdrawn');
+      setRun((count) => count + 1);
+    },
+    [campaignId],
+  );
+
+  return state ? { ...state, exchange, deposit, offer, decideTrade, changeCondition, withdrawRepair } : null;
 }
 
 /** Every character of the campaign (cards readable by members) */

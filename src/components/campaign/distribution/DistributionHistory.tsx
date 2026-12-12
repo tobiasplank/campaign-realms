@@ -13,7 +13,8 @@ import type { Locale } from '../../../i18n';
 import type { Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
-import { entryValid, fetchAllInventory, openInventory, type OpenedEntry } from '../../../lib/campaign/inventoryStore';
+import { decideConditionRequest, entryValid, fetchAllInventory, openConditionRequests, openInventory, type OpenedEntry } from '../../../lib/campaign/inventoryStore';
+import { showToast } from '../../../lib/ui/toast';
 import type { CurrencyBook } from '../../../lib/campaign/currency';
 import type { HeldItem, ItemChange } from '../../../lib/campaign/inventory';
 import { openCharacterCards } from '../../../lib/campaign/characterCards';
@@ -59,6 +60,7 @@ export default function DistributionHistory({ campaignId, identity, records, mem
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [shown, setShown] = useState(PAGE);
+  const [deciding, setDeciding] = useState<string | null>(null);
   const [run, setRun] = useState(0);
   const reload = useCallback(() => setRun((value) => value + 1), []);
   useRealtime(campaignId, LIVE, reload, { throttleMs: 1500 });
@@ -117,9 +119,58 @@ export default function DistributionHistory({ campaignId, identity, records, mem
     return loaded.names.get(opened.entry.characterId ?? '') ?? dictionary.roster.unknownCharacter;
   };
   const date = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
+  const ic = dictionary.itemConditions;
+  const requests = openConditionRequests(loaded.entries, loaded.book);
+  const decide = async (distributionId: string, decision: 'applied' | 'declined') => {
+    setDeciding(`${decision}:${distributionId}`);
+    try {
+      await decideConditionRequest(campaignId, distributionId, decision);
+      showToast(decision === 'applied' ? ic.accepted : ic.declined);
+      reload();
+    } catch (err) {
+      console.error('[conditions] Deciding a repair request failed:', err);
+      showToast(ic.decideFailed, 'danger');
+    } finally {
+      setDeciding(null);
+    }
+  };
 
   return (
     <div className="space-y-3">
+      {requests.length > 0 && (
+        <section className="space-y-2 rounded-xl border border-warning-line bg-warning-surface p-4" aria-labelledby="repair-requests">
+          <h3 id="repair-requests" className="font-serif text-base font-bold text-heading">
+            {ic.requestsHeading}
+          </h3>
+          <p className="text-2xs text-fg-muted">{ic.requestsIntro}</p>
+          <ul className="space-y-2">
+            {requests.map((opened) => {
+              const id = opened.entry.distributionId!;
+              const gained = opened.change.items.filter((item) => item.quantity > 0);
+              const lost = opened.change.items.filter((item) => item.quantity < 0).map((item) => ({ ...item, quantity: -item.quantity }));
+              return (
+                <li key={id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface p-3 text-xs">
+                  <span className="min-w-0 space-y-0.5">
+                    <span className="block font-semibold text-fg">{holderName(opened)}</span>
+                    <span className="block text-fg-secondary">
+                      {itemsText(lost, loaded.labelOf, lang)} → {itemsText(gained, loaded.labelOf, lang)}
+                    </span>
+                    {Object.keys(opened.change.coins).length > 0 && <span className="block text-fg-muted">{signedPurse(opened.change.coins, loaded.book, c, lang)}</span>}
+                  </span>
+                  <span className="flex gap-2">
+                    <Button size="sm" variant="primary" icon="check" busy={deciding === `applied:${id}`} disabled={deciding !== null} onClick={() => void decide(id, 'applied')}>
+                      {ic.accept}
+                    </Button>
+                    <Button size="sm" variant="ghost" icon="close" busy={deciding === `declined:${id}`} disabled={deciding !== null} onClick={() => void decide(id, 'declined')}>
+                      {ic.decline}
+                    </Button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       <div className="space-y-1">
         <h3 className="font-serif text-base font-bold text-heading">{t.heading}</h3>
         <p className="text-2xs text-fg-muted">{t.intro}</p>

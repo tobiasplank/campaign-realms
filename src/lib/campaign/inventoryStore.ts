@@ -24,7 +24,17 @@ import {
 } from './inventory';
 import type { CurrencyBook } from './currency';
 import type { CharacterSheet } from '../rules/srd521/types';
-import type { CharacterEntryWrite, InventoryEntryWrite, InventoryResponse, InventoryWrite, RequestDecision, StaleInventoryEntry, StoredInventoryEntry, TransferKind } from './inventoryWire';
+import type {
+  CharacterEntryWrite,
+  ConditionChangeMode,
+  InventoryEntryWrite,
+  InventoryResponse,
+  InventoryWrite,
+  RequestDecision,
+  StaleInventoryEntry,
+  StoredInventoryEntry,
+  TransferKind,
+} from './inventoryWire';
 
 export class InventoryError extends Error {
   readonly status: number;
@@ -238,6 +248,36 @@ export async function recordOwnExchange(campaignId: string, keys: CampaignKeys, 
   const body: InventoryWrite = { exchange: entry };
   await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
 }
+
+/**
+ * The owner moves own items to another condition stage (phase L2, L3).
+ * `wear` and `repair` count at once (automatic wear); `request` waits for a
+ * DM role. Returns the distribution id of a request.
+ */
+export async function recordOwnConditionChange(
+  campaignId: string,
+  keys: CampaignKeys,
+  identity: Identity,
+  draft: ChangeDraft,
+  mode: ConditionChangeMode,
+): Promise<string | null> {
+  if (!draft.characterId) throw new InventoryError(400, 'invalid-change');
+  const recipients: Recipients = { members: {}, owners: { [draft.characterId]: { id: identity.userId, publicKeys: identity.publicKeys } } };
+  const entry = await sealDraft(campaignId, keys, identity, recipients, { ...draft, kind: 'condition' });
+  if (!('characterId' in entry)) throw new InventoryError(400, 'invalid-change');
+  const body: InventoryWrite = { condition: { mode, entry } };
+  const result = await request<{ distributionId: string | null }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  return result.distributionId;
+}
+
+export async function decideConditionRequest(campaignId: string, distributionId: string, decision: RequestDecision): Promise<void> {
+  const body: InventoryWrite = { decideCondition: { distributionId, decision } };
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** Open repair requests among opened entries (owner entries of kind `condition` waiting for a DM role) */
+export const openConditionRequests = (entries: readonly OpenedEntry[], book: CurrencyBook): OpenedEntry[] =>
+  entries.filter((opened) => opened.entry.status === 'pending' && opened.change.kind === 'condition' && opened.entry.distributionId !== null && entryValid(opened, entries, book));
 
 /** One character's side of a transfer */
 export interface TransferPart {

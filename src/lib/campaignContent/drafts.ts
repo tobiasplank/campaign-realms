@@ -47,6 +47,7 @@ import {
 } from '../srd/statBlockText';
 import { parseCharacterBuild } from '../rules/srd521/parse';
 import type { CharacterBuild } from '../rules/srd521/types';
+import type { RepairMaterial } from '../rules/srd521/repair';
 
 // ---------------------------------------------------------------------------
 // Rules tables
@@ -470,6 +471,10 @@ export interface ItemForm {
   rarity: ItemRarity;
   attunement: boolean;
   attunementNote: string;
+  /** Item condition house rule (phase L): uses per stage (null: default by category), never wears, repair material */
+  durabilityUses: number | null;
+  indestructible: boolean;
+  material: RepairMaterial | 'auto';
   /** Fields the wizard does not edit, kept from a template or the stored item */
   kept: Pick<ItemData, 'groups' | 'tool' | 'contents' | 'bundle'>;
 }
@@ -496,6 +501,9 @@ export const blankItem = (): ItemForm => ({
   rarity: 'uncommon',
   attunement: false,
   attunementNote: '',
+  durabilityUses: null,
+  indestructible: false,
+  material: 'auto',
   kept: {},
 });
 
@@ -527,6 +535,11 @@ export function itemFromData(data: ItemData, lang: string): ItemForm {
     };
   }
   if (data.armor) form.armor = { ...data.armor, strength: data.armor.strength ?? null };
+  if (data.durability) {
+    form.durabilityUses = data.durability.uses ?? null;
+    form.indestructible = data.durability.indestructible ?? false;
+    form.material = data.durability.material ?? 'auto';
+  }
   if (data.magic) {
     form.magic = true;
     form.rarity = data.magic.rarity;
@@ -569,6 +582,14 @@ export function itemToData(form: ItemForm, lang: string): ItemData {
   if (form.kept.tool) data.tool = form.kept.tool;
   if (form.kept.contents) data.contents = form.kept.contents;
   if (form.kept.bundle) data.bundle = form.kept.bundle;
+  // Wear and repair only apply to weapons and armor
+  if (form.itemKind !== 'gear' && (form.durabilityUses !== null || form.indestructible || form.material !== 'auto')) {
+    data.durability = {
+      ...(form.durabilityUses !== null && !form.indestructible ? { uses: form.durabilityUses } : {}),
+      ...(form.indestructible ? { indestructible: true } : {}),
+      ...(form.material !== 'auto' ? { material: form.material } : {}),
+    };
+  }
   if (form.magic) {
     const note = form.attunement ? optional(form.attunementNote, lang) : undefined;
     data.magic = { rarity: form.rarity, attunement: form.attunement, ...(note ? { attunementNote: note } : {}) };

@@ -21,7 +21,10 @@ import { ContentRequestError } from '../../../lib/campaignContent/client';
 import {
   CONDITION_LIMITS,
   CONDITION_MODES,
+  REPAIR_RESTS,
   STANDARD_STAGES,
+  repairRules,
+  type RepairRest,
   WEAR_MODES,
   isStandardStage,
   parseConditionSettings,
@@ -132,6 +135,7 @@ function Editor({ campaignId, identity, t }: { campaignId: string; identity: Ide
   };
 
   const shown = draft.mode === 'custom' ? draft.stages : STANDARD_STAGES;
+  const repair = repairRules(draft);
   const editable = draft.mode === 'custom';
 
   return (
@@ -254,6 +258,19 @@ function Editor({ campaignId, identity, t }: { campaignId: string; identity: Ide
             hint={t.wearHints[draft.wear]}
             className="max-w-md"
           />
+          <fieldset className="space-y-3 rounded-xl border border-line-subtle bg-surface p-4">
+            <legend className="px-1 text-sm font-medium text-fg">{t.repairRules}</legend>
+            <Toggle label={t.repairTools} description={t.repairToolsHint} checked={repair.tools} onChange={(tools) => update({ repair: { ...repair, tools } })} />
+            <Toggle label={t.repairSpells} description={t.repairSpellsHint} checked={repair.spells} onChange={(spells) => update({ repair: { ...repair, spells } })} />
+            <SelectField<RepairRest>
+              label={t.repairRest}
+              value={repair.rest}
+              options={REPAIR_RESTS.map((rest) => ({ value: rest, label: t.repairRests[rest] }))}
+              onChange={(rest) => update({ repair: { ...repair, rest } })}
+              className="max-w-md"
+            />
+            <NumberField label={t.repairCost} value={repair.costPercent} min={0} max={100} onChange={(costPercent) => update({ repair: { ...repair, costPercent: costPercent ?? 0 } })} className="max-w-xs" />
+          </fieldset>
         </>
       )}
 
