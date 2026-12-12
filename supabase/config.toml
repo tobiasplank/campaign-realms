@@ -269,11 +269,11 @@ content_path = "./supabase/templates/email_change.html"
 subject = "Reset your password / Passwort zurücksetzen"
 content_path = "./supabase/templates/recovery.html"
 
-# Uncomment to customize notification email template
-# [auth.email.notification.password_changed]
-# enabled = true
-# subject = "Your password has been changed"
-# content_path = "./supabase/templates/password_changed_notification.html"
+# Tells the owner about every login password change (settings, email reset, seed reset)
+[auth.email.notification.password_changed]
+enabled = true
+subject = "Your password has been changed / Dein Passwort wurde geändert"
+content_path = "./supabase/templates/password_changed_notification.html"
 
 [auth.sms]
 # Allow/disallow the phone provider. When false, users can't sign up or sign in with SMS.

@@ -1,44 +1,81 @@
 ---
 /**
- * Requests the email to reset the login password (see
- * src/lib/auth/passwordReset.ts). The vault is not affected.
+ * Forgotten login password: reset by email (src/lib/auth/passwordReset.ts)
+ * or with the recovery seed (src/lib/auth/seedReset.ts). The vault keeps
+ * its own password either way.
  */
 import AuthLayout from '../../layouts/AuthLayout.astro';
 import Form from '../../components/base/Form.astro';
 import Input from '../../components/base/Input.astro';
-import { t } from '../../i18n';
+import Heading from '../../components/base/Heading.astro';
+import Link from '../../components/base/Link.astro';
+import SegmentedControl from '../../components/base/SegmentedControl.astro';
+import SeedPasswordReset from '../../components/auth/SeedPasswordReset';
+import { getTranslations, t } from '../../i18n';
 
 const errorParam = Astro.url.searchParams.get('error');
 const errorMessage = errorParam === 'resetExpired' ? t('auth.errors.resetExpired') : '';
+const dictionary = getTranslations(Astro.locals.locale).auth;
 ---
 
 <AuthLayout title={t('auth.forgot.title')}>
-  <Form
-    id="forgot-form"
-    title={t('auth.forgot.title')}
-    subtitle={t('auth.forgot.subtitle')}
-    submitText={t('auth.forgot.submitButton')}
-    loadingText={t('auth.forgot.loadingButton')}
-    errorMessage={errorMessage}
-    successMessage=""
-    footerLinkText={t('auth.forgot.backToLogin')}
-    footerLinkHref="/login"
-  >
-    <Input
-      label={t('auth.forgot.emailLabel')}
-      name="email"
-      type="email"
-      placeholder={t('auth.forgot.emailPlaceholder')}
-      required={true}
-      autocomplete="email"
-      shape="default"
-    />
-    <p class="text-2xs text-fg-muted leading-relaxed">{t('auth.forgot.vaultHint')}</p>
-  </Form>
+  <div class="space-y-5">
+    <div class="space-y-3 text-center">
+      <Heading tagName="h2" tagSize="h2" variant="default" class="font-bold">{t('auth.forgot.title')}</Heading>
+      <SegmentedControl
+        group="forgot-method"
+        label={t('auth.seedReset.tabsLabel')}
+        value="email"
+        options={[
+          { value: 'email', label: t('auth.seedReset.tabEmail') },
+          { value: 'seed', label: t('auth.seedReset.tabSeed') },
+        ]}
+      />
+    </div>
+
+    <div data-forgot-method="email">
+      <Form
+        id="forgot-form"
+        subtitle={t('auth.forgot.subtitle')}
+        submitText={t('auth.forgot.submitButton')}
+        loadingText={t('auth.forgot.loadingButton')}
+        errorMessage={errorMessage}
+        successMessage=""
+      >
+        <Input
+          label={t('auth.forgot.emailLabel')}
+          name="email"
+          type="email"
+          placeholder={t('auth.forgot.emailPlaceholder')}
+          required={true}
+          autocomplete="email"
+          shape="default"
+        />
+        <p class="text-2xs text-fg-muted leading-relaxed">{t('auth.forgot.vaultHint')}</p>
+      </Form>
+    </div>
+
+    <div data-forgot-method="seed" hidden>
+      <SeedPasswordReset client:load labels={dictionary.seedReset} errors={dictionary.errors} />
+    </div>
+
+    <div class="text-center text-xs pt-3 border-t border-line-subtle">
+      <Link href="/login" variant="ghost" class="font-semibold">{t('auth.forgot.backToLogin')}</Link>
+    </div>
+  </div>
 </AuthLayout>
 
 <script>
   import { t } from '../../i18n';
+  import type { ChoiceChangeDetail } from '../../lib/ui/choice-group';
+
+  document.addEventListener('choice-change', (event) => {
+    const { group, value } = (event as CustomEvent<ChoiceChangeDetail>).detail;
+    if (group !== 'forgot-method') return;
+    document.querySelectorAll<HTMLElement>('[data-forgot-method]').forEach((section) => {
+      section.hidden = section.dataset.forgotMethod !== value;
+    });
+  });
 
   const form = document.getElementById('forgot-form') as HTMLFormElement | null;
   const submitBtn = document.getElementById('forgot-form-submit-btn') as HTMLButtonElement | null;

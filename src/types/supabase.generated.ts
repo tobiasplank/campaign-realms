@@ -1837,6 +1837,40 @@ export type Database = {
           },
         ]
       }
+      password_seed_challenges: {
+        Row: {
+          attempts: number
+          created_at: string
+          expires_at: string
+          id: string
+          identifier_hash: string
+          secret_hash: string
+          used_at: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          created_at?: string
+          expires_at: string
+          id?: string
+          identifier_hash: string
+          secret_hash: string
+          used_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          expires_at?: string
+          id?: string
+          identifier_hash?: string
+          secret_hash?: string
+          used_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       plan_limits: {
         Row: {
           campaign_media_bytes: number
@@ -2504,6 +2538,13 @@ export type Database = {
         Returns: undefined
       }
       check_registration_invite: { Args: { p_code: string }; Returns: boolean }
+      claim_password_seed_challenge: {
+        Args: { p_id: string; p_max_attempts: number }
+        Returns: {
+          secret_hash: string
+          user_id: string
+        }[]
+      }
       confirm_media: {
         Args: { p_bucket_id: string; p_object_path: string }
         Returns: undefined

@@ -10,6 +10,7 @@
 import { cryptoMemoryStore } from './memoryStore';
 import { clearIdentitySession, restoreIdentitySession, saveIdentitySession } from './identitySession';
 import { createNewIdentityVault, ensureSigningKeys, reencryptPasswordVault, unlockVaultWithPassword, unlockVaultWithRecoverySeed } from './vault';
+import { signingPublicKeysFromPrivate } from './signing';
 import type { HybridPrivateKeys, HybridPublicKeys, SigningPrivateKeys, SigningPublicKeys } from './types';
 
 const VAULT_URL = '/api/crypto/vault';
@@ -198,6 +199,25 @@ export async function recoverIdentityWithSeed(
   const identity = currentIdentity(userId);
   if (!identity) throw new IdentityError('request-failed');
   return identity;
+}
+
+/**
+ * After the login password reset with the seed: keeps the keys the browser
+ * already opened, so the vault needs no second unlock. Only when they match
+ * the stored public keys (older seed vaults lack the signing keys; those
+ * accounts unlock with the vault password as usual).
+ */
+export async function adoptRecoveredKeys(userId: string, privateKeys: HybridPrivateKeys): Promise<boolean> {
+  const state = await loadIdentityState(userId).catch(() => null);
+  if (state?.state === 'unlocked') return true;
+  if (state?.state !== 'locked') return false;
+  const { publicKeys } = state;
+  if (!privateKeys.ed25519PrivateKey || !privateKeys.mldsaSecretKey) return false;
+  const derived = signingPublicKeysFromPrivate({ ed25519PrivateKey: privateKeys.ed25519PrivateKey, mldsaSecretKey: privateKeys.mldsaSecretKey });
+  if (derived.ed25519PublicKey !== publicKeys.ed25519PublicKey || derived.mldsaPublicKey !== publicKeys.mldsaPublicKey) return false;
+  cryptoMemoryStore.setIdentity(userId, privateKeys, publicKeys);
+  await saveIdentitySession(userId, privateKeys, publicKeys);
+  return true;
 }
 
 export async function lockIdentity(): Promise<void> {
