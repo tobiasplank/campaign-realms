@@ -17,6 +17,8 @@ export interface ToastDetail {
 }
 
 export const TOAST_EVENT = 'realm:toast';
+/** Same as BUG_REPORT_EVENT in src/lib/feedback/capture.ts (kept apart so toasts stay light) */
+const REPORT_EVENT = 'realm:report-bug';
 const QUEUE_KEY = 'realm-toast-queue';
 const MAX_VISIBLE = 4;
 
@@ -92,6 +94,16 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
     const messageEl = toast.querySelector<HTMLElement>('[data-alert-message]');
     if (messageEl) messageEl.textContent = message;
     toast.querySelector('[data-toast-close]')?.addEventListener('click', () => remove(toast));
+    // Error toasts offer "Report bug" to signed-in users (phase F, ReportDialogs.tsx)
+    const report = toast.querySelector<HTMLButtonElement>('[data-toast-report]');
+    if (report && tone === 'danger' && root.dataset.reportLabel) {
+      report.hidden = false;
+      report.textContent = root.dataset.reportLabel;
+      report.addEventListener('click', () => {
+        window.dispatchEvent(new CustomEvent(REPORT_EVENT, { detail: { code: 'toast', message } }));
+        remove(toast);
+      });
+    }
 
     // Hovering or focusing pauses the timer so the text can be read.
     let timer = window.setTimeout(() => remove(toast), durationMs);

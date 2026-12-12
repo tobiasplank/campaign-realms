@@ -47,6 +47,7 @@ export const ICON_MANIFEST = {
   trees: 'lucide:trees',
   coins: 'lucide:coins',
   store: 'lucide:store',
+  bug: 'lucide:bug',
   'shopping-cart': 'lucide:shopping-cart',
   undo: 'lucide:undo-2',
   'hand-coins': 'lucide:hand-coins',

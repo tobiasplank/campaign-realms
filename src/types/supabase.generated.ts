@@ -108,6 +108,58 @@ export type Database = {
         }
         Relationships: []
       }
+      bug_reports: {
+        Row: {
+          admin_note: string | null
+          code: string
+          comment: string
+          created_at: string
+          errors: NonNullable<Json>
+          id: string
+          locale: string
+          message: string
+          route: string
+          stack: string
+          status: string
+          updated_at: string
+          user_agent: string
+          version: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string | null
+          code?: string
+          comment?: string
+          created_at?: string
+          errors?: NonNullable<Json>
+          id?: string
+          locale?: string
+          message?: string
+          route?: string
+          stack?: string
+          status?: string
+          updated_at?: string
+          user_agent?: string
+          version?: string
+        }
+        Update: {
+          admin_note?: string | null
+          code?: string
+          comment?: string
+          created_at?: string
+          errors?: NonNullable<Json>
+          id?: string
+          locale?: string
+          message?: string
+          route?: string
+          stack?: string
+          status?: string
+          updated_at?: string
+          user_agent?: string
+          version?: string
+        }
+        Relationships: []
+      }
       campaign_content: {
         Row: {
           author_id: string | null
@@ -1692,6 +1744,43 @@ export type Database = {
           ruleset?: string
           slug?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      feedback_reports: {
+        Row: {
+          admin_note: string | null
+          contact: string | null
+          created_at: string
+          id: string
+          kind: string
+          message: string
+          status: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string | null
+          contact?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          message: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          admin_note?: string | null
+          contact?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          message?: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
         }
         Relationships: []
       }

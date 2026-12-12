@@ -90,6 +90,8 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole), {}, locale) : null;
     <MenuItem href="/admin" icon="shield-check" tone="gold" emphasis>{t('nav.adminConsole', {}, locale)}</MenuItem>
   )}
   <MenuItem icon="settings" data-open-settings>{t('dashboard.settingsButton', {}, locale)}</MenuItem>
+  <MenuItem icon="message-square" data-open-feedback>{t('reports.feedbackMenu', {}, locale)}</MenuItem>
+  <MenuItem icon="bug" data-open-bug-report>{t('reports.reportBug', {}, locale)}</MenuItem>
 
   <div class="h-px realm-dropdown-divider my-1 mx-1"></div>
 
@@ -130,13 +132,29 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole), {}, locale) : null;
     });
   }
 
+  /** Feedback and bug report dialogs (phase F, ReportDialogs.tsx) */
+  function setupReportTriggers() {
+    const open = (selector: string, event: string, detail?: unknown) =>
+      document.querySelectorAll(selector).forEach((trigger) =>
+        trigger.addEventListener('click', (e) => {
+          e.preventDefault();
+          window.dispatchEvent(new CustomEvent(event, { detail }));
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        }),
+      );
+    open('[data-open-feedback]', 'realm:feedback');
+    open('[data-open-bug-report]', 'realm:report-bug', { code: 'manual', message: '' });
+  }
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       setupProfileSettingsTrigger();
       setupLogoutCleanup();
+      setupReportTriggers();
     });
   } else {
     setupProfileSettingsTrigger();
     setupLogoutCleanup();
+    setupReportTriggers();
   }
 </script>
