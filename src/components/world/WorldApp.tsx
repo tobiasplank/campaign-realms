@@ -28,6 +28,8 @@ import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { loadWiki } from '../../lib/wiki/store';
 import { loadQuests, questBoard, type OpenQuest } from '../../lib/quests';
+import { loadPartyJournal } from '../../lib/journal/store';
+import { mentionsOf } from '../../lib/mentions';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { wikiCode } from '../../lib/wiki/graph';
 import { deleteWorldNode, descendantIds, planWikiImport, saveWorldNode, searchWorld, worldIcon, worldTree, type WorldGraph, type WorldKind, type WorldNode, type WorldTreeNode, type WikiSource } from '../../lib/world';
@@ -42,9 +44,20 @@ interface WorldAppProps {
   codexHref: string | null;
   /** Quest page when the module is on: places show their quest board */
   questsHref?: string | null;
+  /** Journal page when the module is on: nodes list the entries that mention them */
+  journalHref?: string | null;
 }
 
 type Dictionary = TranslationDictionary;
+
+/** A journal entry or quest whose texts may mention a node */
+interface MentionSource {
+  key: string;
+  kind: 'journal' | 'quest';
+  title: string;
+  href: string;
+  texts: string[];
+}
 type Editing = { mode: 'new'; parentId: string | null } | { mode: 'edit'; node: WorldNode };
 
 export default function WorldApp(props: WorldAppProps) {
@@ -99,7 +112,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   // Quests for the quest boards of places
   const [quests, setQuests] = useState<OpenQuest[]>([]);
   const [questRun, setQuestRun] = useState(0);
-  useRealtime(props.campaignId, ['campaign_content'], () => setQuestRun((run) => run + 1), { enabled: Boolean(props.questsHref && keys), throttleMs: 1000 });
+  useRealtime(props.campaignId, ['campaign_content'], () => setQuestRun((run) => run + 1), { enabled: Boolean((props.questsHref || props.journalHref) && keys), throttleMs: 1000 });
   useEffect(() => {
     if (!props.questsHref || !keys) return;
     let active = true;
@@ -110,6 +123,39 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
       active = false;
     };
   }, [props.questsHref, props.campaignId, keys, identity, questRun]);
+
+  // Journal entries for "mentioned in"
+  const [journal, setJournal] = useState<MentionSource[]>([]);
+  useEffect(() => {
+    if (!props.journalHref || !keys) return;
+    let active = true;
+    loadPartyJournal(props.campaignId, keys, identity)
+      .then((loaded) => {
+        if (!active) return;
+        const comments = new Map<string, string[]>();
+        for (const comment of loaded.comments) comments.set(comment.payload.entryId, [...(comments.get(comment.payload.entryId) ?? []), comment.payload.text]);
+        setJournal(
+          loaded.entries.map((entry) => ({
+            key: `journal:${entry.id}`,
+            kind: 'journal',
+            title: entry.payload.title || dictionary.journal.entry.sessionReport,
+            href: `${props.journalHref}#journal-entry-${entry.id}`,
+            texts: [entry.payload.text, ...(comments.get(entry.id) ?? [])],
+          })),
+        );
+      })
+      .catch((err) => console.error('[world] Loading the journal failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [props.journalHref, props.campaignId, keys, identity, questRun, dictionary]);
+  const mentionSources = useMemo<MentionSource[]>(
+    () => [
+      ...journal,
+      ...quests.map((quest) => ({ key: `quest:${quest.id}`, kind: 'quest' as const, title: quest.payload.title, href: `${props.questsHref}?quest=${quest.id}`, texts: [quest.payload.text] })),
+    ],
+    [journal, quests, props.questsHref],
+  );
 
   const tree = useMemo(() => (graph ? worldTree(graph, kind) : []), [graph, kind]);
   const results = useMemo(() => (graph && query.trim() ? searchWorld(graph, query, kind) : []), [graph, query, kind]);
@@ -233,6 +279,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
               codexHref={props.codexHref}
               questsHref={props.questsHref ?? null}
               board={props.questsHref ? questBoard(quests, node.id, descendantIds(graph, node.id)) : []}
+              mentionedIn={mentionsOf(`world:${node.id}`, mentionSources, (source) => source.texts)}
               onSelect={setSelected}
               onEdit={() => setEditing({ mode: 'edit', node })}
               onAddInside={() => setEditing({ mode: 'new', parentId: node.id })}
@@ -267,6 +314,8 @@ function NodeDetails(props: {
   questsHref: string | null;
   /** Offered quests from this node and the nodes inside it */
   board: OpenQuest[];
+  /** Journal entries and quests that mention this node */
+  mentionedIn: MentionSource[];
   onSelect: (id: string) => void;
   onEdit: () => void;
   onAddInside: () => void;
@@ -335,6 +384,25 @@ function NodeDetails(props: {
               ))}
             </ul>
           )}
+        </div>
+      )}
+      {props.mentionedIn.length > 0 && (
+        <div className="space-y-1">
+          <h3 className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-fg-muted">
+            <Icon name="at-sign" />
+            {dictionary.mentions.mentionedIn}
+          </h3>
+          <ul className="space-y-1">
+            {props.mentionedIn.map((source) => (
+              <li key={source.key} className="flex items-center gap-2 text-sm">
+                <Icon name={source.kind === 'quest' ? 'scroll-text' : 'notebook'} className="text-fg-muted" />
+                <a className="text-accent hover:underline" href={source.href}>
+                  {source.title}
+                </a>
+                <span className="text-2xs text-fg-muted">{source.kind === 'quest' ? dictionary.mentions.mentionedQuest : dictionary.mentions.mentionedJournal}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {props.isDm && (

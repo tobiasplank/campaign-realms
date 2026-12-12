@@ -88,6 +88,7 @@ export const ICON_MANIFEST = {
   settings: 'lucide:settings',
   bell: 'lucide:bell',
   mail: 'lucide:mail',
+  'at-sign': 'lucide:at-sign',
   'mail-check': 'lucide:mail-check',
   'check-check': 'lucide:check-check',
   user: 'lucide:user',

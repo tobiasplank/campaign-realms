@@ -38,6 +38,7 @@ const { members, records } = await loadCampaignPlayers(page.supabase, campaign.i
       records={records}
       campaignTitle={campaign.title}
       codexHref={modules.codex ? `${campaignPath(page.publicId)}/codex` : null}
+      questsHref={modules.quests ? `${campaignPath(page.publicId)}/quests` : null}
     />
   </div>
 </CampaignAreaLayout>

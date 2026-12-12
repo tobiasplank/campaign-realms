@@ -13,6 +13,7 @@ import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
 import AudiencePicker from '../codex/AudiencePicker';
 import WorldPicker from '../world/WorldPicker';
+import MentionTextEditor from '../mentions/MentionTextEditor';
 import type { QuestContext } from './QuestsApp';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
@@ -173,7 +174,7 @@ export default function QuestEditor(props: QuestEditorProps) {
       <Fieldset legend={f.basics}>
         <TextField label={f.title} value={title} onChange={setTitle} required maxLength={QUEST_LIMITS.title} />
         <TextField label={f.summary} value={summary} onChange={setSummary} maxLength={QUEST_LIMITS.summary} hint={f.summaryHint} />
-        <TextField label={f.text} value={text} onChange={setText} rows={8} maxLength={QUEST_LIMITS.text} showCounter />
+        <MentionTextEditor label={f.text} value={text} onChange={setText} maxLength={QUEST_LIMITS.text} />
         <SelectField label={t.statusLabel} value={status} onChange={setStatus} options={QUEST_STATUSES.map((value) => ({ value, label: t.statuses[value] }))} hint={f.statusHint} />
       </Fieldset>
 

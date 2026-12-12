@@ -1,0 +1,27 @@
+/**
+ * Names and list facts of SRD monsters, spells and items (phase M): the
+ * @-mention picker loads them once when it first opens. Names keep the
+ * user's language and English.
+ *
+ * GET /api/srd/names
+ */
+import type { APIRoute } from 'astro';
+import { t, resolveLocale } from '../../../i18n';
+import { json } from '../../../lib/http';
+import { createSupabaseServerClient } from '../../../lib/supabase';
+import { loadSrdIndex } from '../../../lib/srd/load';
+
+const KINDS = ['monster', 'spell', 'item'] as const;
+
+export const GET: APIRoute = async (context) => {
+  const locale = context.locals.locale || resolveLocale(context);
+  const supabase = createSupabaseServerClient(context);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return json({ success: false, error: t('srdEntry.errors.signInRequired', {}, locale) }, 401);
+  const entries = await loadSrdIndex(supabase, locale, KINDS);
+  const response = json({ success: true, entries });
+  response.headers.set('Cache-Control', 'private, max-age=3600');
+  return response;
+};

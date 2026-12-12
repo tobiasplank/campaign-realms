@@ -42,6 +42,7 @@ const [{ records }, sources] = await Promise.all([loadCampaignPlayers(page.supab
       sources={sources}
       codexHref={modules.codex ? `${base}/codex` : null}
       distributeHref={isDm ? `${base}/players/distribute` : null}
+      questsHref={`${base}/quests`}
     />
   </div>
 </CampaignAreaLayout>

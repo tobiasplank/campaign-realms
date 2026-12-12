@@ -4,7 +4,7 @@
  * Everything is decrypted in the browser; DM roles also choose who writes
  * party entries and see how many private entries each member keeps.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
@@ -18,6 +18,9 @@ import TextField from '../base/TextField';
 import IdentityGate from '../identity/IdentityGate';
 import WorldPicker, { WorldLink } from '../world/WorldPicker';
 import { useWorldGraph } from '../world/useWorldGraph';
+import MentionTextEditor from '../mentions/MentionTextEditor';
+import { MentionProvider, MentionText, useMentionDirectory } from '../mentions/mentions';
+import { replaceMentions } from '../../lib/mentions';
 import { useCalendar } from '../calendar/useCalendar';
 import { currentDateText } from '../calendar/CalendarPanel';
 import { downloadText, exportFileName, journalMarkdown, type ExportEntry, type ExportSection } from '../../lib/journal/export';
@@ -76,6 +79,8 @@ interface JournalAppProps {
   records: CampaignCharacterRecord[];
   /** Codex page of the campaign when the module is on: places link to their article */
   codexHref: string | null;
+  /** Quest page when the module is on: quests can be mentioned */
+  questsHref: string | null;
   campaignTitle: string;
 }
 
@@ -112,6 +117,21 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
   const [filter, setFilter] = useState(FILTER_ALL);
   const world = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const calendar = useCalendar(props.campaignId, keys, identity);
+  const mentions = useMentionDirectory({
+    campaignId: props.campaignId,
+    keys,
+    identity,
+    lang: props.lang,
+    dictionary,
+    records: props.records,
+    graph: world.graph,
+    quests: props.questsHref !== null,
+    codexHref: props.codexHref,
+    questsHref: props.questsHref,
+    characterNames: names,
+  });
+  // Exports resolve mentions to the names this reader sees
+  const plain = (text: string) => replaceMentions(text, (ref) => mentions.resolve(ref)?.name ?? dictionary.mentions.unknown);
 
   const reload = useCallback(async () => {
     try {
@@ -134,6 +154,14 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
     void reload();
   }, [reload]);
   useRealtime(props.campaignId, LIVE_TABLES, () => void reload());
+
+  // Links from mentions (#journal-entry-<id>) scroll to the entry once it is shown
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (!party || jumped.current || !window.location.hash.startsWith('#journal-entry-')) return;
+    jumped.current = true;
+    window.requestAnimationFrame(() => document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: 'start' }));
+  }, [party]);
 
   useEffect(() => {
     let active = true;
@@ -217,7 +245,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
           heading: t.tabs.private,
           entries: [...privateEntries].reverse().map((entry): ExportEntry => ({
             title: entry.payload.title,
-            text: entry.payload.text,
+            text: plain(entry.payload.text),
             createdAt: entry.createdAt,
             meta: [sessionLabel(entry.payload.sessionId) ?? ''].filter(Boolean),
           })),
@@ -226,7 +254,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
     } else {
       const toExport = (entry: OpenJournalEntry): ExportEntry => ({
         title: entry.payload.type === 'session' ? t.entry.sessionReport : entry.payload.title,
-        text: entry.payload.text,
+        text: plain(entry.payload.text),
         createdAt: entry.record.createdAt,
         meta: [
           entry.payload.type === 'entry' ? formatMessage(t.entry.by, { name: authorName(entry) }) : '',
@@ -237,7 +265,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
         comments: commentsOf(entry.id).map((comment) => ({
           author: (comment.record.creatorId && memberNames.get(comment.record.creatorId)) || comment.record.author?.name || t.unknownAuthor,
           createdAt: comment.record.createdAt,
-          text: comment.payload.text,
+          text: plain(comment.payload.text),
         })),
       });
       const oldestFirst = [...party.entries].reverse();
@@ -307,6 +335,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
   );
 
   return (
+    <MentionProvider value={mentions}>
     <div className="space-y-6">
       {party.unreadable + privateUnreadable > 0 && <Alert tone="warning">{formatMessage(t.unreadable, { count: party.unreadable + privateUnreadable })}</Alert>}
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -334,7 +363,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
             ) : (
               <ul className="space-y-4">
                 {filteredEntries.map((entry) => (
-                  <li key={entry.id}>
+                  <li key={entry.id} id={`journal-entry-${entry.id}`} className="scroll-mt-24">
                     {editing?.kind === 'party' && editing.entry?.id === entry.id ? null : (
                       <article className="space-y-3 rounded-xl border border-line bg-surface p-5">
                         <header className="space-y-1">
@@ -348,7 +377,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                           </p>
                           {assignedName(entry) && <Tag variant="gold">{formatMessage(t.entry.assignedTo, { name: assignedName(entry) ?? '' })}</Tag>}
                         </header>
-                        {entry.payload.text && <p className="whitespace-pre-line text-sm text-fg-secondary">{entry.payload.text}</p>}
+                        {entry.payload.text && <MentionText text={entry.payload.text} className="text-sm text-fg-secondary" />}
                         {(entry.record.creatorId === props.userId || props.isDm) && (
                           <div className="flex flex-wrap gap-2">
                             <Button size="sm" variant="ghost" icon="pencil" onClick={() => setEditing({ kind: 'party', entry })}>
@@ -413,7 +442,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                             {sessionLabel(entry.payload.sessionId) && <span>{sessionLabel(entry.payload.sessionId)}</span>}
                           </p>
                         </header>
-                        {entry.payload.text && <p className="whitespace-pre-line text-sm text-fg-secondary">{entry.payload.text}</p>}
+                        {entry.payload.text && <MentionText text={entry.payload.text} className="text-sm text-fg-secondary" />}
                         <div className="flex flex-wrap gap-2">
                           <Button size="sm" variant="ghost" icon="pencil" onClick={() => setEditing({ kind: 'private', entry })}>
                             {t.entry.edit}
@@ -471,7 +500,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                       <div className="space-y-2 border-l-2 border-line-gold pl-3">
                         <p className="text-2xs font-semibold uppercase tracking-wider text-gold">{t.entry.sessionReport}</p>
                         {report.payload.inGameDate && <p className="text-2xs text-fg-muted">{formatMessage(t.entry.inGame, { date: report.payload.inGameDate })}</p>}
-                        {report.payload.text && <p className="whitespace-pre-line text-sm text-fg-secondary">{report.payload.text}</p>}
+                        {report.payload.text && <MentionText text={report.payload.text} className="text-sm text-fg-secondary" />}
                       </div>
                     ) : (
                       <p className="text-sm text-fg-muted">{t.sessions.noReport}</p>
@@ -490,6 +519,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
 
       {props.isDm && <DmPanel t={t} campaignId={props.campaignId} state={state} members={props.members} onSaved={reload} />}
     </div>
+    </MentionProvider>
   );
 }
 
@@ -597,7 +627,7 @@ function EntryForm(props: {
       {editing.kind === 'party' && (
         <WorldPicker label={t.form.place} graph={props.world} value={placeId} onChange={setPlaceId} kind="place" labels={props.worldLabels} types={props.typeLabels} create={props.worldCreate} />
       )}
-      <TextField label={editing.kind === 'report' ? t.sessions.reportText : t.form.text} value={text} onChange={setText} rows={8} maxLength={JOURNAL_LIMITS.text} showCounter />
+      <MentionTextEditor label={editing.kind === 'report' ? t.sessions.reportText : t.form.text} value={text} onChange={setText} maxLength={JOURNAL_LIMITS.text} />
       <div className="grid gap-4 sm:grid-cols-2">
         {editing.kind === 'party' && authorOptions.length > 1 && <SelectField label={t.form.author} value={author} options={authorOptions} onChange={setAuthor} />}
         {editing.kind !== 'report' && <SelectField label={t.form.session} value={sessionId} options={sessionOptions} onChange={setSessionId} />}
@@ -693,7 +723,7 @@ function JournalComments(props: {
                     </ConfirmButton>
                   )}
                 </p>
-                <p className="whitespace-pre-line text-sm text-fg">{comment.payload.text}</p>
+                <MentionText text={comment.payload.text} className="text-sm text-fg" />
               </li>
             );
           })}
@@ -701,7 +731,7 @@ function JournalComments(props: {
       )}
       {error && <Alert tone="danger">{error}</Alert>}
       <div className="flex flex-wrap items-end gap-2">
-        <TextField label={t.comments.label} value={text} onChange={setText} rows={2} maxLength={JOURNAL_LIMITS.comment} className="min-w-0 flex-1" />
+        <MentionTextEditor label={t.comments.label} value={text} onChange={setText} maxLength={JOURNAL_LIMITS.comment} compact className="min-w-0 flex-1" />
         <Button size="sm" icon="send" busy={busy} disabled={!text.trim()} onClick={() => void submit()}>
           {t.comments.submit}
         </Button>

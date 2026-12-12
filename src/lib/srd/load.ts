@@ -98,10 +98,10 @@ interface IndexRow {
  * Names and list facts of all SRD entries a campaign can remove or
  * override (the DM content area). Names keep the user's language and English.
  */
-export async function loadSrdIndex(supabase: ServerClient, locale: string): Promise<SrdIndexEntry[]> {
+export async function loadSrdIndex(supabase: ServerClient, locale: string, kinds?: readonly string[]): Promise<SrdIndexEntry[]> {
   const languages = locale === 'en' ? ['en'] : [locale, 'en'];
   const results = await Promise.all(
-    INDEX_TABLES.map(async ([kind, table, extra]) => {
+    INDEX_TABLES.filter(([kind]) => !kinds || kinds.includes(kind)).map(async ([kind, table, extra]) => {
       const { data, error } = await supabase.from(table).select(`slug, name${extra}`).eq('ruleset', SRD_RULESET).order('slug');
       if (error) {
         console.error(`[srd] Loading the ${table} index failed:`, error.message);

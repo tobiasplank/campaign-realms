@@ -20,6 +20,7 @@ import { useCalendar } from '../calendar/useCalendar';
 import { createRulesLabels } from '../character/labels';
 import { formatPurse } from '../campaign/currency/labels';
 import QuestEditor, { type QuestDraft } from './QuestEditor';
+import { MentionProvider, MentionText, useMentionDirectory } from '../mentions/mentions';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
@@ -58,6 +59,8 @@ interface QuestsAppProps {
   codexHref: string | null;
   /** Distribution wizard (DM roles) */
   distributeHref: string | null;
+  /** This page, for mentions of quests */
+  questsHref: string;
 }
 
 type Dictionary = TranslationDictionary;
@@ -127,6 +130,20 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   const keys = context?.keys ?? null;
   const { graph, reload: reloadGraph } = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const { calendar } = useCalendar(props.campaignId, keys, identity);
+  const knownNames = useMemo(() => (context ? new Map(context.characters.map((character) => [character.id, character.name])) : undefined), [context]);
+  const mentions = useMentionDirectory({
+    campaignId: props.campaignId,
+    keys,
+    identity,
+    lang: props.lang,
+    dictionary,
+    records: props.records,
+    graph,
+    quests: true,
+    codexHref: props.codexHref,
+    questsHref: props.questsHref,
+    characterNames: knownNames,
+  });
 
   // Names, items, stages and coins: loaded once
   useEffect(() => {
@@ -299,6 +316,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
 
   if (editing) {
     return (
+      <MentionProvider value={mentions}>
       <QuestEditor
         lang={props.lang}
         dictionary={dictionary}
@@ -313,11 +331,13 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         onCancel={() => setEditing(null)}
         onSave={(draft) => void save(draft, editing.quest)}
       />
+      </MentionProvider>
     );
   }
 
   const filters = FILTERS.filter((value) => isDm || value !== 'drafts');
   return (
+    <MentionProvider value={mentions}>
     <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <section className="space-y-3" aria-label={t.listLabel}>
         <div className="flex flex-wrap items-center gap-2">
@@ -383,6 +403,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         )}
       </section>
     </div>
+    </MentionProvider>
   );
 }
 
@@ -487,7 +508,7 @@ function QuestDetails(props: DetailsProps) {
       )}
 
       {payload.summary && <p className="text-sm font-medium text-fg">{payload.summary}</p>}
-      {payload.text && <p className="whitespace-pre-line text-sm text-fg">{payload.text}</p>}
+      {payload.text && <MentionText text={payload.text} className="text-sm text-fg" />}
 
       <div className="grid gap-5 sm:grid-cols-2">
         {(payload.origin.worldId || payload.origin.text) && (
