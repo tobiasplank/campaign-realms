@@ -18,6 +18,8 @@ import TextField from '../base/TextField';
 import IdentityGate from '../identity/IdentityGate';
 import WorldPicker, { WorldLink } from '../world/WorldPicker';
 import { useWorldGraph } from '../world/useWorldGraph';
+import { downloadText, exportFileName, journalMarkdown, type ExportEntry, type ExportSection } from '../../lib/journal/export';
+import { worldPath } from '../../lib/world';
 import type { WorldGraph } from '../../lib/world';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -72,6 +74,7 @@ interface JournalAppProps {
   records: CampaignCharacterRecord[];
   /** Codex page of the campaign when the module is on: places link to their article */
   codexHref: string | null;
+  campaignTitle: string;
 }
 
 type JournalTab = 'party' | 'private' | 'sessions';
@@ -193,6 +196,66 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
     }
   };
 
+  const placeText = (placeId: string | null | undefined) =>
+    placeId && world.graph ? worldPath(world.graph, placeId).map((node) => node.payload.title).join(' > ') : '';
+
+  const exportJournal = () => {
+    const now = new Date();
+    // Date and time, so two sessions on one day stay apart
+    const sessionHeading = (startedAt: string) => formatMessage(t.filters.session, { date: dateFormat.format(new Date(startedAt)) });
+    let sections: ExportSection[];
+    if (tab === 'private') {
+      sections = [
+        {
+          heading: t.tabs.private,
+          entries: [...privateEntries].reverse().map((entry): ExportEntry => ({
+            title: entry.payload.title,
+            text: entry.payload.text,
+            createdAt: entry.createdAt,
+            meta: [sessionLabel(entry.payload.sessionId) ?? ''].filter(Boolean),
+          })),
+        },
+      ];
+    } else {
+      const toExport = (entry: OpenJournalEntry): ExportEntry => ({
+        title: entry.payload.type === 'session' ? t.entry.sessionReport : entry.payload.title,
+        text: entry.payload.text,
+        createdAt: entry.record.createdAt,
+        meta: [
+          entry.payload.type === 'entry' ? formatMessage(t.entry.by, { name: authorName(entry) }) : '',
+          entry.payload.inGameDate ? formatMessage(t.entry.inGame, { date: entry.payload.inGameDate }) : '',
+          placeText(entry.payload.placeId),
+          assignedName(entry) ? formatMessage(t.entry.assignedTo, { name: assignedName(entry) ?? '' }) : '',
+        ].filter(Boolean),
+        comments: commentsOf(entry.id).map((comment) => ({
+          author: (comment.record.creatorId && memberNames.get(comment.record.creatorId)) || comment.record.author?.name || t.unknownAuthor,
+          createdAt: comment.record.createdAt,
+          text: comment.payload.text,
+        })),
+      });
+      const oldestFirst = [...party.entries].reverse();
+      sections = [...sessions].reverse().map((session) => ({
+        heading: sessionHeading(session.startedAt),
+        entries: [
+          ...oldestFirst.filter((entry) => entry.payload.type === 'session' && entry.payload.sessionId === session.id),
+          ...oldestFirst.filter((entry) => entry.payload.type === 'entry' && entry.payload.sessionId === session.id),
+        ].map(toExport),
+      }));
+      sections.push({ heading: t.filters.noSession, entries: oldestFirst.filter((entry) => entry.payload.type === 'entry' && !sessions.some((session) => session.id === entry.payload.sessionId)).map(toExport) });
+    }
+    const markdown = journalMarkdown(
+      {
+        title: `${props.campaignTitle}: ${tab === 'private' ? t.tabs.private : t.tabs.party}`,
+        subtitle: formatMessage(t.export.exportedOn, { date: dateFormat.format(now) }),
+        sections,
+        commentsHeading: t.comments.title,
+        untitled: t.export.untitled,
+      },
+      (iso) => dateFormat.format(new Date(iso)),
+    );
+    downloadText(exportFileName(tab === 'private' ? t.export.privateFile : t.export.partyFile, props.campaignTitle, now), markdown);
+  };
+
   const filterOptions = [
     { value: FILTER_ALL, label: t.filters.all },
     { value: FILTER_MINE, label: t.filters.assignedToMe },
@@ -237,7 +300,12 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
   return (
     <div className="space-y-6">
       {party.unreadable + privateUnreadable > 0 && <Alert tone="warning">{formatMessage(t.unreadable, { count: party.unreadable + privateUnreadable })}</Alert>}
-      <Tabs tabs={tabs} value={tab} onChange={(next) => { setTab(next); setEditing(null); }} label={t.tabsLabel} idPrefix="journal" />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <Tabs tabs={tabs} value={tab} onChange={(next) => { setTab(next); setEditing(null); }} label={t.tabsLabel} idPrefix="journal" />
+        <Button size="sm" variant="ghost" icon="download" onClick={exportJournal}>
+          {tab === 'private' ? t.export.private : t.export.party}
+        </Button>
+      </div>
 
       <section {...tabPanelProps('journal', 'party', tab === 'party')} className="space-y-4">
         {tab === 'party' && (

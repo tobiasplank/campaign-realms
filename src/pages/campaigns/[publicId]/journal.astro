@@ -36,6 +36,7 @@ const { members, records } = await loadCampaignPlayers(page.supabase, campaign.i
       isDm={isCampaignDm(role)}
       members={members.map((member) => ({ id: member.id, name: member.name }))}
       records={records}
+      campaignTitle={campaign.title}
       codexHref={modules.codex ? `${campaignPath(page.publicId)}/codex` : null}
     />
   </div>
