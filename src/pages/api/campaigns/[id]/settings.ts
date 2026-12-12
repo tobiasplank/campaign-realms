@@ -307,6 +307,10 @@ export const PATCH: APIRoute = async (context) => {
           typeof body.modules.encounters === 'boolean'
             ? body.modules.encounters
             : currentModules.encounters,
+        journal:
+          typeof body.modules.journal === 'boolean'
+            ? body.modules.journal
+            : currentModules.journal,
       };
 
       updates.modules = updatedModules;

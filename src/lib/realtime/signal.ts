@@ -24,6 +24,7 @@ export const REALTIME_TABLES = [
   'wiki_editors',
   'campaign_encounters',
   'campaign_encounter_events',
+  'campaign_sessions',
 ] as const;
 
 export type RealtimeTable = (typeof REALTIME_TABLES)[number];

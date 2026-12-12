@@ -564,6 +564,50 @@ export type Database = {
           },
         ]
       }
+      campaign_journal_private: {
+        Row: {
+          campaign_id: string
+          ciphertext: string
+          created_at: string
+          id: string
+          iv: string
+          kind: string
+          revision: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          ciphertext: string
+          created_at?: string
+          id?: string
+          iv: string
+          kind?: string
+          revision?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          campaign_id?: string
+          ciphertext?: string
+          created_at?: string
+          id?: string
+          iv?: string
+          kind?: string
+          revision?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_journal_private_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_keys: {
         Row: {
           campaign_id: string
@@ -1124,6 +1168,7 @@ export type Database = {
           message_retention_days: number
           message_retention_mode: string
           message_retention_sessions: number
+          module_settings: NonNullable<Json>
           modules: NonNullable<Json>
           owner_id: string
           public_id: string
@@ -1156,6 +1201,7 @@ export type Database = {
           message_retention_days?: number
           message_retention_mode?: string
           message_retention_sessions?: number
+          module_settings?: NonNullable<Json>
           modules?: NonNullable<Json>
           owner_id: string
           public_id?: string
@@ -1187,6 +1233,7 @@ export type Database = {
           message_retention_days?: number
           message_retention_mode?: string
           message_retention_sessions?: number
+          module_settings?: NonNullable<Json>
           modules?: NonNullable<Json>
           owner_id?: string
           public_id?: string
@@ -2605,6 +2652,13 @@ export type Database = {
           party_id: string
           reader_key_version: number
           wrapped_key: string
+        }[]
+      }
+      journal_private_counts: {
+        Args: { p_campaign_id: string }
+        Returns: {
+          entries: number
+          user_id: string
         }[]
       }
       mark_campaign_visit: { Args: { p_campaign_id: string }; Returns: string }

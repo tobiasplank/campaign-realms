@@ -23,6 +23,7 @@ import { parseWikiPayload, type WikiPayload } from '../wiki/entry';
 import { parseWikiFragment, type WikiFragmentPayload } from '../wiki/secrets';
 import { parseWikiComment, type WikiCommentPayload } from '../wiki/comments';
 import { parseEncounterPayload, type EncounterPayload } from '../encounters/prepared';
+import { parseJournalComment, parseJournalEntry, type JournalCommentPayload, type JournalEntryPayload } from '../journal/entry';
 import { parseAdvancementLedger, type AdvancementLedger } from '../campaign/advancements';
 import { parseCurrencyBook, type CurrencyBook } from '../campaign/currency';
 import { CONTENT_KINDS, parseContentRef, parseLocalizedText, SRD_RULESET, type ContentKind, type LocalizedText } from '../srd/content';
@@ -99,7 +100,10 @@ export type ContentPayload =
   | { kind: 'wiki_fragment'; payload: WikiFragmentPayload }
   | { kind: 'wiki_comment'; payload: WikiCommentPayload }
   /** A prepared encounter (src/lib/encounters/prepared.ts) */
-  | { kind: 'encounter'; payload: EncounterPayload };
+  | { kind: 'encounter'; payload: EncounterPayload }
+  /** A party journal entry and its comments (src/lib/journal/entry.ts) */
+  | { kind: 'journal'; payload: JournalEntryPayload }
+  | { kind: 'journal_comment'; payload: JournalCommentPayload };
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 
@@ -281,6 +285,14 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
   if (kind === 'encounter') {
     const payload = parseEncounterPayload(value);
     return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['encounter'] };
+  }
+  if (kind === 'journal') {
+    const payload = parseJournalEntry(value);
+    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['journal'] };
+  }
+  if (kind === 'journal_comment') {
+    const payload = parseJournalComment(value);
+    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['journal_comment'] };
   }
   if (kind === 'note' || kind === 'party') {
     const result = parseNote(value);

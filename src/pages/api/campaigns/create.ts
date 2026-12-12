@@ -106,6 +106,7 @@ export const POST: APIRoute = async (context) => {
       codex: typeof modules?.codex === 'boolean' ? modules.codex : true,
       handouts: typeof modules?.handouts === 'boolean' ? modules.handouts : true,
       encounters: typeof modules?.encounters === 'boolean' ? modules.encounters : true,
+      journal: typeof modules?.journal === 'boolean' ? modules.journal : true,
     };
 
     // 6. Thumbnail: only a cover uploaded through /api/campaigns/upload-thumbnail

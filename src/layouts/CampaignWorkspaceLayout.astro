@@ -54,6 +54,7 @@ const playersHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/pl
 const logsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/logs` : undefined;
 const codexHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/codex` : undefined;
 const encountersHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/encounters` : undefined;
+const journalHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/journal` : undefined;
 // The dashboard: always the first ribbon entry
 const overviewHref = campaign.public_id ? campaignPath(campaign.public_id) : undefined;
 const playersAttention = playersHref && campaign.id && isCampaignDm(userRole) ? await countPlayerAttention(createSupabaseServerClient(Astro), campaign.id).catch(() => 0) : 0;
@@ -116,7 +117,7 @@ const playersAttention = playersHref && campaign.id && isCampaignDm(userRole) ? 
     <!-- Main Workspace Viewport -->
     <div class="flex-1 flex overflow-hidden relative">
       <!-- Left Navigation Ribbon -->
-      <DmRibbon modules={modules} overviewHref={overviewHref} current={current} locale={locale} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} codexHref={codexHref} encountersHref={encountersHref} />
+      <DmRibbon modules={modules} overviewHref={overviewHref} current={current} locale={locale} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} codexHref={codexHref} encountersHref={encountersHref} journalHref={journalHref} />
 
       <!-- Center Main Workspace / Stage -->
       <main class="flex-1 overflow-auto relative flex flex-col bg-surface-sunken">
@@ -124,7 +125,7 @@ const playersAttention = playersHref && campaign.id && isCampaignDm(userRole) ? 
       </main>
 
       <!-- Right Widget Sidebar -->
-      <DmWidgetSidebar userRole={userRole} locale={locale} collapsedByDefault={sidebarCollapsed} campaignId={campaign.id} userId={user?.id} encounters={modules.encounters} />
+      <DmWidgetSidebar userRole={userRole} locale={locale} collapsedByDefault={sidebarCollapsed} campaignId={campaign.id} userId={user?.id} encounters={modules.encounters} journal={modules.journal} />
     </div>
 
     <!-- Account Settings Modal for Profile Dropdown -->

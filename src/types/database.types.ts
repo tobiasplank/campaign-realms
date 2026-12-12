@@ -66,6 +66,10 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'wiki_comment',
   /** A prepared encounter, DM-only (phase P5c) */
   'encounter',
+  /** A party journal entry, written by any member (alpha A4) */
+  'journal',
+  /** A comment on a party journal entry (alpha A4) */
+  'journal_comment',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 
@@ -149,6 +153,8 @@ export type CampaignModules = {
   handouts: boolean;
   /** Encounters and their events in the cockpit (phase P5) */
   encounters: boolean;
+  /** Party and private journals, session timeline and cockpit notes (alpha A4) */
+  journal: boolean;
 };
 
 

@@ -3,6 +3,7 @@ import { t, type Locale } from '../../../i18n';
 import { isCampaignDm } from '../../../lib/rbac';
 import Icon from '../../base/Icon.astro';
 import CockpitChat from '../cockpit/CockpitChat';
+import CockpitNotes from '../cockpit/CockpitNotes';
 import type { CampaignRole } from '../../../types/database.types';
 
 interface Props {
@@ -14,15 +15,19 @@ interface Props {
   userId?: string;
   /** Encounters module on: the chat gets its "Encounter only" tab */
   encounters?: boolean;
+  /** Journal module on: the member's encrypted notes show below the chat */
+  journal?: boolean;
 }
 
-const { userRole = 'owner', locale = Astro.locals.locale || 'en', collapsedByDefault = false, campaignId, userId, encounters = false } = Astro.props;
+const { userRole = 'owner', locale = Astro.locals.locale || 'en', collapsedByDefault = false, campaignId, userId, encounters = false, journal = false } = Astro.props;
 const isDm = isCampaignDm(userRole);
 const tr = (key: string, params?: Record<string, string | number>) => t(`dmWorkspace.sidebar.${key}`, params, locale);
 
-const clientStrings = {
-  notesSaved: tr('notesSaved'),
-  notesSaving: tr('notesSaving'),
+const notesLabels = {
+  placeholder: isDm ? t('campaignWorkspace.sidebar.quickNotesPlaceholder', {}, locale) : t('campaignWorkspace.sidebar.quickNotesPlaceholderPlayer', {}, locale),
+  saving: tr('notesSaving'),
+  failed: tr('notesFailed'),
+  locked: tr('notesLocked'),
 };
 
 ---
@@ -31,8 +36,7 @@ const clientStrings = {
   id="dm-workspace-sidebar"
   class="realm-sidebar realm-navbar"
   data-collapsed={String(collapsedByDefault)}
-  data-storage-key={collapsedByDefault ? 'realm_dm_sidebar_collapsed_area' : 'realm_dm_sidebar_collapsed'}
-  data-i18n={JSON.stringify(clientStrings)}>
+  data-storage-key={collapsedByDefault ? 'realm_dm_sidebar_collapsed_area' : 'realm_dm_sidebar_collapsed'}>
   <!-- Header / collapse toggle -->
   <div class="px-4 py-3 border-b border-line-subtle flex items-center justify-between">
     <div class="realm-sidebar__content flex items-center gap-2">
@@ -60,37 +64,24 @@ const clientStrings = {
       )}
     </div>
 
-    <!-- Quick notes -->
-    <div class="p-3 flex-1 flex flex-col">
-      <div class="flex items-center justify-between mb-2">
-        <span class="text-xs font-bold uppercase tracking-wider text-fg-secondary flex items-center gap-1.5">
-          <Icon name="notebook" />
-          {isDm ? t('campaignWorkspace.sidebar.quickNotes', {}, locale) : t('campaignWorkspace.sidebar.quickNotesPlayer', {}, locale)}
-        </span>
-        <span id="notes-save-badge" class="text-2xs text-fg-faint">{tr('notesSaved')}</span>
+    <!-- Notes (journal module): encrypted for the member only -->
+    {journal && campaignId && userId && (
+      <div class="p-3 flex-1 flex flex-col">
+        <div class="flex items-center mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-fg-secondary flex items-center gap-1.5">
+            <Icon name="notebook" />
+            {isDm ? t('campaignWorkspace.sidebar.quickNotes', {}, locale) : t('campaignWorkspace.sidebar.quickNotesPlayer', {}, locale)}
+          </span>
+        </div>
+        <CockpitNotes client:only="react" userId={userId} campaignId={campaignId} labels={notesLabels} />
       </div>
-      <textarea
-        id="dm-quick-notes"
-        rows={4}
-        placeholder={isDm
-          ? t('campaignWorkspace.sidebar.quickNotesPlaceholder', {}, locale)
-          : t('campaignWorkspace.sidebar.quickNotesPlaceholderPlayer', {}, locale)}
-        class="w-full flex-1 p-2.5 rounded-lg text-xs outline-none resize-none bg-surface-sunken border border-line text-fg-secondary focus:border-line-gold transition-colors leading-relaxed"
-      ></textarea>
-    </div>
+    )}
   </div>
 </aside>
 
 <script>
-
-  const NOTES_KEY = 'realm_dm_quick_notes';
-  const SAVE_FEEDBACK_MS = 500;
-
   const sidebar = document.getElementById('dm-workspace-sidebar');
   const toggleBtn = document.getElementById('dm-sidebar-toggle');
-  const notesTextarea = document.getElementById('dm-quick-notes') as HTMLTextAreaElement | null;
-  const notesBadge = document.getElementById('notes-save-badge');
-  const strings: Record<string, string> = JSON.parse(sidebar?.dataset.i18n || '{}');
 
   // 1. Collapse / expand (styled through data-collapsed, see .realm-sidebar in global.css)
   // Dashboard and area pages keep their own choice; area pages start collapsed
@@ -108,23 +99,5 @@ const clientStrings = {
       const stored = localStorage.getItem(storageKey);
       if (stored === 'true' || stored === 'false') setCollapsed(stored === 'true', false);
     } catch {}
-  }
-
-  // 2. Quick notes persisted in localStorage
-  if (notesTextarea) {
-    try {
-      notesTextarea.value = localStorage.getItem(NOTES_KEY) ?? '';
-    } catch {}
-
-    let feedbackTimer: number | undefined;
-    notesTextarea.addEventListener('input', () => {
-      try {
-        localStorage.setItem(NOTES_KEY, notesTextarea.value);
-      } catch {}
-      if (!notesBadge) return;
-      notesBadge.textContent = strings.notesSaving;
-      window.clearTimeout(feedbackTimer);
-      feedbackTimer = window.setTimeout(() => (notesBadge.textContent = strings.notesSaved), SAVE_FEEDBACK_MS);
-    });
   }
 </script>

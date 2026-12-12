@@ -1,0 +1,661 @@
+/**
+ * The campaign journal (alpha A4): party journal with comments, the
+ * member's private journal and the play sessions with their reports.
+ * Everything is decrypted in the browser; DM roles also choose who writes
+ * party entries and see how many private entries each member keeps.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Alert from '../base/Alert';
+import Button from '../base/Button';
+import ConfirmButton from '../base/ConfirmButton';
+import Icon from '../base/Icon';
+import SearchField from '../base/SearchField';
+import SegmentedControl from '../base/SegmentedControl';
+import SelectField from '../base/SelectField';
+import Tabs, { tabPanelProps } from '../base/Tabs';
+import Tag from '../base/Tag';
+import TextField from '../base/TextField';
+import IdentityGate from '../identity/IdentityGate';
+import { getTranslations, type Locale } from '../../i18n';
+import type { TranslationDictionary } from '../../i18n/en';
+import type { Identity } from '../../lib/crypto/identity';
+import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
+import { characterNames } from '../../lib/campaign/characterCards';
+import { ContentRequestError } from '../../lib/campaignContent/client';
+import type { CampaignCharacterRecord } from '../../lib/characters/wire';
+import { useRealtime } from '../../lib/realtime/useRealtime';
+import { formatMessage } from '../../lib/ui/format';
+import { showToast } from '../../lib/ui/toast';
+import {
+  JOURNAL_AUTHOR_MODES,
+  JOURNAL_LIMITS,
+  authorChoices,
+  authorKey,
+  matchesJournalQuery,
+  type JournalAuthor,
+  type JournalAuthorMode,
+  type JournalEntryPayload,
+  type JournalPrivatePayload,
+} from '../../lib/journal/entry';
+import {
+  deleteJournalContent,
+  deletePrivateEntry,
+  fetchJournalState,
+  loadPartyJournal,
+  openPrivateEntries,
+  saveJournalComment,
+  saveJournalSettings,
+  savePartyEntry,
+  savePrivateEntry,
+  type JournalState,
+  type OpenJournalComment,
+  type OpenJournalEntry,
+  type OpenPrivateEntry,
+  type PartyJournal,
+} from '../../lib/journal/store';
+
+export interface JournalMember {
+  id: string;
+  name: string;
+}
+
+interface JournalAppProps {
+  lang: Locale;
+  userId: string;
+  campaignId: string;
+  isDm: boolean;
+  members: JournalMember[];
+  /** Characters of the campaign (names come from their encrypted cards) */
+  records: CampaignCharacterRecord[];
+}
+
+type JournalTab = 'party' | 'private' | 'sessions';
+type Labels = TranslationDictionary['journal'];
+
+type Editing =
+  | { kind: 'party'; entry: OpenJournalEntry | null }
+  | { kind: 'report'; entry: OpenJournalEntry | null; sessionId: string }
+  | { kind: 'private'; entry: OpenPrivateEntry | null };
+
+const LIVE_TABLES = ['campaign_content', 'campaign_sessions'] as const;
+const NONE = '';
+const FILTER_ALL = 'all';
+const FILTER_MINE = 'mine';
+const FILTER_NO_SESSION = 'none';
+
+function Journal({ identity, dictionary, ...props }: JournalAppProps & { identity: Identity; dictionary: TranslationDictionary }) {
+  const t = dictionary.journal;
+  const [keys, setKeys] = useState<CampaignKeys | null>(null);
+  const [party, setParty] = useState<PartyJournal | null>(null);
+  const [state, setState] = useState<JournalState | null>(null);
+  const [privateEntries, setPrivateEntries] = useState<OpenPrivateEntry[]>([]);
+  const [privateUnreadable, setPrivateUnreadable] = useState(0);
+  const [names, setNames] = useState<Map<string, string>>(new Map());
+  const [failed, setFailed] = useState(false);
+  const [tab, setTab] = useState<JournalTab>('party');
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState(FILTER_ALL);
+
+  const reload = useCallback(async () => {
+    try {
+      const campaignKeys = await ensureCampaignKeys(props.campaignId, identity);
+      const [journal, journalState] = await Promise.all([loadPartyJournal(props.campaignId, campaignKeys, identity), fetchJournalState(props.campaignId)]);
+      const opened = await openPrivateEntries(props.campaignId, journalState.entries, identity);
+      setKeys(campaignKeys);
+      setParty(journal);
+      setState(journalState);
+      setPrivateEntries(opened.entries);
+      setPrivateUnreadable(opened.unreadable);
+      setFailed(false);
+    } catch (err) {
+      console.error('[journal] Loading the journal failed:', err);
+      setFailed(true);
+    }
+  }, [props.campaignId, identity]);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+  useRealtime(props.campaignId, LIVE_TABLES, () => void reload());
+
+  useEffect(() => {
+    let active = true;
+    void characterNames(props.campaignId, props.records, identity)
+      .catch(() => new Map<string, string>())
+      .then((map) => {
+        if (active) setNames(map);
+      });
+    return () => {
+      active = false;
+    };
+  }, [props.campaignId, props.records, identity]);
+
+  const memberNames = useMemo(() => new Map(props.members.map((member) => [member.id, member.name])), [props.members]);
+  const ownCharacterIds = useMemo(() => props.records.filter((record) => record.owner.id === props.userId).map((record) => record.id), [props.records, props.userId]);
+  const dateFormat = useMemo(() => new Intl.DateTimeFormat(props.lang, { dateStyle: 'medium', timeStyle: 'short' }), [props.lang]);
+  const dayFormat = useMemo(() => new Intl.DateTimeFormat(props.lang, { dateStyle: 'medium' }), [props.lang]);
+  const sessions = useMemo(() => state?.sessions ?? [], [state]);
+  const sessionLabel = useCallback(
+    (sessionId: string | null) => {
+      const session = sessions.find((item) => item.id === sessionId);
+      return session ? formatMessage(t.entry.session, { date: dayFormat.format(new Date(session.startedAt)) }) : null;
+    },
+    [sessions, t, dayFormat],
+  );
+
+  if (failed && !party) return <Alert tone="danger">{t.loadFailed}</Alert>;
+  if (!party || !state || !keys) {
+    return (
+      <div className="flex items-center gap-3 py-12 text-sm text-fg-muted" role="status">
+        <Icon name="loader" className="animate-spin" />
+        {t.loading}
+      </div>
+    );
+  }
+
+  const entries = party.entries.filter((entry) => entry.payload.type === 'entry');
+  const reports = party.entries.filter((entry) => entry.payload.type === 'session');
+  const commentsOf = (entryId: string) => party.comments.filter((comment) => comment.payload.entryId === entryId);
+  const authorName = (entry: OpenJournalEntry) => {
+    const author = entry.payload.author;
+    if (author.kind === 'character') return names.get(author.characterId) ?? t.unknownCharacter;
+    return (entry.record.creatorId && memberNames.get(entry.record.creatorId)) || entry.record.author?.name || t.unknownAuthor;
+  };
+  const assignedName = (entry: OpenJournalEntry) => {
+    if (entry.payload.assignedCharacterId) return names.get(entry.payload.assignedCharacterId) ?? t.unknownCharacter;
+    if (entry.payload.assignedUserId) return memberNames.get(entry.payload.assignedUserId) ?? t.unknownAuthor;
+    return null;
+  };
+
+  const filteredEntries = entries.filter((entry) => {
+    if (!matchesJournalQuery(entry.payload, query)) return false;
+    if (filter === FILTER_MINE) return entry.payload.assignedUserId === props.userId || (!!entry.payload.assignedCharacterId && ownCharacterIds.includes(entry.payload.assignedCharacterId));
+    if (filter === FILTER_NO_SESSION) return !entry.payload.sessionId;
+    if (filter !== FILTER_ALL) return entry.payload.sessionId === filter;
+    return true;
+  });
+  const filteredPrivate = privateEntries.filter((entry) => matchesJournalQuery(entry.payload, query));
+
+  const removeContent = async (id: string) => {
+    try {
+      await deleteJournalContent(props.campaignId, id);
+      showToast(t.deleted);
+      await reload();
+    } catch {
+      showToast(t.deleteFailed, 'danger');
+    }
+  };
+
+  const filterOptions = [
+    { value: FILTER_ALL, label: t.filters.all },
+    { value: FILTER_MINE, label: t.filters.assignedToMe },
+    { value: FILTER_NO_SESSION, label: t.filters.noSession },
+    ...sessions.map((session) => ({ value: session.id, label: formatMessage(t.filters.session, { date: dayFormat.format(new Date(session.startedAt)) }) })),
+  ];
+
+  const tabs = [
+    { id: 'party' as const, label: t.tabs.party, icon: 'users' as const, count: entries.length },
+    { id: 'private' as const, label: t.tabs.private, icon: 'lock' as const, count: privateEntries.length },
+    { id: 'sessions' as const, label: t.tabs.sessions, icon: 'clock' as const, count: sessions.length },
+  ];
+
+  const form = editing && (
+    <EntryForm
+      key={`${editing.kind}:${editing.entry?.id ?? 'new'}:${editing.kind === 'report' ? editing.sessionId : ''}`}
+      t={t}
+      editing={editing}
+      isDm={props.isDm}
+      mode={state.settings.authors}
+      ownCharacterIds={ownCharacterIds}
+      names={names}
+      members={props.members}
+      records={props.records}
+      sessionOptions={sessions.map((session) => ({ value: session.id, label: formatMessage(t.filters.session, { date: dayFormat.format(new Date(session.startedAt)) }) }))}
+      defaultSessionId={sessions.find((session) => !session.endedAt)?.id ?? null}
+      onCancel={() => setEditing(null)}
+      onSave={async (result) => {
+        if (result.kind === 'private') await savePrivateEntry(props.campaignId, result.payload, editing.kind === 'private' ? editing.entry : null, identity);
+        else await savePartyEntry(props.campaignId, result.payload, editing.kind !== 'private' ? editing.entry : null, keys, identity);
+        showToast(t.saved);
+        setEditing(null);
+        await reload();
+      }}
+    />
+  );
+
+  return (
+    <div className="space-y-6">
+      {party.unreadable + privateUnreadable > 0 && <Alert tone="warning">{formatMessage(t.unreadable, { count: party.unreadable + privateUnreadable })}</Alert>}
+      <Tabs tabs={tabs} value={tab} onChange={(next) => { setTab(next); setEditing(null); }} label={t.tabsLabel} idPrefix="journal" />
+
+      <section {...tabPanelProps('journal', 'party', tab === 'party')} className="space-y-4">
+        {tab === 'party' && (
+          <>
+            <div className="flex flex-wrap items-end gap-3">
+              <SearchField label={t.search.label} value={query} onChange={setQuery} placeholder={t.search.placeholder} clearLabel={t.search.clear} hideLabel className="min-w-0 flex-1" />
+              <SelectField label={t.filters.label} value={filter} options={filterOptions} onChange={setFilter} className="w-full sm:w-64" />
+              {!editing && (
+                <Button variant="primary" icon="plus" onClick={() => setEditing({ kind: 'party', entry: null })}>
+                  {t.newEntry}
+                </Button>
+              )}
+            </div>
+            {editing?.kind === 'party' && form}
+            {filteredEntries.length === 0 ? (
+              <p className="text-sm text-fg-muted">{entries.length === 0 ? t.party.empty : t.party.noMatches}</p>
+            ) : (
+              <ul className="space-y-4">
+                {filteredEntries.map((entry) => (
+                  <li key={entry.id}>
+                    {editing?.kind === 'party' && editing.entry?.id === entry.id ? null : (
+                      <article className="space-y-3 rounded-xl border border-line bg-surface p-5">
+                        <header className="space-y-1">
+                          <h3 className="font-serif text-lg font-semibold text-heading">{entry.payload.title}</h3>
+                          <p className="flex flex-wrap gap-x-3 gap-y-1 text-2xs text-fg-muted">
+                            <span>{formatMessage(t.entry.by, { name: authorName(entry) })}</span>
+                            <span>{dateFormat.format(new Date(entry.record.createdAt))}</span>
+                            {sessionLabel(entry.payload.sessionId) && <span>{sessionLabel(entry.payload.sessionId)}</span>}
+                            {entry.payload.inGameDate && <span>{formatMessage(t.entry.inGame, { date: entry.payload.inGameDate })}</span>}
+                          </p>
+                          {assignedName(entry) && <Tag variant="gold">{formatMessage(t.entry.assignedTo, { name: assignedName(entry) ?? '' })}</Tag>}
+                        </header>
+                        {entry.payload.text && <p className="whitespace-pre-line text-sm text-fg-secondary">{entry.payload.text}</p>}
+                        {(entry.record.creatorId === props.userId || props.isDm) && (
+                          <div className="flex flex-wrap gap-2">
+                            <Button size="sm" variant="ghost" icon="pencil" onClick={() => setEditing({ kind: 'party', entry })}>
+                              {t.entry.edit}
+                            </Button>
+                            <ConfirmButton icon="trash" confirmLabel={t.entry.deleteConfirm} onConfirm={() => removeContent(entry.id)}>
+                              {t.entry.delete}
+                            </ConfirmButton>
+                          </div>
+                        )}
+                        <JournalComments
+                          t={t}
+                          comments={commentsOf(entry.id)}
+                          userId={props.userId}
+                          isDm={props.isDm}
+                          memberNames={memberNames}
+                          dateFormat={dateFormat}
+                          onSubmit={async (text) => {
+                            await saveJournalComment(props.campaignId, entry.id, text, null, keys, identity);
+                            await reload();
+                          }}
+                          onDelete={removeContent}
+                        />
+                      </article>
+                    )}
+                    {editing?.kind === 'party' && editing.entry?.id === entry.id && form}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </section>
+
+      <section {...tabPanelProps('journal', 'private', tab === 'private')} className="space-y-4">
+        {tab === 'private' && (
+          <>
+            <Alert tone="info">{t.private.notice}</Alert>
+            <div className="flex flex-wrap items-end gap-3">
+              <SearchField label={t.search.label} value={query} onChange={setQuery} placeholder={t.search.placeholder} clearLabel={t.search.clear} hideLabel className="min-w-0 flex-1" />
+              {!editing && (
+                <Button variant="primary" icon="plus" onClick={() => setEditing({ kind: 'private', entry: null })}>
+                  {t.newPrivate}
+                </Button>
+              )}
+            </div>
+            {editing?.kind === 'private' && !editing.entry && form}
+            {filteredPrivate.length === 0 ? (
+              <p className="text-sm text-fg-muted">{privateEntries.length === 0 ? t.private.empty : t.party.noMatches}</p>
+            ) : (
+              <ul className="space-y-4">
+                {filteredPrivate.map((entry) =>
+                  editing?.kind === 'private' && editing.entry?.id === entry.id ? (
+                    <li key={entry.id}>{form}</li>
+                  ) : (
+                    <li key={entry.id}>
+                      <article className="space-y-3 rounded-xl border border-line bg-surface p-5">
+                        <header className="space-y-1">
+                          {entry.payload.title && <h3 className="font-serif text-lg font-semibold text-heading">{entry.payload.title}</h3>}
+                          <p className="flex flex-wrap gap-x-3 gap-y-1 text-2xs text-fg-muted">
+                            <span>{dateFormat.format(new Date(entry.createdAt))}</span>
+                            {sessionLabel(entry.payload.sessionId) && <span>{sessionLabel(entry.payload.sessionId)}</span>}
+                          </p>
+                        </header>
+                        {entry.payload.text && <p className="whitespace-pre-line text-sm text-fg-secondary">{entry.payload.text}</p>}
+                        <div className="flex flex-wrap gap-2">
+                          <Button size="sm" variant="ghost" icon="pencil" onClick={() => setEditing({ kind: 'private', entry })}>
+                            {t.entry.edit}
+                          </Button>
+                          <ConfirmButton
+                            icon="trash"
+                            confirmLabel={t.entry.deleteConfirm}
+                            onConfirm={async () => {
+                              try {
+                                await deletePrivateEntry(props.campaignId, entry.id);
+                                showToast(t.deleted);
+                                await reload();
+                              } catch {
+                                showToast(t.deleteFailed, 'danger');
+                              }
+                            }}
+                          >
+                            {t.entry.delete}
+                          </ConfirmButton>
+                        </div>
+                      </article>
+                    </li>
+                  ),
+                )}
+              </ul>
+            )}
+          </>
+        )}
+      </section>
+
+      <section {...tabPanelProps('journal', 'sessions', tab === 'sessions')} className="space-y-4">
+        {tab === 'sessions' &&
+          (sessions.length === 0 ? (
+            <p className="text-sm text-fg-muted">{t.sessions.empty}</p>
+          ) : (
+            <ol className="space-y-4">
+              {sessions.map((session) => {
+                const report = reports.find((entry) => entry.payload.sessionId === session.id) ?? null;
+                const count = entries.filter((entry) => entry.payload.sessionId === session.id).length;
+                const editingReport = editing?.kind === 'report' && editing.sessionId === session.id;
+                return (
+                  <li key={session.id} className="space-y-3 rounded-xl border border-line bg-surface p-5">
+                    <header className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-serif text-lg font-semibold text-heading">{formatMessage(t.filters.session, { date: dayFormat.format(new Date(session.startedAt)) })}</h3>
+                      {!session.endedAt && <Tag variant="success">{t.sessions.running}</Tag>}
+                    </header>
+                    <p className="flex flex-wrap gap-x-3 gap-y-1 text-2xs text-fg-muted">
+                      <span>{formatMessage(t.sessions.started, { time: dateFormat.format(new Date(session.startedAt)) })}</span>
+                      {session.endedAt && <span>{formatMessage(t.sessions.ended, { time: dateFormat.format(new Date(session.endedAt)) })}</span>}
+                      <span>{formatMessage(t.sessions.entries, { count })}</span>
+                    </p>
+                    {editingReport ? (
+                      form
+                    ) : report ? (
+                      <div className="space-y-2 border-l-2 border-line-gold pl-3">
+                        <p className="text-2xs font-semibold uppercase tracking-wider text-gold">{t.entry.sessionReport}</p>
+                        {report.payload.inGameDate && <p className="text-2xs text-fg-muted">{formatMessage(t.entry.inGame, { date: report.payload.inGameDate })}</p>}
+                        {report.payload.text && <p className="whitespace-pre-line text-sm text-fg-secondary">{report.payload.text}</p>}
+                      </div>
+                    ) : (
+                      <p className="text-sm text-fg-muted">{t.sessions.noReport}</p>
+                    )}
+                    {props.isDm && !editingReport && (
+                      <Button size="sm" variant="ghost" icon={report ? 'pencil' : 'plus'} onClick={() => setEditing({ kind: 'report', entry: report, sessionId: session.id })}>
+                        {report ? t.sessions.editReport : t.sessions.addReport}
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          ))}
+      </section>
+
+      {props.isDm && <DmPanel t={t} campaignId={props.campaignId} state={state} members={props.members} onSaved={reload} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Entry form
+// ---------------------------------------------------------------------------
+
+type SaveResult = { kind: 'party'; payload: JournalEntryPayload } | { kind: 'private'; payload: JournalPrivatePayload };
+
+function EntryForm(props: {
+  t: Labels;
+  editing: Editing;
+  isDm: boolean;
+  mode: JournalAuthorMode;
+  ownCharacterIds: string[];
+  names: ReadonlyMap<string, string>;
+  members: JournalMember[];
+  records: CampaignCharacterRecord[];
+  sessionOptions: { value: string; label: string }[];
+  defaultSessionId: string | null;
+  onCancel: () => void;
+  onSave: (result: SaveResult) => Promise<void>;
+}) {
+  const { t, editing } = props;
+  const partyEntry = editing.kind !== 'private' ? editing.entry : null;
+  const privateEntry = editing.kind === 'private' ? editing.entry : null;
+  const choices = authorChoices(props.mode, props.ownCharacterIds);
+  const existingAuthor = partyEntry?.payload.author;
+  const [title, setTitle] = useState(partyEntry?.payload.title ?? privateEntry?.payload.title ?? '');
+  const [text, setText] = useState(partyEntry?.payload.text ?? privateEntry?.payload.text ?? '');
+  const [author, setAuthor] = useState(existingAuthor ? authorKey(existingAuthor) : authorKey(choices[0]));
+  const [sessionId, setSessionId] = useState(
+    editing.kind === 'report' ? editing.sessionId : (partyEntry?.payload.sessionId ?? privateEntry?.payload.sessionId ?? (editing.entry ? null : props.defaultSessionId)) ?? NONE,
+  );
+  const [inGameDate, setInGameDate] = useState(partyEntry?.payload.inGameDate ?? '');
+  const [assignedUserId, setAssignedUserId] = useState(partyEntry?.payload.assignedUserId ?? NONE);
+  const [assignedCharacterId, setAssignedCharacterId] = useState(partyEntry?.payload.assignedCharacterId ?? NONE);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const authorOptions = (existingAuthor && !choices.some((choice) => authorKey(choice) === authorKey(existingAuthor)) ? [existingAuthor, ...choices] : choices).map((choice: JournalAuthor) => ({
+    value: authorKey(choice),
+    label: choice.kind === 'player' ? t.form.asPlayer : (props.names.get(choice.characterId) ?? t.unknownCharacter),
+  }));
+  const sessionOptions = [{ value: NONE, label: t.form.noSession }, ...props.sessionOptions];
+
+  const submit = async () => {
+    setError(null);
+    const cleanTitle = title.trim();
+    const cleanText = text.trim();
+    if (editing.kind !== 'report' && !cleanTitle && !cleanText) return setError(t.form.empty);
+    if (editing.kind === 'party' && !cleanTitle) return setError(t.form.empty);
+    if (cleanText.length > JOURNAL_LIMITS.text || cleanTitle.length > JOURNAL_LIMITS.title) return setError(t.form.tooLong);
+    const chosen = authorOptions.find((option) => option.value === author)?.value ?? 'player';
+    const authorValue: JournalAuthor = chosen.startsWith('character:') ? { kind: 'character', characterId: chosen.slice('character:'.length) } : { kind: 'player' };
+    setBusy(true);
+    try {
+      if (editing.kind === 'private') {
+        await props.onSave({ kind: 'private', payload: { v: 1, title: cleanTitle, text: cleanText, sessionId: sessionId || null } });
+      } else {
+        await props.onSave({
+          kind: 'party',
+          payload: {
+            v: 1,
+            type: editing.kind === 'report' ? 'session' : 'entry',
+            title: cleanTitle,
+            text: cleanText,
+            author: editing.kind === 'report' ? (partyEntry?.payload.author ?? { kind: 'player' }) : authorValue,
+            sessionId: sessionId || null,
+            inGameDate: inGameDate.trim(),
+            assignedUserId: props.isDm ? assignedUserId || null : (partyEntry?.payload.assignedUserId ?? null),
+            assignedCharacterId: props.isDm ? assignedCharacterId || null : (partyEntry?.payload.assignedCharacterId ?? null),
+          },
+        });
+      }
+    } catch (err) {
+      setError(err instanceof ContentRequestError && err.status === 429 ? t.comments.rateLimited : t.saveFailed);
+      setBusy(false);
+    }
+  };
+
+  const heading = editing.kind === 'report' ? (editing.entry ? t.sessions.editReport : t.sessions.addReport) : editing.entry ? t.form.editTitle : t.form.createTitle;
+
+  return (
+    <form
+      className="space-y-4 rounded-xl border border-line-accent bg-surface p-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <h3 className="font-serif text-lg font-semibold text-heading">{heading}</h3>
+      {error && <Alert tone="danger">{error}</Alert>}
+      {editing.kind !== 'report' && <TextField label={t.form.title} value={title} onChange={setTitle} maxLength={JOURNAL_LIMITS.title} required={editing.kind === 'party'} />}
+      <TextField label={editing.kind === 'report' ? t.sessions.reportText : t.form.text} value={text} onChange={setText} rows={8} maxLength={JOURNAL_LIMITS.text} showCounter />
+      <div className="grid gap-4 sm:grid-cols-2">
+        {editing.kind === 'party' && authorOptions.length > 1 && <SelectField label={t.form.author} value={author} options={authorOptions} onChange={setAuthor} />}
+        {editing.kind !== 'report' && <SelectField label={t.form.session} value={sessionId} options={sessionOptions} onChange={setSessionId} />}
+        {editing.kind !== 'private' && <TextField label={t.form.inGameDate} value={inGameDate} onChange={setInGameDate} maxLength={JOURNAL_LIMITS.inGameDate} hint={t.form.inGameHint} />}
+        {editing.kind === 'party' && props.isDm && (
+          <>
+            <SelectField
+              label={t.form.assignUser}
+              value={assignedUserId}
+              options={[{ value: NONE, label: t.form.nobody }, ...props.members.map((member) => ({ value: member.id, label: member.name }))]}
+              onChange={setAssignedUserId}
+            />
+            <SelectField
+              label={t.form.assignCharacter}
+              value={assignedCharacterId}
+              options={[{ value: NONE, label: t.form.nobody }, ...props.records.map((record) => ({ value: record.id, label: props.names.get(record.id) ?? t.unknownCharacter }))]}
+              onChange={setAssignedCharacterId}
+            />
+          </>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" icon="save" busy={busy}>
+          {t.form.save}
+        </Button>
+        <Button variant="ghost" onClick={props.onCancel} disabled={busy}>
+          {t.form.cancel}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Comments
+// ---------------------------------------------------------------------------
+
+function JournalComments(props: {
+  t: Labels;
+  comments: OpenJournalComment[];
+  userId: string;
+  isDm: boolean;
+  memberNames: ReadonlyMap<string, string>;
+  dateFormat: Intl.DateTimeFormat;
+  onSubmit: (text: string) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
+}) {
+  const { t } = props;
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async () => {
+    if (!text.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await props.onSubmit(text);
+      setText('');
+    } catch (err) {
+      setError(err instanceof ContentRequestError && err.status === 429 ? t.comments.rateLimited : t.comments.failed);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3 border-t border-line-subtle pt-3">
+      <h4 className="text-xs font-semibold text-fg-secondary">
+        {t.comments.title} ({props.comments.length})
+      </h4>
+      {props.comments.length > 0 && (
+        <ul className="space-y-2">
+          {props.comments.map((comment) => {
+            const name = (comment.record.creatorId && props.memberNames.get(comment.record.creatorId)) || comment.record.author?.name || t.unknownAuthor;
+            return (
+              <li key={comment.id} className="rounded-md bg-surface-sunken px-3 py-2">
+                <p className="flex flex-wrap items-center gap-x-3 text-2xs text-fg-muted">
+                  <span className="font-semibold text-fg-secondary">{name}</span>
+                  <span>{props.dateFormat.format(new Date(comment.record.createdAt))}</span>
+                  {(comment.record.creatorId === props.userId || props.isDm) && (
+                    <ConfirmButton icon="trash" confirmLabel={t.comments.deleteConfirm} ariaLabel={t.comments.delete} onConfirm={() => props.onDelete(comment.id)}>
+                      <span className="sr-only">{t.comments.delete}</span>
+                    </ConfirmButton>
+                  )}
+                </p>
+                <p className="whitespace-pre-line text-sm text-fg">{comment.payload.text}</p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {error && <Alert tone="danger">{error}</Alert>}
+      <div className="flex flex-wrap items-end gap-2">
+        <TextField label={t.comments.label} value={text} onChange={setText} rows={2} maxLength={JOURNAL_LIMITS.comment} className="min-w-0 flex-1" />
+        <Button size="sm" icon="send" busy={busy} disabled={!text.trim()} onClick={() => void submit()}>
+          {t.comments.submit}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// DM panel: who writes party entries, private journal counts
+// ---------------------------------------------------------------------------
+
+function DmPanel(props: { t: Labels; campaignId: string; state: JournalState; members: JournalMember[]; onSaved: () => Promise<void> }) {
+  const { t } = props;
+  const [mode, setMode] = useState<JournalAuthorMode>(props.state.settings.authors);
+  useEffect(() => setMode(props.state.settings.authors), [props.state.settings.authors]);
+  const counts = props.state.counts ?? {};
+  const keepers = props.members.filter((member) => (counts[member.id] ?? 0) > 0);
+
+  const change = async (next: JournalAuthorMode) => {
+    const before = mode;
+    setMode(next);
+    try {
+      await saveJournalSettings(props.campaignId, next);
+      showToast(t.settings.saved);
+      await props.onSaved();
+    } catch {
+      setMode(before);
+      showToast(t.settings.failed, 'danger');
+    }
+  };
+
+  return (
+    <section className="grid gap-6 rounded-xl border border-line bg-surface p-5 md:grid-cols-2">
+      <div className="space-y-2">
+        <h2 className="font-serif text-lg font-semibold text-heading">{t.settings.title}</h2>
+        <p className="text-xs text-fg-secondary">{t.settings.authors}</p>
+        <SegmentedControl label={t.settings.authors} value={mode} onChange={(next) => void change(next)} options={JOURNAL_AUTHOR_MODES.map((value) => ({ value, label: t.settings.authorModes[value] }))} />
+      </div>
+      <div className="space-y-2">
+        <h2 className="font-serif text-lg font-semibold text-heading">{t.counts.title}</h2>
+        <p className="text-xs text-fg-secondary">{t.counts.hint}</p>
+        {keepers.length === 0 ? (
+          <p className="text-sm text-fg-muted">{t.counts.none}</p>
+        ) : (
+          <ul className="space-y-1 text-sm">
+            {keepers.map((member) => (
+              <li key={member.id} className="flex justify-between gap-3">
+                <span className="text-fg">{member.name}</span>
+                <span className="text-fg-muted">{formatMessage(t.counts.entry, { count: counts[member.id] ?? 0 })}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export default function JournalApp(props: JournalAppProps) {
+  const dictionary = getTranslations(props.lang);
+  return (
+    <IdentityGate userId={props.userId} labels={dictionary.identity}>
+      {(identity) => <Journal {...props} identity={identity} dictionary={dictionary} />}
+    </IdentityGate>
+  );
+}
