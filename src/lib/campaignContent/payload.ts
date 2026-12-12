@@ -24,6 +24,7 @@ import { parseWikiFragment, type WikiFragmentPayload } from '../wiki/secrets';
 import { parseWikiComment, type WikiCommentPayload } from '../wiki/comments';
 import { parseEncounterPayload, type EncounterPayload } from '../encounters/prepared';
 import { parseWorldNode, type WorldNodePayload } from '../world/node';
+import { parseCalendar, type CalendarPayload } from '../calendar';
 import { parseJournalComment, parseJournalEntry, type JournalCommentPayload, type JournalEntryPayload } from '../journal/entry';
 import { parseAdvancementLedger, type AdvancementLedger } from '../campaign/advancements';
 import { parseCurrencyBook, type CurrencyBook } from '../campaign/currency';
@@ -106,7 +107,8 @@ export type ContentPayload =
   | { kind: 'journal'; payload: JournalEntryPayload }
   | { kind: 'journal_comment'; payload: JournalCommentPayload }
   /** An entry of the world register (src/lib/world/node.ts) */
-  | { kind: 'world'; payload: WorldNodePayload };
+  | { kind: 'world'; payload: WorldNodePayload }
+  | { kind: 'calendar'; payload: CalendarPayload };
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 
@@ -296,6 +298,10 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
   if (kind === 'world') {
     const payload = parseWorldNode(value);
     return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['world'] };
+  }
+  if (kind === 'calendar') {
+    const payload = parseCalendar(value);
+    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['calendar'] };
   }
   if (kind === 'journal_comment') {
     const payload = parseJournalComment(value);

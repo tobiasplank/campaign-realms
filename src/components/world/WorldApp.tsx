@@ -12,9 +12,11 @@ import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
+import Tabs, { tabPanelProps } from '../base/Tabs';
 import Tag from '../base/Tag';
 import TextField from '../base/TextField';
 import IdentityGate from '../identity/IdentityGate';
+import CalendarPanel from '../calendar/CalendarPanel';
 import WorldPicker, { WorldBreadcrumb } from './WorldPicker';
 import { useWorldGraph } from './useWorldGraph';
 import { getTranslations, type Locale } from '../../i18n';
@@ -61,6 +63,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const [editing, setEditing] = useState<Editing | null>(null);
   const [wiki, setWiki] = useState<WikiSource[] | null>(null);
   const [importing, setImporting] = useState(false);
+  const [tab, setTab] = useState<'register' | 'calendar'>('register');
   const world = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const graph = world.graph;
 
@@ -144,6 +147,20 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
 
   return (
     <div className="space-y-4">
+      <Tabs
+        tabs={[
+          { id: 'register', label: t.tabRegister, icon: 'globe' },
+          { id: 'calendar', label: dictionary.calendar.tab, icon: 'calendar' },
+        ]}
+        value={tab}
+        onChange={setTab}
+        label={t.tabsLabel}
+        idPrefix="world"
+      />
+      <section {...tabPanelProps('world', 'calendar', tab === 'calendar')}>
+        {tab === 'calendar' && keys && <CalendarPanel campaignId={props.campaignId} keys={keys} identity={identity} isDm={props.isDm} lang={props.lang} labels={dictionary.calendar} />}
+      </section>
+      <section {...tabPanelProps('world', 'register', tab === 'register')} className="space-y-4">
       {props.isDm && (
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="primary" icon="plus" onClick={() => setEditing({ mode: 'new', parentId: null })} disabled={!keys}>
@@ -215,6 +232,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
           )}
         </section>
       </div>
+      </section>
     </div>
   );
 }

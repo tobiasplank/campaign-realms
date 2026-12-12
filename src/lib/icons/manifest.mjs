@@ -156,5 +156,6 @@ export const ICON_MANIFEST = {
   network: 'lucide:network',
   'heart-handshake': 'lucide:heart-handshake',
   'map-pin': 'lucide:map-pin',
+  calendar: 'lucide:calendar-days',
   heading: 'lucide:heading',
 };

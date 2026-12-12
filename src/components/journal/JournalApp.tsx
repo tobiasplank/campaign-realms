@@ -18,6 +18,8 @@ import TextField from '../base/TextField';
 import IdentityGate from '../identity/IdentityGate';
 import WorldPicker, { WorldLink } from '../world/WorldPicker';
 import { useWorldGraph } from '../world/useWorldGraph';
+import { useCalendar } from '../calendar/useCalendar';
+import { currentDateText } from '../calendar/CalendarPanel';
 import { downloadText, exportFileName, journalMarkdown, type ExportEntry, type ExportSection } from '../../lib/journal/export';
 import { worldPath } from '../../lib/world';
 import type { WorldGraph } from '../../lib/world';
@@ -105,6 +107,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState(FILTER_ALL);
   const world = useWorldGraph(props.campaignId, keys, identity, props.lang);
+  const calendar = useCalendar(props.campaignId, keys, identity);
 
   const reload = useCallback(async () => {
     try {
@@ -283,6 +286,8 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
       world={world.graph}
       worldLabels={dictionary.world}
       typeLabels={dictionary.codex.types}
+      currentDate={currentDateText(calendar.calendar, dictionary.calendar)}
+      useCurrentLabel={dictionary.calendar.useCurrent}
       worldCreate={props.isDm ? { campaignId: props.campaignId, keys, identity, onCreated: world.reload } : undefined}
       sessionOptions={sessions.map((session) => ({ value: session.id, label: formatMessage(t.filters.session, { date: dayFormat.format(new Date(session.startedAt)) }) }))}
       defaultSessionId={sessions.find((session) => !session.endedAt)?.id ?? null}
@@ -504,6 +509,9 @@ function EntryForm(props: {
   world: WorldGraph | null;
   worldLabels: TranslationDictionary['world'];
   typeLabels: TranslationDictionary['codex']['types'];
+  /** Current in-game date of the campaign calendar, if there is one */
+  currentDate: string | null;
+  useCurrentLabel: string;
   worldCreate?: Parameters<typeof WorldPicker>[0]['create'];
   onCancel: () => void;
   onSave: (result: SaveResult) => Promise<void>;
@@ -519,7 +527,8 @@ function EntryForm(props: {
   const [sessionId, setSessionId] = useState(
     editing.kind === 'report' ? editing.sessionId : (partyEntry?.payload.sessionId ?? privateEntry?.payload.sessionId ?? (editing.entry ? null : props.defaultSessionId)) ?? NONE,
   );
-  const [inGameDate, setInGameDate] = useState(partyEntry?.payload.inGameDate ?? '');
+  // New party entries start on the calendar's current date
+  const [inGameDate, setInGameDate] = useState(partyEntry?.payload.inGameDate ?? (editing.kind !== 'private' && !editing.entry ? (props.currentDate ?? '') : ''));
   const [assignedUserId, setAssignedUserId] = useState(partyEntry?.payload.assignedUserId ?? NONE);
   const [assignedCharacterId, setAssignedCharacterId] = useState(partyEntry?.payload.assignedCharacterId ?? NONE);
   const [placeId, setPlaceId] = useState<string | null>(partyEntry?.payload.placeId ?? null);
@@ -588,7 +597,16 @@ function EntryForm(props: {
       <div className="grid gap-4 sm:grid-cols-2">
         {editing.kind === 'party' && authorOptions.length > 1 && <SelectField label={t.form.author} value={author} options={authorOptions} onChange={setAuthor} />}
         {editing.kind !== 'report' && <SelectField label={t.form.session} value={sessionId} options={sessionOptions} onChange={setSessionId} />}
-        {editing.kind !== 'private' && <TextField label={t.form.inGameDate} value={inGameDate} onChange={setInGameDate} maxLength={JOURNAL_LIMITS.inGameDate} hint={t.form.inGameHint} />}
+        {editing.kind !== 'private' && (
+          <div className="space-y-1.5">
+            <TextField label={t.form.inGameDate} value={inGameDate} onChange={setInGameDate} maxLength={JOURNAL_LIMITS.inGameDate} hint={t.form.inGameHint} />
+            {props.currentDate && inGameDate !== props.currentDate && (
+              <Button type="button" size="sm" variant="ghost" icon="calendar" onClick={() => setInGameDate(props.currentDate!.slice(0, JOURNAL_LIMITS.inGameDate))}>
+                {props.useCurrentLabel}
+              </Button>
+            )}
+          </div>
+        )}
         {editing.kind === 'party' && props.isDm && (
           <>
             <SelectField

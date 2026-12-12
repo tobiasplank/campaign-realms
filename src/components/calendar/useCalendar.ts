@@ -1,0 +1,29 @@
+/**
+ * The campaign calendar in an island (phase J2): opened once, kept live
+ * through useRealtime so the DM's date changes reach every member.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import type { Identity } from '../../lib/crypto/identity';
+import type { CampaignKeys } from '../../lib/campaign/keys';
+import { useRealtime } from '../../lib/realtime/useRealtime';
+import { loadCalendar, type OpenCalendar } from '../../lib/calendar/store';
+
+const LIVE_TABLES = ['campaign_content'] as const;
+
+export function useCalendar(campaignId: string, keys: CampaignKeys | null, identity: Identity) {
+  /** undefined while loading, null without a calendar */
+  const [calendar, setCalendar] = useState<OpenCalendar | null | undefined>(undefined);
+  const reload = useCallback(async () => {
+    if (!keys) return;
+    try {
+      setCalendar(await loadCalendar(campaignId, keys, identity));
+    } catch (err) {
+      console.error('[calendar] Loading the calendar failed:', err);
+    }
+  }, [campaignId, keys, identity]);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+  useRealtime(campaignId, LIVE_TABLES, () => void reload(), { enabled: keys !== null, throttleMs: 1000 });
+  return { calendar, setCalendar, reload };
+}

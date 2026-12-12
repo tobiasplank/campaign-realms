@@ -72,6 +72,7 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'journal_comment',
   /** An entry of the world register: place, organization or person (phase W0) */
   'world',
+  'calendar',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 
