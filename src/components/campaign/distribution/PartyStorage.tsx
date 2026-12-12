@@ -38,6 +38,8 @@ import CoinPurse from '../currency/CoinPurse';
 import { formatPurse } from '../currency/labels';
 import { itemsText, loadItemLabels } from './shared';
 import TransferForm from './TransferForm';
+import { loadConditionSettings } from '../../../lib/items/conditionStore';
+import { defaultConditionOf } from '../../../lib/items/carried';
 
 interface PartyStorageProps {
   campaignId: string;
@@ -80,10 +82,13 @@ export default function PartyStorage(props: PartyStorageProps) {
     (async (): Promise<Loaded> => {
       const keys = await ensureCampaignKeys(campaignId, identity);
       const reader: InventoryReader = isDm ? { kind: 'dm', keys } : { kind: 'owner', identity };
-      const [response, { book }, labelOf] = await Promise.all([
+      const [response, { book }, labelOf, conditions] = await Promise.all([
         fetchInventory(campaignId, [], [partyId]),
         loadCurrencyBook(campaignId, keys, identity),
         loadItemLabels(campaignId, keys, identity, props.sources, dictionary, lang),
+        loadConditionSettings(campaignId, keys, identity)
+          .then((loaded) => loaded.settings)
+          .catch(() => null),
       ]);
       const { entries } = await openInventory(campaignId, response, reader);
       // Members who joined later get the keys of older entries (best effort, once per view)
@@ -91,7 +96,7 @@ export default function PartyStorage(props: PartyStorageProps) {
         shared.current = true;
         void shareWithNewMembers(campaignId, partyId, reader, response).catch((err) => console.warn('[party storage] Sharing failed:', err));
       }
-      return { entries, holdings: holdingsOf(entries, partyHolder(partyId), book), book, labelOf };
+      return { entries, holdings: holdingsOf(entries, partyHolder(partyId), book, undefined, defaultConditionOf(conditions)), book, labelOf };
     })()
       .then((next) => {
         if (!active) return;

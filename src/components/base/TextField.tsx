@@ -23,6 +23,8 @@ interface TextFieldProps {
   autoComplete?: string;
   /** Single-line inputs only */
   type?: 'text' | 'password';
+  /** Keeps the label for screen readers only (table cells with a column header) */
+  hideLabel?: boolean;
   className?: string;
 }
 
@@ -40,6 +42,7 @@ export default function TextField({
   disabled = false,
   autoComplete,
   type = 'text',
+  hideLabel = false,
   className,
 }: TextFieldProps) {
   const id = useId();
@@ -63,7 +66,7 @@ export default function TextField({
   return (
     <div className={className ? `space-y-1.5 ${className}` : 'space-y-1.5'}>
       <div className="flex items-center justify-between gap-3">
-        <label htmlFor={id} className="text-sm font-medium text-fg">
+        <label htmlFor={id} className={hideLabel ? 'sr-only' : 'text-sm font-medium text-fg'}>
           {label}
           {required && (
             <span className="text-accent ml-1" aria-hidden="true">

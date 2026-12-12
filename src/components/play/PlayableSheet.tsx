@@ -17,6 +17,7 @@ import type { SectionHandle, SectionValues } from '../../lib/characters/client';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../lib/rules/srd521/types';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
+import { sheetContextOf } from '../../lib/items/carried';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import type { RestKind } from '../../lib/srd/schema';
@@ -113,7 +114,7 @@ export function PlaySession({
   const playSheet = useMemo(() => {
     if (!build || !state.restChoices) return sheet;
     const effective = withRestChoices(build, state.restChoices, content);
-    return effective === build ? sheet : deriveCharacterSheet(effective, content);
+    return effective === build || !sheet ? sheet : deriveCharacterSheet(effective, content, sheetContextOf(sheet));
   }, [build, state.restChoices, content, sheet]);
   const restSwaps = useMemo(() => {
     const resolved = build ? resolveBuild(build, content) : null;

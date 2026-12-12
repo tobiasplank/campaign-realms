@@ -15,12 +15,12 @@ import { itemsText } from '../distribution/shared';
 import SegmentedControl from '../../base/SegmentedControl';
 import { createRulesLabels } from '../../character/labels';
 import { useInventoryLedger } from '../../character/useInventoryLedger';
+import { useCampaignSheet } from '../../character/useCampaignSheet';
 import { PlaySession, PlayableSheet, type PlayOpened } from '../../play/PlayableSheet';
 import type { PlayStateWriter } from '../../play/usePlayState';
 import { loadCampaignContext } from '../../../lib/characters/campaignCheck';
 import { commonerContentSources } from '../../../lib/campaignContent/characterContent';
 import { createRulesContent, type RulesContent } from '../../../lib/rules/srd521/content';
-import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
 import type { CharacterPlayState } from '../../../lib/play/state';
 import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -40,6 +40,10 @@ import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type Characte
 import type { ContentSource } from '../../../lib/rules/srd521/content';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { showToast } from '../../../lib/ui/toast';
+import { activeStages } from '../../../lib/items/conditions';
+import { loadConditionSettings } from '../../../lib/items/conditionStore';
+import { defaultConditionOf } from '../../../lib/items/carried';
+import { withConditionLabels } from '../distribution/shared';
 
 export interface NpcPageProps {
   lang: Locale;
@@ -105,7 +109,7 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
       if (!record) return null;
       // The sheet and play state hold class levels or a stat block, as the combat kind says
       const statBlockKind = record.settings.combat === 'statblock';
-      const [card, story, sheet, playState, blockSheet, blockState, response, { book }, context] = await Promise.all([
+      const [card, story, sheet, playState, blockSheet, blockState, response, { book }, context, conditions] = await Promise.all([
         openNpcSection(record, 'card', list, keys, identity),
         openNpcSection(record, 'story', list, keys, identity),
         statBlockKind ? null : openNpcSection(record, 'sheet', list, keys, identity),
@@ -115,13 +119,16 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
         fetchInventory(campaignId, [record.id], []),
         loadCurrencyBook(campaignId, keys, identity),
         loadCampaignContext(campaignId, keys, identity),
+        loadConditionSettings(campaignId, keys, identity)
+          .then((loaded) => loaded.settings)
+          .catch(() => null),
       ]);
       const content = createRulesContent(
         // NPCs are DM content: every campaign option counts as unlocked, as for commoners
         commonerContentSources(props.sources, context.library.ruleset.manifest, context.library.entries, context.revisions),
       );
       const itemLabels = createRulesLabels(dictionary, lang, content);
-      const labelOf = (item: HeldItem | ItemChange) => ('ref' in item ? itemLabels.entry('item', item.ref) : item.name);
+      const labelOf = withConditionLabels((item: HeldItem | ItemChange) => ('ref' in item ? itemLabels.entry('item', item.ref) : item.name), activeStages(conditions), dictionary);
       // DM roles read through the DM key, the assigned member as the reader of the NPC
       const { entries } = await openInventory(campaignId, response, isDm ? { kind: 'dm', keys } : { kind: 'owner', identity });
       return {
@@ -141,7 +148,7 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
             }
           : null,
         content,
-        holdings: holdingsOf(entries, record.id, book),
+        holdings: holdingsOf(entries, record.id, book, undefined, defaultConditionOf(conditions)),
         book,
         labelOf,
       };
@@ -369,8 +376,8 @@ function NpcSheetTab({
   const sheetHref = `${campaignPlayersPath(campaignPublicId)}/npcs/${record.publicId}/sheet`;
   const references = loaded.sheet?.value.references;
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, references), [dictionary, lang, content, references]);
-  const sheet = useMemo(() => (loaded.sheet ? deriveCharacterSheet(loaded.sheet.value.build, content) : null), [loaded.sheet, content]);
   const inventory = useInventoryLedger(campaignId, record.id, identity, lang, isDm ? 'dm' : 'owner');
+  const sheet = useCampaignSheet(loaded.sheet?.value.build ?? null, content, inventory);
   const store = useCallback<PlayStateWriter>(
     (value, handle) => saveNpcSection(campaignId, record.id, 'state', value, handle, loaded.keys, identity),
     [campaignId, record.id, loaded.keys, identity],

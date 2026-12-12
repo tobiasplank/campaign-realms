@@ -26,6 +26,7 @@ import { parseEncounterPayload, type EncounterPayload } from '../encounters/prep
 import { parseWorldNode, type WorldNodePayload } from '../world/node';
 import { parseCalendar, type CalendarPayload } from '../calendar';
 import { parsePlanEntry, parsePlanFolder, type PlanEntryPayload, type PlanFolderPayload } from '../planning/entry';
+import { parseConditionSettings, type ConditionSettings } from '../items/conditions';
 import { parseJournalComment, parseJournalEntry, type JournalCommentPayload, type JournalEntryPayload } from '../journal/entry';
 import { parseAdvancementLedger, type AdvancementLedger } from '../campaign/advancements';
 import { parseCurrencyBook, type CurrencyBook } from '../campaign/currency';
@@ -111,7 +112,8 @@ export type ContentPayload =
   | { kind: 'world'; payload: WorldNodePayload }
   | { kind: 'calendar'; payload: CalendarPayload }
   | { kind: 'plan_folder'; payload: PlanFolderPayload }
-  | { kind: 'plan_entry'; payload: PlanEntryPayload };
+  | { kind: 'plan_entry'; payload: PlanEntryPayload }
+  | { kind: 'item_conditions'; payload: ConditionSettings };
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 
@@ -313,6 +315,10 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
   if (kind === 'plan_entry') {
     const payload = parsePlanEntry(value);
     return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['plan_entry'] };
+  }
+  if (kind === 'item_conditions') {
+    const payload = parseConditionSettings(value);
+    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['item_conditions'] };
   }
   if (kind === 'journal_comment') {
     const payload = parseJournalComment(value);

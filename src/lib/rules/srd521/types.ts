@@ -8,6 +8,7 @@
  */
 import type { ContentKind, LocalizedText } from '../../srd/content.ts';
 import type { Ability, ChoiceKind, ContentDataByKind, Size, Skill, SpeedMode } from '../../srd/schema.ts';
+import type { ConditionStage } from '../../items/conditions.ts';
 
 export const BUILD_VERSION = 1;
 
@@ -156,10 +157,18 @@ export interface DerivedSkill {
   bonus: number;
 }
 
+/** Item condition stages and the weapon penalty a sheet applies */
+export interface SheetConditions {
+  stages: readonly ConditionStage[];
+  weaponPenalty: boolean;
+}
+
 export interface InventoryEntry {
   item: string;
   quantity: number;
   note?: LocalizedText;
+  /** Stage of the item condition (phase L house rule); absent when conditions are off */
+  condition?: string;
 }
 
 export interface DerivedFeature {
@@ -257,7 +266,17 @@ export interface CharacterSheet {
   initiative: number;
   /** `hitDie` and `hitDice` of the first class and the total; `dice` per die type */
   hitPoints: { max: number; hitDie: number; hitDice: number; dice: { die: number; count: number }[] };
-  armorClass: { value: number; armor: string | null; shield: string | null; unarmoredDefense: boolean };
+  armorClass: {
+    value: number;
+    armor: string | null;
+    shield: string | null;
+    unarmoredDefense: boolean;
+    /** Conditions of the counted armor and shield (phase L house rule) */
+    armorCondition?: string;
+    shieldCondition?: string;
+    /** Armor Class lost to their conditions */
+    conditionLoss?: number;
+  };
   /** Walking Speed (the same as `speeds.walk`) */
   speed: number;
   /** Speed per movement mode; modes the character lacks are absent */
@@ -286,4 +305,12 @@ export interface CharacterSheet {
   /** Casts without a spell slot, per spell */
   freeCasts: FreeCast[];
   equipment: { items: InventoryEntry[]; coins: number };
+  /**
+   * What the character carries now (starting equipment plus the campaign's
+   * inventory ledger), when known; Armor Class and attacks use it. Absent
+   * outside a campaign: then the starting equipment counts.
+   */
+  carried?: InventoryEntry[];
+  /** Item conditions in force for this sheet (phase L house rule) */
+  itemConditions?: SheetConditions;
 }

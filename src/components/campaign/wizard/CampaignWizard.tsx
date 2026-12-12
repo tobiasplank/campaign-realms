@@ -15,6 +15,7 @@ import StepStorage from './StepStorage';
 import StepSettings from './StepSettings';
 import StepTransfer from './StepTransfer';
 import CurrencyEditor from '../currency/CurrencyEditor';
+import ConditionEditor from '../conditions/ConditionEditor';
 import CampaignPreviewCard from './CampaignPreviewCard';
 import { getTranslations } from '../../../i18n';
 import { campaignPath } from '../../../lib/campaign/invites';
@@ -157,6 +158,14 @@ export default function CampaignWizard({
         hideAside: true,
         hideFooterActions: true,
         render: () => <CurrencyEditor campaignId={campaignId} userId={userId} lang={lang} />,
+      });
+      list.push({
+        key: 'item-conditions',
+        label: t.steps.itemConditions,
+        icon: 'wrench',
+        hideAside: true,
+        hideFooterActions: true,
+        render: () => <ConditionEditor campaignId={campaignId} userId={userId} lang={lang} />,
       });
     }
 

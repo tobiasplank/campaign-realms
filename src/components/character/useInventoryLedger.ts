@@ -30,12 +30,16 @@ import { defaultCurrencyBook, type CurrencyBook, type Purse } from '../../lib/ca
 import { loadCurrencyBook } from '../../lib/campaign/currencyStore';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { useRealtime } from '../../lib/realtime/useRealtime';
+import { defaultConditionSettings, type ConditionSettings } from '../../lib/items/conditions';
+import { loadConditionSettings } from '../../lib/items/conditionStore';
 
 export interface InventoryLedgerView {
   changes: InventoryChange[];
   /** Entries that could not be opened or verified */
   unreadable: number;
   book: CurrencyBook;
+  /** Item conditions of the campaign (phase L); mode 'off' without any */
+  conditions: ConditionSettings;
   /** The owner swaps coins within one currency; resolves once stored */
   exchange: (coins: Purse) => Promise<void>;
   /** Active parties of the character, for putting things into their storage */
@@ -84,12 +88,15 @@ export function useInventoryLedger(campaignId: string | null, characterId: strin
     let active = true;
     (async () => {
       const keys = await ensureCampaignKeys(campaignId, identity);
-      const [response, opened, memberships, parties, records] = await Promise.all([
+      const [response, opened, memberships, parties, records, conditions] = await Promise.all([
         fetchInventory(campaignId, [characterId]),
         loadCurrencyBook(campaignId, keys, identity).catch(() => null),
         fetchMemberships(campaignId).catch(() => []),
         loadParties(campaignId, keys, identity, (text) => localize(text, locale, ['en'])).catch(() => []),
         fetchCampaignRecords(campaignId).catch(() => [] as CampaignCharacterRecord[]),
+        loadConditionSettings(campaignId, keys, identity)
+          .then((loaded) => loaded.settings)
+          .catch(() => defaultConditionSettings()),
       ]);
       const names = await characterNames(campaignId, records, identity).catch(() => new Map<string, string>());
       const book = opened?.book ?? defaultCurrencyBook();
@@ -124,7 +131,7 @@ export function useInventoryLedger(campaignId: string | null, characterId: strin
           items: gives.items.map((entry) => ({ ...entry, quantity: -entry.quantity })),
         };
       });
-      return { changes: countingChanges(entries, characterId, book), unreadable, book, parties: ownParties, partners, trades, reserved };
+      return { changes: countingChanges(entries, characterId, book), unreadable, book, conditions, parties: ownParties, partners, trades, reserved };
     })()
       .then((next) => active && setState(next))
       .catch((err) => console.warn('[inventory] Loading the ledger failed:', err));

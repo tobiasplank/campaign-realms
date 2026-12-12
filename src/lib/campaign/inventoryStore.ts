@@ -158,9 +158,19 @@ export const countingChanges = (entries: readonly OpenedEntry[], holder: string,
 
 const NO_EQUIPMENT: CharacterSheet['equipment'] = { items: [], coins: 0 };
 
-/** What a holder holds: its starting equipment (characters) plus the changes that count */
-export function holdingsOf(entries: readonly OpenedEntry[], holder: string, book: CurrencyBook, base: CharacterSheet['equipment'] = NO_EQUIPMENT): Holdings {
-  return applyInventoryChanges(base, countingChanges(entries, holder, book), book);
+/**
+ * What a holder holds: its starting equipment (characters) plus the changes
+ * that count. `defaultCondition`: with item conditions on, the stage of lines
+ * without one (see `applyInventoryChanges`).
+ */
+export function holdingsOf(
+  entries: readonly OpenedEntry[],
+  holder: string,
+  book: CurrencyBook,
+  base: CharacterSheet['equipment'] = NO_EQUIPMENT,
+  defaultCondition: string | null = null,
+): Holdings {
+  return applyInventoryChanges(base, countingChanges(entries, holder, book), book, defaultCondition);
 }
 
 export type ChangeDraft = Omit<InventoryChange, 'v'>;

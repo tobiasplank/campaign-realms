@@ -51,7 +51,7 @@ import { collectReferences } from '../../lib/rules/srd521/references';
 import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content';
 import CampaignRulesGate from './CampaignRulesGate';
 import ProposalPanel from './ProposalPanel';
-import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
+import { useCampaignSheet } from './useCampaignSheet';
 import { queueToast, showToast } from '../../lib/ui/toast';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { CharacterSheetSection } from '../../lib/rules/srd521/parse';
@@ -152,7 +152,6 @@ function View({
     void openAll(record, identity).then(setOpened);
   }, [record, identity]);
 
-  const sheet = useMemo(() => (opened?.sheet ? deriveCharacterSheet(opened.sheet.build, content) : null), [opened, content]);
   // Outside its campaign a character levels up freely
   const inCampaign = campaign !== null && record.campaignId === campaign.id;
   const advancementRules = useMemo(
@@ -161,6 +160,7 @@ function View({
   );
   // Gold and items DM roles gave or took in the campaign (inventory ledger)
   const inventory = useInventoryLedger(inCampaign && !record.rekeyRequired ? record.campaignId : null, record.id, identity, lang);
+  const sheet = useCampaignSheet(opened?.sheet?.build ?? null, content, inventory);
   const advancementState = useAdvancement({
     campaignId: inCampaign && record.status === 'complete' && !record.rekeyRequired ? record.campaignId : null,
     characterId: record.id,

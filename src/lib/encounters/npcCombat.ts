@@ -27,6 +27,7 @@ import { attackOptionsOf, combatStatsOf, resourcesOf, type CombatStats } from '.
 /** Weapon attacks of a derived sheet as encounter attack options */
 export function sheetAttackOptions(sheet: CharacterSheet, content: RulesContent, locale: string, unarmedName: string): AttackOption[] {
   return weaponAttacks(sheet, content)
+    .filter((attack) => !attack.unusable)
     .map((attack): AttackOption => {
       const item = attack.ref === UNARMED_STRIKE ? null : content.get('item', attack.ref);
       const name = (item ? localize(item.name, locale) : unarmedName).slice(0, ATTACK_NAME_MAX);

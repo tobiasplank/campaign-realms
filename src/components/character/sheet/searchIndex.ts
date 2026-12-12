@@ -116,8 +116,8 @@ export function buildSheetIndex({ sheet, content, build, story, notes, playNotes
   module('attacks', 'actions', ({ dictionary }) => [dictionary.characters.play.attacks]);
   module('uses', 'actions', ({ dictionary }) => [dictionary.characters.sheet.uses]);
   module('standard', 'actions', ({ dictionary }) => [dictionary.characters.sheet.standardActions]);
-  for (const attack of weaponAttacks(sheet, content)) {
-    add(searchId.attack(attack.ref), 'actions', 'attacks', ({ labels, dictionary }) => [attack.ref === UNARMED_STRIKE ? dictionary.characters.play.unarmedStrike : labels.entry('item', attack.ref)]);
+  for (const ref of new Set(weaponAttacks(sheet, content).map((attack) => attack.ref))) {
+    add(searchId.attack(ref), 'actions', 'attacks', ({ labels, dictionary }) => [ref === UNARMED_STRIKE ? dictionary.characters.play.unarmedStrike : labels.entry('item', ref)]);
   }
   for (const use of limits?.uses ?? []) add(searchId.use(use.key), 'actions', 'uses', ({ labels }) => [labels.text(use.name) || use.key]);
   for (const action of STANDARD_ACTIONS) add(searchId.action(action), 'actions', 'standard', ({ dictionary }) => [dictionary.characters.sheet.actions[action].name]);

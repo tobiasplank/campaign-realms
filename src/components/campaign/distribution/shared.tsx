@@ -18,6 +18,8 @@ import { evenPercents, type SplitMode } from '../../../lib/campaign/distribution
 import type { HeldItem, ItemChange } from '../../../lib/campaign/inventory';
 import { formatMessage } from '../../../lib/ui/format';
 import { formatPurse, purseLines } from '../currency/labels';
+import { activeStages, stageName, type ConditionStage } from '../../../lib/items/conditions';
+import { loadConditionSettings } from '../../../lib/items/conditionStore';
 
 type Labels = TranslationDictionary['distribution'];
 type CurrencyLabels = TranslationDictionary['currencies'];
@@ -157,10 +159,28 @@ export async function loadItemLabels(
   dictionary: TranslationDictionary,
   lang: Locale,
 ): Promise<(item: HeldItem | ItemChange) => string> {
-  const context = await loadCampaignContext(campaignId, keys, identity);
+  const [context, conditions] = await Promise.all([
+    loadCampaignContext(campaignId, keys, identity),
+    loadConditionSettings(campaignId, keys, identity)
+      .then((loaded) => loaded.settings)
+      .catch(() => null),
+  ]);
   const content = createRulesContent(
     characterContentSources(sources, context.library.ruleset.manifest, context.library.entries, context.revisions, { characterId: null, partyIds: [] }),
   );
   const labels = createRulesLabels(dictionary, lang, content);
-  return (item) => ('ref' in item ? labels.entry('item', item.ref) : item.name);
+  return withConditionLabels((item) => ('ref' in item ? labels.entry('item', item.ref) : item.name), activeStages(conditions), dictionary);
+}
+
+/** Item names with their condition in brackets while conditions are on (phase L) */
+export function withConditionLabels(
+  labelOf: (item: HeldItem | ItemChange) => string,
+  stages: readonly ConditionStage[],
+  dictionary: TranslationDictionary,
+): (item: HeldItem | ItemChange) => string {
+  if (stages.length === 0) return labelOf;
+  return (item) => {
+    const stage = 'ref' in item && item.condition ? stages.find((entry) => entry.id === item.condition) : undefined;
+    return stage ? `${labelOf(item)} (${stageName(stage, dictionary.itemConditions.stages)})` : labelOf(item);
+  };
 }

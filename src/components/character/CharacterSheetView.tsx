@@ -11,7 +11,8 @@ import { ABILITIES, SKILLS, type Ability } from '../../lib/srd/schema';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterSheet, DerivedFeature } from '../../lib/rules/srd521/types';
 import { formatMessage } from '../../lib/ui/format';
-import { UNARMED_STRIKE, weaponAttacks } from '../../lib/play/attacks';
+import { UNARMED_STRIKE, weaponAttacks, type WeaponAttack } from '../../lib/play/attacks';
+import { stageName } from '../../lib/items/conditions';
 import type { RollKind } from '../../lib/play/rollLog';
 import { localDice, type Roller } from '../play/useRoller';
 import type { RulesLabels } from './labels';
@@ -168,7 +169,13 @@ export function AttacksSection({ sheet, content, labels, dictionary, roller, hea
   const visible = useSearchFilter();
   const attacks = weaponAttacks(sheet, content).filter((attack) => visible(searchId.attack(attack.ref)));
   const nameOf = (ref: string) => (ref === UNARMED_STRIKE ? play.unarmedStrike : labels.entry('item', ref));
-  const damageButton = (label: string, formula: string, critical = false) =>
+  const conditionTexts = dictionary.itemConditions;
+  const stages = sheet.itemConditions?.stages ?? [];
+  const conditionOf = (attack: WeaponAttack) => {
+    const stage = attack.condition ? stages.find((entry) => entry.id === attack.condition) : undefined;
+    return stage ? stageName(stage, conditionTexts.stages) : null;
+  };
+  const damageButton = (label: string, formula: string, percent: number, critical = false) =>
     !roller ? (
       <span className="px-1.5 py-0.5 font-mono">{localDice(formula, rolls)}</span>
     ) : (
@@ -176,7 +183,7 @@ export function AttacksSection({ sheet, content, labels, dictionary, roller, hea
       type="button"
       className="realm-rollable px-1.5 py-0.5 font-mono"
       aria-label={formatMessage(play.roll, { label })}
-      onClick={() => roller.formula('damage', label, formula, { critical })}
+      onClick={() => roller.formula('damage', label, formula, { critical, percent })}
     >
       {localDice(formula, rolls)}
     </button>
@@ -186,18 +193,24 @@ export function AttacksSection({ sheet, content, labels, dictionary, roller, hea
       <h3 className={heading}>{play.attacks}</h3>
       <ul className="divide-y divide-line-subtle text-xs">
         {attacks.map((attack) => {
-          const weapon = nameOf(attack.ref);
+          const condition = conditionOf(attack);
+          const weapon = condition ? `${nameOf(attack.ref)} (${condition})` : nameOf(attack.ref);
           const damageLabel = formatMessage(play.damageLabel, { weapon });
           const damageType = dictionary.contentWizard.vocabulary.damageTypes[attack.damageType];
           return (
-            <li key={attack.ref} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+            <li key={`${attack.ref}|${attack.condition ?? ''}`} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
               <span className="min-w-0">
                 <span className="text-fg font-semibold">{weapon}</span>
                 <SearchAlias id={searchId.attack(attack.ref)} />
                 {!attack.proficient && <span className="block text-2xs text-fg-faint">{play.notProficient}</span>}
+                {attack.unusable ? (
+                  <span className="block text-2xs text-danger">{conditionTexts.unusable}</span>
+                ) : (
+                  attack.damagePercent < 100 && <span className="block text-2xs text-warning">{formatMessage(conditionTexts.damagePercent, { percent: attack.damagePercent })}</span>
+                )}
               </span>
               <span className="flex flex-wrap items-center gap-2">
-                {roller ? (
+                {roller && !attack.unusable ? (
                   <button
                     type="button"
                     className="realm-rollable px-1.5 py-0.5 font-mono font-semibold text-fg"
@@ -210,20 +223,20 @@ export function AttacksSection({ sheet, content, labels, dictionary, roller, hea
                   <span className="px-1.5 py-0.5 font-mono font-semibold text-fg">{labels.modifier(attack.attackBonus)}</span>
                 )}
                 <span className="text-fg-secondary">
-                  {damageButton(damageLabel, attack.damage)}
+                  {damageButton(damageLabel, attack.damage, attack.damagePercent)}
                   {attack.versatile && (
                     <>
                       {' / '}
-                      {damageButton(`${damageLabel} (${play.versatile})`, attack.versatile)}
+                      {damageButton(`${damageLabel} (${play.versatile})`, attack.versatile, attack.damagePercent)}
                     </>
                   )}{' '}
                   <span className="text-fg-muted">{damageType}</span>
                 </span>
-                {roller && attack.damage !== String(Number(attack.damage)) && (
+                {roller && !attack.unusable && attack.damage !== String(Number(attack.damage)) && (
                   <button
                     type="button"
                     className="realm-rollable px-1.5 py-0.5 text-2xs text-gold"
-                    onClick={() => roller.formula('damage', formatMessage(play.criticalDamageLabel, { weapon }), attack.damage, { critical: true })}
+                    onClick={() => roller.formula('damage', formatMessage(play.criticalDamageLabel, { weapon }), attack.damage, { critical: true, percent: attack.damagePercent })}
                   >
                     {play.critical}
                   </button>

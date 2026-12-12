@@ -12,14 +12,20 @@ import { hitDicePool, maxHitPoints } from './hitPoints.ts';
 import { collectProficiencies, deriveAbilities, deriveSkills, proficiencyBonus, untrainedCheckBonus } from './proficiency.ts';
 import { spellcastingClasses } from './spellcasting.ts';
 import { freeCasts, spellGroups } from './featureSpells.ts';
-import type { AbilityScores, CharacterBuild, CharacterSheet, Speeds } from './types.ts';
+import type { AbilityScores, CharacterBuild, CharacterSheet, InventoryEntry, SheetConditions, Speeds } from './types.ts';
+
+/** What a campaign adds to a sheet: the carried items and the item conditions in force */
+export interface SheetContext {
+  carried?: readonly InventoryEntry[];
+  conditions?: SheetConditions | null;
+}
 import { SIZES, SPEED_MODES, type Size, type SpeedMode } from '../../srd/schema.ts';
 
-export function deriveCharacterSheet(build: CharacterBuild, content: RulesContent): CharacterSheet {
-  return deriveFromResolved(resolveBuild(build, content), content);
+export function deriveCharacterSheet(build: CharacterBuild, content: RulesContent, context: SheetContext = {}): CharacterSheet {
+  return deriveFromResolved(resolveBuild(build, content), content, context);
 }
 
-export function deriveFromResolved(resolved: ResolvedBuild, content: RulesContent): CharacterSheet {
+export function deriveFromResolved(resolved: ResolvedBuild, content: RulesContent, context: SheetContext = {}): CharacterSheet {
   const { build } = resolved;
   // A multiclass character uses the bonus of the character level, not of a class table
   const bonus = resolved.classes.length === 1 ? (resolved.classLevel?.proficiencyBonus ?? proficiencyBonus(build.level)) : proficiencyBonus(build.level);
@@ -29,7 +35,8 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
   const abilities = deriveAbilities(base, scores, proficiencies, bonus);
   const skills = deriveSkills(resolved, scores, proficiencies, bonus);
   const equipment = startingEquipment(resolved, content);
-  const ac = armorClass(resolved, content, scores, equipment.items, proficiencies.armor);
+  const conditions = context.conditions && context.conditions.stages.length > 0 ? context.conditions : null;
+  const ac = armorClass(resolved, content, scores, context.carried ?? equipment.items, proficiencies.armor, conditions);
   const species = resolved.species?.data;
 
   let speed = species?.speed ?? 0;
@@ -106,5 +113,7 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
     spellGroups: spellGroups(resolved, content, scores, bonus),
     freeCasts: freeCasts(resolved, content, bonus),
     equipment: { items: equipment.items, coins: equipment.coins },
+    ...(context.carried ? { carried: [...context.carried] } : {}),
+    ...(conditions ? { itemConditions: conditions } : {}),
   };
 }

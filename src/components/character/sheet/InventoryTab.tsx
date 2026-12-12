@@ -29,6 +29,8 @@ import type { InventoryLedgerView } from '../useInventoryLedger';
 import type { RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter } from './searchContext';
+import { activeStages, stageName } from '../../../lib/items/conditions';
+import { defaultConditionOf } from '../../../lib/items/carried';
 
 interface InventoryTabProps {
   sheet: CharacterSheet;
@@ -45,9 +47,18 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const [detailRef, setDetailRef] = useState<string | null>(null);
   const close = useCallback(() => setDetailRef(null), []);
   const item = detailRef ? content.get('item', detailRef) : null;
-  const equipped = new Set([sheet.armorClass.armor, sheet.armorClass.shield].filter((ref): ref is string => ref !== null));
+  const ac = sheet.armorClass;
+  const isEquipped = (ref: string, condition: string | undefined) =>
+    (ref === ac.armor && (ac.armorCondition ?? null) === (condition ?? null)) || (ref === ac.shield && (ac.shieldCondition ?? null) === (condition ?? null));
   const book = ledger?.book ?? defaultCurrencyBook();
-  const { items, coins } = applyInventoryChanges(sheet.equipment, ledger?.changes ?? [], book);
+  // With item conditions on, lines carry their stage and split by it
+  const stages = activeStages(ledger?.conditions);
+  const defaultCondition = defaultConditionOf(ledger?.conditions);
+  const conditionName = (id: string | undefined) => {
+    const stage = id ? stages.find((entry) => entry.id === id) : undefined;
+    return stage ? stageName(stage, dictionary.itemConditions.stages) : null;
+  };
+  const { items, coins } = applyInventoryChanges(sheet.equipment, ledger?.changes ?? [], book, defaultCondition);
   const hasCoins = Object.keys(coins).length > 0;
   // Search ids belong to the lines of the starting equipment; lines from the ledger have none
   const baseIndex = new Map(sheet.equipment.items.map((entry, index) => [entry.item, index]));
@@ -58,7 +69,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const p = dictionary.partyStorage;
   const tr = dictionary.trades;
   // What open offers give away is set aside: forms offer only the rest
-  const available = applyInventoryChanges(sheet.equipment, [...(ledger?.changes ?? []), ...(ledger?.reserved ?? [])], book);
+  const available = applyInventoryChanges(sheet.equipment, [...(ledger?.changes ?? []), ...(ledger?.reserved ?? [])], book, defaultCondition);
   const hasAvailable = available.items.length > 0 || Object.keys(available.coins).length > 0;
   const itemLabel = (entry: Parameters<typeof itemsText>[0][number]) => ('ref' in entry ? labels.entry('item', entry.ref) : entry.name);
   const lineText = (line: TransferLine) =>
@@ -103,15 +114,23 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             const index = baseIndex.get(entry.ref);
             if (index !== undefined && !visible(searchId.item(index))) return null;
             const description = labels.text(content.get('item', entry.ref)?.description);
+            const condition = conditionName(entry.condition);
+            const unusable = stages.find((stage) => stage.id === entry.condition)?.unusable ?? false;
             return (
-              <li key={`ref:${entry.ref}`} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+              <li key={`ref:${entry.ref}|${entry.condition ?? ''}`} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                 <span className="flex items-center gap-2 min-w-0">
                   {entry.quantity > 1 && <span className="font-mono text-fg-muted">{entry.quantity}</span>}
                   <span className="text-fg">
                     {labels.entry('item', entry.ref)}
                     {index !== undefined && <SearchAlias id={searchId.item(index)} />}
                   </span>
-                  {equipped.has(entry.ref) && (
+                  {condition && (
+                    <span className={unusable ? 'text-2xs text-danger' : 'text-2xs text-fg-muted'}>
+                      <span className="sr-only">{dictionary.itemConditions.condition}: </span>
+                      {condition}
+                    </span>
+                  )}
+                  {isEquipped(entry.ref, entry.condition) && (
                     <span className="flex items-center gap-1 text-2xs text-accent">
                       <Icon name="shield-check" />
                       {t.equipped}

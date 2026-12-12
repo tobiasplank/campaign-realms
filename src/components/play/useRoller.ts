@@ -43,7 +43,8 @@ export interface Roller {
   /** Null when the roll fails automatically (a condition) and nothing is rolled */
   d20: (kind: RollKind, label: string, modifier: number, ability?: Ability) => RollEntry | null;
   /** Rolls dice or a fixed amount (`3` for an unarmed strike); null for an invalid formula */
-  formula: (kind: RollKind, label: string, formula: string, options?: { critical?: boolean }) => RollEntry | null;
+  /** `percent`: share of the total that counts (worn weapons, phase L); rounded down, at least 1 */
+  formula: (kind: RollKind, label: string, formula: string, options?: { critical?: boolean; percent?: number }) => RollEntry | null;
 }
 
 /** The character's conditions for their own rolls */
@@ -99,8 +100,11 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
   );
 
   const formula = useCallback(
-    (kind: RollKind, label: string, text: string, options: { critical?: boolean } = {}) => {
+    (kind: RollKind, label: string, text: string, options: { critical?: boolean; percent?: number } = {}) => {
       const parsed = parseDice(text);
+      const percent = options.percent !== undefined && options.percent < 100 ? Math.max(0, options.percent) : null;
+      const scaled = (total: number) => (percent === null ? total : Math.max(1, Math.floor((total * percent) / 100)));
+      const suffix = percent === null ? '' : ` ×${percent}%`;
       let entry: RollEntry;
       if (parsed) {
         const result = rollFormula(parsed, cryptoRng, options.critical ?? false);
@@ -108,15 +112,15 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
           kind,
           source,
           label,
-          formula: result.formula,
+          formula: `${result.formula}${suffix}`,
           mode: 'normal',
           dice: result.dice.map((die) => die.value),
           modifier: result.modifier,
-          total: result.total,
+          total: scaled(result.total),
         });
       } else if (/^\d{1,3}$/.test(text)) {
         const value = Number(text);
-        entry = pushRoll(userId, { kind, source, label, formula: text, mode: 'normal', dice: [], modifier: value, total: value });
+        entry = pushRoll(userId, { kind, source, label, formula: `${text}${suffix}`, mode: 'normal', dice: [], modifier: value, total: scaled(value) });
       } else {
         return null;
       }

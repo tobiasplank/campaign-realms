@@ -18,6 +18,7 @@
  * check that the storage gives or takes exactly what the characters get.
  */
 import type { InventoryEntry } from '../rules/srd521/types';
+import { STAGE_ID } from '../items/conditions';
 import {
   STANDARD_CURRENCY,
   addPurses,
@@ -49,8 +50,10 @@ export type FreeTextItemRule = (typeof FREE_TEXT_ITEM_RULES)[number];
 /**
  * One item of a change: a rules item (SRD or campaign content reference)
  * or free text without rules values. Negative quantities take items away.
+ * `condition` is the stage id of the item condition (phase L); entries
+ * without one count as the campaign's default stage.
  */
-export type ItemChange = { ref: string; quantity: number } | { name: string; quantity: number };
+export type ItemChange = ({ ref: string; quantity: number } | { name: string; quantity: number }) & { condition?: string };
 
 /**
  * What a change is, when not written by a DM role:
@@ -90,8 +93,8 @@ export type InventoryChange = ChangeBody & ({ characterId: string; partyId?: und
 export const holderKey = (change: Pick<InventoryChange, 'characterId' | 'partyId'>): string =>
   change.partyId ? `party:${change.partyId}` : (change.characterId ?? '');
 
-/** A line of the inventory after all changes */
-export type HeldItem = { ref: string; quantity: number } | { name: string; quantity: number };
+/** A line of the inventory after all changes; `condition` only while conditions are on */
+export type HeldItem = ({ ref: string; quantity: number } | { name: string; quantity: number }) & { condition?: string };
 
 export interface Holdings {
   coins: Purse;
@@ -103,19 +106,22 @@ const REF = /^[a-z0-9:@._-]{1,200}$/i;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isInt = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 
-function parseItem(value: unknown): ItemChange | null {
+export function parseItem(value: unknown): ItemChange | null {
   if (!isObject(value)) return null;
-  const { ref, name, quantity } = value;
+  const { ref, name, quantity, condition } = value;
   if (!isInt(quantity, -INVENTORY_LIMITS.quantity, INVENTORY_LIMITS.quantity) || quantity === 0) return null;
-  if (typeof ref === 'string' && name === undefined && REF.test(ref)) return { ref, quantity };
+  if (condition !== undefined && (typeof condition !== 'string' || !STAGE_ID.test(condition))) return null;
+  const stage = typeof condition === 'string' ? { condition } : {};
+  if (typeof ref === 'string' && name === undefined && REF.test(ref)) return { ref, quantity, ...stage };
   if (typeof name === 'string' && ref === undefined) {
     const trimmed = name.trim();
-    if (trimmed.length > 0 && trimmed.length <= INVENTORY_LIMITS.name) return { name: trimmed, quantity };
+    if (trimmed.length > 0 && trimmed.length <= INVENTORY_LIMITS.name) return { name: trimmed, quantity, ...stage };
   }
   return null;
 }
 
-const itemKey = (item: HeldItem | ItemChange) => ('ref' in item ? `ref:${item.ref}` : `name:${item.name.toLocaleLowerCase()}`);
+/** Ledger key of a line; the same item in another condition is another line */
+const itemKey = (item: HeldItem | ItemChange) => `${'ref' in item ? `ref:${item.ref}` : `name:${item.name.toLocaleLowerCase()}`}${item.condition ? `|${item.condition}` : ''}`;
 
 const V2_KEYS = ['v', 'id', 'characterId', 'partyId', 'coins', 'items', 'reason', 'kind', 'transfer'];
 /** Characters in one transfer (a leader hands out to at most this many) */
@@ -315,17 +321,27 @@ function addClamped(held: Purse, change: Purse): Purse {
  * sheet (its coins as the largest SRD coins) plus every change of the
  * character. Changes with the same id count once. Coins and quantities
  * never drop below zero; a line at zero goes.
+ *
+ * `defaultCondition`: with item conditions on, the stage of lines without
+ * one (starting equipment, entries from before phase L); lines then carry
+ * their condition. Without it conditions are ignored and lines merge.
  */
 export function applyInventoryChanges(
   base: { items: readonly InventoryEntry[]; coins: number },
   changes: readonly InventoryChange[],
   book: CurrencyBook = defaultCurrencyBook(),
+  defaultCondition: string | null = null,
 ): Holdings {
   const lines = new Map<string, HeldItem>();
+  const withCondition = <T extends HeldItem | ItemChange>(item: T): T => {
+    const { condition, ...rest } = item;
+    return (defaultCondition ? { ...rest, condition: condition ?? defaultCondition } : rest) as T;
+  };
   for (const entry of base.items) {
-    const key = `ref:${entry.item}`;
+    const line = withCondition<HeldItem>({ ref: entry.item, quantity: entry.quantity });
+    const key = itemKey(line);
     const current = lines.get(key);
-    lines.set(key, { ref: entry.item, quantity: (current?.quantity ?? 0) + entry.quantity });
+    lines.set(key, { ...line, quantity: (current?.quantity ?? 0) + entry.quantity });
   }
   let coins: Purse = copperToCoins(base.coins, book);
   const seen = new Set<string>();
@@ -339,12 +355,14 @@ export function applyInventoryChanges(
       coins = taken ? addPurses(coins, taken) : Object.fromEntries(Object.entries(coins).filter(([key]) => !key.startsWith(`${STANDARD_CURRENCY}:`)));
     }
     coins = addClamped(coins, change.coins);
-    for (const item of change.items) {
+    for (const raw of change.items) {
+      const item = withCondition(raw);
       const key = itemKey(item);
       const current = lines.get(key);
       const quantity = Math.max(0, (current?.quantity ?? 0) + item.quantity);
+      const stage = item.condition ? { condition: item.condition } : {};
       if (quantity === 0) lines.delete(key);
-      else lines.set(key, 'ref' in item ? { ref: item.ref, quantity } : { name: current && 'name' in current ? current.name : item.name, quantity });
+      else lines.set(key, 'ref' in item ? { ref: item.ref, quantity, ...stage } : { name: current && 'name' in current ? current.name : item.name, quantity, ...stage });
     }
   }
   return { coins, items: [...lines.values()] };

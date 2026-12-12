@@ -39,6 +39,8 @@ export default function CoreStats({ sheet, labels, dictionary, roller, speed }: 
   const parts = [
     ac.armor ? formatMessage(t.armorClassArmor, { name: labels.entry('item', ac.armor) }) : ac.unarmoredDefense ? t.armorClassUnarmored : t.armorClassBase,
     ...(ac.shield ? [formatMessage(t.armorClassShield, { name: labels.entry('item', ac.shield) })] : []),
+    // Worn armor and shields lose part of their protection (phase L house rule)
+    ...(ac.conditionLoss ? [formatMessage(dictionary.itemConditions.armorLoss, { loss: ac.conditionLoss })] : []),
   ];
 
   return (

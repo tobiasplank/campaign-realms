@@ -77,6 +77,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'plan_folder',
   /** An entry in a planning folder (phase P, DM roles) */
   'plan_entry',
+  /** Item condition settings of the campaign (phase L, DM roles write) */
+  'item_conditions',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

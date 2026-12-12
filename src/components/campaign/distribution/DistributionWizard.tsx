@@ -68,6 +68,9 @@ import { fetchNpcs, openNpcSection } from '../../../lib/npcs/client';
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
 import { createRulesLabels } from '../../character/labels';
+import { activeStages, stageName, type ConditionStage } from '../../../lib/items/conditions';
+import { loadConditionSettings } from '../../../lib/items/conditionStore';
+import { defaultConditionOf } from '../../../lib/items/carried';
 
 export interface DistributionWizardProps {
   lang: Locale;
@@ -91,6 +94,8 @@ interface ItemRow {
   label: string;
   ref?: string;
   name?: string;
+  /** Stage of the item condition (phase L), for catalog items while conditions are on */
+  condition?: string;
   quantity: number | null;
   mode: ItemMode;
   individual: Record<string, number | null>;
@@ -142,7 +147,12 @@ interface WizardContext {
   /** Level on each character's card (start XP before its first ledger entry) */
   levels: Map<string, number>;
   itemOptions: { ref: string; label: string }[];
+  /** Item name, with its condition while conditions are on */
   labelOf: (item: HeldItem | ItemChange) => string;
+  /** Stages of the item conditions in force; empty while they are off */
+  stages: readonly ConditionStage[];
+  /** Stage of items without one; null while conditions are off */
+  defaultCondition: string | null;
   response: InventoryResponse;
   entries: OpenedEntry[];
   /** DM roles: starting equipment of each character */
@@ -180,12 +190,17 @@ function Loader(props: Inner) {
     let active = true;
     (async (): Promise<WizardContext> => {
       const keys = await ensureCampaignKeys(campaignId, identity);
-      const [{ book }, roster, cards, campaign] = await Promise.all([
+      const [{ book }, roster, cards, campaign, conditions] = await Promise.all([
         loadCurrencyBook(campaignId, keys, identity),
         fetchRoster(campaignId),
         openCharacterCards(campaignId, props.records, identity),
         loadCampaignContext(campaignId, keys, identity),
+        loadConditionSettings(campaignId, keys, identity)
+          .then((loaded) => loaded.settings)
+          .catch(() => null),
       ]);
+      const stages = activeStages(conditions);
+      const defaultCondition = defaultConditionOf(conditions);
       const content = createRulesContent(
         characterContentSources(props.sources, campaign.library.ruleset.manifest, campaign.library.entries, campaign.revisions, { characterId: null, partyIds: [] }),
       );
@@ -194,7 +209,11 @@ function Loader(props: Inner) {
         .list('item')
         .map((entry) => ({ ref: entry.ref, label: labels.entry('item', entry.ref) }))
         .sort((a, b) => a.label.localeCompare(b.label, lang));
-      const labelOf = (item: HeldItem | ItemChange) => ('ref' in item ? labels.entry('item', item.ref) : item.name);
+      const labelOf = (item: HeldItem | ItemChange) => {
+        if (!('ref' in item)) return item.name;
+        const stage = item.condition ? stages.find((entry) => entry.id === item.condition) : undefined;
+        return stage ? `${labels.entry('item', item.ref)} (${stageName(stage, dictionary.itemConditions.stages)})` : labels.entry('item', item.ref);
+      };
       const names = new Map([...cards].map(([id, card]) => [id, card.name]));
       const levels = new Map([...cards].map(([id, card]) => [id, card.level]));
 
@@ -222,7 +241,7 @@ function Loader(props: Inner) {
           props.rules.advancement === 'xp' ? loadLedger(campaignId, keys, identity) : Promise.resolve(null),
         ]);
         const { entries } = await openInventory(campaignId, response, { kind: 'dm', keys });
-        return { keys, book, roster, names, levels, itemOptions, labelOf, response, entries, equipment, ledger, npcs };
+        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, response, entries, equipment, ledger, npcs };
       }
       if (!leaderPartyId) throw new InventoryError(403, 'not-allowed');
       // NPC members the leader knows (revealed or assigned to them) receive like characters
@@ -237,7 +256,7 @@ function Loader(props: Inner) {
       ).filter((npc): npc is { id: string; name: string; role: string } => npc !== null);
       for (const npc of npcs) names.set(npc.id, npc.name);
       const { entries } = await openInventory(campaignId, response, { kind: 'owner', identity });
-      return { keys, book, roster, names, levels, itemOptions, labelOf, response, entries, equipment: new Map(), ledger: null, npcs };
+      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, response, entries, equipment: new Map(), ledger: null, npcs };
     })()
       .then((loaded) => active && setContext(loaded))
       .catch((err) => {
@@ -350,7 +369,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         ? context.npcs.filter((npc) => leaderMembers.includes(npc.id) && context.response.owners[npc.id]?.publicKeys).map((npc) => ({ id: npc.id, name: npc.name, detail: dictionary.npcs.npcLabel }))
         : [],
     );
-  const storageHeld: Holdings | null = leaderPartyId ? holdingsOf(context.entries, partyHolder(leaderPartyId), book) : null;
+  const storageHeld: Holdings | null = leaderPartyId ? holdingsOf(context.entries, partyHolder(leaderPartyId), book, undefined, context.defaultCondition) : null;
   const direction = leaderPartyId ? 'give' : data.direction;
   const sign = direction === 'give' ? 1 : -1;
 
@@ -364,9 +383,9 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
 
   /** What a holder holds now; null when the reader can't know (leader mode, characters) */
   const before = (key: string): Holdings | null => {
-    if (key.startsWith('party:')) return holdingsOf(context.entries, key, book);
+    if (key.startsWith('party:')) return holdingsOf(context.entries, key, book, undefined, context.defaultCondition);
     if (!isDm) return null;
-    return holdingsOf(context.entries, key, book, context.equipment.get(key) ?? { items: [], coins: 0 });
+    return holdingsOf(context.entries, key, book, context.equipment.get(key) ?? { items: [], coins: 0 }, context.defaultCondition);
   };
 
   const plan: Plan = useMemo(() => {
@@ -380,7 +399,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       const shares = shareItem(row.quantity ?? 0, keys, row.mode, row.individual);
       for (const key of keys) {
         const quantity = shares.shares[key] ?? 0;
-        if (quantity > 0) items[key].push(row.ref ? { ref: row.ref, quantity: quantity * sign } : { name: row.name ?? row.label, quantity: quantity * sign });
+        const stage = row.condition ? { condition: row.condition } : {};
+        if (quantity > 0) items[key].push(row.ref ? { ref: row.ref, quantity: quantity * sign, ...stage } : { name: row.name ?? row.label, quantity: quantity * sign });
       }
       if (shares.remainder > 0) itemRemainders.push(`${shares.remainder} ${row.label}`);
     }
@@ -407,8 +427,10 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         if ((storageHeld.coins[key] ?? 0) < count) storageShort.push(formatPurse({ [key]: count - (storageHeld.coins[key] ?? 0) }, book, c, lang));
       }
       for (const row of data.items) {
-        const given = Object.values(items).reduce((sum, list) => sum + list.filter((item) => (row.ref ? 'ref' in item && item.ref === row.ref : 'name' in item && item.name === row.name)).reduce((part, item) => part + item.quantity, 0), 0);
-        const held = storageHeld.items.find((item) => (row.ref ? 'ref' in item && item.ref === row.ref : 'name' in item && item.name === row.name))?.quantity ?? 0;
+        const sameLine = (item: HeldItem | ItemChange) =>
+          row.ref ? 'ref' in item && item.ref === row.ref && (item.condition ?? null) === (row.condition ?? null) : 'name' in item && item.name === row.name;
+        const given = Object.values(items).reduce((sum, list) => sum + list.filter(sameLine).reduce((part, item) => part + item.quantity, 0), 0);
+        const held = storageHeld.items.find(sameLine)?.quantity ?? 0;
         if (given > held) storageShort.push(`${given - held} ${row.label}`);
       }
     }
@@ -703,10 +725,15 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
               <ul className="flex flex-wrap gap-2">
                 {storageHeld.items.map((item) => {
                   const label = context.labelOf(item);
-                  const key = 'ref' in item ? `ref:${item.ref}` : `name:${item.name.toLocaleLowerCase(lang)}`;
+                  const key = 'ref' in item ? `ref:${item.ref}|${item.condition ?? ''}` : `name:${item.name.toLocaleLowerCase(lang)}`;
                   return (
                     <li key={key}>
-                      <Button size="sm" variant="ghost" icon="plus" onClick={() => addItem('ref' in item ? { key, label, ref: item.ref } : { key, label, name: item.name })}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon="plus"
+                        onClick={() => addItem('ref' in item ? { key, label, ref: item.ref, ...(item.condition ? { condition: item.condition } : {}) } : { key, label, name: item.name })}
+                      >
                         {`${item.quantity} ${label}`}
                       </Button>
                     </li>
@@ -730,7 +757,13 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
                           type="button"
                           className="realm-dashboard-row w-full px-3 py-2 text-left text-sm text-fg"
                           onClick={() => {
-                            addItem({ key: `ref:${option.ref}`, label: option.label, ref: option.ref });
+                            const condition = context.defaultCondition;
+                            addItem({
+                              key: `ref:${option.ref}|${condition ?? ''}`,
+                              label: context.labelOf({ ref: option.ref, quantity: 1, ...(condition ? { condition } : {}) }),
+                              ref: option.ref,
+                              ...(condition ? { condition } : {}),
+                            });
                             setSearch('');
                           }}
                         >
@@ -791,6 +824,19 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
                       onClick={() => update({ items: data.items.filter((entry) => entry.key !== row.key) })}
                     />
                   </div>
+                  {isDm && row.ref && context.stages.length > 0 && (
+                    <SelectField
+                      label={direction === 'give' ? dictionary.itemConditions.newCondition : dictionary.itemConditions.takeCondition}
+                      value={row.condition ?? context.defaultCondition ?? ''}
+                      options={context.stages.map((stage) => ({ value: stage.id, label: stageName(stage, dictionary.itemConditions.stages) }))}
+                      onChange={(condition) => {
+                        const key = `ref:${row.ref}|${condition}`;
+                        if (data.items.some((entry) => entry.key === key && entry.key !== row.key)) return;
+                        setItem(row.key, { condition, key, label: context.labelOf({ ref: row.ref!, quantity: 1, condition }) });
+                      }}
+                      className="max-w-xs"
+                    />
+                  )}
                   <ShareControls
                     choice={row.mode === 'each' ? { mode: 'each', split: 'equal' } : { mode: 'split', split: row.mode === 'individual' ? 'individual' : 'equal' }}
                     onChange={(choice) => setItem(row.key, { mode: choice.mode === 'each' ? 'each' : choice.split === 'individual' ? 'individual' : 'equal' })}
@@ -1005,10 +1051,11 @@ interface ReviewCardProps {
 function ReviewCard({ name, before, change, xp, short, context, t, c, lang }: ReviewCardProps) {
   const { book, labelOf } = context;
   const draft = { v: 2, id: '00000000-0000-7000-8000-000000000000', characterId: '00000000-0000-7000-8000-000000000000', coins: change.coins, items: change.items, reason: '' } as InventoryChange;
-  const after = before ? applyHoldings(before, draft, book) : null;
+  const after = before ? applyHoldings(before, draft, book, context.defaultCondition) : null;
   const empty = Object.keys(change.coins).length === 0 && change.items.length === 0 && !xp;
-  const touched = new Set(change.items.map((item) => ('ref' in item ? `ref:${item.ref}` : `name:${item.name.toLocaleLowerCase()}`)));
-  const relevant = (items: readonly HeldItem[]) => items.filter((item) => touched.has('ref' in item ? `ref:${item.ref}` : `name:${item.name.toLocaleLowerCase()}`));
+  const lineKey = (item: HeldItem | ItemChange) => ('ref' in item ? `ref:${item.ref}|${item.condition ?? ''}` : `name:${item.name.toLocaleLowerCase()}`);
+  const touched = new Set(change.items.map(lineKey));
+  const relevant = (items: readonly HeldItem[]) => items.filter((item) => touched.has(lineKey(item)));
   return (
     <div className={`space-y-2 rounded-xl border bg-surface p-4 ${short ? 'border-warning-line' : 'border-line'}`}>
       <h3 className="font-serif text-base font-bold text-heading">{name}</h3>
@@ -1061,7 +1108,7 @@ function ReviewCard({ name, before, change, xp, short, context, t, c, lang }: Re
 }
 
 /** Holdings after one more change */
-function applyHoldings(before: Holdings, change: InventoryChange, book: CurrencyBook): Holdings {
+function applyHoldings(before: Holdings, change: InventoryChange, book: CurrencyBook, defaultCondition: string | null = null): Holdings {
   const seed: InventoryChange = {
     v: 2,
     id: '00000000-0000-7000-8000-000000000001',
@@ -1070,5 +1117,5 @@ function applyHoldings(before: Holdings, change: InventoryChange, book: Currency
     items: before.items as ItemChange[],
     reason: '',
   };
-  return applyInventoryChanges({ items: [], coins: 0 }, [seed, change], book);
+  return applyInventoryChanges({ items: [], coins: 0 }, [seed, change], book, defaultCondition);
 }
