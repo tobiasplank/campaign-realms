@@ -1,0 +1,48 @@
+---
+/**
+ * Shell of the legal pages (imprint, privacy policy): public, no sign-in, no
+ * vault. The body text comes from the localized Markdown files in src/legal/.
+ */
+import Layout from './Layout.astro';
+import AppNavbar from '../components/base/AppNavbar.astro';
+import Heading from '../components/base/Heading.astro';
+import Link from '../components/base/Link.astro';
+import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
+import { t } from '../i18n';
+
+interface Props {
+  title: string;
+  /** "Last updated" date, ISO */
+  updated: string;
+}
+
+const { title, updated } = Astro.props;
+const user = Astro.locals.user;
+const locale = Astro.locals.locale || 'en';
+const updatedLabel = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(updated));
+---
+
+<Layout title={`${title} | ${t('nav.brand', {}, locale)}`}>
+  <div class="min-h-screen flex flex-col">
+    <AppNavbar brandHref={user ? '/dashboard' : '/'}>
+      {user ? (
+        <ProfileDropdown user={user} />
+      ) : (
+        <>
+          <Link href="/login" variant="nav">{t('nav.login', {}, locale)}</Link>
+          <Link href="/register" variant="primary" size="sm" shape="default">{t('nav.register', {}, locale)}</Link>
+        </>
+      )}
+    </AppNavbar>
+
+    <main class="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+      <header class="space-y-2">
+        <Heading tagName="h1" tagSize="h2">{title}</Heading>
+        <p class="text-xs text-fg-muted">{t('legal.updated', { date: updatedLabel }, locale)}</p>
+      </header>
+      <article class="realm-legal">
+        <slot />
+      </article>
+    </main>
+  </div>
+</Layout>

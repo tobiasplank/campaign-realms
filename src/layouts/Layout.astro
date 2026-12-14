@@ -5,14 +5,16 @@ import SiteFooter from '../components/navigation/SiteFooter.astro';
 
 interface Props {
   title?: string;
+  /** Layouts with their own footer (AuthLayout) turn this one off */
+  footer?: boolean;
 }
 
-const { title = 'CampaignRealms' } = Astro.props;
+const { title = 'CampaignRealms', footer = true } = Astro.props;
 const user = Astro.locals.user;
 ---
 
 <BaseDocument title={title} bodyClass="min-h-screen flex flex-col font-sans">
   <slot />
   {user && <SettingsModal user={user} />}
-  <SiteFooter />
+  {footer && <SiteFooter />}
 </BaseDocument>

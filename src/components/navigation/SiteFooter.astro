@@ -1,6 +1,6 @@
 ---
 /**
- * SiteFooter: copyright footer shared by the app and auth layouts.
+ * SiteFooter: copyright and legal links shared by the app and auth layouts.
  * - bar:   full-width footer bar with themed background and top border
  * - plain: text only, for centered layouts such as the auth pages
  */
@@ -17,10 +17,14 @@ const { variant = 'bar', locale = Astro.locals.locale || 'en', class: className 
 
 <footer
   class:list={[
-    'text-center text-xs',
+    'text-center text-xs space-y-2',
     variant === 'bar' ? 'realm-footer py-6' : 'realm-footer-plain mt-8',
     className,
   ]}
 >
+  <nav class="realm-footer-links flex justify-center gap-4" aria-label={t('footer.legalNav', {}, locale)}>
+    <a href="/imprint">{t('footer.imprint', {}, locale)}</a>
+    <a href="/privacy">{t('footer.privacy', {}, locale)}</a>
+  </nav>
   <p>{t('footer.copyright', { year: new Date().getFullYear(), brand: t('nav.brand', {}, locale) }, locale)}</p>
 </footer>

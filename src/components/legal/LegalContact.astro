@@ -1,0 +1,42 @@
+---
+/**
+ * Operator contact block for the legal pages (see src/lib/legal/contact.ts).
+ * Shows a hint while the server environment lacks the details.
+ */
+import { getLegalContact, phoneHref } from '../../lib/legal/contact';
+import { t } from '../../i18n';
+
+interface Props {
+  /** Phone and email lines below the address */
+  withChannels?: boolean;
+}
+
+const { withChannels = true } = Astro.props;
+const contact = getLegalContact();
+const locale = Astro.locals.locale || 'en';
+---
+
+{contact ? (
+  <div class="realm-legal-contact">
+    <p>{contact.name}</p>
+    {contact.addressLines.length > 0 && (
+      <address>
+        {contact.addressLines.map((line) => <span class="block">{line}</span>)}
+      </address>
+    )}
+    {withChannels && (
+      <p>
+        {contact.phone && (
+          <span class="block">
+            {t('legal.phone', {}, locale)}: <a href={phoneHref(contact.phone)}>{contact.phone}</a>
+          </span>
+        )}
+        <span class="block">
+          {t('legal.email', {}, locale)}: <a href={`mailto:${contact.email}`}>{contact.email}</a>
+        </span>
+      </p>
+    )}
+  </div>
+) : (
+  <p class="realm-legal-missing">{t('legal.contactMissing', {}, locale)}</p>
+)}

@@ -118,7 +118,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   // 3. Maintenance mode enforcement for non-admin users
   const isMaintenanceRoute = pathname === '/maintenance';
+  // The legal pages stay reachable in every state (imprint and privacy duties)
+  const isLegalRoute = pathname === '/imprint' || pathname === '/privacy';
   const isAuthAllowedInMaintenance =
+    isLegalRoute ||
     pathname === '/login' ||
     pathname === '/login/mfa' ||
     pathname === '/api/auth/login' ||

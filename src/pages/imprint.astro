@@ -1,0 +1,17 @@
+---
+import LegalLayout from '../layouts/LegalLayout.astro';
+import LegalContact from '../components/legal/LegalContact.astro';
+import { LEGAL_UPDATED, legalDocument } from '../lib/legal/documents';
+import { t } from '../i18n';
+
+const locale = Astro.locals.locale || 'en';
+const Body = legalDocument('imprint', locale);
+---
+
+<LegalLayout title={t('legal.imprintTitle', {}, locale)} updated={LEGAL_UPDATED}>
+  <h2>{t('legal.imprintOperator', {}, locale)}</h2>
+  <LegalContact />
+  <Body />
+  <h2>{t('legal.imprintEditorial', {}, locale)}</h2>
+  <LegalContact withChannels={false} />
+</LegalLayout>
