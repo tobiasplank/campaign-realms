@@ -100,7 +100,7 @@ export interface ShopPayload {
 export const TRADE_STATUSES = ['booked', 'declined', 'undone'] as const;
 export type TradeStatus = (typeof TRADE_STATUSES)[number];
 
-export const DECLINE_REASONS = ['closed', 'unknown-line', 'out-of-stock', 'not-for-sale', 'not-buying', 'haggle', 'price', 'cash', 'invalid'] as const;
+export const DECLINE_REASONS = ['closed', 'unknown-line', 'out-of-stock', 'not-for-sale', 'not-buying', 'haggle', 'price', 'cash', 'invalid', 'not-held', 'dm-declined'] as const;
 export type DeclineReason = (typeof DECLINE_REASONS)[number];
 
 export interface TradeLine {

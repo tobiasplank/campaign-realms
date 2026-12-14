@@ -97,7 +97,7 @@ export default function ShopCart(props: ShopCartProps) {
     (async () => {
       const response = await fetchInventory(props.campaignId, [characterId]);
       const { entries } = await openInventory(props.campaignId, response, { kind: 'owner', identity: props.identity });
-      const holdings = holdingsOf(entries, characterId, context.book, sheets.get(characterId)?.sheet.equipment, context.defaultCondition);
+      const holdings = holdingsOf(entries, characterId, context.book, sheets.get(characterId)?.sheet.equipment, context.conditions);
       return { holdings, request: openRequestsOf(entries, characterId, context.book).get(shop.id) ?? null };
     })()
       .then((next) => active && setCustomer(next))
@@ -105,7 +105,7 @@ export default function ShopCart(props: ShopCartProps) {
     return () => {
       active = false;
     };
-  }, [characterId, sheets, props.campaignId, props.identity, context.book, context.defaultCondition, shop.id, run]);
+  }, [characterId, sheets, props.campaignId, props.identity, context.book, context.conditions, shop.id, run]);
   useRealtime(props.campaignId, LIVE_TABLES, () => setRun((count) => count + 1), { enabled: trading, throttleMs: 1000 });
 
   useEffect(() => {
@@ -301,7 +301,7 @@ export default function ShopCart(props: ShopCartProps) {
       {trading && customer?.request && (
         <Alert tone="info">
           <span className="flex flex-wrap items-center justify-between gap-2">
-            <span>{t.requestOpen}</span>
+            <span>{Object.keys(customer.request.change.shop?.order.haggle ?? {}).length > 0 ? t.requestHaggled : t.requestOpen}</span>
             <Button variant="ghost" size="sm" onClick={() => void withdraw()} busy={busy}>
               {t.withdraw}
             </Button>

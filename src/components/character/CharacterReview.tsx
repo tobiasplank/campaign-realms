@@ -534,6 +534,7 @@ function Review({
             lang={lang}
             userId={identity.userId}
             inventory={inventory}
+            countsWear={false}
             companionAction={assign || undefined}
             portrait={<PortraitImage portrait={card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="realm-doll__image" tall />}
           />

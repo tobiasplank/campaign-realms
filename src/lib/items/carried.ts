@@ -3,14 +3,14 @@
  * starting equipment plus the inventory ledger, with the item conditions of
  * the campaign. Armor Class and weapon attacks are derived from it.
  */
-import { applyInventoryChanges, type InventoryChange } from '../campaign/inventory';
+import { applyInventoryChanges, type CountedChange } from '../campaign/inventory';
 import type { CurrencyBook } from '../campaign/currency';
 import type { CharacterSheet, InventoryEntry } from '../rules/srd521/types';
 import type { SheetContext } from '../rules/srd521/derive';
 import { activeStages, defaultStage, type ConditionSettings } from './conditions';
 
 export interface CarriedSource {
-  changes: readonly InventoryChange[];
+  changes: readonly CountedChange[];
   book: CurrencyBook;
   conditions: ConditionSettings;
 }

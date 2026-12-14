@@ -39,7 +39,6 @@ import { formatPurse } from '../currency/labels';
 import { itemsText, loadItemLabels } from './shared';
 import TransferForm from './TransferForm';
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
-import { defaultConditionOf } from '../../../lib/items/carried';
 
 interface PartyStorageProps {
   campaignId: string;
@@ -96,7 +95,7 @@ export default function PartyStorage(props: PartyStorageProps) {
         shared.current = true;
         void shareWithNewMembers(campaignId, partyId, reader, response).catch((err) => console.warn('[party storage] Sharing failed:', err));
       }
-      return { entries, holdings: holdingsOf(entries, partyHolder(partyId), book, undefined, defaultConditionOf(conditions)), book, labelOf };
+      return { entries, holdings: holdingsOf(entries, partyHolder(partyId), book, undefined, conditions), book, labelOf };
     })()
       .then((next) => {
         if (!active) return;

@@ -42,7 +42,6 @@ import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { showToast } from '../../../lib/ui/toast';
 import { activeStages } from '../../../lib/items/conditions';
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
-import { defaultConditionOf } from '../../../lib/items/carried';
 import { withConditionLabels } from '../distribution/shared';
 
 export interface NpcPageProps {
@@ -148,7 +147,7 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
             }
           : null,
         content,
-        holdings: holdingsOf(entries, record.id, book, undefined, defaultConditionOf(conditions)),
+        holdings: holdingsOf(entries, record.id, book, undefined, conditions),
         book,
         labelOf,
       };

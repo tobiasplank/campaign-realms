@@ -24,25 +24,9 @@ import { resolveBuild } from '../../../lib/rules/srd521/choices';
 import { STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
 import type { CharacterBuild } from '../../../lib/rules/srd521/types';
 import type { ContentDraft } from './draft';
+import { loadWizardSources } from '../../../lib/srd/wizardSources';
 
 type SourcesState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ready'; sources: ContentSource[] } | { kind: 'failed' };
-
-/** Loaded once per page; the SRD only changes with a new seed */
-let cachedSources: Promise<ContentSource[]> | null = null;
-
-function loadSources(): Promise<ContentSource[]> {
-  cachedSources ??= fetch('/api/srd/wizard', { headers: { Accept: 'application/json' } })
-    .then(async (response) => {
-      const body = (await response.json().catch(() => ({}))) as { sources?: ContentSource[] };
-      if (!response.ok || !Array.isArray(body.sources)) throw new Error(`HTTP ${response.status}`);
-      return body.sources;
-    })
-    .catch((err: unknown) => {
-      cachedSources = null;
-      throw err;
-    });
-  return cachedSources;
-}
 
 const EMPTY_CONTENT = createRulesContent([]);
 const emptyStory = () => Object.fromEntries(STORY_FIELDS.map((field) => [field, ''])) as Record<StoryField, string>;
@@ -76,7 +60,7 @@ export function useCommonerBuild({
   useEffect(() => {
     if (!build || state.kind !== 'idle') return;
     setState({ kind: 'loading' });
-    loadSources()
+    loadWizardSources()
       .then((sources) => setState({ kind: 'ready', sources }))
       .catch((err) => {
         console.error('[content] Loading the rules content failed:', err);
@@ -162,7 +146,7 @@ export function CommonerSheet({ build, library, lang, dictionary }: { build: Cha
   const [state, setState] = useState<SourcesState>({ kind: 'loading' });
   useEffect(() => {
     let active = true;
-    loadSources()
+    loadWizardSources()
       .then((sources) => active && setState({ kind: 'ready', sources }))
       .catch((err) => {
         console.error('[content] Loading the rules content failed:', err);

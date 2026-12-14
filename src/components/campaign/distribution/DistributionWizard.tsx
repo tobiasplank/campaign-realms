@@ -68,7 +68,7 @@ import { fetchNpcs, openNpcSection } from '../../../lib/npcs/client';
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
 import { createRulesLabels } from '../../character/labels';
-import { activeStages, stageName, type ConditionStage } from '../../../lib/items/conditions';
+import { activeStages, stageName, type ConditionSettings, type ConditionStage } from '../../../lib/items/conditions';
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
 import { defaultConditionOf } from '../../../lib/items/carried';
 import { lootCondition, matchGear, mergeLoot, takeLootPrefill, type LootPrefill } from '../../../lib/items/loot';
@@ -208,6 +208,7 @@ interface WizardContext {
   stages: readonly ConditionStage[];
   /** Stage of items without one; null while conditions are off */
   defaultCondition: string | null;
+  conditions: ConditionSettings | null;
   response: InventoryResponse;
   entries: OpenedEntry[];
   /** DM roles: starting equipment of each character */
@@ -296,7 +297,7 @@ function Loader(props: Inner) {
           props.rules.advancement === 'xp' ? loadLedger(campaignId, keys, identity) : Promise.resolve(null),
         ]);
         const { entries } = await openInventory(campaignId, response, { kind: 'dm', keys });
-        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, response, entries, equipment, ledger, npcs };
+        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment, ledger, npcs };
       }
       if (!leaderPartyId) throw new InventoryError(403, 'not-allowed');
       // NPC members the leader knows (revealed or assigned to them) receive like characters
@@ -311,7 +312,7 @@ function Loader(props: Inner) {
       ).filter((npc): npc is { id: string; name: string; role: string } => npc !== null);
       for (const npc of npcs) names.set(npc.id, npc.name);
       const { entries } = await openInventory(campaignId, response, { kind: 'owner', identity });
-      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, response, entries, equipment: new Map(), ledger: null, npcs };
+      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment: new Map(), ledger: null, npcs };
     })()
       .then((loaded) => active && setContext(loaded))
       .catch((err) => {
@@ -429,7 +430,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         ? context.npcs.filter((npc) => leaderMembers.includes(npc.id) && context.response.owners[npc.id]?.publicKeys).map((npc) => ({ id: npc.id, name: npc.name, detail: dictionary.npcs.npcLabel }))
         : [],
     );
-  const storageHeld: Holdings | null = leaderPartyId ? holdingsOf(context.entries, partyHolder(leaderPartyId), book, undefined, context.defaultCondition) : null;
+  const storageHeld: Holdings | null = leaderPartyId ? holdingsOf(context.entries, partyHolder(leaderPartyId), book, undefined, context.conditions) : null;
   const direction = leaderPartyId ? 'give' : data.direction;
   const sign = direction === 'give' ? 1 : -1;
 
@@ -443,9 +444,9 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
 
   /** What a holder holds now; null when the reader can't know (leader mode, characters) */
   const before = (key: string): Holdings | null => {
-    if (key.startsWith('party:')) return holdingsOf(context.entries, key, book, undefined, context.defaultCondition);
+    if (key.startsWith('party:')) return holdingsOf(context.entries, key, book, undefined, context.conditions);
     if (!isDm) return null;
-    return holdingsOf(context.entries, key, book, context.equipment.get(key) ?? { items: [], coins: 0 }, context.defaultCondition);
+    return holdingsOf(context.entries, key, book, context.equipment.get(key) ?? { items: [], coins: 0 }, context.conditions);
   };
 
   const plan: Plan = useMemo(() => {

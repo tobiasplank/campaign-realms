@@ -22,6 +22,7 @@ import { createRulesLabels } from '../character/labels';
 import { formatPurse } from '../campaign/currency/labels';
 import ShopEditor, { type ShopDraft } from './ShopEditor';
 import ShopCart from './ShopCart';
+import ShopDecisions from './ShopDecisions';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
@@ -443,6 +444,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
               isDm={isDm}
             />
 
+            {isDm && <ShopDecisions shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} onChanged={reload} />}
             {isDm && <ShopJournal shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} onChanged={reload} />}
           </article>
         ) : (

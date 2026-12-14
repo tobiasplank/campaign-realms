@@ -348,6 +348,7 @@ export function resultText(record: AttackRecord, dictionary: TranslationDictiona
   const t = dictionary.encounters.attack;
   if (record.outcome === 'void') return t.result.void;
   if (record.kind === 'effect') {
+    if (record.outcome === 'pending') return t.result.pending;
     if (record.heals) return formatMessage(t.result.healed, { amount: record.applied });
     return record.damage > 0 ? formatMessage(t.result.damage, { amount: record.applied }) : formatMessage(t.result.affected, { name: record.name });
   }
@@ -402,6 +403,16 @@ export function ResultChips({ dictionary, records, isDm, busy, name, onResolve }
                 {t.undo}
               </button>
             )}
+            {isDm && record.kind === 'effect' && record.outcome === 'pending' && (
+              <>
+                <button type="button" className="realm-chip-action" disabled={busy} onClick={() => onResolve(record, 'hit')}>
+                  {t.applyEffect}
+                </button>
+                <button type="button" className="realm-chip-action" disabled={busy} onClick={() => onResolve(record, 'none')}>
+                  {t.outcomes.none}
+                </button>
+              </>
+            )}
           </li>
         );
       })}
@@ -444,6 +455,16 @@ export function AttackLog({ dictionary, state, isDm, busy, onResolve }: AttackLo
                     {outcome === 'void' ? t.undo : t.outcomes[outcome]}
                   </Button>
                 ))}
+              </span>
+            )}
+            {isDm && record.kind === 'effect' && record.outcome === 'pending' && (
+              <span className="flex flex-wrap gap-1">
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => onResolve(record, 'hit')}>
+                  {t.applyEffect}
+                </Button>
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => onResolve(record, 'none')}>
+                  {t.outcomes.none}
+                </Button>
               </span>
             )}
           </li>

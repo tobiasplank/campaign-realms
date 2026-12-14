@@ -199,7 +199,14 @@ export function PlayableSheet({
   inventory,
   portrait,
   companionAction,
+  countsWear = true,
 }: {
+  /**
+   * Whether this browser counts automatic wear. Only the owner's: in the DM
+   * view of a player's character the owner's browser books the same hits
+   * (audit WP-05, F-A9c-3).
+   */
+  countsWear?: boolean;
   /** Another action in the Companions tab (DM roles: assign a companion) */
   companionAction?: ReactNode;
   /** The portrait in the middle of the paper doll (inventory tab) */
@@ -228,7 +235,7 @@ export function PlayableSheet({
   const playProps = { state: play.state, limits, onChange: play.update };
   const speed = speedWithConditions(sheet.speed, conditions.active, conditions.exhaustion);
   const itemName = useCallback((ref: string) => labels.entry('item', ref), [labels]);
-  const care = useItemCare({ sheet, content, ledger: inventory, state: play.state, update: play.update, roller, dictionary, itemName });
+  const care = useItemCare({ sheet, content, ledger: inventory, state: play.state, update: play.update, roller, dictionary, itemName, countsWear });
   return (
     <ItemCareContext.Provider value={care}>
       {opened.stateDamaged && <Alert tone="warning">{t.stateDamaged}</Alert>}

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { applyInventoryChanges, changeAllowed, parseInventoryChange, toStoredChange, type InventoryChange } from '../inventory';
-import { entryValid, openTrades, type OpenedEntry } from '../inventoryStore';
+import { applyInventoryChanges, changeAllowed, conditionMoveAllowed, parseInventoryChange, toStoredChange, type InventoryChange } from '../inventory';
+import { countingChanges, entryValid, openTrades, type OpenedEntry } from '../inventoryStore';
 import { defaultCurrencyBook } from '../currency';
+import { defaultConditionSettings } from '../../items/conditions';
 
 const CHARACTER = '01a24f67-bae7-77a8-bb61-c224b3b185b8';
 const ID_A = '01a25000-0000-7000-8000-000000000001';
@@ -180,5 +181,106 @@ describe('both sides of a trade', () => {
     const bigger = { [CHARACTER]: { coins: { 'srd:gp': -30 }, items: [] }, [OTHER]: { coins: { 'srd:gp': 30 }, items: [] } };
     expect(entryValid(opened(OTHER, bigger), [mine, opened(OTHER, bigger)], book)).toBe(false);
     expect(openTrades([opened(CHARACTER, deal, 'author', 'applied')], CHARACTER, book)).toEqual([]);
+  });
+});
+
+describe('applyInventoryChanges with member changes (audit WP-05, F-A5-1)', () => {
+  const ID_C = '01a25000-0000-7000-8000-000000000003';
+  const strict = (value: InventoryChange) => ({ ...value, strict: true as const });
+  const start = { items: [{ item: 'srd:item:rope', quantity: 1 }], coins: 0 };
+
+  it('skips a forged exchange that pays with coins the holder lacks', () => {
+    const forged = strict(change(ID_A, { 'srd:cp': -1000, 'srd:gp': 10 }, [], 'exchange'));
+    expect(applyInventoryChanges(start, [forged], book).coins).toEqual({});
+    // The same entry from a DM role still clamps (unchanged behavior)
+    expect(applyInventoryChanges(start, [change(ID_A, { 'srd:cp': -1000, 'srd:gp': 10 }, [], 'exchange')], book).coins).toEqual({ 'srd:gp': 10 });
+  });
+
+  it('skips a condition move of an item the holder does not have', () => {
+    const forged = strict({ ...change(ID_A, {}, [{ ref: 'srd:item:plate-armor', condition: 'worn', quantity: -1 }, { ref: 'srd:item:plate-armor', condition: 'good', quantity: 1 }]), kind: 'condition' });
+    const result = applyInventoryChanges(start, [forged], book, 'good');
+    expect(result.items).toEqual([{ ref: 'srd:item:rope', quantity: 1, condition: 'good' }]);
+  });
+
+  it('applies a change as a whole when the holder holds what it takes', () => {
+    const paid = strict(change(ID_A, { 'srd:gp': 5 }, []));
+    const spend = strict(change(ID_B, { 'srd:gp': -3 }, [{ ref: 'srd:item:rope', quantity: -1 }, { ref: 'srd:item:torch', quantity: 2 }]));
+    const result = applyInventoryChanges(start, [paid, spend], book);
+    expect(result.coins).toEqual({ 'srd:gp': 2 });
+    expect(result.items).toEqual([{ ref: 'srd:item:torch', quantity: 2 }]);
+  });
+
+  it('skips a trade or gift side that gives away more than is held, and keeps later changes', () => {
+    const gift = strict(change(ID_A, { 'srd:gp': -50 }, [{ ref: 'srd:item:rope', quantity: -1 }]));
+    const later = strict(change(ID_C, {}, [{ ref: 'srd:item:rope', quantity: -1 }]));
+    const result = applyInventoryChanges(start, [gift, later], book);
+    expect(result.items).toEqual([]);
+    expect(result.coins).toEqual({});
+  });
+
+  it('skips a member change that uses up more than the holder has', () => {
+    const used = strict(change(ID_A, {}, [{ ref: 'srd:item:rope', quantity: -2 }]));
+    expect(applyInventoryChanges(start, [used], book).items).toEqual([{ ref: 'srd:item:rope', quantity: 1 }]);
+  });
+});
+
+describe('countingChanges', () => {
+  it('marks member changes strict and leaves DM changes as they are', () => {
+    const entry = (id: string, authorRole: 'owner' | 'dm'): OpenedEntry => ({
+      entry: { id, characterId: CHARACTER, partyId: null, authorId: 'author', authorRole, status: 'applied', distributionId: null } as never,
+      change: { ...change(id, {}, [{ ref: 'srd:item:rope', quantity: -1 }]), kind: 'use' },
+    });
+    const counted = countingChanges([entry(ID_A, 'owner'), entry(ID_B, 'dm')], CHARACTER, book, null);
+    expect(counted.map((item) => item.strict)).toEqual([true, undefined]);
+  });
+
+  it('counts a condition request a DM role approved in full, and an own repair only when held', () => {
+    const settings = { ...defaultConditionSettings(), mode: 'standard' as const, wear: 'manual' as const };
+    const repair = (id: string, decidedBy: string | null): OpenedEntry => ({
+      entry: { id, characterId: CHARACTER, partyId: null, authorId: 'author', authorRole: 'owner', status: 'applied', distributionId: null, decidedBy } as never,
+      change: { ...change(id, {}, [{ ref: 'srd:item:dagger', condition: 'worn', quantity: -1 }, { ref: 'srd:item:dagger', condition: 'good', quantity: 1 }]), kind: 'condition' },
+    });
+    const counted = countingChanges([repair(ID_A, 'dm-user'), repair(ID_B, null)], CHARACTER, book, settings);
+    expect(counted.map((item) => [item.id, item.strict])).toEqual([[ID_A, undefined]]);
+  });
+
+  it('counts a shop trade a DM browser booked in full, so it matches the shop', () => {
+    const trade: OpenedEntry = {
+      entry: { id: ID_A, characterId: CHARACTER, partyId: null, authorId: 'author', authorRole: 'owner', status: 'applied', distributionId: null, decidedBy: 'dm-user' } as never,
+      change: { ...change(ID_A, { 'srd:gp': -1 }, [{ ref: 'srd:item:rope', quantity: 1 }]), kind: 'shop', shop: { id: ID_B, order: { buy: [], sell: [], haggle: {} } } },
+    };
+    expect(countingChanges([trade], CHARACTER, book, null).map((item) => item.strict)).toEqual([undefined]);
+  });
+});
+
+describe('conditionMoveAllowed (audit WP-05, F-A9c-2)', () => {
+  const settings = (wear: 'manual' | 'automatic') => ({ ...defaultConditionSettings(), mode: 'standard' as const, wear });
+  const move = (from: string, to: string) => ({ ...change(ID_A, {}, [{ ref: 'srd:item:chain-mail', condition: from, quantity: -1 }, { ref: 'srd:item:chain-mail', condition: to, quantity: 1 }]), kind: 'condition' as const });
+  const material = { ...change(ID_A, {}, [{ ref: 'campaign:iron@1', condition: 'good', quantity: -1 }]), kind: 'condition' as const };
+
+  it('lets automatic wear move down and repairs move up to the default stage', () => {
+    expect(conditionMoveAllowed(move('good', 'worn'), settings('automatic'), false)).toBe(true);
+    expect(conditionMoveAllowed(move('broken', 'good'), settings('automatic'), false)).toBe(true);
+  });
+
+  it('refuses a forged repair past the default stage without a DM decision', () => {
+    expect(conditionMoveAllowed(move('broken', 'excellent'), settings('automatic'), false)).toBe(false);
+    expect(conditionMoveAllowed(move('broken', 'excellent'), settings('automatic'), true)).toBe(true);
+  });
+
+  it('needs a DM decision for repairs under manual wear, and conditions on', () => {
+    expect(conditionMoveAllowed(move('worn', 'good'), settings('manual'), false)).toBe(false);
+    expect(conditionMoveAllowed(move('worn', 'good'), settings('manual'), true)).toBe(true);
+    expect(conditionMoveAllowed(move('worn', 'good'), defaultConditionSettings(), true)).toBe(false);
+  });
+
+  it('keeps wear booked before a switch to manual wear', () => {
+    expect(conditionMoveAllowed(move('good', 'worn'), settings('manual'), false)).toBe(true);
+    expect(conditionMoveAllowed(move('worn', 'badly-worn'), settings('manual'), false)).toBe(true);
+  });
+
+  it('always lets material be used up', () => {
+    expect(conditionMoveAllowed(material, settings('manual'), false)).toBe(true);
+    expect(conditionMoveAllowed(material, null, false)).toBe(true);
   });
 });
