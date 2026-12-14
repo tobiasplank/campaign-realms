@@ -1,0 +1,50 @@
+# Required status check for main: the ruleset on main only allows merges
+# whose pull request passed the "check" job below.
+name: CI
+
+on:
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      # Same Node major as deploy.yml
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Astro check
+        run: pnpm exec astro check
+
+      - name: Tests
+        run: pnpm exec vitest run
+
+      - name: Build
+        run: pnpm build
