@@ -1216,79 +1216,6 @@ export type Database = {
           },
         ]
       }
-      campaign_social_recovery_settings: {
-        Row: {
-          campaign_id: string
-          id: string
-          is_enabled: boolean | null
-          threshold_k: number | null
-          total_shards_n: number | null
-          updated_at: string | null
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          campaign_id: string
-          id?: string
-          is_enabled?: boolean | null
-          threshold_k?: number | null
-          total_shards_n?: number | null
-          updated_at?: string | null
-          user_id: string
-        }
-        Update: {
-          campaign_id?: string
-          id?: string
-          is_enabled?: boolean | null
-          threshold_k?: number | null
-          total_shards_n?: number | null
-          updated_at?: string | null
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "campaign_social_recovery_settings_campaign_id_fkey"
-            columns: ["campaign_id"]
-            referencedRelation: "campaigns"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      campaign_social_recovery_shards: {
-        Row: {
-          campaign_id: string
-          created_at: string | null
-          encrypted_shard: string
-          id: string
-          owner_user_id: string
-          trustee_user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          campaign_id: string
-          created_at?: string | null
-          encrypted_shard: string
-          id?: string
-          owner_user_id: string
-          trustee_user_id: string
-        }
-        Update: {
-          campaign_id?: string
-          created_at?: string | null
-          encrypted_shard?: string
-          id?: string
-          owner_user_id?: string
-          trustee_user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "campaign_social_recovery_shards_campaign_id_fkey"
-            columns: ["campaign_id"]
-            referencedRelation: "campaigns"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       campaign_trades: {
         Row: {
           campaign_id: string
@@ -1888,37 +1815,6 @@ export type Database = {
           ruleset?: string
           slug?: string
           updated_at?: string
-        }
-        Relationships: []
-      }
-      device_handshake_requests: {
-        Row: {
-          created_at: string | null
-          encrypted_payload: string | null
-          ephemeral_public_key: string
-          expires_at: string | null
-          id: string
-          status: string | null
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string | null
-          encrypted_payload?: string | null
-          ephemeral_public_key: string
-          expires_at?: string | null
-          id?: string
-          status?: string | null
-          user_id: string
-        }
-        Update: {
-          created_at?: string | null
-          encrypted_payload?: string | null
-          ephemeral_public_key?: string
-          expires_at?: string | null
-          id?: string
-          status?: string | null
-          user_id?: string
         }
         Relationships: []
       }

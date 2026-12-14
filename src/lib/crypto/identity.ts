@@ -19,19 +19,12 @@ import {
   unlockVaultWithPassword,
   unlockVaultWithRecoverySeed,
 } from './vault';
+import { generateRecoveryMnemonic } from './recoverySeed';
+import { parseVaultResponse, PASSWORD_VAULT, RECOVERY_VAULT, type VaultRow } from './vaultWire';
 import type { HybridPrivateKeys, HybridPublicKeys, SigningPrivateKeys, SigningPublicKeys } from './types';
 
 const VAULT_URL = '/api/crypto/vault';
-const PASSWORD_VAULT = 'password_argon2id';
-const RECOVERY_VAULT = 'recovery_seed';
 export const MIN_VAULT_PASSWORD_LENGTH = 10;
-
-interface VaultRow {
-  vault_type: string;
-  encrypted_private_key: string;
-  kdf_salt: string;
-  kdf_iterations: number | null;
-}
 
 export type IdentityState =
   | { state: 'missing' }
@@ -89,7 +82,8 @@ export async function loadIdentityState(userId: string): Promise<IdentityState> 
 
   const response = await fetch(VAULT_URL, { headers: { Accept: 'application/json' } });
   if (!response.ok) throw new IdentityError('request-failed');
-  const body = (await response.json()) as { publicKeys: HybridPublicKeys | null; vaults: VaultRow[] };
+  const body = parseVaultResponse(await response.json().catch(() => null));
+  if (!body) throw new IdentityError('request-failed');
   if (!body.publicKeys) return { state: 'missing' };
   return {
     state: 'locked',
@@ -219,6 +213,19 @@ export async function recoverIdentityWithSeed(
   const identity = currentIdentity(userId);
   if (!identity) throw new IdentityError('request-failed');
   return identity;
+}
+
+/**
+ * Replaces the recovery seed of an unlocked identity: a new 12-word seed
+ * re-encrypts the private keys into the seed vault, the old seed stops
+ * working. Returns the new words, which the user must write down; they are
+ * shown once and never leave the browser.
+ */
+export async function renewRecoverySeed(identity: Identity): Promise<string> {
+  const mnemonic = generateRecoveryMnemonic(128);
+  const recoveryVault = await reencryptRecoveryVault(mnemonic, identity.privateKeys);
+  await postVault({ vaults: [{ vaultType: RECOVERY_VAULT, ...recoveryVault }] });
+  return mnemonic;
 }
 
 /**

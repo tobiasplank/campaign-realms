@@ -67,7 +67,6 @@ The `.env*.example` files are templates without values. Real `.env` files are ne
 | `pnpm dlx supabase db diff` | Show schema drift between migrations and the local database |
 | `node scripts/verify-campaign-flow.mjs` | Check the campaign flow (i18n consistency and more) |
 | `node scripts/verify-asset-pipeline.mjs` | Check the asset / WebP pipeline |
-| `node scripts/verify-e2ee-crypto.ts` | Check the E2EE and recovery crypto |
 
 ## Project structure
 
