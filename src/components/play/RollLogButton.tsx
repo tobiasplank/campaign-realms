@@ -1,6 +1,7 @@
 /**
  * Hexagonal button at the bottom right that opens the latest rolls of the
- * signed-in user, plus a small dice tray for free rolls. The list lives on
+ * signed-in user, plus a dice tray for free rolls: clicked dice stack into
+ * an editable formula that is rolled with "Roll". The list lives on
  * this device only (src/lib/play/rollLog.ts), so it works with and without
  * a campaign.
  */
@@ -10,7 +11,8 @@ import FloatingActionButton from '../base/FloatingActionButton';
 import Icon from '../base/Icon';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
-import { DIE_SIZES } from '../../lib/play/dice';
+import { DIE_SIZES, type DieSize } from '../../lib/play/dice';
+import { addTrayDie, trayCounts } from '../../lib/play/diceTray';
 import { clearRollLog, useRollLog } from '../../lib/play/rollLog';
 import { formatMessage } from '../../lib/ui/format';
 import { localDice, rollDetail, useRoller } from './useRoller';
@@ -46,15 +48,23 @@ export default function RollLogButton({ userId, lang, dictionary: given }: RollL
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
+  // The text is the source; the counts on the dice follow it
+  const counts = trayCounts(formula);
+  const addDie = (sides: DieSize) => {
+    setFormula((current) => addTrayDie(current, sides, t.dieSymbol));
+    setInvalid(false);
+  };
+
+  /** Rolls only here; the tray keeps the formula for another roll */
   const rollFree = (event: FormEvent) => {
     event.preventDefault();
-    const entry = roller.formula('dice', localDice(formula.trim().toLowerCase().replaceAll('w', 'd'), t), formula);
+    const text = formula.trim();
+    const entry = roller.formula('dice', `${t.freeRoll} ${localDice(text.toLowerCase().replaceAll('w', 'd'), t)}`, text);
     setInvalid(entry === null);
-    if (entry) setFormula('');
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-3 print:hidden">
+    <div className="fixed bottom-5 left-5 z-40 flex flex-col items-start gap-3 print:hidden">
       {open && (
         <section
           id={panelId}
@@ -96,17 +106,27 @@ export default function RollLogButton({ userId, lang, dictionary: given }: RollL
 
           <footer className="px-4 py-3 border-t border-line-subtle space-y-2">
             <h3 className="text-2xs font-semibold text-fg-muted">{t.quickDice}</h3>
+            {/* Clicking stacks dice into the formula below; nothing is rolled yet */}
             <div className="flex flex-wrap gap-1.5">
-              {DIE_SIZES.map((sides) => (
-                <button
-                  key={sides}
-                  type="button"
-                  className="realm-btn realm-btn--secondary realm-btn--sm font-mono"
-                  onClick={() => roller.formula('dice', `${t.freeRoll} ${localDice(`1d${sides}`, t)}`, `1d${sides}`)}
-                >
-                  {localDice(`d${sides}`, t)}
-                </button>
-              ))}
+              {DIE_SIZES.map((sides) => {
+                const count = counts[sides] ?? 0;
+                return (
+                  <button
+                    key={sides}
+                    type="button"
+                    className={`realm-btn realm-btn--${count > 0 ? 'primary' : 'secondary'} realm-btn--sm font-mono relative`}
+                    aria-label={count > 0 ? formatMessage(t.dieCount, { die: localDice(`d${sides}`, t), count }) : formatMessage(t.addDie, { die: localDice(`d${sides}`, t) })}
+                    onClick={() => addDie(sides)}
+                  >
+                    {localDice(`d${sides}`, t)}
+                    {count > 0 && (
+                      <span className="realm-die-count" aria-hidden="true">
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
             <form className="flex gap-2" onSubmit={rollFree}>
               <input
@@ -120,8 +140,13 @@ export default function RollLogButton({ userId, lang, dictionary: given }: RollL
                 aria-label={t.formula}
                 aria-invalid={invalid || undefined}
                 placeholder={t.formula}
-                className="realm-input min-w-0 flex-1"
+                className="realm-input min-w-0 flex-1 font-mono"
               />
+              {formula && (
+                <button type="button" className="realm-btn realm-btn--ghost realm-btn--sm" aria-label={t.clearTray} title={t.clearTray} onClick={() => setFormula('')}>
+                  <Icon name="close" />
+                </button>
+              )}
               <Button type="submit" variant="primary" size="sm" icon="dices" disabled={!formula.trim()}>
                 {t.rollFormula}
               </Button>

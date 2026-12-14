@@ -6,9 +6,9 @@
  * - per character: its parties, joining and leaving. DM roles add directly
  *   and accept requests; players ask for their own characters to join.
  */
+import type { PartyCast } from '../../../lib/campaignContent/payload';
 import { useCallback, useEffect, useState } from 'react';
 import Button from '../../base/Button';
-import ConfirmButton from '../../base/ConfirmButton';
 import Checkbox from '../../base/Checkbox';
 import Icon from '../../base/Icon';
 import Tag from '../../base/Tag';
@@ -87,7 +87,20 @@ export function usePartyData(campaignId: string, identity: Identity, locale: str
 }
 
 /** Filter chips: all characters or one party */
-export function PartyFilter({ data, value, onChange, labels }: { data: PartyData; value: string | null; onChange: (party: string | null) => void; labels: Labels }) {
+export function PartyFilter({
+  data,
+  value,
+  onChange,
+  labels,
+  cast,
+}: {
+  data: PartyData;
+  value: string | null;
+  onChange: (party: string | null) => void;
+  labels: Labels;
+  /** Only parties of this cast */
+  cast?: PartyCast;
+}) {
   if (data.parties.length === 0) return null;
   const chip = (id: string | null, label: string) => (
     <button
@@ -103,7 +116,7 @@ export function PartyFilter({ data, value, onChange, labels }: { data: PartyData
   return (
     <div role="group" aria-label={labels.filterLabel} className="flex flex-wrap items-center gap-2">
       {chip(null, labels.filterAll)}
-      {data.parties.map((party) => chip(party.id, data.nameOf(party.name)))}
+      {data.parties.filter((party) => !cast || party.cast === cast).map((party) => chip(party.id, data.nameOf(party.name)))}
     </div>
   );
 }
@@ -131,6 +144,7 @@ export function PartyForm({
   identity,
   locale,
   party,
+  cast = 'pc',
   data,
   labels,
   onDone,
@@ -140,6 +154,8 @@ export function PartyForm({
   locale: string;
   /** null: a new party */
   party: OpenParty | null;
+  /** Cast of a new party (player characters or NPCs) */
+  cast?: PartyCast;
   data: PartyData;
   labels: Labels;
   onDone: () => void;
@@ -157,7 +173,7 @@ export function PartyForm({
     setBusy(true);
     try {
       const keys = cachedCampaignKeys(campaignId) ?? (await ensureCampaignKeys(campaignId, identity));
-      await saveParty(campaignId, { previous: party, locale, name, description }, keys, identity);
+      await saveParty(campaignId, { previous: party, locale, name, description, cast }, keys, identity);
       showToast(party ? labels.renamed : labels.created);
       data.reload();
       onDone();
@@ -198,74 +214,6 @@ export function PartyForm({
         </Button>
       </div>
     </form>
-  );
-}
-
-/** Create, rename and dissolve parties (DM roles) */
-export function PartyManager({ campaignId, identity, locale, data, labels }: { campaignId: string; identity: Identity; locale: string; data: PartyData; labels: Labels }) {
-  // undefined: no form; null: a new party
-  const [editing, setEditing] = useState<OpenParty | null | undefined>(undefined);
-  const [busy, setBusy] = useState<string | null>(null);
-
-  const dissolve = async (party: OpenParty) => {
-    setBusy(party.id);
-    try {
-      await dissolveParty(campaignId, identity, party.id);
-      showToast(labels.dissolved);
-      data.reload();
-    } catch (err) {
-      console.error('[parties] Dissolving a party failed:', err);
-      showToast(labels.failed, 'danger');
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  return (
-    <div className="space-y-3 rounded-xl border border-line-subtle bg-surface-sunken p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-2xl text-xs text-fg-muted">{labels.manageIntro}</p>
-        {editing === undefined && (
-          <Button variant="secondary" size="sm" icon="plus" onClick={() => setEditing(null)}>
-            {labels.create}
-          </Button>
-        )}
-      </div>
-
-      {data.parties.length > 0 && (
-        <ul className="divide-y divide-line-subtle">
-          {data.parties.map((party) => (
-            <li key={party.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-fg">{data.nameOf(party.name)}</p>
-                {data.nameOf(party.description) && <p className="text-xs text-fg-muted">{data.nameOf(party.description)}</p>}
-              </div>
-              <div className="flex gap-2">
-                <Button variant="ghost" size="sm" icon="pencil" onClick={() => setEditing(party)}>
-                  {labels.rename}
-                </Button>
-                <ConfirmButton variant="ghost" size="sm" icon="trash" confirmLabel={labels.dissolveConfirm} busy={busy === party.id} onConfirm={() => dissolve(party)}>
-                  {labels.dissolve}
-                </ConfirmButton>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {editing !== undefined && (
-        <PartyForm
-          key={editing?.id ?? 'new'}
-          campaignId={campaignId}
-          identity={identity}
-          locale={locale}
-          party={editing}
-          data={data}
-          labels={labels}
-          onDone={() => setEditing(undefined)}
-        />
-      )}
-    </div>
   );
 }
 

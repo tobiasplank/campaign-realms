@@ -8,6 +8,8 @@
  * plus proposals waiting for the caller. Names are decrypted in the browser.
  */
 import type { createSupabaseServerClient } from '../supabase';
+import { isCampaignDm } from '../rbac';
+import { toCampaignRole } from './roles';
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 
@@ -34,16 +36,26 @@ export interface CampaignAttention {
   proposals: AttentionCharacter[];
 }
 
-/** Completed characters of the campaign whose current sheet revision has no approval */
+/**
+ * Completed player characters of the campaign whose current sheet revision
+ * has no approval. Characters of DM roles (owner, co-owner, DM) need no
+ * approval, so they never count; that covers the viewer's own characters
+ * when the viewer is a DM role.
+ */
 export async function listUnapprovedCharacters(supabase: ServerClient, campaignId: string): Promise<AttentionCharacter[]> {
-  const { data: characters } = await supabase.from('characters').select('id, public_id, key_version').eq('campaign_id', campaignId).eq('kind', 'pc').eq('status', 'complete');
-  const ids = (characters ?? []).map((character) => character.id);
+  const [{ data: rows }, { data: members }] = await Promise.all([
+    supabase.from('characters').select('id, public_id, key_version, owner_id').eq('campaign_id', campaignId).eq('kind', 'pc').eq('status', 'complete'),
+    supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
+  ]);
+  const dms = new Set((members ?? []).filter((member) => isCampaignDm(toCampaignRole(member.role))).map((member) => member.user_id));
+  const characters = (rows ?? []).filter((character) => !dms.has(character.owner_id));
+  const ids = characters.map((character) => character.id);
   if (ids.length === 0) return [];
   const [{ data: sheets }, { data: approvals }] = await Promise.all([
     supabase.from('character_sections').select('character_id, key_version, revision, updated_at').eq('section', 'sheet').in('character_id', ids),
     supabase.from('character_approvals').select('character_id, key_version, revision').in('character_id', ids),
   ]);
-  const byId = new Map((characters ?? []).map((character) => [character.id, character]));
+  const byId = new Map(characters.map((character) => [character.id, character]));
   const result: AttentionCharacter[] = [];
   for (const sheet of sheets ?? []) {
     const character = byId.get(sheet.character_id);

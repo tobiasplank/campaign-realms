@@ -1,0 +1,213 @@
+/**
+ * Rules values of one SRD entry for platform admins (plan
+ * 20261214_plan_content_images_and_srd_editing.md, phase I2): the field
+ * components of the content wizard, shown as sections one below the other
+ * instead of wizard steps, with choices from the SRD alone (no campaign).
+ */
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { TranslationDictionary } from '../../../i18n/en';
+import { localize, type ContentKind } from '../../../lib/srd/content';
+import type { ClassData, FeatData } from '../../../lib/srd/schema';
+import type { SrdIndexEntry } from '../../../lib/campaignContent/resolve';
+import type { SrdName } from '../../../lib/srd/load';
+import type { CreatureForm, WizardKind } from '../../../lib/campaignContent/drafts';
+import type { ContentDraft } from './draft';
+import { CreatureAbilityFields, CreatureSectionFields, CreatureTypeFields, CreatureVitalsFields } from './CreatureFields';
+import { ItemBasicsFields, ItemPropertiesFields, SpellBasicsFields, SpellMechanicsFields } from './SpellItemFields';
+import {
+  BackgroundFields,
+  ClassCoreFields,
+  ClassProficiencyFields,
+  ClassProgressionFields,
+  ClassSpellcastingFields,
+  FeatFields,
+  FeatureListFields,
+  SpeciesFields,
+  SubclassClassField,
+  type ClassChoice,
+  type FeatChoice,
+} from './OptionFields';
+import { statBlockChoices } from './statBlockRefs';
+
+/** Wizard kind of an SRD kind; languages have no rules values */
+export function srdWizardKind(kind: ContentKind): Exclude<WizardKind, 'commoner'> | null {
+  if (kind === 'monster') return 'creature';
+  if (kind === 'language') return null;
+  return kind;
+}
+
+interface SrdMechanicsFieldsProps {
+  kind: Exclude<WizardKind, 'commoner'>;
+  draft: ContentDraft;
+  onChange: (draft: ContentDraft) => void;
+  lang: string;
+  dictionary: TranslationDictionary;
+  srd: readonly SrdIndexEntry[];
+  srdLanguages: readonly SrdName[];
+}
+
+/** Rules data of another SRD entry (the class of a subclass, the feat of a background) */
+function useSrdData<T>(kind: ContentKind, slug: string | null): T | null {
+  const [state, setState] = useState<{ slug: string; data: T } | null>(null);
+  useEffect(() => {
+    if (!slug) return;
+    let active = true;
+    fetch(`/api/srd/${kind}/${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } })
+      .then((response) => (response.ok ? (response.json() as Promise<{ entry: { data: T } }>) : Promise.reject(new Error(String(response.status)))))
+      .then((body) => active && setState({ slug, data: body.entry.data }))
+      .catch((err) => console.error('[admin-srd] Loading a related entry failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [kind, slug]);
+  return state && state.slug === slug ? state.data : null;
+}
+
+const namedChoices = (srd: readonly SrdIndexEntry[], of: ContentKind, lang: string) =>
+  srd
+    .filter((entry) => entry.kind === of)
+    .map((entry) => ({ value: entry.slug, label: localize(entry.name, lang) }))
+    .sort((a, b) => a.label.localeCompare(b.label, lang));
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-4 rounded-lg border border-line-subtle bg-surface-sunken p-4">
+      <h4 className="text-sm font-semibold text-heading">{title}</h4>
+      {children}
+    </section>
+  );
+}
+
+export default function SrdMechanicsFields({ kind, draft, onChange, lang, dictionary, srd, srdLanguages }: SrdMechanicsFieldsProps) {
+  const t = dictionary.contentWizard;
+  const set =
+    <K extends keyof ContentDraft>(key: K) =>
+    (patch: Partial<ContentDraft[K]>) =>
+      onChange({ ...draft, [key]: { ...(draft[key] as object), ...patch } });
+  const refs = useMemo(() => statBlockChoices(srd, srdLanguages, null, lang), [srd, srdLanguages, lang]);
+  const classChoices: ClassChoice[] = useMemo(() => namedChoices(srd, 'class', lang), [srd, lang]);
+  const spellOptions = useMemo(() => namedChoices(srd, 'spell', lang), [srd, lang]);
+  const subclassClass = useSrdData<ClassData>('class', kind === 'subclass' ? draft.subclass.classRef || null : null);
+  const backgroundFeat = useSrdData<FeatData>('feat', kind === 'background' ? draft.background.feat || null : null);
+  const featChoices: FeatChoice[] = srd
+    .filter((entry) => entry.kind === 'feat' && entry.facts.category === 'origin')
+    .map((entry) => ({
+      value: entry.slug,
+      label: localize(entry.name, lang),
+      variants: entry.slug === draft.background.feat && backgroundFeat?.variants ? backgroundFeat.variants.map((variant) => ({ key: variant.key, label: localize(variant.name, lang) })) : null,
+    }));
+
+  switch (kind) {
+    case 'creature': {
+      const fields = { form: draft.creature, onChange: set('creature') as (patch: Partial<CreatureForm>) => void, lang, dictionary, refs };
+      return (
+        <div className="space-y-4">
+          <Section title={t.steps.basics}>
+            <CreatureTypeFields {...fields} />
+          </Section>
+          <Section title={t.steps.statistics}>
+            <CreatureVitalsFields {...fields} />
+          </Section>
+          <Section title={t.steps.abilities}>
+            <CreatureAbilityFields {...fields} />
+          </Section>
+          <Section title={t.steps.actions}>
+            <CreatureSectionFields {...fields} />
+          </Section>
+        </div>
+      );
+    }
+    case 'spell':
+      return (
+        <div className="space-y-4">
+          <Section title={t.steps.basics}>
+            <SpellBasicsFields form={draft.spell} onChange={set('spell')} dictionary={dictionary} classes={classChoices} />
+          </Section>
+          <Section title={t.steps.mechanics}>
+            <SpellMechanicsFields form={draft.spell} onChange={set('spell')} dictionary={dictionary} />
+          </Section>
+        </div>
+      );
+    case 'item':
+      return (
+        <div className="space-y-4">
+          <Section title={t.steps.basics}>
+            <ItemBasicsFields form={draft.item} onChange={set('item')} dictionary={dictionary} spells={spellOptions} />
+          </Section>
+          {draft.item.itemKind !== 'gear' && (
+            <Section title={t.steps.properties}>
+              <ItemPropertiesFields form={draft.item} onChange={set('item')} dictionary={dictionary} />
+            </Section>
+          )}
+        </div>
+      );
+    case 'class': {
+      const fields = { form: draft.class, onChange: set('class'), dictionary };
+      return (
+        <div className="space-y-4">
+          <Section title={t.steps.basics}>
+            <ClassCoreFields {...fields} />
+          </Section>
+          <Section title={t.steps.proficiencies}>
+            <ClassProficiencyFields {...fields} />
+          </Section>
+          <Section title={t.steps.spellcasting}>
+            <ClassSpellcastingFields {...fields} />
+          </Section>
+          <Section title={t.steps.progression}>
+            <ClassProgressionFields {...fields} />
+          </Section>
+          <Section title={t.steps.features}>
+            <FeatureListFields features={draft.class.features} onChange={(features) => set('class')({ features })} levelMode={{ type: 'multi' }} dictionary={dictionary} />
+          </Section>
+        </div>
+      );
+    }
+    case 'subclass': {
+      const levels = subclassClass ? subclassClass.subclassFeatureLevels : null;
+      return (
+        <div className="space-y-4">
+          <Section title={t.steps.basics}>
+            <SubclassClassField form={draft.subclass} onChange={set('subclass')} dictionary={dictionary} classes={classChoices} classLevels={levels} />
+          </Section>
+          <Section title={t.steps.features}>
+            <FeatureListFields
+              features={draft.subclass.features}
+              onChange={(features) => set('subclass')({ features })}
+              levelMode={levels ? { type: 'select', levels } : { type: 'single' }}
+              dictionary={dictionary}
+            />
+          </Section>
+        </div>
+      );
+    }
+    case 'species':
+      return (
+        <div className="space-y-4">
+          <Section title={t.steps.basics}>
+            <SpeciesFields form={draft.species} onChange={set('species')} dictionary={dictionary} />
+          </Section>
+          <Section title={t.steps.traits}>
+            <FeatureListFields features={draft.species.traits} onChange={(traits) => set('species')({ traits })} levelMode={{ type: 'single' }} dictionary={dictionary} />
+          </Section>
+        </div>
+      );
+    case 'background':
+      return (
+        <Section title={t.steps.basics}>
+          <BackgroundFields form={draft.background} onChange={set('background')} dictionary={dictionary} feats={featChoices} />
+        </Section>
+      );
+    case 'feat':
+      return (
+        <div className="space-y-4">
+          <Section title={t.steps.basics}>
+            <FeatFields form={draft.feat} onChange={set('feat')} dictionary={dictionary} />
+          </Section>
+          <Section title={t.steps.benefits}>
+            <FeatureListFields features={draft.feat.benefits} onChange={(benefits) => set('feat')({ benefits })} levelMode={{ type: 'none' }} dictionary={dictionary} />
+          </Section>
+        </div>
+      );
+  }
+}

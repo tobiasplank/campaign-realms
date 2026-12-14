@@ -1,0 +1,125 @@
+/**
+ * Pursuits (encounter overhaul phase E6, plan section 9). The SRD 5.2.1 has
+ * no chase rules: this is a house rule built from SRD terms (Speed, the
+ * Athletics, Acrobatics and Stealth skills, passive Perception, Exhaustion),
+ * marked as such in the interface. All numbers are defaults.
+ *
+ * A lead track runs from 0 (caught) to 6 (escaped). Each round every
+ * quarry and pursuer picks one move: Run (Strength (Athletics) or Dexterity
+ * (Acrobatics), the better one), Hide (quarry, from lead 3: Dexterity
+ * (Stealth) against the best passive Perception of the pursuers) or
+ * Obstacle (quarry: the check sets a DC the pursuers must reach next round,
+ * or their run doesn't count). Speed adds 1 per 10 feet above the slowest
+ * mover of the other side. The best runs decide the lead; from the strain
+ * round on every runner makes a Constitution save or gains 1 Exhaustion level.
+ */
+import type { CharacterSheet } from '../rules/srd521/types';
+
+export const LEAD_MAX = 6;
+export const LEAD_DEFAULT = 2;
+export const STRAIN_DEFAULT = 4;
+export const HIDE_FROM_LEAD = 3;
+export const PURSUIT_MOVES = ['run', 'hide', 'obstacle'] as const;
+export type PursuitMove = (typeof PURSUIT_MOVES)[number];
+export const PURSUIT_QUARRIES = ['players', 'opponents'] as const;
+/** Who flees: the players' side or the opponents */
+export type PursuitQuarry = (typeof PURSUIT_QUARRIES)[number];
+
+export interface PursuitSettings {
+  /** Start value of the lead track (1 to 5) */
+  lead: number;
+  /** First round with the strain save */
+  strainFrom: number;
+  quarry: PursuitQuarry;
+}
+
+export const DEFAULT_PURSUIT: PursuitSettings = { lead: LEAD_DEFAULT, strainFrom: STRAIN_DEFAULT, quarry: 'players' };
+
+export const isLead = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= LEAD_MAX - 1;
+export const isStrainFrom = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 2 && (value as number) <= 10;
+
+/** What a combatant brings to a pursuit */
+export interface ChaseValues {
+  /** Better of Athletics and Acrobatics */
+  run: number;
+  stealth: number;
+  /** Passive Perception */
+  perception: number;
+  /** Walking Speed in feet */
+  speed: number;
+  conSave: number;
+  /** Exhaustion level before the encounter (NPCs with class levels) */
+  exhaustion?: number;
+}
+
+/** SRD 5.2.1 Exhaustion: d20 Tests drop by 2 per level */
+export const exhaustionPenalty = (level: number) => 2 * level;
+/** SRD 5.2.1 Exhaustion: Speed drops by 5 feet per level */
+export const exhaustedSpeed = (speed: number, level: number) => Math.max(0, speed - 5 * level);
+
+/** DC of the strain save in a round, or null before the strain round: 11 in the first strain round, 1 more each round */
+export const strainDc = (round: number, strainFrom: number): number | null => (round >= strainFrom ? 10 + (round - strainFrom + 1) : null);
+
+/** Change of the lead by the difference of the best runs: by 5 or more 2 steps, else 1; a tie changes nothing */
+export function leadChange(difference: number): number {
+  if (difference >= 5) return 2;
+  if (difference > 0) return 1;
+  if (difference <= -5) return -2;
+  if (difference < 0) return -1;
+  return 0;
+}
+
+/** Bonus for being faster than the slowest mover of the other side */
+export const speedBonus = (speed: number, slowestOther: number | null): number => (slowestOther === null ? 0 : Math.max(0, Math.floor((speed - slowestOther) / 10)));
+
+const modifier = (score: number) => Math.floor((score - 10) / 2);
+
+/** Chase values of a stat block: skills from the English skill line, ability modifiers otherwise */
+export function monsterChase(data: Record<string, unknown>): ChaseValues | null {
+  const abilities = data.abilities as Partial<Record<'str' | 'dex' | 'con', { score?: unknown; save?: unknown }>> | undefined;
+  const str = abilities?.str?.score;
+  const dex = abilities?.dex?.score;
+  if (!Number.isInteger(str) || !Number.isInteger(dex)) return null;
+  const skills = ((data.details as { skills?: { en?: string } } | undefined)?.skills?.en ?? '').replace(/[−–]/g, '-');
+  const skill = (name: string): number | null => {
+    const match = new RegExp(`${name}\\s*([+-]\\d+)`, 'i').exec(skills);
+    return match ? Number(match[1]) : null;
+  };
+  const strMod = modifier(str as number);
+  const dexMod = modifier(dex as number);
+  const speed = (data.speed as { walk?: unknown } | undefined)?.walk;
+  const perception = data.passivePerception;
+  const con = abilities?.con?.save;
+  return {
+    run: Math.max(skill('Athletics') ?? strMod, skill('Acrobatics') ?? dexMod),
+    stealth: skill('Stealth') ?? dexMod,
+    perception: Number.isInteger(perception) ? (perception as number) : 10,
+    speed: Number.isInteger(speed) ? (speed as number) : 30,
+    conSave: Number.isInteger(con) ? (con as number) : 0,
+  };
+}
+
+/** Chase values of a derived character sheet */
+export const sheetChase = (sheet: CharacterSheet): ChaseValues => ({
+  run: Math.max(sheet.skills.athletics.bonus, sheet.skills.acrobatics.bonus),
+  stealth: sheet.skills.stealth.bonus,
+  perception: sheet.passivePerception,
+  speed: sheet.speed,
+  conSave: sheet.abilities.con.save,
+});
+
+export const isChase = (value: unknown): value is ChaseValues => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const entry = value as Record<string, unknown>;
+  const keys = Object.keys(entry);
+  const int = (item: unknown, min: number, max: number) => Number.isInteger(item) && (item as number) >= min && (item as number) <= max;
+  return (
+    keys.length === (entry.exhaustion === undefined ? 5 : 6) &&
+    (entry.exhaustion === undefined || int(entry.exhaustion, 1, 6)) &&
+    int(entry.run, -10, 30) &&
+    int(entry.stealth, -10, 30) &&
+    int(entry.perception, 0, 40) &&
+    int(entry.speed, 0, 300) &&
+    int(entry.conSave, -10, 30)
+  );
+};

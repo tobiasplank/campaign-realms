@@ -58,6 +58,7 @@ import { RollStreamProvider } from '../../play/RollStream';
 import { usePartyData } from '../../campaign/workspace/CampaignParties';
 import { joinParty, partiesOf } from '../../../lib/campaign/parties';
 import { queueToast } from '../../../lib/ui/toast';
+import CampaignSharing from '../CampaignSharing';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import { isComplete } from '../../../lib/rules/srd521/validate';
 import { createEmptyBuild } from '../../../lib/rules/srd521/index';
@@ -81,7 +82,12 @@ interface CharacterWizardProps {
   premadeMissing?: boolean;
   /** Rules of the campaign the character already plays in: saved sheets are checked for the log */
   assignedRules?: CampaignCharacterRules | null;
+  /** Campaign the character already plays in: the wizard gets a sharing step */
+  assignedCampaign?: { id: string; title: string } | null;
 }
+
+/** Step the edit wizard reopens on after a reload (`?step=`) */
+const STEP_PARAM = 'step';
 
 const emptyStory = (): Record<StoryField, string> =>
   Object.fromEntries(STORY_FIELDS.map((field) => [field, ''])) as Record<StoryField, string>;
@@ -140,9 +146,12 @@ function Editor({
   levelLocked = false,
   campaignId = null,
   assignedRules = null,
+  sharing = null,
 }: {
   campaign: WizardCampaign | null;
   assignedRules?: CampaignCharacterRules | null;
+  /** The stored character in its campaign: sharing toggles as a step */
+  sharing?: { record: CharacterRecord; campaign: { id: string; title: string } } | null;
   /** Campaign the character plays in or joins: its dice stream shows the rolls */
   campaignId?: string | null;
   /** Complete characters gain levels through the level-up wizard only (plan level-up 4.3) */
@@ -279,6 +288,25 @@ function Editor({
 
   const stepProps: StepProps = { data, update, content, resolved, labels, t, dictionary };
 
+  /**
+   * Before a share changes: store open edits (re-encrypting must start from
+   * the latest revisions) and come back to the sharing step after the reload
+   */
+  const saveBeforeShare = async () => {
+    await saving.current;
+    await runSave();
+    if (blocked.current) throw new CharacterApiError(409, dictionary.characters.errors.revisionConflict);
+    const url = new URL(window.location.href);
+    url.searchParams.set(STEP_PARAM, 'sharing');
+    window.history.replaceState(window.history.state, '', url);
+  };
+
+  // Reopen the step named in the address once (after a share changed)
+  const [requestedStep] = useState(() => {
+    const key = new URLSearchParams(window.location.search).get(STEP_PARAM);
+    return key ? { key, nonce: 1 } : null;
+  });
+
   const steps: WizardStep<CharacterDraft>[] = [
     ...(parties && parties.data.parties.length > 0
       ? [{ key: 'party', label: t.steps.party, render: () => <StepParty parties={parties} t={t.partyStep} labels={dictionary.parties} /> }]
@@ -293,6 +321,20 @@ function Editor({
       validate: (draft) => (draft.name.trim() ? null : t.validation.nameRequired),
       render: () => <StepDetails {...stepProps} />,
     },
+    ...(sharing
+      ? [
+          {
+            key: 'sharing',
+            label: t.steps.sharing,
+            render: () => (
+              <div className="space-y-6">
+                <WizardStepHeader title={t.sharingStep.title} description={t.sharingStep.text} />
+                <CampaignSharing record={sharing.record} identity={identity} campaign={sharing.campaign} beforeChange={saveBeforeShare} dictionary={dictionary} />
+              </div>
+            ),
+          },
+        ]
+      : []),
     {
       key: 'summary',
       label: t.steps.summary,
@@ -365,6 +407,9 @@ function Editor({
     }
   };
 
+  // A complete character being edited can be saved from every step
+  const editing = initialStored !== null && levelLocked;
+
   const statusText =
     saveState.kind === 'failed'
       ? formatMessage(t.autosave.failed, { error: saveState.message })
@@ -397,8 +442,10 @@ function Editor({
       data={data}
       onUpdate={update}
       labels={dictionary.wizard}
-      submitLabel={t.submit}
-      submittingLabel={t.submitting}
+      submitLabel={editing ? dictionary.wizard.save : t.submit}
+      submittingLabel={editing ? dictionary.wizard.saving : t.submitting}
+      saveAnytime={editing}
+      requestedStep={requestedStep}
       isSubmitting={submitting}
       onSubmit={() => void handleSubmit()}
       cancelHref={cancelHref}
@@ -455,11 +502,13 @@ function Loader({
   record,
   premade,
   premadeMissing,
+  assignedCampaign = null,
   ...rest
-}: Omit<Parameters<typeof Editor>[0], 'initial' | 'initialStored'> & {
+}: Omit<Parameters<typeof Editor>[0], 'initial' | 'initialStored' | 'sharing'> & {
   record: CharacterRecord | null;
   premade?: PremadeCharacter | null;
   premadeMissing?: boolean;
+  assignedCampaign?: { id: string; title: string } | null;
 }) {
   const [state, setState] = useState<{ kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; draft: CharacterDraft; stored: Stored | null }>(() =>
     record
@@ -508,7 +557,8 @@ function Loader({
       </div>
     );
   }
-  return <Editor {...rest} identity={identity} initial={state.draft} initialStored={state.stored} levelLocked={record?.status === 'complete'} />;
+  const sharing = record?.campaignId && assignedCampaign && assignedCampaign.id === record.campaignId ? { record, campaign: assignedCampaign } : null;
+  return <Editor {...rest} identity={identity} initial={state.draft} initialStored={state.stored} levelLocked={record?.status === 'complete'} sharing={sharing} />;
 }
 
 type BodyProps = Omit<CharacterWizardProps, 'userId'> & { identity: Identity; dictionary: TranslationDictionary };
@@ -544,6 +594,7 @@ function Body({
   premade,
   premadeMissing,
   assignedRules,
+  assignedCampaign,
 }: BodyProps & { campaignId: string | null; partyIds?: readonly string[]; parties?: WizardParties }) {
   return (
     <CampaignRulesGate sources={sources} campaignId={campaignId} characterId={record?.id ?? null} partyIds={partyIds} identity={identity} dictionary={dictionary}>
@@ -561,6 +612,7 @@ function Body({
           premade={premade}
           premadeMissing={premadeMissing}
           assignedRules={assignedRules}
+          assignedCampaign={assignedCampaign}
         />
       )}
     </CampaignRulesGate>

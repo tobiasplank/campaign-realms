@@ -25,6 +25,6 @@ export const GET: APIRoute = async (context) => {
   if (!user) return json({ success: false, error: t('srdEntry.errors.signInRequired', {}, locale) }, 401);
   const entries = await loadSrdIndex(supabase, locale, context.url.searchParams.has('species') ? WITH_SPECIES : KINDS);
   const response = json({ success: true, entries });
-  response.headers.set('Cache-Control', 'private, max-age=3600');
+  response.headers.set('Cache-Control', 'private, max-age=300');
   return response;
 };

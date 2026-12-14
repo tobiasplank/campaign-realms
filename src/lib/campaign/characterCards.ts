@@ -3,6 +3,7 @@
  * campaign key. Every member may open them; the log and the dashboard use
  * them to name characters.
  */
+import type { PortraitRef } from '../rules/srd521/parse';
 import type { Identity } from '../crypto/identity';
 import { openGrantedSection } from '../characters/sharing';
 import type { CampaignCharacterRecord } from '../characters/wire';
@@ -12,6 +13,7 @@ export interface CardSummary {
   name: string;
   level: number;
   classLabel: string;
+  portrait: PortraitRef | null;
 }
 
 export async function openCharacterCards(campaignId: string, records: readonly CampaignCharacterRecord[], identity: Identity): Promise<Map<string, CardSummary>> {
@@ -21,7 +23,7 @@ export async function openCharacterCards(campaignId: string, records: readonly C
   await Promise.all(
     records.map(async (record) => {
       const card = await openGrantedSection(record.id, 'card', record.sections.card, record.owner.signingKeys, keys).catch(() => null);
-      if (card?.ok && card.value.name) cards.set(record.id, { name: card.value.name, level: card.value.level, classLabel: card.value.classLabel });
+      if (card?.ok && card.value.name) cards.set(record.id, { name: card.value.name, level: card.value.level, classLabel: card.value.classLabel, portrait: card.value.portrait ?? null });
     }),
   );
   return cards;

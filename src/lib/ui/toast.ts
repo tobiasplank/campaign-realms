@@ -14,6 +14,8 @@ export interface ToastDetail {
   message: string;
   tone: AlertTone;
   durationMs: number;
+  /** Takes the action back (button "Undo"); only for live toasts, never queued */
+  undo?: () => void | Promise<void>;
 }
 
 export const TOAST_EVENT = 'realm:toast';
@@ -36,6 +38,20 @@ function detailFor(message: string, tone: AlertTone, durationMs?: number): Toast
 export function showToast(message: string, tone: AlertTone = 'success', durationMs?: number): void {
   if (typeof window === 'undefined' || !message) return;
   window.dispatchEvent(new CustomEvent<ToastDetail>(TOAST_EVENT, { detail: detailFor(message, tone, durationMs) }));
+}
+
+/** Dice results: the same stack at the bottom right (the dice tray sits at the bottom left) */
+export function showRollToast(message: string, tone: AlertTone = 'success'): void {
+  showToast(message, tone);
+}
+
+/** How long a toast with "Undo" stays, so there is time to take the action back */
+const UNDO_DURATION = 10_000;
+
+/** Feedback for an action that can be taken back: the toast has an "Undo" button running `undo` */
+export function showUndoToast(message: string, undo: () => void | Promise<void>, tone: AlertTone = 'success'): void {
+  if (typeof window === 'undefined' || !message) return;
+  window.dispatchEvent(new CustomEvent<ToastDetail>(TOAST_EVENT, { detail: { ...detailFor(message, tone, UNDO_DURATION), undo } }));
 }
 
 /** Shows the toast on the next page load (e.g. after a redirect). */
@@ -85,7 +101,7 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
     else window.setTimeout(() => toast.remove(), 200);
   };
 
-  const render = ({ message, tone, durationMs }: ToastDetail) => {
+  const render = ({ message, tone, durationMs, undo }: ToastDetail) => {
     const fragment = template.content.cloneNode(true) as DocumentFragment;
     const toast = fragment.firstElementChild as HTMLElement | null;
     if (!toast) return;
@@ -102,6 +118,25 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
       report.addEventListener('click', () => {
         window.dispatchEvent(new CustomEvent(REPORT_EVENT, { detail: { code: 'toast', message } }));
         remove(toast);
+      });
+    }
+
+    // "Undo": runs once, then confirms (or reports that it failed)
+    const undoButton = toast.querySelector<HTMLButtonElement>('[data-toast-undo]');
+    if (undoButton && undo) {
+      undoButton.hidden = false;
+      undoButton.textContent = root.dataset.undoLabel || 'Undo';
+      undoButton.addEventListener('click', async () => {
+        undoButton.disabled = true;
+        try {
+          await undo();
+          remove(toast);
+          showToast(root.dataset.undoneLabel || 'Undone', 'info');
+        } catch (err) {
+          console.warn('[toast] Undo failed:', err);
+          remove(toast);
+          showToast(root.dataset.undoFailedLabel || 'Undo failed', 'danger');
+        }
       });
     }
 

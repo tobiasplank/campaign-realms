@@ -69,6 +69,8 @@ interface CompanionsTabProps {
   summonSpells?: readonly { spell: SummonSpell; name: string }[];
   /** A summon spell was just cast: opens its picker once */
   summonRequest?: { spell: SummonSpell; id: number } | null;
+  /** Another action below the companions (DM roles: assign a companion) */
+  action?: ReactNode;
 }
 
 /** Card actions: rename and remove (sheet companions) or dismiss (summons) */
@@ -79,7 +81,7 @@ interface CardManage {
   removeConfirm: string;
 }
 
-export default function CompanionsTab({ companions, dictionary, lang, userId, play, edit, summonSpells = [], summonRequest = null }: CompanionsTabProps) {
+export default function CompanionsTab({ companions, dictionary, lang, userId, play, edit, summonSpells = [], summonRequest = null, action }: CompanionsTabProps) {
   const t = dictionary.characters.companions;
   const visible = useSearchFilter();
   const [adding, setAdding] = useState(false);
@@ -130,6 +132,7 @@ export default function CompanionsTab({ companions, dictionary, lang, userId, pl
           {t.add}
         </Button>
       )}
+      {action}
       {play && (summons.length > 0 || summonSpells.length > 0) && (
         <section className="space-y-4 pt-2">
           <div>

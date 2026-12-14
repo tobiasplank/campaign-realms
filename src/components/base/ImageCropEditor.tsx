@@ -1,20 +1,22 @@
 /**
  * ImageCropEditor: chooses the visible part of an image per use (phase F8)
  * without changing the file. The frame keeps the use's aspect ratio; drag
- * to move, buttons or the mouse wheel to zoom, arrow keys and +/- on the
- * focused frame. Crops are fractions of the original (src/lib/images/crop.ts).
+ * to move, drag a corner to resize, buttons or the mouse wheel to zoom,
+ * arrow keys and +/- on the focused frame. Crops are fractions of the original (src/lib/images/crop.ts).
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import Button from './Button';
 import SegmentedControl from './SegmentedControl';
 import {
   clampCrop,
-  cropStyle,
+  cropFrameStyle,
   cropZoom,
   defaultCrop,
   IMAGE_USE_ASPECTS,
   moveCrop,
+  resizeCrop,
   zoomCrop,
+  type CropCorner,
   type ImageCrop,
   type ImageCrops,
   type ImageUse,
@@ -32,12 +34,14 @@ interface ImageCropEditorProps<U extends ImageUse> {
 
 const ZOOM_STEP = 1.15;
 const MOVE_STEP = 0.01;
+const CORNERS: CropCorner[] = ['nw', 'ne', 'sw', 'se'];
 
 export default function ImageCropEditor<U extends ImageUse>({ src, alt, uses, value, onChange, labels }: ImageCropEditorProps<U>) {
   const [use, setUse] = useState<U>(uses[0]);
   const [imageAspect, setImageAspect] = useState<number | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; crop: ImageCrop } | null>(null);
+  const resize = useRef<CropCorner | null>(null);
 
   const aspect = IMAGE_USE_ASPECTS[use];
   const crop = imageAspect ? (value[use] ?? defaultCrop(imageAspect, aspect)) : null;
@@ -57,6 +61,23 @@ export default function ImageCropEditor<U extends ImageUse>({ src, alt, uses, va
   };
   const onPointerUp = () => {
     drag.current = null;
+  };
+
+  // Corner handles: the opposite corner stays, the aspect is kept
+  const onCornerDown = (corner: CropCorner) => (event: ReactPointerEvent<HTMLSpanElement>) => {
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    resize.current = corner;
+  };
+  const onCornerMove = (event: ReactPointerEvent<HTMLSpanElement>) => {
+    const corner = resize.current;
+    const box = stage.current?.getBoundingClientRect();
+    if (!corner || !box || !crop || !imageAspect) return;
+    const point = { x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height };
+    set(resizeCrop(crop, corner, point, imageAspect, aspect));
+  };
+  const onCornerUp = () => {
+    resize.current = null;
   };
 
   const zoomed = crop && imageAspect ? cropZoom(crop, imageAspect, aspect) : 1;
@@ -121,16 +142,28 @@ export default function ImageCropEditor<U extends ImageUse>({ src, alt, uses, va
                   zoom(1 / ZOOM_STEP);
                 }
               }}
-            />
+            >
+              {CORNERS.map((corner) => (
+                <span
+                  key={corner}
+                  className={`realm-crop-handle realm-crop-handle--${corner}`}
+                  aria-hidden="true"
+                  onPointerDown={onCornerDown(corner)}
+                  onPointerMove={onCornerMove}
+                  onPointerUp={onCornerUp}
+                  onPointerCancel={onCornerUp}
+                />
+              ))}
+            </div>
           )}
         </div>
         <div className="space-y-2">
           <span className="block text-2xs font-semibold text-fg-secondary">{labels.cropPreview}</span>
           <div
-            className={`overflow-hidden border border-line-subtle bg-surface-sunken ${use === 'avatar' ? 'h-24 w-24 rounded-xl' : 'w-48 rounded-lg'}`}
+            className={`relative overflow-hidden border border-line-subtle bg-surface-sunken ${use === 'avatar' ? 'h-24 w-24 rounded-xl' : 'w-48 rounded-lg'}`}
             style={{ aspectRatio: String(aspect) }}
           >
-            <img src={src} alt="" className="h-full w-full object-cover" style={cropStyle(crop)} />
+            <img src={src} alt="" style={cropFrameStyle(crop)} />
           </div>
         </div>
       </div>

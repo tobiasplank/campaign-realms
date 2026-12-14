@@ -1,37 +1,52 @@
 /**
- * "Spellbook" tab (only for spellcasters): one shape per spell slot level
- * (and for Pact Magic slots) when the character is playable; a click on a
- * shape corrects its slots by hand. Then save DC and spell attack per class
- * and the spell lists; a spell name opens its full text. Casting a spell
- * (from the list or the spell's drawer) spends a slot; a spell that summons
- * a creature then opens its picker in the Companions tab.
+ * "Spellbook" tab (only for spellcasters). A bar that stays in view while
+ * scrolling: save DC and spell attack (once when every source shares them),
+ * prepared spells against the limit, "Prepare spells" and "Copy spell", and
+ * the spell slot rings. Below, filters and one card per spell, grouped from
+ * cantrips to level 9 in "Prepared" (castable; always prepared spells sit
+ * among the others with a mark) and, apart below, "Learned, not prepared"
+ * (a Wizard's spellbook). Spells move between both with Prepare / Put back;
+ * "Prepare spells" opens a side bar at the window's right edge that stays
+ * open until closed (rest choices of the play state). Spells the player
+ * marks with the star are favorites (play state): first in their level and
+ * a filter of their own. The "i" of a card opens the
+ * spell's details with where it comes from and what higher slots change.
  */
-import { useCallback, useMemo, useState, type CSSProperties } from 'react';
+import SegmentRing from '../../play/SegmentRing';
+import { useCallback, useMemo, useState } from 'react';
 import Button from '../../base/Button';
+import Icon from '../../base/Icon';
 import DetailDrawer from '../../base/DetailDrawer';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
-import type { CharacterSheet } from '../../../lib/rules/srd521/types';
-import { setSpentPact, setSpentSlots, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
+import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
+import { setFavoriteSpell, setRestChoice, setSpentPact, setSpentSlots, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
 import { formatMessage } from '../../../lib/ui/format';
-import { Uses, type PlayLabels } from '../../play/PlayPanel';
-import { castWithSlot, slotOptions, type SlotOption } from '../../../lib/play/spellSlots';
+import { type PlayLabels } from '../../play/PlayPanel';
 import { showToast } from '../../../lib/ui/toast';
 import { summonSpellOf, type SummonSpell } from '../../../lib/play/summons';
 import type { Roller } from '../../play/useRoller';
-import { SpellcastingSection } from '../CharacterSheetView';
 import { SpellDetails, spellLevelLabel } from '../wizard/SpellPicker';
 import type { RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
 import CopySpell, { type SpellbookEdit } from './CopySpell';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
-import { sheetSpellRefs } from '../../../lib/rules/srd521/featureSpells';
+import { resolveBuild } from '../../../lib/rules/srd521/choices';
+import { restOverride, restSwapSlots, withRestChoices } from '../../../lib/rules/srd521/restChoices';
+import { castOptions, castWith, castingStats, distinctStats, itemSpellGrants, preparedCounts, spellbookEntries, type CastOption, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
+import { HigherLevels, SpellCard, SpellSources } from './SpellCards';
+import SpellFilterBar from './SpellFilterBar';
+import SpellPreparePanel, { type PrepareSlot } from './SpellPreparePanel';
+import { compareSpells, emptySpellFilter, matchesSpell, type SpellFilter } from './spellFilters';
 
 interface SpellbookTabProps {
   sheet: CharacterSheet;
+  /** The approved build: prepared spells change as rest choices on top of it */
+  build?: CharacterBuild | null;
   content: RulesContent;
   labels: RulesLabels;
   dictionary: TranslationDictionary;
+  lang: string;
   roller?: Roller;
   play?: { state: CharacterPlayState; limits: PlayLimits; onChange: (next: CharacterPlayState) => void };
   /** A spell that summons a creature was cast (opens the picker in the Companions tab) */
@@ -42,9 +57,7 @@ interface SpellbookTabProps {
 
 interface SlotRow {
   key: string;
-  /** Label under the shape */
   label: string;
-  /** Accessible name of the slot level */
   name: string;
   searchId: string;
   count: number;
@@ -52,31 +65,11 @@ interface SlotRow {
   onSpent: (spent: number) => void;
 }
 
-/** One slot level: a ring with a segment per slot; spent segments turn grey */
-function SlotRing({ row, open, onToggle, t }: { row: SlotRow; open: boolean; onToggle: () => void; t: PlayLabels }) {
-  const left = row.count - row.spent;
-  const style = {
-    '--realm-slot-spent': `${Math.round((row.spent / row.count) * 1000) / 10}%`,
-    '--realm-slot-count': String(Math.max(row.count, 1)),
-  } as CSSProperties;
-  const classes = ['realm-slot', left === 0 ? 'realm-slot--empty' : '', row.count === 1 ? 'realm-slot--single' : ''].filter(Boolean).join(' ');
+/** One slot level: a ring with a segment per slot; the number in it can be typed */
+function SlotRing({ row, t }: { row: SlotRow; t: PlayLabels }) {
   return (
     <li className="flex flex-col items-center gap-1">
-      <button
-        type="button"
-        className={classes}
-        style={style}
-        aria-expanded={open}
-        aria-label={formatMessage(t.slotShape, { name: row.name, left, count: row.count })}
-        onClick={onToggle}
-      >
-        <span className="realm-slot__frame" aria-hidden="true" />
-        <span className="realm-slot__face" aria-hidden="true" />
-        <span className="realm-slot__label font-mono leading-none whitespace-nowrap" aria-hidden="true">
-          <span className="realm-slot__value text-xl font-bold">{left}</span>
-          <span className="text-2xs text-fg-muted">/{row.count}</span>
-        </span>
-      </button>
+      <SegmentRing name={row.name} count={row.count} spent={row.spent} onSpent={row.onSpent} t={t} />
       <span className="text-2xs font-semibold text-fg text-center">
         {row.label}
         <SearchAlias id={row.searchId} />
@@ -89,20 +82,11 @@ function SpellSlots({ play, dictionary }: { play: NonNullable<SpellbookTabProps[
   const t = dictionary.characters.play;
   const { state, limits, onChange } = play;
   const visible = useSearchFilter();
-  const [open, setOpen] = useState<string | null>(null);
   const rows: SlotRow[] = limits.slots.flatMap((count, index): SlotRow[] => {
     const level = index + 1;
     if (count <= 0 || !visible(searchId.slot(level))) return [];
     const name = formatMessage(t.slotLevel, { level });
-    return [{
-      key: `slot-${level}`,
-      label: name,
-      name,
-      searchId: searchId.slot(level),
-      count,
-      spent: state.spentSlots[index] ?? 0,
-      onSpent: (spent) => onChange(setSpentSlots(state, limits, level, spent)),
-    }];
+    return [{ key: `slot-${level}`, label: name, name, searchId: searchId.slot(level), count, spent: state.spentSlots[index] ?? 0, onSpent: (spent) => onChange(setSpentSlots(state, limits, level, spent)) }];
   });
   if (limits.pact && limits.pact.count > 0 && visible(searchId.pact)) {
     rows.push({
@@ -116,134 +100,406 @@ function SpellSlots({ play, dictionary }: { play: NonNullable<SpellbookTabProps[
     });
   }
   if (rows.length === 0) return null;
-  const selected = rows.find((row) => row.key === open) ?? null;
   return (
-    <section>
-      <h3 className="font-serif font-bold text-heading mb-2">{dictionary.characters.sheet.spellSlots}</h3>
-      <ul className="flex flex-wrap gap-4">
-        {rows.map((row) => (
-          <SlotRing key={row.key} row={row} open={row.key === open} onToggle={() => setOpen(row.key === open ? null : row.key)} t={t} />
-        ))}
-      </ul>
-      {selected && (
-        <div className="mt-3 rounded-md border border-line-subtle bg-surface-sunken/60 p-3 space-y-2 text-xs">
-          <p className="font-semibold text-fg">{formatMessage(t.slotCorrect, { name: selected.name })}</p>
-          <p className="text-fg-muted">{t.slotCorrectHint}</p>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Uses name={selected.name} count={selected.count} spent={selected.spent} onSpent={selected.onSpent} t={t} />
-            <Button variant="ghost" size="sm" onClick={() => setOpen(null)}>
-              {t.slotCorrectDone}
-            </Button>
-          </div>
-        </div>
-      )}
-    </section>
+    <ul className="flex flex-wrap gap-4" aria-label={dictionary.characters.sheet.spellSlots}>
+      {rows.map((row) => (
+        <SlotRing key={row.key} row={row} t={t} />
+      ))}
+    </ul>
   );
 }
 
-/** Cast buttons in the spell drawer: the cast without a spell slot, then one per slot that can cast the spell */
-function CastOptions({ options, onCast, label, t }: { options: SlotOption[]; onCast: (option: SlotOption) => void; label: (option: SlotOption) => string; t: PlayLabels }) {
-  return (
-    <div className="space-y-2">
-      <p className="text-2xs font-semibold text-fg-muted">{t.castHeading}</p>
-      <div className="flex flex-wrap gap-2">
-        {options.map((option) => (
-          <Button key={`${option.kind}-${option.level}`} variant="secondary" size="sm" icon="wand" onClick={() => onCast(option)}>
-            {label(option)}
-          </Button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-export default function SpellbookTab({ sheet, content, labels, dictionary, roller, play, onSummon, spellbookEdit }: SpellbookTabProps) {
-  const t = dictionary.characters.play;
+export default function SpellbookTab({ sheet, build = null, content, labels, dictionary, lang, roller, play, onSummon, spellbookEdit }: SpellbookTabProps) {
+  const t = dictionary.characters.spellbook;
+  const p = dictionary.characters.play;
+  const shows = useSearchModule();
+  const visible = useSearchFilter();
   const [detailRef, setDetailRef] = useState<string | null>(null);
   const close = useCallback(() => setDetailRef(null), []);
-  const spell = detailRef ? content.get('spell', detailRef) : null;
-  const shows = useSearchModule();
-  const spellLevel = (ref: string) => content.get('spell', ref)?.data.level ?? 0;
+  const [filter, setFilter] = useState<SpellFilter>(emptySpellFilter());
+  const [panel, setPanel] = useState(false);
+  const [activeSlot, setActiveSlot] = useState('');
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, string[]>>(new Map());
+  const name = useCallback((ref: string) => labels.entry('spell', ref), [labels]);
+  const itemName = useCallback((ref: string) => labels.entry('item', ref), [labels]);
 
-  /** Name of the class counter a free cast spends (Favored Enemy, Wild Shape); null for an own free cast */
+  // Spells, their sources and the casting values
+  const carried = sheet.carried ?? sheet.equipment.items;
+  const grants = useMemo(() => itemSpellGrants(carried, play?.state.equipped, content), [carried, play?.state.equipped, content]);
+  const entries = useMemo(() => spellbookEntries(sheet, content, grants), [sheet, content, grants]);
+  const stats = useMemo(() => castingStats(sheet), [sheet]);
+  const distinct = distinctStats(stats);
+  const statsOf = (entry: SpellbookEntry): CastingStats | null => stats.find((entry2) => entry2.key === entry.statsKey) ?? stats[0] ?? null;
+  const modifierOf = (entry: CastingStats | null) => (entry ? entry.attackBonus - sheet.proficiencyBonus : 0);
+  const sourceName = (entry: CastingStats) => labels.entry(entry.kind === 'class' ? 'class' : entry.kind, entry.ref);
+
+  // Prepared spells as rest choices on top of the approved build
+  const base = useMemo(() => (build ? resolveBuild(build, content) : null), [build, content]);
+  const current = useMemo(() => (build && play ? resolveBuild(withRestChoices(build, play.state.restChoices, content), content) : null), [build, play, content]);
+  const swaps = useMemo(() => (current ? restSwapSlots(current, content, 'long').filter((swap) => swap.slot.kind === 'spell') : []), [current, content]);
+  const basePicks = useMemo(() => new Map((base ? restSwapSlots(base, content, 'long') : []).map((swap) => [swap.slot.id, swap.picks])), [base, content]);
+  const prepareSlots: PrepareSlot[] = swaps.map((swap) => {
+    const casting = sheet.spellcastingClasses.find((entry) => swap.slot.id.startsWith(`${entry.prefix}.`));
+    return { slot: swap.slot, title: casting ? labels.entry('class', casting.class) : labels.slotTitle(swap.slot), picks: drafts.get(swap.slot.id) ?? swap.picks, max: swap.slot.count };
+  });
+  const setPicks = (slotId: string, picks: string[]) => {
+    const swap = swaps.find((entry) => entry.slot.id === slotId);
+    if (!swap || !play) return;
+    const own = basePicks.get(slotId) ?? [];
+    // Fewer picks than before stay a draft: stored, the build would fill the slot up again
+    const complete = picks.length >= Math.min(swap.slot.count, Math.max(own.length, swap.picks.length));
+    setDrafts((value) => {
+      const next = new Map(value);
+      if (complete) next.delete(slotId);
+      else next.set(slotId, picks);
+      return next;
+    });
+    if (complete) play.onChange(setRestChoice(play.state, slotId, restOverride(own, picks)));
+  };
+  const prepare = (slotId: string, ref: string) => {
+    const slot = prepareSlots.find((entry) => entry.slot.id === slotId);
+    if (!slot || slot.picks.includes(ref) || slot.picks.length >= slot.max || !slot.slot.options?.includes(ref)) return;
+    setPicks(slotId, [...slot.picks, ref]);
+  };
+  const unprepare = (slotId: string, ref: string) => {
+    const slot = prepareSlots.find((entry) => entry.slot.id === slotId);
+    if (slot) setPicks(slotId, slot.picks.filter((value) => value !== ref));
+  };
+  const slotOf = (entry: SpellbookEntry) =>
+    entry.prepared && !entry.always ? prepareSlots.find((slot) => slot.picks.includes(entry.ref) && entry.sources.some((source) => source.origin === 'prepared' && slot.slot.id.startsWith(`${source.key}.`))) : undefined;
+
+  // Drafts: removed spells leave the list, added ones join it
+  const shownEntries = useMemo(() => {
+    const removed = new Set<string>();
+    const added: SpellbookEntry[] = [];
+    for (const slot of prepareSlots) {
+      const stored = swaps.find((swap) => swap.slot.id === slot.slot.id)?.picks ?? [];
+      for (const ref of stored) if (!slot.picks.includes(ref)) removed.add(ref);
+      const casting = sheet.spellcastingClasses.find((entry) => slot.slot.id.startsWith(`${entry.prefix}.`));
+      for (const ref of slot.picks) {
+        if (stored.includes(ref) || !casting) continue;
+        added.push({ ref, level: content.get('spell', ref)?.data.level ?? 1, sources: [{ kind: 'class', ref: casting.class, key: casting.prefix, origin: 'prepared' }], always: false, prepared: true, bookOnly: false, statsKey: casting.prefix });
+      }
+    }
+    const result = entries.flatMap((entry): SpellbookEntry[] => {
+      const add = added.find((value) => value.ref === entry.ref);
+      if (add) return [{ ...entry, sources: [...add.sources, ...entry.sources], prepared: true, bookOnly: false }];
+      if (!removed.has(entry.ref) || entry.always) return [entry];
+      const rest = entry.sources.filter((source) => source.origin !== 'prepared');
+      if (rest.length === 0) return [];
+      // A Wizard's spell put back stays in the spellbook
+      return [{ ...entry, sources: rest, prepared: false, bookOnly: rest.every((source) => source.origin === 'book') }];
+    });
+    return [...result, ...added.filter((value) => !entries.some((entry) => entry.ref === value.ref))];
+  }, [entries, prepareSlots, swaps, sheet, content]);
+
+  // Favorites: the player's own marks in the play state
+  const favorites = useMemo(() => new Set(play?.state.favoriteSpells ?? []), [play?.state.favoriteSpells]);
+  const onFavorite = play ? (ref: string) => (favorite: boolean) => play.onChange(setFavoriteSpell(play.state, ref, favorite)) : undefined;
+
+  const optionsOf = (entry: SpellbookEntry): CastOption[] | null => (play ? castOptions(entry, play.state, play.limits) : null);
   const counterName = (key: string): string | null => {
     const cast = play?.limits.freeCasts.find((entry) => entry.key === key);
     const use = play?.limits.uses.find((entry) => entry.key === key);
     return cast?.counter && use ? labels.text(use.name) : null;
   };
-  const optionLabel = (option: SlotOption): string => {
-    if (option.kind === 'free') {
-      const resource = counterName(option.key);
-      return resource ? formatMessage(t.castCounter, { resource, left: option.left }) : formatMessage(t.castFree, { left: option.left });
-    }
-    return formatMessage(option.kind === 'pact' ? t.castPact : t.castLevel, { level: option.level, left: option.left });
+  const optionLabel = (option: CastOption): string => {
+    const left = 'left' in option ? formatMessage(t.card.optionLeft, { left: option.left }) : null;
+    const label =
+      option.kind === 'slot'
+        ? formatMessage(t.card.optionSlot, { level: option.level })
+        : option.kind === 'pact'
+          ? formatMessage(t.card.optionPact, { level: option.level })
+          : option.kind === 'free'
+            ? (counterName(option.key) ?? t.card.optionFree)
+            : option.kind === 'at-will'
+              ? formatMessage(t.card.optionAtWill, { item: itemName(option.item) })
+              : formatMessage(t.card.optionItem, { item: itemName(option.item), cost: option.cost });
+    return left ? `${label} · ${left}` : label;
+  };
+  const freeOf = (ref: string) => {
+    const cast = play?.limits.freeCasts.find((entry) => entry.spell === ref);
+    if (!cast || !play) return null;
+    const use = play.limits.uses.find((entry) => entry.key === cast.key);
+    const max = use?.max ?? cast.max;
+    return { cast, max, left: Math.max(0, max - (play.state.spentUses[cast.key] ?? 0)), recharge: use?.recharge ?? 'long' };
   };
 
-  const cast = (ref: string, option: SlotOption | undefined) => {
-    if (!play) return;
-    const name = labels.entry('spell', ref);
-    if (!option) {
-      showToast(formatMessage(t.castNoSlot, { spell: name }), 'warning');
-      return;
-    }
-    play.onChange(castWithSlot(play.state, play.limits, option));
+  const cast = (entry: SpellbookEntry, option: CastOption): boolean => {
+    if (!play) return false;
+    play.onChange(castWith(play.state, play.limits, option));
+    const spell = name(entry.ref);
     const resource = option.kind === 'free' ? counterName(option.key) : null;
     showToast(
-      option.kind === 'free'
-        ? resource
-          ? formatMessage(t.castCounterDone, { spell: name, resource })
-          : formatMessage(t.castFreeDone, { spell: name })
-        : formatMessage(option.kind === 'pact' ? t.castPactDone : t.castDone, { spell: name, level: option.level }),
+      option.kind === 'at-will'
+        ? formatMessage(t.castAtWillDone, { spell, item: itemName(option.item) })
+        : option.kind === 'item'
+          ? formatMessage(t.castItemDone, { spell, item: itemName(option.item), cost: option.cost })
+          : option.kind === 'free'
+            ? resource
+              ? formatMessage(p.castCounterDone, { spell, resource })
+              : formatMessage(p.castFreeDone, { spell })
+            : formatMessage(option.kind === 'pact' ? p.castPactDone : p.castDone, { spell, level: option.level }),
     );
-    const summon = summonSpellOf(ref);
+    const summon = summonSpellOf(entry.ref);
     if (summon && onSummon) onSummon(summon);
+    return true;
   };
-  // Quick cast: the cast without a spell slot when one is left, else the lowest slot
-  const quickCast = play ? (ref: string) => cast(ref, slotOptions(play.state, play.limits, spellLevel(ref), ref)[0]) : undefined;
-  // Spells only in the spellbook aren't prepared: no cast (rituals need no slot)
-  const bookOnly = useMemo(() => {
-    const castableRefs = new Set(sheetSpellRefs({ ...sheet, spellcastingClasses: sheet.spellcastingClasses.map((casting) => ({ ...casting, spellbook: undefined })) }));
-    return new Set(sheet.spellcastingClasses.flatMap((casting) => casting.spellbook ?? []).filter((ref) => !castableRefs.has(ref)));
-  }, [sheet]);
-  const castable = play ? (ref: string) => spellLevel(ref) > 0 && !bookOnly.has(ref) : undefined;
-  const drawerOptions = play && detailRef && spellLevel(detailRef) > 0 && !bookOnly.has(detailRef) ? slotOptions(play.state, play.limits, spellLevel(detailRef), detailRef) : null;
+
+  // Cards: search of the sheet, filters, then by level and the chosen order
+  const groups = useMemo(() => {
+    const list = shownEntries.filter((entry) => {
+      if (!visible(searchId.spell(entry.ref))) return false;
+      const options = optionsOf(entry);
+      return matchesSpell({ ref: entry.ref, always: entry.always, castable: entry.level === 0 || (options?.length ?? 0) > 0, favorite: favorites.has(entry.ref) }, filter, content, name(entry.ref));
+    });
+    const order = (a: SpellbookEntry, b: SpellbookEntry) => compareSpells(a.ref, b.ref, filter.sort, content, name, lang);
+    // Favorites first as a group of their own (by level), then the others by level
+    const byLevel = (items: SpellbookEntry[]) => {
+      const map = new Map<number, SpellbookEntry[]>();
+      for (const entry of items.filter((value) => !favorites.has(value.ref))) map.set(entry.level, [...(map.get(entry.level) ?? []), entry]);
+      const favored = items.filter((value) => favorites.has(value.ref)).sort((a, b) => a.level - b.level || order(a, b));
+      const levels = [...map.entries()].sort(([a], [b]) => a - b).map(([level, group]) => [level, group.sort(order)] as const);
+      return [...(favored.length > 0 ? [['favorites', favored] as const] : []), ...levels];
+    };
+    return { ready: byLevel(list.filter((entry) => !entry.bookOnly)), learned: byLevel(list.filter((entry) => entry.bookOnly)) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownEntries, filter, content, name, lang, visible, play?.state, play?.limits, favorites]);
+  const levels = useMemo(() => [...new Set(shownEntries.map((entry) => entry.level))].sort((a, b) => a - b), [shownEntries]);
+
+  const detailEntry = detailRef ? (shownEntries.find((entry) => entry.ref === detailRef) ?? null) : null;
+  const detailSpell = detailRef ? content.get('spell', detailRef) : null;
+  const detailOptions = detailEntry ? optionsOf(detailEntry) : null;
+  const counts = prepareSlots.length > 0 ? prepareSlots.map((slot) => ({ key: slot.slot.id, title: slot.title, count: slot.picks.length, max: slot.max })) : preparedCounts(sheet).map((entry) => ({ key: entry.key, title: labels.entry('class', entry.ref), count: entry.count, max: entry.max }));
+  const panelOpen = panel && prepareSlots.length > 0;
+  const activeId = prepareSlots.some((slot) => slot.slot.id === activeSlot) ? activeSlot : (prepareSlots[0]?.slot.id ?? '');
+
+  // The class a spell is prepared for: the panel's class when it offers the spell
+  const slotFor = (ref: string) =>
+    prepareSlots.find((slot) => slot.slot.id === activeId && slot.slot.options?.includes(ref)) ?? prepareSlots.find((slot) => slot.slot.options?.includes(ref));
+  const prepareRef = (ref: string) => {
+    const slot = slotFor(ref);
+    if (slot) prepare(slot.slot.id, ref);
+  };
+  // Putting back a spell outside a Wizard's spellbook opens the bar to choose another one
+  const putBack = (entry: SpellbookEntry, slotId: string) => {
+    unprepare(slotId, entry.ref);
+    if (!entry.sources.some((source) => source.origin === 'book')) setPanel(true);
+  };
+  const learnedCount = groups.learned.reduce((sum, [, items]) => sum + items.length, 0);
+  const levelTitle = (level: number | 'favorites') => (level === 'favorites' ? t.favorites : level === 0 ? dictionary.characters.view.cantrips : formatMessage(dictionary.rules.spellLevel, { level }));
 
   return (
-    <div className="space-y-6">
-      {play && shows('slots') && <SpellSlots play={play} dictionary={dictionary} />}
-      {shows('spellcasting') && <SpellcastingSection
-        sheet={sheet}
-        content={content}
-        labels={labels}
-        dictionary={dictionary}
-        heading="font-serif font-bold text-heading mb-2"
-        roller={roller}
-        onSpellDetails={setDetailRef}
-        onCast={quickCast}
-        castable={castable}
-        hideSlots={play !== undefined}
-      />}
-      {spellbookEdit && shows('spellcasting') && <CopySpell edit={spellbookEdit} content={content} labels={labels} dictionary={dictionary} />}
+    <div className="realm-spellbook">
+      <div className="min-w-0 space-y-5">
+        {shows('spellcasting') && (
+          <div className="realm-spellbook__bar">
+            <div className="flex flex-wrap items-stretch gap-2">
+              {distinct.map((entry) => (
+                <div key={entry.key} className="realm-spellbook__stat-group">
+                  <div className="realm-spellbook__stat">
+                    <span className="text-2xs text-fg-muted">{t.saveDc}</span>
+                    <span className="text-lg font-semibold text-fg">{entry.saveDc}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="realm-spellbook__stat realm-rollable"
+                    disabled={!roller}
+                    onClick={() => roller?.d20('spell-attack', distinct.length > 1 ? `${p.spellAttack} (${sourceName(entry)})` : p.spellAttack, entry.attackBonus)}
+                  >
+                    <span className="text-2xs text-fg-muted">{t.attack}</span>
+                    <span className="text-lg font-semibold text-fg">{labels.modifier(entry.attackBonus)}</span>
+                  </button>
+                  {distinct.length > 1 && <span className="self-center px-1 text-2xs text-fg-muted">{sourceName(entry)}</span>}
+                  <SearchAlias id={searchId.castingStats(entry.key)} />
+                </div>
+              ))}
+              {counts.map((entry) => (
+                <div key={entry.key} className="realm-spellbook__stat" data-full={entry.count >= entry.max || undefined}>
+                  <span className="text-2xs text-fg-muted">{counts.length > 1 ? `${t.prepared} (${entry.title})` : t.prepared}</span>
+                  <span className="text-lg font-semibold text-fg">{formatMessage(t.preparedCount, entry)}</span>
+                </div>
+              ))}
+              <div className="ml-auto flex flex-wrap items-center gap-2">
+                {prepareSlots.length > 0 && (
+                  <Button variant={panelOpen ? 'primary' : 'secondary'} size="sm" icon="book-open" aria-expanded={panelOpen} onClick={() => setPanel(!panel)}>
+                    {t.prepare}
+                  </Button>
+                )}
+                {spellbookEdit && <CopySpell edit={spellbookEdit} content={content} labels={labels} dictionary={dictionary} />}
+              </div>
+            </div>
+            {play && shows('slots') && <SpellSlots play={play} dictionary={dictionary} />}
+          </div>
+        )}
+
+        <SpellFilterBar filter={filter} onChange={setFilter} dictionary={dictionary} levels={levels} />
+
+        <section className="space-y-5" aria-labelledby="spells-ready">
+          <header className="space-y-0.5">
+            <h3 id="spells-ready" className="flex items-center gap-2 font-serif text-lg font-bold text-heading">
+              <Icon name="wand" />
+              {t.readyTitle}
+            </h3>
+            <p className="text-xs text-fg-muted">{t.readyHint}</p>
+            {counts.map((entry) => (
+              <p key={entry.key} className="text-xs font-semibold text-accent">
+                {formatMessage(t.readyCount, { class: entry.title, count: entry.count, max: entry.max })}
+              </p>
+            ))}
+          </header>
+          {groups.ready.length === 0 && <p className="text-sm text-fg-muted">{t.filters.none}</p>}
+          {groups.ready.map(([level, items]) => (
+            <section key={level} className="space-y-2" aria-labelledby={`spell-level-${level}`}>
+              <h4 id={`spell-level-${level}`} className="flex items-center gap-1.5 font-serif font-bold text-heading">
+                {level === 'favorites' && <Icon name="star" className="realm-fav-mark" />}
+                {levelTitle(level)}
+                <span className="ml-2 text-xs font-normal text-fg-muted">{items.length}</span>
+              </h4>
+              <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+                {items.map((entry) => {
+                  const slot = slotOf(entry);
+                  const own = statsOf(entry);
+                  return (
+                    <SpellCard
+                      key={entry.ref}
+                      entry={entry}
+                      content={content}
+                      labels={labels}
+                      dictionary={dictionary}
+                      locale={lang}
+                      characterLevel={sheet.level}
+                      stats={own}
+                      abilityModifier={modifierOf(own)}
+                      options={optionsOf(entry)}
+                      free={freeOf(entry.ref)}
+                      itemName={itemName}
+                      optionLabel={optionLabel}
+                      roller={roller}
+                      onCast={play ? (option) => cast(entry, option) : undefined}
+                      onDetails={() => setDetailRef(entry.ref)}
+                      preparedFor={slot?.title}
+                      favorite={favorites.has(entry.ref)}
+                      onFavorite={onFavorite?.(entry.ref)}
+                      onUnprepare={slot ? () => putBack(entry, slot.slot.id) : undefined}
+                    />
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </section>
+
+        {learnedCount > 0 && (
+          <section className="realm-spellbook__learned" aria-labelledby="spells-learned">
+            <header className="space-y-0.5">
+              <h3 id="spells-learned" className="flex items-center gap-2 font-serif text-lg font-bold text-fg-secondary">
+                <Icon name="book-open" />
+                {t.learnedTitle}
+                <span className="text-xs font-normal text-fg-muted">{learnedCount}</span>
+              </h3>
+              <p className="text-xs text-fg-muted">{t.learnedHint}</p>
+            </header>
+            {groups.learned.map(([level, items]) => (
+              <section key={level} className="space-y-2" aria-label={levelTitle(level)}>
+                <h4 className="flex items-center gap-1.5 font-serif font-bold text-fg-secondary">
+                  {level === 'favorites' && <Icon name="star" className="realm-fav-mark" />}
+                  {levelTitle(level)}
+                  <span className="ml-2 text-xs font-normal text-fg-muted">{items.length}</span>
+                </h4>
+                <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+                  {items.map((entry) => {
+                    const slot = slotFor(entry.ref);
+                    const own = statsOf(entry);
+                    return (
+                      <SpellCard
+                        key={entry.ref}
+                        entry={entry}
+                        content={content}
+                        labels={labels}
+                        dictionary={dictionary}
+                        locale={lang}
+                        characterLevel={sheet.level}
+                        stats={own}
+                        abilityModifier={modifierOf(own)}
+                        options={null}
+                        free={null}
+                        itemName={itemName}
+                        optionLabel={optionLabel}
+                        onDetails={() => setDetailRef(entry.ref)}
+                        onPrepare={slot ? () => prepareRef(entry.ref) : undefined}
+                        favorite={favorites.has(entry.ref)}
+                        onFavorite={onFavorite?.(entry.ref)}
+                        prepareBlocked={slot && slot.picks.length >= slot.max ? formatMessage(t.full, { max: slot.max }) : undefined}
+                      />
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </section>
+        )}
+      </div>
+
+
+      {panelOpen && (
+        <SpellPreparePanel
+          slots={prepareSlots}
+          active={activeId}
+          onActive={setActiveSlot}
+          onPrepare={prepare}
+          onDetails={setDetailRef}
+          favorites={favorites}
+          onClose={() => setPanel(false)}
+          content={content}
+          labels={labels}
+          dictionary={dictionary}
+          locale={lang}
+          draft={drafts.has(activeId)}
+        />
+      )}
+
       <DetailDrawer
-        open={spell !== null}
-        title={spell ? labels.text(spell.name) : ''}
-        subtitle={spell ? spellLevelLabel(spell.data.level, dictionary) : undefined}
+        open={detailSpell != null}
+        title={detailSpell ? labels.text(detailSpell.name) : ''}
+        subtitle={detailSpell ? spellLevelLabel(detailSpell.data.level, dictionary) : undefined}
         onClose={close}
         closeLabel={dictionary.ui.close}
         footer={
-          drawerOptions && detailRef ? (
-            drawerOptions.length > 0 ? (
-              <CastOptions options={drawerOptions} label={optionLabel} onCast={(option) => {
-                cast(detailRef, option);
-                close();
-              }} t={t} />
+          detailEntry && detailOptions && detailEntry.level > 0 ? (
+            detailOptions.length > 0 ? (
+              <div className="space-y-2">
+                <p className="text-2xs font-semibold text-fg-muted">{p.castHeading}</p>
+                <div className="flex flex-wrap gap-2">
+                  {detailOptions.map((option, index) => (
+                    <Button
+                      key={`${option.kind}-${option.level}-${index}`}
+                      variant="secondary"
+                      size="sm"
+                      icon="wand"
+                      onClick={() => {
+                        cast(detailEntry, option);
+                        close();
+                      }}
+                    >
+                      {optionLabel(option)}
+                    </Button>
+                  ))}
+                </div>
+              </div>
             ) : (
-              <p className="text-xs text-fg-muted">{formatMessage(t.castNoSlot, { spell: labels.entry('spell', detailRef) })}</p>
+              <p className="text-xs text-fg-muted">{formatMessage(p.castNoSlot, { spell: name(detailEntry.ref) })}</p>
             )
           ) : undefined
         }
       >
-        {spell && <SpellDetails spell={spell} labels={labels} dictionary={dictionary} />}
+        {detailSpell && (
+          <div className="space-y-5">
+            {detailEntry && <SpellSources entry={detailEntry} stats={stats} labels={labels} dictionary={dictionary} itemName={itemName} />}
+            {detailEntry && <HigherLevels entry={detailEntry} content={content} dictionary={dictionary} locale={lang} characterLevel={sheet.level} abilityModifier={modifierOf(statsOf(detailEntry))} />}
+            <SpellDetails spell={detailSpell} labels={labels} dictionary={dictionary} />
+          </div>
+        )}
       </DetailDrawer>
     </div>
   );

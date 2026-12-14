@@ -21,7 +21,7 @@ export async function loadCampaignNpcs(
 ): Promise<NpcListResponse> {
   let query = supabase
     .from('characters')
-    .select('id, public_id, owner_id, status, key_version, created_at, npc:campaign_npcs!inner(revealed, controller_id, controller_can_play, combat)')
+    .select('id, public_id, owner_id, status, key_version, created_at, updated_at, npc:campaign_npcs!inner(revealed, controller_id, controller_can_play, combat, updated_at)')
     .eq('campaign_id', campaignId)
     .eq('kind', 'npc')
     .order('created_at', { ascending: true });
@@ -71,6 +71,8 @@ export async function loadCampaignNpcs(
       campaignId,
       ownerId: character.owner_id,
       createdAt: character.created_at,
+      // Sheet saves touch the character; reveal and assignment touch the settings
+      updatedAt: Date.parse(settings.updated_at) > Date.parse(character.updated_at) ? settings.updated_at : character.updated_at,
       settings: { revealed: settings.revealed, controllerId: settings.controller_id, canPlay: settings.controller_can_play, combat },
       sections: {},
     };

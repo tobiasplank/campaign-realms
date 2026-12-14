@@ -1,3 +1,5 @@
+import type { CharacterSheet } from '../../rules/srd521/types';
+import { lineDurability, mendingBlocked, MENDING, NICK_DC } from '../care';
 import { describe, expect, it } from 'vitest';
 import { STANDARD_STAGES, DEFAULT_REPAIR, betterStage, defaultConditionSettings, parseConditionSettings, worseStage } from '../conditions';
 import { knowsMending, repairOptions, stageShift, toolOutcome } from '../care';
@@ -119,5 +121,58 @@ describe('wear and repair attempts in the play state', () => {
     expect(parsePlayState(state)).toEqual(state);
     expect(shortRest(state, limits).repairs).toEqual({ 'spell:srd:item:dagger|worn': 'long' });
     expect(longRest(state, limits).repairs).toBeUndefined();
+  });
+});
+
+describe('why Mending offers no repair', () => {
+  const mender = { spellcastingClasses: [{ knownCantrips: [MENDING], featureCantrips: [] }], spellGroups: [] } as unknown as CharacterSheet;
+  const plain = { spellcastingClasses: [], spellGroups: [] } as unknown as CharacterSheet;
+  const rules = { ...DEFAULT_REPAIR };
+
+  it('names the reason: off, not known, or broken', () => {
+    expect(mendingBlocked({ stages: STANDARD_STAGES, rules: { ...rules, spells: false }, sheet: mender, condition: 'worn' })).toEqual({ reason: 'off' });
+    expect(mendingBlocked({ stages: STANDARD_STAGES, rules, sheet: plain, condition: 'worn' })).toEqual({ reason: 'unknown' });
+    expect(mendingBlocked({ stages: STANDARD_STAGES, rules, sheet: mender, condition: 'broken' })).toEqual({ reason: 'broken' });
+    expect(mendingBlocked({ stages: STANDARD_STAGES, rules, sheet: mender, condition: 'worn' })).toBeNull();
+  });
+});
+
+describe('durability over all stages', () => {
+  it('counts every stage down to the first unusable one, one more for excellent items', () => {
+    expect(lineDurability(STANDARD_STAGES, 'good', 30, 1)).toEqual({ left: 89, total: 90, stageLeft: 29, stageTotal: 30 });
+    expect(lineDurability(STANDARD_STAGES, 'excellent', 30, 0)).toEqual({ left: 120, total: 120, stageLeft: 30, stageTotal: 30 });
+    expect(lineDurability(STANDARD_STAGES, 'excellent', 40, 0)?.total).toBe(160);
+    expect(lineDurability(STANDARD_STAGES, 'worn', 30, 0)).toEqual({ left: 60, total: 90, stageLeft: 30, stageTotal: 30 });
+    expect(lineDurability(STANDARD_STAGES, 'badly-worn', 30, 10)?.left).toBe(20);
+    expect(lineDurability(STANDARD_STAGES, 'broken', 30, 0)).toEqual({ left: 0, total: 90, stageLeft: 0, stageTotal: 30 });
+  });
+});
+
+describe('repairs of small nicks and Mending', () => {
+  const base = deriveCharacterSheet(fighterBuild(), srd);
+  const tools = { ...base, carried: [...base.equipment.items, { item: ref('item', 'smiths-tools'), quantity: 1 }] };
+  const mender = { ...tools, spellcastingClasses: [{ ...(base.spellcastingClasses[0] ?? {}), knownCantrips: [MENDING], featureCantrips: [] }], spellGroups: [] } as unknown as CharacterSheet;
+  const input = {
+    ref: ref('item', 'chain-mail'),
+    data: item('chain-mail').data,
+    stages: STANDARD_STAGES,
+    rules: DEFAULT_REPAIR,
+    toolAbility: (tool: string) => srd.get('item', tool)?.data.tool?.ability ?? null,
+    tried: () => false,
+    lineKey: 'k',
+    perStage: 60,
+  };
+
+  it('mends nicks in the default stage for the share of the material', () => {
+    expect(repairOptions({ ...input, sheet: tools, condition: 'good', wear: 0 })).toEqual([]);
+    const [option] = repairOptions({ ...input, sheet: tools, condition: 'good', wear: 6 });
+    // A tenth of the stage worn off: a tenth of 750 cp
+    expect(option).toMatchObject({ method: 'tool', target: { id: 'good' }, touchUp: true, dc: NICK_DC, cost: 75 });
+  });
+
+  it('lets Mending reach the default stage but never repair broken items', () => {
+    expect(repairOptions({ ...input, sheet: mender, condition: 'worn' }).find((option) => option.method === 'spell')).toMatchObject({ target: { id: 'good' } });
+    expect(repairOptions({ ...input, sheet: mender, condition: 'good', wear: 3 }).find((option) => option.method === 'spell')).toMatchObject({ target: { id: 'good' }, touchUp: true });
+    expect(repairOptions({ ...input, sheet: mender, condition: 'broken' }).some((option) => option.method === 'spell')).toBe(false);
   });
 });

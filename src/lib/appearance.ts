@@ -1,6 +1,6 @@
 /**
- * Appearance settings: single source of truth for themes, typography,
- * ambient glow, density and motion preferences.
+ * Appearance settings: single source of truth for themes, color mode (dark,
+ * light, system), typography, ambient glow, density and motion preferences.
  *
  * Used by the document layout (SSR attributes), the appearance API endpoint
  * and the appearance settings tab (client). Every setting maps to a cookie /
@@ -12,6 +12,10 @@ import type { IconName } from './icons/registry.generated';
 
 export const THEMES = ['deep-forest', 'ancient-gold', 'midnight-realm', 'amethyst-sanctum'] as const;
 export type RealmTheme = (typeof THEMES)[number];
+
+/** Dark (default), light, or following the device; `data-mode` on <html> holds the resolved one */
+export const COLOR_MODES = ['dark', 'light', 'system'] as const;
+export type ColorModeSetting = (typeof COLOR_MODES)[number];
 
 export const AMBIENT_GLOWS = ['rich', 'subtle', 'none'] as const;
 export type AmbientGlowSetting = (typeof AMBIENT_GLOWS)[number];
@@ -27,6 +31,7 @@ export type DensitySetting = (typeof DENSITIES)[number];
 
 export interface AppearanceSettings {
   theme: RealmTheme;
+  colorMode: ColorModeSetting;
   ambientGlow: AmbientGlowSetting;
   headingFont: HeadingFontSetting;
   bodyFont: BodyFontSetting;
@@ -38,6 +43,7 @@ export type AppearanceKey = keyof AppearanceSettings;
 
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
   theme: 'deep-forest',
+  colorMode: 'dark',
   ambientGlow: 'rich',
   headingFont: 'serif',
   bodyFont: 'system',
@@ -48,6 +54,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 /** Cookie / localStorage key and <html> data attribute for each setting. */
 export const APPEARANCE_FIELDS: Record<AppearanceKey, { storageKey: string; attribute: string }> = {
   theme: { storageKey: 'realm-theme', attribute: 'data-theme' },
+  colorMode: { storageKey: 'realm-color-mode', attribute: 'data-color-mode' },
   ambientGlow: { storageKey: 'realm-ambient', attribute: 'data-ambient-glow' },
   headingFont: { storageKey: 'realm-font', attribute: 'data-heading-font' },
   bodyFont: { storageKey: 'realm-body-font', attribute: 'data-body-font' },
@@ -70,6 +77,7 @@ const LEGACY_THEMES: Record<string, RealmTheme> = {
 
 const ALLOWED_VALUES: Record<Exclude<AppearanceKey, 'reducedMotion'>, readonly string[]> = {
   theme: THEMES,
+  colorMode: COLOR_MODES,
   ambientGlow: AMBIENT_GLOWS,
   headingFont: HEADING_FONTS,
   bodyFont: BODY_FONTS,
@@ -139,12 +147,20 @@ export function resolveAppearance(cookies: AstroCookies, user?: unknown): Appear
   return pickSettings([readCookies(cookies), readUserAppearance(user)]);
 }
 
-/** Data attributes for the <html> element. */
+/**
+ * The color mode in force: 'system' follows the device (`prefersLight`;
+ * the server doesn't know it and renders dark, the head script corrects it
+ * before paint).
+ */
+export const resolvedMode = (mode: ColorModeSetting, prefersLight = false): 'dark' | 'light' => (mode === 'light' || (mode === 'system' && prefersLight) ? 'light' : 'dark');
+
+/** Data attributes for the <html> element, plus `data-mode` (the resolved color mode global.css reacts to). */
 export function appearanceToAttributes(appearance: AppearanceSettings): Record<string, string> {
   const attributes: Record<string, string> = {};
   for (const [key, field] of Object.entries(APPEARANCE_FIELDS) as [AppearanceKey, { attribute: string }][]) {
     attributes[field.attribute] = String(appearance[key]);
   }
+  attributes['data-mode'] = resolvedMode(appearance.colorMode);
   return attributes;
 }
 

@@ -15,6 +15,17 @@ export function isAllowedAssetBucket(bucket: string): bucket is AllowedAssetBuck
   return (ALLOWED_ASSET_BUCKETS as readonly string[]).includes(bucket);
 }
 
+/** SRD images (phase I1): written only by the admin route, read by every signed-in user */
+export const SRD_IMAGE_BUCKET = 'srd-images';
+
+/** Buckets the asset proxy serves: the upload buckets and the SRD images */
+export function isReadableAssetBucket(bucket: string): boolean {
+  return isAllowedAssetBucket(bucket) || bucket === SRD_IMAGE_BUCKET;
+}
+
+/** Proxy URL of an SRD image */
+export const srdImageUrl = (path: string) => `/api/assets/${SRD_IMAGE_BUCKET}/${path}`;
+
 /**
  * Normalizes an asset path or URL into an authenticated asset proxy URL (/api/assets/[bucket]/[path]).
  * - Already proxied URLs (/api/assets/...) are returned unchanged.

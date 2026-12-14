@@ -26,6 +26,8 @@ export const REALTIME_TABLES = [
   'campaign_encounter_events',
   'campaign_sessions',
   'campaign_quest_acceptances',
+  'campaign_trades',
+  'character_play_requests',
 ] as const;
 
 export type RealtimeTable = (typeof REALTIME_TABLES)[number];

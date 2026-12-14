@@ -25,10 +25,11 @@ interface Named {
   name: LocalizedText;
 }
 
-export function statBlockChoices(srd: readonly SrdIndexEntry[], srdLanguages: readonly SrdName[], library: CampaignLibrary, lang: string): StatBlockChoices {
-  const excluded = new Set(library.ruleset.manifest.excluded);
+/** Without a library (SRD editing by platform admins, phase I2) only SRD entries are offered */
+export function statBlockChoices(srd: readonly SrdIndexEntry[], srdLanguages: readonly SrdName[], library: CampaignLibrary | null, lang: string): StatBlockChoices {
+  const excluded = new Set(library?.ruleset.manifest.excluded ?? []);
   const own = (kind: 'language' | 'item'): Named[] =>
-    library.entries
+    (library?.entries ?? [])
       .filter((entry) => entry.kind === kind && !parseContentRef(entry.payload.lineageId))
       .map((entry) => ({ value: `campaign:${entry.handle.id}@${entry.handle.revision}`, name: entry.payload.name }));
   const languages: Named[] = [

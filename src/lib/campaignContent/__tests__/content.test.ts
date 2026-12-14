@@ -183,3 +183,22 @@ describe('wire checks', () => {
     expect(parseSaveContentBody({ kind: 'secret', visibility: 'gm', envelope, grants: [] })).toBeNull();
   });
 });
+
+describe('party payload', () => {
+  const base = { v: 1, lineageId: '01900000-0000-7000-8000-000000000001', name: { en: 'Night Watch' }, body: { en: '' } };
+
+  it('reads parties without a cast as player character parties', () => {
+    const result = parseContentPayload('party', base);
+    expect(result.ok && result.value.kind === 'party' && result.value.payload.cast).toBeUndefined();
+  });
+
+  it('keeps an NPC cast and rejects unknown ones', () => {
+    const result = parseContentPayload('party', { ...base, cast: 'npc' });
+    expect(result.ok && result.value.kind === 'party' && result.value.payload.cast).toBe('npc');
+    expect(parseContentPayload('party', { ...base, cast: 'monsters' }).ok).toBe(false);
+  });
+
+  it('never accepts a cast on notes', () => {
+    expect(parseContentPayload('note', { ...base, cast: 'npc' }).ok).toBe(false);
+  });
+});

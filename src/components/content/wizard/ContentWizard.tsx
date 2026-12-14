@@ -377,6 +377,16 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   // Choices that come from other entries
   // -------------------------------------------------------------------------
 
+  // Spells a magic item can cast: SRD spells of the campaign and own spells
+  const spellOptions = useMemo(
+    () => [
+      ...srdOf('spell').filter((entry) => !excluded.has(srdKey('spell', entry.slug))).map((entry) => ({ value: entry.slug, label: name(entry) })),
+      ...library.entries.filter((entry) => entry.kind === 'spell' && !parseContentRef(entry.payload.lineageId)).map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload) })),
+    ].sort((a, b) => a.label.localeCompare(b.label, lang)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [props.srd, library, excluded, lang],
+  );
+
   const classChoices: ClassChoice[] = useMemo(
     () => [
       ...srdClasses.filter((entry) => !excluded.has(srdKey('class', entry.slug))).map((entry) => ({ value: entry.slug, label: name(entry) })),
@@ -675,7 +685,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
 
   if (kind === 'item') {
     const setItem = setForm('item');
-    steps.push(basicsStep(<ItemBasicsFields form={data.item} onChange={setItem} dictionary={dictionary} />));
+    steps.push(basicsStep(<ItemBasicsFields form={data.item} onChange={setItem} dictionary={dictionary} spells={spellOptions} />));
     if (data.item.itemKind !== 'gear') {
       steps.push(step('properties', t.steps.properties, <ItemPropertiesFields form={data.item} onChange={setItem} dictionary={dictionary} />, (draft) => itemProblem(draft.item, dictionary)));
     }

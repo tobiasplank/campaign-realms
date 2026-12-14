@@ -35,6 +35,8 @@ export interface OriginText {
   name: string;
   description: string;
   source: 'srd' | 'campaign';
+  /** SRD entries a platform admin adapted (phase I1) */
+  modified?: boolean;
 }
 
 /** Campaign entry kinds that make sense as originals */
@@ -64,8 +66,8 @@ export async function loadOrigin(ref: string, context: OriginContext): Promise<O
     let pending = srdTexts.get(`${context.lang}:${ref}`);
     if (!pending) {
       pending = fetch(`/api/srd/${kind}/${slug}`, { headers: { Accept: 'application/json' } })
-        .then((response) => (response.ok ? (response.json() as Promise<{ entry: { name: LocalizedText; description: LocalizedText } }>) : Promise.reject(new Error(String(response.status)))))
-        .then((body) => ({ name: text(body.entry.name), description: text(body.entry.description), source: 'srd' as const }));
+        .then((response) => (response.ok ? (response.json() as Promise<{ entry: { name: LocalizedText; description: LocalizedText; modified?: unknown } }>) : Promise.reject(new Error(String(response.status)))))
+        .then((body) => ({ name: text(body.entry.name), description: text(body.entry.description), source: 'srd' as const, modified: body.entry.modified === true }));
       pending.catch(() => srdTexts.delete(`${context.lang}:${ref}`));
       srdTexts.set(`${context.lang}:${ref}`, pending);
     }
@@ -102,7 +104,7 @@ export function WikiOriginBlock({ source, context, t }: { source: WikiOriginRef;
   if (!state) return <p className="text-sm text-fg-muted">{t.loading}</p>;
   if (state.failed) return <Alert tone="warning">{t.failed}</Alert>;
   if (!state.text) return <p className="text-sm text-fg-muted">{t.hidden}</p>;
-  const notice = state.text.source === 'srd' ? t.fromSrd : formatMessage(t.fromCampaign, { name: state.text.name });
+  const notice = state.text.source === 'srd' ? (state.text.modified ? t.fromSrdAdapted : t.fromSrd) : formatMessage(t.fromCampaign, { name: state.text.name });
   if (source.mode === 'replace') {
     return (
       <p className="flex flex-wrap items-center gap-2 text-2xs text-fg-muted">

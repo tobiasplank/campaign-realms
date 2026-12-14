@@ -27,6 +27,7 @@ import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection
 import type { Identity } from '../crypto/identity';
 import { parsePlayState, type CharacterPlayState } from '../play/state';
 import { buildRefs, isFormerRef, reduceReferences } from '../rules/srd521/references';
+import type { OwnerCheckpointReason } from './checkpoints';
 import type { CampaignRecipientKind, CharacterRecord, CharacterStatus, StoredSection } from './wire';
 
 export interface SectionValues {
@@ -96,6 +97,8 @@ export async function openOwnSection<S extends CharacterSectionName>(
   section: S,
   stored: StoredSection | undefined,
   identity: Identity,
+  /** False for older revisions (checkpoints): they must not trip the rollback warning */
+  guard = true,
 ): Promise<OpenResult<S>> {
   if (!stored) return { ok: false, reason: 'missing' };
   if (!stored.wrappedKey) return { ok: false, reason: 'damaged' };
@@ -111,7 +114,7 @@ export async function openOwnSection<S extends CharacterSectionName>(
     const value = PARSERS[section](opened.value);
     if (!value) return { ok: false, reason: 'damaged' };
     // Recorded only after the signature was verified (revisionGuard.ts)
-    const rollback = checkRevision(revisionStore, characterId, section, envelope.revision) === 'rollback';
+    const rollback = guard && checkRevision(revisionStore, characterId, section, envelope.revision) === 'rollback';
     return {
       ok: true,
       value,
@@ -133,6 +136,12 @@ export async function request<T>(url: string, init: RequestInit): Promise<T> {
   const body = (await response.json().catch(() => ({}))) as { error?: string } & T;
   if (!response.ok) throw new CharacterApiError(response.status, body.error ?? response.statusText);
   return body;
+}
+
+/** The caller's own character as stored now (after autosaves), or null */
+export async function fetchOwnCharacter(characterId: string): Promise<CharacterRecord | null> {
+  const { records } = await request<{ records: CharacterRecord[] }>('/api/characters', { method: 'GET' });
+  return records.find((record) => record.id === characterId) ?? null;
 }
 
 export async function createCharacter(): Promise<{ id: string; publicId: string; keyVersion: number }> {
@@ -212,9 +221,14 @@ export async function deleteCharacter(characterId: string, media: string[]): Pro
   await request(`/api/characters/${characterId}`, { method: 'DELETE', body: JSON.stringify({ media }) });
 }
 
-export async function deleteOlderVersions(characterId: string): Promise<number> {
-  const body = await request<{ deleted: number }>(`/api/characters/${characterId}/revisions`, { method: 'DELETE' });
-  return body.deleted;
+/** Copies the live card, sheet and story as a checkpoint; null when nothing changed since the newest one */
+export async function createCheckpoint(characterId: string, reason: OwnerCheckpointReason): Promise<string | null> {
+  const body = await request<{ id: string | null }>(`/api/characters/${characterId}/checkpoints`, { method: 'POST', body: JSON.stringify({ reason }) });
+  return body.id;
+}
+
+export async function deleteCheckpoint(characterId: string, checkpointId: string): Promise<void> {
+  await request(`/api/characters/${characterId}/checkpoints`, { method: 'DELETE', body: JSON.stringify({ id: checkpointId }) });
 }
 
 // ---------------------------------------------------------------------------

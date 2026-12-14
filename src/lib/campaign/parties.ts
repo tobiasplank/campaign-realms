@@ -19,7 +19,7 @@ import {
   saveCampaignContent,
   type ContentHandle,
 } from '../campaignContent/client';
-import type { NotePayload, RulesetManifest } from '../campaignContent/payload';
+import type { NotePayload, PartyCast, RulesetManifest } from '../campaignContent/payload';
 import { saveWithRetry } from '../campaignContent/library';
 
 export interface PartyMembership {
@@ -34,6 +34,8 @@ export interface OpenParty {
   lineageId: string;
   name: LocalizedText;
   description: LocalizedText;
+  /** Party of player characters or of NPCs, chosen where it was created */
+  cast: PartyCast;
   handle: ContentHandle;
 }
 
@@ -57,7 +59,8 @@ export async function loadParties(campaignId: string, keys: CampaignKeys, identi
   const parties: OpenParty[] = [];
   for (const result of opened) {
     if (!result.ok || result.value.kind !== 'party') continue;
-    parties.push({ id: result.handle.id, lineageId: result.value.payload.lineageId, name: result.value.payload.name, description: result.value.payload.body, handle: result.handle });
+    const { payload } = result.value;
+    parties.push({ id: result.handle.id, lineageId: payload.lineageId, name: payload.name, description: payload.body, cast: payload.cast ?? 'pc', handle: result.handle });
   }
   return parties.sort((a, b) => nameOf(a.name).localeCompare(nameOf(b.name)));
 }
@@ -65,7 +68,8 @@ export async function loadParties(campaignId: string, keys: CampaignKeys, identi
 /** Creates or renames a party; texts in other languages are kept */
 export async function saveParty(
   campaignId: string,
-  input: { previous: OpenParty | null; locale: string; name: string; description: string },
+  /** `cast` applies to new parties; a renamed party keeps its own */
+  input: { previous: OpenParty | null; locale: string; name: string; description: string; cast?: PartyCast },
   keys: CampaignKeys,
   identity: Identity,
 ): Promise<OpenParty> {
@@ -76,10 +80,12 @@ export async function saveParty(
     name: { ...previous?.name, [locale]: input.name.trim().slice(0, MAX_PARTY_NAME) },
     body: { ...previous?.description, [locale]: input.description.trim().slice(0, MAX_PARTY_DESCRIPTION) },
   };
+  const cast = previous?.cast ?? input.cast ?? 'pc';
+  if (cast === 'npc') payload.cast = 'npc';
   const handle = await saveWithRetry(() =>
     saveCampaignContent({ campaignId, kind: 'party', visibility: 'party', payload, ...(previous ? { previous: previous.handle } : {}) }, keys, identity),
   );
-  return { id: handle.id, lineageId: payload.lineageId, name: payload.name, description: payload.body, handle };
+  return { id: handle.id, lineageId: payload.lineageId, name: payload.name, description: payload.body, cast, handle };
 }
 
 /** Dissolves a party; its memberships go with it (foreign key cascade) */

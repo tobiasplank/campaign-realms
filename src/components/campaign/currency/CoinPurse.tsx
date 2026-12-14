@@ -21,11 +21,13 @@ interface CoinPurseProps {
   labels: TranslationDictionary['currencies'];
   lang: string;
   onExchange?: (coins: Purse) => Promise<void>;
+  /** Only the coins of this currency (the inventory's currency picker) */
+  currencyId?: string;
 }
 
-export default function CoinPurse({ purse, book, labels: t, lang, onExchange }: CoinPurseProps) {
+export default function CoinPurse({ purse, book, labels: t, lang, onExchange, currencyId: only }: CoinPurseProps) {
   const [exchanging, setExchanging] = useState(false);
-  const lines = purseLines(purse, book);
+  const lines = purseLines(purse, book).filter((line) => only === undefined || (line.currency?.id ?? '') === only);
   const currencies = [...new Set(lines.map((line) => line.currency?.id ?? ''))];
   const grouped = currencies.length > 1;
 
@@ -65,7 +67,7 @@ export default function CoinPurse({ purse, book, labels: t, lang, onExchange }: 
   );
 }
 
-function ExchangeForm({
+export function ExchangeForm({
   purse,
   book,
   t,

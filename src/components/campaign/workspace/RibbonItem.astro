@@ -19,15 +19,51 @@ interface Props {
   badgeLabel?: string;
   /** The page shows this area */
   current?: boolean;
+  /**
+   * Untranslated badge label with "{count}": lets the dashboard lower the
+   * count after checking items in the browser (event "realm:ribbon-badge")
+   */
+  badgeTemplate?: string;
 }
 
-const { icon, label, id, tone = 'default', href, badge = 0, badgeLabel, current = false } = Astro.props;
+const { icon, label, id, tone = 'default', href, badge = 0, badgeLabel, current = false, badgeTemplate } = Astro.props;
 const title = badge > 0 && badgeLabel ? `${label} (${badgeLabel})` : label;
 const classes = ['realm-ribbon__item', { 'realm-ribbon__item--gold': tone === 'gold' }];
 ---
 
-<a href={href} id={id} class:list={classes} title={title} aria-label={title} aria-current={current ? 'page' : undefined}>
+<a
+  href={href}
+  id={id}
+  class:list={classes}
+  title={title}
+  aria-label={title}
+  aria-current={current ? 'page' : undefined}
+  data-ribbon-label={badgeTemplate ? label : undefined}
+  data-badge-count={badgeTemplate ? String(badge) : undefined}
+  data-badge-template={badgeTemplate}
+>
   <Icon name={icon} size="1.25rem" />
   <span class="realm-ribbon__label">{label}</span>
   {badge > 0 && <span class="realm-ribbon__badge" aria-hidden="true">{badge > 99 ? '99+' : badge}</span>}
 </a>
+
+<script>
+  /**
+   * The dashboard checks some items in the browser that the server can only
+   * count roughly (e.g. approvals that survived a key rotation) and reports
+   * how many of them are not open after all.
+   */
+  window.addEventListener('realm:ribbon-badge', (event) => {
+    const { id, settled } = (event as CustomEvent<{ id: string; settled: number }>).detail ?? {};
+    const item = id ? document.getElementById(id) : null;
+    if (!item?.dataset.badgeTemplate) return;
+    const count = Math.max(0, Number(item.dataset.badgeCount ?? 0) - settled);
+    const label = item.dataset.ribbonLabel ?? '';
+    const title = count > 0 ? `${label} (${item.dataset.badgeTemplate.replace('{count}', String(count))})` : label;
+    item.title = title;
+    item.setAttribute('aria-label', title);
+    const badge = item.querySelector<HTMLElement>('.realm-ribbon__badge');
+    if (count === 0) badge?.remove();
+    else if (badge) badge.textContent = count > 99 ? '99+' : String(count);
+  });
+</script>

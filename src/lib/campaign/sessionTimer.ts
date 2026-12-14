@@ -6,8 +6,6 @@
 
 /** Longest planned session, as the database allows */
 export const MAX_SESSION_MS = 24 * 60 * 60 * 1000;
-/** Lengths the DM picks from when starting a session, in minutes */
-export const SESSION_LENGTH_PRESETS = [60, 120, 180, 210, 240, 300] as const;
 /** Steps for extending a running session, in minutes */
 export const SESSION_EXTEND_STEPS = [15, 30] as const;
 /** Share of time left below which the bar turns amber, and red */
@@ -47,13 +45,6 @@ export function remainingParts(remainingMs: number): { hours: number; minutes: n
   return { hours: Math.floor(totalMinutes / 60), minutes: totalMinutes % 60, totalMinutes };
 }
 
-/** "3 h 30 min" style label of a preset length */
-export function lengthLabel(minutes: number, units: { hours: string; minutes: string }): string {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return [hours ? `${hours} ${units.hours}` : '', rest ? `${rest} ${units.minutes}` : ''].filter(Boolean).join(' ');
-}
-
 /** New planned end after extending: from the planned end, or from now once it passed */
 export function extendedEnd(plannedEndAt: string | null, minutes: number, now: number): Date {
   const planned = plannedEndAt ? Date.parse(plannedEndAt) : NaN;
@@ -67,4 +58,31 @@ export function validPlannedEnd(value: unknown, startedAt: number, now: number):
   const end = Date.parse(value);
   if (!Number.isFinite(end) || end <= now || end - startedAt > MAX_SESSION_MS) return null;
   return new Date(end);
+}
+
+/** Planned end of a timer started now; null for a length of zero or past 24 hours */
+export function endFromTimer(hours: number, minutes: number, now: number): Date | null {
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes) || hours < 0 || minutes < 0 || minutes > 59) return null;
+  const ms = (hours * 60 + minutes) * 60000;
+  if (ms <= 0 || ms > MAX_SESSION_MS) return null;
+  return new Date(now + ms);
+}
+
+/**
+ * Planned end at a clock time in the browser's time zone. With a date
+ * (YYYY-MM-DD) that day; without one the next time the clock shows it,
+ * so 01:00 chosen in the evening means tonight after midnight.
+ */
+export function endFromClock(date: string, hour: number, minute: number, now: number): Date | null {
+  if (!Number.isInteger(hour) || !Number.isInteger(minute) || hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+  if (date) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    if (!match) return null;
+    const end = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), hour, minute);
+    return Number.isFinite(end.getTime()) ? end : null;
+  }
+  const today = new Date(now);
+  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate(), hour, minute);
+  if (end.getTime() <= now) end.setDate(end.getDate() + 1);
+  return end;
 }

@@ -9,34 +9,33 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import BackLink from '../base/BackLink';
-import Button from '../base/Button';
-import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
 import IdentityGate from '../identity/IdentityGate';
 import { useInventoryLedger } from './useInventoryLedger';
 import CharacterSheetTabs from './sheet/CharacterSheetTabs';
+import { CharacterHeader, OwnerActions } from './CharacterHeader';
 import CoreStats from './sheet/CoreStats';
 import { PortraitImage } from './wizard/StepDetails';
 import RekeyNotice from './RekeyNotice';
-import CampaignSharing from './CampaignSharing';
+import { CampaignApproval } from './CampaignSharing';
 import { createRulesLabels } from './labels';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
-import type { ApprovalRecord, CharacterRecord } from '../../lib/characters/wire';
-import { characterConformPath, characterEditPath, characterLevelUpPath, characterPath } from '../../lib/characters/paths';
+import { PLAY_STATE_SHARE, type ApprovalRecord, type CharacterRecord } from '../../lib/characters/wire';
+import { shareSection } from '../../lib/characters/sharing';
+import { ensureCampaignKeys } from '../../lib/campaign/keys';
+import { characterConformPath, characterEditPath, characterLevelUpPath, characterPath, characterCheckpointsPath } from '../../lib/characters/paths';
 import { earnedLevel, levelUpAvailable, xpForLevel } from '../../lib/rules/srd521/advancement';
 import XpBar from '../play/XpBar';
 import { toConformRules, toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
 import { reportSheetSave } from './logReport';
 import { hasRuleConflicts } from '../../lib/rules/srd521/conform';
-import AdvancementPanel from './AdvancementPanel';
 import { useAdvancement } from '../play/useAdvancement';
 import {
   CharacterApiError,
   deleteCharacter,
-  deleteOlderVersions,
   duplicateCharacter,
   openOwnSection,
   saveSectionWithLog,
@@ -52,7 +51,7 @@ import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content
 import CampaignRulesGate from './CampaignRulesGate';
 import ProposalPanel from './ProposalPanel';
 import { useCampaignSheet } from './useCampaignSheet';
-import { queueToast, showToast } from '../../lib/ui/toast';
+import { queueToast } from '../../lib/ui/toast';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { CharacterSheetSection } from '../../lib/rules/srd521/parse';
 import type { CharacterPlayState } from '../../lib/play/state';
@@ -66,9 +65,8 @@ interface CharacterPageProps {
   userId: string;
   sources: ContentSource[];
   record: CharacterRecord;
-  revisionCount: number;
   /** The character's campaign, when it plays in one, with how it advances characters */
-  campaign: ({ id: string; title: string; rules: CampaignCharacterRules } & Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>) | null;
+  campaign: ({ id: string; title: string; rules: CampaignCharacterRules; ownerIsDm?: boolean } & Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>) | null;
   approvals: ApprovalRecord[];
 }
 
@@ -113,7 +111,6 @@ function View({
   content,
   dictionary,
   lang,
-  revisionCount,
   campaign,
   approvals,
 }: {
@@ -124,15 +121,13 @@ function View({
   content: RulesContent;
   dictionary: TranslationDictionary;
   lang: Locale;
-  revisionCount: number;
 }) {
   const t = dictionary.characters;
   const [opened, setOpened] = useState<Opened | null>(null);
   const references = opened?.sheet?.references;
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, references), [dictionary, lang, content, references]);
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
-  const [busy, setBusy] = useState<'duplicate' | 'delete' | 'versions' | null>(null);
-  const [versions, setVersions] = useState(revisionCount);
+  const [busy, setBusy] = useState<'duplicate' | 'delete' | null>(null);
   // The record with the latest play state envelope: rekey and reshare re-encrypt every section
   const [liveRecord, setLiveRecord] = useState(record);
   // The owner grant of the play state comes with its first revision and is kept afterwards
@@ -170,6 +165,22 @@ function View({
     level: opened?.sheet?.build.level ?? null,
   });
 
+  const requestLink = useMemo(() => (inCampaign && record.campaignId && !record.rekeyRequired ? { campaignId: record.campaignId, characterId: record.id } : null), [inCampaign, record.campaignId, record.id, record.rekeyRequired]);
+  // In a campaign the play state goes to the DM key as well, so DM roles see and manage the sheet at the table
+  const stateShared = liveRecord.shares.some((share) => share.section === PLAY_STATE_SHARE.section && share.recipientKind === PLAY_STATE_SHARE.recipientKind);
+  const sharing = useRef(false);
+  useEffect(() => {
+    if (!requestLink || stateShared || !liveRecord.sections.state || sharing.current) return;
+    sharing.current = true;
+    void ensureCampaignKeys(requestLink.campaignId, identity)
+      .then((keys) => shareSection(liveRecord, PLAY_STATE_SHARE, keys, identity))
+      .then(() => setLiveRecord((current) => ({ ...current, shares: [...current.shares, PLAY_STATE_SHARE] })))
+      .catch((err) => {
+        sharing.current = false;
+        console.error('[characters] Sharing the play state with the DM roles failed:', err);
+      });
+  }, [requestLink, stateShared, liveRecord, identity]);
+
   if (!opened) {
     return (
       <p className="flex items-center justify-center py-16 text-fg-muted">
@@ -202,20 +213,6 @@ function View({
       window.location.assign('/dashboard');
     } catch (err) {
       fail(err, t.card.deleteFailed);
-      setBusy(null);
-    }
-  };
-
-  const removeVersions = async () => {
-    setBusy('versions');
-    setMessage(null);
-    try {
-      await deleteOlderVersions(record.id);
-      setVersions(0);
-      showToast(t.view.versionsDeleted);
-    } catch (err) {
-      fail(err, t.view.versionsFailed);
-    } finally {
       setBusy(null);
     }
   };
@@ -284,8 +281,8 @@ function View({
       : null;
   // The DM changed the campaign's rules since the character was approved (plan level-up, section 6)
   const needsConform = playable && build !== null && inCampaign && campaign !== null && !record.rekeyRequired && hasRuleConflicts(build, toConformRules(campaign.rules, false));
-  const showAdvancement = playable && build !== null && inCampaign && !record.rekeyRequired;
-  const showSharing = inCampaign && !record.rekeyRequired;
+  // Sharing toggles are a step of the edit wizard; the header shows the approval
+  const showApproval = inCampaign && !record.rekeyRequired && record.status === 'complete';
   const canLevelUp = playable && build !== null && !record.rekeyRequired && !needsConform && earned !== null && levelUpAvailable(build, earned);
 
   // XP bar: the DM's ledger in an XP campaign, the player's own count outside a campaign
@@ -326,49 +323,55 @@ function View({
         )}
       </div>
 
-      <header className="flex flex-col sm:flex-row sm:items-center gap-5 p-5 rounded-xl border border-line bg-surface">
-        {session ? (
-          <InspirationPortrait
-            active={session.play.state.inspiration}
-            onChange={(inspiration) => session.play.update({ ...session.play.state, inspiration })}
-            labels={dictionary.characters.play}
-          >
-            {portrait}
-          </InspirationPortrait>
-        ) : (
-          portrait
+      <CharacterHeader
+        portrait={
+          session ? (
+            <InspirationPortrait
+              active={session.play.state.inspiration}
+              onChange={(inspiration) => session.play.update({ ...session.play.state, inspiration })}
+              labels={dictionary.characters.play}
+            >
+              {portrait}
+            </InspirationPortrait>
+          ) : (
+            portrait
+          )
+        }
+        name={name}
+        subtitle={opened.card ? [opened.card.speciesLabel, opened.card.classLabel, formatMessage(t.card.level, { level: opened.card.level })].filter(Boolean).join(' · ') : null}
+        actions={
+          <OwnerActions
+            dictionary={dictionary}
+            complete={record.status === 'complete'}
+            levelUpHref={canLevelUp ? characterLevelUpPath(record.publicId) : null}
+            editHref={characterEditPath(record.publicId)}
+            checkpointsHref={characterCheckpointsPath(record.publicId)}
+            onDuplicate={() => void duplicate()}
+            onDelete={remove}
+            busy={busy}
+            damaged={opened.damaged}
+          />
+        }
+        aside={
+          showApproval && campaign ? (
+            <CampaignApproval
+              record={liveRecord}
+              identity={identity}
+              campaign={campaign}
+              approvals={approvals}
+              sheetPlaintext={opened.sheetPlaintext}
+              noApprovalNeeded={campaign.ownerIsDm === true}
+              dictionary={dictionary}
+              lang={lang}
+            />
+          ) : undefined
+        }
+      >
+        {record.status !== 'complete' && (
+          <span className="inline-block text-2xs px-2 py-0.5 rounded border border-warning-line text-warning bg-warning-surface">{t.card.draft}</span>
         )}
-        <div className="min-w-0 flex-1 space-y-1">
-          <h1 className="font-serif text-2xl font-bold text-heading truncate">{name}</h1>
-          {opened.card && (
-            <p className="text-sm text-fg-muted">
-              {[opened.card.speciesLabel, opened.card.classLabel, formatMessage(t.card.level, { level: opened.card.level })].filter(Boolean).join(' · ')}
-            </p>
-          )}
-          {record.status !== 'complete' && (
-            <span className="inline-block text-2xs px-2 py-0.5 rounded border border-warning-line text-warning bg-warning-surface">{t.card.draft}</span>
-          )}
-          {playable && build && xpBar(session, build.level)}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {canLevelUp && (
-            <a className="realm-btn realm-btn--primary realm-btn--sm" href={characterLevelUpPath(record.publicId)}>
-              <Icon name="level-up" />
-              {t.card.levelUp}
-            </a>
-          )}
-          <a className={`realm-btn realm-btn--${record.status === 'complete' ? 'secondary' : 'primary'} realm-btn--sm`} href={characterEditPath(record.publicId)}>
-            <Icon name="pencil" />
-            {record.status === 'complete' ? t.card.edit : t.card.continueEditing}
-          </a>
-          <Button variant="secondary" size="sm" icon="files" busy={busy === 'duplicate'} disabled={busy !== null || opened.damaged} onClick={() => void duplicate()}>
-            {busy === 'duplicate' ? t.card.duplicating : t.card.duplicate}
-          </Button>
-          <ConfirmButton variant="ghost" size="sm" icon="trash" confirmLabel={t.card.deleteConfirm} busy={busy === 'delete'} disabled={busy !== null} onConfirm={remove}>
-            {t.card.delete}
-          </ConfirmButton>
-        </div>
-      </header>
+        {playable && build && xpBar(session, build.level)}
+      </CharacterHeader>
 
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
       {opened.damaged && <Alert tone="danger">{t.card.damaged}</Alert>}
@@ -397,22 +400,21 @@ function View({
         />
       )}
 
-      {versions > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl border border-line-subtle bg-surface-sunken/40 text-xs text-fg-muted">
-          <span className="flex items-center gap-2">
-            <Icon name="hard-drive" />
-            {formatMessage(t.view.versions, { count: versions })}
-          </span>
-          <ConfirmButton variant="ghost" size="sm" icon="trash" confirmLabel={t.view.deleteVersionsConfirm} busy={busy === 'versions'} disabled={busy !== null} onConfirm={removeVersions}>
-            {t.view.deleteVersions}
-          </ConfirmButton>
-        </div>
-      )}
-
-      <div className={`grid gap-6${showAdvancement || showSharing ? ' lg:grid-cols-[2fr_1fr]' : ''}`}>
-        <div className="space-y-6 min-w-0">
+      <div className="space-y-6 min-w-0">
           {session && sheet ? (
-            <PlayableSheet session={session} opened={opened} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} companionEdit={companionEdit} spellbookEdit={spellbookEdit} inventory={inventory} />
+            <PlayableSheet
+              session={session}
+              opened={opened}
+              content={content}
+              labels={labels}
+              dictionary={dictionary}
+              lang={lang}
+              userId={identity.userId}
+              companionEdit={companionEdit}
+              spellbookEdit={spellbookEdit}
+              inventory={inventory}
+              portrait={<PortraitImage portrait={opened.card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="realm-doll__image" tall />}
+            />
           ) : sheet ? (
             <>
               <div className="flex flex-wrap items-stretch gap-2">
@@ -439,23 +441,6 @@ function View({
               <p className="text-sm text-fg-muted">{dictionary.characterWizard.preview.empty}</p>
             </section>
           )}
-        </div>
-        <aside className="space-y-6">
-          {showAdvancement && build && (
-            <AdvancementPanel state={advancementState} rules={advancementRules} level={build.level} dictionary={dictionary} lang={lang} />
-          )}
-          {showSharing && campaign && (
-            <CampaignSharing
-              record={liveRecord}
-              identity={identity}
-              campaign={campaign}
-              approvals={approvals}
-              sheetPlaintext={opened.sheetPlaintext}
-              dictionary={dictionary}
-              lang={lang}
-            />
-          )}
-        </aside>
       </div>
     </div>
     );
@@ -474,6 +459,7 @@ function View({
       name={name}
       dropOwnXp={inCampaign}
       encounterLink={inCampaign && record.campaignId ? { campaignId: record.campaignId, characterId: record.id, identity } : null}
+      requestLink={requestLink}
     >
       {body}
     </PlaySession>
@@ -484,7 +470,7 @@ function View({
 
 const APPROVAL_TABLES = ['character_approvals'] as const;
 
-export default function CharacterPage({ lang, userId, sources, record, revisionCount, campaign, approvals: initialApprovals }: CharacterPageProps) {
+export default function CharacterPage({ lang, userId, sources, record, campaign, approvals: initialApprovals }: CharacterPageProps) {
   const dictionary = getTranslations(lang);
   const [approvals, setApprovals] = useState(initialApprovals);
 
@@ -508,7 +494,6 @@ export default function CharacterPage({ lang, userId, sources, record, revisionC
           content={content}
           dictionary={dictionary}
           lang={lang}
-          revisionCount={revisionCount}
           campaign={campaign}
           approvals={approvals}
         />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extendedEnd, lengthLabel, remainingParts, timerState, validPlannedEnd } from '../sessionTimer';
+import { endFromClock, endFromTimer, extendedEnd, remainingParts, timerState, validPlannedEnd } from '../sessionTimer';
 
 const START = '2026-12-12T18:00:00.000Z';
 const at = (iso: string) => Date.parse(iso);
@@ -23,11 +23,21 @@ describe('session timer', () => {
     expect(remainingParts(1)).toEqual({ hours: 0, minutes: 1, totalMinutes: 1 });
   });
 
-  it('labels lengths', () => {
-    const units = { hours: 'h', minutes: 'min' };
-    expect(lengthLabel(210, units)).toBe('3 h 30 min');
-    expect(lengthLabel(120, units)).toBe('2 h');
-    expect(lengthLabel(45, units)).toBe('45 min');
+  it('turns a timer into a planned end', () => {
+    const now = at(START);
+    expect(endFromTimer(2, 30, now)?.toISOString()).toBe('2026-12-12T20:30:00.000Z');
+    expect(endFromTimer(0, 0, now)).toBeNull();
+    expect(endFromTimer(24, 1, now)).toBeNull();
+    expect(endFromTimer(1, 60, now)).toBeNull();
+  });
+
+  it('turns a clock time into the next matching planned end', () => {
+    const now = new Date(2026, 11, 12, 19, 0).getTime();
+    expect(endFromClock('', 22, 30, now)?.getTime()).toBe(new Date(2026, 11, 12, 22, 30).getTime());
+    expect(endFromClock('', 1, 0, now)?.getTime()).toBe(new Date(2026, 11, 13, 1, 0).getTime());
+    expect(endFromClock('2026-12-14', 18, 15, now)?.getTime()).toBe(new Date(2026, 11, 14, 18, 15).getTime());
+    expect(endFromClock('14.12.2026', 18, 15, now)).toBeNull();
+    expect(endFromClock('', 24, 0, now)).toBeNull();
   });
 
   it('extends from the planned end, or from now once it passed', () => {

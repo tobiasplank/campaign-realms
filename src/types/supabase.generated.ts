@@ -812,6 +812,8 @@ export type Database = {
         Row: {
           campaign_id: string
           previous_seen_at: string | null
+          read_at: string | null
+          read_log_ids: string[]
           seen_at: string
           user_id: string
         }
@@ -819,12 +821,16 @@ export type Database = {
         Insert: {
           campaign_id: string
           previous_seen_at?: string | null
+          read_at?: string | null
+          read_log_ids?: string[]
           seen_at?: string
           user_id: string
         }
         Update: {
           campaign_id?: string
           previous_seen_at?: string | null
+          read_at?: string | null
+          read_log_ids?: string[]
           seen_at?: string
           user_id?: string
         }
@@ -1283,6 +1289,71 @@ export type Database = {
           },
         ]
       }
+      campaign_trades: {
+        Row: {
+          campaign_id: string
+          changed_by_side: string
+          created_at: string
+          created_by: string
+          distribution_id: string
+          from_character_id: string
+          from_confirmed: boolean
+          id: string
+          status: string
+          to_character_id: string
+          to_confirmed: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          changed_by_side: string
+          created_at?: string
+          created_by: string
+          distribution_id: string
+          from_character_id: string
+          from_confirmed?: boolean
+          id?: string
+          status?: string
+          to_character_id: string
+          to_confirmed?: boolean
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          changed_by_side?: string
+          created_at?: string
+          created_by?: string
+          distribution_id?: string
+          from_character_id?: string
+          from_confirmed?: boolean
+          id?: string
+          status?: string
+          to_character_id?: string
+          to_confirmed?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_trades_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_trades_from_character_id_fkey"
+            columns: ["from_character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_trades_to_character_id_fkey"
+            columns: ["to_character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaigns: {
         Row: {
           campaign_key_check: string | null
@@ -1439,6 +1510,79 @@ export type Database = {
           },
         ]
       }
+      character_checkpoint_sections: {
+        Row: {
+          checkpoint_id: string
+          ciphertext: string
+          iv: string
+          key_version: number
+          owner_id: string
+          owner_signature: string
+          revision: number
+          section: string
+        }
+        ComputedFields: never
+        Insert: {
+          checkpoint_id: string
+          ciphertext: string
+          iv: string
+          key_version: number
+          owner_id: string
+          owner_signature: string
+          revision: number
+          section: string
+        }
+        Update: {
+          checkpoint_id?: string
+          ciphertext?: string
+          iv?: string
+          key_version?: number
+          owner_id?: string
+          owner_signature?: string
+          revision?: number
+          section?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_checkpoint_sections_checkpoint_id_fkey"
+            columns: ["checkpoint_id"]
+            referencedRelation: "character_checkpoints"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      character_checkpoints: {
+        Row: {
+          character_id: string
+          created_at: string
+          id: string
+          owner_id: string
+          reason: string
+        }
+        ComputedFields: never
+        Insert: {
+          character_id: string
+          created_at?: string
+          id?: string
+          owner_id: string
+          reason: string
+        }
+        Update: {
+          character_id?: string
+          created_at?: string
+          id?: string
+          owner_id?: string
+          reason?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_checkpoints_character_id_owner_id_fkey"
+            columns: ["character_id", "owner_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id", "owner_id"]
+          },
+        ]
+      }
       character_key_grants: {
         Row: {
           campaign_key_version: number | null
@@ -1483,6 +1627,56 @@ export type Database = {
             columns: ["character_id", "owner_id"]
             referencedRelation: "characters"
             referencedColumns: ["id", "owner_id"]
+          },
+        ]
+      }
+      character_play_requests: {
+        Row: {
+          campaign_id: string
+          character_id: string
+          ciphertext: string
+          created_at: string
+          id: string
+          iv: string
+          key_version: number
+          kind: string
+          sender_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          character_id: string
+          ciphertext: string
+          created_at?: string
+          id?: string
+          iv: string
+          key_version: number
+          kind: string
+          sender_id?: string
+        }
+        Update: {
+          campaign_id?: string
+          character_id?: string
+          ciphertext?: string
+          created_at?: string
+          id?: string
+          iv?: string
+          key_version?: number
+          kind?: string
+          sender_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_play_requests_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_play_requests_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -1560,53 +1754,6 @@ export type Database = {
             columns: ["character_id"]
             referencedRelation: "characters"
             referencedColumns: ["id"]
-          },
-        ]
-      }
-      character_section_revisions: {
-        Row: {
-          character_id: string
-          ciphertext: string
-          iv: string
-          key_version: number
-          owner_id: string
-          owner_signature: string
-          revision: number
-          saved_at: string
-          section: string
-          signed_by: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          character_id: string
-          ciphertext: string
-          iv: string
-          key_version: number
-          owner_id: string
-          owner_signature: string
-          revision: number
-          saved_at: string
-          section: string
-          signed_by?: string | null
-        }
-        Update: {
-          character_id?: string
-          ciphertext?: string
-          iv?: string
-          key_version?: number
-          owner_id?: string
-          owner_signature?: string
-          revision?: number
-          saved_at?: string
-          section?: string
-          signed_by?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "character_section_revisions_character_id_owner_id_fkey"
-            columns: ["character_id", "owner_id"]
-            referencedRelation: "characters"
-            referencedColumns: ["id", "owner_id"]
           },
         ]
       }
@@ -2372,6 +2519,52 @@ export type Database = {
         }
         Relationships: []
       }
+      srd_overrides: {
+        Row: {
+          created_at: string
+          data: Json | null
+          description: Json | null
+          id: string
+          image: Json | null
+          kind: string
+          name: Json | null
+          revision: number
+          ruleset: string
+          slug: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data?: Json | null
+          description?: Json | null
+          id?: string
+          image?: Json | null
+          kind: string
+          name?: Json | null
+          revision?: number
+          ruleset?: string
+          slug: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          data?: Json | null
+          description?: Json | null
+          id?: string
+          image?: Json | null
+          kind?: string
+          name?: Json | null
+          revision?: number
+          ruleset?: string
+          slug?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       storage_usage: {
         Row: {
           media_bytes: number
@@ -2762,6 +2955,10 @@ export type Database = {
         Args: { p_bucket_id: string; p_object_path: string; p_user_id: string }
         Returns: boolean
       }
+      cancel_character_trade: {
+        Args: { p_trade_id: string }
+        Returns: undefined
+      }
       cast_party_vote: {
         Args: {
           p_choice_character_id?: string
@@ -2779,9 +2976,21 @@ export type Database = {
           user_id: string
         }[]
       }
+      confirm_character_trade: {
+        Args: {
+          p_confirmed: boolean
+          p_distribution_id: string
+          p_trade_id: string
+        }
+        Returns: string
+      }
       confirm_media: {
         Args: { p_bucket_id: string; p_object_path: string }
         Returns: undefined
+      }
+      create_character_checkpoint: {
+        Args: { p_character_id: string; p_reason: string }
+        Returns: string
       }
       create_npc: {
         Args: { p_campaign_id: string }
@@ -2878,7 +3087,17 @@ export type Database = {
         }
         Returns: undefined
       }
-      mark_campaign_visit: { Args: { p_campaign_id: string }; Returns: string }
+      mark_campaign_logs_read: {
+        Args: { p_all?: boolean; p_campaign_id: string; p_log_ids: string[] }
+        Returns: undefined
+      }
+      mark_campaign_visit: {
+        Args: { p_campaign_id: string }
+        Returns: {
+          read_log_ids: string[]
+          since: string
+        }[]
+      }
       mark_wiki_read: {
         Args: { p_campaign_id: string; p_content_id: string }
         Returns: string
@@ -2901,6 +3120,15 @@ export type Database = {
           entry_id: string
           user_id: string
         }[]
+      }
+      open_character_trade: {
+        Args: {
+          p_campaign_id: string
+          p_entries: Json
+          p_from: string
+          p_to: string
+        }
+        Returns: string
       }
       party_inventory_missing: {
         Args: { p_party_id: string }
@@ -2931,6 +3159,10 @@ export type Database = {
         Returns: string
       }
       record_own_inventory_exchange: {
+        Args: { p_campaign_id: string; p_entry: Json }
+        Returns: string
+      }
+      record_own_inventory_use: {
         Args: { p_campaign_id: string; p_entry: Json }
         Returns: string
       }
@@ -2974,6 +3206,10 @@ export type Database = {
       reshare_character: {
         Args: { p_character_id: string; p_grants: Json; p_sections: Json }
         Returns: number
+      }
+      revise_character_trade: {
+        Args: { p_distribution_id: string; p_entries: Json; p_trade_id: string }
+        Returns: string
       }
       rewrap_inventory_for_dm: {
         Args: { p_campaign_id: string; p_dm_key_version: number; p_rows: Json }
@@ -3047,6 +3283,10 @@ export type Database = {
           p_new_owner_id: string
           p_previous_role: string
         }
+        Returns: undefined
+      }
+      undo_own_inventory_entry: {
+        Args: { p_campaign_id: string; p_entry_id: string }
         Returns: undefined
       }
       withdraw_quest_acceptance: {

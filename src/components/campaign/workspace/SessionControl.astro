@@ -2,15 +2,16 @@
 /**
  * SessionControl: owner, co-owner and DM start and end play sessions
  * (plan section 8.8). In "keep last N sessions" mode, message retention
- * counts these sessions. Phase S: an optional planned length or fixed end
- * at the start, "+15 / +30 min" and "open end" while it runs; the timer bar
- * under the navbar shows it to every member.
+ * counts these sessions. Phase S: "Start session" opens SessionStartDialog
+ * (until a time, timer or open end); "+15 / +30 min" and "open end" while it
+ * runs. The timer bar under the navbar shows it to every member.
  */
 import { t, type Locale } from '../../../i18n';
 import Alert from '../../base/Alert.astro';
 import Button from '../../base/Button.astro';
 import Icon from '../../base/Icon.astro';
-import { SESSION_EXTEND_STEPS, SESSION_LENGTH_PRESETS, lengthLabel } from '../../../lib/campaign/sessionTimer';
+import SessionStartDialog from './SessionStartDialog';
+import { SESSION_EXTEND_STEPS } from '../../../lib/campaign/sessionTimer';
 
 interface Props {
   campaignId: string;
@@ -19,118 +20,139 @@ interface Props {
   /** Planned end of the running session */
   plannedEndAt?: string | null;
   locale: Locale;
-  /** In a row (dashboard banner) instead of stacked and centred */
+  /** In a row (dashboard banner), aligned right, instead of stacked and centred */
   inline?: boolean;
+  /** DM roles start, extend and end sessions; players see the same status line without buttons */
+  canControl?: boolean;
 }
 
-const { campaignId, runningSince, plannedEndAt = null, locale, inline = false } = Astro.props;
+const { campaignId, runningSince, plannedEndAt = null, locale, inline = false, canControl = true } = Astro.props;
 const running = runningSince !== null;
-const since = running
-  ? new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(runningSince))
-  : '';
-const plannedText = running && plannedEndAt
-  ? t('campaignSessions.plannedEnd', { time: new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(new Date(plannedEndAt)) }, locale)
-  : '';
-const units = { hours: t('campaignSessions.unitHours', {}, locale), minutes: t('campaignSessions.unitMinutes', {}, locale) };
+// Time of day only: sessions are short, the date adds nothing
+const timeFormat = new Intl.DateTimeFormat(locale, { timeStyle: 'short' });
+const since = running ? timeFormat.format(new Date(runningSince)) : '';
+const plannedText = running && plannedEndAt ? t('campaignSessions.plannedEnd', { time: timeFormat.format(new Date(plannedEndAt)) }, locale) : '';
 ---
 
-<div class:list={['flex gap-2', inline ? 'flex-wrap items-center' : 'flex-col items-center mt-5']} data-session-control data-campaign-id={campaignId} data-network-error={t('campaignSessions.networkError', {}, locale)}>
+<!--
+  Both states are rendered; the script switches them when any member's
+  view of the session changes (start, end, new planned end), without a reload.
+-->
+<div
+  class:list={['flex flex-col gap-2', inline ? 'items-end ml-auto text-right' : 'items-center mt-5']}
+  data-session-control
+  data-campaign-id={campaignId}
+  data-locale={locale}
+  data-running-since={runningSince ?? ''}
+  data-planned-end={plannedEndAt ?? ''}
+  data-text-running={t('campaignSessions.runningSince', { time: '{time}' }, locale)}
+  data-text-idle={t('campaignSessions.noSession', {}, locale)}
+  data-text-planned={t('campaignSessions.plannedEnd', { time: '{time}' }, locale)}
+  data-network-error={t('campaignSessions.networkError', {}, locale)}
+>
   <p class="text-xs text-fg-muted flex items-center gap-1.5">
     <Icon name="clock" />
-    <span>{running ? t('campaignSessions.runningSince', { time: since }, locale) : t('campaignSessions.noSession', {}, locale)}</span>
-    {plannedText && <span class="text-fg-secondary">· {plannedText}</span>}
+    <span data-session-text>{running ? t('campaignSessions.runningSince', { time: since }, locale) : t('campaignSessions.noSession', {}, locale)}</span>
+    <span class="text-fg-secondary" data-session-planned hidden={!plannedText}>· {plannedText}</span>
   </p>
 
-  {!running && (
-    <label class="flex items-center gap-2 text-xs text-fg-secondary">
-      <span>{t('campaignSessions.plannedLabel', {}, locale)}</span>
-      <select class="realm-input realm-select !py-1 !text-xs" data-session-length>
-        <option value="">{t('campaignSessions.plannedNone', {}, locale)}</option>
-        {SESSION_LENGTH_PRESETS.map((minutes) => <option value={String(minutes)}>{lengthLabel(minutes, units)}</option>)}
-        <option value="fixed">{t('campaignSessions.plannedFixed', {}, locale)}</option>
-      </select>
-    </label>
+  <!-- Second line: the actions (DM roles only) -->
+  {canControl && (
+    <div class:list={['flex flex-wrap items-center gap-2', inline ? 'justify-end' : 'justify-center']}>
+      {SESSION_EXTEND_STEPS.map((minutes) => (
+        <span data-when="running" hidden={!running}>
+          <Button variant="ghost" size="sm" data-session-extend={String(minutes)}>
+            {t('campaignSessions.extend', { minutes }, locale)}
+          </Button>
+        </span>
+      ))}
+      <span data-when="planned" hidden={!(running && plannedEndAt)}>
+        <Button variant="ghost" size="sm" data-session-clear>
+          {t('campaignSessions.clearPlan', {}, locale)}
+        </Button>
+      </span>
+      <span data-when="running" hidden={!running}>
+        <Button variant="secondary" size="sm" data-session-action="end" loadingLabel={t('campaignSessions.working', {}, locale)}>
+          {t('campaignSessions.end', {}, locale)}
+        </Button>
+      </span>
+      <span data-when="idle" hidden={running}>
+        <Button variant="gold" size="sm" data-session-action="start">
+          {t('campaignSessions.start', {}, locale)}
+        </Button>
+      </span>
+    </div>
   )}
-  {!running && (
-    <label class="hidden items-center gap-2 text-xs text-fg-secondary" data-session-fixed>
-      <span>{t('campaignSessions.plannedEndInput', {}, locale)}</span>
-      <input type="datetime-local" class="realm-input !py-1 !text-xs" data-session-end />
-    </label>
-  )}
-
-  {running && SESSION_EXTEND_STEPS.map((minutes) => (
-    <Button variant="ghost" size="sm" data-session-extend={String(minutes)}>
-      {t('campaignSessions.extend', { minutes }, locale)}
-    </Button>
-  ))}
-  {running && plannedEndAt && (
-    <Button variant="ghost" size="sm" data-session-clear>
-      {t('campaignSessions.clearPlan', {}, locale)}
-    </Button>
-  )}
-
-  <Button
-    variant={running ? 'secondary' : 'gold'}
-    size="sm"
-    data-session-action={running ? 'end' : 'start'}
-    loadingLabel={t('campaignSessions.working', {}, locale)}
-  >
-    {running ? t('campaignSessions.end', {}, locale) : t('campaignSessions.start', {}, locale)}
-  </Button>
-  <Alert id="session-control-alert" hidden />
+  {canControl && <Alert id="session-control-alert" hidden />}
+  {canControl && <SessionStartDialog client:load campaignId={campaignId} lang={locale} />}
 </div>
 
 <script>
   import { showAlert } from '../../../lib/ui/alert';
   import { setButtonBusy } from '../../../lib/ui/button';
+  import { formatMessage } from '../../../lib/ui/format';
+  import { subscribeRealtime } from '../../../lib/realtime/client';
+
+  interface Session {
+    startedAt: string;
+    plannedEndAt: string | null;
+  }
 
   document.querySelectorAll<HTMLElement>('[data-session-control]').forEach((root) => {
     const alert = root.querySelector<HTMLElement>('#session-control-alert');
-    const length = root.querySelector<HTMLSelectElement>('[data-session-length]');
-    const fixed = root.querySelector<HTMLElement>('[data-session-fixed]');
-    const endInput = root.querySelector<HTMLInputElement>('[data-session-end]');
+    const campaignId = root.dataset.campaignId ?? '';
+    const timeFormat = new Intl.DateTimeFormat(root.dataset.locale, { timeStyle: 'short' });
+    const time = (iso: string) => timeFormat.format(new Date(iso));
 
-    length?.addEventListener('change', () => {
-      const show = length.value === 'fixed';
-      fixed?.classList.toggle('hidden', !show);
-      fixed?.classList.toggle('flex', show);
-    });
+    /** Shows the session as the server holds it now */
+    const apply = (session: Session | null) => {
+      const text = root.querySelector<HTMLElement>('[data-session-text]');
+      const planned = root.querySelector<HTMLElement>('[data-session-planned]');
+      if (text) text.textContent = session ? formatMessage(root.dataset.textRunning ?? '', { time: time(session.startedAt) }) : (root.dataset.textIdle ?? '');
+      if (planned) {
+        planned.hidden = !session?.plannedEndAt;
+        planned.textContent = session?.plannedEndAt ? `· ${formatMessage(root.dataset.textPlanned ?? '', { time: time(session.plannedEndAt) })}` : '';
+      }
+      root.querySelectorAll<HTMLElement>('[data-when]').forEach((element) => {
+        const when = element.dataset.when;
+        element.hidden = when === 'idle' ? session !== null : when === 'running' ? session === null : !session?.plannedEndAt;
+      });
+      root.dataset.runningSince = session?.startedAt ?? '';
+      root.dataset.plannedEnd = session?.plannedEndAt ?? '';
+    };
+
+    const refresh = async () => {
+      const response = await fetch(`/api/campaigns/${campaignId}/sessions`, { headers: { Accept: 'application/json' } }).catch(() => null);
+      const body = (await response?.json().catch(() => null)) as { session?: Session | null } | null;
+      if (response?.ok && body) apply(body.session ?? null);
+    };
+    // Any member's start, end or new plan; after a reconnect too (signal null)
+    subscribeRealtime(campaignId, { tables: ['campaign_sessions'], onChange: () => void refresh() });
 
     const send = async (button: HTMLButtonElement, body: Record<string, unknown>) => {
       setButtonBusy(button, true);
       try {
-        const response = await fetch(`/api/campaigns/${root.dataset.campaignId}/sessions`, {
+        const response = await fetch(`/api/campaigns/${campaignId}/sessions`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         });
         const json = await response.json().catch(() => null);
-        if (response.ok && json?.success) {
-          window.location.reload();
-          return;
-        }
-        if (typeof json?.error === 'string') showAlert(alert, json.error, 'danger');
+        if (response.ok && json?.success) await refresh();
+        else if (typeof json?.error === 'string') showAlert(alert, json.error, 'danger');
       } catch {
         showAlert(alert, root.dataset.networkError ?? '', 'danger');
       }
       setButtonBusy(button, false);
     };
 
-    /** Planned end chosen before the start, as ISO time; undefined for an open end */
-    const plannedEnd = (): string | undefined => {
-      if (!length?.value) return undefined;
-      if (length.value === 'fixed') {
-        const value = endInput?.value ? new Date(endInput.value) : null;
-        return value && Number.isFinite(value.getTime()) ? value.toISOString() : '';
-      }
-      return new Date(Date.now() + Number(length.value) * 60000).toISOString();
-    };
-
-    root.querySelector<HTMLButtonElement>('[data-session-action]')?.addEventListener('click', (event) => {
-      const button = event.currentTarget as HTMLButtonElement;
-      const action = button.dataset.sessionAction;
-      void send(button, action === 'start' ? { action, plannedEndAt: plannedEnd() } : { action });
-    });
+    root.querySelectorAll<HTMLButtonElement>('[data-session-action]').forEach((button) =>
+      button.addEventListener('click', () => {
+        // Starting asks for the planned end first (SessionStartDialog)
+        if (button.dataset.sessionAction === 'start') window.dispatchEvent(new Event('open-session-start'));
+        else void send(button, { action: 'end' });
+      }),
+    );
     root.querySelectorAll<HTMLButtonElement>('[data-session-extend]').forEach((button) =>
       button.addEventListener('click', () => void send(button, { action: 'plan', extendMinutes: Number(button.dataset.sessionExtend) })),
     );

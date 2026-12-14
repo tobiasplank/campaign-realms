@@ -10,7 +10,7 @@ import { openOwnSection, storeSection, type SectionHandle } from '../../lib/char
 import type { CharacterRecord } from '../../lib/characters/wire';
 import type { Identity } from '../../lib/crypto/identity';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
-import { emptyPlayState, normalizePlayState, playLimits, type CharacterPlayState } from '../../lib/play/state';
+import { emptyPlayState, normalizePlayState, playLimits, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { usePlayState, type PlayStateWriter } from '../play/usePlayState';
 import { useEncounterLink } from './useEncounterLink';
 
@@ -20,6 +20,15 @@ interface CharacterLinkProps {
   derived: DerivedSheet;
   identity: Identity;
   dictionary: TranslationDictionary;
+  /** Reports the play state, so spells in the encounter spend slots like on the sheet (phase E5) */
+  onPlay?: (characterId: string, play: OwnPlay | null) => void;
+}
+
+/** A linked character's play state and how to change it */
+export interface OwnPlay {
+  state: CharacterPlayState;
+  limits: PlayLimits;
+  update: (next: CharacterPlayState) => void;
 }
 
 type Opened = { value: CharacterPlayState | null; handle: SectionHandle | null; damaged: boolean };
@@ -39,7 +48,7 @@ export default function CharacterLink(props: CharacterLinkProps) {
   return opened ? <Linked {...props} opened={opened} /> : null;
 }
 
-function Linked({ campaignId, record, derived, identity, dictionary, opened }: CharacterLinkProps & { opened: Opened }) {
+function Linked({ campaignId, record, derived, identity, dictionary, opened, onPlay }: CharacterLinkProps & { opened: Opened }) {
   const limits = useMemo(() => playLimits(derived.sheet, derived.content), [derived]);
   const stateKey = useRef<string | null>(record.sections.state?.wrappedKey ?? null);
   const store = useCallback<PlayStateWriter>(
@@ -67,5 +76,11 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened }: C
     enabled: writable,
     bookedText: dictionary.encounters.run.booked,
   });
+  const { state, update } = play;
+  useEffect(() => {
+    if (!onPlay) return;
+    onPlay(record.id, writable ? { state, limits, update } : null);
+  }, [onPlay, record.id, writable, state, limits, update]);
+  useEffect(() => () => onPlay?.(record.id, null), [onPlay, record.id]);
   return null;
 }

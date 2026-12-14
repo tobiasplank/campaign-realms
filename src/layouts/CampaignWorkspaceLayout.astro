@@ -159,7 +159,26 @@ if (campaign.id) {
 
     {canInvite && <CampaignInviteModal client:load campaignId={campaign.id!} lang={locale} />}
 
+    <!-- Presence: being on any campaign page counts as online for "since your last visit" -->
+    {campaign.id && user && <span hidden data-campaign-presence={campaign.id} />}
+
     <script>
+      // Presence heartbeat: on load and every few minutes while the tab is visible,
+      // so the dashboard window starts where the member was last online
+      const PRESENCE_MS = 5 * 60 * 1000;
+      const presence = document.querySelector<HTMLElement>('[data-campaign-presence]')?.dataset.campaignPresence;
+      if (presence) {
+        let last = 0;
+        const beat = () => {
+          if (document.visibilityState !== 'visible' || Date.now() - last < PRESENCE_MS - 1000) return;
+          last = Date.now();
+          void fetch(`/api/campaigns/${presence}/dashboard`, { method: 'POST', headers: { Accept: 'application/json' } }).catch(() => {});
+        };
+        beat();
+        window.setInterval(beat, PRESENCE_MS);
+        document.addEventListener('visibilitychange', beat);
+      }
+
       document.querySelectorAll('[data-open-campaign-invites]').forEach((btn) => {
         btn.addEventListener('click', () => window.dispatchEvent(new CustomEvent('open-campaign-invites')));
       });

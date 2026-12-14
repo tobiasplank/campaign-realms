@@ -1,34 +1,43 @@
 /**
- * Characters on the campaign page (plan sections 6.5 and 6.11):
+ * Characters on the campaign page (plan sections 6.5 and 6.11): compact
+ * cards for the player characters that are in play: completed and not set
+ * inactive (roster). The member's own characters come first and glow; the
+ * cards fill a row and wrap when it is full. A card opens the character
+ * sheet (the owner's own page, else the campaign view); a party opens its
+ * place on the players page. DM roles get a three-dot menu on hover.
+ * Approvals are handled under "Needs you", not here.
  *
- * - "My characters": the member's own characters in this campaign with their
- *   approval status, plus "Create character" and "Bring a character".
- * - "Characters of the campaign": everyone else's characters. DM roles review
- *   and approve them; other members open what the owners share.
- *
- * Names and status need keys, so the lists decrypt in the browser once the
- * member's keys are unlocked.
+ * Names and portraits need keys, so the cards decrypt in the browser once
+ * the member's keys are unlocked.
  */
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Button from '../../base/Button';
+import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
 import Icon from '../../base/Icon';
 import IdentityGate from '../../identity/IdentityGate';
+import { PortraitImage } from '../../character/wizard/StepDetails';
 import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { campaignWelcomePath } from '../../../lib/campaign/invites';
-import { campaignCharacterPath, characterPath, NEW_CHARACTER_PATH } from '../../../lib/characters/paths';
+import { campaignPlayersPath, characterReviewPath, partyAnchor } from '../../../lib/campaign/dashboard';
+import { campaignCharacterPath, characterPath } from '../../../lib/characters/paths';
 import { openOwnSection } from '../../../lib/characters/client';
-import { approvalState, approvalTarget, openGrantedSection, type ApprovalState } from '../../../lib/characters/sharing';
+import { openGrantedSection } from '../../../lib/characters/sharing';
 import type { ApprovalRecord, CampaignCharacterRecord, CharacterRecord } from '../../../lib/characters/wire';
 import type { CharacterCardSection } from '../../../lib/rules/srd521/parse';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { onCampaignKeysChanged, onIdentityUnlocked } from '../../../lib/realtime/events';
 import type { CampaignCharacterLists } from '../../../lib/characters/server';
 import { membersOf } from '../../../lib/campaign/parties';
-import { PartyAssign, PartyFilter, PartyLine, PartyManager, usePartyData } from './CampaignParties';
+import { changeRoster, EMPTY_ROSTER, fetchRoster, isCharacterInactive, isPartyInactive, type Roster } from '../../../lib/campaign/roster';
+import { showToast } from '../../../lib/ui/toast';
+import { PartyAssign, PartyFilter, usePartyData, type PartyData } from './CampaignParties';
+import { AdvancementMarker } from '../players/CharacterOverview';
+import { useAdvancementFlags } from '../players/useAdvancementFlags';
+import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 
 interface CampaignCharactersProps {
   lang: Locale;
@@ -43,103 +52,134 @@ interface CampaignCharactersProps {
   ownApprovals: Record<string, ApprovalRecord[]>;
   /** Everyone else's characters (sections as RLS allows) */
   others: CampaignCharacterRecord[];
+  /** Advancement rules, for the "Advancement" marker */
+  advancement: Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>;
 }
-
-type Status = 'draft' | 'pending' | 'approved' | 'changed' | 'selfApproved' | null;
 
 interface Row {
   id: string;
+  publicId: string;
   href: string;
   card: CharacterCardSection | null;
+  /** null for the member's own characters */
   ownerName: string | null;
-  status: Status;
+  ownerId: string;
+  mine: boolean;
 }
 
-const STATUS_STYLE: Record<Exclude<Status, null>, string> = {
-  draft: 'border-line text-fg-muted bg-surface-sunken',
-  pending: 'border-warning-line text-warning bg-warning-surface',
-  changed: 'border-warning-line text-warning bg-warning-surface',
-  approved: 'border-success-line text-success bg-success-surface',
-  selfApproved: 'border-success-line text-success bg-success-surface',
-};
-
-const toStatus = (state: ApprovalState): Status => (state.kind === 'approved' && state.selfApproved ? 'selfApproved' : state.kind);
-
-async function openRows(props: CampaignCharactersProps, identity: Identity): Promise<{ own: Row[]; others: Row[] }> {
+/** Only completed characters are in play; drafts stay on the owner's dashboard */
+async function openRows(props: CampaignCharactersProps, identity: Identity): Promise<Row[]> {
   const own = await Promise.all(
-    props.own.map(async (record): Promise<Row> => {
-      const [card, sheet] = await Promise.all([
-        openOwnSection(record.id, 'card', record.sections.card, identity),
-        openOwnSection(record.id, 'sheet', record.sections.sheet, identity),
-      ]);
-      let status: Status = record.status === 'complete' ? null : 'draft';
-      if (!status && sheet.ok) {
-        const target = { characterId: record.id, campaignId: props.campaignId, ruleset: record.ruleset, ownerId: identity.userId, approvals: props.ownApprovals[record.id] ?? [] };
-        status = toStatus(await approvalState(target, sheet.plaintext));
-      }
-      return { id: record.id, href: characterPath(record.publicId), card: card.ok ? card.value : null, ownerName: null, status };
-    }),
+    props.own
+      .filter((record) => record.status === 'complete')
+      .map(async (record): Promise<Row> => {
+        const card = await openOwnSection(record.id, 'card', record.sections.card, identity);
+        return { id: record.id, publicId: record.publicId, href: characterPath(record.publicId), card: card.ok ? card.value : null, ownerName: null, ownerId: props.userId, mine: true };
+      }),
   );
 
-  const keys = props.others.length > 0 ? await ensureCampaignKeys(props.campaignId, identity) : null;
-  const others = await Promise.all(
-    props.others.map(async (record): Promise<Row> => {
-      let card: CharacterCardSection | null = null;
-      let status: Status = record.status === 'complete' ? null : 'draft';
-      if (keys) {
-        const ownerKeys = record.owner.signingKeys;
-        const [openedCard, sheet] = await Promise.all([
-          openGrantedSection(record.id, 'card', record.sections.card, ownerKeys, keys),
-          openGrantedSection(record.id, 'sheet', record.sections.sheet, ownerKeys, keys),
-        ]);
-        if (openedCard.ok) card = openedCard.value;
-        // Members who can't read the sheet can't verify the approval; they see no status.
-        if (!status && sheet.ok) status = toStatus(await approvalState(approvalTarget(record), sheet.plaintext));
-      }
-      return { id: record.id, href: campaignCharacterPath(props.campaignPublicId, record.publicId), card, ownerName: record.owner.name, status };
+  const others = props.others.filter((record) => record.status === 'complete');
+  const keys = others.length > 0 ? await ensureCampaignKeys(props.campaignId, identity) : null;
+  const rows = await Promise.all(
+    others.map(async (record): Promise<Row> => {
+      const card = keys ? await openGrantedSection(record.id, 'card', record.sections.card, record.owner.signingKeys, keys) : null;
+      return {
+        id: record.id,
+        publicId: record.publicId,
+        href: campaignCharacterPath(props.campaignPublicId, record.publicId),
+        card: card?.ok ? card.value : null,
+        ownerName: record.owner.name,
+        ownerId: record.owner.id,
+        mine: false,
+      };
     }),
   );
-  return { own, others };
+  // Own characters first
+  return [...own, ...rows];
 }
 
-function List({ rows, action, dictionary, extra }: { rows: Row[]; action: string; dictionary: TranslationDictionary; extra?: (row: Row) => { line: ReactNode; button: ReactNode; panel: ReactNode } }) {
-  const t = dictionary.characters.review;
+/** Inactive parties come from the roster settings; reloaded with the party data */
+function useRoster(campaignId: string, run: unknown): Roster {
+  const [roster, setRoster] = useState<Roster>(EMPTY_ROSTER);
+  useEffect(() => {
+    let active = true;
+    fetchRoster(campaignId)
+      .then((loaded) => active && setRoster(loaded))
+      .catch((err) => console.warn('[characters] Loading the roster failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [campaignId, run]);
+  return roster;
+}
+
+/**
+ * One character: the whole card opens the sheet (stretched link); party
+ * links and the DM menu sit above it.
+ */
+function CharacterCard({
+  row,
+  parties,
+  roster,
+  playersHref,
+  dictionary,
+  menu,
+  advancing,
+}: {
+  row: Row;
+  parties: PartyData;
+  roster: Roster;
+  playersHref: string;
+  dictionary: TranslationDictionary;
+  menu: ActionMenuItem[] | null;
+  advancing: boolean;
+}) {
+  const { card, ownerName } = row;
+  const name = card?.name ?? dictionary.characters.card.unnamed;
+  const active = parties.memberships.filter((membership) => membership.characterId === row.id && membership.status === 'active' && !isPartyInactive(roster, membership.partyId));
+  const partyName = (id: string) => {
+    const party = parties.parties.find((entry) => entry.id === id);
+    return party ? parties.nameOf(party.name) : dictionary.parties.unknownParty;
+  };
+  const details = [card?.classLabel, card ? formatMessage(dictionary.characters.card.level, { level: card.level }) : null, row.mine ? dictionary.characters.review.you : ownerName].filter(Boolean).join(' · ');
   return (
-    <ul className="divide-y divide-line-subtle">
-      {rows.map((row) => {
-        const { id, href, card, ownerName, status } = row;
-        const more = extra?.(row);
-        return (
-        <li key={id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-          <div className="min-w-0 space-y-0.5">
-            <p className="font-semibold text-sm text-fg truncate">{card?.name ?? dictionary.characters.card.unnamed}</p>
-            <p className="text-xs text-fg-muted">
-              {[card?.classLabel, card ? formatMessage(dictionary.characters.card.level, { level: card.level }) : null, ownerName ? formatMessage(t.playedBy, { name: ownerName }) : null]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-            {more?.line}
-          </div>
-          <div className="flex items-center gap-3">
-            {more?.button}
-            {status && status !== 'approved' && status !== 'selfApproved' && <span className={`text-2xs px-2 py-0.5 rounded border ${STATUS_STYLE[status]}`}>{t.status[status]}</span>}
-            <a className="realm-btn realm-btn--secondary realm-btn--sm" href={href}>
-              <Icon name="eye" />
-              {action}
-            </a>
-          </div>
-          {more?.panel && <div className="basis-full">{more.panel}</div>}
-        </li>
-        );
-      })}
-    </ul>
+    <li className="realm-character-card" data-mine={row.mine ? 'true' : undefined}>
+      <PortraitImage portrait={card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-12 h-12 shrink-0" />
+      <div className="min-w-0 flex-1">
+        <p className="flex min-w-0 items-center gap-2">
+          <a href={row.href} className="realm-character-card__open truncate text-sm font-semibold text-heading" aria-label={`${name}: ${dictionary.characters.card.open}`}>
+            {name}
+          </a>
+          {advancing && <AdvancementMarker label={dictionary.players.advancement} />}
+        </p>
+        <p className="truncate text-2xs text-fg-muted">{details}</p>
+        {active.length > 0 && (
+          <p className="relative z-10 flex min-w-0 flex-wrap items-center gap-x-1.5 text-2xs">
+            <Icon name="flag" className="text-fg-faint" />
+            {active.map((membership) => (
+              <a key={membership.partyId} href={`${playersHref}#${partyAnchor(membership.partyId)}`} className="truncate text-accent hover:underline">
+                {partyName(membership.partyId)}
+              </a>
+            ))}
+          </p>
+        )}
+      </div>
+      {menu && menu.length > 0 && (
+        <div className="realm-character-card__menu relative z-10">
+          <ActionMenu label={formatMessage(dictionary.roster.characterActions, { character: name })} items={menu} />
+        </div>
+      )}
+    </li>
   );
 }
 
 function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps; identity: Identity; dictionary: TranslationDictionary }) {
   const t = dictionary.characters.review;
-  const [rows, setRows] = useState<{ own: Row[]; others: Row[] } | null>(null);
+  const r = dictionary.roster;
+  const [rows, setRows] = useState<Row[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [rosterRun, setRosterRun] = useState(0);
+  const [assigning, setAssigning] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -156,65 +196,81 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
 
   const p = dictionary.parties;
   const parties = usePartyData(props.campaignId, identity, props.lang);
+  const roster = useRoster(props.campaignId, `${parties.memberships.length}:${rosterRun}`);
   const [filter, setFilter] = useState<string | null>(null);
-  const [managing, setManaging] = useState(false);
-  const [assigning, setAssigning] = useState<string | null>(null);
   // A dissolved party can't stay selected
   const activeFilter = filter && parties.parties.some((party) => party.id === filter) ? filter : null;
+  const playersHref = campaignPlayersPath(props.campaignPublicId);
+  const advancing = useAdvancementFlags(
+    props.campaignId,
+    identity,
+    props.advancement,
+    (rows ?? []).map((row) => ({ id: row.id, ownerId: row.ownerId, level: row.card?.level ?? null })),
+  );
 
   if (failed) return <p className="text-xs text-fg-muted">{t.locked}</p>;
   if (!rows) return <Icon name="loader" className="animate-spin text-accent" />;
 
   const members = activeFilter ? membersOf(activeFilter, parties.memberships) : null;
-  const visible = (list: Row[]) => (members ? list.filter((row) => members.has(row.id)) : list);
-  const own = visible(rows.own);
-  const others = visible(rows.others);
+  // In play: not set inactive in the roster
+  const visible = rows.filter((row) => !isCharacterInactive(roster, row.id) && (!members || members.has(row.id)));
+  const nameOf = (row: Row) => row.card?.name ?? dictionary.characters.card.unnamed;
 
-  /** Party line and controls; DM roles manage every character, players their own */
-  const extra = (mine: boolean) => (row: Row) => {
-    const canAssign = parties.ready && (props.isDm || mine);
-    const open = assigning === row.id;
-    return {
-      line: <PartyLine characterId={row.id} data={parties} labels={p} />,
-      button: canAssign ? (
-        <Button variant="ghost" size="sm" icon="flag" aria-expanded={open} onClick={() => setAssigning(open ? null : row.id)}>
-          {p.assign}
-        </Button>
-      ) : null,
-      panel: canAssign && open ? (
-        <div className="mt-1 rounded-lg border border-line-subtle bg-surface-sunken p-3">
-          <PartyAssign campaignId={props.campaignId} characterId={row.id} isDm={props.isDm} data={parties} labels={p} />
-        </div>
-      ) : null,
-    };
+  const setInactive = async (row: Row) => {
+    try {
+      await changeRoster(props.campaignId, { action: 'characterInactive', characterId: row.id, inactive: true });
+      showToast(formatMessage(r.characterDeactivated, { character: nameOf(row) }));
+      setRosterRun((count) => count + 1);
+    } catch (err) {
+      console.error('[characters] Setting a character inactive failed:', err);
+      showToast(r.failed, 'danger');
+    }
   };
 
+  /** DM roles: the actions of the players page, without the party-specific ones */
+  const menuFor = (row: Row): ActionMenuItem[] | null => {
+    if (!props.isDm) return null;
+    const items: ActionMenuItem[] = [{ id: 'open', label: row.mine ? r.openSheet : r.viewCharacter, icon: 'eye', href: row.href }];
+    if (!row.mine) items.push({ id: 'propose', label: r.propose, icon: 'pencil', href: characterReviewPath(props.campaignPublicId, row.publicId) });
+    if (parties.ready) items.push({ id: 'assign', label: r.manageParties, icon: 'flag', onSelect: () => setAssigning(row.id) });
+    items.push({ id: 'inactive', label: r.setInactive, icon: 'circle-pause', onSelect: () => void setInactive(row) });
+    if (!row.mine) items.push({ id: 'remove', label: r.removeFromCampaign, icon: 'log-out', tone: 'danger', href: campaignCharacterPath(props.campaignPublicId, row.publicId) });
+    return items;
+  };
+
+  const assigned = assigning ? rows.find((row) => row.id === assigning) : null;
+
   return (
-    <div className="space-y-5">
-      {(parties.parties.length > 0 || props.isDm) && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <PartyFilter data={parties} value={activeFilter} onChange={setFilter} labels={p} />
-            {props.isDm && parties.ready && (
-              <Button variant="ghost" size="sm" icon="flag" aria-expanded={managing} onClick={() => setManaging(!managing)}>
-                {p.manage}
-              </Button>
-            )}
+    <div className="space-y-4">
+      {parties.parties.some((party) => party.cast === 'pc') && <PartyFilter data={parties} value={activeFilter} onChange={setFilter} labels={p} cast="pc" />}
+      {members && visible.length === 0 && <p className="text-xs text-fg-muted">{p.filterEmpty}</p>}
+      {visible.length > 0 && (
+        <ul className="realm-character-grid">
+          {visible.map((row) => (
+            <CharacterCard
+              key={row.id}
+              row={row}
+              parties={parties}
+              roster={roster}
+              playersHref={playersHref}
+              dictionary={dictionary}
+              menu={menuFor(row)}
+              advancing={advancing.has(row.id)}
+            />
+          ))}
+        </ul>
+      )}
+      {assigned && (
+        <div className="space-y-2 rounded-lg border border-line-subtle bg-surface-sunken p-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-fg-secondary">
+              {r.manageParties}: {nameOf(assigned)}
+            </p>
+            <button type="button" className="realm-drawer__close" onClick={() => setAssigning(null)} aria-label={r.cancel}>
+              <Icon name="close" />
+            </button>
           </div>
-          {managing && <PartyManager campaignId={props.campaignId} identity={identity} locale={props.lang} data={parties} labels={p} />}
-        </div>
-      )}
-      {members && own.length + others.length === 0 && <p className="text-xs text-fg-muted">{p.filterEmpty}</p>}
-      {props.canBring && own.length > 0 && (
-        <div>
-          <h4 className="text-xs font-semibold text-fg-muted">{t.myHeading}</h4>
-          <List rows={own} action={dictionary.characters.card.open} dictionary={dictionary} extra={extra(true)} />
-        </div>
-      )}
-      {others.length > 0 && (
-        <div>
-          <h4 className="text-xs font-semibold text-fg-muted">{t.othersHeading}</h4>
-          <List rows={others} action={props.isDm ? t.open : t.view} dictionary={dictionary} extra={extra(false)} />
+          <PartyAssign campaignId={props.campaignId} characterId={assigned.id} isDm={props.isDm} data={parties} labels={p} />
         </div>
       )}
     </div>
@@ -253,7 +309,7 @@ function CampaignCharactersView(props: CampaignCharactersProps) {
   const lists = (unlocked: Identity) => <Lists props={props} identity={unlocked} dictionary={dictionary} />;
 
   return (
-    <section className="mb-6 p-5 rounded-2xl border border-line bg-surface space-y-4">
+    <section className="@container p-5 rounded-2xl border border-line bg-surface space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h3 className="flex items-center gap-2 font-serif font-bold text-heading">
@@ -264,18 +320,19 @@ function CampaignCharactersView(props: CampaignCharactersProps) {
             {canBring && own.length === 0 ? t.myEmpty : hasRows ? t.text : t.empty}
           </p>
         </div>
-        {canBring && (
-          <div className="flex flex-wrap gap-2">
-            <a className="realm-btn realm-btn--primary realm-btn--sm" href={`${NEW_CHARACTER_PATH}?campaign=${campaignPublicId}`}>
-              <Icon name="plus" />
-              {t.create}
-            </a>
+        <div className="flex flex-wrap gap-2">
+          {canBring && (
+            // The welcome page offers both: create a new character or bring one
             <a className="realm-btn realm-btn--secondary realm-btn--sm" href={campaignWelcomePath(campaignPublicId)}>
-              <Icon name="users" />
-              {t.bring}
+              <Icon name="plus" />
+              {t.add}
             </a>
-          </div>
-        )}
+          )}
+          <a className="realm-btn realm-btn--secondary realm-btn--sm" href={`${campaignPlayersPath(campaignPublicId)}?tab=characters`}>
+            <Icon name="arrow-right" />
+            {dictionary.npcs.showAll}
+          </a>
+        </div>
       </div>
       {identity && lists(identity)}
       {!identity && locked && !unlocking && (

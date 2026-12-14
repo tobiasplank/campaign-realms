@@ -24,6 +24,8 @@ export const ICON_MANIFEST = {
   'emblem-map': 'game-icons:treasure-map',
   'emblem-shield': 'game-icons:shield',
   'emblem-character': 'game-icons:hood',
+  // Unknown NPC: a figure kept in shadow
+  'emblem-silhouette': 'game-icons:person',
 
   // ---------------------------------------------------------------------------
   // Sign-in provider logos (Simple Icons): only on the SSO buttons
@@ -37,6 +39,7 @@ export const ICON_MANIFEST = {
   castle: 'lucide:castle',
   crown: 'lucide:crown',
   swords: 'lucide:swords',
+  crosshair: 'lucide:crosshair',
   shield: 'lucide:shield',
   dices: 'lucide:dices',
   bed: 'lucide:bed',
@@ -100,6 +103,7 @@ export const ICON_MANIFEST = {
   users: 'lucide:users',
   eye: 'lucide:eye',
   'eye-off': 'lucide:eye-off',
+  'circle-help': 'lucide:circle-help',
   table: 'lucide:table-2',
   'layout-grid': 'lucide:layout-grid',
   lock: 'lucide:lock',
@@ -127,6 +131,8 @@ export const ICON_MANIFEST = {
   zap: 'lucide:zap',
   sparkles: 'lucide:sparkles',
   sparkle: 'lucide:sparkle',
+  // Favorites (spells marked by the player); filled while active via CSS
+  star: 'lucide:star',
   map: 'lucide:map',
   music: 'lucide:music',
   'book-open': 'lucide:book-open',
@@ -145,6 +151,7 @@ export const ICON_MANIFEST = {
   globe: 'lucide:globe',
   ban: 'lucide:ban',
   'rotate-ccw': 'lucide:rotate-ccw',
+  history: 'lucide:history',
   wrench: 'lucide:wrench',
   'scroll-text': 'lucide:scroll-text',
   search: 'lucide:search',
@@ -152,6 +159,20 @@ export const ICON_MANIFEST = {
   backpack: 'lucide:backpack',
   footprints: 'lucide:footprints',
   'paw-print': 'lucide:paw-print',
+  // Gifts and the paper doll of the inventory tab
+  gift: 'lucide:gift',
+  flask: 'lucide:flask-conical',
+  utensils: 'lucide:utensils',
+  droplet: 'lucide:droplet',
+  weight: 'lucide:weight',
+  'slot-head': 'lucide:hard-hat',
+  'slot-cloak': 'lucide:wind',
+  'slot-chest': 'lucide:shirt',
+  'slot-belt': 'lucide:grip-horizontal',
+  'slot-ring': 'lucide:circle-dot',
+  'slot-gloves': 'lucide:hand',
+  'slot-bracers': 'lucide:watch',
+  'slot-weapon': 'lucide:sword',
   // Codex text editor and views (phase P3)
   bold: 'lucide:bold',
   italic: 'lucide:italic',

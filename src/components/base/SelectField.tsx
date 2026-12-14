@@ -16,14 +16,16 @@ interface SelectFieldProps<T extends string> {
   onChange: (value: T) => void;
   hint?: string;
   disabled?: boolean;
+  /** Keeps the label for screen readers only (compact rows) */
+  hideLabel?: boolean;
   className?: string;
 }
 
-export default function SelectField<T extends string>({ label, value, options, onChange, hint, disabled = false, className }: SelectFieldProps<T>) {
+export default function SelectField<T extends string>({ label, value, options, onChange, hint, disabled = false, hideLabel = false, className }: SelectFieldProps<T>) {
   const id = useId();
   return (
     <div className={className ? `space-y-1.5 ${className}` : 'space-y-1.5'}>
-      <label htmlFor={id} className="block text-sm font-medium text-fg">
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'block text-sm font-medium text-fg'}>
         {label}
       </label>
       <select

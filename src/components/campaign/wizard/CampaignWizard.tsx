@@ -162,6 +162,7 @@ export default function CampaignWizard({
       list.push({
         key: 'item-conditions',
         label: t.steps.itemConditions,
+        badge: t.steps.houseRule,
         icon: 'wrench',
         hideAside: true,
         hideFooterActions: true,
@@ -278,6 +279,7 @@ export default function CampaignWizard({
       submittingLabel={mode === 'create' ? t.actions.creating : t.actions.saving}
       isSubmitting={isSubmitting}
       onSubmit={handleSubmit}
+      saveAnytime={mode === 'settings'}
       cancelHref={cancelHref}
       isDirty={isDirty}
       notice={notice}

@@ -4,6 +4,8 @@
  * checks, saves, skills, initiative and attacks clickable.
  */
 import type { ReactNode } from 'react';
+import SegmentedControl from '../base/SegmentedControl';
+import { equip, handednessOf, setGrip, type Equipped } from '../../lib/play/equipment';
 import type { TranslationDictionary } from '../../i18n/en';
 import Icon from '../base/Icon';
 import { hasSpells } from '../../lib/rules/srd521/featureSpells';
@@ -17,6 +19,7 @@ import type { RollKind } from '../../lib/play/rollLog';
 import { localDice, type Roller } from '../play/useRoller';
 import type { RulesLabels } from './labels';
 import SearchAlias from './sheet/SearchAlias';
+import InfoDot from './sheet/InfoDot';
 import { searchId, useSearchFilter } from './sheet/searchContext';
 import { useItemCareContext } from './useItemCare';
 
@@ -122,7 +125,20 @@ export function CombatStats({ sheet, labels, dictionary, roller }: Omit<SheetPro
   );
 }
 
-export function AbilityGrid({ sheet, labels, roller, dictionary }: { sheet: CharacterSheet; labels: RulesLabels; roller?: Roller; dictionary?: TranslationDictionary }) {
+export function AbilityGrid({
+  sheet,
+  labels,
+  roller,
+  dictionary,
+  onInfo,
+}: {
+  sheet: CharacterSheet;
+  labels: RulesLabels;
+  roller?: Roller;
+  dictionary?: TranslationDictionary;
+  /** Opens the details of an ability; adds a small "i" at the top right of each tile */
+  onInfo?: (ability: Ability) => void;
+}) {
   const play = dictionary?.characters.play;
   const visible = useSearchFilter();
   return (
@@ -137,8 +153,20 @@ export function AbilityGrid({ sheet, labels, roller, dictionary }: { sheet: Char
             <SearchAlias id={searchId.check(ability)} />
           </>
         );
+        const info = onInfo && dictionary && (
+          <InfoDot label={formatMessage(dictionary.characters.info.details, { name: formatMessage(dictionary.characters.info.checkTitle, { ability: labels.ability(ability) }) })} onClick={() => onInfo(ability)} />
+        );
+        const host = (tile: ReactNode) =>
+          info ? (
+            <div key={ability} className="realm-info-host realm-info-host--corner">
+              {info}
+              {tile}
+            </div>
+          ) : (
+            tile
+          );
         if (roller && play) {
-          return (
+          return host(
             <Rollable
               key={ability}
               roller={roller}
@@ -147,16 +175,16 @@ export function AbilityGrid({ sheet, labels, roller, dictionary }: { sheet: Char
               label={formatMessage(play.checkLabel, { ability: labels.ability(ability) })}
               modifier={value.modifier}
               rollLabel={play.roll}
-              className="rounded-lg border border-line-accent bg-surface-sunken/60 px-2 py-2 text-center"
+              className="realm-tile w-full px-2 py-2 text-center"
             >
               {content}
-            </Rollable>
+            </Rollable>,
           );
         }
-        return (
-          <div key={ability} className="rounded-lg border border-line-subtle bg-surface-sunken/60 px-2 py-2 text-center">
+        return host(
+          <div key={ability} className="realm-tile px-2 py-2 text-left">
             {content}
-          </div>
+          </div>,
         );
       })}
     </div>
@@ -164,8 +192,35 @@ export function AbilityGrid({ sheet, labels, roller, dictionary }: { sheet: Char
 }
 
 /** Weapon attacks; with a roller the attack and damage values roll */
-export function AttacksSection({ sheet, content, labels, dictionary, roller, heading }: SheetProps & { heading: string }) {
+/** Worn items from the play state: the grip of Versatile weapons is chosen right in the attack list */
+export interface WieldControl {
+  equipped: Equipped;
+  onChange: (next: Equipped) => void;
+}
+
+export function AttacksSection({ sheet, content, labels, dictionary, roller, heading, wield }: SheetProps & { heading: string; wield?: WieldControl }) {
   const play = dictionary.characters.play;
+  const slots = dictionary.characters.equipment;
+  const itemOf = (ref: string) => content.get('item', ref);
+  const carriedLines = sheet.carried ?? sheet.equipment.items;
+  const heldOf = (ref: string, condition: string | undefined) =>
+    carriedLines.filter((line) => line.item === ref && (line.condition ?? null) === (condition ?? null)).reduce((sum, line) => sum + line.quantity, 0);
+  const inHand = (attack: WeaponAttack) => {
+    const main = wield?.equipped.mainHand;
+    const off = wield?.equipped.offHand;
+    const same = (worn: typeof main) => !!worn && worn.ref === attack.ref && (worn.condition ?? null) === (attack.condition ?? null);
+    return same(main) ? 'main' : same(off) ? 'off' : null;
+  };
+  const gripOf = (attack: WeaponAttack): 'one' | 'two' => (inHand(attack) === 'main' && wield?.equipped.mainHand?.grip === 'two' ? 'two' : 'one');
+  const chooseGrip = (attack: WeaponAttack, grip: 'one' | 'two') => {
+    if (!wield) return;
+    if (grip === 'two') {
+      const worn = { ref: attack.ref, ...(attack.condition ? { condition: attack.condition } : {}), grip: 'two' as const };
+      wield.onChange(equip(wield.equipped, 'mainHand', worn, Math.max(1, heldOf(attack.ref, attack.condition)), itemOf));
+    } else if (inHand(attack) === 'main') {
+      wield.onChange(setGrip(wield.equipped, 'one'));
+    }
+  };
   const rolls = dictionary.characters.rolls;
   const visible = useSearchFilter();
   const attacks = weaponAttacks(sheet, content).filter((attack) => visible(searchId.attack(attack.ref)));
@@ -204,6 +259,9 @@ export function AttacksSection({ sheet, content, labels, dictionary, roller, hea
               <span className="min-w-0">
                 <span className="text-fg font-semibold">{weapon}</span>
                 <SearchAlias id={searchId.attack(attack.ref)} />
+                {wield && inHand(attack) && (
+                  <span className="block text-2xs text-accent">{inHand(attack) === 'main' ? (gripOf(attack) === 'two' || handednessOf(itemOf(attack.ref)) === 'two' ? play.inBothHands : slots.slots.mainHand) : slots.slots.offHand}</span>
+                )}
                 {!attack.proficient && <span className="block text-2xs text-fg-faint">{play.notProficient}</span>}
                 {attack.unusable ? (
                   <span className="block text-2xs text-danger">{conditionTexts.unusable}</span>
@@ -227,12 +285,35 @@ export function AttacksSection({ sheet, content, labels, dictionary, roller, hea
                 ) : (
                   <span className="px-1.5 py-0.5 font-mono font-semibold text-fg">{labels.modifier(attack.attackBonus)}</span>
                 )}
+                {attack.versatile && wield && (
+                  <SegmentedControl
+                    label={formatMessage(play.gripLabel, { weapon })}
+                    value={gripOf(attack)}
+                    onChange={(grip) => chooseGrip(attack, grip)}
+                    options={[
+                      { value: 'one', label: play.oneHand },
+                      { value: 'two', label: play.twoHands },
+                    ]}
+                    className="realm-grip-switch"
+                  />
+                )}
                 <span className="text-fg-secondary">
-                  {damageButton(damageLabel, attack.damage, attack.damagePercent)}
-                  {attack.versatile && (
+                  {attack.versatile && wield ? (
+                    gripOf(attack) === 'two' ? (
+                      damageButton(`${damageLabel} (${play.versatile})`, attack.versatile, attack.damagePercent)
+                    ) : (
+                      damageButton(damageLabel, attack.damage, attack.damagePercent)
+                    )
+                  ) : (
                     <>
-                      {' / '}
-                      {damageButton(`${damageLabel} (${play.versatile})`, attack.versatile, attack.damagePercent)}
+                      {damageButton(damageLabel, attack.damage, attack.damagePercent)}
+                      {attack.versatile && (
+                        <>
+                          {' / '}
+                          {damageButton(`${damageLabel} (${play.versatile})`, attack.versatile, attack.damagePercent)}
+                          <span className="text-fg-muted"> ({play.versatile})</span>
+                        </>
+                      )}
                     </>
                   )}{' '}
                   <span className="text-fg-muted">{damageType}</span>
@@ -241,7 +322,12 @@ export function AttacksSection({ sheet, content, labels, dictionary, roller, hea
                   <button
                     type="button"
                     className="realm-rollable px-1.5 py-0.5 text-2xs text-gold"
-                    onClick={() => roller.formula('damage', formatMessage(play.criticalDamageLabel, { weapon }), attack.damage, { critical: true, percent: attack.damagePercent })}
+                    onClick={() =>
+                      roller.formula('damage', formatMessage(play.criticalDamageLabel, { weapon }), attack.versatile && wield && gripOf(attack) === 'two' ? attack.versatile : attack.damage, {
+                        critical: true,
+                        percent: attack.damagePercent,
+                      })
+                    }
                   >
                     {play.critical}
                   </button>

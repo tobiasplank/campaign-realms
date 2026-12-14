@@ -23,11 +23,13 @@ const [sources, campaign, assigned] = await Promise.all([
   loadWizardContent(page.supabase, locale),
   record.campaignId ? Promise.resolve(null) : loadWizardCampaign(page.supabase, page.userId, Astro.url.searchParams.get('campaign')),
   // Rules of the campaign the character plays in: saved sheets are checked for the campaign log
-  record.campaignId ? page.supabase.from('campaigns').select('character_rules').eq('id', record.campaignId).maybeSingle() : Promise.resolve(null),
+  record.campaignId ? page.supabase.from('campaigns').select('id, title, character_rules').eq('id', record.campaignId).maybeSingle() : Promise.resolve(null),
 ]);
 const assignedRules = assigned?.data ? parseCharacterRules(assigned.data.character_rules) : null;
+// The campaign it plays in: its sharing toggles are a step of the wizard
+const assignedCampaign = assigned?.data ? { id: assigned.data.id, title: assigned.data.title } : null;
 ---
 
 <WizardLayout title={`${t('characterWizard.editTitle', {}, locale)} | ${t('nav.brand', {}, locale)}`}>
-  <CharacterWizard client:only="react" lang={locale} userId={page.userId} sources={sources} record={record} campaign={campaign} assignedRules={assignedRules} cancelHref={characterPath(record.publicId)} />
+  <CharacterWizard client:only="react" lang={locale} userId={page.userId} sources={sources} record={record} campaign={campaign} assignedRules={assignedRules} assignedCampaign={assignedCampaign} cancelHref={characterPath(record.publicId)} />
 </WizardLayout>

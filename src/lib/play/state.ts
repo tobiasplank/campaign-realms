@@ -10,6 +10,7 @@
  *
  * All operations are pure and return a new state.
  */
+import { itemChargeResources } from './itemCharges';
 import type { RulesContent } from '../rules/srd521/content';
 import type { CharacterSheet, FreeCast } from '../rules/srd521/types';
 import type { LocalizedText } from '../srd/content';
@@ -18,6 +19,9 @@ import { EXHAUSTION_MAX, TOGGLE_CONDITIONS, type ToggleCondition } from './condi
 import { emptyCompanionPlay, isUntouched, parseCompanionPlay, restCompanion, type CompanionPlay } from './companions';
 import { COMPANION_LIMITS, isCompanionId } from '../rules/srd521/companions';
 import { parseRestChoices } from '../rules/srd521/parse';
+import { parseEquipped, stowFuel, type Equipped } from './equipment';
+import { parsePacks, type Packs } from './packs';
+import { parseLiquids, parseSustenance, type Sustenance } from './sustenance';
 import { addSummon, parseSummons, renameSummon, SUMMON_LIMITS, type Summon, type SummonSpell } from './summons';
 
 export const PLAY_STATE_VERSION = 1;
@@ -67,6 +71,8 @@ export interface CharacterPlayState {
    * the rules allow the change. Absent when none.
    */
   restChoices?: Record<string, string[]>;
+  /** Spells the player marked as favorites in the spellbook (refs); absent when none */
+  favoriteSpells?: string[];
   /**
    * The last event of a running encounter booked into this state (phase
    * P6b), so each change by a DM counts once. Absent outside encounters.
@@ -83,6 +89,20 @@ export interface CharacterPlayState {
    * frees the item for the next attempt. Absent when none.
    */
   repairs?: Record<string, 'short' | 'long'>;
+  /**
+   * Worn and wielded items by slot (paper doll, src/lib/play/equipment.ts).
+   * Present once the player has used a slot: Armor Class then counts only
+   * the worn armor and Shield. Empty object when everything was taken off.
+   */
+  equipped?: Equipped;
+  /** Packs (Backpack, Sack): contents, names and carrying companions; absent until something is packed */
+  packs?: Packs;
+  /** Food and water of the day (sustenance.ts); absent until the character eats or drinks */
+  sustenance?: Sustenance;
+  /** Pints of water left in liquid containers by item; absent items are full */
+  liquids?: Record<string, number>;
+  /** Hours of fuel in light sources that are not in a slot, by item (stowFuel); absent: empty */
+  stowedFuel?: Record<string, number>;
 }
 
 /** Line key of the wear counter and repair attempts: `<ref>|<stage>` */
@@ -160,6 +180,8 @@ export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLi
     const spell = content.get('spell', cast.spell);
     if (spell) uses.push({ key: cast.key, name: spell.name, max: cast.max, recharge: 'long' });
   }
+  // Charges of carried magic items (Staff, Wand), regained on rests like counters
+  uses.push(...itemChargeResources(sheet.carried ?? sheet.equipment.items, content).filter((resource) => !uses.some((use) => use.key === resource.key)));
   return {
     maxHp: sheet.hitPoints.max,
     conModifier: sheet.abilities.con.modifier,
@@ -243,6 +265,17 @@ export function heal(state: CharacterPlayState, limits: PlayLimits, amount: numb
   if (value === 0 || isDead(state)) return state;
   const next = { ...state, damage: Math.max(0, state.damage - value) };
   return isDying(state, limits) ? resetDeathSaves(next) : next;
+}
+
+/**
+ * Sets the current hit points directly (editing the pill). Above 0 a dying
+ * character is no longer dying, so the death saves reset; at 0 it is dying.
+ */
+export function setCurrentHp(state: CharacterPlayState, limits: PlayLimits, value: number): CharacterPlayState {
+  if (isDead(state)) return state;
+  const hp = clamp(value, 0, limits.maxHp);
+  const next = { ...state, damage: limits.maxHp - hp };
+  return hp > 0 && isDying(state, limits) ? resetDeathSaves(next) : next;
 }
 
 /**
@@ -361,7 +394,7 @@ const exhaustionField = (level: number) => (level > 0 ? { exhaustion: Math.min(l
 /** Drops optional fields that are undefined, so the stored JSON stays minimal */
 function compact(state: CharacterPlayState): CharacterPlayState {
   const result = { ...state };
-  for (const key of ['conditions', 'exhaustion', 'notes', 'xp', 'companions', 'summons', 'restChoices'] as const) if (result[key] === undefined) delete result[key];
+  for (const key of ['conditions', 'exhaustion', 'notes', 'xp', 'companions', 'summons', 'restChoices', 'favoriteSpells'] as const) if (result[key] === undefined) delete result[key];
   return result;
 }
 
@@ -440,6 +473,19 @@ export function setRestChoice(state: CharacterPlayState, slotId: string, picks: 
   return compact({ ...state, restChoices: parsed ?? undefined });
 }
 
+// Favorite spells (spellbook tab): the player's own marks, no DM approval
+
+const FAVORITE_REF = /^[a-z]+:[a-z0-9:@._-]{1,200}$/i;
+const FAVORITES_MAX = 300;
+
+/** The state with a spell marked as favorite or not */
+export function setFavoriteSpell(state: CharacterPlayState, ref: string, favorite: boolean): CharacterPlayState {
+  if (!FAVORITE_REF.test(ref)) return state;
+  const current = state.favoriteSpells ?? [];
+  const next = favorite ? (current.includes(ref) ? current : [...current, ref].slice(-FAVORITES_MAX)) : current.filter((value) => value !== ref);
+  return compact({ ...state, favoriteSpells: next.length > 0 ? next : undefined });
+}
+
 /** The state without any Long Rest overrides */
 export const resetRestChoices = (state: CharacterPlayState): CharacterPlayState => compact({ ...state, restChoices: undefined });
 
@@ -466,12 +512,13 @@ export function setPlayNotes(state: CharacterPlayState, notes: string): Characte
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
-const COUNT_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+// Class counters and own resources (`favored-enemy`), and item charges (`item:<item reference>`)
+const COUNT_KEY = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|item:[a-z0-9:@._-]{1,200})$/i;
 /**
  * `tempMax` came later; states stored before it are still read. `trackers`
  * (the player's own counters) were removed; stored ones are dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'companions', 'summons', 'restChoices', 'encounter', 'wear', 'repairs'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'encounter', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel'];
 /** Highest Experience Point total a play state keeps */
 export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
@@ -544,6 +591,13 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     if (!parsed) return null;
     restChoices = parsed;
   }
+  let favoriteSpells: string[] | undefined;
+  if (value.favoriteSpells !== undefined) {
+    const list = value.favoriteSpells;
+    if (!Array.isArray(list) || list.length === 0 || list.length > FAVORITES_MAX) return null;
+    if (!list.every((ref) => typeof ref === 'string' && FAVORITE_REF.test(ref)) || new Set(list).size !== list.length) return null;
+    favoriteSpells = list as string[];
+  }
   const encounter = value.encounter === undefined ? undefined : parseEncounterMarker(value.encounter);
   if (encounter === null) return null;
   let wear: Record<string, number> | undefined;
@@ -560,6 +614,16 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     if (!entries.every(([key, rest]) => REPAIR_KEY.test(key) && (rest === 'short' || rest === 'long'))) return null;
     repairs = Object.fromEntries(entries) as Record<string, 'short' | 'long'>;
   }
+  const equipped = value.equipped === undefined ? undefined : parseEquipped(value.equipped);
+  if (equipped === null) return null;
+  const packs = value.packs === undefined ? undefined : parsePacks(value.packs);
+  if (packs === null) return null;
+  const sustenance = value.sustenance === undefined ? undefined : parseSustenance(value.sustenance);
+  if (sustenance === null) return null;
+  const liquids = value.liquids === undefined ? undefined : parseLiquids(value.liquids);
+  if (liquids === null) return null;
+  const stowedFuel = value.stowedFuel === undefined ? undefined : parseLiquids(value.stowedFuel);
+  if (stowedFuel === null || (stowedFuel && Object.values(stowedFuel).some((hours) => hours > 24))) return null;
   return {
     version: PLAY_STATE_VERSION,
     damage,
@@ -578,11 +642,36 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(companions ? { companions } : {}),
     ...(summons ? { summons } : {}),
     ...(restChoices ? { restChoices } : {}),
+    ...(favoriteSpells ? { favoriteSpells } : {}),
     ...(encounter ? { encounter } : {}),
     ...(wear ? { wear } : {}),
     ...(repairs ? { repairs } : {}),
+    ...(equipped ? { equipped } : {}),
+    ...(packs ? { packs } : {}),
+    ...(sustenance ? { sustenance } : {}),
+    ...(liquids ? { liquids } : {}),
+    ...(stowedFuel ? { stowedFuel } : {}),
   };
 }
+
+/** Sets food and water of the day */
+export const setSustenance = (state: CharacterPlayState, sustenance: Sustenance): CharacterPlayState => ({ ...state, sustenance });
+
+/** Sets the pints left in liquid containers */
+export const setLiquids = (state: CharacterPlayState, liquids: Record<string, number>): CharacterPlayState => ({ ...state, liquids });
+
+/** Sets the packs (containers under the paper doll) */
+export const setPacks = (state: CharacterPlayState, packs: Packs): CharacterPlayState => ({ ...state, packs });
+
+/** Sets the worn items (the paper doll) */
+/** Sets the worn items; light sources taken off keep their fuel for the next time (stowFuel) */
+export function setEquipped(state: CharacterPlayState, equipped: Equipped): CharacterPlayState {
+  const { equipped: next, stowed } = stowFuel(state.equipped, equipped, state.stowedFuel);
+  return { ...state, equipped: next, stowedFuel: stowed };
+}
+
+/** Sets the hours of fuel in a light source that is not in a slot */
+export const setStowedFuel = (state: CharacterPlayState, ref: string, hours: number): CharacterPlayState => ({ ...state, stowedFuel: { ...(state.stowedFuel ?? {}), [ref]: Math.round(Math.max(0, Math.min(24, hours)) * 100) / 100 } });
 
 /** Counts uses of an item line; returns the state and whether the line lost a stage (counter starts over) */
 export function addWear(state: CharacterPlayState, key: string, points: number, durability: number): { state: CharacterPlayState; worn: boolean } {

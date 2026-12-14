@@ -20,6 +20,8 @@ import {
   type DamageType,
   type ItemData,
   type ItemRarity,
+  type ItemSlot,
+  type ConsumeVerb,
   type MonsterData,
   type MonsterDetail,
   type MonsterSection,
@@ -48,6 +50,7 @@ import {
 import { parseCharacterBuild } from '../rules/srd521/parse';
 import type { CharacterBuild } from '../rules/srd521/types';
 import type { RepairMaterial } from '../rules/srd521/repair';
+import type { CounterRecharge, MaterialGrade } from '../srd/schema';
 
 // ---------------------------------------------------------------------------
 // Rules tables
@@ -475,9 +478,42 @@ export interface ItemForm {
   durabilityUses: number | null;
   indestructible: boolean;
   material: RepairMaterial | 'auto';
+  /** Magic items: charges (none: null) and the spells it casts, at will or for charges */
+  chargesMax: number | null;
+  chargesRecharge: CounterRecharge;
+  itemSpells: { spell: string; atWill: boolean; charges: number; level: number | null }[];
+  /** Gear that is a repair material (material rule): what it mends, up to which grade, uses per piece */
+  repairsMaterial: RepairMaterial | 'none';
+  repairsGrade: MaterialGrade;
+  repairsPoints: number;
+  /** How gear is used on the sheet (src/lib/items/use.ts): nothing (roleplay), used up, worn or held, or a container */
+  useKind: ItemUseKind;
+  useVerb: ConsumeVerb;
+  /** Healing dice when used up ("1d4"); empty for none */
+  useHeal: string;
+  /** Food in pounds and water in gallons it gives when used up (0 for none) */
+  useFood: number;
+  useWater: number;
+  useSlots: ItemSlot[];
+  /** Container capacity in pounds */
+  useCapacity: number;
+  /** Light source: hours of light per item or per filling, and what it burns (none: burns itself, like a Torch) */
+  useLightHours: number;
+  useLightFuel: (typeof ITEM_LIGHT_FUELS)[number];
+  /** Vessel: pints of water it holds */
+  useLiquidCapacity: number;
+  /** Any gear: pints of liquid the item is (0: none), length in feet (0: counted in pieces) */
+  useContains: number;
+  useLength: number;
   /** Fields the wizard does not edit, kept from a template or the stored item */
   kept: Pick<ItemData, 'groups' | 'tool' | 'contents' | 'bundle'>;
 }
+
+export const ITEM_USE_KINDS = ['none', 'consume', 'wear', 'light', 'vessel', 'container'] as const;
+/** Fuels a campaign light source can burn: nothing (used up like a Torch) or SRD Oil */
+export const ITEM_LIGHT_FUELS = ['none', 'oil'] as const;
+const OIL_REF = 'srd:item:oil';
+export type ItemUseKind = (typeof ITEM_USE_KINDS)[number];
 
 export const blankItem = (): ItemForm => ({
   itemKind: 'gear',
@@ -504,6 +540,24 @@ export const blankItem = (): ItemForm => ({
   durabilityUses: null,
   indestructible: false,
   material: 'auto',
+  chargesMax: null,
+  chargesRecharge: 'long',
+  itemSpells: [],
+  repairsMaterial: 'none',
+  repairsGrade: 'plain',
+  repairsPoints: 10,
+  useKind: 'none',
+  useVerb: 'eat',
+  useHeal: '',
+  useFood: 0,
+  useWater: 0,
+  useSlots: [],
+  useCapacity: 30,
+  useLightHours: 1,
+  useLightFuel: 'none',
+  useLiquidCapacity: 4,
+  useContains: 0,
+  useLength: 0,
   kept: {},
 });
 
@@ -539,6 +593,31 @@ export function itemFromData(data: ItemData, lang: string): ItemForm {
     form.durabilityUses = data.durability.uses ?? null;
     form.indestructible = data.durability.indestructible ?? false;
     form.material = data.durability.material ?? 'auto';
+  }
+  if (data.charges) {
+    form.chargesMax = data.charges.max;
+    form.chargesRecharge = data.charges.recharge;
+  }
+  if (data.spells) form.itemSpells = data.spells.map((entry) => ({ spell: entry.spell, atWill: entry.atWill === true, charges: entry.charges ?? 1, level: entry.level ?? null }));
+  if (data.repairs) {
+    form.repairsMaterial = data.repairs.material;
+    form.repairsGrade = data.repairs.grade;
+    form.repairsPoints = data.repairs.points;
+  }
+  if (data.use) {
+    const use = data.use;
+    form.useKind = use.container ? 'container' : use.light ? 'light' : use.liquid?.capacity ? 'vessel' : use.consume ? 'consume' : use.slots?.length ? 'wear' : 'none';
+    form.useVerb = use.consume?.verb ?? 'eat';
+    form.useHeal = use.consume?.heal ?? '';
+    form.useFood = use.nourish?.food ?? 0;
+    form.useWater = use.nourish?.water ?? 0;
+    form.useSlots = [...(use.slots ?? [])];
+    form.useCapacity = use.container?.capacity ?? 30;
+    form.useLightHours = use.light?.hours ?? 1;
+    form.useLightFuel = use.light?.fuel === OIL_REF ? 'oil' : 'none';
+    form.useLiquidCapacity = use.liquid?.capacity ?? 4;
+    form.useContains = use.liquid?.contains ?? 0;
+    form.useLength = use.length ?? 0;
   }
   if (data.magic) {
     form.magic = true;
@@ -590,9 +669,33 @@ export function itemToData(form: ItemForm, lang: string): ItemData {
       ...(form.material !== 'auto' ? { material: form.material } : {}),
     };
   }
+  // Weapons and armor get their use from the rules data
+  if (form.itemKind === 'gear') {
+    const heal = form.useHeal.replace(/\s+/g, '');
+    const nourish = { ...(form.useFood > 0 ? { food: form.useFood } : {}), ...(form.useWater > 0 ? { water: form.useWater } : {}) };
+    if (form.useKind === 'consume')
+      data.use = { category: 'consumable', consume: { verb: form.useVerb, ...(heal ? { heal } : {}) }, ...(Object.keys(nourish).length > 0 ? { nourish } : {}) };
+    if (form.useKind === 'wear' && form.useSlots.length > 0) data.use = { category: 'gear', slots: [...form.useSlots] };
+    if (form.useKind === 'container') data.use = { category: 'container', container: { capacity: form.useCapacity }, ...(form.useSlots.length > 0 ? { slots: [...form.useSlots] } : {}) };
+    if (form.useKind === 'light')
+      data.use = { category: 'light', slots: form.useSlots.length > 0 ? [...form.useSlots] : ['mainHand', 'offHand'], light: { hours: form.useLightHours, ...(form.useLightFuel === 'oil' ? { fuel: OIL_REF } : {}) } };
+    if (form.useKind === 'vessel') data.use = { category: 'container', liquid: { capacity: form.useLiquidCapacity }, ...(form.useSlots.length > 0 ? { slots: [...form.useSlots] } : {}) };
+    // Measures for every gear item: the liquid it is (a flask of perfume) and its length (rope)
+    if (form.useKind !== 'vessel' && form.useContains > 0) data.use = { ...data.use, liquid: { contains: form.useContains } };
+    if (form.useLength > 0) data.use = { ...data.use, length: form.useLength };
+    if (form.repairsMaterial !== 'none') data.repairs = { material: form.repairsMaterial, grade: form.repairsGrade, points: form.repairsPoints };
+  }
   if (form.magic) {
     const note = form.attunement ? optional(form.attunementNote, lang) : undefined;
     data.magic = { rarity: form.rarity, attunement: form.attunement, ...(note ? { attunementNote: note } : {}) };
+    if (form.chargesMax !== null && form.chargesMax > 0) data.charges = { max: form.chargesMax, recharge: form.chargesRecharge };
+    const spells = form.itemSpells.filter((entry) => entry.spell);
+    if (spells.length > 0)
+      data.spells = spells.map((entry) => ({
+        spell: entry.spell,
+        ...(entry.atWill ? { atWill: true } : data.charges ? { charges: Math.max(1, entry.charges) } : {}),
+        ...(entry.level !== null ? { level: entry.level } : {}),
+      }));
   }
   return data;
 }

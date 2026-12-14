@@ -37,6 +37,8 @@ const otherDmExists = (members ?? []).some((member) => member.user_id !== page.u
 
 const [record] = await loadCampaignCharacters(page.supabase, campaign.id, { publicId: characterPublicId });
 if (!record) return new Response(null, { status: 404 });
+// Characters of DM roles need no approval
+const ownerIsDm = isCampaignDm(toCampaignRole(members?.find((member) => member.user_id === record.owner.id)?.role));
 
 const locale = Astro.locals.locale || resolveLocale(Astro);
 const sources = await loadWizardContent(page.supabase, locale);
@@ -52,6 +54,7 @@ const sources = await loadWizardContent(page.supabase, locale);
     campaignPublicId={campaignPublicId}
     isDm={isCampaignDm(ownRole)}
     otherDmExists={otherDmExists}
+    ownerIsDm={ownerIsDm}
     rules={parseCharacterRules(campaign.character_rules)}
   />
 </CampaignAreaLayout>

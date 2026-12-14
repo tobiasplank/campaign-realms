@@ -15,8 +15,9 @@ import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../lib/rules/srd521/types';
 import { durabilityOf, wearPoints } from '../../lib/rules/srd521/durability';
 import { activeStages, repairRules, stageName, stageOf, worseStage, type ConditionStage } from '../../lib/items/conditions';
-import { repairOptions, stageShift, toolOutcome, type RepairOption } from '../../lib/items/care';
-import { applyInventoryChanges, copperToCoins } from '../../lib/campaign/inventory';
+import { lineDurability, mendingBlocked, repairOptions, stageShift, toolOutcome, type LineDurability, type RepairOption } from '../../lib/items/care';
+import { applyInventoryChanges, copperToCoins, type ItemChange } from '../../lib/campaign/inventory';
+import type { HeldMaterial } from '../../lib/items/materials';
 import { takeFromPurse } from '../../lib/campaign/currency';
 import { defaultConditionOf } from '../../lib/items/carried';
 import { addRepair, addWear, clearWear, wearKey, type CharacterPlayState } from '../../lib/play/state';
@@ -32,10 +33,14 @@ export interface ItemCare {
   weaponUsed: (ref: string, condition: string | undefined, fumble: boolean) => void;
   /** Repairs a carried line offers */
   optionsFor: (ref: string, condition: string) => RepairOption[];
+  /** Why Mending can't repair a line right now; null when it can */
+  mendingBlocked: (condition: string) => ReturnType<typeof mendingBlocked>;
   /** Tries a repair; resolves once stored */
   repair: (ref: string, condition: string, option: RepairOption) => Promise<void>;
   /** Repairs wait for a DM role (conditions change only by hand) */
   byRequest: boolean;
+  /** Uses left before the line loses its next stage, of how many per stage; null when it doesn't wear or wear is set by hand */
+  durability: (ref: string, condition: string | undefined) => LineDurability | null;
 }
 
 export const ItemCareContext = createContext<ItemCare | null>(null);
@@ -103,6 +108,16 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
   const weaponUsed = useCallback((ref: string, condition: string | undefined, fumble: boolean) => wearLine(ref, condition, wearPoints(fumble)), [wearLine]);
 
   const tried = useCallback((key: string) => Boolean(latest.current.repairs?.[key]), []);
+  // Repair materials in the inventory (material rule)
+  const heldMaterials = useMemo((): HeldMaterial[] => {
+    if (!ledger || !rules.materials) return [];
+    const holdings = applyInventoryChanges(sheet.equipment, ledger.changes, ledger.book, defaultConditionOf(settings));
+    return holdings.items.flatMap((line) => {
+      if (!('ref' in line)) return [];
+      const repairs = content.get('item', line.ref)?.data.repairs;
+      return repairs ? [{ ref: line.ref, ...(line.condition ? { condition: line.condition } : {}), held: line.quantity, repairs }] : [];
+    });
+  }, [ledger, rules.materials, sheet.equipment, settings, content]);
   const optionsFor = useCallback(
     (ref: string, condition: string): RepairOption[] => {
       const item = content.get('item', ref);
@@ -117,9 +132,13 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
         toolAbility: (tool) => content.get('item', tool)?.data.tool?.ability ?? null,
         tried,
         lineKey: wearKey(ref, condition),
+        perStage: durabilityOf(ref, item.data) ?? 0,
+        // Small nicks count only with automatic wear
+        ...(automatic ? { wear: latest.current.wear?.[wearKey(ref, stageOf(stages, condition)?.id ?? condition)] ?? 0 } : {}),
+        ...(rules.materials ? { materials: heldMaterials } : {}),
       });
     },
-    [content, stages, rules, sheet, tried],
+    [content, stages, rules, sheet, tried, automatic, heldMaterials],
   );
 
   const repair = useCallback(
@@ -131,30 +150,49 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
         if (rules.rest !== 'free') update(addRepair(latest.current, `${option.method}:${lineKey}`, rules.rest));
       };
       const mode = automatic ? 'repair' : 'request';
+      // Small nicks: the stage stays, the uses worn off in it come back
+      const mendNicks = () => {
+        update(clearWear(latest.current, wearKey(ref, condition)));
+        showToast(formatMessage(t.nicksMended, { item: name }));
+      };
       if (option.method === 'spell') {
         mark();
+        if (option.touchUp) {
+          mendNicks();
+          return;
+        }
         await ledger.changeCondition(stageShift(ref, condition, option.target.id), {}, mode, '');
         showToast(formatMessage(automatic ? t.repaired : t.repairRequested, { item: name, stage: nameOf(option.target) }));
         return;
       }
-      // Material is paid with the character's coins
+      if (option.material?.missing) {
+        showToast(t.repairNoMaterial, 'warning');
+        return;
+      }
+      // Material is paid with the character's coins, or taken from the inventory under the material rule
       const holdings = applyInventoryChanges(sheet.equipment, ledger.changes, ledger.book, defaultConditionOf(settings));
       const paid = option.cost > 0 ? takeFromPurse(holdings.coins, copperToCoins(option.cost, ledger.book), ledger.book) : {};
       if (!paid) {
         showToast(t.repairNoMoney, 'warning');
         return;
       }
+      const pieces: ItemChange[] = option.material ? [{ ref: option.material.ref, quantity: -option.material.count, ...(option.material.condition ? { condition: option.material.condition } : {}) }] : [];
       const label = formatMessage(t.repairCheck, { item: name });
       const entry = roller?.d20('check', label, option.bonus ?? 0, option.ability);
       if (!entry || option.dc === undefined) return;
       mark();
       const outcome = toolOutcome(entry.total, option.dc);
       const coins = outcome.materialLost ? paid : {};
-      if (outcome.success) {
-        await ledger.changeCondition(stageShift(ref, condition, option.target.id), coins, mode, '');
+      const used = outcome.materialLost ? pieces : [];
+      const anything = Object.keys(coins).length > 0 || used.length > 0;
+      if (outcome.success && option.touchUp) {
+        if (anything) await ledger.changeCondition(used, coins, 'wear', '');
+        mendNicks();
+      } else if (outcome.success) {
+        await ledger.changeCondition([...stageShift(ref, condition, option.target.id), ...used], coins, mode, '');
         showToast(formatMessage(automatic ? t.repaired : t.repairRequested, { item: name, stage: nameOf(option.target) }));
-      } else if (outcome.materialLost && Object.keys(coins).length > 0) {
-        await ledger.changeCondition([], coins, 'wear', '');
+      } else if (outcome.materialLost && anything) {
+        await ledger.changeCondition(used, coins, 'wear', '');
         showToast(formatMessage(t.repairFailedMaterial, { item: name }), 'warning');
       } else {
         showToast(formatMessage(t.repairFailed, { item: name }), 'warning');
@@ -163,6 +201,16 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
     [ledger, itemName, rules.rest, update, automatic, t, nameOf, sheet.equipment, settings, roller],
   );
 
+  // Only automatic wear counts uses; with conditions set by Dungeon Masters there is nothing to count down
+  const durability = (ref: string, condition: string | undefined): LineDurability | null => {
+    if (!automatic) return null;
+    const item = content.get('item', ref);
+    const perStage = item ? durabilityOf(ref, item.data) : null;
+    const current = stageOf(stages, condition);
+    if (!perStage || !current) return null;
+    return lineDurability(stages, current.id, perStage, state.wear?.[wearKey(ref, current.id)] ?? 0);
+  };
+
   if (!ledger || stages.length === 0) return null;
-  return { stages, weaponUsed, optionsFor, repair, byRequest: !automatic };
+  return { stages, weaponUsed, optionsFor, mendingBlocked: (condition: string) => mendingBlocked({ stages, rules, sheet, condition }), repair, byRequest: !automatic, durability };
 }

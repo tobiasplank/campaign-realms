@@ -35,7 +35,7 @@ import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CharacterRecord } from '../../../lib/characters/wire';
-import { CharacterApiError, openOwnSection, saveSection, saveSectionWithLog, type SectionHandle, type SectionValues } from '../../../lib/characters/client';
+import { CharacterApiError, createCheckpoint, openOwnSection, saveSection, saveSectionWithLog, type SectionHandle, type SectionValues } from '../../../lib/characters/client';
 import { reportSheetSave } from '../logReport';
 import { characterPath } from '../../../lib/characters/paths';
 import {
@@ -414,6 +414,8 @@ function Editor({
       const collected = collectReferences(final, content, references ?? {});
       if (Object.keys(collected).length > 0) sheet.references = collected;
       else delete sheet.references;
+      // The state before the level up stays restorable; a failed checkpoint doesn't block the level up
+      await createCheckpoint(record.id, 'level_up').catch((err) => console.error('[characters] Checkpoint before the level up failed:', err));
       const { logId } = await saveSectionWithLog(record.id, 'sheet', sheet, opened.sheet.handle, identity);
       if (campaign && record.campaignId === campaign.id) {
         await reportSheetSave({ campaignId: campaign.id, logId, identity, characterName: name, before: opened.sheet.value, after: sheet, content, labels, dictionary, options: rulesOptions, conform: null });

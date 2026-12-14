@@ -11,6 +11,7 @@ import Checkbox from '../../base/Checkbox';
 import NumberField from '../../base/NumberField';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
+import Tag from '../../base/Tag';
 import Toggle from '../../base/Toggle';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
@@ -34,6 +35,8 @@ import {
   type ConditionStage,
   type WearMode,
 } from '../../../lib/items/conditions';
+import { addMaterialPack } from '../../../lib/items/materialStore';
+import { materialTexts } from '../../../lib/items/materialTexts';
 import { loadConditionSettings, saveConditionSettings, type OpenConditionSettings } from '../../../lib/items/conditionStore';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
@@ -64,11 +67,15 @@ export default function ConditionEditor({ campaignId, userId, lang }: ConditionE
   return (
     <section className="space-y-4" aria-labelledby="settings-item-conditions">
       <div className="space-y-1">
-        <h2 id="settings-item-conditions" className="font-serif text-xl font-bold text-heading">
+        <h2 id="settings-item-conditions" className="flex flex-wrap items-center gap-2 font-serif text-xl font-bold text-heading">
           {t.heading}
+          <Tag variant="gold">{t.houseRuleTag}</Tag>
         </h2>
         <p className="max-w-3xl text-sm text-fg-secondary">{t.intro}</p>
       </div>
+      <Alert tone="info" className="max-w-3xl">
+        {t.houseRuleCallout}
+      </Alert>
       <IdentityGate userId={userId} labels={dictionary.identity} compact>
         {(identity) => <Editor campaignId={campaignId} identity={identity} t={t} />}
       </IdentityGate>
@@ -126,6 +133,15 @@ function Editor({ campaignId, identity, t }: { campaignId: string; identity: Ide
       setOpened(next);
       setDraft(structuredClone(next.settings));
       showToast(t.saved);
+      // The material rule needs the materials: add the package where it is missing
+      if (settings.mode !== 'off' && settings.repair?.materials) {
+        addMaterialPack(campaignId, keys, identity, materialTexts())
+          .then((count) => count > 0 && showToast(formatMessage(t.materialsAdded, { count })))
+          .catch((err) => {
+            console.error('[conditions] Adding the repair materials failed:', err);
+            showToast(t.materialsAddFailed, 'danger');
+          });
+      }
     } catch (err) {
       console.error('[conditions] Saving failed:', err);
       setError(err instanceof ContentRequestError && err.status === 409 ? t.conflict : t.saveFailed);
@@ -269,7 +285,19 @@ function Editor({ campaignId, identity, t }: { campaignId: string; identity: Ide
               onChange={(rest) => update({ repair: { ...repair, rest } })}
               className="max-w-md"
             />
-            <NumberField label={t.repairCost} value={repair.costPercent} min={0} max={100} onChange={(costPercent) => update({ repair: { ...repair, costPercent: costPercent ?? 0 } })} className="max-w-xs" />
+            <Toggle
+              label={t.repairMaterials}
+              description={t.repairMaterialsHint}
+              checked={repair.materials === true}
+              disabled={!repair.tools}
+              onChange={(materials) => {
+                const { materials: _drop, ...rest } = repair;
+                update({ repair: materials ? { ...rest, materials: true } : rest });
+              }}
+            />
+            {!repair.materials && (
+              <NumberField label={t.repairCost} value={repair.costPercent} min={0} max={100} onChange={(costPercent) => update({ repair: { ...repair, costPercent: costPercent ?? 0 } })} className="max-w-xs" />
+            )}
           </fieldset>
         </>
       )}

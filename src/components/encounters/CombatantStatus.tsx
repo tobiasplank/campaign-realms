@@ -27,9 +27,11 @@ interface CombatantStatusProps {
   onConcentration: (on: boolean) => void;
   onConcentrationSave: (dc: number) => void;
   onDeathSave: () => void;
+  /** Shows the manual concentration switch (corrections) */
+  concentrationToggle?: boolean;
 }
 
-export default function CombatantStatus({ item, dictionary, editable, rolls, busy, onCondition, onConcentration, onConcentrationSave, onDeathSave }: CombatantStatusProps) {
+export default function CombatantStatus({ item, dictionary, editable, rolls, busy, onCondition, onConcentration, onConcentrationSave, onDeathSave, concentrationToggle = true }: CombatantStatusProps) {
   const t = dictionary.encounters.status;
   const names = dictionary.contentWizard.vocabulary.conditions;
   const [adding, setAdding] = useState('');
@@ -80,9 +82,11 @@ export default function CombatantStatus({ item, dictionary, editable, rolls, bus
               disabled={busy}
             />
           </div>
-          <Button size="sm" variant="ghost" icon="brain" disabled={busy} onClick={() => onConcentration(!item.concentrating)}>
-            {item.concentrating ? t.endConcentration : t.startConcentration}
-          </Button>
+          {concentrationToggle && (
+            <Button size="sm" variant="ghost" icon="brain" disabled={busy} onClick={() => onConcentration(!item.concentrating)}>
+              {item.concentrating ? t.endConcentration : t.startConcentration}
+            </Button>
+          )}
         </>
       )}
     </div>

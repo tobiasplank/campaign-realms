@@ -72,7 +72,12 @@ export interface NotePayload {
   name: LocalizedText;
   /** Markdown, rendered with RulesText (no raw HTML) */
   body: LocalizedText;
+  /** Parties only: who the party is for; missing means player characters */
+  cast?: PartyCast;
 }
+
+export const PARTY_CASTS = ['pc', 'npc'] as const;
+export type PartyCast = (typeof PARTY_CASTS)[number];
 
 export interface CharacterOptionRule {
   /** 'all': every character of the campaign; otherwise selected parties and characters */
@@ -184,14 +189,18 @@ function parseEntry(kind: EntryKind, value: Unknown): ParseResult<EntryPayload> 
   return { ok: true, value: { v: PAYLOAD_VERSION, lineageId: value.lineageId as string, name, description, data: value.data as Unknown } };
 }
 
-function parseNote(value: Unknown): ParseResult<NotePayload> {
+function parseNote(value: Unknown, party = false): ParseResult<NotePayload> {
   const problems: string[] = [];
-  if (!hasExactly(value, ['v', 'lineageId', 'name', 'body'])) problems.push('payload: unexpected fields');
+  const fields = ['v', 'lineageId', 'name', 'body'];
+  // Parties may name their cast; notes never do
+  if (!hasExactly(value, party && 'cast' in value ? [...fields, 'cast'] : fields)) problems.push('payload: unexpected fields');
   if (typeof value.lineageId !== 'string' || !UUID.test(value.lineageId)) problems.push('lineageId: invalid');
+  const cast = value.cast;
+  if (cast !== undefined && !(PARTY_CASTS as readonly unknown[]).includes(cast)) problems.push('cast: invalid');
   const name = text(problems, 'name', value.name, MAX_NAME_CHARS);
   const body = text(problems, 'body', value.body, MAX_NOTE_CHARS, name ? Object.keys(name) : undefined);
   if (problems.length > 0 || !name || !body) return { ok: false, problems };
-  return { ok: true, value: { v: PAYLOAD_VERSION, lineageId: value.lineageId as string, name, body } };
+  return { ok: true, value: { v: PAYLOAD_VERSION, lineageId: value.lineageId as string, name, body, ...(cast === 'npc' ? { cast: 'npc' as const } : {}) } };
 }
 
 function parseIdList(problems: string[], path: string, value: unknown): string[] {
@@ -369,7 +378,7 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
     return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['journal_comment'] };
   }
   if (kind === 'note' || kind === 'party') {
-    const result = parseNote(value);
+    const result = parseNote(value, kind === 'party');
     return result.ok ? { ok: true, value: { kind, payload: result.value } } : result;
   }
   if ((ENTRY_KINDS as readonly string[]).includes(kind)) {

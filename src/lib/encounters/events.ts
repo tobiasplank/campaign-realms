@@ -4,14 +4,20 @@
  * the browser (state.ts). Scope 'all' events are read by every member,
  * scope 'gm' events (exact monster values, notes) by DM roles only.
  */
-import { ENCOUNTER_SIDES, type EncounterSide } from './prepared';
+import { isChase, isLead, isStrainFrom, type ChaseValues, LEAD_MAX, PURSUIT_MOVES, PURSUIT_QUARRIES, type PursuitMove, type PursuitQuarry } from './pursuit';
+import { ENCOUNTER_DESCRIPTION_MAX, ENCOUNTER_SIDES, LOOT_MODES, parseCoins, parseLootLines, parseSlides, XP_MAX, type EncounterSide, type LootLine, type LootMode, type Slide } from './prepared';
 import { parseDice, type DiceFormula } from '../play/dice';
 import { TOGGLE_CONDITIONS, type ToggleCondition } from '../play/conditions';
+import { ABILITIES, type Ability } from '../srd/schema';
 
 export const EVENT_VERSION = 1;
 export const COMBATANT_NAME_MAX = 80;
 export const COMBATANTS_MAX = 120;
 export const TITLE_MAX = 120;
+export const PLACE_MAX = 200;
+
+export const ENCOUNTER_RESULTS = ['victory', 'defeat'] as const;
+export type EncounterResult = (typeof ENCOUNTER_RESULTS)[number];
 
 export const COMBATANT_KINDS = ['pc', 'npc', 'monster'] as const;
 export type CombatantKind = (typeof COMBATANT_KINDS)[number];
@@ -41,6 +47,10 @@ export interface Revealed {
 /** Events everyone reads */
 export type PublicEvent =
   | { t: 'start'; title: string }
+  /** What the players read in the lobby (phase E3): the description and where it happens */
+  | { t: 'brief'; description?: string; place?: string }
+  /** The presentation the players page through in the lobby (phase E3) */
+  | { t: 'story'; slides: Slide[] }
   | { t: 'join'; combatants: JoinedCombatant[] }
   | { t: 'leave'; pid: string }
   /** `dice`: the d20s rolled (two with advantage or disadvantage); `value` = kept die + `mod` */
@@ -58,8 +68,17 @@ export type PublicEvent =
   | ({ t: 'pcstate'; pid: string } & PcHitPoints)
   /** An attack roll with its damage roll (phase P6c); DM roles resolve it against the target's AC */
   | AttackEvent
-  /** DM roles: outcome and damage of an attack; `override` replaces an earlier outcome */
-  | { t: 'resolve'; attack: number; outcome: AttackOutcome; amount: number; override?: true }
+  /** A save action (phase E5): damage rolled once, every target saves */
+  | SaveActionEvent
+  /** A target's saving throw against a save action */
+  | { t: 'save'; act: number; pid: string; mode: AttackMode; dice: number[]; mod: number }
+  /** An action without a roll against its targets (phase E5): healing, automatic damage, a spell that only starts concentration */
+  | EffectEvent
+  /**
+   * DM roles: outcome and damage of an attack, a target's part of a save
+   * action or an effect (`target`); `override` replaces an earlier outcome
+   */
+  | { t: 'resolve'; attack: number; target?: string; outcome: AttackOutcome; amount: number; override?: true }
   /** A condition on or off (phase P6d); for player characters it is booked into the sheet */
   | { t: 'cond'; pid: string; condition: ToggleCondition; on: boolean }
   /** Concentration starts or ends */
@@ -68,7 +87,34 @@ export type PublicEvent =
   | { t: 'concsave'; pid: string; dc: number; mode: AttackMode; dice: number[]; mod: number }
   /** A death save of a player character at 0 hit points; booked into the sheet */
   | { t: 'deathsave'; pid: string; die: number }
-  | { t: 'end' };
+  /** A player character gives up the fight, or rejoins it (phase E4) */
+  | { t: 'giveup'; pid: string; on: boolean }
+  /** DM roles start a pursuit (phase E6, house rule): who flees, the lead and the first strain round */
+  | { t: 'chase'; quarry: PursuitQuarry; lead: number; strainFrom: number }
+  /** A combatant's move in a pursuit round, with the strain save when it is due */
+  | MoveEvent
+  /** DM roles close a pursuit round with the new lead; `hidden`: the quarry hid */
+  | { t: 'chaseround'; round: number; lead: number; hidden?: true }
+  /** DM roles leave the pursuit: back to the fight */
+  | { t: 'chaseoff' }
+  /** `result`: how the fight ended, when the DM chose it (phase E4) */
+  | { t: 'end'; result?: EncounterResult };
+
+export interface MoveEvent {
+  t: 'move';
+  pid: string;
+  round: number;
+  move: PursuitMove;
+  mode: AttackMode;
+  dice: number[];
+  mod: number;
+  /** Player characters among the pursuers: their passive Perception against hiding */
+  perception?: number;
+  /** Player characters: their Speed after Exhaustion, for the speed bonus */
+  speed?: number;
+  /** The Constitution save against strain */
+  con?: { dice: number[]; mod: number };
+}
 
 /** DC of the Constitution save after damage (SRD 5.2.1): 10 or half the damage, at most 30 */
 export const concentrationDc = (damage: number) => Math.min(30, Math.max(10, Math.floor(damage / 2)));
@@ -88,22 +134,103 @@ export interface AttackEvent {
   dice: number[];
   mod: number;
   /** Damage roll; dice doubled on a natural 20 */
-  damage: { formula: string; dice: number[]; mod: number } | null;
+  damage: RolledDice | null;
+  /** A spell: the slot level it was cast with */
+  level?: number;
+  /** The action starts concentration */
+  conc?: true;
 }
 
-/** 'half': resistance or a saved effect; 'none': the DM rules it has no effect */
-export const ATTACK_OUTCOMES = ['hit', 'miss', 'half', 'none'] as const;
+/** A rolled formula: its dice in order and the modifier */
+export interface RolledDice {
+  formula: string;
+  dice: number[];
+  mod: number;
+}
+
+export interface SaveActionEvent {
+  t: 'saveact';
+  pid: string;
+  targets: string[];
+  name: string;
+  ability: Ability;
+  dc: number;
+  /** Half damage on a success */
+  half: boolean;
+  damage: RolledDice | null;
+  /** Condition on a failed save */
+  condition?: ToggleCondition;
+  level?: number;
+  conc?: true;
+}
+
+export interface EffectEvent {
+  t: 'effect';
+  pid: string;
+  targets: string[];
+  name: string;
+  heal?: RolledDice;
+  damage?: RolledDice;
+  level?: number;
+  conc?: true;
+}
+
+export const ACTION_TARGETS_MAX = 20;
+
+/**
+ * 'hit': full effect (a failed save); 'half': resistance or a saved effect;
+ * 'none': the DM rules it has no effect, or a save succeeded; 'void': taken
+ * back by DM roles (phase E5)
+ */
+export const ATTACK_OUTCOMES = ['hit', 'miss', 'half', 'none', 'void'] as const;
 export type AttackOutcome = (typeof ATTACK_OUTCOMES)[number];
 
 /** An attack option of a combatant (sheet weapons, stat block actions, entered by hand) */
 export interface AttackOption {
   name: string;
+  /** Attack bonus; save and effect actions roll none */
   toHit: number;
   /** Damage formula (`1d8+3`), null when the attack deals none */
   damage: string | null;
+  /** Save actions (phase E5): the targets save instead of an attack roll */
+  save?: { ability: Ability; dc: number; half: boolean };
+  /** Condition on a failed save */
+  condition?: ToggleCondition;
+  /** Effect actions: no roll against the targets (healing, automatic damage, buffs) */
+  effect?: true;
+  /** Healing formula of an effect action */
+  heal?: string;
+  /** The action starts concentration */
+  concentration?: true;
 }
 
-export const ATTACK_OPTIONS_MAX = 8;
+export const ATTACK_OPTIONS_MAX = 16;
+export const MULTIATTACK_MAX = 6;
+
+/** What kind of action an option is */
+export const actionKind = (option: AttackOption): 'attack' | 'save' | 'effect' => (option.save ? 'save' : option.effect ? 'effect' : 'attack');
+
+/** Bytes of plaintext one stats event may carry (events are capped at 8 KiB of ciphertext) */
+const STATS_EVENT_BYTES = 6000;
+
+/** Stats entries in events that stay below the size cap (one entry per event at the least) */
+export function statsChunks(entries: readonly StatsEntry[]): StatsEntry[][] {
+  const chunks: StatsEntry[][] = [];
+  let current: StatsEntry[] = [];
+  let size = 0;
+  for (const entry of entries) {
+    const bytes = new TextEncoder().encode(JSON.stringify(entry)).length + 1;
+    if (current.length > 0 && size + bytes > STATS_EVENT_BYTES) {
+      chunks.push(current);
+      current = [];
+      size = 0;
+    }
+    current.push(entry);
+    size += bytes;
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks;
+}
 
 /** Damage as dice (`1d8+3`) or a fixed amount (`2`, Unarmed Strike) */
 export function parseDamage(text: string): DiceFormula | null {
@@ -131,6 +258,12 @@ export function attackOutcome(event: Pick<AttackEvent, 'mode' | 'dice' | 'mod'>,
 /** Damage an outcome applies */
 export const outcomeAmount = (outcome: AttackOutcome, damage: number) => (outcome === 'hit' ? damage : outcome === 'half' ? Math.floor(damage / 2) : 0);
 
+/** The total of a rolled formula, never below 0 */
+export const rolledTotal = (rolled: RolledDice | null | undefined) => (rolled ? Math.max(0, rolled.dice.reduce((sum, die) => sum + die, 0) + rolled.mod) : 0);
+
+/** Outcome of a target's part of a save action: a success halves or prevents, a failure takes it all */
+export const saveOutcome = (total: number, dc: number, half: boolean, damage: number): AttackOutcome => (total >= dc ? (half && damage > 0 ? 'half' : 'none') : 'hit');
+
 export const PC_HP_CHANGES = ['damage', 'heal', 'temp'] as const;
 export type PcHpChange = (typeof PC_HP_CHANGES)[number];
 
@@ -157,6 +290,10 @@ export interface StatsEntry {
   attacks?: AttackOption[];
   /** Constitution save bonus from the stat block (phase P6d) */
   conSave?: number;
+  /** Save bonuses of all abilities (phase E5) */
+  saves?: Partial<Record<Ability, number>>;
+  /** Multiattack: the attack names it makes, in order (phase E5) */
+  multi?: string[];
   /** Current hit points when below the maximum (NPCs enter wounded) */
   hp?: number;
   /** Temporary hit points at the start */
@@ -167,6 +304,8 @@ export interface StatsEntry {
   resources?: ResourceEntry[];
   /** Monsters: the stat block behind the combatant (`srd:<slug>` or `creature:<id>`), for loot and XP (phase L4) */
   source?: string;
+  /** What the combatant brings to a pursuit (phase E6) */
+  chase?: ChaseValues;
 }
 
 /** Legendary Actions and Legendary Resistance; other keys name a limited stat block entry */
@@ -199,6 +338,28 @@ export interface InitEntry {
   mod: number;
 }
 
+/** Loot and XP of one opponent group, by its combatants */
+export interface RewardGroup {
+  pids: string[];
+  /** Loot each of them carries; absent: the gear of the stat block */
+  loot?: LootLine[];
+  /** XP of each of them, instead of the stat block's */
+  xp?: number;
+}
+
+export interface RewardPlan {
+  mode: LootMode;
+  groups: RewardGroup[];
+  /** Loot beside what the opponents carry */
+  items?: LootLine[];
+  coins?: Record<string, number>;
+  /** XP of the whole encounter */
+  xp?: number;
+}
+
+export const REWARD_GROUPS_MAX = 30;
+export const REWARD_LINES_MAX = 20;
+
 /** Hit point changes DM roles make to monsters and NPCs (phase P6a) */
 export const HP_CHANGES = ['damage', 'heal', 'temp', 'max'] as const;
 export type HpChange = (typeof HP_CHANGES)[number];
@@ -207,6 +368,8 @@ export const HP_MAX = 10_000;
 export type DmEvent =
   | { t: 'stats'; entries: StatsEntry[] }
   | { t: 'notes'; text: string }
+  /** Planned loot and XP of the encounter (phase E2), read when it ends */
+  | ({ t: 'reward' } & RewardPlan)
   /** 'temp' sets temporary hit points (they don't stack), 'max' sets the maximum (NPCs without values) */
   | { t: 'hp'; pid: string; change: HpChange; amount: number }
   /** A use of a limited ability spent (+1) or given back (-1) */
@@ -304,10 +467,31 @@ function parseInitEntry(value: unknown): InitEntry | null {
 }
 
 export function parseAttackOption(value: unknown): AttackOption | null {
-  if (!isObject(value) || !only(value, ['name', 'toHit', 'damage']) || !isText(value.name, ATTACK_NAME_MAX) || !isInt(value.toHit, -10, 30)) return null;
+  if (!isObject(value) || !only(value, ['name', 'toHit', 'damage', 'save', 'condition', 'effect', 'heal', 'concentration']) || !isText(value.name, ATTACK_NAME_MAX) || !isInt(value.toHit, -10, 30)) return null;
   if (value.damage !== null && (typeof value.damage !== 'string' || !parseDamage(value.damage))) return null;
-  return { name: value.name, toHit: value.toHit, damage: value.damage as string | null };
+  let save: AttackOption['save'];
+  if (value.save !== undefined) {
+    const raw = value.save;
+    if (!isObject(raw) || !only(raw, ['ability', 'dc', 'half']) || !isAbility(raw.ability) || !isInt(raw.dc, 1, 40) || typeof raw.half !== 'boolean') return null;
+    save = { ability: raw.ability, dc: raw.dc, half: raw.half };
+  }
+  if (value.condition !== undefined && !isCondition(value.condition)) return null;
+  if (value.effect !== undefined && (value.effect !== true || save)) return null;
+  if (value.heal !== undefined && (value.effect !== true || typeof value.heal !== 'string' || !parseDamage(value.heal))) return null;
+  if (value.concentration !== undefined && value.concentration !== true) return null;
+  return {
+    name: value.name,
+    toHit: value.toHit,
+    damage: value.damage as string | null,
+    ...(save ? { save } : {}),
+    ...(value.condition !== undefined ? { condition: value.condition as ToggleCondition } : {}),
+    ...(value.effect ? { effect: true as const } : {}),
+    ...(value.heal !== undefined ? { heal: value.heal as string } : {}),
+    ...(value.concentration ? { concentration: true as const } : {}),
+  };
 }
+
+const isAbility = (value: unknown): value is Ability => (ABILITIES as readonly unknown[]).includes(value);
 
 function parseResourceEntry(value: unknown): ResourceEntry | null {
   if (!isObject(value) || !only(value, ['key', 'name', 'max', 'reset', 'min', 'spent']) || !isText(value.key, RESOURCE_KEY_MAX)) return null;
@@ -326,9 +510,12 @@ function parseResourceEntry(value: unknown): ResourceEntry | null {
 }
 
 function parseStatsEntry(value: unknown): StatsEntry | null {
-  if (!isObject(value) || !only(value, ['pid', 'ac', 'hpMax', 'initMod', 'attacks', 'conSave', 'hp', 'temp', 'npcId', 'resources', 'source']) || !isPid(value.pid) || !isInt(value.initMod, -10, 30)) return null;
+  if (!isObject(value) || !only(value, ['pid', 'ac', 'hpMax', 'initMod', 'attacks', 'conSave', 'saves', 'multi', 'hp', 'temp', 'npcId', 'resources', 'source', 'chase']) || !isPid(value.pid) || !isInt(value.initMod, -10, 30)) return null;
+  if (value.saves !== undefined && (!isObject(value.saves) || !Object.entries(value.saves).every(([key, bonus]) => isAbility(key) && isInt(bonus, -10, 30)))) return null;
+  if (value.multi !== undefined && (!Array.isArray(value.multi) || value.multi.length === 0 || value.multi.length > MULTIATTACK_MAX || !value.multi.every((name) => isText(name, ATTACK_NAME_MAX)))) return null;
   if (value.source !== undefined && (typeof value.source !== 'string' || !STATS_SOURCE.test(value.source))) return null;
   if (value.conSave !== undefined && !isInt(value.conSave, -10, 30)) return null;
+  if (value.chase !== undefined && !isChase(value.chase)) return null;
   if (value.ac !== null && !isInt(value.ac, 0, 50)) return null;
   if (value.hpMax !== null && !isInt(value.hpMax, 1, 10_000)) return null;
   if (value.hp !== undefined && (value.hpMax === null || !isInt(value.hp, 0, (value.hpMax as number) - 1))) return null;
@@ -355,32 +542,139 @@ function parseStatsEntry(value: unknown): StatsEntry | null {
     initMod: value.initMod,
     ...(attacks ? { attacks } : {}),
     ...(value.conSave !== undefined ? { conSave: value.conSave as number } : {}),
+    ...(value.saves !== undefined ? { saves: value.saves as Partial<Record<Ability, number>> } : {}),
+    ...(value.multi !== undefined ? { multi: value.multi as string[] } : {}),
     ...(value.hp !== undefined ? { hp: value.hp as number } : {}),
     ...(value.temp !== undefined ? { temp: value.temp as number } : {}),
     ...(value.npcId !== undefined ? { npcId: value.npcId as string } : {}),
     ...(resources ? { resources } : {}),
     ...(value.source !== undefined ? { source: value.source as string } : {}),
+    ...(value.chase !== undefined ? { chase: value.chase as ChaseValues } : {}),
+  };
+}
+
+const isXpValue = (value: unknown): value is number => isInt(value, 0, XP_MAX);
+
+function parseRewardGroup(value: unknown): RewardGroup | null {
+  if (!isObject(value) || !only(value, ['pids', 'loot', 'xp'])) return null;
+  if (!Array.isArray(value.pids) || value.pids.length === 0 || value.pids.length > 20 || !value.pids.every(isPid)) return null;
+  const loot = value.loot === undefined ? undefined : parseLootLines(value.loot);
+  if (loot === null || (loot && loot.length > REWARD_LINES_MAX) || (value.xp !== undefined && !isXpValue(value.xp))) return null;
+  return { pids: value.pids as string[], ...(loot ? { loot } : {}), ...(value.xp !== undefined ? { xp: value.xp as number } : {}) };
+}
+
+export function parseRewardPlan(value: unknown): RewardPlan | null {
+  if (!isObject(value) || !only(value, ['t', 'mode', 'groups', 'items', 'coins', 'xp'])) return null;
+  if (!(LOOT_MODES as readonly unknown[]).includes(value.mode)) return null;
+  if (!Array.isArray(value.groups) || value.groups.length > REWARD_GROUPS_MAX) return null;
+  const groups = value.groups.map(parseRewardGroup);
+  if (groups.some((group) => group === null)) return null;
+  const items = value.items === undefined ? undefined : parseLootLines(value.items);
+  const coins = value.coins === undefined ? undefined : parseCoins(value.coins);
+  if (items === null || coins === null || (value.xp !== undefined && !isXpValue(value.xp))) return null;
+  return {
+    mode: value.mode as LootMode,
+    groups: groups as RewardGroup[],
+    ...(items ? { items } : {}),
+    ...(coins ? { coins } : {}),
+    ...(value.xp !== undefined ? { xp: value.xp as number } : {}),
   };
 }
 
 const STATS_SOURCE = /^(?:srd:[a-z0-9]+(?:-[a-z0-9]+)*|creature:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
-/** The damage dice must match the formula (twice the dice on a natural 20) */
+/** A rolled formula: the dice must match it (twice the dice on a critical hit) */
+/** One d20, or two with advantage or disadvantage */
+const isD20s = (dice: unknown, mode: unknown): dice is number[] =>
+  (ROLL_MODES as readonly unknown[]).includes(mode) && Array.isArray(dice) && dice.length === (mode === 'normal' ? 1 : 2) && dice.every((die) => isInt(die, 1, 20));
+
+function parseMove(value: Record<string, unknown>): MoveEvent | null {
+  if (!only(value, ['t', 'pid', 'round', 'move', 'mode', 'dice', 'mod', 'perception', 'speed', 'con']) || !isPid(value.pid) || !isInt(value.round, 1, 1000) || !isInt(value.mod, -30, 30)) return null;
+  if (!(PURSUIT_MOVES as readonly unknown[]).includes(value.move) || !isD20s(value.dice, value.mode)) return null;
+  if (value.perception !== undefined && !isInt(value.perception, 0, 40)) return null;
+  if (value.speed !== undefined && !isInt(value.speed, 0, 300)) return null;
+  let con: MoveEvent['con'];
+  if (value.con !== undefined) {
+    if (!isObject(value.con) || !only(value.con, ['dice', 'mod']) || !isD20s(value.con.dice, 'normal') || !isInt(value.con.mod, -30, 30)) return null;
+    con = { dice: value.con.dice, mod: value.con.mod };
+  }
+  return {
+    t: 'move',
+    pid: value.pid,
+    round: value.round,
+    move: value.move as PursuitMove,
+    mode: value.mode as AttackMode,
+    dice: value.dice,
+    mod: value.mod,
+    ...(value.perception !== undefined ? { perception: value.perception as number } : {}),
+    ...(value.speed !== undefined ? { speed: value.speed as number } : {}),
+    ...(con ? { con } : {}),
+  };
+}
+
+function parseRolled(value: unknown, factor = 1): RolledDice | null {
+  if (!isObject(value) || !only(value, ['formula', 'dice', 'mod']) || typeof value.formula !== 'string') return null;
+  const formula = parseDamage(value.formula);
+  if (!formula || !isInt(value.mod, -30, 300) || value.mod !== formula.modifier) return null;
+  const sides = formula.terms.flatMap((term) => Array.from({ length: term.count * factor }, () => term.sides));
+  if (!Array.isArray(value.dice) || value.dice.length !== sides.length || !value.dice.every((die, index) => isInt(die, 1, sides[index]))) return null;
+  return { formula: value.formula, dice: value.dice as number[], mod: value.mod };
+}
+
+const isLevel = (value: unknown) => value === undefined || isInt(value, 1, 9);
+const isConc = (value: unknown) => value === undefined || value === true;
+const extras = (value: Unknown): { level?: number; conc?: true } => ({ ...(value.level !== undefined ? { level: value.level as number } : {}), ...(value.conc ? { conc: true as const } : {}) });
+
+function parseTargets(value: unknown, max = ACTION_TARGETS_MAX): string[] | null {
+  if (!Array.isArray(value) || value.length > max || !value.every(isPid)) return null;
+  return new Set(value).size === value.length ? (value as string[]) : null;
+}
+
 function parseAttack(value: Unknown): AttackEvent | null {
-  if (!only(value, ['t', 'pid', 'target', 'name', 'mode', 'dice', 'mod', 'damage'])) return null;
+  if (!only(value, ['t', 'pid', 'target', 'name', 'mode', 'dice', 'mod', 'damage', 'level', 'conc'])) return null;
   const { pid, target, name, mode, dice, mod, damage } = value;
   if (!isPid(pid) || !isPid(target) || !isText(name, ATTACK_NAME_MAX) || !(ROLL_MODES as readonly unknown[]).includes(mode) || !isInt(mod, -10, 30)) return null;
+  if (!isLevel(value.level) || !isConc(value.conc)) return null;
   const count = mode === 'normal' ? 1 : 2;
   if (!Array.isArray(dice) || dice.length !== count || !dice.every((die) => isInt(die, 1, 20))) return null;
   const attackMode = mode as AttackMode;
-  if (damage === null) return { t: 'attack', pid, target, name, mode: attackMode, dice: dice as number[], mod, damage: null };
-  if (!isObject(damage) || !only(damage, ['formula', 'dice', 'mod']) || typeof damage.formula !== 'string') return null;
-  const formula = parseDamage(damage.formula);
-  if (!formula || !isInt(damage.mod, -30, 300) || damage.mod !== formula.modifier) return null;
-  const factor = naturalOf(attackMode, dice as number[]) === 20 ? 2 : 1;
-  const sides = formula.terms.flatMap((term) => Array.from({ length: term.count * factor }, () => term.sides));
-  if (!Array.isArray(damage.dice) || damage.dice.length !== sides.length || !damage.dice.every((die, index) => isInt(die, 1, sides[index]))) return null;
-  return { t: 'attack', pid, target, name, mode: attackMode, dice: dice as number[], mod, damage: { formula: damage.formula, dice: damage.dice as number[], mod: damage.mod } };
+  const base = { t: 'attack' as const, pid, target, name, mode: attackMode, dice: dice as number[], mod, ...extras(value) };
+  if (damage === null) return { ...base, damage: null };
+  const rolled = parseRolled(damage, naturalOf(attackMode, dice as number[]) === 20 ? 2 : 1);
+  return rolled ? { ...base, damage: rolled } : null;
+}
+
+function parseSaveAction(value: Unknown): SaveActionEvent | null {
+  if (!only(value, ['t', 'pid', 'targets', 'name', 'ability', 'dc', 'half', 'damage', 'condition', 'level', 'conc'])) return null;
+  const targets = parseTargets(value.targets);
+  if (!isPid(value.pid) || !targets || targets.length === 0 || !isText(value.name, ATTACK_NAME_MAX) || !isAbility(value.ability) || !isInt(value.dc, 1, 40) || typeof value.half !== 'boolean') return null;
+  if (!isLevel(value.level) || !isConc(value.conc) || (value.condition !== undefined && !isCondition(value.condition))) return null;
+  const damage = value.damage === null ? null : parseRolled(value.damage);
+  if (value.damage !== null && !damage) return null;
+  return {
+    t: 'saveact',
+    pid: value.pid,
+    targets,
+    name: value.name,
+    ability: value.ability,
+    dc: value.dc,
+    half: value.half,
+    damage,
+    ...(value.condition !== undefined ? { condition: value.condition as ToggleCondition } : {}),
+    ...extras(value),
+  };
+}
+
+function parseEffect(value: Unknown): EffectEvent | null {
+  if (!only(value, ['t', 'pid', 'targets', 'name', 'heal', 'damage', 'level', 'conc'])) return null;
+  const targets = parseTargets(value.targets);
+  if (!isPid(value.pid) || !targets || !isText(value.name, ATTACK_NAME_MAX) || !isLevel(value.level) || !isConc(value.conc)) return null;
+  const heal = value.heal === undefined ? undefined : parseRolled(value.heal);
+  const damage = value.damage === undefined ? undefined : parseRolled(value.damage);
+  if (heal === null || damage === null || (heal && damage)) return null;
+  // Healing or damage needs targets; a spell that only starts concentration may have none
+  if ((heal || damage) && targets.length === 0) return null;
+  return { t: 'effect', pid: value.pid, targets, name: value.name, ...(heal ? { heal } : {}), ...(damage ? { damage } : {}), ...extras(value) };
 }
 
 export function parsePublicEvent(value: unknown): PublicEvent | null {
@@ -388,6 +682,16 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
   switch (value.t) {
     case 'start':
       return only(value, ['t', 'title']) && isText(value.title, TITLE_MAX) ? { t: 'start', title: value.title } : null;
+    case 'brief': {
+      if (!only(value, ['t', 'description', 'place'])) return null;
+      if (value.description !== undefined && !isText(value.description, ENCOUNTER_DESCRIPTION_MAX)) return null;
+      if (value.place !== undefined && !isText(value.place, PLACE_MAX)) return null;
+      return { t: 'brief', ...(value.description !== undefined ? { description: value.description as string } : {}), ...(value.place !== undefined ? { place: value.place as string } : {}) };
+    }
+    case 'story': {
+      const slides = only(value, ['t', 'slides']) ? parseSlides(value.slides) : null;
+      return slides ? { t: 'story', slides } : null;
+    }
     case 'join': {
       if (!only(value, ['t', 'combatants']) || !Array.isArray(value.combatants) || value.combatants.length === 0 || value.combatants.length > COMBATANTS_MAX) return null;
       const combatants = value.combatants.map(parseCombatant);
@@ -461,12 +765,38 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       return only(value, ['t', 'pid', 'die']) && isPid(value.pid) && isInt(value.die, 1, 20) ? { t: 'deathsave', pid: value.pid, die: value.die } : null;
     case 'attack':
       return parseAttack(value);
+    case 'saveact':
+      return parseSaveAction(value);
+    case 'effect':
+      return parseEffect(value);
+    case 'save': {
+      if (!only(value, ['t', 'act', 'pid', 'mode', 'dice', 'mod']) || !isInt(value.act, 1, 1_000_000) || !isPid(value.pid) || !(ROLL_MODES as readonly unknown[]).includes(value.mode) || !isInt(value.mod, -10, 30)) return null;
+      const count = value.mode === 'normal' ? 1 : 2;
+      if (!Array.isArray(value.dice) || value.dice.length !== count || !value.dice.every((die) => isInt(die, 1, 20))) return null;
+      return { t: 'save', act: value.act, pid: value.pid, mode: value.mode as AttackMode, dice: value.dice as number[], mod: value.mod };
+    }
     case 'resolve':
-      if (!only(value, ['t', 'attack', 'outcome', 'amount', 'override']) || !isInt(value.attack, 1, 1_000_000) || !(ATTACK_OUTCOMES as readonly unknown[]).includes(value.outcome)) return null;
+      if (!only(value, ['t', 'attack', 'target', 'outcome', 'amount', 'override']) || !isInt(value.attack, 1, 1_000_000) || !(ATTACK_OUTCOMES as readonly unknown[]).includes(value.outcome)) return null;
+      if (value.target !== undefined && !isPid(value.target)) return null;
       if (!isInt(value.amount, 0, HP_MAX) || (value.override !== undefined && value.override !== true)) return null;
-      return { t: 'resolve', attack: value.attack, outcome: value.outcome as AttackOutcome, amount: value.amount, ...(value.override ? { override: true as const } : {}) };
+      return { t: 'resolve', attack: value.attack, ...(value.target !== undefined ? { target: value.target as string } : {}), outcome: value.outcome as AttackOutcome, amount: value.amount, ...(value.override ? { override: true as const } : {}) };
+    case 'chase':
+      return only(value, ['t', 'quarry', 'lead', 'strainFrom']) && (PURSUIT_QUARRIES as readonly unknown[]).includes(value.quarry) && isLead(value.lead) && isStrainFrom(value.strainFrom)
+        ? { t: 'chase', quarry: value.quarry as PursuitQuarry, lead: value.lead, strainFrom: value.strainFrom }
+        : null;
+    case 'move':
+      return parseMove(value);
+    case 'chaseround':
+      if (!only(value, ['t', 'round', 'lead', 'hidden']) || !isInt(value.round, 1, 1000) || !isInt(value.lead, 0, LEAD_MAX) || (value.hidden !== undefined && value.hidden !== true)) return null;
+      return { t: 'chaseround', round: value.round, lead: value.lead, ...(value.hidden ? { hidden: true as const } : {}) };
+    case 'chaseoff':
+      return only(value, ['t']) ? { t: 'chaseoff' } : null;
+    case 'giveup':
+      return only(value, ['t', 'pid', 'on']) && isPid(value.pid) && typeof value.on === 'boolean' ? { t: 'giveup', pid: value.pid, on: value.on } : null;
     case 'end':
-      return only(value, ['t']) ? { t: 'end' } : null;
+      if (!only(value, ['t', 'result'])) return null;
+      if (value.result === undefined) return { t: 'end' };
+      return (ENCOUNTER_RESULTS as readonly unknown[]).includes(value.result) ? { t: 'end', result: value.result as EncounterResult } : null;
     default:
       return null;
   }
@@ -480,6 +810,10 @@ export function parseDmEvent(value: unknown): DmEvent | null {
     return entries.every((item) => item !== null) ? { t: 'stats', entries: entries as StatsEntry[] } : null;
   }
   if (value.t === 'notes') return only(value, ['t', 'text']) && isText(value.text, 4000) ? { t: 'notes', text: value.text } : null;
+  if (value.t === 'reward') {
+    const plan = parseRewardPlan(value);
+    return plan ? { t: 'reward', ...plan } : null;
+  }
   if (value.t === 'use') {
     return only(value, ['t', 'pid', 'key', 'delta']) && isPid(value.pid) && isText(value.key, RESOURCE_KEY_MAX) && (value.delta === 1 || value.delta === -1)
       ? { t: 'use', pid: value.pid, key: value.key, delta: value.delta }

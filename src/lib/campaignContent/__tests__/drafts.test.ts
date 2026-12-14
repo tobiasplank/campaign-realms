@@ -186,6 +186,29 @@ describe('spell and item forms', () => {
   });
 });
 
+describe('custom item rules', () => {
+  it('writes light sources, water vessels, liquids and lengths and reads them back', () => {
+    const lantern = { ...blankItem(), weight: 2, costGp: 5, useKind: 'light' as const, useLightHours: 6, useLightFuel: 'oil' as const };
+    const lanternData = itemToData(lantern, 'en');
+    expect(lanternData.use).toEqual({ category: 'light', slots: ['mainHand', 'offHand'], light: { hours: 6, fuel: 'srd:item:oil' } });
+    expect(itemFromData(lanternData, 'en')).toMatchObject({ useKind: 'light', useLightHours: 6, useLightFuel: 'oil' });
+    expect(validateContentData('item', lanternData, ['en'])).toEqual([]);
+
+    const flask = { ...blankItem(), weight: 0.5, useKind: 'vessel' as const, useLiquidCapacity: 2 };
+    const flaskData = itemToData(flask, 'en');
+    expect(flaskData.use).toEqual({ category: 'container', liquid: { capacity: 2 } });
+    expect(itemFromData(flaskData, 'en')).toMatchObject({ useKind: 'vessel', useLiquidCapacity: 2 });
+    expect(validateContentData('item', flaskData, ['en'])).toEqual([]);
+
+    const cord = { ...blankItem(), weight: 3, useLength: 30 };
+    expect(itemToData(cord, 'en').use).toEqual({ length: 30 });
+    expect(itemFromData(itemToData(cord, 'en'), 'en')).toMatchObject({ useKind: 'none', useLength: 30 });
+
+    const tonic = { ...blankItem(), useKind: 'consume' as const, useVerb: 'drink' as const, useWater: 0.25, useContains: 0.5 };
+    expect(itemToData(tonic, 'en').use).toEqual({ category: 'consumable', consume: { verb: 'drink' }, nourish: { water: 0.25 }, liquid: { contains: 0.5 } });
+  });
+});
+
 describe('commoner forms', () => {
   it('leaves blank texts out', () => {
     const form = { ...blankCommoner(), role: 'Wirtin', secrets: '  ' };

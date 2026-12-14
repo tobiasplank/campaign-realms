@@ -69,19 +69,22 @@ export interface TargetContext {
 
 export const campaignLogsPath = (campaignPublicId: string): string => `${campaignPath(campaignPublicId)}/logs`;
 export const campaignPlayersPath = (campaignPublicId: string): string => `${campaignPath(campaignPublicId)}/players`;
+/** Element id of a party on the players page, for links from elsewhere */
+export const partyAnchor = (partyId: string): string => `party-${partyId}`;
 export const characterReviewPath = (campaignPublicId: string, characterPublicId: string): string =>
   `${campaignPlayersPath(campaignPublicId)}/${characterPublicId}/review`;
 
 /**
  * Where a group leads: the character (own sheet, or the campaign view of
- * someone else's), the review for unapproved sheets, player management for
+ * someone else's, where DM roles approve it), the takeover for proposals, player management for
  * party changes, else the log filtered to the member.
  */
 export function logGroupTarget(group: LogGroup, ctx: TargetContext): string {
   const publicId = group.characterId ? ctx.characterPublicIds.get(group.characterId) : undefined;
   if (group.characterId && publicId) {
     if (ctx.ownCharacterIds.has(group.characterId)) return characterPath(publicId);
-    if (ctx.isDm && (group.category === 'character' || group.category === 'proposal')) return characterReviewPath(ctx.campaignPublicId, publicId);
+    // Proposals continue in the takeover; everything else opens the campaign view with the approval
+    if (ctx.isDm && group.category === 'proposal') return characterReviewPath(ctx.campaignPublicId, publicId);
     return campaignCharacterPath(ctx.campaignPublicId, publicId);
   }
   if (group.category === 'party' && ctx.isDm) return campaignPlayersPath(ctx.campaignPublicId);

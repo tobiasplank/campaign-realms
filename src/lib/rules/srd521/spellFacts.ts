@@ -1,0 +1,191 @@
+/**
+ * The numbers a spell card shows, read from the spell's English rules text
+ * (SRD 5.2.1 prints them in fixed phrases): spell attack or saving throw,
+ * damage, healing, area, conditions, and how a higher spell slot or the
+ * character level (cantrips) changes them. Campaign spells written in the
+ * same phrases get the same facts; anything not found stays rules text.
+ */
+import { CONDITIONS, DAMAGE_TYPES, type Ability, type Condition, type DamageType } from '../../srd/schema.ts';
+
+export const AREA_SHAPES = ['sphere', 'cone', 'cube', 'line', 'cylinder', 'emanation'] as const;
+export type AreaShape = (typeof AREA_SHAPES)[number];
+
+export interface SpellDamage {
+  dice: string;
+  /** Absent when the caster chooses the type (Chromatic Orb) */
+  type?: DamageType;
+}
+
+/** What one more spell slot level adds */
+export type UpcastRule =
+  /** More dice of damage or healing per level */
+  | { kind: 'dice'; dice: string; target: 'damage' | 'healing' }
+  /** A fixed amount per level (Heal: 10 healing, Aid: 5 Hit Points, False Life: 5 Temporary Hit Points) */
+  | { kind: 'flat'; amount: number; target: 'healing' | 'hp' | 'temp' }
+  /** More targets, darts, rays or bolts per level */
+  | { kind: 'targets'; count: number; noun: 'target' | 'dart' | 'ray' | 'bolt' }
+  /** A bigger area per level (feet) */
+  | { kind: 'area'; feet: number }
+  /** Changes the facts don't capture: shown as the spell's own text */
+  | { kind: 'text' };
+
+/** How a cantrip grows at character levels 5, 11 and 17 */
+export type CantripScaling = { kind: 'dice'; steps: [string, string, string] } | { kind: 'count'; steps: [number, number, number]; noun: 'beam' };
+
+export interface SpellFacts {
+  attack?: 'melee' | 'ranged';
+  save?: Ability;
+  damage: SpellDamage[];
+  /** Healing dice; `modifier`: plus the spellcasting ability modifier */
+  heal?: { dice: string; modifier: boolean };
+  area?: { shape: AreaShape; size: number; width?: number };
+  conditions: Condition[];
+  upcast?: UpcastRule;
+  cantrip?: CantripScaling;
+}
+
+const ABILITY_NAMES: Record<string, Ability> = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
+const DICE = String.raw`\d+d\d+(?: \+ \d+)?`;
+const WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+
+function higherText(text: string): string | null {
+  return text.match(/\*\*Using a Higher-Level Spell Slot\.\*\*\s*([^\n]+)/)?.[1] ?? null;
+}
+
+function parseUpcast(text: string): UpcastRule | undefined {
+  const higher = higherText(text);
+  if (!higher) return undefined;
+  const dice = higher.match(new RegExp(`(healing|damage)[^.]*?increases? by (${DICE}) for (?:each|every) (?:spell )?slot level above`, 'i'));
+  if (dice) return { kind: 'dice', dice: dice[2], target: dice[1].toLowerCase() === 'healing' ? 'healing' : 'damage' };
+  const flat = higher.match(/(healing|Hit Points|Temporary Hit Points)[^.]*?(?:increases?|gain) by (\d+) for each spell slot level above|gain (\d+) additional Temporary Hit Points for each/i);
+  if (flat) {
+    if (flat[3]) return { kind: 'flat', amount: Number(flat[3]), target: 'temp' };
+    const what = flat[1].toLowerCase();
+    return { kind: 'flat', amount: Number(flat[2]), target: what === 'healing' ? 'healing' : what.startsWith('temporary') ? 'temp' : 'hp' };
+  }
+  const more = higher.match(/\b(one|two|three) (?:additional|more) (\w+)/i);
+  if (more && /for each spell slot level above/.test(higher)) {
+    const noun = more[2].toLowerCase();
+    return { kind: 'targets', count: WORDS[more[1].toLowerCase()] ?? 1, noun: noun.startsWith('dart') ? 'dart' : noun.startsWith('ray') ? 'ray' : noun.startsWith('bolt') ? 'bolt' : 'target' };
+  }
+  const area = higher.match(/(?:radius|Cube|size of the Cube)[^.]*?increases? by (\d+) feet for each spell slot level above/i);
+  if (area) return { kind: 'area', feet: Number(area[1]) };
+  return { kind: 'text' };
+}
+
+function parseCantrip(text: string): CantripScaling | undefined {
+  const upgrade = text.match(/\*\*Cantrip Upgrade\.\*\*\s*([^\n]+)/)?.[1];
+  if (!upgrade) return undefined;
+  const dice = upgrade.match(new RegExp(`(?:damage|Radiant damage)[^.]*?levels 5 \\((${DICE})\\), 11 \\((${DICE})\\), and 17 \\((${DICE})\\)`, 'i'));
+  if (dice) return { kind: 'dice', steps: [dice[1], dice[2], dice[3]] };
+  const beams = upgrade.match(/(two|three) beams at level 5, (three|four) beams at level 11, and (four|five) beams at level 17/i);
+  if (beams) return { kind: 'count', noun: 'beam', steps: [WORDS[beams[1]], WORDS[beams[2]], WORDS[beams[3]]] };
+  return undefined;
+}
+
+/** The facts of a spell from its English rules text */
+export function spellFacts(text: string | undefined): SpellFacts {
+  const facts: SpellFacts = { damage: [], conditions: [] };
+  if (!text) return facts;
+  // The text before the upgrade paragraphs holds the base values
+  const body = text.split(/\*\*(?:Using a Higher-Level Spell Slot|Cantrip Upgrade)\.\*\*/)[0];
+  const attack = body.match(/\b(melee|ranged) spell attack/i);
+  if (attack) facts.attack = attack[1].toLowerCase() as 'melee' | 'ranged';
+  const save = body.match(/\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw/);
+  if (save) facts.save = ABILITY_NAMES[save[1].toLowerCase()];
+  const damageRe = new RegExp(`(${DICE}) (${DAMAGE_TYPES.map((type) => type[0].toUpperCase() + type.slice(1)).join('|')}) damage`, 'g');
+  for (const match of body.matchAll(damageRe)) {
+    const entry = { dice: match[1], type: match[2].toLowerCase() as DamageType };
+    if (!facts.damage.some((other) => other.type === entry.type) && facts.damage.length < 2) facts.damage.push(entry);
+  }
+  // Damage of a chosen type (Chromatic Orb: "3d8 damage of the type you chose")
+  if (facts.damage.length === 0) {
+    const untyped = body.match(new RegExp(`(${DICE}) damage`));
+    if (untyped) facts.damage.push({ dice: untyped[1] });
+  }
+  const heal = body.match(new RegExp(`regains? (?:a number of )?Hit Points equal to (${DICE})( plus your spellcasting ability modifier)?`));
+  if (heal) facts.heal = { dice: heal[1], modifier: Boolean(heal[2]) };
+  // A fixed amount (Heal: 70 Hit Points)
+  const fixed = !heal ? body.match(/(?:regains?|restoring) (\d+) Hit Points/) : null;
+  if (fixed) facts.heal = { dice: fixed[1], modifier: false };
+  const area = body.match(/(\d+)-foot(?:-(radius|long|high|tall))?(?:, (\d+)-foot-wide)? (Sphere|Cone|Cube|Line|Cylinder|Emanation)/);
+  if (area) facts.area = { shape: area[4].toLowerCase() as AreaShape, size: Number(area[1]), ...(area[3] ? { width: Number(area[3]) } : {}) };
+  const conditions = new Set<Condition>();
+  for (const match of body.matchAll(/the (\w+) condition/g)) {
+    const condition = match[1].toLowerCase() as Condition;
+    if ((CONDITIONS as readonly string[]).includes(condition)) conditions.add(condition);
+  }
+  facts.conditions = [...conditions];
+  facts.upcast = parseUpcast(text);
+  facts.cantrip = parseCantrip(text);
+  return facts;
+}
+
+/** The text of the higher-level paragraph in any language (the `text` upcast rule shows it) */
+export function higherLevelText(text: string | undefined): string | null {
+  if (!text) return null;
+  return text.match(/\*\*[^*\n]+\.\*\*\s*([^\n]+)\s*$/)?.[1]?.trim() ?? null;
+}
+
+/** "3d6" plus "2d6" is "5d6"; different dice are listed ("3d6 + 1d8") */
+export function addDice(base: string, extra: string, times: number): string {
+  if (times <= 0) return base;
+  const parse = (value: string) => value.match(/^(\d+)d(\d+)( \+ \d+)?$/);
+  const a = parse(base);
+  const b = parse(extra);
+  if (a && b && a[2] === b[2] && !b[3]) return `${Number(a[1]) + Number(b[1]) * times}d${a[2]}${a[3] ?? ''}`;
+  if (b && !b[3]) return `${base} + ${Number(b[1]) * times}d${b[2]}`;
+  return `${base} + ${times} x (${extra})`;
+}
+
+const cantripStep = (characterLevel: number): number => (characterLevel >= 17 ? 3 : characterLevel >= 11 ? 2 : characterLevel >= 5 ? 1 : 0);
+
+/** The values at a spell slot level (or the character level for cantrips) */
+export interface SpellAtLevel {
+  damage: SpellDamage[];
+  heal?: { dice: string; modifier: boolean };
+  /** Targets, darts, rays, bolts or beams more than at the spell's own level */
+  more?: { count: number; noun: 'target' | 'dart' | 'ray' | 'bolt' | 'beam' };
+  area?: SpellFacts['area'];
+  /** Hit Points or Temporary Hit Points more (Aid, False Life) */
+  bonus?: { amount: number; target: 'hp' | 'temp' };
+  /** The higher-level text applies (changes the facts don't capture) */
+  text?: boolean;
+}
+
+export function spellAt(facts: SpellFacts, spellLevel: number, castLevel: number, characterLevel: number): SpellAtLevel {
+  const result: SpellAtLevel = { damage: facts.damage.map((entry) => ({ ...entry })), ...(facts.heal ? { heal: { ...facts.heal } } : {}), ...(facts.area ? { area: { ...facts.area } } : {}) };
+  if (spellLevel === 0) {
+    const step = cantripStep(characterLevel);
+    if (step > 0 && facts.cantrip?.kind === 'dice' && result.damage[0]) result.damage[0] = { ...result.damage[0], dice: facts.cantrip.steps[step - 1] };
+    if (step > 0 && facts.cantrip?.kind === 'count') result.more = { count: facts.cantrip.steps[step - 1] - 1, noun: 'beam' };
+    return result;
+  }
+  const above = Math.max(0, castLevel - spellLevel);
+  const rule = facts.upcast;
+  if (above === 0 || !rule) return result;
+  switch (rule.kind) {
+    case 'dice':
+      if (rule.target === 'healing' && result.heal) result.heal = { ...result.heal, dice: addDice(result.heal.dice, rule.dice, above) };
+      else result.damage = result.damage.map((entry) => ({ ...entry, dice: addDice(entry.dice, rule.dice, above) }));
+      break;
+    case 'flat':
+      if (rule.target === 'healing') {
+        const base = result.heal?.dice ?? '0';
+        result.heal = { dice: /^\d+$/.test(base) ? String(Number(base) + rule.amount * above) : `${base} + ${rule.amount * above}`, modifier: result.heal?.modifier ?? false };
+      }
+      else result.bonus = { amount: rule.amount * above, target: rule.target };
+      break;
+    case 'targets':
+      result.more = { count: rule.count * above, noun: rule.noun };
+      break;
+    case 'area':
+      if (result.area) result.area = { ...result.area, size: result.area.size + rule.feet * above };
+      break;
+    case 'text':
+      result.text = true;
+      break;
+  }
+  return result;
+}
+

@@ -13,6 +13,7 @@
  *   ledger; with 'propose' they count once a DM accepts them.
  */
 import type { CampaignCharacterRules } from './rules';
+import { earnedLevel, xpForLevel } from '../rules/srd521/advancement';
 
 export const LEDGER_VERSION = 1;
 export const REQUEST_VERSION = 1;
@@ -214,3 +215,25 @@ export const entryForRequest = (request: OpenRequest, id: string, at: string): L
   reason: request.request.reason,
   request: request.id,
 });
+
+/**
+ * True when a character has an advancement waiting: its player's entry
+ * still waits for a DM, or the XP or granted level already allow a level
+ * the sheet doesn't have yet. `level` is the sheet's level; `pending` are
+ * the open requests of the campaign.
+ */
+export function advancementWaiting(
+  ledger: AdvancementLedger,
+  characterId: string,
+  level: number,
+  pending: readonly OpenRequest[],
+  rules: Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>,
+): boolean {
+  if (rules.advancement === 'free') return false;
+  const own = pending.filter((entry) => entry.request.characterId === characterId);
+  // Trusted XP entries count at once; every other entry waits for a DM
+  const trustedXp = rules.advancement === 'xp' && rules.playerAdvancement === 'trusted';
+  if (own.some((entry) => !(trustedXp && entry.request.kind === 'xp'))) return true;
+  const standing = standingOf(ledger, characterId, own, rules, () => xpForLevel(level));
+  return earnedLevel({ advancement: rules.advancement, xp: standing.xp, grantedLevel: standing.level, floor: level }) > level;
+}

@@ -9,13 +9,15 @@ import type { Identity } from '../crypto/identity';
 import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import type { CampaignCharacterRecord } from '../characters/wire';
 import { characterNames } from '../campaign/characterCards';
-import { npcNames } from '../npcs/client';
+import { fetchNpcs, openNpcSection } from '../npcs/client';
 import { loadMonsterIndex } from '../companions/creatures';
 import { localize } from '../srd/content';
 import { saveWithRetry } from '../campaignContent/library';
 import type { EncounterPayload, ParticipantSource } from './prepared';
-import { creatureAttack } from '../play/companions';
-import { ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, LEGENDARY_ACTIONS, LEGENDARY_RESISTANCE, RESOURCES_MAX, type AttackOption, type ResourceEntry } from './events';
+import { multiattackOf, savesOf, statBlockActions } from './actions';
+import { monsterChase, type ChaseValues } from './pursuit';
+import type { Ability } from '../srd/schema';
+import { ATTACK_NAME_MAX, LEGENDARY_ACTIONS, LEGENDARY_RESISTANCE, RESOURCES_MAX, type AttackOption, type ResourceEntry } from './events';
 import { legendaryLimits, limitedEntries, limitIn, usesOf } from '../npcs/statBlock';
 import type { MonsterData } from '../srd/schema';
 import type { LocalizedText } from '../srd/content';
@@ -28,6 +30,10 @@ export interface SourceOption {
   detail?: string;
   /** Values of campaign creatures (SRD stat blocks are loaded when the encounter starts) */
   stats?: CombatStats;
+  /** Campaign creatures: the stat block, for the details */
+  statBlock?: { name: LocalizedText; data: MonsterData };
+  /** NPCs and characters: public id of their sheet page */
+  publicId?: string;
 }
 
 /** What the DM's browser needs of a monster: armor class, average hit points, initiative modifier */
@@ -39,12 +45,18 @@ export interface CombatStats {
   attacks?: AttackOption[];
   /** Constitution save bonus (phase P6d) */
   conSave?: number;
+  /** Save bonuses of all abilities (phase E5) */
+  saves?: Partial<Record<Ability, number>>;
+  /** Multiattack: attack names in order (phase E5) */
+  multi?: string[];
   /** Current hit points when below the maximum (NPCs read from their play state) */
   hp?: number;
   /** Temporary hit points (NPCs read from their play state) */
   temp?: number;
   /** Limited abilities of the stat block */
   resources?: ResourceEntry[];
+  /** Pursuit values (phase E6) */
+  chase?: ChaseValues;
 }
 
 /** What an NPC already spent, from its play state */
@@ -81,20 +93,13 @@ export function resourcesOf(data: MonsterData, locale: string, spent: SpentUses 
 }
 
 /**
- * Attack rolls among a stat block's actions and bonus actions, read from the
- * English rules text (the numbers are the same in every language).
+ * Actions of a stat block (attacks and save actions, phase E5) and its
+ * Multiattack, read from the English rules text.
  */
-export function attackOptionsOf(data: Record<string, unknown>, locale: string): AttackOption[] {
-  const sections = data.sections as Partial<Record<string, { entries?: readonly { name: LocalizedText; text: LocalizedText }[] }>> | undefined;
-  const options: AttackOption[] = [];
-  for (const key of ['actions', 'bonusActions']) {
-    for (const entry of sections?.[key]?.entries ?? []) {
-      const attack = creatureAttack(entry.text.en ?? localize(entry.text, locale));
-      const name = localize(entry.name, locale).trim().slice(0, ATTACK_NAME_MAX);
-      if (attack && name && attack.toHit >= -10 && attack.toHit <= 30) options.push({ name, toHit: attack.toHit, damage: attack.damage });
-    }
-  }
-  return options.slice(0, ATTACK_OPTIONS_MAX);
+export function attackOptionsOf(data: Record<string, unknown>, locale: string): { attacks?: AttackOption[]; multi?: string[] } {
+  const attacks = statBlockActions(data, locale);
+  const multi = multiattackOf(data, attacks, locale);
+  return { ...(attacks.length > 0 ? { attacks } : {}), ...(multi.length > 1 ? { multi } : {}) };
 }
 
 /** Combat values of a stat block (MonsterData), or null when it lacks them */
@@ -102,9 +107,17 @@ export function combatStatsOf(data: Record<string, unknown>): CombatStats | null
   const ac = data.armorClass;
   const init = data.initiative;
   const hp = (data.hitPoints as { average?: unknown } | undefined)?.average;
-  const conSave = (data.abilities as { con?: { save?: unknown } } | undefined)?.con?.save;
+  const saves = savesOf(data);
   if (!Number.isInteger(ac) || !Number.isInteger(init) || !Number.isInteger(hp)) return null;
-  return { ac: ac as number, hpMax: hp as number, initMod: init as number, ...(Number.isInteger(conSave) ? { conSave: conSave as number } : {}) };
+  const chase = monsterChase(data);
+  return {
+    ac: ac as number,
+    hpMax: hp as number,
+    initMod: init as number,
+    ...(saves.con !== undefined ? { conSave: saves.con } : {}),
+    ...(Object.keys(saves).length > 0 ? { saves } : {}),
+    ...(chase ? { chase } : {}),
+  };
 }
 
 export interface EncounterSources {
@@ -134,7 +147,7 @@ export async function loadEncounterSources(
   const [index, creatureRows, npcs, characters] = await Promise.all([
     loadMonsterIndex(),
     fetchCampaignContent(campaignId, ['creature']),
-    npcNames(campaignId, keys, identity).catch(() => new Map<string, string>()),
+    npcDirectory(campaignId, keys, identity).catch(() => new Map<string, { name: string; publicId: string }>()),
     characterNames(campaignId, records, identity).catch(() => new Map<string, string>()),
   ]);
   const creatures: SourceOption[] = [];
@@ -144,11 +157,12 @@ export async function loadEncounterSources(
       if (opened?.ok && opened.value.kind === 'creature') {
         const challenge = Number(opened.value.payload.data.challengeRating);
         const values = combatStatsOf(opened.value.payload.data);
-        const attacks = attackOptionsOf(opened.value.payload.data, locale);
+        const actions = attackOptionsOf(opened.value.payload.data, locale);
         const resources = resourcesOf(opened.value.payload.data as unknown as MonsterData, locale);
-        const stats = values ? { ...values, ...(attacks.length > 0 ? { attacks } : {}), ...(resources.length > 0 ? { resources } : {}) } : null;
+        const stats = values ? { ...values, ...actions, ...(resources.length > 0 ? { resources } : {}) } : null;
         creatures.push({
           ...(stats ? { stats } : {}),
+          statBlock: { name: opened.value.payload.name, data: opened.value.payload.data as unknown as MonsterData },
           source: 'creature',
           ref: record.id,
           name: localize(opened.value.payload.name, locale),
@@ -161,9 +175,25 @@ export async function loadEncounterSources(
   return {
     srd: index.map((entry) => ({ source: 'srd' as const, ref: entry.slug, name: localize(entry.name, locale), detail: formatChallenge(entry.challengeRating) })).sort(byName),
     creatures: creatures.sort(byName),
-    npcs: [...npcs].map(([ref, name]) => ({ source: 'npc' as const, ref, name })).sort(byName),
-    characters: [...characters].map(([ref, name]) => ({ source: 'pc' as const, ref, name })).sort(byName),
+    npcs: [...npcs].map(([ref, npc]) => ({ source: 'npc' as const, ref, name: npc.name, publicId: npc.publicId })).sort(byName),
+    characters: [...characters].map(([ref, name]) => {
+      const publicId = records.find((record) => record.id === ref)?.publicId;
+      return { source: 'pc' as const, ref, name, ...(publicId ? { publicId } : {}) };
+    }).sort(byName),
   };
+}
+
+/** Names and page ids of the NPCs the DM can open */
+async function npcDirectory(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Map<string, { name: string; publicId: string }>> {
+  const list = await fetchNpcs(campaignId);
+  const found = new Map<string, { name: string; publicId: string }>();
+  await Promise.all(
+    list.records.map(async (record) => {
+      const card = await openNpcSection(record, 'card', list, keys, identity).catch(() => null);
+      if (card?.ok) found.set(record.id, { name: card.value.name, publicId: record.publicId });
+    }),
+  );
+  return found;
 }
 
 export interface OpenEncounter {

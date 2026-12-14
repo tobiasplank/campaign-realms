@@ -34,9 +34,11 @@ interface ConditionsBarProps {
   /** Drawer title and hint, when they are not about the character */
   title?: string;
   hint?: string;
+  /** Own pill with heading (character page, next to the hit points) instead of an inline row */
+  panel?: boolean;
 }
 
-export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaustionControl, active, dictionary, disabled = false, title, hint }: ConditionsBarProps) {
+export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaustionControl, active, dictionary, disabled = false, title, hint, panel = false }: ConditionsBarProps) {
   const t = dictionary.characters.conditions;
   const names = dictionary.contentWizard.vocabulary.conditions;
   const [open, setOpen] = useState(false);
@@ -75,10 +77,7 @@ export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaust
   );
   const detailEntry = active.find((entry) => entry.condition === detail);
 
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="text-2xs text-fg-muted">{t.heading}</span>
-      {active.map((entry) => {
+  const chips = active.map((entry) => {
         const condition = entry.condition;
         return (
           <span key={entry.condition} className={`realm-condition${entry.from ? ' realm-condition--derived' : ''}`} title={origin(entry)}>
@@ -98,10 +97,30 @@ export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaust
             )}
           </span>
         );
-      })}
-      <Button variant="ghost" size="sm" icon="plus" aria-label={exhaustionControl ? t.manageLabel : (title ?? t.manageLabel)} disabled={disabled} onClick={() => setOpen(true)}>
+      });
+  const manage = (
+    <Button variant="ghost" size="sm" icon="plus" aria-label={exhaustionControl ? t.manageLabel : (title ?? t.manageLabel)} disabled={disabled} onClick={() => setOpen(true)}>
         {t.manage}
       </Button>
+  );
+
+  return (
+    <div className={panel ? 'flex-1 min-w-64 xl:min-w-0 p-4 rounded-xl border border-line bg-surface space-y-3' : 'flex flex-wrap items-center gap-2'}>
+      {panel ? (
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-serif font-bold text-heading text-lg">{t.heading}</h2>
+            <Button variant="ghost" size="sm" icon="plus" aria-label={t.manageLabel} title={t.manageLabel} disabled={disabled} onClick={() => setOpen(true)} />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">{active.length > 0 ? chips : <span className="text-xs text-fg-muted">{t.noneActive}</span>}</div>
+        </>
+      ) : (
+        <>
+          <span className="text-2xs text-fg-muted">{t.heading}</span>
+          {chips}
+          {manage}
+        </>
+      )}
 
       <DetailDrawer open={open} title={title ?? t.drawerTitle} onClose={closeManage} closeLabel={dictionary.ui.close}>
         <div className="space-y-5">

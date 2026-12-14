@@ -1,7 +1,9 @@
 /**
  * Armor Class from the carried armor and Shield, Dexterity and features such
- * as Unarmored Defense. The build doesn't record what is worn, so the sheet
- * shows the best combination the character is trained for.
+ * as Unarmored Defense. The build doesn't record what is worn: without
+ * `worn` (the paper doll in the play state) the sheet shows the best
+ * combination the character is trained for; with it only the worn armor
+ * and the Shield in hand count, trained or not.
  */
 import type { Ability } from '../../srd/schema.ts';
 import { abilityModifier } from './abilities.ts';
@@ -9,6 +11,7 @@ import type { ResolvedBuild } from './choices.ts';
 import type { RulesContent } from './content.ts';
 import type { AbilityScores, CharacterSheet, InventoryEntry, SheetConditions } from './types.ts';
 import { armorContribution, stageOf } from '../../items/conditions.ts';
+import type { WornArmor, WornItem } from '../../play/equipment.ts';
 
 export const SHIELD_BONUS = 2;
 
@@ -19,20 +22,27 @@ export function armorClass(
   inventory: readonly InventoryEntry[],
   armorTraining: ReadonlySet<string>,
   conditions: SheetConditions | null = null,
+  worn: WornArmor | null = null,
 ): CharacterSheet['armorClass'] {
   const dex = abilityModifier(scores.dex);
   const stages = conditions?.stages ?? [];
-  // Each condition of an item is its own candidate (a worn and a new shield)
-  const owned = inventory.flatMap((entry) => {
+  // Each condition of an item is its own candidate (a worn and a new shield);
+  // without item conditions every line of an item is the same
+  const isWorn = (pick: WornItem | null, ref: string, condition: string | undefined) =>
+    !!pick && pick.ref === ref && (stages.length === 0 || (pick.condition ?? null) === (condition ?? null));
+  const lines = inventory.flatMap((entry) => {
     const item = content.get('item', entry.item);
-    return item ? [{ item, stage: stages.length > 0 ? stageOf(stages, entry.condition) : null }] : [];
+    return item ? [{ entry, item, stage: stages.length > 0 ? stageOf(stages, entry.condition) : null }] : [];
   });
-  const armors = owned.filter(({ item }) => item.data.armor && item.data.armor.training !== 'shield' && armorTraining.has(item.data.armor.training));
-  // The best shield after its condition
+  const armors = worn
+    ? lines.filter(({ entry, item }) => item.data.armor && item.data.armor.training !== 'shield' && isWorn(worn.armor, entry.item, entry.condition)).slice(0, 1)
+    : lines.filter(({ item }) => item.data.armor && item.data.armor.training !== 'shield' && armorTraining.has(item.data.armor.training));
+  // The best shield after its condition, or the one in hand
   const shield =
-    owned
-      .filter(({ item }) => item.data.armor?.training === 'shield' && armorTraining.has('shield'))
-      .sort((a, b) => armorContribution(SHIELD_BONUS, b.stage) - armorContribution(SHIELD_BONUS, a.stage))[0] ?? null;
+    (worn
+      ? lines.filter(({ entry, item }) => item.data.armor?.training === 'shield' && isWorn(worn.shield, entry.item, entry.condition))
+      : lines.filter(({ item }) => item.data.armor?.training === 'shield' && armorTraining.has('shield'))
+    ).sort((a, b) => armorContribution(SHIELD_BONUS, b.stage) - armorContribution(SHIELD_BONUS, a.stage))[0] ?? null;
   const shieldBonus = shield ? armorContribution(SHIELD_BONUS, shield.stage) : 0;
 
   let armorBonus = 0;
@@ -77,8 +87,12 @@ export function armorClass(
     const kept = armorContribution(share, stage);
     withShield(10 + kept + dexPart + wornArmorBonus, true, item.ref, false, stage, share - kept);
   }
+  // What is worn decides: its armor (or none) and a Shield only when one is in hand
+  const allowed = worn
+    ? candidates.filter((candidate) => candidate.armor === (armors[0]?.item.ref ?? null) && (candidate.shield !== null) === (shield !== null))
+    : candidates;
   // Highest value; on a tie prefer fewer items
-  return candidates.reduce((best, candidate) => {
+  return (allowed.length > 0 ? allowed : candidates).reduce((best, candidate) => {
     if (candidate.value !== best.value) return candidate.value > best.value ? candidate : best;
     const items = (c: Candidate) => (c.armor ? 1 : 0) + (c.shield ? 1 : 0);
     return items(candidate) < items(best) ? candidate : best;

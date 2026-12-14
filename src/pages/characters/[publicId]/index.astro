@@ -1,11 +1,13 @@
 ---
 import WizardLayout from '../../../layouts/WizardLayout.astro';
 import CharacterPage from '../../../components/character/CharacterPage';
-import { characterPage, countRevisions, loadApprovals, loadOwnCharacters } from '../../../lib/characters/server';
+import { characterPage, loadApprovals, loadOwnCharacters } from '../../../lib/characters/server';
 import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
 import { isCharacterPublicId } from '../../../lib/characters/paths';
 import { loadWizardContent } from '../../../lib/srd/load';
 import { parseCharacterRules } from '../../../lib/campaign/rules';
+import { toCampaignRole } from '../../../lib/campaign/roles';
+import { isCampaignDm } from '../../../lib/rbac';
 import { t, resolveLocale } from '../../../i18n';
 
 const page = await characterPage(Astro);
@@ -19,21 +21,31 @@ const [record] = await loadOwnCharacters(page.supabase, page.userId, { sections:
 if (!record) return new Response(null, { status: 404 });
 
 const locale = Astro.locals.locale || resolveLocale(Astro);
-const [sources, revisionCount, campaignRow, approvals] = await Promise.all([
+const [sources, campaignRow, approvals, ownRole] = await Promise.all([
   loadWizardContent(page.supabase, locale),
-  countRevisions(page.supabase, record.id),
   record.campaignId
     ? page.supabase.from('campaigns').select('id, title, character_rules').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
     : Promise.resolve(null),
   record.campaignId ? loadApprovals(page.supabase, [record.id]) : Promise.resolve(new Map()),
+  record.campaignId
+    ? page.supabase.from('campaign_members').select('role').eq('campaign_id', record.campaignId).eq('user_id', page.userId).maybeSingle().then(({ data }) => toCampaignRole(data?.role))
+    : Promise.resolve(null),
 ]);
 const campaignRules = campaignRow ? parseCharacterRules(campaignRow.character_rules) : null;
 const campaign =
   campaignRow && campaignRules
-    ? { id: campaignRow.id, title: campaignRow.title, advancement: campaignRules.advancement, playerAdvancement: campaignRules.playerAdvancement, rules: campaignRules }
+    ? {
+        id: campaignRow.id,
+        title: campaignRow.title,
+        advancement: campaignRules.advancement,
+        playerAdvancement: campaignRules.playerAdvancement,
+        rules: campaignRules,
+        // Characters of DM roles need no approval
+        ownerIsDm: isCampaignDm(ownRole),
+      }
     : null;
 ---
 
 <WizardLayout title={`${t('dashboard.charactersHeading', {}, locale)} | ${t('nav.brand', {}, locale)}`}>
-  <CharacterPage client:only="react" lang={locale} userId={page.userId} sources={sources} record={record} revisionCount={revisionCount} campaign={campaign} approvals={approvals.get(record.id) ?? []} />
+  <CharacterPage client:only="react" lang={locale} userId={page.userId} sources={sources} record={record} campaign={campaign} approvals={approvals.get(record.id) ?? []} />
 </WizardLayout>

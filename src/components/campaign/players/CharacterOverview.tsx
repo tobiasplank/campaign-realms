@@ -3,7 +3,7 @@
  * tab "Player characters"). DM roles also see the approval state and the
  * open points of each sheet, can take a sheet over and assign parties.
  */
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import Icon from '../../base/Icon';
 import Tag from '../../base/Tag';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -12,6 +12,8 @@ import type { Problem } from '../../../lib/rules/srd521/problems';
 import { campaignCharacterPath } from '../../../lib/characters/paths';
 import { PartyAssign, PartyLine, type usePartyData } from '../workspace/CampaignParties';
 import ViewToggle, { useOverviewView } from './ViewToggle';
+import { PortraitImage } from '../../character/wizard/StepDetails';
+import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 
 export type ApprovalStatus = 'draft' | 'pending' | 'changed' | 'approved';
 
@@ -23,6 +25,7 @@ export interface OverviewCharacter {
   level: number | null;
   ownerId: string;
   ownerName: string;
+  portrait: PortraitRef | null;
   /** DM roles only */
   status?: ApprovalStatus;
   /** DM roles only; null when the sheet can't be opened */
@@ -37,10 +40,29 @@ interface Props {
   campaignId: string;
   campaignPublicId: string;
   parties: ReturnType<typeof usePartyData>;
+  /** Characters with an advancement waiting */
+  advancing: ReadonlySet<string>;
+  /** Parties of player characters, shown above the characters in no party */
+  partySection?: ReactNode;
+  /** "New character" link; null when the member can't bring one (guests) */
+  newCharacterHref: string | null;
   dictionary: TranslationDictionary;
 }
 
-export default function CharacterOverview({ characters, without, isDm, campaignId, campaignPublicId, parties, dictionary }: Props) {
+/** "Advancement" next to a name: a level up or an entry waits */
+export function AdvancementMarker({ label }: { label: string }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 text-2xs font-semibold text-gold">
+      <Icon name="level-up" />
+      {label}
+    </span>
+  );
+}
+
+export default function CharacterOverview({ characters: all, without, isDm, campaignId, campaignPublicId, parties, advancing, partySection, newCharacterHref, dictionary }: Props) {
+  // With a party section the list below it holds the characters in no party
+  const inParty = new Set(parties.memberships.map((membership) => membership.characterId));
+  const characters = partySection ? all.filter((character) => !inParty.has(character.id)) : all;
   const t = dictionary.players;
   const [view, setView] = useOverviewView('realm.players.characters.view');
   const [open, setOpen] = useState<string | null>(null);
@@ -78,7 +100,8 @@ export default function CharacterOverview({ characters, without, isDm, campaignI
     if (character.problems === null) return <span className="text-xs text-fg-muted">{t.sheetLocked}</span>;
     // Tags only for states that need action
     if (character.status === 'pending' || character.status === 'changed') return <Tag variant="warning">{dictionary.characters.review.status[character.status]}</Tag>;
-    return character.status ? <span className="text-xs text-fg-muted">{dictionary.characters.review.status[character.status]}</span> : null;
+    // The normal case ("Approved") needs no marker
+    return character.status && character.status !== 'approved' ? <span className="text-xs text-fg-muted">{dictionary.characters.review.status[character.status]}</span> : null;
   };
 
   const details = (character: OverviewCharacter) => {
@@ -109,12 +132,24 @@ export default function CharacterOverview({ characters, without, isDm, campaignI
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-fg-muted">{t.charactersIntro}</p>
-        <ViewToggle value={view} onChange={setView} labels={t.view} />
+        <div className="flex flex-wrap items-center gap-3">
+          <ViewToggle value={view} onChange={setView} labels={t.view} />
+          {newCharacterHref && (
+            <a className="realm-btn realm-btn--primary realm-btn--md" href={newCharacterHref}>
+              <Icon name="plus" />
+              {dictionary.characters.review.create}
+            </a>
+          )}
+        </div>
       </div>
 
-      {characters.length === 0 ? (
+      {partySection}
+
+      {partySection && characters.length > 0 && <h2 className="font-serif text-lg font-bold text-heading">{dictionary.roster.withoutParty}</h2>}
+
+      {all.length === 0 ? (
         <p className="text-sm text-fg-muted">{t.noCharacters}</p>
-      ) : view === 'table' ? (
+      ) : characters.length === 0 ? null : view === 'table' ? (
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
           <table className="w-full text-sm">
             <thead>
@@ -133,7 +168,12 @@ export default function CharacterOverview({ characters, without, isDm, campaignI
               {characters.map((character) => (
                 <Fragment key={character.id}>
                   <tr className="border-t border-line-subtle align-top">
-                    <td className="px-4 py-3 font-semibold text-fg whitespace-nowrap">{nameOf(character)}</td>
+                    <td className="px-4 py-3 font-semibold text-fg whitespace-nowrap">
+                      <span className="inline-flex items-center gap-2">
+                        {nameOf(character)}
+                        {advancing.has(character.id) && <AdvancementMarker label={t.advancement} />}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 text-fg-secondary">{character.ownerName || t.unnamedMember}</td>
                     <td className="px-4 py-3 text-fg-secondary whitespace-nowrap">{classLevel(character)}</td>
                     <td className="px-4 py-3">
@@ -158,17 +198,21 @@ export default function CharacterOverview({ characters, without, isDm, campaignI
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {characters.map((character) => (
             <li key={character.id} className="rounded-xl border border-line bg-surface p-4 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 space-y-0.5">
-                  <p className="font-semibold text-fg truncate">{nameOf(character)}</p>
-                  <p className="text-xs text-fg-muted">{classLevel(character)}</p>
+              <div className="flex items-start gap-3">
+                <PortraitImage portrait={character.portrait} alt={nameOf(character)} className="w-14 h-14 shrink-0" />
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <p className="flex min-w-0 flex-wrap items-center gap-x-2 font-semibold text-fg">
+                    <span className="truncate">{nameOf(character)}</span>
+                    {advancing.has(character.id) && <AdvancementMarker label={t.advancement} />}
+                  </p>
+                  <p className="truncate text-xs text-fg-muted">{classLevel(character)}</p>
                   <p className="flex items-center gap-1.5 text-xs text-fg-secondary">
                     <Icon name="user" className="text-fg-faint" />
-                    {character.ownerName || t.unnamedMember}
+                    <span className="truncate">{character.ownerName || t.unnamedMember}</span>
                   </p>
                   <PartyLine characterId={character.id} data={parties} labels={dictionary.parties} />
+                  {status(character) && <div className="pt-1">{status(character)}</div>}
                 </div>
-                {status(character)}
               </div>
               {actions(character)}
               {isDm && open === character.id && details(character)}

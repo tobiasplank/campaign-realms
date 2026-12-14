@@ -57,8 +57,9 @@ describe('groupLogEntries', () => {
 describe('logGroupTarget', () => {
   const group = (overrides: Partial<LogEntry>) => groupLogEntries([entry(overrides)])[0];
 
-  it('leads DM roles to the review of other characters', () => {
-    expect(logGroupTarget(group({ characterId: 'c1' }), ctx)).toBe('/campaigns/y73hj5bsbn/players/aaaaaaaaaa/review');
+  it('leads DM roles to the approval view of other characters, proposals to the takeover', () => {
+    expect(logGroupTarget(group({ characterId: 'c1' }), ctx)).toBe('/campaigns/y73hj5bsbn/characters/aaaaaaaaaa');
+    expect(logGroupTarget(group({ characterId: 'c1', category: 'proposal', event: 'proposal.answered' }), ctx)).toBe('/campaigns/y73hj5bsbn/players/aaaaaaaaaa/review');
   });
 
   it('leads wiki rows to the entry, or to the codex for several entries', () => {

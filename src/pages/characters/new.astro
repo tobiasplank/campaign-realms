@@ -3,6 +3,7 @@ import WizardLayout from '../../layouts/WizardLayout.astro';
 import CharacterWizard from '../../components/character/wizard/CharacterWizard';
 import { characterPage, loadWizardCampaign } from '../../lib/characters/server';
 import { campaignWelcomePath } from '../../lib/campaign/invites';
+import { safeRedirectPath } from '../../lib/http';
 import { loadWizardContent } from '../../lib/srd/load';
 import { loadPremade } from '../../lib/premade/server';
 import { t, resolveLocale } from '../../i18n';
@@ -17,8 +18,11 @@ const [sources, campaign, premade] = await Promise.all([
   loadWizardCampaign(page.supabase, page.userId, Astro.url.searchParams.get('campaign')),
   loadPremade(page.supabase, premadeSlug),
 ]);
+// Cancel goes back where the wizard was opened from (?back=), else the welcome page
+const fallback = campaign ? campaignWelcomePath(campaign.publicId) : '/dashboard';
+const cancelHref = safeRedirectPath(Astro.url.searchParams.get('back'), fallback);
 ---
 
 <WizardLayout title={`${t('characterWizard.createTitle', {}, locale)} | ${t('nav.brand', {}, locale)}`}>
-  <CharacterWizard client:only="react" lang={locale} userId={page.userId} sources={sources} record={null} campaign={campaign} cancelHref={campaign ? campaignWelcomePath(campaign.publicId) : '/dashboard'} premade={premade} premadeMissing={Boolean(premadeSlug) && !premade} />
+  <CharacterWizard client:only="react" lang={locale} userId={page.userId} sources={sources} record={null} campaign={campaign} cancelHref={cancelHref} premade={premade} premadeMissing={Boolean(premadeSlug) && !premade} />
 </WizardLayout>

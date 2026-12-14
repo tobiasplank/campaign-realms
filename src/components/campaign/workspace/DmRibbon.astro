@@ -93,12 +93,14 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
     <div class="p-2 border-t border-line-subtle flex flex-col gap-1">
       {playersHref && (
         <RibbonItem
+          id="ribbon-players"
           icon="users"
           label={tr('players')}
           href={playersHref}
           badge={playersAttention}
           badgeLabel={t('campaignWorkspace.ribbon.playersOpen', { count: playersAttention }, locale)}
           current={current === 'players'}
+          badgeTemplate={t('campaignWorkspace.ribbon.playersOpen', {}, locale)}
         />
       )}
       {logsHref && <RibbonItem icon="scroll-text" label={tr('logs')} href={logsHref} current={current === 'logs'} />}

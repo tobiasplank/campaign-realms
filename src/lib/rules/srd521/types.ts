@@ -6,6 +6,7 @@
  * The engine runs only in clients (characters are end-to-end encrypted), so
  * it is pure TypeScript without UI or database access.
  */
+import type { WornArmor } from '../../play/equipment.ts';
 import type { ContentKind, LocalizedText } from '../../srd/content.ts';
 import type { Ability, ChoiceKind, ContentDataByKind, Size, Skill, SpeedMode } from '../../srd/schema.ts';
 import type { ConditionStage } from '../../items/conditions.ts';
@@ -311,6 +312,8 @@ export interface CharacterSheet {
    * outside a campaign: then the starting equipment counts.
    */
   carried?: InventoryEntry[];
+  /** Armor and Shield put on in the paper doll (play state); absent: the best combination counts */
+  worn?: WornArmor;
   /** Item conditions in force for this sheet (phase L house rule) */
   itemConditions?: SheetConditions;
 }

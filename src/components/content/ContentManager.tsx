@@ -12,6 +12,7 @@ import Icon from '../base/Icon';
 import Button from '../base/Button';
 import SegmentedControl from '../base/SegmentedControl';
 import IdentityGate from '../identity/IdentityGate';
+import HomebrewPacks from './HomebrewPacks';
 import LibraryTab from './LibraryTab';
 import NotesTab from './NotesTab';
 import RemovedTab from './RemovedTab';
@@ -121,6 +122,7 @@ function Manager({ lang, campaignId, publicId, srd, identity }: Omit<ContentMana
         ]}
       />
 
+      {tab === 'library' && <HomebrewPacks workspace={workspace} onAdded={() => void load(true)} />}
       {tab === 'library' && <LibraryTab workspace={workspace} entries={resolved.entries} />}
       {tab === 'notes' && <NotesTab workspace={workspace} />}
       {tab === 'removed' && <RemovedTab workspace={workspace} removed={resolved.removed} />}

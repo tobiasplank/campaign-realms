@@ -24,6 +24,7 @@ import { t, getTranslations } from '../i18n';
 import { PLAN_LIMIT_FIELDS, toFormValue } from '../lib/storage/planLimits';
 import RegistrationInvites from '../components/admin/RegistrationInvites';
 import AdminReports from '../components/admin/AdminReports';
+import AdminSrdContent from '../components/admin/AdminSrdContent';
 
 const user = Astro.locals.user;
 if (!user || !user.isAdmin) {
@@ -264,6 +265,7 @@ const adminTabs: { id: string; icon: IconName }[] = [
   { id: 'users', icon: 'users' },
   { id: 'invites', icon: 'user-plus' },
   { id: 'reports', icon: 'message-square' },
+  { id: 'srd', icon: 'book-open' },
   { id: 'campaigns', icon: 'castle' },
   { id: 'audit', icon: 'scroll-text' },
 ];
@@ -417,6 +419,14 @@ const adminMessages = Object.fromEntries(
         <Card variant="default" shape="rounded" padding="lg">
           <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.tabs.reports', {}, Astro.locals.locale)}</Heading>
           <AdminReports client:visible lang={Astro.locals.locale || 'en'} />
+        </Card>
+      </section>
+
+      <!-- SRD content: overlay and pictures (plan 20261214_plan_content_images_and_srd_editing.md) -->
+      <section id="tab-srd" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="srd" hidden>
+        <Card variant="default" shape="rounded" padding="lg">
+          <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.tabs.srd', {}, Astro.locals.locale)}</Heading>
+          <AdminSrdContent client:visible lang={Astro.locals.locale || 'en'} />
         </Card>
       </section>
 

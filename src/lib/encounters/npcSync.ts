@@ -9,7 +9,7 @@
 import { LEGENDARY_LIMIT, setUsed, spendLegendary, withCompanion, type NpcStatBlockPlay } from '../npcs/statBlock';
 import { LEGENDARY_ACTIONS, LEGENDARY_RESISTANCE } from './events';
 import { damageCompanion, healCompanion, setCompanionCondition, setCompanionTempHp } from '../play/companions';
-import { applyDamage, heal, setCondition, setTempHp, type CharacterPlayState, type PlayLimits } from '../play/state';
+import { applyDamage, heal, setCondition, setExhaustion, setTempHp, type CharacterPlayState, type PlayLimits } from '../play/state';
 import type { EncounterState, NpcEffect } from './state';
 
 export interface BookedNpc<T> {
@@ -56,6 +56,8 @@ export function bookNpcBuild(state: CharacterPlayState, limits: PlayLimits, enco
         return setTempHp(next, effect.amount);
       case 'condition':
         return setCondition(next, effect.condition, effect.on);
+      case 'exhaustion':
+        return setExhaustion(next, (next.exhaustion ?? 0) + 1);
       case 'spent':
         // Class levels have no stat block abilities
         return next;
@@ -75,7 +77,8 @@ function withSpent(play: NpcStatBlockPlay, key: string, spent: number): NpcStatB
 /** Stat block NPCs: the companion rules within the stat block's hit points */
 export function bookNpcStatBlock(play: NpcStatBlockPlay, maxHp: number, encounterId: string, derived: EncounterState, npcId: string): BookedNpc<NpcStatBlockPlay> {
   return book(play, encounterId, derived, npcId, (next, effect) =>
-    effect.change === 'spent' ? withSpent(next, effect.key, effect.spent) : withCompanion(next, (companion) => {
+    // Stat blocks keep no Exhaustion: it counts within the pursuit only
+    effect.change === 'exhaustion' ? next : effect.change === 'spent' ? withSpent(next, effect.key, effect.spent) : withCompanion(next, (companion) => {
       switch (effect.change) {
         case 'damage':
           return damageCompanion(companion, maxHp, effect.amount);

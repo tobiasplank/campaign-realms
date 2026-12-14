@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { json } from '../../../../lib/http';
-import { base64ByteLength, base64ToBytea, OPTIONAL_SHARES, readJsonBody } from '../../../../lib/characters/wire';
+import { base64ByteLength, base64ToBytea, OPTIONAL_SHARES, PLAY_STATE_SHARE, readJsonBody } from '../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';
 import { HYBRID_WRAPPED_BYTES, SYMMETRIC_WRAPPED_BYTES } from '../../../../lib/crypto/keyWrap';
 
@@ -9,7 +9,8 @@ const RECIPIENT_LAYOUT = { campaign: SYMMETRIC_WRAPPED_BYTES, campaign_gm: HYBRI
 
 /**
  * Switches a sharing toggle on (plan section 6.3): the owner grants the
- * sheet to all members or the story to the DM roles.
+ * sheet to all members or the story to the DM roles; the owner's client
+ * grants the play state to the DM roles by itself.
  * Body: `{ section, recipientKind, campaignKeyVersion, wrappedKey }`
  * Switching off re-encrypts the character (POST /reshare). The grant
  * trigger checks campaign, key versions and the owner.
@@ -25,7 +26,7 @@ export const POST: APIRoute = async (context) => {
   const body = await readJsonBody(context.request, MAX_BODY_BYTES);
   if (!body.ok) return errorResponse(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
   const { section, recipientKind, campaignKeyVersion, wrappedKey } = (body.value ?? {}) as Record<string, unknown>;
-  const share = OPTIONAL_SHARES.find((candidate) => candidate.section === section && candidate.recipientKind === recipientKind);
+  const share = [...OPTIONAL_SHARES, PLAY_STATE_SHARE].find((candidate) => candidate.section === section && candidate.recipientKind === recipientKind);
   if (!share || !Number.isInteger(campaignKeyVersion) || (campaignKeyVersion as number) < 1) return errorResponse('invalidRequest', 400, locale);
   const layout = RECIPIENT_LAYOUT[share.recipientKind];
   if (base64ByteLength(wrappedKey, layout) !== layout) return errorResponse('invalidEnvelope', 400, locale);

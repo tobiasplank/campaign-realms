@@ -14,6 +14,7 @@ import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import ConfirmButton from '../../base/ConfirmButton';
 import Icon from '../../base/Icon';
+import BackLink from '../../base/BackLink';
 import OptionCard from '../../base/OptionCard';
 import SearchField from '../../base/SearchField';
 import TextField from '../../base/TextField';
@@ -655,10 +656,7 @@ function Loader({ identity, dictionary, props }: { identity: Identity; dictionar
     return (
       <div className="max-w-xl mx-auto my-10 space-y-4">
         <Alert tone="success">{t.noProblems}</Alert>
-        <a className="realm-btn realm-btn--secondary realm-btn--sm" href={props.playersHref}>
-          <Icon name="arrow-left" />
-          {t.back}
-        </a>
+        <BackLink labels={dictionary.ui} fallback={props.playersHref} />
       </div>
     );
   }

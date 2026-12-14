@@ -1,0 +1,34 @@
+---
+import WizardLayout from '../../../layouts/WizardLayout.astro';
+import CharacterCheckpoints from '../../../components/character/CharacterCheckpoints';
+import { characterPage, loadCheckpoints, loadOwnCharacters } from '../../../lib/characters/server';
+import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
+import { isCharacterPublicId } from '../../../lib/characters/paths';
+import { loadWizardContent } from '../../../lib/srd/load';
+import { parseCharacterRules } from '../../../lib/campaign/rules';
+import { t, resolveLocale } from '../../../i18n';
+
+const page = await characterPage(Astro);
+if (page instanceof Response) return page;
+
+const { publicId } = Astro.params;
+if (!isCharacterPublicId(publicId)) return new Response(null, { status: 404 });
+
+// Owners only: checkpoints are theirs and charged to them
+const [record] = await loadOwnCharacters(page.supabase, page.userId, { sections: CHARACTER_SECTIONS, publicId });
+if (!record) return new Response(null, { status: 404 });
+
+const locale = Astro.locals.locale || resolveLocale(Astro);
+const [sources, checkpoints, campaignRow] = await Promise.all([
+  loadWizardContent(page.supabase, locale),
+  loadCheckpoints(page.supabase, page.userId, record.id),
+  record.campaignId
+    ? page.supabase.from('campaigns').select('character_rules').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
+    : Promise.resolve(null),
+]);
+const campaignRules = campaignRow ? parseCharacterRules(campaignRow.character_rules) : null;
+---
+
+<WizardLayout title={`${t('characters.checkpoints.heading', {}, locale)} | ${t('nav.brand', {}, locale)}`}>
+  <CharacterCheckpoints client:only="react" lang={locale} userId={page.userId} sources={sources} record={record} checkpoints={checkpoints} campaignRules={campaignRules} />
+</WizardLayout>

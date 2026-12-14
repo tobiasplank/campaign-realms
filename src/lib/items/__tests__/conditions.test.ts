@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  conditionLevel,
   STANDARD_STAGES,
   activeStages,
   armorContribution,
@@ -105,5 +106,24 @@ describe('sheet with carried items and conditions', () => {
     expect(attacks.find((attack) => attack.ref === ref('item', 'mace'))).toMatchObject({ condition: 'broken', unusable: true });
     const withoutPenalty = deriveCharacterSheet(build, srd, campaignSheetContext(base.equipment, { changes, book, conditions: { ...standard, weaponPenalty: false } }));
     expect(weaponAttacks(withoutPenalty, srd).find((attack) => attack.ref === ref('item', 'mace'))).toMatchObject({ damagePercent: 100, unusable: false });
+  });
+});
+
+describe('condition ring', () => {
+  it('is gold above the default stage, full at it, shrinks below and is empty when unusable', () => {
+    expect(conditionLevel(STANDARD_STAGES, 'excellent')).toEqual({ kind: 'above', fraction: 1 });
+    expect(conditionLevel(STANDARD_STAGES, 'good')).toEqual({ kind: 'full', fraction: 1 });
+    expect(conditionLevel(STANDARD_STAGES, undefined)).toEqual({ kind: 'full', fraction: 1 });
+    expect(conditionLevel(STANDARD_STAGES, 'worn')).toEqual({ kind: 'worn', fraction: 0.67 });
+    expect(conditionLevel(STANDARD_STAGES, 'badly-worn')).toEqual({ kind: 'worn', fraction: 0.33 });
+    expect(conditionLevel(STANDARD_STAGES, 'broken')).toEqual({ kind: 'unusable', fraction: 0 });
+    expect(conditionLevel([], 'good')).toBeNull();
+  });
+
+  it('shrinks with every use toward the next stage', () => {
+    expect(conditionLevel(STANDARD_STAGES, 'good', { left: 30, total: 30 })).toEqual({ kind: 'full', fraction: 1 });
+    expect(conditionLevel(STANDARD_STAGES, 'good', { left: 15, total: 30 })).toEqual({ kind: 'worn', fraction: 0.83 });
+    expect(conditionLevel(STANDARD_STAGES, 'worn', { left: 0, total: 30 })).toEqual({ kind: 'worn', fraction: 0.33 });
+    expect(conditionLevel(STANDARD_STAGES, 'excellent', { left: 1, total: 30 })).toEqual({ kind: 'above', fraction: 1 });
   });
 });

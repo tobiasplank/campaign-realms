@@ -14,6 +14,8 @@ import { isSlug, parseSrdLocalizedText, SRD_RULESET } from '../../../lib/srd/con
 import { CREATURE_TYPES } from '../../../lib/srd/schema';
 import type { Json } from '../../../types/supabase.generated';
 import type { MonsterIndexEntry } from '../../../lib/companions/creatures';
+import { loadSrdOverrides } from '../../../lib/srd/load';
+import { mergeLocalizedText, overrideKey } from '../../../lib/srd/overrides';
 
 interface Row {
   slug: string;
@@ -30,24 +32,27 @@ export const GET: APIRoute = async (context) => {
   } = await supabase.auth.getUser();
   if (!user) return json({ success: false, error: t('srdEntry.errors.signInRequired', {}, locale) }, 401);
 
-  const { data, error } = await supabase
-    .from('monsters')
-    .select('slug, name, challenge_rating, creature_type:data->creatureType')
-    .eq('ruleset', SRD_RULESET)
-    .order('slug');
+  const [{ data, error }, overrides] = await Promise.all([
+    supabase.from('monsters').select('slug, name, challenge_rating, creature_type:data->creatureType').eq('ruleset', SRD_RULESET).order('slug'),
+    loadSrdOverrides(supabase, ['monster']),
+  ]);
   if (error) {
     console.error('[srd] Loading the monster index failed:', error.code, error.message);
     return json({ success: false, error: t('srdEntry.errors.loadFailed', {}, locale) }, 500);
   }
   const monsters = ((data ?? []) as unknown as Row[]).flatMap((row): MonsterIndexEntry[] => {
-    const name = parseSrdLocalizedText(row.name);
+    const original = parseSrdLocalizedText(row.name);
     const challengeRating = Number(row.challenge_rating);
-    if (!name || !isSlug(row.slug) || !Number.isFinite(challengeRating)) return [];
-    const creatureType = (CREATURE_TYPES as readonly unknown[]).includes(row.creature_type) ? (row.creature_type as string) : null;
+    if (!original || !isSlug(row.slug) || !Number.isFinite(challengeRating)) return [];
+    // Admin changes win (phase I1)
+    const override = overrides.get(overrideKey('monster', row.slug));
+    const name = mergeLocalizedText(original, override?.name ?? null);
+    const type = override?.data ? override.data.creatureType : row.creature_type;
+    const creatureType = (CREATURE_TYPES as readonly unknown[]).includes(type) ? (type as string) : null;
     return [{ slug: row.slug, name, challengeRating, creatureType }];
   });
   const response = json({ success: true, monsters });
-  // The SRD only changes with a new seed
-  response.headers.set('Cache-Control', 'private, max-age=3600');
+  // Admins may change entries: browsers check again after a few minutes
+  response.headers.set('Cache-Control', 'private, max-age=300');
   return response;
 };

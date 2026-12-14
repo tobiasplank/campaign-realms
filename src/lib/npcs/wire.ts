@@ -54,6 +54,8 @@ export interface NpcRecord {
   campaignId: string;
   ownerId: string;
   createdAt: string;
+  /** Last change of the sheet or the settings */
+  updatedAt: string;
   settings: NpcSettings;
   sections: Partial<Record<CharacterSectionName, NpcSection>>;
 }

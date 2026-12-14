@@ -30,7 +30,7 @@ export interface WizardStep<TData> {
   tone?: 'default' | 'danger';
   /** Icon for footer steps */
   icon?: IconName;
-  /** Small label next to footer steps */
+  /** Small label next to the step (footer steps), or a tag that marks it (e.g. "House rule") */
   badge?: string;
   /** Sub steps, shown indented and unnumbered below this step */
   children?: WizardStep<TData>[];

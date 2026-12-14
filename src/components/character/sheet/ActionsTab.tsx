@@ -1,18 +1,23 @@
 /**
- * "Actions" tab: weapon attacks, limited class uses (pips) and the standard
- * actions of SRD 5.2.1 every character can take, with their rules summary
- * in the detail drawer.
+ * "Actions" tab: weapon cards, limited uses (segment rings; the card opens
+ * the rules of the feature or spell) and the standard actions of SRD 5.2.1
+ * every character can take, in A to Z columns like the skills, with their
+ * rules summary in the detail drawer.
  */
 import { useCallback, useState } from 'react';
 import DetailDrawer from '../../base/DetailDrawer';
-import Icon from '../../base/Icon';
+import RulesText from '../../base/RulesText';
+import { formatMessage } from '../../../lib/ui/format';
+import { featureDescription } from '../CharacterSheetView';
+import { InfoMarker } from './InfoDot';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
-import type { CharacterPlayState, PlayLimits } from '../../../lib/play/state';
-import { ClassResources } from '../../play/PlayPanel';
+import { setEquipped, spentUses, type CharacterPlayState, type PlayLimits, type PlayResource } from '../../../lib/play/state';
+import { assumedEquipped, wornFromLines } from '../../../lib/play/equipment';
+import { ClassResources, rechargeLabel } from '../../play/PlayPanel';
 import type { Roller } from '../../play/useRoller';
-import { AttacksSection } from '../CharacterSheetView';
+import WeaponCards from './WeaponCards';
 import type { RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
@@ -32,14 +37,32 @@ const heading = 'font-serif font-bold text-heading mb-2';
 
 export default function ActionsTab({ sheet, content, labels, dictionary, roller, play }: ActionsTabProps) {
   const t = dictionary.characters.sheet;
-  const [detail, setDetail] = useState<StandardAction | null>(null);
+  const info = dictionary.characters.info;
+  const [detail, setDetail] = useState<{ kind: 'action'; action: StandardAction } | { kind: 'use'; use: PlayResource } | null>(null);
   const close = useCallback(() => setDetail(null), []);
   const visible = useSearchFilter();
   const shows = useSearchModule();
-  const actions = STANDARD_ACTIONS.filter((action) => visible(searchId.action(action)));
+  // A to Z in the reader's language; columns read top to bottom like the skills
+  const actions = STANDARD_ACTIONS.filter((action) => visible(searchId.action(action))).sort((a, b) => t.actions[a].name.localeCompare(t.actions[b].name));
+  // Rules of a use: the spell of a free cast, otherwise the class feature the counter belongs to
+  const useText = (use: PlayResource): string => {
+    const cast = sheet.freeCasts?.find((entry) => entry.key === use.key);
+    if (cast) return labels.text(content.get('spell', cast.spell)?.description);
+    const name = labels.text(use.name);
+    const feature = sheet.features.find((entry) => entry.key === use.key || `${entry.key}s` === use.key) ?? sheet.features.find((entry) => labels.text(content.get(entry.source, entry.ref)?.name) === name);
+    return feature ? featureDescription(feature, content, labels) : '';
+  };
   return (
     <div className="space-y-6">
-      {shows('attacks') && <AttacksSection sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} heading={heading} />}
+      {shows('attacks') && <WeaponCards
+          sheet={sheet}
+          content={content}
+          labels={labels}
+          dictionary={dictionary}
+          roller={roller}
+          heading={heading}
+          wield={play ? { equipped: play.state.equipped ? wornFromLines(play.state.equipped, sheet.carried ?? sheet.equipment.items, (sheet.itemConditions?.stages.length ?? 0) > 0) : assumedEquipped(sheet), onChange: (equipped) => play.onChange(setEquipped(play.state, equipped)) } : undefined}
+        />}
 
       {play && play.limits.uses.length > 0 && shows('uses') && (
         <section>
@@ -52,6 +75,7 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
             labels={labels}
             visible={(key) => visible(searchId.use(key))}
             note={(key) => <SearchAlias id={searchId.use(key)} />}
+            onDetails={(use) => setDetail({ kind: 'use', use })}
           />
         </section>
       )}
@@ -60,16 +84,16 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
       <section>
         <h3 className="font-serif font-bold text-heading">{t.standardActions}</h3>
         <p className="text-2xs text-fg-muted mb-2">{t.standardActionsHint}</p>
-        <ul className="grid gap-x-6 sm:grid-cols-2 divide-y divide-line-subtle sm:divide-y-0 text-xs">
+        <ul className="realm-tile realm-ruled-columns p-3 text-xs">
           {actions.map((action) => (
-            <li key={action} className="flex items-center justify-between gap-2 py-1.5">
-              <span className="text-fg font-semibold">
-                {t.actions[action].name}
-                <SearchAlias id={searchId.action(action)} />
-              </span>
-              <button type="button" className="realm-details-link" aria-haspopup="dialog" onClick={() => setDetail(action)}>
-                <Icon name="info" />
-                {dictionary.ui.details}
+            <li key={action}>
+              {/* The whole row opens the details: the marker lights up on hover of the row */}
+              <button type="button" className="realm-action-row" aria-haspopup="dialog" onClick={() => setDetail({ kind: 'action', action })}>
+                <InfoMarker className="realm-info-dot--inline" />
+                <span className="flex-1 text-fg font-semibold">
+                  {t.actions[action].name}
+                  <SearchAlias id={searchId.action(action)} />
+                </span>
               </button>
             </li>
           ))}
@@ -77,8 +101,24 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
       </section>
       )}
 
-      <DetailDrawer open={detail !== null} title={detail ? t.actions[detail].name : ''} onClose={close} closeLabel={dictionary.ui.close}>
-        {detail && <p className="text-sm text-fg-secondary">{t.actions[detail].summary}</p>}
+      <DetailDrawer
+        open={detail !== null}
+        title={detail ? (detail.kind === 'action' ? t.actions[detail.action].name : labels.text(detail.use.name) || detail.use.key) : ''}
+        onClose={close}
+        closeLabel={dictionary.ui.close}
+      >
+        {detail?.kind === 'action' && <p className="text-sm text-fg-secondary">{t.actions[detail.action].summary}</p>}
+        {detail?.kind === 'use' && play && (
+          <div className="space-y-4">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+              <dt className="text-fg-muted">{info.use.left}</dt>
+              <dd className="font-mono font-semibold text-fg">{formatMessage(info.use.leftValue, { left: Math.max(0, detail.use.max - spentUses(play.state, detail.use.key)), max: detail.use.max })}</dd>
+              <dt className="text-fg-muted">{info.use.recharge}</dt>
+              <dd className="text-fg">{rechargeLabel(detail.use.recharge, dictionary.characters.play)}</dd>
+            </dl>
+            {useText(detail.use) ? <RulesText text={useText(detail.use)} /> : <p className="text-xs text-fg-muted">{info.use.noText}</p>}
+          </div>
+        )}
       </DetailDrawer>
     </div>
   );

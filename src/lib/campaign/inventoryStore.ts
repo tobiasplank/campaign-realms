@@ -15,6 +15,7 @@ import {
   changeAllowed,
   holderKey,
   parseInventoryChange,
+  negateLine,
   sameLine,
   sumLines,
   toStoredChange,
@@ -143,6 +144,10 @@ function sameTransfer(a: InventoryChange, b: InventoryChange): boolean {
 export const openTrades = (entries: readonly OpenedEntry[], characterId: string, book: CurrencyBook): OpenedEntry[] =>
   entries.filter((opened) => opened.entry.status === 'pending' && opened.entry.characterId === characterId && opened.change.kind === 'trade' && entryValid(opened, entries, book));
 
+/** Offers waiting for an answer (gifts): open trades without negotiated offers */
+export const openOffers = (entries: readonly OpenedEntry[], characterId: string, book: CurrencyBook): OpenedEntry[] =>
+  openTrades(entries, characterId, book).filter((opened) => !opened.change.offers);
+
 /** Whether an opened entry may count once applied: allowed for its author, and matching its storage side */
 export function entryValid(opened: OpenedEntry, all: readonly OpenedEntry[], book: CurrencyBook): boolean {
   const { entry, change } = opened;
@@ -250,6 +255,23 @@ export async function recordOwnExchange(campaignId: string, keys: CampaignKeys, 
   if (!('characterId' in entry)) throw new InventoryError(400, 'invalid-change');
   const body: InventoryWrite = { exchange: entry };
   await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** The owner takes back an own entry written in the last 15 minutes (use, exchange, wear) */
+export async function undoOwnEntry(campaignId: string, entryId: string): Promise<void> {
+  const body: InventoryWrite = { undo: entryId };
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** The owner uses up consumables of their own character (`items` with negative counts); returns the entry id */
+export async function recordOwnUse(campaignId: string, keys: CampaignKeys, identity: Identity, draft: ChangeDraft): Promise<string | null> {
+  if (!draft.characterId) throw new InventoryError(400, 'invalid-change');
+  const recipients: Recipients = { members: {}, owners: { [draft.characterId]: { id: identity.userId, publicKeys: identity.publicKeys } } };
+  const entry = await sealDraft(campaignId, keys, identity, recipients, { ...draft, coins: {}, kind: 'use' });
+  if (!('characterId' in entry)) throw new InventoryError(400, 'invalid-change');
+  const body: InventoryWrite = { use: entry };
+  const result = await request<{ ids?: string[] }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  return result.ids?.[0] ?? null;
 }
 
 /**
@@ -368,22 +390,39 @@ export async function recordCharacterTrade(
   ask: TransferLine,
   reason: string,
 ): Promise<string> {
-  const negate = (line: TransferLine): TransferLine => ({
-    coins: Object.fromEntries(Object.entries(line.coins).map(([coin, count]) => [coin, -count])),
-    items: line.items.map((item) => ({ ...item, quantity: -item.quantity })),
-  });
-  const fromLine = sumLines([negate(give), ask]);
-  const toLine = sumLines([give, negate(ask)]);
-  const transfer = { [fromId]: fromLine, [toId]: toLine };
-  const drafts: ChangeDraft[] = [
-    { id: uuidV7(), characterId: fromId, ...fromLine, reason, kind: 'trade', transfer },
-    { id: uuidV7(), characterId: toId, ...toLine, reason, kind: 'trade', transfer },
-  ];
-  const entries = await Promise.all(drafts.map((draft) => sealDraft(campaignId, keys, identity, recipients, draft)));
-  const characterEntries = entries.filter((entry): entry is CharacterEntryWrite => 'characterId' in entry);
-  const body: InventoryWrite = { trade: { fromId, toId, entries: characterEntries } };
+  const entries = await sealTradePair(campaignId, keys, identity, recipients, fromId, toId, give, ask, reason, false);
+  const body: InventoryWrite = { trade: { fromId, toId, entries } };
   const result = await request<{ distributionId: string }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
   return result.distributionId;
+}
+
+/**
+ * Seals both sides of a trade: `fromGives` and `toGives` hold positive
+ * counts. Each character gets an entry listing both net lines; with
+ * `withOffers` (negotiations) also what each side put on the table.
+ */
+export async function sealTradePair(
+  campaignId: string,
+  keys: CampaignKeys,
+  identity: Identity,
+  recipients: Recipients,
+  fromId: string,
+  toId: string,
+  fromGives: TransferLine,
+  toGives: TransferLine,
+  reason: string,
+  withOffers: boolean,
+): Promise<CharacterEntryWrite[]> {
+  const fromLine = sumLines([negateLine(fromGives), toGives]);
+  const toLine = sumLines([fromGives, negateLine(toGives)]);
+  const transfer = { [fromId]: fromLine, [toId]: toLine };
+  const offers = withOffers ? { offers: { [fromId]: sumLines([fromGives]), [toId]: sumLines([toGives]) } } : {};
+  const drafts: ChangeDraft[] = [
+    { id: uuidV7(), characterId: fromId, ...fromLine, reason, kind: 'trade', transfer, ...offers },
+    { id: uuidV7(), characterId: toId, ...toLine, reason, kind: 'trade', transfer, ...offers },
+  ];
+  const entries = await Promise.all(drafts.map((draft) => sealDraft(campaignId, keys, identity, recipients, draft)));
+  return entries.filter((entry): entry is CharacterEntryWrite => 'characterId' in entry);
 }
 
 /** The receiving side accepts or declines an offer; the member who offered may withdraw it */

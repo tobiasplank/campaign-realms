@@ -2,7 +2,7 @@ export const prerender = false;
 
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
-import { isAllowedAssetBucket } from '../../../../lib/assets';
+import { isAllowedAssetBucket, isReadableAssetBucket } from '../../../../lib/assets';
 import { json } from '../../../../lib/http';
 import { t, resolveLocale } from '../../../../i18n';
 import { deleteMedia, mediaUnavailableResponse, mediaWithPreview } from '../../../../lib/storage/media';
@@ -57,7 +57,7 @@ export const GET: APIRoute = async (context) => {
   // 2. Validate bucket parameter
   const { bucket, path: rawPath } = context.params;
 
-  if (!bucket || !isAllowedAssetBucket(bucket)) {
+  if (!bucket || !isReadableAssetBucket(bucket)) {
     return new Response(
       JSON.stringify({
         error: 'bad_request',

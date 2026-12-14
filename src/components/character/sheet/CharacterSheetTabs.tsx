@@ -12,6 +12,7 @@
  * languages of the app (searchIndex.ts), hides entries and modules without
  * a hit, counts hits per tab and switches to the first tab with hits.
  */
+import { itemSpellGrants } from '../../../lib/play/spellbook';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import SearchField from '../../base/SearchField';
 import Tabs, { panelId, tabPanelProps, type TabItem } from '../../base/Tabs';
@@ -21,7 +22,7 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterStorySection } from '../../../lib/rules/srd521/parse';
 import type { CharacterReferences } from '../../../lib/rules/srd521/references';
 import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
-import { playLimits, setPlayNotes, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
+import { heal, playLimits, setEquipped, setExhaustion, setLiquids, setPacks, setSustenance, setPlayNotes, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
 import { searchSheet } from '../../../lib/sheetSearch/search';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
@@ -79,6 +80,8 @@ interface CharacterSheetTabsProps {
   userId: string;
   roller?: Roller;
   play?: { state: CharacterPlayState; limits: PlayLimits; onChange: (next: CharacterPlayState) => void };
+  /** The portrait in the middle of the paper doll (inventory tab) */
+  portrait?: ReactNode;
   /** Shown above the content of tabs with rolls (advantage switch) */
   toolbar?: ReactNode;
   companions?: readonly Companion[];
@@ -88,10 +91,14 @@ interface CharacterSheetTabsProps {
   spellbookEdit?: SpellbookEdit;
   /** Gold and items from the campaign's inventory ledger */
   inventory?: InventoryLedgerView | null;
+  /** Tabs left out (other members' view of a character: no persona, no inventory) */
+  hiddenTabs?: readonly SheetTab[];
+  /** Another action in the Companions tab; shows the tab without companions too (DM roles: assign a companion) */
+  companionAction?: ReactNode;
 }
 
 export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
-  const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, companions = [], companionEdit, spellbookEdit, inventory = null } = props;
+  const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, companions = [], companionEdit, spellbookEdit, inventory = null, portrait, hiddenTabs, companionAction } = props;
   const t = dictionary.characters.sheet;
   const s = dictionary.characters.search;
   // Spells of the character that summon a creature (only playable characters summon)
@@ -107,10 +114,12 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
   }, [play !== undefined, sheet, labels]);
   const summons = play?.state.summons ?? [];
   const [summonRequest, setSummonRequest] = useState<{ spell: SummonSpell; id: number } | null>(null);
-  const hasCompanions = companions.length > 0 || companionEdit !== undefined || summonSpells.length > 0 || summons.length > 0;
+  const hasCompanions = companions.length > 0 || companionEdit !== undefined || companionAction !== undefined || summonSpells.length > 0 || summons.length > 0;
+  // Magic items that cast spells open the spellbook for characters without spellcasting too
+  const itemSpells = useMemo(() => itemSpellGrants(sheet.carried ?? sheet.equipment.items, play?.state.equipped, content).length > 0, [sheet, play?.state.equipped, content]);
   const available = useMemo(
-    () => SHEET_TABS.filter((tab) => (tab !== 'spells' || hasSpells(sheet)) && (tab !== 'companions' || hasCompanions)),
-    [sheet, hasCompanions],
+    () => SHEET_TABS.filter((tab) => (tab !== 'spells' || hasSpells(sheet) || itemSpells) && (tab !== 'companions' || hasCompanions) && !hiddenTabs?.includes(tab)),
+    [sheet, hasCompanions, itemSpells, hiddenTabs],
   );
   const monsterIndex = useMonsterIndex(companions.length > 0 || summons.length > 0);
   const [active, setActive] = useState<SheetTab>('abilities');
@@ -241,6 +250,8 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
               {panel('actions', <ActionsTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} play={play} />)}
               {available.includes('spells') && panel('spells', <SpellbookTab
                     sheet={sheet}
+                    build={build}
+                    lang={lang}
                     content={content}
                     labels={labels}
                     dictionary={dictionary}
@@ -252,12 +263,55 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                       select('companions');
                     }}
                   />)}
-              {panel('inventory', <InventoryTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} lang={lang} ledger={inventory} />)}
+              {panel(
+                'inventory',
+                <InventoryTab
+                  sheet={sheet}
+                  content={content}
+                  labels={labels}
+                  dictionary={dictionary}
+                  lang={lang}
+                  ledger={inventory}
+                  portrait={portrait}
+                  roller={roller}
+                  companions={companions}
+                  equipment={
+                    play
+                      ? {
+                          equipped: play.state.equipped,
+                          onChange: (equipped) => play.onChange(setEquipped(play.state, equipped)),
+                          onHeal: (amount) => play.onChange(heal(play.state, play.limits, amount)),
+                          packs: play.state.packs,
+                          onPacks: (packs) => play.onChange(setPacks(play.state, packs)),
+                          sustenance: play.state.sustenance,
+                          liquids: play.state.liquids,
+                          stowedFuel: play.state.stowedFuel,
+                          exhaustion: play.state.exhaustion ?? 0,
+                          onLife: (patch) => {
+                            let next = play.state;
+                            if (patch.sustenance) next = setSustenance(next, patch.sustenance);
+                            if (patch.liquids) next = setLiquids(next, patch.liquids);
+                            if (patch.exhaustion !== undefined) next = setExhaustion(next, patch.exhaustion);
+                            if (patch.equipped) next = setEquipped(next, patch.equipped);
+                            if (patch.packs) next = setPacks(next, patch.packs);
+                            if (patch.stowedFuel) next = { ...next, stowedFuel: patch.stowedFuel };
+                            play.onChange(next);
+                          },
+                          snapshot: () => {
+                            const before = play.state;
+                            return () => play.onChange(before);
+                          },
+                        }
+                      : undefined
+                  }
+                />,
+              )}
               {panel('features', <FeaturesTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} />)}
               {panel(
                 'persona',
                 <PersonaTab
                   build={build}
+                  content={content}
                   story={story}
                   notes={notes}
                   labels={labels}
@@ -277,6 +331,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                     edit={companionEdit}
                     summonSpells={summonSpells}
                     summonRequest={summonRequest}
+                    action={companionAction}
                   />,
                 )}
             </>

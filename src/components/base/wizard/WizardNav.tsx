@@ -5,6 +5,7 @@
  */
 import { Fragment, type ReactNode } from 'react';
 import Icon from '../Icon';
+import Tag from '../Tag';
 import type { WizardStep } from './types';
 import type { WizardState } from './useWizard';
 
@@ -53,7 +54,14 @@ export default function WizardNav<TData>({ wizard, title, counterTemplate, foote
                     <span className="realm-wizard-nav__marker" aria-hidden="true">
                       {state === 'complete' ? <Icon name="check" size="0.875rem" /> : index + 1}
                     </span>
-                    <span className="truncate">{step.label}</span>
+                    {step.badge ? (
+                      <span className="flex min-w-0 flex-col items-start gap-1">
+                        <span className="truncate">{step.label}</span>
+                        <Tag variant="gold">{step.badge}</Tag>
+                      </span>
+                    ) : (
+                      <span className="truncate">{step.label}</span>
+                    )}
                   </button>
                 </li>
                 {step.children?.map((child) => {

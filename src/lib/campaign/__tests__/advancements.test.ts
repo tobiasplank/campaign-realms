@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addLedgerEntry,
+  advancementWaiting,
   emptyLedger,
   entryForRequest,
   openRequests,
@@ -94,5 +95,37 @@ describe('players entries', () => {
     expect(folded.handled).toEqual([id(201)]);
     expect(folded.log[0].by).toBe(player);
     expect(standingOf(folded, hero, openRequests(folded, pending, new Map([[hero, player]])), rules).xp).toBe(100);
+  });
+});
+
+describe('advancementWaiting', () => {
+  const xp = { advancement: 'xp', playerAdvancement: 'propose' } as const;
+  const milestone = { advancement: 'milestone', playerAdvancement: 'propose' } as const;
+
+  it('never flags free advancement', () => {
+    expect(advancementWaiting(emptyLedger(), hero, 1, [request(1)], { advancement: 'free', playerAdvancement: 'propose' })).toBe(false);
+  });
+
+  it('flags a level the XP already reached', () => {
+    const ledger = addLedgerEntry(emptyLedger(), entry({ amount: 300 }));
+    expect(advancementWaiting(ledger, hero, 1, [], xp)).toBe(true);
+    expect(advancementWaiting(ledger, hero, 2, [], xp)).toBe(false);
+  });
+
+  it('flags a granted level above the sheet', () => {
+    const ledger = addLedgerEntry(emptyLedger(), entry({ kind: 'level', amount: 3 }));
+    expect(advancementWaiting(ledger, hero, 2, [], milestone)).toBe(true);
+    expect(advancementWaiting(ledger, hero, 3, [], milestone)).toBe(false);
+  });
+
+  it('flags an entry that waits for a DM, only for its character', () => {
+    expect(advancementWaiting(emptyLedger(), hero, 1, [request(1)], xp)).toBe(true);
+    expect(advancementWaiting(emptyLedger(), rogue, 1, [request(1)], xp)).toBe(false);
+  });
+
+  it('counts trusted XP entries instead of flagging them as waiting', () => {
+    const trusted = { advancement: 'xp', playerAdvancement: 'trusted' } as const;
+    expect(advancementWaiting(emptyLedger(), hero, 1, [request(1, { amount: 100 })], trusted)).toBe(false);
+    expect(advancementWaiting(emptyLedger(), hero, 1, [request(1, { amount: 300 })], trusted)).toBe(true);
   });
 });

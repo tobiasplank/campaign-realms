@@ -1,9 +1,11 @@
 /**
- * Core values in the header of the character page: Armor Class (opens how
- * it is made up), Initiative (rolls with a roller), Speed and Proficiency
- * Bonus. Tiles match the height of the hit point pills.
+ * Core values in the header of the character page: Armor Class, Initiative
+ * (rolls with a roller), Speed and Proficiency Bonus. A small "i" on each
+ * tile (shown on hover) opens its rules and how the value is made up.
+ * Tiles match the height of the hit point pills.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
+import InfoDot from './InfoDot';
 import DetailDrawer from '../../base/DetailDrawer';
 import Icon from '../../base/Icon';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -30,11 +32,27 @@ function Tile({ label, value, accent = false }: { label: string; value: string; 
   );
 }
 
+type Detail = 'ac' | 'initiative' | 'speed' | 'proficiency';
+
+/** Values at the top of a stat's details */
+export function StatFacts({ rows }: { rows: [string, string][] }) {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+      {rows.map(([term, value]) => (
+        <div key={term} className="contents">
+          <dt className="text-fg-muted">{term}</dt>
+          <dd className="font-mono font-semibold text-fg">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export default function CoreStats({ sheet, labels, dictionary, roller, speed }: CoreStatsProps) {
   const t = dictionary.characters.sheet;
   const play = dictionary.characters.play;
-  const [armorOpen, setArmorOpen] = useState(false);
-  const closeArmor = useCallback(() => setArmorOpen(false), []);
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const close = useCallback(() => setDetail(null), []);
   const ac = sheet.armorClass;
   const parts = [
     ac.armor ? formatMessage(t.armorClassArmor, { name: labels.entry('item', ac.armor) }) : ac.unarmoredDefense ? t.armorClassUnarmored : t.armorClassBase,
@@ -43,45 +61,94 @@ export default function CoreStats({ sheet, labels, dictionary, roller, speed }: 
     ...(ac.conditionLoss ? [formatMessage(dictionary.itemConditions.armorLoss, { loss: ac.conditionLoss })] : []),
   ];
 
+  const titles: Record<Detail, string> = { ac: formatMessage(t.armorClassDetails, { value: ac.value }), initiative: t.initiative, speed: t.speed, proficiency: t.proficiency };
+  const info = dictionary.characters.info;
+  const reduced = speed !== undefined && speed !== sheet.speed;
+  // Every tile has a small "i" (shown on hover) for its rules; Initiative still rolls on click
+  const host = (key: Detail, name: string, tile: ReactNode) => (
+    <div className="realm-info-host realm-info-host--corner flex">
+      <InfoDot label={formatMessage(info.details, { name })} onClick={() => setDetail(key)} />
+      {tile}
+    </div>
+  );
+
   return (
     <>
-      <button type="button" className="realm-stat-tile realm-stat-tile--action" aria-haspopup="dialog" onClick={() => setArmorOpen(true)}>
-        <span className="flex items-center gap-1 text-2xs text-fg-muted whitespace-nowrap">
-          <Icon name="shield" className="text-accent" />
-          {t.armorClass}
-        </span>
-        <span className="block font-mono text-2xl font-bold leading-tight text-heading">{ac.value}</span>
-      </button>
-      {roller ? (
-        <button
-          type="button"
-          className="realm-stat-tile realm-stat-tile--action"
-          aria-label={formatMessage(play.roll, { label: play.initiative })}
-          onClick={() => roller.d20('initiative', play.initiative, sheet.initiative, 'dex')}
-        >
-          <Tile label={t.initiative} value={labels.modifier(sheet.initiative)} accent />
-        </button>
-      ) : (
+      {host(
+        'ac',
+        t.armorClass,
         <div className="realm-stat-tile">
-          <Tile label={t.initiative} value={labels.modifier(sheet.initiative)} />
-        </div>
+          <span className="flex items-center gap-1 text-2xs text-fg-muted whitespace-nowrap">
+            <Icon name="shield" className="text-accent" />
+            {t.armorClass}
+          </span>
+          <span className="block font-mono text-2xl font-bold leading-tight text-heading">{ac.value}</span>
+        </div>,
       )}
-      <div className="realm-stat-tile" title={speed !== undefined && speed !== sheet.speed ? formatMessage(dictionary.characters.conditions.speedBase, { speed: formatMessage(t.feet, { value: sheet.speed }) }) : undefined}>
-        <span className="block text-2xs text-fg-muted whitespace-nowrap">{t.speed}</span>
-        <span className={`block font-mono text-2xl font-bold leading-tight ${speed !== undefined && speed !== sheet.speed ? 'text-warning' : 'text-fg'}`}>
-          {formatMessage(t.feet, { value: speed ?? sheet.speed })}
-        </span>
-      </div>
-      <div className="realm-stat-tile">
-        <Tile label={t.proficiency} value={labels.modifier(sheet.proficiencyBonus)} />
-      </div>
-      <DetailDrawer open={armorOpen} title={formatMessage(t.armorClassDetails, { value: ac.value })} onClose={closeArmor} closeLabel={dictionary.ui.close}>
-        <ul className="space-y-1 text-sm text-fg-secondary">
-          {parts.map((part) => (
-            <li key={part}>{part}</li>
-          ))}
-        </ul>
-        <p className="mt-4 text-xs text-fg-muted">{t.armorClassHint}</p>
+      {host(
+        'initiative',
+        t.initiative,
+        roller ? (
+          <button
+            type="button"
+            className="realm-stat-tile realm-stat-tile--action"
+            aria-label={formatMessage(play.roll, { label: play.initiative })}
+            onClick={() => roller.d20('initiative', play.initiative, sheet.initiative, 'dex')}
+          >
+            <Tile label={t.initiative} value={labels.modifier(sheet.initiative)} accent />
+          </button>
+        ) : (
+          <div className="realm-stat-tile">
+            <Tile label={t.initiative} value={labels.modifier(sheet.initiative)} />
+          </div>
+        ),
+      )}
+      {host(
+        'speed',
+        t.speed,
+        <div className="realm-stat-tile">
+          <span className="block text-2xs text-fg-muted whitespace-nowrap">{t.speed}</span>
+          <span className={`block font-mono text-2xl font-bold leading-tight ${reduced ? 'text-warning' : 'text-fg'}`}>{formatMessage(t.feet, { value: speed ?? sheet.speed })}</span>
+        </div>,
+      )}
+      {host(
+        'proficiency',
+        t.proficiency,
+        <div className="realm-stat-tile">
+          <Tile label={t.proficiency} value={labels.modifier(sheet.proficiencyBonus)} />
+        </div>,
+      )}
+      <DetailDrawer open={detail !== null} title={detail ? titles[detail] : ''} onClose={close} closeLabel={dictionary.ui.close}>
+        {detail === 'ac' && (
+          <div className="space-y-3">
+            <ul className="space-y-1 text-sm text-fg-secondary">
+              {parts.map((part) => (
+                <li key={part}>{part}</li>
+              ))}
+            </ul>
+            <p className="text-sm text-fg-secondary">{info.stats.ac}</p>
+            <p className="text-xs text-fg-muted">{t.armorClassHint}</p>
+          </div>
+        )}
+        {detail === 'initiative' && (
+          <div className="space-y-3">
+            <StatFacts rows={[[t.initiative, labels.modifier(sheet.initiative)], [info.stats.initiativeBased, labels.modifier(sheet.abilities.dex.modifier)]]} />
+            <p className="text-sm text-fg-secondary">{info.stats.initiative}</p>
+          </div>
+        )}
+        {detail === 'speed' && (
+          <div className="space-y-3">
+            <StatFacts rows={[[t.speed, formatMessage(t.feet, { value: speed ?? sheet.speed })]]} />
+            <p className="text-sm text-fg-secondary">{info.stats.speed}</p>
+            {reduced && <p className="text-xs text-warning">{formatMessage(info.stats.speedReduced, { speed: formatMessage(t.feet, { value: sheet.speed }) })}</p>}
+          </div>
+        )}
+        {detail === 'proficiency' && (
+          <div className="space-y-3">
+            <StatFacts rows={[[t.proficiency, labels.modifier(sheet.proficiencyBonus)], [info.stats.level, String(sheet.level)]]} />
+            <p className="text-sm text-fg-secondary">{info.stats.proficiency}</p>
+          </div>
+        )}
       </DetailDrawer>
     </>
   );
