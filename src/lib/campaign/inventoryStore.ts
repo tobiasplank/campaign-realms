@@ -509,6 +509,27 @@ export async function shareNpcEntries(
 }
 
 /**
+ * DM roles handing their own character over (characters/handover.ts): the
+ * key of every entry the character holds, wrapped for the new owner. The
+ * database function checks that none is missing.
+ */
+export async function shareCharacterEntriesWith(
+  campaignId: string,
+  characterId: string,
+  keys: CampaignKeys,
+  readerKeys: HybridPublicKeys,
+): Promise<{ entryId: string; wrappedKey: string }[]> {
+  const response = await fetchInventory(campaignId, [characterId]);
+  const rows: { entryId: string; wrappedKey: string }[] = [];
+  for (const entry of response.entries) {
+    if (entry.characterId !== characterId) continue;
+    const key = await entryKey(campaignId, entry, { kind: 'dm', keys });
+    rows.push({ entryId: entry.id, wrappedKey: await wrapInventoryKeyFor(key, contextOf(campaignId, entry), 'owner', entry.readerKeyVersion, readerKeys) });
+  }
+  return rows;
+}
+
+/**
  * After a DM key rotation, wraps the entries this member reads for the
  * current DM key, so DM roles can open them again. Runs in every member's
  * browser; the readers' own wraps stay as they are. Returns the number of

@@ -3,7 +3,7 @@ import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import type { CharacterBuild } from '../../../lib/rules/srd521/types';
 import type { ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
-import type { StoryField } from '../../../lib/rules/srd521/parse';
+import type { CharacterProfile, StoryField } from '../../../lib/rules/srd521/parse';
 import type { RulesLabels } from '../labels';
 import type { CharacterReferences } from '../../../lib/rules/srd521/references';
 import type { Companion } from '../../../lib/rules/srd521/companions';
@@ -15,6 +15,8 @@ export interface CharacterDraft {
   name: string;
   portrait: PortraitRef | null;
   story: Record<StoryField, string>;
+  /** Physical characteristics, lifestyle and faith (saved in the story section) */
+  profile?: CharacterProfile;
   /** Kind and name of the campaign content the build names (plan section 7.9) */
   references: CharacterReferences;
   /** Companions are managed on the character page; the wizard keeps them unchanged */

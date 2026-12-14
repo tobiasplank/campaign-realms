@@ -85,6 +85,17 @@ export function wordMatches(token: string, word: string): boolean {
 
 const termMatches = (term: SearchTerm, token: string) => term.words.some((word) => wordMatches(token, word));
 
+/**
+ * Whether every word of `query` matches a word of `texts` (the wizard's step
+ * search); an empty query matches everything.
+ */
+export function textsMatch(query: string, texts: readonly (string | null | undefined)[]): boolean {
+  const tokens = searchWords(query);
+  if (tokens.length === 0) return true;
+  const words = texts.flatMap((text) => (text ? searchWords(text) : []));
+  return tokens.every((token) => words.some((word) => wordMatches(token, word)));
+}
+
 export const EMPTY_RESULT: SearchResult = { active: false, hits: new Map(), modules: new Set(), tabCounts: new Map() };
 
 /**

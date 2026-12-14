@@ -10,6 +10,7 @@
 import { generateRawAesKey } from '../crypto/aes';
 import { base64ToBytes, bytesToBase64 } from '../crypto/encoding';
 import { openSection, sealSection, type CharacterSectionName, type SectionEnvelope } from '../crypto/characterSections';
+import type { SigningPublicKeys } from '../crypto/types';
 import { checkRevision, localStorageRevisionStore } from '../crypto/revisionGuard';
 import {
   decryptPortrait,
@@ -84,7 +85,7 @@ export const recordRevision = (characterId: string, section: CharacterSectionNam
 /** Strict parser of a decrypted section value */
 export const parseSectionValue = <S extends CharacterSectionName>(section: S, value: unknown): SectionValues[S] | null => PARSERS[section](value);
 
-export function ownerContext(characterId: string, section: CharacterSectionName, keyVersion: number, identity: Identity): KeyWrapContext {
+export function ownerContext(characterId: string, section: CharacterSectionName, keyVersion: number, identity: Pick<Identity, 'userId'>): KeyWrapContext {
   return { characterId, section, keyVersion, recipientKind: 'owner', recipientId: identity.userId };
 }
 
@@ -99,6 +100,8 @@ export async function openOwnSection<S extends CharacterSectionName>(
   identity: Identity,
   /** False for older revisions (checkpoints): they must not trip the rollback warning */
   guard = true,
+  /** Who signed the sections: the owner, or the former owner of a handed-over character until it is re-encrypted */
+  signer: SigningPublicKeys = identity.publicKeys,
 ): Promise<OpenResult<S>> {
   if (!stored) return { ok: false, reason: 'missing' };
   if (!stored.wrappedKey) return { ok: false, reason: 'damaged' };
@@ -109,7 +112,7 @@ export async function openOwnSection<S extends CharacterSectionName>(
       key,
       { characterId, section, keyVersion: envelope.keyVersion, revision: envelope.revision },
       envelope,
-      identity.publicKeys,
+      signer,
     );
     const value = PARSERS[section](opened.value);
     if (!value) return { ok: false, reason: 'damaged' };
@@ -144,8 +147,9 @@ export async function fetchOwnCharacter(characterId: string): Promise<CharacterR
   return records.find((record) => record.id === characterId) ?? null;
 }
 
-export async function createCharacter(): Promise<{ id: string; publicId: string; keyVersion: number }> {
-  return request('/api/characters', { method: 'POST', body: '{}' });
+/** Creates an empty draft; `reserveCampaignId`: a DM role parks it in reserve for a later player of that campaign */
+export async function createCharacter(reserveCampaignId?: string): Promise<{ id: string; publicId: string; keyVersion: number }> {
+  return request('/api/characters', { method: 'POST', body: JSON.stringify(reserveCampaignId ? { reserveCampaignId } : {}) });
 }
 
 /**

@@ -19,6 +19,7 @@ export const NOTIFICATION_KINDS = [
   'character_leveled',
   'advancement_requested',
   'campaign_log',
+  'character_received',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -59,6 +60,7 @@ export function notificationHref(kind: NotificationKind, campaignPublicId: strin
     case 'character_leveled':
       return characterPublicId ? `${campaign}/players/${characterPublicId}/review` : `${campaign}/players`;
     case 'character_approved':
+    case 'character_received':
     case 'proposal_received':
     case 'xp_awarded':
     case 'level_granted':

@@ -1,8 +1,10 @@
 /**
  * Re-encrypts a character that left its campaign without a new key version
- * (released by a DM, owner left the campaign, campaign deleted). The owner's
- * client does it as soon as it opens the character; the page reloads
- * afterwards so every view works with the new keys.
+ * (released by a DM, owner left the campaign, campaign deleted), or that a
+ * DM role just handed to this user (`finishHandover`, the character stays in
+ * its campaign). The owner's client does it as soon as it opens the
+ * character; the page reloads afterwards so every view works with the new
+ * keys.
  */
 import { useEffect, useState } from 'react';
 import Alert from '../base/Alert';
@@ -10,6 +12,9 @@ import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CharacterRecord } from '../../lib/characters/wire';
 import { rekeyCharacter } from '../../lib/characters/client';
+import { finishHandover } from '../../lib/characters/handover';
+import { ensureCampaignKeys } from '../../lib/campaign/keys';
+import { formatMessage } from '../../lib/ui/format';
 
 /** One run per character and page, also under React's double effects */
 const running = new Set<string>();
@@ -18,17 +23,21 @@ export default function RekeyNotice({
   record,
   identity,
   labels,
+  handoverLabels,
 }: {
   record: CharacterRecord;
   identity: Identity;
   labels: TranslationDictionary['characters']['campaign'];
+  handoverLabels: TranslationDictionary['characters']['handover'];
 }) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!record.rekeyRequired || running.has(record.id)) return;
     running.add(record.id);
-    rekeyCharacter(record, identity)
+    const campaignId = record.campaignId;
+    const run = record.handoverFrom && campaignId ? ensureCampaignKeys(campaignId, identity).then((keys) => finishHandover(record, identity, keys)) : rekeyCharacter(record, identity);
+    run
       .then(() => window.location.reload())
       .catch((err) => {
         console.error('[characters] Re-encryption failed:', err);
@@ -38,5 +47,12 @@ export default function RekeyNotice({
   }, [record, identity]);
 
   if (!record.rekeyRequired) return null;
+  if (record.handoverFrom) {
+    return failed ? (
+      <Alert tone="danger">{handoverLabels.finishFailed}</Alert>
+    ) : (
+      <Alert tone="info">{formatMessage(handoverLabels.finishing, { name: record.handoverFrom.name || handoverLabels.someone })}</Alert>
+    );
+  }
   return failed ? <Alert tone="danger">{labels.rekeyFailed}</Alert> : <Alert tone="info">{labels.rekeying}</Alert>;
 }

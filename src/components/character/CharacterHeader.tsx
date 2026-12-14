@@ -60,6 +60,7 @@ export function OwnerActions({
   levelUpHref,
   onDuplicate,
   onDelete,
+  onHandOver,
   busy = null,
   damaged = false,
   lockedReason,
@@ -72,6 +73,8 @@ export function OwnerActions({
   levelUpHref?: string | null;
   onDuplicate?: () => void;
   onDelete?: () => Promise<void> | void;
+  /** DM roles: hand the character to a player or park it in reserve */
+  onHandOver?: () => void;
   busy?: 'duplicate' | 'delete' | null;
   damaged?: boolean;
   /** Why these actions are not available (greyed out) */
@@ -116,6 +119,11 @@ export function OwnerActions({
       {onDuplicate && (
         <Button variant="secondary" size="sm" icon="files" className="justify-center" busy={busy === 'duplicate'} disabled={busy !== null || damaged} onClick={onDuplicate}>
           {busy === 'duplicate' ? t.duplicating : t.duplicate}
+        </Button>
+      )}
+      {onHandOver && (
+        <Button variant="secondary" size="sm" icon="user-check" className="justify-center" disabled={busy !== null || damaged} onClick={onHandOver}>
+          {dictionary.characters.handover.action}
         </Button>
       )}
       {onDelete && (

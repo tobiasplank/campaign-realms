@@ -52,7 +52,9 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
     const former = formerName(ref);
     if (former !== null) return references[formerLineage(ref) ?? ''] ? `${former} (${choices.formerCampaign})` : former;
     const found = content.get(kind, ref);
-    return found ? text(found.name) : refKey(ref);
+    if (found) return text(found.name);
+    // Campaign content this character can't use: never show its id
+    return parseContentRef(ref)?.source === 'campaign' ? choices.unavailableContent : refKey(ref);
   };
   const gp = (copper: number) => formatMessage(choices.equipmentCoins, { gp: Math.round(copper) / 100 });
 

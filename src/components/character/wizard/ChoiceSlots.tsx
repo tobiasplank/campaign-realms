@@ -14,6 +14,7 @@ import DetailDrawer from '../../base/DetailDrawer';
 import Icon from '../../base/Icon';
 import NumberStepper from '../../base/NumberStepper';
 import OptionCard from '../../base/OptionCard';
+import { useWizardFilter, WizardSearchAll } from '../../base/wizard/WizardSearch';
 import RulesText from '../../base/RulesText';
 import { formatMessage } from '../../../lib/ui/format';
 import { maxPicksOf, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
@@ -66,6 +67,14 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
   };
 
   const [detail, setDetail] = useState<{ slot: ChoiceSlot; value: string } | null>(null);
+  // Step search: a matching slot title shows all its options, otherwise only the matching options
+  const filter = useWizardFilter();
+  const optionTexts = (slot: ChoiceSlot, value: string): string[] => {
+    const entryKind = slot.kind === 'feat' ? 'feat' : slot.kind === 'subclass' ? 'subclass' : slot.kind === 'cantrip' || slot.kind === 'spell' ? 'spell' : null;
+    const names = entryKind ? Object.values(content.get(entryKind, value)?.name ?? {}) : [];
+    const lines = slot.kind === 'equipment-option' ? labels.equipmentLines(slot, value, resolved) : [];
+    return [labels.pick(slot, value, resolved), ...names, ...lines];
+  };
   const taken = useMemo(() => takenOptions(resolved, content), [resolved, content]);
   const detailText = detail ? details(detail.slot, detail.value) : undefined;
 
@@ -87,6 +96,9 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
       {slots.map((slot) => {
         const picks = resolved.picks.get(slot.id) ?? [];
         const title = labels.slotTitle(slot);
+        const titleHit = !filter.active || filter.matches([title]);
+        const shownOptions = titleHit ? (slot.options ?? []) : (slot.options ?? []).filter((value) => filter.matches(optionTexts(slot, value)));
+        if (!titleHit && shownOptions.length === 0) return null;
         if (slot.options === null) {
           return (
             <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="space-y-2">
@@ -108,19 +120,23 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
             const source = blockingSource(taken, slot, option);
             if (source) takenBy.set(option, labels.takenSource(source, resolved));
           }
+          const picker = (
+            <SpellPicker
+              slot={slot}
+              picks={picks}
+              onChange={(next) => setPicks(slot, next)}
+              content={content}
+              labels={labels}
+              dictionary={dictionary}
+              takenBy={takenBy}
+              kept={kept?.get(slot.id)}
+            />
+          );
           return (
             <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="space-y-3" aria-label={title}>
               {header}
-              <SpellPicker
-                slot={slot}
-                picks={picks}
-                onChange={(next) => setPicks(slot, next)}
-                content={content}
-                labels={labels}
-                dictionary={dictionary}
-                takenBy={takenBy}
-                kept={kept?.get(slot.id)}
-              />
+              {/* A matching slot title shows every spell; otherwise the picker filters by the step search */}
+              {titleHit && filter.active ? <WizardSearchAll>{picker}</WizardSearchAll> : picker}
             </section>
           );
         }
@@ -171,7 +187,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
               aria-label={title}
               className={slot.kind === 'equipment-option' ? 'grid gap-2' : wide ? 'grid gap-3 lg:grid-cols-2' : 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3'}
             >
-              {slot.options.map((value) => {
+              {shownOptions.map((value) => {
                 const times = count(picks, value);
                 const checked = times > 0;
                 const option = slot.kind === 'class-option' ? classOption(resolved, slot, value) : undefined;

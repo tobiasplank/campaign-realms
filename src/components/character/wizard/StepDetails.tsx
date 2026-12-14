@@ -1,5 +1,6 @@
 /**
- * Alignment and details (name, encrypted portrait, story, notes).
+ * Alignment and details (name, encrypted portrait, profile with physical
+ * characteristics, lifestyle and faith, story, notes).
  */
 import { useEffect, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
@@ -7,13 +8,14 @@ import Button from '../../base/Button';
 import Icon from '../../base/Icon';
 import ImageCropEditor from '../../base/ImageCropEditor';
 import OptionCard from '../../base/OptionCard';
+import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import { formatMessage } from '../../../lib/ui/format';
 import { CHARACTER_AVATAR_PRESET, compressImageToWebP } from '../../../lib/images/compressor';
 import { deletePortrait, loadPortraitUrl, uploadPortrait, CharacterApiError } from '../../../lib/characters/client';
 import { ALIGNMENTS } from '../../../lib/rules/srd521/types';
-import { LIMITS, STORY_FIELDS, type PortraitRef } from '../../../lib/rules/srd521/parse';
+import { LIFESTYLES, LIMITS, PROFILE_FIELDS, STORY_FIELDS, type CharacterProfile, type Lifestyle, type PortraitRef } from '../../../lib/rules/srd521/parse';
 import { cropStyle } from '../../../lib/images/crop';
 import type { StepProps } from './types';
 
@@ -108,6 +110,13 @@ export function StepDetails({ data, update, dictionary, t: tw }: StepProps) {
     update({ portrait: null });
   };
 
+  const profile: CharacterProfile = data.profile ?? {};
+  const setProfile = (patch: Partial<CharacterProfile>) => update({ profile: { ...profile, ...patch } });
+  const lifestyleOptions: { value: Lifestyle | ''; label: string }[] = [
+    { value: '', label: t.lifestyleNone },
+    ...LIFESTYLES.map((value) => ({ value, label: dictionary.rules.lifestyles[value] })),
+  ];
+
   return (
     <div className="space-y-6">
       <WizardStepHeader title={t.title} description={t.text} />
@@ -179,6 +188,34 @@ export function StepDetails({ data, update, dictionary, t: tw }: StepProps) {
           />
         )}
         {error && <Alert tone="danger">{error}</Alert>}
+      </div>
+
+      <div className="space-y-4 pt-4 border-t border-line-subtle">
+        <div>
+          <h3 className="font-serif font-bold text-heading">{t.profileTitle}</h3>
+          <p className="text-2xs text-fg-muted mt-1">{t.profileHint}</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {PROFILE_FIELDS.filter((field) => field !== 'faith').map((field) => (
+            <TextField
+              key={field}
+              label={t.profile[field]}
+              value={profile[field] ?? ''}
+              onChange={(value) => setProfile({ [field]: value })}
+              maxLength={LIMITS.profileField}
+            />
+          ))}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SelectField
+            label={t.profile.lifestyle}
+            value={profile.lifestyle ?? ''}
+            options={lifestyleOptions}
+            onChange={(value) => setProfile({ lifestyle: value === '' ? undefined : value })}
+            hint={t.lifestyleHint}
+          />
+          <TextField label={t.profile.faith} value={profile.faith ?? ''} onChange={(faith) => setProfile({ faith })} maxLength={LIMITS.profileField} hint={t.faithHint} />
+        </div>
       </div>
 
       <div className="space-y-4 pt-4 border-t border-line-subtle">

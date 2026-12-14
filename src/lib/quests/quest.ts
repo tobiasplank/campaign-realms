@@ -14,6 +14,7 @@
 import { absoluteDay, isValidDate, type CalendarPayload, type GameDate } from '../calendar';
 import { isAudienceKey } from '../wiki/doc';
 import { parseVeilHints, type VeilHints } from '../textFragments/fragment';
+import { STANDARD_CURRENCY, coinKey } from '../campaign/currency';
 
 export const QUEST_VERSION = 1;
 
@@ -80,10 +81,20 @@ export interface QuestRewardItem {
   condition?: string;
 }
 
+/** Who a reward counts for: everyone named gets it in full, or all share it */
+export const REWARD_SHARES = ['total', 'each'] as const;
+export type RewardShare = (typeof REWARD_SHARES)[number];
+
 export interface QuestReward {
   xp: number;
-  /** Coins of the standard currency by coin id */
+  /**
+   * Coins by coin key `<currencyId>:<coinId>` (any campaign currency).
+   * Rewards stored before campaign currencies named standard coin ids
+   * ("gp"); the parser reads them as coins of the standard currency.
+   */
   coins: Record<string, number>;
+  /** 'each': every recipient gets the reward in full; missing: the reward is shared */
+  share?: 'each';
   items: QuestRewardItem[];
   /** Anything else (favours, titles, land) */
   text: string;
@@ -158,7 +169,8 @@ export const DEFAULT_QUEST_SETTINGS: QuestSettingsPayload = { v: 1, categories: 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ITEM_REF = /^(srd|campaign):\S{1,200}$/;
 const INVOLVED_REF = /^(world|party):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const COIN_ID = /^[a-z0-9_-]{1,20}$/;
+const LEGACY_COIN_ID = /^[a-z0-9_-]{1,20}$/;
+const COIN_KEY = /^[a-z0-9-]{1,40}:[a-z0-9-]{1,40}$/;
 const STAGE_ID = /^[a-z0-9_-]{1,40}$/;
 const CATEGORY_ID = /^(main|side|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
@@ -206,15 +218,17 @@ function parseInvolved(value: unknown): QuestInvolved[] | null {
 }
 
 export function parseReward(value: unknown): QuestReward | null {
-  if (!isObject(value) || !hasOnly(value, ['xp', 'coins', 'items', 'text'])) return null;
+  if (!isObject(value) || !hasOnly(value, ['xp', 'coins', 'items', 'text', 'share'])) return null;
+  if (value.share !== undefined && value.share !== 'each') return null;
   const xp = count(value.xp, QUEST_LIMITS.xp);
   const rewardText = text(value.text, QUEST_LIMITS.rewardText);
   if (xp === null || rewardText === null || !isObject(value.coins) || !Array.isArray(value.items) || value.items.length > QUEST_LIMITS.rewardItems) return null;
   const coins: Record<string, number> = {};
   for (const [id, amount] of Object.entries(value.coins)) {
     const parsed = count(amount, QUEST_LIMITS.coins);
-    if (!COIN_ID.test(id) || parsed === null) return null;
-    if (parsed > 0) coins[id] = parsed;
+    const key = COIN_KEY.test(id) ? id : LEGACY_COIN_ID.test(id) ? coinKey(STANDARD_CURRENCY, id) : null;
+    if (key === null || parsed === null) return null;
+    if (parsed > 0) coins[key] = (coins[key] ?? 0) + parsed;
   }
   const items: QuestRewardItem[] = [];
   for (const item of value.items) {
@@ -224,7 +238,7 @@ export function parseReward(value: unknown): QuestReward | null {
     if (item.condition !== undefined && (typeof item.condition !== 'string' || !STAGE_ID.test(item.condition))) return null;
     items.push({ ref: item.ref, quantity, ...(item.condition ? { condition: item.condition as string } : {}) });
   }
-  return { xp, coins, items, text: rewardText };
+  return { xp, coins, items, text: rewardText, ...(value.share === 'each' ? { share: 'each' as const } : {}) };
 }
 
 function parseDate(value: unknown): GameDate | null | undefined {
@@ -352,16 +366,23 @@ export function duePayments(quest: QuestPayload, secret: Pick<QuestSecretPayload
   return due;
 }
 
-/** Sum of reward parts (for the distribution wizard) */
-export function sumRewards(rewards: readonly QuestReward[]): QuestReward {
+/**
+ * Sum of reward parts (for the distribution wizard). When every part is
+ * per person, the sum is per person too; when parts are mixed, per-person
+ * parts count once for each of the `people` recipients and the sum is shared.
+ */
+export function sumRewards(rewards: readonly QuestReward[], people = 1): QuestReward {
+  const each = rewards.length > 0 && rewards.every((reward) => reward.share === 'each');
   const total = emptyReward();
+  if (each) total.share = 'each';
   for (const reward of rewards) {
-    total.xp += reward.xp;
-    for (const [coin, amount] of Object.entries(reward.coins)) total.coins[coin] = (total.coins[coin] ?? 0) + amount;
+    const times = !each && reward.share === 'each' ? Math.max(1, people) : 1;
+    total.xp += reward.xp * times;
+    for (const [coin, amount] of Object.entries(reward.coins)) total.coins[coin] = (total.coins[coin] ?? 0) + amount * times;
     for (const item of reward.items) {
       const same = total.items.find((entry) => entry.ref === item.ref && entry.condition === item.condition);
-      if (same) same.quantity += item.quantity;
-      else total.items.push({ ...item });
+      if (same) same.quantity += item.quantity * times;
+      else total.items.push({ ...item, quantity: item.quantity * times });
     }
   }
   return total;

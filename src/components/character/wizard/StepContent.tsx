@@ -11,6 +11,7 @@ import Icon from '../../base/Icon';
 import Button from '../../base/Button';
 import NumberStepper from '../../base/NumberStepper';
 import OptionCard from '../../base/OptionCard';
+import { WizardSearchHit } from '../../base/wizard/WizardSearch';
 import RulesText from '../../base/RulesText';
 import SegmentedControl from '../../base/SegmentedControl';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
@@ -172,20 +173,20 @@ export function StepClass(props: StepClassProps) {
         {content.list('class').map((entry) => {
           const data = entry.data;
           const primary = data.primaryAbilities.abilities.map(labels.ability).join(data.primaryAbilities.mode === 'any' ? ' / ' : ', ');
+          const saves = data.savingThrows.map(labels.ability).join(', ');
           return (
-            <OptionCard
-              key={entry.ref}
-              title={labels.text(entry.name)}
-              checked={props.data.build.class === entry.ref}
-              onSelect={() => select(entry.ref)}
-              hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
-              badge={formatMessage(t.classStep.hitDie, { die: data.hitDie })}
-              description={formatMessage(t.classStep.primary, { abilities: primary })}
-            >
-              <span className="block text-2xs text-fg-faint">
-                {formatMessage(t.classStep.saves, { abilities: data.savingThrows.map(labels.ability).join(', ') })}
-              </span>
-            </OptionCard>
+            <WizardSearchHit key={entry.ref} texts={[...Object.values(entry.name), primary, saves]}>
+              <OptionCard
+                title={labels.text(entry.name)}
+                checked={props.data.build.class === entry.ref}
+                onSelect={() => select(entry.ref)}
+                hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
+                badge={formatMessage(t.classStep.hitDie, { die: data.hitDie })}
+                description={formatMessage(t.classStep.primary, { abilities: primary })}
+              >
+                <span className="block text-2xs text-fg-faint">{formatMessage(t.classStep.saves, { abilities: saves })}</span>
+              </OptionCard>
+            </WizardSearchHit>
           );
         })}
       </div>
@@ -330,23 +331,23 @@ export function StepSubclass(props: StepProps) {
               {(slot.options ?? []).map((ref) => {
                 const entry = content.get('subclass', ref);
                 if (!entry) return null;
+                const features = entry.data.features.filter((feature) => feature.level <= cls.level).map((feature) => labels.text(feature.name));
                 return (
-                  <div key={ref} className="space-y-1.5">
-                    <OptionCard
-                      title={labels.text(entry.name)}
-                      checked={picked === ref}
-                      onSelect={() => select(ref)}
-                      hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
-                      description={entry.data.features
-                        .filter((feature) => feature.level <= cls.level)
-                        .map((feature) => labels.text(feature.name))
-                        .join(' · ')}
-                    />
-                    <button type="button" className="realm-details-link" onClick={() => setDetailRef(ref)}>
-                      <Icon name="info" />
-                      {dictionary.ui.details}
-                    </button>
-                  </div>
+                  <WizardSearchHit key={ref} texts={[...Object.values(entry.name), ...features]}>
+                    <div className="space-y-1.5">
+                      <OptionCard
+                        title={labels.text(entry.name)}
+                        checked={picked === ref}
+                        onSelect={() => select(ref)}
+                        hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
+                        description={features.join(' · ')}
+                      />
+                      <button type="button" className="realm-details-link" onClick={() => setDetailRef(ref)}>
+                        <Icon name="info" />
+                        {dictionary.ui.details}
+                      </button>
+                    </div>
+                  </WizardSearchHit>
                 );
               })}
             </div>
@@ -463,28 +464,34 @@ export function StepBackground(props: StepProps) {
     <div className="space-y-6">
       <WizardStepHeader title={t.originStep.title} description={t.originStep.text} />
       <div role="radiogroup" aria-label={t.originStep.title} className="grid gap-3 sm:grid-cols-2">
-        {content.list('background').map((entry) => (
-          <OptionCard
-            key={entry.ref}
-            title={labels.text(entry.name)}
-            checked={data.build.background === entry.ref}
-            onSelect={() => select(entry.ref)}
-            hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
-            description={formatMessage(t.originStep.feat, { feat: labels.entry('feat', content.resolve('feat', entry.data.feat.feat)) })}
-          >
-            <span className="block text-2xs text-fg-faint">
-              {formatMessage(t.originStep.abilities, { abilities: entry.data.abilityScores.map(labels.abilityShort).join(', ') })}
-            </span>
-            <span className="block text-2xs text-fg-faint">
-              {formatMessage(t.originStep.skills, { skills: entry.data.skills.map(labels.skill).join(', ') })}
-            </span>
-            {entry.data.tools.fixed.length > 0 && (
-              <span className="block text-2xs text-fg-faint">
-                {formatMessage(t.originStep.tools, { tools: entry.data.tools.fixed.map((tool) => labels.entry('item', content.resolve('item', tool))).join(', ') })}
-              </span>
-            )}
-          </OptionCard>
-        ))}
+        {content.list('background').map((entry) => {
+          const feat = labels.entry('feat', content.resolve('feat', entry.data.feat.feat));
+          const skills = entry.data.skills.map(labels.skill).join(', ');
+          const tools = entry.data.tools.fixed.map((tool) => labels.entry('item', content.resolve('item', tool))).join(', ');
+          return (
+            <WizardSearchHit key={entry.ref} texts={[...Object.values(entry.name), feat, skills, tools]}>
+              <OptionCard
+                title={labels.text(entry.name)}
+                checked={data.build.background === entry.ref}
+                onSelect={() => select(entry.ref)}
+                hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
+                description={formatMessage(t.originStep.feat, { feat })}
+              >
+                <span className="block text-2xs text-fg-faint">
+                  {formatMessage(t.originStep.abilities, { abilities: entry.data.abilityScores.map(labels.abilityShort).join(', ') })}
+                </span>
+                <span className="block text-2xs text-fg-faint">
+                  {formatMessage(t.originStep.skills, { skills })}
+                </span>
+                {entry.data.tools.fixed.length > 0 && (
+                  <span className="block text-2xs text-fg-faint">
+                    {formatMessage(t.originStep.tools, { tools })}
+                  </span>
+                )}
+              </OptionCard>
+            </WizardSearchHit>
+          );
+        })}
       </div>
       {slots.length > 0 && (
         <div className="space-y-4 pt-2 border-t border-line-subtle">
@@ -508,20 +515,21 @@ export function StepSpecies(props: StepProps) {
       <WizardStepHeader title={t.speciesStep.title} description={t.speciesStep.text} />
       <div role="radiogroup" aria-label={t.speciesStep.title} className="grid gap-3 sm:grid-cols-2">
         {content.list('species').map((entry) => (
-          <OptionCard
-            key={entry.ref}
-            title={labels.text(entry.name)}
-            checked={data.build.species === entry.ref}
-            onSelect={() => select(entry.ref)}
-            hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
-            description={[
-              entry.data.sizes.map((size) => props.dictionary.rules.sizes[size]).join(' / '),
-              formatMessage(t.speciesStep.speed, { speed: entry.data.speed }),
-              entry.data.darkvision ? formatMessage(t.speciesStep.darkvision, { range: entry.data.darkvision }) : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          />
+          <WizardSearchHit key={entry.ref} texts={Object.values(entry.name)}>
+            <OptionCard
+              title={labels.text(entry.name)}
+              checked={data.build.species === entry.ref}
+              onSelect={() => select(entry.ref)}
+              hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
+              description={[
+                entry.data.sizes.map((size) => props.dictionary.rules.sizes[size]).join(' / '),
+                formatMessage(t.speciesStep.speed, { speed: entry.data.speed }),
+                entry.data.darkvision ? formatMessage(t.speciesStep.darkvision, { range: entry.data.darkvision }) : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            />
+          </WizardSearchHit>
         ))}
       </div>
       {slots.length > 0 && (

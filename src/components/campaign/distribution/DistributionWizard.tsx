@@ -50,7 +50,7 @@ import {
   type OpenedEntry,
 } from '../../../lib/campaign/inventoryStore';
 import type { InventoryResponse } from '../../../lib/campaign/inventoryWire';
-import { CURRENCY_LIMITS, STANDARD_CURRENCY, activeCoins, coinKey, currencyOf, largestCoins, takeFromPurse, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
+import { CURRENCY_LIMITS, STANDARD_CURRENCY, activeCoins, coinKey, currencyOf, largestCoins, splitCoinKey, takeFromPurse, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
 import { percentsValid, shareAmount, shareCoins, shareItem, type ItemMode } from '../../../lib/campaign/distribution';
 import { loadStartingEquipment, type StartingEquipment } from '../../../lib/campaign/startingEquipment';
@@ -173,21 +173,30 @@ function lootData(loot: LootPrefill, context: WizardContext, xpUsed: boolean, la
       ref: item.ref,
       ...(item.condition ? { condition: item.condition } : {}),
       quantity: item.quantity,
-      // Loot is shared out, not given to everyone
-      mode: 'equal' as const,
+      // Loot is shared out, unless a quest pays every character in full
+      mode: loot.share === 'each' ? ('each' as const) : ('equal' as const),
       individual: {},
     }))
     .concat(trinkets);
-  // Reward coins name coins of the standard currency
-  const standard = currencyOf(context.book, STANDARD_CURRENCY);
-  const coins = Object.fromEntries(Object.entries(loot.coins ?? {}).flatMap(([id, amount]) => (standard?.coins.some((coin) => coin.id === id) ? [[coinKey(STANDARD_CURRENCY, id), amount]] : [])));
+  // Reward coins name coin keys; older tabs sent standard coin ids
+  const coins = Object.fromEntries(
+    Object.entries(loot.coins ?? {}).flatMap(([id, amount]) => {
+      const key = splitCoinKey(id) ? id : coinKey(STANDARD_CURRENCY, id);
+      const parts = splitCoinKey(key);
+      const currency = parts ? currencyOf(context.book, parts.currencyId) : null;
+      return currency?.coins.some((coin) => coin.id === parts?.coinId && !coin.archived) ? [[key, amount]] : [];
+    }),
+  );
+  const share: ShareChoice = loot.share === 'each' ? { mode: 'each', split: 'equal' } : { mode: 'split', split: 'equal' };
   return {
     ...INITIAL,
     characters,
     xp: xpUsed && loot.xp > 0 ? loot.xp : null,
-    xpShare: { mode: 'split', split: 'equal' },
+    xpShare: share,
     coins,
-    coinShare: { mode: 'split', split: 'equal' },
+    // The coin step opens on a currency the reward pays in
+    currencyId: splitCoinKey(Object.keys(coins)[0] ?? '')?.currencyId ?? INITIAL.currencyId,
+    coinShare: share,
     items,
     reason: loot.title.slice(0, INVENTORY_LIMITS.reason),
   };

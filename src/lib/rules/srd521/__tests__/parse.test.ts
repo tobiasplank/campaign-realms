@@ -108,6 +108,19 @@ describe('section parsers', () => {
     expect(parseCharacterStory({ version: 1, fields: { flaws: 'x'.repeat(20_001) } })).toBeNull();
     expect(parseCharacterStory({ version: 2, fields: {} })).toBeNull();
   });
+
+  it('reads the optional profile and rejects malformed ones', () => {
+    const profile = { age: '34', gender: 'female', height: '1.70 m', weight: '60 kg', eyes: 'grey', hair: 'black', skin: 'tanned', lifestyle: 'modest', faith: 'The Old Faith' };
+    expect(parseCharacterStory({ version: 1, fields: {}, profile })?.profile).toEqual(profile);
+    // Empty texts are dropped; an empty profile is left out
+    expect(parseCharacterStory({ version: 1, fields: {}, profile: { age: ' ', hair: 'red' } })?.profile).toEqual({ hair: 'red' });
+    expect(parseCharacterStory({ version: 1, fields: {}, profile: { age: '' } })).toEqual(parseCharacterStory({ version: 1, fields: {} }));
+    expect(parseCharacterStory({ version: 1, fields: {}, profile: { shoeSize: '42' } })).toBeNull();
+    expect(parseCharacterStory({ version: 1, fields: {}, profile: { lifestyle: 'lavish' } })).toBeNull();
+    expect(parseCharacterStory({ version: 1, fields: {}, profile: { age: 'x'.repeat(121) } })).toBeNull();
+    expect(parseCharacterStory({ version: 1, fields: {}, profile: { hair: 'red\nblack' } })).toBeNull();
+    expect(parseCharacterStory({ version: 1, fields: {}, profile: 'tall' })).toBeNull();
+  });
 });
 
 describe('companions in the sheet section', () => {

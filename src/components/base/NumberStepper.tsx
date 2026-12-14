@@ -1,8 +1,10 @@
 /**
  * NumberStepper: a small integer control with minus and plus buttons
  * (starting level, ability points, repeatable options). The value is
- * announced politely to screen readers when it changes.
+ * announced politely to screen readers when it changes. `typeable` shows a
+ * number field instead, for values that are copied from elsewhere.
  */
+import { useEffect, useState } from 'react';
 import Button from './Button';
 
 interface NumberStepperProps {
@@ -16,16 +18,46 @@ interface NumberStepperProps {
   increaseLabel: string;
   /** Display text of the value (defaults to the number) */
   format?: (value: number) => string;
+  /** The value can also be typed in (labelled with `label`) */
+  typeable?: boolean;
   className?: string;
 }
 
-export default function NumberStepper({ value, min, max, onChange, label, decreaseLabel, increaseLabel, format, className }: NumberStepperProps) {
+/** Number field that reports only whole values within the range; shows the value again on blur */
+function TypedValue({ value, min, max, onChange, label }: Pick<NumberStepperProps, 'value' | 'min' | 'max' | 'onChange' | 'label'>) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  return (
+    <input
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      step={1}
+      aria-label={label}
+      value={text}
+      onChange={(event) => {
+        setText(event.target.value);
+        const next = Number(event.target.value);
+        if (event.target.value.trim() !== '' && Number.isInteger(next) && next >= min && next <= max) onChange(next);
+      }}
+      onBlur={() => setText(String(value))}
+      className="realm-input realm-stepper-input"
+    />
+  );
+}
+
+export default function NumberStepper({ value, min, max, onChange, label, decreaseLabel, increaseLabel, format, typeable = false, className }: NumberStepperProps) {
   return (
     <div role="group" aria-label={label} className={className ? `inline-flex items-center gap-2 ${className}` : 'inline-flex items-center gap-2'}>
       <Button size="sm" variant="secondary" icon="minus" aria-label={decreaseLabel} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))} />
-      <output aria-live="polite" className="min-w-10 text-center text-sm font-semibold text-fg tabular-nums">
-        {format ? format(value) : value}
-      </output>
+      {typeable ? (
+        <TypedValue value={value} min={min} max={max} onChange={onChange} label={label} />
+      ) : (
+        <output aria-live="polite" className="min-w-10 text-center text-sm font-semibold text-fg tabular-nums">
+          {format ? format(value) : value}
+        </output>
+      )}
       <Button size="sm" variant="secondary" icon="plus" aria-label={increaseLabel} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))} />
     </div>
   );

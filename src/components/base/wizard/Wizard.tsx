@@ -7,7 +7,7 @@
  * data; this component owns navigation, validation flow, cancel handling
  * and the guard against leaving with unsaved changes.
  */
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Icon, { type IconName } from '../Icon';
 import Button from '../Button';
 import ConfirmButton from '../ConfirmButton';
@@ -15,6 +15,7 @@ import Alert from '../Alert';
 import WizardNav from './WizardNav';
 import { useWizard } from './useWizard';
 import type { WizardStep } from './types';
+import { WizardSearchField, WizardSearchProvider, type WizardSearchLabels } from './WizardSearch';
 import type { AlertTone } from '../../../lib/ui/alert';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { flashElement } from '../../../lib/ui/focusTarget';
@@ -59,6 +60,8 @@ interface WizardProps<TData> {
    * every step and "Next step" becomes secondary.
    */
   saveAnytime?: boolean;
+  /** Search field above every step that filters the step's options (WizardSearch.tsx) */
+  search?: WizardSearchLabels;
 }
 
 export default function Wizard<TData>({
@@ -80,9 +83,13 @@ export default function Wizard<TData>({
   navFooterNote,
   requestedStep,
   saveAnytime = false,
+  search,
 }: WizardProps<TData>) {
   const wizard = useWizard(steps, data);
   const step = wizard.currentStep;
+  // The search belongs to the step it was typed in
+  const [query, setQuery] = useState('');
+  useEffect(() => setQuery(''), [step.key]);
 
   // Jump to a requested step once it is part of the flow.
   const handledRequest = useRef<number | null>(null);
@@ -200,7 +207,14 @@ export default function Wizard<TData>({
               </Alert>
             )}
           </div>
-          {step.render({ data, update, goTo: wizard.goTo })}
+          {search ? (
+            <>
+              <WizardSearchField value={query} onChange={setQuery} labels={search} />
+              <WizardSearchProvider query={query}>{step.render({ data, update, goTo: wizard.goTo })}</WizardSearchProvider>
+            </>
+          ) : (
+            step.render({ data, update, goTo: wizard.goTo })
+          )}
         </div>
 
         {showAside && (

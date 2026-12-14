@@ -9,6 +9,7 @@ import {
   parseAdvancementRequest,
   rejectRequest,
   standingOf,
+  xpTotalEntry,
   type LedgerEntry,
   type OpenRequest,
 } from '../advancements';
@@ -61,6 +62,22 @@ describe('advancement ledger', () => {
     expect(parseAdvancementLedger({ ...ledger, characters: { [hero]: { xp: -1, level: null } } }).ok).toBe(false);
     expect(parseAdvancementLedger({ ...ledger, log: [{ ...ledger.log[0], kind: 'level', amount: 21 }] }).ok).toBe(false);
     expect(parseAdvancementLedger({ ...ledger, log: [{ ...ledger.log[0], amount: 0 }] }).ok).toBe(false);
+  });
+});
+
+describe('xpTotalEntry', () => {
+  const meta = { id: 'e1', at: '2026-12-14T10:00:00.000Z', by: 'dm', reason: 'Changed on the character sheet' };
+
+  it('writes the difference to the shown total, also downwards', () => {
+    expect(xpTotalEntry('c1', 300, 900, meta)).toEqual({ ...meta, kind: 'xp', characters: ['c1'], amount: 600 });
+    expect(xpTotalEntry('c1', 900, 450, meta)?.amount).toBe(-450);
+    const ledger = addLedgerEntry(emptyLedger(), xpTotalEntry('c1', 0, 2_700, meta)!);
+    expect(ledger.characters.c1.xp).toBe(2_700);
+  });
+
+  it('writes nothing for an unchanged total and clamps the range', () => {
+    expect(xpTotalEntry('c1', 900, 900, meta)).toBeNull();
+    expect(xpTotalEntry('c1', 100, -50, meta)?.amount).toBe(-100);
   });
 });
 

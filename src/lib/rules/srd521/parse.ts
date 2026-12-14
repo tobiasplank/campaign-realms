@@ -45,6 +45,7 @@ export const LIMITS = {
   label: 80,
   notes: 20_000,
   storyField: 20_000,
+  profileField: 120,
   portraitPath: 200,
 } as const;
 
@@ -282,10 +283,20 @@ export interface CharacterCardSection {
 export const STORY_FIELDS = ['appearance', 'personality', 'ideals', 'bonds', 'flaws', 'backstory', 'secrets'] as const;
 export type StoryField = (typeof STORY_FIELDS)[number];
 
+/** Lifestyles of the SRD 5.2.1 lifestyle expenses */
+export const LIFESTYLES = ['wretched', 'squalid', 'poor', 'modest', 'comfortable', 'wealthy', 'aristocratic'] as const;
+export type Lifestyle = (typeof LIFESTYLES)[number];
+/** Short profile texts: physical characteristics and faith */
+export const PROFILE_FIELDS = ['age', 'gender', 'height', 'weight', 'eyes', 'hair', 'skin', 'faith'] as const;
+export type ProfileField = (typeof PROFILE_FIELDS)[number];
+export type CharacterProfile = { [K in ProfileField]?: string } & { lifestyle?: Lifestyle };
+
 /** `story`: backstory and personality; missing fields are empty */
 export interface CharacterStorySection {
   version: typeof SECTION_VERSION;
   fields: Record<StoryField, string>;
+  /** Physical characteristics, lifestyle and faith; optional, older stories have none */
+  profile?: CharacterProfile;
 }
 
 const REFERENCE_KIND_SET: ReadonlySet<string> = new Set(['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item']);
@@ -364,8 +375,29 @@ export function parseCharacterCard(value: unknown): CharacterCardSection | null 
   };
 }
 
+/** Profile with only non-empty texts; null when malformed */
+export function parseCharacterProfile(value: unknown): CharacterProfile | null {
+  if (!isObject(value) || !hasKeys(value, [...PROFILE_FIELDS, 'lifestyle'], [])) return null;
+  const profile: CharacterProfile = {};
+  if (value.lifestyle !== undefined) {
+    if (!oneOf(LIFESTYLES, value.lifestyle)) return null;
+    profile.lifestyle = value.lifestyle;
+  }
+  for (const field of PROFILE_FIELDS) {
+    const text = value[field];
+    if (text === undefined) continue;
+    if (!isText(text, LIMITS.profileField)) return null;
+    if (text.trim()) profile[field] = text;
+  }
+  return profile;
+}
+
+/** True when the profile holds no lifestyle and no text */
+export const isEmptyProfile = (profile: CharacterProfile | undefined): boolean =>
+  !profile || (!profile.lifestyle && PROFILE_FIELDS.every((field) => !profile[field]?.trim()));
+
 export function parseCharacterStory(value: unknown): CharacterStorySection | null {
-  if (!isObject(value) || !hasKeys(value, ['version', 'fields'])) return null;
+  if (!isObject(value) || !hasKeys(value, ['version', 'fields', 'profile'], ['version', 'fields'])) return null;
   if (value.version !== SECTION_VERSION || !isObject(value.fields) || !hasKeys(value.fields, STORY_FIELDS, [])) return null;
   const fields = {} as Record<StoryField, string>;
   for (const field of STORY_FIELDS) {
@@ -373,5 +405,8 @@ export function parseCharacterStory(value: unknown): CharacterStorySection | nul
     if (!isText(text, LIMITS.storyField, true)) return null;
     fields[field] = text;
   }
-  return { version: SECTION_VERSION, fields };
+  if (value.profile === undefined) return { version: SECTION_VERSION, fields };
+  const profile = parseCharacterProfile(value.profile);
+  if (!profile) return null;
+  return isEmptyProfile(profile) ? { version: SECTION_VERSION, fields } : { version: SECTION_VERSION, fields, profile };
 }

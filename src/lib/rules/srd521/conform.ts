@@ -188,7 +188,7 @@ function trimPicks(build: CharacterBuild, content: RulesContent): CharacterBuild
   return current;
 }
 
-const methodOrder: readonly AbilityMethod[] = ['standard-array', 'point-buy', 'rolled'];
+const methodOrder: readonly AbilityMethod[] = ['standard-array', 'point-buy', 'rolled', 'manual'];
 
 export function conformBuild(
   input: CharacterBuild,
@@ -238,6 +238,7 @@ export function conformBuild(
     conflicts.push({ kind: 'abilities', from: build.abilities.method, methods, chosen, needsRolls });
     if (chosen === 'standard-array') build = { ...build, abilities: { method: chosen, base: rankedScores(old, STANDARD_ARRAY) } };
     else if (chosen === 'point-buy') build = { ...build, abilities: { method: chosen, base: rankedScores(old, POINT_BUY_SUGGESTION) } };
+    else if (chosen === 'manual') build = { ...build, abilities: { method: chosen, base: { ...old } } };
     else if (rolled && rolls) build = { ...build, abilities: { method: 'rolled', base: rankedScores(old, rolled), rolls: rolls.map((group) => [...group]) } };
     else ready = false;
   }

@@ -7,8 +7,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
-import { openRequests, standingOf, type CharacterStanding, type OpenRequest } from '../../lib/campaign/advancements';
-import { loadAdvancementRequests, loadLedger, sendAdvancementRequest } from '../../lib/campaign/advancementStore';
+import { addLedgerEntry, openRequests, standingOf, xpTotalEntry, type CharacterStanding, type OpenRequest } from '../../lib/campaign/advancements';
+import { loadAdvancementRequests, loadLedger, notifyAdvancement, sendAdvancementRequest, updateLedger } from '../../lib/campaign/advancementStore';
+import { uuidV7 } from '../../lib/crypto/campaignContent';
 import type { CampaignCharacterRules } from '../../lib/campaign/rules';
 import { REQUEST_VERSION } from '../../lib/campaign/advancements';
 import { useRealtime } from '../../lib/realtime/useRealtime';
@@ -26,6 +27,8 @@ export interface AdvancementState {
   failed: boolean;
   /** Sends a player's entry for the character and reloads */
   send: (kind: 'xp' | 'level', amount: number, reason: string) => Promise<void>;
+  /** DM roles: sets the character's XP total in the ledger (reason shown in the log) and reloads */
+  setXp: (total: number, reason: string) => Promise<void>;
 }
 
 const LIVE_TABLES = ['campaign_content', 'campaign_messages'] as const;
@@ -86,5 +89,26 @@ export function useAdvancement({
     [campaignId, characterId, identity],
   );
 
-  return { value: enabled ? value : null, failed, send };
+  const setXp = useCallback(
+    async (total: number, reason: string) => {
+      if (!campaignId) return;
+      const keys = await ensureCampaignKeys(campaignId, identity);
+      const [ledger, requests] = await Promise.all([loadLedger(campaignId, keys, identity), loadAdvancementRequests(campaignId, keys)]);
+      const startXp = () => xpForLevel(level ?? 1);
+      let gained = false;
+      await updateLedger(campaignId, keys, identity, ledger, (current) => {
+        // Measured against what the bar shows, including trusted entries not yet folded in
+        const pending = openRequests(current, requests, new Map([[characterId, ownerId]])).filter((entry) => entry.request.characterId === characterId);
+        const shown = standingOf(current, characterId, pending, rules, startXp).xp;
+        const entry = xpTotalEntry(characterId, shown, total, { id: uuidV7(), at: new Date().toISOString(), by: identity.userId, reason: reason.trim() });
+        gained = entry !== null && entry.amount > 0;
+        return entry ? addLedgerEntry(current, entry, startXp) : current;
+      });
+      if (gained) void notifyAdvancement(campaignId, 'xp_awarded', [characterId]);
+      setRun((count) => count + 1);
+    },
+    [campaignId, characterId, ownerId, identity, rules, level],
+  );
+
+  return { value: enabled ? value : null, failed, send, setXp };
 }

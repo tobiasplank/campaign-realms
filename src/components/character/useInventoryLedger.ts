@@ -87,6 +87,8 @@ export interface InventoryLedgerView {
   /** Moves own items to another condition stage (wear, repair) at once or as a request */
   changeCondition: (items: ItemChange[], coins: Purse, mode: ConditionChangeMode, reason: string) => Promise<void>;
   withdrawRepair: (distributionId: string) => Promise<void>;
+  /** DM roles: one DM entry (coins and items, negative counts take away) that counts at once; null for others */
+  dmChange: ((coins: Purse, items: ItemChange[], reason: string) => Promise<void>) | null;
 }
 
 export interface OpenTrade {
@@ -129,8 +131,20 @@ const LIVE_TABLES = ['campaign_inventory_entries', 'campaign_content', 'campaign
  * `reader` 'dm': DM roles open the entries through the DM key (NPC sheets);
  * 'owner': the owner, or the member an NPC is assigned to, through their own keys.
  */
-export function useInventoryLedger(campaignId: string | null, characterId: string, identity: Identity, locale = 'en', reader: 'owner' | 'dm' = 'owner'): InventoryLedgerView | null {
-  const [state, setState] = useState<Omit<InventoryLedgerView, 'actor' | 'exchange' | 'deposit' | 'offer' | 'decideTrade' | 'changeCondition' | 'withdrawRepair' | 'negotiate' | 'reviseOffer' | 'confirmTrade' | 'cancelTrade' | 'use' | 'undo'> | null>(null);
+/**
+ * `dmRole`: the reader holds a DM role in the campaign and may change the
+ * holdings with DM entries (always true for reader 'dm'), also on their own
+ * characters.
+ */
+export function useInventoryLedger(
+  campaignId: string | null,
+  characterId: string,
+  identity: Identity,
+  locale = 'en',
+  reader: 'owner' | 'dm' = 'owner',
+  dmRole = reader === 'dm',
+): InventoryLedgerView | null {
+  const [state, setState] = useState<Omit<InventoryLedgerView, 'actor' | 'exchange' | 'deposit' | 'offer' | 'decideTrade' | 'changeCondition' | 'withdrawRepair' | 'negotiate' | 'reviseOffer' | 'confirmTrade' | 'cancelTrade' | 'use' | 'undo' | 'dmChange'> | null>(null);
   const [run, setRun] = useState(0);
   useRealtime(campaignId, LIVE_TABLES, () => setRun((count) => count + 1), { enabled: campaignId !== null, throttleMs: 1200 });
 
@@ -369,7 +383,7 @@ export function useInventoryLedger(campaignId: string | null, characterId: strin
     [campaignId],
   );
 
-  return state ? { ...state, actor: reader, exchange, deposit, offer, decideTrade, changeCondition, withdrawRepair, negotiate, reviseOffer, confirmTrade: confirm, cancelTrade: cancel, use, undo } : null;
+  return state ? { ...state, actor: reader, exchange, deposit, offer, decideTrade, changeCondition, withdrawRepair, negotiate, reviseOffer, confirmTrade: confirm, cancelTrade: cancel, use, undo, dmChange: dmRole ? recordAsDm : null } : null;
 }
 
 /**

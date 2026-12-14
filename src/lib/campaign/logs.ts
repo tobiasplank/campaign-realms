@@ -29,6 +29,7 @@ export const LOG_EVENTS = [
   'character.card_changed',
   'character.deactivated',
   'character.reactivated',
+  'character.handed_over',
   'approval.granted',
   'proposal.sent',
   'proposal.answered',

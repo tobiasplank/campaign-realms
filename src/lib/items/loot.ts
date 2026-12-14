@@ -24,8 +24,10 @@ export interface LootPrefill {
   gear: string[];
   /** Exact items (quest rewards, phase Q), with their condition stage */
   items?: LootItem[];
-  /** Coins of the standard currency by denomination id (quest rewards) */
+  /** Coins by coin key `<currencyId>:<coinId>`, or standard coin id from older tabs (quest rewards) */
   coins?: Record<string, number>;
+  /** 'each': every character gets XP, coins and items in full (per-person quest rewards) */
+  share?: 'each';
   /** Numbers on the SRD Trinkets table found in the fight (phase E6) */
   trinkets?: number[];
   /** How the fight ended; a defeat hands over XP only (phase E6) */
@@ -39,7 +41,7 @@ export interface LootItem {
 }
 
 const REF = /^(srd|campaign):[^\s]{1,200}$/;
-const DENOMINATION = /^[a-z0-9_-]{1,20}$/;
+const DENOMINATION = /^(?:[a-z0-9-]{1,40}:)?[a-z0-9_-]{1,40}$/;
 
 function parseLootItems(value: unknown): LootItem[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -89,6 +91,7 @@ export function takeLootPrefill(campaignId: string): LootPrefill | null {
         ? { trinkets: value.trinkets.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 100).slice(0, 10) }
         : {}),
       ...(value.result === 'victory' || value.result === 'defeat' ? { result: value.result } : {}),
+      ...(value.share === 'each' ? { share: 'each' as const } : {}),
     };
   } catch {
     return null;

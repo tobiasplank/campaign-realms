@@ -6,6 +6,7 @@
  */
 import { useMemo, useState } from 'react';
 import OptionCard from '../../base/OptionCard';
+import { useWizardFilter } from '../../base/wizard/WizardSearch';
 import Icon from '../../base/Icon';
 import RulesText from '../../base/RulesText';
 import SegmentedControl from '../../base/SegmentedControl';
@@ -79,8 +80,13 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
   );
   const levels = useMemo(() => [...new Set(spells.map((spell) => spell.data.level))], [spells]);
   const needle = query.trim().toLocaleLowerCase();
+  // The wizard's step search narrows the list too (names in every language)
+  const stepFilter = useWizardFilter();
   const visible = spells.filter(
-    (spell) => (level === 'all' || spell.data.level === level) && (!needle || labels.text(spell.name).toLocaleLowerCase().includes(needle)),
+    (spell) =>
+      (level === 'all' || spell.data.level === level) &&
+      (!needle || labels.text(spell.name).toLocaleLowerCase().includes(needle)) &&
+      stepFilter.matches(Object.values(spell.name)),
   );
   const full = picks.length >= slot.count;
   const detail = detailRef ? (spells.find((spell) => spell.ref === detailRef) ?? null) : null;

@@ -298,7 +298,7 @@ export default function QuestEditor(props: QuestEditorProps) {
                 <Button type="button" variant="ghost" icon="trash" aria-label={f.remove} onClick={() => setObjectives((list) => list.filter((entry) => entry.id !== row.id))} />
               </div>
               <Checkbox label={f.partialReward} checked={row.reward !== null} onChange={(on) => update({ reward: on ? rewardState(undefined) : null })} />
-              {row.reward && <RewardFields value={row.reward} onChange={(value) => update({ reward: value })} dictionary={dictionary} itemOptions={itemOptions} stageOptions={context.stages.length > 0 ? stageOptions : null} />}
+              {row.reward && <RewardFields value={row.reward} onChange={(value) => update({ reward: value })} dictionary={dictionary} book={context.book} itemOptions={itemOptions} stageOptions={context.stages.length > 0 ? stageOptions : null} />}
             </div>
           );
         })}
@@ -311,11 +311,11 @@ export default function QuestEditor(props: QuestEditorProps) {
 
       <Fieldset legend={f.advance} hint={f.advanceHint}>
         <Checkbox label={f.hasAdvance} checked={advance !== null} onChange={(on) => setAdvance(on ? rewardState(undefined) : null)} />
-        {advance && <RewardFields value={advance} onChange={setAdvance} dictionary={dictionary} itemOptions={itemOptions} stageOptions={context.stages.length > 0 ? stageOptions : null} />}
+        {advance && <RewardFields value={advance} onChange={setAdvance} dictionary={dictionary} book={context.book} itemOptions={itemOptions} stageOptions={context.stages.length > 0 ? stageOptions : null} />}
       </Fieldset>
 
       <Fieldset legend={t.reward} hint={f.rewardHint}>
-        <RewardFields value={rewardInput} onChange={setRewardInput} dictionary={dictionary} itemOptions={itemOptions} stageOptions={context.stages.length > 0 ? stageOptions : null} />
+        <RewardFields value={rewardInput} onChange={setRewardInput} dictionary={dictionary} book={context.book} itemOptions={itemOptions} stageOptions={context.stages.length > 0 ? stageOptions : null} />
         <TextField label={f.rewardText} value={rewardText} onChange={setRewardText} rows={2} maxLength={QUEST_LIMITS.rewardText} hint={f.rewardTextHint} />
       </Fieldset>
 
