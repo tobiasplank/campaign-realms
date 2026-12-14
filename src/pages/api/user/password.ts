@@ -5,6 +5,7 @@ import {
   createSupabaseAnonClient,
 } from '../../../lib/supabase';
 import { hashRecoveryCode } from '../../../lib/mfa/recoveryCodes';
+import { readProfileFlags, updateProfileAsServer } from '../../../lib/auth/profileFlags';
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -90,13 +91,9 @@ export const POST: APIRoute = async (context) => {
     const dbClient = serviceClient || supabase;
 
     // Check if MFA is active on the account
-    const { data: profile } = await dbClient
-      .from('profiles')
-      .select('mfa_enabled')
-      .eq('id', currentUser.id)
-      .maybeSingle();
+    const flags = await readProfileFlags(serviceClient, currentUser.id);
 
-    let isMfaActive = profile?.mfa_enabled ?? false;
+    let isMfaActive = flags?.mfaEnabled ?? false;
 
     // Also inspect active factors
     let activeFactors: any[] = [];
@@ -262,13 +259,7 @@ export const POST: APIRoute = async (context) => {
     }
 
     // 4. Update profiles table with last_password_change timestamp
-    await dbClient
-      .from('profiles')
-      .update({
-        last_password_change: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', currentUser.id);
+    await updateProfileAsServer(serviceClient, currentUser.id, { last_password_change: new Date().toISOString() });
 
     return new Response(
       JSON.stringify({

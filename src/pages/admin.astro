@@ -19,6 +19,7 @@ import Toggle from '../components/base/Toggle.astro';
 import EmptyState from '../components/base/EmptyState.astro';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
 import { createSupabaseServiceClient } from '../lib/supabase';
+import { readProfileFlags } from '../lib/auth/profileFlags';
 import { getSystemSettings } from '../lib/settings';
 import { t, getTranslations } from '../i18n';
 import { PLAN_LIMIT_FIELDS, toFormValue } from '../lib/storage/planLimits';
@@ -34,14 +35,10 @@ if (!user || !user.isAdmin) {
 const serviceClient = createSupabaseServiceClient();
 const db = serviceClient || Astro.locals.supabase;
 
-// Strict server-side verification: Re-verify against database profile directly
-const { data: adminProfile } = await db
-  .from('profiles')
-  .select('is_admin')
-  .eq('id', user.id)
-  .maybeSingle();
+// Strict server-side verification against the profile, read with the service role
+const adminFlags = await readProfileFlags(serviceClient, user.id);
 
-if (!adminProfile?.is_admin && !user.isAdmin) {
+if (!adminFlags?.isAdmin) {
   return Astro.redirect('/dashboard');
 }
 

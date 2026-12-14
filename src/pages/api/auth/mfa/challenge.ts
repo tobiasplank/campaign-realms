@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
+import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
 import { hashRecoveryCode } from '../../../../lib/mfa/recoveryCodes';
 import { safeRedirectPath } from '../../../../lib/http';
 
@@ -99,13 +100,7 @@ export const POST: APIRoute = async (context) => {
         await supabase.auth.mfa.unenroll({ factorId: factor.id }).catch(() => {});
       }
 
-      await dbClient
-        .from('profiles')
-        .update({
-          mfa_enabled: false,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', currentUser.id);
+      await updateProfileAsServer(serviceClient, currentUser.id, { mfa_enabled: false });
 
       await supabase.auth.updateUser({
         data: {

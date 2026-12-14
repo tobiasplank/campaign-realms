@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
+import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
 import { generateRecoveryCodes, hashRecoveryCode } from '../../../../lib/mfa/recoveryCodes';
 
 export const POST: APIRoute = async (context) => {
@@ -76,13 +77,7 @@ export const POST: APIRoute = async (context) => {
     }
 
     // 3. Mark mfa_enabled = true in profiles and user metadata
-    await dbClient
-      .from('profiles')
-      .update({
-        mfa_enabled: true,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', currentUser.id);
+    await updateProfileAsServer(serviceClient, currentUser.id, { mfa_enabled: true });
 
     await supabase.auth.updateUser({
       data: {

@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
+import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -75,13 +76,7 @@ export const POST: APIRoute = async (context) => {
     await dbClient.from('user_recovery_codes').delete().eq('user_id', currentUser.id);
 
     // Update profiles and auth metadata
-    await dbClient
-      .from('profiles')
-      .update({
-        mfa_enabled: false,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', currentUser.id);
+    await updateProfileAsServer(serviceClient, currentUser.id, { mfa_enabled: false });
 
     await supabase.auth.updateUser({
       data: {

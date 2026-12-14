@@ -1,5 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
-import { createSupabaseServerClient } from './lib/supabase';
+import { createSupabaseServerClient, createSupabaseServiceClient } from './lib/supabase';
+import { readProfileFlags } from './lib/auth/profileFlags';
 import { getSystemSettings } from './lib/settings';
 import { resolveLocale } from './i18n';
 import { safeRedirectPath } from './lib/http';
@@ -51,22 +52,28 @@ export const onRequest = defineMiddleware(async (context, next) => {
       // Unknown until the profile is read; unknown never forces the onboarding
       let hasIdentity: boolean | undefined;
 
-      // Try fetching latest profile details if available (single source of truth)
+      // Profile is the single source of truth. Public columns come with the
+      // user's client; the privilege flags only with the service role (WP-01).
       try {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('username, display_name, avatar_url, mfa_enabled, is_admin, is_banned, public_key_x25519')
-          .eq('id', authUser.id)
-          .maybeSingle();
+        const [{ data: profile }, flags] = await Promise.all([
+          supabase
+            .from('profiles')
+            .select('username, display_name, avatar_url, public_key_x25519')
+            .eq('id', authUser.id)
+            .maybeSingle(),
+          readProfileFlags(createSupabaseServiceClient(), authUser.id),
+        ]);
 
         if (profile) {
           if (profile.username) username = profile.username;
           if (profile.display_name) displayName = profile.display_name;
           if (profile.avatar_url) avatarUrl = profile.avatar_url;
-          if (typeof profile.mfa_enabled === 'boolean') mfaEnabled = profile.mfa_enabled;
-          if (typeof profile.is_admin === 'boolean') isAdmin = profile.is_admin;
-          if (typeof profile.is_banned === 'boolean') isBanned = profile.is_banned;
           hasIdentity = Boolean(profile.public_key_x25519);
+        }
+        if (flags) {
+          mfaEnabled = flags.mfaEnabled;
+          isAdmin = flags.isAdmin;
+          isBanned = flags.isBanned;
         }
       } catch {
         // Fallback to app_metadata if table is not accessible

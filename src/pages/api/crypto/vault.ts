@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
-import { createSupabaseServerClient } from '../../../lib/supabase';
+import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
+import { updateProfileAsServer } from '../../../lib/auth/profileFlags';
 
 /** Ed25519: 32 bytes; ML-DSA-65: 1952 bytes (same checks as the profiles constraints) */
 const ED25519_PUBLIC_KEY = /^[A-Za-z0-9+/]{43}=$/;
@@ -122,18 +123,29 @@ export const POST: APIRoute = async (context) => {
         );
       }
 
-      const { error: profileUpdateError } = await supabase
-        .from('profiles')
-        .update({
-          public_key_x25519: publicKeys.x25519PublicKey,
-          public_key_mlkem: publicKeys.mlkemPublicKey || null,
-          key_version: publicKeys.keyVersion || 1,
-          ...(signingKeys ? { public_key_ed25519: signingKeys.ed25519, public_key_mldsa: signingKeys.mldsa } : {}),
-        })
-        .eq('id', currentUser.id);
+      const { x25519PublicKey, mlkemPublicKey, keyVersion } = publicKeys;
+      if (
+        typeof x25519PublicKey !== 'string' ||
+        (mlkemPublicKey !== undefined && mlkemPublicKey !== null && typeof mlkemPublicKey !== 'string') ||
+        (keyVersion !== undefined && (!Number.isInteger(keyVersion) || keyVersion < 1))
+      ) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Invalid public keys' }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
 
-      if (profileUpdateError) {
-        throw profileUpdateError;
+      // Public keys are platform columns: only the service role writes them,
+      // after the identity check above (WP-01).
+      const updated = await updateProfileAsServer(createSupabaseServiceClient(), currentUser.id, {
+        public_key_x25519: x25519PublicKey,
+        public_key_mlkem: mlkemPublicKey || null,
+        key_version: keyVersion ?? 1,
+        ...(signingKeys ? { public_key_ed25519: signingKeys.ed25519, public_key_mldsa: signingKeys.mldsa } : {}),
+      });
+
+      if (!updated) {
+        throw new Error('Failed to update public keys');
       }
     }
 

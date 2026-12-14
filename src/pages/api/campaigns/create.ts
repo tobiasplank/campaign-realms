@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { CAMPAIGN_IMAGE_USES, cropsToJson, parseImageCrops } from '../../../lib/images/crop';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
+import { readProfileFlags } from '../../../lib/auth/profileFlags';
 import type { CampaignModules } from '../../../types/database.types';
 import type { TablesInsert } from '../../../types/database.types';
 import { parseAssetProxyUrl } from '../../../lib/assets';
@@ -29,16 +30,9 @@ export const POST: APIRoute = async (context) => {
   }
 
   // 1b. Server-side check: Platform administrators cannot create campaigns
-  const serviceClient = createSupabaseServiceClient();
-  const db = serviceClient || supabase;
+  const creatorFlags = await readProfileFlags(createSupabaseServiceClient(), currentUser.id);
 
-  const { data: creatorProfile } = await db
-    .from('profiles')
-    .select('is_admin')
-    .eq('id', currentUser.id)
-    .maybeSingle();
-
-  if (currentUser.app_metadata?.is_admin || creatorProfile?.is_admin) {
+  if (currentUser.app_metadata?.is_admin || creatorFlags?.isAdmin) {
     return new Response(
       JSON.stringify({
         success: false,
