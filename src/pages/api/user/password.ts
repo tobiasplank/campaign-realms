@@ -33,7 +33,6 @@ export const POST: APIRoute = async (context) => {
       newPassword,
       confirmNewPassword,
       totpCode,
-      revokeOtherSessions,
     } = body;
 
     if (!currentPassword) {
@@ -222,40 +221,22 @@ export const POST: APIRoute = async (context) => {
       }
     }
 
-    // 3. Update password in Supabase Auth
-    if (serviceClient) {
-      const { error: adminUpdateError } = await serviceClient.auth.admin.updateUserById(
-        currentUser.id,
-        {
-          password: newPassword,
-        }
+    // 3. Update the password through this session (WP-02): Supabase signs out
+    // every other session and keeps this one. The admin API would end this
+    // session too.
+    const { error: updateError } = await supabase.auth.updateUser({
+      password: newPassword,
+    });
+
+    if (updateError) {
+      console.error('[Password API] Auth password update error:', updateError);
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: updateError.message || 'Failed to update password.',
+        }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
-
-      if (adminUpdateError) {
-        console.error('[Password API] Admin password update error:', adminUpdateError);
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: adminUpdateError.message || 'Failed to update password.',
-          }),
-          { status: 400, headers: { 'Content-Type': 'application/json' } }
-        );
-      }
-    } else {
-      const { error: updateError } = await supabase.auth.updateUser({
-        password: newPassword,
-      });
-
-      if (updateError) {
-        console.error('[Password API] Auth password update error:', updateError);
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: updateError.message || 'Failed to update password.',
-          }),
-          { status: 400, headers: { 'Content-Type': 'application/json' } }
-        );
-      }
     }
 
     // 4. Update profiles table with last_password_change timestamp

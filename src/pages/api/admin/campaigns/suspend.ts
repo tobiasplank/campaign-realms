@@ -1,14 +1,11 @@
 import type { APIRoute } from 'astro';
-import { createSupabaseServiceClient } from '../../../../lib/supabase';
+import { adminRequest } from '../../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../../lib/audit';
 
 export const POST: APIRoute = async ({ request, locals }) => {
-  if (!locals.user?.isAdmin) {
-    return new Response(
-      JSON.stringify({ error: 'forbidden' }),
-      { status: 403, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
+  const gate = await adminRequest(locals);
+  if (!gate.ok) return gate.response;
+  const { db, userId } = gate;
 
   try {
     const body = await request.json();
@@ -21,9 +18,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
-
-    const serviceClient = createSupabaseServiceClient();
-    const db = serviceClient || locals.supabase;
 
     const { data: campaign, error: fetchErr } = await db
       .from('campaigns')
@@ -56,7 +50,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     // Audit log
     await logAdminAction({
-      adminId: locals.user.id,
+      adminId: userId,
       action: 'campaign_suspended',
       targetType: 'campaign',
       targetId: campaignId,
@@ -66,7 +60,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
         reason,
       },
       ipAddress: getClientIp(request),
-      client: serviceClient,
+      client: db,
     });
 
     return new Response(

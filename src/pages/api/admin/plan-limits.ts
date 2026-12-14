@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { createSupabaseServiceClient } from '../../../lib/supabase';
+import { adminRequest } from '../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../lib/audit';
 import { json } from '../../../lib/http';
 import { parsePlanLimitsInput, PLAN_LIMIT_FIELDS } from '../../../lib/storage/planLimits';
@@ -11,17 +11,16 @@ import { parsePlanLimitsInput, PLAN_LIMIT_FIELDS } from '../../../lib/storage/pl
  * growth is rejected.
  */
 export const POST: APIRoute = async ({ request, locals }) => {
-  if (!locals.user?.isAdmin) return json({ error: 'forbidden' }, 403);
-
-  const service = createSupabaseServiceClient();
-  if (!service) return json({ error: 'serviceUnavailable' }, 503);
+  const gate = await adminRequest(locals);
+  if (!gate.ok) return gate.response;
+  const { db, userId } = gate;
 
   const parsed = parsePlanLimitsInput(await request.json().catch(() => null));
   if (!parsed.ok) return json({ error: 'invalidLimits', field: parsed.field }, 400);
   if (Object.keys(parsed.values).length === 0) return json({ error: 'invalidLimits', field: null }, 400);
 
-  const { data: previous } = await service.from('plan_limits').select('*').eq('plan', 'free').single();
-  const { data: updated, error } = await service
+  const { data: previous } = await db.from('plan_limits').select('*').eq('plan', 'free').single();
+  const { data: updated, error } = await db
     .from('plan_limits')
     .update(parsed.values)
     .eq('plan', 'free')
@@ -32,7 +31,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const changedKeys = PLAN_LIMIT_FIELDS.map((f) => f.key).filter((key) => previous?.[key] !== updated[key]);
   if (changedKeys.length > 0) {
     await logAdminAction({
-      adminId: locals.user.id,
+      adminId: userId,
       action: 'update_plan_limits',
       targetType: 'system',
       targetId: 'plan_limits:free',
@@ -41,7 +40,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
         previous: Object.fromEntries(changedKeys.map((key) => [key, previous?.[key] ?? null])),
       },
       ipAddress: getClientIp(request),
-      client: service,
+      client: db,
     });
   }
 

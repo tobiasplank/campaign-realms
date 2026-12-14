@@ -1,14 +1,11 @@
 import type { APIRoute } from 'astro';
-import { createSupabaseServiceClient } from '../../../../lib/supabase';
+import { adminRequest } from '../../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../../lib/audit';
 
 export const POST: APIRoute = async ({ request, locals }) => {
-  if (!locals.user?.isAdmin) {
-    return new Response(
-      JSON.stringify({ error: 'forbidden' }),
-      { status: 403, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
+  const gate = await adminRequest(locals);
+  if (!gate.ok) return gate.response;
+  const { db, userId } = gate;
 
   try {
     const body = await request.json();
@@ -23,15 +20,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
     }
 
     // Edge Case: Self-lockout prevention
-    if (targetUserId === locals.user.id) {
+    if (targetUserId === userId) {
       return new Response(
         JSON.stringify({ error: 'cannotBanSelf', message: 'You cannot ban your own administrative account.' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
-
-    const serviceClient = createSupabaseServiceClient();
-    const db = serviceClient || locals.supabase;
 
     // Fetch target user profile
     const { data: targetProfile, error: profileErr } = await db
@@ -79,18 +73,16 @@ export const POST: APIRoute = async ({ request, locals }) => {
       );
     }
 
-    // Revoke sessions globally if service role available
-    if (serviceClient) {
-      try {
-        await serviceClient.auth.admin.signOut(targetUserId, 'global');
-      } catch (signOutErr: any) {
-        console.warn('[Admin Ban] Session signout notice:', signOutErr?.message);
-      }
+    // Revoke sessions globally
+    try {
+      await db.auth.admin.signOut(targetUserId, 'global');
+    } catch (signOutErr: any) {
+      console.warn('[Admin Ban] Session signout notice:', signOutErr?.message);
     }
 
     // Audit log
     await logAdminAction({
-      adminId: locals.user.id,
+      adminId: userId,
       action: 'user_banned',
       targetType: 'user',
       targetId: targetUserId,
@@ -99,7 +91,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
         reason,
       },
       ipAddress: getClientIp(request),
-      client: serviceClient,
+      client: db,
     });
 
     return new Response(

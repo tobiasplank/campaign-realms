@@ -3,7 +3,7 @@
  * tables have no RLS policies, so everything goes through the service role.
  */
 import type { APIRoute } from 'astro';
-import { createSupabaseServiceClient } from '../../../lib/supabase';
+import { adminRequest } from '../../../lib/auth/admin';
 import { getClientIp, logAdminAction } from '../../../lib/audit';
 import { parseRegistrationInviteInput, type RegistrationInviteSummary } from '../../../lib/auth/registrationInvites';
 
@@ -13,9 +13,9 @@ const json = (body: unknown, status = 200) =>
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const GET: APIRoute = async ({ locals }) => {
-  if (!locals.user?.isAdmin) return json({ error: 'forbidden' }, 403);
-  const db = createSupabaseServiceClient();
-  if (!db) return json({ error: 'serviceUnavailable' }, 500);
+  const gate = await adminRequest(locals);
+  if (!gate.ok) return gate.response;
+  const { db } = gate;
 
   const { data, error } = await db
     .from('registration_invites')
@@ -47,9 +47,9 @@ export const GET: APIRoute = async ({ locals }) => {
 };
 
 export const POST: APIRoute = async ({ locals, request }) => {
-  if (!locals.user?.isAdmin) return json({ error: 'forbidden' }, 403);
-  const db = createSupabaseServiceClient();
-  if (!db) return json({ error: 'serviceUnavailable' }, 500);
+  const gate = await adminRequest(locals);
+  if (!gate.ok) return gate.response;
+  const { db, userId } = gate;
 
   let body: unknown;
   try {
@@ -83,14 +83,14 @@ export const POST: APIRoute = async ({ locals, request }) => {
       max_uses: input.maxUses,
       expires_at: new Date(Date.now() + input.expiryDays * 86_400_000).toISOString(),
       campaign_invite_id: campaignInviteId,
-      created_by: locals.user.id,
+      created_by: userId,
     })
     .select('id, code')
     .single();
   if (error || !created) return json({ error: 'createFailed' }, 500);
 
   await logAdminAction({
-    adminId: locals.user.id,
+    adminId: userId,
     action: 'registration_invite.create',
     targetType: 'system',
     targetId: created.id,
@@ -103,9 +103,9 @@ export const POST: APIRoute = async ({ locals, request }) => {
 
 /** Revokes a link; the row stays for the overview of who registered through it */
 export const DELETE: APIRoute = async ({ locals, request }) => {
-  if (!locals.user?.isAdmin) return json({ error: 'forbidden' }, 403);
-  const db = createSupabaseServiceClient();
-  if (!db) return json({ error: 'serviceUnavailable' }, 500);
+  const gate = await adminRequest(locals);
+  if (!gate.ok) return gate.response;
+  const { db, userId } = gate;
 
   let id: unknown;
   try {
@@ -123,7 +123,7 @@ export const DELETE: APIRoute = async ({ locals, request }) => {
   if (error) return json({ error: 'revokeFailed' }, 500);
 
   await logAdminAction({
-    adminId: locals.user.id,
+    adminId: userId,
     action: 'registration_invite.revoke',
     targetType: 'system',
     targetId: id,

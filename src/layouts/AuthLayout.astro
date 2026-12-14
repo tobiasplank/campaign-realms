@@ -8,12 +8,14 @@ import { t } from '../i18n';
 interface Props {
   title?: string;
   subtitle?: string;
+  /** See Layout.astro */
+  settingsModal?: boolean;
 }
 
-const { title, subtitle } = Astro.props;
+const { title, subtitle, settingsModal = true } = Astro.props;
 ---
 
-<Layout title={title ? `${title} | ${t('nav.brand')}` : t('nav.brand')} footer={false}>
+<Layout title={title ? `${title} | ${t('nav.brand')}` : t('nav.brand')} footer={false} settingsModal={settingsModal}>
   <div class="min-h-screen flex flex-col justify-center items-center px-4 py-12 relative overflow-hidden">
     <!-- Ambient fantasy background glow -->
     <div class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 realm-ambient-glow rounded-full blur-3xl pointer-events-none"></div>

@@ -1,5 +1,8 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
+import { hasMfaFactor, readSessionAssurance } from '../../../../lib/auth/mfaGate';
+import { json } from '../../../../lib/http';
+import { t } from '../../../../i18n';
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -17,6 +20,13 @@ export const POST: APIRoute = async (context) => {
       }),
       { status: 401, headers: { 'Content-Type': 'application/json' } }
     );
+  }
+
+  // Replacing a verified factor needs an aal2 session; the password alone never does (WP-02)
+  const assurance = await readSessionAssurance(supabase);
+  if (hasMfaFactor(assurance) && assurance.current !== 'aal2') {
+    const locale = context.locals.locale ?? 'en';
+    return json({ success: false, code: 'mfaRequired', error: t('auth.guard.mfaRequired', {}, locale) }, 401);
   }
 
   try {

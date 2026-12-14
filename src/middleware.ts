@@ -1,9 +1,10 @@
 import { defineMiddleware } from 'astro:middleware';
 import { createSupabaseServerClient, createSupabaseServiceClient } from './lib/supabase';
 import { readProfileFlags } from './lib/auth/profileFlags';
+import { hasMfaFactor, mfaGate, readSessionAssurance, MFA_CHALLENGE_PATH, MFA_SETUP_PATH } from './lib/auth/mfaGate';
 import { getSystemSettings } from './lib/settings';
-import { resolveLocale } from './i18n';
-import { safeRedirectPath } from './lib/http';
+import { resolveLocale, t } from './i18n';
+import { json, safeRedirectPath } from './lib/http';
 import { needsVaultOnboarding, VAULT_ONBOARDING_PATH, VAULT_UNLOCK_PATH } from './lib/auth/vaultOnboarding';
 import { PASSWORD_RESET_PATH } from './lib/auth/passwordReset';
 
@@ -158,7 +159,23 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return context.redirect(user ? '/dashboard' : '/');
   }
 
-  // 4. Admin route & API protections
+  // 4. MFA: accounts with a verified factor need an aal2 session for pages and
+  // API routes alike; with the platform setting, accounts without one set it up
+  // first (WP-02). The assurance level comes from the session, not the profile.
+  const isStaticAsset = pathname.startsWith('/_') || (!pathname.startsWith('/api/') && pathname.includes('.'));
+  const assurance = user && !isStaticAsset ? await readSessionAssurance(supabase) : null;
+  const mfa = mfaGate(pathname, assurance, settings.mfa_enforced_globally);
+  if (mfa !== 'pass') {
+    const locale = context.locals.locale;
+    if (pathname.startsWith('/api/')) {
+      const code = mfa === 'challenge' ? 'mfaRequired' : 'mfaSetupRequired';
+      return json({ success: false, code, error: t(`auth.guard.${code}`, {}, locale) }, mfa === 'challenge' ? 401 : 403);
+    }
+    const back = encodeURIComponent(`${pathname}${search}`);
+    return context.redirect(`${mfa === 'challenge' ? MFA_CHALLENGE_PATH : MFA_SETUP_PATH}?redirect=${back}`);
+  }
+
+  // 5. Admin route & API protections
   const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
   const isAdminApiRoute = pathname === '/api/admin' || pathname.startsWith('/api/admin/');
 
@@ -187,7 +204,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     }
   }
 
-  // 5. Gameplay creation restrictions for administrators (campaigns & characters)
+  // 6. Gameplay creation restrictions for administrators (campaigns & characters)
   const isGameplayCreationRoute =
     pathname === '/campaigns/new' ||
     pathname.startsWith('/campaigns/new/') ||
@@ -221,20 +238,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return next();
   }
 
-  // Check MFA Assurance Level for users with active MFA
-  let aalLevel: 'aal1' | 'aal2' = 'aal1';
-  if (user && user.mfaEnabled) {
-    try {
-      const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (aalData?.currentLevel === 'aal2') {
-        aalLevel = 'aal2';
-      }
-    } catch {
-      // default aal1
-    }
-  }
-
-  const isMfaRoute = pathname === '/login/mfa' || pathname.startsWith('/login/mfa/');
+  const isMfaRoute = pathname === MFA_CHALLENGE_PATH || pathname.startsWith(`${MFA_CHALLENGE_PATH}/`);
+  const isMfaSetupRoute = pathname === MFA_SETUP_PATH;
   const isProtectedRoute = PROTECTED_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
   // The vault unlock step and the new password form are for signed-in users
   const isAuthRoute =
@@ -247,9 +252,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (!user) {
       return context.redirect('/login');
     }
-    if (aalLevel === 'aal2' || !user.mfaEnabled) {
+    // Nothing to confirm: no factor, or the session is aal2 already
+    if (!assurance || !hasMfaFactor(assurance) || assurance.current === 'aal2') {
       return context.redirect(safeRedirectPath(context.url.searchParams.get('redirect')));
     }
+    return next();
+  }
+
+  // The MFA setup step is only for signed-in accounts without a factor
+  if (isMfaSetupRoute) {
+    if (!user) return context.redirect(`/login?redirect=${encodeURIComponent(`${pathname}${search}`)}`);
+    if (assurance && hasMfaFactor(assurance)) return context.redirect(safeRedirectPath(context.url.searchParams.get('redirect')));
     return next();
   }
 
@@ -258,12 +271,6 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (!user) {
       const redirectUrl = encodeURIComponent(`${pathname}${search}`);
       return context.redirect(`/login?redirect=${redirectUrl}`);
-    }
-
-    // If user has MFA enabled but has not completed AAL2 challenge
-    if (user.mfaEnabled && aalLevel !== 'aal2') {
-      const redirectUrl = encodeURIComponent(`${pathname}${search}`);
-      return context.redirect(`/login/mfa?redirect=${redirectUrl}`);
     }
   }
 
@@ -274,11 +281,6 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   // Redirect authenticated users away from login/register
   if (isAuthRoute && user) {
-    if (user.mfaEnabled && aalLevel !== 'aal2') {
-      const target = safeRedirectPath(context.url.searchParams.get('redirect'));
-      return context.redirect(`/login/mfa?redirect=${encodeURIComponent(target)}`);
-    }
-
     return context.redirect(safeRedirectPath(context.url.searchParams.get('redirect')));
   }
 

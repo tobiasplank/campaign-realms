@@ -1,14 +1,11 @@
 import type { APIRoute } from 'astro';
-import { createSupabaseServiceClient } from '../../../../lib/supabase';
+import { adminRequest } from '../../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../../lib/audit';
 
 export const POST: APIRoute = async ({ request, locals }) => {
-  if (!locals.user?.isAdmin) {
-    return new Response(
-      JSON.stringify({ error: 'forbidden' }),
-      { status: 403, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
+  const gate = await adminRequest(locals);
+  if (!gate.ok) return gate.response;
+  const { db, userId } = gate;
 
   try {
     const body = await request.json();
@@ -23,15 +20,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
     }
 
     // Edge Case: Self-demotion protection
-    if (targetUserId === locals.user.id && !newIsAdmin) {
+    if (targetUserId === userId && !newIsAdmin) {
       return new Response(
         JSON.stringify({ error: 'cannotDemoteSelf', message: 'You cannot revoke your own administrative status.' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
-
-    const serviceClient = createSupabaseServiceClient();
-    const db = serviceClient || locals.supabase;
 
     const { data: targetProfile, error: profileErr } = await db
       .from('profiles')
@@ -78,20 +72,18 @@ export const POST: APIRoute = async ({ request, locals }) => {
       );
     }
 
-    // Sync app_metadata in Auth if service role is available
-    if (serviceClient) {
-      try {
-        await serviceClient.auth.admin.updateUserById(targetUserId, {
-          app_metadata: { is_admin: newIsAdmin },
-        });
-      } catch (authSyncErr: any) {
-        console.warn('[Admin Toggle] Auth metadata sync notice:', authSyncErr?.message);
-      }
+    // Sync app_metadata in Auth
+    try {
+      await db.auth.admin.updateUserById(targetUserId, {
+        app_metadata: { is_admin: newIsAdmin },
+      });
+    } catch (authSyncErr: any) {
+      console.warn('[Admin Toggle] Auth metadata sync notice:', authSyncErr?.message);
     }
 
     // Audit log
     await logAdminAction({
-      adminId: locals.user.id,
+      adminId: userId,
       action: newIsAdmin ? 'admin_promoted' : 'admin_demoted',
       targetType: 'user',
       targetId: targetUserId,
@@ -100,7 +92,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
         new_is_admin: newIsAdmin,
       },
       ipAddress: getClientIp(request),
-      client: serviceClient,
+      client: db,
     });
 
     return new Response(

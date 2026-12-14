@@ -1,16 +1,10 @@
 import type { APIRoute } from 'astro';
-import { createSupabaseServiceClient } from '../../../lib/supabase';
+import { adminRequest } from '../../../lib/auth/admin';
 
 export const GET: APIRoute = async ({ locals, url }) => {
-  if (!locals.user?.isAdmin) {
-    return new Response(
-      JSON.stringify({ error: 'forbidden' }),
-      { status: 403, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-
-  const serviceClient = createSupabaseServiceClient();
-  const db = serviceClient || locals.supabase;
+  const gate = await adminRequest(locals);
+  if (!gate.ok) return gate.response;
+  const { db } = gate;
 
   const limit = Math.min(Number(url.searchParams.get('limit')) || 50, 100);
   const targetType = url.searchParams.get('targetType')?.trim();
