@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { parseFeedback, sanitizeBugReport, scrubRoute, scrubStack, scrubText, scrubUserAgent } from '../sanitize';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROUTE_WORDS, parseFeedback, sanitizeBugReport, scrubQuotes, scrubRoute, scrubStack, scrubText, scrubUserAgent } from '../sanitize';
 
 describe('scrubText', () => {
   it('removes ids, e-mails, tokens, keys and quoted content', () => {
@@ -18,6 +20,11 @@ describe('scrubText', () => {
     expect(scrubText('GET /api/campaigns/y73hj5bsbn/inventory?characters=a,b failed', 500)).toBe('GET /api/campaigns/:id/inventory?<params> failed');
   });
 
+  it('replaces the segment after campaigns and characters, also without digits', () => {
+    expect(scrubText('Loading /campaigns/abcdefghjk/world failed', 500)).toBe('Loading /campaigns/:id/world failed');
+    expect(scrubText('at /characters/abcdefghjk/sheet', 500)).toBe('at /characters/:id/sheet');
+  });
+
   it('keeps ordinary words and limits the length', () => {
     expect(scrubText('Cannot read properties of undefined', 500)).toBe('Cannot read properties of undefined');
     expect(scrubText('x'.repeat(50), 10)).toHaveLength(10);
@@ -28,7 +35,41 @@ describe('scrubRoute', () => {
   it('keeps fixed words only', () => {
     expect(scrubRoute('/campaigns/y73hj5bsbn/shops?shop=01a240e4-26d7-79b3-b850-bfdd13a7bc1d')).toBe('/campaigns/:id/shops');
     expect(scrubRoute('/characters/01a240e4-26d7-79b3-b850-bfdd13a7bc1d/sheet#x')).toBe('/characters/:id/sheet');
-    expect(scrubRoute('/Some Name/x')).toBe('/:id/x');
+    expect(scrubRoute('/Some Name/x')).toBe('/:id/:id');
+    expect(scrubRoute('/campaigns/abcdefghjk/world')).toBe('/campaigns/:id/world');
+  });
+
+  it('knows every fixed word of the page routes', () => {
+    const words = new Set<string>();
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory() && entry.name === 'api') continue;
+        const name = entry.name.replace(/\.(astro|ts)$/, '');
+        if (!name.startsWith('[') && name !== 'index') words.add(name);
+        if (entry.isDirectory()) walk(join(dir, entry.name));
+      }
+    };
+    walk(join(__dirname, '../../../pages'));
+    expect([...words].filter((word) => !ROUTE_WORDS.has(word))).toEqual([]);
+  });
+});
+
+describe('scrubQuotes', () => {
+  it('pairs each quote with its own closing mark', () => {
+    expect(scrubQuotes('Entry "Alpha\'s secret plan" not found')).toBe('Entry "<text>" not found');
+    expect(scrubQuotes('It\'s broken: "Alpha" and more')).toBe('It\'s broken: "<text>" and more');
+    expect(scrubQuotes('Eintrag „Alphas Plan“ fehlt')).toBe('Eintrag „<text>“ fehlt');
+    expect(scrubQuotes("Entry 'Alpha's plan' missing")).toBe("Entry '<text>' missing");
+    expect(scrubQuotes('Entry ‘Alpha’s plan’ missing')).toBe('Entry ‘<text>’ missing');
+  });
+
+  it('hides the rest of the line after a quote without partner', () => {
+    expect(scrubQuotes('Entry "Alpha secret not found\nnext line')).toBe('Entry <text>\nnext line');
+    expect(scrubQuotes("Can't load: 'Alpha secret")).toBe("Can't load: <text>");
+  });
+
+  it('keeps apostrophes inside words', () => {
+    expect(scrubQuotes("Can't read properties of undefined")).toBe("Can't read properties of undefined");
   });
 });
 

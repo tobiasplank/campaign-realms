@@ -39,20 +39,70 @@ const RULES: [RegExp, string][] = [
   [/\d{6,}/g, '<number>'],
 ];
 
-/** Quoted text in a message: often user content (names, titles) */
-const QUOTED = /(["'`“„‘])(?:(?!\1).){1,500}?(["'`”’])/g;
+/**
+ * Quoted text in a message is often user content (names, titles). Each quote
+ * pairs only with its own closing mark; an apostrophe between letters is part
+ * of a word, not a quote.
+ */
+const QUOTE_PAIRS: [string, string][] = [
+  ['"', '"'],
+  ['`', '`'],
+  ['“', '”'],
+  ['„', '“'],
+  ['„', '”'],
+  ['«', '»'],
+  ['»', '«'],
+];
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const PAIRED = QUOTE_PAIRS.map(
+  ([open, close]) => new RegExp(`${escapeRegExp(open)}[^${escapeRegExp(close)}\\n]{1,500}${escapeRegExp(close)}`, 'g'),
+);
+/** Single quotes: the opening one not after a letter, the closing one not before one (apostrophes inside) */
+const SINGLE_QUOTED = [
+  /(?<![\p{L}\p{N}])'(?:[^'\n]|'(?=[\p{L}\p{N}])){1,500}'(?![\p{L}\p{N}])/gu,
+  /‘(?:[^’\n]|’(?=[\p{L}\p{N}])){1,500}’(?![\p{L}\p{N}])/gu,
+];
+/** A quote left without its partner hides the rest of the line */
+const UNPAIRED = /(?:["`“„‘«»]|(?<![\p{L}\p{N}])'|'(?![\p{L}\p{N}]))[^\n]*/gu;
+
+/** Replaces quoted passages with `<text>`, unpaired quotes up to the end of the line */
+export function scrubQuotes(value: string): string {
+  const kept: string[] = [];
+  const hold = (quoted: string): string => {
+    kept.push(`${quoted[0]}<text>${quoted[quoted.length - 1]}`);
+    return `\u0001${kept.length - 1}\u0002`;
+  };
+  let text = value;
+  for (const pattern of PAIRED) text = text.replace(pattern, hold);
+  for (const pattern of SINGLE_QUOTED) text = text.replace(pattern, hold);
+  text = text.replace(UNPAIRED, '<text>');
+  return text.replace(/\u0001(\d+)\u0002/g, (_, index: string) => kept[Number(index)] ?? '');
+}
 
 /** Public campaign ids and other codes: mixed letters and digits, 8 or more */
 const CODE_SEGMENT = /^(?=.*\d)(?=.*[a-z])[a-z0-9_-]{6,}$/i;
 
 export function scrubText(value: string, max: number, quotes = true): string {
   let text = value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
-  if (quotes) text = text.replace(QUOTED, '$1<text>$2');
+  if (quotes) text = scrubQuotes(text);
   for (const [pattern, replacement] of RULES) text = text.replace(pattern, replacement);
   // Path segments that look like ids inside URLs or paths
   text = text.replace(/\/([A-Za-z0-9_-]{6,})(?=[/\s:)?#]|$)/g, (match, segment: string) => (CODE_SEGMENT.test(segment) ? '/:id' : match));
+  // The segment after these is always an id, even a public id without digits
+  text = text.replace(/\/(campaigns|characters|join|npcs)\/(?!:id\b)[^/\s:)?#]+/g, '/$1/:id');
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
+
+/**
+ * The fixed words of page routes (`src/pages`); every other segment is an id
+ * or a name. A test checks that this list covers the pages.
+ */
+export const ROUTE_WORDS: ReadonlySet<string> = new Set([
+  'admin', 'campaigns', 'catalog', 'characters', 'check-email', 'checkpoints', 'codex', 'conform', 'content',
+  'dashboard', 'distribute', 'edit', 'encounters', 'forgot', 'imprint', 'join', 'journal', 'level-up', 'login',
+  'logs', 'maintenance', 'mfa', 'new', 'npcs', 'onboarding', 'planning', 'players', 'premade', 'privacy', 'quests',
+  'register', 'reset', 'review', 'settings', 'sheet', 'shops', 'statblock', 'unlock', 'vault', 'welcome', 'world',
+]);
 
 /** A route without ids: `/campaigns/y73hj5bsbn/shops` -> `/campaigns/:id/shops` */
 export function scrubRoute(path: string): string {
@@ -60,7 +110,7 @@ export function scrubRoute(path: string): string {
   const segments = pathname
     .split('/')
     .filter(Boolean)
-    .map((segment) => (/^[a-z][a-z-]{0,39}$/.test(segment) && !CODE_SEGMENT.test(segment) ? segment : ':id'));
+    .map((segment) => (ROUTE_WORDS.has(segment) ? segment : ':id'));
   const route = `/${segments.join('/')}`;
   return route.slice(0, REPORT_LIMITS.route);
 }

@@ -123,15 +123,15 @@ const clientStrings = {
     function openModal(codes: string[]) {
       currentCodes = codes;
       if (grid) {
-        grid.innerHTML = codes
-          .map(
-            (code) => `
-          <div class="py-1.5 px-2 rounded-md bg-surface-sunken border border-line text-success font-bold select-all">
-            ${code}
-          </div>
-        `
-          )
-          .join('');
+        // Built as nodes with textContent: never HTML from a string ([SEC-6])
+        grid.replaceChildren(
+          ...codes.map((code) => {
+            const cell = document.createElement('div');
+            cell.className = 'py-1.5 px-2 rounded-md bg-surface-sunken border border-line text-success font-bold select-all';
+            cell.textContent = code;
+            return cell;
+          })
+        );
       }
 
       modal?.classList.remove('opacity-0', 'pointer-events-none', 'aria-hidden:hidden');
