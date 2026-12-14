@@ -59,6 +59,8 @@ export const LOG_EVENTS = [
   'inventory.trade_offered',
   'inventory.trade_accepted',
   'inventory.trade_declined',
+  'inventory.transfer_confirmed',
+  'inventory.transfer_declined',
   'npc.created',
   'npc.deleted',
   'npc.revealed',

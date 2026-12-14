@@ -2,6 +2,8 @@
  * Distribution log for DM roles (phase P2c): every distribution, exchange
  * and party storage transfer of the campaign, opened with the DM key.
  * Transfers whose sides don't match are marked; they don't count.
+ * Transfers the automat could not check wait here for a DM role's word
+ * (audit WP-05c, TransferAutomat).
  */
 import { useCallback, useEffect, useState } from 'react';
 import Alert from '../../base/Alert';
@@ -13,7 +15,7 @@ import type { Locale } from '../../../i18n';
 import type { Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
-import { decideConditionRequest, entryValid, fetchAllInventory, openConditionRequests, openInventory, type OpenedEntry } from '../../../lib/campaign/inventoryStore';
+import { checkTransfer, decideConditionRequest, entryValid, fetchAllInventory, openConditionRequests, openInventory, type OpenedEntry } from '../../../lib/campaign/inventoryStore';
 import { showToast } from '../../../lib/ui/toast';
 import type { CurrencyBook } from '../../../lib/campaign/currency';
 import type { HeldItem, ItemChange } from '../../../lib/campaign/inventory';
@@ -25,6 +27,7 @@ import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
 import type { PartyData } from '../workspace/CampaignParties';
 import { itemsText, loadItemLabels, signedPurse } from './shared';
+import { waitingTransfers } from '../../../lib/campaign/transferChecks';
 
 interface DistributionHistoryProps {
   campaignId: string;
@@ -127,6 +130,21 @@ export default function DistributionHistory({ campaignId, identity, records, mem
   const date = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
   const ic = dictionary.itemConditions;
   const requests = openConditionRequests(loaded.entries, loaded.book);
+  const waiting = waitingTransfers(loaded.entries);
+  const ch = t.checks;
+  const check = async (distributionId: string, confirmed: boolean) => {
+    setDeciding(`${confirmed ? 'confirm' : 'decline'}:${distributionId}`);
+    try {
+      const decided = await checkTransfer(campaignId, distributionId, confirmed);
+      showToast(!decided ? ch.gone : confirmed ? ch.confirmed : ch.declined, decided && confirmed ? 'success' : 'info');
+      reload();
+    } catch (err) {
+      console.error('[inventory] Deciding a transfer failed:', err);
+      showToast(ch.failed, 'danger');
+    } finally {
+      setDeciding(null);
+    }
+  };
   const decide = async (distributionId: string, decision: 'applied' | 'declined') => {
     setDeciding(`${decision}:${distributionId}`);
     try {
@@ -177,6 +195,48 @@ export default function DistributionHistory({ campaignId, identity, records, mem
           </ul>
         </section>
       )}
+      {waiting.length > 0 && (
+        <section className="space-y-2 rounded-xl border border-warning-line bg-warning-surface p-4" aria-labelledby="transfer-checks">
+          <h3 id="transfer-checks" className="font-serif text-base font-bold text-heading">
+            {ch.heading}
+          </h3>
+          <p className="text-2xs text-fg-muted">{ch.intro}</p>
+          <ul className="space-y-2">
+            {waiting.map((transfer) => {
+              const id = transfer.distributionId;
+              const first = transfer.entries[0];
+              return (
+                <li key={id} className="space-y-2 rounded-md bg-surface p-3 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-fg">{t.kinds[first.change.kind ?? 'dm']}</span>
+                    <span className="text-fg-muted">{formatMessage(t.by, { name: memberName(first.entry.authorId) })}</span>
+                    <span className="text-fg-faint">{date.format(new Date(transfer.createdAt))}</span>
+                  </div>
+                  <ul className="space-y-1">
+                    {transfer.entries.map((opened) => (
+                      <li key={opened.entry.id} className="flex flex-wrap justify-between gap-3">
+                        <span className="flex items-center gap-1.5 text-fg-secondary">
+                          <Icon name={opened.entry.partyId ? 'flag' : 'user'} className="text-fg-faint" />
+                          {holderName(opened)}
+                        </span>
+                        <span className="text-fg">{[signedPurse(opened.change.coins, loaded.book, c, lang), itemsText(opened.change.items, loaded.labelOf, lang, true)].filter(Boolean).join(' · ')}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <span className="flex gap-2">
+                    <Button size="sm" variant="primary" icon="check" busy={deciding === `confirm:${id}`} disabled={deciding !== null} onClick={() => void check(id, true)}>
+                      {ch.confirm}
+                    </Button>
+                    <Button size="sm" variant="ghost" icon="close" busy={deciding === `decline:${id}`} disabled={deciding !== null} onClick={() => void check(id, false)}>
+                      {ch.decline}
+                    </Button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       <div className="space-y-1">
         <h3 className="font-serif text-base font-bold text-heading">{t.heading}</h3>
         <p className="text-2xs text-fg-muted">{t.intro}</p>
@@ -199,6 +259,7 @@ export default function DistributionHistory({ campaignId, identity, records, mem
                   <span className="text-fg-muted">{formatMessage(t.by, { name: memberName(first.entry.authorId) })}</span>
                   <span className="text-fg-faint">{date.format(new Date(group.at))}</span>
                   {status !== 'applied' && <Tag variant={status === 'pending' ? 'warning' : 'neutral'}>{t.statuses[status]}</Tag>}
+                  {status === 'applied' && first.entry.checkState === 'waiting' && <Tag variant="warning">{t.waitingCheck}</Tag>}
                   {mismatch && (
                     <span title={t.mismatchHint}>
                       <Tag variant="danger">{t.mismatch}</Tag>

@@ -13,6 +13,8 @@
  *      party entries with newcomers; readers re-wrap entries for a new DM
  *      key (`rewrapDm`); DM roles flag entries whose DM wrap doesn't open
  *      (`flagDmWraps`). See InventoryWrite.
+ * GET  ?checks=1 (DM roles): transfers waiting for a DM browser's check.
+ *      POST `checkTransfer` confirms or declines one (audit WP-05c).
  * GET  ?dmStale=1  entries the caller reads that are still wrapped for an
  *      older DM key (after a rotation) or whose DM wrap a DM role flagged.
  *
@@ -25,6 +27,7 @@ import { byteaToBase64, readJsonBody } from '../../../../lib/characters/wire';
 import {
   MAX_FLAGGED_WRAPS,
   toAuthorRole,
+  toCheckState,
   toInventoryStatus,
   type CharacterEntryWrite,
   type InventoryEntryWrite,
@@ -111,7 +114,9 @@ export const GET: APIRoute = async (context) => {
   }
   // DM roles: open requests of the campaign (the automatic shop booking, phase H)
   const pending = context.url.searchParams.get('pending') === '1';
-  const all = pending || context.url.searchParams.get('all') === '1';
+  // DM roles: transfers waiting for a check (audit WP-05c)
+  const checks = context.url.searchParams.get('checks') === '1';
+  const all = pending || checks || context.url.searchParams.get('all') === '1';
   const characterIds = ids(context.url.searchParams.get('characters'));
   const partyIds = ids(context.url.searchParams.get('parties'));
   if (
@@ -143,10 +148,11 @@ export const GET: APIRoute = async (context) => {
   let query = supabase
     .from('campaign_inventory_parties')
     .select(
-      'character_id, party_id, recipient_id, wrapped_key, entry:campaign_inventory_entries!inner(id, author_id, author_role, status, distribution_id, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at, decided_by, shop_id)',
+      'character_id, party_id, recipient_id, wrapped_key, entry:campaign_inventory_entries!inner(id, author_id, author_role, status, distribution_id, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at, decided_by, shop_id, check_state)',
     )
     .eq('campaign_id', campaignId);
   if (pending) query = query.eq('entry.status', 'pending');
+  if (checks) query = query.eq('entry.check_state', 'waiting');
   if (!all) {
     const filters = [found.length ? `character_id.in.(${found.join(',')})` : null, partyIds.length ? `party_id.in.(${partyIds.join(',')})` : null].filter(Boolean);
     if (filters.length === 0) return errorResponse('notFound', 404, locale);
@@ -187,6 +193,7 @@ export const GET: APIRoute = async (context) => {
       createdAt: entry.created_at,
       decidedBy: entry.decided_by,
       shopId: entry.shop_id,
+      checkState: toCheckState(entry.check_state),
     });
   }
   const entries = [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
@@ -361,6 +368,16 @@ export const POST: APIRoute = async (context) => {
     });
     if (error) return rpcError(error, locale, 'Recording a trade');
     return json({ success: true, distributionId: data });
+  }
+
+  if ('checkTransfer' in input) {
+    const check = input.checkTransfer;
+    if (Object.keys(input).length !== 1 || !isObject(check) || Object.keys(check).length !== 2 || !isUuid(check.distributionId) || typeof check.confirmed !== 'boolean') {
+      return errorResponse('invalidRequest', 400, locale);
+    }
+    const { data, error } = await supabase.rpc('check_inventory_transfer', { p_distribution_id: check.distributionId, p_confirmed: check.confirmed });
+    if (error) return rpcError(error, locale, 'Checking a transfer');
+    return json({ success: true, decided: data === true });
   }
 
   if ('decideTrade' in input) {

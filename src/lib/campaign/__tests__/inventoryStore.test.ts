@@ -45,6 +45,7 @@ async function setup() {
       createdAt: '2026-12-14T10:00:00Z',
       decidedBy: null,
       shopId: null,
+      checkState: null,
     };
   };
   const keys = { campaignId: CAMPAIGN, keys: { dm: { key: dmKey, version: 2 } }, dmKeypair } as never;

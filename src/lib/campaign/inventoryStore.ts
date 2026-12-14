@@ -70,6 +70,9 @@ export function fetchInventory(campaignId: string, characterIds: readonly string
 /** DM roles: open requests of the campaign (automatic shop booking) */
 export const fetchPendingInventory = (campaignId: string): Promise<InventoryResponse> => request<InventoryResponse>(`${url(campaignId)}?pending=1`);
 
+/** DM roles: transfers waiting for a DM browser's check (audit WP-05c) */
+export const fetchWaitingTransfers = (campaignId: string): Promise<InventoryResponse> => request<InventoryResponse>(`${url(campaignId)}?checks=1`);
+
 /** DM roles: every entry of the campaign (distribution history) */
 export const fetchAllInventory = (campaignId: string): Promise<InventoryResponse> => request<InventoryResponse>(`${url(campaignId)}?all=1`);
 
@@ -215,19 +218,20 @@ export function entryValid(opened: OpenedEntry, all: readonly OpenedEntry[], boo
   return true;
 }
 
-/** Whether an opened entry counts */
+/** Whether an opened entry counts; a transfer waiting for a DM browser's check doesn't yet (audit WP-05c) */
 export const entryCounts = (opened: OpenedEntry, all: readonly OpenedEntry[], book: CurrencyBook, conditions: ConditionSettings | null): boolean =>
-  opened.entry.status === 'applied' && entryValid(opened, all, book, conditions);
+  opened.entry.status === 'applied' && opened.entry.checkState !== 'waiting' && entryValid(opened, all, book, conditions);
 
 /**
- * Whether an entry carries a DM role's word: written by one, or a condition
+ * Whether an entry carries a DM role's word: written by one, a condition
  * or shop request one decided (`decide_condition_request` and
  * `decide_shop_trade` let only DM roles decide; the shop automat checks the
- * holdings first). Such entries count in full, so a booked shop trade always
+ * holdings first), or a transfer a DM browser checked (`check_inventory_transfer`). Such entries count in full, so a booked shop trade always
  * matches the shop's stock and cash; the others count only when the holder
  * has what they take (`strict`).
  */
-const dmBacked = ({ entry, change }: OpenedEntry): boolean => entry.authorRole === 'dm' || ((change.kind === 'condition' || change.kind === 'shop') && entry.decidedBy !== null);
+const dmBacked = ({ entry, change }: OpenedEntry): boolean =>
+  entry.authorRole === 'dm' || entry.checkState === 'confirmed' || ((change.kind === 'condition' || change.kind === 'shop') && entry.decidedBy !== null);
 
 /** Changes that count for a holder (character id or `party:<id>`), in the order they were made */
 export const countingChanges = (entries: readonly OpenedEntry[], holder: string, book: CurrencyBook, conditions: ConditionSettings | null): CountedChange[] =>
@@ -354,6 +358,13 @@ export async function recordOwnConditionChange(
   const body: InventoryWrite = { condition: { mode, entry } };
   const result = await request<{ distributionId: string | null }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
   return result.distributionId;
+}
+
+/** DM roles confirm or decline a waiting transfer (audit WP-05c); false when another browser decided it first */
+export async function checkTransfer(campaignId: string, distributionId: string, confirmed: boolean): Promise<boolean> {
+  const body: InventoryWrite = { checkTransfer: { distributionId, confirmed } };
+  const result = await request<{ decided?: boolean }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  return result.decided === true;
 }
 
 export async function decideConditionRequest(campaignId: string, distributionId: string, decision: RequestDecision): Promise<void> {

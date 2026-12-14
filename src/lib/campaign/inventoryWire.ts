@@ -7,6 +7,8 @@ import type { HybridPublicKeys, SigningPublicKeys } from '../crypto/types';
 
 export type InventoryAuthorRole = 'dm' | 'owner' | 'leader';
 export type InventoryStatus = 'pending' | 'applied' | 'declined' | 'withdrawn';
+/** Deposits, gifts and trades of members wait for a DM browser's check (audit WP-05c) */
+export type InventoryCheckState = 'waiting' | 'confirmed' | 'declined';
 
 export interface StoredInventoryEntry {
   id: string;
@@ -31,6 +33,8 @@ export interface StoredInventoryEntry {
   decidedBy: string | null;
   /** The shop of a shop request (phase H) */
   shopId: string | null;
+  /** Null for entries that need no check (and every entry written before WP-05c) */
+  checkState: InventoryCheckState | null;
 }
 
 export interface InventoryOwner {
@@ -89,6 +93,7 @@ export type InventoryWrite =
   | { trade: { fromId: string; toId: string; entries: CharacterEntryWrite[] } }
   /** The receiving side accepts or declines an offer; the member who offered may withdraw it */
   | { decideTrade: { distributionId: string; decision: RequestDecision } }
+  | { checkTransfer: { distributionId: string; confirmed: boolean } }
   /** The owner moves own items to another condition stage (phase L): at once (wear, repair) or as a request */
   | { condition: { mode: ConditionChangeMode; entry: CharacterEntryWrite } }
   /** DM roles decide a repair request; the member who asked may withdraw it */
@@ -121,4 +126,5 @@ export interface StaleInventoryEntry {
 export const INVENTORY_STATUSES = ['pending', 'applied', 'declined', 'withdrawn'] as const;
 export const toInventoryStatus = (value: unknown): InventoryStatus | null =>
   (INVENTORY_STATUSES as readonly unknown[]).includes(value) ? (value as InventoryStatus) : null;
+export const toCheckState = (value: unknown): InventoryCheckState | null => (value === 'waiting' || value === 'confirmed' || value === 'declined' ? value : null);
 export const toAuthorRole = (value: unknown): InventoryAuthorRole => (value === 'owner' || value === 'leader' ? value : 'dm');
