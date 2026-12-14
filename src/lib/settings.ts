@@ -36,9 +36,11 @@ export async function getSystemSettings(
       return cachedSettings || DEFAULT_SYSTEM_SETTINGS;
     }
 
+    // The public columns only: visitors without an account may not read
+    // `updated_by` (an admin's user id, audit WP-13).
     const { data, error } = await db
       .from('system_settings')
-      .select('*')
+      .select('id, auth_enabled, password_auth_allowed, mfa_enforced_globally, registration_open, maintenance_mode, maintenance_message, updated_at')
       .eq('id', 1)
       .maybeSingle();
 
@@ -46,7 +48,7 @@ export async function getSystemSettings(
       return cachedSettings || DEFAULT_SYSTEM_SETTINGS;
     }
 
-    cachedSettings = data as SystemSettings;
+    cachedSettings = { ...data, updated_by: null };
     lastCacheTime = now;
     return cachedSettings;
   } catch {

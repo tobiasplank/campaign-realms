@@ -101,27 +101,27 @@ export const GET: APIRoute = async (context) => {
   }
 
   try {
-    // 4. Access check: thumbnails for every signed-in user, other files only
-    //    for their uploader, owning user or owning campaign's members. Without
-    //    the service role the storage policies apply the same rule.
+    // 4. Access check: covers and SRD images for every signed-in user, other
+    //    files only for their uploader, owning user or owning campaign's
+    //    members. Files are read only with the service role after this check;
+    //    the buckets have no read policies for signed-in users (audit WP-13).
     const serviceClient = createSupabaseServiceClient();
-    const storageClient = serviceClient || supabase;
+    if (!serviceClient) return mediaUnavailableResponse(context.locals.locale);
+    const storageClient = serviceClient;
 
-    if (serviceClient) {
-      const { data: allowed } = await serviceClient.rpc('can_read_media', {
-        p_user_id: user.id,
-        p_bucket_id: bucket,
-        p_object_path: normalizedPath,
-      });
-      if (!allowed) {
-        return new Response(
-          JSON.stringify({
-            error: 'not_found',
-            message: context.locals.t('api.assets.notFound'),
-          }),
-          { status: 404, headers: { 'Content-Type': 'application/json' } }
-        );
-      }
+    const { data: allowed } = await serviceClient.rpc('can_read_media', {
+      p_user_id: user.id,
+      p_bucket_id: bucket,
+      p_object_path: normalizedPath,
+    });
+    if (!allowed) {
+      return new Response(
+        JSON.stringify({
+          error: 'not_found',
+          message: context.locals.t('api.assets.notFound'),
+        }),
+        { status: 404, headers: { 'Content-Type': 'application/json' } }
+      );
     }
 
     const { data: blob, error: downloadError } = await storageClient.storage
