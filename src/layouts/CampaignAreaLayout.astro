@@ -25,7 +25,8 @@ const { campaign, userRole, locale, title, current, width = 'default' } = Astro.
 ---
 
 <CampaignWorkspaceLayout campaign={campaign} userRole={userRole} locale={locale} current={current} pageTitle={title} sidebarCollapsed>
-  <div class="h-full w-full overflow-y-auto select-text">
+  <!-- relative: absolutely positioned content (hidden inputs, popovers) stays in this scroll area -->
+  <div class="relative h-full w-full overflow-y-auto select-text">
     <div class:list={['mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8', width === 'wide' ? 'max-w-7xl' : 'max-w-5xl']}>
       <slot />
     </div>

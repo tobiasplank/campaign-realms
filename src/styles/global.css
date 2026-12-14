@@ -2385,6 +2385,9 @@ button.realm-save-pill:hover {
    Checkbox (src/components/base/Checkbox.astro)
    ========================================================================== */
 .realm-checkbox {
+  /* Holds the hidden native input: positioned elsewhere it widens an outer scroll area,
+     and focusing it scrolls that area away from the content */
+  position: relative;
   display: inline-flex;
   align-items: flex-start;
   gap: 0.75rem;
@@ -5024,18 +5027,17 @@ textarea.realm-input {
   opacity: 1;
 }
 
-/* Count of an item card: plus, count and minus stacked at the top right, shown on hover or focus
-   (always on touch screens). It sits above the stretched details button and covers the rarity. */
+/* Count of an item card: minus, count and plus in one row at the bottom right, shown on hover or
+   focus (always on touch screens). It sits above the stretched details button; one row high, so it
+   never reaches the "i" at the top right of a short card. */
 .realm-item-count {
   position: absolute;
-  /* Bottom right: the "i" sits top right */
   right: 0.5rem;
   bottom: 0.5rem;
   z-index: 2;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 2.75rem;
+  flex-direction: row;
+  align-items: stretch;
   overflow: hidden;
   border: 1px solid var(--realm-border-default);
   border-radius: 0.625rem;
@@ -5068,7 +5070,7 @@ textarea.realm-input {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
+  width: 1.75rem;
   height: 1.75rem;
   color: var(--realm-text-secondary);
   transition: background-color 120ms, color 120ms;
@@ -5091,9 +5093,9 @@ textarea.realm-input {
 }
 
 .realm-item-count__input {
-  width: 100%;
-  padding: 0.125rem 0;
-  border-block: 1px solid var(--realm-border-subtle);
+  width: 2.5rem;
+  padding: 0;
+  border-inline: 1px solid var(--realm-border-subtle);
   background: var(--realm-bg-sunken);
   color: var(--realm-text-primary);
   font-size: 0.875rem;
@@ -5775,4 +5777,12 @@ button.realm-spellbook__stat {
   height: auto;
   max-height: 70vh;
   object-fit: contain;
+}
+
+/* Typed value of a NumberStepper (`typeable`): narrow, centered digits; doubled class beats .realm-input's width */
+.realm-input.realm-stepper-input {
+  width: 4.5rem;
+  padding-inline: 0.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }

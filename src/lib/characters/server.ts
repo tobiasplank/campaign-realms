@@ -11,7 +11,7 @@ import { limitErrorResponse } from '../storage/media';
 import { isPublicId } from '../campaign/invites';
 import { toCampaignRole } from '../campaign/roles';
 import type { CampaignRole } from '../../types/database.types';
-import { canBringCharacters } from '../rbac';
+import { canBringCharacters, isCampaignDm } from '../rbac';
 import { parseCharacterRules } from '../campaign/rules';
 import type { CharacterSectionName } from '../crypto/characterSections';
 import { CHECKPOINT_SECTIONS, sameRevisions, toCheckpointReason, type StoredCheckpoint } from './checkpoints';
@@ -66,6 +66,8 @@ const CAMPAIGN_ERROR_DETAILS: Record<string, [key: string, status: number]> = {
   not_assigned: ['notAssigned', 409],
   sheet_changed: ['sheetChanged', 409],
   self_approval: ['selfApproval', 403],
+  handover_recipient: ['handoverRecipient', 400],
+  inventory_incomplete: ['handoverInventory', 409],
 };
 
 /** Maps database errors of character writes to HTTP responses */
@@ -85,7 +87,7 @@ export function characterWriteError(
   return errorResponse('saveFailed', 500, locale);
 }
 
-const CHARACTER_COLUMNS = 'id, public_id, status, key_version, campaign_id, rekey_required, ruleset, updated_at';
+const CHARACTER_COLUMNS = 'id, public_id, status, key_version, campaign_id, rekey_required, ruleset, updated_at, reserve_campaign_id, handover_from';
 
 /**
  * The user's own characters with the requested sections and the owner
@@ -103,7 +105,7 @@ export async function loadOwnCharacters(
   if (error || !characters?.length) return [];
 
   const ids = characters.map((character) => character.id);
-  const [{ data: sections }, { data: grants }] = await Promise.all([
+  const [{ data: sections }, { data: grants }, givers] = await Promise.all([
     supabase
       .from('character_sections')
       .select('character_id, section, key_version, revision, iv, ciphertext, owner_signature')
@@ -114,6 +116,7 @@ export async function loadOwnCharacters(
       .select('character_id, section, key_version, recipient_kind, recipient_id, wrapped_key')
       .in('character_id', ids)
       .eq('owner_id', userId),
+    loadPeople(supabase, characters.flatMap((character) => (character.handover_from ? [character.handover_from] : []))),
   ]);
 
   return characters.flatMap((character) => {
@@ -130,6 +133,8 @@ export async function loadOwnCharacters(
       updatedAt: character.updated_at,
       sections: {},
       shares: [],
+      ...(character.reserve_campaign_id ? { reserveCampaignId: character.reserve_campaign_id } : {}),
+      ...(character.handover_from ? { handoverFrom: givers.get(character.handover_from) ?? unknownPerson(character.handover_from) } : {}),
     };
     for (const grant of grants ?? []) {
       const section = toCharacterSection(grant.section);
@@ -229,7 +234,7 @@ export async function loadCampaignCharacters(
 ): Promise<CampaignCharacterRecord[]> {
   let query = supabase
     .from('characters')
-    .select('id, public_id, owner_id, status, key_version, ruleset, updated_at')
+    .select('id, public_id, owner_id, status, key_version, ruleset, updated_at, reserve_campaign_id, handover_from')
     .eq('campaign_id', campaignId)
     .eq('kind', options.kind ?? 'pc')
     .order('created_at', { ascending: true });
@@ -250,12 +255,15 @@ export async function loadCampaignCharacters(
       .eq('recipient_id', campaignId)
       .in('recipient_kind', ['campaign', 'campaign_gm']),
     loadApprovals(supabase, ids),
-    loadPeople(supabase, characters.map((character) => character.owner_id)),
+    loadPeople(supabase, characters.flatMap((character) => [character.owner_id, ...(character.handover_from ? [character.handover_from] : [])])),
   ]);
 
   return characters.flatMap((character) => {
     const status = toCharacterStatus(character.status);
     if (!status) return [];
+    const owner = people.get(character.owner_id) ?? unknownPerson(character.owner_id);
+    // Until the new owner re-encrypted a handed-over character, the former owner's signatures are on it
+    const signer = character.handover_from ? (people.get(character.handover_from) ?? unknownPerson(character.handover_from)) : null;
     const record: CampaignCharacterRecord = {
       id: character.id,
       publicId: character.public_id,
@@ -263,10 +271,12 @@ export async function loadCampaignCharacters(
       keyVersion: character.key_version,
       campaignId,
       ruleset: character.ruleset,
-      owner: people.get(character.owner_id) ?? unknownPerson(character.owner_id),
+      owner: signer ? { ...owner, signingKeys: signer.signingKeys } : owner,
       updatedAt: character.updated_at,
       sections: {},
       approvals: approvals.get(character.id) ?? [],
+      ...(character.reserve_campaign_id ? { reserve: true as const } : {}),
+      ...(signer ? { handoverPending: true as const } : {}),
     };
     for (const row of sections ?? []) {
       const section = toCharacterSection(row.section);
@@ -401,8 +411,15 @@ export async function loadWizardCampaign(supabase: ServerClient, userId: string,
     .eq('campaign_id', campaign.id)
     .eq('user_id', userId)
     .maybeSingle();
-  if (!canBringCharacters(toCampaignRole(member?.role))) return null;
-  return { id: campaign.id, publicId: campaign.public_id, title: campaign.title, rules: parseCharacterRules(campaign.character_rules) };
+  const role = toCampaignRole(member?.role);
+  if (!canBringCharacters(role)) return null;
+  return {
+    id: campaign.id,
+    publicId: campaign.public_id,
+    title: campaign.title,
+    rules: parseCharacterRules(campaign.character_rules),
+    ...(isCampaignDm(role) ? { dm: true as const } : {}),
+  };
 }
 
 /** Page preamble: the signed-in user or a redirect */

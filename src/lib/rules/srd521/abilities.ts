@@ -68,6 +68,9 @@ export function validateAbilityScores(abilities: CharacterBuild['abilities'], is
       }
       break;
     }
+    case 'manual':
+      issues.push({ severity: 'warning', code: 'abilities.manual', path });
+      break;
     case 'rolled': {
       const rolls = abilities.rolls ?? [];
       const totals = rolls.map(rolledScore);

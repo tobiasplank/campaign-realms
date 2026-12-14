@@ -86,6 +86,14 @@ export interface CharacterRecord {
   sections: Partial<Record<CharacterSectionName, StoredSection>>;
   /** Campaign grants of the current key version (what the owner shares) */
   shares: CharacterShare[];
+  /** Campaign a DM role parked the character in for a later player (doesn't count toward the character limit) */
+  reserveCampaignId?: string;
+  /**
+   * Former owner who handed the character over; set until this owner's
+   * browser re-encrypted it (`finishHandover`). The sections are signed by
+   * that person until then.
+   */
+  handoverFrom?: CharacterPerson;
 }
 
 export const CAMPAIGN_RECIPIENT_KINDS = ['campaign', 'campaign_gm'] as const;
@@ -158,6 +166,10 @@ export interface CampaignCharacterRecord {
   updatedAt: string;
   sections: Partial<Record<CharacterSectionName, GrantedSection>>;
   approvals: ApprovalRecord[];
+  /** Parked by its owner (a DM role) for a later player */
+  reserve?: true;
+  /** Handed over, not yet re-encrypted by the new owner (`owner.signingKeys` are the former owner's until then) */
+  handoverPending?: true;
 }
 
 /** Row of character_sections (bytea columns as PostgREST returns them) */
@@ -264,4 +276,6 @@ export interface WizardCampaignLink {
 /** Campaign context of the character wizard, with the campaign's rules */
 export interface WizardCampaign extends WizardCampaignLink {
   rules: CampaignCharacterRules;
+  /** The user holds a DM role here and may park new characters in reserve for a later player */
+  dm?: true;
 }

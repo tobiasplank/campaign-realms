@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
 import Icon from '../../base/Icon';
+import Toggle from '../../base/Toggle';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
@@ -33,7 +34,8 @@ import type { CharacterRecord, WizardCampaign } from '../../../lib/characters/wi
 import { toConformRules, toRulesOptions, wizardRulesOptions, type CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { reportSheetSave } from '../logReport';
 import { showToast } from '../../../lib/ui/toast';
-import { localize } from '../../../lib/srd/content';
+import { localize, parseContentRef } from '../../../lib/srd/content';
+import type { CharacterBuild } from '../../../lib/rules/srd521/types';
 import { premadeDraftValues, type PremadeCharacter } from '../../../lib/premade/premade';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { campaignPath } from '../../../lib/campaign/invites';
@@ -57,12 +59,14 @@ import { BuildIssues, stepLabelsOf, useBuildSteps } from './buildSteps';
 import { RollStreamProvider } from '../../play/RollStream';
 import { usePartyData } from '../../campaign/workspace/CampaignParties';
 import { joinParty, partiesOf } from '../../../lib/campaign/parties';
+import { forgetDraftCampaign, readDraftCampaign, rememberDraftCampaign } from '../../../lib/characters/draftCampaign';
+import { setCharacterReserve } from '../../../lib/characters/handover';
 import { queueToast } from '../../../lib/ui/toast';
 import CampaignSharing from '../CampaignSharing';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import { isComplete } from '../../../lib/rules/srd521/validate';
 import { createEmptyBuild } from '../../../lib/rules/srd521/index';
-import { SECTION_VERSION, STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
+import { isEmptyProfile, parseCharacterProfile, SECTION_VERSION, STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
 import type { CharacterSectionName } from '../../../lib/crypto/characterSections';
 
 const AUTOSAVE_INTERVAL_MS = 2000;
@@ -117,8 +121,12 @@ function toSections(draft: CharacterDraft, labels: RulesLabels, resolved: Resolv
   const references = collectReferences(draft.build, content, draft.references);
   if (Object.keys(references).length > 0) sheet.references = references;
   if (draft.companions && draft.companions.length > 0) sheet.companions = draft.companions;
-  const hasStory = STORY_FIELDS.some((field) => draft.story[field].trim() !== '');
-  const story: SectionValues['story'] | null = hasStory ? { version: SECTION_VERSION, fields: draft.story } : null;
+  const profile = draft.profile ? parseCharacterProfile(draft.profile) : null;
+  const keepProfile = profile !== null && !isEmptyProfile(profile);
+  const hasStory = keepProfile || STORY_FIELDS.some((field) => draft.story[field].trim() !== '');
+  const story: SectionValues['story'] | null = hasStory
+    ? { version: SECTION_VERSION, fields: draft.story, ...(keepProfile ? { profile } : {}) }
+    : null;
   return { card, sheet, story };
 }
 
@@ -131,6 +139,12 @@ interface Stored {
   handles: Partial<Record<CharacterSectionName, SectionHandle>>;
   /** JSON of the last saved value per section, to skip unchanged sections */
   saved: Partial<Record<CharacterSectionName, string>>;
+}
+
+/** True when the build names campaign content (class, background, species or any pick) */
+function usesCampaignContent(build: CharacterBuild): boolean {
+  const values = [build.class, build.background, build.species, ...Object.values(build.choices).flat()];
+  return values.some((value) => typeof value === 'string' && parseContentRef(value)?.source === 'campaign');
 }
 
 function Editor({
@@ -147,7 +161,10 @@ function Editor({
   campaignId = null,
   assignedRules = null,
   sharing = null,
+  initialReserve = false,
 }: {
+  /** The stored character is parked in reserve (plan 20261214_plan_character_handover.md) */
+  initialReserve?: boolean;
   campaign: WizardCampaign | null;
   assignedRules?: CampaignCharacterRules | null;
   /** The stored character in its campaign: sharing toggles as a step */
@@ -173,6 +190,8 @@ function Editor({
   // Choices from a previous campaign that this campaign has a copy of: the
   // player decides whether to use it (plan section 7.9).
   const [notice, setNotice] = useState<WizardNotice | null>(() => {
+    // A draft for a campaign opened without it (another browser): its campaign picks can't resolve
+    if (!campaignId && usesCampaignContent(initial.build)) return { tone: 'warning', message: t.campaignContext.missing };
     const { relinked } = relinkFormerRefs(initial.build, content);
     if (relinked === 0) return null;
     return {
@@ -188,6 +207,19 @@ function Editor({
     };
   });
   const [submitting, setSubmitting] = useState(false);
+  // DM roles park a new character in reserve for a later player (plan 20261214_plan_character_handover.md)
+  const [reserve, setReserve] = useState(initialReserve);
+  const changeReserve = (next: boolean) => {
+    setReserve(next);
+    const target = stored.current;
+    if (!target || !campaign?.dm) return;
+    // A stored character changes its reserve at once; a new one is created in reserve
+    setCharacterReserve(target.id, next ? campaign.id : null).catch((err) => {
+      console.error('[characters] Changing the reserve failed:', err);
+      setReserve(!next);
+      showToast(err instanceof CharacterApiError && err.status !== 500 ? err.message : dictionary.characters.handover.reserveFailed, 'danger');
+    });
+  };
 
   const stored = useRef<Stored | null>(initialStored);
   const latest = useRef(data);
@@ -210,6 +242,14 @@ function Editor({
   const savedSnapshot = useRef(JSON.stringify(initialStored ? initial : emptyDraft()));
   const dirty = JSON.stringify(data) !== savedSnapshot.current;
 
+  // A draft for a campaign remembers it (and the chosen parties) in this browser,
+  // so opening it again later keeps the campaign's content (draftCampaign.ts)
+  const chosenParties = parties && !parties.memberId ? parties.chosen : null;
+  const noteCampaign = () => {
+    if (campaign && stored.current && chosenParties) rememberDraftCampaign(stored.current.id, { campaign: campaign.publicId, parties: chosenParties });
+  };
+  useEffect(noteCampaign, [chosenParties]);
+
   /** Writes every changed section of the latest draft */
   const persist = useCallback(async () => {
     const draft = latest.current;
@@ -219,13 +259,14 @@ function Editor({
     setSaveState({ kind: 'saving' });
     try {
       if (!stored.current) {
-        const created = await createCharacter();
+        const created = await createCharacter(reserve && campaign?.dm ? campaign.id : undefined);
         stored.current = { ...created, handles: {}, saved: {} };
         // The template only seeds a new character; the edit page doesn't need it.
         const search = new URLSearchParams(window.location.search);
         search.delete('premade');
         const query = search.toString();
         window.history.replaceState(window.history.state, '', characterEditPath(created.publicId) + (query ? `?${query}` : ''));
+        noteCampaign();
       }
       const target = stored.current;
       const sections = toSections(draft, labels, resolveBuild(draft.build, content), content);
@@ -268,7 +309,7 @@ function Editor({
     } finally {
       lastSaveAt.current = Date.now();
     }
-  }, [content, identity, labels, dictionary, assignedRules, campaign, campaignId]);
+  }, [content, identity, labels, dictionary, assignedRules, campaign, campaignId, reserve]);
 
   const runSave = useCallback(() => {
     if (saving.current) return saving.current;
@@ -365,6 +406,7 @@ function Editor({
       const keys = await ensureCampaignKeys(context.id, identity);
       if (!keys.keys.campaign || !keys.state.dmPublicKeys) throw new CharacterApiError(409, dictionary.characters.campaign.waitingForKey);
       await assignSections(target.id, { card, sheet }, keys);
+      forgetDraftCampaign(target.id);
       // Parties chosen before the character was in the campaign
       if (parties && !parties.memberId) {
         for (const partyId of parties.chosen) {
@@ -446,6 +488,7 @@ function Editor({
       submittingLabel={editing ? dictionary.wizard.saving : t.submitting}
       saveAnytime={editing}
       requestedStep={requestedStep}
+      search={t.search}
       isSubmitting={submitting}
       onSubmit={() => void handleSubmit()}
       cancelHref={cancelHref}
@@ -453,10 +496,22 @@ function Editor({
       notice={notice}
       aside={aside}
       navFooterNote={
+        <>
+        {campaign?.dm && (
+          <Toggle
+            checked={reserve}
+            onChange={changeReserve}
+            label={dictionary.characters.handover.wizardToggle}
+            description={dictionary.characters.handover.wizardHint}
+            size="sm"
+            className="mb-2"
+          />
+        )}
         <p className={`flex items-center gap-1.5 text-2xs ${saveState.kind === 'failed' ? 'text-danger' : 'text-fg-muted'}`} aria-live="polite">
           <Icon name={saveState.kind === 'saving' ? 'loader' : saveState.kind === 'failed' ? 'alert-circle' : 'save'} className={saveState.kind === 'saving' ? 'animate-spin' : undefined} />
           {statusText}
         </p>
+        </>
       }
     />
     </RollStreamProvider>
@@ -491,6 +546,7 @@ async function openRecord(record: CharacterRecord, identity: Identity): Promise<
   }
   if (story.ok) {
     draft.story = { ...emptyStory(), ...story.value.fields };
+    if (story.value.profile) draft.profile = story.value.profile;
     stored.handles.story = story.handle;
     stored.saved.story = JSON.stringify(story.value);
   }
@@ -539,7 +595,7 @@ function Loader({
   if (record?.rekeyRequired) {
     return (
       <div className="max-w-xl mx-auto my-10">
-        <RekeyNotice record={record} identity={identity} labels={rest.dictionary.characters.campaign} />
+        <RekeyNotice record={record} identity={identity} labels={rest.dictionary.characters.campaign} handoverLabels={rest.dictionary.characters.handover} />
       </div>
     );
   }
@@ -558,7 +614,17 @@ function Loader({
     );
   }
   const sharing = record?.campaignId && assignedCampaign && assignedCampaign.id === record.campaignId ? { record, campaign: assignedCampaign } : null;
-  return <Editor {...rest} identity={identity} initial={state.draft} initialStored={state.stored} levelLocked={record?.status === 'complete'} sharing={sharing} />;
+  return (
+    <Editor
+      {...rest}
+      identity={identity}
+      initial={state.draft}
+      initialStored={state.stored}
+      initialReserve={Boolean(record?.reserveCampaignId)}
+      levelLocked={record?.status === 'complete'}
+      sharing={sharing}
+    />
+  );
 }
 
 type BodyProps = Omit<CharacterWizardProps, 'userId'> & { identity: Identity; dictionary: TranslationDictionary };
@@ -566,8 +632,12 @@ type BodyProps = Omit<CharacterWizardProps, 'userId'> & { identity: Identity; di
 /** In a campaign: parties first, so the options follow the chosen parties */
 function CampaignBody({ campaignId, ...props }: BodyProps & { campaignId: string }) {
   const data = usePartyData(campaignId, props.identity, props.lang);
-  const [chosen, setChosen] = useState<string[]>([]);
   const memberId = props.record?.campaignId === campaignId ? props.record.id : null;
+  // Parties chosen for this draft before it was closed (draftCampaign.ts)
+  const [chosen, setChosen] = useState<string[]>(() => {
+    const note = props.record && !memberId ? readDraftCampaign(props.record.id) : null;
+    return note && note.campaign === props.campaign?.publicId ? note.parties : [];
+  });
   // Requested memberships count in the wizard; the DM review counts accepted ones
   const partyIds = useMemo(() => (memberId ? partiesOf(memberId, data.memberships) : chosen), [memberId, data.memberships, chosen]);
   if (!data.ready && !data.failed) {
@@ -622,6 +692,28 @@ function Body({
 export default function CharacterWizard({ userId, ...props }: CharacterWizardProps) {
   const dictionary = getTranslations(props.lang);
   const campaignId = props.campaign?.id ?? props.record?.campaignId ?? null;
+  // A draft opened without `?campaign=` goes back to the campaign it was started for;
+  // the server checks the membership again
+  const [returning] = useState(() => {
+    const { record } = props;
+    if (props.campaign || !record || record.campaignId || record.status === 'complete') return null;
+    const note = readDraftCampaign(record.id);
+    if (!note) return null;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('campaign')) return null;
+    url.searchParams.set('campaign', note.campaign);
+    return url.pathname + url.search;
+  });
+  useEffect(() => {
+    if (returning) window.location.replace(returning);
+  }, [returning]);
+  if (returning) {
+    return (
+      <p className="flex items-center justify-center gap-2 py-16 text-sm text-fg-muted">
+        <Icon name="loader" className="animate-spin text-accent" />
+      </p>
+    );
+  }
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) =>

@@ -164,6 +164,20 @@ export function addLedgerEntry(ledger: AdvancementLedger, entry: LedgerEntry, st
   };
 }
 
+/**
+ * The entry a DM role writes to bring a character's XP to `total` from the
+ * shown `current` total (XP bar on the sheet); null when nothing changes.
+ */
+export function xpTotalEntry(
+  characterId: string,
+  current: number,
+  total: number,
+  meta: Pick<LedgerEntry, 'id' | 'at' | 'by' | 'reason'>,
+): LedgerEntry | null {
+  const amount = clampXp(total) - clampXp(current);
+  return amount === 0 ? null : { ...meta, kind: 'xp', characters: [characterId], amount };
+}
+
 /** Marks a request as answered without counting it */
 export const rejectRequest = (ledger: AdvancementLedger, requestId: string): AdvancementLedger => ({ ...ledger, handled: remember(ledger.handled, requestId) });
 

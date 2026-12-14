@@ -98,6 +98,19 @@ export const defaultCurrencyBook = (): CurrencyBook => ({
 });
 
 export const coinKey = (currencyId: string, coinId: string) => `${currencyId}:${coinId}`;
+
+/**
+ * The change that turns `current` into `target` (DM roles set a character's
+ * coins on the sheet); coins not named in `target` stay as they are.
+ */
+export function purseDelta(current: Purse, target: Purse): Purse {
+  const delta: Purse = {};
+  for (const [key, count] of Object.entries(target)) {
+    const change = Math.max(0, Math.round(count)) - (current[key] ?? 0);
+    if (change !== 0) delta[key] = change;
+  }
+  return delta;
+}
 export function splitCoinKey(key: string): { currencyId: string; coinId: string } | null {
   const index = key.indexOf(':');
   return index > 0 && index < key.length - 1 ? { currencyId: key.slice(0, index), coinId: key.slice(index + 1) } : null;

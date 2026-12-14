@@ -45,7 +45,7 @@ export function fitPlayerAdvancement(advancement: Advancement, player: PlayerAdv
 }
 
 export const DEFAULT_CHARACTER_RULES: CampaignCharacterRules = {
-  abilityMethods: ['standard-array', 'point-buy'],
+  abilityMethods: ['standard-array', 'point-buy', 'manual'],
   maxStartingLevel: 1,
   homebrew: true,
   multiclass: false,

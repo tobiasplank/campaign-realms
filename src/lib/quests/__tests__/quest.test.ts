@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysLeft, hasReward, parseQuest, parseQuestSecret, questLogStatus, type QuestPayload } from '../quest';
+import { daysLeft, hasReward, parseQuest, parseReward, sumRewards, parseQuestSecret, questLogStatus, type QuestPayload } from '../quest';
 import { questBoard, rewardCharacters, type OpenQuest } from '..';
 
 const A = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
@@ -16,7 +16,7 @@ const quest = (change: Partial<QuestPayload> = {}): QuestPayload => ({
   contractors: { parties: [B], characters: [] },
   involved: [{ ref: `world:${C}`, name: '', role: 'rival' }],
   objectives: [{ id: C, text: 'Find the nest', state: 'open' }],
-  reward: { xp: 100, coins: { gp: 5 }, items: [{ ref: 'srd:item:dagger', quantity: 1, condition: 'good' }], text: '' },
+  reward: { xp: 100, coins: { 'srd:gp': 5 }, items: [{ ref: 'srd:item:dagger', quantity: 1, condition: 'good' }], text: '' },
   deadline: { year: 1, month: 0, day: 10 },
   ...change,
 });
@@ -39,7 +39,37 @@ describe('parseQuest', () => {
   });
 
   it('drops empty coin amounts', () => {
-    expect(parseQuest(quest({ reward: { xp: 0, coins: { gp: 0, sp: 3 }, items: [], text: '' } }))?.reward.coins).toEqual({ sp: 3 });
+    expect(parseQuest(quest({ reward: { xp: 0, coins: { 'srd:gp': 0, 'srd:sp': 3 }, items: [], text: '' } }))?.reward.coins).toEqual({ 'srd:sp': 3 });
+  });
+});
+
+describe('parseReward', () => {
+  it('reads coins of any campaign currency and old standard coin ids', () => {
+    expect(parseReward({ xp: 0, coins: { 'elven:crown': 2, 'srd:gp': 1 }, items: [], text: '' })?.coins).toEqual({ 'elven:crown': 2, 'srd:gp': 1 });
+    expect(parseReward({ xp: 0, coins: { gp: 5, sp: 0 }, items: [], text: '' })?.coins).toEqual({ 'srd:gp': 5 });
+    expect(parseReward({ xp: 0, coins: { gp: 5, 'srd:gp': 2 }, items: [], text: '' })?.coins).toEqual({ 'srd:gp': 7 });
+    expect(parseReward({ xp: 0, coins: { 'Elven:Crown': 2 }, items: [], text: '' })).toBeNull();
+    expect(parseReward({ xp: 0, coins: { 'a:b:c': 2 }, items: [], text: '' })).toBeNull();
+  });
+
+  it('keeps a per-person reward and rejects other shares', () => {
+    expect(parseReward({ xp: 50, coins: {}, items: [], text: '', share: 'each' })?.share).toBe('each');
+    expect(parseReward({ xp: 50, coins: {}, items: [], text: '' })).toEqual({ xp: 50, coins: {}, items: [], text: '' });
+    expect(parseReward({ xp: 50, coins: {}, items: [], text: '', share: 'total' })).toBeNull();
+    expect(parseReward({ xp: 50, coins: {}, items: [], text: '', share: 'all' })).toBeNull();
+  });
+});
+
+describe('sumRewards', () => {
+  const each = { xp: 100, coins: { 'srd:gp': 10 }, items: [{ ref: 'srd:item:dagger', quantity: 1 }], text: '', share: 'each' as const };
+  const shared = { xp: 60, coins: { 'srd:gp': 30 }, items: [], text: '' };
+
+  it('stays per person when every part is per person', () => {
+    expect(sumRewards([each, each], 3)).toEqual({ xp: 200, coins: { 'srd:gp': 20 }, items: [{ ref: 'srd:item:dagger', quantity: 2 }], text: '', share: 'each' });
+  });
+
+  it('counts per-person parts once per recipient when parts are mixed', () => {
+    expect(sumRewards([each, shared], 3)).toEqual({ xp: 360, coins: { 'srd:gp': 60 }, items: [{ ref: 'srd:item:dagger', quantity: 3 }], text: '' });
   });
 });
 

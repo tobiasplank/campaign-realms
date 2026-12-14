@@ -17,6 +17,7 @@ import { CharacterHeader, OwnerActions } from './CharacterHeader';
 import CoreStats from './sheet/CoreStats';
 import { PortraitImage } from './wizard/StepDetails';
 import RekeyNotice from './RekeyNotice';
+import HandoverDialog from './HandoverDialog';
 import { CampaignApproval } from './CampaignSharing';
 import { createRulesLabels } from './labels';
 import { getTranslations, type Locale } from '../../i18n';
@@ -26,6 +27,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import { PLAY_STATE_SHARE, type ApprovalRecord, type CharacterRecord } from '../../lib/characters/wire';
 import { shareSection } from '../../lib/characters/sharing';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
+import { campaignPath } from '../../lib/campaign/invites';
 import { characterConformPath, characterEditPath, characterLevelUpPath, characterPath, characterCheckpointsPath } from '../../lib/characters/paths';
 import { earnedLevel, levelUpAvailable, xpForLevel } from '../../lib/rules/srd521/advancement';
 import XpBar from '../play/XpBar';
@@ -51,7 +53,7 @@ import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content
 import CampaignRulesGate from './CampaignRulesGate';
 import ProposalPanel from './ProposalPanel';
 import { useCampaignSheet } from './useCampaignSheet';
-import { queueToast } from '../../lib/ui/toast';
+import { queueToast, showToast } from '../../lib/ui/toast';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { CharacterSheetSection } from '../../lib/rules/srd521/parse';
 import type { CharacterPlayState } from '../../lib/play/state';
@@ -66,7 +68,7 @@ interface CharacterPageProps {
   sources: ContentSource[];
   record: CharacterRecord;
   /** The character's campaign, when it plays in one, with how it advances characters */
-  campaign: ({ id: string; title: string; rules: CampaignCharacterRules; ownerIsDm?: boolean } & Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>) | null;
+  campaign: ({ id: string; publicId: string; title: string; rules: CampaignCharacterRules; ownerIsDm?: boolean } & Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>) | null;
   approvals: ApprovalRecord[];
 }
 
@@ -149,12 +151,15 @@ function View({
 
   // Outside its campaign a character levels up freely
   const inCampaign = campaign !== null && record.campaignId === campaign.id;
+  // DM roles hand their own characters of the campaign to players or park them in reserve
+  const canHandOver = inCampaign && campaign?.ownerIsDm === true && !record.rekeyRequired && record.status === 'complete';
+  const [handingOver, setHandingOver] = useState(false);
   const advancementRules = useMemo(
     () => (inCampaign && campaign ? { advancement: campaign.advancement, playerAdvancement: campaign.playerAdvancement } : { advancement: 'free' as const, playerAdvancement: 'none' as const }),
     [inCampaign, campaign],
   );
   // Gold and items DM roles gave or took in the campaign (inventory ledger)
-  const inventory = useInventoryLedger(inCampaign && !record.rekeyRequired ? record.campaignId : null, record.id, identity, lang);
+  const inventory = useInventoryLedger(inCampaign && !record.rekeyRequired ? record.campaignId : null, record.id, identity, lang, 'owner', campaign?.ownerIsDm === true);
   const sheet = useCampaignSheet(opened?.sheet?.build ?? null, content, inventory);
   const advancementState = useAdvancement({
     campaignId: inCampaign && record.status === 'complete' && !record.rekeyRequired ? record.campaignId : null,
@@ -290,9 +295,20 @@ function View({
     const bar = dictionary.advancement.bar;
     if (inCampaign) {
       if (advancementRules.advancement !== 'xp' || !standing) return null;
+      // DM roles keep the XP of their own characters in the ledger, like the players' ones
+      const setDmXp = campaign?.ownerIsDm
+        ? (xp: number) =>
+            advancementState.setXp(xp, bar.dmReason).then(
+              () => showToast(bar.saved),
+              (err: unknown) => {
+                console.error('[advancement] Setting XP failed:', err);
+                showToast(bar.failed, 'danger');
+              },
+            )
+        : undefined;
       return (
         <div className="pt-2 max-w-md">
-          <XpBar xp={standing.xp} level={level} labels={bar} lang={lang} />
+          <XpBar xp={standing.xp} level={level} labels={bar} lang={lang} onChange={setDmXp} />
         </div>
       );
     }
@@ -348,6 +364,7 @@ function View({
             checkpointsHref={characterCheckpointsPath(record.publicId)}
             onDuplicate={() => void duplicate()}
             onDelete={remove}
+            onHandOver={canHandOver ? () => setHandingOver(true) : undefined}
             busy={busy}
             damaged={opened.damaged}
           />
@@ -374,7 +391,7 @@ function View({
       </CharacterHeader>
 
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
-      {opened.damaged && <Alert tone="danger">{t.card.damaged}</Alert>}
+      {opened.damaged && !liveRecord.handoverFrom && <Alert tone="danger">{t.card.damaged}</Alert>}
       {opened.rollback && <Alert tone="warning">{t.card.rollback}</Alert>}
       {needsConform && (
         <Alert tone="warning">
@@ -386,7 +403,18 @@ function View({
           </span>
         </Alert>
       )}
-      <RekeyNotice record={liveRecord} identity={identity} labels={t.campaign} />
+      <RekeyNotice record={liveRecord} identity={identity} labels={t.campaign} handoverLabels={t.handover} />
+      {canHandOver && campaign && (
+        <HandoverDialog
+          open={handingOver}
+          onClose={() => setHandingOver(false)}
+          record={liveRecord}
+          identity={identity}
+          campaignId={campaign.id}
+          afterHandoverHref={`${campaignPath(campaign.publicId)}/players`}
+          dictionary={dictionary}
+        />
+      )}
       {record.campaignId && !record.rekeyRequired && (
         <ProposalPanel
           characterId={record.id}

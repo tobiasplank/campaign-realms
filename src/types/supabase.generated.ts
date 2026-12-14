@@ -456,6 +456,7 @@ export type Database = {
           decided_by: string | null
           distribution_id: string | null
           dm_key_version: number
+          dm_wrap_broken: boolean
           dm_wrapped_key: string
           id: string
           iv: string
@@ -475,6 +476,7 @@ export type Database = {
           decided_by?: string | null
           distribution_id?: string | null
           dm_key_version: number
+          dm_wrap_broken?: boolean
           dm_wrapped_key: string
           id?: string
           iv: string
@@ -493,6 +495,7 @@ export type Database = {
           decided_by?: string | null
           distribution_id?: string | null
           dm_key_version?: number
+          dm_wrap_broken?: boolean
           dm_wrapped_key?: string
           id?: string
           iv?: string
@@ -1735,12 +1738,14 @@ export type Database = {
         Row: {
           campaign_id: string | null
           created_at: string
+          handover_from: string | null
           id: string
           key_version: number
           kind: string
           owner_id: string
           public_id: string
           rekey_required: boolean
+          reserve_campaign_id: string | null
           revision: number
           ruleset: string
           status: string
@@ -1750,12 +1755,14 @@ export type Database = {
         Insert: {
           campaign_id?: string | null
           created_at?: string
+          handover_from?: string | null
           id?: string
           key_version?: number
           kind?: string
           owner_id: string
           public_id?: string
           rekey_required?: boolean
+          reserve_campaign_id?: string | null
           revision?: number
           ruleset?: string
           status?: string
@@ -1764,12 +1771,14 @@ export type Database = {
         Update: {
           campaign_id?: string | null
           created_at?: string
+          handover_from?: string | null
           id?: string
           key_version?: number
           kind?: string
           owner_id?: string
           public_id?: string
           rekey_required?: boolean
+          reserve_campaign_id?: string | null
           revision?: number
           ruleset?: string
           status?: string
@@ -1779,6 +1788,12 @@ export type Database = {
           {
             foreignKeyName: "characters_campaign_id_fkey"
             columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "characters_reserve_campaign_id_fkey"
+            columns: ["reserve_campaign_id"]
             referencedRelation: "campaigns"
             referencedColumns: ["id"]
           },
@@ -2143,6 +2158,7 @@ export type Database = {
           max_campaign_seats: number
           max_owned_campaigns: number
           max_owned_characters: number
+          max_reserve_characters: number
           max_revisions_per_item: number
           max_rows_per_subject: number
           plan: string
@@ -2156,6 +2172,7 @@ export type Database = {
           max_campaign_seats?: number
           max_owned_campaigns: number
           max_owned_characters?: number
+          max_reserve_characters?: number
           max_revisions_per_item: number
           max_rows_per_subject: number
           plan: string
@@ -2168,6 +2185,7 @@ export type Database = {
           max_campaign_seats?: number
           max_owned_campaigns?: number
           max_owned_characters?: number
+          max_reserve_characters?: number
           max_revisions_per_item?: number
           max_rows_per_subject?: number
           plan?: string
@@ -2896,6 +2914,14 @@ export type Database = {
           public_id: string
         }[]
       }
+      create_reserve_character: {
+        Args: { p_campaign_id: string }
+        Returns: {
+          id: string
+          key_version: number
+          public_id: string
+        }[]
+      }
       decide_character_trade: {
         Args: { p_decision: string; p_distribution_id: string }
         Returns: undefined
@@ -2931,6 +2957,14 @@ export type Database = {
           id: string
         }[]
       }
+      finish_character_handover: {
+        Args: { p_character_id: string; p_grants: Json; p_sections: Json }
+        Returns: number
+      }
+      flag_inventory_dm_wraps: {
+        Args: { p_campaign_id: string; p_entry_ids: string[] }
+        Returns: number
+      }
       get_campaign_invite: {
         Args: { p_code: string }
         Returns: {
@@ -2942,6 +2976,15 @@ export type Database = {
           expires_at: string
           role: string
         }[]
+      }
+      hand_over_character: {
+        Args: {
+          p_character_id: string
+          p_grants: Json
+          p_inventory: Json
+          p_to: string
+        }
+        Returns: undefined
       }
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
       inventory_dm_stale: {
@@ -3142,6 +3185,10 @@ export type Database = {
       }
       set_character_inactive: {
         Args: { p_character_id: string; p_inactive: boolean }
+        Returns: undefined
+      }
+      set_character_reserve: {
+        Args: { p_campaign_id?: string; p_character_id: string }
         Returns: undefined
       }
       set_log_notify_level: {

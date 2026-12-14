@@ -35,6 +35,35 @@ describe('takenOptions', () => {
   });
 });
 
+describe('feats the character already has', () => {
+  // Criminal grants Alert as its origin feat; Versatile (Human) picks another origin feat.
+  const build = makeBuild({
+    class: ref('class', 'fighter'),
+    background: ref('background', 'criminal'),
+    species: ref('species', 'human'),
+    choices: { 'species.trait.versatile.feat': [ref('feat', 'alert')] },
+  });
+  const resolved = resolveBuild(build, srd);
+  const versatile = resolved.slots.find((slot) => slot.id === 'species.trait.versatile.feat')!;
+
+  it('greys out the background feat in another feat slot and names the background', () => {
+    const taken = takenOptions(resolved, srd);
+    expect(blockingSource(taken, versatile, ref('feat', 'alert'))).toEqual({ kind: 'grant', ref: ref('background', 'criminal') });
+    expect(blockingSource(taken, versatile, ref('feat', 'skilled'))).toBeNull();
+  });
+
+  it('frees the feat again once the other source is gone', () => {
+    const soldier = resolveBuild({ ...build, background: ref('background', 'soldier') }, srd);
+    const slot = soldier.slots.find((candidate) => candidate.id === versatile.id)!;
+    expect(blockingSource(takenOptions(soldier, srd), slot, ref('feat', 'alert'))).toBeNull();
+  });
+
+  it('never blocks a repeatable feat', () => {
+    const skilled = resolveBuild({ ...build, choices: { 'species.trait.versatile.feat': [ref('feat', 'skilled')] } }, srd);
+    expect(takenOptions(skilled, srd).has(ref('feat', 'skilled'))).toBe(false);
+  });
+});
+
 describe('spell duplicates across slots', () => {
   it('reports the same cantrip from two slots', () => {
     // Thaumaturge adds a cleric cantrip slot next to the class cantrips.

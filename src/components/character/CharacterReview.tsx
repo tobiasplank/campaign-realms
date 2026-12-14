@@ -453,7 +453,21 @@ function Review({
         <p className="text-xs text-fg-muted">{formatMessage(t.playedBy, { name: ownerName })}</p>
         {playable && rules.advancement === 'xp' && standing && (
           <div className="pt-2 max-w-md">
-            <XpBar xp={standing.xp} level={level} labels={dictionary.advancement.bar} lang={lang} />
+            <XpBar
+              xp={standing.xp}
+              level={level}
+              labels={dictionary.advancement.bar}
+              lang={lang}
+              onChange={(xp) =>
+                advancement.setXp(xp, dictionary.advancement.bar.dmReason).then(
+                  () => showToast(dictionary.advancement.bar.saved),
+                  (err: unknown) => {
+                    console.error('[advancement] Setting XP failed:', err);
+                    showToast(dictionary.advancement.bar.failed, 'danger');
+                  },
+                )
+              }
+            />
           </div>
         )}
       </CharacterHeader>

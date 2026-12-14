@@ -1,5 +1,5 @@
 /**
- * Where a character already has a proficiency or spell from (feedback 3.4).
+ * Where a character already has a proficiency, spell or feat from (feedback 3.4).
  * The wizard greys out options that are taken and names the source; the
  * validator reports the same cases as errors.
  */
@@ -12,6 +12,7 @@ export type TakenSource = { kind: 'grant'; ref: string } | { kind: 'slot'; slotI
 
 export const PROFICIENCY_SLOT_KINDS: readonly ChoiceSlot['kind'][] = ['skill', 'skill-or-tool', 'tool', 'language'];
 export const SPELL_SLOT_KINDS: readonly ChoiceSlot['kind'][] = ['cantrip', 'spell'];
+export const FEAT_SLOT_KINDS: readonly ChoiceSlot['kind'][] = ['feat'];
 
 function add(map: Map<string, TakenSource[]>, value: string, source: TakenSource): void {
   const list = map.get(value);
@@ -20,8 +21,9 @@ function add(map: Map<string, TakenSource[]>, value: string, source: TakenSource
 }
 
 /**
- * Proficiencies (skills, tools, languages) and spells the character has,
- * with every source. Fixed grants come first, then picks in slot order.
+ * Proficiencies (skills, tools, languages), spells and feats that can't be
+ * taken twice the character has, with every source. Fixed grants come
+ * first, then picks in slot order.
  */
 export function takenOptions(resolved: ResolvedBuild, content: RulesContent): Map<string, TakenSource[]> {
   const taken = new Map<string, TakenSource[]>();
@@ -36,17 +38,22 @@ export function takenOptions(resolved: ResolvedBuild, content: RulesContent): Ma
     if (!PROFICIENCY_SLOT_KINDS.includes(slot.kind) && !SPELL_SLOT_KINDS.includes(slot.kind)) continue;
     for (const value of resolved.picks.get(slot.id) ?? []) add(taken, value, { kind: 'slot', slotId: slot.id });
   }
+  for (const feat of resolved.feats) {
+    if (feat.entry.data.repeatable) continue;
+    if (feat.via !== 'background') add(taken, feat.ref, { kind: 'slot', slotId: feat.via });
+    else if (resolved.background) add(taken, feat.ref, { kind: 'grant', ref: resolved.background.ref });
+  }
   return taken;
 }
 
 /**
  * The source that blocks `value` in `slot`, or null when it is free there.
- * A pick in the slot itself never blocks; proficiencies and spells only
- * block options of their own family.
+ * A pick in the slot itself never blocks; proficiencies, spells and feats
+ * only block options of their own family (their values never overlap).
  */
 export function blockingSource(taken: Map<string, TakenSource[]>, slot: ChoiceSlot, value: string): TakenSource | null {
   const spellSlot = SPELL_SLOT_KINDS.includes(slot.kind);
-  if (!spellSlot && !PROFICIENCY_SLOT_KINDS.includes(slot.kind)) return null;
+  if (!spellSlot && !PROFICIENCY_SLOT_KINDS.includes(slot.kind) && !FEAT_SLOT_KINDS.includes(slot.kind)) return null;
   for (const source of taken.get(value) ?? []) {
     if (source.kind === 'slot' && source.slotId === slot.id) continue;
     if (source.kind === 'always-prepared' && !spellSlot) continue;

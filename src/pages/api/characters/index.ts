@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { json } from '../../../lib/http';
-import { characterRequest, characterWriteError, loadOwnCharacters } from '../../../lib/characters/server';
+import { characterRequest, characterWriteError, errorResponse, loadOwnCharacters, UUID } from '../../../lib/characters/server';
+import { readJsonBody } from '../../../lib/characters/wire';
 import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
 
 /**
@@ -9,11 +10,27 @@ import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
  * it; the sections follow with PUT /api/characters/[id]/sections/[section].
  * Duplicates are created the same way, so the server never learns which
  * character a copy came from.
+ * Body (optional): `{ reserveCampaignId }`: a DM role parks the new draft in
+ * reserve for a later player (plan 20261214_plan_character_handover.md); it
+ * doesn't count toward their character limit.
  */
 export const POST: APIRoute = async (context) => {
   const request = await characterRequest(context);
   if (request instanceof Response) return request;
   const { supabase, userId, locale } = request;
+
+  const body = await readJsonBody(context.request, 1_000);
+  if (!body.ok) return errorResponse(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
+  const value = body.value;
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return errorResponse('invalidRequest', 400, locale);
+  const keys = Object.keys(value);
+  if (keys.length > 0) {
+    const reserveCampaignId = keys.length === 1 && keys[0] === 'reserveCampaignId' ? (value as Record<string, unknown>).reserveCampaignId : null;
+    if (typeof reserveCampaignId !== 'string' || !UUID.test(reserveCampaignId)) return errorResponse('invalidRequest', 400, locale);
+    const { data, error } = await supabase.rpc('create_reserve_character', { p_campaign_id: reserveCampaignId }).single();
+    if (error || !data) return characterWriteError(error ?? {}, locale);
+    return json({ success: true, id: data.id, publicId: data.public_id, keyVersion: data.key_version }, 201);
+  }
 
   const { data, error } = await supabase
     .from('characters')

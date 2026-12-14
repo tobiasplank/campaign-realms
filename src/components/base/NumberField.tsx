@@ -4,7 +4,7 @@
  * an empty field can be typed; reports a number (or null when `optional`
  * and empty) once the text is a valid number in range.
  */
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 
 interface NumberFieldProps {
   label: string;
@@ -20,10 +20,12 @@ interface NumberFieldProps {
   disabled?: boolean;
   /** Keeps the label for screen readers only (table cells with a column header) */
   hideLabel?: boolean;
+  /** Decorative symbol before the label (coin icons) */
+  labelIcon?: ReactNode;
   className?: string;
 }
 
-export default function NumberField({ label, value, onChange, min, max, step = 1, optional = false, hint, disabled = false, hideLabel = false, className }: NumberFieldProps) {
+export default function NumberField({ label, value, onChange, min, max, step = 1, optional = false, hint, disabled = false, hideLabel = false, labelIcon, className }: NumberFieldProps) {
   const id = useId();
   const [text, setText] = useState(value === null ? '' : String(value));
   const [invalid, setInvalid] = useState(false);
@@ -58,7 +60,8 @@ export default function NumberField({ label, value, onChange, min, max, step = 1
 
   return (
     <div className={className ? `space-y-1.5 ${className}` : 'space-y-1.5'}>
-      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'block text-sm font-medium text-fg'}>
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : labelIcon ? 'flex items-center gap-1.5 text-sm font-medium text-fg' : 'block text-sm font-medium text-fg'}>
+        {labelIcon}
         {label}
       </label>
       <input

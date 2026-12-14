@@ -50,6 +50,12 @@ describe('ability scores', () => {
     expect(pointBuyCost(scores([7, 8, 8, 8, 8, 8]))).toBeNull();
   });
 
+  it('takes manually entered scores with a note for the DM', () => {
+    const build = makeBuild({ abilities: { method: 'manual', base: scores([18, 7, 16, 9, 13, 11]) } });
+    const issues = validateCharacterBuild(build, srd).filter((issue) => issue.code.startsWith('abilities.'));
+    expect(issues).toEqual([{ severity: 'warning', code: 'abilities.manual', path: 'abilities' }]);
+  });
+
   it('checks the point buy budget and range', () => {
     const check = (values: number[]) =>
       codes(validateCharacterBuild(makeBuild({ abilities: { method: 'point-buy', base: scores(values) } }), srd), 'abilities.');

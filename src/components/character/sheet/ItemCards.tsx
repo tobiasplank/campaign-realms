@@ -154,7 +154,7 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
                   </p>
                 )}
                 {onRemove && card.line && <CountControl card={card} onRemove={onRemove} dictionary={dictionary} />}
-                <div className={`mt-auto flex flex-wrap items-center gap-3 pt-1${onRemove && card.line ? ' pr-12' : ''}`}>
+                <div className={`mt-auto flex flex-wrap items-center gap-3 pt-1${onRemove && card.line ? ' pr-28' : ''}`}>
                   {card.wornIn && (
                     <span className="flex items-center gap-1 text-2xs text-accent">
                       <Icon name="shield-check" />
@@ -180,8 +180,8 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
 }
 
 /**
- * Count of a card, shown on hover (or focus) at the top right: plus, the
- * count and minus. Lowering it takes items away once the pointer or focus
+ * Count of a card, shown on hover (or focus) at the bottom right: minus,
+ * the count and plus. Lowering it takes items away once the pointer or focus
  * leaves the card, or on Enter; plus only goes back up to what is held,
  * since only DM roles add items.
  */
@@ -214,8 +214,8 @@ function CountControl({ card, onRemove, dictionary }: { card: ItemCard; onRemove
   const label = formatMessage(t.countOf, { item: card.name });
   return (
     <div ref={wrap} className="realm-item-count" data-changed={draft !== null && draft !== card.quantity ? true : undefined}>
-      <button type="button" className="realm-item-count__step" onClick={() => set(shown + 1)} disabled={shown >= card.quantity} aria-label={t.countMore} title={shown >= card.quantity ? t.countAddHint : t.countMore}>
-        <Icon name="plus" />
+      <button type="button" className="realm-item-count__step" onClick={() => set(shown - 1)} disabled={shown <= 0} aria-label={t.countLess} title={t.countLess}>
+        <Icon name="minus" />
       </button>
       <input
         type="number"
@@ -231,8 +231,8 @@ function CountControl({ card, onRemove, dictionary }: { card: ItemCard; onRemove
           if (event.key === 'Escape') setDraft(null);
         }}
       />
-      <button type="button" className="realm-item-count__step" onClick={() => set(shown - 1)} disabled={shown <= 0} aria-label={t.countLess} title={t.countLess}>
-        <Icon name="minus" />
+      <button type="button" className="realm-item-count__step" onClick={() => set(shown + 1)} disabled={shown >= card.quantity} aria-label={t.countMore} title={shown >= card.quantity ? t.countAddHint : t.countMore}>
+        <Icon name="plus" />
       </button>
     </div>
   );

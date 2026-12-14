@@ -18,6 +18,7 @@ import type { PlayLimits } from '../../../lib/play/state';
 import { searchTerm, type SearchEntry, type SearchIndex, type SearchModule, type SearchTerm } from '../../../lib/sheetSearch/search';
 import { formatMessage } from '../../../lib/ui/format';
 import { featureName } from '../CharacterSheetView';
+import { profileFact, profileFactKeys } from './profileFacts';
 import type { RulesLabels } from '../labels';
 import { searchId, type ModuleId, type TrainingKind } from './searchContext';
 import { STANDARD_ACTIONS } from './standardActions';
@@ -187,6 +188,7 @@ export function buildSheetIndex({ sheet, content, build, story, notes, playNotes
     const alignment = build.alignment;
     add(searchId.fact('alignment'), 'persona', 'facts', ({ dictionary }) => [dictionary.characters.sheet.alignment, dictionary.rules.alignments[alignment]]);
   }
+  for (const key of profileFactKeys(story)) add(searchId.fact(key), 'persona', 'facts', ({ dictionary }) => profileFact(story, key, dictionary));
   for (const field of STORY_FIELDS) {
     const text = story?.fields[field].trim();
     if (text) add(searchId.story(field), 'persona', 'story', ({ dictionary }) => [dictionary.characterWizard.detailsStep.fields[field]], [text]);

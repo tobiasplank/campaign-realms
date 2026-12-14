@@ -309,7 +309,7 @@ function ProfileForm({
       }
       if (storyChanged && loaded.story) {
         const fields = Object.fromEntries(STORY_FIELDS.map((field) => [field, field === 'secrets' ? '' : story[field as StoryInput].trim()])) as CharacterStorySection['fields'];
-        await saveNpcSection(campaignId, loaded.record.id, 'story', { version: SECTION_VERSION, fields }, loaded.story.handle, loaded.keys, identity);
+        await saveNpcSection(campaignId, loaded.record.id, 'story', { ...loaded.story.value, version: SECTION_VERSION, fields }, loaded.story.handle, loaded.keys, identity);
       }
       showToast(t.profileSaved);
       onSaved();

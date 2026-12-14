@@ -3,9 +3,9 @@
  * the threshold of the sheet's level to the next one. Full and glowing once
  * the character has reached the next level, matching the Level up button.
  *
- * In a campaign the total comes from the DM's ledger (read-only); outside
- * one the player keeps it in the play state, and a click on the bar opens a
- * small number field.
+ * In a campaign the total comes from the DM's ledger (read-only for players,
+ * DM roles set it here); outside one the player keeps it in the play state.
+ * A click on an editable bar opens a small number field.
  */
 import { useState } from 'react';
 import Button from '../base/Button';
@@ -22,7 +22,7 @@ interface XpBarProps {
   xp: number;
   /** Level of the sheet */
   level: number;
-  /** Set for the player's own XP outside a campaign */
+  /** Set for the player's own XP outside a campaign and for DM roles in one */
   onChange?: (xp: number) => void;
   labels: TranslationDictionary['advancement']['bar'];
   lang: Locale;

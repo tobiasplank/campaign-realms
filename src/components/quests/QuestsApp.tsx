@@ -21,6 +21,7 @@ import { WorldLink } from '../world/WorldPicker';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { useCalendar } from '../calendar/useCalendar';
 import { createRulesLabels } from '../character/labels';
+import CoinPurse from '../campaign/currency/CoinPurse';
 import { formatPurse } from '../campaign/currency/labels';
 import QuestEditor, { type QuestDraft } from './QuestEditor';
 import { MentionProvider, MentionText, VeilProvider, useMentionDirectory } from '../mentions/mentions';
@@ -36,7 +37,7 @@ import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { characterNames } from '../../lib/campaign/characterCards';
 import { loadParties } from '../../lib/campaign/parties';
 import { loadCurrencyBook } from '../../lib/campaign/currencyStore';
-import { STANDARD_CURRENCY, coinKey, defaultCurrencyBook, type CurrencyBook } from '../../lib/campaign/currency';
+import { defaultCurrencyBook, type CurrencyBook } from '../../lib/campaign/currency';
 import { loadCampaignContext } from '../../lib/characters/campaignCheck';
 import { characterContentSources } from '../../lib/campaignContent/characterContent';
 import { ContentRequestError } from '../../lib/campaignContent/client';
@@ -371,17 +372,22 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     const paid = [...new Set([...(quest.secret?.payload.paid ?? []), ...parts.map((entry) => entry.part)])];
     const saved = await patch(quest, { paid, ...(status ? { payload: { status } } : {}) });
     if (!saved || !props.distributeHref) return;
-    const total = sumRewards(parts.map((entry) => entry.reward));
-    if (!hasReward(total)) return;
     const memberships = recipients?.memberships ?? context.memberships;
+    const characters = rewardCharacters(quest.payload, memberships);
+    const total = sumRewards(
+      parts.map((entry) => entry.reward),
+      characters.length,
+    );
+    if (!hasReward(total)) return;
     storeLootPrefill(props.campaignId, {
       v: 1,
       title: formatMessage(t.rewardReason, { title: quest.payload.title }),
-      characters: rewardCharacters(quest.payload, memberships),
+      characters,
       xp: total.xp,
       gear: [],
       items: total.items,
       coins: total.coins,
+      ...(total.share === 'each' ? { share: 'each' as const } : {}),
     });
     window.location.assign(`${props.distributeHref}?loot=1`);
   };
@@ -647,7 +653,6 @@ function QuestDetails(props: DetailsProps) {
     const stage = id ? context.stages.find((entry) => entry.id === id) : undefined;
     return stage ? stageName(stage, dictionary.itemConditions.stages) : null;
   };
-  const coins = Object.fromEntries(Object.entries(payload.reward.coins).map(([id, amount]) => [coinKey(STANDARD_CURRENCY, id), amount]));
   const involvedName = (entry: QuestPayload['involved'][number]) => {
     if (entry.ref?.startsWith('party:')) return nameOfParty(entry.ref.slice(6));
     const worldId = parseWorldRef(entry.ref);
@@ -677,15 +682,15 @@ function QuestDetails(props: DetailsProps) {
     [quest.fragments, payload.veils, dictionary, props.partyNames, props.characterNames],
   );
   const rewardLines = (reward: QuestReward) => {
-    const purse = Object.fromEntries(Object.entries(reward.coins).map(([id, amount]) => [coinKey(STANDARD_CURRENCY, id), amount]));
-    return [
+    const line = [
       ...(reward.xp > 0 ? [formatMessage(t.rewardXp, { xp: reward.xp.toLocaleString(props.lang) })] : []),
-      ...(Object.keys(purse).length > 0 ? [formatPurse(purse, context.book, dictionary.currencies, props.lang)] : []),
+      ...(Object.keys(reward.coins).length > 0 ? [formatPurse(reward.coins, context.book, dictionary.currencies, props.lang)] : []),
       ...reward.items.map((item) => {
         const stage = stageLabel(item.condition);
         return `${item.quantity > 1 ? `${item.quantity} x ` : ''}${context.itemLabel(item.ref)}${stage ? ` (${stage})` : ''}`;
       }),
     ].join(', ');
+    return reward.share === 'each' && line ? formatMessage(t.rewardEach, { reward: line }) : line;
   };
 
   return (
@@ -904,8 +909,13 @@ function QuestDetails(props: DetailsProps) {
       {(hasReward(payload.reward) || payload.reward.text) && (
         <Section title={t.reward}>
           <ul className="space-y-1 text-sm text-fg">
+            {payload.reward.share === 'each' && hasReward(payload.reward) && <li className="text-xs font-medium text-fg-secondary">{dictionary.quests.form.shareEachHint}</li>}
             {payload.reward.xp > 0 && <li>{formatMessage(t.rewardXp, { xp: payload.reward.xp.toLocaleString(props.lang) })}</li>}
-            {Object.keys(coins).length > 0 && <li>{formatPurse(coins, context.book, dictionary.currencies, props.lang)}</li>}
+            {Object.keys(payload.reward.coins).length > 0 && (
+              <li>
+                <CoinPurse purse={payload.reward.coins} book={context.book} labels={dictionary.currencies} lang={props.lang} />
+              </li>
+            )}
             {payload.reward.items.map((item, index) => {
               const stage = stageLabel(item.condition);
               return (

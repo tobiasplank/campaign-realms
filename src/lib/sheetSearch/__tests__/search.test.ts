@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeSearch, searchSheet, searchTerm, searchWords, wordMatches, type SearchIndex } from '../search';
+import { normalizeSearch, searchSheet, textsMatch, searchTerm, searchWords, wordMatches, type SearchIndex } from '../search';
 
 const index: SearchIndex = {
   modules: [
@@ -80,5 +80,16 @@ describe('searchSheet', () => {
 
   it('accepts umlauts typed as plain vowels', () => {
     expect([...searchSheet(index, 'starke', 'en').hits.keys()]).toEqual(['save:str']);
+  });
+});
+
+describe('textsMatch', () => {
+  it('matches every query word in any text, like the sheet search', () => {
+    expect(textsMatch('', ['Alert'])).toBe(true);
+    expect(textsMatch('ale', ['Alert', 'Wachsam'])).toBe(true);
+    expect(textsMatch('wach', ['Alert', 'Wachsam'])).toBe(true);
+    expect(textsMatch('werkzeug', ['Diebeswerkzeug'])).toBe(true);
+    expect(textsMatch('heavy armor', ['Heavy Armor Master', null])).toBe(true);
+    expect(textsMatch('heavy shield', ['Heavy Armor Master'])).toBe(false);
   });
 });

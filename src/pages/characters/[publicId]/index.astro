@@ -25,7 +25,7 @@ const locale = Astro.locals.locale || resolveLocale(Astro);
 const [sources, campaignRow, approvals, ownRole] = await Promise.all([
   loadWizardContent(page.supabase, locale),
   record.campaignId
-    ? page.supabase.from('campaigns').select('id, title, character_rules').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
+    ? page.supabase.from('campaigns').select('id, public_id, title, character_rules').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
     : Promise.resolve(null),
   record.campaignId ? loadApprovals(page.supabase, [record.id]) : Promise.resolve(new Map()),
   record.campaignId
@@ -37,6 +37,7 @@ const campaign =
   campaignRow && campaignRules
     ? {
         id: campaignRow.id,
+        publicId: campaignRow.public_id,
         title: campaignRow.title,
         advancement: campaignRules.advancement,
         playerAdvancement: campaignRules.playerAdvancement,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   STANDARD_VALUES,
   addPurses,
+  purseDelta,
   convertValue,
   defaultCurrencyBook,
   exchangeCoins,
@@ -100,5 +101,13 @@ describe('exchangeCoins', () => {
     expect(exchangeCoins(standard, 'gp', 1, 'ep')).toEqual({ 'srd:gp': -1, 'srd:ep': 2 });
     expect(exchangeCoins(standard, 'cp', 5, 'gp')).toBeNull();
     expect(isEvenExchange(exchangeCoins(standard, 'pp', 3, 'sp') ?? {}, srdBook)).toBe(true);
+  });
+});
+
+describe('purseDelta', () => {
+  it('changes only the named coins, up and down, never below zero', () => {
+    expect(purseDelta({ 'srd:gp': 10, 'srd:sp': 4 }, { 'srd:gp': 25, 'srd:sp': 0, 'srd:cp': 7 })).toEqual({ 'srd:gp': 15, 'srd:sp': -4, 'srd:cp': 7 });
+    expect(purseDelta({ 'srd:gp': 10 }, { 'srd:gp': 10 })).toEqual({});
+    expect(purseDelta({ 'srd:gp': 3 }, { 'srd:gp': -5 })).toEqual({ 'srd:gp': -3 });
   });
 });

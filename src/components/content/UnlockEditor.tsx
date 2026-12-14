@@ -60,34 +60,40 @@ export function useUnlockTargets(campaignId: string, keys: CampaignKeys, identit
   return targets;
 }
 
-const modeOf = (rule: CharacterOptionRule | undefined): Mode => (!rule ? 'off' : rule.scope === 'all' ? 'all' : 'selected');
+const modeOf = (rule: CharacterOptionRule | null | undefined): Mode => (!rule ? 'off' : rule.scope === 'all' ? 'all' : 'selected');
 
-interface UnlockEditorProps {
-  rule: CharacterOptionRule | undefined;
-  targets: { parties: OpenParty[]; characters: CharacterName[] } | null;
+type Targets = { parties: OpenParty[]; characters: CharacterName[] } | null;
+type Labels = TranslationDictionary['contentManager']['unlockScope'];
+
+/** A selection of parties and characters with nothing chosen */
+export const emptyUnlockSelection = (rule: CharacterOptionRule | null): boolean =>
+  rule !== null && rule.scope !== 'all' && rule.scope.parties.length === 0 && rule.scope.characters.length === 0;
+
+interface UnlockScopeFieldsProps {
+  value: CharacterOptionRule | null;
+  onChange: (rule: CharacterOptionRule | null) => void;
+  targets: Targets;
   locale: string;
-  busy: boolean;
-  labels: TranslationDictionary['contentManager']['unlockScope'];
-  onSave: (rule: CharacterOptionRule | null) => void;
+  labels: Labels;
 }
 
-export default function UnlockEditor({ rule, targets, locale, busy, labels, onSave }: UnlockEditorProps) {
-  const [mode, setMode] = useState<Mode>(modeOf(rule));
-  const [parties, setParties] = useState<string[]>(rule && rule.scope !== 'all' ? rule.scope.parties : []);
-  const [characters, setCharacters] = useState<string[]>(rule && rule.scope !== 'all' ? rule.scope.characters : []);
-  const [approval, setApproval] = useState(rule?.requiresApproval ?? false);
-
-  const toggle = (list: string[], set: (next: string[]) => void, id: string, checked: boolean) => set(checked ? [...list, id] : list.filter((value) => value !== id));
-
-  const next: CharacterOptionRule | null =
-    mode === 'off'
-      ? null
-      : {
-          scope: mode === 'all' ? 'all' : { parties, characters },
-          ...(approval ? { requiresApproval: true } : {}),
-        };
-  const changed = JSON.stringify(next) !== JSON.stringify(rule ?? null);
-  const emptySelection = mode === 'selected' && parties.length === 0 && characters.length === 0;
+/**
+ * Who may use an entry: nobody, all characters, or chosen parties and
+ * characters, optionally with a DM approval. Used by the library and the
+ * content wizard.
+ */
+export function UnlockScopeFields({ value, onChange, targets, locale, labels }: UnlockScopeFieldsProps) {
+  const mode = modeOf(value);
+  // The chosen parties and characters stay while switching to another mode and back
+  const [kept, setKept] = useState<{ parties: string[]; characters: string[] }>(value && value.scope !== 'all' ? value.scope : { parties: [], characters: [] });
+  const approval = value?.requiresApproval ?? false;
+  const build = (nextMode: Mode, selection: { parties: string[]; characters: string[] }, withApproval: boolean): CharacterOptionRule | null =>
+    nextMode === 'off' ? null : { scope: nextMode === 'all' ? 'all' : selection, ...(withApproval ? { requiresApproval: true } : {}) };
+  const toggle = (key: 'parties' | 'characters', id: string, checked: boolean) => {
+    const selection = { ...kept, [key]: checked ? [...kept[key], id] : kept[key].filter((entry) => entry !== id) };
+    setKept(selection);
+    onChange(build('selected', selection, approval));
+  };
 
   return (
     <div className="space-y-3">
@@ -98,8 +104,8 @@ export default function UnlockEditor({ rule, targets, locale, busy, labels, onSa
       <SegmentedControl<Mode>
         label={labels.title}
         value={mode}
-        onChange={setMode}
-        options={(['off', 'all', 'selected'] as const).map((value) => ({ value, label: labels.modes[value] }))}
+        onChange={(next) => onChange(build(next, kept, approval))}
+        options={(['off', 'all', 'selected'] as const).map((option) => ({ value: option, label: labels.modes[option] }))}
       />
       {mode === 'selected' && (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -111,9 +117,9 @@ export default function UnlockEditor({ rule, targets, locale, busy, labels, onSa
               targets.parties.map((party) => (
                 <Checkbox
                   key={party.id}
-                  checked={parties.includes(party.id)}
+                  checked={kept.parties.includes(party.id)}
                   label={localize(party.name, locale, ['en'])}
-                  onChange={(checked) => toggle(parties, setParties, party.id, checked)}
+                  onChange={(checked) => toggle('parties', party.id, checked)}
                 />
               ))
             )}
@@ -126,9 +132,9 @@ export default function UnlockEditor({ rule, targets, locale, busy, labels, onSa
               targets.characters.map((character) => (
                 <Checkbox
                   key={character.id}
-                  checked={characters.includes(character.id)}
+                  checked={kept.characters.includes(character.id)}
                   label={character.name}
-                  onChange={(checked) => toggle(characters, setCharacters, character.id, checked)}
+                  onChange={(checked) => toggle('characters', character.id, checked)}
                 />
               ))
             )}
@@ -136,9 +142,31 @@ export default function UnlockEditor({ rule, targets, locale, busy, labels, onSa
           <p className="text-2xs text-fg-muted sm:col-span-2">{labels.selectedNote}</p>
         </div>
       )}
-      {mode !== 'off' && <Checkbox checked={approval} onChange={setApproval} label={labels.requiresApproval} description={labels.requiresApprovalHint} />}
+      {mode !== 'off' && (
+        <Checkbox checked={approval} onChange={(on) => onChange(build(mode, kept, on))} label={labels.requiresApproval} description={labels.requiresApprovalHint} />
+      )}
+    </div>
+  );
+}
+
+interface UnlockEditorProps {
+  rule: CharacterOptionRule | undefined;
+  targets: Targets;
+  locale: string;
+  busy: boolean;
+  labels: Labels;
+  onSave: (rule: CharacterOptionRule | null) => void;
+}
+
+/** The library's editor: the scope fields plus a save button */
+export default function UnlockEditor({ rule, targets, locale, busy, labels, onSave }: UnlockEditorProps) {
+  const [next, setNext] = useState<CharacterOptionRule | null>(rule ?? null);
+  const changed = JSON.stringify(next) !== JSON.stringify(rule ?? null);
+  return (
+    <div className="space-y-3">
+      <UnlockScopeFields value={next} onChange={setNext} targets={targets} locale={locale} labels={labels} />
       <div className="flex justify-end">
-        <Button variant="primary" size="sm" icon="check" busy={busy} disabled={!changed || emptySelection} onClick={() => onSave(next)}>
+        <Button variant="primary" size="sm" icon="check" busy={busy} disabled={!changed || emptyUnlockSelection(next)} onClick={() => onSave(next)}>
           {labels.save}
         </Button>
       </div>

@@ -1,6 +1,7 @@
 /**
  * "Persona" tab: background and alignment as tiles (the background opens its
- * rules text like the cards of the other tabs), the story fields
+ * rules text like the cards of the other tabs) and the profile facts
+ * (physical characteristics, lifestyle, faith), the story fields
  * (appearance, personality, ideals, bonds, flaws, backstory, secrets) as
  * tiles, the player's own play notes (play state: no DM approval, only the
  * owner reads them) and the notes of the sheet.
@@ -18,6 +19,7 @@ import { STORY_FIELDS, type CharacterStorySection } from '../../../lib/rules/srd
 import type { CharacterBuild } from '../../../lib/rules/srd521/types';
 import type { RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
+import { profileFacts } from './profileFacts';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
 
 interface PersonaTabProps {
@@ -57,6 +59,7 @@ export default function PersonaTab({ build, content, story, notes, labels, dicti
   const facts: [string, string, string, boolean][] = [
     [searchId.fact('background'), t.background, labels.entry('background', build?.background), !!background],
     [searchId.fact('alignment'), t.alignment, build?.alignment ? dictionary.rules.alignments[build.alignment] : '', false],
+    ...profileFacts(story, dictionary).map(([key, label, value]): [string, string, string, boolean] => [searchId.fact(key), label, value, false]),
   ];
   const known = facts.filter(([id, , value]) => value && visible(id));
   const fields = story ? STORY_FIELDS.filter((field) => story.fields[field].trim() && visible(searchId.story(field))) : [];

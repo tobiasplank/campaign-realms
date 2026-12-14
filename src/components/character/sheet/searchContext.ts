@@ -9,6 +9,7 @@ import { createContext, useContext } from 'react';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Ability, Skill } from '../../../lib/srd/schema';
 import type { StoryField } from '../../../lib/rules/srd521/parse';
+import type { ProfileFactKey } from './profileFacts';
 import type { DerivedFeature } from '../../../lib/rules/srd521/types';
 import { EMPTY_RESULT, type SearchResult } from '../../../lib/sheetSearch/search';
 
@@ -34,7 +35,7 @@ export const searchId = {
   feature: (feature: DerivedFeature) => `feature:${feature.source}:${feature.ref}:${feature.key}`,
   feat: (ref: string) => `feat:${ref}`,
   training: (kind: TrainingKind) => `training:${kind}`,
-  fact: (key: 'background' | 'alignment') => `fact:${key}`,
+  fact: (key: 'background' | 'alignment' | ProfileFactKey) => `fact:${key}`,
   story: (field: StoryField) => `story:${field}`,
   notes: 'notes',
   playNotes: 'play-notes',

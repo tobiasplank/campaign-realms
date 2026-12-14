@@ -37,6 +37,14 @@ describe('rules alignment', () => {
     expect(validateCharacterBuild(pointBuy.build, srd).filter((issue) => issue.code.startsWith('abilities'))).toEqual([]);
   });
 
+  it('keeps the old scores when the campaign allows manual entry', () => {
+    const base = { str: 17, dex: 9, con: 16, int: 8, wis: 12, cha: 10 };
+    const rolled = fighterAt(1, { abilities: { method: 'rolled', base, rolls: [[6, 6, 5, 1], [3, 3, 3, 1], [6, 5, 5, 2], [2, 3, 3, 1], [4, 4, 4, 1], [4, 3, 3, 1]] } });
+    const result = conformBuild(rolled, undefined, srd, { ...open, abilityMethods: ['manual'] });
+    expect(result.ready).toBe(true);
+    expect(result.build.abilities).toEqual({ method: 'manual', base });
+  });
+
   it('waits for rolls when only rolling is allowed', () => {
     const rules: ConformRules = { ...open, abilityMethods: ['rolled'] };
     const pending = conformBuild(fighterAt(1), undefined, srd, rules);

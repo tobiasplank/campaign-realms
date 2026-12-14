@@ -13,7 +13,8 @@ import type { ConditionStage } from '../../items/conditions.ts';
 
 export const BUILD_VERSION = 1;
 
-export const ABILITY_METHODS = ['standard-array', 'point-buy', 'rolled'] as const;
+/** `manual`: scores typed in freely (characters brought from elsewhere) */
+export const ABILITY_METHODS = ['standard-array', 'point-buy', 'rolled', 'manual'] as const;
 export type AbilityMethod = (typeof ABILITY_METHODS)[number];
 
 /** How a campaign advances characters (advancement.ts): XP, levels granted by the DM, or free */

@@ -139,13 +139,16 @@ function CharacterCard({
         {record.status !== 'complete' && (
           <span className="shrink-0 text-2xs px-2 py-0.5 rounded border border-warning-line text-warning bg-warning-surface">{t.draft}</span>
         )}
+        {record.reserveCampaignId && (
+          <span className="shrink-0 text-2xs px-2 py-0.5 rounded border border-line-gold text-gold bg-surface-sunken">{dictionary.characters.handover.reserveTag}</span>
+        )}
       </div>
 
-      {state.kind === 'damaged' && <p className="text-2xs text-danger">{t.damaged}</p>}
+      {state.kind === 'damaged' && !record.handoverFrom && <p className="text-2xs text-danger">{t.damaged}</p>}
       {state.kind === 'ready' && state.rollback && <p className="text-2xs text-warning">{t.rollback}</p>}
       {record.rekeyRequired && (
         <div className="relative z-10">
-          <RekeyNotice record={record} identity={identity} labels={tc} />
+          <RekeyNotice record={record} identity={identity} labels={tc} handoverLabels={dictionary.characters.handover} />
         </div>
       )}
 

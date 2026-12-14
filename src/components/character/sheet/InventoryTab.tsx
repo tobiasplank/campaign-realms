@@ -8,7 +8,8 @@
  *   portrait) above the items as cards with search, filters and sorts.
  *
  * In a campaign, gold and items DM roles gave or took (inventory ledger,
- * phase P2c) are added to the starting equipment.
+ * phase P2c) are added to the starting equipment. DM roles change coins and
+ * add items right here (DmInventoryDialog).
  */
 import { durabilityOf } from '../../../lib/rules/srd521/durability';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
@@ -52,6 +53,7 @@ import type { InventoryLedgerView as LedgerView } from '../useInventoryLedger';
 import PaperDoll from './PaperDoll';
 import ItemCards, { type ItemCard } from './ItemCards';
 import TradeDialog, { TradeList } from '../trades/TradeDialog';
+import DmInventoryDialog from './DmInventoryDialog';
 
 interface InventoryTabProps {
   sheet: CharacterSheet;
@@ -132,6 +134,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   // The trade dialog: closed, starting a new offer, or at an open negotiation
   const [trading, setTrading] = useState<{ startNew?: boolean; tradeId?: string } | null>(null);
   const [exchanging, setExchanging] = useState(false);
+  const [dmEditing, setDmEditing] = useState(false);
   const [currencyChoice, setCurrencyChoice] = useState<string | null>(null);
   const [dragging, setDragging] = useState<DraggedLine | null>(null);
   const [usingOpen, setUsingOpen] = useState(false);
@@ -476,7 +479,26 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
                   {dictionary.currencies.exchange}
                 </Button>
               )}
+              {ledger?.dmChange && (
+                <Button variant="secondary" size="sm" icon="pencil" className="ml-auto" aria-haspopup="dialog" onClick={() => setDmEditing(true)}>
+                  {e.dmEdit.open}
+                </Button>
+              )}
             </div>
+            {ledger?.dmChange && (
+              <DmInventoryDialog
+                open={dmEditing}
+                onClose={() => setDmEditing(false)}
+                coins={coins}
+                book={book}
+                content={content}
+                labels={labels}
+                dictionary={dictionary}
+                lang={lang}
+                defaultCondition={defaultCondition}
+                onSave={ledger.dmChange}
+              />
+            )}
             {hasShownCoins ? <CoinPurse purse={shownCoins} book={book} labels={dictionary.currencies} lang={lang} currencyId={currencyId} /> : <p className="text-xs text-fg-muted">{t.noCoins}</p>}
             {exchanging && ledger && <ExchangeForm purse={coins} book={book} t={dictionary.currencies} lang={lang} onExchange={ledger.exchange} onClose={() => setExchanging(false)} />}
           </div>

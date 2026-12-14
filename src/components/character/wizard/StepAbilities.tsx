@@ -1,10 +1,11 @@
 /**
  * Ability scores (SRD "Generate Your Ability Scores"): standard array, point
- * buy or 4d6 drop lowest, then the background increases (+2/+1 or +1/+1/+1).
+ * buy, 4d6 drop lowest or scores typed in (characters brought along), then the background increases (+2/+1 or +1/+1/+1).
  * The class suggestion is applied when a method is chosen.
  */
 import Button from '../../base/Button';
 import SegmentedControl from '../../base/SegmentedControl';
+import NumberStepper from '../../base/NumberStepper';
 import OptionCard from '../../base/OptionCard';
 import type { IconName } from '../../base/Icon';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
@@ -16,6 +17,8 @@ import {
   POINT_BUY_COST,
   pointBuyCost,
   rolledScore,
+  SCORE_MAX,
+  SCORE_MIN,
   STANDARD_ARRAY,
 } from '../../../lib/rules/srd521/abilities';
 import { ABILITY_METHODS, type AbilityMethod, type AbilityScores, type CharacterBuild } from '../../../lib/rules/srd521/types';
@@ -25,7 +28,7 @@ import { useRollStream } from '../../play/RollStream';
 const DEFAULT_SUGGESTION: AbilityScores = { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 };
 const POINT_BUY_MIN = 8;
 const POINT_BUY_MAX = 15;
-const METHOD_ICONS: Record<AbilityMethod, IconName> = { 'standard-array': 'list-ordered', 'point-buy': 'calculator', rolled: 'dices' };
+const METHOD_ICONS: Record<AbilityMethod, IconName> = { 'standard-array': 'list-ordered', 'point-buy': 'calculator', rolled: 'dices', manual: 'pencil' };
 
 const rollD6 = () => {
   const value = new Uint32Array(1);
@@ -75,6 +78,7 @@ export default function StepAbilities({
     if (abilities && next === abilities.method) return;
     if (next === 'standard-array') setAbilities({ method: next, base: { ...suggestion } });
     else if (next === 'point-buy') setAbilities({ method: next, base: { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 } });
+    else if (next === 'manual') setAbilities({ method: next, base: { ...(abilities?.base ?? suggestion) } });
     else roll();
   };
 
@@ -116,7 +120,7 @@ export default function StepAbilities({
       {/* Methods as explained cards instead of bare labels (feedback 3.1). */}
       <div className="space-y-3">
         <span id="ability-method-label" className="block text-xs font-semibold text-fg-secondary">{t.method}</span>
-        <div role="radiogroup" aria-labelledby="ability-method-label" className={`grid gap-3 ${methods.length > 2 ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+        <div role="radiogroup" aria-labelledby="ability-method-label" className={`grid gap-3 ${methods.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
           {methods.map((value) => (
             <OptionCard
               key={value}
@@ -143,7 +147,8 @@ export default function StepAbilities({
           {formatMessage(t.pointsLeft, { points: POINT_BUY_BUDGET - spent })}
         </p>
       )}
-      {abilities && method !== 'point-buy' && (
+      {method === 'manual' && abilities && <p className="text-xs text-fg-muted">{t.manualHint}</p>}
+      {abilities && method !== 'point-buy' && method !== 'manual' && (
         <Button variant="ghost" size="sm" icon="sparkles" onClick={() => setAbilities({ ...abilities, base: assignByPriority(Object.values(abilities.base), suggestion) })}>
           {t.suggestion}
         </Button>
@@ -181,6 +186,17 @@ export default function StepAbilities({
                       onClick={() => setAbilities({ ...abilities, base: { ...abilities.base, [ability]: base + 1 } })}
                     />
                   </span>
+                ) : method === 'manual' ? (
+                  <NumberStepper
+                    label={labels.ability(ability)}
+                    decreaseLabel={formatMessage(t.decrease, { ability: labels.ability(ability) })}
+                    increaseLabel={formatMessage(t.increase, { ability: labels.ability(ability) })}
+                    value={base}
+                    min={SCORE_MIN}
+                    max={SCORE_MAX}
+                    typeable
+                    onChange={(value) => setAbilities({ ...abilities, base: { ...abilities.base, [ability]: value } })}
+                  />
                 ) : (
                   <SegmentedControl
                     label={labels.ability(ability)}

@@ -39,7 +39,7 @@ describe('quest payload, second stage', () => {
     });
     const parsed = parseQuest(JSON.parse(JSON.stringify(value)));
     expect(parsed).toMatchObject({ kind: 'single', category: 'side', share: 'selected', veil: { hint: 'A rumour at the inn' }, veils: { [C]: 'Something glints' } });
-    expect(parsed?.advance?.coins).toEqual({ gp: 10 });
+    expect(parsed?.advance?.coins).toEqual({ 'srd:gp': 10 });
     expect(parsed?.objectives[0].reward?.xp).toBe(50);
     expect(parseQuest({ ...value, category: 'Main quests' })).toBeNull();
     expect(parseQuest({ ...value, kind: 'raid' })).toBeNull();

@@ -68,7 +68,9 @@ import { saveCampaignContent, type ContentHandle } from '../../../lib/campaignCo
 import { loadCampaignLibrary, saveWithRetry, updateRulesetManifest, type CampaignLibrary } from '../../../lib/campaignContent/library';
 import { parseContentPayload, type EntryPayload } from '../../../lib/campaignContent/payload';
 import { restoreSrdEntries, srdKey, type SrdIndexEntry } from '../../../lib/campaignContent/resolve';
-import { contentDependencies, isCharacterOptionKind, setCharacterOption } from '../../../lib/campaignContent/characterContent';
+import { contentDependencies, isCharacterOptionKind, setCharacterOption, unlockForCharacters } from '../../../lib/campaignContent/characterContent';
+import type { CharacterOptionRule } from '../../../lib/campaignContent/payload';
+import { emptyUnlockSelection, UnlockScopeFields, useUnlockTargets } from '../UnlockEditor';
 import { gearProblem, type EquipmentOptionForm, type ToolsForm } from '../../../lib/campaignContent/optionDrafts';
 import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 import {
@@ -382,8 +384,9 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const unlockRule = storedId ? library.ruleset.manifest.characterOptions[storedId] : undefined;
   const isVariant = isNew ? variantKey !== null : parseContentRef(session.stored?.lineageId)?.source === 'srd';
   const unlockable = isCharacterOptionKind(kind) && !isVariant;
-  const [forCharacters, setForCharacters] = useState(() => (unlockRule ? true : isNew && kind !== 'item'));
-  const unlockForAll = unlockable && forCharacters && (!unlockRule || unlockRule.scope === 'all');
+  const [rule, setRule] = useState<CharacterOptionRule | null>(() => unlockRule ?? (isNew && kind !== 'item' ? { scope: 'all' } : null));
+  const targets = useUnlockTargets(props.campaignId, keys, identity, lang, dictionary.characters.card.unnamed);
+  const unlockForAll = unlockable && rule?.scope === 'all';
 
   const required = (field: string) => formatMessage(t.required, { field });
   const nameProblem = (draft: ContentDraft) => (draft.name.trim() ? null : required(t.fields.name));
@@ -447,21 +450,15 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
 
   const visibilityField = () => {
     const options: CampaignContentVisibility[] = session.initial.visibility === 'selected' ? ['party', 'gm', 'selected'] : ['party', 'gm'];
-    const scoped = unlockRule !== undefined && unlockRule.scope !== 'all';
     return (
       <div className="space-y-4">
         {unlockable && (
-          <Toggle
-            checked={forCharacters}
-            onChange={setForCharacters}
-            label={t.fields.forCharacters}
-            description={scoped && forCharacters ? t.fields.forCharactersScoped : t.fields.forCharactersHint}
-          />
+          <div className="space-y-2 rounded-xl border border-line-subtle p-4">
+            <UnlockScopeFields value={rule} onChange={setRule} targets={targets} locale={lang} labels={dictionary.contentManager.unlockScope} />
+            <p className="text-2xs text-fg-faint">{rule ? t.fields.unlockVisibility : t.fields.unlockOff}</p>
+          </div>
         )}
-        {unlockForAll ? (
-          <p className="text-2xs text-fg-faint">{t.fields.forCharactersVisibility}</p>
-        ) : (
-          !(unlockable && forCharacters) && (
+        {!(unlockable && rule) && (
             <div className="space-y-1.5">
               <SegmentedControl<CampaignContentVisibility>
                 label={t.fields.visibility}
@@ -471,7 +468,6 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
               />
               <p className="text-2xs text-fg-faint">{t.fields.visibilityHint}</p>
             </div>
-          )
         )}
       </div>
     );
@@ -483,7 +479,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const basicsStep = (fields: React.ReactNode, validate?: (draft: ContentDraft) => string | null): WizardStep<ContentDraft> => ({
     key: 'basics',
     label: t.steps.basics,
-    validate: (draft) => nameProblem(draft) ?? validate?.(draft) ?? null,
+    validate: (draft) => nameProblem(draft) ?? (unlockable && emptyUnlockSelection(rule) ? t.fields.unlockEmpty : null) ?? validate?.(draft) ?? null,
     render: () => (
       <div className="space-y-5">
         {header(t.steps.basics)}
@@ -846,7 +842,20 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       return;
     }
     try {
-      const visibility: CampaignContentVisibility = kind === 'commoner' ? (data.commoner.revealed ? 'party' : 'gm') : unlockForAll ? 'party' : data.visibility;
+      // Unlocked content gets its visibility from the unlock: 'party' for all characters;
+      // for parties and characters reconcileUnlocks encrypts it for the players in scope
+      const visibility: CampaignContentVisibility =
+        kind === 'commoner'
+          ? data.commoner.revealed
+            ? 'party'
+            : 'gm'
+          : unlockable && rule
+            ? unlockForAll
+              ? 'party'
+              : data.visibility === 'selected'
+                ? 'selected'
+                : 'gm'
+            : data.visibility;
       const previous = current?.main ?? null;
       const main = await saveWithRetry(() =>
         saveCampaignContent(
@@ -867,18 +876,21 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         stored.current = { lineageId, main, gm };
       }
 
-      if (variantKey) {
-        await updateRulesetManifest(props.campaignId, keys, identity, library.ruleset, (manifest) =>
-          restoreSrdEntries({ ...manifest, overrides: { ...manifest.overrides, [variantKey]: main.id } }, [variantKey]),
-        );
-      }
-      if (unlockable && forCharacters !== Boolean(unlockRule)) {
-        const known = new Set(library.entries.map((entry) => entry.id));
-        const needed = forCharacters ? contentDependencies({ kind, payload: payloads.main }).filter((id) => known.has(id)) : [];
-        await updateRulesetManifest(props.campaignId, keys, identity, library.ruleset, (manifest) =>
-          setCharacterOption(manifest, [main.id, ...needed], forCharacters ? { scope: 'all' } : null),
-        );
-        // Dependencies and locked 'selected' content get their visibility from the unlock
+      // Campaign content the entry needs (origin feat, class, items) follows its unlock;
+      // a variant stands in for everyone, so what it needs is unlocked for all characters
+      const known = new Set(library.entries.map((entry) => entry.id));
+      const needed = isCharacterOptionKind(kind) ? contentDependencies({ kind, payload: payloads.main }).filter((id) => known.has(id)) : [];
+      const ruleChanged = unlockable && JSON.stringify(rule) !== JSON.stringify(unlockRule ?? null);
+      const variantNeeds = isVariant && needed.some((id) => !library.ruleset.manifest.characterOptions[id]);
+      if (variantKey || ruleChanged || (unlockable && rule && needed.length > 0) || variantNeeds) {
+        await updateRulesetManifest(props.campaignId, keys, identity, library.ruleset, (manifest) => {
+          let next = manifest;
+          if (variantKey) next = restoreSrdEntries({ ...next, overrides: { ...next.overrides, [variantKey]: main.id } }, [variantKey]);
+          if (unlockable) next = setCharacterOption(next, [main.id, ...(rule ? needed : [])], rule);
+          if (isVariant) next = unlockForCharacters(next, needed);
+          return next;
+        });
+        // Visibility and recipients follow the unlock rules
         await reconcileUnlocks(props.campaignId, keys, identity);
       }
       clearEditTarget();
