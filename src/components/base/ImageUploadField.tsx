@@ -156,7 +156,7 @@ export default function ImageUploadField({
               </span>
             )}
           </div>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs font-medium text-accent flex items-center gap-1.5">
               <Icon name="check" />
               {labels.optimized}

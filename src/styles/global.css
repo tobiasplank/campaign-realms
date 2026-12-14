@@ -909,6 +909,9 @@
 }
 
 .realm-footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -1270,6 +1273,10 @@
 
 .realm-chip__remove {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
   padding: 0.125rem;
   border-radius: 9999px;
   color: var(--realm-text-muted);
@@ -1967,6 +1974,9 @@
 }
 
 .realm-condition__name {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
   border-radius: 9999px;
   font-weight: 600;
   cursor: pointer;
@@ -2370,6 +2380,88 @@ button.realm-save-pill:hover {
 
 .realm-sidebar[data-collapsed="true"] .realm-sidebar__toggle-icon {
   transform: rotate(180deg);
+}
+
+/* Phones (below 640px): ribbon and session sidebar stay narrow strips in the flow and
+   open as overlays over the page (data-mobile-open, set by their scripts), so the page
+   keeps its width. The desktop choice (data-collapsed) is left alone. */
+@media (max-width: 39.99rem) {
+  .realm-ribbon,
+  .realm-ribbon[data-collapsed="true"] {
+    width: 3.5rem;
+  }
+
+  .realm-ribbon__item {
+    padding: 0 0.75rem;
+  }
+
+  .realm-ribbon:not([data-mobile-open="true"]) .realm-ribbon__label {
+    display: none;
+  }
+
+  .realm-ribbon:not([data-mobile-open="true"]) .realm-ribbon__badge {
+    position: absolute;
+    top: 0.125rem;
+    right: 0.125rem;
+    margin-left: 0;
+  }
+
+  .realm-ribbon:not([data-mobile-open="true"]) .realm-ribbon__toggle-icon {
+    transform: rotate(180deg);
+  }
+
+  .realm-ribbon[data-mobile-open="true"] {
+    z-index: 40;
+    width: 14.5rem;
+    margin-right: -11rem;
+    box-shadow: var(--realm-navbar-shadow);
+  }
+
+  .realm-ribbon[data-mobile-open="true"] .realm-ribbon__label {
+    display: revert-layer;
+  }
+
+  .realm-ribbon[data-mobile-open="true"] .realm-ribbon__badge {
+    position: static;
+    margin-left: auto;
+  }
+
+  .realm-ribbon[data-mobile-open="true"] .realm-ribbon__toggle-icon {
+    transform: none;
+  }
+
+  .realm-sidebar,
+  .realm-sidebar[data-collapsed="true"] {
+    width: 3rem;
+  }
+
+  .realm-sidebar:not([data-mobile-open="true"]) .realm-sidebar__content {
+    display: none;
+  }
+
+  .realm-sidebar:not([data-mobile-open="true"]) .realm-sidebar__toggle-icon {
+    transform: rotate(180deg);
+  }
+
+  .realm-sidebar[data-mobile-open="true"] {
+    --realm-sidebar-open: min(20rem, calc(100vw - 3.5rem));
+    z-index: 40;
+    width: var(--realm-sidebar-open);
+    margin-left: calc(3rem - var(--realm-sidebar-open));
+    box-shadow: var(--realm-navbar-shadow);
+  }
+
+  .realm-sidebar[data-mobile-open="true"] .realm-sidebar__content {
+    display: revert-layer;
+  }
+
+  .realm-sidebar[data-mobile-open="true"] .realm-sidebar__toggle-icon {
+    transform: none;
+  }
+
+  .realm-sidebar__head {
+    padding-inline: 0.5rem;
+  }
 }
 
 .chat-msg[hidden] {
@@ -5530,6 +5622,7 @@ button.realm-spellbook__stat {
 /* Favorite star (the player's own mark): filled and gold while active */
 .realm-fav {
   display: inline-grid;
+  flex-shrink: 0;
   place-items: center;
   width: 2rem;
   height: 2rem;

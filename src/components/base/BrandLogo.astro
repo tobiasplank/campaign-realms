@@ -10,6 +10,8 @@ interface Props {
   href?: string;
   size?: 'sm' | 'md' | 'xl';
   showName?: boolean;
+  /** Show the wordmark only from the small breakpoint up (navbars on phones) */
+  compactName?: boolean;
   pulse?: boolean;
   class?: string;
 }
@@ -18,6 +20,7 @@ const {
   href,
   size = 'sm',
   showName = true,
+  compactName = false,
   pulse = false,
   class: className,
 } = Astro.props;
@@ -43,7 +46,7 @@ const Tag = href ? 'a' : 'div';
     <Icon name="brand" />
   </span>
   {showName && (
-    <span class:list={['realm-font-brand font-bold tracking-wider realm-text-brand', nameSize]}>
+    <span class:list={['realm-font-brand font-bold tracking-wider realm-text-brand', nameSize, { 'hidden sm:inline': compactName }]}>
       {t('nav.brand')}
     </span>
   )}

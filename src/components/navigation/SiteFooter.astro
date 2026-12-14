@@ -22,7 +22,7 @@ const { variant = 'bar', class: className } = Astro.props;
     className,
   ]}
 >
-  <nav class="realm-footer-links flex justify-center gap-4" aria-label={t('footer.legalNav')}>
+  <nav class="realm-footer-links flex flex-wrap justify-center gap-x-4" aria-label={t('footer.legalNav')}>
     <a href="/imprint">{t('footer.imprint')}</a>
     <a href="/privacy">{t('footer.privacy')}</a>
     <a href={SRD_LICENSE_HREF}>{t('footer.srdLicense')}</a>

@@ -110,25 +110,52 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
 
 <script>
   // Width and labels follow data-collapsed (see .realm-ribbon in global.css).
+  // On phones the ribbon is a narrow strip that opens as an overlay (data-mobile-open);
+  // that state is never stored, so the desktop choice stays as it was.
   const STORAGE_KEY = 'realm_dm_ribbon_collapsed';
   const ribbon = document.getElementById('dm-workspace-ribbon');
   const toggleBtn = document.getElementById('dm-ribbon-toggle');
+  const phone = window.matchMedia('(max-width: 39.99rem)');
 
   if (ribbon && toggleBtn) {
-    const setCollapsed = (collapsed: boolean, persist = true) => {
-      ribbon.dataset.collapsed = String(collapsed);
-      const label = (collapsed ? toggleBtn.dataset.labelExpand : toggleBtn.dataset.labelCollapse) ?? '';
+    const collapsed = () => (phone.matches ? ribbon.dataset.mobileOpen !== 'true' : ribbon.dataset.collapsed === 'true');
+    const syncLabel = () => {
+      const label = (collapsed() ? toggleBtn.dataset.labelExpand : toggleBtn.dataset.labelCollapse) ?? '';
       toggleBtn.title = label;
       toggleBtn.setAttribute('aria-label', label);
+      toggleBtn.setAttribute('aria-expanded', String(!collapsed()));
+    };
+    const setCollapsed = (value: boolean, persist = true) => {
+      ribbon.dataset.collapsed = String(value);
+      syncLabel();
       if (!persist) return;
       try {
-        localStorage.setItem(STORAGE_KEY, String(collapsed));
+        localStorage.setItem(STORAGE_KEY, String(value));
       } catch {}
     };
+    const setMobileOpen = (open: boolean) => {
+      if (open) ribbon.dataset.mobileOpen = 'true';
+      else delete ribbon.dataset.mobileOpen;
+      syncLabel();
+    };
 
-    toggleBtn.addEventListener('click', () => setCollapsed(ribbon.dataset.collapsed !== 'true'));
+    toggleBtn.addEventListener('click', () => {
+      if (phone.matches) setMobileOpen(ribbon.dataset.mobileOpen !== 'true');
+      else setCollapsed(ribbon.dataset.collapsed !== 'true');
+    });
+    // The overlay closes on Escape and on a tap beside it
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || ribbon.dataset.mobileOpen !== 'true') return;
+      setMobileOpen(false);
+      toggleBtn.focus();
+    });
+    document.addEventListener('pointerdown', (event) => {
+      if (ribbon.dataset.mobileOpen === 'true' && event.target instanceof Node && !ribbon.contains(event.target)) setMobileOpen(false);
+    });
+    phone.addEventListener('change', () => setMobileOpen(false));
     try {
       if (localStorage.getItem(STORAGE_KEY) === 'true') setCollapsed(true, false);
     } catch {}
+    syncLabel();
   }
 </script>

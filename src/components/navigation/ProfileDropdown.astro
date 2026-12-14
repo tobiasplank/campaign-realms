@@ -39,7 +39,7 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole)) : null;
   <button
     slot="trigger"
     type="button"
-    class="profile-dropdown-btn flex items-center gap-2.5 px-3 py-1.5 rounded-full realm-dropdown-trigger text-fg-secondary hover:text-fg transition-all duration-150 cursor-pointer shadow-sm focus:outline-none focus:ring-2 focus:ring-line-accent group"
+    class="profile-dropdown-btn flex items-center gap-2.5 px-1.5 sm:px-3 py-1.5 rounded-full realm-dropdown-trigger text-fg-secondary hover:text-fg transition-all duration-150 cursor-pointer shadow-sm focus:outline-none focus:ring-2 focus:ring-line-accent group"
     aria-label={displayName}
   >
     <span class="w-7 h-7 rounded-full bg-surface-sunken border border-line-subtle flex items-center justify-center text-accent text-sm shadow-inner shrink-0 group-hover:border-line-accent transition-colors overflow-hidden">
@@ -55,7 +55,7 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole)) : null;
         {displayName}
       </span>
       {roleText && (
-        <span class="text-2xs font-sans font-medium text-fg-muted group-hover:text-gold transition-colors whitespace-nowrap shrink-0">
+        <span class="text-2xs font-sans font-medium text-fg-muted group-hover:text-gold transition-colors hidden sm:inline whitespace-nowrap shrink-0">
           ({roleText})
         </span>
       )}

@@ -178,7 +178,7 @@ function CharacterCard({
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-subtle text-xs text-fg-muted">
         {campaign ? (
           <span className="group flex items-center gap-1 min-w-0">
-            <a href={campaignPath(campaign.publicId)} className="flex items-center gap-1.5 truncate hover:text-fg">
+            <a href={campaignPath(campaign.publicId)} className="flex items-center gap-1.5 min-h-6 truncate hover:text-fg">
               <Icon name="castle" />
               {campaign.title}
             </a>
