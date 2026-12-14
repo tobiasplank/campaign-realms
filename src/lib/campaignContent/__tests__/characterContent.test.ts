@@ -100,6 +100,13 @@ describe('unlocking', () => {
     expect(contentDependencies({ kind: 'subclass', payload: payload('x', { class: `campaign:${SUBCLASS}@3` }) })).toEqual([SUBCLASS]);
     expect(contentDependencies({ kind: 'subclass', payload: payload('x', { class: 'fighter' }) })).toEqual([]);
     expect(contentDependencies({ kind: 'background', payload: payload('x', { feat: { feat: `campaign:${FEAT}@1` } }) })).toEqual([FEAT]);
+    const gear = {
+      feat: { feat: 'alert' },
+      tools: { fixed: ['thieves-tools', `campaign:${HIDDEN}@2`], choices: [] },
+      startingEquipment: [{ key: 'a', coins: 0, items: [{ item: `campaign:${VARIANT}@1`, quantity: 1 }, { groups: ['gaming-set'], quantity: 1 }] }],
+    };
+    expect(contentDependencies({ kind: 'background', payload: payload('x', gear) })).toEqual([HIDDEN, VARIANT]);
+    expect(contentDependencies({ kind: 'class', payload: payload('x', { tools: gear.tools, startingEquipment: gear.startingEquipment }) })).toEqual([HIDDEN, VARIANT]);
   });
 
   it('keeps existing rules and removes one entry', () => {

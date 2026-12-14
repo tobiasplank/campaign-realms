@@ -1099,7 +1099,7 @@ class Checker {
 
   tools(path: string, value: unknown) {
     this.object(path, value, (t) => {
-      this.array(`${path}.fixed`, t.fixed, (p, slug) => this.slug(p, slug));
+      this.array(`${path}.fixed`, t.fixed, (p, ref) => this.ref(p, ref));
       this.array(`${path}.choices`, t.choices, (p, c) =>
         this.object(p, c, (choice) => {
           this.int(`${p}.count`, choice.count, 1, 10);
@@ -1121,7 +1121,7 @@ class Checker {
             this.object(ip, e, (entry) => {
               this.int(`${ip}.quantity`, entry.quantity, 1, 100);
               if ('item' in entry) {
-                this.slug(`${ip}.item`, entry.item);
+                this.ref(`${ip}.item`, entry.item);
                 this.optionalText(`${ip}.note`, entry.note);
               } else {
                 this.listOf(`${ip}.groups`, ITEM_GROUPS, entry.groups, { min: 1 });

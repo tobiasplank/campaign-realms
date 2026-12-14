@@ -18,6 +18,7 @@ import { FEAT_CATEGORIES } from '../../../lib/srd/content';
 import { ABILITIES, ARMOR_TRAINING, CREATURE_TYPES, SIZES, SKILLS, WEAPON_CATEGORIES, type Ability } from '../../../lib/srd/schema';
 import {
   blankFeature,
+  gearProblem,
   HIT_DICE,
   incompleteFeature,
   parseLevels,
@@ -29,6 +30,7 @@ import {
   type SubclassForm,
   type SlotTable,
 } from '../../../lib/campaignContent/optionDrafts';
+import { gearProblemText, ToolProficiencyFields, type GearChoices } from './GearFields';
 
 interface FieldsProps<T> {
   form: T;
@@ -213,7 +215,7 @@ export function ClassCoreFields({ form, onChange, dictionary }: FieldsProps<Clas
   );
 }
 
-export function ClassProficiencyFields({ form, onChange, dictionary }: FieldsProps<ClassForm>) {
+export function ClassProficiencyFields({ form, onChange, dictionary, gear }: FieldsProps<ClassForm> & { gear: GearChoices }) {
   const t = dictionary.contentWizard.class;
   return (
     <div className="space-y-5">
@@ -233,11 +235,7 @@ export function ClassProficiencyFields({ form, onChange, dictionary }: FieldsPro
         onChange={(armor) => onChange({ armor })}
         columns={2}
       />
-      {form.startingGold !== null ? (
-        <NumberField label={t.startingGold} hint={t.startingGoldHint} value={form.startingGold} min={0} max={100000} step={0.01} onChange={(value) => value !== null && onChange({ startingGold: value })} />
-      ) : (
-        <Alert tone="info">{t.keptEquipment}</Alert>
-      )}
+      <ToolProficiencyFields tools={form.tools} onChange={(tools) => onChange({ tools })} choices={gear} dictionary={dictionary} />
     </div>
   );
 }
@@ -337,7 +335,11 @@ export function ClassProgressionFields({ form, onChange, dictionary }: FieldsPro
 export function classProblem(form: ClassForm, step: 'core' | 'proficiencies' | 'spellcasting' | 'progression', dictionary: TranslationDictionary): string | null {
   const t = dictionary.contentWizard.class;
   if (step === 'core') return form.primaryAbilities.length === 0 ? t.primaryRequired : form.savingThrows.length === 0 ? t.savingThrowsRequired : null;
-  if (step === 'proficiencies') return form.skillFrom.length === 0 || form.skillFrom.length < form.skillCount ? t.skillsInvalid : null;
+  if (step === 'proficiencies') {
+    if (form.skillFrom.length === 0 || form.skillFrom.length < form.skillCount) return t.skillsInvalid;
+    const problem = gearProblem(form.tools, form.equipment);
+    return problem === 'emptyChoice' ? gearProblemText(problem, dictionary) : null;
+  }
   if (step === 'spellcasting') return form.casting !== 'none' && form.slotTable === 'none' ? t.slotTableRequired : null;
   return form.subclassFeatureLevels[0] !== form.subclassLevel ? t.subclassLevelsInvalid : null;
 }
@@ -446,11 +448,6 @@ export function BackgroundFields({ form, onChange, dictionary, feats }: FieldsPr
         )}
       </div>
       <CheckboxGroup legend={t.skills} values={form.skills} options={skillOptions(dictionary)} onChange={(skills) => onChange({ skills })} />
-      {form.startingGold !== null ? (
-        <NumberField label={t.startingGold} hint={t.startingGoldHint} value={form.startingGold} min={0} max={100000} step={0.01} onChange={(value) => value !== null && onChange({ startingGold: value })} />
-      ) : (
-        <Alert tone="info">{t.keptEquipment}</Alert>
-      )}
     </div>
   );
 }

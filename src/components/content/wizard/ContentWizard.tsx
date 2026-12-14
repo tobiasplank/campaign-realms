@@ -50,6 +50,7 @@ import {
   type FeatChoice,
 } from './OptionFields';
 import TemplatePicker, { fetchSrdEntry, type SrdTemplate } from './TemplatePicker';
+import { gearChoices, gearProblemText, StartingEquipmentFields, ToolProficiencyFields } from './GearFields';
 import { blankDraft, draftData, textOf, withData, type ContentDraft } from './draft';
 import { clearEditTarget, getEditTarget, setEditTarget, stashDraft, takeStashedDraft, type StashedDraft } from './handoff';
 import { statBlockChoices } from './statBlockRefs';
@@ -67,6 +68,9 @@ import { saveCampaignContent, type ContentHandle } from '../../../lib/campaignCo
 import { loadCampaignLibrary, saveWithRetry, updateRulesetManifest, type CampaignLibrary } from '../../../lib/campaignContent/library';
 import { parseContentPayload, type EntryPayload } from '../../../lib/campaignContent/payload';
 import { restoreSrdEntries, srdKey, type SrdIndexEntry } from '../../../lib/campaignContent/resolve';
+import { contentDependencies, isCharacterOptionKind, setCharacterOption } from '../../../lib/campaignContent/characterContent';
+import { gearProblem, type EquipmentOptionForm, type ToolsForm } from '../../../lib/campaignContent/optionDrafts';
+import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 import {
   blankCreature,
   creatureFromMonster,
@@ -371,6 +375,16 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
 
   const variantKey = isNew && templateKind && data.variant && data.template ? srdKey(templateKind, data.template) : null;
 
+  // Character options are offered in character creation only once unlocked; new
+  // entries are unlocked for all characters right away unless the DM says no.
+  // Variants take their original's place and are never unlocked on their own.
+  const storedId = session.stored?.main?.id ?? null;
+  const unlockRule = storedId ? library.ruleset.manifest.characterOptions[storedId] : undefined;
+  const isVariant = isNew ? variantKey !== null : parseContentRef(session.stored?.lineageId)?.source === 'srd';
+  const unlockable = isCharacterOptionKind(kind) && !isVariant;
+  const [forCharacters, setForCharacters] = useState(() => (unlockRule ? true : isNew && kind !== 'item'));
+  const unlockForAll = unlockable && forCharacters && (!unlockRule || unlockRule.scope === 'all');
+
   const required = (field: string) => formatMessage(t.required, { field });
   const nameProblem = (draft: ContentDraft) => (draft.name.trim() ? null : required(t.fields.name));
   const name = (entry: { name: Parameters<typeof localize>[0] }) => localize(entry.name, lang);
@@ -433,15 +447,32 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
 
   const visibilityField = () => {
     const options: CampaignContentVisibility[] = session.initial.visibility === 'selected' ? ['party', 'gm', 'selected'] : ['party', 'gm'];
+    const scoped = unlockRule !== undefined && unlockRule.scope !== 'all';
     return (
-      <div className="space-y-1.5">
-        <SegmentedControl<CampaignContentVisibility>
-          label={t.fields.visibility}
-          value={data.visibility}
-          onChange={(visibility) => update({ visibility })}
-          options={options.map((value) => ({ value, label: dictionary.contentManager.visibility[value] }))}
-        />
-        <p className="text-2xs text-fg-faint">{t.fields.visibilityHint}</p>
+      <div className="space-y-4">
+        {unlockable && (
+          <Toggle
+            checked={forCharacters}
+            onChange={setForCharacters}
+            label={t.fields.forCharacters}
+            description={scoped && forCharacters ? t.fields.forCharactersScoped : t.fields.forCharactersHint}
+          />
+        )}
+        {unlockForAll ? (
+          <p className="text-2xs text-fg-faint">{t.fields.forCharactersVisibility}</p>
+        ) : (
+          !(unlockable && forCharacters) && (
+            <div className="space-y-1.5">
+              <SegmentedControl<CampaignContentVisibility>
+                label={t.fields.visibility}
+                value={data.visibility}
+                onChange={(visibility) => update({ visibility })}
+                options={options.map((value) => ({ value, label: dictionary.contentManager.visibility[value] }))}
+              />
+              <p className="text-2xs text-fg-faint">{t.fields.visibilityHint}</p>
+            </div>
+          )
+        )}
       </div>
     );
   };
@@ -567,6 +598,19 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       step(`${prefix}abilities`, t.steps.abilities, <CreatureAbilityFields {...fields} />),
       step(`${prefix}actions`, t.steps.actions, <CreatureSectionFields {...fields} />, check('sections')),
     ];
+  };
+
+  const gear = useMemo(() => gearChoices(props.srd, library, refs), [props.srd, library, refs]);
+
+  const equipmentFields = (form: { tools: ToolsForm; equipment: EquipmentOptionForm[] }, onChange: (patch: { tools?: ToolsForm; equipment?: EquipmentOptionForm[] }) => void, withTools: boolean) => (
+    <div className="space-y-6">
+      {withTools && <ToolProficiencyFields tools={form.tools} onChange={(tools) => onChange({ tools })} choices={gear} dictionary={dictionary} />}
+      <StartingEquipmentFields equipment={form.equipment} onChange={(equipment) => onChange({ equipment })} tools={form.tools} choices={gear} dictionary={dictionary} />
+    </div>
+  );
+  const equipmentProblem = (form: { tools: ToolsForm; equipment: EquipmentOptionForm[] }) => {
+    const problem = gearProblem(form.tools, form.equipment);
+    return problem ? gearProblemText(problem, dictionary) : null;
   };
 
   // -------------------------------------------------------------------------
@@ -698,7 +742,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
     const fields = { form: data.class, onChange: setClass, dictionary };
     steps.push(
       basicsStep(<ClassCoreFields {...fields} />, (draft) => classProblem(draft.class, 'core', dictionary)),
-      step('proficiencies', t.steps.proficiencies, <ClassProficiencyFields {...fields} />, (draft) => classProblem(draft.class, 'proficiencies', dictionary)),
+      step('proficiencies', t.steps.proficiencies, <ClassProficiencyFields {...fields} gear={gear} />, (draft) => classProblem(draft.class, 'proficiencies', dictionary)),
+      step('equipment', t.steps.equipment, equipmentFields(data.class, setClass, false), (draft) => equipmentProblem(draft.class)),
       step('spellcasting', t.steps.spellcasting, <ClassSpellcastingFields {...fields} />, (draft) => classProblem(draft.class, 'spellcasting', dictionary)),
       step('progression', t.steps.progression, <ClassProgressionFields {...fields} />, (draft) => classProblem(draft.class, 'progression', dictionary)),
       step(
@@ -745,10 +790,12 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   }
 
   if (kind === 'background') {
+    const setBackground = setForm('background');
     steps.push(
-      basicsStep(<BackgroundFields form={data.background} onChange={setForm('background')} dictionary={dictionary} feats={featsWithVariants} />, (draft) =>
+      basicsStep(<BackgroundFields form={data.background} onChange={setBackground} dictionary={dictionary} feats={featsWithVariants} />, (draft) =>
         backgroundProblem(draft.background, dictionary, featsWithVariants),
       ),
+      step('equipment', t.steps.toolsEquipment, equipmentFields(data.background, setBackground, true), (draft) => equipmentProblem(draft.background)),
     );
   }
 
@@ -799,7 +846,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       return;
     }
     try {
-      const visibility: CampaignContentVisibility = kind === 'commoner' ? (data.commoner.revealed ? 'party' : 'gm') : data.visibility;
+      const visibility: CampaignContentVisibility = kind === 'commoner' ? (data.commoner.revealed ? 'party' : 'gm') : unlockForAll ? 'party' : data.visibility;
       const previous = current?.main ?? null;
       const main = await saveWithRetry(() =>
         saveCampaignContent(
@@ -824,6 +871,15 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         await updateRulesetManifest(props.campaignId, keys, identity, library.ruleset, (manifest) =>
           restoreSrdEntries({ ...manifest, overrides: { ...manifest.overrides, [variantKey]: main.id } }, [variantKey]),
         );
+      }
+      if (unlockable && forCharacters !== Boolean(unlockRule)) {
+        const known = new Set(library.entries.map((entry) => entry.id));
+        const needed = forCharacters ? contentDependencies({ kind, payload: payloads.main }).filter((id) => known.has(id)) : [];
+        await updateRulesetManifest(props.campaignId, keys, identity, library.ruleset, (manifest) =>
+          setCharacterOption(manifest, [main.id, ...needed], forCharacters ? { scope: 'all' } : null),
+        );
+        // Dependencies and locked 'selected' content get their visibility from the unlock
+        await reconcileUnlocks(props.campaignId, keys, identity);
       }
       clearEditTarget();
       setDone(true);

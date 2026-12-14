@@ -15,6 +15,7 @@ import {
   featFromData,
   featToData,
   FULL_CASTER_SLOTS,
+  gearProblem,
   HALF_CASTER_SLOTS,
   PACT_SLOTS,
   parseLevels,
@@ -105,6 +106,59 @@ describe('blank option forms', () => {
     const warlock = classFromData(only(byClass('warlock'), 'en'), 'en');
     const without = classToData({ ...warlock, features: warlock.features.filter((feature) => feature.key !== 'eldritch-invocations') }, 'en');
     expect(without.optionLists).toBeUndefined();
+  });
+});
+
+describe('tools and starting equipment', () => {
+  const ITEM = 'campaign:0193a1b2-0000-7000-8000-0000000000d1@2';
+
+  it('store tool choices and A/B options with items, groups and campaign items', () => {
+    const form = {
+      ...blankBackground(),
+      skills: ['stealth' as const, 'insight' as const],
+      tools: { fixed: ['thieves-tools', ITEM, 'thieves-tools'], choices: [{ count: 1, groups: ['musical-instrument' as const] }] },
+      equipment: [
+        { key: 'x', items: [{ item: 'dagger', quantity: 2 }, { item: ITEM, quantity: 1 }, { groups: ['musical-instrument' as const], quantity: 1, matchesToolChoice: true }], coins: 800 },
+        { key: 'y', items: [], coins: 5000 },
+      ],
+    };
+    const data = backgroundToData(form);
+    expect(validateContentData('background', data, ['de'])).toEqual([]);
+    expect(data.tools).toEqual({ fixed: ['thieves-tools', ITEM], choices: [{ count: 1, groups: ['musical-instrument'] }] });
+    expect(data.startingEquipment.map((option) => option.key)).toEqual(['a', 'b']);
+    expect(data.startingEquipment[0].items[2]).toEqual({ groups: ['musical-instrument'], quantity: 1, matchesToolChoice: true });
+    expect(backgroundToData(backgroundFromData(data))).toEqual(data);
+
+    // Without a tool choice a group line can't reuse it
+    const plain = backgroundToData({ ...form, tools: { fixed: [], choices: [] } });
+    expect(plain.startingEquipment[0].items[2]).toEqual({ groups: ['musical-instrument'], quantity: 1 });
+  });
+
+  it('names the first problem', () => {
+    const tools = { fixed: [], choices: [] };
+    expect(gearProblem(tools, [])).toBe('noOption');
+    expect(gearProblem(tools, [{ key: 'a', items: [{ item: '', quantity: 1 }], coins: 0 }])).toBe('emptyLine');
+    expect(gearProblem(tools, [{ key: 'a', items: [{ groups: [], quantity: 1 }], coins: 0 }])).toBe('emptyLine');
+    expect(gearProblem({ fixed: [], choices: [{ count: 1, groups: [] }] }, [{ key: 'a', items: [], coins: 0 }])).toBe('emptyChoice');
+    expect(gearProblem(tools, [{ key: 'a', items: [], coins: 5000 }])).toBeNull();
+  });
+
+  it('keep the equipment of SRD classes and backgrounds editable', () => {
+    for (const entry of load<BackgroundData>('backgrounds')) {
+      const form = backgroundFromData(entry.data);
+      expect(form.equipment.length).toBe(entry.data.startingEquipment.length);
+      expect(gearProblem(form.tools, form.equipment)).toBeNull();
+    }
+    for (const entry of load<ClassData>('classes')) {
+      const form = classFromData(entry.data, 'en');
+      expect(classToData(form, 'en').startingEquipment).toEqual(entry.data.startingEquipment);
+      expect(classToData(form, 'en').tools).toEqual(entry.data.tools);
+    }
+  });
+
+  it('refuses an item that is neither a slug nor a campaign reference', () => {
+    const data = backgroundToData({ ...blankBackground(), skills: ['stealth'], equipment: [{ key: 'a', items: [{ item: 'world:abc', quantity: 1 }], coins: 0 }] });
+    expect(validateContentData('background', data, ['de'])).not.toEqual([]);
   });
 });
 

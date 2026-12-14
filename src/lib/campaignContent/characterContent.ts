@@ -106,12 +106,26 @@ export function characterContentSources(
 // Unlocking (pure; the caller seals and stores the manifest)
 // ---------------------------------------------------------------------------
 
-/** Campaign content an entry needs to be usable: the class of a subclass, the origin feat of a background */
+/**
+ * Campaign content an entry needs to be usable: the class of a subclass, the
+ * origin feat of a background, the campaign items among the tools and the
+ * starting equipment of classes and backgrounds
+ */
 export function contentDependencies(row: Pick<OpenEntry, 'kind' | 'payload'>): string[] {
   const data = row.payload.data;
   const refs: unknown[] = [];
   if (row.kind === 'subclass') refs.push(data.class);
   if (row.kind === 'background' && typeof data.feat === 'object' && data.feat !== null) refs.push((data.feat as { feat?: unknown }).feat);
+  if (row.kind === 'class' || row.kind === 'background') {
+    const tools = data.tools;
+    if (typeof tools === 'object' && tools !== null && 'fixed' in tools && Array.isArray(tools.fixed)) refs.push(...tools.fixed);
+    if (Array.isArray(data.startingEquipment)) {
+      for (const option of data.startingEquipment) {
+        if (typeof option !== 'object' || option === null || !('items' in option) || !Array.isArray(option.items)) continue;
+        for (const entry of option.items) if (typeof entry === 'object' && entry !== null && 'item' in entry) refs.push(entry.item);
+      }
+    }
+  }
   return refs.flatMap((value) => {
     const ref = parseContentRef(value);
     return ref?.source === 'campaign' ? [ref.contentId] : [];

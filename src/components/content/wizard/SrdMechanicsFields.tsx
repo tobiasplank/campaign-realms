@@ -28,6 +28,7 @@ import {
   type FeatChoice,
 } from './OptionFields';
 import { statBlockChoices } from './statBlockRefs';
+import { gearChoices, StartingEquipmentFields, ToolProficiencyFields } from './GearFields';
 
 /** Wizard kind of an SRD kind; languages have no rules values */
 export function srdWizardKind(kind: ContentKind): Exclude<WizardKind, 'commoner'> | null {
@@ -85,6 +86,7 @@ export default function SrdMechanicsFields({ kind, draft, onChange, lang, dictio
     (patch: Partial<ContentDraft[K]>) =>
       onChange({ ...draft, [key]: { ...(draft[key] as object), ...patch } });
   const refs = useMemo(() => statBlockChoices(srd, srdLanguages, null, lang), [srd, srdLanguages, lang]);
+  const gear = useMemo(() => gearChoices(srd, null, refs), [srd, refs]);
   const classChoices: ClassChoice[] = useMemo(() => namedChoices(srd, 'class', lang), [srd, lang]);
   const spellOptions = useMemo(() => namedChoices(srd, 'spell', lang), [srd, lang]);
   const subclassClass = useSrdData<ClassData>('class', kind === 'subclass' ? draft.subclass.classRef || null : null);
@@ -149,7 +151,10 @@ export default function SrdMechanicsFields({ kind, draft, onChange, lang, dictio
             <ClassCoreFields {...fields} />
           </Section>
           <Section title={t.steps.proficiencies}>
-            <ClassProficiencyFields {...fields} />
+            <ClassProficiencyFields {...fields} gear={gear} />
+          </Section>
+          <Section title={t.steps.equipment}>
+            <StartingEquipmentFields equipment={draft.class.equipment} onChange={(equipment) => set('class')({ equipment })} tools={draft.class.tools} choices={gear} dictionary={dictionary} />
           </Section>
           <Section title={t.steps.spellcasting}>
             <ClassSpellcastingFields {...fields} />
@@ -194,9 +199,17 @@ export default function SrdMechanicsFields({ kind, draft, onChange, lang, dictio
       );
     case 'background':
       return (
-        <Section title={t.steps.basics}>
-          <BackgroundFields form={draft.background} onChange={set('background')} dictionary={dictionary} feats={featChoices} />
-        </Section>
+        <div className="space-y-4">
+          <Section title={t.steps.basics}>
+            <BackgroundFields form={draft.background} onChange={set('background')} dictionary={dictionary} feats={featChoices} />
+          </Section>
+          <Section title={t.steps.toolsEquipment}>
+            <div className="space-y-6">
+              <ToolProficiencyFields tools={draft.background.tools} onChange={(tools) => set('background')({ tools })} choices={gear} dictionary={dictionary} />
+              <StartingEquipmentFields equipment={draft.background.equipment} onChange={(equipment) => set('background')({ equipment })} tools={draft.background.tools} choices={gear} dictionary={dictionary} />
+            </div>
+          </Section>
+        </div>
       );
     case 'feat':
       return (
