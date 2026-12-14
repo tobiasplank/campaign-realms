@@ -1,9 +1,10 @@
 /**
  * Shared loop of the DM automats (shop booking, quest acceptances, transfer
- * checks; phases H and Q2, audit WP-05c). Runs only once the vault is
- * unlocked in this tab (it never asks for it), then on start, on every
- * change signal of the given tables and every minute; one run at a time,
- * with one more run queued when a signal arrives meanwhile.
+ * checks, audience reconciliation; phases H and Q2, audit WP-05c and WP-15).
+ * Runs only once the vault is unlocked in this tab (it never asks for it),
+ * then on start, on every change signal of the given tables and every minute
+ * (unless `everyMinute` is false); one run at a time, with one more run
+ * queued when a signal arrives meanwhile.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
@@ -18,6 +19,7 @@ export function useDmAutomat(
   campaignId: string,
   tables: readonly RealtimeTable[],
   work: (keys: CampaignKeys, identity: Identity) => Promise<void>,
+  { everyMinute = true, throttleMs = 1500 }: { everyMinute?: boolean; throttleMs?: number } = {},
 ): void {
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [run, setRun] = useState(0);
@@ -42,12 +44,12 @@ export function useDmAutomat(
   }, [identity, userId]);
 
   const trigger = useCallback(() => setRun((count) => count + 1), []);
-  useRealtime(campaignId, tables, trigger, { enabled: identity !== null, throttleMs: 1500 });
+  useRealtime(campaignId, tables, trigger, { enabled: identity !== null, throttleMs });
   useEffect(() => {
-    if (!identity) return;
+    if (!identity || !everyMinute) return;
     const timer = window.setInterval(trigger, INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [identity, trigger]);
+  }, [identity, everyMinute, trigger]);
 
   useEffect(() => {
     if (!identity) return;

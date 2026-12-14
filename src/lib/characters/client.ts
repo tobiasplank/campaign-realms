@@ -27,6 +27,7 @@ import { LIMITS, parseCharacterCard, parseCharacterSheet, parseCharacterStory } 
 import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection } from '../rules/srd521/parse';
 import type { Identity } from '../crypto/identity';
 import { parsePlayState, type CharacterPlayState } from '../play/state';
+import { reducePlayState } from '../play/detach';
 import { buildRefs, isFormerRef, reduceReferences } from '../rules/srd521/references';
 import type { OwnerCheckpointReason } from './checkpoints';
 import type { CampaignCharacterRecord, CampaignRecipientKind, CharacterRecord, CharacterStatus, StoredSection } from './wire';
@@ -314,7 +315,7 @@ export function reduceSheet(sheet: CharacterSheetSection): { sheet: CharacterShe
  * Re-encrypts every section with new keys (key version + 1) and leaves the
  * campaign. Used when the owner removes the character and after a DM
  * released it. `record` must carry all stored sections. Campaign references
- * in the sheet are reduced (plan section 7.9).
+ * in the sheet and the play state are reduced (plan section 7.9).
  */
 export async function rekeyCharacter(record: CharacterRecord, identity: Identity): Promise<void> {
   const nextVersion = record.keyVersion + 1;
@@ -331,6 +332,7 @@ export async function rekeyCharacter(record: CharacterRecord, identity: Identity
       value = reduced.sheet;
       hasFormer = reduced.hasFormer;
     }
+    if (section === 'state') value = reducePlayState(opened.value as CharacterPlayState);
     const key = generateRawAesKey();
     const revision = opened.handle.revision + 1;
     const envelope = await sealSection(key, { characterId: record.id, section, keyVersion: nextVersion, revision }, value, identity.signingKeys);

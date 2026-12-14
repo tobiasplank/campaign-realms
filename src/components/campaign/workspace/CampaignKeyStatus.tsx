@@ -19,11 +19,6 @@ import { ensureCampaignKeys, fetchCampaignKeyState, type CampaignKeys, type Camp
 import { showToast } from '../../../lib/ui/toast';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { notifyCampaignKeysChanged, onIdentityUnlocked } from '../../../lib/realtime/events';
-import { reconcileWikiAudiences } from '../../../lib/wiki/store';
-import { reconcileQuestAudiences } from '../../../lib/quests';
-import { reconcileFragmentAudiences } from '../../../lib/textFragments';
-import { reconcileShopAudiences } from '../../../lib/shops';
-import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
 
 interface CampaignKeyStatusProps {
@@ -54,51 +49,6 @@ function keysChanged(before: CampaignKeys | null, after: CampaignKeys): boolean 
   if (!before) return false;
   if (after.rotated.length > 0) return true;
   return (['campaign', 'dm'] as const).some((kind) => after.keys[kind]?.version !== before.keys[kind]?.version);
-}
-
-const UNLOCK_TABLES = ['campaign_party_members', 'characters', 'campaign_content'] as const;
-
-/**
- * DM roles only (phase 10b): content unlocked for parties or single
- * characters follows party changes. When a character joins, leaves or a
- * scope changes, the content is re-encrypted for the right players. The
- * same goes for wiki entries and passages with an audience (phase P4).
- */
-function UnlockReconciler({ campaignId, keys, identity }: { campaignId: string; keys: CampaignKeys; identity: Identity }) {
-  const [run, setRun] = useState(0);
-  const running = useRef(false);
-  const again = useRef(false);
-  useRealtime(campaignId, UNLOCK_TABLES, () => setRun((count) => count + 1), { throttleMs: 3000 });
-
-  useEffect(() => {
-    if (running.current) {
-      again.current = true;
-      return;
-    }
-    running.current = true;
-    reconcileUnlocks(campaignId, keys, identity)
-      .catch((err) => console.error('[campaign-keys] Updating unlocked content failed:', err))
-      // Wiki entries and secret passages for parties or characters follow the same changes
-      .then(() => reconcileWikiAudiences(campaignId, keys, identity))
-      .catch((err) => console.error('[campaign-keys] Updating wiki audiences failed:', err))
-      // Quests for parties or characters too
-      .then(() => reconcileQuestAudiences(campaignId, keys, identity))
-      .catch((err) => console.error('[campaign-keys] Updating quest audiences failed:', err))
-      // And shops
-      .then(() => reconcileShopAudiences(campaignId, keys, identity))
-      .catch((err) => console.error('[campaign-keys] Updating shop audiences failed:', err))
-      // And secret passages of quests and journal entries
-      .then(() => reconcileFragmentAudiences(campaignId, keys, identity))
-      .catch((err) => console.error('[campaign-keys] Updating passage audiences failed:', err))
-      .finally(() => {
-        running.current = false;
-        if (again.current) {
-          again.current = false;
-          setRun((count) => count + 1);
-        }
-      });
-  }, [campaignId, keys, identity, run]);
-  return null;
 }
 
 function Runner({ campaignId, campaignPublicId, identity, labels }: { campaignId: string; campaignPublicId: string; identity: Identity; labels: Labels }) {
@@ -145,7 +95,6 @@ function Runner({ campaignId, campaignPublicId, identity, labels }: { campaignId
           </a>
         </Alert>
       )}
-      {result.state.isDm && result.keys.dm && <UnlockReconciler campaignId={campaignId} keys={result} identity={identity} />}
     </>
   );
 }
