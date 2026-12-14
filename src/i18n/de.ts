@@ -4595,6 +4595,11 @@ export const de: TranslationDictionary = {
     startNow: "Begegnung starten",
     started: "Begegnung gestartet.",
     startFailed: "Die Begegnung konnte nicht gestartet werden. Bitte versuch es noch einmal.",
+    eventProblems: {
+      tooLarge: "Die Begegnung enthält mehr, als auf einmal gesendet werden kann. Kürze die Lobbytexte oder Folien oder teile die Gegner und ihre Beute auf.",
+      tooMany: "Eine Begegnung fasst höchstens {max} Kampfteilnehmende.",
+      invalid: "Ein Teil der Begegnung kann nicht gesendet werden. Prüfe Namen und Texte der Teilnehmenden.",
+    },
     quickPursuit: "Schnelle Verfolgung",
     quickEncounter: "Schnellbegegnung",
     quickTitle: "Schnellbegegnung",

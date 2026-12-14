@@ -34,6 +34,9 @@ describe('parseInventoryChange', () => {
 
   it('rejects empty changes, zero counts, unknown fields and exchanges with items', () => {
     expect(parseInventoryChange(change(ID_A, {}, []))).toBeNull();
+    // Only known keys, in items and in version 1 entries too
+    expect(parseInventoryChange(change(ID_A, {}, [{ ref: 'srd:item:rope', quantity: 1, price: 3 } as never]))).toBeNull();
+    expect(parseInventoryChange({ v: 1, id: ID_A, characterId: CHARACTER, coins: 5, items: [], reason: '', note: 'x' })).toBeNull();
     expect(parseInventoryChange(change(ID_A, { 'srd:gp': 0 }, []))).toBeNull();
     expect(parseInventoryChange({ ...change(ID_A, { 'srd:gp': 1 }, []), extra: 1 })).toBeNull();
     expect(parseInventoryChange(change(ID_A, { 'srd:gp': 1 }, [{ name: 'x', quantity: 1 }], 'exchange'))).toBeNull();

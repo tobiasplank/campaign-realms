@@ -2,8 +2,10 @@
  * Initiative modifiers of player characters, read from their sheets (phase
  * P5d). The sheet is decrypted in the browser and derived with the same
  * rules content as the character page: the SRD as the campaign changed it
- * plus the content unlocked for the character. Players read their own
- * characters, DM roles every character whose sheet is shared with them.
+ * plus the content unlocked for the character, then the inventory ledger,
+ * worn items and rest choices as at the table (`campaignPlaySheet`, audit
+ * WP-16). Players read their own characters, DM roles every character
+ * whose sheet is shared with them.
  */
 import type { CampaignKeys } from '../campaign/keys';
 import { fetchMemberships, partiesOf } from '../campaign/parties';
@@ -14,8 +16,13 @@ import { openGrantedSection } from '../characters/sharing';
 import type { CampaignCharacterRecord, CharacterRecord } from '../characters/wire';
 import type { Identity } from '../crypto/identity';
 import { createRulesContent, type ContentSource } from '../rules/srd521/content';
-import { deriveCharacterSheet } from '../rules/srd521/derive';
-import { withRestChoices } from '../rules/srd521/restChoices';
+import { countingChanges, fetchInventory, openInventory, type OpenedEntry } from '../campaign/inventoryStore';
+import { loadCurrencyBook } from '../campaign/currencyStore';
+import { defaultCurrencyBook } from '../campaign/currency';
+import { loadConditionSettings } from '../items/conditionStore';
+import { defaultConditionSettings } from '../items/conditions';
+import { campaignPlaySheet, type CarriedSource } from '../items/carried';
+import type { CharacterPlayState } from '../play/state';
 import type { CharacterBuild, CharacterSheet } from '../rules/srd521/types';
 import type { RulesContent } from '../rules/srd521/content';
 
@@ -44,8 +51,8 @@ export async function loadInitiativeModifiers(input: InitiativeInput): Promise<M
 /** Derived sheets by character id; characters that can't be read are left out */
 export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<string, DerivedSheet>> {
   const builds = new Map<string, CharacterBuild>();
-  // Choices changed after a Long Rest (prepared spells) live in the play state, as on the character page
-  const restChoices = new Map<string, Record<string, string[]>>();
+  // Worn items and choices changed after a Long Rest (prepared spells) live in the play state, as on the character page
+  const plays = new Map<string, CharacterPlayState>();
   await Promise.all([
     ...input.own.map(async (record) => {
       const [sheet, play] = await Promise.all([
@@ -53,7 +60,7 @@ export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<s
         openOwnSection(record.id, 'state', record.sections.state, input.identity).catch(() => null),
       ]);
       if (sheet?.ok) builds.set(record.id, sheet.value.build);
-      if (play?.ok && play.value.restChoices) restChoices.set(record.id, play.value.restChoices);
+      if (play?.ok) plays.set(record.id, play.value);
     }),
     ...input.shared.map(async (record) => {
       const [sheet, play] = await Promise.all([
@@ -61,17 +68,23 @@ export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<s
         openGrantedSection(record.id, 'state', record.sections.state, record.owner.signingKeys, input.keys).catch(() => null),
       ]);
       if (sheet?.ok && !builds.has(record.id)) builds.set(record.id, sheet.value.build);
-      if (play?.ok && play.value.restChoices && !restChoices.has(record.id)) restChoices.set(record.id, play.value.restChoices);
+      if (play?.ok && !plays.has(record.id)) plays.set(record.id, play.value);
     }),
   ]);
   const result = new Map<string, DerivedSheet>();
   if (builds.size === 0) return result;
 
   // Without campaign content the SRD alone counts, as on the character page
-  const campaign = await Promise.all([loadCampaignLibrary(input.campaignId, input.keys, input.identity), fetchMemberships(input.campaignId)]).catch((err: unknown) => {
-    console.error('[encounters] Loading the campaign content failed:', err);
-    return null;
-  });
+  const [campaign, ledgers] = await Promise.all([
+    Promise.all([loadCampaignLibrary(input.campaignId, input.keys, input.identity), fetchMemberships(input.campaignId)]).catch((err: unknown) => {
+      console.error('[encounters] Loading the campaign content failed:', err);
+      return null;
+    }),
+    loadLedgers(input, [...builds.keys()]).catch((err: unknown) => {
+      console.error('[encounters] Reading the inventory failed:', err);
+      return null;
+    }),
+  ]);
   for (const [characterId, build] of builds) {
     try {
       let content: RulesContent;
@@ -82,11 +95,30 @@ export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<s
       } else {
         content = createRulesContent(input.sources);
       }
-      const choices = restChoices.get(characterId);
-      result.set(characterId, { sheet: deriveCharacterSheet(choices ? withRestChoices(build, choices, content) : build, content), content });
+      result.set(characterId, { sheet: campaignPlaySheet(build, content, { ledger: ledgers?.(characterId), play: plays.get(characterId) }), content });
     } catch (err) {
       console.error('[encounters] Deriving a sheet failed:', err);
     }
   }
   return result;
+}
+
+/** The ledger of each character the reader may read: own ones as owner, the others as DM role */
+async function loadLedgers(input: InitiativeInput, characterIds: readonly string[]): Promise<(characterId: string) => CarriedSource> {
+  const ownIds = new Set(input.own.map((record) => record.id));
+  const own = characterIds.filter((id) => ownIds.has(id));
+  const shared = characterIds.filter((id) => !ownIds.has(id));
+  const open = async (ids: readonly string[], dm: boolean): Promise<OpenedEntry[]> =>
+    ids.length === 0 ? [] : (await openInventory(input.campaignId, await fetchInventory(input.campaignId, ids), dm ? { kind: 'dm', keys: input.keys } : { kind: 'owner', identity: input.identity })).entries;
+  const [ownEntries, sharedEntries, book, conditions] = await Promise.all([
+    open(own, false),
+    open(shared, true),
+    loadCurrencyBook(input.campaignId, input.keys, input.identity)
+      .then((loaded) => loaded.book)
+      .catch(() => defaultCurrencyBook()),
+    loadConditionSettings(input.campaignId, input.keys, input.identity)
+      .then((loaded) => loaded.settings)
+      .catch(() => defaultConditionSettings()),
+  ]);
+  return (characterId) => ({ changes: countingChanges(ownIds.has(characterId) ? ownEntries : sharedEntries, characterId, book, conditions), book, conditions });
 }

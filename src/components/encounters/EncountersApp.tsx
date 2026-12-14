@@ -38,7 +38,7 @@ import {
   type OpenEncounter,
   type SourceOption,
 } from '../../lib/encounters/sources';
-import { appendEvents, loadRunningEncounter, startEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { appendEvents, EventCheckError, launchEncounter, loadRunningEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { buildLaunch, rewardPlan } from '../../lib/encounters/launch';
 import { computeReward } from '../../lib/encounters/reward';
 import { saveEncounterSettings } from '../../lib/encounters/settings';
@@ -57,7 +57,8 @@ import { useWorldGraph } from '../world/useWorldGraph';
 import { useLootContext } from './useLootContext';
 import { deleteWikiImage } from '../../lib/wiki/images';
 import { parseWorldRef } from '../../lib/world';
-import { PLACE_MAX, statsChunks, type EncounterResult } from '../../lib/encounters/events';
+import { COMBATANTS_MAX, initChunks, joinChunks, PLACE_MAX, statsChunks, type EncounterResult } from '../../lib/encounters/events';
+import { clip } from '../../lib/validate';
 import EncounterRun from './EncounterRun';
 import ParticipantPicker from './ParticipantPicker';
 import { useNpcBooking } from './useNpcBooking';
@@ -429,29 +430,32 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     locale: props.lang,
   });
 
+  const eventProblemText = (err: EventCheckError) =>
+    err.problem === 'too-many' ? formatMessage(t.eventProblems.tooMany, { max: COMBATANTS_MAX }) : err.problem === 'too-large' ? t.eventProblems.tooLarge : t.eventProblems.invalid;
+
   /** Starts a running encounter from a prepared or quick one */
   const start = async (payload: EncounterPayload, surprised: Surprise, preparedId: string | null = null) => {
     if (!keys) return;
     setBusy(true);
     try {
       const launch = await buildLaunch(payload.participants, launchContext(surprised, await npcStatsFor(payload.participants)));
-      // All events are ready before the encounter exists, so a failure leaves no empty one behind
+      // All events are ready and checked before the encounter exists, so a failure leaves no empty one behind
       const events: OutgoingEvent[] = [{ scope: 'all', event: { t: 'start', title: payload.name } }];
-      if (launch.combatants.length > 0) events.push({ scope: 'all', event: { t: 'join', combatants: launch.combatants } });
+      for (const combatants of joinChunks(launch.combatants)) events.push({ scope: 'all', event: { t: 'join', combatants } });
       for (const entries of statsChunks(launch.stats)) events.push({ scope: 'gm', event: { t: 'stats', entries } });
       if (payload.dmNotes) events.push({ scope: 'gm', event: { t: 'notes', text: payload.dmNotes } });
-      // The lobby: description, place and presentation for every member
+      // The lobby: description, place and presentation for every member; a place hidden from players stays out
       const locationId = payload.location ? parseWorldRef(payload.location) : null;
-      const place = locationId ? graph?.byId.get(locationId)?.payload.title.trim().slice(0, PLACE_MAX) : undefined;
+      const node = locationId ? graph?.byId.get(locationId) : undefined;
+      const place = node && node.visibility === 'party' ? clip(node.payload.title, PLACE_MAX) : undefined;
       if (payload.description || place) events.push({ scope: 'all', event: { t: 'brief', ...(payload.description ? { description: payload.description } : {}), ...(place ? { place } : {}) } });
       if (payload.slides?.length) events.push({ scope: 'all', event: { t: 'story', slides: payload.slides } });
       // Planned loot and XP stay with the DM until the fight is won
       events.push({ scope: 'gm', event: { t: 'reward', ...rewardPlan(payload, launch.groups, lootDefault) } });
-      if (launch.initiatives.length > 0) events.push({ scope: 'all', event: { t: 'inits', rolls: launch.initiatives } });
+      for (const rolls of initChunks(launch.initiatives)) events.push({ scope: 'all', event: { t: 'inits', rolls } });
       // A prepared pursuit starts right away (phase E6)
       if (payload.pursuit) events.push({ scope: 'all', event: { t: 'chase', ...payload.pursuit } });
-      const encounterId = await startEncounter(props.campaignId);
-      await appendEvents(props.campaignId, encounterId, keys, events);
+      await launchEncounter(props.campaignId, keys, events);
       showToast(t.started);
       setEditing(null);
       setStarting(null);
@@ -465,7 +469,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       }
     } catch (err) {
       console.error('[encounters] Starting failed:', err);
-      showToast(t.startFailed, 'danger');
+      showToast(err instanceof EventCheckError ? eventProblemText(err) : t.startFailed, 'danger');
       running.reload();
     } finally {
       setBusy(false);
@@ -488,15 +492,15 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       // Monsters of the same kind are numbered on
       const same = state.combatants.filter((item) => item.name === launch.combatants[0].name || item.name.startsWith(`${launch.combatants[0].name} `)).length;
       if (launch.combatants.length === 1 && launch.combatants[0].kind !== 'pc' && same > 0) launch.combatants[0].name = `${launch.combatants[0].name} ${same + 1}`;
-      const events: OutgoingEvent[] = [{ scope: 'all', event: { t: 'join', combatants: launch.combatants } }];
+      const events: OutgoingEvent[] = joinChunks(launch.combatants).map((combatants) => ({ scope: 'all', event: { t: 'join', combatants } }));
       for (const entries of statsChunks(launch.stats)) events.push({ scope: 'gm', event: { t: 'stats', entries } });
-      if (launch.initiatives.length > 0) events.push({ scope: 'all', event: { t: 'inits', rolls: launch.initiatives } });
-      await appendEvents(props.campaignId, encounter.id, keys, events);
+      for (const rolls of initChunks(launch.initiatives)) events.push({ scope: 'all', event: { t: 'inits', rolls } });
+      await appendEvents(props.campaignId, encounter.id, keys, events, state.combatants.length);
       showToast(formatMessage(t.joined, { name: label || option.name }));
       running.reload();
     } catch (err) {
       console.error('[encounters] Adding failed:', err);
-      showToast(t.run.sendFailed, 'danger');
+      showToast(err instanceof EventCheckError ? eventProblemText(err) : t.run.sendFailed, 'danger');
     }
   };
 

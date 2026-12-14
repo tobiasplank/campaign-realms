@@ -4,6 +4,7 @@
  * characters and adventuring parties. Also loads and saves prepared
  * encounters (DM-only campaign content of kind 'encounter').
  */
+import { clip } from '../validate';
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
@@ -84,7 +85,7 @@ export function resourcesOf(data: MonsterData, locale: string, spent: SpentUses 
   const resistances = limitIn(legendary.resistances, spent.inLair === true);
   if (resistances > 0) add({ key: LEGENDARY_RESISTANCE, max: Math.min(resistances, 20), reset: 'day' }, spent.legendaryResistances);
   for (const item of limitedEntries(data)) {
-    const name = localize(item.entry.name, locale).trim().slice(0, ATTACK_NAME_MAX);
+    const name = clip(localize(item.entry.name, locale), ATTACK_NAME_MAX);
     if (!name) continue;
     const base = { key: item.key, name, max: Math.min(usesOf(item.limit), 20) };
     add(item.limit.kind === 'recharge' ? { ...base, reset: 'recharge', min: item.limit.min } : { ...base, reset: 'day' }, spent.used?.[item.key]);

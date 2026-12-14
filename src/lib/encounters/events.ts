@@ -210,27 +210,47 @@ export const MULTIATTACK_MAX = 6;
 /** What kind of action an option is */
 export const actionKind = (option: AttackOption): 'attack' | 'save' | 'effect' => (option.save ? 'save' : option.effect ? 'effect' : 'attack');
 
-/** Bytes of plaintext one stats event may carry (events are capped at 8 KiB of ciphertext) */
-const STATS_EVENT_BYTES = 6000;
+/** Plaintext bytes of one event envelope (8 KiB of ciphertext minus the 16-byte GCM tag) */
+export const EVENT_BYTES_MAX = 8176;
+/** Bytes of list items one chunked event may carry, leaving room for the envelope */
+const CHUNK_BYTES = 6000;
 
-/** Stats entries in events that stay below the size cap (one entry per event at the least) */
-export function statsChunks(entries: readonly StatsEntry[]): StatsEntry[][] {
-  const chunks: StatsEntry[][] = [];
-  let current: StatsEntry[] = [];
+const utf8Length = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+
+/** UTF-8 bytes of an event's envelope as it is encrypted */
+export const eventBytes = (event: PublicEvent | DmEvent): number => utf8Length({ v: EVENT_VERSION, event });
+
+/** Why an outgoing event can't be sent, or null when every reader will accept it */
+export function eventProblem(event: PublicEvent | DmEvent, scope: EventScope): 'invalid' | 'too-large' | null {
+  if (eventBytes(event) > EVENT_BYTES_MAX) return 'too-large';
+  return parseEventBody(JSON.parse(JSON.stringify({ v: EVENT_VERSION, event })), scope) ? null : 'invalid';
+}
+
+/** Items in chunks that stay below the size cap (one item per chunk at the least) */
+function sizeChunks<T>(items: readonly T[]): T[][] {
+  const chunks: T[][] = [];
+  let current: T[] = [];
   let size = 0;
-  for (const entry of entries) {
-    const bytes = new TextEncoder().encode(JSON.stringify(entry)).length + 1;
-    if (current.length > 0 && size + bytes > STATS_EVENT_BYTES) {
+  for (const item of items) {
+    const bytes = utf8Length(item) + 1;
+    if (current.length > 0 && size + bytes > CHUNK_BYTES) {
       chunks.push(current);
       current = [];
       size = 0;
     }
-    current.push(entry);
+    current.push(item);
     size += bytes;
   }
   if (current.length > 0) chunks.push(current);
   return chunks;
 }
+
+/** Stats entries in events that stay below the size cap */
+export const statsChunks = (entries: readonly StatsEntry[]): StatsEntry[][] => sizeChunks(entries);
+/** Joining combatants in events that stay below the size cap (several join events add up) */
+export const joinChunks = (combatants: readonly JoinedCombatant[]): JoinedCombatant[][] => sizeChunks(combatants);
+/** Initiative rolls in events that stay below the size cap */
+export const initChunks = (rolls: readonly InitEntry[]): InitEntry[][] => sizeChunks(rolls);
 
 /** Damage as dice (`1d8+3`) or a fixed amount (`2`, Unarmed Strike) */
 export function parseDamage(text: string): DiceFormula | null {

@@ -4593,6 +4593,11 @@ export const en = {
     startNow: "Start encounter",
     started: "Encounter started.",
     startFailed: "The encounter could not be started. Please try again.",
+    eventProblems: {
+      tooLarge: "The encounter holds more than it can send at once. Shorten the lobby texts or slides, or split the opponents and their loot.",
+      tooMany: "An encounter holds at most {max} combatants.",
+      invalid: "Part of the encounter can't be sent. Check names and texts of the participants.",
+    },
     quickPursuit: "Quick pursuit",
     quickEncounter: "Quick encounter",
     quickTitle: "Quick encounter",

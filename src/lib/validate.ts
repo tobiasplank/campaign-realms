@@ -33,3 +33,6 @@ export const isOneOf = <T extends string>(list: readonly T[], value: unknown): v
 
 /** `text` with the LIKE wildcards escaped, so `ilike` matches it literally */
 export const escapeLike = (text: string): string => text.replace(/[\\%_]/g, (char) => `\\${char}`);
+
+/** Trims and cuts a text to `max` characters, trimming again so the cut never ends in whitespace (strict parsers reject that) */
+export const clip = (text: string, max: number): string => text.trim().slice(0, max).trimEnd();

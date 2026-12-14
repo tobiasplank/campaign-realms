@@ -7,6 +7,7 @@
  *
  * The server only sees sender, campaign, time, size and key version.
  */
+import { hasOnly, isObject } from '../validate';
 import { encryptCampaignMessage, decryptCampaignMessage } from '../crypto/campaignCrypto';
 import type { Identity } from '../crypto/identity';
 import { ensureCampaignKeys } from './keys';
@@ -65,8 +66,9 @@ const isDie = (value: unknown): value is number => Number.isInteger(value) && (v
 const isLevel = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 20;
 
 function parseOccasion(value: unknown): RollOccasion | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const { kind, level } = value as Record<string, unknown>;
+  if (!isObject(value) || !hasOnly(value, ['kind', 'level'])) return null;
+  const { kind, level } = value;
+  if (kind === 'ability-scores' && level !== undefined) return null;
   if (kind === 'ability-scores') return { kind };
   if ((kind === 'starting-hit-points' || kind === 'hit-points') && isLevel(level)) return { kind, level };
   return null;
@@ -74,8 +76,8 @@ function parseOccasion(value: unknown): RollOccasion | null {
 
 /** Validates decrypted content; null when it isn't a roll of this version */
 export function parseRollMessage(value: unknown): RollMessage | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const { v, characterName, occasion, formula, groups } = value as Record<string, unknown>;
+  if (!isObject(value) || !hasOnly(value, ['v', 'characterName', 'occasion', 'formula', 'groups'])) return null;
+  const { v, characterName, occasion, formula, groups } = value;
   if (v !== ROLL_MESSAGE_VERSION || typeof characterName !== 'string' || characterName.length > MAX_TEXT) return null;
   if (typeof formula !== 'string' || formula.length === 0 || formula.length > MAX_TEXT || !/^[0-9d+ ]+$/.test(formula)) return null;
   const parsedOccasion = parseOccasion(occasion);

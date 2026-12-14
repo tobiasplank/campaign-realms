@@ -6,7 +6,7 @@
 import { decryptCampaignMessage, encryptCampaignMessage } from '../crypto/campaignCrypto';
 import type { Identity } from '../crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
-import { EVENT_VERSION, parseEventBody, type DmEvent, type EncounterEvent, type EventScope, type PublicEvent } from './events';
+import { COMBATANTS_MAX, EVENT_VERSION, eventProblem, parseEventBody, type DmEvent, type EncounterEvent, type EventScope, type PublicEvent } from './events';
 import type { Authority } from './state';
 
 export interface RunningEncounter {
@@ -78,8 +78,32 @@ export async function loadRunningEncounter(campaignId: string, identity: Identit
 
 export type OutgoingEvent = { scope: 'all'; event: PublicEvent } | { scope: 'gm'; event: DmEvent };
 
-/** Appends events in the given order */
-export async function appendEvents(campaignId: string, encounterId: string, keys: CampaignKeys, events: readonly OutgoingEvent[]): Promise<void> {
+/** An outgoing event that readers would reject, found before anything was sent (audit WP-16) */
+export class EventCheckError extends Error {
+  constructor(readonly problem: 'invalid' | 'too-large' | 'too-many') {
+    super(problem);
+    this.name = 'EventCheckError';
+  }
+}
+
+/**
+ * Checks every event before one is sent: it must parse as its readers parse
+ * it and fit the size cap, and the encounter may hold at most
+ * `COMBATANTS_MAX` combatants (`present`: those already in it).
+ */
+export function checkEvents(events: readonly OutgoingEvent[], present = 0): void {
+  let joining = 0;
+  for (const { scope, event } of events) {
+    const problem = eventProblem(event, scope);
+    if (problem) throw new EventCheckError(problem);
+    if (event.t === 'join') joining += event.combatants.length;
+  }
+  if (present + joining > COMBATANTS_MAX) throw new EventCheckError('too-many');
+}
+
+/** Appends events in the given order, after checking all of them */
+export async function appendEvents(campaignId: string, encounterId: string, keys: CampaignKeys, events: readonly OutgoingEvent[], present = 0): Promise<void> {
+  checkEvents(events, present);
   for (const { scope, event } of events) {
     const key = scope === 'all' ? keys.keys.campaign : keys.keys.dm;
     if (!key) throw new EncounterError(409, 'key missing');
@@ -88,8 +112,15 @@ export async function appendEvents(campaignId: string, encounterId: string, keys
   }
 }
 
-export async function startEncounter(campaignId: string): Promise<string> {
+async function startEncounter(campaignId: string): Promise<string> {
   return (await request<{ id: string }>(campaignId, { method: 'POST', body: JSON.stringify({ action: 'start' }) })).id;
+}
+
+/** Starts an encounter with its first events; checks them first, so a refused launch leaves no encounter behind */
+export async function launchEncounter(campaignId: string, keys: CampaignKeys, events: readonly OutgoingEvent[]): Promise<void> {
+  checkEvents(events);
+  const encounterId = await startEncounter(campaignId);
+  await appendEvents(campaignId, encounterId, keys, events);
 }
 
 export async function endEncounter(campaignId: string, encounterId: string): Promise<void> {

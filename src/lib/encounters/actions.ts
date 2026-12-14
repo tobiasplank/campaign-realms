@@ -5,6 +5,7 @@
  * character's sheet as actions. Pure; numbers come only from the rules text
  * (`creatureAttack`, `spellFacts` / `spellAt`).
  */
+import { clip } from '../validate';
 import { creatureAttack } from '../play/companions';
 import { TOGGLE_CONDITIONS, type ToggleCondition } from '../play/conditions';
 import { castingStats, spellbookEntries, type CastingStats, type SpellbookEntry } from '../play/spellbook';
@@ -76,7 +77,7 @@ export function statBlockActions(data: Record<string, unknown>, locale: string):
   const options: AttackOption[] = [];
   for (const key of ['actions', 'bonusActions']) {
     for (const entry of sections?.[key]?.entries ?? []) {
-      const name = localize(entry.name, locale).trim().slice(0, ATTACK_NAME_MAX);
+      const name = clip(localize(entry.name, locale), ATTACK_NAME_MAX);
       if (!name) continue;
       const text = entry.text.en ?? localize(entry.text, locale);
       const attack = creatureAttack(text);
@@ -104,7 +105,7 @@ export function multiattackOf(data: Record<string, unknown>, options: readonly A
   // English names of the options, to read the English text
   const byEnglish = new Map<string, string>();
   for (const entry of entries) {
-    const local = localize(entry.name, locale).trim().slice(0, ATTACK_NAME_MAX);
+    const local = clip(localize(entry.name, locale), ATTACK_NAME_MAX);
     if (options.some((option) => option.name === local)) byEnglish.set(baseName(entry.name.en ?? local), local);
   }
   const find = (english: string) => byEnglish.get(baseName(english));
@@ -153,7 +154,7 @@ export function spellAction(text: string | undefined, level: number, castLevel: 
   const at = spellAt(facts, level, castLevel, characterLevel);
   const damage = at.damage.length > 0 ? at.damage.map((entry) => entry.dice.replace(/\s+/g, '')).join('+') : null;
   const valid = damage && parseDamage(damage) ? damage : null;
-  const base = { name: name.slice(0, ATTACK_NAME_MAX), ...(concentration ? { concentration: true as const } : {}) };
+  const base = { name: clip(name, ATTACK_NAME_MAX), ...(concentration ? { concentration: true as const } : {}) };
   const condition = facts.conditions.find((entry): entry is ToggleCondition => (TOGGLE_CONDITIONS as readonly string[]).includes(entry));
   if (facts.attack) return { ...base, toHit: Math.max(-10, Math.min(30, stats?.attackBonus ?? 0)), damage: valid };
   if (facts.save) {

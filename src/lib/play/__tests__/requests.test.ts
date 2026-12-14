@@ -36,6 +36,11 @@ describe('roll asks', () => {
     expect(parseRollAsk({ type: 'formula', kind: 'damage', label: 'x', formula: 'alert(1)' })).toBeNull();
     expect(parseRollAsk({ type: 'd20', kind: 'nope', label: 'x', modifier: 1 })).toBeNull();
     expect(parseRollAsk({ type: 'd20', kind: 'check', label: '', modifier: 1 })).toBeNull();
+    // Only known keys; percent is a whole number
+    expect(parseRollAsk({ type: 'd20', kind: 'check', label: 'x', modifier: 1, extra: true })).toBeNull();
+    expect(parseRollAsk({ type: 'formula', kind: 'damage', label: 'x', formula: '1d4', modifier: 1 })).toBeNull();
+    expect(parseRollAsk({ type: 'formula', kind: 'damage', label: 'x', formula: '1d4', percent: 50 })).toMatchObject({ percent: 50 });
+    expect(parseRollAsk({ type: 'formula', kind: 'damage', label: 'x', formula: '1d4', percent: 12.5 })).toBeNull();
   });
 });
 

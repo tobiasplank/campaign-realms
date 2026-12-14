@@ -14,7 +14,7 @@
  */
 import type { CampaignCharacterRules } from './rules';
 import { earnedLevel, xpForLevel } from '../rules/srd521/advancement';
-import { UUID } from '../validate';
+import { hasOnly, UUID } from '../validate';
 
 export const LEDGER_VERSION = 1;
 export const REQUEST_VERSION = 1;
@@ -119,7 +119,7 @@ export function parseAdvancementLedger(value: unknown): LedgerParse {
 }
 
 export function parseAdvancementRequest(value: unknown): AdvancementRequest | null {
-  if (!isObject(value) || value.v !== REQUEST_VERSION) return null;
+  if (!isObject(value) || value.v !== REQUEST_VERSION || !hasOnly(value, ['v', 'kind', 'characterId', 'amount', 'reason'])) return null;
   const { kind, characterId, amount, reason } = value;
   if ((kind !== 'xp' && kind !== 'level') || typeof characterId !== 'string' || !UUID.test(characterId)) return null;
   // Players add XP or ask for a level; corrections are the DM's

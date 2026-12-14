@@ -9,6 +9,7 @@
  * data binds character, key version, kind and request id, so the server
  * can't move a request to another character or change its kind.
  */
+import { hasOnly, isInt } from '../validate';
 import { decryptJson, encryptJson } from '../crypto/aes';
 import { utf8ToBytes } from '../crypto/encoding';
 import { ABILITIES, type Ability } from '../srd/schema';
@@ -73,6 +74,7 @@ export function applyPlayPatch(state: CharacterPlayState, patch: PlayPatch): Cha
 export function parseRollAsk(value: unknown): RollAsk | null {
   if (!value || typeof value !== 'object') return null;
   const v = value as Record<string, unknown>;
+  if (!hasOnly(v, v.type === 'd20' ? ['type', 'kind', 'label', 'modifier', 'ability'] : ['type', 'kind', 'label', 'formula', 'critical', 'percent'])) return null;
   if (!(ROLL_KINDS as readonly unknown[]).includes(v.kind)) return null;
   if (typeof v.label !== 'string' || v.label.length === 0 || v.label.length > MAX_LABEL) return null;
   const kind = v.kind as RollKind;
@@ -84,7 +86,7 @@ export function parseRollAsk(value: unknown): RollAsk | null {
   if (v.type === 'formula') {
     if (typeof v.formula !== 'string' || !FORMULA.test(v.formula)) return null;
     if (v.critical !== undefined && typeof v.critical !== 'boolean') return null;
-    if (v.percent !== undefined && (typeof v.percent !== 'number' || v.percent <= 0 || v.percent > 100)) return null;
+    if (v.percent !== undefined && !isInt(v.percent, 1, 100)) return null;
     return {
       type: 'formula',
       kind,
@@ -100,6 +102,7 @@ export function parseRollAsk(value: unknown): RollAsk | null {
 function parseBody(kind: PlayRequestKind, value: unknown): PlayRequestBody | null {
   if (!value || typeof value !== 'object') return null;
   const v = value as Record<string, unknown>;
+  if (!hasOnly(v, ['kind', kind === 'roll' ? 'roll' : 'patch', 'at'])) return null;
   if (v.kind !== kind || typeof v.at !== 'number' || !Number.isFinite(v.at)) return null;
   if (kind === 'roll') {
     const roll = parseRollAsk(v.roll);
