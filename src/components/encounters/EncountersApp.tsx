@@ -25,7 +25,8 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { campOf, PARTICIPANT_LABEL_MAX, participantKey, type EncounterPayload, type EncounterSide, type ParticipantSource, type PreparedParticipant } from '../../lib/encounters/prepared';
-import { parseFightParam } from '../../lib/world/secret';
+import { fightParam, parseFightParam } from '../../lib/world/secret';
+import { fightLabelTarget, takeHandoff } from '../../lib/ui/handoff';
 import {
   deletePreparedEncounter,
   loadEncounterSources,
@@ -301,12 +302,12 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     setLinked(null);
   }, [linked, prepared]);
 
-  // `?fight=<source>:<ref>&label=` (world persons, merchants): joins the running encounter or opens a quick one
+  // `?fight=<source>:<ref>` (world persons, merchants): joins the running encounter or opens a quick one.
+  // The person's name comes through the tab's handoff, never the URL (WP-03).
   const [fight, setFight] = useState(() => {
     if (typeof window === 'undefined') return null;
-    const params = new URLSearchParams(window.location.search);
-    const fighter = parseFightParam(params.get('fight'));
-    return fighter ? { ...fighter, label: (params.get('label') ?? '').trim().slice(0, PARTICIPANT_LABEL_MAX) } : null;
+    const fighter = parseFightParam(new URLSearchParams(window.location.search).get('fight'));
+    return fighter ? { ...fighter, label: takeHandoff(fightLabelTarget(fightParam(fighter)), PARTICIPANT_LABEL_MAX) ?? '' } : null;
   });
   useEffect(() => {
     if (!fight || !sources || !keys || !running.loaded) return;

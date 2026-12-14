@@ -84,6 +84,7 @@ import {
   type WizardKind,
 } from '../../../lib/campaignContent/drafts';
 import type { MonsterData } from '../../../lib/srd/schema';
+import { CONTENT_NAME_MAX, contentNameTarget, storeHandoff, takeHandoff } from '../../../lib/ui/handoff';
 
 export type WizardMode = { type: 'new'; template: string | null; variant: boolean } | { type: 'edit' };
 
@@ -99,7 +100,8 @@ interface ContentWizardProps {
   /** SRD languages for stat blocks (phase F7) */
   srdLanguages: SrdName[];
   cancelHref: string;
-  /** New content: name to start with (character takeover, phase 10c) */
+  /** New content: name to start with (character takeover, phase 10c; gear of stat blocks). Set by the
+   * wizard itself from the tab's handoff, never from the URL (WP-03) */
   prefillName?: string;
   /** New content: page to return to after saving; gets `created=<content id>` */
   returnHref?: string;
@@ -360,7 +362,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
     back.searchParams.delete('created');
     const target = new URL(window.location.pathname.replace(/\/(new|edit)$/, '/new'), window.location.origin);
     target.searchParams.set('kind', 'item');
-    target.searchParams.set('name', name);
+    storeHandoff(contentNameTarget(props.campaignId, 'item'), name, CONTENT_NAME_MAX);
     target.searchParams.set('return', back.pathname + back.search);
     setLeaveTo(target.pathname + target.search);
   };
@@ -919,9 +921,15 @@ function Loader({ props, identity }: { props: ContentWizardProps; identity: Iden
 
 export default function ContentWizard(props: ContentWizardProps) {
   const dictionary = getTranslations(props.lang);
+  // Taken once: the handoff is read and removed on first use
+  const [withPrefill] = useState<ContentWizardProps>(() => {
+    const kind = props.mode.type === 'new' ? props.kind : null;
+    const prefillName = kind ? takeHandoff(contentNameTarget(props.campaignId, kind), CONTENT_NAME_MAX) : null;
+    return prefillName ? { ...props, prefillName } : props;
+  });
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
-      {(identity) => <Loader props={props} identity={identity} />}
+      {(identity) => <Loader props={withPrefill} identity={identity} />}
     </IdentityGate>
   );
 }

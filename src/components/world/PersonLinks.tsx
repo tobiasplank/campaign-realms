@@ -14,6 +14,8 @@ import { formatMessage } from '../../lib/ui/format';
 import { loadEncounterSources, type SourceOption } from '../../lib/encounters/sources';
 import { loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
 import { fightParam, fighterOf, type StatBlockLink, type WorldSecretPayload } from '../../lib/world/secret';
+import { fightLabelTarget, storeHandoff } from '../../lib/ui/handoff';
+import { PARTICIPANT_LABEL_MAX } from '../../lib/encounters/prepared';
 
 type Labels = TranslationDictionary['world']['combat'];
 
@@ -96,11 +98,17 @@ export function PersonLinkFields(props: {
   );
 }
 
-/** URL of the encounters page that brings the person into the fight; null when nothing is linked */
-export function fightHref(encountersHref: string | null, secret: Pick<WorldSecretPayload, 'npcId' | 'statBlock'> | null | undefined, name: string): string | null {
+/** URL of the encounters page that brings the person into the fight; null when nothing is linked. Never carries the name (WP-03) */
+export function fightHref(encountersHref: string | null, secret: Pick<WorldSecretPayload, 'npcId' | 'statBlock'> | null | undefined): string | null {
   const fighter = fighterOf(secret);
   if (!encountersHref || !fighter) return null;
-  return `${encountersHref}?fight=${encodeURIComponent(fightParam(fighter))}&label=${encodeURIComponent(name.slice(0, 80))}`;
+  return `${encountersHref}?fight=${encodeURIComponent(fightParam(fighter))}`;
+}
+
+/** Hands the person's name to the encounters page in this tab (on click of the fight link) */
+export function rememberFightLabel(secret: Pick<WorldSecretPayload, 'npcId' | 'statBlock'> | null | undefined, name: string): void {
+  const fighter = fighterOf(secret);
+  if (fighter) storeHandoff(fightLabelTarget(fightParam(fighter)), name, PARTICIPANT_LABEL_MAX);
 }
 
 /** What the person is linked to, for the details view */

@@ -60,6 +60,7 @@ import { catalogSuggestions, copyIntoCampaign } from '../../../lib/catalog/copy'
 import { isCampaignDm } from '../../../lib/rbac';
 import { loadCampaignLibrary } from '../../../lib/campaignContent/library';
 import { fetchCampaignContent } from '../../../lib/campaignContent/client';
+import { CONTENT_NAME_MAX, contentNameTarget, storeHandoff } from '../../../lib/ui/handoff';
 
 interface CharacterTakeoverProps {
   lang: Locale;
@@ -180,7 +181,7 @@ function ProblemStep({
   message,
   session,
   labels,
-  createHref,
+  create,
   t,
   clearSearch,
   onChange,
@@ -194,7 +195,8 @@ function ProblemStep({
   message: string;
   session: Session;
   labels: RulesLabels;
-  createHref: string | null;
+  /** Link to the content wizard; `remember` hands the former name over on click (never in the URL) */
+  create: { href: string; remember: () => void } | null;
   t: TranslationDictionary['takeover'];
   onChange: (change: BuildChange | null, comment: string) => void;
 }) {
@@ -309,8 +311,8 @@ function ProblemStep({
         <Button variant={selected?.kind === 'note' ? 'primary' : 'secondary'} size="sm" icon="user" onClick={() => onChange({ kind: 'note' }, comment)}>
           {t.leaveToPlayer}
         </Button>
-        {createHref && (
-          <a className="realm-btn realm-btn--ghost realm-btn--sm" href={createHref}>
+        {create && (
+          <a className="realm-btn realm-btn--ghost realm-btn--sm" href={create.href} onClick={create.remember}>
             <Icon name="plus" />
             {t.createNew}
           </a>
@@ -513,12 +515,17 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
     }
   };
 
-  const createHref = (problem: Problem, target: ProblemTarget, index: number): string | null => {
+  const createLink = (problem: Problem, target: ProblemTarget, index: number): { href: string; remember: () => void } | null => {
     const kind = target.kind === 'field' ? target.field : target.kind === 'pick' ? target.slot.kind : null;
     if (!kind || !isCharacterOptionKind(kind)) return null;
     const back = `${window.location.pathname}?step=p${index}`;
     const name = formerName(problem, session.sheet, labels);
-    return `/campaigns/${props.campaignPublicId}/content/new?kind=${kind}${name ? `&name=${encodeURIComponent(name)}` : ''}&return=${encodeURIComponent(back)}`;
+    return {
+      href: `/campaigns/${props.campaignPublicId}/content/new?kind=${kind}&return=${encodeURIComponent(back)}`,
+      remember: () => {
+        if (name) storeHandoff(contentNameTarget(props.campaignId, kind), name, CONTENT_NAME_MAX);
+      },
+    };
   };
 
   const answers = new Map((opened?.answers?.answers ?? []).map((answer) => [answer.id, answer]));
@@ -537,7 +544,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
             message={problemText(problem)}
             session={session}
             labels={labels}
-            createHref={createHref(problem, target, index)}
+            create={createLink(problem, target, index)}
             t={t}
             clearSearch={dictionary.ui.clearSearch}
             onChange={(change, comment) => setItem(problem, change, comment)}

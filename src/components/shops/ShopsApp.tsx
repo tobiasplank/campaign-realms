@@ -14,7 +14,7 @@ import SearchField from '../base/SearchField';
 import Tag from '../base/Tag';
 import IdentityGate from '../identity/IdentityGate';
 import { WorldLink } from '../world/WorldPicker';
-import { fightHref } from '../world/PersonLinks';
+import { fightHref, rememberFightLabel } from '../world/PersonLinks';
 import { loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
 import { storeLootPrefill } from '../../lib/items/loot';
 import { useWorldGraph } from '../world/useWorldGraph';
@@ -379,10 +379,12 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
                     </Button>
                     {(() => {
                       const merchant = current.payload.merchant;
-                      const href = merchant.worldId ? fightHref(props.encountersHref ?? null, personLinks.get(merchant.worldId)?.payload, merchant.name || (graph?.byId.get(merchant.worldId)?.payload.title ?? '')) : null;
+                      const secret = merchant.worldId ? personLinks.get(merchant.worldId)?.payload : undefined;
+                      const href = merchant.worldId ? fightHref(props.encountersHref ?? null, secret) : null;
+                      const merchantName = merchant.name || (merchant.worldId ? (graph?.byId.get(merchant.worldId)?.payload.title ?? '') : '');
                       if (href) {
                         return (
-                          <a className="realm-btn realm-btn--secondary realm-btn--sm" href={href}>
+                          <a className="realm-btn realm-btn--secondary realm-btn--sm" href={href} onClick={() => rememberFightLabel(secret, merchantName)}>
                             <Icon name="swords" />
                             {t.fight}
                           </a>

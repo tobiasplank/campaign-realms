@@ -27,7 +27,6 @@ const templateParam = Astro.url.searchParams.get('template');
 const templateKind = templateKindOf(kind);
 const template = templateKind && isSlug(templateParam) ? templateParam : null;
 const variant = template !== null && Astro.url.searchParams.get('variant') === '1';
-const prefillName = (Astro.url.searchParams.get('name') ?? '').trim().slice(0, 200) || undefined;
 const returnParam = Astro.url.searchParams.get('return');
 const returnHref = returnParam ? safeRedirectPath(returnParam, '') || undefined : undefined;
 
@@ -50,7 +49,6 @@ const srd = index.filter((entry) => needed.has(entry.kind));
     srd={srd}
     srdLanguages={srdLanguages}
     cancelHref={returnHref ?? contentAreaPath(publicId)}
-    prefillName={prefillName}
     returnHref={returnHref}
   />
 </CampaignAreaLayout>
