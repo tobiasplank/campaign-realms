@@ -134,6 +134,8 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     });
 
     if (error || !data.user) {
+      // Status, code and message only; never the address or the password
+      console.error('[Auth Register] Sign-up failed:', error?.status ?? 'no status', error?.code ?? 'no code', error?.message ?? 'no user returned');
       let errorCode = 'unknownError';
       const msg = error?.message?.toLowerCase() || '';
       if (msg.includes('registration_invite_required') || (inviteCode && msg.includes('database error saving new user'))) {
@@ -168,7 +170,8 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
       JSON.stringify({ success: true, redirect: next }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
+    console.error('[Auth Register] Unexpected error:', err instanceof Error ? err.message : err);
     return new Response(
       JSON.stringify({ error: 'serverError' }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
