@@ -9,6 +9,7 @@ import {
   quotaExceededResponse,
   uploadMedia,
 } from '../../../lib/storage/media';
+import { errorCode } from '../../../lib/api/errors';
 
 interface BucketConfig {
   maxBytes: number;
@@ -89,7 +90,7 @@ export const POST: APIRoute = async (context) => {
     if (!result.ok) {
       if (result.reason === 'quota') return quotaExceededResponse(result.quota, locale);
       if (result.reason === 'forbidden') return json({ success: false, error: translate(locale, 'storage.forbidden') }, 403);
-      console.warn(`[assets/upload] Upload to '${bucket}' failed:`, result.message);
+      console.warn(`[assets/upload] Upload to '${bucket}' failed:`, errorCode(result));
       return json({ success: false, error: translate(locale, 'storage.uploadFailed') }, 500);
     }
 
@@ -102,7 +103,7 @@ export const POST: APIRoute = async (context) => {
       contentType: file.type,
     });
   } catch (err) {
-    console.error('[assets/upload] Request failed:', err);
+    console.error('[assets/upload] Request failed:', errorCode(err));
     return json({ success: false, error: translate(locale, 'storage.uploadFailed') }, 500);
   }
 };

@@ -11,6 +11,7 @@ import { json } from '../../lib/http';
 import { createSupabaseServiceClient } from '../../lib/supabase';
 import { sanitizeBugReport } from '../../lib/feedback/sanitize';
 import { allowReport } from '../../lib/feedback/rateLimit';
+import { errorCode } from '../../lib/api/errors';
 
 const MAX_BODY = 64 * 1024;
 
@@ -41,7 +42,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     errors: report.errors.map((entry) => ({ message: entry.message, stack: entry.stack })),
   });
   if (error) {
-    console.error('[bug-reports] Storing a report failed:', error.message);
+    console.error('[bug-reports] Storing a report failed:', errorCode(error));
     return json({ success: false, error: 'serverError' }, 500);
   }
   return json({ success: true });

@@ -27,7 +27,7 @@ import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { srdImageUrl } from '../../lib/assets';
 import { compressImageToWebP } from '../../lib/images/compressor';
 import { CONTENT_KINDS, localize, type ContentKind, type LocalizedText, type SrdLocalizedText } from '../../lib/srd/content';
-import { validateContentData } from '../../lib/srd/schema';
+import { validateContentData, problemFields } from '../../lib/srd/schema';
 import { mergeEditedData, parseSrdImage, parseSrdOverride, SRD_IMAGE_CREDIT_MAX, SRD_IMAGE_USES, type SrdImage, type SrdOverride } from '../../lib/srd/overrides';
 import type { SrdIndexEntry } from '../../lib/campaignContent/resolve';
 import type { SrdName } from '../../lib/srd/load';
@@ -566,7 +566,7 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
             {t.mechanics.reset}
           </Button>
         )}
-        {problems.length > 0 && <Alert tone="danger">{formatMessage(t.mechanics.invalid, { problems: problems.slice(0, 5).join('; ') })}</Alert>}
+        {problems.length > 0 && <Alert tone="danger">{formatMessage(t.mechanics.invalid, { problems: problemFields(problems) })}</Alert>}
       </section>
 
       <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-line-subtle bg-canvas py-3">

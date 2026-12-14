@@ -321,8 +321,9 @@ const clientStrings = Object.fromEntries(
         } else {
           showAlert(data.error || msg.mfaEnrollError);
         }
-      } catch (err: any) {
-        showAlert(err?.message || msg.networkError);
+      } catch (err) {
+        console.error('[mfa] The request failed:', err);
+        showAlert(msg.networkError);
       } finally {
         startEnrollBtn.disabled = false;
         btnText?.classList.remove('hidden');
@@ -409,8 +410,9 @@ const clientStrings = Object.fromEntries(
         } else {
           showAlert(data.error || msg.mfaInvalidCode);
         }
-      } catch (err: any) {
-        showAlert(err?.message || msg.networkError);
+      } catch (err) {
+        console.error('[mfa] The request failed:', err);
+        showAlert(msg.networkError);
       } finally {
         if (confirmVerifyBtn) confirmVerifyBtn.disabled = false;
         btnText?.classList.remove('hidden');
@@ -467,8 +469,9 @@ const clientStrings = Object.fromEntries(
         } else {
           showAlert(data.error || msg.mfaDisableError);
         }
-      } catch (err: any) {
-        showAlert(err?.message || msg.networkError);
+      } catch (err) {
+        console.error('[mfa] The request failed:', err);
+        showAlert(msg.networkError);
       } finally {
         if (confirmDisableBtn) confirmDisableBtn.disabled = false;
         btnText?.classList.remove('hidden');

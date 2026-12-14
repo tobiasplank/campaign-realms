@@ -8,6 +8,7 @@
 import type { APIRoute } from 'astro';
 import { json, safeRedirectPath } from '../../../lib/http';
 import { confirmRedirectUrl } from '../../../lib/auth/confirm';
+import { errorCode } from '../../../lib/api/errors';
 
 export const POST: APIRoute = async ({ request, locals, url }) => {
   const body = (await request.json().catch(() => ({}))) as { email?: unknown; redirect?: unknown };
@@ -19,7 +20,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   if (error) {
     // Rate limits are worth telling; everything else stays silent
     if (error.status === 429) return json({ error: 'rateLimited' }, 429);
-    console.error('[auth] Resending the confirmation failed:', error.message);
+    console.error('[auth] Resending the confirmation failed:', errorCode(error));
   }
   return json({ success: true });
 };

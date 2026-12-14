@@ -37,7 +37,7 @@ export const GET: APIRoute = async (context) => {
     loadSrdOverrides(supabase, ['monster']),
   ]);
   if (error) {
-    console.error('[srd] Loading the monster index failed:', error.code, error.message);
+    console.error('[srd] Loading the monster index failed:', error.code);
     return json({ success: false, error: translate(locale, 'srdEntry.errors.loadFailed') }, 500);
   }
   const monsters = ((data ?? []) as unknown as Row[]).flatMap((row): MonsterIndexEntry[] => {

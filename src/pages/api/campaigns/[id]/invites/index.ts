@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from '../../../../../lib/supabase';
 import { json } from '../../../../../lib/http';
 import { DEFAULT_INVITE_EXPIRY_DAYS, INVITE_EXPIRY_DAYS, INVITE_MAX_USES, INVITE_ROLES } from '../../../../../lib/campaign/invites';
 import type { InviteRole } from '../../../../../types/database.types';
+import { limitErrorResponse } from '../../../../../lib/storage/media';
 
 /*
  * Invites of one campaign. Runs with the user's session, so RLS on
@@ -71,6 +72,8 @@ export const POST: APIRoute = async (context) => {
     .select(INVITE_COLUMNS)
     .single();
 
+  const limit = limitErrorResponse(error, context.locals.locale);
+  if (limit) return limit;
   if (error || !data) {
     // 42501: RLS rejected the insert (not an owner or co-owner).
     return json({ success: false, error: error?.code === '42501' ? 'forbidden' : 'create_failed' }, error?.code === '42501' ? 403 : 500);

@@ -38,6 +38,8 @@ import {
 import { isCharacterEntry, isWrapped, sealedOk } from '../../../../lib/campaign/inventoryEntryCheck';
 import type { HybridPublicKeys, SigningPublicKeys } from '../../../../lib/crypto/types';
 import type { Json } from '../../../../types/database.types';
+import { errorCode } from '../../../../lib/api/errors';
+import { limitErrorResponse } from '../../../../lib/storage/media';
 
 const MAX_HOLDERS = 200;
 const MAX_RECIPIENTS = 100;
@@ -160,7 +162,7 @@ export const GET: APIRoute = async (context) => {
   }
   const { data: rows, error } = await query;
   if (error) {
-    console.error('[inventory] Loading failed:', error.message);
+    console.error('[inventory] Loading failed:', errorCode(error));
     return errorResponse('serverError', 500, locale);
   }
 
@@ -229,13 +231,15 @@ export const GET: APIRoute = async (context) => {
   return json({ success: true, ...body });
 };
 
-function rpcError(error: { code?: string; message: string }, locale: Parameters<typeof errorResponse>[2], what: string): Response {
+function rpcError(error: { code?: string; message: string; details?: string }, locale: Parameters<typeof errorResponse>[2], what: string): Response {
+  const limit = limitErrorResponse(error, locale);
+  if (limit) return limit;
   if (error.code === '42501') return errorResponse('forbidden', 403, locale);
   if (error.code === '40001' || error.code === '23505') return errorResponse('revisionConflict', 409, locale);
   if (error.code === '23503') return errorResponse('notFound', 404, locale);
   if (error.code === '23514' || error.code === '22023') return errorResponse('invalidRequest', 400, locale);
   if (error.code === 'P0002') return errorResponse('notFound', 404, locale);
-  console.error(`[inventory] ${what} failed:`, error.message);
+  console.error(`[inventory] ${what} failed:`, errorCode(error));
   return errorResponse('serverError', 500, locale);
 }
 

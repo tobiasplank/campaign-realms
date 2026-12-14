@@ -7,6 +7,7 @@ import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import { CAMPAIGN_ROLE_ICONS, TRANSFER_PREVIOUS_ROLES, type TransferPreviousRole } from '../../../lib/campaign/roles';
 import type { CampaignRole } from '../../../types/database.types';
 import type { CampaignWizardText } from './types';
+import { ServerMessageError, serverMessageOf, shownMessage } from '../../../lib/ui/serverMessage';
 
 /** A member who can take over the campaign */
 export interface TransferCandidate {
@@ -46,12 +47,12 @@ export default function StepTransfer({ campaignId, candidates, roleNames, t, onT
         body: JSON.stringify({ newOwnerId: target, previousRole }),
       });
       const json = await response.json().catch(() => null);
-      if (!response.ok || !json?.success) throw new Error(typeof json?.error === 'string' ? json.error : text.errors.failed);
+      if (!response.ok || !json?.success) throw new ServerMessageError(serverMessageOf(json, text.errors.failed));
       setDone(true);
       onTransferred();
       window.location.assign(redirectHref);
     } catch (err) {
-      setError(err instanceof Error ? err.message : text.errors.failed);
+      setError(shownMessage(err, text.errors.failed));
       setBusy(false);
     }
   };

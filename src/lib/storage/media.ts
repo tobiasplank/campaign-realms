@@ -62,25 +62,32 @@ export async function deleteMedia(service: ServiceClient, bucket: AllowedAssetBu
   const { error } = await service.storage.from(bucket).remove(paths);
   if (error) {
     // Rows stay; the nightly reconcile removes them once the files are gone.
-    console.warn(`[media] Deleting ${paths.length} file(s) from '${bucket}' failed:`, error.message);
+    console.warn(`[media] Deleting ${paths.length} file(s) from '${bucket}' failed:`, error.name);
     return;
   }
   await Promise.all(paths.map((path) => service.rpc('release_media', { p_bucket_id: bucket, p_object_path: path })));
 }
 
-/** Deletes every file charged to a campaign (before the campaign is deleted). */
-export async function deleteCampaignMedia(service: ServiceClient, campaignId: string): Promise<void> {
+export type MediaGroups = Map<AllowedAssetBucket, string[]>;
+
+/** The stored files of a campaign by bucket; read before the campaign row is deleted (the cascade removes the media rows) */
+export async function campaignMedia(service: ServiceClient, campaignId: string): Promise<MediaGroups> {
   const { data } = await service
     .from('media_objects')
     .select('bucket_id, object_path')
     .eq('subject_type', 'campaign')
     .eq('subject_id', campaignId);
-  const byBucket = new Map<AllowedAssetBucket, string[]>();
+  const byBucket: MediaGroups = new Map();
   for (const row of data ?? []) {
     const bucket = row.bucket_id as AllowedAssetBucket;
     byBucket.set(bucket, [...(byBucket.get(bucket) ?? []), row.object_path]);
   }
-  await Promise.all([...byBucket].map(([bucket, paths]) => deleteMedia(service, bucket, paths)));
+  return byBucket;
+}
+
+/** Deletes files listed by `campaignMedia` */
+export async function deleteMediaGroups(service: ServiceClient, groups: MediaGroups): Promise<void> {
+  await Promise.all([...groups].map(([bucket, paths]) => deleteMedia(service, bucket, paths)));
 }
 
 /** A file and its preview variant (`<stem>-thumb.<ext>`), as stored by the thumbnail upload */

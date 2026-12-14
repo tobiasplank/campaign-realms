@@ -9,6 +9,7 @@ import { DEFAULT_LOG_RETENTION, DEFAULT_MESSAGE_RETENTION, parseMessageRetention
 import { limitErrorResponse } from '../../../lib/storage/media';
 import { DEFAULT_CHARACTER_RULES, parseCharacterRulesInput } from '../../../lib/campaign/rules';
 import { resolveLocale, translate } from '../../../i18n';
+import { apiError, logApiError } from '../../../lib/api/errors';
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -164,7 +165,7 @@ export const POST: APIRoute = async (context) => {
     if (limitResponse) return limitResponse;
 
     if (campaignError || !campaign) {
-      console.error('Error creating campaign:', campaignError);
+      logApiError('campaigns', 'Creating the campaign failed', campaignError);
       return new Response(
         JSON.stringify({
           success: false,
@@ -183,9 +184,12 @@ export const POST: APIRoute = async (context) => {
         role: 'owner',
       });
 
+    // Without the owner row the creator could not open the campaign: take it back
     if (memberError) {
-      console.error('Error adding owner to campaign_members:', memberError);
-      // Even if member table fails, log warning; service client ensures permission
+      logApiError('campaigns', 'Adding the owner failed', memberError);
+      const { error: rollbackError } = await db.from('campaigns').delete().eq('id', campaign.id);
+      if (rollbackError) logApiError('campaigns', 'Removing the campaign without owner failed', rollbackError);
+      return apiError(locale, 'api.campaign.createFailed', 500);
     }
 
     // 9. The cover was charged to the user while the campaign didn't exist yet;
@@ -214,7 +218,8 @@ export const POST: APIRoute = async (context) => {
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
+  } catch (err) {
+    logApiError('campaigns', 'Creating the campaign threw', err);
     return new Response(
       JSON.stringify({
         success: false,

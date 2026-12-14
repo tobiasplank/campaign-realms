@@ -8,6 +8,7 @@ import {
   quotaExceededResponse,
   uploadMedia,
 } from '../../../lib/storage/media';
+import { errorCode } from '../../../lib/api/errors';
 
 const BUCKET = 'campaign-thumbnails';
 const VALID_MIMES = ['image/webp', 'image/jpeg'];
@@ -54,7 +55,7 @@ export const POST: APIRoute = async (context) => {
     if (!result.ok) {
       if (result.reason === 'quota') return quotaExceededResponse(result.quota, locale);
       if (result.reason === 'forbidden') return json({ success: false, error: translate(locale, 'storage.forbidden') }, 403);
-      console.warn('[upload-thumbnail] Upload failed:', result.message);
+      console.warn('[upload-thumbnail] Upload failed:', errorCode(result));
       return json({ success: false, error: translate(locale, 'storage.uploadFailed') }, 500);
     }
 
@@ -78,7 +79,7 @@ export const POST: APIRoute = async (context) => {
 
     return json({ success: true, url, thumbnailUrl, path });
   } catch (err) {
-    console.error('[upload-thumbnail] Request failed:', err);
+    console.error('[upload-thumbnail] Request failed:', errorCode(err));
     return json({ success: false, error: translate(locale, 'storage.uploadFailed') }, 500);
   }
 };

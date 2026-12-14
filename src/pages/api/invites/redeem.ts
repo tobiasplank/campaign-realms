@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../lib/supabase';
 import { json } from '../../../lib/http';
 import { campaignWelcomePath, isInviteCode, normalizeInviteCode, toInviteErrorKey } from '../../../lib/campaign/invites';
+import { limitErrorResponse } from '../../../lib/storage/media';
 
 /*
  * Redeems an invite code for the signed-in user. All checks (expiry, revocation,
@@ -27,6 +28,8 @@ export const POST: APIRoute = async (context) => {
 
   const { data: publicId, error } = await supabase.rpc('redeem_campaign_invite', { p_code: code });
 
+  const limit = limitErrorResponse(error, context.locals.locale);
+  if (limit) return limit;
   if (error || !publicId) {
     const key = toInviteErrorKey(error?.message);
     return json({ success: false, error: key }, key === 'invite_unknown' ? 500 : 409);

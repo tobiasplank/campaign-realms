@@ -64,7 +64,7 @@ export const GET: APIRoute = async (context) => {
   // One more than a page tells whether another page follows
   const { data, error } = await query.range(offset, offset + LOG_PAGE_SIZE);
   if (error) {
-    console.error('[logs] Loading failed:', error.code, error.message);
+    console.error('[logs] Loading failed:', error.code);
     return contentError('loadFailed', 500, locale);
   }
 

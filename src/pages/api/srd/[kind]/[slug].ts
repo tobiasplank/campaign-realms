@@ -35,7 +35,7 @@ export const GET: APIRoute = async (context) => {
     loadSrdOverrides(supabase, [kind]),
   ]);
   if (error) {
-    console.error('[srd] Loading an entry failed:', error.code, error.message);
+    console.error('[srd] Loading an entry failed:', error.code);
     return fail('loadFailed', 500);
   }
   const parsed = row ? parseSrdEntry(row) : null;

@@ -50,7 +50,7 @@ export const POST: APIRoute = async (context) => {
     if (limit) return limit;
     const known = error.details ? ERROR_DETAILS[error.details] : undefined;
     if (known) return failure(known[0], known[1], locale);
-    console.error('[campaigns] Ownership transfer failed:', error.code, error.message);
+    console.error('[campaigns] Ownership transfer failed:', error.code);
     return failure('failed', 500, locale);
   }
   return json({ success: true });

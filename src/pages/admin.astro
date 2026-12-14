@@ -835,7 +835,7 @@ const adminMessages = Object.fromEntries(
           const data = await res.json();
 
           if (!res.ok || data.error) {
-            showToast(data.message || data.error || msg('settingsError'), true);
+            showToast(data.message || msg('settingsError'), true);
           } else {
             showToast(msg('settingsSaved'));
           }

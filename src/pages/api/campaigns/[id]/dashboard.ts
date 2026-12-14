@@ -16,6 +16,8 @@ import { loadCampaignAttention } from '../../../../lib/campaign/players';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { isUuid } from '../../../../lib/realtime/signal';
+import { errorCode } from '../../../../lib/api/errors';
+import { limitErrorResponse } from '../../../../lib/storage/media';
 
 /** Entries one request may mark read (a dashboard row bundles a few) */
 const MAX_READ_IDS = 200;
@@ -36,7 +38,7 @@ export const GET: APIRoute = async (context) => {
     const attention = await loadCampaignAttention(supabase, campaignId, userId, isCampaignDm(role));
     return json({ success: true, attention });
   } catch (err) {
-    console.error('[dashboard] Loading open items failed:', err);
+    console.error('[dashboard] Loading open items failed:', errorCode(err));
     return contentError('loadFailed', 500, locale);
   }
 };
@@ -48,8 +50,10 @@ export const POST: APIRoute = async (context) => {
 
   const { data, error } = await supabase.rpc('mark_campaign_visit', { p_campaign_id: campaignId });
   if (error) {
+    const limit = limitErrorResponse(error, locale);
+    if (limit) return limit;
     if (error.code === '42501') return contentError('notFound', 404, locale);
-    console.error('[dashboard] Recording the visit failed:', error.code, error.message);
+    console.error('[dashboard] Recording the visit failed:', error.code);
     return contentError('saveFailed', 500, locale);
   }
   const row = data?.[0];
@@ -68,8 +72,10 @@ export const PATCH: APIRoute = async (context) => {
 
   const { error } = await supabase.rpc('mark_campaign_logs_read', { p_campaign_id: campaignId, p_log_ids: all ? [] : logIds, p_all: all });
   if (error) {
+    const limit = limitErrorResponse(error, locale);
+    if (limit) return limit;
     if (error.code === '42501') return contentError('notFound', 404, locale);
-    console.error('[dashboard] Marking entries read failed:', error.code, error.message);
+    console.error('[dashboard] Marking entries read failed:', error.code);
     return contentError('saveFailed', 500, locale);
   }
   return json({ success: true });

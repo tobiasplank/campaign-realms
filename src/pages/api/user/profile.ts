@@ -3,6 +3,7 @@ import { createSupabaseServerClient, createSupabaseServiceClient } from '../../.
 import { json } from '../../../lib/http';
 import { confirmRedirectUrl } from '../../../lib/auth/confirm';
 import type { TablesUpdate } from '../../../types/database.types';
+import { logApiError, errorCode } from '../../../lib/api/errors';
 
 /** Error codes map to settings.account.profileErrors in the i18n dictionaries */
 const fail = (error: string, status: number) => json({ success: false, error }, status);
@@ -96,7 +97,7 @@ export const POST: APIRoute = async (context) => {
 
       if (emailError) {
         const taken = emailError.code === 'email_exists' || /already (been )?registered/i.test(emailError.message);
-        console.error('[Profile API] Email update error:', emailError.message);
+        logApiError('profile', 'Changing the email failed', emailError);
         if (emailError.status === 429) return fail('rateLimited', 429);
         return fail(taken ? 'emailTaken' : 'emailFailed', taken ? 409 : 500);
       }
@@ -119,11 +120,13 @@ export const POST: APIRoute = async (context) => {
       .eq('id', currentUser.id);
 
     if (profileError) {
-      console.error('[Profile API] Profiles update error:', profileError);
+      logApiError('profile', 'Saving the profile failed', profileError);
+      // Unique index on the username: someone took it between the check and the update
+      return profileError.code === '23505' ? fail('usernameTaken', 409) : fail('failed', 500);
     }
 
     // 5. Update user_metadata in Auth
-    const metadataUpdates: Record<string, any> = {};
+    const metadataUpdates: Record<string, string> = {};
     if (trimmedUsername !== undefined) {
       metadataUpdates.username = trimmedUsername;
       metadataUpdates.user_name = trimmedUsername;
@@ -135,9 +138,11 @@ export const POST: APIRoute = async (context) => {
     }
 
     if (Object.keys(metadataUpdates).length > 0) {
-      await supabase.auth.updateUser({
-        data: metadataUpdates,
-      });
+      const { error: metadataError } = await supabase.auth.updateUser({ data: metadataUpdates });
+      if (metadataError) {
+        logApiError('profile', 'Saving the account metadata failed', metadataError);
+        return fail('failed', 500);
+      }
     }
 
     return new Response(
@@ -155,7 +160,7 @@ export const POST: APIRoute = async (context) => {
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
   } catch (err: any) {
-    console.error('[Profile API] Unexpected error:', err);
+    console.error('[Profile API] Unexpected error:', errorCode(err));
     return new Response(
       JSON.stringify({
         success: false,

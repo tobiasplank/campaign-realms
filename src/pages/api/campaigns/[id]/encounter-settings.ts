@@ -42,7 +42,7 @@ export const PATCH: APIRoute = async (context) => {
   const settings: { [key: string]: Json | undefined } = { ...current, encounters: { lootMode: lootMode as LootMode } };
   const { error } = await admin.from('campaigns').update({ module_settings: settings }).eq('id', campaignId);
   if (error) {
-    console.error('[encounters] Saving the settings failed:', error.code, error.message);
+    console.error('[encounters] Saving the settings failed:', error.code);
     return settingsError('saveFailed', 500, locale);
   }
   return json({ success: true, settings: parseEncounterSettings(settings) });

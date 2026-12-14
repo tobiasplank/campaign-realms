@@ -91,6 +91,7 @@ import {
 } from '../../../lib/campaignContent/drafts';
 import type { MonsterData } from '../../../lib/srd/schema';
 import { CONTENT_NAME_MAX, contentNameTarget, storeHandoff, takeHandoff } from '../../../lib/ui/handoff';
+import { problemFields } from '../../../lib/srd/schema';
 
 export type WizardMode = { type: 'new'; template: string | null; variant: boolean } | { type: 'edit' };
 
@@ -837,7 +838,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
     const profileId = current?.main?.id ?? uuidV7();
     const payloads = buildPayloads(lineageId, profileId);
     if ('problems' in payloads) {
-      setNotice({ tone: 'danger', message: formatMessage(t.invalid, { problems: payloads.problems.slice(0, 5).join('; ') }) });
+      setNotice({ tone: 'danger', message: formatMessage(t.invalid, { problems: problemFields(payloads.problems) }) });
       setSubmitting(false);
       return;
     }

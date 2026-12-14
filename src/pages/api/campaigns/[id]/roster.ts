@@ -16,6 +16,7 @@ import { json } from '../../../../lib/http';
 import { UUID } from '../../../../lib/characters/server';
 import { contentError, contentRequest } from '../../../../lib/campaignContent/server';
 import type { PartySettings, Roster, RosterAction } from '../../../../lib/campaign/roster';
+import { limitErrorResponse } from '../../../../lib/storage/media';
 
 const isId = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
 const isIdOrNull = (value: unknown): value is string | null => value === null || isId(value);
@@ -57,7 +58,7 @@ export const GET: APIRoute = async (context) => {
   ]);
   const error = settings.error ?? votes.error ?? inactive.error;
   if (error) {
-    console.error('[roster] Loading failed:', error.code, error.message);
+    console.error('[roster] Loading failed:', error.code);
     return contentError('loadFailed', 500, locale);
   }
   const roster: Roster = {
@@ -104,9 +105,11 @@ export const POST: APIRoute = async (context) => {
     }
   })();
   if (error) {
+    const limit = limitErrorResponse(error, locale);
+    if (limit) return limit;
     if (error.code === '42501') return contentError('forbidden', 403, locale);
     if (error.code === '23514') return contentError('invalidRequest', 409, locale);
-    console.error('[roster] Change failed:', error.code, error.message);
+    console.error('[roster] Change failed:', error.code);
     return contentError('saveFailed', 500, locale);
   }
   return json({ success: true });

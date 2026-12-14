@@ -29,6 +29,7 @@ import { isCampaignDm } from '../../../../lib/rbac';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { toCampaignKeyKind } from '../../../../types/database.types';
 import type { CampaignContentGrant, CampaignGrant, CampaignKeyRecipient, CampaignKeyState } from '../../../../lib/campaign/keys';
+import { errorCode } from '../../../../lib/api/errors';
 
 /** A rotation carries every re-wrapped character and content grant (1181 bytes each for the DM key) */
 const MAX_BODY_BYTES = 2_400_000;
@@ -45,7 +46,7 @@ function writeError(error: { code?: string | null; message?: string | null; deta
   if (error.code === '40001') return fail('conflict', 409, locale);
   if (error.code === '42501') return fail('forbidden', 403, locale);
   if (error.code === '23514' || error.code === '22023' || error.code === '22P02' || error.code === '23503') return fail('invalidRequest', 400, locale);
-  console.error('[campaign-keys] Write failed:', error.code, error.message);
+  console.error('[campaign-keys] Write failed:', error.code);
   return fail('saveFailed', 500, locale);
 }
 
@@ -99,7 +100,7 @@ export const GET: APIRoute = async (context) => {
       .in('key_version', [campaign.campaign_key_version, campaign.dm_key_version]),
     supabase.rpc('campaign_key_recipients', { p_campaign_id: campaignId }),
   ]);
-  if (recipientError) console.error('[campaign-keys] Recipients failed:', recipientError.message);
+  if (recipientError) console.error('[campaign-keys] Recipients failed:', errorCode(recipientError));
 
   const versions = { campaign: campaign.campaign_key_version, dm: campaign.dm_key_version };
   const own: CampaignKeyState['own'] = { campaign: null, dm: null };
@@ -132,7 +133,7 @@ export const GET: APIRoute = async (context) => {
       .eq('recipient_id', campaignId)
       .in('recipient_kind', kinds)
       .limit(MAX_REWRAPPED_GRANTS * 2);
-    if (grantError) console.error('[campaign-keys] Grants failed:', grantError.message);
+    if (grantError) console.error('[campaign-keys] Grants failed:', errorCode(grantError));
     for (const row of grantRows ?? []) {
       const section = toCharacterSection(row.section);
       const wrappedKey = byteaToBase64(row.wrapped_key);
@@ -159,7 +160,7 @@ export const GET: APIRoute = async (context) => {
       .eq('campaign_id', campaignId)
       .in('recipient_kind', kinds)
       .limit(MAX_REWRAPPED_GRANTS * 2);
-    if (grantError) console.error('[campaign-keys] Content grants failed:', grantError.message);
+    if (grantError) console.error('[campaign-keys] Content grants failed:', errorCode(grantError));
     for (const row of grantRows ?? []) {
       const wrappedKey = byteaToBase64(row.wrapped_key);
       const keyKind = row.recipient_kind === 'campaign_gm' ? 'dm' : 'campaign';

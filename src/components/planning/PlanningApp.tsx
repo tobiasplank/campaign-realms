@@ -51,6 +51,7 @@ import {
   type PlanFolderPayload,
 } from '../../lib/planning/entry';
 import { deletePlanItem, loadPlanning, savePlanEntry, savePlanFolder, type OpenPlanEntry, type OpenPlanFolder, type PlanningLoad } from '../../lib/planning/store';
+import { ServerMessageError, serverMessageOf, shownMessage } from '../../lib/ui/serverMessage';
 
 interface PlanningAppProps {
   lang: Locale;
@@ -108,8 +109,8 @@ async function fetchSessions(campaignId: string): Promise<SessionState> {
 async function postSession(campaignId: string, body: Record<string, unknown>): Promise<void> {
   const response = await fetch(`/api/campaigns/${campaignId}/sessions`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
   if (!response.ok) {
-    const data = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(data?.error ?? response.statusText);
+    const data: unknown = await response.json().catch(() => null);
+    throw new ServerMessageError(serverMessageOf(data, ''));
   }
 }
 
@@ -262,7 +263,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
       setSessions(await fetchSessions(props.campaignId));
       showToast(message, 'success');
     } catch (err) {
-      showToast(err instanceof Error && err.message ? err.message : t.sessionFailed, 'danger');
+      showToast(shownMessage(err, t.sessionFailed), 'danger');
     } finally {
       setBusy(false);
     }

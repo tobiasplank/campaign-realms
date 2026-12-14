@@ -78,13 +78,14 @@ export const PUT: APIRoute = async (context) => {
     if (existing) return errorResponse('revisionConflict', 409, locale);
 
     // A grant left over from a failed first save is replaced.
-    await supabase
+    const { error: staleGrantError } = await supabase
       .from('character_key_grants')
       .delete()
       .eq('character_id', characterId)
       .eq('section', section)
       .eq('key_version', envelope.keyVersion)
       .eq('recipient_kind', 'owner');
+    if (staleGrantError) return characterWriteError(staleGrantError, locale);
 
     const { error: grantError } = await supabase.from('character_key_grants').insert({
       character_id: characterId,

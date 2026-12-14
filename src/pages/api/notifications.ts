@@ -9,6 +9,7 @@ import type { APIRoute } from 'astro';
 import { json } from '../../lib/http';
 import { loadNotifications } from '../../lib/notifications/server';
 import { parseMarkRead } from '../../lib/notifications/model';
+import { errorCode } from '../../lib/api/errors';
 
 export const GET: APIRoute = async ({ locals }) => {
   const { data: { user } } = await locals.supabase.auth.getUser();
@@ -16,7 +17,7 @@ export const GET: APIRoute = async ({ locals }) => {
   try {
     return json(await loadNotifications(locals.supabase, user.id));
   } catch (error) {
-    console.error('[notifications] Loading failed:', error instanceof Error ? error.message : error);
+    console.error('[notifications] Loading failed:', errorCode(error));
     return json({ error: 'failed' }, 500);
   }
 };
@@ -31,7 +32,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
   if ('ids' in target) query = query.in('id', target.ids);
   const { error } = await query;
   if (error) {
-    console.error('[notifications] Marking read failed:', error.message);
+    console.error('[notifications] Marking read failed:', errorCode(error));
     return json({ error: 'failed' }, 500);
   }
   return json({ success: true });

@@ -15,6 +15,7 @@ import { base64ByteLength, base64ToBytea, byteaToBase64, readJsonBody } from '..
 import { CIPHERTEXT_TIERS } from '../../../lib/crypto/padding';
 import { HYBRID_WRAPPED_BYTES } from '../../../lib/crypto/keyWrap';
 import { parseQuotaError } from '../../../lib/storage/quota';
+import { limitErrorResponse } from '../../../lib/storage/media';
 
 const MAX_BODY_BYTES = 400_000;
 
@@ -28,7 +29,7 @@ export const GET: APIRoute = async (context) => {
 
   const { data, error } = await supabase.from('user_catalog_index').select('revision, wrapped_key, iv, ciphertext').eq('user_id', user.id).maybeSingle();
   if (error) {
-    console.error('[catalog] Loading the index failed:', error.code, error.message);
+    console.error('[catalog] Loading the index failed:', error.code);
     return json({ success: false, error: translate(locale, 'catalog.errors.loadFailed') }, 500);
   }
   if (!data) return json({ success: true, index: null });
@@ -81,7 +82,9 @@ export const PUT: APIRoute = async (context) => {
   if (error) {
     if (error.code === '23505' || error.code === '40001') return fail('conflict', 409);
     if (parseQuotaError(error)) return fail('quotaExceeded', 413);
-    console.error('[catalog] Saving the index failed:', error.code, error.message);
+    const limit = limitErrorResponse(error, locale);
+    if (limit) return limit;
+    console.error('[catalog] Saving the index failed:', error.code);
     return fail('saveFailed', 500);
   }
   if (count === 0) return fail('conflict', 409);

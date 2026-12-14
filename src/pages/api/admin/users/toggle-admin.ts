@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { adminRequest } from '../../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../../lib/audit';
+import { errorCode } from '../../../../lib/api/errors';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const gate = await adminRequest(locals);
@@ -78,7 +79,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
         app_metadata: { is_admin: newIsAdmin },
       });
     } catch (authSyncErr: any) {
-      console.warn('[Admin Toggle] Auth metadata sync notice:', authSyncErr?.message);
+      console.warn('[Admin Toggle] Auth metadata sync notice:', errorCode(authSyncErr));
     }
 
     // Audit log

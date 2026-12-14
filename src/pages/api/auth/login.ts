@@ -4,6 +4,7 @@ import { getSystemSettings } from '../../../lib/settings';
 import { safeRedirectPath } from '../../../lib/http';
 import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
 import { readProfileFlags } from '../../../lib/auth/profileFlags';
+import { errorCode } from '../../../lib/api/errors';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   try {
@@ -14,8 +15,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const contentType = request.headers.get('content-type') || '';
     if (contentType.includes('application/json')) {
       const body = await request.json();
-      identifier = (body.identifier || '').trim();
-      password = body.password || '';
+      identifier = typeof body?.identifier === 'string' ? body.identifier.trim() : '';
+      password = typeof body?.password === 'string' ? body.password : '';
       redirectTarget = typeof body.redirect === 'string' ? body.redirect : null;
     } else if (contentType.includes('application/x-www-form-urlencoded') || contentType.includes('multipart/form-data')) {
       const formData = await request.formData();
@@ -55,7 +56,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
         const { data: match, error: lookupError } = await serviceClient
           .rpc('find_user_by_identifier', { p_identifier: identifier })
           .maybeSingle();
-        if (lookupError) console.warn('[Auth Login] Username lookup failed:', lookupError.message);
+        if (lookupError) console.warn('[Auth Login] Username lookup failed:', errorCode(lookupError));
         resolvedEmail = match?.email ?? null;
       } else {
         console.warn('[Auth Login] Username login needs SUPABASE_SERVICE_ROLE_KEY on the server.');

@@ -26,7 +26,7 @@ export const GET: APIRoute = async (context) => {
     .order('created_at', { ascending: true })
     .limit(1000);
   if (error) {
-    console.error('[quests] Loading acceptances failed:', error.code, error.message);
+    console.error('[quests] Loading acceptances failed:', error.code);
     return contentError('loadFailed', 500, locale);
   }
   return json({

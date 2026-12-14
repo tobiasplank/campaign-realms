@@ -1,8 +1,15 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
 import { json } from '../../../../lib/http';
-import { resolveLocale, translate } from '../../../../i18n';
+import { resolveLocale, translate, type Locale } from '../../../../i18n';
 import { SESSION_EXTEND_STEPS, extendedEnd, validPlannedEnd, type RunningSession } from '../../../../lib/campaign/sessionTimer';
+import { dbErrorResponse, type DbError } from '../../../../lib/api/errors';
+
+/** Missing rights keep the session wording; limits, conflicts and other database errors are mapped */
+const sessionError = (error: DbError, locale: Locale): Response =>
+  error.code === '42501'
+    ? json({ success: false, error: translate(locale, 'campaignSessions.forbidden') }, 403)
+    : dbErrorResponse(error, locale, 'sessions');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const COLUMNS = 'id, started_at, ended_at, planned_end_at, plan_folder_id';
@@ -82,7 +89,8 @@ export const POST: APIRoute = async (context) => {
       .single();
     if (error?.code === '23505') return json({ success: false, error: translate(locale, 'campaignSessions.alreadyRunning') }, 409);
     if (error?.code === '23514') return invalidEnd();
-    if (error || !data) return json({ success: false, error: translate(locale, 'campaignSessions.forbidden') }, 403);
+    if (error) return sessionError(error, locale);
+    if (!data) return json({ success: false, error: translate(locale, 'campaignSessions.forbidden') }, 403);
     return json({ success: true, session: toRunning(data) });
   }
 
@@ -107,7 +115,7 @@ export const POST: APIRoute = async (context) => {
       .is('ended_at', null)
       .select(COLUMNS);
     if (error?.code === '23514') return invalidEnd();
-    if (error) return json({ success: false, error: translate(locale, 'campaignSessions.forbidden') }, 403);
+    if (error) return sessionError(error, locale);
     if (!data?.length) return json({ success: false, error: translate(locale, 'campaignSessions.forbidden') }, 403);
     return json({ success: true, session: toRunning(data[0]) });
   }
@@ -122,7 +130,7 @@ export const POST: APIRoute = async (context) => {
       .is('ended_at', null)
       .select(COLUMNS);
     if (error?.code === '23514') return json({ success: false, error: translate(locale, 'campaignSessions.invalidAction') }, 400);
-    if (error) return json({ success: false, error: translate(locale, 'campaignSessions.forbidden') }, 403);
+    if (error) return sessionError(error, locale);
     if (!data?.length) return json({ success: false, error: translate(locale, 'campaignSessions.noneRunning') }, 409);
     return json({ success: true, session: toRunning(data[0]) });
   }
@@ -134,7 +142,7 @@ export const POST: APIRoute = async (context) => {
       .eq('campaign_id', campaignId)
       .is('ended_at', null)
       .select(COLUMNS);
-    if (error) return json({ success: false, error: translate(locale, 'campaignSessions.forbidden') }, 403);
+    if (error) return sessionError(error, locale);
     if (!data?.length) return json({ success: false, error: translate(locale, 'campaignSessions.noneRunning') }, 409);
     return json({ success: true, session: data[0] });
   }

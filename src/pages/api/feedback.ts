@@ -10,6 +10,7 @@ import { json } from '../../lib/http';
 import { createSupabaseServiceClient } from '../../lib/supabase';
 import { parseFeedback } from '../../lib/feedback/sanitize';
 import { allowReport } from '../../lib/feedback/rateLimit';
+import { errorCode } from '../../lib/api/errors';
 
 export const POST: APIRoute = async ({ locals, request }) => {
   if (!locals.user) return json({ success: false, error: 'signInRequired' }, 401);
@@ -25,7 +26,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     user_id: input.anonymous ? null : locals.user.id,
   });
   if (error) {
-    console.error('[feedback] Storing feedback failed:', error.message);
+    console.error('[feedback] Storing feedback failed:', errorCode(error));
     return json({ success: false, error: 'serverError' }, 500);
   }
   return json({ success: true });

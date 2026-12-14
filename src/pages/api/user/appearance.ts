@@ -7,6 +7,7 @@ import {
   resolveAppearance,
   type AppearanceKey,
 } from '../../../lib/appearance';
+import { errorCode } from '../../../lib/api/errors';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -56,7 +57,7 @@ export const POST: APIRoute = async (context) => {
       { status: 200, headers: JSON_HEADERS }
     );
   } catch (err: any) {
-    console.error('[Appearance API] Unexpected error:', err);
+    console.error('[Appearance API] Unexpected error:', errorCode(err));
     return new Response(
       JSON.stringify({ success: false, error: context.locals.t('api.appearance.failed') }),
       { status: 500, headers: JSON_HEADERS }

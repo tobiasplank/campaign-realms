@@ -1639,6 +1639,16 @@ export function validateCommonerData(data: unknown, languages: readonly string[]
 }
 
 /**
+ * The fields named by problems of `validateContentData` (the part before ": "), without
+ * repeats. The problem texts are English developer texts; screens show only the fields
+ * inside a translated sentence (audit fix plan WP-10, F-A6-6).
+ */
+export function problemFields(problems: readonly string[], limit = 5): string {
+  const fields = [...new Set(problems.map((problem) => problem.split(': ')[0]))];
+  return fields.slice(0, limit).join(', ');
+}
+
+/**
  * Checks the `data` of a content entry. `languages` lists the languages every
  * text must contain (the SRD import requires `['en', 'de']`; campaign content
  * passes its own languages). Returns the problems found; empty means valid.

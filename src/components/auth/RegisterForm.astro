@@ -107,7 +107,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
 
   function showError(msgKey: string) {
     if (errorAlert && errorText) {
-      errorText.textContent = texts[msgKey] ?? (msgKey || texts.unknownError);
+      errorText.textContent = texts[msgKey] ?? texts.unknownError;
       errorAlert.classList.remove('hidden');
     }
   }

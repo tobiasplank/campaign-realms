@@ -38,7 +38,7 @@ export const GET: APIRoute = async (context) => {
   const { supabase, locale, campaignId } = request;
   const { data, error } = await supabase.from('campaign_party_members').select(COLUMNS).eq('campaign_id', campaignId).order('created_at');
   if (error) {
-    console.error('[parties] Loading memberships failed:', error.code, error.message);
+    console.error('[parties] Loading memberships failed:', error.code);
     return contentError('loadFailed', 500, locale);
   }
   const memberships = (data ?? []).map(toMembership).filter((row): row is PartyMembership => row !== null);

@@ -20,6 +20,8 @@ import { readJsonBody } from '../../../../lib/characters/wire';
 import { characterEntryJson, isCharacterEntry } from '../../../../lib/campaign/inventoryEntryCheck';
 import type { CharacterEntryWrite } from '../../../../lib/campaign/inventoryWire';
 import type { StoredTrade } from '../../../../lib/campaign/tradeWire';
+import { errorCode } from '../../../../lib/api/errors';
+import { limitErrorResponse } from '../../../../lib/storage/media';
 
 const MAX_BODY_BYTES = 300_000;
 
@@ -28,12 +30,14 @@ const isUuid = (value: unknown): value is string => typeof value === 'string' &&
 const isPair = (value: unknown): value is CharacterEntryWrite[] => Array.isArray(value) && value.length === 2 && value.every(isCharacterEntry);
 const exactly = (value: Record<string, unknown>, keys: readonly string[]) => Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
 
-function rpcError(error: { code?: string; message: string }, locale: Parameters<typeof errorResponse>[2], what: string): Response {
+function rpcError(error: { code?: string; message: string; details?: string }, locale: Parameters<typeof errorResponse>[2], what: string): Response {
+  const limit = limitErrorResponse(error, locale);
+  if (limit) return limit;
   if (error.code === '42501') return errorResponse('forbidden', 403, locale);
   if (error.code === '40001') return errorResponse('revisionConflict', 409, locale);
   if (error.code === '23514' || error.code === '22023') return errorResponse('invalidRequest', 400, locale);
   if (error.code === 'P0002' || error.code === '23503') return errorResponse('notFound', 404, locale);
-  console.error(`[trades] ${what} failed:`, error.message);
+  console.error(`[trades] ${what} failed:`, errorCode(error));
   return errorResponse('serverError', 500, locale);
 }
 
@@ -53,7 +57,7 @@ export const GET: APIRoute = async (context) => {
     .order('updated_at', { ascending: false })
     .limit(50);
   if (error) {
-    console.error('[trades] Loading failed:', error.message);
+    console.error('[trades] Loading failed:', errorCode(error));
     return errorResponse('serverError', 500, locale);
   }
   const trades: StoredTrade[] = (data ?? []).map((row) => ({

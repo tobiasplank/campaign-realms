@@ -133,6 +133,9 @@ export const de: TranslationDictionary = {
   api: {
     unauthenticated: "Bitte melde dich erneut an.",
     serverError: "Auf dem Server ist etwas schiefgegangen. Bitte versuche es später noch einmal.",
+    forbidden: "Dafür fehlen dir die Rechte.",
+    conflict: "Jemand hat das gleichzeitig geändert. Lade neu und versuche es noch einmal.",
+    invalidRequest: "Die Anfrage ist ungültig.",
     missingFields: "Bitte fülle alle Pflichtfelder aus.",
     admin: {
       required: "Dafür brauchst du Administrationsrechte.",
@@ -1732,7 +1735,7 @@ export const de: TranslationDictionary = {
       hint: "Bearbeite die Regelwerte wie Kampagneninhalte. Sie gelten in jeder Kampagne, die diesen Eintrag behält.",
       edit: "Regelwerte bearbeiten",
       reset: "SRD-Regelwerte verwenden",
-      invalid: "Die Regelwerte sind nicht vollständig: {problems}",
+      invalid: "Einige Regelwerte fehlen oder sind ungültig. Prüfe diese Felder: {problems}",
       noForm: "Sprachen haben keine Regelwerte.",
     },
     save: "Änderungen speichern",
@@ -2098,7 +2101,7 @@ export const de: TranslationDictionary = {
     submit: "Speichern",
     submitting: "Wird gespeichert ...",
     saveFailed: "Der Inhalt konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es noch einmal.",
-    invalid: "Einige Werte sind ungültig: {problems}",
+    invalid: "Einige Werte fehlen oder sind ungültig. Prüfe diese Felder: {problems}",
     navNote: "Gespeichert wird erst am Ende des Wizards.",
     steps: {
       template: "Vorlage",

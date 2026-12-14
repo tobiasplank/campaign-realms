@@ -12,6 +12,7 @@ import { safeRedirectPath } from '../../../lib/http';
 import { VAULT_ONBOARDING_PATH } from '../../../lib/auth/vaultOnboarding';
 import { PASSWORD_FORGOT_PATH, PASSWORD_RESET_PATH } from '../../../lib/auth/passwordReset';
 import { withNotice } from '../../../lib/ui/notice';
+import { errorCode } from '../../../lib/api/errors';
 
 const TYPES: readonly EmailOtpType[] = ['signup', 'email_change', 'email', 'recovery'];
 
@@ -24,7 +25,7 @@ export const GET: APIRoute = async ({ url, locals, redirect }) => {
 
   const { data, error } = await locals.supabase.auth.verifyOtp({ token_hash: tokenHash, type });
   if (error) {
-    console.error('[auth] Confirming the email failed:', error.message);
+    console.error('[auth] Confirming the email failed:', errorCode(error));
     if (type === 'recovery') return redirect(`${PASSWORD_FORGOT_PATH}?error=resetExpired`, 302);
     return redirect(`/login?error=confirmFailed&redirect=${encodeURIComponent(next)}`, 302);
   }

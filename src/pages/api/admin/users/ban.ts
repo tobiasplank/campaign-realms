@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { adminRequest } from '../../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../../lib/audit';
+import { errorCode } from '../../../../lib/api/errors';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const gate = await adminRequest(locals);
@@ -77,7 +78,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     try {
       await db.auth.admin.signOut(targetUserId, 'global');
     } catch (signOutErr: any) {
-      console.warn('[Admin Ban] Session signout notice:', signOutErr?.message);
+      console.warn('[Admin Ban] Session signout notice:', errorCode(signOutErr));
     }
 
     // Audit log

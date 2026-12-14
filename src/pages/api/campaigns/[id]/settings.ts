@@ -9,8 +9,9 @@ import { toCampaign } from '../../../../lib/campaign/campaign';
 import { parseAssetProxyUrl } from '../../../../lib/assets';
 import { parseMessageRetention } from '../../../../lib/campaign/messages';
 import { parseCharacterRulesInput } from '../../../../lib/campaign/rules';
-import { deleteCampaignMedia, deleteMedia, limitErrorResponse, mediaWithPreview } from '../../../../lib/storage/media';
+import { campaignMedia, deleteMedia, deleteMediaGroups, limitErrorResponse, mediaWithPreview } from '../../../../lib/storage/media';
 import { resolveLocale, translate } from '../../../../i18n';
+import { dbErrorResponse, logApiError } from '../../../../lib/api/errors';
 
 export const GET: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -330,8 +331,8 @@ export const PATCH: APIRoute = async (context) => {
       .select('*')
       .single();
 
-    if (updateError || !updatedCampaign) {
-      console.error('Error updating campaign settings:', updateError);
+    if (updateError) return dbErrorResponse(updateError, locale, 'campaigns', 'api.campaign.updateFailed');
+    if (!updatedCampaign) {
       return new Response(
         JSON.stringify({
           success: false,
@@ -356,7 +357,8 @@ export const PATCH: APIRoute = async (context) => {
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
+  } catch (err) {
+    logApiError('campaigns', 'Settings request threw', err);
     return new Response(
       JSON.stringify({
         success: false,
@@ -442,9 +444,10 @@ export const DELETE: APIRoute = async (context) => {
       );
     }
 
-    // 5. Files first (the storage API can't be reached from the database),
-    //    then the record (cascade deletes members, messages, usage rows).
-    if (serviceClient) await deleteCampaignMedia(serviceClient, campaignId);
+    // 5. List the files (the cascade removes their media rows), delete the record
+    //    (cascade deletes members, messages, usage rows), then the files: a failed
+    //    delete leaves the campaign with all its files.
+    const media = serviceClient ? await campaignMedia(serviceClient, campaignId) : null;
 
     const { error: deleteError } = await db
       .from('campaigns')
@@ -452,7 +455,7 @@ export const DELETE: APIRoute = async (context) => {
       .eq('id', campaignId);
 
     if (deleteError) {
-      console.error('Error deleting campaign:', deleteError);
+      logApiError('campaigns', 'Deleting the campaign failed', deleteError);
       return new Response(
         JSON.stringify({
           success: false,
@@ -462,6 +465,8 @@ export const DELETE: APIRoute = async (context) => {
       );
     }
 
+    if (serviceClient && media) await deleteMediaGroups(serviceClient, media);
+
     return new Response(
       JSON.stringify({
         success: true,
@@ -469,7 +474,8 @@ export const DELETE: APIRoute = async (context) => {
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
+  } catch (err) {
+    logApiError('campaigns', 'Settings request threw', err);
     return new Response(
       JSON.stringify({
         success: false,

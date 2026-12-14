@@ -9,6 +9,7 @@ import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
 import { createSupabaseServiceClient } from '../../../lib/supabase';
 import { readProfileFlags } from '../../../lib/auth/profileFlags';
 import { getSystemSettings } from '../../../lib/settings';
+import { errorCode } from '../../../lib/api/errors';
 
 export const GET: APIRoute = async ({ url, locals, redirect }) => {
   const code = url.searchParams.get('code');
@@ -34,9 +35,9 @@ export const GET: APIRoute = async ({ url, locals, redirect }) => {
         }
         return redirect(afterLoginPath(next), 302);
       }
-      console.error('[auth] Code exchange failed:', error?.message);
+      console.error('[auth] Code exchange failed:', errorCode(error));
     } catch (err) {
-      console.error('[auth] Code exchange failed:', err);
+      console.error('[auth] Code exchange failed:', errorCode(err));
     }
   }
 

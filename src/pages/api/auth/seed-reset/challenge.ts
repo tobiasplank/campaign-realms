@@ -21,6 +21,7 @@ import {
   type SeedRecoveryVault,
 } from '../../../../lib/auth/seedReset';
 import type { HybridPublicKeys } from '../../../../lib/crypto/types';
+import { errorCode } from '../../../../lib/api/errors';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -78,7 +79,7 @@ export const POST: APIRoute = async ({ request }) => {
     .select('id')
     .single();
   if (error || !challenge) {
-    console.error('[auth] Creating the seed challenge failed:', error?.message);
+    console.error('[auth] Creating the seed challenge failed:', errorCode(error));
     return json({ error: 'serverError' }, 500);
   }
 

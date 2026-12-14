@@ -4,6 +4,7 @@ import { getSystemSettings } from '../../../lib/settings';
 import { safeRedirectPath } from '../../../lib/http';
 import { confirmRedirectUrl } from '../../../lib/auth/confirm';
 import { isInviteCode, normalizeInviteCode } from '../../../lib/campaign/invites';
+import { errorCode } from '../../../lib/api/errors';
 
 export const POST: APIRoute = async ({ request, locals, url }) => {
   try {
@@ -134,22 +135,22 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     });
 
     if (error || !data.user) {
-      // Status, code and message only; never the address or the password
-      console.error('[Auth Register] Sign-up failed:', error?.status ?? 'no status', error?.code ?? 'no code', error?.message ?? 'no user returned');
-      let errorCode = 'unknownError';
+      // Status and code only; the message can quote the address
+      console.error('[Auth Register] Sign-up failed:', error ? errorCode(error) : 'no user returned');
+      let failureKey = 'unknownError';
       const msg = error?.message?.toLowerCase() || '';
       if (msg.includes('registration_invite_required') || (inviteCode && msg.includes('database error saving new user'))) {
         // Hook rejection, or the last use was taken by a parallel sign-up
-        errorCode = 'registrationInviteInvalid';
+        failureKey = 'registrationInviteInvalid';
       } else if (msg.includes('already registered') || msg.includes('unique')) {
-        errorCode = 'emailAlreadyInUse';
+        failureKey = 'emailAlreadyInUse';
       } else if (error?.status === 429) {
-        errorCode = 'rateLimited';
+        failureKey = 'rateLimited';
       }
 
-      const status = error?.status === 429 ? 429 : errorCode === 'registrationInviteInvalid' ? 403 : 400;
+      const status = error?.status === 429 ? 429 : failureKey === 'registrationInviteInvalid' ? 403 : 400;
       return new Response(
-        JSON.stringify({ error: errorCode }),
+        JSON.stringify({ error: failureKey }),
         { status, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -171,7 +172,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
   } catch (err: unknown) {
-    console.error('[Auth Register] Unexpected error:', err instanceof Error ? err.message : err);
+    console.error('[Auth Register] Unexpected error:', errorCode(err));
     return new Response(
       JSON.stringify({ error: 'serverError' }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }

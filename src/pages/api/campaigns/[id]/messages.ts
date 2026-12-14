@@ -42,7 +42,7 @@ export const GET: APIRoute = async (context) => {
     .order('created_at', { ascending: false })
     .limit(LIMITS[type]);
   if (error) {
-    console.error('[messages] Loading failed:', error.code, error.message);
+    console.error('[messages] Loading failed:', error.code);
     return contentError('loadFailed', 500, locale);
   }
   const rows = data ?? [];

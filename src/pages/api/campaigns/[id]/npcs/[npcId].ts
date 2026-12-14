@@ -59,13 +59,14 @@ export const POST: APIRoute = async (context) => {
       if (envelope.revision === 1) {
         if (!isWrappedKey(value.dmWrappedKey) || !Number.isInteger(value.dmKeyVersion)) return errorResponse('invalidEnvelope', 400, locale);
         // A grant left over from a failed first save is replaced
-        await supabase
+        const { error: staleGrantError } = await supabase
           .from('character_key_grants')
           .delete()
           .eq('character_id', npcId)
           .eq('section', section)
           .eq('key_version', envelope.keyVersion)
           .eq('recipient_kind', 'campaign_gm');
+        if (staleGrantError) return characterWriteError(staleGrantError, locale);
         const { error: grantError } = await supabase.from('character_key_grants').insert({
           character_id: npcId,
           owner_id: userId,
@@ -116,13 +117,14 @@ export const POST: APIRoute = async (context) => {
       }
       // Replaced as a whole per section and recipient
       for (const row of rows) {
-        await supabase
+        const { error: staleGrantError } = await supabase
           .from('character_key_grants')
           .delete()
           .eq('character_id', npcId)
           .eq('section', row.section)
           .eq('key_version', row.key_version)
           .eq('recipient_kind', row.recipient_kind);
+        if (staleGrantError) return characterWriteError(staleGrantError, locale);
       }
       const { error } = await supabase.from('character_key_grants').insert(rows);
       if (error) return characterWriteError(error, locale);

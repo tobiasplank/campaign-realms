@@ -6,6 +6,7 @@ import TextField from '../../base/TextField';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import { formatMessage } from '../../../lib/ui/format';
 import type { CampaignWizardText } from './types';
+import { ServerMessageError, serverMessageOf, shownMessage } from '../../../lib/ui/serverMessage';
 
 /** What deleting removes, matching the foreign keys on `campaigns` */
 const CONSEQUENCES: { key: keyof CampaignWizardText['deletion']['consequences']; icon: IconName }[] = [
@@ -45,7 +46,7 @@ export default function StepDeletion({ campaignId, campaignTitle, t, onDeleted }
         body: JSON.stringify({ confirmTitle: typedTitle.trim() }),
       });
       const json = await response.json().catch(() => null);
-      if (!response.ok || !json?.success) throw new Error(typeof json?.error === 'string' ? json.error : text.error);
+      if (!response.ok || !json?.success) throw new ServerMessageError(serverMessageOf(json, text.error));
 
       setDeleted(true);
       onDeleted();
@@ -53,7 +54,7 @@ export default function StepDeletion({ campaignId, campaignTitle, t, onDeleted }
       window.setTimeout(() => window.location.assign('/dashboard'), 1000);
     } catch (err) {
       console.error('Campaign deletion failed:', err);
-      setError(err instanceof Error ? err.message : text.error);
+      setError(shownMessage(err, text.error));
       setIsDeleting(false);
     }
   };

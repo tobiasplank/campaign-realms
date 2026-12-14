@@ -131,6 +131,9 @@ export const en = {
   api: {
     unauthenticated: "Please sign in again.",
     serverError: "Something went wrong on the server. Please try again later.",
+    forbidden: "You don't have the rights for this.",
+    conflict: "Someone changed this at the same time. Reload and try again.",
+    invalidRequest: "The request is invalid.",
     missingFields: "Please fill out all required fields.",
     admin: {
       required: "This needs administrator rights.",
@@ -1730,7 +1733,7 @@ export const en = {
       hint: "Edit the rules values like campaign content. They apply to every campaign that keeps this entry.",
       edit: "Edit rules values",
       reset: "Use SRD rules values",
-      invalid: "The rules values are not complete: {problems}",
+      invalid: "Some rules values are missing or invalid. Check these fields: {problems}",
       noForm: "Languages have no rules values.",
     },
     save: "Save changes",
@@ -2096,7 +2099,7 @@ export const en = {
     submit: "Save",
     submitting: "Saving...",
     saveFailed: "The content could not be saved. Check your connection and try again.",
-    invalid: "Some values are not valid: {problems}",
+    invalid: "Some values are missing or invalid. Check these fields: {problems}",
     navNote: "Saved only when you finish the wizard.",
     steps: {
       template: "Template",

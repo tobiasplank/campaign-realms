@@ -6,6 +6,7 @@ import {
 } from '../../../lib/supabase';
 import { hashRecoveryCode } from '../../../lib/mfa/recoveryCodes';
 import { readProfileFlags, updateProfileAsServer } from '../../../lib/auth/profileFlags';
+import { errorCode } from '../../../lib/api/errors';
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -229,7 +230,7 @@ export const POST: APIRoute = async (context) => {
     });
 
     if (updateError) {
-      console.error('[Password API] Auth password update error:', updateError);
+      console.error('[Password API] Auth password update error:', errorCode(updateError));
       return new Response(
         JSON.stringify({
           success: false,
@@ -240,7 +241,10 @@ export const POST: APIRoute = async (context) => {
     }
 
     // 4. Update profiles table with last_password_change timestamp
-    await updateProfileAsServer(serviceClient, currentUser.id, { last_password_change: new Date().toISOString() });
+    // The password itself is already changed; a missing timestamp only affects the display
+    if (!(await updateProfileAsServer(serviceClient, currentUser.id, { last_password_change: new Date().toISOString() }))) {
+      console.error('[Password API] Recording the change date failed');
+    }
 
     return new Response(
       JSON.stringify({
@@ -250,7 +254,7 @@ export const POST: APIRoute = async (context) => {
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
   } catch (err: any) {
-    console.error('[Password API] Unexpected error:', err);
+    console.error('[Password API] Unexpected error:', errorCode(err));
     return new Response(
       JSON.stringify({
         success: false,
