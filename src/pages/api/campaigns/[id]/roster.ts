@@ -12,7 +12,7 @@
  *       { action: 'partyInactive', partyId, inactive }            DM roles
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonOrNull } from '../../../../lib/http';
 import { UUID } from '../../../../lib/characters/server';
 import { contentError, contentRequest } from '../../../../lib/campaignContent/server';
 import type { PartySettings, Roster, RosterAction } from '../../../../lib/campaign/roster';
@@ -80,7 +80,7 @@ export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale } = request;
-  const change = parseAction(await context.request.json().catch(() => null));
+  const change = parseAction(await readJsonOrNull(context.request));
   if (!change) return contentError('invalidRequest', 400, locale);
 
   const { error } = await (() => {

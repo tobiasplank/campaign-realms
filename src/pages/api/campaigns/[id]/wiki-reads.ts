@@ -6,9 +6,8 @@
  *       membership and that the caller can read the entry)
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonBody } from '../../../../lib/http';
 import { UUID } from '../../../../lib/characters/server';
-import { readJsonBody } from '../../../../lib/characters/wire';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import type { WikiRead } from '../../../../lib/wiki/reads';
 

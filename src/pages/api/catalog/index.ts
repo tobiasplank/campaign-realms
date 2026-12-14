@@ -9,9 +9,9 @@
  */
 import type { APIRoute } from 'astro';
 import { resolveLocale, translate } from '../../../i18n';
-import { json } from '../../../lib/http';
+import { json, readJsonBody } from '../../../lib/http';
 import { createSupabaseServerClient } from '../../../lib/supabase';
-import { base64ByteLength, base64ToBytea, byteaToBase64, readJsonBody } from '../../../lib/characters/wire';
+import { base64ByteLength, base64ToBytea, byteaToBase64 } from '../../../lib/characters/wire';
 import { CIPHERTEXT_TIERS } from '../../../lib/crypto/padding';
 import { HYBRID_WRAPPED_BYTES } from '../../../lib/crypto/keyWrap';
 import { parseQuotaError } from '../../../lib/storage/quota';

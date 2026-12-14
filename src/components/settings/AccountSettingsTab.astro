@@ -168,7 +168,7 @@ const clientStrings = {
       btnLoading?.classList.remove('hidden');
 
       try {
-        const payload: Record<string, any> = { username, displayName, email };
+        const payload: Record<string, string | undefined> = { username, displayName, email };
         if (email !== originalEmail && currentPassword) {
           payload.currentPassword = currentPassword;
         }
@@ -196,7 +196,8 @@ const clientStrings = {
             showAlert(alertBox, msg.errors[data.error] || msg.profileErrorMessage, 'danger');
           }
         }
-      } catch (err: any) {
+      } catch (err) {
+        console.error('[settings] Saving the profile failed:', err);
         showAlert(alertBox, msg.networkError, 'danger');
       } finally {
         if (submitBtn) submitBtn.disabled = false;

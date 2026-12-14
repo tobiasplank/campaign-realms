@@ -7,18 +7,18 @@
  * POST /api/auth/seed-reset/complete { challengeId, proof, password, confirmPassword, mfaCode? }
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonOrNull } from '../../../../lib/http';
 import { createSupabaseServiceClient } from '../../../../lib/supabase';
 import { base64ToBytes } from '../../../../lib/crypto/encoding';
 import { digestsEqual, SEED_CHALLENGE_MAX_ATTEMPTS, sha256Hex } from '../../../../lib/auth/seedReset';
 import { validateNewPassword } from '../../../../lib/auth/passwordReset';
 import { hashRecoveryCode } from '../../../../lib/mfa/recoveryCodes';
 import { errorCode } from '../../../../lib/api/errors';
+import { UUID } from '../../../../lib/validate';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const POST: APIRoute = async ({ request, locals }) => {
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = ((await readJsonOrNull(request)) ?? {}) as Record<string, unknown>;
   const { challengeId, proof, password, confirmPassword, mfaCode } = body;
   if (typeof challengeId !== 'string' || !UUID.test(challengeId) || typeof proof !== 'string' || proof.length > 100) {
     return json({ error: 'missingFields' }, 400);

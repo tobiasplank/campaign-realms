@@ -5,6 +5,7 @@
  */
 import { campaignPath } from '../campaign/invites';
 import { isLogSeverity, type LogSeverity } from '../campaign/logs';
+import { UUID } from '../validate';
 
 export const NOTIFICATION_KINDS = [
   'member_joined',
@@ -76,7 +77,6 @@ export function notificationHref(kind: NotificationKind, campaignPublicId: strin
   }
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The body of POST /api/notifications: either a list of ids or all */
 export function parseMarkRead(body: unknown): { all: true } | { ids: string[] } | null {

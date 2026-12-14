@@ -12,6 +12,7 @@
  */
 import { cleanVeilHint, emptyWikiDoc, isAudienceKey, parseWikiDoc, type WikiDoc, type WikiVeil } from './doc';
 import { parseWikiImage, WIKI_IMAGE_LIMITS, type WikiImage } from './images';
+import { UUID } from '../validate';
 
 export const WIKI_PAYLOAD_VERSION = 1;
 
@@ -155,7 +156,6 @@ export interface WikiPayload {
   source?: WikiOriginRef;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isId = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
 const isLabel = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= max && value === value.trim();

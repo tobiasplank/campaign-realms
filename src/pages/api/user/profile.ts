@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
-import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
-import { json } from '../../../lib/http';
+import { createSupabaseAnonClient, createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
+import { json, readJsonOrNull } from '../../../lib/http';
+import { escapeLike, hasOnly, isObject } from '../../../lib/validate';
 import { confirmRedirectUrl } from '../../../lib/auth/confirm';
 import type { TablesUpdate } from '../../../types/database.types';
 import { logApiError, errorCode } from '../../../lib/api/errors';
@@ -22,12 +23,16 @@ export const POST: APIRoute = async (context) => {
   }
 
   try {
-    const body = await context.request.json();
-    const { username, displayName, email, currentPassword } = body;
-
-    const trimmedUsername = typeof username === 'string' ? username.trim() : undefined;
-    const trimmedDisplayName = typeof displayName === 'string' ? displayName.trim() : undefined;
-    const trimmedEmail = typeof email === 'string' ? email.trim().toLowerCase() : undefined;
+    const body = await readJsonOrNull(context.request);
+    if (!isObject(body) || !hasOnly(body, ['username', 'displayName', 'email', 'currentPassword'])) {
+      return fail('failed', 400);
+    }
+    const textOf = (value: unknown): string | undefined =>
+      typeof value === 'string' && value.length <= 1024 ? value : undefined;
+    const trimmedUsername = textOf(body.username)?.trim();
+    const trimmedDisplayName = textOf(body.displayName)?.trim();
+    const trimmedEmail = textOf(body.email)?.trim().toLowerCase();
+    const currentPassword = textOf(body.currentPassword) ?? '';
 
     // 1. Validate Username if provided
     if (trimmedUsername !== undefined) {
@@ -46,7 +51,7 @@ export const POST: APIRoute = async (context) => {
       const { data: existingUser, error: checkError } = await clientToCheck
         .from('profiles')
         .select('id')
-        .ilike('username', trimmedUsername)
+        .ilike('username', escapeLike(trimmedUsername))
         .neq('id', currentUser.id)
         .maybeSingle();
 
@@ -74,9 +79,12 @@ export const POST: APIRoute = async (context) => {
         return fail('passwordRequired', 400);
       }
 
-      // Verify current password by attempting a credential check
+      // Verify the current password on a client that persists nothing, so the
+      // check never replaces this session (and its second factor) in the cookies.
       if (currentUser.email) {
-        const { error: verifyPassError } = await supabase.auth.signInWithPassword({
+        const verifyClient = createSupabaseAnonClient();
+        if (!verifyClient) return fail('failed', 500);
+        const { error: verifyPassError } = await verifyClient.auth.signInWithPassword({
           email: currentUser.email,
           password: currentPassword,
         });
@@ -159,7 +167,7 @@ export const POST: APIRoute = async (context) => {
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Profile API] Unexpected error:', errorCode(err));
     return new Response(
       JSON.stringify({

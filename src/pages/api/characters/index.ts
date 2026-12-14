@@ -1,7 +1,6 @@
 import type { APIRoute } from 'astro';
-import { json } from '../../../lib/http';
+import { json, readJsonBody } from '../../../lib/http';
 import { characterRequest, characterWriteError, errorResponse, loadOwnCharacters, UUID } from '../../../lib/characters/server';
-import { readJsonBody } from '../../../lib/characters/wire';
 import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
 
 /**

@@ -1,3 +1,4 @@
+import { UUID } from '../validate';
 /**
  * Change signals sent by the database trigger private.broadcast_change()
  * (migration realtime_broadcasts). A signal names the table and operation,
@@ -40,7 +41,6 @@ export interface ChangeSignal {
   campaign: string | null;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OPS: readonly RealtimeOp[] = ['INSERT', 'UPDATE', 'DELETE'];
 
 export function isUuid(value: unknown): value is string {

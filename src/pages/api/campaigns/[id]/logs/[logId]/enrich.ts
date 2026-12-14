@@ -4,7 +4,7 @@
  * (public.enrich_campaign_log checks actor, age, floor and key version).
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../../../lib/http';
+import { json, readJsonOrNull, SEALED_BODY_BYTES } from '../../../../../../lib/http';
 import { UUID } from '../../../../../../lib/characters/server';
 import { contentError, contentRequest, contentWriteError } from '../../../../../../lib/campaignContent/server';
 import { isLogSeverity } from '../../../../../../lib/campaign/logs';
@@ -17,7 +17,7 @@ export const POST: APIRoute = async (context) => {
   const { supabase, locale } = request;
   const logId = context.params.logId ?? '';
   if (!UUID.test(logId)) return contentError('notFound', 404, locale);
-  const body = (await context.request.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await readJsonOrNull(context.request, SEALED_BODY_BYTES)) as Record<string, unknown> | null;
   if (!body) return contentError('invalidRequest', 400, locale);
   const { severity, keyVersion, iv, ciphertext } = body;
   if (!isLogSeverity(severity) || !Number.isInteger(keyVersion) || (keyVersion as number) < 1) return contentError('invalidRequest', 400, locale);

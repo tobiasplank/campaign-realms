@@ -10,9 +10,9 @@
  * Contents are end-to-end encrypted; the server checks sizes only.
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonBody } from '../../../../lib/http';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';
-import { base64ByteLength, base64ToBytea, byteaToBase64, readJsonBody } from '../../../../lib/characters/wire';
+import { base64ByteLength, base64ToBytea, byteaToBase64 } from '../../../../lib/characters/wire';
 import { CIPHERTEXT_TIERS } from '../../../../lib/crypto/padding';
 import { HYBRID_WRAPPED_BYTES } from '../../../../lib/crypto/keyWrap';
 import { HYBRID_SIGNATURE_BYTES } from '../../../../lib/crypto/signing';

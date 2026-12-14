@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
-import { base64ByteLength, readJsonBody, toCharacterSection } from '../../../../lib/characters/wire';
+import { json, readJsonBody } from '../../../../lib/http';
+import { base64ByteLength, toCharacterSection } from '../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';
 import { CHARACTER_SECTIONS } from '../../../../lib/crypto/characterSections';
 import { HYBRID_WRAPPED_BYTES } from '../../../../lib/crypto/keyWrap';

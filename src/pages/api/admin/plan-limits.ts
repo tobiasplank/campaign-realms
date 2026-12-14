@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { adminRequest } from '../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../lib/audit';
-import { json } from '../../../lib/http';
+import { json, readJsonOrNull } from '../../../lib/http';
 import { parsePlanLimitsInput, PLAN_LIMIT_FIELDS } from '../../../lib/storage/planLimits';
 
 /**
@@ -15,7 +15,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (!gate.ok) return gate.response;
   const { db, userId } = gate;
 
-  const parsed = parsePlanLimitsInput(await request.json().catch(() => null));
+  const parsed = parsePlanLimitsInput(await readJsonOrNull(request));
   if (!parsed.ok) return json({ error: 'invalidLimits', field: parsed.field }, 400);
   if (Object.keys(parsed.values).length === 0) return json({ error: 'invalidLimits', field: null }, 400);
 

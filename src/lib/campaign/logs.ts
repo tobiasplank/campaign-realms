@@ -14,6 +14,7 @@ import type { Identity } from '../crypto/identity';
 import { multiclassesOf } from '../rules/srd521/multiclass';
 import type { CharacterBuild } from '../rules/srd521/types';
 import { ensureCampaignKeys } from './keys';
+import { UUID } from '../validate';
 
 export const LOG_SEVERITIES = ['error', 'warning', 'info'] as const;
 export type LogSeverity = (typeof LOG_SEVERITIES)[number];
@@ -137,7 +138,6 @@ export interface LogFilter {
 
 export const DEFAULT_LOG_FILTER: LogFilter = { severities: [], categories: [], player: null, sort: 'newest' };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const csv = <T extends string>(value: string | null, check: (item: unknown) => item is T): T[] =>
   [...new Set((value ?? '').split(',').filter(check))];

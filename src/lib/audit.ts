@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '../types/database.types';
 import { createSupabaseServiceClient } from './supabase';
+import { errorCode } from './api/errors';
 
 export interface AuditLogParams {
   adminId: string;
@@ -33,13 +34,13 @@ export async function logAdminAction(params: AuditLogParams): Promise<boolean> {
     });
 
     if (error) {
-      console.error('[AuditLog] Failed to insert audit log entry:', error.message);
+      console.error('[AuditLog] Failed to insert audit log entry:', errorCode(error));
       return false;
     }
 
     return true;
-  } catch (err: any) {
-    console.error('[AuditLog] Exception logging audit action:', err?.message);
+  } catch (err) {
+    console.error('[AuditLog] Exception logging audit action:', errorCode(err));
     return false;
   }
 }

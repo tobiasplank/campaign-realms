@@ -170,7 +170,7 @@ async function loadSourceImage(file: File): Promise<{ sourceImage: CanvasImageSo
   if (typeof createImageBitmap !== 'undefined') {
     try {
       // Auto-correct EXIF orientation via createImageBitmap options
-      const bitmap = await (createImageBitmap as any)(file, { imageOrientation: 'from-image' });
+      const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
       return { sourceImage: bitmap, originalWidth: bitmap.width, originalHeight: bitmap.height };
     } catch {
       // Fallback without options if unsupported

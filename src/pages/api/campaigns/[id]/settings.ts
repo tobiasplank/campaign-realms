@@ -2,8 +2,11 @@ import type { APIRoute } from 'astro';
 import { CAMPAIGN_IMAGE_USES, cropsToJson, parseImageCrops } from '../../../../lib/images/crop';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { canManageCampaign } from '../../../../lib/rbac';
-import type { CampaignModules, CampaignRole, TablesUpdate } from '../../../../types/database.types';
-import { parseCampaignModules } from '../../../../lib/campaign/modules';
+import type { CampaignRole, TablesUpdate } from '../../../../types/database.types';
+import { parseCampaignModules, parseModulesInput } from '../../../../lib/campaign/modules';
+import { parseCampaignLanguages } from '../../../../lib/campaign/wizard';
+import { readJsonOrNull } from '../../../../lib/http';
+import { hasOnly, isObject, isText, isUuid } from '../../../../lib/validate';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { toCampaign } from '../../../../lib/campaign/campaign';
 import { parseAssetProxyUrl } from '../../../../lib/assets';
@@ -11,13 +14,25 @@ import { parseMessageRetention } from '../../../../lib/campaign/messages';
 import { parseCharacterRulesInput } from '../../../../lib/campaign/rules';
 import { campaignMedia, deleteMedia, deleteMediaGroups, limitErrorResponse, mediaWithPreview } from '../../../../lib/storage/media';
 import { resolveLocale, translate } from '../../../../i18n';
-import { dbErrorResponse, logApiError } from '../../../../lib/api/errors';
+import { apiError, dbErrorResponse, logApiError } from '../../../../lib/api/errors';
+
+const SETTINGS_KEYS = [
+  'title',
+  'description',
+  'languages',
+  'thumbnail_url',
+  'thumbnail_crops',
+  'modules',
+  'message_retention',
+  'log_retention',
+  'character_rules',
+] as const;
 
 export const GET: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
   const campaignId = context.params.id;
 
-  if (!campaignId) {
+  if (!isUuid(campaignId)) {
     return new Response(
       JSON.stringify({ success: false, error: context.locals.t('api.campaign.idRequired') }),
       { status: 400, headers: { 'Content-Type': 'application/json' } }
@@ -88,7 +103,7 @@ export const PATCH: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
   const campaignId = context.params.id;
 
-  if (!campaignId) {
+  if (!isUuid(campaignId)) {
     return new Response(
       JSON.stringify({ success: false, error: context.locals.t('api.campaign.idRequired') }),
       { status: 400, headers: { 'Content-Type': 'application/json' } }
@@ -155,7 +170,10 @@ export const PATCH: APIRoute = async (context) => {
     }
 
     // 4. Validate partial updates
-    const body = await context.request.json();
+    const body = await readJsonOrNull(context.request);
+    if (!isObject(body) || !hasOnly(body, SETTINGS_KEYS)) {
+      return apiError(context.locals.locale, 'api.invalidRequest', 400);
+    }
     const updates: TablesUpdate<'campaigns'> = {
       updated_at: new Date().toISOString(),
     };
@@ -192,7 +210,8 @@ export const PATCH: APIRoute = async (context) => {
     }
 
     if (body.languages !== undefined) {
-      if (!Array.isArray(body.languages) || body.languages.length === 0) {
+      const languages = parseCampaignLanguages(body.languages);
+      if (!languages) {
         return new Response(
           JSON.stringify({
             success: false,
@@ -201,9 +220,7 @@ export const PATCH: APIRoute = async (context) => {
           { status: 400, headers: { 'Content-Type': 'application/json' } }
         );
       }
-      updates.languages = body.languages
-        .filter((l: any) => typeof l === 'string' && l.trim().length > 0)
-        .map((l: string) => l.trim().toLowerCase());
+      updates.languages = languages;
     }
 
     // Thumbnail: only covers uploaded for this campaign or by this user; the
@@ -284,43 +301,10 @@ export const PATCH: APIRoute = async (context) => {
       updates.character_rules = { ...rules };
     }
 
-    if (body.modules !== undefined && typeof body.modules === 'object') {
-      const currentModules = parseCampaignModules(existingCampaign.modules);
-
-      const updatedModules: CampaignModules = {
-        battlemaps:
-          typeof body.modules.battlemaps === 'boolean'
-            ? body.modules.battlemaps
-            : currentModules.battlemaps,
-        audio:
-          typeof body.modules.audio === 'boolean'
-            ? body.modules.audio
-            : currentModules.audio,
-        codex:
-          typeof body.modules.codex === 'boolean'
-            ? body.modules.codex
-            : currentModules.codex,
-        handouts:
-          typeof body.modules.handouts === 'boolean'
-            ? body.modules.handouts
-            : currentModules.handouts,
-        encounters:
-          typeof body.modules.encounters === 'boolean'
-            ? body.modules.encounters
-            : currentModules.encounters,
-        journal:
-          typeof body.modules.journal === 'boolean'
-            ? body.modules.journal
-            : currentModules.journal,
-        planning:
-          typeof body.modules.planning === 'boolean'
-            ? body.modules.planning
-            : currentModules.planning,
-        quests: typeof body.modules.quests === 'boolean' ? body.modules.quests : currentModules.quests,
-        shops: typeof body.modules.shops === 'boolean' ? body.modules.shops : currentModules.shops,
-      };
-
-      updates.modules = updatedModules;
+    if (body.modules !== undefined) {
+      const modules = parseModulesInput(body.modules, parseCampaignModules(existingCampaign.modules));
+      if (!modules) return apiError(context.locals.locale, 'api.invalidRequest', 400);
+      updates.modules = modules;
     }
 
     // 5. Apply update in database
@@ -373,7 +357,7 @@ export const DELETE: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
   const campaignId = context.params.id;
 
-  if (!campaignId) {
+  if (!isUuid(campaignId)) {
     return new Response(
       JSON.stringify({ success: false, error: context.locals.t('api.campaign.idRequired') }),
       { status: 400, headers: { 'Content-Type': 'application/json' } }
@@ -426,15 +410,11 @@ export const DELETE: APIRoute = async (context) => {
     }
 
     // 4. Validate confirmation campaign title
-    let confirmTitle = '';
-    try {
-      const body = await context.request.json();
-      confirmTitle = typeof body?.confirmTitle === 'string' ? body.confirmTitle.trim() : '';
-    } catch {
-      // Body may be empty if not passed as JSON
-    }
+    // Required: deleting is irreversible, so only the typed title confirms it.
+    const body = await readJsonOrNull(context.request);
+    const confirmTitle = isObject(body) && isText(body.confirmTitle, 200) ? body.confirmTitle.trim() : '';
 
-    if (confirmTitle && confirmTitle.toLowerCase() !== existingCampaign.title.trim().toLowerCase()) {
+    if (confirmTitle.toLowerCase() !== existingCampaign.title.trim().toLowerCase()) {
       return new Response(
         JSON.stringify({
           success: false,

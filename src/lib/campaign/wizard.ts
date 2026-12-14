@@ -14,6 +14,19 @@ export const CAMPAIGN_DESCRIPTION_MAX = 2000;
 /** Campaign languages offered in the wizard (ISO 639-1) */
 export const CAMPAIGN_LANGUAGES = ['de', 'en', 'fr', 'es', 'it'] as const;
 
+/** Campaign languages from a request body: offered codes only, at least one, no repeats; else null */
+export function parseCampaignLanguages(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > CAMPAIGN_LANGUAGES.length) return null;
+  const languages: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== 'string') return null;
+    const code = entry.trim().toLowerCase();
+    if (!(CAMPAIGN_LANGUAGES as readonly string[]).includes(code) || languages.includes(code)) return null;
+    languages.push(code);
+  }
+  return languages;
+}
+
 export interface CampaignBasics {
   title: string;
   languages: string[];

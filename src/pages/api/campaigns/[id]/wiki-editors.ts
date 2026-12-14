@@ -9,9 +9,8 @@
  *      of one entry (DM roles; RLS and the prepare trigger check the ids).
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonBody } from '../../../../lib/http';
 import { UUID } from '../../../../lib/characters/server';
-import { readJsonBody } from '../../../../lib/characters/wire';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import type { WikiEditorRow } from '../../../../lib/wiki/editors';
 

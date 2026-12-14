@@ -21,9 +21,9 @@
  * Contents are end-to-end encrypted; the server checks sizes and roles only.
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonBody } from '../../../../lib/http';
 import { characterRequest, errorResponse, UUID } from '../../../../lib/characters/server';
-import { byteaToBase64, readJsonBody } from '../../../../lib/characters/wire';
+import { byteaToBase64 } from '../../../../lib/characters/wire';
 import {
   MAX_FLAGGED_WRAPS,
   toAuthorRole,

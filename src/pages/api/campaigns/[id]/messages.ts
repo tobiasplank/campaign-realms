@@ -12,7 +12,7 @@
  *       advancement entries and limit the rate
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonOrNull, SEALED_BODY_BYTES } from '../../../../lib/http';
 import { loadPeople } from '../../../../lib/characters/server';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import { ROLL_STREAM_LIMIT, type MessageEnvelope } from '../../../../lib/campaign/rollStream';
@@ -63,7 +63,7 @@ export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId, userId } = request;
-  const body = (await context.request.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await readJsonOrNull(context.request, SEALED_BODY_BYTES)) as Record<string, unknown> | null;
   if (!body || !isMessageType(body.type)) return contentError('invalidRequest', 400, locale);
   const { keyVersion, iv, ciphertext } = body;
   if (!Number.isInteger(keyVersion) || (keyVersion as number) < 1) return contentError('invalidRequest', 400, locale);

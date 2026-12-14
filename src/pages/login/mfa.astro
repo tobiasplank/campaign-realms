@@ -104,13 +104,15 @@ if (!user) {
 
     <!-- Footer Section with Back to Login -->
     <div class="text-center text-xs text-fg-muted pt-3 border-t border-line-subtle">
-      <a
-        href="/api/auth/logout"
-        class="inline-flex items-center justify-center gap-1.5 text-xs text-fg-muted hover:text-fg-secondary transition-colors"
-      >
-        <Icon name="arrow-left" />
-        <span>{t('auth.mfaChallenge.backToLogin')}</span>
-      </a>
+      <form action="/api/auth/logout" method="POST" class="m-0">
+        <button
+          type="submit"
+          class="inline-flex min-h-6 items-center justify-center gap-1.5 text-xs text-fg-muted hover:text-fg-secondary transition-colors"
+        >
+          <Icon name="arrow-left" />
+          <span>{t('auth.mfaChallenge.backToLogin')}</span>
+        </button>
+      </form>
     </div>
   </div>
 </AuthLayout>

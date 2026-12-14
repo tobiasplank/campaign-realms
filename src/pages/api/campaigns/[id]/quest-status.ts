@@ -6,17 +6,17 @@
  * POST { questId: uuid, status: 'offered' | 'accepted' | 'completed' | 'failed' | 'abandoned' }
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonOrNull } from '../../../../lib/http';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
+import { UUID } from '../../../../lib/validate';
 
 const STATUSES = ['offered', 'accepted', 'completed', 'failed', 'abandoned'] as const;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId } = request;
-  const body = (await context.request.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await readJsonOrNull(context.request)) as Record<string, unknown> | null;
   const questId = body?.questId;
   const status = body?.status;
   if (typeof questId !== 'string' || !UUID.test(questId) || !STATUSES.includes(status as (typeof STATUSES)[number])) return contentError('invalidRequest', 400, locale);

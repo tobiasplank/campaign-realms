@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { errorCode } from '../../../lib/api/errors';
 import { adminRequest } from '../../../lib/auth/admin';
 
 export const GET: APIRoute = async ({ locals, url }) => {
@@ -55,7 +56,8 @@ export const GET: APIRoute = async ({ locals, url }) => {
       JSON.stringify({ logs: enrichedLogs }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
+  } catch (err) {
+    console.error('[Admin audit logs] Unexpected error:', errorCode(err));
     return new Response(
       JSON.stringify({ success: false, error: 'serverError', message: locals.t('api.serverError') }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }

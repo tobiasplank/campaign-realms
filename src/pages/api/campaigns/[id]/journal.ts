@@ -16,9 +16,9 @@
  * revision chain, size tiers, quotas and the rate limit.
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonBody } from '../../../../lib/http';
 import { UUID } from '../../../../lib/characters/server';
-import { base64ByteLength, base64ToBytea, byteaToBase64, readJsonBody } from '../../../../lib/characters/wire';
+import { base64ByteLength, base64ToBytea, byteaToBase64 } from '../../../../lib/characters/wire';
 import { contentRequest } from '../../../../lib/campaignContent/server';
 import { limitErrorResponse } from '../../../../lib/storage/media';
 import { createSupabaseServiceClient } from '../../../../lib/supabase';

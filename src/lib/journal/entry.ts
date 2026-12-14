@@ -14,8 +14,8 @@
  */
 import type { Json } from '../../types/database.types';
 import { parseVeilHints, type VeilHints } from '../textFragments/fragment';
+import { UUID } from '../validate';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const JOURNAL_LIMITS = { title: 200, text: 20000, comment: 2000, inGameDate: 100 } as const;
 

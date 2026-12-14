@@ -8,7 +8,7 @@
  */
 import type { APIRoute } from 'astro';
 import { randomBytes } from 'node:crypto';
-import { json } from '../../../../lib/http';
+import { json, readJsonOrNull } from '../../../../lib/http';
 import { createSupabaseServiceClient, getServiceRoleKey } from '../../../../lib/supabase';
 import {
   createSeedSecret,
@@ -26,7 +26,7 @@ import { errorCode } from '../../../../lib/api/errors';
 const HOUR_MS = 60 * 60 * 1000;
 
 export const POST: APIRoute = async ({ request }) => {
-  const body = (await request.json().catch(() => ({}))) as { identifier?: unknown };
+  const body = ((await readJsonOrNull(request)) ?? {}) as { identifier?: unknown };
   const identifier = typeof body.identifier === 'string' ? body.identifier.trim() : '';
   if (!identifier || identifier.length > 320) return json({ error: 'missingFields' }, 400);
 

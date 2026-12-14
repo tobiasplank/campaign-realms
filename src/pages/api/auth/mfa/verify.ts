@@ -2,6 +2,8 @@ import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
 import { generateRecoveryCodes, hashRecoveryCode } from '../../../../lib/mfa/recoveryCodes';
+import { readTextFields } from '../../../../lib/http';
+import { isUuid } from '../../../../lib/validate';
 import { apiError, errorCode, logApiError } from '../../../../lib/api/errors';
 
 export const POST: APIRoute = async (context) => {
@@ -23,10 +25,11 @@ export const POST: APIRoute = async (context) => {
   }
 
   try {
-    const body = await context.request.json();
-    const { factorId, code } = body;
+    const body = await readTextFields(context.request, ['factorId', 'code'], 64);
+    const factorId = body?.factorId ?? '';
+    const code = body?.code ?? '';
 
-    if (!factorId || !code) {
+    if (!isUuid(factorId) || !code) {
       return new Response(
         JSON.stringify({
           success: false,
@@ -36,7 +39,7 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
-    const trimmedCode = code.toString().trim();
+    const trimmedCode = code.trim();
 
     // 1. Verify TOTP code with Supabase Auth MFA
     const { data: verifyData, error: verifyError } = await supabase.auth.mfa.challengeAndVerify({
@@ -101,7 +104,7 @@ export const POST: APIRoute = async (context) => {
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
+  } catch (err) {
     console.error('[MFA Verify API] Unexpected error:', errorCode(err));
     return new Response(
       JSON.stringify({

@@ -1,29 +1,23 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServiceClient } from '../../../lib/supabase';
 import { getSystemSettings } from '../../../lib/settings';
-import { safeRedirectPath } from '../../../lib/http';
+import { readTextFields, safeRedirectPath } from '../../../lib/http';
 import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
 import { readProfileFlags } from '../../../lib/auth/profileFlags';
 import { errorCode } from '../../../lib/api/errors';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   try {
-    let identifier = '';
-    let password = '';
-    let redirectTarget: string | null = null;
-
-    const contentType = request.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      const body = await request.json();
-      identifier = typeof body?.identifier === 'string' ? body.identifier.trim() : '';
-      password = typeof body?.password === 'string' ? body.password : '';
-      redirectTarget = typeof body.redirect === 'string' ? body.redirect : null;
-    } else if (contentType.includes('application/x-www-form-urlencoded') || contentType.includes('multipart/form-data')) {
-      const formData = await request.formData();
-      identifier = (formData.get('identifier')?.toString() || '').trim();
-      password = formData.get('password')?.toString() || '';
-      redirectTarget = formData.get('redirect')?.toString() ?? null;
+    const fields = await readTextFields(request, ['identifier', 'password', 'redirect']);
+    if (!fields) {
+      return new Response(
+        JSON.stringify({ error: 'missingFields' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
     }
+    const identifier = fields.identifier.trim();
+    const password = fields.password;
+    const redirectTarget = fields.redirect || null;
 
     if (!identifier || !password) {
       return new Response(
@@ -92,32 +86,21 @@ export const POST: APIRoute = async ({ request, locals }) => {
       );
     }
 
-    // Sync profile record in profiles table to ensure future username lookups succeed
-    const finalUsername =
-      data.user.user_metadata?.username ||
-      (!isEmail ? identifier : data.user.email?.split('@')[0]);
-
-    // user_metadata is writable by the user and never grants privileges;
-    // the flags come from the profile through the service role (WP-01).
-    let isMfaEnabled = Boolean(data.user.user_metadata?.mfa_enabled);
-    let isBanned = false;
-    let isAdmin = Boolean(data.user.app_metadata?.is_admin);
-
+    // user_metadata is writable by the user and never decides anything here:
+    // the flags come from the profile through the service role (WP-01), and the
+    // profile row (with its checked username) is made by handle_new_user.
     const flags = await readProfileFlags(serviceClient, data.user.id);
-    if (flags) {
-      isMfaEnabled = flags.mfaEnabled;
-      isBanned = flags.isBanned;
-      isAdmin = flags.isAdmin;
+    if (!flags) {
+      await locals.supabase.auth.signOut();
+      return new Response(
+        JSON.stringify({ error: 'serverError' }),
+        { status: 503, headers: { 'Content-Type': 'application/json' } }
+      );
     }
-
-    if (serviceClient && finalUsername && data.user.email) {
-      const { error: syncError } = await serviceClient.from('profiles').upsert({
-        id: data.user.id,
-        username: finalUsername,
-      });
-      // Non-blocking sync
-      if (syncError) console.warn('[Auth Login] Username sync failed:', syncError.code);
-    }
+    const { isBanned, isAdmin } = flags;
+    let isMfaEnabled = flags.mfaEnabled;
+    const metaUsername: unknown = data.user.user_metadata?.username;
+    const finalUsername = typeof metaUsername === 'string' ? metaUsername : null;
 
     // Check if user is banned
     if (isBanned) {
@@ -147,8 +130,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
       if (aalData && (aalData.nextLevel === 'aal2' || isMfaEnabled)) {
         isMfaEnabled = true;
       }
-    } catch {
-      // Fallback to metadata / profile
+    } catch (err) {
+      console.warn('[Auth Login] Assurance check failed:', errorCode(err));
     }
 
     if (isMfaEnabled) {
@@ -180,7 +163,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
+  } catch (err) {
+    console.error('[Auth Login] Failed:', errorCode(err));
     return new Response(
       JSON.stringify({ error: 'serverError' }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }

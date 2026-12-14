@@ -11,7 +11,7 @@
  *       { action: 'append', encounterId, scope, keyVersion, iv, ciphertext }
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonOrNull, SEALED_BODY_BYTES } from '../../../../lib/http';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { isCampaignDm } from '../../../../lib/rbac';
@@ -96,7 +96,7 @@ export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId } = request;
-  const body = (await context.request.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await readJsonOrNull(context.request, SEALED_BODY_BYTES)) as Record<string, unknown> | null;
   if (!body) return contentError('invalidRequest', 400, locale);
 
   if (body.action === 'start') {

@@ -19,11 +19,11 @@
  */
 import type { APIContext, APIRoute } from 'astro';
 import { resolveLocale, type Locale, translate } from '../../../../i18n';
-import { json } from '../../../../lib/http';
+import { json, readJsonBody } from '../../../../lib/http';
 import { limitErrorResponse } from '../../../../lib/storage/media';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
 import { UUID } from '../../../../lib/characters/server';
-import { base64ByteLength, base64ToBytea, byteaToBase64, readJsonBody, toCharacterSection } from '../../../../lib/characters/wire';
+import { base64ByteLength, base64ToBytea, byteaToBase64, toCharacterSection } from '../../../../lib/characters/wire';
 import { HYBRID_WRAPPED_BYTES, SYMMETRIC_WRAPPED_BYTES } from '../../../../lib/crypto/keyWrap';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { toCampaignRole } from '../../../../lib/campaign/roles';

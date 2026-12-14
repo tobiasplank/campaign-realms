@@ -12,6 +12,7 @@
  *   shop journal: every booked, declined and undone trade.
  */
 import { isAudienceKey } from '../wiki/doc';
+import { UUID } from '../validate';
 
 export const SHOP_VERSION = 1;
 
@@ -146,7 +147,6 @@ export type BaseStockLine = Omit<StockLine, 'id' | 'quantity'> & { quantity: num
 
 export const baseStockKey = (line: { ref: string; condition?: string }): string => `${line.ref}|${line.condition ?? ''}`;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const ITEM_REF = /^(srd|campaign):\S{1,200}$/;
 const STAGE_ID = /^[a-z0-9_-]{1,40}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;

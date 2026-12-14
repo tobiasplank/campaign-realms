@@ -14,6 +14,7 @@
  */
 import type { CampaignCharacterRules } from './rules';
 import { earnedLevel, xpForLevel } from '../rules/srd521/advancement';
+import { UUID } from '../validate';
 
 export const LEDGER_VERSION = 1;
 export const REQUEST_VERSION = 1;
@@ -72,7 +73,6 @@ export interface AdvancementRequest {
 
 export const emptyLedger = (): AdvancementLedger => ({ v: LEDGER_VERSION, characters: {}, log: [], handled: [] });
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isInt = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 const isReason = (value: unknown): value is string => typeof value === 'string' && value.length <= ADVANCEMENT_LIMITS.reason;

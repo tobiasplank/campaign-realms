@@ -1,4 +1,6 @@
 import type { APIRoute } from 'astro';
+import { escapeLike } from '../../../../lib/validate';
+import { errorCode } from '../../../../lib/api/errors';
 import { adminRequest } from '../../../../lib/auth/admin';
 
 export const GET: APIRoute = async ({ locals, url }) => {
@@ -15,7 +17,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
       .limit(100);
 
     if (searchQuery) {
-      query = query.ilike('title', `%${searchQuery}%`);
+      query = query.ilike('title', `%${escapeLike(searchQuery.slice(0, 100))}%`);
     }
 
     const { data: campaigns, error } = await query;
@@ -46,18 +48,19 @@ export const GET: APIRoute = async ({ locals, url }) => {
     const campaignIds = (campaigns || []).map((c) => c.id);
     const memberCountsMap = new Map<string, number>();
 
-    if (campaignIds.length > 0) {
-      const { data: members } = await db
-        .from('campaign_members')
-        .select('campaign_id');
-
-      if (members) {
-        members.forEach((m) => {
-          const current = memberCountsMap.get(m.campaign_id) || 0;
-          memberCountsMap.set(m.campaign_id, current + 1);
-        });
-      }
-    }
+    // One exact count per listed campaign (at most 100): a single unfiltered
+    // select would stop at the PostgREST row limit and count wrong.
+    const counts = await Promise.all(
+      campaignIds.map(async (campaignId) => {
+        const { count, error: countError } = await db
+          .from('campaign_members')
+          .select('campaign_id', { count: 'exact', head: true })
+          .eq('campaign_id', campaignId);
+        if (countError) console.warn('[Admin campaigns] Member count failed:', errorCode(countError));
+        return [campaignId, count ?? 0] as const;
+      })
+    );
+    for (const [campaignId, count] of counts) memberCountsMap.set(campaignId, count);
 
     const { data: usageRows } = campaignIds.length
       ? await db
@@ -79,7 +82,8 @@ export const GET: APIRoute = async ({ locals, url }) => {
       JSON.stringify({ campaigns: enrichedCampaigns }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
+  } catch (err) {
+    console.error('[Admin campaigns] Unexpected error:', errorCode(err));
     return new Response(
       JSON.stringify({ success: false, error: 'serverError', message: locals.t('api.serverError') }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }

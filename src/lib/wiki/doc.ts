@@ -1,3 +1,4 @@
+import { UUID } from '../validate';
 /**
  * Text of a wiki entry (phase P3): a structured document in the shape of the
  * TipTap / ProseMirror JSON, never HTML. The parser keeps a fixed set of
@@ -68,7 +69,6 @@ export interface WikiDoc {
   content: WikiNode[];
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const emptyWikiDoc = (): WikiDoc => ({ type: 'doc', content: [{ type: 'paragraph' }] });
 

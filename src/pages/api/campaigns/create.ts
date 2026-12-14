@@ -2,7 +2,10 @@ import type { APIRoute } from 'astro';
 import { CAMPAIGN_IMAGE_USES, cropsToJson, parseImageCrops } from '../../../lib/images/crop';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { readProfileFlags } from '../../../lib/auth/profileFlags';
-import type { CampaignModules } from '../../../types/database.types';
+import { DEFAULT_CAMPAIGN_MODULES, parseModulesInput } from '../../../lib/campaign/modules';
+import { parseCampaignLanguages } from '../../../lib/campaign/wizard';
+import { readJsonOrNull } from '../../../lib/http';
+import { hasOnly, isObject } from '../../../lib/validate';
 import type { TablesInsert } from '../../../types/database.types';
 import { parseAssetProxyUrl } from '../../../lib/assets';
 import { DEFAULT_LOG_RETENTION, DEFAULT_MESSAGE_RETENTION, parseMessageRetention } from '../../../lib/campaign/messages';
@@ -10,6 +13,18 @@ import { limitErrorResponse } from '../../../lib/storage/media';
 import { DEFAULT_CHARACTER_RULES, parseCharacterRulesInput } from '../../../lib/campaign/rules';
 import { resolveLocale, translate } from '../../../i18n';
 import { apiError, logApiError } from '../../../lib/api/errors';
+
+const CREATE_KEYS = [
+  'title',
+  'description',
+  'languages',
+  'thumbnail_url',
+  'thumbnail_crops',
+  'modules',
+  'message_retention',
+  'log_retention',
+  'character_rules',
+] as const;
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -44,9 +59,10 @@ export const POST: APIRoute = async (context) => {
   }
 
   try {
-    const body = await context.request.json();
-    const { title, description, languages, thumbnail_url, thumbnail_crops, modules, message_retention, log_retention, character_rules } = body;
     const locale = context.locals.locale || resolveLocale(context);
+    const body = await readJsonOrNull(context.request);
+    if (!isObject(body) || !hasOnly(body, CREATE_KEYS)) return apiError(locale, 'api.invalidRequest', 400);
+    const { title, description, languages, thumbnail_url, thumbnail_crops, modules, message_retention, log_retention, character_rules } = body;
 
     // 2. Validate title (3 - 60 chars)
     const trimmedTitle = typeof title === 'string' ? title.trim() : '';
@@ -76,15 +92,9 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
-    // 4. Validate languages (array of strings, at least one)
-    let cleanedLanguages: string[] = ['en'];
-    if (Array.isArray(languages) && languages.length > 0) {
-      cleanedLanguages = languages
-        .filter((l): l is string => typeof l === 'string' && l.trim().length > 0)
-        .map((l) => l.trim().toLowerCase());
-    }
-
-    if (cleanedLanguages.length === 0) {
+    // 4. Languages: offered codes, at least one
+    const cleanedLanguages = languages === undefined ? ['en'] : parseCampaignLanguages(languages);
+    if (!cleanedLanguages) {
       return new Response(
         JSON.stringify({
           success: false,
@@ -94,24 +104,15 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
-    // 5. Validate modules object (defaults to true for all core modules)
-    const campaignModules: CampaignModules = {
-      battlemaps: typeof modules?.battlemaps === 'boolean' ? modules.battlemaps : true,
-      audio: typeof modules?.audio === 'boolean' ? modules.audio : true,
-      codex: typeof modules?.codex === 'boolean' ? modules.codex : true,
-      handouts: typeof modules?.handouts === 'boolean' ? modules.handouts : true,
-      encounters: typeof modules?.encounters === 'boolean' ? modules.encounters : true,
-      journal: typeof modules?.journal === 'boolean' ? modules.journal : true,
-      planning: typeof modules?.planning === 'boolean' ? modules.planning : true,
-      quests: typeof modules?.quests === 'boolean' ? modules.quests : true,
-      shops: typeof modules?.shops === 'boolean' ? modules.shops : true,
-    };
+    // 5. Module switches (every module on unless switched off)
+    const campaignModules = modules === undefined ? DEFAULT_CAMPAIGN_MODULES : parseModulesInput(modules, DEFAULT_CAMPAIGN_MODULES);
+    if (!campaignModules) return apiError(locale, 'api.invalidRequest', 400);
 
     // 6. Thumbnail: only a cover uploaded through /api/campaigns/upload-thumbnail
     //    (no external URLs, which would leak visitors' IP addresses).
     const thumbnailRef =
       typeof thumbnail_url === 'string' && thumbnail_url.trim().length > 0 ? parseAssetProxyUrl(thumbnail_url.trim()) : null;
-    const validThumbnail = thumbnailRef?.bucket === 'campaign-thumbnails' ? thumbnail_url.trim() : null;
+    const validThumbnail = thumbnailRef?.bucket === 'campaign-thumbnails' && typeof thumbnail_url === 'string' ? thumbnail_url.trim() : null;
 
     // 6b. Message retention (the database enforces the same ranges)
     const retention = message_retention === undefined ? DEFAULT_MESSAGE_RETENTION : parseMessageRetention(message_retention);

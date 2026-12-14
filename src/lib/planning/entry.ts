@@ -4,6 +4,7 @@
  * strict parsers and the helpers for order, sections and backlinks.
  */
 import { HEADING_ID, parsePlanDoc, planHeadings, planLinks, type PlanDoc } from './doc';
+import { UUID } from '../validate';
 
 export const PLAN_VERSION = 1;
 export const PLAN_LIMITS = { title: 200, done: 500 } as const;
@@ -36,7 +37,6 @@ export interface PlanEntryPayload {
   placeId: string | null;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const hasOnly = (value: Record<string, unknown>, keys: readonly string[]) => Object.keys(value).every((key) => keys.includes(key));

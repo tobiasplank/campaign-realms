@@ -10,8 +10,8 @@
  */
 import type { ContentHandle } from '../campaignContent/client';
 import type { ContentRecord } from '../campaignContent/wire';
+import { UUID } from '../validate';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const WIKI_COMMENT_LIMITS = { text: 2000 } as const;
 

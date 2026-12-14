@@ -12,6 +12,7 @@
 import { decryptAesGcm, encryptAesGcm, importAesKey } from '../crypto/aes';
 import { hkdfSha256 } from '../crypto/kdf';
 import { utf8ToBytes } from '../crypto/encoding';
+import { UUID } from '../validate';
 
 export const LIVE_TYPES = ['hello', 'sync', 'update', 'awareness', 'bye'] as const;
 export type LiveType = (typeof LIVE_TYPES)[number];
@@ -36,7 +37,6 @@ export interface RelayedPacket extends LivePacket {
   from: string;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SESSION = /^[0-9a-f]{16}$/;
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 

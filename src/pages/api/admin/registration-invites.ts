@@ -6,11 +6,9 @@ import type { APIRoute } from 'astro';
 import { adminRequest } from '../../../lib/auth/admin';
 import { getClientIp, logAdminAction } from '../../../lib/audit';
 import { parseRegistrationInviteInput, type RegistrationInviteSummary } from '../../../lib/auth/registrationInvites';
+import { hasOnly, isObject, isUuid } from '../../../lib/validate';
+import { json, readJsonOrNull } from '../../../lib/http';
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const GET: APIRoute = async ({ locals }) => {
   const gate = await adminRequest(locals);
@@ -51,12 +49,8 @@ export const POST: APIRoute = async ({ locals, request }) => {
   if (!gate.ok) return gate.response;
   const { db, userId } = gate;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ error: 'invalidRequest' }, 400);
-  }
+  const body = await readJsonOrNull(request);
+  if (body === null) return json({ error: 'invalidRequest' }, 400);
   const input = parseRegistrationInviteInput(body);
   if (typeof input === 'string') return json({ error: input }, 400);
 
@@ -107,13 +101,9 @@ export const DELETE: APIRoute = async ({ locals, request }) => {
   if (!gate.ok) return gate.response;
   const { db, userId } = gate;
 
-  let id: unknown;
-  try {
-    ({ id } = (await request.json()) as { id?: unknown });
-  } catch {
-    return json({ error: 'invalidRequest' }, 400);
-  }
-  if (typeof id !== 'string' || !UUID.test(id)) return json({ error: 'invalidRequest' }, 400);
+  const body = await readJsonOrNull(request);
+  const id = isObject(body) && hasOnly(body, ['id']) ? body.id : null;
+  if (!isUuid(id)) return json({ error: 'invalidRequest' }, 400);
 
   const { error } = await db
     .from('registration_invites')

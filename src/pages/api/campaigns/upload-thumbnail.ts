@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
-import { json } from '../../../lib/http';
+import { json, readFormBody } from '../../../lib/http';
 import { resolveLocale, translate } from '../../../i18n';
 import {
   mediaUnavailableResponse,
@@ -37,7 +37,12 @@ export const POST: APIRoute = async (context) => {
   const campaignId = campaignParam && UUID.test(campaignParam) ? campaignParam : null;
 
   try {
-    const formData = await context.request.formData();
+    // Capped before parsing: cover and preview plus room for the form fields
+    const form = await readFormBody(context.request, 2 * MAX_THUMBNAIL_BYTES + 64 * 1024);
+    if (!form.ok) {
+      return json({ success: false, error: translate(locale, form.status === 413 ? 'storage.fileTooLarge' : 'storage.noFile') }, form.status);
+    }
+    const formData = form.form;
     const file = formData.get('file') || formData.get('thumbnail');
     if (!(file instanceof File)) return json({ success: false, error: translate(locale, 'storage.noFile') }, 400);
     if (!VALID_MIMES.includes(file.type)) return json({ success: false, error: translate(locale, 'storage.invalidType') }, 400);

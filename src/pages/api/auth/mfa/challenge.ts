@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
 import { hashRecoveryCode } from '../../../../lib/mfa/recoveryCodes';
-import { safeRedirectPath } from '../../../../lib/http';
+import { readTextFields, safeRedirectPath } from '../../../../lib/http';
 import { apiError, errorCode, exceptionResponse, logApiError } from '../../../../lib/api/errors';
 
 export const POST: APIRoute = async (context) => {
@@ -24,11 +24,12 @@ export const POST: APIRoute = async (context) => {
   }
 
   try {
-    const body = await context.request.json();
-    const { code, type = 'totp' } = body;
-    const redirectTarget = safeRedirectPath(typeof body.redirect === 'string' ? body.redirect : null);
+    const body = await readTextFields(context.request, ['code', 'type', 'redirect'], 2048);
+    const code = body?.code ?? '';
+    const type = body?.type || 'totp';
+    const redirectTarget = safeRedirectPath(body?.redirect || null);
 
-    if (!code || typeof code !== 'string') {
+    if (!code || code.length > 64 || (type !== 'totp' && type !== 'recovery')) {
       return new Response(
         JSON.stringify({
           success: false,
@@ -144,7 +145,7 @@ export const POST: APIRoute = async (context) => {
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
     }
-  } catch (err: any) {
+  } catch (err) {
     console.error('[MFA Challenge API] Unexpected error:', errorCode(err));
     return new Response(
       JSON.stringify({

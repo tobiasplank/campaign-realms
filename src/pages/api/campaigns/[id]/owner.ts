@@ -1,9 +1,8 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
-import { json } from '../../../../lib/http';
+import { json, readJsonBody } from '../../../../lib/http';
 import { limitErrorResponse } from '../../../../lib/storage/media';
 import { TRANSFER_PREVIOUS_ROLES } from '../../../../lib/campaign/roles';
-import { readJsonBody } from '../../../../lib/characters/wire';
 import { UUID } from '../../../../lib/characters/server';
 import { resolveLocale, type Locale, translate } from '../../../../i18n';
 

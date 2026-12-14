@@ -1,3 +1,4 @@
+import { UUID } from '../validate';
 /**
  * Entries of the world register (phase W0): the encrypted payload of
  * campaign content of kind 'world' and its strict parser.
@@ -29,7 +30,6 @@ export interface WorldNodePayload {
   wikiId: string | null;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEYS = ['v', 'title', 'type', 'parentId', 'summary', 'wikiId'];
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);

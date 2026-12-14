@@ -1,15 +1,7 @@
 import type { APIRoute } from 'astro';
-import { json } from '../../../../../lib/http';
+import { json, readJsonBody } from '../../../../../lib/http';
 import { parseSectionEnvelope } from '../../../../../lib/crypto/characterSections';
-import {
-  base64ToBytea,
-  envelopeToSectionColumns,
-  isWrappedKey,
-  MAX_SECTION_BODY_BYTES,
-  readJsonBody,
-  toCharacterSection,
-  toCharacterStatus,
-} from '../../../../../lib/characters/wire';
+import { base64ToBytea, envelopeToSectionColumns, isWrappedKey, MAX_SECTION_BODY_BYTES, toCharacterSection, toCharacterStatus } from '../../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../../lib/characters/server';
 import { toNpcCombat, toNpcRecipientKind } from '../../../../../lib/npcs/wire';
 

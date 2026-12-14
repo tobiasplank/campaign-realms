@@ -78,3 +78,17 @@ export function parseCampaignModules(value: Json | null | undefined): CampaignMo
   }
   return modules;
 }
+
+/**
+ * Module switches from a request body applied on `base` (audit WP-11): an
+ * object with known module ids and boolean values only, else null.
+ */
+export function parseModulesInput(value: unknown, base: CampaignModules): CampaignModules | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const modules = { ...base };
+  for (const [key, flag] of Object.entries(value)) {
+    if (!(key in DEFAULT_CAMPAIGN_MODULES) || typeof flag !== 'boolean') return null;
+    modules[key as CampaignModuleId] = flag;
+  }
+  return modules;
+}

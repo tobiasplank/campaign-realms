@@ -8,6 +8,8 @@ import {
   type AppearanceKey,
 } from '../../../lib/appearance';
 import { errorCode } from '../../../lib/api/errors';
+import { readJsonOrNull } from '../../../lib/http';
+import { isObject } from '../../../lib/validate';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -29,7 +31,14 @@ export const POST: APIRoute = async (context) => {
   } = await supabase.auth.getUser();
 
   try {
-    const appearance = normalizeAppearance(await context.request.json());
+    const body = await readJsonOrNull(context.request);
+    if (!isObject(body)) {
+      return new Response(
+        JSON.stringify({ success: false, error: context.locals.t('api.invalidRequest') }),
+        { status: 400, headers: JSON_HEADERS }
+      );
+    }
+    const appearance = normalizeAppearance(body);
 
     // Persist every setting as a cookie so SSR renders the right attributes.
     for (const [key, field] of Object.entries(APPEARANCE_FIELDS) as [AppearanceKey, { storageKey: string }][]) {
@@ -56,7 +65,7 @@ export const POST: APIRoute = async (context) => {
       JSON.stringify({ success: true, message: context.locals.t('api.appearance.updated'), appearance }),
       { status: 200, headers: JSON_HEADERS }
     );
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Appearance API] Unexpected error:', errorCode(err));
     return new Response(
       JSON.stringify({ success: false, error: context.locals.t('api.appearance.failed') }),

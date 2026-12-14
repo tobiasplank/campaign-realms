@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../lib/supabase';
-import { json } from '../../../lib/http';
+import { json, readJsonOrNull } from '../../../lib/http';
+import { hasOnly, isObject, isText } from '../../../lib/validate';
 import { campaignWelcomePath, isInviteCode, normalizeInviteCode, toInviteErrorKey } from '../../../lib/campaign/invites';
 import { limitErrorResponse } from '../../../lib/storage/media';
 
@@ -15,13 +16,11 @@ export const POST: APIRoute = async (context) => {
   } = await supabase.auth.getUser();
   if (!user) return json({ success: false, error: 'unauthenticated' }, 401);
 
-  let input = '';
-  try {
-    const body = await context.request.json();
-    input = typeof body?.code === 'string' ? body.code : '';
-  } catch {
+  const body = await readJsonOrNull(context.request);
+  if (!isObject(body) || !hasOnly(body, ['code']) || !isText(body.code, 64)) {
     return json({ success: false, error: 'invite_invalid' }, 400);
   }
+  const input = body.code;
 
   const code = normalizeInviteCode(input);
   if (!isInviteCode(code)) return json({ success: false, error: 'invite_invalid' }, 400);

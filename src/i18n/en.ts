@@ -286,6 +286,7 @@ export const en = {
       userAlreadyExists: "An account with these credentials already exists.",
       emailAlreadyInUse: "This email address is already registered.",
       usernameAlreadyTaken: "This adventurer username is already claimed.",
+      usernameInvalid: "Usernames have 3 to 24 characters: letters, numbers, hyphens and underscores.",
       unknownError: "A mystical disturbance occurred. Please try again.",
       missingFields: "Please fill out all required fields.",
       sessionExpired: "Your session has expired. Please sign in again.",

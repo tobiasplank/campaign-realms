@@ -93,7 +93,7 @@ export const POST: APIRoute = async (context) => {
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
+  } catch (err) {
     console.error('[MFA Enroll API] Unexpected error:', errorCode(err));
     return new Response(
       JSON.stringify({

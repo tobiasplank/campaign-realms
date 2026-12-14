@@ -7,17 +7,17 @@
  * POST { shopId: uuid, event: 'shop.undone' | 'shop.moved', characterId: uuid | null }
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonOrNull } from '../../../../lib/http';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
+import { UUID } from '../../../../lib/validate';
 
 const EVENTS = ['shop.undone', 'shop.moved'] as const;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId } = request;
-  const body = (await context.request.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await readJsonOrNull(context.request)) as Record<string, unknown> | null;
   const shopId = body?.shopId;
   const event = body?.event;
   const characterId = body?.characterId ?? null;

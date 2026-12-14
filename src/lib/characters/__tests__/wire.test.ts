@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  base64ByteLength,
-  base64ToBytea,
-  byteaToBase64,
-  envelopeToSectionColumns,
-  isWrappedKey,
-  readJsonBody,
-  sectionRowToEnvelope,
-  toCharacterSection,
-  toCharacterStatus,
-} from '../wire';
+import { base64ByteLength, base64ToBytea, byteaToBase64, envelopeToSectionColumns, isWrappedKey, sectionRowToEnvelope, toCharacterSection, toCharacterStatus } from '../wire';
 import { characterEditPath, characterPath } from '../paths';
 
 const b64 = (length: number, fill = 7) => Buffer.from(new Uint8Array(length).fill(fill)).toString('base64');
@@ -59,23 +49,6 @@ describe('limits and narrowing', () => {
     expect(toCharacterStatus('done')).toBeNull();
     expect(toCharacterSection('story')).toBe('story');
     expect(toCharacterSection('notes')).toBeNull();
-  });
-});
-
-describe('readJsonBody', () => {
-  const request = (body: string, headers: Record<string, string> = {}) => new Request('http://x', { method: 'PUT', body, headers });
-
-  it('parses bodies within the limit', async () => {
-    expect(await readJsonBody(request('{"a":1}'), 100)).toEqual({ ok: true, value: { a: 1 } });
-  });
-
-  it('rejects bodies above the limit, declared or actual', async () => {
-    expect(await readJsonBody(request('{}', { 'content-length': '5000' }), 100)).toEqual({ ok: false, status: 413 });
-    expect(await readJsonBody(request(`"${'x'.repeat(200)}"`), 100)).toEqual({ ok: false, status: 413 });
-  });
-
-  it('rejects invalid JSON', async () => {
-    expect(await readJsonBody(request('{'), 100)).toEqual({ ok: false, status: 400 });
   });
 });
 

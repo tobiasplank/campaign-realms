@@ -6,7 +6,8 @@ import {
 } from '../../../lib/supabase';
 import { hashRecoveryCode } from '../../../lib/mfa/recoveryCodes';
 import { readProfileFlags, updateProfileAsServer } from '../../../lib/auth/profileFlags';
-import { errorCode } from '../../../lib/api/errors';
+import { apiError, errorCode, logApiError } from '../../../lib/api/errors';
+import { readTextFields } from '../../../lib/http';
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -28,13 +29,9 @@ export const POST: APIRoute = async (context) => {
   }
 
   try {
-    const body = await context.request.json();
-    const {
-      currentPassword,
-      newPassword,
-      confirmNewPassword,
-      totpCode,
-    } = body;
+    const body = await readTextFields(context.request, ['currentPassword', 'newPassword', 'confirmNewPassword', 'totpCode']);
+    if (!body) return apiError(context.locals.locale, 'api.invalidRequest', 400);
+    const { currentPassword, newPassword, confirmNewPassword, totpCode } = body;
 
     if (!currentPassword) {
       return new Response(
@@ -46,7 +43,7 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
-    if (!newPassword || typeof newPassword !== 'string') {
+    if (!newPassword) {
       return new Response(
         JSON.stringify({
           success: false,
@@ -96,24 +93,20 @@ export const POST: APIRoute = async (context) => {
     let isMfaActive = flags?.mfaEnabled ?? false;
 
     // Also inspect active factors
-    let activeFactors: any[] = [];
+    let activeFactors: { id: string }[] = [];
     if (serviceClient) {
       const { data: factorsData } = await serviceClient.auth.admin.mfa.listFactors({
         userId: currentUser.id,
       });
-      activeFactors = (factorsData?.factors || []).filter((f: any) => f.status === 'verified');
-      if (activeFactors.length > 0) {
-        isMfaActive = true;
-      }
+      activeFactors = (factorsData?.factors ?? []).filter((factor) => factor.status === 'verified');
     } else {
-      const { data: factorsData } = await supabase.auth.mfa.listFactors().catch(() => ({ data: null }));
-      activeFactors = (factorsData?.totp || factorsData?.all || []).filter((f: any) => f.status === 'verified');
-      if (activeFactors.length > 0) {
-        isMfaActive = true;
-      }
+      const { data: factorsData } = await supabase.auth.mfa.listFactors();
+      activeFactors = (factorsData?.totp ?? []).filter((factor) => factor.status === 'verified');
     }
+    if (activeFactors.length > 0) isMfaActive = true;
 
-    if (isMfaActive && (!totpCode || typeof totpCode !== 'string' || !totpCode.trim())) {
+    const trimmedCode = totpCode.trim();
+    if (isMfaActive && !trimmedCode) {
       return new Response(
         JSON.stringify({
           success: false,
@@ -124,10 +117,14 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
-    // 1. Verify current password using non-persisting client (so we do not overwrite SSR session cookies)
-    const anonClient = createSupabaseAnonClient();
-    const verifyClient = anonClient || supabase;
-    const { data: signInData, error: verifyError } = await verifyClient.auth.signInWithPassword({
+    // 1. Verify the current password on a client that persists nothing, so the
+    // check never touches this session's cookies; without one there is no check.
+    const verifyClient = createSupabaseAnonClient();
+    if (!verifyClient) {
+      console.error('[Password API] Anon client unavailable');
+      return apiError(context.locals.locale, 'api.serverError', 500);
+    }
+    const { error: verifyError } = await verifyClient.auth.signInWithPassword({
       email: currentUser.email,
       password: currentPassword,
     });
@@ -143,21 +140,22 @@ export const POST: APIRoute = async (context) => {
     }
 
     // 2. If MFA is enabled, verify the TOTP code or recovery code
-    if (isMfaActive && totpCode) {
-      const trimmedCode = totpCode.trim();
+    if (isMfaActive) {
       const isRecoveryCode = trimmedCode.includes('-') || trimmedCode.length >= 8;
 
       if (isRecoveryCode) {
+        // Claimed atomically: only an unused code turns into a used one.
         const codeHash = await hashRecoveryCode(trimmedCode);
-        const { data: matchedCode, error: queryError } = await dbClient
+        const { data: claimed, error: claimError } = await dbClient
           .from('user_recovery_codes')
-          .select('id, is_used')
+          .update({ is_used: true, used_at: new Date().toISOString() })
           .eq('user_id', currentUser.id)
           .eq('code_hash', codeHash)
           .eq('is_used', false)
-          .maybeSingle();
+          .select('id');
 
-        if (queryError || !matchedCode) {
+        if (claimError) logApiError('Password API', 'Recovery code claim', claimError);
+        if (claimError || !claimed || claimed.length === 0) {
           return new Response(
             JSON.stringify({
               success: false,
@@ -167,49 +165,14 @@ export const POST: APIRoute = async (context) => {
             { status: 400, headers: { 'Content-Type': 'application/json' } }
           );
         }
-
-        // Mark recovery code as used
-        await dbClient
-          .from('user_recovery_codes')
-          .update({
-            is_used: true,
-            used_at: new Date().toISOString(),
-          })
-          .eq('id', matchedCode.id);
       } else {
-        // Standard TOTP code
-        let totpVerified = false;
-        const targetFactor = activeFactors[0];
+        const { data: factors } = await verifyClient.auth.mfa.listFactors();
+        const factor = (factors?.totp ?? []).find((entry) => entry.status === 'verified') ?? activeFactors[0];
+        const totpError = factor
+          ? (await verifyClient.auth.mfa.challengeAndVerify({ factorId: factor.id, code: trimmedCode })).error
+          : true;
 
-        if (verifyClient) {
-          const { data: factors } = await verifyClient.auth.mfa.listFactors().catch(() => ({ data: null }));
-          const factorToUse = (factors?.totp || factors?.all || []).find((f: any) => f.status === 'verified') || targetFactor;
-          if (factorToUse) {
-            const { error: totpErr } = await verifyClient.auth.mfa.challengeAndVerify({
-              factorId: factorToUse.id,
-              code: trimmedCode,
-            });
-            if (!totpErr) {
-              totpVerified = true;
-            }
-          }
-        }
-
-        if (!totpVerified) {
-          const { data: sessionFactors } = await supabase.auth.mfa.listFactors().catch(() => ({ data: null }));
-          const factorToUse = (sessionFactors?.totp || []).find((f: any) => f.status === 'verified') || targetFactor;
-          if (factorToUse) {
-            const { error: sessionTotpErr } = await supabase.auth.mfa.challengeAndVerify({
-              factorId: factorToUse.id,
-              code: trimmedCode,
-            });
-            if (!sessionTotpErr) {
-              totpVerified = true;
-            }
-          }
-        }
-
-        if (!totpVerified) {
+        if (totpError) {
           return new Response(
             JSON.stringify({
               success: false,
@@ -253,7 +216,7 @@ export const POST: APIRoute = async (context) => {
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Password API] Unexpected error:', errorCode(err));
     return new Response(
       JSON.stringify({

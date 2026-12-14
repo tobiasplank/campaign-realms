@@ -9,10 +9,10 @@
  * DELETE ?quest=<uuid>                 DM roles withdraw an acceptance
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonOrNull } from '../../../../lib/http';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
+import { UUID } from '../../../../lib/validate';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const optionalId = (value: unknown): string | null | undefined => (value === null || value === undefined ? null : typeof value === 'string' && UUID.test(value) ? value : undefined);
 
 export const GET: APIRoute = async (context) => {
@@ -38,7 +38,7 @@ export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale } = request;
-  const body = (await context.request.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await readJsonOrNull(context.request)) as Record<string, unknown> | null;
   const questId = body?.questId;
   const characterId = optionalId(body?.characterId);
   const partyId = optionalId(body?.partyId);

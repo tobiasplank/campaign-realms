@@ -7,8 +7,7 @@
  * campaign content, only a mode name).
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
-import { readJsonBody } from '../../../../lib/characters/wire';
+import { json, readJsonBody } from '../../../../lib/http';
 import { contentRequest } from '../../../../lib/campaignContent/server';
 import { createSupabaseServiceClient } from '../../../../lib/supabase';
 import { isCampaignDm } from '../../../../lib/rbac';

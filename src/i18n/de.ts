@@ -288,6 +288,7 @@ export const de: TranslationDictionary = {
       userAlreadyExists: "Ein Konto mit diesen Zugangsdaten existiert bereits.",
       emailAlreadyInUse: "Diese E-Mail-Adresse ist bereits registriert.",
       usernameAlreadyTaken: "Dieser Abenteurer-Name ist bereits vergeben.",
+      usernameInvalid: "Benutzernamen haben 3 bis 24 Zeichen: Buchstaben, Ziffern, Bindestriche und Unterstriche.",
       unknownError: "Eine magische Störung ist aufgetreten. Bitte versuche es erneut.",
       missingFields: "Bitte fülle alle Pflichtfelder aus.",
       sessionExpired: "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",

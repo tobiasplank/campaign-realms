@@ -2,6 +2,9 @@ import type { APIRoute } from 'astro';
 import { adminRequest } from '../../../lib/auth/admin';
 import { getSystemSettings, invalidateSettingsCache } from '../../../lib/settings';
 import { logAdminAction, getClientIp } from '../../../lib/audit';
+import { hasOnly, isObject } from '../../../lib/validate';
+import { readJsonOrNull } from '../../../lib/http';
+import type { TablesUpdate } from '../../../types/database.types';
 
 export const GET: APIRoute = async ({ locals }) => {
   const gate = await adminRequest(locals);
@@ -15,46 +18,52 @@ export const GET: APIRoute = async ({ locals }) => {
   });
 };
 
+const SETTING_FLAGS = ['maintenance_mode', 'auth_enabled', 'password_auth_allowed', 'mfa_enforced_globally', 'registration_open'] as const;
+/** Longest maintenance notice shown on the maintenance page */
+const MAINTENANCE_MESSAGE_MAX = 500;
+
+/** The changed settings, or null when a key is unknown or a value has the wrong type or size */
+function parseSettingsInput(body: unknown): TablesUpdate<'system_settings'> | null {
+  if (!isObject(body) || !hasOnly(body, [...SETTING_FLAGS, 'maintenance_message'])) return null;
+  const update: TablesUpdate<'system_settings'> = {};
+  for (const flag of SETTING_FLAGS) {
+    const value = body[flag];
+    if (value === undefined) continue;
+    if (typeof value !== 'boolean') return null;
+    update[flag] = value;
+  }
+  const message = body.maintenance_message;
+  if (message !== undefined) {
+    if (message !== null && (typeof message !== 'string' || message.length > MAINTENANCE_MESSAGE_MAX)) return null;
+    update.maintenance_message = message?.trim() || null;
+  }
+  return update;
+}
+
 export const POST: APIRoute = async ({ request, locals }) => {
   const gate = await adminRequest(locals);
   if (!gate.ok) return gate.response;
   const { db, userId } = gate;
 
   try {
-    const body = await request.json();
+    const updatePayload = parseSettingsInput(await readJsonOrNull(request));
+    if (!updatePayload) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'invalidRequest', message: locals.t('api.invalidRequest') }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
 
     // Get current settings first for diff in audit log
     const currentSettings = await getSystemSettings(db, true);
-
-    const updatePayload: Record<string, any> = {
-      updated_at: new Date().toISOString(),
-      updated_by: userId,
-    };
-
-    if (typeof body.maintenance_mode === 'boolean') {
-      updatePayload.maintenance_mode = body.maintenance_mode;
-    }
-    if (typeof body.auth_enabled === 'boolean') {
-      updatePayload.auth_enabled = body.auth_enabled;
-    }
-    if (typeof body.password_auth_allowed === 'boolean') {
-      updatePayload.password_auth_allowed = body.password_auth_allowed;
-    }
-    if (typeof body.mfa_enforced_globally === 'boolean') {
-      updatePayload.mfa_enforced_globally = body.mfa_enforced_globally;
-    }
-    if (typeof body.registration_open === 'boolean') {
-      updatePayload.registration_open = body.registration_open;
-    }
-    if (typeof body.maintenance_message === 'string' || body.maintenance_message === null) {
-      updatePayload.maintenance_message = body.maintenance_message ? body.maintenance_message.trim() : null;
-    }
 
     const { data: updated, error } = await db
       .from('system_settings')
       .upsert({
         id: 1,
         ...updatePayload,
+        updated_at: new Date().toISOString(),
+        updated_by: userId,
       })
       .select('*')
       .single();
@@ -93,7 +102,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       JSON.stringify({ success: true, settings: updated }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
+  } catch (err) {
     return new Response(
       JSON.stringify({ success: false, error: 'serverError', message: locals.t('api.serverError') }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }

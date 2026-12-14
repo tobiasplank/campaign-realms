@@ -7,7 +7,7 @@
  * POST /api/auth/reset { password, confirmPassword }
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../lib/http';
+import { json, readJsonOrNull } from '../../../lib/http';
 import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
 import { hasRecentRecovery, validateNewPassword } from '../../../lib/auth/passwordReset';
 import { errorCode } from '../../../lib/api/errors';
@@ -17,7 +17,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (claimsError || !claimsData?.claims) return json({ error: 'resetExpired' }, 401);
   if (!hasRecentRecovery(claimsData.claims.amr as Parameters<typeof hasRecentRecovery>[0])) return json({ error: 'resetExpired' }, 403);
 
-  const body = (await request.json().catch(() => ({}))) as { password?: unknown; confirmPassword?: unknown };
+  const body = ((await readJsonOrNull(request)) ?? {}) as { password?: unknown; confirmPassword?: unknown };
   const invalid = validateNewPassword(body.password, body.confirmPassword);
   if (invalid) return json({ error: invalid }, 400);
 

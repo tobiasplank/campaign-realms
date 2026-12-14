@@ -11,6 +11,7 @@
  * passage exists at that spot, nothing more.
  */
 import { isAudienceKey } from '../wiki/doc';
+import { UUID } from '../validate';
 
 export const FRAGMENT_VERSION = 1;
 export const FRAGMENT_LIMITS = { text: 20000, hint: 160, perText: 50 } as const;
@@ -31,7 +32,6 @@ export interface TextFragmentPayload {
 /** Hints of veiled passages by fragment id ('' for a veil without hint) */
 export type VeilHints = Record<string, string>;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VEIL_TOKEN = /@\[veil:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\]/gi;
 
 type Unknown = Record<string, unknown>;

@@ -30,6 +30,11 @@ describe('campaign character rules', () => {
     expect(parseCharacterRulesInput({ ...stored, freeTextItems: 'players' })).toBeNull();
   });
 
+  it('rejects rule sets with unknown keys instead of dropping them', () => {
+    expect(parseCharacterRulesInput({ ...stored, abilityMethod: ['manual'] })).toBeNull();
+    expect(parseCharacterRulesInput({ ...stored, maxStartingLevel: 5.5 })).toBeNull();
+  });
+
   it('accepts a boolean multiclass option and rejects other values', () => {
     expect(parseCharacterRulesInput({ ...stored, multiclass: true })?.multiclass).toBe(true);
     expect(parseCharacterRulesInput({ ...stored, multiclass: 'yes' })).toBeNull();

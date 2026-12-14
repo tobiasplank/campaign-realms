@@ -1,8 +1,8 @@
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonBody } from '../../../../lib/http';
 import { createSupabaseServiceClient } from '../../../../lib/supabase';
 import { deleteMedia } from '../../../../lib/storage/media';
-import { readJsonBody, toCharacterStatus } from '../../../../lib/characters/wire';
+import { toCharacterStatus } from '../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';
 
 const MAX_BODY_BYTES = 4096;

@@ -14,9 +14,8 @@
  * and who acts for which side.
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonBody } from '../../../../lib/http';
 import { characterRequest, errorResponse, UUID } from '../../../../lib/characters/server';
-import { readJsonBody } from '../../../../lib/characters/wire';
 import { characterEntryJson, isCharacterEntry } from '../../../../lib/campaign/inventoryEntryCheck';
 import type { CharacterEntryWrite } from '../../../../lib/campaign/inventoryWire';
 import type { StoredTrade } from '../../../../lib/campaign/tradeWire';

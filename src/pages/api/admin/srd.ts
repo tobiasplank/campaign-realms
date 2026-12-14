@@ -17,8 +17,7 @@
  * admin_audit_logs. Mechanics are validated like campaign content.
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../lib/http';
-import { readJsonBody } from '../../../lib/characters/wire';
+import { json, readFormBody, readJsonBody } from '../../../lib/http';
 import { adminRequest } from '../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../lib/audit';
 import { isSlug, parseSrdEntry, SRD_RULESET, SRD_TABLE_BY_KIND, toContentKind, type ContentKind } from '../../../lib/srd/content';
@@ -161,14 +160,10 @@ export const POST: APIRoute = async (context) => {
   const ctx = await adminContext(context);
   if (!ctx.ok) return ctx.response;
   const { admin, locale, userId } = ctx;
-  const declared = Number(context.request.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > MAX_IMAGE_BYTES + 4096) return fail('imageTooLarge', 413, locale);
-  let form: FormData;
-  try {
-    form = await context.request.formData();
-  } catch {
-    return fail('invalidRequest', 400, locale);
-  }
+  // Capped before parsing, the declared length and the bytes actually sent
+  const read = await readFormBody(context.request, MAX_IMAGE_BYTES + 4096);
+  if (!read.ok) return fail(read.status === 413 ? 'imageTooLarge' : 'invalidRequest', read.status, locale);
+  const form = read.form;
   const kind = toContentKind(form.get('kind')?.toString());
   const slug = form.get('slug')?.toString();
   const file = form.get('file');

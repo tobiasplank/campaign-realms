@@ -10,7 +10,7 @@
  * PATCH { logIds: uuid[] } marks log entries read, { all: true } everything
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonOrNull } from '../../../../lib/http';
 import { contentError, contentRequest } from '../../../../lib/campaignContent/server';
 import { loadCampaignAttention } from '../../../../lib/campaign/players';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
@@ -65,7 +65,7 @@ export const PATCH: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId } = request;
 
-  const body = (await context.request.json().catch(() => null)) as { logIds?: unknown; all?: unknown } | null;
+  const body = (await readJsonOrNull(context.request)) as { logIds?: unknown; all?: unknown } | null;
   const all = body?.all === true;
   const logIds = Array.isArray(body?.logIds) ? body.logIds : [];
   if ((!all && logIds.length === 0) || logIds.length > MAX_READ_IDS || !logIds.every(isUuid)) return contentError('invalidRequest', 400, locale);

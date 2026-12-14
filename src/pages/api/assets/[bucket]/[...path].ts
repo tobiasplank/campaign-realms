@@ -1,6 +1,7 @@
 export const prerender = false;
 
 import type { APIRoute } from 'astro';
+import { errorCode } from '../../../../lib/api/errors';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { isAllowedAssetBucket, isReadableAssetBucket } from '../../../../lib/assets';
 import { json } from '../../../../lib/http';
@@ -164,7 +165,8 @@ export const GET: APIRoute = async (context) => {
         'X-Content-Type-Options': 'nosniff',
       },
     });
-  } catch (err: any) {
+  } catch (err) {
+    console.error('[Assets] Unexpected error:', errorCode(err));
     return new Response(
       JSON.stringify({
         error: 'internal_error',

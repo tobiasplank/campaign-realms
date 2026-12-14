@@ -1,4 +1,7 @@
 import type { APIRoute } from 'astro';
+import { errorCode } from '../../../lib/api/errors';
+
+/* Signs out through POST only, so a link or image elsewhere can't end a session (audit WP-11). */
 
 export const POST: APIRoute = async ({ locals, request, redirect }) => {
   try {
@@ -15,19 +18,11 @@ export const POST: APIRoute = async ({ locals, request, redirect }) => {
     }
 
     return redirect('/login', 302);
-  } catch (err: any) {
+  } catch (err) {
+    console.error('[Auth Logout] Failed:', errorCode(err));
     return new Response(
       JSON.stringify({ error: 'serverError' }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   }
-};
-
-export const GET: APIRoute = async ({ locals, redirect }) => {
-  try {
-    await locals.supabase.auth.signOut();
-  } catch {
-    // Graceful error handling for signOut
-  }
-  return redirect('/login', 302);
 };

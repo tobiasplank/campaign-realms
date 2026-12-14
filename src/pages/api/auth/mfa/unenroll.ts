@@ -8,9 +8,8 @@ import type { APIRoute } from 'astro';
 import { createSupabaseAnonClient, createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
 import { hasMfaFactor, readSessionAssurance } from '../../../../lib/auth/mfaGate';
-import { readJsonBody } from '../../../../lib/characters/wire';
 import { getSystemSettings } from '../../../../lib/settings';
-import { json } from '../../../../lib/http';
+import { json, readJsonBody } from '../../../../lib/http';
 import { translate } from '../../../../i18n';
 
 const MAX_BODY_BYTES = 2_000;

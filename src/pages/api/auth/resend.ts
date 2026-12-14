@@ -6,12 +6,12 @@
  * POST /api/auth/resend { email, redirect? }
  */
 import type { APIRoute } from 'astro';
-import { json, safeRedirectPath } from '../../../lib/http';
+import { json, readJsonOrNull, safeRedirectPath } from '../../../lib/http';
 import { confirmRedirectUrl } from '../../../lib/auth/confirm';
 import { errorCode } from '../../../lib/api/errors';
 
 export const POST: APIRoute = async ({ request, locals, url }) => {
-  const body = (await request.json().catch(() => ({}))) as { email?: unknown; redirect?: unknown };
+  const body = ((await readJsonOrNull(request)) ?? {}) as { email?: unknown; redirect?: unknown };
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 320) return json({ error: 'missingFields' }, 400);
   const next = safeRedirectPath(typeof body.redirect === 'string' ? body.redirect : null);

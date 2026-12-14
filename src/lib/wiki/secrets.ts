@@ -13,6 +13,7 @@
 import { cleanVeilHint, isAudienceKey, nodeText, parseWikiDoc, WIKI_VEILS, type VeilSize, type WikiDoc, type WikiNode, type WikiVeil } from './doc';
 import { parseRelations, type WikiGallerySlot, type WikiPayload, type WikiRelation } from './entry';
 import { parseWikiImage, type WikiImage } from './images';
+import { UUID } from '../validate';
 
 const CONTEXT = 32;
 /** Inline placeholders and line breaks count as one character */
@@ -471,7 +472,6 @@ export function mergeWikiDoc(main: WikiDoc, fragments: readonly WikiFragment[]):
 // Parsing fragment payloads
 // ---------------------------------------------------------------------------
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
 const FRAGMENT_KEYS = ['v', 'entryId', 'audience', 'veil', 'hint', 'part', 'seq', 'anchor', 'content', 'relations', 'image'];
