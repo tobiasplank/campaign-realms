@@ -47,7 +47,7 @@ import type { CharacterSheet } from '../rules/srd521/types';
 import { loadWizardSources } from '../srd/wizardSources';
 import { loadConditionSettings } from '../items/conditionStore';
 import type { ItemData } from '../srd/schema';
-import { addJournalEvent, emptyShopSecret, type BaseStockLine, type DeclineReason, type ShopEvent, type ShopPayload, type ShopSecretPayload } from './shop';
+import { addJournalEvent, emptyShopSecret, splitAdjustmentNotes, type BaseStockLine, type DeclineReason, type ShopEvent, type ShopPayload, type ShopSecretPayload } from './shop';
 import { bookCash, bookStock, checkTrade, restockShop, plunderShop, itemInfoOf, orderItems, type Customer, type ItemInfo, type PricedOrder, type ShopOrder } from './order';
 
 export type ShopVisibility = Extract<CampaignContentVisibility, 'party' | 'gm' | 'selected'>;
@@ -100,7 +100,9 @@ export interface SaveShopInput {
 export async function saveShop(input: SaveShopInput, recipients: ShopRecipients, keys: CampaignKeys, identity: Identity): Promise<string> {
   const { campaignId, previous } = input;
   const id = previous?.id ?? input.id;
-  const payload: ShopPayload = { ...input.payload };
+  // Reasons of price adjustments are DM notes: only the secret row keeps them
+  const split = splitAdjustmentNotes(input.payload.adjustments);
+  const payload: ShopPayload = { ...input.payload, adjustments: split.adjustments };
   if (input.visibility !== 'selected') delete payload.audience;
   let visibility: CampaignContentVisibility = input.visibility;
   let shopRecipients: ReturnType<typeof audiencePlan>['recipients'] | undefined;
@@ -118,8 +120,14 @@ export async function saveShop(input: SaveShopInput, recipients: ShopRecipients,
   );
 
   const base = previous?.secret?.payload ?? emptyShopSecret(id);
-  const { baseStock: _old, ...rest } = base;
-  const secret: ShopSecretPayload = { ...rest, cash: input.cash, notes: input.notes.trim(), ...(input.baseStock.length > 0 ? { baseStock: input.baseStock } : {}) };
+  const { baseStock: _old, adjustmentNotes: _oldNotes, ...rest } = base;
+  const secret: ShopSecretPayload = {
+    ...rest,
+    cash: input.cash,
+    notes: input.notes.trim(),
+    ...(input.baseStock.length > 0 ? { baseStock: input.baseStock } : {}),
+    ...(Object.keys(split.notes).length > 0 ? { adjustmentNotes: split.notes } : {}),
+  };
   if (previous?.secret) {
     if (JSON.stringify(previous.secret.payload) !== JSON.stringify(secret)) {
       const handle = previous.secret.handle;
@@ -542,11 +550,17 @@ export async function previewUndo(campaignId: string, keys: CampaignKeys, identi
   const { entries } = await openInventory(campaignId, response, { kind: 'dm', keys });
   const booked = entries.find((opened) => opened.entry.distributionId === event.id && opened.entry.status === 'applied' && opened.change.kind === 'shop');
   if (!booked) return null;
-  const book = await loadCurrencyBook(campaignId, keys, identity)
-    .then((loaded) => loaded.book)
-    .catch(() => defaultCurrencyBook());
-  // The ledger alone (without the starting equipment): bought items came through it
-  const holdings = applyInventoryChanges({ items: [], coins: 0 }, countingChanges(entries, characterId, book, null), book);
+  const [book, conditions] = await Promise.all([
+    loadCurrencyBook(campaignId, keys, identity)
+      .then((loaded) => loaded.book)
+      .catch(() => defaultCurrencyBook()),
+    loadConditionSettings(campaignId, keys, identity)
+      .then((loaded) => loaded.settings)
+      .catch(() => null),
+  ]);
+  // The ledger alone (without the starting equipment): bought items came
+  // through it. With the campaign's conditions, so lines keep their stage.
+  const holdings = applyInventoryChanges({ items: [], coins: 0 }, countingChanges(entries, characterId, book, conditions), book, defaultConditionOf(conditions));
   const missingItems = booked.change.items
     .filter((item): item is { ref: string; quantity: number; condition?: string } => 'ref' in item && item.quantity > 0)
     .flatMap((item) => {

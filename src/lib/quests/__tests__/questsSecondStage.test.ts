@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_QUEST_SETTINGS, duePayments, emptyReward, isReleased, parseQuest, parseQuestSecret, parseQuestSettings, parseQuestVeil, questCategoryOf, sumRewards, type QuestPayload } from '../quest';
-import { acceptanceFits, acceptedPayload, type QuestAcceptance } from '../index';
+import { acceptanceApplied, acceptanceFits, acceptedPayload, questShare, questStorage, releaseShare, type QuestAcceptance } from '../index';
 import { keptHints, parseTextFragment, resolveVeils, revealPassage, veilIdsOf, veilToken } from '../../textFragments/fragment';
 import { splitMentions } from '../../mentions';
 
@@ -110,5 +110,41 @@ describe('secret passages in texts', () => {
     expect(parseTextFragment({ v: 1, entryId: A, audience: `p:${B}`, text: 'Secret', held: true })?.held).toBe(true);
     expect(parseTextFragment({ v: 1, entryId: A, audience: 'gm', text: 'Secret', held: false })).toBeNull();
     expect(parseTextFragment({ v: 1, entryId: A, audience: 'everyone', text: 'Secret' })).toBeNull();
+  });
+});
+
+describe('quests stored DM-only before phase Q2', () => {
+  // Old shape: visibility gm, a status other than draft, no share
+  const old = { payload: quest({ status: 'offered' }), visibility: 'gm' as const };
+
+  it('stay DM-only on quick changes and editor saves', () => {
+    expect(old.payload.share).toBeUndefined();
+    expect(questShare(old)).toBe('gm');
+    expect(questStorage(questShare(old), 'active')).toEqual({ share: null, released: false });
+    expect(isReleased(old.payload, 'gm')).toBe(false);
+  });
+
+  it('are released only by the Release action', () => {
+    expect(releaseShare(old)).toBe('party');
+    expect(questStorage(releaseShare(old), 'offered')).toEqual({ share: 'party', released: true });
+  });
+
+  it('keep the intended share of newer quests and drafts', () => {
+    expect(questShare({ payload: quest({ status: 'draft', share: 'party' }), visibility: 'gm' })).toBe('party');
+    expect(questStorage('party', 'draft')).toEqual({ share: 'party', released: false });
+    expect(questShare({ payload: quest({ status: 'active' }), visibility: 'party' })).toBe('party');
+  });
+});
+
+describe('acceptanceApplied', () => {
+  const character = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
+  const party = '01a240e4-26d7-79b3-b850-bfdd13a7bc1e';
+  const accept = (extra: Partial<QuestAcceptance>): QuestAcceptance => ({ questId: 'q', characterId: null, partyId: null, acceptedBy: 'u', createdAt: 't', ...extra });
+
+  it('is true once the acceptor is a contractor, false for acceptances of quests never offered', () => {
+    const applied = acceptedPayload(quest({ status: 'offered' }), accept({ characterId: character }));
+    expect(acceptanceApplied(applied, accept({ characterId: character }))).toBe(true);
+    expect(acceptanceApplied(quest({ status: 'active' }), accept({ characterId: character }))).toBe(false);
+    expect(acceptanceApplied(acceptedPayload(quest({ status: 'offered' }), accept({ partyId: party })), accept({ partyId: party }))).toBe(true);
   });
 });

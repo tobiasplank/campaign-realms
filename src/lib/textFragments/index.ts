@@ -104,12 +104,31 @@ export async function deleteFragments(campaignId: string, fragments: readonly Op
   for (const fragment of fragments) await deleteCampaignContent(campaignId, fragment.id);
 }
 
-/** DM roles: brings passage audiences in line with the current parties. Returns how many rows were stored. */
+/** Kinds whose texts hold secret passages (`text_fragment` rows point at them by `entryId`) */
+const FRAGMENT_OWNERS = ['journal', 'quest'] as const;
+
+/**
+ * DM roles: brings passage audiences in line with the current parties and
+ * deletes passages whose entry is gone (deleted by a player author, who may
+ * not delete passages). Returns how many rows were stored or deleted.
+ */
 export async function reconcileFragmentAudiences(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
   const records = await fetchCampaignContent(campaignId, ['text_fragment']);
-  if (!records.some((record) => record.visibility === 'selected' || record.rekeyRequired)) return 0;
-  const [fragments, recipients] = await Promise.all([loadFragments(campaignId, keys, identity), fetchWikiRecipients(campaignId, identity)]);
+  if (records.length === 0) return 0;
+  const [fragments, recipients, owners] = await Promise.all([
+    loadFragments(campaignId, keys, identity),
+    fetchWikiRecipients(campaignId, identity),
+    fetchCampaignContent(campaignId, [...FRAGMENT_OWNERS]),
+  ]);
+  const ownerIds = new Set(owners.map((record) => record.id));
   let stored = 0;
+  for (const [entryId, list] of [...fragments]) {
+    if (ownerIds.has(entryId)) continue;
+    await deleteFragments(campaignId, list);
+    fragments.delete(entryId);
+    stored += list.length;
+  }
+  if (!records.some((record) => record.visibility === 'selected' || record.rekeyRequired)) return stored;
   for (const list of fragments.values()) {
     for (const fragment of list) {
       const target = fragment.payload.held

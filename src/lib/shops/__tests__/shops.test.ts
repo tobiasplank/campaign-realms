@@ -3,7 +3,7 @@ import { STANDARD_STAGES } from '../../items/conditions';
 import { changeAllowed, parseInventoryChange } from '../../campaign/inventory';
 import { defaultCurrencyBook } from '../../campaign/currency';
 import { needsDmDecision } from '../index';
-import { addJournalEvent, emptyShop, emptyShopSecret, parseShop, parseShopSecret, SHOP_LIMITS, type ShopEvent, type ShopPayload } from '../shop';
+import { addJournalEvent, emptyShop, emptyShopSecret, parseShop, parseShopSecret, SHOP_LIMITS, splitAdjustmentNotes, type ShopEvent, type ShopPayload } from '../shop';
 import {
   restockShop,
   bookCash,
@@ -60,6 +60,22 @@ describe('shop payloads', () => {
     expect(parseShop({ ...payload, extra: 1 })).toBeNull();
     expect(parseShop({ ...payload, factor: 5 })).toBeNull();
     expect(parseShop({ ...payload, stock: [{ id: LINE, ref: 'srd:item:rope', quantity: -1 }] })).toBeNull();
+  });
+
+  it('keeps reasons of price adjustments in the secret row; old shops with reasons still parse', () => {
+    const adjustments = [
+      { id: ADJ, target: { kind: 'character' as const, id: CHARACTER }, percent: 20, note: 'Bad blood' },
+      { id: LINE2, target: { kind: 'party' as const, id: PARTY }, percent: -5 },
+    ];
+    const split = splitAdjustmentNotes(adjustments);
+    expect(split.adjustments.every((entry) => !('note' in entry))).toBe(true);
+    expect(split.notes).toEqual({ [ADJ]: 'Bad blood' });
+    expect(parseShop(shop({ adjustments: split.adjustments }))?.adjustments).toEqual(split.adjustments);
+    expect(parseShop(shop({ adjustments }))?.adjustments[0].note).toBe('Bad blood');
+    const secret = { ...emptyShopSecret(SHOP), adjustmentNotes: split.notes };
+    expect(parseShopSecret(secret)).toEqual(secret);
+    expect(parseShopSecret({ ...secret, adjustmentNotes: { nope: 'x' } })).toBeNull();
+    expect(parseShopSecret({ ...secret, adjustmentNotes: { [ADJ]: 'x'.repeat(SHOP_LIMITS.note + 1) } })).toBeNull();
   });
 
   it('keeps the snapshot of campaign items', () => {

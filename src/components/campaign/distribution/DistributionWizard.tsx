@@ -72,6 +72,7 @@ import { activeStages, stageName, type ConditionSettings, type ConditionStage } 
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
 import { defaultConditionOf } from '../../../lib/items/carried';
 import { lootCondition, matchGear, mergeLoot, takeLootPrefill, type LootPrefill } from '../../../lib/items/loot';
+import { bookLoot } from '../../../lib/items/lootBooking';
 import { trinketOf } from '../../../lib/encounters/trinkets';
 import { localize } from '../../../lib/srd/content';
 
@@ -1076,6 +1077,16 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           );
           const gained = [...byAmount].filter(([amount]) => amount > 0).flatMap(([, ids]) => ids);
           if (gained.length > 0) void notifyAdvancement(campaignId, 'xp_awarded', gained);
+        }
+      }
+      // The quest parts or the plundered shop are booked only now; the
+      // distribution itself is saved, so a failure here only warns.
+      if (loot?.booking) {
+        try {
+          await bookLoot(campaignId, loot.booking, context.keys, identity);
+        } catch (err) {
+          console.error('[distribution] Booking the source failed:', err);
+          queueToast(loot.booking.kind === 'quest' ? t.bookingQuestFailed : t.bookingShopFailed, 'warning');
         }
       }
       queueToast(t.done);

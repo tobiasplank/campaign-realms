@@ -100,10 +100,16 @@ export default function ShopEditor(props: ShopEditorProps) {
   const [buyback, setBuyback] = useState<number | null>(start?.buyback ?? DEFAULT_BUYBACK);
   const [haggleOn, setHaggleOn] = useState(start?.haggle.enabled ?? false);
   const [dc, setDc] = useState<number | null>(start?.haggle.dc ?? DEFAULT_HAGGLE_DC);
-  const [adjustments, setAdjustments] = useState<AdjustmentRow[]>(() =>
-    (start?.adjustments ?? []).map((entry) => ({ id: entry.id, kind: entry.target.kind, value: targetValue(entry.target), percent: entry.percent, note: entry.note })),
-  );
   const secret = shop?.secret?.payload;
+  const [adjustments, setAdjustments] = useState<AdjustmentRow[]>(() =>
+    (start?.adjustments ?? []).map((entry) => ({
+      id: entry.id,
+      kind: entry.target.kind,
+      value: targetValue(entry.target),
+      percent: entry.percent,
+      note: secret?.adjustmentNotes?.[entry.id] ?? entry.note ?? '',
+    })),
+  );
   const [stock, setStock] = useState<StockRow[]>(() => {
     // Campaign items keep a snapshot price; only show it when it differs from the item
     const ownPrice = (line: { ref: string; price?: number }) =>

@@ -22,7 +22,7 @@ import MentionTextEditor from '../mentions/MentionTextEditor';
 import { MentionProvider, MentionText, VeilProvider, useMentionDirectory, type VeilScope } from '../mentions/mentions';
 import { useSecretPassages } from '../mentions/SecretPassages';
 import type { AudienceOptions } from '../codex/AudiencePicker';
-import { loadFragments, passagesOf, resolveVeils, saveFragments, veilIdsOf, veilToken, keptHints, type FragmentDraft, type OpenFragment, type VeilHints } from '../../lib/textFragments';
+import { deleteFragments, loadFragments, passagesOf, resolveVeils, saveFragments, veilIdsOf, veilToken, keptHints, type FragmentDraft, type OpenFragment, type VeilHints } from '../../lib/textFragments';
 import { audienceLabel, DM_ONLY } from '../../lib/wiki/audience';
 import { fetchWikiRecipients } from '../../lib/wiki/store';
 import { loadParties } from '../../lib/campaign/parties';
@@ -283,9 +283,13 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
   const removeContent = async (id: string) => {
     try {
       await deleteJournalContent(props.campaignId, id);
+      // Its secret passages go too; a player author may not delete them, the
+      // DM browsers' reconciler removes them later (deleteFragments only for DM roles)
+      if (props.isDm) await deleteFragments(props.campaignId, fragments.get(id) ?? []);
       showToast(t.deleted);
       await reload();
-    } catch {
+    } catch (err) {
+      console.error('[journal] Deleting failed:', err);
       showToast(t.deleteFailed, 'danger');
     }
   };

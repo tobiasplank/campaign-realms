@@ -28,6 +28,7 @@ import {
   type QuestPayload,
   type QuestSecretPayload,
   type QuestSettingsPayload,
+  type QuestStatus,
   type QuestVeilPayload,
 } from './quest';
 
@@ -129,8 +130,26 @@ export interface SaveQuestInput {
 export const storedFragments = (quest: OpenQuest | null): FragmentDraft[] =>
   (quest?.fragments ?? []).map((fragment) => ({ id: fragment.id, audience: fragment.payload.audience, text: fragment.payload.text }));
 
-/** The visibility a quest is meant for once released */
-export const questShare = (quest: OpenQuest): QuestVisibility => quest.payload.share ?? (quest.payload.audience ? 'selected' : quest.visibility === 'party' ? 'party' : 'party');
+/**
+ * The visibility to save a quest with: the intended share, or `gm` for quests
+ * stored DM-only before phase Q2 (no `share`), which stay DM-only until the
+ * Release action (`releaseShare`).
+ */
+export const questShare = (quest: Pick<OpenQuest, 'payload' | 'visibility'>): QuestVisibility =>
+  quest.payload.share ?? (quest.payload.audience ? 'selected' : quest.visibility === 'gm' ? 'gm' : 'party');
+
+/** The visibility the Release action gives a quest */
+export const releaseShare = (quest: Pick<OpenQuest, 'payload'>): 'party' | 'selected' =>
+  quest.payload.share ?? (quest.payload.audience ? 'selected' : 'party');
+
+/**
+ * How a quest is stored: drafts and DM-only quests keep visibility `gm`; a
+ * DM-only quest gets no `share`, so a later quick change can't release it.
+ */
+export function questStorage(visibility: QuestVisibility, status: QuestPayload['status']): { share: 'party' | 'selected' | null; released: boolean } {
+  const share = visibility === 'gm' ? null : visibility;
+  return { share, released: status !== 'draft' && share !== null };
+}
 
 /**
  * Stores the quest row, its secret row, its veil and its secret passages;
@@ -140,9 +159,10 @@ export const questShare = (quest: OpenQuest): QuestVisibility => quest.payload.s
 export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipients, keys: CampaignKeys, identity: Identity): Promise<string> {
   const { campaignId, previous } = input;
   const id = previous?.id ?? input.id;
-  const share: 'party' | 'selected' = input.visibility === 'selected' ? 'selected' : 'party';
-  const released = input.payload.status !== 'draft' && input.visibility !== 'gm';
-  const payload: QuestPayload = { ...input.payload, share };
+  const { share, released } = questStorage(input.visibility, input.payload.status);
+  const payload: QuestPayload = { ...input.payload };
+  if (share) payload.share = share;
+  else delete payload.share;
   if (share !== 'selected') {
     delete payload.audience;
     delete payload.veil;
@@ -337,6 +357,38 @@ export function acceptedPayload(quest: QuestPayload, acceptance: QuestAcceptance
 }
 
 /**
+ * Marks reward parts handed out (and sets the status) once their distribution
+ * is confirmed (audit WP-14); the quest is read fresh, so parts paid
+ * meanwhile stay paid.
+ */
+export async function bookQuestParts(campaignId: string, questId: string, parts: PaidPart[], status: QuestStatus | undefined, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const book = await loadQuestBook(campaignId, keys, identity);
+  const quest = book.quests.find((entry) => entry.id === questId);
+  if (!quest) throw new Error('quest-missing');
+  const recipients = await fetchWikiRecipients(campaignId, identity);
+  await saveQuest(
+    {
+      campaignId,
+      id: quest.id,
+      payload: { ...quest.payload, ...(status ? { status } : {}) },
+      visibility: questShare(quest),
+      notes: quest.secret?.payload.notes ?? '',
+      hiddenObjectives: quest.secret?.payload.objectives ?? [],
+      previous: quest,
+      fragments: storedFragments(quest),
+      paid: [...new Set([...(quest.secret?.payload.paid ?? []), ...parts])],
+    },
+    recipients,
+    keys,
+    identity,
+  );
+}
+
+/** Whether the acceptor already is a contractor of the quest (the acceptance was applied) */
+export const acceptanceApplied = (quest: QuestPayload, acceptance: QuestAcceptance): boolean =>
+  acceptance.partyId ? quest.contractors.parties.includes(acceptance.partyId) : acceptance.characterId !== null && quest.contractors.characters.includes(acceptance.characterId);
+
+/**
  * DM browsers: applies new acceptances (quest becomes active, acceptor a
  * contractor) and withdraws those that don't fit the quest. Returns how
  * many quests changed.
@@ -348,10 +400,14 @@ export async function processAcceptances(campaignId: string, keys: CampaignKeys,
   const acceptances = (await fetchAcceptances(campaignId)).filter((acceptance) => !handledAcceptances.has(acceptanceKey(acceptance)));
   if (acceptances.length === 0) return 0;
   const book = await loadQuestBook(campaignId, keys, identity);
-  // Quests that are no longer offered were handled before (here or in another DM browser)
+  // Quests that are no longer offered: an acceptance that made its acceptor a
+  // contractor was applied before (here or in another DM browser); any other
+  // was posted for a quest that wasn't offered and is withdrawn.
   for (const acceptance of acceptances) {
     const quest = book.quests.find((entry) => entry.id === acceptance.questId);
-    if (quest && quest.payload.status !== 'offered') handledAcceptances.add(acceptanceKey(acceptance));
+    if (!quest || quest.payload.status === 'offered') continue;
+    if (!acceptanceApplied(quest.payload, acceptance)) await withdrawAcceptance(campaignId, acceptance.questId);
+    handledAcceptances.add(acceptanceKey(acceptance));
   }
   let recipients: QuestRecipients | null = null;
   let changed = 0;
@@ -372,7 +428,7 @@ export async function processAcceptances(campaignId: string, keys: CampaignKeys,
         notes: quest.secret?.payload.notes ?? '',
         hiddenObjectives: quest.secret?.payload.objectives ?? [],
         previous: quest,
-          logStatus: false,
+        logStatus: false,
       },
       recipients,
       keys,
