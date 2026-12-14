@@ -8,7 +8,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../types/database.types';
 import { json } from '../http';
-import { t, type Locale } from '../../i18n';
+import { type Locale, translate } from '../../i18n';
 import { createSupabaseServiceClient } from '../supabase';
 import { readProfileFlags, type ProfileFlags } from './profileFlags';
 import { hasMfaFactor, readSessionAssurance, type SessionAssurance } from './mfaGate';
@@ -60,7 +60,7 @@ export async function adminRequest(locals: App.Locals): Promise<AdminRequest> {
     return {
       ok: false,
       denial: reason,
-      response: json({ success: false, code: reason, error: t(`auth.guard.${reason}`, {}, locale) }, STATUS[reason]),
+      response: json({ success: false, code: reason, error: translate(locale, `auth.guard.${reason}`) }, STATUS[reason]),
     };
   }
   return { ok: true, db: service, userId, locale };

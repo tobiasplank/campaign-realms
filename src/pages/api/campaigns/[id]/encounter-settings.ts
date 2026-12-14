@@ -16,9 +16,9 @@ import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { LOOT_MODES, type LootMode } from '../../../../lib/encounters/prepared';
 import { parseEncounterSettings } from '../../../../lib/encounters/settings';
 import type { Json } from '../../../../types/database.types';
-import { t, type Locale } from '../../../../i18n';
+import { type Locale, translate } from '../../../../i18n';
 
-const settingsError = (key: string, status: number, locale: Locale): Response => json({ success: false, error: t(`encounters.settings.errors.${key}`, {}, locale) }, status);
+const settingsError = (key: string, status: number, locale: Locale): Response => json({ success: false, error: translate(locale, `encounters.settings.errors.${key}`) }, status);
 
 export const PATCH: APIRoute = async (context) => {
   const request = await contentRequest(context);

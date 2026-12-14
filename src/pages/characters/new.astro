@@ -6,7 +6,8 @@ import { campaignWelcomePath } from '../../lib/campaign/invites';
 import { safeRedirectPath } from '../../lib/http';
 import { loadWizardContent } from '../../lib/srd/load';
 import { loadPremade } from '../../lib/premade/server';
-import { t, resolveLocale } from '../../i18n';
+import { resolveLocale } from '../../i18n';
+const { t } = Astro.locals;
 
 const page = await characterPage(Astro);
 if (page instanceof Response) return page;
@@ -23,6 +24,6 @@ const fallback = campaign ? campaignWelcomePath(campaign.publicId) : '/dashboard
 const cancelHref = safeRedirectPath(Astro.url.searchParams.get('back'), fallback);
 ---
 
-<WizardLayout title={`${t('characterWizard.createTitle', {}, locale)} | ${t('nav.brand', {}, locale)}`}>
+<WizardLayout title={`${t('characterWizard.createTitle')} | ${t('nav.brand')}`}>
   <CharacterWizard client:only="react" lang={locale} userId={page.userId} sources={sources} record={null} campaign={campaign} cancelHref={cancelHref} premade={premade} premadeMissing={Boolean(premadeSlug) && !premade} />
 </WizardLayout>

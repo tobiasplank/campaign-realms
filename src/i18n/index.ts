@@ -46,37 +46,41 @@ export function resolveLocale(context?: { request?: Request; cookies?: any; loca
   return defaultLocale;
 }
 
-export function getTranslations(locale: Locale = defaultLocale): TranslationDictionary {
+export function getTranslations(locale: Locale): TranslationDictionary {
   return dictionaries[locale] || dictionaries[defaultLocale];
 }
 
-export function t(
-  path: string,
-  params?: Record<string, string | number>,
-  locale: Locale = defaultLocale
-): string {
-  const dict = getTranslations(locale);
-  const keys = path.split(".");
-  let current: any = dict;
+export type TranslationParams = Record<string, string | number>;
 
-  for (const key of keys) {
-    if (current && typeof current === "object" && key in current) {
-      current = current[key];
-    } else {
-      return path;
-    }
+/** A translator bound to one language (`Astro.locals.t`, `context.locals.t`) */
+export type Translator = (path: string, params?: TranslationParams) => string;
+
+function lookup(dict: TranslationDictionary, path: string): string | null {
+  let current: unknown = dict;
+  for (const key of path.split(".")) {
+    if (typeof current !== "object" || current === null || !(key in current)) return null;
+    current = (current as Record<string, unknown>)[key];
   }
+  return typeof current === "string" ? current : null;
+}
 
-  if (typeof current !== "string") {
+/**
+ * The text at a dictionary path in the given language, with `{name}`
+ * placeholders filled (audit WP-06, F-A6-15). The language is required:
+ * server code passes the request's locale, never a default. An unknown path
+ * throws in development and tests; in production it logs a code and shows
+ * the path, so a page still renders.
+ */
+export function translate(locale: Locale, path: string, params?: TranslationParams): string {
+  const text = lookup(getTranslations(locale), path);
+  if (text === null) {
+    if (import.meta.env.DEV) throw new Error(`[i18n] Unknown key: ${path}`);
+    console.error("[i18n] Unknown key:", path);
     return path;
   }
-
-  let text = current;
-  if (params) {
-    for (const [k, v] of Object.entries(params)) {
-      text = text.replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
-    }
-  }
-
-  return text;
+  if (!params) return text;
+  return Object.entries(params).reduce((result, [key, value]) => result.replaceAll(`{${key}}`, String(value)), text);
 }
+
+/** A translator for one language; the middleware puts one on `locals.t` */
+export const translator = (locale: Locale): Translator => (path, params) => translate(locale, path, params);

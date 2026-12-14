@@ -4,8 +4,9 @@
  */
 import AuthLayout from '../../layouts/AuthLayout.astro';
 import VaultFlow from '../../components/identity/VaultFlow';
-import { getTranslations, t } from '../../i18n';
+import { getTranslations } from '../../i18n';
 import { safeRedirectPath } from '../../lib/http';
+const { t } = Astro.locals;
 
 const user = Astro.locals.user;
 const requested = safeRedirectPath(Astro.url.searchParams.get('redirect'));
@@ -19,6 +20,6 @@ if (user.isAdmin) return Astro.redirect(redirect);
 const locale = Astro.locals.locale;
 ---
 
-<AuthLayout title={t('identity.unlockTitle', {}, locale)}>
+<AuthLayout title={t('identity.unlockTitle')}>
   <VaultFlow client:only="react" mode="unlock" userId={user.id} labels={getTranslations(locale).identity} redirect={redirect} />
 </AuthLayout>

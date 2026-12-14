@@ -3,7 +3,7 @@ import { createSupabaseServerClient, createSupabaseServiceClient } from './lib/s
 import { readProfileFlags } from './lib/auth/profileFlags';
 import { hasMfaFactor, mfaGate, readSessionAssurance, MFA_CHALLENGE_PATH, MFA_SETUP_PATH } from './lib/auth/mfaGate';
 import { getSystemSettings } from './lib/settings';
-import { resolveLocale, t } from './i18n';
+import { resolveLocale, translator } from './i18n';
 import { json, safeRedirectPath } from './lib/http';
 import { needsVaultOnboarding, VAULT_ONBOARDING_PATH, VAULT_UNLOCK_PATH } from './lib/auth/vaultOnboarding';
 import { PASSWORD_RESET_PATH } from './lib/auth/passwordReset';
@@ -16,6 +16,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   // Resolve user / request locale
   context.locals.locale = resolveLocale(context);
+  context.locals.t = translator(context.locals.locale);
 
   // Initialize server-side Supabase client with cookie management
   const supabase = createSupabaseServerClient(context);
@@ -108,8 +109,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (pathname.startsWith('/api/')) {
       return new Response(
         JSON.stringify({
+          success: false,
           error: 'userBanned',
-          message: 'Your account has been suspended by a realm administrator.',
+          message: context.locals.t('auth.errors.userBanned'),
         }),
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       );
@@ -144,8 +146,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (pathname.startsWith('/api/')) {
       return new Response(
         JSON.stringify({
+          success: false,
           error: 'maintenanceMode',
-          message: settings.maintenance_message || 'The Realm is currently in maintenance mode.',
+          message: settings.maintenance_message || context.locals.t('admin.maintenance.defaultMessage'),
         }),
         { status: 503, headers: { 'Content-Type': 'application/json' } }
       );
@@ -166,10 +169,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const assurance = user && !isStaticAsset ? await readSessionAssurance(supabase) : null;
   const mfa = mfaGate(pathname, assurance, settings.mfa_enforced_globally);
   if (mfa !== 'pass') {
-    const locale = context.locals.locale;
     if (pathname.startsWith('/api/')) {
       const code = mfa === 'challenge' ? 'mfaRequired' : 'mfaSetupRequired';
-      return json({ success: false, code, error: t(`auth.guard.${code}`, {}, locale) }, mfa === 'challenge' ? 401 : 403);
+      return json({ success: false, code, error: context.locals.t(`auth.guard.${code}`) }, mfa === 'challenge' ? 401 : 403);
     }
     const back = encodeURIComponent(`${pathname}${search}`);
     return context.redirect(`${mfa === 'challenge' ? MFA_CHALLENGE_PATH : MFA_SETUP_PATH}?redirect=${back}`);
@@ -182,13 +184,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (isAdminApiRoute) {
     if (!user) {
       return new Response(
-        JSON.stringify({ error: 'unauthorized', message: 'Authentication required' }),
+        JSON.stringify({ success: false, error: 'unauthorized', message: context.locals.t('api.unauthenticated') }),
         { status: 401, headers: { 'Content-Type': 'application/json' } }
       );
     }
     if (!user.isAdmin) {
       return new Response(
-        JSON.stringify({ error: 'forbidden', message: 'Administrator privileges required' }),
+        JSON.stringify({ success: false, error: 'forbidden', message: context.locals.t('api.admin.required') }),
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -221,8 +223,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (isGameplayCreationApi) {
       return new Response(
         JSON.stringify({
+          success: false,
           error: 'adminForbidden',
-          message: 'Administrators are not permitted to create campaigns or characters. Global administrators manage and monitor platform infrastructure.',
+          message: context.locals.t('api.admin.noCreate'),
         }),
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       );

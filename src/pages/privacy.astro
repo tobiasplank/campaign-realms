@@ -2,15 +2,15 @@
 import LegalLayout from '../layouts/LegalLayout.astro';
 import LegalContact from '../components/legal/LegalContact.astro';
 import { LEGAL_UPDATED, legalDocument } from '../lib/legal/documents';
-import { t } from '../i18n';
+const { t } = Astro.locals;
 
 const locale = Astro.locals.locale || 'en';
 const Body = legalDocument('privacy', locale);
 ---
 
-<LegalLayout title={t('legal.privacyTitle', {}, locale)} updated={LEGAL_UPDATED}>
-  <h2>{t('legal.privacyController', {}, locale)}</h2>
-  <p>{t('legal.privacyControllerText', {}, locale)}</p>
+<LegalLayout title={t('legal.privacyTitle')} updated={LEGAL_UPDATED}>
+  <h2>{t('legal.privacyController')}</h2>
+  <p>{t('legal.privacyControllerText')}</p>
   <LegalContact />
   <Body />
 </LegalLayout>

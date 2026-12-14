@@ -8,7 +8,7 @@
  * The server never sees the index in plaintext; it checks sizes only.
  */
 import type { APIRoute } from 'astro';
-import { t, resolveLocale } from '../../../i18n';
+import { resolveLocale, translate } from '../../../i18n';
 import { json } from '../../../lib/http';
 import { createSupabaseServerClient } from '../../../lib/supabase';
 import { base64ByteLength, base64ToBytea, byteaToBase64, readJsonBody } from '../../../lib/characters/wire';
@@ -24,12 +24,12 @@ export const GET: APIRoute = async (context) => {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return json({ success: false, error: t('catalog.errors.signInRequired', {}, locale) }, 401);
+  if (!user) return json({ success: false, error: translate(locale, 'catalog.errors.signInRequired') }, 401);
 
   const { data, error } = await supabase.from('user_catalog_index').select('revision, wrapped_key, iv, ciphertext').eq('user_id', user.id).maybeSingle();
   if (error) {
     console.error('[catalog] Loading the index failed:', error.code, error.message);
-    return json({ success: false, error: t('catalog.errors.loadFailed', {}, locale) }, 500);
+    return json({ success: false, error: translate(locale, 'catalog.errors.loadFailed') }, 500);
   }
   if (!data) return json({ success: true, index: null });
   const wrappedKey = byteaToBase64(data.wrapped_key);
@@ -42,7 +42,7 @@ export const GET: APIRoute = async (context) => {
 
 export const PUT: APIRoute = async (context) => {
   const locale = context.locals.locale || resolveLocale(context);
-  const fail = (key: string, status: number) => json({ success: false, error: t(`catalog.errors.${key}`, {}, locale) }, status);
+  const fail = (key: string, status: number) => json({ success: false, error: translate(locale, `catalog.errors.${key}`) }, status);
   const supabase = createSupabaseServerClient(context);
   const {
     data: { user },

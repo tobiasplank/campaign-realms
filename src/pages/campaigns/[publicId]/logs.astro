@@ -13,8 +13,8 @@ import { campaignPath } from '../../../lib/campaign/invites';
 import { loadCampaignPlayers } from '../../../lib/characters/server';
 import { parseLogFilter } from '../../../lib/campaign/logs';
 import { isCampaignDm } from '../../../lib/rbac';
-import { t } from '../../../i18n';
 import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
+const { t } = Astro.locals;
 
 const page = await memberPage(Astro);
 if (page instanceof Response) return page;
@@ -25,12 +25,12 @@ const codex = (page.workspace.modules || DEFAULT_CAMPAIGN_MODULES).codex;
 const encounters = (page.workspace.modules || DEFAULT_CAMPAIGN_MODULES).encounters;
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('campaignLogs.pageTitle', {}, locale)}`} current="logs">
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('campaignLogs.pageTitle')}`} current="logs">
   <div class="space-y-6">
     <header class="space-y-2">
       <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
-      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('campaignLogs.heading', {}, locale)}</h1>
-      <p class="max-w-3xl text-sm text-fg-secondary">{t(isDm ? 'campaignLogs.intro' : 'campaignLogs.introPlayer', {}, locale)}</p>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('campaignLogs.heading')}</h1>
+      <p class="max-w-3xl text-sm text-fg-secondary">{t(isDm ? 'campaignLogs.intro' : 'campaignLogs.introPlayer')}</p>
     </header>
     <CampaignLog
       client:only="react"

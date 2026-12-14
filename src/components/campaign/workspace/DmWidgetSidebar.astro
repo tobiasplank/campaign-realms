@@ -1,11 +1,12 @@
 ---
-import { t, type Locale } from '../../../i18n';
+import { type Locale } from '../../../i18n';
 import { isCampaignDm } from '../../../lib/rbac';
 import Icon from '../../base/Icon.astro';
 import CockpitChat from '../cockpit/CockpitChat';
 import CockpitNotes from '../cockpit/CockpitNotes';
 import CockpitPlan from '../cockpit/CockpitPlan';
 import type { CampaignRole } from '../../../types/database.types';
+const { t } = Astro.locals;
 
 interface Props {
   userRole?: CampaignRole;
@@ -26,7 +27,7 @@ interface Props {
 
 const { userRole = 'owner', locale = Astro.locals.locale || 'en', collapsedByDefault = false, campaignId, userId, encounters = false, journal = false, planningHref, journalHref } = Astro.props;
 const isDm = isCampaignDm(userRole);
-const tr = (key: string, params?: Record<string, string | number>) => t(`dmWorkspace.sidebar.${key}`, params, locale);
+const tr = (key: string, params?: Record<string, string | number>) => t(`dmWorkspace.sidebar.${key}`, params);
 
 const notesLabels = {
   placeholder: tr('notesPlaceholder'),
@@ -97,7 +98,7 @@ const notesLabels = {
         <div class="flex items-center mb-2">
           <span class="text-xs font-bold uppercase tracking-wider text-fg-secondary flex items-center gap-1.5">
             <Icon name="notebook" />
-            {isDm ? t('campaignWorkspace.sidebar.quickNotes', {}, locale) : t('campaignWorkspace.sidebar.quickNotesPlayer', {}, locale)}
+            {isDm ? t('campaignWorkspace.sidebar.quickNotes') : t('campaignWorkspace.sidebar.quickNotesPlayer')}
           </span>
         </div>
         <CockpitNotes client:only="react" userId={userId} campaignId={campaignId} lang={locale} journalHref={journalHref} labels={notesLabels} />

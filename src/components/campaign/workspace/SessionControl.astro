@@ -6,12 +6,13 @@
  * (until a time, timer or open end); "+15 / +30 min" and "open end" while it
  * runs. The timer bar under the navbar shows it to every member.
  */
-import { t, type Locale } from '../../../i18n';
+import { type Locale } from '../../../i18n';
 import Alert from '../../base/Alert.astro';
 import Button from '../../base/Button.astro';
 import Icon from '../../base/Icon.astro';
 import SessionStartDialog from './SessionStartDialog';
 import { SESSION_EXTEND_STEPS } from '../../../lib/campaign/sessionTimer';
+const { t } = Astro.locals;
 
 interface Props {
   campaignId: string;
@@ -31,7 +32,7 @@ const running = runningSince !== null;
 // Time of day only: sessions are short, the date adds nothing
 const timeFormat = new Intl.DateTimeFormat(locale, { timeStyle: 'short' });
 const since = running ? timeFormat.format(new Date(runningSince)) : '';
-const plannedText = running && plannedEndAt ? t('campaignSessions.plannedEnd', { time: timeFormat.format(new Date(plannedEndAt)) }, locale) : '';
+const plannedText = running && plannedEndAt ? t('campaignSessions.plannedEnd', { time: timeFormat.format(new Date(plannedEndAt)) }) : '';
 ---
 
 <!--
@@ -45,14 +46,14 @@ const plannedText = running && plannedEndAt ? t('campaignSessions.plannedEnd', {
   data-locale={locale}
   data-running-since={runningSince ?? ''}
   data-planned-end={plannedEndAt ?? ''}
-  data-text-running={t('campaignSessions.runningSince', { time: '{time}' }, locale)}
-  data-text-idle={t('campaignSessions.noSession', {}, locale)}
-  data-text-planned={t('campaignSessions.plannedEnd', { time: '{time}' }, locale)}
-  data-network-error={t('campaignSessions.networkError', {}, locale)}
+  data-text-running={t('campaignSessions.runningSince', { time: '{time}' })}
+  data-text-idle={t('campaignSessions.noSession')}
+  data-text-planned={t('campaignSessions.plannedEnd', { time: '{time}' })}
+  data-network-error={t('campaignSessions.networkError')}
 >
   <p class="text-xs text-fg-muted flex items-center gap-1.5">
     <Icon name="clock" />
-    <span data-session-text>{running ? t('campaignSessions.runningSince', { time: since }, locale) : t('campaignSessions.noSession', {}, locale)}</span>
+    <span data-session-text>{running ? t('campaignSessions.runningSince', { time: since }) : t('campaignSessions.noSession')}</span>
     <span class="text-fg-secondary" data-session-planned hidden={!plannedText}>· {plannedText}</span>
   </p>
 
@@ -62,23 +63,23 @@ const plannedText = running && plannedEndAt ? t('campaignSessions.plannedEnd', {
       {SESSION_EXTEND_STEPS.map((minutes) => (
         <span data-when="running" hidden={!running}>
           <Button variant="ghost" size="sm" data-session-extend={String(minutes)}>
-            {t('campaignSessions.extend', { minutes }, locale)}
+            {t('campaignSessions.extend', { minutes })}
           </Button>
         </span>
       ))}
       <span data-when="planned" hidden={!(running && plannedEndAt)}>
         <Button variant="ghost" size="sm" data-session-clear>
-          {t('campaignSessions.clearPlan', {}, locale)}
+          {t('campaignSessions.clearPlan')}
         </Button>
       </span>
       <span data-when="running" hidden={!running}>
-        <Button variant="secondary" size="sm" data-session-action="end" loadingLabel={t('campaignSessions.working', {}, locale)}>
-          {t('campaignSessions.end', {}, locale)}
+        <Button variant="secondary" size="sm" data-session-action="end" loadingLabel={t('campaignSessions.working')}>
+          {t('campaignSessions.end')}
         </Button>
       </span>
       <span data-when="idle" hidden={running}>
         <Button variant="gold" size="sm" data-session-action="start">
-          {t('campaignSessions.start', {}, locale)}
+          {t('campaignSessions.start')}
         </Button>
       </span>
     </div>

@@ -10,7 +10,7 @@
  * an entry that differs from the SRD and `image` carries its picture.
  */
 import type { APIRoute } from 'astro';
-import { t, resolveLocale } from '../../../../i18n';
+import { resolveLocale, translate } from '../../../../i18n';
 import { json } from '../../../../lib/http';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
 import { isSlug, parseSrdEntry, SRD_RULESET, SRD_TABLE_BY_KIND, toContentKind } from '../../../../lib/srd/content';
@@ -19,7 +19,7 @@ import { applySrdOverride, overrideKey } from '../../../../lib/srd/overrides';
 
 export const GET: APIRoute = async (context) => {
   const locale = context.locals.locale || resolveLocale(context);
-  const fail = (key: string, status: number) => json({ success: false, error: t(`srdEntry.errors.${key}`, {}, locale) }, status);
+  const fail = (key: string, status: number) => json({ success: false, error: translate(locale, `srdEntry.errors.${key}`) }, status);
   const supabase = createSupabaseServerClient(context);
   const {
     data: { user },

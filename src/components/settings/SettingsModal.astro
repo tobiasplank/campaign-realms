@@ -1,5 +1,5 @@
 ---
-import { t, type Locale } from '../../i18n';
+import { type Locale } from '../../i18n';
 import Heading from '../base/Heading.astro';
 import Icon from '../base/Icon.astro';
 import IconBadge from '../base/IconBadge.astro';
@@ -12,6 +12,7 @@ import KeyVaultSettingsTab from './KeyVaultSettingsTab.astro';
 import AppearanceSettingsTab from './AppearanceSettingsTab.astro';
 import StorageUsageSection from './StorageUsageSection.astro';
 import type { IconName } from '../../lib/icons/registry.generated';
+const { t } = Astro.locals;
 
 type SettingsTab = 'account' | 'appearance' | 'vault';
 
@@ -64,16 +65,16 @@ const tabs: { id: SettingsTab; icon: IconName }[] = [
         <IconBadge icon="settings" tone="neutral" size="sm" class="text-accent" />
         <div>
           <Heading tagName="h2" tagSize="h3" variant="emerald" id="settings-modal-title" class="!mb-0 leading-tight">
-            {t('settings.modalTitle', {}, locale)}
+            {t('settings.modalTitle')}
           </Heading>
-          <p class="text-xs text-fg-muted font-sans hidden sm:block">{t('settings.modalSubtitle', {}, locale)}</p>
+          <p class="text-xs text-fg-muted font-sans hidden sm:block">{t('settings.modalSubtitle')}</p>
         </div>
       </div>
 
       <button
         type="button"
         class="p-2 rounded-lg text-xl text-fg-muted hover:text-fg hover:bg-surface-hover border border-transparent hover:border-line-subtle transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-line-accent"
-        aria-label={t('settings.closeButton', {}, locale)}
+        aria-label={t('settings.closeButton')}
         data-settings-close
       >
         <Icon name="close" />
@@ -86,7 +87,7 @@ const tabs: { id: SettingsTab; icon: IconName }[] = [
         <TabButton
           tab={tab.id}
           icon={tab.icon}
-          label={t(`settings.tabs.${tab.id}`, {}, locale)}
+          label={t(`settings.tabs.${tab.id}`)}
           active={tab.id === 'account'}
           controls={`tab-pane-${tab.id}`}
         />
@@ -106,7 +107,7 @@ const tabs: { id: SettingsTab; icon: IconName }[] = [
       </div>
 
       <div id="tab-pane-appearance" data-tab-pane="appearance" class="space-y-4" role="tabpanel" hidden>
-        <AppearanceSettingsTab user={user} locale={locale} />
+        <AppearanceSettingsTab user={user} />
       </div>
 
       <div id="tab-pane-vault" data-tab-pane="vault" class="space-y-4" role="tabpanel" hidden>

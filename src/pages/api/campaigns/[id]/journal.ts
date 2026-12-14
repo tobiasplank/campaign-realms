@@ -27,11 +27,11 @@ import { CIPHERTEXT_TIERS } from '../../../../lib/crypto/padding';
 import { JOURNAL_AUTHOR_MODES, parseJournalSettings, type JournalAuthorMode } from '../../../../lib/journal/entry';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import type { Json } from '../../../../types/database.types';
-import { t, type Locale } from '../../../../i18n';
+import { type Locale, translate } from '../../../../i18n';
 
 const MAX_BODY_BYTES = 400_000;
 
-const journalError = (key: string, status: number, locale: Locale): Response => json({ success: false, error: t(`journal.errors.${key}`, {}, locale) }, status);
+const journalError = (key: string, status: number, locale: Locale): Response => json({ success: false, error: translate(locale, `journal.errors.${key}`) }, status);
 
 export type PrivateJournalKind = 'entry' | 'notes';
 

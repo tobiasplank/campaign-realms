@@ -6,10 +6,10 @@ import { cropStyleAttribute, type ImageCrop } from '../../lib/images/crop';
 import Card from '../base/Card.astro';
 import Tag from '../base/Tag.astro';
 import Icon from '../base/Icon.astro';
-import { t, type Locale } from '../../i18n';
 import { roleNameKey } from '../../lib/campaign/roles';
 import { campaignPath } from '../../lib/campaign/invites';
 import type { CampaignRole } from '../../types/database.types';
+const { t } = Astro.locals;
 
 export interface CampaignCardData {
   id: string;
@@ -26,10 +26,9 @@ export interface CampaignCardData {
 
 interface Props {
   campaign: CampaignCardData;
-  locale?: Locale;
 }
 
-const { campaign, locale = Astro.locals.locale || 'en' } = Astro.props;
+const { campaign } = Astro.props;
 ---
 
 <Card href={campaignPath(campaign.publicId)} variant="interactive" shape="rounded" padding="none" class="group overflow-hidden flex flex-col">
@@ -52,7 +51,7 @@ const { campaign, locale = Astro.locals.locale || 'en' } = Astro.props;
     <!-- Opaque, blurred backing keeps the translucent role tag readable on any cover image -->
     <span class="absolute top-3 left-3 z-10 inline-flex rounded-full bg-canvas/85 backdrop-blur-sm shadow-md">
       <Tag variant={campaign.isGameMaster ? 'gold' : 'primary'} size="sm" shape="pill">
-        {t(roleNameKey(campaign.role), {}, locale)}
+        {t(roleNameKey(campaign.role))}
       </Tag>
     </span>
   </div>
@@ -64,13 +63,13 @@ const { campaign, locale = Astro.locals.locale || 'en' } = Astro.props;
         {campaign.name}
       </h3>
       <p class="text-xs text-fg-muted line-clamp-2 mt-1">
-        {campaign.description || t('dashboard.noDescription', {}, locale)}
+        {campaign.description || t('dashboard.noDescription')}
       </p>
     </div>
 
     {campaign.languages && campaign.languages.length > 0 && (
       <div class="pt-2 border-t border-line-subtle flex items-center gap-1.5">
-        <span class="text-2xs uppercase font-bold text-fg-faint">{t('dashboard.languagesLabel', {}, locale)}</span>
+        <span class="text-2xs uppercase font-bold text-fg-faint">{t('dashboard.languagesLabel')}</span>
         <div class="flex flex-wrap gap-1">
           {campaign.languages.map((language) => (
             <span class="text-2xs uppercase font-semibold text-fg-muted bg-surface-sunken px-1.5 py-0.5 rounded border border-line-subtle">

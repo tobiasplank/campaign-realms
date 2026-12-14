@@ -10,7 +10,8 @@ import Catalog from '../components/catalog/Catalog';
 import { createSupabaseServerClient } from '../lib/supabase';
 import { loadSrdIndex } from '../lib/srd/load';
 import { loadCatalogCampaigns } from '../lib/catalog/server';
-import { t, resolveLocale, type Locale } from '../i18n';
+import { resolveLocale, type Locale } from '../i18n';
+const { t } = Astro.locals;
 
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/login?redirect=' + encodeURIComponent(Astro.url.pathname));
@@ -22,15 +23,15 @@ const campaigns = await loadCatalogCampaigns(supabase, user.id);
 const srd = await loadSrdIndex(supabase, locale);
 ---
 
-<WizardLayout title={`${t('catalog.pageTitle', {}, locale)} | ${t('nav.brand', {}, locale)}`}>
+<WizardLayout title={`${t('catalog.pageTitle')} | ${t('nav.brand')}`}>
   <div class="space-y-6">
     <a href="/dashboard" class="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-accent">
       <Icon name="arrow-left" />
-      {t('catalog.back', {}, locale)}
+      {t('catalog.back')}
     </a>
     <header class="space-y-2">
-      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('catalog.heading', {}, locale)}</h1>
-      <p class="max-w-3xl text-sm text-fg-secondary">{t('catalog.intro', {}, locale)}</p>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('catalog.heading')}</h1>
+      <p class="max-w-3xl text-sm text-fg-secondary">{t('catalog.intro')}</p>
     </header>
     <Catalog client:only="react" lang={locale} userId={user.id} campaigns={campaigns} srd={srd} />
   </div>

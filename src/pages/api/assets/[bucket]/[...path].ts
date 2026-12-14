@@ -4,7 +4,7 @@ import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { isAllowedAssetBucket, isReadableAssetBucket } from '../../../../lib/assets';
 import { json } from '../../../../lib/http';
-import { t, resolveLocale } from '../../../../i18n';
+import { resolveLocale, translate } from '../../../../i18n';
 import { deleteMedia, mediaUnavailableResponse, mediaWithPreview } from '../../../../lib/storage/media';
 
 /**
@@ -41,7 +41,7 @@ export const GET: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         error: 'unauthorized',
-        message: 'Authentication required. Please log in to access CampaignRealms assets.',
+        message: context.locals.t('api.unauthenticated'),
       }),
       {
         status: 401,
@@ -61,7 +61,7 @@ export const GET: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         error: 'bad_request',
-        message: `Unsupported or invalid asset bucket '${bucket}'.`,
+        message: context.locals.t('api.assets.invalidBucket'),
       }),
       {
         status: 400,
@@ -75,7 +75,7 @@ export const GET: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         error: 'bad_request',
-        message: 'Asset path is missing.',
+        message: context.locals.t('api.assets.pathMissing'),
       }),
       {
         status: 400,
@@ -90,7 +90,7 @@ export const GET: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         error: 'bad_request',
-        message: 'Invalid path sequence detected.',
+        message: context.locals.t('api.assets.invalidPath'),
       }),
       {
         status: 400,
@@ -116,7 +116,7 @@ export const GET: APIRoute = async (context) => {
         return new Response(
           JSON.stringify({
             error: 'not_found',
-            message: 'The requested asset does not exist or could not be retrieved.',
+            message: context.locals.t('api.assets.notFound'),
           }),
           { status: 404, headers: { 'Content-Type': 'application/json' } }
         );
@@ -131,7 +131,7 @@ export const GET: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           error: 'not_found',
-          message: 'The requested asset does not exist or could not be retrieved.',
+          message: context.locals.t('api.assets.notFound'),
         }),
         {
           status: 404,
@@ -168,7 +168,7 @@ export const GET: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         error: 'internal_error',
-        message: err?.message || 'Failed to stream asset.',
+        message: context.locals.t('api.assets.failed'),
       }),
       {
         status: 500,
@@ -196,7 +196,7 @@ export const DELETE: APIRoute = async (context) => {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return json({ success: false, error: t('storage.signInRequired', {}, locale) }, 401);
+  if (!user) return json({ success: false, error: translate(locale, 'storage.signInRequired') }, 401);
 
   const service = createSupabaseServiceClient();
   if (!service) return mediaUnavailableResponse(locale);
@@ -204,7 +204,7 @@ export const DELETE: APIRoute = async (context) => {
   const { bucket, path: rawPath } = context.params;
   const path = (rawPath ?? '').replace(/\\/g, '/').replace(/^\/+/, '');
   if (!bucket || !isAllowedAssetBucket(bucket) || !path || path.includes('..')) {
-    return json({ success: false, error: t('storage.notFound', {}, locale) }, 404);
+    return json({ success: false, error: translate(locale, 'storage.notFound') }, 404);
   }
 
   const { data: allowed } = await service.rpc('can_delete_media', {
@@ -212,7 +212,7 @@ export const DELETE: APIRoute = async (context) => {
     p_bucket_id: bucket,
     p_object_path: path,
   });
-  if (!allowed) return json({ success: false, error: t('storage.notFound', {}, locale) }, 404);
+  if (!allowed) return json({ success: false, error: translate(locale, 'storage.notFound') }, 404);
 
   await deleteMedia(service, bucket, await mediaWithPreview(service, bucket, path));
   return json({ success: true });

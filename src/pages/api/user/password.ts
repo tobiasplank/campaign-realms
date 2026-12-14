@@ -20,7 +20,7 @@ export const POST: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'Unauthenticated. Please sign in to update your password.',
+        error: context.locals.t('api.unauthenticated'),
       }),
       { status: 401, headers: { 'Content-Type': 'application/json' } }
     );
@@ -39,7 +39,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Current password is required.',
+          error: context.locals.t('api.password.currentRequired'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -49,7 +49,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'New password is required.',
+          error: context.locals.t('api.password.newRequired'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -60,7 +60,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'New password must be at least 12 characters long.',
+          error: context.locals.t('api.password.tooShort', { min: 12 }),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -70,7 +70,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'New passwords do not match.',
+          error: context.locals.t('api.password.mismatch'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -80,7 +80,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'New password must be different from current password.',
+          error: context.locals.t('api.password.sameAsCurrent'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -117,7 +117,7 @@ export const POST: APIRoute = async (context) => {
         JSON.stringify({
           success: false,
           requiresMfa: true,
-          error: 'Please enter your 6-digit 2FA security code to confirm the password change.',
+          error: context.locals.t('api.password.codeRequired'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -135,7 +135,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Invalid current password. Please try again.',
+          error: context.locals.t('api.password.currentInvalid'),
         }),
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       );
@@ -161,7 +161,7 @@ export const POST: APIRoute = async (context) => {
             JSON.stringify({
               success: false,
               requiresMfa: true,
-              error: 'Invalid or already used recovery code.',
+              error: context.locals.t('api.mfa.recoveryInvalid'),
             }),
             { status: 400, headers: { 'Content-Type': 'application/json' } }
           );
@@ -213,7 +213,7 @@ export const POST: APIRoute = async (context) => {
             JSON.stringify({
               success: false,
               requiresMfa: true,
-              error: 'Invalid 2FA security code. Please check your authenticator app and try again.',
+              error: context.locals.t('api.password.codeInvalid'),
             }),
             { status: 400, headers: { 'Content-Type': 'application/json' } }
           );
@@ -233,7 +233,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: updateError.message || 'Failed to update password.',
+          error: context.locals.t('api.password.failed'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -245,7 +245,7 @@ export const POST: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Password updated successfully.',
+        message: context.locals.t('api.password.updated'),
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
@@ -254,7 +254,7 @@ export const POST: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: err?.message || 'An unexpected error occurred while changing your password.',
+        error: context.locals.t('api.serverError'),
       }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );

@@ -5,9 +5,10 @@
  * and were removed (audit WP-04).
  */
 import SettingsSection from './SettingsSection.astro';
-import { t, type Locale } from '../../i18n';
+import { type Locale } from '../../i18n';
 import OwnFingerprint from './OwnFingerprint';
 import RecoverySeedRenewal from './RecoverySeedRenewal';
+const { t } = Astro.locals;
 
 interface Props {
   user?: {
@@ -19,7 +20,7 @@ interface Props {
 }
 
 const { locale = Astro.locals.locale || 'en', user } = Astro.props;
-const tr = (key: string, params?: Record<string, string | number>) => t(`settings.vault.${key}`, params, locale);
+const tr = (key: string, params?: Record<string, string | number>) => t(`settings.vault.${key}`, params);
 ---
 
 <div class="space-y-6">
@@ -45,7 +46,7 @@ const tr = (key: string, params?: Record<string, string | number>) => t(`setting
 
   <!-- Own key fingerprint (phase 12): members compare it with what their browser shows -->
   {user?.id && (
-    <SettingsSection title={t('fingerprints.ownTitle', {}, locale)} subtitle={t('fingerprints.ownText', {}, locale)} icon="fingerprint">
+    <SettingsSection title={t('fingerprints.ownTitle')} subtitle={t('fingerprints.ownText')} icon="fingerprint">
       <OwnFingerprint client:only="react" lang={locale} userId={user.id} />
     </SettingsSection>
   )}

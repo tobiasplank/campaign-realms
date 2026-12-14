@@ -10,7 +10,7 @@ import { parseAssetProxyUrl } from '../../../../lib/assets';
 import { parseMessageRetention } from '../../../../lib/campaign/messages';
 import { parseCharacterRulesInput } from '../../../../lib/campaign/rules';
 import { deleteCampaignMedia, deleteMedia, limitErrorResponse, mediaWithPreview } from '../../../../lib/storage/media';
-import { t, resolveLocale } from '../../../../i18n';
+import { resolveLocale, translate } from '../../../../i18n';
 
 export const GET: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -18,7 +18,7 @@ export const GET: APIRoute = async (context) => {
 
   if (!campaignId) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Campaign ID parameter is required.' }),
+      JSON.stringify({ success: false, error: context.locals.t('api.campaign.idRequired') }),
       { status: 400, headers: { 'Content-Type': 'application/json' } }
     );
   }
@@ -48,7 +48,7 @@ export const GET: APIRoute = async (context) => {
 
   if (campaignError || !campaign) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Campaign not found.' }),
+      JSON.stringify({ success: false, error: context.locals.t('api.campaign.notFound') }),
       { status: 404, headers: { 'Content-Type': 'application/json' } }
     );
   }
@@ -66,7 +66,7 @@ export const GET: APIRoute = async (context) => {
 
   if (!isOwner && !member) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Access denied. You are not a member of this campaign.' }),
+      JSON.stringify({ success: false, error: context.locals.t('api.campaign.notMember') }),
       { status: 403, headers: { 'Content-Type': 'application/json' } }
     );
   }
@@ -89,7 +89,7 @@ export const PATCH: APIRoute = async (context) => {
 
   if (!campaignId) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Campaign ID parameter is required.' }),
+      JSON.stringify({ success: false, error: context.locals.t('api.campaign.idRequired') }),
       { status: 400, headers: { 'Content-Type': 'application/json' } }
     );
   }
@@ -104,7 +104,7 @@ export const PATCH: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'Unauthenticated. Please sign in to update campaign settings.',
+        error: context.locals.t('api.unauthenticated'),
       }),
       { status: 401, headers: { 'Content-Type': 'application/json' } }
     );
@@ -123,7 +123,7 @@ export const PATCH: APIRoute = async (context) => {
 
     if (fetchError || !existingCampaign) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Campaign not found.' }),
+        JSON.stringify({ success: false, error: context.locals.t('api.campaign.notFound') }),
         { status: 404, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -147,7 +147,7 @@ export const PATCH: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Forbidden. Only the campaign owner or co-owners can alter settings and modules.',
+          error: context.locals.t('api.campaign.ownersOnly'),
         }),
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       );
@@ -165,7 +165,7 @@ export const PATCH: APIRoute = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Campaign title must be between 3 and 60 characters.',
+            error: context.locals.t('api.campaign.titleLength'),
           }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }
         );
@@ -182,7 +182,7 @@ export const PATCH: APIRoute = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Description cannot exceed 2000 characters.',
+            error: context.locals.t('api.campaign.descriptionLength'),
           }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }
         );
@@ -195,7 +195,7 @@ export const PATCH: APIRoute = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'At least one campaign language must be specified.',
+            error: context.locals.t('api.campaign.languageRequired'),
           }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }
         );
@@ -217,7 +217,7 @@ export const PATCH: APIRoute = async (context) => {
           const ref = parseAssetProxyUrl(requested);
           if (!serviceClient || ref?.bucket !== 'campaign-thumbnails') {
             return new Response(
-              JSON.stringify({ success: false, error: t('storage.invalidThumbnail', {}, locale) }),
+              JSON.stringify({ success: false, error: translate(locale, 'storage.invalidThumbnail') }),
               { status: 400, headers: { 'Content-Type': 'application/json' } }
             );
           }
@@ -231,7 +231,7 @@ export const PATCH: APIRoute = async (context) => {
           if (limitResponse) return limitResponse;
           if (assignError || !assigned) {
             return new Response(
-              JSON.stringify({ success: false, error: t('storage.invalidThumbnail', {}, locale) }),
+              JSON.stringify({ success: false, error: translate(locale, 'storage.invalidThumbnail') }),
               { status: 400, headers: { 'Content-Type': 'application/json' } }
             );
           }
@@ -250,7 +250,7 @@ export const PATCH: APIRoute = async (context) => {
       const retention = parseMessageRetention(body.message_retention);
       if (!retention) {
         return new Response(
-          JSON.stringify({ success: false, error: t('campaignWizard.validation.retentionInvalid', {}, locale) }),
+          JSON.stringify({ success: false, error: translate(locale, 'campaignWizard.validation.retentionInvalid') }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }
         );
       }
@@ -263,7 +263,7 @@ export const PATCH: APIRoute = async (context) => {
       const retention = parseMessageRetention(body.log_retention);
       if (!retention) {
         return new Response(
-          JSON.stringify({ success: false, error: t('campaignWizard.validation.retentionInvalid', {}, locale) }),
+          JSON.stringify({ success: false, error: translate(locale, 'campaignWizard.validation.retentionInvalid') }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }
         );
       }
@@ -276,7 +276,7 @@ export const PATCH: APIRoute = async (context) => {
       const rules = parseCharacterRulesInput(body.character_rules);
       if (!rules) {
         return new Response(
-          JSON.stringify({ success: false, error: t('campaignWizard.validation.rulesInvalid', {}, locale) }),
+          JSON.stringify({ success: false, error: translate(locale, 'campaignWizard.validation.rulesInvalid') }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }
         );
       }
@@ -335,7 +335,7 @@ export const PATCH: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: updateError?.message || 'Failed to update campaign settings.',
+          error: context.locals.t('api.campaign.updateFailed'),
         }),
         { status: 500, headers: { 'Content-Type': 'application/json' } }
       );
@@ -360,7 +360,7 @@ export const PATCH: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: err?.message || 'Internal server error updating campaign settings.',
+        error: context.locals.t('api.serverError'),
       }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
@@ -373,7 +373,7 @@ export const DELETE: APIRoute = async (context) => {
 
   if (!campaignId) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Campaign ID parameter is required.' }),
+      JSON.stringify({ success: false, error: context.locals.t('api.campaign.idRequired') }),
       { status: 400, headers: { 'Content-Type': 'application/json' } }
     );
   }
@@ -388,7 +388,7 @@ export const DELETE: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'Unauthenticated. Please sign in to delete campaign.',
+        error: context.locals.t('api.unauthenticated'),
       }),
       { status: 401, headers: { 'Content-Type': 'application/json' } }
     );
@@ -407,7 +407,7 @@ export const DELETE: APIRoute = async (context) => {
 
     if (fetchError || !existingCampaign) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Campaign not found.' }),
+        JSON.stringify({ success: false, error: context.locals.t('api.campaign.notFound') }),
         { status: 404, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -417,7 +417,7 @@ export const DELETE: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Forbidden. Only the campaign owner can delete the campaign.',
+          error: context.locals.t('api.campaign.ownerOnly'),
         }),
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       );
@@ -436,7 +436,7 @@ export const DELETE: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Campaign title confirmation does not match.',
+          error: context.locals.t('api.campaign.titleMismatch'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -456,7 +456,7 @@ export const DELETE: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: deleteError.message || 'Failed to delete campaign.',
+          error: context.locals.t('api.campaign.deleteFailed'),
         }),
         { status: 500, headers: { 'Content-Type': 'application/json' } }
       );
@@ -465,7 +465,7 @@ export const DELETE: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Campaign successfully deleted.',
+        message: context.locals.t('api.campaign.deleted'),
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
@@ -473,7 +473,7 @@ export const DELETE: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: err?.message || 'Internal server error deleting campaign.',
+        error: context.locals.t('api.serverError'),
       }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );

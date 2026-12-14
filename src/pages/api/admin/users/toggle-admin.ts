@@ -14,7 +14,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     if (!targetUserId) {
       return new Response(
-        JSON.stringify({ error: 'missingFields' }),
+        JSON.stringify({ success: false, error: 'missingFields', message: locals.t('api.missingFields') }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -22,7 +22,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     // Edge Case: Self-demotion protection
     if (targetUserId === userId && !newIsAdmin) {
       return new Response(
-        JSON.stringify({ error: 'cannotDemoteSelf', message: 'You cannot revoke your own administrative status.' }),
+        JSON.stringify({ success: false, error: 'cannotDemoteSelf', message: locals.t('api.admin.cannotDemoteSelf') }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -35,7 +35,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     if (profileErr || !targetProfile) {
       return new Response(
-        JSON.stringify({ error: 'userNotFound' }),
+        JSON.stringify({ success: false, error: 'userNotFound', message: locals.t('api.admin.userNotFound') }),
         { status: 404, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -50,7 +50,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
       if (adminProfiles && adminProfiles.length <= 1) {
         return new Response(
-          JSON.stringify({ error: 'cannotDemoteLastAdmin', message: 'Cannot demote the last remaining active administrator.' }),
+          JSON.stringify({ success: false, error: 'cannotDemoteLastAdmin', message: locals.t('api.admin.cannotDemoteLastAdmin') }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }
         );
       }
@@ -67,7 +67,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     if (updateErr) {
       return new Response(
-        JSON.stringify({ error: 'updateFailed', details: updateErr.message }),
+        JSON.stringify({ success: false, error: 'updateFailed', message: locals.t('api.admin.saveFailed') }),
         { status: 500, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -101,7 +101,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ error: 'serverError', details: err?.message }),
+      JSON.stringify({ success: false, error: 'serverError', message: locals.t('api.serverError') }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   }

@@ -7,7 +7,7 @@
  * GET /api/srd/names
  */
 import type { APIRoute } from 'astro';
-import { t, resolveLocale } from '../../../i18n';
+import { resolveLocale, translate } from '../../../i18n';
 import { json } from '../../../lib/http';
 import { createSupabaseServerClient } from '../../../lib/supabase';
 import { loadSrdIndex } from '../../../lib/srd/load';
@@ -22,7 +22,7 @@ export const GET: APIRoute = async (context) => {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return json({ success: false, error: t('srdEntry.errors.signInRequired', {}, locale) }, 401);
+  if (!user) return json({ success: false, error: translate(locale, 'srdEntry.errors.signInRequired') }, 401);
   const entries = await loadSrdIndex(supabase, locale, context.url.searchParams.has('species') ? WITH_SPECIES : KINDS);
   const response = json({ success: true, entries });
   response.headers.set('Cache-Control', 'private, max-age=300');

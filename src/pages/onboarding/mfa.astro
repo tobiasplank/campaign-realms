@@ -12,38 +12,37 @@ import Link from '../../components/base/Link.astro';
 import Button from '../../components/base/Button.astro';
 import MfaSettingsTab from '../../components/settings/MfaSettingsTab.astro';
 import MfaRecoveryCodesModal from '../../components/settings/MfaRecoveryCodesModal.astro';
-import { t } from '../../i18n';
 import { safeRedirectPath } from '../../lib/http';
+const { t } = Astro.locals;
 
 const user = Astro.locals.user;
 if (!user) {
   return Astro.redirect(`/login?redirect=${encodeURIComponent(Astro.url.pathname + Astro.url.search)}`);
 }
-const locale = Astro.locals.locale;
 const requested = safeRedirectPath(Astro.url.searchParams.get('redirect'));
 // Never back into an auth or onboarding step (would loop)
 const redirect = /^\/(onboarding|login|register)(\/|\?|$)/.test(requested) ? '/dashboard' : requested;
 const forAdmin = redirect === '/admin' || redirect.startsWith('/admin?') || redirect.startsWith('/admin/');
 ---
 
-<AuthLayout title={t('auth.mfaSetup.title', {}, locale)} settingsModal={false}>
+<AuthLayout title={t('auth.mfaSetup.title')} settingsModal={false}>
   <div class="space-y-6 w-full">
     <div class="space-y-1 text-center">
       <Heading tagName="h1" tagSize="h3" variant="default" class="font-bold">
-        {t('auth.mfaSetup.title', {}, locale)}
+        {t('auth.mfaSetup.title')}
       </Heading>
     </div>
 
-    <Alert tone="info">{t(forAdmin ? 'auth.mfaSetup.adminIntro' : 'auth.mfaSetup.intro', {}, locale)}</Alert>
+    <Alert tone="info">{t(forAdmin ? 'auth.mfaSetup.adminIntro' : 'auth.mfaSetup.intro')}</Alert>
 
     <MfaSettingsTab user={{ ...user, mfaEnabled: false }} />
 
     <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
       <form action="/api/auth/logout" method="POST" class="m-0">
-        <Button type="submit" variant="ghost" size="sm">{t('auth.mfaSetup.signOut', {}, locale)}</Button>
+        <Button type="submit" variant="ghost" size="sm">{t('auth.mfaSetup.signOut')}</Button>
       </form>
       <div data-mfa-continue hidden>
-        <Link href={redirect} variant="primary" size="sm">{t('auth.mfaSetup.continue', {}, locale)}</Link>
+        <Link href={redirect} variant="primary" size="sm">{t('auth.mfaSetup.continue')}</Link>
       </div>
     </div>
   </div>

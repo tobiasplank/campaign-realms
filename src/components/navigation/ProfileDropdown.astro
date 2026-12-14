@@ -4,9 +4,10 @@ import Icon from '../base/Icon.astro';
 import MenuItem from '../base/MenuItem.astro';
 import { toAssetProxyUrl } from '../../lib/assets';
 import { CAMPAIGN_ROLE_ICONS, roleNameKey } from '../../lib/campaign/roles';
-import { t, getTranslations, type Locale } from '../../i18n';
+import { getTranslations, type Locale } from '../../i18n';
 import NotificationBell from './NotificationBell';
 import type { CampaignRole } from '../../types/database.types';
+const { t } = Astro.locals;
 
 interface Props {
   user: {
@@ -24,11 +25,11 @@ interface Props {
 
 const { user, campaignRole, class: className } = Astro.props;
 const locale: Locale = Astro.props.locale || Astro.locals.locale || 'en';
-const displayName = user.displayName || user.username || t('dashboard.defaultDisplayName', {}, locale);
+const displayName = user.displayName || user.username || t('dashboard.defaultDisplayName');
 const username = user.username;
 const avatarUrl = toAssetProxyUrl(user.avatarUrl);
 const isAdmin = Boolean(user.isAdmin);
-const roleText = campaignRole ? t(roleNameKey(campaignRole), {}, locale) : null;
+const roleText = campaignRole ? t(roleNameKey(campaignRole)) : null;
 ---
 
 <NotificationBell client:idle labels={getTranslations(locale).notifications} locale={locale} />
@@ -67,13 +68,13 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole), {}, locale) : null;
 
   <!-- User info header -->
   <div class="px-3 py-2.5 space-y-0.5">
-    <p class="text-2xs uppercase tracking-wider font-semibold text-fg-muted">{t('dashboard.loggedAs', {}, locale)}</p>
+    <p class="text-2xs uppercase tracking-wider font-semibold text-fg-muted">{t('dashboard.loggedAs')}</p>
     <p class="text-sm font-serif font-bold text-fg truncate">{displayName}</p>
     {username && username !== displayName && <p class="text-xs text-fg-muted font-mono truncate">@{username}</p>}
 
     {campaignRole && roleText && (
       <div class="mt-2 pt-2 border-t border-line-subtle flex items-center justify-between gap-2">
-        <span class="text-2xs uppercase tracking-wider font-semibold text-fg-muted">{t('nav.campaignRole', {}, locale)}</span>
+        <span class="text-2xs uppercase tracking-wider font-semibold text-fg-muted">{t('nav.campaignRole')}</span>
         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-2xs font-medium bg-gold/10 text-gold border border-line-gold">
           <Icon name={CAMPAIGN_ROLE_ICONS[campaignRole]} />
           <span>{roleText}</span>
@@ -84,19 +85,19 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole), {}, locale) : null;
 
   <div class="h-px realm-dropdown-divider my-1 mx-1"></div>
 
-  <MenuItem href="/dashboard" icon="home">{t('nav.dashboard', {}, locale)}</MenuItem>
-  {!isAdmin && <MenuItem href="/catalog" icon="layers">{t('catalog.navLink', {}, locale)}</MenuItem>}
+  <MenuItem href="/dashboard" icon="home">{t('nav.dashboard')}</MenuItem>
+  {!isAdmin && <MenuItem href="/catalog" icon="layers">{t('catalog.navLink')}</MenuItem>}
   {isAdmin && (
-    <MenuItem href="/admin" icon="shield-check" tone="gold" emphasis>{t('nav.adminConsole', {}, locale)}</MenuItem>
+    <MenuItem href="/admin" icon="shield-check" tone="gold" emphasis>{t('nav.adminConsole')}</MenuItem>
   )}
-  <MenuItem icon="settings" data-open-settings>{t('dashboard.settingsButton', {}, locale)}</MenuItem>
-  <MenuItem icon="message-square" data-open-feedback>{t('reports.feedbackMenu', {}, locale)}</MenuItem>
-  <MenuItem icon="bug" data-open-bug-report>{t('reports.reportBug', {}, locale)}</MenuItem>
+  <MenuItem icon="settings" data-open-settings>{t('dashboard.settingsButton')}</MenuItem>
+  <MenuItem icon="message-square" data-open-feedback>{t('reports.feedbackMenu')}</MenuItem>
+  <MenuItem icon="bug" data-open-bug-report>{t('reports.reportBug')}</MenuItem>
 
   <div class="h-px realm-dropdown-divider my-1 mx-1"></div>
 
   <form action="/api/auth/logout" method="POST" class="w-full m-0" data-logout-form>
-    <MenuItem type="submit" icon="log-out" tone="danger">{t('dashboard.logoutButton', {}, locale)}</MenuItem>
+    <MenuItem type="submit" icon="log-out" tone="danger">{t('dashboard.logoutButton')}</MenuItem>
   </form>
 </Dropdown>
 

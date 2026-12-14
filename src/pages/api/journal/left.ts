@@ -23,16 +23,16 @@ export interface LeftJournalSummary {
 
 export const GET: APIRoute = async ({ locals, url }) => {
   const { data: { user } } = await locals.supabase.auth.getUser();
-  if (!user) return json({ error: 'unauthenticated' }, 401);
+  if (!user) return json({ success: false, error: locals.t('api.unauthenticated') }, 401);
 
   const campaignId = url.searchParams.get('campaign');
   if (campaignId === null) {
     const { data, error } = await locals.supabase.rpc('left_private_journals');
-    if (error) return json({ error: 'failed' }, 500);
+    if (error) return json({ success: false, error: locals.t('journal.errors.loadFailed') }, 500);
     const journals: LeftJournalSummary[] = (data ?? []).map((row) => ({ campaignId: row.campaign_id, title: row.title, leftAt: row.left_at, entries: row.entries }));
     return json({ journals });
   }
-  if (!UUID.test(campaignId)) return json({ error: 'invalidRequest' }, 400);
+  if (!UUID.test(campaignId)) return json({ success: false, error: locals.t('journal.errors.invalidRequest') }, 400);
 
   const { data: rows, error } = await locals.supabase
     .from('campaign_journal_private')
@@ -42,7 +42,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
     .eq('kind', 'entry')
     .not('left_at', 'is', null)
     .order('created_at', { ascending: true });
-  if (error) return json({ error: 'failed' }, 500);
+  if (error) return json({ success: false, error: locals.t('journal.errors.loadFailed') }, 500);
 
   const entries: PrivateJournalRow[] = [];
   for (const row of rows ?? []) {
@@ -56,9 +56,9 @@ export const GET: APIRoute = async ({ locals, url }) => {
 
 export const DELETE: APIRoute = async ({ locals, url }) => {
   const { data: { user } } = await locals.supabase.auth.getUser();
-  if (!user) return json({ error: 'unauthenticated' }, 401);
+  if (!user) return json({ success: false, error: locals.t('api.unauthenticated') }, 401);
   const campaignId = url.searchParams.get('campaign');
-  if (!campaignId || !UUID.test(campaignId)) return json({ error: 'invalidRequest' }, 400);
+  if (!campaignId || !UUID.test(campaignId)) return json({ success: false, error: locals.t('journal.errors.invalidRequest') }, 400);
 
   const { error } = await locals.supabase
     .from('campaign_journal_private')
@@ -66,6 +66,6 @@ export const DELETE: APIRoute = async ({ locals, url }) => {
     .eq('campaign_id', campaignId)
     .eq('user_id', user.id)
     .not('left_at', 'is', null);
-  if (error) return json({ error: 'failed' }, 500);
+  if (error) return json({ success: false, error: locals.t('journal.errors.saveFailed') }, 500);
   return json({ success: true });
 };

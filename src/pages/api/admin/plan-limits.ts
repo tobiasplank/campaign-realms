@@ -26,7 +26,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     .eq('plan', 'free')
     .select('*')
     .single();
-  if (error || !updated) return json({ error: 'updateFailed', details: error?.message }, 500);
+  if (error || !updated) return json({ error: 'updateFailed' }, 500);
 
   const changedKeys = PLAN_LIMIT_FIELDS.map((f) => f.key).filter((key) => previous?.[key] !== updated[key]);
   if (changedKeys.length > 0) {

@@ -11,13 +11,13 @@ import { hasMfaFactor, readSessionAssurance } from '../../../../lib/auth/mfaGate
 import { readJsonBody } from '../../../../lib/characters/wire';
 import { getSystemSettings } from '../../../../lib/settings';
 import { json } from '../../../../lib/http';
-import { t } from '../../../../i18n';
+import { translate } from '../../../../i18n';
 
 const MAX_BODY_BYTES = 2_000;
 
 export const POST: APIRoute = async (context) => {
   const locale = context.locals.locale ?? 'en';
-  const fail = (key: string, status: number) => json({ success: false, code: key, error: t(`auth.guard.${key}`, {}, locale) }, status);
+  const fail = (key: string, status: number) => json({ success: false, code: key, error: translate(locale, `auth.guard.${key}`) }, status);
   const supabase = createSupabaseServerClient(context);
 
   const {

@@ -12,7 +12,7 @@ import Button from '../../components/base/Button.astro';
 import Link from '../../components/base/Link.astro';
 import Alert from '../../components/base/Alert.astro';
 import ProfileDropdown from '../../components/navigation/ProfileDropdown.astro';
-import { t } from '../../i18n';
+const { t } = Astro.locals;
 
 const user = Astro.locals.user;
 if (!user) {

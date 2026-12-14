@@ -14,7 +14,7 @@ import { canBringCharacters, isCampaignDm } from '../lib/rbac';
 import type { CampaignRole } from '../types/database.types';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../lib/supabase';
 import { toAssetProxyUrl } from '../lib/assets';
-import { t, resolveLocale } from '../i18n';
+import { resolveLocale } from '../i18n';
 import CharacterCards, { type CampaignLink } from '../components/character/CharacterCards';
 import { loadOwnCharacters } from '../lib/characters/server';
 import { CHARACTER_SECTIONS } from '../lib/crypto/characterSections';
@@ -22,6 +22,7 @@ import { PREMADE_CHARACTERS_PATH } from '../lib/characters/paths';
 import RollLogButton from '../components/play/RollLogButton';
 import LeftJournals from '../components/journal/LeftJournals';
 import type { LeftJournalSummary } from '../lib/journal/left';
+const { t } = Astro.locals;
 
 const user = Astro.locals.user;
 if (!user) {

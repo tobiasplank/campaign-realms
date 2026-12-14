@@ -18,7 +18,7 @@
  * The server only checks sizes, versions and roles; it never sees a key.
  */
 import type { APIContext, APIRoute } from 'astro';
-import { t, resolveLocale, type Locale } from '../../../../i18n';
+import { resolveLocale, type Locale, translate } from '../../../../i18n';
 import { json } from '../../../../lib/http';
 import { limitErrorResponse } from '../../../../lib/storage/media';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
@@ -37,7 +37,7 @@ const MAX_REWRAPPED_GRANTS = 600;
 const KEY_CHECK_BYTES = 32;
 
 const fail = (key: string, status: number, locale: Locale): Response =>
-  json({ success: false, error: t(`campaignKeys.errors.${key}`, {}, locale) }, status);
+  json({ success: false, error: translate(locale, `campaignKeys.errors.${key}`) }, status);
 
 function writeError(error: { code?: string | null; message?: string | null; details?: string | null }, locale: Locale): Response {
   const limit = limitErrorResponse(error, locale);

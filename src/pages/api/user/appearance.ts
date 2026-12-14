@@ -52,13 +52,13 @@ export const POST: APIRoute = async (context) => {
     }
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Appearance settings updated successfully.', appearance }),
+      JSON.stringify({ success: true, message: context.locals.t('api.appearance.updated'), appearance }),
       { status: 200, headers: JSON_HEADERS }
     );
   } catch (err: any) {
     console.error('[Appearance API] Unexpected error:', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Failed to update appearance settings.' }),
+      JSON.stringify({ success: false, error: context.locals.t('api.appearance.failed') }),
       { status: 500, headers: JSON_HEADERS }
     );
   }

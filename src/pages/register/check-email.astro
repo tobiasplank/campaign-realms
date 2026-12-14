@@ -11,39 +11,38 @@ import Button from '../../components/base/Button.astro';
 import Link from '../../components/base/Link.astro';
 import Icon from '../../components/base/Icon.astro';
 import { safeRedirectPath } from '../../lib/http';
-import { t } from '../../i18n';
+const { t } = Astro.locals;
 
-const locale = Astro.locals.locale || 'en';
 const redirect = safeRedirectPath(Astro.url.searchParams.get('redirect'));
 const strings = {
-  sent: t('auth.confirm.resent', {}, locale),
-  rateLimited: t('auth.errors.rateLimited', {}, locale),
-  failed: t('auth.errors.unknownError', {}, locale),
+  sent: t('auth.confirm.resent'),
+  rateLimited: t('auth.errors.rateLimited'),
+  failed: t('auth.errors.unknownError'),
 };
 ---
 
-<AuthLayout title={t('auth.confirm.title', {}, locale)}>
+<AuthLayout title={t('auth.confirm.title')}>
   <div class="space-y-5" data-check-email data-redirect={redirect} data-strings={JSON.stringify(strings)}>
     <div class="flex flex-col items-center gap-3 text-center">
       <IconBadge icon="mail-check" tone="accent" />
-      <Heading tagName="h1" tagSize="h3" variant="default" class="!mb-0">{t('auth.confirm.title', {}, locale)}</Heading>
+      <Heading tagName="h1" tagSize="h3" variant="default" class="!mb-0">{t('auth.confirm.title')}</Heading>
       <p class="text-sm text-fg-secondary" data-known-email hidden>
-        {t('auth.confirm.sentTo', {}, locale)} <strong class="text-fg" data-email-label></strong>
+        {t('auth.confirm.sentTo')} <strong class="text-fg" data-email-label></strong>
       </p>
-      <p class="text-sm text-fg-secondary">{t('auth.confirm.text', {}, locale)}</p>
+      <p class="text-sm text-fg-secondary">{t('auth.confirm.text')}</p>
     </div>
     <form class="space-y-3" data-resend-form>
       <div data-email-field>
-        <Input label={t('auth.register.emailLabel', {}, locale)} name="email" type="email" autocomplete="email" required={true} />
+        <Input label={t('auth.register.emailLabel')} name="email" type="email" autocomplete="email" required={true} />
       </div>
-      <Button type="submit" variant="secondary" class="w-full" loadingLabel={t('auth.confirm.resending', {}, locale)}>
+      <Button type="submit" variant="secondary" class="w-full" loadingLabel={t('auth.confirm.resending')}>
         <Icon name="mail" />
-        {t('auth.confirm.resend', {}, locale)}
+        {t('auth.confirm.resend')}
       </Button>
-      <p class="text-2xs text-fg-muted">{t('auth.confirm.hint', {}, locale)}</p>
+      <p class="text-2xs text-fg-muted">{t('auth.confirm.hint')}</p>
     </form>
     <div class="text-center">
-      <Link href={`/login?redirect=${encodeURIComponent(redirect)}`} variant="ghost" size="sm">{t('auth.confirm.backToLogin', {}, locale)}</Link>
+      <Link href={`/login?redirect=${encodeURIComponent(redirect)}`} variant="ghost" size="sm">{t('auth.confirm.backToLogin')}</Link>
     </div>
   </div>
 </AuthLayout>

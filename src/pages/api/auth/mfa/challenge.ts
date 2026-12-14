@@ -16,7 +16,7 @@ export const POST: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'Session expired or unauthenticated. Please sign in again.',
+        error: context.locals.t('auth.errors.sessionExpired'),
       }),
       { status: 401, headers: { 'Content-Type': 'application/json' } }
     );
@@ -31,7 +31,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Verification code is required.',
+          error: context.locals.t('api.mfa.codeRequired'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -60,7 +60,7 @@ export const POST: APIRoute = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Invalid or already used recovery code.',
+            error: context.locals.t('api.mfa.recoveryInvalid'),
           }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }
         );
@@ -112,7 +112,7 @@ export const POST: APIRoute = async (context) => {
         JSON.stringify({
           success: true,
           redirect: redirectTarget,
-          message: 'Authenticated with emergency recovery code. Multi-factor authentication has been reset.',
+          message: context.locals.t('api.mfa.recoveryUsed'),
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
@@ -123,7 +123,7 @@ export const POST: APIRoute = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'No active TOTP factor found for this account.',
+            error: context.locals.t('api.mfa.noFactor'),
           }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }
         );
@@ -141,7 +141,7 @@ export const POST: APIRoute = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: verifyError.message || 'Invalid 6-digit verification code.',
+            error: context.locals.t('api.mfa.codeInvalid'),
           }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }
         );
@@ -151,7 +151,7 @@ export const POST: APIRoute = async (context) => {
         JSON.stringify({
           success: true,
           redirect: redirectTarget,
-          message: 'Two-factor authentication verified successfully.',
+          message: context.locals.t('api.mfa.verified'),
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
@@ -161,7 +161,7 @@ export const POST: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: err?.message || 'An unexpected error occurred during verification.',
+        error: context.locals.t('api.serverError'),
       }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );

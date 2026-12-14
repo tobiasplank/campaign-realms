@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
 import { json } from '../../../../lib/http';
-import { t, resolveLocale } from '../../../../i18n';
+import { resolveLocale, translate } from '../../../../i18n';
 import { SESSION_EXTEND_STEPS, extendedEnd, validPlannedEnd, type RunningSession } from '../../../../lib/campaign/sessionTimer';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -28,12 +28,12 @@ const folderOf = (value: unknown): string | null | undefined | false => (value =
 async function preamble(context: Parameters<APIRoute>[0]) {
   const locale = context.locals.locale || resolveLocale(context);
   const campaignId = context.params.id ?? '';
-  if (!UUID.test(campaignId)) return json({ success: false, error: t('campaignSessions.notFound', {}, locale) }, 404);
+  if (!UUID.test(campaignId)) return json({ success: false, error: translate(locale, 'campaignSessions.notFound') }, 404);
   const supabase = createSupabaseServerClient(context);
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return json({ success: false, error: t('storage.signInRequired', {}, locale) }, 401);
+  if (!user) return json({ success: false, error: translate(locale, 'storage.signInRequired') }, 401);
   return { locale, campaignId, supabase } as const;
 }
 
@@ -63,7 +63,7 @@ export const POST: APIRoute = async (context) => {
   const { supabase, campaignId, locale } = request;
   const body = await context.request.json().catch(() => null);
   const action = body?.action;
-  const invalidEnd = () => json({ success: false, error: t('campaignSessions.invalidPlannedEnd', {}, locale) }, 400);
+  const invalidEnd = () => json({ success: false, error: translate(locale, 'campaignSessions.invalidPlannedEnd') }, 400);
 
   if (action === 'start') {
     const now = Date.now();
@@ -74,21 +74,21 @@ export const POST: APIRoute = async (context) => {
       plannedEndAt = end.toISOString();
     }
     const planFolderId = folderOf(body?.planFolderId);
-    if (planFolderId === false) return json({ success: false, error: t('campaignSessions.invalidAction', {}, locale) }, 400);
+    if (planFolderId === false) return json({ success: false, error: translate(locale, 'campaignSessions.invalidAction') }, 400);
     const { data, error } = await supabase
       .from('campaign_sessions')
       .insert({ campaign_id: campaignId, planned_end_at: plannedEndAt, plan_folder_id: planFolderId ?? null })
       .select(COLUMNS)
       .single();
-    if (error?.code === '23505') return json({ success: false, error: t('campaignSessions.alreadyRunning', {}, locale) }, 409);
+    if (error?.code === '23505') return json({ success: false, error: translate(locale, 'campaignSessions.alreadyRunning') }, 409);
     if (error?.code === '23514') return invalidEnd();
-    if (error || !data) return json({ success: false, error: t('campaignSessions.forbidden', {}, locale) }, 403);
+    if (error || !data) return json({ success: false, error: translate(locale, 'campaignSessions.forbidden') }, 403);
     return json({ success: true, session: toRunning(data) });
   }
 
   if (action === 'plan') {
     const { data: running } = await supabase.from('campaign_sessions').select(COLUMNS).eq('campaign_id', campaignId).is('ended_at', null).maybeSingle();
-    if (!running) return json({ success: false, error: t('campaignSessions.noneRunning', {}, locale) }, 409);
+    if (!running) return json({ success: false, error: translate(locale, 'campaignSessions.noneRunning') }, 409);
     const now = Date.now();
     let plannedEndAt: string | null;
     if ((SESSION_EXTEND_STEPS as readonly unknown[]).includes(body?.extendMinutes)) {
@@ -107,23 +107,23 @@ export const POST: APIRoute = async (context) => {
       .is('ended_at', null)
       .select(COLUMNS);
     if (error?.code === '23514') return invalidEnd();
-    if (error) return json({ success: false, error: t('campaignSessions.forbidden', {}, locale) }, 403);
-    if (!data?.length) return json({ success: false, error: t('campaignSessions.forbidden', {}, locale) }, 403);
+    if (error) return json({ success: false, error: translate(locale, 'campaignSessions.forbidden') }, 403);
+    if (!data?.length) return json({ success: false, error: translate(locale, 'campaignSessions.forbidden') }, 403);
     return json({ success: true, session: toRunning(data[0]) });
   }
 
   if (action === 'folder') {
     const planFolderId = folderOf(body?.planFolderId);
-    if (planFolderId === false || planFolderId === undefined) return json({ success: false, error: t('campaignSessions.invalidAction', {}, locale) }, 400);
+    if (planFolderId === false || planFolderId === undefined) return json({ success: false, error: translate(locale, 'campaignSessions.invalidAction') }, 400);
     const { data, error } = await supabase
       .from('campaign_sessions')
       .update({ plan_folder_id: planFolderId })
       .eq('campaign_id', campaignId)
       .is('ended_at', null)
       .select(COLUMNS);
-    if (error?.code === '23514') return json({ success: false, error: t('campaignSessions.invalidAction', {}, locale) }, 400);
-    if (error) return json({ success: false, error: t('campaignSessions.forbidden', {}, locale) }, 403);
-    if (!data?.length) return json({ success: false, error: t('campaignSessions.noneRunning', {}, locale) }, 409);
+    if (error?.code === '23514') return json({ success: false, error: translate(locale, 'campaignSessions.invalidAction') }, 400);
+    if (error) return json({ success: false, error: translate(locale, 'campaignSessions.forbidden') }, 403);
+    if (!data?.length) return json({ success: false, error: translate(locale, 'campaignSessions.noneRunning') }, 409);
     return json({ success: true, session: toRunning(data[0]) });
   }
 
@@ -134,10 +134,10 @@ export const POST: APIRoute = async (context) => {
       .eq('campaign_id', campaignId)
       .is('ended_at', null)
       .select(COLUMNS);
-    if (error) return json({ success: false, error: t('campaignSessions.forbidden', {}, locale) }, 403);
-    if (!data?.length) return json({ success: false, error: t('campaignSessions.noneRunning', {}, locale) }, 409);
+    if (error) return json({ success: false, error: translate(locale, 'campaignSessions.forbidden') }, 403);
+    if (!data?.length) return json({ success: false, error: translate(locale, 'campaignSessions.noneRunning') }, 409);
     return json({ success: true, session: data[0] });
   }
 
-  return json({ success: false, error: t('campaignSessions.invalidAction', {}, locale) }, 400);
+  return json({ success: false, error: translate(locale, 'campaignSessions.invalidAction') }, 400);
 };

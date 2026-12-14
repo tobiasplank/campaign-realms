@@ -28,12 +28,12 @@ import { SRD_IMAGE_BUCKET } from '../../../lib/assets';
 import { loadSrdIndex, loadSrdLanguageNames } from '../../../lib/srd/load';
 import type { Database, Json } from '../../../types/database.types';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { t, type Locale } from '../../../i18n';
+import { type Locale, translate } from '../../../i18n';
 
 const MAX_BODY_BYTES = 300_000;
 const COLUMNS = 'kind, slug, name, description, data, image, revision, updated_at';
 
-const fail = (key: string, status: number, locale: Locale) => json({ success: false, error: t(`adminSrd.errors.${key}`, {}, locale) }, status);
+const fail = (key: string, status: number, locale: Locale) => json({ success: false, error: translate(locale, `adminSrd.errors.${key}`) }, status);
 
 /** The admin check and the service client every method needs */
 async function adminContext(context: Parameters<APIRoute>[0]) {

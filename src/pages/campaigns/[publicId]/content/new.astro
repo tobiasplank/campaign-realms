@@ -13,8 +13,8 @@ import { contentAreaPath, contentPage } from '../../../../lib/campaignContent/pa
 import { templateKindOf, WIZARD_KINDS, type WizardKind } from '../../../../lib/campaignContent/drafts';
 import { isSlug } from '../../../../lib/srd/content';
 import { loadSrdIndex, loadSrdLanguageNames } from '../../../../lib/srd/load';
-import { t } from '../../../../i18n';
 import { safeRedirectPath } from '../../../../lib/http';
+const { t } = Astro.locals;
 
 const page = await contentPage(Astro);
 if (page instanceof Response) return page;
@@ -38,7 +38,7 @@ const [index, srdLanguages] = await Promise.all([loadSrdIndex(page.supabase, loc
 const srd = index.filter((entry) => needed.has(entry.kind));
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t(`contentWizard.titles.new.${kind}`, {}, locale)}`} current="content" width="wide">
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t(`contentWizard.titles.new.${kind}`)}`} current="content" width="wide">
   <ContentWizard
     client:only="react"
     lang={locale}

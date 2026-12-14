@@ -13,7 +13,7 @@ import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import { isCampaignDm } from '../../../lib/rbac';
 import { loadCampaignPlayers, loadOwnCharacters } from '../../../lib/characters/server';
 import { loadWizardContent } from '../../../lib/srd/load';
-import { t } from '../../../i18n';
+const { t } = Astro.locals;
 
 const page = await memberPage(Astro);
 if (page instanceof Response) return page;
@@ -31,12 +31,12 @@ const [{ records }, own, sources] = await Promise.all([
 const ownRecords = own.filter((record) => record.campaignId === campaign.id && record.status === 'complete');
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('shops.pageTitle', {}, locale)} current="shops" width="wide">
+<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('shops.pageTitle')} current="shops" width="wide">
   <div class="space-y-6">
     <header class="space-y-2">
       <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
-      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('shops.title', {}, locale)}</h1>
-      <p class="max-w-3xl text-sm text-fg-secondary">{t(isDm ? 'shops.intro' : 'shops.introPlayer', {}, locale)}</p>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('shops.title')}</h1>
+      <p class="max-w-3xl text-sm text-fg-secondary">{t(isDm ? 'shops.intro' : 'shops.introPlayer')}</p>
     </header>
     <ShopsApp
       client:only="react"

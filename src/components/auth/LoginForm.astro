@@ -2,8 +2,11 @@
 import Form from '../base/Form.astro';
 import Input from '../base/Input.astro';
 import Link from '../base/Link.astro';
-import { t } from '../../i18n';
 import { PASSWORD_FORGOT_PATH } from '../../lib/auth/passwordReset';
+const { t } = Astro.locals;
+import { getTranslations } from '../../i18n';
+import { messagesAttribute } from '../../lib/ui/pageMessages';
+const pageTexts = messagesAttribute({ ...getTranslations(Astro.locals.locale).auth.errors });
 
 interface Props {
   redirect?: string;
@@ -62,8 +65,12 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
   </div>
 </Form>
 
+<div id="login-texts" data-messages={pageTexts} hidden></div>
+
 <script>
-  import { t } from '../../i18n';
+  import { pageMessages } from '../../lib/ui/pageMessages';
+
+  const texts = pageMessages('login-texts');
   import { rememberPendingEmail } from '../../lib/auth/pendingEmail';
 
   const form = document.getElementById('login-form') as HTMLFormElement | null;
@@ -75,8 +82,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
 
   function showError(msgKey: string) {
     if (errorAlert && errorText) {
-      const localized = t(`auth.errors.${msgKey}`);
-      errorText.textContent = localized !== `auth.errors.${msgKey}` ? localized : (msgKey || t('auth.errors.unknownError'));
+      errorText.textContent = texts[msgKey] ?? (msgKey || texts.unknownError);
       errorAlert.classList.remove('hidden');
     }
   }

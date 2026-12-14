@@ -13,7 +13,7 @@ import { isCampaignDm } from '../../../lib/rbac';
 import { loadCampaignPlayers, loadOwnCharacters } from '../../../lib/characters/server';
 import { loadWizardContent } from '../../../lib/srd/load';
 import { parseEncounterSettings } from '../../../lib/encounters/settings';
-import { t } from '../../../i18n';
+const { t } = Astro.locals;
 
 const page = await memberPage(Astro);
 if (page instanceof Response) return page;
@@ -35,12 +35,12 @@ const records = allRecords.filter((record) => record.status === 'complete');
 const ownRecords = own.filter((record) => record.campaignId === campaign.id && record.status === 'complete');
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('encounters.pageTitle', {}, locale)} current="encounters">
+<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('encounters.pageTitle')} current="encounters">
   <div class="space-y-6">
     <header class="space-y-2">
       <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
-      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('encounters.title', {}, locale)}</h1>
-      <p class="max-w-3xl text-sm text-fg-secondary">{t(isDm ? 'encounters.intro' : 'encounters.introPlayer', {}, locale)}</p>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('encounters.title')}</h1>
+      <p class="max-w-3xl text-sm text-fg-secondary">{t(isDm ? 'encounters.intro' : 'encounters.introPlayer')}</p>
     </header>
     <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} records={records} ownRecords={ownRecords} sources={sources} xpUsed={xpUsed} lootMode={lootMode} />
   </div>

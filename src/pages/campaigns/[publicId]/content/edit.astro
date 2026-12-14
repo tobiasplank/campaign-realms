@@ -8,7 +8,7 @@ import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
 import ContentWizard from '../../../../components/content/wizard/ContentWizard';
 import { contentAreaPath, contentPage } from '../../../../lib/campaignContent/pages';
 import { loadSrdIndex, loadSrdLanguageNames } from '../../../../lib/srd/load';
-import { t } from '../../../../i18n';
+const { t } = Astro.locals;
 
 const page = await contentPage(Astro);
 if (page instanceof Response) return page;
@@ -19,7 +19,7 @@ const [index, srdLanguages] = await Promise.all([loadSrdIndex(page.supabase, loc
 const srd = index.filter((entry) => entry.kind === 'monster' || entry.kind === 'class' || entry.kind === 'feat' || entry.kind === 'item');
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('contentManager.pageTitle', {}, locale)}`} current="content" width="wide">
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('contentManager.pageTitle')}`} current="content" width="wide">
   <ContentWizard
     client:only="react"
     lang={locale}

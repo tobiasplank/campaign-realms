@@ -61,7 +61,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     if (error) {
       return new Response(
-        JSON.stringify({ error: 'updateFailed', details: error.message }),
+        JSON.stringify({ success: false, error: 'updateFailed', message: locals.t('api.admin.saveFailed') }),
         { status: 500, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -95,7 +95,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ error: 'serverError', details: err?.message }),
+      JSON.stringify({ success: false, error: 'serverError', message: locals.t('api.serverError') }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   }

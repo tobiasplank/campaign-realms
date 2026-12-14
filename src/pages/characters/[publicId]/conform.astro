@@ -13,7 +13,8 @@ import { characterPath, isCharacterPublicId } from '../../../lib/characters/path
 import { isPublicId } from '../../../lib/campaign/invites';
 import { parseCharacterRules } from '../../../lib/campaign/rules';
 import { loadWizardContent } from '../../../lib/srd/load';
-import { t, resolveLocale } from '../../../i18n';
+import { resolveLocale } from '../../../i18n';
+const { t } = Astro.locals;
 
 const page = await characterPage(Astro);
 if (page instanceof Response) return page;
@@ -40,6 +41,6 @@ const sources = await loadWizardContent(page.supabase, locale);
 const campaign = { id: campaignRow.id, publicId: campaignRow.public_id, title: campaignRow.title, rules: parseCharacterRules(campaignRow.character_rules) };
 ---
 
-<WizardLayout title={`${t('conform.pageTitle', {}, locale)} | ${t('nav.brand', {}, locale)}`}>
+<WizardLayout title={`${t('conform.pageTitle')} | ${t('nav.brand')}`}>
   <RulesConform client:only="react" lang={locale} userId={page.userId} sources={sources} record={record} campaign={campaign} joining={joining} />
 </WizardLayout>

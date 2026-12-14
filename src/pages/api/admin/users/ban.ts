@@ -10,11 +10,11 @@ export const POST: APIRoute = async ({ request, locals }) => {
   try {
     const body = await request.json();
     const targetUserId = body.userId?.trim();
-    const reason = (body.reason || 'Violation of realm rules').trim();
+    const reason = (body.reason || locals.t('admin.messages.banReasonDefault')).trim();
 
     if (!targetUserId) {
       return new Response(
-        JSON.stringify({ error: 'missingFields' }),
+        JSON.stringify({ success: false, error: 'missingFields', message: locals.t('api.missingFields') }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -22,7 +22,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     // Edge Case: Self-lockout prevention
     if (targetUserId === userId) {
       return new Response(
-        JSON.stringify({ error: 'cannotBanSelf', message: 'You cannot ban your own administrative account.' }),
+        JSON.stringify({ success: false, error: 'cannotBanSelf', message: locals.t('api.admin.cannotBanSelf') }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -36,7 +36,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     if (profileErr || !targetProfile) {
       return new Response(
-        JSON.stringify({ error: 'userNotFound' }),
+        JSON.stringify({ success: false, error: 'userNotFound', message: locals.t('api.admin.userNotFound') }),
         { status: 404, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -51,7 +51,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
       if (adminProfiles && adminProfiles.length <= 1) {
         return new Response(
-          JSON.stringify({ error: 'cannotBanLastAdmin', message: 'Cannot ban the last remaining active administrator.' }),
+          JSON.stringify({ success: false, error: 'cannotBanLastAdmin', message: locals.t('api.admin.cannotBanLastAdmin') }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }
         );
       }
@@ -68,7 +68,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     if (updateErr) {
       return new Response(
-        JSON.stringify({ error: 'banFailed', details: updateErr.message }),
+        JSON.stringify({ success: false, error: 'banFailed', message: locals.t('api.admin.saveFailed') }),
         { status: 500, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -95,12 +95,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
     });
 
     return new Response(
-      JSON.stringify({ success: true, message: 'User banned successfully' }),
+      JSON.stringify({ success: true, message: locals.t('api.admin.banned') }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ error: 'serverError', details: err?.message }),
+      JSON.stringify({ success: false, error: 'serverError', message: locals.t('api.serverError') }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   }

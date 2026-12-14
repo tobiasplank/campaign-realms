@@ -2,7 +2,7 @@
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
 import CampaignWizard from '../../../components/campaign/wizard/CampaignWizard';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
-import { t, resolveLocale } from '../../../i18n';
+import { resolveLocale } from '../../../i18n';
 import { canManageCampaign, hasCampaignPermission } from '../../../lib/rbac';
 import { toAssetProxyUrl } from '../../../lib/assets';
 import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
@@ -11,6 +11,7 @@ import { toCampaignRole, TRANSFER_TARGET_ROLES } from '../../../lib/campaign/rol
 import type { TransferCandidate } from '../../../components/campaign/wizard/StepTransfer';
 import type { CampaignRole } from '../../../types/database.types';
 import { campaignStorageBreakdown, limitsFor } from '../../../lib/storage/quota';
+const { t } = Astro.locals;
 
 // Browser URLs use the compact public_id; the UUID stays internal.
 const publicId = Astro.params.publicId?.toLowerCase();
@@ -87,7 +88,7 @@ if (isOwner) {
 }
 ---
 
-<CampaignAreaLayout campaign={campaign} userRole={userRole} locale={locale} title={`${t('campaignWizard.settingsTitle', {}, locale)}`} current="settings" width="wide">
+<CampaignAreaLayout campaign={campaign} userRole={userRole} locale={locale} title={`${t('campaignWizard.settingsTitle')}`} current="settings" width="wide">
   <CampaignWizard
     client:load
     mode="settings"

@@ -38,7 +38,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const settings = await getSystemSettings(dbClient);
     if (!settings.password_auth_allowed) {
       return new Response(
-        JSON.stringify({ error: 'passwordAuthDisabled', message: 'Password authentication is currently disabled.' }),
+        JSON.stringify({ error: 'passwordAuthDisabled' }),
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -124,7 +124,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
       return new Response(
         JSON.stringify({
           error: 'userBanned',
-          message: 'Your account has been suspended by a realm administrator.',
         }),
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       );
@@ -136,7 +135,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
       return new Response(
         JSON.stringify({
           error: 'authDisabled',
-          message: 'Authentication is temporarily disabled by realm administrators.',
         }),
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       );
@@ -183,7 +181,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ error: 'serverError', details: err?.message }),
+      JSON.stringify({ error: 'serverError' }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   }

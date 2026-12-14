@@ -289,7 +289,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
         <div className="grid items-end gap-3 sm:grid-cols-3">
           <TextField label={t.customName} value={customName} onChange={setCustomName} maxLength={80} />
           <NumberStepper value={customHit} min={-10} max={30} onChange={setCustomHit} label={t.toHit} decreaseLabel={t.less} increaseLabel={t.more} format={signed} />
-          <TextField label={t.damageFormula} value={customDamage} onChange={setCustomDamage} maxLength={40} placeholder="1d8+3" hint={isDm ? undefined : t.damageHint} />
+          <TextField label={t.damageFormula} value={customDamage} onChange={setCustomDamage} maxLength={40} placeholder={`1${dictionary.characters.rolls.dieSymbol}8+3`} hint={isDm ? undefined : t.damageHint} />
         </div>
       )}
 

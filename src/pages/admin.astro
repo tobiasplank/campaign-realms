@@ -22,11 +22,12 @@ import { MFA_CHALLENGE_PATH, MFA_SETUP_PATH } from '../lib/auth/mfaGate';
 import AdminUsers, { type AdminUserRow } from '../components/admin/AdminUsers';
 import AdminCampaigns, { type AdminCampaignRow } from '../components/admin/AdminCampaigns';
 import { getSystemSettings } from '../lib/settings';
-import { t, getTranslations } from '../i18n';
+import { getTranslations } from '../i18n';
 import { PLAN_LIMIT_FIELDS, toFormValue } from '../lib/storage/planLimits';
 import RegistrationInvites from '../components/admin/RegistrationInvites';
 import AdminReports from '../components/admin/AdminReports';
 import AdminSrdContent from '../components/admin/AdminSrdContent';
+const { t } = Astro.locals;
 
 const user = Astro.locals.user;
 // Admin flag from the service role, a set-up second factor and an aal2 session (WP-02)
@@ -118,13 +119,13 @@ try {
     if (adminIds.length > 0) {
       const { data: admins } = await db.from('profiles').select('id, username, display_name').in('id', adminIds);
       if (admins) {
-        admins.forEach((a) => adminsMap.set(a.id, a.display_name || a.username || 'Admin'));
+        admins.forEach((a) => adminsMap.set(a.id, a.display_name || a.username || t('api.admin.systemAdmin')));
       }
     }
 
     auditLogs = logData.map((l) => ({
       ...l,
-      admin_name: adminsMap.get(l.admin_id) || 'System Admin',
+      admin_name: adminsMap.get(l.admin_id) || t('api.admin.systemAdmin'),
     }));
   }
 } catch {
@@ -282,7 +283,7 @@ const adminTabs: { id: string; icon: IconName }[] = [
   { id: 'audit', icon: 'scroll-text' },
 ];
 const adminMessages = Object.fromEntries(
-  Object.keys(getTranslations().admin.messages).map((key) => [key, t(`admin.messages.${key}`)])
+  Object.keys(getTranslations(Astro.locals.locale).admin.messages).map((key) => [key, t(`admin.messages.${key}`)])
 );
 ---
 
@@ -416,7 +417,7 @@ const adminMessages = Object.fromEntries(
       <!-- Registration links (closed alpha) -->
       <section id="tab-invites" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="invites" hidden>
         <Card variant="default" shape="rounded" padding="lg">
-          <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.registrationInvites.title', {}, Astro.locals.locale)}</Heading>
+          <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.registrationInvites.title')}</Heading>
           <RegistrationInvites
             client:load
             labels={getTranslations(Astro.locals.locale).admin.registrationInvites}
@@ -429,7 +430,7 @@ const adminMessages = Object.fromEntries(
       <!-- Feedback and bug reports (phase F) -->
       <section id="tab-reports" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="reports" hidden>
         <Card variant="default" shape="rounded" padding="lg">
-          <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.tabs.reports', {}, Astro.locals.locale)}</Heading>
+          <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.tabs.reports')}</Heading>
           <AdminReports client:visible lang={Astro.locals.locale || 'en'} />
         </Card>
       </section>
@@ -437,7 +438,7 @@ const adminMessages = Object.fromEntries(
       <!-- SRD content: overlay and pictures (plan 20261214_plan_content_images_and_srd_editing.md) -->
       <section id="tab-srd" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="srd" hidden>
         <Card variant="default" shape="rounded" padding="lg">
-          <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.tabs.srd', {}, Astro.locals.locale)}</Heading>
+          <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.tabs.srd')}</Heading>
           <AdminSrdContent client:visible lang={Astro.locals.locale || 'en'} />
         </Card>
       </section>

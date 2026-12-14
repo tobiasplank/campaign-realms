@@ -2,7 +2,8 @@
 import WizardLayout from '../../layouts/WizardLayout.astro';
 import CampaignCreateWizard from '../../components/campaign/wizard/CampaignCreateWizard';
 import { createSupabaseServerClient } from '../../lib/supabase';
-import { t, resolveLocale } from '../../i18n';
+import { resolveLocale } from '../../i18n';
+const { t } = Astro.locals;
 
 const supabase = createSupabaseServerClient(Astro);
 const {
@@ -21,6 +22,6 @@ if (Astro.locals.user?.isAdmin) {
 const locale = Astro.locals.locale || resolveLocale(Astro);
 ---
 
-<WizardLayout title={`${t('campaignWizard.createTitle', {}, locale)} | ${t('nav.brand', {}, locale)}`}>
+<WizardLayout title={`${t('campaignWizard.createTitle')} | ${t('nav.brand')}`}>
   <CampaignCreateWizard client:only="react" lang={locale} userId={currentUser.id} cancelHref="/dashboard" />
 </WizardLayout>

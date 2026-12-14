@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { json } from '../../../lib/http';
-import { t, resolveLocale } from '../../../i18n';
+import { resolveLocale, translate } from '../../../i18n';
 import {
   mediaUnavailableResponse,
   newMediaPath,
@@ -27,7 +27,7 @@ export const POST: APIRoute = async (context) => {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return json({ success: false, error: t('storage.signInRequired', {}, locale) }, 401);
+  if (!user) return json({ success: false, error: translate(locale, 'storage.signInRequired') }, 401);
 
   const service = createSupabaseServiceClient();
   if (!service) return mediaUnavailableResponse(locale);
@@ -38,9 +38,9 @@ export const POST: APIRoute = async (context) => {
   try {
     const formData = await context.request.formData();
     const file = formData.get('file') || formData.get('thumbnail');
-    if (!(file instanceof File)) return json({ success: false, error: t('storage.noFile', {}, locale) }, 400);
-    if (!VALID_MIMES.includes(file.type)) return json({ success: false, error: t('storage.invalidType', {}, locale) }, 400);
-    if (file.size > MAX_THUMBNAIL_BYTES) return json({ success: false, error: t('storage.fileTooLarge', {}, locale) }, 400);
+    if (!(file instanceof File)) return json({ success: false, error: translate(locale, 'storage.noFile') }, 400);
+    if (!VALID_MIMES.includes(file.type)) return json({ success: false, error: translate(locale, 'storage.invalidType') }, 400);
+    if (file.size > MAX_THUMBNAIL_BYTES) return json({ success: false, error: translate(locale, 'storage.fileTooLarge') }, 400);
 
     const path = newMediaPath(user.id, extensionOf(file.type));
     const result = await uploadMedia(service, {
@@ -53,9 +53,9 @@ export const POST: APIRoute = async (context) => {
     });
     if (!result.ok) {
       if (result.reason === 'quota') return quotaExceededResponse(result.quota, locale);
-      if (result.reason === 'forbidden') return json({ success: false, error: t('storage.forbidden', {}, locale) }, 403);
+      if (result.reason === 'forbidden') return json({ success: false, error: translate(locale, 'storage.forbidden') }, 403);
       console.warn('[upload-thumbnail] Upload failed:', result.message);
-      return json({ success: false, error: t('storage.uploadFailed', {}, locale) }, 500);
+      return json({ success: false, error: translate(locale, 'storage.uploadFailed') }, 500);
     }
 
     const url = `/api/assets/${BUCKET}/${path}`;
@@ -79,6 +79,6 @@ export const POST: APIRoute = async (context) => {
     return json({ success: true, url, thumbnailUrl, path });
   } catch (err) {
     console.error('[upload-thumbnail] Request failed:', err);
-    return json({ success: false, error: t('storage.uploadFailed', {}, locale) }, 500);
+    return json({ success: false, error: translate(locale, 'storage.uploadFailed') }, 500);
   }
 };

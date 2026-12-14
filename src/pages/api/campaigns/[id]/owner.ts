@@ -5,7 +5,7 @@ import { limitErrorResponse } from '../../../../lib/storage/media';
 import { TRANSFER_PREVIOUS_ROLES } from '../../../../lib/campaign/roles';
 import { readJsonBody } from '../../../../lib/characters/wire';
 import { UUID } from '../../../../lib/characters/server';
-import { t, resolveLocale, type Locale } from '../../../../i18n';
+import { resolveLocale, type Locale, translate } from '../../../../i18n';
 
 const ERROR_DETAILS: Record<string, [key: string, status: number]> = {
   forbidden: ['forbidden', 403],
@@ -14,7 +14,7 @@ const ERROR_DETAILS: Record<string, [key: string, status: number]> = {
 };
 
 const failure = (key: string, status: number, locale: Locale) =>
-  json({ success: false, error: t(`campaignWizard.transfer.errors.${key}`, {}, locale) }, status);
+  json({ success: false, error: translate(locale, `campaignWizard.transfer.errors.${key}`) }, status);
 
 /**
  * Hands the campaign to another member (plan section 6.3). Only the owner may

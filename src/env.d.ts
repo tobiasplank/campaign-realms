@@ -6,7 +6,10 @@ type Database = import('./types/database.types').Database;
 
 declare namespace App {
   interface Locals {
-    locale?: import('./i18n').Locale;
+    /** Language of the request, set first by the middleware */
+    locale: import('./i18n').Locale;
+    /** Translator bound to `locale`, set by the middleware (audit WP-06) */
+    t: import('./i18n').Translator;
     user: {
       id: string;
       email?: string;

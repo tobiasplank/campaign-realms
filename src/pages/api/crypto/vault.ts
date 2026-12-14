@@ -5,7 +5,7 @@
  * strictly (`vaultWire.ts`); the database repeats the limits.
  */
 import type { APIRoute } from 'astro';
-import { t, resolveLocale, type Locale } from '../../../i18n';
+import { resolveLocale, type Locale, translate } from '../../../i18n';
 import { json } from '../../../lib/http';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { updateProfileAsServer } from '../../../lib/auth/profileFlags';
@@ -13,7 +13,7 @@ import { readJsonBody } from '../../../lib/characters/wire';
 import { parseVaultUpload, VAULT_BODY_MAX_BYTES, type VaultPublicKeys } from '../../../lib/crypto/vaultWire';
 
 const vaultError = (key: string, status: number, locale: Locale): Response =>
-  json({ success: false, error: t(`identity.server.${key}`, {}, locale) }, status);
+  json({ success: false, error: translate(locale, `identity.server.${key}`) }, status);
 
 export const GET: APIRoute = async (context) => {
   const locale = context.locals.locale || resolveLocale(context);

@@ -3,7 +3,7 @@ import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../../../lib/images/crop';
 import Action from '../../../components/base/Action.astro';
 import CampaignWorkspaceLayout from '../../../layouts/CampaignWorkspaceLayout.astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
-import { t, resolveLocale } from '../../../i18n';
+import { resolveLocale } from '../../../i18n';
 import { canBringCharacters, canManageCampaign, isCampaignDm } from '../../../lib/rbac';
 import CampaignBanner from '../../../components/campaign/workspace/CampaignBanner.astro';
 import CampaignKeyStatus from '../../../components/campaign/workspace/CampaignKeyStatus';
@@ -19,6 +19,7 @@ import { toCampaignRole } from '../../../lib/campaign/roles';
 import { parseCampaignModules } from '../../../lib/campaign/modules';
 import { parseCharacterRules } from '../../../lib/campaign/rules';
 import type { CampaignRole } from '../../../types/database.types';
+const { t } = Astro.locals;
 
 // Browser URLs use the compact public_id; the UUID stays internal.
 const publicId = Astro.params.publicId?.toLowerCase();
@@ -175,7 +176,7 @@ const [{ own: ownCharacters, ownApprovals, others: otherCharacters }, { members,
           variant="primary"
           size="sm"
           icon="settings"
-          label={t('campaignWorkspace.topBar.openSettings', {}, locale)}
+          label={t('campaignWorkspace.topBar.openSettings')}
         />
       </div>
     )}

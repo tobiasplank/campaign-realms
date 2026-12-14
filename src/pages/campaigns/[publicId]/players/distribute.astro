@@ -12,7 +12,7 @@ import { isCampaignDm } from '../../../../lib/rbac';
 import { loadCampaignPlayers, UUID } from '../../../../lib/characters/server';
 import { loadWizardContent } from '../../../../lib/srd/load';
 import { campaignPath } from '../../../../lib/campaign/invites';
-import { t } from '../../../../i18n';
+const { t } = Astro.locals;
 
 const page = await memberPage(Astro);
 if (page instanceof Response) return page;
@@ -44,7 +44,7 @@ const preselectNpc = npcParam && UUID.test(npcParam) ? npcParam : null;
 const [{ members, records }, sources] = await Promise.all([loadCampaignPlayers(page.supabase, campaign.id), loadWizardContent(page.supabase, locale)]);
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('distribution.wizardTitle', {}, locale)} current="players" width="wide">
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('distribution.wizardTitle')} current="players" width="wide">
   <DistributionWizard
     client:only="react"
     lang={locale}

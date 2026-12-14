@@ -656,9 +656,9 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
                     lines={characterRecipients.map((recipient) => ({
                       key: recipient.key,
                       name: recipient.name,
-                      text: plan.xp[recipient.key] ? `${plan.xp[recipient.key] > 0 ? '+' : ''}${plan.xp[recipient.key].toLocaleString(lang)} XP` : '',
+                      text: plan.xp[recipient.key] ? formatMessage(t.xpAmount, { xp: `${plan.xp[recipient.key] > 0 ? '+' : ''}${plan.xp[recipient.key].toLocaleString(lang)}` }) : '',
                     }))}
-                    remainder={plan.xpRemainder > 0 ? formatMessage(remainderLabel, { remainder: `${plan.xpRemainder.toLocaleString(lang)} XP` }) : null}
+                    remainder={plan.xpRemainder > 0 ? formatMessage(remainderLabel, { remainder: formatMessage(t.xpAmount, { xp: plan.xpRemainder.toLocaleString(lang) }) }) : null}
                   />
                 </>
               )}
@@ -1129,7 +1129,7 @@ function ReviewCard({ name, before, change, xp, short, context, t, c, lang }: Re
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
           {xp && (
             <>
-              <dt className="text-fg-muted">XP</dt>
+              <dt className="text-fg-muted">{t.xpShort}</dt>
               <dd className="text-fg">
                 {xp.before !== null ? `${xp.before.toLocaleString(lang)} → ${(xp.before + xp.amount).toLocaleString(lang)}` : ''} ({xp.amount > 0 ? '+' : ''}
                 {xp.amount.toLocaleString(lang)})
