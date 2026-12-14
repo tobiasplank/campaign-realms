@@ -18,7 +18,7 @@
  * check that the storage gives or takes exactly what the characters get.
  */
 import type { InventoryEntry } from '../rules/srd521/types';
-import { STAGE_ID } from '../items/conditions';
+import { STAGE_ID, activeStages, defaultStage, stageOf, type ConditionSettings } from '../items/conditions';
 import { parseShopTradeRef, type ShopTradeRef } from '../shops/order';
 import {
   STANDARD_CURRENCY,
@@ -104,6 +104,13 @@ interface ChangeBody {
 }
 
 export type InventoryChange = ChangeBody & ({ characterId: string; partyId?: undefined } | { partyId: string; characterId?: undefined });
+
+/**
+ * A change as it counts for a holder. `strict`: written by a member, not a
+ * DM role; it applies only as a whole and only while the holder holds every
+ * coin and item it takes (audit WP-05, F-A5-1). DM changes are clamped.
+ */
+export type CountedChange = InventoryChange & { strict?: true };
 
 /** Ledger key of a holder: the character id, or `party:<id>` */
 export const holderKey = (change: Pick<InventoryChange, 'characterId' | 'partyId'>): string =>
@@ -344,6 +351,36 @@ function conditionBalanced(change: InventoryChange, book: CurrencyBook): boolean
   return [...lines.values()].every((quantities) => quantities.reduce((sum, quantity) => sum + quantity, 0) === 0 || quantities.every((quantity) => quantity < 0));
 }
 
+/**
+ * Whether an owner's condition entry may move items between stages (audit
+ * WP-05, F-A9c-2). Entries that only use up material always may. Stage
+ * moves need item conditions on. Moves to a worse stage (wear) always count,
+ * so a later switch to manual wear keeps the wear already booked. Moves to a
+ * better stage need a DM role's decision (a request), or automatic wear, and
+ * then end at the default stage, as repairs do.
+ */
+export function conditionMoveAllowed(change: InventoryChange, settings: ConditionSettings | null, decided: boolean): boolean {
+  const byRef = new Map<string, ItemChange[]>();
+  for (const item of change.items) if ('ref' in item) byRef.set(item.ref, [...(byRef.get(item.ref) ?? []), item]);
+  const moves = [...byRef.values()].filter((lines) => lines.some((line) => line.quantity > 0));
+  if (moves.length === 0) return true;
+  const stages = activeStages(settings);
+  if (stages.length === 0) return false;
+  if (decided) return true;
+  const indexOf = (condition: string | undefined) => stages.indexOf(stageOf(stages, condition)!);
+  const fallback = defaultStage(stages);
+  const cap = fallback ? stages.indexOf(fallback) : 0;
+  const automatic = settings?.wear === 'automatic';
+  return moves.every((lines) => {
+    const from = Math.min(...lines.filter((line) => line.quantity < 0).map((line) => indexOf(line.condition)));
+    // Stages are listed from the best, so a higher index is a worse stage
+    return lines.filter((line) => line.quantity > 0).every((line) => {
+      const to = indexOf(line.condition);
+      return to >= from || (automatic && to >= cap);
+    });
+  });
+}
+
 export function changeAllowed(change: InventoryChange, author: ChangeAuthor, book: CurrencyBook): boolean {
   if (author === 'dm') return true;
   if (change.legacyCopper !== undefined) return false;
@@ -394,12 +431,39 @@ function addClamped(held: Purse, change: Purse): Purse {
   return next;
 }
 
+/** Lines get the default stage while item conditions are on; without them conditions are dropped */
+const withDefaultCondition =
+  (defaultCondition: string | null) =>
+  <T extends HeldItem | ItemChange>(item: T): T => {
+    const { condition, ...rest } = item;
+    return (defaultCondition ? { ...rest, condition: condition ?? defaultCondition } : rest) as T;
+  };
+
+/** Whether the holder holds every coin and item the change takes, counted over the whole change */
+function covered(coins: Purse, lines: ReadonlyMap<string, HeldItem>, change: InventoryChange, defaultCondition: string | null): boolean {
+  if ((change.legacyCopper ?? 0) < 0) return false;
+  for (const [key, count] of Object.entries(change.coins)) if ((coins[key] ?? 0) + count < 0) return false;
+  const stage = withDefaultCondition(defaultCondition);
+  const after = new Map<string, number>();
+  for (const raw of change.items) {
+    const key = itemKey(stage(raw));
+    after.set(key, (after.get(key) ?? lines.get(key)?.quantity ?? 0) + raw.quantity);
+  }
+  return [...after.values()].every((quantity) => quantity >= 0);
+}
+
+/** Whether holdings (from `applyInventoryChanges` with the same default stage) cover everything a change takes */
+export function holdingsCover(holdings: Holdings, change: InventoryChange, defaultCondition: string | null = null): boolean {
+  const lines = new Map(holdings.items.map((item) => [itemKey(item), item]));
+  return covered(holdings.coins, lines, change, defaultCondition);
+}
 
 /**
  * The inventory after the changes, in order: the starting equipment of the
  * sheet (its coins as the largest SRD coins) plus every change of the
  * character. Changes with the same id count once. Coins and quantities
- * never drop below zero; a line at zero goes.
+ * never drop below zero; a line at zero goes. A `strict` change that takes
+ * more than the holder holds at that point is skipped as a whole.
  *
  * `defaultCondition`: with item conditions on, the stage of lines without
  * one (starting equipment, entries from before phase L); lines then carry
@@ -407,15 +471,12 @@ function addClamped(held: Purse, change: Purse): Purse {
  */
 export function applyInventoryChanges(
   base: { items: readonly InventoryEntry[]; coins: number },
-  changes: readonly InventoryChange[],
+  changes: readonly CountedChange[],
   book: CurrencyBook = defaultCurrencyBook(),
   defaultCondition: string | null = null,
 ): Holdings {
   const lines = new Map<string, HeldItem>();
-  const withCondition = <T extends HeldItem | ItemChange>(item: T): T => {
-    const { condition, ...rest } = item;
-    return (defaultCondition ? { ...rest, condition: condition ?? defaultCondition } : rest) as T;
-  };
+  const withCondition = withDefaultCondition(defaultCondition);
   for (const entry of base.items) {
     const line = withCondition<HeldItem>({ ref: entry.item, quantity: entry.quantity });
     const key = itemKey(line);
@@ -433,6 +494,7 @@ export function applyInventoryChanges(
       const taken = takeFromPurse(coins, copperToCoins(-legacy, book), book);
       coins = taken ? addPurses(coins, taken) : Object.fromEntries(Object.entries(coins).filter(([key]) => !key.startsWith(`${STANDARD_CURRENCY}:`)));
     }
+    if (change.strict && !covered(coins, lines, change, defaultCondition)) continue;
     coins = addClamped(coins, change.coins);
     for (const raw of change.items) {
       const item = withCondition(raw);

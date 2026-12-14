@@ -4,16 +4,15 @@
  * Messages come from showToast() / queueToast() in src/lib/ui/toast.ts.
  */
 import Icon from './Icon.astro';
-import { t } from '../../i18n';
 import { NOTICES } from '../../lib/ui/notice';
+const { t } = Astro.locals;
 
-const locale = Astro.locals.locale || 'en';
 // Signed-in users can report errors from error toasts (phase F)
-const reportLabel = Astro.locals.user ? t('reports.reportBug', {}, locale) : undefined;
-const notices = Object.fromEntries(Object.keys(NOTICES).map((key) => [key, t(`auth.confirm.${key}`, {}, locale)]));
+const reportLabel = Astro.locals.user ? t('reports.reportBug') : undefined;
+const notices = Object.fromEntries(Object.keys(NOTICES).map((key) => [key, t(`auth.confirm.${key}`)]));
 ---
 
-<section class="realm-toaster" data-toaster data-notices={JSON.stringify(notices)} data-report-label={reportLabel} data-undo-label={t('toast.undo', {}, locale)} data-undone-label={t('toast.undone', {}, locale)} data-undo-failed-label={t('toast.undoFailed', {}, locale)} aria-label={t('toast.region', {}, locale)} aria-live="polite">
+<section class="realm-toaster" data-toaster data-notices={JSON.stringify(notices)} data-report-label={reportLabel} data-undo-label={t('toast.undo')} data-undone-label={t('toast.undone')} data-undo-failed-label={t('toast.undoFailed')} aria-label={t('toast.region')} aria-live="polite">
   <template data-toast-template>
     <div class="realm-alert realm-toast" data-tone="info" role="status">
       <span class="realm-alert__icon" data-alert-icon="success"><Icon name="check-circle" /></span>
@@ -23,7 +22,7 @@ const notices = Object.fromEntries(Object.keys(NOTICES).map((key) => [key, t(`au
       <span class="realm-alert__message" data-alert-message></span>
       <button type="button" class="realm-toast__action" data-toast-undo hidden></button>
       <button type="button" class="realm-toast__action" data-toast-report hidden></button>
-      <button type="button" class="realm-toast__close" data-toast-close aria-label={t('toast.dismiss', {}, locale)}>
+      <button type="button" class="realm-toast__close" data-toast-close aria-label={t('toast.dismiss')}>
         <Icon name="close" />
       </button>
     </div>

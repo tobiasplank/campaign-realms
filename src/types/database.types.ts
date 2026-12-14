@@ -5,20 +5,7 @@ export type { Json };
 
 export type CampaignRole = 'owner' | 'co_owner' | 'dm' | 'player' | 'guest';
 
-export type VaultType = 'password_argon2id' | 'passkey_prf' | 'recovery_seed' | 'blinded_escrow';
-export type DeviceHandshakeStatus = 'pending' | 'approved' | 'rejected' | 'expired';
 export type CampaignMessageType = 'chat' | 'roll' | 'handout';
-
-export interface UserKeyVault {
-  id: string;
-  user_id: string;
-  vault_type: VaultType;
-  encrypted_private_key: string;
-  kdf_salt: string;
-  kdf_iterations: number;
-  created_at: string;
-  updated_at: string;
-}
 
 /**
  * `campaign`: the campaign key every member holds.
@@ -119,35 +106,6 @@ export const toCampaignContentKind = (value: unknown): CampaignContentKind | nul
 /** Narrows `campaign_content.visibility`; null for anything unexpected. */
 export const toCampaignContentVisibility = (value: unknown): CampaignContentVisibility | null =>
   (CAMPAIGN_CONTENT_VISIBILITIES as readonly unknown[]).includes(value) ? (value as CampaignContentVisibility) : null;
-
-export interface CampaignSocialRecoverySettings {
-  id: string;
-  campaign_id: string;
-  user_id: string;
-  is_enabled: boolean;
-  threshold_k: number;
-  total_shards_n: number;
-  updated_at: string;
-}
-
-export interface CampaignSocialRecoveryShard {
-  id: string;
-  campaign_id: string;
-  owner_user_id: string;
-  trustee_user_id: string;
-  encrypted_shard: string;
-  created_at: string;
-}
-
-export interface DeviceHandshakeRequest {
-  id: string;
-  user_id: string;
-  ephemeral_public_key: string;
-  encrypted_payload: string | null;
-  status: DeviceHandshakeStatus;
-  expires_at: string;
-  created_at: string;
-}
 
 export interface CampaignMessage {
   id: string;

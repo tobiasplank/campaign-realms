@@ -11,7 +11,7 @@ import { campaignPath } from '../../../lib/campaign/invites';
 import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import { isCampaignDm } from '../../../lib/rbac';
 import { loadCampaignPlayers } from '../../../lib/characters/server';
-import { t } from '../../../i18n';
+const { t } = Astro.locals;
 
 const page = await memberPage(Astro);
 if (page instanceof Response) return page;
@@ -21,12 +21,12 @@ if (!modules.journal) return Astro.redirect(campaignPath(page.publicId));
 const { members, records } = await loadCampaignPlayers(page.supabase, campaign.id);
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('journal.pageTitle', {}, locale)} current="journal">
+<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('journal.pageTitle')} current="journal">
   <div class="space-y-6">
     <header class="space-y-2">
       <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
-      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('journal.title', {}, locale)}</h1>
-      <p class="max-w-3xl text-sm text-fg-secondary">{t('journal.intro', {}, locale)}</p>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('journal.title')}</h1>
+      <p class="max-w-3xl text-sm text-fg-secondary">{t('journal.intro')}</p>
     </header>
     <JournalApp
       client:only="react"

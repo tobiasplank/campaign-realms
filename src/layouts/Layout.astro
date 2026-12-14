@@ -7,14 +7,16 @@ interface Props {
   title?: string;
   /** Layouts with their own footer (AuthLayout) turn this one off */
   footer?: boolean;
+  /** Pages that render a settings part themselves (MFA setup) turn the modal off */
+  settingsModal?: boolean;
 }
 
-const { title = 'CampaignRealms', footer = true } = Astro.props;
+const { title = 'CampaignRealms', footer = true, settingsModal = true } = Astro.props;
 const user = Astro.locals.user;
 ---
 
 <BaseDocument title={title} bodyClass="min-h-screen flex flex-col font-sans">
   <slot />
-  {user && <SettingsModal user={user} />}
+  {user && settingsModal && <SettingsModal user={user} />}
   {footer && <SiteFooter />}
 </BaseDocument>

@@ -13,6 +13,7 @@ import {
   INVENTORY_VERSION,
   applyInventoryChanges,
   changeAllowed,
+  conditionMoveAllowed,
   holderKey,
   parseInventoryChange,
   negateLine,
@@ -20,11 +21,13 @@ import {
   sumLines,
   toStoredChange,
   type Holdings,
+  type CountedChange,
   type InventoryChange,
   type TransferLine,
 } from './inventory';
 import type { CurrencyBook } from './currency';
 import type { CharacterSheet } from '../rules/srd521/types';
+import { activeStages, defaultStage, type ConditionSettings } from '../items/conditions';
 import type {
   CharacterEntryWrite,
   ConditionChangeMode,
@@ -148,10 +151,15 @@ export const openTrades = (entries: readonly OpenedEntry[], characterId: string,
 export const openOffers = (entries: readonly OpenedEntry[], characterId: string, book: CurrencyBook): OpenedEntry[] =>
   openTrades(entries, characterId, book).filter((opened) => !opened.change.offers);
 
-/** Whether an opened entry may count once applied: allowed for its author, and matching its storage side */
-export function entryValid(opened: OpenedEntry, all: readonly OpenedEntry[], book: CurrencyBook): boolean {
+/**
+ * Whether an opened entry may count once applied: allowed for its author, and
+ * matching its storage side. With `conditions` (the campaign's item condition
+ * settings) owner condition entries also follow `conditionMoveAllowed`.
+ */
+export function entryValid(opened: OpenedEntry, all: readonly OpenedEntry[], book: CurrencyBook, conditions?: ConditionSettings | null): boolean {
   const { entry, change } = opened;
   if (!changeAllowed(change, entry.authorRole, book)) return false;
+  if (conditions !== undefined && change.kind === 'condition' && entry.authorRole !== 'dm' && !conditionMoveAllowed(change, conditions, entry.decidedBy !== null)) return false;
   // Both sides of a trade list the same lines and come from the same author (when the reader sees both)
   if (change.kind === 'trade') {
     const other = tradeSideOf(opened, all);
@@ -167,28 +175,40 @@ export function entryValid(opened: OpenedEntry, all: readonly OpenedEntry[], boo
 }
 
 /** Whether an opened entry counts */
-export const entryCounts = (opened: OpenedEntry, all: readonly OpenedEntry[], book: CurrencyBook): boolean =>
-  opened.entry.status === 'applied' && entryValid(opened, all, book);
+export const entryCounts = (opened: OpenedEntry, all: readonly OpenedEntry[], book: CurrencyBook, conditions: ConditionSettings | null): boolean =>
+  opened.entry.status === 'applied' && entryValid(opened, all, book, conditions);
+
+/**
+ * Whether an entry carries a DM role's word: written by one, or a condition
+ * or shop request one decided (`decide_condition_request` and
+ * `decide_shop_trade` let only DM roles decide; the shop automat checks the
+ * holdings first). Such entries count in full, so a booked shop trade always
+ * matches the shop's stock and cash; the others count only when the holder
+ * has what they take (`strict`).
+ */
+const dmBacked = ({ entry, change }: OpenedEntry): boolean => entry.authorRole === 'dm' || ((change.kind === 'condition' || change.kind === 'shop') && entry.decidedBy !== null);
 
 /** Changes that count for a holder (character id or `party:<id>`), in the order they were made */
-export const countingChanges = (entries: readonly OpenedEntry[], holder: string, book: CurrencyBook): InventoryChange[] =>
-  entries.filter((opened) => entryHolder(opened.entry) === holder && entryCounts(opened, entries, book)).map((opened) => opened.change);
+export const countingChanges = (entries: readonly OpenedEntry[], holder: string, book: CurrencyBook, conditions: ConditionSettings | null): CountedChange[] =>
+  entries
+    .filter((opened) => entryHolder(opened.entry) === holder && entryCounts(opened, entries, book, conditions))
+    .map((opened) => (dmBacked(opened) ? opened.change : { ...opened.change, strict: true }));
 
 const NO_EQUIPMENT: CharacterSheet['equipment'] = { items: [], coins: 0 };
 
 /**
  * What a holder holds: its starting equipment (characters) plus the changes
- * that count. `defaultCondition`: with item conditions on, the stage of lines
- * without one (see `applyInventoryChanges`).
+ * that count, under the campaign's item condition settings (stages of lines
+ * without one, which condition entries count; see `applyInventoryChanges`).
  */
 export function holdingsOf(
   entries: readonly OpenedEntry[],
   holder: string,
   book: CurrencyBook,
   base: CharacterSheet['equipment'] = NO_EQUIPMENT,
-  defaultCondition: string | null = null,
+  conditions: ConditionSettings | null = null,
 ): Holdings {
-  return applyInventoryChanges(base, countingChanges(entries, holder, book), book, defaultCondition);
+  return applyInventoryChanges(base, countingChanges(entries, holder, book, conditions), book, defaultStage(activeStages(conditions))?.id ?? null);
 }
 
 export type ChangeDraft = Omit<InventoryChange, 'v'>;

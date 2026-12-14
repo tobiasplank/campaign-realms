@@ -1,5 +1,6 @@
 ---
 import Icon from './Icon.astro';
+const { t } = Astro.locals;
 export interface Props {
   align?: 'left' | 'right';
   shape?: 'default' | 'rounded' | 'pill' | 'chamfered';
@@ -48,7 +49,7 @@ const shapeClasses = {
         aria-expanded="false"
         aria-haspopup="true"
       >
-        <span>Options</span>
+        <span>{t('ui.options')}</span>
         <span data-dropdown-caret class="inline-flex text-fg-muted transition-transform duration-200">
           <Icon name="chevron-down" />
         </span>

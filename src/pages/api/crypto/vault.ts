@@ -1,173 +1,110 @@
+/**
+ * The user's key vaults and public keys (E2EE identity, audit WP-04):
+ * GET returns the public keys and the two encrypted vaults, POST stores
+ * public keys once and replaces vaults. Bodies are size-limited and parsed
+ * strictly (`vaultWire.ts`); the database repeats the limits.
+ */
 import type { APIRoute } from 'astro';
-import { createSupabaseServerClient } from '../../../lib/supabase';
+import { resolveLocale, type Locale, translate } from '../../../i18n';
+import { json } from '../../../lib/http';
+import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
+import { updateProfileAsServer } from '../../../lib/auth/profileFlags';
+import { readJsonBody } from '../../../lib/characters/wire';
+import { parseVaultUpload, VAULT_BODY_MAX_BYTES, type VaultPublicKeys } from '../../../lib/crypto/vaultWire';
 
-/** Ed25519: 32 bytes; ML-DSA-65: 1952 bytes (same checks as the profiles constraints) */
-const ED25519_PUBLIC_KEY = /^[A-Za-z0-9+/]{43}=$/;
-const MLDSA_PUBLIC_KEY = /^[A-Za-z0-9+/]{2603}=$/;
-
-/** Signing public keys from the request: both, neither (undefined) or invalid (null) */
-function parseSigningKeys(publicKeys: unknown): { ed25519: string; mldsa: string } | undefined | null {
-  if (typeof publicKeys !== 'object' || publicKeys === null) return undefined;
-  const { ed25519PublicKey, mldsaPublicKey } = publicKeys as Record<string, unknown>;
-  if (ed25519PublicKey === undefined && mldsaPublicKey === undefined) return undefined;
-  if (typeof ed25519PublicKey !== 'string' || !ED25519_PUBLIC_KEY.test(ed25519PublicKey)) return null;
-  if (typeof mldsaPublicKey !== 'string' || !MLDSA_PUBLIC_KEY.test(mldsaPublicKey)) return null;
-  return { ed25519: ed25519PublicKey, mldsa: mldsaPublicKey };
-}
+const vaultError = (key: string, status: number, locale: Locale): Response =>
+  json({ success: false, error: translate(locale, `identity.server.${key}`) }, status);
 
 export const GET: APIRoute = async (context) => {
+  const locale = context.locals.locale || resolveLocale(context);
   const supabase = createSupabaseServerClient(context);
   const {
-    data: { user: currentUser },
-    error: authError,
+    data: { user },
   } = await supabase.auth.getUser();
+  if (!user) return vaultError('unauthenticated', 401, locale);
 
-  if (authError || !currentUser) {
-    return new Response(
-      JSON.stringify({ success: false, error: 'Unauthenticated' }),
-      { status: 401, headers: { 'Content-Type': 'application/json' } }
-    );
+  const [profile, vaults] = await Promise.all([
+    supabase.from('profiles').select('public_key_x25519, public_key_mlkem, public_key_ed25519, public_key_mldsa, key_version').eq('id', user.id).maybeSingle(),
+    supabase.from('user_key_vaults').select('vault_type, encrypted_private_key, kdf_salt, kdf_iterations').eq('user_id', user.id),
+  ]);
+  if (profile.error || vaults.error) {
+    console.error('[vault] Loading failed:', profile.error?.code ?? vaults.error?.code);
+    return vaultError('loadFailed', 500, locale);
   }
 
-  try {
-    // 1. Fetch public keys from profiles
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('public_key_x25519, public_key_mlkem, public_key_ed25519, public_key_mldsa, key_version')
-      .eq('id', currentUser.id)
-      .maybeSingle();
-
-    if (profileError) {
-      throw profileError;
-    }
-
-    // 2. Fetch vaults
-    const { data: vaults, error: vaultsError } = await supabase
-      .from('user_key_vaults')
-      .select('id, vault_type, encrypted_private_key, kdf_salt, kdf_iterations, updated_at')
-      .eq('user_id', currentUser.id);
-
-    if (vaultsError) {
-      throw vaultsError;
-    }
-
-    return new Response(
-      JSON.stringify({
-        success: true,
-        publicKeys: profile?.public_key_x25519
-          ? {
-              x25519PublicKey: profile.public_key_x25519,
-              mlkemPublicKey: profile.public_key_mlkem || '',
-              keyVersion: profile.key_version || 1,
-              ...(profile.public_key_ed25519 && profile.public_key_mldsa
-                ? { ed25519PublicKey: profile.public_key_ed25519, mldsaPublicKey: profile.public_key_mldsa }
-                : {}),
-            }
-          : null,
-        vaults: vaults || [],
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
-  } catch (err: any) {
-    return new Response(
-      JSON.stringify({ success: false, error: err.message || 'Failed to fetch vault records' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
+  const row = profile.data;
+  const publicKeys: VaultPublicKeys | null =
+    row?.public_key_x25519 && row.public_key_mlkem
+      ? {
+          x25519PublicKey: row.public_key_x25519,
+          mlkemPublicKey: row.public_key_mlkem,
+          keyVersion: row.key_version || 1,
+          ...(row.public_key_ed25519 && row.public_key_mldsa ? { ed25519PublicKey: row.public_key_ed25519, mldsaPublicKey: row.public_key_mldsa } : {}),
+        }
+      : null;
+  return json({ success: true, publicKeys, vaults: vaults.data ?? [] });
 };
 
 export const POST: APIRoute = async (context) => {
+  const locale = context.locals.locale || resolveLocale(context);
   const supabase = createSupabaseServerClient(context);
   const {
-    data: { user: currentUser },
-    error: authError,
+    data: { user },
   } = await supabase.auth.getUser();
+  if (!user) return vaultError('unauthenticated', 401, locale);
 
-  if (authError || !currentUser) {
-    return new Response(
-      JSON.stringify({ success: false, error: 'Unauthenticated' }),
-      { status: 401, headers: { 'Content-Type': 'application/json' } }
-    );
+  const body = await readJsonBody(context.request, VAULT_BODY_MAX_BYTES);
+  if (!body.ok) return vaultError(body.status === 413 ? 'tooLarge' : 'invalidRequest', body.status, locale);
+  const upload = parseVaultUpload(body.value);
+  if (!upload) return vaultError('invalidRequest', 400, locale);
+
+  if (upload.publicKeys) {
+    // Replacing an existing identity would make every character and grant
+    // wrapped for it unreadable; only adding signing keys is allowed.
+    const { data: current, error } = await supabase
+      .from('profiles')
+      .select('public_key_x25519, public_key_mlkem, public_key_ed25519')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (error) {
+      console.error('[vault] Reading public keys failed:', error.code);
+      return vaultError('saveFailed', 500, locale);
+    }
+    const keys = upload.publicKeys;
+    const replacesKem = current?.public_key_x25519 && (current.public_key_x25519 !== keys.x25519PublicKey || current.public_key_mlkem !== keys.mlkemPublicKey);
+    const replacesSigning = current?.public_key_ed25519 && keys.ed25519PublicKey && current.public_key_ed25519 !== keys.ed25519PublicKey;
+    if (replacesKem || replacesSigning) return vaultError('identityExists', 409, locale);
+
+    // Public keys are platform columns: only the service role writes them,
+    // after the identity check above (WP-01).
+    const updated = await updateProfileAsServer(createSupabaseServiceClient(), user.id, {
+      public_key_x25519: keys.x25519PublicKey,
+      public_key_mlkem: keys.mlkemPublicKey,
+      key_version: keys.keyVersion,
+      ...(keys.ed25519PublicKey && keys.mldsaPublicKey ? { public_key_ed25519: keys.ed25519PublicKey, public_key_mldsa: keys.mldsaPublicKey } : {}),
+    });
+    if (!updated) return vaultError('saveFailed', 500, locale);
   }
 
-  try {
-    const body = await context.request.json();
-    const { publicKeys, vaults } = body;
-    const signingKeys = parseSigningKeys(publicKeys);
-
-    if (signingKeys === null) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Invalid signing public keys' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // 1. Update public keys if provided
-    if (publicKeys?.x25519PublicKey) {
-      // Replacing an existing identity would make every character and grant
-      // wrapped for it unreadable; only adding signing keys is allowed.
-      const { data: current } = await supabase
-        .from('profiles')
-        .select('public_key_x25519, public_key_mlkem, public_key_ed25519')
-        .eq('id', currentUser.id)
-        .maybeSingle();
-      const replacesKem =
-        current?.public_key_x25519 &&
-        (current.public_key_x25519 !== publicKeys.x25519PublicKey || current.public_key_mlkem !== publicKeys.mlkemPublicKey);
-      const replacesSigning = current?.public_key_ed25519 && signingKeys && current.public_key_ed25519 !== signingKeys.ed25519;
-      if (replacesKem || replacesSigning) {
-        return new Response(
-          JSON.stringify({ success: false, error: 'An identity already exists for this account' }),
-          { status: 409, headers: { 'Content-Type': 'application/json' } }
-        );
-      }
-
-      const { error: profileUpdateError } = await supabase
-        .from('profiles')
-        .update({
-          public_key_x25519: publicKeys.x25519PublicKey,
-          public_key_mlkem: publicKeys.mlkemPublicKey || null,
-          key_version: publicKeys.keyVersion || 1,
-          ...(signingKeys ? { public_key_ed25519: signingKeys.ed25519, public_key_mldsa: signingKeys.mldsa } : {}),
-        })
-        .eq('id', currentUser.id);
-
-      if (profileUpdateError) {
-        throw profileUpdateError;
-      }
-    }
-
-    // 2. Upsert vaults if provided
-    if (Array.isArray(vaults)) {
-      for (const vault of vaults) {
-        const { error: vaultUpsertError } = await supabase
-          .from('user_key_vaults')
-          .upsert(
-            {
-              user_id: currentUser.id,
-              vault_type: vault.vaultType,
-              encrypted_private_key: vault.encryptedPrivateKey,
-              kdf_salt: vault.kdfSalt,
-              kdf_iterations: vault.iterations ?? 3,
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: 'user_id,vault_type' }
-          );
-
-        if (vaultUpsertError) {
-          throw vaultUpsertError;
-        }
-      }
-    }
-
-    return new Response(
-      JSON.stringify({ success: true, message: 'Vault updated successfully' }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
+  for (const vault of upload.vaults) {
+    const { error } = await supabase.from('user_key_vaults').upsert(
+      {
+        user_id: user.id,
+        vault_type: vault.vaultType,
+        encrypted_private_key: vault.encryptedPrivateKey,
+        kdf_salt: vault.kdfSalt,
+        kdf_iterations: vault.iterations,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id,vault_type' },
     );
-  } catch (err: any) {
-    return new Response(
-      JSON.stringify({ success: false, error: err.message || 'Failed to update vault' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+    if (error) {
+      if (error.code === '23514' || error.code === '22P02') return vaultError('invalidRequest', 400, locale);
+      if (error.code === '42501') return vaultError('forbidden', 403, locale);
+      console.error('[vault] Saving a vault failed:', error.code);
+      return vaultError('saveFailed', 500, locale);
+    }
   }
+
+  return json({ success: true });
 };

@@ -95,7 +95,7 @@ export function CombatStats({ sheet, labels, dictionary, roller }: Omit<SheetPro
     [t.armorClass, String(sheet.armorClass.value)],
     [t.proficiency, labels.modifier(sheet.proficiencyBonus)],
     [t.initiative, labels.modifier(sheet.initiative)],
-    [t.speed, `${sheet.speed} ft.`],
+    [t.speed, formatMessage(dictionary.characters.equipment.length, { feet: sheet.speed })],
     [t.passivePerception, String(sheet.passivePerception)],
   ];
   return (

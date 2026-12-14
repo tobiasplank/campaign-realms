@@ -478,6 +478,11 @@ export function StepBackground(props: StepProps) {
             <span className="block text-2xs text-fg-faint">
               {formatMessage(t.originStep.skills, { skills: entry.data.skills.map(labels.skill).join(', ') })}
             </span>
+            {entry.data.tools.fixed.length > 0 && (
+              <span className="block text-2xs text-fg-faint">
+                {formatMessage(t.originStep.tools, { tools: entry.data.tools.fixed.map((tool) => labels.entry('item', content.resolve('item', tool))).join(', ') })}
+              </span>
+            )}
           </OptionCard>
         ))}
       </div>

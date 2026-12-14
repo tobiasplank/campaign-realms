@@ -123,19 +123,20 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
 
     // "Undo": runs once, then confirms (or reports that it failed)
     const undoButton = toast.querySelector<HTMLButtonElement>('[data-toast-undo]');
-    if (undoButton && undo) {
+    // The labels come from Toaster.astro in the user's language
+    if (undoButton && undo && root.dataset.undoLabel) {
       undoButton.hidden = false;
-      undoButton.textContent = root.dataset.undoLabel || 'Undo';
+      undoButton.textContent = root.dataset.undoLabel;
       undoButton.addEventListener('click', async () => {
         undoButton.disabled = true;
         try {
           await undo();
           remove(toast);
-          showToast(root.dataset.undoneLabel || 'Undone', 'info');
+          showToast(root.dataset.undoneLabel ?? '', 'info');
         } catch (err) {
           console.warn('[toast] Undo failed:', err);
           remove(toast);
-          showToast(root.dataset.undoFailedLabel || 'Undo failed', 'danger');
+          showToast(root.dataset.undoFailedLabel ?? '', 'danger');
         }
       });
     }

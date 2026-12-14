@@ -9,7 +9,7 @@ import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
 import ContentManager from '../../../../components/content/ContentManager';
 import { contentPage } from '../../../../lib/campaignContent/pages';
 import { loadSrdIndex } from '../../../../lib/srd/load';
-import { t } from '../../../../i18n';
+const { t } = Astro.locals;
 
 const page = await contentPage(Astro);
 if (page instanceof Response) return page;
@@ -17,12 +17,12 @@ const { campaign, locale, publicId } = page;
 const srd = await loadSrdIndex(page.supabase, locale);
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('contentManager.pageTitle', {}, locale)}`} current="content" width="wide">
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('contentManager.pageTitle')}`} current="content" width="wide">
   <div class="space-y-6">
     <header class="space-y-2">
       <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
-      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('contentManager.heading', {}, locale)}</h1>
-      <p class="max-w-3xl text-sm text-fg-secondary">{t('contentManager.intro', {}, locale)}</p>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('contentManager.heading')}</h1>
+      <p class="max-w-3xl text-sm text-fg-secondary">{t('contentManager.intro')}</p>
     </header>
     <ContentManager client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} publicId={publicId} srd={srd} />
   </div>

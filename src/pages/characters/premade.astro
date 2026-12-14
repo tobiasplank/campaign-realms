@@ -4,7 +4,8 @@ import PremadeGallery from '../../components/character/PremadeGallery';
 import { characterPage, loadWizardCampaign } from '../../lib/characters/server';
 import { loadPremades } from '../../lib/premade/server';
 import { loadWizardContent } from '../../lib/srd/load';
-import { t, resolveLocale } from '../../i18n';
+import { resolveLocale } from '../../i18n';
+const { t } = Astro.locals;
 
 const page = await characterPage(Astro);
 if (page instanceof Response) return page;
@@ -17,7 +18,7 @@ const [sources, premades, campaign] = await Promise.all([
 ]);
 ---
 
-<WizardLayout title={`${t('premade.title', {}, locale)} | ${t('nav.brand', {}, locale)}`}>
+<WizardLayout title={`${t('premade.title')} | ${t('nav.brand')}`}>
   <PremadeGallery
     client:only="react"
     lang={locale}

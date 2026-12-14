@@ -3,8 +3,9 @@
  * subclasses, species, backgrounds and feats.
  *
  * The forms edit what a DM typically changes: core rules values and the
- * rules texts of features. Everything else (mechanical grants of features,
- * equipment options, class counters, option lists, species options) is
+ * rules texts of features, tool proficiencies and starting equipment options
+ * ("(A) ... or (B) 50 GP"). Everything else (mechanical grants of features,
+ * class counters, option lists, species options) is
  * kept from the template or the stored entry (`kept`), so a variant of an
  * SRD class keeps working in the rules engine. New features are rules text
  * without mechanics.
@@ -15,6 +16,8 @@ import {
   ABILITIES,
   type Ability,
   type ArmorTraining,
+  type EquipmentEntry,
+  type EquipmentOption,
   type BackgroundData,
   type ClassData,
   type ClassLevel,
@@ -22,10 +25,12 @@ import {
   type FeatData,
   type Feature,
   type Grant,
+  type ItemGroup,
   type Size,
   type Skill,
   type SpeciesData,
   type SubclassData,
+  type ToolProficiencies,
   type WeaponCategory,
 } from '../srd/schema';
 import type { FeatCategory } from '../srd/content';
@@ -130,10 +135,78 @@ function featuresToData(features: readonly FeatureForm[], lang: string): Feature
 export const incompleteFeature = (features: readonly FeatureForm[]): boolean =>
   features.some((feature) => Boolean(feature.name.trim()) !== Boolean(feature.text.trim()));
 
-/** Starting equipment the wizard edits: a single option of coins only */
-const goldOnly = (options: ClassData['startingEquipment'] | undefined): boolean => !options || (options.length === 1 && options[0].items.length === 0);
+// ---------------------------------------------------------------------------
+// Tools and starting equipment (classes and backgrounds)
+// ---------------------------------------------------------------------------
 
-const goldOption = (gold: number) => [{ key: 'a', items: [], coins: Math.round(gold * 100) }];
+/** Options a character chooses between; the letters follow the order */
+export const MAX_EQUIPMENT_OPTIONS = 4;
+export const MAX_EQUIPMENT_LINES = 20;
+export const MAX_FIXED_TOOLS = 10;
+export const MAX_TOOL_CHOICES = 3;
+
+export interface ToolsForm {
+  fixed: string[];
+  choices: { count: number; groups: ItemGroup[] }[];
+}
+
+export interface EquipmentOptionForm {
+  key: string;
+  items: EquipmentEntry[];
+  /** Coins in copper pieces */
+  coins: number;
+}
+
+export const blankTools = (): ToolsForm => ({ fixed: [], choices: [] });
+
+export const toolsFromData = (tools: ToolProficiencies): ToolsForm => ({
+  fixed: [...tools.fixed],
+  choices: tools.choices.map((choice) => ({ count: choice.count, groups: [...choice.groups] })),
+});
+
+export const toolsToData = (form: ToolsForm): ToolProficiencies => ({
+  fixed: [...new Set(form.fixed)],
+  choices: form.choices.map((choice) => ({ count: choice.count, groups: [...choice.groups] })),
+});
+
+export const goldOption = (gold: number): EquipmentOptionForm[] => [{ key: 'a', items: [], coins: Math.round(gold * 100) }];
+
+export const equipmentFromData = (options: readonly EquipmentOption[]): EquipmentOptionForm[] =>
+  options.map((option) => ({ key: option.key, items: [...option.items], coins: option.coins }));
+
+/** The letter of the option at `index` ("a", "b", ...) */
+export const optionKey = (index: number): string => String.fromCharCode(97 + index);
+
+/**
+ * Options keep their letters by position, so choices of existing characters
+ * stay on the same option; a group line only reuses the tool choice while
+ * there is one.
+ */
+export function equipmentToData(form: readonly EquipmentOptionForm[], tools: ToolsForm): EquipmentOption[] {
+  return form.map((option, index) => ({
+    key: optionKey(index),
+    coins: Math.max(0, Math.round(option.coins)),
+    items: option.items.map((entry) => {
+      if ('item' in entry) return entry;
+      const { matchesToolChoice, ...rest } = entry;
+      return matchesToolChoice && tools.choices.length > 0 ? { ...rest, matchesToolChoice: true } : rest;
+    }),
+  }));
+}
+
+export type GearProblem = 'noOption' | 'emptyLine' | 'emptyChoice';
+
+/** First problem of tools and equipment, or null */
+export function gearProblem(tools: ToolsForm, equipment: readonly EquipmentOptionForm[]): GearProblem | null {
+  if (tools.choices.some((choice) => choice.groups.length === 0)) return 'emptyChoice';
+  if (equipment.length === 0) return 'noOption';
+  for (const option of equipment) {
+    for (const entry of option.items) {
+      if ('item' in entry ? !entry.item : entry.groups.length === 0) return 'emptyLine';
+    }
+  }
+  return null;
+}
 
 // ---------------------------------------------------------------------------
 // Classes
@@ -160,10 +233,9 @@ export interface ClassForm {
   subclassLevel: number;
   subclassFeatureLevels: number[];
   features: FeatureForm[];
-  /** Starting gold when the class has no equipment options of its own; null otherwise */
-  startingGold: number | null;
-  kept: Pick<ClassData, 'tools' | 'counters' | 'optionLists' | 'levelUpSwaps' | 'restSwaps'> & {
-    startingEquipment: ClassData['startingEquipment'] | null;
+  tools: ToolsForm;
+  equipment: EquipmentOptionForm[];
+  kept: Pick<ClassData, 'counters' | 'optionLists' | 'levelUpSwaps' | 'restSwaps'> & {
     weaponsMartialWithAnyProperty?: ClassData['weapons']['martialWithAnyProperty'];
     focus?: NonNullable<ClassData['spellcasting']>['focus'];
     standardArray?: ClassData['standardArray'];
@@ -201,8 +273,9 @@ export function blankClass(): ClassForm {
     subclassLevel: 3,
     subclassFeatureLevels: [3, 6, 10, 14],
     features: [blankFeature(1)],
-    startingGold: 100,
-    kept: { tools: { fixed: [], choices: [] }, counters: [], startingEquipment: null, levels: [] },
+    tools: blankTools(),
+    equipment: goldOption(100),
+    kept: { counters: [], levels: [] },
   };
 }
 
@@ -243,14 +316,13 @@ export function classFromData(data: ClassData, lang: string): ClassForm {
       const levels = levelsOf(feature.key);
       return featureFromData(feature, lang, levels.length > 0 ? levels : [feature.level]);
     }),
-    startingGold: goldOnly(data.startingEquipment) ? (data.startingEquipment[0]?.coins ?? 0) / 100 : null,
+    tools: toolsFromData(data.tools),
+    equipment: equipmentFromData(data.startingEquipment),
     kept: {
-      tools: data.tools,
       counters: data.counters,
       ...(data.optionLists ? { optionLists: data.optionLists } : {}),
       ...(data.levelUpSwaps ? { levelUpSwaps: data.levelUpSwaps } : {}),
       ...(data.restSwaps ? { restSwaps: data.restSwaps } : {}),
-      startingEquipment: goldOnly(data.startingEquipment) ? null : data.startingEquipment,
       ...(data.weapons.martialWithAnyProperty ? { weaponsMartialWithAnyProperty: data.weapons.martialWithAnyProperty } : {}),
       ...(data.spellcasting?.focus ? { focus: data.spellcasting.focus } : {}),
       standardArray: data.standardArray,
@@ -315,8 +387,8 @@ export function classToData(form: ClassForm, lang: string): ClassData {
       ...(form.kept.weaponsMartialWithAnyProperty ? { martialWithAnyProperty: form.kept.weaponsMartialWithAnyProperty } : {}),
     },
     armor: [...form.armor],
-    tools: form.kept.tools,
-    startingEquipment: form.kept.startingEquipment ?? goldOption(form.startingGold ?? 0),
+    tools: toolsToData(form.tools),
+    startingEquipment: equipmentToData(form.equipment, form.tools),
     standardArray: form.kept.standardArray ?? suggestedArray(form.primaryAbilities),
     ...(casting
       ? {
@@ -445,8 +517,8 @@ export interface BackgroundForm {
   feat: string;
   featVariant: string | null;
   skills: Skill[];
-  startingGold: number | null;
-  kept: Pick<BackgroundData, 'tools'> & { startingEquipment: BackgroundData['startingEquipment'] | null };
+  tools: ToolsForm;
+  equipment: EquipmentOptionForm[];
 }
 
 export const blankBackground = (): BackgroundForm => ({
@@ -454,8 +526,8 @@ export const blankBackground = (): BackgroundForm => ({
   feat: 'alert',
   featVariant: null,
   skills: [],
-  startingGold: 50,
-  kept: { tools: { fixed: [], choices: [] }, startingEquipment: null },
+  tools: blankTools(),
+  equipment: goldOption(50),
 });
 
 export const backgroundFromData = (data: BackgroundData): BackgroundForm => ({
@@ -463,16 +535,16 @@ export const backgroundFromData = (data: BackgroundData): BackgroundForm => ({
   feat: data.feat.feat,
   featVariant: data.feat.variant ?? null,
   skills: [...data.skills],
-  startingGold: goldOnly(data.startingEquipment) ? (data.startingEquipment[0]?.coins ?? 0) / 100 : null,
-  kept: { tools: data.tools, startingEquipment: goldOnly(data.startingEquipment) ? null : data.startingEquipment },
+  tools: toolsFromData(data.tools),
+  equipment: equipmentFromData(data.startingEquipment),
 });
 
 export const backgroundToData = (form: BackgroundForm): BackgroundData => ({
   abilityScores: [...form.abilityScores],
   feat: { feat: form.feat, ...(form.featVariant ? { variant: form.featVariant } : {}) },
   skills: [...form.skills],
-  tools: form.kept.tools,
-  startingEquipment: form.kept.startingEquipment ?? goldOption(form.startingGold ?? 0),
+  tools: toolsToData(form.tools),
+  startingEquipment: equipmentToData(form.equipment, form.tools),
 });
 
 // ---------------------------------------------------------------------------

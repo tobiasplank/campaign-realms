@@ -3,6 +3,7 @@ import { createSupabaseServiceClient } from '../../../lib/supabase';
 import { getSystemSettings } from '../../../lib/settings';
 import { safeRedirectPath } from '../../../lib/http';
 import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
+import { readProfileFlags } from '../../../lib/auth/profileFlags';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   try {
@@ -37,7 +38,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const settings = await getSystemSettings(dbClient);
     if (!settings.password_auth_allowed) {
       return new Response(
-        JSON.stringify({ error: 'passwordAuthDisabled', message: 'Password authentication is currently disabled.' }),
+        JSON.stringify({ error: 'passwordAuthDisabled' }),
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -95,32 +96,26 @@ export const POST: APIRoute = async ({ request, locals }) => {
       data.user.user_metadata?.username ||
       (!isEmail ? identifier : data.user.email?.split('@')[0]);
 
+    // user_metadata is writable by the user and never grants privileges;
+    // the flags come from the profile through the service role (WP-01).
     let isMfaEnabled = Boolean(data.user.user_metadata?.mfa_enabled);
     let isBanned = false;
-    let isAdmin = Boolean(data.user.app_metadata?.is_admin || data.user.user_metadata?.is_admin);
+    let isAdmin = Boolean(data.user.app_metadata?.is_admin);
 
-    if (finalUsername && data.user.email) {
-      try {
-        const dbClient = serviceClient || locals.supabase;
-        const { data: prof } = await dbClient
-          .from('profiles')
-          .select('mfa_enabled, is_banned, is_admin')
-          .eq('id', data.user.id)
-          .maybeSingle();
+    const flags = await readProfileFlags(serviceClient, data.user.id);
+    if (flags) {
+      isMfaEnabled = flags.mfaEnabled;
+      isBanned = flags.isBanned;
+      isAdmin = flags.isAdmin;
+    }
 
-        if (prof) {
-          if (typeof prof.mfa_enabled === 'boolean') isMfaEnabled = prof.mfa_enabled;
-          if (typeof prof.is_banned === 'boolean') isBanned = prof.is_banned;
-          if (typeof prof.is_admin === 'boolean') isAdmin = prof.is_admin;
-        }
-
-        await dbClient.from('profiles').upsert({
-          id: data.user.id,
-          username: finalUsername,
-        });
-      } catch {
-        // Non-blocking sync
-      }
+    if (serviceClient && finalUsername && data.user.email) {
+      const { error: syncError } = await serviceClient.from('profiles').upsert({
+        id: data.user.id,
+        username: finalUsername,
+      });
+      // Non-blocking sync
+      if (syncError) console.warn('[Auth Login] Username sync failed:', syncError.code);
     }
 
     // Check if user is banned
@@ -129,7 +124,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
       return new Response(
         JSON.stringify({
           error: 'userBanned',
-          message: 'Your account has been suspended by a realm administrator.',
         }),
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       );
@@ -141,7 +135,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
       return new Response(
         JSON.stringify({
           error: 'authDisabled',
-          message: 'Authentication is temporarily disabled by realm administrators.',
         }),
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       );
@@ -188,7 +181,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ error: 'serverError', details: err?.message }),
+      JSON.stringify({ error: 'serverError' }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   }

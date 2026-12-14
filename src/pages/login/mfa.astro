@@ -4,7 +4,15 @@ import AuthLayout from '../../layouts/AuthLayout.astro';
 import Heading from '../../components/base/Heading.astro';
 import Input from '../../components/base/Input.astro';
 import Button from '../../components/base/Button.astro';
-import { t } from '../../i18n';
+import { messagesAttribute } from '../../lib/ui/pageMessages';
+const { t } = Astro.locals;
+const pageTexts = messagesAttribute({
+  useTotpPrompt: t('auth.mfaChallenge.useTotpPrompt'),
+  useRecoveryPrompt: t('auth.mfaChallenge.useRecoveryPrompt'),
+  missingFields: t('auth.errors.missingFields'),
+  invalidCredentials: t('auth.errors.invalidCredentials'),
+  serverError: t('auth.errors.serverError'),
+});
 
 // Verify user is in partial session
 const user = Astro.locals.user;
@@ -13,7 +21,7 @@ if (!user) {
 }
 ---
 
-<AuthLayout title={t('auth.mfaChallenge.title')}>
+<AuthLayout title={t('auth.mfaChallenge.title')} settingsModal={false}>
   <div class="space-y-6 w-full">
     <!-- Header matching Form.astro & LoginForm.astro -->
     <div class="space-y-1 text-center">
@@ -107,8 +115,12 @@ if (!user) {
   </div>
 </AuthLayout>
 
+<div id="mfa-texts" data-messages={pageTexts} hidden></div>
+
 <script>
-  import { t } from '../../i18n';
+  import { pageMessages } from '../../lib/ui/pageMessages';
+
+  const texts = pageMessages('mfa-texts');
 
   function setupMfaChallenge() {
     const form = document.getElementById('mfa-challenge-form') as HTMLFormElement | null;
@@ -154,7 +166,7 @@ if (!user) {
           recoveryInput.focus();
         }
 
-        toggleModeBtn.textContent = t('auth.mfaChallenge.useTotpPrompt');
+        toggleModeBtn.textContent = texts.useTotpPrompt;
       } else {
         recoveryContainer?.classList.add('hidden');
         if (recoveryInput) recoveryInput.required = false;
@@ -165,7 +177,7 @@ if (!user) {
           totpInput.focus();
         }
 
-        toggleModeBtn.textContent = t('auth.mfaChallenge.useRecoveryPrompt');
+        toggleModeBtn.textContent = texts.useRecoveryPrompt;
       }
 
       hideAlert();
@@ -179,11 +191,7 @@ if (!user) {
       const code = isRecoveryMode ? recoveryInput?.value.trim() : totpInput?.value.trim();
 
       if (!code) {
-        showAlert(
-          isRecoveryMode
-            ? t('auth.errors.missingFields')
-            : t('auth.errors.missingFields')
-        );
+        showAlert(texts.missingFields);
         return;
       }
 
@@ -208,10 +216,11 @@ if (!user) {
         if (res.ok && data.success) {
           window.location.href = data.redirect || '/dashboard';
         } else {
-          showAlert(data.error || t('auth.errors.invalidCredentials'));
+          showAlert(data.error || texts.invalidCredentials);
         }
-      } catch (err: any) {
-        showAlert(err?.message || t('auth.errors.serverError'));
+      } catch (err) {
+        console.error('[auth] The second factor request failed:', err);
+        showAlert(texts.serverError);
       } finally {
         if (submitBtn) submitBtn.disabled = false;
         btnText?.classList.remove('hidden');

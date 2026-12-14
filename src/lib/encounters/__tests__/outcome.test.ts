@@ -77,12 +77,31 @@ describe('save actions and effects', () => {
     expect(state.pcEffects.at(-1)).toMatchObject({ change: 'damage', amount: 12 });
   });
 
-  it('applies automatic damage to monsters and records results since the turn started', () => {
+  it('holds automatic damage of a player on a monster until a DM role resolves it (audit WP-05, F-A5-7)', () => {
     const opening = started();
     const effect = ev({ t: 'effect', pid: 'bram', targets: ['g1'], name: 'Magic Missile', damage: { formula: '1d4+1', dice: [3], mod: 1 } }, PLAYER);
-    const state = deriveState([...opening, effect], authority);
-    expect(state.combatants.find((item) => item.pid === 'g1')?.hp?.hp).toBe(16);
+    let state = deriveState([...opening, effect], authority);
+    expect(state.combatants.find((item) => item.pid === 'g1')?.hp?.hp).toBe(20);
+    expect(state.attacks[0]).toMatchObject({ kind: 'effect', outcome: 'pending', damage: 4, applied: 0 });
     expect(state.attacks.filter((record) => record.seq > state.turnSeq)).toHaveLength(1);
+    // The player can't settle it; a DM role can
+    state = deriveState([...opening, effect, ev({ t: 'resolve', attack: effect.seq, target: 'g1', outcome: 'hit', amount: 4 }, PLAYER)], authority);
+    expect(state.combatants.find((item) => item.pid === 'g1')?.hp?.hp).toBe(20);
+    state = deriveState([...opening, effect, ev({ t: 'resolve', attack: effect.seq, target: 'g1', outcome: 'hit', amount: 4 })], authority);
+    expect(state.combatants.find((item) => item.pid === 'g1')?.hp?.hp).toBe(16);
+    // The same effect from a DM role applies at once
+    state = deriveState([...opening, ev({ t: 'effect', pid: 'g1', targets: ['g1'], name: 'Magic Missile', damage: { formula: '1d4+1', dice: [3], mod: 1 } })], authority);
+    expect(state.combatants.find((item) => item.pid === 'g1')?.hp?.hp).toBe(16);
+  });
+
+  it("applies a player's heal on another player's character at once, but not damage or heals on monsters", () => {
+    const opening = [...started(), ev({ t: 'join', combatants: [{ pid: 'tam', name: 'Tam', side: 'players', kind: 'pc', characterId: 'tam-character' }] })];
+    const withTam = { ...authority, owners: new Map([...authority.owners, ['tam-character', 'other-player']]) };
+    const heal = { formula: '1d4', dice: [3], mod: 0 };
+    const outcomeOf = (event: PublicEvent) => deriveState([...opening, ev(event, 'other-player')], withTam).attacks[0]?.outcome;
+    expect(outcomeOf({ t: 'effect', pid: 'tam', targets: ['bram'], name: 'Healing Word', heal })).toBe('hit');
+    expect(outcomeOf({ t: 'effect', pid: 'tam', targets: ['bram'], name: 'Magic Missile', damage: heal })).toBe('pending');
+    expect(outcomeOf({ t: 'effect', pid: 'tam', targets: ['g1'], name: 'Healing Word', heal })).toBe('pending');
     expect(parsePublicEvent({ t: 'effect', pid: 'a', targets: [], name: 'X', damage: { formula: '1d4', dice: [2], mod: 0 } })).toBeNull();
     expect(parsePublicEvent({ t: 'saveact', pid: 'a', targets: ['b'], name: 'X', ability: 'dex', dc: 12, half: false, damage: { formula: '1d4', dice: [9], mod: 0 } })).toBeNull();
   });

@@ -1,16 +1,10 @@
 import type { APIRoute } from 'astro';
-import { createSupabaseServiceClient } from '../../../lib/supabase';
+import { adminRequest } from '../../../lib/auth/admin';
 
 export const GET: APIRoute = async ({ locals, url }) => {
-  if (!locals.user?.isAdmin) {
-    return new Response(
-      JSON.stringify({ error: 'forbidden' }),
-      { status: 403, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-
-  const serviceClient = createSupabaseServiceClient();
-  const db = serviceClient || locals.supabase;
+  const gate = await adminRequest(locals);
+  if (!gate.ok) return gate.response;
+  const { db } = gate;
 
   const limit = Math.min(Number(url.searchParams.get('limit')) || 50, 100);
   const targetType = url.searchParams.get('targetType')?.trim();
@@ -30,7 +24,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
 
     if (error) {
       return new Response(
-        JSON.stringify({ error: 'fetchFailed', details: error.message }),
+        JSON.stringify({ success: false, error: 'fetchFailed', message: locals.t('api.admin.loadFailed') }),
         { status: 500, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -47,14 +41,14 @@ export const GET: APIRoute = async ({ locals, url }) => {
 
       if (admins) {
         admins.forEach((a) => {
-          adminsMap.set(a.id, a.display_name || a.username || 'Admin');
+          adminsMap.set(a.id, a.display_name || a.username || locals.t('api.admin.systemAdmin'));
         });
       }
     }
 
     const enrichedLogs = (logs || []).map((l) => ({
       ...l,
-      admin_name: adminsMap.get(l.admin_id) || 'System Admin',
+      admin_name: adminsMap.get(l.admin_id) || locals.t('api.admin.systemAdmin'),
     }));
 
     return new Response(
@@ -63,7 +57,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ error: 'serverError', details: err?.message }),
+      JSON.stringify({ success: false, error: 'serverError', message: locals.t('api.serverError') }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   }

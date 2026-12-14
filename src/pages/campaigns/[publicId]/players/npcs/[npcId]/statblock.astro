@@ -10,7 +10,7 @@ import { memberPage } from '../../../../../../lib/campaignContent/pages';
 import { isCampaignDm } from '../../../../../../lib/rbac';
 import { loadSrdIndex, loadSrdLanguageNames } from '../../../../../../lib/srd/load';
 import { campaignPath } from '../../../../../../lib/campaign/invites';
-import { t } from '../../../../../../i18n';
+const { t } = Astro.locals;
 
 const page = await memberPage(Astro);
 if (page instanceof Response) return page;
@@ -23,6 +23,6 @@ const [index, srdLanguages] = await Promise.all([loadSrdIndex(page.supabase, loc
 const srd = index.filter((entry) => entry.kind === 'item');
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('players.tabs.npcs', {}, locale)} current="players" width="wide">
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('players.tabs.npcs')} current="players" width="wide">
   <NpcStatBlockEditor client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignPublicId={publicId} npcPublicId={npcId} srd={srd} srdLanguages={srdLanguages} />
 </CampaignAreaLayout>

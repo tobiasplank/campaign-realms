@@ -4,7 +4,7 @@
  * decryption happens in the browser (plan section 6).
  */
 import type { APIContext, AstroGlobal } from 'astro';
-import { t, resolveLocale, type Locale } from '../../i18n';
+import { resolveLocale, type Locale, translate } from '../../i18n';
 import { json } from '../http';
 import { createSupabaseServerClient } from '../supabase';
 import { limitErrorResponse } from '../storage/media';
@@ -45,13 +45,13 @@ export async function characterRequest(context: APIContext): Promise<CharacterRe
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return json({ success: false, error: t('characters.errors.signInRequired', {}, locale) }, 401);
-  if (context.locals.user?.isAdmin) return json({ success: false, error: t('characters.errors.adminsCannotPlay', {}, locale) }, 403);
+  if (!user) return json({ success: false, error: translate(locale, 'characters.errors.signInRequired') }, 401);
+  if (context.locals.user?.isAdmin) return json({ success: false, error: translate(locale, 'characters.errors.adminsCannotPlay') }, 403);
   return { supabase, userId: user.id, locale };
 }
 
 export const errorResponse = (key: string, status: number, locale: Locale): Response =>
-  json({ success: false, error: t(`characters.errors.${key}`, {}, locale) }, status);
+  json({ success: false, error: translate(locale, `characters.errors.${key}`) }, status);
 
 /** Reasons the campaign functions (assign, rekey, release) report in `detail` */
 const CAMPAIGN_ERROR_DETAILS: Record<string, [key: string, status: number]> = {

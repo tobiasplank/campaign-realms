@@ -36,11 +36,18 @@ import {
   recordShopRequest,
   type OpenedEntry,
 } from '../campaign/inventoryStore';
-import { applyInventoryChanges, type InventoryChange } from '../campaign/inventory';
-import { activeStages } from '../items/conditions';
+import { applyInventoryChanges, holdingsCover, type InventoryChange } from '../campaign/inventory';
+import { activeStages, type ConditionSettings, type ConditionStage } from '../items/conditions';
+import { defaultConditionOf } from '../items/carried';
+import { fetchCampaignRecords } from '../characters/client';
+import type { CampaignCharacterRecord } from '../characters/wire';
+import { loadCharacterSheets } from '../encounters/initiative';
+import type { ContentSource } from '../rules/srd521/content';
+import type { CharacterSheet } from '../rules/srd521/types';
+import { loadWizardSources } from '../srd/wizardSources';
 import { loadConditionSettings } from '../items/conditionStore';
 import type { ItemData } from '../srd/schema';
-import { addJournalEvent, emptyShopSecret, type BaseStockLine, type ShopEvent, type ShopPayload, type ShopSecretPayload } from './shop';
+import { addJournalEvent, emptyShopSecret, type BaseStockLine, type DeclineReason, type ShopEvent, type ShopPayload, type ShopSecretPayload } from './shop';
 import { bookCash, bookStock, checkTrade, restockShop, plunderShop, itemInfoOf, orderItems, type Customer, type ItemInfo, type PricedOrder, type ShopOrder } from './order';
 
 export type ShopVisibility = Extract<CampaignContentVisibility, 'party' | 'gm' | 'selected'>;
@@ -293,15 +300,135 @@ export interface BookingResult {
 }
 
 /**
- * Checks and books every open shop request the DM can open. Runs in every
- * open DM browser; when two run at once, the server lets only one decide a
- * request and the other skips it.
+ * Haggled orders wait for a DM decision: the haggling roll comes from the
+ * customer's browser and can't be checked by the automat (audit WP-05, F-A9b-2).
  */
-export async function processShopRequests(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<BookingResult> {
-  const result: BookingResult = { booked: 0, declined: 0 };
-  if (!keys.dmKeypair) return result;
+export const needsDmDecision = (request: OpenedEntry): boolean => Object.keys(request.change.shop?.order.haggle ?? {}).length > 0;
+
+/** What booking needs besides the request; the customer's starting equipment is loaded only when needed */
+interface BookingContext {
+  book: CurrencyBook;
+  stages: readonly ConditionStage[];
+  defaultCondition: string | null;
+  conditions: ConditionSettings | null;
+  memberships: Awaited<ReturnType<typeof fetchMemberships>>;
+  infoOf: (ref: string) => ItemInfo | null;
+  /** Starting equipment of a character; null when its sheet can't be derived here (NPCs, unreadable sheets) */
+  base: (characterId: string) => Promise<CharacterSheet['equipment'] | null>;
+}
+
+async function bookingContext(campaignId: string, keys: CampaignKeys, identity: Identity, requests: readonly OpenedEntry[]): Promise<BookingContext> {
+  const [book, memberships, settings] = await Promise.all([
+    loadCurrencyBook(campaignId, keys, identity)
+      .then((loaded) => loaded.book)
+      .catch(() => defaultCurrencyBook()),
+    fetchMemberships(campaignId).catch(() => []),
+    loadConditionSettings(campaignId, keys, identity)
+      .then((loaded) => loaded.settings)
+      .catch(() => null),
+  ]);
+  const refs = requests.flatMap((request) => [...request.change.items.flatMap((item) => ('ref' in item ? [item.ref] : [])), ...(request.change.shop?.order.sell.map((line) => line.ref) ?? [])]);
+  const shops = await loadShops(campaignId, keys, identity);
+  const infoOf = await itemInfoResolver(campaignId, keys, identity, [...refs, ...shops.flatMap((shop) => shop.payload.stock.map((line) => line.ref))]);
+  let sheets: Promise<{ records: CampaignCharacterRecord[]; sources: ContentSource[] }> | null = null;
+  const bases = new Map<string, Promise<CharacterSheet['equipment'] | null>>();
+  const base = (characterId: string) => {
+    if (!bases.has(characterId)) {
+      sheets ??= Promise.all([fetchCampaignRecords(campaignId), loadWizardSources()]).then(([records, sources]) => ({ records, sources }));
+      bases.set(
+        characterId,
+        sheets
+          .then(async ({ records, sources }) => {
+            const record = records.find((item) => item.id === characterId);
+            if (!record) return null;
+            const derived = await loadCharacterSheets({ campaignId, keys, identity, sources, own: [], shared: [record] });
+            return derived.get(characterId)?.sheet.equipment ?? null;
+          })
+          .catch((err: unknown) => {
+            console.error('[shops] Deriving the starting equipment failed:', err);
+            return null;
+          }),
+      );
+    }
+    return bases.get(characterId)!;
+  };
+  return { book, stages: activeStages(settings), defaultCondition: defaultConditionOf(settings), conditions: settings, memberships, infoOf, base };
+}
+
+/** Whether the customer holds what the request pays and sells; null when its starting equipment can't be derived here */
+async function customerHolds(campaignId: string, keys: CampaignKeys, context: BookingContext, request: OpenedEntry): Promise<boolean | null> {
+  const characterId = request.entry.characterId!;
+  const base = await context.base(characterId);
+  if (!base) return null;
+  const { entries } = await openInventory(campaignId, await fetchInventory(campaignId, [characterId]), { kind: 'dm', keys });
+  const holdings = applyInventoryChanges(base, countingChanges(entries, characterId, context.book, context.conditions), context.book, context.defaultCondition);
+  return holdingsCover(holdings, request.change, context.defaultCondition);
+}
+
+/**
+ * Prices, checks and decides one request, then books stock, cash and the
+ * journal. `decision` 'auto' and 'approve' book what passes every check;
+ * 'decline' is a DM role saying no. 'auto' leaves a request whose holdings
+ * can't be checked waiting for a DM role ('waiting'); 'approve' books it on
+ * the DM's word. Null when another browser decided it first.
+ */
+async function bookRequest(
+  campaignId: string,
+  keys: CampaignKeys,
+  identity: Identity,
+  context: BookingContext,
+  request: OpenedEntry,
+  decision: 'auto' | 'approve' | 'decline',
+): Promise<'booked' | 'declined' | 'waiting' | null> {
+  const trade = request.change.shop!;
+  const distributionId = request.entry.distributionId!;
+  const characterId = request.entry.characterId!;
+  const customer: Customer = { characterId, partyIds: partiesOf(characterId, context.memberships, true) };
+  // Fresh rows for every request: an earlier booking changed stock and cash
+  const shop = (await loadShops(campaignId, keys, identity)).find((item) => item.id === trade.id && item.id === request.entry.shopId);
+  const priced: PricedOrder | null = shop
+    ? checkTrade(shop.payload, shop.secret?.payload ?? emptyShopSecret(shop.id), trade.order, { items: request.change.items, coinValue: standardValue(request.change.coins, context.book) }, context.infoOf, customer, context.stages)
+    : null;
+  const problems: DeclineReason[] = decision === 'decline' ? ['dm-declined'] : [...(priced?.problems ?? [])];
+  if (priced && problems.length === 0) {
+    const holds = await customerHolds(campaignId, keys, context, request);
+    if (holds === null && decision === 'auto') return 'waiting';
+    if (holds === false) problems.push('not-held');
+  }
+  const declined = !priced || problems.length > 0;
+  try {
+    await decideShopRequest(campaignId, distributionId, declined ? 'declined' : 'applied');
+  } catch {
+    // Another DM browser decided it, or the player withdrew it
+    return null;
+  }
+  if (!shop || !priced) return 'declined';
+  const event: ShopEvent = {
+    id: distributionId,
+    at: new Date().toISOString(),
+    characterId,
+    status: declined ? 'declined' : 'booked',
+    bought: priced.bought,
+    sold: priced.sold,
+    total: priced.total,
+    ...(declined ? { reason: problems[0] } : {}),
+  };
+  await updateShop(
+    campaignId,
+    shop.id,
+    (current, secret) =>
+      declined
+        ? { shop: current, secret: addJournalEvent(secret, event) }
+        : { shop: bookStock(current, priced.bought), secret: addJournalEvent({ ...secret, cash: bookCash(secret.cash, priced.total) }, event) },
+    keys,
+    identity,
+  );
+  return declined ? 'declined' : 'booked';
+}
+
+async function openRequests(campaignId: string, keys: CampaignKeys, identity: Identity) {
   const response = await fetchPendingInventory(campaignId);
-  if (!response.entries.some((entry) => entry.shopId)) return result;
+  if (!response.entries.some((entry) => entry.shopId)) return null;
   const [book, opened] = await Promise.all([
     loadCurrencyBook(campaignId, keys, identity)
       .then((loaded) => loaded.book)
@@ -309,70 +436,91 @@ export async function processShopRequests(campaignId: string, keys: CampaignKeys
     openInventory(campaignId, response, { kind: 'dm', keys }),
   ]);
   const requests = openShopRequests(opened.entries, book).sort((a, b) => a.entry.createdAt.localeCompare(b.entry.createdAt));
+  return { response, requests };
+}
+
+/**
+ * Checks and books every open shop request the DM can open, except haggled
+ * ones and those whose holdings can't be checked (they wait for
+ * `decideShopOrder`). Runs in every open DM
+ * browser; when two run at once, the server lets only one decide a request
+ * and the other skips it.
+ */
+export async function processShopRequests(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<BookingResult> {
+  const result: BookingResult = { booked: 0, declined: 0 };
+  if (!keys.dmKeypair) return result;
+  const open = await openRequests(campaignId, keys, identity);
+  if (!open) return result;
   // Entries that can't be opened or don't parse as shop requests are declined, so they don't wait forever
-  const broken = response.entries.filter((entry) => entry.shopId && entry.distributionId && !requests.some((request) => request.entry.id === entry.id));
+  const broken = open.response.entries.filter((entry) => entry.shopId && entry.distributionId && !open.requests.some((request) => request.entry.id === entry.id));
   for (const entry of broken) {
     await decideShopRequest(campaignId, entry.distributionId!, 'declined').catch(() => undefined);
     result.declined++;
   }
-  if (requests.length === 0) return result;
-
-  const [memberships, settings] = await Promise.all([
-    fetchMemberships(campaignId).catch(() => []),
-    loadConditionSettings(campaignId, keys, identity)
-      .then((loaded) => loaded.settings)
-      .catch(() => null),
-  ]);
-  const stages = activeStages(settings);
-  const refs = requests.flatMap((request) => [...request.change.items.flatMap((item) => ('ref' in item ? [item.ref] : [])), ...(request.change.shop?.order.sell.map((line) => line.ref) ?? [])]);
-  const shopsBefore = await loadShops(campaignId, keys, identity);
-  const infoOf = await itemInfoResolver(campaignId, keys, identity, [...refs, ...shopsBefore.flatMap((shop) => shop.payload.stock.map((line) => line.ref))]);
-
-  for (const request of requests) {
-    const trade = request.change.shop!;
-    const distributionId = request.entry.distributionId!;
-    const characterId = request.entry.characterId!;
-    const customer: Customer = { characterId, partyIds: partiesOf(characterId, memberships, true) };
-    // Fresh rows for every request: an earlier booking changed stock and cash
-    const shop = (await loadShops(campaignId, keys, identity)).find((item) => item.id === trade.id && item.id === request.entry.shopId);
-    const priced: PricedOrder | null = shop
-      ? checkTrade(shop.payload, shop.secret?.payload ?? emptyShopSecret(shop.id), trade.order, { items: request.change.items, coinValue: standardValue(request.change.coins, book) }, infoOf, customer, stages)
-      : null;
-    const declined = !priced || priced.problems.length > 0;
-    try {
-      await decideShopRequest(campaignId, distributionId, declined ? 'declined' : 'applied');
-    } catch {
-      // Another DM browser decided it, or the player withdrew it
-      continue;
-    }
-    if (!shop || !priced) {
-      result.declined++;
-      continue;
-    }
-    const event: ShopEvent = {
-      id: distributionId,
-      at: new Date().toISOString(),
-      characterId,
-      status: declined ? 'declined' : 'booked',
-      bought: priced.bought,
-      sold: priced.sold,
-      total: priced.total,
-      ...(declined ? { reason: priced.problems[0] } : {}),
-    };
-    await updateShop(
-      campaignId,
-      shop.id,
-      (current, secret) =>
-        declined
-          ? { shop: current, secret: addJournalEvent(secret, event) }
-          : { shop: bookStock(current, priced.bought), secret: addJournalEvent({ ...secret, cash: bookCash(secret.cash, priced.total) }, event) },
-      keys,
-      identity,
-    );
-    if (declined) result.declined++;
-    else result.booked++;
+  const automatic = open.requests.filter((request) => !needsDmDecision(request));
+  if (automatic.length === 0) return result;
+  const context = await bookingContext(campaignId, keys, identity, automatic);
+  for (const request of automatic) {
+    const outcome = await bookRequest(campaignId, keys, identity, context, request, 'auto');
+    if (outcome === 'booked' || outcome === 'declined') result[outcome]++;
   }
   return result;
+}
+
+/** An order waiting for a DM role, priced with the shop as it is now */
+export interface DecisionRequest {
+  distributionId: string;
+  shopId: string;
+  characterId: string;
+  createdAt: string;
+  /** Haggling totals the customer's browser rolled, by order line (empty when not haggled) */
+  haggle: Record<string, number>;
+  /** The customer's holdings can't be checked here (no derivable sheet) */
+  unchecked: boolean;
+  priced: PricedOrder | null;
+}
+
+/**
+ * Orders waiting for a DM decision, oldest first: haggled ones and those
+ * whose customer holdings the automat can't check (audit WP-05).
+ */
+export async function loadDecisionRequests(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<DecisionRequest[]> {
+  if (!keys.dmKeypair) return [];
+  const open = await openRequests(campaignId, keys, identity);
+  if (!open || open.requests.length === 0) return [];
+  const context = await bookingContext(campaignId, keys, identity, open.requests);
+  const shops = await loadShops(campaignId, keys, identity);
+  const result: DecisionRequest[] = [];
+  for (const request of open.requests) {
+    const characterId = request.entry.characterId!;
+    const unchecked = (await context.base(characterId)) === null;
+    if (!unchecked && !needsDmDecision(request)) continue;
+    const trade = request.change.shop!;
+    const shop = shops.find((item) => item.id === trade.id);
+    const customer: Customer = { characterId, partyIds: partiesOf(characterId, context.memberships, true) };
+    result.push({
+      distributionId: request.entry.distributionId!,
+      shopId: trade.id,
+      characterId,
+      createdAt: request.entry.createdAt,
+      haggle: trade.order.haggle,
+      unchecked,
+      priced: shop
+        ? checkTrade(shop.payload, shop.secret?.payload ?? emptyShopSecret(shop.id), trade.order, { items: request.change.items, coinValue: standardValue(request.change.coins, context.book) }, context.infoOf, customer, context.stages)
+        : null,
+    });
+  }
+  return result;
+}
+
+/** A DM role books (after every check it can make) or declines an open order; null when it was decided elsewhere */
+export async function decideShopOrder(campaignId: string, keys: CampaignKeys, identity: Identity, distributionId: string, approve: boolean): Promise<'booked' | 'declined' | null> {
+  const open = await openRequests(campaignId, keys, identity);
+  const request = open?.requests.find((item) => item.entry.distributionId === distributionId);
+  if (!request) return null;
+  const context = await bookingContext(campaignId, keys, identity, [request]);
+  const outcome = await bookRequest(campaignId, keys, identity, context, request, approve ? 'approve' : 'decline');
+  return outcome === 'waiting' ? null : outcome;
 }
 
 // ---------------------------------------------------------------------------
@@ -398,7 +546,7 @@ export async function previewUndo(campaignId: string, keys: CampaignKeys, identi
     .then((loaded) => loaded.book)
     .catch(() => defaultCurrencyBook());
   // The ledger alone (without the starting equipment): bought items came through it
-  const holdings = applyInventoryChanges({ items: [], coins: 0 }, countingChanges(entries, characterId, book), book);
+  const holdings = applyInventoryChanges({ items: [], coins: 0 }, countingChanges(entries, characterId, book, null), book);
   const missingItems = booked.change.items
     .filter((item): item is { ref: string; quantity: number; condition?: string } => 'ref' in item && item.quantity > 0)
     .flatMap((item) => {

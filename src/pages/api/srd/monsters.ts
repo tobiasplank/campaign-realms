@@ -7,7 +7,7 @@
  * GET /api/srd/monsters
  */
 import type { APIRoute } from 'astro';
-import { t, resolveLocale } from '../../../i18n';
+import { resolveLocale, translate } from '../../../i18n';
 import { json } from '../../../lib/http';
 import { createSupabaseServerClient } from '../../../lib/supabase';
 import { isSlug, parseSrdLocalizedText, SRD_RULESET } from '../../../lib/srd/content';
@@ -30,7 +30,7 @@ export const GET: APIRoute = async (context) => {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return json({ success: false, error: t('srdEntry.errors.signInRequired', {}, locale) }, 401);
+  if (!user) return json({ success: false, error: translate(locale, 'srdEntry.errors.signInRequired') }, 401);
 
   const [{ data, error }, overrides] = await Promise.all([
     supabase.from('monsters').select('slug, name, challenge_rating, creature_type:data->creatureType').eq('ruleset', SRD_RULESET).order('slug'),
@@ -38,7 +38,7 @@ export const GET: APIRoute = async (context) => {
   ]);
   if (error) {
     console.error('[srd] Loading the monster index failed:', error.code, error.message);
-    return json({ success: false, error: t('srdEntry.errors.loadFailed', {}, locale) }, 500);
+    return json({ success: false, error: translate(locale, 'srdEntry.errors.loadFailed') }, 500);
   }
   const monsters = ((data ?? []) as unknown as Row[]).flatMap((row): MonsterIndexEntry[] => {
     const original = parseSrdLocalizedText(row.name);

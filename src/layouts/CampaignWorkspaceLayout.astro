@@ -1,7 +1,7 @@
 ---
 import Icon from '../components/base/Icon.astro';
 import BaseDocument from './BaseDocument.astro';
-import { t, type Locale } from '../i18n';
+import { type Locale } from '../i18n';
 import DmRibbon from '../components/campaign/workspace/DmRibbon.astro';
 import DmWidgetSidebar from '../components/campaign/workspace/DmWidgetSidebar.astro';
 import CampaignInviteModal from '../components/campaign/invites/CampaignInviteModal';
@@ -18,6 +18,7 @@ import SettingsModal from '../components/settings/SettingsModal.astro';
 import { DEFAULT_CAMPAIGN_MODULES } from '../lib/campaign/modules';
 import type { Campaign, CampaignRole } from '../types/database.types';
 import type { RibbonArea } from '../lib/campaign/modules';
+const { t } = Astro.locals;
 
 interface Props {
   campaign?: Partial<Campaign>;
@@ -42,9 +43,9 @@ const {
   sidebarCollapsed = false,
 } = Astro.props;
 
-const campaignTitle = campaign.title || t('campaignWorkspace.topBar.untitledCampaign', {}, locale);
+const campaignTitle = campaign.title || t('campaignWorkspace.topBar.untitledCampaign');
 const modules = campaign.modules || DEFAULT_CAMPAIGN_MODULES;
-const boardTitle = t('campaignWorkspace.topBar.boardTitle', {}, locale);
+const boardTitle = t('campaignWorkspace.topBar.boardTitle');
 // Invites need a saved campaign and the same right the database checks (owner / co-owner).
 const canInvite = !!campaign.id && hasCampaignPermission(userRole, 'manage_members');
 // Settings are a page of their own; same rule as the settings API.
@@ -92,16 +93,16 @@ if (campaign.id) {
         <a
           href="/dashboard"
           class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-fg-secondary hover:text-fg hover:bg-surface-hover border border-line-subtle transition-colors"
-          title={t('campaignWorkspace.topBar.backToDashboard', {}, locale)}
+          title={t('campaignWorkspace.topBar.backToDashboard')}
         >
           <Icon name="arrow-left" />
-          <span>{t('campaignWorkspace.topBar.backToDashboard', {}, locale)}</span>
+          <span>{t('campaignWorkspace.topBar.backToDashboard')}</span>
         </a>
 
         <div class="h-4 w-px bg-line" />
 
         <div class="flex items-center gap-2">
-          <span class="text-fg-faint text-xs hidden md:inline">{t('nav.dashboard', {}, locale)} /</span>
+          <span class="text-fg-faint text-xs hidden md:inline">{t('nav.dashboard')} /</span>
           <h1 class="text-sm font-serif font-bold tracking-wide truncate max-w-xs sm:max-w-md text-heading">
             {campaignTitle}
           </h1>
@@ -117,7 +118,7 @@ if (campaign.id) {
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-accent bg-brand/15 hover:bg-brand/25 border border-line-accent transition-colors"
           >
             <Icon name="user-plus" />
-            <span class="hidden sm:inline">{t('invites.manage.button', {}, locale)}</span>
+            <span class="hidden sm:inline">{t('invites.manage.button')}</span>
           </button>
         )}
         {user ? (
@@ -127,7 +128,7 @@ if (campaign.id) {
             href="/login"
             class="px-3 py-1.5 rounded-lg text-xs font-semibold text-fg-secondary hover:text-fg hover:bg-surface-hover transition-colors"
           >
-            {t('nav.login', {}, locale)}
+            {t('nav.login')}
           </a>
         )}
       </div>
@@ -143,7 +144,7 @@ if (campaign.id) {
     <!-- Main Workspace Viewport -->
     <div class="flex-1 flex overflow-hidden relative">
       <!-- Left Navigation Ribbon -->
-      <DmRibbon modules={modules} overviewHref={overviewHref} current={current} locale={locale} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} codexHref={codexHref} encountersHref={encountersHref} journalHref={journalHref} worldHref={worldHref} planningHref={planningHref} questsHref={questsHref} shopsHref={shopsHref} />
+      <DmRibbon modules={modules} overviewHref={overviewHref} current={current} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} codexHref={codexHref} encountersHref={encountersHref} journalHref={journalHref} worldHref={worldHref} planningHref={planningHref} questsHref={questsHref} shopsHref={shopsHref} />
 
       <!-- Center Main Workspace / Stage -->
       <main class="flex-1 overflow-auto relative flex flex-col bg-surface-sunken">

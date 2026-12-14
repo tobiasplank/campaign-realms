@@ -1,10 +1,10 @@
 ---
-import { t, type Locale } from '../../../i18n';
 import { CAMPAIGN_MODULE_ICONS, DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import Icon from '../../base/Icon.astro';
 import RibbonItem from './RibbonItem.astro';
 import type { CampaignModules } from '../../../types/database.types';
 import type { RibbonArea } from '../../../lib/campaign/modules';
+const { t } = Astro.locals;
 
 interface Props {
   modules?: CampaignModules;
@@ -12,7 +12,6 @@ interface Props {
   overviewHref?: string;
   /** The area the page shows */
   current?: RibbonArea;
-  locale?: Locale;
   /** Link to the campaign settings page; omitted for roles without access */
   settingsHref?: string;
   /** Link to the content area (DM roles) */
@@ -42,7 +41,6 @@ const {
   modules = DEFAULT_CAMPAIGN_MODULES,
   overviewHref,
   current,
-  locale = Astro.locals.locale || 'en',
   settingsHref,
   contentHref,
   playersHref,
@@ -57,7 +55,7 @@ const {
   shopsHref,
 } = Astro.props;
 
-const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
+const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
 ---
 
 <nav id="dm-workspace-ribbon" class="realm-ribbon realm-navbar" data-collapsed="false" aria-label={tr('title')}>
@@ -98,9 +96,9 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`, {}, locale);
           label={tr('players')}
           href={playersHref}
           badge={playersAttention}
-          badgeLabel={t('campaignWorkspace.ribbon.playersOpen', { count: playersAttention }, locale)}
+          badgeLabel={t('campaignWorkspace.ribbon.playersOpen', { count: playersAttention })}
           current={current === 'players'}
-          badgeTemplate={t('campaignWorkspace.ribbon.playersOpen', {}, locale)}
+          badgeTemplate={t('campaignWorkspace.ribbon.playersOpen')}
         />
       )}
       {logsHref && <RibbonItem icon="scroll-text" label={tr('logs')} href={logsHref} current={current === 'logs'} />}

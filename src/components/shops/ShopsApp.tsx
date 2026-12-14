@@ -14,7 +14,7 @@ import SearchField from '../base/SearchField';
 import Tag from '../base/Tag';
 import IdentityGate from '../identity/IdentityGate';
 import { WorldLink } from '../world/WorldPicker';
-import { fightHref } from '../world/PersonLinks';
+import { fightHref, rememberFightLabel } from '../world/PersonLinks';
 import { loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
 import { storeLootPrefill } from '../../lib/items/loot';
 import { useWorldGraph } from '../world/useWorldGraph';
@@ -22,6 +22,7 @@ import { createRulesLabels } from '../character/labels';
 import { formatPurse } from '../campaign/currency/labels';
 import ShopEditor, { type ShopDraft } from './ShopEditor';
 import ShopCart from './ShopCart';
+import ShopDecisions from './ShopDecisions';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
@@ -379,10 +380,12 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
                     </Button>
                     {(() => {
                       const merchant = current.payload.merchant;
-                      const href = merchant.worldId ? fightHref(props.encountersHref ?? null, personLinks.get(merchant.worldId)?.payload, merchant.name || (graph?.byId.get(merchant.worldId)?.payload.title ?? '')) : null;
+                      const secret = merchant.worldId ? personLinks.get(merchant.worldId)?.payload : undefined;
+                      const href = merchant.worldId ? fightHref(props.encountersHref ?? null, secret) : null;
+                      const merchantName = merchant.name || (merchant.worldId ? (graph?.byId.get(merchant.worldId)?.payload.title ?? '') : '');
                       if (href) {
                         return (
-                          <a className="realm-btn realm-btn--secondary realm-btn--sm" href={href}>
+                          <a className="realm-btn realm-btn--secondary realm-btn--sm" href={href} onClick={() => rememberFightLabel(secret, merchantName)}>
                             <Icon name="swords" />
                             {t.fight}
                           </a>
@@ -441,6 +444,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
               isDm={isDm}
             />
 
+            {isDm && <ShopDecisions shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} onChanged={reload} />}
             {isDm && <ShopJournal shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} onChanged={reload} />}
           </article>
         ) : (

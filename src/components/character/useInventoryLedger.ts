@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
-import { negateLine, tradePartner, tradeSides, type InventoryChange, type ItemChange, type TransferLine } from '../../lib/campaign/inventory';
+import { negateLine, tradePartner, tradeSides, type CountedChange, type InventoryChange, type ItemChange, type TransferLine } from '../../lib/campaign/inventory';
 import { cancelTrade, confirmTrade, EMPTY_LINE, fetchTrades, openTrade, otherSide, partnerOf, reviseTrade, sideOf, tableOf } from '../../lib/campaign/trades';
 import type { StoredTrade, TradeSide } from '../../lib/campaign/tradeWire';
 import {
@@ -32,6 +32,7 @@ import {
 import type { ConditionChangeMode, RequestDecision } from '../../lib/campaign/inventoryWire';
 import { characterNames } from '../../lib/campaign/characterCards';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
+import { fetchCampaignRecords } from '../../lib/characters/client';
 import { fetchMemberships, loadParties } from '../../lib/campaign/parties';
 import { localize } from '../../lib/srd/content';
 import { defaultCurrencyBook, type CurrencyBook, type Purse } from '../../lib/campaign/currency';
@@ -45,7 +46,8 @@ import { loadConditionSettings } from '../../lib/items/conditionStore';
 export interface InventoryLedgerView {
   /** Who acts on the sheet: the owner, or a DM role (DM entries; no trades, gifts or exchanges) */
   actor: 'owner' | 'dm';
-  changes: InventoryChange[];
+  /** Changes that count, member changes marked `strict` (see `applyInventoryChanges`) */
+  changes: CountedChange[];
   /** Entries that could not be opened or verified */
   unreadable: number;
   book: CurrencyBook;
@@ -210,9 +212,9 @@ export function useInventoryLedger(campaignId: string | null, characterId: strin
       const waitingCount = trades.filter((trade) => !trade.outgoing).length + negotiations.filter((item) => item.waitingForMe).length;
       if (reader === 'dm') {
         // DM roles change the holdings with their own entries; trades and gifts stay with the owner
-        return { changes: countingChanges(entries, characterId, book), unreadable, book, conditions, repairRequests: [], parties: [], partners: [], trades: [], reserved: [], negotiations: [], waitingCount: 0 };
+        return { changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests: [], parties: [], partners: [], trades: [], reserved: [], negotiations: [], waitingCount: 0 };
       }
-      return { changes: countingChanges(entries, characterId, book), unreadable, book, conditions, repairRequests, parties: ownParties, partners, trades, reserved, negotiations, waitingCount };
+      return { changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests, parties: ownParties, partners, trades, reserved, negotiations, waitingCount };
     })()
       .then((next) => active && setState(next))
       .catch((err) => console.warn('[inventory] Loading the ledger failed:', err));
@@ -391,10 +393,3 @@ async function knownNpcNames(campaignId: string, keys: CampaignKeys, identity: I
 /** A change that only sets aside (never stored) */
 const emptyChange = (characterId: string): InventoryChange => ({ v: 2, id: characterId, characterId, coins: {}, items: [], reason: '' });
 
-/** Every character of the campaign (cards readable by members) */
-async function fetchCampaignRecords(campaignId: string): Promise<CampaignCharacterRecord[]> {
-  const response = await fetch(`/api/campaigns/${campaignId}/characters?players=1`);
-  if (!response.ok) throw new Error(`Loading characters failed (${response.status})`);
-  const body = (await response.json()) as { records?: CampaignCharacterRecord[] };
-  return body.records ?? [];
-}

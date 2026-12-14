@@ -1,5 +1,8 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
+import { hasMfaFactor, readSessionAssurance } from '../../../../lib/auth/mfaGate';
+import { json } from '../../../../lib/http';
+import { translate } from '../../../../i18n';
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -13,10 +16,17 @@ export const POST: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'Unauthenticated. Please sign in to configure multi-factor authentication.',
+        error: context.locals.t('api.unauthenticated'),
       }),
       { status: 401, headers: { 'Content-Type': 'application/json' } }
     );
+  }
+
+  // Replacing a verified factor needs an aal2 session; the password alone never does (WP-02)
+  const assurance = await readSessionAssurance(supabase);
+  if (hasMfaFactor(assurance) && assurance.current !== 'aal2') {
+    const locale = context.locals.locale ?? 'en';
+    return json({ success: false, code: 'mfaRequired', error: translate(locale, 'auth.guard.mfaRequired') }, 401);
   }
 
   try {
@@ -66,7 +76,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: enrollError?.message || 'Failed to initiate TOTP enrollment.',
+          error: context.locals.t('api.mfa.enrollFailed'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -87,7 +97,7 @@ export const POST: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: err?.message || 'An unexpected error occurred during MFA enrollment.',
+        error: context.locals.t('api.serverError'),
       }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );

@@ -11,7 +11,7 @@ import { memberPage } from '../../../../../lib/campaignContent/pages';
 import { isCampaignDm } from '../../../../../lib/rbac';
 import { loadWizardContent } from '../../../../../lib/srd/load';
 import { campaignPath } from '../../../../../lib/campaign/invites';
-import { t } from '../../../../../i18n';
+const { t } = Astro.locals;
 
 const page = await memberPage(Astro);
 if (page instanceof Response) return page;
@@ -21,7 +21,7 @@ if (!/^[0-9a-z]{6,20}$/i.test(npcId)) return Astro.redirect(`${campaignPath(publ
 const sources = await loadWizardContent(page.supabase, locale);
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('players.tabs.npcs', {}, locale)} current="players" width="wide">
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('players.tabs.npcs')} current="players" width="wide">
   <NpcPage
     client:only="react"
     lang={locale}

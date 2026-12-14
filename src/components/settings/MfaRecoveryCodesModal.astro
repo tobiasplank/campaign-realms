@@ -2,10 +2,10 @@
 import Icon from '../base/Icon.astro';
 import Alert from '../base/Alert.astro';
 import IconBadge from '../base/IconBadge.astro';
-import { t } from '../../i18n';
 import Heading from '../base/Heading.astro';
 import Button from '../base/Button.astro';
 import Card from '../base/Card.astro';
+const { t } = Astro.locals;
 
 const clientStrings = {
   copied: t('settings.account.copiedKey'),

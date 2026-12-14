@@ -6,7 +6,7 @@ import Tag from '../components/base/Tag.astro';
 import Link from '../components/base/Link.astro';
 import BrandLogo from '../components/base/BrandLogo.astro';
 import { getSystemSettings } from '../lib/settings';
-import { t } from '../i18n';
+const { t } = Astro.locals;
 
 const supabase = Astro.locals.supabase;
 const settings = await getSystemSettings(supabase);

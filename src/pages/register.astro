@@ -10,10 +10,10 @@ import AuthLayout from '../layouts/AuthLayout.astro';
 import RegisterForm from '../components/auth/RegisterForm.astro';
 import OAuthButtons from '../components/auth/OAuthButtons.astro';
 import EmptyState from '../components/base/EmptyState.astro';
-import { t } from '../i18n';
 import { getSystemSettings } from '../lib/settings';
 import { createSupabaseServerClient } from '../lib/supabase';
 import { invitePath, isInviteCode, normalizeInviteCode } from '../lib/campaign/invites';
+const { t } = Astro.locals;
 
 const requestedRedirect = Astro.url.searchParams.get('redirect');
 const errorParam = Astro.url.searchParams.get('error') || '';

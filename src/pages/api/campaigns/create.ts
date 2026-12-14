@@ -1,13 +1,14 @@
 import type { APIRoute } from 'astro';
 import { CAMPAIGN_IMAGE_USES, cropsToJson, parseImageCrops } from '../../../lib/images/crop';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
+import { readProfileFlags } from '../../../lib/auth/profileFlags';
 import type { CampaignModules } from '../../../types/database.types';
 import type { TablesInsert } from '../../../types/database.types';
 import { parseAssetProxyUrl } from '../../../lib/assets';
 import { DEFAULT_LOG_RETENTION, DEFAULT_MESSAGE_RETENTION, parseMessageRetention } from '../../../lib/campaign/messages';
 import { limitErrorResponse } from '../../../lib/storage/media';
 import { DEFAULT_CHARACTER_RULES, parseCharacterRulesInput } from '../../../lib/campaign/rules';
-import { t, resolveLocale } from '../../../i18n';
+import { resolveLocale, translate } from '../../../i18n';
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -22,27 +23,20 @@ export const POST: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'Unauthenticated. Please sign in to create a campaign.',
+        error: context.locals.t('api.unauthenticated'),
       }),
       { status: 401, headers: { 'Content-Type': 'application/json' } }
     );
   }
 
   // 1b. Server-side check: Platform administrators cannot create campaigns
-  const serviceClient = createSupabaseServiceClient();
-  const db = serviceClient || supabase;
+  const creatorFlags = await readProfileFlags(createSupabaseServiceClient(), currentUser.id);
 
-  const { data: creatorProfile } = await db
-    .from('profiles')
-    .select('is_admin')
-    .eq('id', currentUser.id)
-    .maybeSingle();
-
-  if (currentUser.app_metadata?.is_admin || creatorProfile?.is_admin) {
+  if (currentUser.app_metadata?.is_admin || creatorFlags?.isAdmin) {
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'Administrators are not permitted to create campaigns.',
+        error: context.locals.t('api.admin.noCreate'),
       }),
       { status: 403, headers: { 'Content-Type': 'application/json' } }
     );
@@ -59,7 +53,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Campaign title must be between 3 and 60 characters.',
+          error: context.locals.t('api.campaign.titleLength'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -75,7 +69,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Description cannot exceed 2000 characters.',
+          error: context.locals.t('api.campaign.descriptionLength'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -93,7 +87,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'At least one campaign language must be selected.',
+          error: context.locals.t('api.campaign.languageRequired'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -123,7 +117,7 @@ export const POST: APIRoute = async (context) => {
     const logRetention = log_retention === undefined ? DEFAULT_LOG_RETENTION : parseMessageRetention(log_retention);
     if (!retention || !logRetention) {
       return new Response(
-        JSON.stringify({ success: false, error: t('campaignWizard.validation.retentionInvalid', {}, locale) }),
+        JSON.stringify({ success: false, error: translate(locale, 'campaignWizard.validation.retentionInvalid') }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -132,7 +126,7 @@ export const POST: APIRoute = async (context) => {
     const characterRules = character_rules === undefined ? DEFAULT_CHARACTER_RULES : parseCharacterRulesInput(character_rules);
     if (!characterRules) {
       return new Response(
-        JSON.stringify({ success: false, error: t('campaignWizard.validation.rulesInvalid', {}, locale) }),
+        JSON.stringify({ success: false, error: translate(locale, 'campaignWizard.validation.rulesInvalid') }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -174,7 +168,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: campaignError?.message || 'Failed to create campaign record.',
+          error: context.locals.t('api.campaign.createFailed'),
         }),
         { status: 500, headers: { 'Content-Type': 'application/json' } }
       );
@@ -224,7 +218,7 @@ export const POST: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: err?.message || 'Internal server error while creating campaign.',
+        error: context.locals.t('api.serverError'),
       }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );

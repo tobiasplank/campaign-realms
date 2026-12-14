@@ -7,6 +7,7 @@ import type { APIRoute } from 'astro';
 import { safeRedirectPath } from '../../../lib/http';
 import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
 import { createSupabaseServiceClient } from '../../../lib/supabase';
+import { readProfileFlags } from '../../../lib/auth/profileFlags';
 import { getSystemSettings } from '../../../lib/settings';
 
 export const GET: APIRoute = async ({ url, locals, redirect }) => {
@@ -18,16 +19,16 @@ export const GET: APIRoute = async ({ url, locals, redirect }) => {
     try {
       const { data, error } = await locals.supabase.auth.exchangeCodeForSession(code);
       if (!error && data.user) {
-        const db = createSupabaseServiceClient() ?? locals.supabase;
-        const [settings, { data: profile }] = await Promise.all([
-          getSystemSettings(db),
-          db.from('profiles').select('is_banned, is_admin').eq('id', data.user.id).maybeSingle(),
+        const service = createSupabaseServiceClient();
+        const [settings, flags] = await Promise.all([
+          getSystemSettings(service ?? locals.supabase),
+          readProfileFlags(service, data.user.id),
         ]);
-        if (profile?.is_banned) {
+        if (flags?.isBanned) {
           await locals.supabase.auth.signOut();
           return fail('userBanned');
         }
-        if (!settings.auth_enabled && !profile?.is_admin) {
+        if (!settings.auth_enabled && !flags?.isAdmin) {
           await locals.supabase.auth.signOut();
           return fail('authDisabled');
         }

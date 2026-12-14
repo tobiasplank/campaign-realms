@@ -19,8 +19,8 @@ import { createSupabaseServerClient } from '../../lib/supabase';
 import { toAssetProxyUrl } from '../../lib/assets';
 import { campaignPath, formatInviteCode, invitePath, isInviteCode, normalizeInviteCode } from '../../lib/campaign/invites';
 import { CAMPAIGN_ROLE_ICONS, roleNameKey, toInviteRole } from '../../lib/campaign/roles';
-import { t } from '../../i18n';
 import type { CampaignInvitePreview } from '../../types/database.types';
+const { t } = Astro.locals;
 
 const code = normalizeInviteCode(Astro.params.code ?? '');
 

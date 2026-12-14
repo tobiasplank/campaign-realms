@@ -17,7 +17,7 @@ export const POST: APIRoute = async ({ locals, request, redirect }) => {
     return redirect('/login', 302);
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ error: 'serverError', details: err?.message }),
+      JSON.stringify({ error: 'serverError' }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   }

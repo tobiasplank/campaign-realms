@@ -3,7 +3,7 @@
  * loading rows with the grants the caller may use. Ciphertext only.
  */
 import type { APIContext } from 'astro';
-import { t, resolveLocale, type Locale } from '../../i18n';
+import { resolveLocale, type Locale, translate } from '../../i18n';
 import { json } from '../http';
 import { createSupabaseServerClient } from '../supabase';
 import { limitErrorResponse } from '../storage/media';
@@ -21,7 +21,7 @@ export interface ContentRequest {
 }
 
 export const contentError = (key: string, status: number, locale: Locale): Response =>
-  json({ success: false, error: t(`campaignContent.errors.${key}`, {}, locale) }, status);
+  json({ success: false, error: translate(locale, `campaignContent.errors.${key}`) }, status);
 
 /** Signed-in user and a well-formed campaign id, or the response to send instead */
 export async function contentRequest(context: APIContext): Promise<ContentRequest | Response> {

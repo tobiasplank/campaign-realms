@@ -1,14 +1,11 @@
 import type { APIRoute } from 'astro';
-import { createSupabaseServiceClient } from '../../../../lib/supabase';
+import { adminRequest } from '../../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../../lib/audit';
 
 export const POST: APIRoute = async ({ request, locals }) => {
-  if (!locals.user?.isAdmin) {
-    return new Response(
-      JSON.stringify({ error: 'forbidden' }),
-      { status: 403, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
+  const gate = await adminRequest(locals);
+  if (!gate.ok) return gate.response;
+  const { db, userId } = gate;
 
   try {
     const body = await request.json();
@@ -17,21 +14,18 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     if (!targetUserId) {
       return new Response(
-        JSON.stringify({ error: 'missingFields' }),
+        JSON.stringify({ success: false, error: 'missingFields', message: locals.t('api.missingFields') }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
 
     // Edge Case: Self-demotion protection
-    if (targetUserId === locals.user.id && !newIsAdmin) {
+    if (targetUserId === userId && !newIsAdmin) {
       return new Response(
-        JSON.stringify({ error: 'cannotDemoteSelf', message: 'You cannot revoke your own administrative status.' }),
+        JSON.stringify({ success: false, error: 'cannotDemoteSelf', message: locals.t('api.admin.cannotDemoteSelf') }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
-
-    const serviceClient = createSupabaseServiceClient();
-    const db = serviceClient || locals.supabase;
 
     const { data: targetProfile, error: profileErr } = await db
       .from('profiles')
@@ -41,7 +35,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     if (profileErr || !targetProfile) {
       return new Response(
-        JSON.stringify({ error: 'userNotFound' }),
+        JSON.stringify({ success: false, error: 'userNotFound', message: locals.t('api.admin.userNotFound') }),
         { status: 404, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -56,7 +50,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
       if (adminProfiles && adminProfiles.length <= 1) {
         return new Response(
-          JSON.stringify({ error: 'cannotDemoteLastAdmin', message: 'Cannot demote the last remaining active administrator.' }),
+          JSON.stringify({ success: false, error: 'cannotDemoteLastAdmin', message: locals.t('api.admin.cannotDemoteLastAdmin') }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }
         );
       }
@@ -73,25 +67,23 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     if (updateErr) {
       return new Response(
-        JSON.stringify({ error: 'updateFailed', details: updateErr.message }),
+        JSON.stringify({ success: false, error: 'updateFailed', message: locals.t('api.admin.saveFailed') }),
         { status: 500, headers: { 'Content-Type': 'application/json' } }
       );
     }
 
-    // Sync app_metadata in Auth if service role is available
-    if (serviceClient) {
-      try {
-        await serviceClient.auth.admin.updateUserById(targetUserId, {
-          app_metadata: { is_admin: newIsAdmin },
-        });
-      } catch (authSyncErr: any) {
-        console.warn('[Admin Toggle] Auth metadata sync notice:', authSyncErr?.message);
-      }
+    // Sync app_metadata in Auth
+    try {
+      await db.auth.admin.updateUserById(targetUserId, {
+        app_metadata: { is_admin: newIsAdmin },
+      });
+    } catch (authSyncErr: any) {
+      console.warn('[Admin Toggle] Auth metadata sync notice:', authSyncErr?.message);
     }
 
     // Audit log
     await logAdminAction({
-      adminId: locals.user.id,
+      adminId: userId,
       action: newIsAdmin ? 'admin_promoted' : 'admin_demoted',
       targetType: 'user',
       targetId: targetUserId,
@@ -100,7 +92,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
         new_is_admin: newIsAdmin,
       },
       ipAddress: getClientIp(request),
-      client: serviceClient,
+      client: db,
     });
 
     return new Response(
@@ -109,7 +101,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ error: 'serverError', details: err?.message }),
+      JSON.stringify({ success: false, error: 'serverError', message: locals.t('api.serverError') }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   }

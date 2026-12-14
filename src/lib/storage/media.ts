@@ -6,7 +6,7 @@
  * Uploads and deletions run with the service role only; the browser can't
  * write to the buckets directly.
  */
-import { t, type Locale } from '../../i18n';
+import { type Locale, translate } from '../../i18n';
 import { json } from '../http';
 import type { createSupabaseServiceClient } from '../supabase';
 import type { AllowedAssetBucket } from '../assets';
@@ -101,10 +101,10 @@ export function newMediaPath(userId: string, extension: string, suffix = ''): st
 
 /** 413 with a translated message naming the exceeded quota */
 export const quotaExceededResponse = (quota: QuotaKind, locale: Locale): Response =>
-  json({ success: false, code: 'quota_exceeded', quota, error: t(`storage.quotaExceeded.${quota}`, {}, locale) }, 413);
+  json({ success: false, code: 'quota_exceeded', quota, error: translate(locale, `storage.quotaExceeded.${quota}`) }, 413);
 
 export const rateLimitedResponse = (locale: Locale): Response =>
-  json({ success: false, code: 'rate_limited', error: t('storage.rateLimited', {}, locale) }, 429);
+  json({ success: false, code: 'rate_limited', error: translate(locale, 'storage.rateLimited') }, 429);
 
 /** Maps a database error to 413 / 429, or null when it is neither */
 export function limitErrorResponse(
@@ -118,4 +118,4 @@ export function limitErrorResponse(
 }
 
 export const mediaUnavailableResponse = (locale: Locale): Response =>
-  json({ success: false, code: 'media_unavailable', error: t('storage.mediaUnavailable', {}, locale) }, 503);
+  json({ success: false, code: 'media_unavailable', error: translate(locale, 'storage.mediaUnavailable') }, 503);

@@ -1,14 +1,11 @@
 import type { APIRoute } from 'astro';
-import { createSupabaseServiceClient } from '../../../../lib/supabase';
+import { adminRequest } from '../../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../../lib/audit';
 
 export const POST: APIRoute = async ({ request, locals }) => {
-  if (!locals.user?.isAdmin) {
-    return new Response(
-      JSON.stringify({ error: 'forbidden' }),
-      { status: 403, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
+  const gate = await adminRequest(locals);
+  if (!gate.ok) return gate.response;
+  const { db, userId } = gate;
 
   try {
     const body = await request.json();
@@ -16,13 +13,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     if (!targetUserId) {
       return new Response(
-        JSON.stringify({ error: 'missingFields' }),
+        JSON.stringify({ success: false, error: 'missingFields', message: locals.t('api.missingFields') }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
-
-    const serviceClient = createSupabaseServiceClient();
-    const db = serviceClient || locals.supabase;
 
     const { data: targetProfile, error: profileErr } = await db
       .from('profiles')
@@ -32,7 +26,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     if (profileErr || !targetProfile) {
       return new Response(
-        JSON.stringify({ error: 'userNotFound' }),
+        JSON.stringify({ success: false, error: 'userNotFound', message: locals.t('api.admin.userNotFound') }),
         { status: 404, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -47,14 +41,14 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     if (updateErr) {
       return new Response(
-        JSON.stringify({ error: 'unbanFailed', details: updateErr.message }),
+        JSON.stringify({ success: false, error: 'unbanFailed', message: locals.t('api.admin.saveFailed') }),
         { status: 500, headers: { 'Content-Type': 'application/json' } }
       );
     }
 
     // Audit log
     await logAdminAction({
-      adminId: locals.user.id,
+      adminId: userId,
       action: 'user_unbanned',
       targetType: 'user',
       targetId: targetUserId,
@@ -62,16 +56,16 @@ export const POST: APIRoute = async ({ request, locals }) => {
         target_username: targetProfile.username,
       },
       ipAddress: getClientIp(request),
-      client: serviceClient,
+      client: db,
     });
 
     return new Response(
-      JSON.stringify({ success: true, message: 'User unbanned successfully' }),
+      JSON.stringify({ success: true, message: locals.t('api.admin.unbanned') }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ error: 'serverError', details: err?.message }),
+      JSON.stringify({ success: false, error: 'serverError', message: locals.t('api.serverError') }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   }

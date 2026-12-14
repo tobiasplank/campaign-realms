@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
+import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
 import { generateRecoveryCodes, hashRecoveryCode } from '../../../../lib/mfa/recoveryCodes';
 
 export const POST: APIRoute = async (context) => {
@@ -14,7 +15,7 @@ export const POST: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'Unauthenticated. Please sign in to verify multi-factor authentication.',
+        error: context.locals.t('api.unauthenticated'),
       }),
       { status: 401, headers: { 'Content-Type': 'application/json' } }
     );
@@ -28,7 +29,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Factor ID and 6-digit verification code are required.',
+          error: context.locals.t('api.mfa.factorRequired'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -47,7 +48,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: verifyError.message || 'Invalid verification code. Please check your authenticator app and try again.',
+          error: context.locals.t('api.mfa.codeInvalid'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -76,13 +77,7 @@ export const POST: APIRoute = async (context) => {
     }
 
     // 3. Mark mfa_enabled = true in profiles and user metadata
-    await dbClient
-      .from('profiles')
-      .update({
-        mfa_enabled: true,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', currentUser.id);
+    await updateProfileAsServer(serviceClient, currentUser.id, { mfa_enabled: true });
 
     await supabase.auth.updateUser({
       data: {
@@ -93,7 +88,7 @@ export const POST: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Two-factor authentication successfully enabled.',
+        message: context.locals.t('api.mfa.enabled'),
         recoveryCodes,
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -103,7 +98,7 @@ export const POST: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: err?.message || 'An unexpected error occurred during MFA verification.',
+        error: context.locals.t('api.serverError'),
       }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );

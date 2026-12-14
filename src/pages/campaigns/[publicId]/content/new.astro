@@ -13,8 +13,8 @@ import { contentAreaPath, contentPage } from '../../../../lib/campaignContent/pa
 import { templateKindOf, WIZARD_KINDS, type WizardKind } from '../../../../lib/campaignContent/drafts';
 import { isSlug } from '../../../../lib/srd/content';
 import { loadSrdIndex, loadSrdLanguageNames } from '../../../../lib/srd/load';
-import { t } from '../../../../i18n';
 import { safeRedirectPath } from '../../../../lib/http';
+const { t } = Astro.locals;
 
 const page = await contentPage(Astro);
 if (page instanceof Response) return page;
@@ -27,19 +27,19 @@ const templateParam = Astro.url.searchParams.get('template');
 const templateKind = templateKindOf(kind);
 const template = templateKind && isSlug(templateParam) ? templateParam : null;
 const variant = template !== null && Astro.url.searchParams.get('variant') === '1';
-const prefillName = (Astro.url.searchParams.get('name') ?? '').trim().slice(0, 200) || undefined;
 const returnParam = Astro.url.searchParams.get('return');
 const returnHref = returnParam ? safeRedirectPath(returnParam, '') || undefined : undefined;
 
 // Templates of the kind, monsters for commoner stat blocks, classes for spell lists and subclasses, feats for backgrounds
-// Items and languages for the gear and languages of stat blocks (phase F7)
+// Items and languages for the gear and languages of stat blocks (phase F7); items for the tools and starting equipment of classes and backgrounds
 const statBlocks = kind === 'commoner' || kind === 'creature';
-const needed = new Set<string>([...(templateKind ? [templateKind] : []), 'class', 'feat', ...(kind === 'commoner' ? ['monster'] : []), ...(statBlocks ? ['item'] : [])]);
+const gear = kind === 'class' || kind === 'background';
+const needed = new Set<string>([...(templateKind ? [templateKind] : []), 'class', 'feat', ...(kind === 'commoner' ? ['monster'] : []), ...(statBlocks || gear ? ['item'] : [])]);
 const [index, srdLanguages] = await Promise.all([loadSrdIndex(page.supabase, locale), statBlocks ? loadSrdLanguageNames(page.supabase, locale) : Promise.resolve([])]);
 const srd = index.filter((entry) => needed.has(entry.kind));
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t(`contentWizard.titles.new.${kind}`, {}, locale)}`} current="content" width="wide">
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t(`contentWizard.titles.new.${kind}`)}`} current="content" width="wide">
   <ContentWizard
     client:only="react"
     lang={locale}
@@ -50,7 +50,6 @@ const srd = index.filter((entry) => needed.has(entry.kind));
     srd={srd}
     srdLanguages={srdLanguages}
     cancelHref={returnHref ?? contentAreaPath(publicId)}
-    prefillName={prefillName}
     returnHref={returnHref}
   />
 </CampaignAreaLayout>

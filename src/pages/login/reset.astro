@@ -8,8 +8,11 @@ import AuthLayout from '../../layouts/AuthLayout.astro';
 import Form from '../../components/base/Form.astro';
 import Input from '../../components/base/Input.astro';
 import EmptyState from '../../components/base/EmptyState.astro';
-import { t } from '../../i18n';
 import { hasRecentRecovery, PASSWORD_FORGOT_PATH } from '../../lib/auth/passwordReset';
+import { getTranslations } from '../../i18n';
+import { messagesAttribute } from '../../lib/ui/pageMessages';
+const { t } = Astro.locals;
+const pageTexts = messagesAttribute(getTranslations(Astro.locals.locale).auth.errors);
 
 const { data } = await Astro.locals.supabase.auth.getClaims();
 const allowed = hasRecentRecovery(data?.claims?.amr as Parameters<typeof hasRecentRecovery>[0]);
@@ -55,8 +58,12 @@ const allowed = hasRecentRecovery(data?.claims?.amr as Parameters<typeof hasRece
   )}
 </AuthLayout>
 
+<div id="reset-texts" data-messages={pageTexts} hidden></div>
+
 <script>
-  import { t } from '../../i18n';
+  import { pageMessages } from '../../lib/ui/pageMessages';
+
+  const texts = pageMessages('reset-texts');
 
   const form = document.getElementById('reset-form') as HTMLFormElement | null;
   const submitBtn = document.getElementById('reset-form-submit-btn') as HTMLButtonElement | null;
@@ -65,8 +72,7 @@ const allowed = hasRecentRecovery(data?.claims?.amr as Parameters<typeof hasRece
 
   function showError(key: string) {
     if (!errorAlert || !errorText) return;
-    const localized = t(`auth.errors.${key}`);
-    errorText.textContent = localized !== `auth.errors.${key}` ? localized : t('auth.errors.unknownError');
+    errorText.textContent = texts[key] ?? texts.unknownError;
     errorAlert.classList.remove('hidden');
   }
 

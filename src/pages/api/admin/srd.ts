@@ -19,28 +19,27 @@
 import type { APIRoute } from 'astro';
 import { json } from '../../../lib/http';
 import { readJsonBody } from '../../../lib/characters/wire';
-import { createSupabaseServiceClient } from '../../../lib/supabase';
+import { adminRequest } from '../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../lib/audit';
 import { isSlug, parseSrdEntry, SRD_RULESET, SRD_TABLE_BY_KIND, toContentKind, type ContentKind } from '../../../lib/srd/content';
 import { validateContentData } from '../../../lib/srd/schema';
 import { parseOverrideText, parseSrdImage, parseSrdOverride, imageFormat, srdImagePath, type SrdImage } from '../../../lib/srd/overrides';
 import { SRD_IMAGE_BUCKET } from '../../../lib/assets';
 import { loadSrdIndex, loadSrdLanguageNames } from '../../../lib/srd/load';
-import type { Json } from '../../../types/database.types';
-import { t, resolveLocale, type Locale } from '../../../i18n';
+import type { Database, Json } from '../../../types/database.types';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { type Locale, translate } from '../../../i18n';
 
 const MAX_BODY_BYTES = 300_000;
 const COLUMNS = 'kind, slug, name, description, data, image, revision, updated_at';
 
-const fail = (key: string, status: number, locale: Locale) => json({ success: false, error: t(`adminSrd.errors.${key}`, {}, locale) }, status);
+const fail = (key: string, status: number, locale: Locale) => json({ success: false, error: translate(locale, `adminSrd.errors.${key}`) }, status);
 
 /** The admin check and the service client every method needs */
-function adminContext(context: Parameters<APIRoute>[0]) {
-  const locale = context.locals.locale || resolveLocale(context);
-  if (!context.locals.user?.isAdmin) return { ok: false, response: fail('forbidden', 403, locale) } as const;
-  const admin = createSupabaseServiceClient();
-  if (!admin) return { ok: false, response: fail('unavailable', 503, locale) } as const;
-  return { ok: true, locale, admin, userId: context.locals.user.id } as const;
+async function adminContext(context: Parameters<APIRoute>[0]) {
+  const gate = await adminRequest(context.locals);
+  if (!gate.ok) return { ok: false, response: gate.response } as const;
+  return { ok: true, locale: gate.locale, admin: gate.db, userId: gate.userId } as const;
 }
 
 function target(url: URL): { kind: ContentKind; slug: string } | null {
@@ -50,7 +49,7 @@ function target(url: URL): { kind: ContentKind; slug: string } | null {
 }
 
 export const GET: APIRoute = async (context) => {
-  const ctx = adminContext(context);
+  const ctx = await adminContext(context);
   if (!ctx.ok) return ctx.response;
   const { admin, locale } = ctx;
   const entry = target(context.url);
@@ -111,7 +110,7 @@ function parseBody(value: unknown): PutBody | string {
 }
 
 export const PUT: APIRoute = async (context) => {
-  const ctx = adminContext(context);
+  const ctx = await adminContext(context);
   if (!ctx.ok) return ctx.response;
   const { admin, locale, userId } = ctx;
   const read = await readJsonBody(context.request, MAX_BODY_BYTES);
@@ -158,7 +157,7 @@ export const PUT: APIRoute = async (context) => {
 const MAX_IMAGE_BYTES = 1024 * 1024;
 
 export const POST: APIRoute = async (context) => {
-  const ctx = adminContext(context);
+  const ctx = await adminContext(context);
   if (!ctx.ok) return ctx.response;
   const { admin, locale, userId } = ctx;
   const declared = Number(context.request.headers.get('content-length'));
@@ -191,7 +190,7 @@ export const POST: APIRoute = async (context) => {
 };
 
 export const DELETE: APIRoute = async (context) => {
-  const ctx = adminContext(context);
+  const ctx = await adminContext(context);
   if (!ctx.ok) return ctx.response;
   const { admin, locale, userId } = ctx;
   const entry = target(context.url);
@@ -204,7 +203,7 @@ export const DELETE: APIRoute = async (context) => {
 };
 
 /** Removes every image of the entry except `keep` */
-async function pruneImages(admin: NonNullable<ReturnType<typeof createSupabaseServiceClient>>, kind: ContentKind, slug: string, keep: string | null) {
+async function pruneImages(admin: SupabaseClient<Database>, kind: ContentKind, slug: string, keep: string | null) {
   const folder = `${kind}/${slug}`;
   const { data, error } = await admin.storage.from(SRD_IMAGE_BUCKET).list(folder, { limit: 100 });
   if (error) {

@@ -6,7 +6,6 @@
  * attribute on <html> (styled in global.css), stored in localStorage + cookie
  * for SSR, and synced to the user profile via /api/user/appearance.
  */
-import { t, type Locale } from '../../i18n';
 import Card from '../base/Card.astro';
 import Heading from '../base/Heading.astro';
 import Toggle from '../base/Toggle.astro';
@@ -19,15 +18,15 @@ import {
   THEME_SWATCH_TOKENS,
   resolveAppearance,
 } from '../../lib/appearance';
+const { t } = Astro.locals;
 
 interface Props {
   user?: unknown;
-  locale?: Locale;
 }
 
-const { user, locale = Astro.locals.locale || 'en' } = Astro.props;
+const { user } = Astro.props;
 const tr = (key: string, params?: Record<string, string | number>) =>
-  t(`settings.appearance.${key}`, params, locale);
+  t(`settings.appearance.${key}`, params);
 
 const appearance = resolveAppearance(Astro.cookies, user);
 

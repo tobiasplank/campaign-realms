@@ -5,6 +5,7 @@ import {
   createSupabaseAnonClient,
 } from '../../../lib/supabase';
 import { hashRecoveryCode } from '../../../lib/mfa/recoveryCodes';
+import { readProfileFlags, updateProfileAsServer } from '../../../lib/auth/profileFlags';
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -19,7 +20,7 @@ export const POST: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'Unauthenticated. Please sign in to update your password.',
+        error: context.locals.t('api.unauthenticated'),
       }),
       { status: 401, headers: { 'Content-Type': 'application/json' } }
     );
@@ -32,14 +33,13 @@ export const POST: APIRoute = async (context) => {
       newPassword,
       confirmNewPassword,
       totpCode,
-      revokeOtherSessions,
     } = body;
 
     if (!currentPassword) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Current password is required.',
+          error: context.locals.t('api.password.currentRequired'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -49,7 +49,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'New password is required.',
+          error: context.locals.t('api.password.newRequired'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -60,7 +60,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'New password must be at least 12 characters long.',
+          error: context.locals.t('api.password.tooShort', { min: 12 }),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -70,7 +70,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'New passwords do not match.',
+          error: context.locals.t('api.password.mismatch'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -80,7 +80,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'New password must be different from current password.',
+          error: context.locals.t('api.password.sameAsCurrent'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -90,13 +90,9 @@ export const POST: APIRoute = async (context) => {
     const dbClient = serviceClient || supabase;
 
     // Check if MFA is active on the account
-    const { data: profile } = await dbClient
-      .from('profiles')
-      .select('mfa_enabled')
-      .eq('id', currentUser.id)
-      .maybeSingle();
+    const flags = await readProfileFlags(serviceClient, currentUser.id);
 
-    let isMfaActive = profile?.mfa_enabled ?? false;
+    let isMfaActive = flags?.mfaEnabled ?? false;
 
     // Also inspect active factors
     let activeFactors: any[] = [];
@@ -121,7 +117,7 @@ export const POST: APIRoute = async (context) => {
         JSON.stringify({
           success: false,
           requiresMfa: true,
-          error: 'Please enter your 6-digit 2FA security code to confirm the password change.',
+          error: context.locals.t('api.password.codeRequired'),
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
@@ -139,7 +135,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Invalid current password. Please try again.',
+          error: context.locals.t('api.password.currentInvalid'),
         }),
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       );
@@ -165,7 +161,7 @@ export const POST: APIRoute = async (context) => {
             JSON.stringify({
               success: false,
               requiresMfa: true,
-              error: 'Invalid or already used recovery code.',
+              error: context.locals.t('api.mfa.recoveryInvalid'),
             }),
             { status: 400, headers: { 'Content-Type': 'application/json' } }
           );
@@ -217,7 +213,7 @@ export const POST: APIRoute = async (context) => {
             JSON.stringify({
               success: false,
               requiresMfa: true,
-              error: 'Invalid 2FA security code. Please check your authenticator app and try again.',
+              error: context.locals.t('api.password.codeInvalid'),
             }),
             { status: 400, headers: { 'Content-Type': 'application/json' } }
           );
@@ -225,55 +221,31 @@ export const POST: APIRoute = async (context) => {
       }
     }
 
-    // 3. Update password in Supabase Auth
-    if (serviceClient) {
-      const { error: adminUpdateError } = await serviceClient.auth.admin.updateUserById(
-        currentUser.id,
-        {
-          password: newPassword,
-        }
+    // 3. Update the password through this session (WP-02): Supabase signs out
+    // every other session and keeps this one. The admin API would end this
+    // session too.
+    const { error: updateError } = await supabase.auth.updateUser({
+      password: newPassword,
+    });
+
+    if (updateError) {
+      console.error('[Password API] Auth password update error:', updateError);
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: context.locals.t('api.password.failed'),
+        }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
-
-      if (adminUpdateError) {
-        console.error('[Password API] Admin password update error:', adminUpdateError);
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: adminUpdateError.message || 'Failed to update password.',
-          }),
-          { status: 400, headers: { 'Content-Type': 'application/json' } }
-        );
-      }
-    } else {
-      const { error: updateError } = await supabase.auth.updateUser({
-        password: newPassword,
-      });
-
-      if (updateError) {
-        console.error('[Password API] Auth password update error:', updateError);
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: updateError.message || 'Failed to update password.',
-          }),
-          { status: 400, headers: { 'Content-Type': 'application/json' } }
-        );
-      }
     }
 
     // 4. Update profiles table with last_password_change timestamp
-    await dbClient
-      .from('profiles')
-      .update({
-        last_password_change: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', currentUser.id);
+    await updateProfileAsServer(serviceClient, currentUser.id, { last_password_change: new Date().toISOString() });
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Password updated successfully.',
+        message: context.locals.t('api.password.updated'),
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
@@ -282,7 +254,7 @@ export const POST: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: err?.message || 'An unexpected error occurred while changing your password.',
+        error: context.locals.t('api.serverError'),
       }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );

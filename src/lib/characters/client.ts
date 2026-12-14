@@ -28,7 +28,7 @@ import type { Identity } from '../crypto/identity';
 import { parsePlayState, type CharacterPlayState } from '../play/state';
 import { buildRefs, isFormerRef, reduceReferences } from '../rules/srd521/references';
 import type { OwnerCheckpointReason } from './checkpoints';
-import type { CampaignRecipientKind, CharacterRecord, CharacterStatus, StoredSection } from './wire';
+import type { CampaignCharacterRecord, CampaignRecipientKind, CharacterRecord, CharacterStatus, StoredSection } from './wire';
 
 export interface SectionValues {
   card: CharacterCardSection;
@@ -439,4 +439,12 @@ export async function duplicateCharacter(
   if (story.ok) handles.story = await saveSection(created.id, 'story', story.value, newSectionHandle(created.keyVersion), identity);
   if (source.status === 'complete' && card.ok && reduced && !reduced.hasFormer) await setCharacterStatus(created.id, 'complete');
   return { id: created.id, publicId: created.publicId, handles };
+}
+
+/** Every character of the campaign (cards readable by members, sections granted to the reader) */
+export async function fetchCampaignRecords(campaignId: string): Promise<CampaignCharacterRecord[]> {
+  const response = await fetch(`/api/campaigns/${campaignId}/characters?players=1`);
+  if (!response.ok) throw new Error(`Loading characters failed (${response.status})`);
+  const body = (await response.json()) as { records?: CampaignCharacterRecord[] };
+  return body.records ?? [];
 }

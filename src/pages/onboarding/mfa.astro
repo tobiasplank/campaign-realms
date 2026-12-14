@@ -1,0 +1,60 @@
+---
+/**
+ * MFA setup step (audit fix WP-02). The middleware sends accounts without a
+ * second factor here while the platform enforces MFA, and the admin page sends
+ * admins here before the console opens. Reuses the settings MFA part; the
+ * settings modal is left out so the part exists only once on the page.
+ */
+import AuthLayout from '../../layouts/AuthLayout.astro';
+import Heading from '../../components/base/Heading.astro';
+import Alert from '../../components/base/Alert.astro';
+import Link from '../../components/base/Link.astro';
+import Button from '../../components/base/Button.astro';
+import MfaSettingsTab from '../../components/settings/MfaSettingsTab.astro';
+import MfaRecoveryCodesModal from '../../components/settings/MfaRecoveryCodesModal.astro';
+import { safeRedirectPath } from '../../lib/http';
+const { t } = Astro.locals;
+
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect(`/login?redirect=${encodeURIComponent(Astro.url.pathname + Astro.url.search)}`);
+}
+const requested = safeRedirectPath(Astro.url.searchParams.get('redirect'));
+// Never back into an auth or onboarding step (would loop)
+const redirect = /^\/(onboarding|login|register)(\/|\?|$)/.test(requested) ? '/dashboard' : requested;
+const forAdmin = redirect === '/admin' || redirect.startsWith('/admin?') || redirect.startsWith('/admin/');
+---
+
+<AuthLayout title={t('auth.mfaSetup.title')} settingsModal={false}>
+  <div class="space-y-6 w-full">
+    <div class="space-y-1 text-center">
+      <Heading tagName="h1" tagSize="h3" variant="default" class="font-bold">
+        {t('auth.mfaSetup.title')}
+      </Heading>
+    </div>
+
+    <Alert tone="info">{t(forAdmin ? 'auth.mfaSetup.adminIntro' : 'auth.mfaSetup.intro')}</Alert>
+
+    <MfaSettingsTab user={{ ...user, mfaEnabled: false }} />
+
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+      <form action="/api/auth/logout" method="POST" class="m-0">
+        <Button type="submit" variant="ghost" size="sm">{t('auth.mfaSetup.signOut')}</Button>
+      </form>
+      <div data-mfa-continue hidden>
+        <Link href={redirect} variant="primary" size="sm">{t('auth.mfaSetup.continue')}</Link>
+      </div>
+    </div>
+  </div>
+</AuthLayout>
+
+<MfaRecoveryCodesModal />
+
+<script>
+  // The continue link appears once the factor is verified
+  window.addEventListener('realm:mfa-status-changed', (event: Event) => {
+    const enabled = event instanceof CustomEvent && typeof event.detail === 'object' && event.detail !== null && event.detail.mfaEnabled === true;
+    const target = document.querySelector<HTMLElement>('[data-mfa-continue]');
+    if (target) target.hidden = !enabled;
+  });
+</script>

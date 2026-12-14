@@ -12,7 +12,7 @@ import { isCharacterPublicId } from '../../../../../lib/characters/paths';
 import { parseCharacterRules } from '../../../../../lib/campaign/rules';
 import { loadWizardContent } from '../../../../../lib/srd/load';
 import { loadCatalogCampaigns } from '../../../../../lib/catalog/server';
-import { t } from '../../../../../i18n';
+const { t } = Astro.locals;
 
 const page = await contentPage(Astro);
 if (page instanceof Response) return page;
@@ -29,7 +29,7 @@ const [[record], sources, { data: rules }, catalogCampaigns] = await Promise.all
 if (!record) return new Response(null, { status: 404 });
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('takeover.pageTitle', {}, locale)}`} current="players" width="wide">
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('takeover.pageTitle')}`} current="players" width="wide">
   <CharacterTakeover
     client:only="react"
     lang={locale}

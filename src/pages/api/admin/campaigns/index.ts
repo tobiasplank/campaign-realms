@@ -1,16 +1,10 @@
 import type { APIRoute } from 'astro';
-import { createSupabaseServiceClient } from '../../../../lib/supabase';
+import { adminRequest } from '../../../../lib/auth/admin';
 
 export const GET: APIRoute = async ({ locals, url }) => {
-  if (!locals.user?.isAdmin) {
-    return new Response(
-      JSON.stringify({ error: 'forbidden' }),
-      { status: 403, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-
-  const serviceClient = createSupabaseServiceClient();
-  const db = serviceClient || locals.supabase;
+  const gate = await adminRequest(locals);
+  if (!gate.ok) return gate.response;
+  const { db } = gate;
   const searchQuery = url.searchParams.get('q')?.trim() || '';
 
   try {
@@ -28,7 +22,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
 
     if (error) {
       return new Response(
-        JSON.stringify({ error: 'fetchFailed', details: error.message }),
+        JSON.stringify({ success: false, error: 'fetchFailed', message: locals.t('api.admin.loadFailed') }),
         { status: 500, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -77,7 +71,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
     const enrichedCampaigns = (campaigns || []).map((c) => ({
       ...c,
       storage_bytes: usage.get(c.id) ?? 0,
-      owner_username: ownersMap.get(c.owner_id)?.username || 'Unknown',
+      owner_username: ownersMap.get(c.owner_id)?.username || locals.t('api.admin.unknownOwner'),
       member_count: memberCountsMap.get(c.id) || 1, // at least owner
     }));
 
@@ -87,7 +81,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ error: 'serverError', details: err?.message }),
+      JSON.stringify({ success: false, error: 'serverError', message: locals.t('api.serverError') }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   }

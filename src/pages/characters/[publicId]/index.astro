@@ -8,7 +8,8 @@ import { loadWizardContent } from '../../../lib/srd/load';
 import { parseCharacterRules } from '../../../lib/campaign/rules';
 import { toCampaignRole } from '../../../lib/campaign/roles';
 import { isCampaignDm } from '../../../lib/rbac';
-import { t, resolveLocale } from '../../../i18n';
+import { resolveLocale } from '../../../i18n';
+const { t } = Astro.locals;
 
 const page = await characterPage(Astro);
 if (page instanceof Response) return page;
@@ -46,6 +47,6 @@ const campaign =
     : null;
 ---
 
-<WizardLayout title={`${t('dashboard.charactersHeading', {}, locale)} | ${t('nav.brand', {}, locale)}`}>
+<WizardLayout title={`${t('dashboard.charactersHeading')} | ${t('nav.brand')}`}>
   <CharacterPage client:only="react" lang={locale} userId={page.userId} sources={sources} record={record} campaign={campaign} approvals={approvals.get(record.id) ?? []} />
 </WizardLayout>

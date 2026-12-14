@@ -51,7 +51,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     const settings = await getSystemSettings(dbClient);
     if (!settings.auth_enabled) {
       return new Response(
-        JSON.stringify({ error: 'authDisabled', message: 'Authentication is temporarily disabled by realm administrators.' }),
+        JSON.stringify({ error: 'authDisabled' }),
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       );
     }

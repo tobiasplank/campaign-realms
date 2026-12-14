@@ -11,11 +11,14 @@ import Heading from '../../components/base/Heading.astro';
 import Link from '../../components/base/Link.astro';
 import SegmentedControl from '../../components/base/SegmentedControl.astro';
 import SeedPasswordReset from '../../components/auth/SeedPasswordReset';
-import { getTranslations, t } from '../../i18n';
+import { getTranslations } from '../../i18n';
+import { messagesAttribute } from '../../lib/ui/pageMessages';
+const { t } = Astro.locals;
 
 const errorParam = Astro.url.searchParams.get('error');
 const errorMessage = errorParam === 'resetExpired' ? t('auth.errors.resetExpired') : '';
 const dictionary = getTranslations(Astro.locals.locale).auth;
+const pageTexts = messagesAttribute({ ...dictionary.errors, sent: dictionary.forgot.sent });
 ---
 
 <AuthLayout title={t('auth.forgot.title')}>
@@ -65,8 +68,10 @@ const dictionary = getTranslations(Astro.locals.locale).auth;
   </div>
 </AuthLayout>
 
+<div id="forgot-texts" data-messages={pageTexts} hidden></div>
+
 <script>
-  import { t } from '../../i18n';
+  import { pageMessages } from '../../lib/ui/pageMessages';
   import type { ChoiceChangeDetail } from '../../lib/ui/choice-group';
 
   document.addEventListener('choice-change', (event) => {
@@ -77,6 +82,7 @@ const dictionary = getTranslations(Astro.locals.locale).auth;
     });
   });
 
+  const texts = pageMessages('forgot-texts');
   const form = document.getElementById('forgot-form') as HTMLFormElement | null;
   const submitBtn = document.getElementById('forgot-form-submit-btn') as HTMLButtonElement | null;
   const errorAlert = document.getElementById('forgot-form-error-alert');
@@ -86,8 +92,7 @@ const dictionary = getTranslations(Astro.locals.locale).auth;
 
   function showError(key: string) {
     if (!errorAlert || !errorText) return;
-    const localized = t(`auth.errors.${key}`);
-    errorText.textContent = localized !== `auth.errors.${key}` ? localized : t('auth.errors.unknownError');
+    errorText.textContent = texts[key] ?? texts.unknownError;
     errorAlert.classList.remove('hidden');
   }
 
@@ -110,7 +115,7 @@ const dictionary = getTranslations(Astro.locals.locale).auth;
       }
       form.classList.add('hidden');
       if (successAlert && successText) {
-        successText.textContent = t('auth.forgot.sent');
+        successText.textContent = texts.sent;
         successAlert.classList.remove('hidden');
       }
     } catch {

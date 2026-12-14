@@ -7,7 +7,7 @@
  */
 import type { APIRoute } from 'astro';
 import { json } from '../../../lib/http';
-import { createSupabaseServiceClient } from '../../../lib/supabase';
+import { adminRequest } from '../../../lib/auth/admin';
 import { getClientIp, logAdminAction } from '../../../lib/audit';
 import type { AdminBugReport, AdminFeedback } from '../../../lib/feedback/admin';
 
@@ -17,9 +17,9 @@ type ReportType = keyof typeof TABLES;
 const isType = (value: unknown): value is ReportType => value === 'feedback' || value === 'bug';
 
 export const GET: APIRoute = async ({ locals }) => {
-  if (!locals.user?.isAdmin) return json({ error: 'forbidden' }, 403);
-  const db = createSupabaseServiceClient();
-  if (!db) return json({ error: 'serviceUnavailable' }, 500);
+  const gate = await adminRequest(locals);
+  if (!gate.ok) return gate.response;
+  const { db } = gate;
   const [feedback, bugs] = await Promise.all([
     db.from('feedback_reports').select('id, kind, message, contact, user_id, status, admin_note, created_at').order('created_at', { ascending: false }).limit(500),
     db.from('bug_reports').select('id, code, message, stack, route, version, user_agent, locale, comment, errors, status, admin_note, created_at').order('created_at', { ascending: false }).limit(500),
@@ -60,7 +60,9 @@ export const GET: APIRoute = async ({ locals }) => {
 };
 
 export const PATCH: APIRoute = async ({ locals, request }) => {
-  if (!locals.user?.isAdmin) return json({ error: 'forbidden' }, 403);
+  const gate = await adminRequest(locals);
+  if (!gate.ok) return gate.response;
+  const { db } = gate;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || !isType(body.type) || typeof body.id !== 'string' || !UUID.test(body.id)) return json({ error: 'invalidRequest' }, 400);
   const change: { status?: string; admin_note?: string | null; updated_at: string } = { updated_at: new Date().toISOString() };
@@ -72,22 +74,20 @@ export const PATCH: APIRoute = async ({ locals, request }) => {
     if (typeof body.note !== 'string' || body.note.length > 2000) return json({ error: 'invalidRequest' }, 400);
     change.admin_note = body.note.trim() || null;
   }
-  const db = createSupabaseServiceClient();
-  if (!db) return json({ error: 'serviceUnavailable' }, 500);
   const { error } = await db.from(TABLES[body.type]).update(change).eq('id', body.id);
   if (error) return json({ error: 'saveFailed' }, 500);
   return json({ success: true });
 };
 
 export const DELETE: APIRoute = async ({ locals, request, url }) => {
-  if (!locals.user?.isAdmin) return json({ error: 'forbidden' }, 403);
+  const gate = await adminRequest(locals);
+  if (!gate.ok) return gate.response;
+  const { db, userId } = gate;
   const type = url.searchParams.get('type');
   const id = url.searchParams.get('id') ?? '';
   if (!isType(type) || !UUID.test(id)) return json({ error: 'invalidRequest' }, 400);
-  const db = createSupabaseServiceClient();
-  if (!db) return json({ error: 'serviceUnavailable' }, 500);
   const { error } = await db.from(TABLES[type]).delete().eq('id', id);
   if (error) return json({ error: 'saveFailed' }, 500);
-  await logAdminAction({ adminId: locals.user.id, action: type === 'feedback' ? 'feedback.completed' : 'bug_report.completed', targetType: 'system', targetId: id, ipAddress: getClientIp(request), client: db });
+  await logAdminAction({ adminId: userId, action: type === 'feedback' ? 'feedback.completed' : 'bug_report.completed', targetType: 'system', targetId: id, ipAddress: getClientIp(request), client: db });
   return json({ success: true });
 };

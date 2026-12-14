@@ -55,9 +55,11 @@ interface ItemCareInput {
   roller: Roller | null;
   dictionary: TranslationDictionary;
   itemName: (ref: string) => string;
+  /** False where another browser counts the wear (the DM view of a player's character) */
+  countsWear: boolean;
 }
 
-export function useItemCare({ sheet, content, ledger, state, update, roller, dictionary, itemName }: ItemCareInput): ItemCare | null {
+export function useItemCare({ sheet, content, ledger, state, update, roller, dictionary, itemName, countsWear }: ItemCareInput): ItemCare | null {
   const t = dictionary.itemConditions;
   const settings = ledger?.conditions ?? null;
   const stages = useMemo(() => activeStages(settings), [settings]);
@@ -70,7 +72,7 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
   /** Counts wear on one line; moves one item down a stage when it is worn out */
   const wearLine = useCallback(
     (ref: string, condition: string | undefined, points: number) => {
-      if (!ledger || !automatic || stages.length === 0) return;
+      if (!ledger || !automatic || !countsWear || stages.length === 0) return;
       const item = content.get('item', ref);
       const durability = item ? durabilityOf(ref, item.data) : null;
       const current = stageOf(stages, condition);
@@ -89,7 +91,7 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
         .then(() => showToast(formatMessage(t.wornDown, { item: itemName(ref), stage: nameOf(next) }), next.unusable ? 'warning' : 'info'))
         .catch((err) => console.warn('[conditions] Recording wear failed:', err));
     },
-    [ledger, automatic, stages, content, update, itemName, nameOf, t.wornDown],
+    [ledger, automatic, countsWear, stages, content, update, itemName, nameOf, t.wornDown],
   );
 
   // Hits taken: lost hit points or temporary hit points wear the armor and shield

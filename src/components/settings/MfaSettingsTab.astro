@@ -1,12 +1,12 @@
 ---
 import Alert from '../base/Alert.astro';
 import IconBadge from '../base/IconBadge.astro';
-import { t } from '../../i18n';
 import Card from '../base/Card.astro';
 import Heading from '../base/Heading.astro';
 import Input from '../base/Input.astro';
 import Button from '../base/Button.astro';
 import Tag from '../base/Tag.astro';
+const { t } = Astro.locals;
 
 interface Props {
   user?: {
@@ -158,7 +158,7 @@ const clientStrings = Object.fromEntries(
             <img
               id="mfa-qr-image"
               src=""
-              alt="TOTP QR Code"
+              alt={t('settings.account.scanQrAlt')}
               class="w-full h-full object-contain"
             />
           </div>
@@ -343,20 +343,12 @@ const clientStrings = Object.fromEntries(
       }
     });
 
-    // 3. Cancel Enrollment
-    cancelEnrollBtn?.addEventListener('click', async () => {
+    // 3. Cancel Enrollment (the unverified factor is replaced by the next enrollment)
+    cancelEnrollBtn?.addEventListener('click', () => {
       wizardView?.classList.add('hidden');
       inactiveView?.classList.remove('hidden');
       hideAlert();
-
-      if (currentFactorId) {
-        fetch('/api/auth/mfa/unenroll', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ factorId: currentFactorId }),
-        }).catch(() => {});
-        currentFactorId = '';
-      }
+      currentFactorId = '';
     });
 
     // 4. Verify TOTP Code & Complete Setup

@@ -1,9 +1,7 @@
 /**
- * User Identity Key Vault Lifecycle Management
- * Encrypts and stores the hybrid private identity keys using:
- * 1. Argon2id derived from the user's password
- * 2. BIP-39 Recovery Seed derived key
- * 3. WebAuthn PRF Passkey extension
+ * Key vault lifecycle: encrypts the hybrid private identity keys with a key
+ * derived from the vault password (Argon2id) and with one derived from the
+ * BIP-39 recovery seed. Wire format and limits: vaultWire.ts.
  */
 
 import { decryptJson, encryptJson } from './aes';
@@ -174,8 +172,9 @@ export function ensureSigningKeys(
 }
 
 /**
- * Re-encrypts the recovery seed vault (new salt). Only possible while the
- * browser holds the 12 words, i.e. during a recovery.
+ * Encrypts the private keys into the recovery seed vault (new salt). Needs
+ * the 12 words in the browser: during a recovery, or for a new seed
+ * (`renewRecoverySeed`).
  */
 export async function reencryptRecoveryVault(
   mnemonic: string,

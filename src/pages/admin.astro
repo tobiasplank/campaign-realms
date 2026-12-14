@@ -16,34 +16,32 @@ import Tag from '../components/base/Tag.astro';
 import Button from '../components/base/Button.astro';
 import Input from '../components/base/Input.astro';
 import Toggle from '../components/base/Toggle.astro';
-import EmptyState from '../components/base/EmptyState.astro';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
-import { createSupabaseServiceClient } from '../lib/supabase';
+import { adminRequest } from '../lib/auth/admin';
+import { MFA_CHALLENGE_PATH, MFA_SETUP_PATH } from '../lib/auth/mfaGate';
+import AdminUsers, { type AdminUserRow } from '../components/admin/AdminUsers';
+import AdminCampaigns, { type AdminCampaignRow } from '../components/admin/AdminCampaigns';
 import { getSystemSettings } from '../lib/settings';
-import { t, getTranslations } from '../i18n';
+import { getTranslations } from '../i18n';
 import { PLAN_LIMIT_FIELDS, toFormValue } from '../lib/storage/planLimits';
 import RegistrationInvites from '../components/admin/RegistrationInvites';
 import AdminReports from '../components/admin/AdminReports';
 import AdminSrdContent from '../components/admin/AdminSrdContent';
+const { t } = Astro.locals;
 
 const user = Astro.locals.user;
-if (!user || !user.isAdmin) {
+// Admin flag from the service role, a set-up second factor and an aal2 session (WP-02)
+const gate = await adminRequest(Astro.locals);
+if (!gate.ok || !user) {
+  const back = encodeURIComponent(Astro.url.pathname + Astro.url.search);
+  const denial = gate.ok ? 'unauthenticated' : gate.denial;
+  if (denial === 'unauthenticated') return Astro.redirect(`/login?redirect=${back}`);
+  if (denial === 'mfaSetupRequired') return Astro.redirect(`${MFA_SETUP_PATH}?redirect=${back}`);
+  if (denial === 'mfaRequired') return Astro.redirect(`${MFA_CHALLENGE_PATH}?redirect=${back}`);
   return Astro.redirect('/dashboard');
 }
-
-const serviceClient = createSupabaseServiceClient();
-const db = serviceClient || Astro.locals.supabase;
-
-// Strict server-side verification: Re-verify against database profile directly
-const { data: adminProfile } = await db
-  .from('profiles')
-  .select('is_admin')
-  .eq('id', user.id)
-  .maybeSingle();
-
-if (!adminProfile?.is_admin && !user.isAdmin) {
-  return Astro.redirect('/dashboard');
-}
+const { db } = gate;
+const adminLabels = getTranslations(Astro.locals.locale ?? 'en').admin;
 
 // 1. Preload System Settings
 const settings = await getSystemSettings(db, true);
@@ -52,13 +50,7 @@ const settings = await getSystemSettings(db, true);
 let users: any[] = [];
 try {
   // Email addresses live only in auth.users; admin_list_users joins them for the service role.
-  const { data: userData } = serviceClient
-    ? await serviceClient.rpc('admin_list_users', { p_limit: 100 })
-    : await db
-        .from('profiles')
-        .select('id, username, display_name, avatar_url, is_admin, is_banned, mfa_enabled, created_at')
-        .order('created_at', { ascending: false })
-        .limit(100);
+  const { data: userData } = await db.rpc('admin_list_users', { p_limit: 100 });
   if (userData) users = userData;
 } catch {
   // fallback empty
@@ -102,7 +94,7 @@ try {
 
     campaigns = campaignData.map((c) => ({
       ...c,
-      owner_username: ownersMap.get(c.owner_id) || 'Unknown Owner',
+      owner_username: ownersMap.get(c.owner_id) ?? null,
       member_count: memberCounts.get(c.id) || 1,
       storage_bytes: usage.get(c.id) ?? 0,
     }));
@@ -127,13 +119,13 @@ try {
     if (adminIds.length > 0) {
       const { data: admins } = await db.from('profiles').select('id, username, display_name').in('id', adminIds);
       if (admins) {
-        admins.forEach((a) => adminsMap.set(a.id, a.display_name || a.username || 'Admin'));
+        admins.forEach((a) => adminsMap.set(a.id, a.display_name || a.username || t('api.admin.systemAdmin')));
       }
     }
 
     auditLogs = logData.map((l) => ({
       ...l,
-      admin_name: adminsMap.get(l.admin_id) || 'System Admin',
+      admin_name: adminsMap.get(l.admin_id) || t('api.admin.systemAdmin'),
     }));
   }
 } catch {
@@ -157,6 +149,27 @@ const totalSeatsOccupied = campaigns.reduce((acc, c) => acc + (c.member_count ||
 // Seats per campaign are a platform limit (plan_limits.max_campaign_seats)
 const { data: seatRow } = await db.from('plan_limits').select('max_campaign_seats').eq('plan', 'free').maybeSingle();
 const seatLimit = seatRow?.max_campaign_seats ?? 0;
+
+const userRows: AdminUserRow[] = users.map((u) => ({
+  id: u.id,
+  username: u.username,
+  displayName: u.display_name || null,
+  email: u.email || null,
+  avatarUrl: u.avatar_url || null,
+  isAdmin: u.is_admin === true,
+  isBanned: u.is_banned === true,
+  mfaEnabled: u.mfa_enabled === true,
+}));
+const campaignRows: AdminCampaignRow[] = campaigns.map((c) => ({
+  id: c.id,
+  title: c.title,
+  ownerUsername: c.owner_username ?? null,
+  memberCount: c.member_count,
+  storageBytes: Number(c.storage_bytes) || 0,
+  isSuspended: c.is_suspended === true,
+  isArchived: c.is_archived === true,
+  suspensionReason: c.suspension_reason || null,
+}));
 const totalSeatsMax = campaigns.length * seatLimit;
 const seatUtilizationPercent = totalSeatsMax > 0 ? Math.round((totalSeatsOccupied / totalSeatsMax) * 100) : 0;
 const totalStorageBytes = campaigns.reduce((acc, c) => acc + (c.storage_bytes || 0), 0);
@@ -270,7 +283,7 @@ const adminTabs: { id: string; icon: IconName }[] = [
   { id: 'audit', icon: 'scroll-text' },
 ];
 const adminMessages = Object.fromEntries(
-  Object.keys(getTranslations().admin.messages).map((key) => [key, t(`admin.messages.${key}`)])
+  Object.keys(getTranslations(Astro.locals.locale).admin.messages).map((key) => [key, t(`admin.messages.${key}`)])
 );
 ---
 
@@ -404,7 +417,7 @@ const adminMessages = Object.fromEntries(
       <!-- Registration links (closed alpha) -->
       <section id="tab-invites" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="invites" hidden>
         <Card variant="default" shape="rounded" padding="lg">
-          <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.registrationInvites.title', {}, Astro.locals.locale)}</Heading>
+          <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.registrationInvites.title')}</Heading>
           <RegistrationInvites
             client:load
             labels={getTranslations(Astro.locals.locale).admin.registrationInvites}
@@ -417,7 +430,7 @@ const adminMessages = Object.fromEntries(
       <!-- Feedback and bug reports (phase F) -->
       <section id="tab-reports" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="reports" hidden>
         <Card variant="default" shape="rounded" padding="lg">
-          <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.tabs.reports', {}, Astro.locals.locale)}</Heading>
+          <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.tabs.reports')}</Heading>
           <AdminReports client:visible lang={Astro.locals.locale || 'en'} />
         </Card>
       </section>
@@ -425,7 +438,7 @@ const adminMessages = Object.fromEntries(
       <!-- SRD content: overlay and pictures (plan 20261214_plan_content_images_and_srd_editing.md) -->
       <section id="tab-srd" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="srd" hidden>
         <Card variant="default" shape="rounded" padding="lg">
-          <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.tabs.srd', {}, Astro.locals.locale)}</Heading>
+          <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.tabs.srd')}</Heading>
           <AdminSrdContent client:visible lang={Astro.locals.locale || 'en'} />
         </Card>
       </section>
@@ -634,111 +647,9 @@ const adminMessages = Object.fromEntries(
                   {t('admin.usersSection.description')}
                 </p>
               </div>
-
-              <!-- Search Bar -->
-              <div class="w-full sm:w-72">
-                <input
-                  type="text"
-                  id="user-search-input"
-                  placeholder={t('admin.usersSection.searchPlaceholder')}
-                  class="w-full px-3 py-1.5 text-xs rounded-lg bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] text-fg placeholder:text-fg-faint focus:outline-none focus:border-[var(--realm-border-accent)]"
-                />
-              </div>
             </div>
 
-            <!-- User Grid -->
-            <div id="users-grid" class="space-y-3">
-              {users.map((u) => (
-                <div
-                  class="user-card p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] hover:border-[var(--realm-border-accent)] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  data-username={u.username?.toLowerCase() || ''}
-                  data-email={u.email?.toLowerCase() || ''}
-                  data-displayname={u.display_name?.toLowerCase() || ''}
-                >
-                  <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full bg-slate-900 border border-[var(--realm-border-subtle)] flex items-center justify-center font-serif font-bold text-xs text-fg-secondary shrink-0">
-                      {u.avatar_url ? (
-                        <img src={u.avatar_url} alt={u.username} class="w-full h-full rounded-full object-cover" />
-                      ) : (
-                        <span>{u.username?.charAt(0)?.toUpperCase() || '?'}</span>
-                      )}
-                    </div>
-                    <div class="space-y-0.5 min-w-0">
-                      <div class="flex items-center gap-2 flex-wrap">
-                        <span class="font-serif font-bold text-sm text-fg truncate">
-                          {u.display_name || u.username}
-                        </span>
-                        <span class="text-xs font-mono text-fg-muted truncate">
-                          @{u.username}
-                        </span>
-                        {u.is_admin && (
-                          <Tag variant="gold" size="sm" shape="pill">
-                            {t('admin.usersSection.statusAdmin')}
-                          </Tag>
-                        )}
-                        {u.is_banned ? (
-                          <Tag variant="danger" size="sm" shape="pill">
-                            {t('admin.usersSection.statusBanned')}
-                          </Tag>
-                        ) : (
-                          <Tag variant="success" size="sm" shape="pill">
-                            {t('admin.usersSection.statusActive')}
-                          </Tag>
-                        )}
-                        {u.mfa_enabled && (
-                          <Tag variant="secondary" size="sm" shape="pill">
-                            2FA
-                          </Tag>
-                        )}
-                      </div>
-                      <p class="text-xs text-fg-muted font-mono truncate">
-                        {u.email}
-                      </p>
-                    </div>
-                  </div>
-
-                  <!-- Actions -->
-                  <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
-                    <!-- Toggle Admin Button -->
-                    {u.id !== user.id && (
-                      <Button
-                        type="button"
-                        variant={u.is_admin ? 'secondary' : 'ghost'}
-                        shape="rounded"
-                        size="sm"
-                        data-action="toggle-admin"
-                        data-user-id={u.id}
-                        data-is-admin={u.is_admin ? 'true' : 'false'}
-                      >
-                        <span>{u.is_admin ? t('admin.usersSection.demoteAdminBtn') : t('admin.usersSection.promoteAdminBtn')}</span>
-                      </Button>
-                    )}
-
-                    <!-- Ban / Unban Button -->
-                    {u.id !== user.id && (
-                      <Button
-                        type="button"
-                        variant={u.is_banned ? 'primary' : 'danger'}
-                        shape="rounded"
-                        size="sm"
-                        data-action={u.is_banned ? 'unban' : 'ban'}
-                        data-user-id={u.id}
-                        data-username={u.username}
-                      >
-                        <span>{u.is_banned ? t('admin.usersSection.unbanUserBtn') : t('admin.usersSection.banUserBtn')}</span>
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ))}
-
-              {users.length === 0 && (
-                <EmptyState
-                  title={t('admin.usersSection.emptyUsersTitle')}
-                  description={t('admin.usersSection.emptyUsersDesc')}
-                />
-              )}
-            </div>
+            <AdminUsers client:visible users={userRows} currentUserId={user.id} labels={adminLabels} />
           </div>
         </Card>
       </section>
@@ -756,16 +667,6 @@ const adminMessages = Object.fromEntries(
                   {t('admin.campaignsSection.description')}
                 </p>
               </div>
-
-              <!-- Search Bar -->
-              <div class="w-full sm:w-72">
-                <input
-                  type="text"
-                  id="campaign-search-input"
-                  placeholder={t('admin.campaignsSection.searchPlaceholder')}
-                  class="w-full px-3 py-1.5 text-xs rounded-lg bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] text-fg placeholder:text-fg-faint focus:outline-none focus:border-[var(--realm-border-accent)]"
-                />
-              </div>
             </div>
 
             <!-- Zero-knowledge privacy notice -->
@@ -773,74 +674,7 @@ const adminMessages = Object.fromEntries(
               <strong>{t('admin.messages.privacyTitle')}</strong> {t('admin.messages.privacyText')}
             </Alert>
 
-            <!-- Campaign Cards Grid -->
-            <div id="campaigns-grid" class="space-y-3">
-              {campaigns.map((c) => (
-                <div
-                  class="campaign-card p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] hover:border-[var(--realm-border-accent)] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  data-title={c.title?.toLowerCase() || ''}
-                  data-owner={c.owner_username?.toLowerCase() || ''}
-                >
-                  <div class="space-y-1.5 min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <span class="font-serif font-bold text-sm text-fg truncate">
-                        {c.title}
-                      </span>
-                      {c.is_suspended ? (
-                        <Tag variant="danger" size="sm" shape="pill">
-                          {t('admin.campaignsSection.statusSuspended')}
-                        </Tag>
-                      ) : (
-                        <Tag variant="success" size="sm" shape="pill">
-                          {t('admin.campaignsSection.statusActive')}
-                        </Tag>
-                      )}
-                      {c.is_archived && (
-                        <Tag variant="secondary" size="sm" shape="pill">
-                          {t('admin.campaignsSection.statusArchived')}
-                        </Tag>
-                      )}
-                    </div>
-
-                    <div class="flex items-center gap-3 text-xs text-fg-muted font-sans flex-wrap">
-                      <span>Owner: <strong class="text-fg-secondary font-mono">@{c.owner_username}</strong></span>
-                      <span>•</span>
-                      <span>Seats: <strong class="text-fg-secondary">{c.member_count}/{seatLimit}</strong></span>
-                      <span>•</span>
-                      <span>Storage: <strong class="text-fg-secondary">{(Number(c.storage_bytes) / (1024 * 1024)).toFixed(1)} MB</strong></span>
-                    </div>
-
-                    {c.suspension_reason && (
-                      <p class="text-2xs text-rose-300 font-mono">
-                        Reason: {c.suspension_reason}
-                      </p>
-                    )}
-                  </div>
-
-                  <!-- Suspend Actions -->
-                  <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
-                    <Button
-                      type="button"
-                      variant={c.is_suspended ? 'primary' : 'danger'}
-                      shape="rounded"
-                      size="sm"
-                      data-action={c.is_suspended ? 'unsuspend-campaign' : 'suspend-campaign'}
-                      data-campaign-id={c.id}
-                      data-campaign-title={c.title}
-                    >
-                      <span>{c.is_suspended ? t('admin.campaignsSection.unsuspendCampaignBtn') : t('admin.campaignsSection.suspendCampaignBtn')}</span>
-                    </Button>
-                  </div>
-                </div>
-              ))}
-
-              {campaigns.length === 0 && (
-                <EmptyState
-                  title={t('admin.campaignsSection.emptyCampaignsTitle')}
-                  description={t('admin.campaignsSection.emptyCampaignsDesc')}
-                />
-              )}
-            </div>
+            <AdminCampaigns client:visible campaigns={campaignRows} seatLimit={seatLimit} locale={Astro.locals.locale ?? 'en'} labels={adminLabels} />
           </div>
         </Card>
       </section>
@@ -1045,168 +879,7 @@ const adminMessages = Object.fromEntries(
       }
     });
 
-    // 4. User Search Filter
-    const userSearchInput = document.getElementById('user-search-input') as HTMLInputElement | null;
-    if (userSearchInput) {
-      userSearchInput.addEventListener('input', () => {
-        const query = userSearchInput.value.toLowerCase().trim();
-        const userCards = document.querySelectorAll<HTMLElement>('.user-card');
-        userCards.forEach((card) => {
-          const username = card.getAttribute('data-username') || '';
-          const email = card.getAttribute('data-email') || '';
-          const displayName = card.getAttribute('data-displayname') || '';
-          if (username.includes(query) || email.includes(query) || displayName.includes(query)) {
-            card.classList.remove('hidden');
-          } else {
-            card.classList.add('hidden');
-          }
-        });
-      });
-    }
-
-    // 5. User Ban / Unban & Toggle Admin Buttons
-    document.addEventListener('click', async (e) => {
-      const target = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-action]');
-      if (!target) return;
-
-      const action = target.getAttribute('data-action');
-      const userId = target.getAttribute('data-user-id');
-      const username = target.getAttribute('data-username') || 'this user';
-
-      if (action === 'ban') {
-        const reason = window.prompt(msg('banReasonPrompt', { username: username ?? '' }), msg('banReasonDefault'));
-        if (reason === null) return; // user cancelled
-
-        target.disabled = true;
-        try {
-          const res = await fetch('/api/admin/users/ban', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ userId, reason }),
-          });
-          const data = await res.json();
-          if (!res.ok || data.error) {
-            showToast(data.message || data.error || msg('banError'), true);
-          } else {
-            showToast(msg('banSuccess', { username: username ?? '' }));
-            setTimeout(() => window.location.reload(), 1000);
-          }
-        } catch {
-          showToast(msg('banException'), true);
-        } finally {
-          target.disabled = false;
-        }
-      } else if (action === 'unban') {
-        target.disabled = true;
-        try {
-          const res = await fetch('/api/admin/users/unban', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ userId }),
-          });
-          const data = await res.json();
-          if (!res.ok || data.error) {
-            showToast(data.message || data.error || msg('unbanError'), true);
-          } else {
-            showToast(msg('unbanSuccess'));
-            setTimeout(() => window.location.reload(), 1000);
-          }
-        } catch {
-          showToast(msg('unbanException'), true);
-        } finally {
-          target.disabled = false;
-        }
-      } else if (action === 'toggle-admin') {
-        const currentIsAdmin = target.getAttribute('data-is-admin') === 'true';
-        const newIsAdmin = !currentIsAdmin;
-
-        target.disabled = true;
-        try {
-          const res = await fetch('/api/admin/users/toggle-admin', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ userId, isAdmin: newIsAdmin }),
-          });
-          const data = await res.json();
-          if (!res.ok || data.error) {
-            showToast(data.message || data.error || msg('adminToggleError'), true);
-          } else {
-            showToast(msg('adminToggleSuccess'));
-            setTimeout(() => window.location.reload(), 1000);
-          }
-        } catch {
-          showToast(msg('adminToggleException'), true);
-        } finally {
-          target.disabled = false;
-        }
-      } else if (action === 'suspend-campaign') {
-        const campaignId = target.getAttribute('data-campaign-id');
-        const title = target.getAttribute('data-campaign-title') || 'this campaign';
-        const reason = window.prompt(msg('suspendReasonPrompt', { title: title ?? '' }), msg('suspendReasonDefault'));
-        if (reason === null) return;
-
-        target.disabled = true;
-        try {
-          const res = await fetch('/api/admin/campaigns/suspend', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ campaignId, reason }),
-          });
-          const data = await res.json();
-          if (!res.ok || data.error) {
-            showToast(data.message || data.error || msg('suspendError'), true);
-          } else {
-            showToast(msg('suspendSuccess', { title: title ?? '' }));
-            setTimeout(() => window.location.reload(), 1000);
-          }
-        } catch {
-          showToast(msg('suspendException'), true);
-        } finally {
-          target.disabled = false;
-        }
-      } else if (action === 'unsuspend-campaign') {
-        const campaignId = target.getAttribute('data-campaign-id');
-        target.disabled = true;
-        try {
-          const res = await fetch('/api/admin/campaigns/unsuspend', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ campaignId }),
-          });
-          const data = await res.json();
-          if (!res.ok || data.error) {
-            showToast(data.message || data.error || msg('unsuspendError'), true);
-          } else {
-            showToast(msg('unsuspendSuccess'));
-            setTimeout(() => window.location.reload(), 1000);
-          }
-        } catch {
-          showToast(msg('unsuspendException'), true);
-        } finally {
-          target.disabled = false;
-        }
-      }
-    });
-
-    // 6. Campaign Search Filter
-    const campaignSearchInput = document.getElementById('campaign-search-input') as HTMLInputElement | null;
-    if (campaignSearchInput) {
-      campaignSearchInput.addEventListener('input', () => {
-        const query = campaignSearchInput.value.toLowerCase().trim();
-        const campaignCards = document.querySelectorAll<HTMLElement>('.campaign-card');
-        campaignCards.forEach((card) => {
-          const title = card.getAttribute('data-title') || '';
-          const owner = card.getAttribute('data-owner') || '';
-          if (title.includes(query) || owner.includes(query)) {
-            card.classList.remove('hidden');
-          } else {
-            card.classList.add('hidden');
-          }
-        });
-      });
-    }
-
-    // 7. Audit Log Category Filter
+    // 4. Audit Log Category Filter
     const auditFilterBtns = document.querySelectorAll<HTMLButtonElement>('.audit-filter-btn');
     auditFilterBtns.forEach((btn) => {
       btn.addEventListener('click', () => {

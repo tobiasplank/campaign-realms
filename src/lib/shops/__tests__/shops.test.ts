@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { STANDARD_STAGES } from '../../items/conditions';
 import { changeAllowed, parseInventoryChange } from '../../campaign/inventory';
 import { defaultCurrencyBook } from '../../campaign/currency';
+import { needsDmDecision } from '../index';
 import { addJournalEvent, emptyShop, emptyShopSecret, parseShop, parseShopSecret, SHOP_LIMITS, type ShopEvent, type ShopPayload } from '../shop';
 import {
   restockShop,
@@ -232,5 +233,21 @@ describe('restock (phase H2)', () => {
     expect(parseShopSecret(JSON.parse(JSON.stringify(secret)))?.baseStock).toEqual([{ ref: longsword, quantity: 3 }]);
     expect(parseShopSecret({ ...secret, baseStock: [{ ref: longsword, quantity: null }] })).toBeNull();
     expect(parseShopSecret({ ...secret, baseStock: [{ ref: longsword, quantity: 1 }, { ref: longsword, quantity: 2 }] })).toBeNull();
+  });
+});
+
+describe('shop requests a DM decides (audit WP-05)', () => {
+  it('keeps the new decline reasons in the journal', () => {
+    const secret = emptyShopSecret(SHOP);
+    for (const reason of ['not-held', 'dm-declined'] as const) {
+      const event: ShopEvent = { id: LINE, at: '2026-12-14T10:00:00.000Z', characterId: CHARACTER, status: 'declined', bought: [], sold: [], total: 0, reason };
+      expect(parseShopSecret(addJournalEvent(secret, event))?.journal[0].reason).toBe(reason);
+    }
+  });
+
+  it('leaves haggled orders to a DM role', () => {
+    const request = (haggle: Record<string, number>) => ({ change: { shop: { id: SHOP, order: { buy: [{ stockId: LINE, quantity: 1 }], sell: [], haggle } } } }) as never;
+    expect(needsDmDecision(request({}))).toBe(false);
+    expect(needsDmDecision(request({ [`buy:${LINE}`]: 18 }))).toBe(true);
   });
 });

@@ -19,7 +19,7 @@ import IdentityGate from '../identity/IdentityGate';
 import CalendarPanel from '../calendar/CalendarPanel';
 import WorldPicker, { WorldBreadcrumb } from './WorldPicker';
 import { useWorldGraph } from './useWorldGraph';
-import { PersonLinkFields, PersonLinkSummary, fightHref, usePersonLinks, type PersonLinkData } from './PersonLinks';
+import { PersonLinkFields, PersonLinkSummary, fightHref, rememberFightLabel, usePersonLinks, type PersonLinkData } from './PersonLinks';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
@@ -392,9 +392,15 @@ function NodeDetails(props: {
         <div className="space-y-2">
           <PersonLinkSummary labels={dictionary.world.combat} data={props.links} secret={props.links.secrets.get(node.id)} />
           {(() => {
-            const href = fightHref(props.encountersHref, props.links.secrets.get(node.id)?.payload, node.payload.title);
+            const secret = props.links.secrets.get(node.id)?.payload;
+            const href = fightHref(props.encountersHref, secret);
             return href ? (
-              <a className="realm-details-link inline-flex items-center gap-1 text-sm" href={href} title={dictionary.world.combat.fightHint}>
+              <a
+                className="realm-details-link inline-flex items-center gap-1 text-sm"
+                href={href}
+                title={dictionary.world.combat.fightHint}
+                onClick={() => rememberFightLabel(secret, node.payload.title)}
+              >
                 <Icon name="swords" />
                 {dictionary.world.combat.fight}
               </a>
