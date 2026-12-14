@@ -359,14 +359,14 @@ export async function ensureCampaignKeys(campaignId: string, identity: Identity)
 const inventoryChecked = new Set<string>();
 
 /**
- * After a DM key rotation, every member wraps the inventory entries they
- * read for the new DM key (once per tab and DM key version, in the background).
+ * After a DM key rotation, and for entries whose DM wrap a DM role flagged as
+ * broken (WP-05b), every member wraps the inventory entries they read for the
+ * current DM key (once per tab and DM key version, in the background).
  */
 function rewrapInventoryOnce(keys: CampaignKeys, identity: Identity): void {
   const version = keys.state.versions.dm;
   const marker = `${keys.campaignId}:${version}`;
-  // Before the first rotation (version 1) nothing can be stale
-  if (version < 2 || inventoryChecked.has(marker)) return;
+  if (version < 1 || inventoryChecked.has(marker)) return;
   inventoryChecked.add(marker);
   void import('./inventoryStore')
     .then(({ rewrapInventoryForDm }) => rewrapInventoryForDm(keys.campaignId, keys, identity))

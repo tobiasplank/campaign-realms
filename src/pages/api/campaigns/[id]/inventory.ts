@@ -11,9 +11,10 @@
  *      gifts and trades to other characters, which the receiving side
  *      accepts or declines (`trade`, `decideTrade`); members share
  *      party entries with newcomers; readers re-wrap entries for a new DM
- *      key (`rewrapDm`). See InventoryWrite.
+ *      key (`rewrapDm`); DM roles flag entries whose DM wrap doesn't open
+ *      (`flagDmWraps`). See InventoryWrite.
  * GET  ?dmStale=1  entries the caller reads that are still wrapped for an
- *      older DM key (after a rotation).
+ *      older DM key (after a rotation) or whose DM wrap a DM role flagged.
  *
  * Contents are end-to-end encrypted; the server checks sizes and roles only.
  */
@@ -22,6 +23,7 @@ import { json } from '../../../../lib/http';
 import { characterRequest, errorResponse, UUID } from '../../../../lib/characters/server';
 import { byteaToBase64, readJsonBody } from '../../../../lib/characters/wire';
 import {
+  MAX_FLAGGED_WRAPS,
   toAuthorRole,
   toInventoryStatus,
   type CharacterEntryWrite,
@@ -391,6 +393,26 @@ export const POST: APIRoute = async (context) => {
     });
     if (error) return rpcError(error, locale, 'Sharing NPC entries');
     return json({ success: true, shared: data ?? 0 });
+  }
+
+  // DM roles report entries whose DM wrap doesn't open (F-A5-3); the RPC checks the role
+  if ('flagDmWraps' in input) {
+    const flag = input.flagDmWraps;
+    const ids = isObject(flag) ? flag.entryIds : null;
+    if (
+      Object.keys(input).length !== 1 ||
+      !isObject(flag) ||
+      Object.keys(flag).length !== 1 ||
+      !Array.isArray(ids) ||
+      ids.length === 0 ||
+      ids.length > MAX_FLAGGED_WRAPS ||
+      !ids.every(isUuid)
+    ) {
+      return errorResponse('invalidRequest', 400, locale);
+    }
+    const { data, error } = await supabase.rpc('flag_inventory_dm_wraps', { p_campaign_id: campaignId, p_entry_ids: ids });
+    if (error) return rpcError(error, locale, 'Flagging broken DM wraps');
+    return json({ success: true, flagged: data ?? 0 });
   }
 
   if ('rewrapDm' in input) {

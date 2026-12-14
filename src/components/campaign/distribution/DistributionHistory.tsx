@@ -40,6 +40,8 @@ interface DistributionHistoryProps {
 interface Loaded {
   entries: OpenedEntry[];
   unreadable: number;
+  /** Ledger keys of the holders with unreadable entries */
+  unreadableHolders: string[];
   book: CurrencyBook;
   names: Map<string, string>;
   labelOf: (item: HeldItem | ItemChange) => string;
@@ -75,8 +77,8 @@ export default function DistributionHistory({ campaignId, identity, records, mem
         openCharacterCards(campaignId, records, identity),
         loadItemLabels(campaignId, keys, identity, sources, dictionary, lang),
       ]);
-      const { entries, unreadable } = await openInventory(campaignId, response, { kind: 'dm', keys });
-      return { entries, unreadable, book, names: new Map([...cards].map(([id, card]) => [id, card.name])), labelOf };
+      const { entries, unreadable, unreadableHolders } = await openInventory(campaignId, response, { kind: 'dm', keys });
+      return { entries, unreadable, unreadableHolders, book, names: new Map([...cards].map(([id, card]) => [id, card.name])), labelOf };
     })()
       .then((next) => {
         if (!active) return;
@@ -111,13 +113,17 @@ export default function DistributionHistory({ campaignId, identity, records, mem
   }
   const list = [...groups.values()].sort((a, b) => b.at.localeCompare(a.at));
   const memberName = (id: string) => members.find((member) => member.id === id)?.name ?? dictionary.roster.unknownCharacter;
-  const holderName = (opened: OpenedEntry) => {
-    if (opened.entry.partyId) {
-      const party = parties.parties.find((entry) => entry.id === opened.entry.partyId);
+  const nameOfHolder = (holder: { characterId: string | null; partyId: string | null }) => {
+    if (holder.partyId) {
+      const party = parties.parties.find((entry) => entry.id === holder.partyId);
       return formatMessage(dictionary.distribution.storageOf, { party: party ? parties.nameOf(party.name) : '' });
     }
-    return loaded.names.get(opened.entry.characterId ?? '') ?? dictionary.roster.unknownCharacter;
+    return loaded.names.get(holder.characterId ?? '') ?? dictionary.roster.unknownCharacter;
   };
+  const holderName = (opened: OpenedEntry) => nameOfHolder(opened.entry);
+  const unreadableNames = loaded.unreadableHolders.map((key) =>
+    nameOfHolder(key.startsWith('party:') ? { characterId: null, partyId: key.slice('party:'.length) } : { characterId: key, partyId: null }),
+  );
   const date = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
   const ic = dictionary.itemConditions;
   const requests = openConditionRequests(loaded.entries, loaded.book);
@@ -175,7 +181,7 @@ export default function DistributionHistory({ campaignId, identity, records, mem
         <h3 className="font-serif text-base font-bold text-heading">{t.heading}</h3>
         <p className="text-2xs text-fg-muted">{t.intro}</p>
       </div>
-      {loaded.unreadable > 0 && <Alert tone="info">{formatMessage(t.unreadable, { count: loaded.unreadable })}</Alert>}
+      {loaded.unreadable > 0 && <Alert tone="info">{formatMessage(t.unreadable, { count: loaded.unreadable, holders: unreadableNames.join(', ') })}</Alert>}
       {list.length === 0 ? (
         <p className="text-sm text-fg-muted">{t.empty}</p>
       ) : (

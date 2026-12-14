@@ -5279,7 +5279,7 @@ export const en = {
     },
     mismatch: "Doesn't add up",
     mismatchHint: "The sides of this transfer don't match. It doesn't count.",
-    unreadable: "{count} entries can't be opened with the current Dungeon Master key.",
+    unreadable: "{count} entries can't be opened with the current Dungeon Master key. They belong to: {holders}. Their holders' browsers wrap them again the next time a holder opens the campaign.",
     showMore: "Show more",
   },
   trades: {

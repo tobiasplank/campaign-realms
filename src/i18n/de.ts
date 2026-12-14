@@ -5281,7 +5281,7 @@ export const de: TranslationDictionary = {
     },
     mismatch: "Stimmt nicht",
     mismatchHint: "Die Seiten dieser Buchung passen nicht zusammen. Sie zählt nicht.",
-    unreadable: "{count} Einträge lassen sich mit dem aktuellen Dungeon-Master-Schlüssel nicht öffnen.",
+    unreadable: "{count} Einträge lassen sich mit dem aktuellen Schlüssel der Spielleitung nicht öffnen. Sie gehören zu: {holders}. Sie werden neu verschlüsselt, sobald jemand, dem sie gehören, die Kampagne öffnet.",
     showMore: "Mehr anzeigen",
   },
   trades: {

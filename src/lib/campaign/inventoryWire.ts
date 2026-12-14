@@ -101,7 +101,12 @@ export type InventoryWrite =
   | { share: { partyId: string; rows: { entryId: string; userId: string; wrappedKey: string }[] } }
   | { shareNpc: { characterId: string; rows: { entryId: string; wrappedKey: string }[] } }
   /** Readers wrap their entries for the current DM key after a rotation */
-  | { rewrapDm: { dmKeyVersion: number; rows: { entryId: string; wrappedKey: string }[] } };
+  | { rewrapDm: { dmKeyVersion: number; rows: { entryId: string; wrappedKey: string }[] } }
+  /** DM roles: entries whose DM wrap doesn't open, so their readers wrap them again (F-A5-3) */
+  | { flagDmWraps: { entryIds: string[] } };
+
+/** Entries a DM browser reports as broken per request */
+export const MAX_FLAGGED_WRAPS = 200;
 
 /** An entry the caller reads that is still wrapped for an older DM key */
 export interface StaleInventoryEntry {

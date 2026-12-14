@@ -5,7 +5,7 @@
  */
 import { generateRawAesKey } from '../crypto/aes';
 import { uuidV7 } from '../crypto/campaignContent';
-import { inventoryHolder, openInventoryChange, sealInventoryChange, unwrapInventoryKey, wrapInventoryKeyFor, type InventoryContext } from '../crypto/inventory';
+import { InventoryCryptoError, inventoryHolder, openInventoryChange, sealInventoryChange, unwrapInventoryKey, wrapInventoryKeyFor, type InventoryContext } from '../crypto/inventory';
 import type { Identity } from '../crypto/identity';
 import type { HybridPublicKeys } from '../crypto/types';
 import type { CampaignKeys } from './keys';
@@ -28,6 +28,7 @@ import {
 import type { CurrencyBook } from './currency';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { activeStages, defaultStage, type ConditionSettings } from '../items/conditions';
+import { MAX_FLAGGED_WRAPS } from './inventoryWire';
 import type {
   CharacterEntryWrite,
   ConditionChangeMode,
@@ -91,25 +92,62 @@ async function entryKey(campaignId: string, entry: StoredInventoryEntry, reader:
   const ctx = contextOf(campaignId, entry);
   if (reader.kind === 'dm') {
     if (!reader.keys.dmKeypair || reader.keys.keys.dm?.version !== entry.dmKeyVersion) throw new InventoryError(409, 'dm-key-version');
-    return unwrapInventoryKey(entry.dmWrappedKey, ctx, 'dm', entry.dmKeyVersion, reader.keys.dmKeypair.privateKeys);
+    try {
+      return await unwrapInventoryKey(entry.dmWrappedKey, ctx, 'dm', entry.dmKeyVersion, reader.keys.dmKeypair.privateKeys);
+    } catch {
+      throw new InventoryError(422, DM_WRAP_BROKEN);
+    }
   }
   if (!entry.readerWrappedKey) throw new InventoryError(409, 'no-key');
   const recipient = entry.partyId ? { member: reader.identity.userId } : ('owner' as const);
   return unwrapInventoryKey(entry.readerWrappedKey, ctx, recipient, entry.readerKeyVersion, reader.identity.privateKeys);
 }
 
+const DM_WRAP_BROKEN = 'dm-wrap-broken';
+
+/**
+ * A DM wrap at the current DM key version that doesn't open, or opens to a key
+ * that doesn't decrypt the signed entry: a reader stored a wrong wrap (F-A5-3).
+ * A broken signature is the author's fault and no new wrap would help.
+ */
+export const isBrokenDmWrap = (err: unknown): boolean =>
+  (err instanceof InventoryError && err.message === DM_WRAP_BROKEN) || (err instanceof InventoryCryptoError && err.message === 'decrypt-failed');
+
+/** Entry ids this tab already reported as broken */
+const reportedWraps = new Set<string>();
+
+/**
+ * Asks the readers of entries with a broken DM wrap for a new one: the server
+ * lists them in their `inventory_dm_stale` again, and their browsers re-wrap
+ * them on the next campaign load (`rewrapInventoryForDm`).
+ */
+function reportBrokenDmWraps(campaignId: string, entryIds: readonly string[]): void {
+  const fresh = entryIds.filter((id) => !reportedWraps.has(id)).slice(0, MAX_FLAGGED_WRAPS);
+  if (fresh.length === 0) return;
+  for (const id of fresh) reportedWraps.add(id);
+  const body: InventoryWrite = { flagDmWraps: { entryIds: fresh } };
+  request<{ flagged: number }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) }).catch((err: unknown) => {
+    for (const id of fresh) reportedWraps.delete(id);
+    console.warn('[inventory] Reporting broken DM wraps failed:', err);
+  });
+}
+
 /**
  * Opens the entries the reader can open. Entries with a broken signature,
  * an unreadable key or content that doesn't match their holder are left
- * out and counted in `unreadable`.
+ * out and counted in `unreadable`; `unreadableHolders` names their holders.
+ * DM readers report entries whose DM wrap is broken, so the holder's
+ * browser wraps them again.
  */
 export async function openInventory(
   campaignId: string,
   response: InventoryResponse,
   reader: InventoryReader,
-): Promise<{ entries: OpenedEntry[]; unreadable: number }> {
+): Promise<{ entries: OpenedEntry[]; unreadable: number; unreadableHolders: string[] }> {
   const opened: OpenedEntry[] = [];
   let unreadable = 0;
+  const holders = new Set<string>();
+  const broken: string[] = [];
   for (const entry of response.entries) {
     const ctx = contextOf(campaignId, entry);
     const author = response.authors[entry.authorId];
@@ -121,10 +159,13 @@ export async function openInventory(
       opened.push({ entry, change });
     } catch (err) {
       unreadable += 1;
+      holders.add(ctx.holder);
+      if (reader.kind === 'dm' && isBrokenDmWrap(err)) broken.push(entry.id);
       console.warn('[inventory] An entry could not be opened:', entry.id, err);
     }
   }
-  return { entries: opened, unreadable };
+  if (broken.length > 0) reportBrokenDmWraps(campaignId, broken);
+  return { entries: opened, unreadable, unreadableHolders: [...holders] };
 }
 
 /** The storage side of the transfer an entry belongs to, if the reader can see it */
