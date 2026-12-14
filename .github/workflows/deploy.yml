@@ -70,6 +70,10 @@ jobs:
           sudo mkdir -p /etc/apt/keyrings
           sudo curl -fsSL https://pkgs.zabbly.com/key.asc -o /etc/apt/keyrings/zabbly.asc
           echo "deb [signed-by=/etc/apt/keyrings/zabbly.asc] https://pkgs.zabbly.com/incus/stable $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/zabbly-incus-stable.list
+          # The runner image ships unrelated apt sources (e.g. packages.microsoft.com)
+          # that sometimes answer 403 and fail the whole update; drop them, we only
+          # need Ubuntu and Zabbly here.
+          sudo grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
           sudo apt-get update && sudo apt-get install -y incus-client
 
           mkdir -p ~/.config/incus
