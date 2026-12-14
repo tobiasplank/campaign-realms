@@ -3,8 +3,11 @@
  * from the server environment (the .env on the realms container, REALMS_ENV in
  * the deploy), so no personal data sits in the repository:
  *
- *   LEGAL_NAME, LEGAL_STREET, LEGAL_CITY (postcode and city), LEGAL_COUNTRY
- *   (optional), LEGAL_EMAIL, LEGAL_PHONE (optional)
+ *   LEGAL_NAME, LEGAL_ADDRESS (address lines separated by "|", for example
+ *   "c/o Example | Main St 1 | 12345 Town"), LEGAL_EMAIL, LEGAL_PHONE (optional)
+ *
+ * Without LEGAL_ADDRESS the lines come from LEGAL_STREET, LEGAL_CITY and
+ * LEGAL_COUNTRY.
  */
 
 export interface LegalContact {
@@ -30,7 +33,9 @@ export function parseLegalContact(env: Env): LegalContact | null {
   if (!name || !email) return null;
   return {
     name,
-    addressLines: [env.LEGAL_STREET, env.LEGAL_CITY, env.LEGAL_COUNTRY].map(clean).filter(Boolean),
+    addressLines: (clean(env.LEGAL_ADDRESS) ? clean(env.LEGAL_ADDRESS).split('|') : [env.LEGAL_STREET, env.LEGAL_CITY, env.LEGAL_COUNTRY])
+      .map(clean)
+      .filter(Boolean),
     email,
     phone: clean(env.LEGAL_PHONE),
   };

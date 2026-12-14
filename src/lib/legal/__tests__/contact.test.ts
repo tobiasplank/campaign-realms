@@ -17,6 +17,11 @@ describe('legal contact', () => {
     });
   });
 
+  it('reads any number of address lines from LEGAL_ADDRESS', () => {
+    const contact = parseLegalContact({ LEGAL_NAME: 'Jo Doe', LEGAL_EMAIL: 'jo@example.test', LEGAL_ADDRESS: 'c/o Example Center | Main St 1 || 12345 Town ', LEGAL_STREET: 'ignored' });
+    expect(contact?.addressLines).toEqual(['c/o Example Center', 'Main St 1', '12345 Town']);
+  });
+
   it('builds a dialable phone link', () => {
     expect(phoneHref('+49 (0) 123 / 45-67')).toBe('tel:+4901234567');
   });

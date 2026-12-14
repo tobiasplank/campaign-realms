@@ -82,7 +82,7 @@ jobs:
       # SUPABASE_URL=http://realms-db.incus:8000, SUPABASE_ANON_KEY,
       # SUPABASE_SERVICE_ROLE_KEY (values from the infra secrets REALMS_DB_*),
       # plus the operator contact for imprint and privacy policy: LEGAL_NAME,
-      # LEGAL_STREET, LEGAL_CITY, LEGAL_COUNTRY, LEGAL_EMAIL, LEGAL_PHONE
+      # LEGAL_ADDRESS (lines separated by "|"), LEGAL_EMAIL, LEGAL_PHONE
       - name: Push server environment
         env:
           REALMS_ENV: ${{ secrets.REALMS_ENV }}
