@@ -77,6 +77,10 @@ export type InventoryWrite =
   | { distributionId: string | null; entries: InventoryEntryWrite[] }
   /** The owner exchanges coins of their own character */
   | { exchange: CharacterEntryWrite }
+  /** The owner uses up consumables of their own character */
+  | { use: CharacterEntryWrite }
+  /** The owner takes back an own entry of the last minutes (undo from the toast) */
+  | { undo: string }
   /** Between a party storage and member characters */
   | { transfer: { partyId: string; kind: TransferKind; entries: InventoryEntryWrite[] } }
   /** A DM role or the leader decides a withdrawal; the member who asked may withdraw it */

@@ -58,15 +58,18 @@ export interface RepairRules {
   rest: RepairRest;
   /** Material cost per stage in percent of the base price */
   costPercent: number;
+  /** Material rule: tool repairs use repair materials (items) instead of coins */
+  materials?: boolean;
 }
 
 export const DEFAULT_REPAIR: RepairRules = { tools: true, spells: true, rest: 'short', costPercent: 10 };
 export const repairRules = (settings: ConditionSettings | null | undefined): RepairRules => settings?.repair ?? DEFAULT_REPAIR;
 
 function parseRepair(value: unknown): RepairRules | null {
-  if (!isObject(value) || !Object.keys(value).every((key) => ['tools', 'spells', 'rest', 'costPercent'].includes(key))) return null;
+  if (!isObject(value) || !Object.keys(value).every((key) => ['tools', 'spells', 'rest', 'costPercent', 'materials'].includes(key))) return null;
   if (typeof value.tools !== 'boolean' || typeof value.spells !== 'boolean' || !(REPAIR_RESTS as readonly unknown[]).includes(value.rest) || !isPercent(value.costPercent)) return null;
-  return { tools: value.tools, spells: value.spells, rest: value.rest as RepairRest, costPercent: value.costPercent };
+  if (value.materials !== undefined && typeof value.materials !== 'boolean') return null;
+  return { tools: value.tools, spells: value.spells, rest: value.rest as RepairRest, costPercent: value.costPercent, ...(value.materials ? { materials: true } : {}) };
 }
 
 /** Standard stages, best first (plan section 13, decided 12.12.) */
@@ -178,3 +181,32 @@ export const weaponUnusable = (stage: ConditionStage | null, weaponPenalty: bool
 
 /** Value of an item at a stage, in copper (rounded down) */
 export const stageValue = (copper: number, stage: ConditionStage | null): number => (stage ? Math.floor((copper * stage.value) / 100) : copper);
+
+/**
+ * How full the condition ring of an item is (inventory and attack cards):
+ * `above` for stages better than the default (a ring in the gold accent
+ * around the full one), `full` at the default stage while nothing is used
+ * up, `worn` once it wears with the share of the way down to the worst
+ * stage left, `unusable` for a stage that can't be used (greyed out, can't
+ * be worn or held). With `durability` (uses left in the current stage) the
+ * ring shrinks with every use toward the next stage, not only per stage.
+ */
+export function conditionLevel(
+  stages: readonly ConditionStage[],
+  id: string | undefined | null,
+  durability?: { left: number; total: number } | null,
+): { kind: 'above' | 'full' | 'worn' | 'unusable'; fraction: number } | null {
+  const current = stageOf(stages, id);
+  const base = defaultStage(stages);
+  if (!current || !base) return null;
+  if (current.unusable) return { kind: 'unusable', fraction: 0 };
+  const index = stages.indexOf(current);
+  const baseIndex = stages.indexOf(base);
+  if (index < baseIndex) return { kind: 'above', fraction: 1 };
+  const last = stages.length - 1;
+  const share = (at: number) => (last === baseIndex ? 0 : Math.max(0, 1 - (at - baseIndex) / (last - baseIndex)));
+  const used = durability && durability.total > 0 ? Math.min(1, Math.max(0, 1 - durability.left / durability.total)) : 0;
+  const fraction = Math.round((share(index) - used * (share(index) - share(Math.min(last, index + 1)))) * 100) / 100;
+  if (index === baseIndex && used === 0) return { kind: 'full', fraction: 1 };
+  return { kind: 'worn', fraction };
+}

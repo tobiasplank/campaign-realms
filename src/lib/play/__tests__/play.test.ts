@@ -18,6 +18,7 @@ import {
   parsePlayState,
   withoutOwnXp,
   playLimits,
+  setCurrentHp,
   setSpentSlots,
   setSpentUses,
   setTempHp,
@@ -129,6 +130,19 @@ describe('hit points', () => {
     state = applyDamage(state, limits, 3, true);
     expect(state.deathSaves.failures).toBe(3);
     expect(isDead(applyDamage(emptyPlayState(), limits, 40))).toBe(true);
+  });
+
+  it('sets the current hit points directly within 0 and the maximum', () => {
+    expect(currentHp(setCurrentHp(emptyPlayState(), limits, 12), limits)).toBe(12);
+    expect(currentHp(setCurrentHp(emptyPlayState(), limits, 99), limits)).toBe(20);
+    const dying = applyDeathSave(applyDamage(emptyPlayState(), limits, 20), limits, 5);
+    expect(dying.deathSaves.failures).toBe(1);
+    const revived = setCurrentHp(dying, limits, 4);
+    expect(isDying(revived, limits)).toBe(false);
+    expect(revived.deathSaves).toEqual({ successes: 0, failures: 0 });
+    expect(isDying(setCurrentHp(emptyPlayState(), limits, 0), limits)).toBe(true);
+    const dead = applyDamage(emptyPlayState(), limits, 40);
+    expect(setCurrentHp(dead, limits, 10)).toBe(dead);
   });
 
   it('heals up to the maximum and ends dying', () => {

@@ -23,7 +23,7 @@ export const GET: APIRoute = async (context) => {
   const sources = await loadWizardContent(supabase, locale);
   if (sources.length === 0) return json({ success: false, error: t('srdEntry.errors.loadFailed', {}, locale) }, 500);
   const response = json({ success: true, sources });
-  // The SRD only changes with a new seed
-  response.headers.set('Cache-Control', 'private, max-age=3600');
+  // Admins may change entries: browsers check again after a few minutes
+  response.headers.set('Cache-Control', 'private, max-age=300');
   return response;
 };

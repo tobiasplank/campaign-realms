@@ -599,7 +599,55 @@ export interface LanguageData {
   dialects?: readonly LocalizedText[];
 }
 
+/** Paper doll slots of the inventory tab (src/lib/play/equipment.ts) */
+/** A spell an item casts (campaign magic items) */
+export interface ItemSpell {
+  /** SRD slug or campaign reference */
+  spell: string;
+  atWill?: boolean;
+  /** Charges one cast spends */
+  charges?: number;
+  level?: number;
+}
+
+/** Grades of repair materials: plain mends mundane and common items, fine uncommon and rare ones, masterwork the rest */
+export const MATERIAL_GRADES = ['plain', 'fine', 'masterwork'] as const;
+export type MaterialGrade = (typeof MATERIAL_GRADES)[number];
+
+export const ITEM_SLOTS = ['head', 'cloak', 'neck', 'chest', 'hands', 'belt', 'ringLeft', 'ringRight', 'wrists', 'mainHand', 'offHand', 'feet'] as const;
+export type ItemSlot = (typeof ITEM_SLOTS)[number];
+export const ITEM_USE_CATEGORIES = ['weapon', 'armor', 'clothing', 'focus', 'light', 'consumable', 'container', 'ammunition', 'tool', 'gear'] as const;
+export const CONSUME_VERBS = ['eat', 'drink', 'apply', 'throw', 'scatter'] as const;
+export type ConsumeVerb = (typeof CONSUME_VERBS)[number];
+
+/**
+ * How an item is used on the sheet (src/lib/items/use.ts): SRD items get it
+ * from a table, campaign items may set it. Without slots and without
+ * `consume` an item is a roleplay item.
+ */
+export interface ItemUse {
+  category?: (typeof ITEM_USE_CATEGORIES)[number];
+  /** Slots it can be worn in or held */
+  slots?: readonly ItemSlot[];
+  /** Used up when eaten, drunk, applied, thrown or scattered; `heal` rolls and heals */
+  consume?: { verb: ConsumeVerb; heal?: string };
+  /** A light source: hours of light, and the item it burns (refilled by dropping it on the slot) */
+  light?: { hours: number; fuel?: string };
+  /** Fuel for these items (Oil for lamps and lanterns) */
+  fuelFor?: readonly string[];
+  /** Holds other items, up to this many pounds */
+  container?: { capacity: number };
+  /** Eating or drinking it feeds: food in pounds, water in gallons (a Ration is a day's food) */
+  nourish?: { food?: number; water?: number };
+  /** Liquid in pints: a vessel that can be filled (`capacity`) or an item that is a liquid (`contains`) */
+  liquid?: { capacity?: number; contains?: number };
+  /** Length in feet of one item (Rope); shown instead of a count */
+  length?: number;
+}
+
 export interface ItemData {
+  /** How it is used on the sheet; SRD items use the table in src/lib/items/use.ts */
+  use?: ItemUse;
   /** Price in copper pieces */
   cost?: number;
   /** Weight in pounds */
@@ -638,6 +686,20 @@ export interface ItemData {
    * items never wear, and the material that decides the repair tool.
    */
   durability?: { uses?: number; indestructible?: boolean; material?: 'metal' | 'leather' | 'wood' | 'cloth' | 'mechanism' };
+  /**
+   * Repair material (material rule of the item condition house rule): mends
+   * items of `material` up to the rarity of `grade`, `points` uses of
+   * durability per piece; a repair uses whole pieces, at least one.
+   */
+  repairs?: { material: 'metal' | 'leather' | 'wood' | 'cloth' | 'mechanism'; grade: (typeof MATERIAL_GRADES)[number]; points: number };
+  /**
+   * Spells the item lets its wearer (or carrier, for items without a slot)
+   * cast: at will (no slot, no charge) or for charges; `level` is the
+   * spell level it casts at (default the spell's own level).
+   */
+  spells?: readonly ItemSpell[];
+  /** Charges, regained on a rest (Staff, Wand) */
+  charges?: { max: number; recharge: CounterRecharge };
   /** Magic items (campaign homebrew; the SRD 5.2.1 import has none) */
   magic?: {
     rarity: ItemRarity;
@@ -1411,6 +1473,33 @@ function checkItem(c: Checker, d: Unknown) {
       if (u.material !== undefined) c.oneOf('durability.material', ['metal', 'leather', 'wood', 'cloth', 'mechanism'], u.material);
     });
   }
+  if (d.repairs !== undefined) {
+    c.object('repairs', d.repairs, (r) => {
+      c.oneOf('repairs.material', ['metal', 'leather', 'wood', 'cloth', 'mechanism'], r.material);
+      c.oneOf('repairs.grade', MATERIAL_GRADES, r.grade);
+      c.int('repairs.points', r.points, 1, 10_000);
+    });
+  }
+  if (d.spells !== undefined) {
+    c.array(
+      'spells',
+      d.spells,
+      (p, e) =>
+        c.object(p, e, (entry) => {
+          c.ref(`${p}.spell`, entry.spell);
+          if (entry.atWill !== undefined && typeof entry.atWill !== 'boolean') c.fail(`${p}.atWill`, 'not a boolean');
+          if (entry.charges !== undefined) c.int(`${p}.charges`, entry.charges, 1, 100);
+          if (entry.level !== undefined) c.int(`${p}.level`, entry.level, 0, 9);
+        }),
+      { min: 1 },
+    );
+  }
+  if (d.charges !== undefined) {
+    c.object('charges', d.charges, (h) => {
+      c.int('charges.max', h.max, 1, 100);
+      c.oneOf('charges.recharge', COUNTER_RECHARGES, h.recharge);
+    });
+  }
   if (d.magic !== undefined) {
     c.object('magic', d.magic, (m) => {
       c.oneOf('magic.rarity', ITEM_RARITIES, m.rarity);
@@ -1637,6 +1726,7 @@ export function referencedSlugs(kind: ContentKind, data: unknown): [ContentKind,
     if (Array.isArray(data.contents)) for (const e of data.contents) if (isObject(e)) refs.push(['item', String(e.item)]);
     if (isObject(data.weapon) && typeof data.weapon.ammunition === 'string') refs.push(['item', data.weapon.ammunition]);
     if (isObject(data.bundle) && typeof data.bundle.storage === 'string') refs.push(['item', data.bundle.storage]);
+    if (Array.isArray(data.spells)) for (const e of data.spells) if (isObject(e)) refs.push(['spell', String(e.spell)]);
   }
   return refs;
 }

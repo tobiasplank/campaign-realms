@@ -1,0 +1,335 @@
+/**
+ * Encounter wizard (encounter overhaul, phase E1): basics (title,
+ * description for the players, secret DM notes, location, tags),
+ * participants face to face by side, and a review. Prepared encounters are
+ * saved for later; quick encounters skip the basics and start right away.
+ * Loot and XP (E2) and the presentation (E3) come as further steps.
+ */
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import Wizard from '../base/wizard/Wizard';
+import type { WizardStep } from '../base/wizard/types';
+import TextField from '../base/TextField';
+import SelectField from '../base/SelectField';
+import WorldPicker, { WorldBreadcrumb } from '../world/WorldPicker';
+import type { TranslationDictionary } from '../../i18n/en';
+import type { CampaignKeys } from '../../lib/campaign/keys';
+import type { Identity } from '../../lib/crypto/identity';
+import { parseWorldRef, worldRef, type WorldGraph } from '../../lib/world';
+import {
+  buildEncounterPayload,
+  campCounts,
+  draftOf,
+  ENCOUNTER_DESCRIPTION_MAX,
+  ENCOUNTER_NAME_MAX,
+  ENCOUNTER_NOTES_MAX,
+  type EncounterDraft,
+  type EncounterPayload,
+  type EncounterSide,
+  type ParticipantSource,
+  type PreparedParticipant,
+} from '../../lib/encounters/prepared';
+import type { LootMode } from '../../lib/encounters/prepared';
+import { DEFAULT_PURSUIT } from '../../lib/encounters/pursuit';
+import { PursuitFields } from './EncounterPursuit';
+import SegmentedControl from '../base/SegmentedControl';
+import type { SourceOption } from '../../lib/encounters/sources';
+import { formatMessage } from '../../lib/ui/format';
+import ParticipantBoard from './ParticipantBoard';
+import SlidesEditor from './SlidesEditor';
+import LootStep, { factsKey, opponentGroups, opponentsXp } from './LootStep';
+import type { LootContext } from './useLootContext';
+import { loadOpponentFacts } from '../../lib/encounters/opponents';
+import type { OpponentFacts } from '../../lib/encounters/reward';
+import { difficultyOf, partyBudget } from '../../lib/encounters/difficulty';
+import type { MonsterData } from '../../lib/srd/schema';
+
+export type Surprise = 'none' | EncounterSide;
+
+interface WizardData extends EncounterDraft {
+  /** Tags as typed, separated by commas */
+  tagsText: string;
+  /** Quick encounters: who is surprised at the start */
+  surprise: Surprise;
+}
+
+export interface EncounterWizardProps {
+  dictionary: TranslationDictionary;
+  campaignId: string;
+  /** 'quick' skips the basics and starts at once */
+  mode: 'prepared' | 'quick';
+  initial: EncounterPayload | null;
+  /** Editing an existing encounter: save from any step */
+  editing: boolean;
+  options: Record<ParticipantSource, SourceOption[]>;
+  nameOf: (participant: Pick<PreparedParticipant, 'source' | 'ref' | 'label'>) => string;
+  /** Current member names of a party */
+  partyMembers: (partyId: string) => string[];
+  world: { graph: WorldGraph | null; create?: { campaignId: string; keys: CampaignKeys; identity: Identity; onCreated: () => Promise<void> } };
+  /** Details of a participant source (stat block, card) */
+  details: (option: Pick<SourceOption, 'source' | 'ref' | 'name'>) => ReactNode;
+  /** Items and condition stages for the loot step (null while loading) */
+  loot: LootContext | null;
+  /** The campaign's loot mode for new encounters */
+  defaultLootMode: LootMode;
+  xpUsed: boolean;
+  /** Levels of the characters on our side */
+  levelsOf: (participants: readonly PreparedParticipant[]) => number[];
+  busy: boolean;
+  cancelHref: string;
+  onSubmit: (payload: EncounterPayload, surprise: Surprise) => void;
+}
+
+const splitTags = (text: string) => text.split(',').map((tag) => tag.trim()).filter(Boolean);
+
+export default function EncounterWizard(props: EncounterWizardProps) {
+  const { dictionary, mode, options, nameOf } = props;
+  const t = dictionary.encounters;
+  const w = t.wizard;
+  const [data, setData] = useState<WizardData>(() => {
+    const draft = draftOf(props.initial, props.defaultLootMode);
+    return { ...draft, tagsText: draft.tags.join(', '), surprise: mode === 'quick' && !draft.pursuit ? 'players' : 'none' };
+  });
+  const [dirty, setDirty] = useState(false);
+  const update = (patch: Partial<WizardData>) => {
+    setDirty(true);
+    setData((current) => ({ ...current, ...patch }));
+  };
+  // Quick encounters have no basics step: they get a default name
+  const payloadOf = (current: WizardData) =>
+    buildEncounterPayload({ ...current, name: mode === 'quick' && !current.name.trim() ? t.quickName : current.name, tags: splitTags(current.tagsText) });
+
+  // Stat block facts of the opponents (XP, type, gear), loaded as they are added
+  const [facts, setFacts] = useState<Map<string, OpponentFacts> | null>(null);
+  const factKeys = [...new Set(opponentGroups(data.participants).flatMap((item) => factsKey(item) ?? []))].sort().join(',');
+  const srdItems = useMemo(() => (props.loot?.items ?? []).flatMap((item) => (item.slug ? [{ slug: item.slug, name: item.englishName }] : [])), [props.loot]);
+  useEffect(() => {
+    if (!props.loot) return;
+    let active = true;
+    const creatures = new Map<string, Partial<MonsterData>>(options.creature.flatMap((option) => (option.statBlock ? [[option.ref, option.statBlock.data] as const] : [])));
+    void loadOpponentFacts(factKeys ? factKeys.split(',') : [], creatures, srdItems).then((found) => active && setFacts(found));
+    return () => {
+      active = false;
+    };
+  }, [factKeys, options.creature, srdItems, props.loot]);
+
+  const counts = campCounts(data.participants, (id) => props.partyMembers(id).length);
+  const locationId = data.location ? parseWorldRef(data.location) : null;
+
+  const reviewDifficulty = (() => {
+    if (!facts) return null;
+    const xp = data.xp ?? opponentsXp(data.participants, facts);
+    const budget = partyBudget(props.levelsOf(data.participants));
+    const difficulty = difficultyOf(xp, budget);
+    if (!difficulty) return null;
+    return props.xpUsed ? formatMessage(t.loot.reviewXp, { xp, difficulty: t.loot.difficulties[difficulty] }) : t.loot.difficulties[difficulty];
+  })();
+
+  const surpriseOptions: { value: Surprise; label: string }[] = [
+    { value: 'none', label: t.surpriseNone },
+    { value: 'players', label: t.sides.players },
+    { value: 'enemies', label: t.sides.enemies },
+    { value: 'allies', label: t.sides.allies },
+    { value: 'neutral', label: t.sides.neutral },
+  ];
+
+  const basics: WizardStep<WizardData> = {
+    key: 'basics',
+    label: w.basics,
+    validate: (current) => (current.name.trim() ? null : t.nameRequired),
+    render: ({ data: current, update: set }) => (
+      <div className="space-y-5">
+        <TextField label={t.name} value={current.name} onChange={(name) => set({ name })} maxLength={ENCOUNTER_NAME_MAX} required placeholder={t.namePlaceholder} />
+        <TextField label={w.description} value={current.description} onChange={(description) => set({ description })} rows={4} maxLength={ENCOUNTER_DESCRIPTION_MAX} placeholder={w.descriptionPlaceholder} hint={w.descriptionHint} />
+        <TextField label={w.dmNotes} value={current.dmNotes} onChange={(dmNotes) => set({ dmNotes })} rows={3} maxLength={ENCOUNTER_NOTES_MAX} placeholder={t.notesPlaceholder} hint={t.notesHint} />
+        <WorldPicker
+          label={w.location}
+          graph={props.world.graph}
+          value={current.location ? parseWorldRef(current.location) : null}
+          onChange={(id) => set({ location: id ? worldRef(id) : null })}
+          kind="place"
+          labels={dictionary.world}
+          types={dictionary.codex.types}
+          create={props.world.create}
+        />
+        <TextField label={w.tags} value={current.tagsText} onChange={(tagsText) => set({ tagsText })} placeholder={w.tagsPlaceholder} hint={w.tagsHint} />
+        <SlidesEditor dictionary={dictionary} campaignId={props.campaignId} slides={current.slides} onChange={(slides) => set({ slides })} />
+      </div>
+    ),
+  };
+
+  const participants: WizardStep<WizardData> = {
+    key: 'participants',
+    label: w.participants,
+    validate: (current) => (current.participants.some((item) => item.side === 'enemies' || item.side === 'neutral') ? null : w.needsOpponents),
+    render: ({ data: current, update: set }) => (
+      <div className="space-y-5">
+        <div className="space-y-2">
+          <p className="text-sm font-semibold text-fg">{w.kind}</p>
+          <SegmentedControl
+            label={w.kind}
+            value={current.pursuit ? 'pursuit' : 'fight'}
+            options={[
+              { value: 'fight', label: w.kinds.fight },
+              { value: 'pursuit', label: w.kinds.pursuit },
+            ]}
+            onChange={(kind) => set({ pursuit: kind === 'pursuit' ? (current.pursuit ?? DEFAULT_PURSUIT) : null })}
+          />
+          {current.pursuit && <PursuitFields dictionary={dictionary} value={current.pursuit} onChange={(pursuit) => set({ pursuit })} />}
+        </div>
+        <ParticipantBoard
+          dictionary={dictionary}
+          options={options}
+          participants={current.participants}
+          onChange={(next) => set({ participants: next })}
+          nameOf={nameOf}
+          partyMembers={props.partyMembers}
+          details={props.details}
+        />
+      </div>
+    ),
+  };
+
+  const lootStep: WizardStep<WizardData> = {
+    key: 'loot',
+    label: w.loot,
+    render: ({ data: current, update: set }) => (
+      <LootStep
+        dictionary={dictionary}
+        context={props.loot}
+        facts={facts}
+        participants={current.participants}
+        loot={current.loot}
+        lootMode={current.lootMode}
+        xp={current.xp}
+        xpUsed={props.xpUsed}
+        levels={props.levelsOf(current.participants)}
+        nameOf={nameOf}
+        onChange={set}
+      />
+    ),
+  };
+
+  const review: WizardStep<WizardData> = {
+    key: 'review',
+    label: w.review,
+    validate: (current) => (payloadOf(current) ? null : t.nameRequired),
+    render: ({ data: current, goTo }) => {
+      const sides: { camp: 'friend' | 'foe' | 'neutral'; title: string; items: PreparedParticipant[] }[] = [
+        { camp: 'friend', title: w.ourSide, items: current.participants.filter((item) => item.side === 'players' || item.side === 'allies') },
+        { camp: 'foe', title: w.opponents, items: current.participants.filter((item) => item.side === 'enemies') },
+        { camp: 'neutral', title: t.sides.neutral, items: current.participants.filter((item) => item.side === 'neutral') },
+      ];
+      const tags = splitTags(current.tagsText);
+      return (
+        <div className="space-y-6">
+          {mode === 'prepared' && (
+            <section className="realm-tile space-y-3 p-4" aria-labelledby="review-basics">
+              <div className="flex items-center justify-between gap-3">
+                <h2 id="review-basics" className="font-serif font-bold text-heading">
+                  {w.basics}
+                </h2>
+                <button type="button" className="realm-details-link" onClick={() => goTo('basics')}>
+                  {w.editStep}
+                </button>
+              </div>
+              <p className="font-serif text-lg font-semibold text-heading">{current.name || t.unknownParticipant}</p>
+              {locationId && <WorldBreadcrumb graph={props.world.graph} id={locationId} labels={dictionary.world} className="block text-xs text-fg-muted" />}
+              {current.description && <p className="whitespace-pre-line text-sm text-fg-secondary">{current.description}</p>}
+              {current.dmNotes && (
+                <p className="whitespace-pre-line text-xs text-fg-muted">
+                  <span className="font-semibold">{w.dmNotes}: </span>
+                  {current.dmNotes}
+                </p>
+              )}
+              {tags.length > 0 && <p className="text-2xs text-fg-muted">{tags.join(' · ')}</p>}
+              {current.slides.length > 0 && <p className="text-2xs text-fg-muted">{formatMessage(w.slideCount, { count: current.slides.length })}</p>}
+            </section>
+          )}
+          <section className="space-y-3" aria-labelledby="review-sides">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="review-sides" className="font-serif font-bold text-heading">
+                {formatMessage(w.versus, { friends: counts.friend, foes: counts.foe })}
+                {current.pursuit && <span className="ml-2 text-sm font-normal text-fg-secondary">{`· ${t.pursuit.title}: ${t.pursuit.quarries[current.pursuit.quarry]}`}</span>}
+              </h2>
+              <button type="button" className="realm-details-link" onClick={() => goTo('participants')}>
+                {w.editStep}
+              </button>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              {sides
+                .filter((side) => side.items.length > 0 || side.camp !== 'neutral')
+                .map((side) => (
+                  <div key={side.camp} className="realm-camp space-y-2 p-3" data-camp={side.camp}>
+                    <h3 className="text-xs font-semibold text-fg-secondary">{side.title}</h3>
+                    {side.items.length === 0 ? (
+                      <p className="text-xs text-fg-muted">{w.nobody}</p>
+                    ) : (
+                      <ul className="space-y-1">
+                        {side.items.map((item) => (
+                          <li key={item.key} className="text-sm text-fg">
+                            {item.count > 1 ? `${item.count} × ${nameOf(item)}` : nameOf(item)}
+                            {item.source === 'party' && <span className="text-xs text-fg-muted"> ({props.partyMembers(item.ref).join(', ') || w.noMembers})</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ))}
+            </div>
+          </section>
+          {mode === 'prepared' && (
+            <section className="realm-tile space-y-2 p-4" aria-labelledby="review-loot">
+              <div className="flex items-center justify-between gap-3">
+                <h2 id="review-loot" className="font-serif font-bold text-heading">
+                  {w.loot}
+                </h2>
+                <button type="button" className="realm-details-link" onClick={() => goTo('loot')}>
+                  {w.editStep}
+                </button>
+              </div>
+              <p className="text-sm text-fg-secondary">{t.loot.modes[current.lootMode]}</p>
+              {props.loot && (current.loot.items?.length || current.loot.coins) ? (
+                <p className="text-xs text-fg-muted">
+                  {[
+                    ...Object.entries(current.loot.coins ?? {}).map(([coin, amount]) => `${amount} ${dictionary.currencies.coins[coin as 'gp'].abbr}`),
+                    ...(current.loot.items ?? []).map((line) => (line.quantity > 1 ? `${line.quantity} × ${props.loot!.lineLabel(line)}` : props.loot!.lineLabel(line))),
+                  ].join(', ')}
+                </p>
+              ) : null}
+              {reviewDifficulty && <p className="text-xs text-fg-muted">{reviewDifficulty}</p>}
+            </section>
+          )}
+          {mode === 'quick' && !current.pursuit && (
+            <SelectField<Surprise> label={t.surprise} value={current.surprise} options={surpriseOptions} onChange={(surprise) => update({ surprise })} hint={t.surpriseHint} className="max-w-xs" />
+          )}
+        </div>
+      );
+    },
+  };
+
+  const steps = mode === 'quick' ? [participants, review] : [basics, participants, lootStep, review];
+  const submit = () => {
+    const payload = payloadOf(data);
+    // Nobody is surprised in a pursuit
+    if (payload) props.onSubmit(payload, payload.pursuit ? 'none' : data.surprise);
+  };
+
+  return (
+    <Wizard<WizardData>
+      title={mode === 'quick' ? t.quickTitle : props.editing ? t.editTitle : t.newTitle}
+      subtitle={mode === 'quick' ? w.quickSubtitle : w.subtitle}
+      icon="swords"
+      steps={steps}
+      data={data}
+      onUpdate={update}
+      labels={dictionary.wizard}
+      submitLabel={mode === 'quick' ? w.createAndStart : props.editing ? t.save : w.create}
+      submittingLabel={w.saving}
+      isSubmitting={props.busy}
+      onSubmit={submit}
+      cancelHref={props.cancelHref}
+      isDirty={dirty && !props.busy}
+      saveAnytime={props.editing}
+    />
+  );
+}

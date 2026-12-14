@@ -2,13 +2,15 @@
  * Details of one entry of the campaign library: the stat block of monsters
  * and creatures, otherwise the description and the named features, traits
  * or benefits of the entry. SRD entries are loaded on demand from
- * /api/srd/<kind>/<slug>; campaign entries are already decrypted.
+ * /api/srd/<kind>/<slug>; campaign entries are already decrypted. SRD
+ * entries carry the CC-BY notice, adapted ones say so (phase I1).
  */
 import { useEffect, useState } from 'react';
 import Alert from '../base/Alert';
 import RulesText from '../base/RulesText';
 import Icon from '../base/Icon';
 import StatBlock from './StatBlock';
+import SrdNotice from './SrdNotice';
 import type { TranslationDictionary } from '../../i18n/en';
 import { localize, parseContentRef, parseLocalizedText, type LocalizedText } from '../../lib/srd/content';
 import { validateContentData, type ItemData, type MonsterData, type CommonerGmData, type CommonerProfileData } from '../../lib/srd/schema';
@@ -23,6 +25,8 @@ interface DetailContent {
   name: LocalizedText;
   description: LocalizedText;
   data: Record<string, unknown>;
+  /** SRD entries a platform admin changed */
+  modified?: boolean;
 }
 
 interface EntryDetailProps {
@@ -61,7 +65,7 @@ async function fetchSrdEntry(srdKey: string): Promise<DetailContent> {
   const response = await fetch(`/api/srd/${ref.kind}/${ref.slug}`, { headers: { Accept: 'application/json' } });
   if (!response.ok) throw new Error(`SRD entry: ${response.status}`);
   const body = (await response.json()) as { entry: DetailContent };
-  return body.entry;
+  return { ...body.entry, modified: body.entry.modified === true };
 }
 
 export default function EntryDetail({ entry, payload, gmPayload, locale, dictionary, library }: EntryDetailProps) {
@@ -88,8 +92,14 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
 
   const text = (value: LocalizedText) => localize(value, locale, ['en']);
   // The stat block needs complete data; SRD rows and parsed payloads both pass this check
+  const notice = !payload && entry.source === 'srd' ? <SrdNotice dictionary={dictionary} modified={content.modified} /> : null;
   if (entry.kind === 'monster' && validateContentData('monster', content.data, []).length === 0) {
-    return <StatBlock name={content.name} data={content.data as unknown as MonsterData} locale={locale} dictionary={dictionary} />;
+    return (
+      <div className="space-y-3">
+        <StatBlock name={content.name} data={content.data as unknown as MonsterData} locale={locale} dictionary={dictionary} />
+        {notice}
+      </div>
+    );
   }
 
   if (entry.kind === 'commoner' && payload) return <CommonerDetail payload={payload} gmPayload={gmPayload} locale={locale} dictionary={dictionary} library={library} />;
@@ -114,6 +124,7 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
       {named.map((item, index) => (
         <RulesText key={index} text={`**${text(item.name)}.** ${text(item.description)}`} />
       ))}
+      {notice}
     </div>
   );
 }

@@ -18,9 +18,11 @@ interface HpControlProps {
   busy: boolean;
   dictionary: TranslationDictionary;
   onChange: (change: HpChange, amount: number) => void;
+  /** Temporary hit points and the maximum too (corrections); otherwise only damage and healing */
+  full?: boolean;
 }
 
-export default function HpControl({ name, hp, pc, busy, dictionary, onChange }: HpControlProps) {
+export default function HpControl({ name, hp, pc, busy, dictionary, onChange, full = true }: HpControlProps) {
   const t = dictionary.encounters.run;
   const play = dictionary.characters.play;
   const [amount, setAmount] = useState('');
@@ -53,10 +55,12 @@ export default function HpControl({ name, hp, pc, busy, dictionary, onChange }: 
           <Button size="sm" variant="primary" icon="heart" disabled={!valid || busy || (!pc && !!hp && hp.hp >= hp.hpMax)} onClick={() => apply('heal')}>
             {play.heal}
           </Button>
-          <Button size="sm" variant="ghost" icon="shield" disabled={!valid || busy} onClick={() => apply('temp')}>
-            {t.tempHp}
-          </Button>
-          {!pc && (
+          {full && (
+            <Button size="sm" variant="ghost" icon="shield" disabled={!valid || busy} onClick={() => apply('temp')}>
+              {t.tempHp}
+            </Button>
+          )}
+          {full && !pc && (
             <Button size="sm" variant="ghost" icon="pencil" disabled={!valid || busy} onClick={() => apply('max')}>
               {t.setMaxHp}
             </Button>

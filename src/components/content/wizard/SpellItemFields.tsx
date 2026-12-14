@@ -21,7 +21,11 @@ import {
   WEAPON_PROPERTIES,
   type WeaponProperty,
 } from '../../../lib/srd/schema';
-import { AMMUNITION_SLUGS, averageOfDice, ITEM_FORM_KINDS, type ItemForm, type SpellForm } from '../../../lib/campaignContent/drafts';
+import { AMMUNITION_SLUGS, averageOfDice, ITEM_FORM_KINDS, ITEM_USE_KINDS,
+  ITEM_LIGHT_FUELS, type ItemForm, type SpellForm } from '../../../lib/campaignContent/drafts';
+import { CONSUME_VERBS, COUNTER_RECHARGES, ITEM_SLOTS, MATERIAL_GRADES, type ItemSlot } from '../../../lib/srd/schema';
+import ComboboxField, { type ComboboxOption } from '../../base/ComboboxField';
+import { MATERIAL_POINTS } from '../../../lib/items/materials';
 import type { ClassChoice } from './OptionFields';
 import { REPAIR_MATERIALS } from '../../../lib/rules/srd521/repair';
 
@@ -121,7 +125,7 @@ interface ItemFieldsProps {
   dictionary: TranslationDictionary;
 }
 
-export function ItemBasicsFields({ form, onChange, dictionary }: ItemFieldsProps) {
+export function ItemBasicsFields({ form, onChange, dictionary, spells = [] }: ItemFieldsProps & { spells?: readonly ComboboxOption[] }) {
   const t = dictionary.contentWizard.item;
   const vocabulary = dictionary.contentWizard.vocabulary;
   return (
@@ -136,6 +140,7 @@ export function ItemBasicsFields({ form, onChange, dictionary }: ItemFieldsProps
         <NumberField label={t.cost} value={form.costGp} min={0} max={10000000} step={0.01} optional onChange={(costGp) => onChange({ costGp })} />
         <NumberField label={t.weight} value={form.weight} min={0} max={100000} step={0.01} optional onChange={(weight) => onChange({ weight })} />
       </div>
+      {form.itemKind === 'gear' && <ItemUseFields form={form} onChange={onChange} dictionary={dictionary} />}
       <Toggle checked={form.magic} onChange={(magic) => onChange({ magic })} label={t.magic} />
       {form.magic && (
         <div className="space-y-4 rounded-xl border border-line-subtle bg-surface p-4">
@@ -144,6 +149,7 @@ export function ItemBasicsFields({ form, onChange, dictionary }: ItemFieldsProps
           {form.attunement && (
             <TextField label={t.attunementNote} value={form.attunementNote} onChange={(attunementNote) => onChange({ attunementNote })} hint={t.attunementNoteHint} maxLength={200} />
           )}
+          <ItemSpellFields form={form} onChange={onChange} dictionary={dictionary} spells={spells} />
         </div>
       )}
     </div>
@@ -237,6 +243,69 @@ export function ItemPropertiesFields({ form, onChange, dictionary }: ItemFieldsP
   );
 }
 
+/** How gear is used on the character sheet: nothing (roleplay), used up, worn or held, or a container */
+function ItemUseFields({ form, onChange, dictionary }: ItemFieldsProps) {
+  const t = dictionary.contentWizard.item.use;
+  const slots = dictionary.characters.equipment.slots;
+  const conditions = dictionary.itemConditions;
+  const toggleSlot = (slot: ItemSlot, on: boolean) => onChange({ useSlots: on ? ITEM_SLOTS.filter((other) => other === slot || form.useSlots.includes(other)) : form.useSlots.filter((other) => other !== slot) });
+  return (
+    <div className="space-y-4 rounded-xl border border-line-subtle bg-surface p-4">
+      <SelectField label={t.kind} value={form.useKind} hint={t.kinds[form.useKind].hint} options={ITEM_USE_KINDS.map((kind) => ({ value: kind, label: t.kinds[kind].label }))} onChange={(useKind) => onChange({ useKind })} />
+      {form.useKind === 'consume' && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SelectField label={t.verb} value={form.useVerb} options={CONSUME_VERBS.map((verb) => ({ value: verb, label: dictionary.characters.equipment.verbs[verb] }))} onChange={(useVerb) => onChange({ useVerb })} />
+          <TextField label={t.heal} value={form.useHeal} onChange={(useHeal) => onChange({ useHeal })} hint={t.healHint} maxLength={20} />
+          <NumberField label={t.food} value={form.useFood} min={0} max={64} step={0.05} hint={t.foodHint} onChange={(value) => onChange({ useFood: value ?? 0 })} />
+          <NumberField label={t.water} value={form.useWater} min={0} max={64} step={0.05} hint={t.waterHint} onChange={(value) => onChange({ useWater: value ?? 0 })} />
+        </div>
+      )}
+      {form.useKind === 'container' && <NumberField label={t.capacity} value={form.useCapacity} min={1} max={10000} onChange={(value) => value !== null && onChange({ useCapacity: value })} />}
+      {form.useKind === 'light' && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <NumberField label={t.lightHours} hint={t.lightHoursHint} value={form.useLightHours} min={0.25} max={24} step={0.25} onChange={(value) => value !== null && onChange({ useLightHours: value })} />
+          <SelectField label={t.lightFuel} hint={t.lightFuelHint} value={form.useLightFuel} options={ITEM_LIGHT_FUELS.map((fuel) => ({ value: fuel, label: t.lightFuels[fuel] }))} onChange={(useLightFuel) => onChange({ useLightFuel })} />
+        </div>
+      )}
+      {form.useKind === 'vessel' && <NumberField label={t.liquidCapacity} hint={t.liquidCapacityHint} value={form.useLiquidCapacity} min={0.25} max={1000} step={0.25} onChange={(value) => value !== null && onChange({ useLiquidCapacity: value })} />}
+      {(form.useKind === 'wear' || form.useKind === 'container' || form.useKind === 'light' || form.useKind === 'vessel') && (
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium text-fg">{form.useKind === 'wear' ? t.slots : form.useKind === 'light' ? t.lightSlots : t.containerSlots}</legend>
+          <div className="grid gap-2 grid-cols-2 sm:grid-cols-3">
+            {ITEM_SLOTS.map((slot) => (
+              <Checkbox key={slot} checked={form.useSlots.includes(slot)} onChange={(on) => toggleSlot(slot, on)} label={slots[slot]} />
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <div className="grid gap-4 border-t border-line-subtle pt-4 sm:grid-cols-2">
+        {form.useKind !== 'vessel' && <NumberField label={t.contains} hint={t.containsHint} value={form.useContains} min={0} max={1000} step={0.25} onChange={(value) => onChange({ useContains: value ?? 0 })} />}
+        <NumberField label={t.length} hint={t.lengthHint} value={form.useLength} min={0} max={10000} onChange={(value) => onChange({ useLength: value ?? 0 })} />
+      </div>
+      <div className="grid gap-4 border-t border-line-subtle pt-4 sm:grid-cols-3">
+        <SelectField
+          label={conditions.repairsAs}
+          hint={conditions.repairsAsHint}
+          value={form.repairsMaterial}
+          options={(['none', ...REPAIR_MATERIALS] as const).map((value) => ({ value, label: value === 'none' ? conditions.repairsNone : conditions.materials[value] }))}
+          onChange={(repairsMaterial) => onChange({ repairsMaterial })}
+        />
+        {form.repairsMaterial !== 'none' && (
+          <>
+            <SelectField
+              label={conditions.repairsGrade}
+              value={form.repairsGrade}
+              options={MATERIAL_GRADES.map((value) => ({ value, label: conditions.materialGrades[value] }))}
+              onChange={(repairsGrade) => onChange({ repairsGrade, repairsPoints: MATERIAL_POINTS[repairsGrade] })}
+            />
+            <NumberField label={conditions.repairsPoints} value={form.repairsPoints} min={1} max={10000} onChange={(value) => value !== null && onChange({ repairsPoints: value })} />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Item condition house rule (phase L): wear and repair of weapons and armor */
 function DurabilityFields({ form, onChange, dictionary }: ItemFieldsProps) {
   const t = dictionary.itemConditions;
@@ -259,10 +328,67 @@ const validDamage = (dice: string): boolean => /^[1-9][0-9]?$/.test(dice.trim())
 
 export function itemProblem(form: ItemForm, dictionary: TranslationDictionary): string | null {
   const t = dictionary.contentWizard.item;
+  if (form.itemKind === 'gear') {
+    if (form.useKind === 'consume' && form.useHeal.trim() && !validDamage(form.useHeal)) return t.diceInvalid;
+    if (form.useKind === 'wear' && form.useSlots.length === 0) return t.use.slotsMissing;
+    return null;
+  }
   if (form.itemKind !== 'weapon') return null;
   const weapon = form.weapon;
   if (!validDamage(weapon.dice)) return t.diceInvalid;
   if (weapon.properties.includes('versatile') && !validDamage(weapon.versatileDice)) return t.diceInvalid;
   if ((weapon.properties.includes('thrown') || weapon.properties.includes('ammunition')) && weapon.longRange < weapon.normalRange) return t.rangeInvalid;
   return null;
+}
+
+/** Magic items: charges and the spells the item casts (at will or for charges) */
+function ItemSpellFields({ form, onChange, dictionary, spells }: ItemFieldsProps & { spells: readonly ComboboxOption[] }) {
+  const t = dictionary.contentWizard.item.spells;
+  const setSpell = (index: number, patch: Partial<ItemForm['itemSpells'][number]>) => onChange({ itemSpells: form.itemSpells.map((entry, i) => (i === index ? { ...entry, ...patch } : entry)) });
+  const labelOf = (value: string) => spells.find((option) => option.value === value)?.label ?? null;
+  return (
+    <div className="space-y-4 border-t border-line-subtle pt-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <NumberField label={t.charges} hint={t.chargesHint} value={form.chargesMax} min={1} max={100} optional onChange={(chargesMax) => onChange({ chargesMax })} />
+        {form.chargesMax !== null && (
+          <SelectField label={t.recharge} value={form.chargesRecharge} options={COUNTER_RECHARGES.map((value) => ({ value, label: t.recharges[value] }))} onChange={(chargesRecharge) => onChange({ chargesRecharge })} />
+        )}
+      </div>
+      <ComboboxField
+        label={t.list}
+        hint={t.listHint}
+        options={spells}
+        value={form.itemSpells.map((entry) => entry.spell)}
+        onChange={(refs) => onChange({ itemSpells: refs.map((spell) => form.itemSpells.find((entry) => entry.spell === spell) ?? { spell, atWill: form.chargesMax === null, charges: 1, level: null }) })}
+        labelOf={labelOf}
+        searchLabel={t.search}
+        clearLabel={dictionary.ui.clearSearch}
+        removeLabel={t.remove}
+        noMatches={t.noMatches}
+        max={20}
+      />
+      {form.itemSpells.length > 0 && (
+        <ul className="space-y-3">
+          {form.itemSpells.map((entry, index) => (
+            <li key={entry.spell} className="grid items-end gap-3 rounded-lg border border-line-subtle bg-surface-sunken p-3 sm:grid-cols-3">
+              <p className="text-sm font-semibold text-fg sm:col-span-3">{labelOf(entry.spell) ?? entry.spell}</p>
+              <SegmentedControl
+                label={t.mode}
+                value={entry.atWill || form.chargesMax === null ? 'atWill' : 'charges'}
+                onChange={(mode) => setSpell(index, { atWill: mode === 'atWill' })}
+                options={[
+                  { value: 'atWill', label: t.atWill },
+                  ...(form.chargesMax !== null ? [{ value: 'charges', label: t.byCharges }] : []),
+                ]}
+              />
+              {!entry.atWill && form.chargesMax !== null && (
+                <NumberField label={t.cost} value={entry.charges} min={1} max={100} onChange={(charges) => charges !== null && setSpell(index, { charges })} />
+              )}
+              <NumberField label={t.level} hint={t.levelHint} value={entry.level} min={0} max={9} optional onChange={(level) => setSpell(index, { level })} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }

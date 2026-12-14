@@ -24,12 +24,14 @@ import { reconcileQuestAudiences } from '../../../lib/quests';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
 import { reconcileShopAudiences } from '../../../lib/shops';
 import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
-import { KEY_FINGERPRINTS_ANCHOR } from './KeyFingerprints';
+import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
 
 interface CampaignKeyStatusProps {
   lang: Locale;
   userId: string;
   campaignId: string;
+  /** For the link to the fingerprints on the players page */
+  campaignPublicId: string;
 }
 
 type Labels = TranslationDictionary['campaignKeys']['status'];
@@ -99,7 +101,7 @@ function UnlockReconciler({ campaignId, keys, identity }: { campaignId: string; 
   return null;
 }
 
-function Runner({ campaignId, identity, labels }: { campaignId: string; identity: Identity; labels: Labels }) {
+function Runner({ campaignId, campaignPublicId, identity, labels }: { campaignId: string; campaignPublicId: string; identity: Identity; labels: Labels }) {
   const [result, setResult] = useState<CampaignKeys | null>(null);
   const [failed, setFailed] = useState(false);
   const [run, setRun] = useState(0);
@@ -138,7 +140,7 @@ function Runner({ campaignId, identity, labels }: { campaignId: string; identity
       {result.keyChanges.length > 0 && (
         <Alert tone="warning">
           {formatMessage(labels.keyChanges, { count: result.keyChanges.length })}{' '}
-          <a href={`#${KEY_FINGERPRINTS_ANCHOR}`} className="underline">
+          <a href={`${campaignPlayersPath(campaignPublicId)}?tab=fingerprints`} className="underline">
             {labels.compareFingerprints}
           </a>
         </Alert>
@@ -148,7 +150,7 @@ function Runner({ campaignId, identity, labels }: { campaignId: string; identity
   );
 }
 
-export default function CampaignKeyStatus({ lang, userId, campaignId }: CampaignKeyStatusProps) {
+export default function CampaignKeyStatus({ lang, userId, campaignId, campaignPublicId }: CampaignKeyStatusProps) {
   const dictionary = getTranslations(lang);
   const labels = dictionary.campaignKeys.status;
   const [identity, setIdentity] = useState<Identity | null>(null);
@@ -185,7 +187,7 @@ export default function CampaignKeyStatus({ lang, userId, campaignId }: Campaign
   if (identity) {
     return (
       <div className="mb-6 space-y-3 empty:hidden">
-        <Runner campaignId={campaignId} identity={identity} labels={labels} />
+        <Runner campaignId={campaignId} campaignPublicId={campaignPublicId} identity={identity} labels={labels} />
       </div>
     );
   }
@@ -195,7 +197,7 @@ export default function CampaignKeyStatus({ lang, userId, campaignId }: Campaign
     <div className="mb-6 space-y-3">
       {unlocking ? (
         <IdentityGate userId={userId} labels={dictionary.identity} compact>
-          {(unlocked) => <Runner campaignId={campaignId} identity={unlocked} labels={labels} />}
+          {(unlocked) => <Runner campaignId={campaignId} campaignPublicId={campaignPublicId} identity={unlocked} labels={labels} />}
         </IdentityGate>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl border border-line-accent bg-surface">

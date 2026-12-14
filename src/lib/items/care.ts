@@ -8,6 +8,7 @@ import type { ItemData } from '../srd/schema';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { REPAIR_TOOLS, materialOf, repairCost, repairDc } from '../rules/srd521/repair';
 import type { ItemChange } from '../campaign/inventory';
+import { chooseMaterial, gradeFor, type HeldMaterial, type MaterialChoice } from './materials';
 import { betterStage, defaultStage, stageOf, type ConditionStage, type RepairRules } from './conditions';
 
 /** The SRD spell that mends items (Mending cantrip) */
@@ -23,6 +24,10 @@ export interface RepairOption {
   method: 'tool' | 'spell';
   /** The stage a success leads to */
   target: ConditionStage;
+  /** Only small nicks: the stage stays and the uses worn off in it come back (cheaper, easier) */
+  touchUp?: boolean;
+  /** Material rule: the pieces this repair uses (or what is missing); `cost` is 0 then */
+  material?: MaterialChoice;
   /** Tool reference and check (method 'tool') */
   tool?: string;
   ability?: Ability;
@@ -46,6 +51,40 @@ export interface RepairInput {
   /** Keys of attempts since the last rest (`<method>:<line key>`) */
   tried: (key: string) => boolean;
   lineKey: string;
+  /** Uses worn off in the current stage and the uses of one stage (automatic wear) */
+  wear?: number;
+  perStage?: number;
+  /** Repair materials the character carries (material rule) */
+  materials?: readonly HeldMaterial[];
+}
+
+/** Durability of a line over all its stages, and within the stage it is in */
+export interface LineDurability {
+  /** Uses left until the item can't be used any more */
+  left: number;
+  /** All uses from the default stage (one stage more for better stages: 90 for good, 120 for excellent at 30 per stage) */
+  total: number;
+  stageLeft: number;
+  stageTotal: number;
+}
+
+/**
+ * Durability of a line: every stage from the one it is in (or the default
+ * stage, whichever is better) down to the first unusable stage holds
+ * `perStage` uses; `wear` uses are worn off in the current stage.
+ */
+export function lineDurability(stages: readonly ConditionStage[], condition: string | undefined, perStage: number, wear: number): LineDurability | null {
+  const current = stageOf(stages, condition);
+  const fallback = defaultStage(stages);
+  if (!current || !fallback || perStage <= 0) return null;
+  const index = stages.indexOf(current);
+  const unusable = stages.findIndex((stage) => stage.unusable);
+  const end = unusable >= 0 ? unusable : stages.length - 1;
+  const top = Math.min(index, stages.indexOf(fallback));
+  const total = perStage * Math.max(0, end - top);
+  const stageLeft = index >= end ? 0 : Math.max(0, perStage - wear);
+  const left = index >= end ? 0 : perStage * (end - index - 1) + stageLeft;
+  return { left, total, stageLeft, stageTotal: perStage };
 }
 
 /** Whether the sheet can cast Mending (class cantrips or a feat or species) */
@@ -54,7 +93,13 @@ export function knowsMending(sheet: CharacterSheet): boolean {
   return classes || sheet.spellGroups.some((group) => group.cantrips.includes(MENDING));
 }
 
-/** Repairs a carried line offers; empty when it is in the best reachable stage */
+/**
+ * Repairs a carried line offers; empty when there is nothing to repair.
+ * Tools reach the default stage ("good") at best; small nicks (uses worn
+ * off in a stage nothing better can be reached from) cost only their share
+ * of the material and an easier check. Mending reaches the default stage
+ * too and mends nicks, but never an unusable (broken) item.
+ */
 export function repairOptions(input: RepairInput): RepairOption[] {
   const { stages, rules, sheet, condition } = input;
   const current = stageOf(stages, condition);
@@ -62,35 +107,74 @@ export function repairOptions(input: RepairInput): RepairOption[] {
   if (!current || !fallback) return [];
   const index = stages.indexOf(current);
   const defaultIndex = stages.indexOf(fallback);
+  const target = betterStage(stages, current.id, fallback.id);
+  const wear = input.wear ?? 0;
+  const perStage = input.perStage ?? 0;
+  const nicks = !target && !current.unusable && wear > 0 && perStage > 0;
   const options: RepairOption[] = [];
-  if (rules.tools) {
-    // Tools in the field reach the default stage ("good") at best
-    const target = betterStage(stages, current.id, fallback.id);
+  if (rules.tools && (target || nicks)) {
     const material = materialOf(input.ref, input.data);
     const tool = material ? `srd:item:${REPAIR_TOOLS[material]}` : null;
     const carried = tool !== null && (sheet.carried ?? sheet.equipment.items).some((entry) => entry.item === tool);
     const ability = tool ? input.toolAbility(tool) : null;
-    if (target && tool && carried && ability) {
+    if (tool && carried && ability) {
       const proficient = sheet.proficiencies.tools.includes(tool);
+      const fullCost = repairCost(input.data.cost, rules.costPercent);
+      const material = rules.materials ? materialFor(input, current, target ?? current, nicks) : null;
       options.push({
         method: 'tool',
-        target,
+        target: target ?? current,
+        ...(nicks ? { touchUp: true } : {}),
         tool,
         ability,
         bonus: sheet.abilities[ability].modifier + (proficient ? sheet.proficiencyBonus : 0),
-        dc: repairDc(index, defaultIndex, current.unusable, index === stages.length - 1),
-        cost: repairCost(input.data.cost, rules.costPercent),
+        dc: nicks ? NICK_DC : repairDc(index, defaultIndex, current.unusable, index === stages.length - 1),
+        cost: material ? 0 : nicks ? Math.ceil((fullCost * Math.min(wear, perStage)) / perStage) : fullCost,
+        ...(material ? { material } : {}),
         tried: input.tried(`tool:${input.lineKey}`),
       });
     }
   }
-  if (rules.spells && knowsMending(sheet)) {
-    // Mending reaches the stage right below the default stage at best
-    const cap = stages[Math.min(stages.length - 1, defaultIndex + 1)];
-    const target = betterStage(stages, current.id, cap.id);
-    if (target) options.push({ method: 'spell', target, cost: 0, tried: input.tried(`spell:${input.lineKey}`) });
+  if (rules.spells && knowsMending(sheet) && !current.unusable && (target || nicks)) {
+    options.push({ method: 'spell', target: target ?? current, ...(nicks ? { touchUp: true } : {}), cost: 0, tried: input.tried(`spell:${input.lineKey}`) });
   }
   return options;
+}
+
+/**
+ * Material a tool repair uses under the material rule: the uses it brings
+ * back (a stage, the nicks worn off in it, or the way up to the target)
+ * in whole pieces of the item's material and grade.
+ */
+function materialFor(input: RepairInput, current: ConditionStage, target: ConditionStage, nicks: boolean): MaterialChoice | null {
+  const kind = materialOf(input.ref, input.data);
+  if (!kind) return null;
+  const perStage = input.perStage ?? 0;
+  const wear = input.wear ?? 0;
+  let points = 0;
+  if (nicks) points = Math.min(wear, perStage);
+  else if (perStage > 0) {
+    const before = lineDurability(input.stages, current.id, perStage, wear)?.left ?? 0;
+    const after = lineDurability(input.stages, target.id, perStage, 0)?.left ?? 0;
+    points = after - before;
+  }
+  return chooseMaterial(input.materials ?? [], kind, gradeFor(input.data), points);
+}
+
+/** DC of mending small nicks with tools */
+export const NICK_DC = 8;
+
+/**
+ * Why Mending offers no repair for a line, so the repair dialog can say so:
+ * spells are off in the campaign, the character doesn't know the cantrip, or
+ * the item is broken (Mending fixes nicks and tears, not broken items).
+ * Null otherwise.
+ */
+export function mendingBlocked(input: Pick<RepairInput, 'stages' | 'rules' | 'sheet' | 'condition'>): { reason: 'off' | 'unknown' | 'broken' } | null {
+  const { stages, rules, sheet, condition } = input;
+  if (!rules.spells) return { reason: 'off' };
+  if (!knowsMending(sheet)) return { reason: 'unknown' };
+  return stageOf(stages, condition)?.unusable ? { reason: 'broken' } : null;
 }
 
 /** Result of a tool check: success moves a stage, a failure by 5 or more uses up the material */

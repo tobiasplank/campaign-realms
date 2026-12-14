@@ -106,6 +106,9 @@ export const OPTIONAL_SHARES = [
   { section: 'story', recipientKind: 'campaign_gm' },
 ] as const satisfies readonly CharacterShare[];
 
+/** The play state for DM roles: the owner's client grants it in a campaign, so DM roles see and manage the sheet at the table */
+export const PLAY_STATE_SHARE = { section: 'state', recipientKind: 'campaign_gm' } as const satisfies CharacterShare;
+
 export const REQUIRED_SHARES = [
   { section: 'card', recipientKind: 'campaign' },
   { section: 'sheet', recipientKind: 'campaign_gm' },

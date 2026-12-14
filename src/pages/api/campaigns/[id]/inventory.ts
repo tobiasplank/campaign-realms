@@ -20,10 +20,7 @@
 import type { APIRoute } from 'astro';
 import { json } from '../../../../lib/http';
 import { characterRequest, errorResponse, UUID } from '../../../../lib/characters/server';
-import { base64ByteLength, byteaToBase64, readJsonBody } from '../../../../lib/characters/wire';
-import { CIPHERTEXT_TIERS } from '../../../../lib/crypto/padding';
-import { HYBRID_WRAPPED_BYTES } from '../../../../lib/crypto/keyWrap';
-import { HYBRID_SIGNATURE_BYTES } from '../../../../lib/crypto/signing';
+import { byteaToBase64, readJsonBody } from '../../../../lib/characters/wire';
 import {
   toAuthorRole,
   toInventoryStatus,
@@ -33,6 +30,7 @@ import {
   type InventoryResponse,
   type StoredInventoryEntry,
 } from '../../../../lib/campaign/inventoryWire';
+import { isCharacterEntry, isWrapped, sealedOk } from '../../../../lib/campaign/inventoryEntryCheck';
 import type { HybridPublicKeys, SigningPublicKeys } from '../../../../lib/crypto/types';
 import type { Json } from '../../../../types/database.types';
 
@@ -42,27 +40,9 @@ const MAX_SHARE_ROWS = 500;
 /** Matches the limit of rewrap_inventory_for_dm and inventory_dm_stale */
 const MAX_REWRAP_ROWS = 200;
 const MAX_BODY_BYTES = 4_000_000;
-/** Tiers up to 64 KiB, the column limit */
-const TIERS = CIPHERTEXT_TIERS.filter((tier) => tier <= 64 * 1024) as readonly number[];
 
-const isWrapped = (value: unknown) => base64ByteLength(value, HYBRID_WRAPPED_BYTES) === HYBRID_WRAPPED_BYTES;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
-
-function sealedOk(entry: Record<string, unknown>): boolean {
-  return (
-    Number.isInteger(entry.dmKeyVersion) &&
-    (entry.dmKeyVersion as number) > 0 &&
-    isWrapped(entry.dmWrappedKey) &&
-    base64ByteLength(entry.iv, 12) === 12 &&
-    TIERS.includes(base64ByteLength(entry.ciphertext, 64 * 1024) ?? -1) &&
-    base64ByteLength(entry.signature, HYBRID_SIGNATURE_BYTES) === HYBRID_SIGNATURE_BYTES
-  );
-}
-
-function isCharacterEntry(value: unknown): value is CharacterEntryWrite {
-  return isObject(value) && Object.keys(value).length === 7 && isUuid(value.characterId) && isWrapped(value.ownerWrappedKey) && sealedOk(value);
-}
 
 function isEntryWrite(value: unknown): value is InventoryEntryWrite {
   if (isCharacterEntry(value)) return true;
@@ -266,6 +246,20 @@ export const POST: APIRoute = async (context) => {
     const { data, error } = await supabase.rpc('record_own_inventory_exchange', { p_campaign_id: campaignId, p_entry: toJson(input.exchange) });
     if (error) return rpcError(error, locale, 'Recording an exchange');
     return json({ success: true, ids: data ? [data] : [] });
+  }
+
+  if ('use' in input) {
+    if (Object.keys(input).length !== 1 || !isCharacterEntry(input.use)) return errorResponse('invalidRequest', 400, locale);
+    const { data, error } = await supabase.rpc('record_own_inventory_use', { p_campaign_id: campaignId, p_entry: toJson(input.use) });
+    if (error) return rpcError(error, locale, 'Using items');
+    return json({ success: true, ids: data ? [data] : [] });
+  }
+
+  if ('undo' in input) {
+    if (Object.keys(input).length !== 1 || !isUuid(input.undo)) return errorResponse('invalidRequest', 400, locale);
+    const { error } = await supabase.rpc('undo_own_inventory_entry', { p_campaign_id: campaignId, p_entry_id: input.undo });
+    if (error) return rpcError(error, locale, 'Undoing an entry');
+    return json({ success: true });
   }
 
   if ('condition' in input) {

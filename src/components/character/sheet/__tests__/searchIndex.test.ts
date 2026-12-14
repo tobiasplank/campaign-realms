@@ -35,6 +35,17 @@ describe('character sheet search index', () => {
     expect(hits('rettungswurf ges')).toEqual([searchId.save('dex')]);
   });
 
+  it('finds skills and abilities by other common names in both languages', () => {
+    expect(hits('Medizin', 'de')).toContain(searchId.skill('medicine'));
+    expect(hits('Einschüchterung', 'de')).toContain(searchId.skill('intimidation'));
+    expect(hits('erste hilfe', 'de')).toEqual([searchId.skill('medicine')]);
+    expect(hits('sneak')).toContain(searchId.skill('stealth'));
+    expect(hits('endurance save')).toEqual([searchId.save('con')]);
+    expect(hits('ausdauer rettungswurf', 'de')).toEqual([searchId.save('con')]);
+    // An alias of the other language names only itself, not the whole list
+    expect(searchSheet(index, 'Medizin', 'en').hits.get(searchId.skill('medicine'))?.alias).toBe('Medizin');
+  });
+
   it('shows a whole module by its name', () => {
     expect(hits('Fertigkeiten').length).toBe(18);
   });

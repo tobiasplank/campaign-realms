@@ -71,7 +71,7 @@ export type ItemChange = ({ ref: string; quantity: number } | { name: string; qu
  * - shop: the owner buys or sells in a shop (phase H); always a request that
  *   a DM browser checks against the shop and books
  */
-export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader', 'trade', 'condition', 'shop'] as const;
+export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader', 'trade', 'condition', 'shop', 'use'] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
 /** Coins and items of one side of a transfer */
@@ -91,6 +91,12 @@ interface ChangeBody {
   kind?: ChangeKind;
   /** Storage side of a transfer, or both sides of a trade: the change of each character, by character id */
   transfer?: Record<string, TransferLine>;
+  /**
+   * Negotiated trades: what each character puts on the table (positive
+   * counts), by character id. `transfer` is their net result; the offers
+   * keep apart what each side gives when both give the same kind of coin.
+   */
+  offers?: Record<string, TransferLine>;
   /** Shop requests: the shop and the order (kind 'shop' only) */
   shop?: ShopTradeRef;
   /** Copper value of a version 1 entry (read only, never written) */
@@ -133,7 +139,7 @@ export function parseItem(value: unknown): ItemChange | null {
 /** Ledger key of a line; the same item in another condition is another line */
 const itemKey = (item: HeldItem | ItemChange) => `${'ref' in item ? `ref:${item.ref}` : `name:${item.name.toLocaleLowerCase()}`}${item.condition ? `|${item.condition}` : ''}`;
 
-const V2_KEYS = ['v', 'id', 'characterId', 'partyId', 'coins', 'items', 'reason', 'kind', 'transfer', 'shop'];
+const V2_KEYS = ['v', 'id', 'characterId', 'partyId', 'coins', 'items', 'reason', 'kind', 'transfer', 'offers', 'shop'];
 /** Characters in one transfer (a leader hands out to at most this many) */
 const MAX_TRANSFER = 100;
 
@@ -182,6 +188,7 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
   const purse = parsePurse(coins, true);
   if (!purse || (Object.keys(purse).length === 0 && list.length === 0)) return null;
   if (kind === 'exchange' && (list.length > 0 || 'partyId' in holder)) return null;
+  if (kind === 'use' && 'partyId' in holder) return null;
   let transfer: Record<string, TransferLine> | undefined;
   if (value.transfer !== undefined) {
     // The storage side of a transfer lists the characters; both sides of a trade list each other
@@ -190,6 +197,12 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
     transfer = parsed;
   }
   if (kind === 'trade' && (!transfer || Object.keys(transfer).length !== 2)) return null;
+  let offers: Record<string, TransferLine> | undefined;
+  if (value.offers !== undefined) {
+    const parsed = kind === 'trade' ? parseTransfer(value.offers) : null;
+    if (!parsed) return null;
+    offers = parsed;
+  }
   let shop: ShopTradeRef | undefined;
   if (value.shop !== undefined || kind === 'shop') {
     const parsed = kind === 'shop' && !transfer && 'characterId' in holder ? parseShopTradeRef(value.shop) : null;
@@ -205,6 +218,7 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
     reason,
     ...(kind ? { kind: kind as ChangeKind } : {}),
     ...(transfer ? { transfer } : {}),
+    ...(offers ? { offers } : {}),
     ...(shop ? { shop } : {}),
   };
 }
@@ -264,8 +278,23 @@ function tradeBalanced(change: InventoryChange): boolean {
   const transfer = change.transfer ?? {};
   const lines = Object.values(transfer);
   const own = change.characterId ? transfer[change.characterId] : undefined;
-  return lines.length === 2 && !!own && sameLine(change, own) && !lines.some(isEmptyLine) && isEmptyLine(sumLines(lines));
+  if (!(lines.length === 2 && !!own && sameLine(change, own) && !lines.some(isEmptyLine) && isEmptyLine(sumLines(lines)))) return false;
+  if (!change.offers) return true;
+  // Each side's net line is what the other side offers minus its own offer
+  const ids = Object.keys(transfer);
+  const offers = change.offers;
+  if (Object.keys(offers).length !== 2 || !ids.every((id) => offers[id] && onlyGains(offers[id]))) return false;
+  return ids.every((id) => {
+    const other = ids.find((candidate) => candidate !== id)!;
+    return sameLine(transfer[id], sumLines([offers[other], negateLine(offers[id])]));
+  });
 }
+
+/** The line with every count negated */
+export const negateLine = (line: TransferLine): TransferLine => ({
+  coins: Object.fromEntries(Object.entries(line.coins).map(([coin, count]) => [coin, -count])),
+  items: line.items.map((item) => ({ ...item, quantity: -item.quantity })),
+});
 
 /** The lines of a trade: what each character gives away (positive counts) and what it gets */
 export function tradeSides(change: InventoryChange): { gets: TransferLine; gives: TransferLine } {
@@ -306,12 +335,13 @@ function conditionBalanced(change: InventoryChange, book: CurrencyBook): boolean
   }
   for (const [id, purse] of byCurrency) if (purseValue(purse, currencyOf(book, id)!) >= 0) return false;
   if (change.items.length === 0) return byCurrency.size > 0;
-  const sums = new Map<string, number>();
+  // Stage moves of one item balance out; other items may only be used up (repair materials)
+  const lines = new Map<string, number[]>();
   for (const item of change.items) {
     if (!('ref' in item) || !item.condition) return false;
-    sums.set(item.ref, (sums.get(item.ref) ?? 0) + item.quantity);
+    lines.set(item.ref, [...(lines.get(item.ref) ?? []), item.quantity]);
   }
-  return [...sums.values()].every((sum) => sum === 0);
+  return [...lines.values()].every((quantities) => quantities.reduce((sum, quantity) => sum + quantity, 0) === 0 || quantities.every((quantity) => quantity < 0));
 }
 
 export function changeAllowed(change: InventoryChange, author: ChangeAuthor, book: CurrencyBook): boolean {
@@ -331,6 +361,9 @@ export function changeAllowed(change: InventoryChange, author: ChangeAuthor, boo
       return author === 'owner' && !party && tradeBalanced(change);
     case 'condition':
       return author === 'owner' && !party && conditionBalanced(change, book);
+    case 'use':
+      // Consumables used up: items only, every count a loss
+      return author === 'owner' && !party && !change.transfer && Object.keys(change.coins).length === 0 && change.items.length > 0 && onlyLosses(change);
     case 'shop':
       // Always pending until a DM role books it after checking it against the shop
       return author === 'owner' && !party && change.shop !== undefined && !change.transfer;

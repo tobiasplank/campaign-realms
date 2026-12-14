@@ -5,7 +5,7 @@
  * NPCs that are revealed, assigned to them or in one of their parties; an
  * unrevealed NPC shows as "unknown member".
  */
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import ConfirmButton from '../../base/ConfirmButton';
@@ -49,6 +49,8 @@ interface Props {
   identity: Identity;
   members: CampaignPlayer[];
   parties: ReturnType<typeof usePartyData>;
+  /** NPC parties, shown above the NPCs that are in no party */
+  partySection?: ReactNode;
   dictionary: TranslationDictionary;
 }
 
@@ -65,7 +67,7 @@ interface Template {
 const STORY_INPUTS = ['appearance', 'personality', 'ideals', 'bonds', 'flaws', 'backstory'] as const;
 type StoryInput = (typeof STORY_INPUTS)[number];
 
-export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, identity, members, parties, dictionary }: Props) {
+export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, identity, members, parties, partySection, dictionary }: Props) {
   const t = dictionary.npcs;
   const [view, setView] = useOverviewView('realm.players.npcs.view');
   const [list, setList] = useState<NpcListResponse | null>(null);
@@ -75,6 +77,16 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [templates, setTemplates] = useState<Template[] | null>(null);
+
+  // "Create NPC" on the campaign dashboard links here with ?new=1
+  useEffect(() => {
+    if (!isDm) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('new') !== '1') return;
+    setCreating(true);
+    url.searchParams.delete('new');
+    window.history.replaceState(null, '', url);
+  }, [isDm]);
 
   // Commoner profiles as templates, loaded once the DM starts a new NPC
   useEffect(() => {
@@ -135,6 +147,10 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
     void load();
   }, [load]);
   useRealtime(campaignId, LIVE_TABLES, () => void load(), { throttleMs: 1500 });
+
+  // With a party section the list below it holds the NPCs in no party
+  const inParty = new Set(parties.memberships.map((membership) => membership.characterId));
+  const shown = rows && partySection ? rows.filter((row) => !inParty.has(row.record.id)) : rows;
 
   const memberName = (id: string | null) => (id ? members.find((member) => member.id === id)?.name || dictionary.players.unnamedMember : null);
   const nameOf = (row: NpcRow) => (row.card ? row.card.name || t.unnamed : t.unknown);
@@ -243,6 +259,10 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
         />
       )}
 
+      {partySection}
+
+      {partySection && shown && shown.length > 0 && <h2 className="font-serif text-lg font-bold text-heading">{t.withoutParty}</h2>}
+
       {!rows && !failed ? (
         <p className="flex items-center gap-2 text-sm text-fg-muted">
           <Icon name="loader" className="animate-spin text-accent" />
@@ -250,7 +270,7 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
         </p>
       ) : rows && rows.length === 0 ? (
         <p className="text-sm text-fg-muted">{isDm ? t.empty : t.emptyPlayer}</p>
-      ) : rows && view === 'table' ? (
+      ) : !shown || shown.length === 0 ? null : view === 'table' ? (
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
           <table className="w-full text-sm">
             <thead>
@@ -268,7 +288,7 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
+              {shown.map((row) => (
                 <Fragment key={row.record.id}>
                   <tr className="border-t border-line-subtle align-top">
                     <td className="px-4 py-3 font-semibold text-fg">{nameLink(row)}</td>
@@ -292,9 +312,9 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
             </tbody>
           </table>
         </div>
-      ) : rows ? (
+      ) : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {rows.map((row) => (
+          {shown.map((row) => (
             <li key={row.record.id} className="rounded-xl border border-line bg-surface p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 space-y-0.5">
@@ -313,7 +333,7 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
             </li>
           ))}
         </ul>
-      ) : null}
+      )}
     </div>
   );
 }

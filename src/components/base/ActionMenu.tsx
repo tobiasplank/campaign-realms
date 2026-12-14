@@ -16,6 +16,10 @@ export interface ActionMenuItem {
   /** A link instead of an action */
   href?: string;
   onSelect?: () => void;
+  /** Marks the current choice of a picker menu (a check after the label) */
+  selected?: boolean;
+  /** A short second line under the label (what the choice changes) */
+  hint?: string;
 }
 
 interface ActionMenuProps {
@@ -25,9 +29,13 @@ interface ActionMenuProps {
   align?: 'left' | 'right';
   /** Shown instead of the menu while an action runs */
   busy?: boolean;
+  /** Own trigger look, e.g. the arrow half of a split button (default: three dots) */
+  /** `text`: a visible label before the icon (a dropdown such as a currency picker) */
+  trigger?: { icon: IconName; className: string; text?: string };
+  disabled?: boolean;
 }
 
-export default function ActionMenu({ label, items, align = 'right', busy = false }: ActionMenuProps) {
+export default function ActionMenu({ label, items, align = 'right', busy = false, trigger, disabled = false }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
   // The side the menu opens to; flips when the preferred side leaves the content area
   const [side, setSide] = useState(align);
@@ -53,12 +61,12 @@ export default function ActionMenu({ label, items, align = 'right', busy = false
     };
     document.addEventListener('mousedown', close);
     // Focus the first action so keyboard users can move on directly
-    list.current?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus();
+    list.current?.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')?.focus();
     return () => document.removeEventListener('mousedown', close);
   }, [open]);
 
   const move = (step: number) => {
-    const entries = [...(list.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])') ?? [])];
+    const entries = [...(list.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])') ?? [])];
     if (entries.length === 0) return;
     const index = entries.indexOf(document.activeElement as HTMLElement);
     entries[(index + step + entries.length) % entries.length].focus();
@@ -85,16 +93,22 @@ export default function ActionMenu({ label, items, align = 'right', busy = false
     <div ref={root} className="relative inline-flex" onKeyDown={onKeyDown}>
       <button
         type="button"
-        className="realm-action-menu__trigger"
-        aria-label={label}
+        className={trigger?.className ?? 'realm-action-menu__trigger'}
+        aria-label={trigger?.text ? undefined : label}
         title={label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        disabled={busy}
+        disabled={busy || disabled}
         onClick={() => setOpen(!open)}
       >
-        <Icon name={busy ? 'loader' : 'more'} className={busy ? 'animate-spin' : undefined} />
+        {trigger?.text && (
+          <>
+            <span className="sr-only">{label}: </span>
+            <span>{trigger.text}</span>
+          </>
+        )}
+        <Icon name={busy ? 'loader' : (trigger?.icon ?? 'more')} className={busy ? 'animate-spin' : undefined} />
       </button>
       {open && (
         <div ref={list} id={menuId} role="menu" aria-label={label} className={`realm-action-menu ${side === 'right' ? 'right-0' : 'left-0'}`}>
@@ -108,7 +122,8 @@ export default function ActionMenu({ label, items, align = 'right', busy = false
               <button
                 key={item.id}
                 type="button"
-                role="menuitem"
+                role={item.selected !== undefined ? 'menuitemradio' : 'menuitem'}
+                aria-checked={item.selected}
                 aria-disabled={item.disabled || undefined}
                 className={itemClass(item)}
                 onClick={() => {
@@ -118,7 +133,15 @@ export default function ActionMenu({ label, items, align = 'right', busy = false
                 }}
               >
                 {item.icon && <Icon name={item.icon} className="opacity-80" />}
-                <span>{item.label}</span>
+                {item.hint ? (
+                  <span className="flex min-w-0 flex-col items-start text-left">
+                    <span>{item.label}</span>
+                    <span className="text-2xs text-fg-muted">{item.hint}</span>
+                  </span>
+                ) : (
+                  <span>{item.label}</span>
+                )}
+                {item.selected && <Icon name="check" className="ml-auto text-accent" />}
               </button>
             ),
           )}

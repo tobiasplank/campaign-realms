@@ -9,7 +9,7 @@
 import { hasSpells, sheetSpellRefs } from '../../../lib/rules/srd521/featureSpells';
 import type { Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
-import { ABILITIES, SKILLS, SPEED_MODES } from '../../../lib/srd/schema';
+import { ABILITIES, SKILLS } from '../../../lib/srd/schema';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { STORY_FIELDS, type CharacterStorySection } from '../../../lib/rules/srd521/parse';
 import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
@@ -83,34 +83,36 @@ export function buildSheetIndex({ sheet, content, build, story, notes, playNotes
   module('saves', 'abilities', ({ dictionary }) => [dictionary.characters.sheet.savingThrows, dictionary.characters.view.savingThrow]);
   module('skills', 'abilities', ({ dictionary }) => [dictionary.characters.sheet.skills]);
   module('senses', 'abilities', ({ dictionary }) => [dictionary.characters.sheet.senses]);
-  module('movement', 'abilities', ({ dictionary }) => [dictionary.characters.sheet.movement, dictionary.characters.sheet.speed]);
   module('defenses', 'abilities', ({ dictionary }) => [dictionary.characters.sheet.defenses]);
+  module('weaknesses', 'abilities', ({ dictionary }) => [dictionary.characters.sheet.weaknesses]);
+  /** Other common names of a vocabulary entry, one term each ("Erste Hilfe" stays one) */
+  const aliasList = (text: string) => text.split(',').map((alias) => alias.trim());
   for (const ability of ABILITIES) {
     add(searchId.check(ability), 'abilities', 'checks', ({ labels, dictionary }) => [
       labels.ability(ability),
       labels.abilityShort(ability),
       formatMessage(dictionary.characters.play.checkLabel, { ability: labels.ability(ability) }),
+      ...aliasList(dictionary.characters.search.abilityAliases[ability]),
     ]);
     add(searchId.save(ability), 'abilities', 'saves', ({ labels, dictionary }) => [
       labels.ability(ability),
       labels.abilityShort(ability),
       formatMessage(dictionary.characters.play.saveLabel, { ability: labels.ability(ability) }),
+      ...aliasList(dictionary.characters.search.abilityAliases[ability]),
     ]);
   }
-  for (const skill of SKILLS) add(searchId.skill(skill), 'abilities', 'skills', ({ labels }) => [labels.skill(skill)]);
+  for (const skill of SKILLS) {
+    add(searchId.skill(skill), 'abilities', 'skills', ({ labels, dictionary }) => [labels.skill(skill), ...aliasList(dictionary.characters.search.skillAliases[skill])]);
+  }
   add(searchId.sense('perception'), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet.passivePerception]);
   add(searchId.sense('insight'), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet.passiveInsight]);
   add(searchId.sense('investigation'), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet.passiveInvestigation]);
   if (sheet.darkvision > 0) add(searchId.sense('darkvision'), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet.darkvision]);
-  add(searchId.movement('walk'), 'abilities', 'movement', ({ dictionary }) => [dictionary.characters.sheet.walk]);
-  for (const mode of SPEED_MODES) {
-    if (sheet.speeds[mode] !== undefined) add(searchId.movement(mode), 'abilities', 'movement', ({ dictionary }) => [dictionary.contentWizard.creature.modes[mode]]);
-  }
-  if (sheet.size) add(searchId.movement('size'), 'abilities', 'movement', ({ dictionary }) => [dictionary.characters.sheet.size, sheet.size ? dictionary.rules.sizes[sheet.size] : null]);
   add(searchId.resistances, 'abilities', 'defenses', ({ dictionary }) => {
     const types = dictionary.contentWizard.vocabulary.damageTypes;
     return [dictionary.characters.sheet.resistances, ...sheet.resistances.map((type) => types[type as keyof typeof types])];
   });
+  add(searchId.vulnerabilities, 'abilities', 'weaknesses', ({ dictionary }) => [dictionary.characters.sheet.vulnerabilities]);
 
   // Actions
   module('attacks', 'actions', ({ dictionary }) => [dictionary.characters.play.attacks]);

@@ -21,10 +21,12 @@ export function describeEncounter(
   health: Record<string, string>,
   outcomes: Record<string, string>,
   conditions: Record<string, string> = {},
+  abilities: Record<string, string> = {},
 ): EventLine[] {
   const derived = deriveState(events, authority);
   const accepted = new Set(derived.accepted);
   const attacks = new Map(derived.attacks.map((record) => [record.seq, record]));
+  const recordOf = (seq: number, target?: string) => derived.attacks.find((record) => record.seq === seq && (target === undefined || record.target === target));
   const names = new Map<string, string>();
   for (const entry of events) if (entry.scope === 'all' && entry.event.t === 'join') for (const item of entry.event.combatants) names.set(item.pid, item.name);
   const name = (pid: string) => names.get(pid) ?? t.someone;
@@ -64,8 +66,18 @@ export function describeEncounter(
         const record = attacks.get(seq);
         return record ? formatMessage(record.critical ? t.attackCritical : t.attack, { attacker: name(event.pid), target: name(event.target), attack: event.name, total: record.total }) : null;
       }
+      case 'saveact':
+        return formatMessage(t.saveAction, { actor: name(event.pid), action: event.name, targets: event.targets.map(name).join(', '), ability: abilities[event.ability] ?? event.ability });
+      case 'save': {
+        const total = (event.mode === 'advantage' ? Math.max(...event.dice) : event.mode === 'disadvantage' ? Math.min(...event.dice) : event.dice[0]) + event.mod;
+        return formatMessage(t.save, { name: name(event.pid), total });
+      }
+      case 'effect':
+        return event.targets.length > 0 ? formatMessage(t.effect, { actor: name(event.pid), action: event.name, targets: event.targets.map(name).join(', ') }) : formatMessage(t.effectAlone, { actor: name(event.pid), action: event.name });
+      case 'giveup':
+        return formatMessage(event.on ? t.gaveUp : t.fightsOn, { name: name(event.pid) });
       case 'resolve': {
-        const record = attacks.get(event.attack);
+        const record = recordOf(event.attack, event.target);
         if (!record) return null;
         const outcome = outcomes[event.outcome];
         return event.outcome === 'miss' || event.outcome === 'none'
@@ -82,6 +94,16 @@ export function describeEncounter(
       }
       case 'deathsave':
         return formatMessage(t.deathSave, { name: name(event.pid), die: event.die });
+      case 'chase':
+        return formatMessage(t.chase, { quarry: t.quarries[event.quarry], lead: event.lead });
+      case 'move': {
+        const total = event.dice[0] + event.mod;
+        return formatMessage(t.move, { name: name(event.pid), move: t.moves[event.move], total });
+      }
+      case 'chaseround':
+        return event.hidden ? t.chaseHidden : formatMessage(t.chaseRound, { round: event.round, lead: event.lead });
+      case 'chaseoff':
+        return t.chaseOff;
       case 'end':
         return t.end;
       default:

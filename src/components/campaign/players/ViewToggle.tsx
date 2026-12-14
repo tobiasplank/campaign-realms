@@ -10,7 +10,7 @@ export type OverviewView = 'table' | 'cards';
 const isView = (value: unknown): value is OverviewView => value === 'table' || value === 'cards';
 
 export function useOverviewView(storageKey: string): [OverviewView, (view: OverviewView) => void] {
-  const [view, setView] = useState<OverviewView>('table');
+  const [view, setView] = useState<OverviewView>('cards');
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem(storageKey);

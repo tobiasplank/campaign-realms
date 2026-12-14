@@ -23,10 +23,12 @@ import type { ContentSource } from '../../../lib/rules/srd521/content';
 import type { Problem } from '../../../lib/rules/srd521/problems';
 import { checkCharacter, contentForCharacter, loadCampaignContext } from '../../../lib/characters/campaignCheck';
 import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
+import { isCampaignDm } from '../../../lib/rbac';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { createRulesLabels } from '../../character/labels';
-import AdvancementManager, { type AdvancementCharacter } from './AdvancementManager';
+import KeyFingerprints from '../workspace/KeyFingerprints';
+import { useAdvancementFlags } from './useAdvancementFlags';
 import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
 import DistributionHistory from '../distribution/DistributionHistory';
 import { usePartyData } from '../workspace/CampaignParties';
@@ -35,6 +37,8 @@ import NpcOverview from './NpcOverview';
 import PartyRoster from './PartyRoster';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import { useNpcSummaries } from './useNpcSummaries';
+import { NEW_CHARACTER_PATH } from '../../../lib/characters/paths';
+import type { PartyCast } from '../../../lib/campaignContent/payload';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import type { CharacterCardSection, CharacterSheetSection } from '../../../lib/rules/srd521/parse';
@@ -49,6 +53,8 @@ interface PlayerManagementProps {
   /** Content and rules for the sheet check (DM roles only) */
   sources: ContentSource[];
   rules: CampaignCharacterRules;
+  /** Members other than guests may create or bring a character */
+  canBring: boolean;
   members: CampaignPlayer[];
   records: CampaignCharacterRecord[];
 }
@@ -85,8 +91,9 @@ async function openRows(
       let problems: CharacterRow['problems'] = null;
       if (sheet.ok) {
         if (record.status === 'complete') {
-          const state = await approvalState(approvalTarget(record), sheet.plaintext);
-          status = state.kind;
+          // Characters of DM roles need no approval
+          const ownerIsDm = isCampaignDm(props.members.find((member) => member.id === record.owner.id)?.role);
+          status = ownerIsDm ? 'approved' : (await approvalState(approvalTarget(record), sheet.plaintext)).kind;
         }
         const value: CharacterSheetSection = sheet.value;
         const content = contentForCharacter(props.sources, context, record.id);
@@ -157,16 +164,6 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
 
   const requests = parties.memberships.filter((row) => row.status === 'requested').length;
   const memberNames = new Map(members.map((member) => [member.id, member.name]));
-  const advancing: AdvancementCharacter[] = (rows ?? [])
-    .filter((row) => row.record.status === 'complete' && row.card)
-    .map((row) => ({
-      id: row.record.id,
-      name: row.card?.name || dictionary.advancement.unknownCharacter,
-      ownerId: row.record.owner.id,
-      ownerName: memberNames.get(row.record.owner.id) || t.unnamedMember,
-      level: row.card?.level ?? null,
-    }));
-
   // Player characters for the overview: DM roles with approval state and open points
   const rowById = new Map((rows ?? []).map((row) => [row.record.id, row]));
   const overview: OverviewCharacter[] = records.map((record) => {
@@ -180,48 +177,50 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
       level: card?.level ?? null,
       ownerId: record.owner.id,
       ownerName: memberNames.get(record.owner.id) || record.owner.name,
+      portrait: row?.card?.portrait ?? cards.get(record.id)?.portrait ?? null,
       ...(props.isDm && row ? { status: row.status, problems: row.problems } : {}),
     };
   });
+  // Characters with a level up waiting or an open entry of their player
+  const advancing = useAdvancementFlags(props.campaignId, identity, props.rules, overview);
   const owners = new Set(records.map((record) => record.owner.id));
   const without = members.filter((member) => !owners.has(member.id) && member.role !== 'guest').map((member) => ({ id: member.id, name: member.name }));
 
   const tabs: TabItem<PlayerTab>[] = [
-    { id: 'parties', label: t.tabs.parties, icon: 'flag', ...(props.isDm && requests > 0 ? { count: requests } : {}) },
-    { id: 'characters', label: t.tabs.characters, icon: 'users', count: records.length },
+    { id: 'characters', label: t.tabs.characters, icon: 'users', ...(props.isDm && requests > 0 ? { count: requests } : { count: records.length }) },
     { id: 'npcs', label: t.tabs.npcs, icon: 'user' },
     ...(props.isDm ? [{ id: 'distribution' as const, label: t.tabs.distribution, icon: 'package' as const }] : []),
-    ...(props.isDm && props.rules.advancement !== 'free' ? [{ id: 'advancement' as const, label: t.tabs.advancement, icon: 'level-up' as const }] : []),
+    { id: 'fingerprints', label: t.tabs.fingerprints, icon: 'fingerprint' },
   ];
   const [tab, setTab] = useTab(tabs.map((item) => item.id));
+
+  /** Parties of one cast; parties created here get that cast */
+  const roster = (cast: PartyCast) => (
+    <PartyRoster
+      campaignId={props.campaignId}
+      campaignPublicId={props.campaignPublicId}
+      userId={props.userId}
+      identity={identity}
+      lang={props.lang}
+      isDm={props.isDm}
+      parties={parties}
+      records={records}
+      cards={cards}
+      npcs={npcs}
+      memberNames={memberNames}
+      dictionary={dictionary}
+      sources={props.sources}
+      cast={cast}
+    />
+  );
 
   return (
     <div className="space-y-6">
       {failed && <Alert tone="danger">{t.failed}</Alert>}
       <Tabs tabs={tabs} value={tab} onChange={setTab} label={t.tabsLabel} idPrefix={TAB_PREFIX} />
 
-      <div {...tabPanelProps(TAB_PREFIX, 'parties', tab === 'parties')} className="space-y-4">
+      <div {...tabPanelProps(TAB_PREFIX, 'characters', tab === 'characters')} className="space-y-8">
         {props.isDm && requests > 0 && <Alert tone="warning">{formatMessage(t.requestsOpen, { count: requests })}</Alert>}
-        {tab === 'parties' && (
-          <PartyRoster
-            campaignId={props.campaignId}
-            campaignPublicId={props.campaignPublicId}
-            userId={props.userId}
-            identity={identity}
-            lang={props.lang}
-            isDm={props.isDm}
-            parties={parties}
-            records={records}
-            cards={cards}
-            npcs={npcs}
-            memberNames={memberNames}
-            dictionary={dictionary}
-            sources={props.sources}
-          />
-        )}
-      </div>
-
-      <div {...tabPanelProps(TAB_PREFIX, 'characters', tab === 'characters')}>
         {tab === 'characters' &&
           (props.isDm && !rows && !failed ? (
             <p className="flex items-center gap-2 text-sm text-fg-muted">
@@ -236,6 +235,9 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
               campaignId={props.campaignId}
               campaignPublicId={props.campaignPublicId}
               parties={parties}
+              advancing={advancing}
+              partySection={roster('pc')}
+              newCharacterHref={props.canBring ? `${NEW_CHARACTER_PATH}?campaign=${props.campaignPublicId}&back=${encodeURIComponent(window.location.pathname + window.location.search)}` : null}
               dictionary={dictionary}
             />
           ))}
@@ -243,7 +245,17 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
 
       <div {...tabPanelProps(TAB_PREFIX, 'npcs', tab === 'npcs')}>
         {tab === 'npcs' && (
-          <NpcOverview campaignId={props.campaignId} campaignPublicId={props.campaignPublicId} lang={props.lang} isDm={props.isDm} identity={identity} members={members} parties={parties} dictionary={dictionary} />
+          <NpcOverview
+            campaignId={props.campaignId}
+            campaignPublicId={props.campaignPublicId}
+            lang={props.lang}
+            isDm={props.isDm}
+            identity={identity}
+            members={members}
+            parties={parties}
+            partySection={roster('npc')}
+            dictionary={dictionary}
+          />
         )}
       </div>
 
@@ -271,35 +283,25 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
         </div>
       )}
 
-      {props.isDm && props.rules.advancement !== 'free' && (
-        <div {...tabPanelProps(TAB_PREFIX, 'advancement', tab === 'advancement')}>
-          {tab === 'advancement' && rows && (
-            <AdvancementManager
-              campaignId={props.campaignId}
-              identity={identity}
-              rules={props.rules}
-              characters={advancing}
-              parties={parties}
-              memberNames={memberNames}
-              dictionary={dictionary}
-              lang={props.lang}
-            />
-          )}
-        </div>
-      )}
+      <div {...tabPanelProps(TAB_PREFIX, 'fingerprints', tab === 'fingerprints')}>
+        {tab === 'fingerprints' && <KeyFingerprints lang={props.lang} userId={props.userId} campaignId={props.campaignId} />}
+      </div>
     </div>
   );
 }
 
-type PlayerTab = 'parties' | 'characters' | 'npcs' | 'distribution' | 'advancement';
+type PlayerTab = 'characters' | 'npcs' | 'distribution' | 'fingerprints';
 const TAB_PREFIX = 'players';
-const PLAYER_TABS: readonly PlayerTab[] = ['parties', 'characters', 'npcs', 'distribution', 'advancement'];
+const PLAYER_TABS: readonly PlayerTab[] = ['characters', 'npcs', 'distribution', 'fingerprints'];
+/** Tabs that were merged or replaced; old links still land on their successor */
+const FORMER_TABS: Record<string, PlayerTab> = { parties: 'characters', advancement: 'fingerprints' };
 
 /** The open tab, kept in `?tab=` so links and reloads land on it */
 function useTab(available: readonly PlayerTab[]): [PlayerTab, (tab: PlayerTab) => void] {
-  const [tab, setTab] = useState<PlayerTab>('parties');
+  const [tab, setTab] = useState<PlayerTab>('characters');
   useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get('tab');
+    const param = new URLSearchParams(window.location.search).get('tab') ?? '';
+    const requested = FORMER_TABS[param] ?? param;
     const match = PLAYER_TABS.find((candidate) => candidate === requested);
     if (match && available.includes(match)) setTab(match);
     // Read once on load
@@ -310,7 +312,7 @@ function useTab(available: readonly PlayerTab[]): [PlayerTab, (tab: PlayerTab) =
     url.searchParams.set('tab', next);
     window.history.replaceState(null, '', url);
   };
-  return [available.includes(tab) ? tab : 'parties', change];
+  return [available.includes(tab) ? tab : 'characters', change];
 }
 
 export default function PlayerManagement(props: PlayerManagementProps) {

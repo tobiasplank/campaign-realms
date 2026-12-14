@@ -5,9 +5,9 @@
  *
  * SRD 5.2.1 stat blocks list gear by name ("Leather Armor, Scimitar,
  * Shield"); names are matched against the item names in the reader's
- * language. Natural weapons are not gear and never appear. Coins are not
- * generated: the SRD has no treasure table by challenge rating to rely on,
- * so the Dungeon Master enters them.
+ * language. Natural weapons are not gear and never appear. Encounters
+ * (phase E2) send exact items and coins instead: planned loot, the gear of
+ * the defeated and the loot generator (src/lib/encounters/lootGenerator.ts).
  */
 import type { ConditionStage } from './conditions';
 
@@ -26,6 +26,10 @@ export interface LootPrefill {
   items?: LootItem[];
   /** Coins of the standard currency by denomination id (quest rewards) */
   coins?: Record<string, number>;
+  /** Numbers on the SRD Trinkets table found in the fight (phase E6) */
+  trinkets?: number[];
+  /** How the fight ended; a defeat hands over XP only (phase E6) */
+  result?: 'victory' | 'defeat';
 }
 
 export interface LootItem {
@@ -81,6 +85,10 @@ export function takeLootPrefill(campaignId: string): LootPrefill | null {
       gear: value.gear.filter((line): line is string => typeof line === 'string').slice(0, 200),
       ...(parseLootItems(value.items) ? { items: parseLootItems(value.items) } : {}),
       ...(parseLootCoins(value.coins) ? { coins: parseLootCoins(value.coins) } : {}),
+      ...(Array.isArray(value.trinkets) && value.trinkets.some((n) => Number.isInteger(n) && n >= 1 && n <= 100)
+        ? { trinkets: value.trinkets.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 100).slice(0, 10) }
+        : {}),
+      ...(value.result === 'victory' || value.result === 'defeat' ? { result: value.result } : {}),
     };
   } catch {
     return null;

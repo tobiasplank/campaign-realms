@@ -12,9 +12,11 @@
  * listed combatants; others (joined or rolled later) are placed by their
  * initiative among them. Combatants without initiative come last.
  */
-import type { EncounterSide } from './prepared';
+import { campOf, type EncounterSide, type Slide } from './prepared';
+import { exhaustedSpeed, HIDE_FROM_LEAD, LEAD_MAX, leadChange, speedBonus, strainDc, type ChaseValues, type PursuitMove, type PursuitQuarry } from './pursuit';
 import type { ToggleCondition } from '../play/conditions';
-import { applyHpChange, attackTotal, concentrationDc, damageTotal, isCritical, naturalOf, type AttackOption, type AttackOutcome, type CombatantKind, type DmEvent, type EncounterEvent, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type ResourceEntry, type Revealed } from './events';
+import type { Ability } from '../srd/schema';
+import { applyHpChange, attackTotal, concentrationDc, damageTotal, isCritical, naturalOf, rolledTotal, type AttackOption, type AttackOutcome, type CombatantKind, type DmEvent, type EncounterEvent, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type ResourceEntry, type Revealed, type RewardPlan, type EncounterResult } from './events';
 
 export interface Combatant {
   pid: string;
@@ -41,6 +43,10 @@ export interface Combatant {
   attacks: AttackOption[];
   /** DM roles only: Constitution save bonus from the stat block (phase P6d) */
   conSave: number | null;
+  /** DM roles only: save bonuses of the stat block (phase E5) */
+  saves: Partial<Record<Ability, number>>;
+  /** DM roles only: the attack names of the stat block's Multiattack */
+  multi: string[];
   /** DM roles only: the NPC behind the combatant */
   npcId: string | null;
   /** DM roles only: the stat block behind a monster (`srd:<slug>`, `creature:<id>`) */
@@ -49,10 +55,49 @@ export interface Combatant {
   resources: TrackedResource[];
   conditions: ToggleCondition[];
   concentrating: boolean;
+  /** Player characters: gave up the fight (phase E4) */
+  gaveUp: boolean;
   /** DCs of Constitution saves the combatant still owes after damage */
   concChecks: number[];
   /** Order of joining, for ties */
   joined: number;
+  /** DM roles only: what the combatant brings to a pursuit (phase E6) */
+  chase: ChaseValues | null;
+}
+
+/** A move in a pursuit round (phase E6) */
+export interface PursuitMoveRecord {
+  seq: number;
+  pid: string;
+  move: PursuitMove;
+  natural: number;
+  total: number;
+  perception?: number;
+  /** Player characters: Speed after Exhaustion */
+  speed?: number;
+  /** The strain save of the round, when it was due */
+  strain?: { total: number; dc: number; failed: boolean };
+}
+
+export type PursuitOutcome = 'escaped' | 'caught';
+
+/** A running pursuit (phase E6, house rule) */
+export interface PursuitState {
+  quarry: PursuitQuarry;
+  lead: number;
+  strainFrom: number;
+  round: number;
+  /** Moves of the current round */
+  moves: PursuitMoveRecord[];
+  /** Moves of the round before, for the log */
+  last: PursuitMoveRecord[];
+  /** DC the pursuers must reach this round, set by an obstacle */
+  obstacle: number | null;
+  outcome: PursuitOutcome | null;
+  /** Exhaustion levels gained in the pursuit by combatant */
+  exhaustion: Record<string, number>;
+  /** Lead after each round, starting with the opening lead */
+  history: number[];
 }
 
 /** An attack and how it was resolved (phase P6c) */
@@ -67,15 +112,27 @@ export interface AttackRecord {
   /** Rolled damage */
   damage: number;
   outcome: AttackOutcome | 'pending';
-  /** Damage the outcome applied */
+  /** Damage the outcome applied (healing for effects that heal) */
   applied: number;
+  /** 'attack': rolled against the armor class; 'save': the target saves; 'effect': no roll (phase E5) */
+  kind: 'attack' | 'save' | 'effect';
+  /** Effects: heals instead of damaging */
+  heals?: boolean;
+  /** Save actions: the save the target owes and, once rolled, its result */
+  save?: { ability: Ability; dc: number; half: boolean; total: number | null; natural: number | null };
+  /** Condition on a failed save */
+  condition?: ToggleCondition;
+  /** A spell's slot level */
+  level?: number;
 }
 
 /** A change to a player character's hit points the owner's browser books (phase P6b, P6c) */
 export type PcEffect =
   | { seq: number; pid: string; change: 'damage' | 'heal' | 'temp'; amount: number; critical: boolean }
   | { seq: number; pid: string; change: 'condition'; condition: ToggleCondition; on: boolean }
-  | { seq: number; pid: string; change: 'deathsave'; die: number };
+  | { seq: number; pid: string; change: 'deathsave'; die: number }
+  /** One more Exhaustion level (failed strain save in a pursuit) */
+  | { seq: number; pid: string; change: 'exhaustion' };
 
 /** A change to an NPC's hit points or conditions a DM role's browser books into the NPC's play state */
 export type NpcEffect =
@@ -94,15 +151,27 @@ export interface EncounterState {
   round: number;
   /** Whose turn it is; null before the first turn */
   turn: string | null;
+  /** Event number that started the current turn (results since then show on the target cards) */
+  turnSeq: number;
   combatants: Combatant[];
   ended: boolean;
+  /** How the fight ended, when the DM chose it */
+  result: EncounterResult | null;
   notes: string | null;
+  /** Lobby text for everyone (phase E3) */
+  brief: { description?: string; place?: string } | null;
+  /** Presentation for everyone (phase E3) */
+  slides: Slide[];
+  /** DM roles only: planned loot and XP (phase E2) */
+  reward: RewardPlan | null;
   /** Numbers of the events that took effect, in order */
   accepted: number[];
   attacks: AttackRecord[];
   pcEffects: PcEffect[];
   /** DM roles only: changes to NPCs (their id is in the DM-only stats) */
   npcEffects: NpcEffect[];
+  /** A pursuit, while it runs and after its outcome until DM roles leave it (phase E6) */
+  pursuit: PursuitState | null;
 }
 
 export interface Authority {
@@ -115,7 +184,7 @@ export interface Authority {
 /** Conditions that end concentration (they include Incapacitated) */
 const INCAPACITATING = new Set<ToggleCondition>(['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious']);
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, combatants: [], ended: false, notes: null, accepted: [], attacks: [], pcEffects: [], npcEffects: [] });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], pcEffects: [], npcEffects: [], pursuit: null });
 
 const byInitiative = (a: Combatant, b: Combatant): number => {
   if (a.initiative === null || b.initiative === null) return a.initiative === null ? (b.initiative === null ? a.joined - b.joined : 1) : -1;
@@ -174,12 +243,22 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     }
     const event = entry.event as PublicEvent;
     if (!isDm && !playerMayApply(event, entry.authorId)) continue;
-    if (event.t === 'resolve' && !resolvable(event.attack, event.override === true)) continue;
+    if (event.t === 'resolve' && !resolvable(event.attack, event.target, event.override === true)) continue;
     if (event.t === 'attack' && (!find(event.pid) || !find(event.target))) continue;
+    if ((event.t === 'saveact' || event.t === 'effect') && !find(event.pid)) continue;
+    if (event.t === 'save' && !owedSave(event.act, event.pid)) continue;
     state.accepted.push(entry.seq);
     switch (event.t) {
       case 'start':
         state.title = event.title;
+        break;
+      case 'brief': {
+        const { t: _t, ...brief } = event;
+        state.brief = brief;
+        break;
+      }
+      case 'story':
+        state.slides = event.slides;
         break;
       case 'join':
         for (const item of event.combatants) {
@@ -202,13 +281,17 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
             pendingHp: 0,
             attacks: [],
             conSave: null,
+            saves: {},
+            multi: [],
             npcId: null,
             source: null,
             resources: [],
             conditions: [],
             concentrating: false,
+            gaveUp: false,
             concChecks: [],
             joined: joined++,
+            chase: null,
           });
         }
         reorder();
@@ -244,6 +327,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       case 'turn':
         if (find(event.pid)) {
           state.turn = event.pid;
+          state.turnSeq = entry.seq;
           state.round = event.round;
           startTurn(event.pid, entry.seq);
         }
@@ -320,24 +404,68 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
           damage: damageTotal(event),
           outcome: 'pending',
           applied: 0,
+          kind: 'attack',
+          ...(event.level ? { level: event.level } : {}),
         });
+        if (event.conc) startConcentration(event.pid);
         break;
-      case 'resolve': {
-        const record = state.attacks.find((item) => item.seq === event.attack)!;
-        const delta = event.amount - record.applied;
-        const first = record.outcome === 'pending';
-        record.outcome = event.outcome;
-        record.applied = event.amount;
-        const target = find(record.target);
-        if (!target || delta === 0) break;
-        if (target.kind === 'pc') {
-          target.pendingHp++;
-          state.pcEffects.push({ seq: entry.seq, pid: target.pid, change: delta > 0 ? 'damage' : 'heal', amount: Math.abs(delta), critical: delta > 0 && first && record.critical });
-        } else if (target.hp) {
-          target.hp = applyHpChange(target.hp, delta > 0 ? 'damage' : 'heal', Math.abs(delta));
-          if (target.kind === 'npc') state.npcEffects.push({ seq: entry.seq, pid: target.pid, change: delta > 0 ? 'damage' : 'heal', amount: Math.abs(delta), critical: delta > 0 && first && record.critical });
+      case 'saveact':
+        for (const target of event.targets) {
+          if (!find(target)) continue;
+          state.attacks.push({
+            seq: entry.seq,
+            pid: event.pid,
+            target,
+            name: event.name,
+            natural: 0,
+            total: 0,
+            critical: false,
+            damage: rolledTotal(event.damage),
+            outcome: 'pending',
+            applied: 0,
+            kind: 'save',
+            save: { ability: event.ability, dc: event.dc, half: event.half, total: null, natural: null },
+            ...(event.condition ? { condition: event.condition } : {}),
+            ...(event.level ? { level: event.level } : {}),
+          });
         }
-        if (delta > 0) damaged(target, delta);
+        if (event.conc) startConcentration(event.pid);
+        break;
+      case 'save': {
+        const record = state.attacks.find((item) => item.seq === event.act && item.target === event.pid && item.kind === 'save')!;
+        const natural = naturalOf(event.mode, event.dice);
+        record.save = { ...record.save!, natural, total: natural + event.mod };
+        break;
+      }
+      case 'effect': {
+        const amount = rolledTotal(event.heal ?? event.damage);
+        for (const target of event.targets) {
+          if (!find(target)) continue;
+          const record: AttackRecord = {
+            seq: entry.seq,
+            pid: event.pid,
+            target,
+            name: event.name,
+            natural: 0,
+            total: 0,
+            critical: false,
+            damage: amount,
+            outcome: event.heal || event.damage ? 'pending' : 'hit',
+            applied: 0,
+            kind: 'effect',
+            ...(event.heal ? { heals: true } : {}),
+            ...(event.level ? { level: event.level } : {}),
+          };
+          state.attacks.push(record);
+          // Healing and automatic damage take effect right away
+          if (event.heal || event.damage) settle(record, 'hit', amount, entry.seq);
+        }
+        if (event.conc) startConcentration(event.pid);
+        break;
+      }
+      case 'resolve': {
+        const record = recordOf(event.attack, event.target)!;
+        settle(record, event.outcome, event.amount, entry.seq);
         break;
       }
       case 'pcstate': {
@@ -350,8 +478,56 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         }
         break;
       }
+      case 'giveup': {
+        const item = find(event.pid);
+        if (item?.kind === 'pc') item.gaveUp = event.on;
+        break;
+      }
+      case 'chase':
+        state.pursuit = { quarry: event.quarry, lead: event.lead, strainFrom: event.strainFrom, round: 1, moves: [], last: [], obstacle: null, outcome: null, exhaustion: state.pursuit?.exhaustion ?? {}, history: [event.lead] };
+        break;
+      case 'move': {
+        const pursuit = state.pursuit;
+        const item = find(event.pid);
+        if (!pursuit || pursuit.outcome || event.round !== pursuit.round || !item) break;
+        const side = pursuitSide(state, item);
+        if (!side || pursuit.moves.some((move) => move.pid === item.pid)) break;
+        if (event.move !== 'run' && (side !== 'quarry' || (event.move === 'hide' && pursuit.lead < HIDE_FROM_LEAD))) break;
+        const natural = naturalOf(event.mode, event.dice);
+        const dc = strainDc(pursuit.round, pursuit.strainFrom);
+        let strain: PursuitMoveRecord['strain'];
+        if (dc !== null && event.con) {
+          const total = event.con.dice[0] + event.con.mod;
+          strain = { total, dc, failed: total < dc };
+          if (strain.failed) {
+            pursuit.exhaustion[item.pid] = (pursuit.exhaustion[item.pid] ?? 0) + 1;
+            if (item.kind === 'pc') state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: 'exhaustion' });
+            if (item.kind === 'npc') state.npcEffects.push({ seq: entry.seq, pid: item.pid, change: 'exhaustion' });
+          }
+        }
+        pursuit.moves.push({ seq: entry.seq, pid: item.pid, move: event.move, natural, total: natural + event.mod, ...(event.perception !== undefined ? { perception: event.perception } : {}), ...(event.speed !== undefined ? { speed: event.speed } : {}), ...(strain ? { strain } : {}) });
+        break;
+      }
+      case 'chaseround': {
+        const pursuit = state.pursuit;
+        if (!pursuit || pursuit.outcome || event.round !== pursuit.round) break;
+        const obstacles = pursuit.moves.filter((move) => move.move === 'obstacle').map((move) => move.total);
+        pursuit.obstacle = obstacles.length > 0 ? Math.max(...obstacles) : null;
+        pursuit.lead = event.lead;
+        pursuit.history.push(event.lead);
+        pursuit.last = pursuit.moves;
+        pursuit.moves = [];
+        if (event.hidden || event.lead >= LEAD_MAX) pursuit.outcome = 'escaped';
+        else if (event.lead <= 0) pursuit.outcome = 'caught';
+        else pursuit.round++;
+        break;
+      }
+      case 'chaseoff':
+        state.pursuit = null;
+        break;
       case 'end':
         state.ended = true;
+        state.result = event.result ?? null;
         break;
     }
   }
@@ -360,6 +536,11 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
   function applyDm(event: DmEvent, seq: number) {
     if (event.t === 'notes') {
       state.notes = event.text;
+      return;
+    }
+    if (event.t === 'reward') {
+      const { t: _t, ...plan } = event;
+      state.reward = plan;
       return;
     }
     if (event.t === 'use' || event.t === 'recharge') {
@@ -392,8 +573,11 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       item.stats = { ac: entry.ac, hpMax: entry.hpMax };
       if (entry.attacks) item.attacks = entry.attacks;
       if (entry.conSave !== undefined) item.conSave = entry.conSave;
+      if (entry.saves) item.saves = entry.saves;
+      if (entry.multi) item.multi = entry.multi;
       if (entry.npcId && item.kind === 'npc') item.npcId = entry.npcId;
       if (entry.source && item.kind === 'monster') item.source = entry.source;
+      if (entry.chase) item.chase = entry.chase;
       if (entry.resources) item.resources = entry.resources.map((resource) => ({ ...resource, spent: resource.spent ?? 0, due: false }));
       if (!item.hp && entry.hpMax !== null && item.kind !== 'pc') item.hp = { hp: entry.hp ?? entry.hpMax, hpMax: entry.hpMax, temp: entry.temp ?? 0 };
       if (item.initiative === null) item.initMod = entry.initMod;
@@ -418,6 +602,44 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
   }
 
   /** Damage to a concentrating combatant asks for a Constitution save; 0 hit points end concentration */
+  /** Sets an outcome and applies the change in hit points against what was applied before */
+  function settle(record: AttackRecord, outcome: AttackOutcome, amount: number, seq: number) {
+    const first = record.outcome === 'pending';
+    // Healing counts the other way round
+    const delta = (amount - record.applied) * (record.heals ? -1 : 1);
+    record.outcome = outcome;
+    record.applied = amount;
+    const target = find(record.target);
+    if (!target || delta === 0) return;
+    const critical = delta > 0 && first && record.critical;
+    if (target.kind === 'pc') {
+      target.pendingHp++;
+      state.pcEffects.push({ seq, pid: target.pid, change: delta > 0 ? 'damage' : 'heal', amount: Math.abs(delta), critical });
+    } else if (target.hp) {
+      target.hp = applyHpChange(target.hp, delta > 0 ? 'damage' : 'heal', Math.abs(delta));
+      if (target.kind === 'npc') state.npcEffects.push({ seq, pid: target.pid, change: delta > 0 ? 'damage' : 'heal', amount: Math.abs(delta), critical });
+    }
+    if (delta > 0) damaged(target, delta);
+  }
+
+  function recordOf(seq: number, target: string | undefined): AttackRecord | undefined {
+    return state.attacks.find((item) => item.seq === seq && (target === undefined || item.target === target));
+  }
+
+  /** A save the target still owes */
+  function owedSave(seq: number, target: string): boolean {
+    const record = state.attacks.find((item) => item.seq === seq && item.target === target && item.kind === 'save');
+    return !!record && record.outcome === 'pending' && record.save?.total === null;
+  }
+
+  /** A new concentration spell replaces the one before */
+  function startConcentration(pid: string) {
+    const item = find(pid);
+    if (!item) return;
+    item.concentrating = true;
+    item.concChecks = [];
+  }
+
   function damaged(item: Combatant, amount: number) {
     if (!item.concentrating) return;
     if (item.hp && item.hp.hp === 0) {
@@ -433,14 +655,16 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
   }
 
   /** An attack resolves once; later outcomes must say they replace it */
-  function resolvable(seq: number, override: boolean): boolean {
-    const record = state.attacks.find((item) => item.seq === seq);
-    return !!record && (record.outcome === 'pending') !== override;
+  function resolvable(seq: number, target: string | undefined, override: boolean): boolean {
+    const record = recordOf(seq, target);
+    if (!record) return false;
+    // A save action's part waits for the save, unless DM roles settle it by hand
+    return (record.outcome === 'pending') !== override;
   }
 
   function playerMayApply(event: PublicEvent, authorId: string | null): boolean {
     if (authorId === null) return false;
-    if (event.t === 'attack') {
+    if (event.t === 'attack' || event.t === 'saveact' || event.t === 'effect' || event.t === 'save') {
       const item = find(event.pid);
       return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
     }
@@ -449,6 +673,10 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       return !!item?.characterId && authority.owners.get(item.characterId) === authorId && item.initiative === null;
     }
     if (event.t === 'cond' || event.t === 'conc' || event.t === 'concsave' || event.t === 'deathsave') {
+      const item = find(event.pid);
+      return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
+    }
+    if (event.t === 'giveup' || event.t === 'move') {
       const item = find(event.pid);
       return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
     }
@@ -463,4 +691,87 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     }
     return false;
   }
+}
+
+/**
+ * Whether the fight looks decided (phase E4), for the DM's end prompt:
+ * victory when every opponent is defeated; defeat when more than half of the
+ * player characters gave up, or when every player character is dying or dead
+ * and every ally is defeated.
+ */
+export function decidedResult(state: EncounterState): EncounterResult | null {
+  if (state.ended || state.turn === null) return null;
+  const foes = state.combatants.filter((item) => item.side === 'enemies');
+  const players = state.combatants.filter((item) => item.kind === 'pc' && item.side === 'players');
+  const allies = state.combatants.filter((item) => item.side === 'allies');
+  if (players.length > 0 && players.filter((item) => item.gaveUp).length * 2 > players.length) return 'defeat';
+  const down = (item: Combatant) => (item.kind === 'pc' ? !!item.pc && (item.pc.dying || item.pc.dead) : item.health === 'defeated');
+  if (players.length > 0 && players.every(down) && allies.every(down)) return 'defeat';
+  if (foes.length > 0 && foes.every((item) => item.health === 'defeated')) return 'victory';
+  return null;
+}
+
+/** Whether a combatant can still move (pursuits): not defeated, dying or dead */
+const canMove = (item: Combatant) => (item.kind === 'pc' ? !(item.pc && (item.pc.dying || item.pc.dead)) : item.health !== 'defeated');
+
+/** A combatant's part in the pursuit: fleeing, pursuing or none (neutral, down, no pursuit) */
+export function pursuitSide(state: EncounterState, item: Combatant): 'quarry' | 'pursuer' | null {
+  if (!state.pursuit || !canMove(item)) return null;
+  const camp = campOf(item.side);
+  if (camp === 'neutral') return null;
+  const quarryCamp = state.pursuit.quarry === 'players' ? 'friend' : 'foe';
+  return camp === quarryCamp ? 'quarry' : 'pursuer';
+}
+
+/** Exhaustion of a monster or NPC in the pursuit: its level before plus what the pursuit added (DM roles) */
+export const pursuitExhaustion = (state: EncounterState, item: Combatant): number => (item.chase?.exhaustion ?? 0) + (state.pursuit?.exhaustion[item.pid] ?? 0);
+
+/**
+ * Speed bonus of a run (phase E6): 1 per 10 feet above the slowest mover of
+ * the other side, after Exhaustion. Monsters and NPCs take their Speed from
+ * the DM-only stats, player characters from their move; movers whose Speed
+ * is unknown don't count.
+ */
+export function pursuitSpeedBonus(state: EncounterState, pid: string): number {
+  const pursuit = state.pursuit;
+  const item = state.combatants.find((other) => other.pid === pid);
+  if (!pursuit || !item) return 0;
+  const speedOf = (other: Combatant): number | null => {
+    if (other.kind === 'pc') return pursuit.moves.find((move) => move.pid === other.pid)?.speed ?? null;
+    return other.chase ? exhaustedSpeed(other.chase.speed, pursuitExhaustion(state, other)) : null;
+  };
+  const own = speedOf(item);
+  const side = pursuitSide(state, item);
+  if (own === null || !side) return 0;
+  const others = state.combatants.filter((other) => { const otherSide = pursuitSide(state, other); return otherSide !== null && otherSide !== side; }).flatMap((other) => speedOf(other) ?? []);
+  return speedBonus(own, others.length > 0 ? Math.min(...others) : null);
+}
+
+/**
+ * DM roles close a pursuit round (phase E6): the best runs of both sides
+ * (with the speed bonus) move the lead (an obstacle of the round before blocks pursuers below its
+ * DC); a quarry that hides at or above the best passive Perception of the
+ * pursuers escapes. Pursuer values come from the DM-only stats or, for
+ * player characters, from their moves.
+ */
+export function closePursuitRound(state: EncounterState): { lead: number; hidden: boolean } | null {
+  const pursuit = state.pursuit;
+  if (!pursuit || pursuit.outcome) return null;
+  const byPid = new Map(state.combatants.map((item) => [item.pid, item]));
+  const sideOf = (pid: string) => {
+    const item = byPid.get(pid);
+    return item ? pursuitSide(state, item) : null;
+  };
+  const best = (values: number[]) => (values.length > 0 ? Math.max(...values) : 0);
+  // The speed bonus counts for the lead; an obstacle is met by the roll alone
+  const run = (move: PursuitMoveRecord) => move.total + pursuitSpeedBonus(state, move.pid);
+  const quarryRun = best(pursuit.moves.filter((move) => move.move === 'run' && sideOf(move.pid) === 'quarry').map(run));
+  const pursuerRun = best(
+    pursuit.moves.filter((move) => move.move === 'run' && sideOf(move.pid) === 'pursuer' && (pursuit.obstacle === null || move.total >= pursuit.obstacle)).map(run),
+  );
+  const pursuers = state.combatants.filter((item) => pursuitSide(state, item) === 'pursuer');
+  const perception = best(pursuers.map((item) => item.chase?.perception ?? pursuit.moves.find((move) => move.pid === item.pid)?.perception ?? 10));
+  const hidden = pursuit.lead >= HIDE_FROM_LEAD && pursuit.moves.some((move) => move.move === 'hide' && sideOf(move.pid) === 'quarry' && move.total >= perception);
+  const lead = Math.max(0, Math.min(LEAD_MAX, pursuit.lead + leadChange(quarryRun - pursuerRun)));
+  return { lead, hidden };
 }

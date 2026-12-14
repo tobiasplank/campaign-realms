@@ -1,6 +1,6 @@
 ---
 /**
- * AppearanceSettingsTab: theme, ambient glow, typography, density and motion.
+ * AppearanceSettingsTab: theme, color mode, ambient glow, typography, density and motion.
  *
  * Options come from src/lib/appearance.ts; every choice is applied as a data
  * attribute on <html> (styled in global.css), stored in localStorage + cookie
@@ -90,7 +90,28 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
     </div>
   </Card>
 
-  <!-- 2. Atmospheric lighting -->
+  <!-- 2. Color mode -->
+  <Card variant="default" shape="rounded" padding="md">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="space-y-0.5">
+        <Heading tagName="h4" tagSize="h5" variant="default" class="!mb-0.5">{tr('colorModeHeading')}</Heading>
+        <p class="text-xs text-fg-muted font-sans">{tr('colorModeDescription')}</p>
+      </div>
+      <SegmentedControl
+        group="colorMode"
+        label={tr('colorModeHeading')}
+        value={appearance.colorMode}
+        options={[
+          { value: 'dark', label: tr('colorModeDark') },
+          { value: 'light', label: tr('colorModeLight') },
+          { value: 'system', label: tr('colorModeSystem') },
+        ]}
+        class="shrink-0"
+      />
+    </div>
+  </Card>
+
+  <!-- 3. Atmospheric lighting -->
   <Card variant="default" shape="rounded" padding="md">
     <div class="space-y-4">
       <div>

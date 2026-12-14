@@ -64,11 +64,13 @@ function usePortraitUrl(portrait: PortraitRef | null): string | null {
 }
 
 /** Shows a decrypted portrait in its chosen square (phase F8) */
-export function PortraitImage({ portrait, alt, className }: { portrait: PortraitRef | null; alt: string; className?: string }) {
+export function PortraitImage({ portrait, alt, className, tall = false }: { portrait: PortraitRef | null; alt: string; className?: string; tall?: boolean }) {
   const url = usePortraitUrl(portrait);
+  // The upright portrait (paper doll) uses its own crop when set
+  const crop = tall ? (portrait?.cropTall ?? null) : portrait?.crop;
   return (
     <span className={`flex items-center justify-center overflow-hidden rounded-xl border border-line bg-surface-sunken ${className ?? 'w-24 h-24'}`}>
-      {url ? <img src={url} alt={alt} className="w-full h-full object-cover" style={cropStyle(portrait?.crop)} /> : <Icon name="emblem-character" size={40} className="text-fg-faint" />}
+      {url ? <img src={url} alt={alt} className="w-full h-full object-cover" style={cropStyle(crop)} /> : <Icon name="emblem-character" size={40} className="text-fg-faint" />}
     </span>
   );
 }
@@ -166,12 +168,12 @@ export function StepDetails({ data, update, dictionary, t: tw }: StepProps) {
           <ImageCropEditor
             src={cropUrl}
             alt={formatMessage(t.portraitAlt, { name: data.name })}
-            uses={['avatar'] as const}
-            value={data.portrait.crop ? { avatar: data.portrait.crop } : {}}
+            uses={['avatar', 'portrait'] as const}
+            value={{ ...(data.portrait.crop ? { avatar: data.portrait.crop } : {}), ...(data.portrait.cropTall ? { portrait: data.portrait.cropTall } : {}) }}
             onChange={(crops) => {
               if (!data.portrait) return;
-              const { crop: _previous, ...rest } = data.portrait;
-              update({ portrait: crops.avatar ? { ...rest, crop: crops.avatar } : rest });
+              const { crop: _previous, cropTall: _previousTall, ...rest } = data.portrait;
+              update({ portrait: { ...rest, ...(crops.avatar ? { crop: crops.avatar } : {}), ...(crops.portrait ? { cropTall: crops.portrait } : {}) } });
             }}
             labels={dictionary.imageUpload}
           />

@@ -1,16 +1,15 @@
 ---
-import { CAMPAIGN_IMAGE_USES, cropStyleAttribute, parseImageCrops } from '../../../lib/images/crop';
-import Icon from '../../../components/base/Icon.astro';
+import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../../../lib/images/crop';
 import Action from '../../../components/base/Action.astro';
 import CampaignWorkspaceLayout from '../../../layouts/CampaignWorkspaceLayout.astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { t, resolveLocale } from '../../../i18n';
 import { canBringCharacters, canManageCampaign, isCampaignDm } from '../../../lib/rbac';
-import SessionControl from '../../../components/campaign/workspace/SessionControl.astro';
+import CampaignBanner from '../../../components/campaign/workspace/CampaignBanner.astro';
 import CampaignKeyStatus from '../../../components/campaign/workspace/CampaignKeyStatus';
-import KeyFingerprints from '../../../components/campaign/workspace/KeyFingerprints';
 import CampaignRollStream from '../../../components/campaign/workspace/CampaignRollStream';
 import CampaignCharacters from '../../../components/campaign/workspace/CampaignCharacters';
+import CampaignNpcs from '../../../components/campaign/workspace/CampaignNpcs';
 import CampaignDashboard from '../../../components/campaign/dashboard/CampaignDashboard';
 import { loadCampaignCharacterLists, loadCampaignPlayers } from '../../../lib/characters/server';
 import { toAssetProxyUrl } from '../../../lib/assets';
@@ -18,6 +17,7 @@ import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaign } from '../../../lib/campaign/campaign';
 import { toCampaignRole } from '../../../lib/campaign/roles';
 import { parseCampaignModules } from '../../../lib/campaign/modules';
+import { parseCharacterRules } from '../../../lib/campaign/rules';
 import type { CampaignRole } from '../../../types/database.types';
 
 // Browser URLs use the compact public_id; the UUID stays internal.
@@ -74,6 +74,8 @@ if (!isOwner && !member) {
 
 const locale = Astro.locals.locale || resolveLocale(Astro);
 const campaignData = toCampaign(campaign);
+// Advancement rules for the "Advancement" marker on character cards
+const characterRules = parseCharacterRules(campaign.character_rules);
 const user = Astro.locals.user || currentUser;
 const canManage = canManageCampaign(userRole);
 const isDm = isCampaignDm(userRole);
@@ -97,9 +99,6 @@ const [{ own: ownCharacters, ownApprovals, others: otherCharacters }, { members,
       // Dashboard: every character of the campaign (cards name them) and the members
       loadCampaignPlayers(supabase, campaignId),
     ]);
-const sessionSince = runningSession
-  ? new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(runningSession.started_at))
-  : null;
 ---
 
 <CampaignWorkspaceLayout
@@ -110,52 +109,20 @@ const sessionSince = runningSession
   current="overview"
 >
   <div class="h-full w-full flex flex-col p-4 sm:p-6 overflow-y-auto">
-    <!-- Banner: title and what is going on right now -->
-    <div class="relative w-full rounded-2xl overflow-hidden border border-line bg-surface shadow-xl shrink-0 min-h-[180px] flex flex-col justify-end p-6 mb-6">
-      {campaign.thumbnail_url ? (
-        <img
-          src={toAssetProxyUrl(campaign.thumbnail_url)}
-          alt={campaign.title}
-          style={cropStyleAttribute(parseImageCrops(campaign.thumbnail_crops, CAMPAIGN_IMAGE_USES).banner)}
-          class="absolute inset-0 w-full h-full object-cover filter brightness-[0.4]"
-        />
-      ) : (
-        <div class="absolute inset-0 realm-cover-placeholder" />
-      )}
-
-      <div class="absolute inset-0 realm-cover-shade" />
-
-      <div class="relative z-10 flex flex-wrap items-end justify-between gap-4">
-        <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-2 mb-2">
-            {campaign.languages?.map((lang: string) => (
-              <span class="px-2 py-0.5 rounded text-2xs font-bold uppercase tracking-wider text-fg-secondary bg-surface border border-line">
-                {lang}
-              </span>
-            ))}
-          </div>
-          <h2 class="text-2xl sm:text-3xl font-serif font-bold tracking-wide text-heading">{campaign.title}</h2>
-          {campaign.description && (
-            <p class="text-xs sm:text-sm text-fg-secondary max-w-3xl mt-2 line-clamp-2 leading-relaxed">{campaign.description}</p>
-          )}
-        </div>
-
-        <!-- Right now: the running session (DM roles start and end it) -->
-        {isDm ? (
-          <SessionControl campaignId={campaignId} runningSince={runningSession?.started_at ?? null} plannedEndAt={runningSession?.planned_end_at ?? null} locale={locale} inline />
-        ) : (
-          sessionSince && (
-            <p class="flex items-center gap-1.5 rounded-full border border-line-accent bg-surface px-3 py-1 text-xs text-fg-secondary">
-              <Icon name="clock" class="text-accent" />
-              {t('campaignSessions.runningSince', { time: sessionSince }, locale)}
-            </p>
-          )
-        )}
-      </div>
-    </div>
+    <!-- Banner: image strip, title, description (opens the overview) and the running session -->
+    <CampaignBanner
+      title={campaign.title}
+      description={campaign.description}
+      imageUrl={campaign.thumbnail_url ? toAssetProxyUrl(campaign.thumbnail_url) : null}
+      crop={parseImageCrops(campaign.thumbnail_crops, CAMPAIGN_IMAGE_USES).banner}
+      isDm={isDm}
+      campaignId={campaignId}
+      runningSession={runningSession ?? null}
+      locale={locale}
+    />
 
     <!-- Campaign keys: created, checked and handed on in the browser -->
-    {!isAdmin && <CampaignKeyStatus client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} />}
+    {!isAdmin && <CampaignKeyStatus client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} campaignPublicId={campaign.public_id} />}
 
     <!-- Dashboard: what needs the member and what changed since the last visit -->
     {!isAdmin && (
@@ -174,25 +141,32 @@ const sessionSince = runningSession
     )}
 
     {!isAdmin && (
-      <CampaignCharacters
-        client:only="react"
-        lang={locale}
-        userId={currentUser.id}
-        campaignId={campaignId}
-        campaignPublicId={campaign.public_id}
-        isDm={isDm}
-        canBring={canBring}
-        own={ownCharacters}
-        ownApprovals={ownApprovals}
-        others={otherCharacters}
-      />
+      <div class="@container mb-6">
+        <div class="grid grid-cols-1 gap-6 @3xl:grid-cols-2">
+          <CampaignCharacters
+            client:only="react"
+            lang={locale}
+            userId={currentUser.id}
+            campaignId={campaignId}
+            campaignPublicId={campaign.public_id}
+            isDm={isDm}
+            canBring={canBring}
+            own={ownCharacters}
+            ownApprovals={ownApprovals}
+            others={otherCharacters}
+            advancement={characterRules}
+          />
+          <div class="realm-npc-cell">
+            <CampaignNpcs client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} campaignPublicId={campaign.public_id} isDm={isDm} />
+          </div>
+        </div>
+      </div>
     )}
 
     <!-- Dice stream: rolls made for characters of this campaign -->
     {!isAdmin && <CampaignRollStream client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} />}
 
     <!-- Key fingerprints: compare once to rule out swapped keys (phase 12) -->
-    {!isAdmin && <KeyFingerprints client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} />}
 
     {isAdmin && canManage && (
       <div class="flex items-center gap-3">

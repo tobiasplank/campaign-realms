@@ -5,7 +5,7 @@ import { createSupabaseServiceClient } from './supabase';
 export interface AuditLogParams {
   adminId: string;
   action: string;
-  targetType: 'user' | 'campaign' | 'system';
+  targetType: 'user' | 'campaign' | 'system' | 'srd';
   targetId?: string | null;
   metadata?: Record<string, any>;
   ipAddress?: string | null;

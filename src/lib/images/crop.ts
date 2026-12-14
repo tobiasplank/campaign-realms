@@ -17,7 +17,8 @@ export interface ImageCrop {
 }
 
 /** Uses of an image and their aspect ratios (width / height) */
-export const IMAGE_USE_ASPECTS = { banner: 21 / 9, card: 16 / 9, avatar: 1 } as const;
+/** `portrait`: the upright character portrait in the middle of the paper doll */
+export const IMAGE_USE_ASPECTS = { banner: 8, card: 16 / 9, avatar: 1, portrait: 3 / 4 } as const;
 export type ImageUse = keyof typeof IMAGE_USE_ASPECTS;
 
 /** Uses of the campaign image (`campaigns.thumbnail_crops`) */
@@ -91,6 +92,33 @@ export function zoomCrop(crop: ImageCrop, factor: number, imageAspect: number, a
   return clampCrop({ x: cx - width / 2, y: cy - height / 2, width, height });
 }
 
+export type CropCorner = 'nw' | 'ne' | 'sw' | 'se';
+
+/**
+ * The crop resized by dragging one corner to `point` (fractions of the
+ * image) while the opposite corner stays put. The aspect of the use is
+ * kept: the axis the pointer moved further along decides the size. The
+ * crop never leaves the image, never grows past the largest crop and
+ * never shrinks below MIN_CROP_SIDE.
+ */
+export function resizeCrop(crop: ImageCrop, corner: CropCorner, point: { x: number; y: number }, imageAspect: number, aspect: number): ImageCrop {
+  const east = corner === 'ne' || corner === 'se';
+  const south = corner === 'sw' || corner === 'se';
+  const anchorX = east ? crop.x : crop.x + crop.width;
+  const anchorY = south ? crop.y : crop.y + crop.height;
+  // Height of the crop for a width, both as fractions of the image
+  const ratio = imageAspect / aspect;
+  const largest = defaultCrop(imageAspect, aspect);
+  const fromX = east ? point.x - anchorX : anchorX - point.x;
+  const fromY = (south ? point.y - anchorY : anchorY - point.y) / ratio;
+  const roomX = east ? 1 - anchorX : anchorX;
+  const roomY = (south ? 1 - anchorY : anchorY) / ratio;
+  const smallest = Math.min(largest.width, MIN_CROP_SIDE);
+  const width = clamp(Math.max(fromX, fromY), smallest, Math.max(smallest, Math.min(largest.width, roomX, roomY)));
+  const height = width * ratio;
+  return clampCrop({ x: east ? anchorX : anchorX - width, y: south ? anchorY : anchorY - height, width, height });
+}
+
 /** How far the crop is zoomed in, 1 for the largest crop */
 export const cropZoom = (crop: ImageCrop, imageAspect: number, aspect: number): number => defaultCrop(imageAspect, aspect).width / crop.width;
 
@@ -111,6 +139,32 @@ export function cropStyleAttribute(crop: ImageCrop | null | undefined): string |
   const style = cropStyle(crop);
   if (!style) return undefined;
   return Object.entries(style)
+    .map(([key, value]) => `${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}: ${value}`)
+    .join('; ');
+}
+
+/**
+ * CSS for an <img> inside a box with exactly the use's aspect ratio
+ * (overflow hidden): the image is scaled and moved so the crop fills the
+ * box. Works in every browser, unlike `object-view-box`, and keeps the zoom.
+ * Without a crop the image covers the box centered.
+ */
+export function cropFrameStyle(crop: ImageCrop | null | undefined): Record<string, string> {
+  if (!crop) return { position: 'absolute', inset: '0', width: '100%', height: '100%', objectFit: 'cover' };
+  const percent = (value: number) => `${round(value * 100)}%`;
+  return {
+    position: 'absolute',
+    left: percent(-crop.x / crop.width),
+    top: percent(-crop.y / crop.height),
+    width: percent(1 / crop.width),
+    height: percent(1 / crop.height),
+    maxWidth: 'none',
+  };
+}
+
+/** `cropFrameStyle` as a style attribute for Astro components */
+export function cropFrameStyleAttribute(crop: ImageCrop | null | undefined): string {
+  return Object.entries(cropFrameStyle(crop))
     .map(([key, value]) => `${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}: ${value}`)
     .join('; ');
 }

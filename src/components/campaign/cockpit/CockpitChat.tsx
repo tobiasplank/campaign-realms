@@ -94,7 +94,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
   }, [campaignId, identity, run, encounters]);
 
   const encounterLines = useMemo(
-    () => (encounter?.encounter ? describeEncounter(encounter.events, encounter.authority, t.encounter, dictionary.encounters.run.health, dictionary.encounters.attack.outcomes, dictionary.contentWizard.vocabulary.conditions) : []),
+    () => (encounter?.encounter ? describeEncounter(encounter.events, encounter.authority, t.encounter, dictionary.encounters.run.health, dictionary.encounters.attack.outcomes, dictionary.contentWizard.vocabulary.conditions, dictionary.rules.abilities) : []),
     [encounter, t.encounter, dictionary.encounters.run.health, dictionary.encounters.attack.outcomes, dictionary.contentWizard.vocabulary.conditions],
   );
 

@@ -15,7 +15,7 @@ import { cryptoRng, parseDice, rollD20, rollFormula, type RollMode } from '../..
 import type { Ability, Condition } from '../../lib/srd/schema';
 import { pushRoll, type RollEntry, type RollKind } from '../../lib/play/rollLog';
 import { formatMessage } from '../../lib/ui/format';
-import { showToast } from '../../lib/ui/toast';
+import { showRollToast } from '../../lib/ui/toast';
 
 type RollLabels = TranslationDictionary['characters']['rolls'];
 
@@ -34,7 +34,7 @@ export const localDice = (formula: string, labels: RollLabels) => formula.replac
 export function announce(entry: RollEntry, labels: RollLabels, note?: string): void {
   const natural = entry.natural === 'critical' ? ` · ${labels.critical}` : entry.natural === 'fumble' ? ` · ${labels.fumble}` : '';
   const message = `${formatMessage(labels.result, { label: entry.label, total: entry.total })} (${rollDetail(entry, labels)})${natural}${note ? ` · ${note}` : ''}`;
-  showToast(message, entry.natural === 'fumble' ? 'warning' : 'success');
+  showRollToast(message, entry.natural === 'fumble' ? 'warning' : 'success');
 }
 
 export interface Roller {
@@ -67,7 +67,7 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
         : { modifier: 0, advantage: [], disadvantage: [], autoFail: [] };
       const names = (list: Condition[]) => list.map((condition) => conditionNames[condition]).join(', ');
       if (adjustment.autoFail.length > 0) {
-        showToast(formatMessage(texts.autoFail, { label, reasons: names(adjustment.autoFail) }), 'warning');
+        showRollToast(formatMessage(texts.autoFail, { label, reasons: names(adjustment.autoFail) }), 'warning');
         setMode('normal');
         return null;
       }

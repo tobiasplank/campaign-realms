@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { generateRawAesKey } from '../../crypto/aes';
+import { applyPlayPatch, openPlayRequest, parseRollAsk, playPatch, sealPlayRequest, PLAY_REQUEST_MAX_AGE_MS, type StoredPlayRequest } from '../requests';
+import { emptyPlayState } from '../state';
+
+const CHARACTER = '0190a000-0000-7000-8000-000000000001';
+const ID = '0190a000-0000-7000-8000-0000000000aa';
+
+async function stored(key: Uint8Array, body: Parameters<typeof sealPlayRequest>[4], overrides: Partial<StoredPlayRequest> = {}): Promise<StoredPlayRequest> {
+  const sealed = await sealPlayRequest(key, CHARACTER, 1, ID, body);
+  return { id: ID, kind: body.kind, keyVersion: 1, senderId: 'dm', createdAt: '', ...sealed, ...overrides };
+}
+
+describe('play patches', () => {
+  it('holds only the changed top-level keys and applies them', () => {
+    const before = emptyPlayState();
+    const after = { ...before, damage: 3, inspiration: true };
+    const patch = playPatch(before, after);
+    expect(Object.keys(patch).sort()).toEqual(['damage', 'inspiration']);
+    expect(applyPlayPatch(before, patch)).toEqual(after);
+  });
+
+  it('removes keys set to null and refuses invalid states', () => {
+    const before = { ...emptyPlayState(), exhaustion: 2 };
+    const patch = playPatch(before, emptyPlayState());
+    expect(patch).toEqual({ exhaustion: null });
+    expect(applyPlayPatch(before, patch)?.exhaustion).toBeUndefined();
+    expect(applyPlayPatch(before, { damage: 'lots' })).toBeNull();
+  });
+});
+
+describe('roll asks', () => {
+  it('accepts d20 and formula rolls and rejects anything else', () => {
+    expect(parseRollAsk({ type: 'd20', kind: 'check', label: 'Strength check', modifier: -1, ability: 'str' })).toEqual({ type: 'd20', kind: 'check', label: 'Strength check', modifier: -1, ability: 'str' });
+    expect(parseRollAsk({ type: 'formula', kind: 'damage', label: 'Dagger', formula: '1d4+3', critical: true })).toMatchObject({ formula: '1d4+3', critical: true });
+    expect(parseRollAsk({ type: 'formula', kind: 'damage', label: 'x', formula: 'alert(1)' })).toBeNull();
+    expect(parseRollAsk({ type: 'd20', kind: 'nope', label: 'x', modifier: 1 })).toBeNull();
+    expect(parseRollAsk({ type: 'd20', kind: 'check', label: '', modifier: 1 })).toBeNull();
+  });
+});
+
+describe('sealed requests', () => {
+  it('open with the play state key and stay bound to kind, id and character', async () => {
+    const key = generateRawAesKey();
+    const body = { kind: 'change' as const, patch: { inspiration: true }, at: Date.now() };
+    expect(await openPlayRequest(key, CHARACTER, 1, await stored(key, body))).toEqual(body);
+    expect(await openPlayRequest(key, CHARACTER, 1, await stored(key, body, { kind: 'roll' }))).toBeNull();
+    expect(await openPlayRequest(key, CHARACTER, 1, await stored(key, body, { id: '0190a000-0000-7000-8000-0000000000bb' }))).toBeNull();
+    expect(await openPlayRequest(key, '0190a000-0000-7000-8000-000000000002', 1, await stored(key, body))).toBeNull();
+    expect(await openPlayRequest(generateRawAesKey(), CHARACTER, 1, await stored(key, body))).toBeNull();
+  });
+
+  it('drops requests that are too old', async () => {
+    const key = generateRawAesKey();
+    const roll = { kind: 'roll' as const, roll: { type: 'd20' as const, kind: 'check' as const, label: 'Check', modifier: 0 }, at: Date.now() - PLAY_REQUEST_MAX_AGE_MS - 1000 };
+    expect(await openPlayRequest(key, CHARACTER, 1, await stored(key, roll))).toBeNull();
+  });
+});

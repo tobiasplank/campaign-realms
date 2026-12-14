@@ -4,11 +4,15 @@
  *
  * - "Needs you": open items with direct answers where the browser can give
  *   them (party requests, experience requests) and a link to the details
- *   otherwise (reviews, proposals).
- * - "Since your last visit": log entries after the previous visit, bundled
- *   per character and category; on the first visit the newest entries.
- *   With the codex on, a row above them names the wiki entries that are new
- *   for the member (wiki/reads.ts).
+ *   otherwise (approvals, proposals). Hidden while nothing is open.
+ * - "Since your last visit": log entries after the member was last online
+ *   (every campaign page counts, see the presence heartbeat in
+ *   CampaignWorkspaceLayout), without their own actions, bundled per
+ *   character and category; on the first visit the newest entries. Rows are
+ *   marked read one by one (hover: the severity icon becomes a button; opening
+ *   a row marks it too) or all at once; the zone is hidden while nothing is unread. With the codex
+ *   on, a row above them names the wiki entries that are new for the member
+ *   (wiki/reads.ts).
  *
  * Names are decrypted in the browser; the server sees ids only.
  */
@@ -22,13 +26,14 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
-import { characterPath } from '../../../lib/characters/paths';
+import { campaignCharacterPath, characterPath } from '../../../lib/characters/paths';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import { attentionCount, campaignLogsPath, characterReviewPath, groupLogEntries, logGroupTarget, type LogGroup, type TargetContext } from '../../../lib/campaign/dashboard';
 import { DEFAULT_LOG_FILTER, loadLogPage, type LogEntry, type LogSeverity } from '../../../lib/campaign/logs';
 import type { CampaignAttention } from '../../../lib/campaign/players';
 import { acceptPartyRequest, leaveParty } from '../../../lib/campaign/parties';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
+import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
 import { addLedgerEntry, entryForRequest, openRequests, rejectRequest, type OpenRequest } from '../../../lib/campaign/advancements';
 import { loadAdvancementRequests, loadLedger, notifyAdvancement, updateLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
 import { xpForLevel } from '../../../lib/rules/srd521/advancement';
@@ -38,7 +43,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { usePartyData } from '../workspace/CampaignParties';
 import { loadWiki } from '../../../lib/wiki/store';
-import { fetchWikiReads, newWikiEntries } from '../../../lib/wiki/reads';
+import { fetchWikiReads, markWikiRead, newWikiEntries } from '../../../lib/wiki/reads';
 import { wikiTitlesOf } from '../../../lib/wiki/titles';
 import { useEncounterTitles } from '../../../lib/encounters/titles';
 import { campaignPath } from '../../../lib/campaign/invites';
@@ -79,12 +84,25 @@ async function fetchAttention(campaignId: string): Promise<CampaignAttention> {
   return body.attention;
 }
 
-/** Records the visit once per page load; the answer is the start of the window */
-async function markVisit(campaignId: string): Promise<string | null> {
+/** Records the visit once per page load; the answer is the start of the window and the entries read after it */
+async function markVisit(campaignId: string): Promise<{ since: string | null; readIds: string[] }> {
   const response = await fetch(`/api/campaigns/${campaignId}/dashboard`, { method: 'POST', headers: { Accept: 'application/json' } });
-  const body = (await response.json().catch(() => ({}))) as { success?: boolean; since?: string | null };
+  const body = (await response.json().catch(() => ({}))) as { success?: boolean; since?: string | null; readIds?: string[] };
   if (!response.ok || !body.success) throw new Error('visit request failed');
-  return body.since ?? null;
+  return { since: body.since ?? null, readIds: Array.isArray(body.readIds) ? body.readIds : [] };
+}
+
+/** Marks log entries read, or with `all` everything up to now */
+async function markLogsRead(campaignId: string, change: { logIds: string[] } | { all: true }): Promise<void> {
+  const response = await fetch(`/api/campaigns/${campaignId}/dashboard`, {
+    method: 'PATCH',
+    // Survives the navigation when a row is opened
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(change),
+  });
+  const body = (await response.json().catch(() => ({}))) as { success?: boolean };
+  if (!response.ok || !body.success) throw new Error('read request failed');
 }
 
 function Zone({ icon, title, count, action, children }: { icon: IconName; title: string; count?: number; action?: ReactNode; children: ReactNode }) {
@@ -149,8 +167,12 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const [busy, setBusy] = useState<string | null>(null);
   const [attentionRun, setAttentionRun] = useState(0);
   const [logRun, setLogRun] = useState(0);
-  const [wikiNews, setWikiNews] = useState<{ code: string; title: string }[]>([]);
+  const [wikiNews, setWikiNews] = useState<{ id: string; code: string; title: string }[]>([]);
+  /** Log entries marked read after the window start */
+  const [readIds, setReadIds] = useState<Set<string>>(new Set());
   const [wikiTitles, setWikiTitles] = useState<Map<string, string>>(new Map());
+  /** Characters the server lists as unapproved whose approval still holds (null while checking) */
+  const [stillApproved, setStillApproved] = useState<Set<string> | null>(null);
   const parties = usePartyData(campaignId, identity, props.lang);
 
   useEffect(() => {
@@ -162,7 +184,10 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   // The visit is recorded once; live updates reuse the same window
   useEffect(() => {
     markVisit(campaignId)
-      .then(setSince)
+      .then((visit) => {
+        setReadIds(new Set(visit.readIds));
+        setSince(visit.since);
+      })
       .catch((err) => {
         console.warn('[dashboard] Recording the visit failed:', err);
         setSince(null);
@@ -229,13 +254,49 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
         wiki.items
           .filter((item) => ids.has(item.id))
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-          .map((item) => ({ code: item.code, title: item.payload.title })),
+          .map((item) => ({ id: item.id, code: item.code, title: item.payload.title })),
       );
     })().catch((err) => console.warn('[dashboard] Loading new wiki entries failed:', err));
     return () => {
       active = false;
     };
   }, [campaignId, identity, props.codex, props.userId, attentionRun]);
+
+  // The server matches approvals by sheet revision only; re-encrypting a sheet
+  // (key rotation) makes a new revision with the same content, which the
+  // approval still covers. Check each listed sheet here like the character page.
+  useEffect(() => {
+    if (!attention) return;
+    let active = true;
+    void (async () => {
+      const items = attention.unapproved;
+      if (items.length === 0) return new Set<string>();
+      const keys = await ensureCampaignKeys(campaignId, identity);
+      const held = new Set<string>();
+      await Promise.all(
+        items.map(async (item) => {
+          const record = records.find((entry) => entry.id === item.characterId);
+          if (!record || record.approvals.length === 0) return;
+          const sheet = await openGrantedSection(record.id, 'sheet', record.sections.sheet, record.owner.signingKeys, keys);
+          if (sheet.ok && (await approvalState(approvalTarget(record), sheet.plaintext)).kind === 'approved') held.add(record.id);
+        }),
+      );
+      return held;
+    })()
+      .then((held) => {
+        if (!active) return;
+        setStillApproved(held);
+        // The players badge counts the same server list; take these out there too
+        window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { id: 'ribbon-players', settled: held.size } }));
+      })
+      .catch((err) => {
+        console.warn('[dashboard] Checking approvals failed:', err);
+        if (active) setStillApproved(new Set());
+      });
+    return () => {
+      active = false;
+    };
+  }, [attention, campaignId, identity, records]);
 
   useRealtime(campaignId, ATTENTION_TABLES, () => setAttentionRun((count) => count + 1), { throttleMs: 1000 });
   useRealtime(campaignId, LOG_TABLES, () => setLogRun((count) => count + 1), { throttleMs: 1000 });
@@ -296,7 +357,10 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       accepted ? t.accepted : t.declined,
     );
 
-  const total = attention ? attentionCount(attention, advancement.length) : 0;
+  // Unapproved rows wait for the browser check, so a still valid approval never flashes up
+  const open: CampaignAttention | null =
+    attention && { ...attention, unapproved: stillApproved ? attention.unapproved.filter((item) => !stillApproved.has(item.characterId)) : [] };
+  const total = open ? attentionCount(open, advancement.length) : 0;
 
   const groupText = (group: LogGroup) => {
     const entry = group.entries[0];
@@ -310,27 +374,58 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     return group.entries.length > 1 ? `${text} ${formatMessage(t.since.more, { count: group.entries.length - 1 })}` : text;
   };
 
-  const groups = entries ? groupLogEntries(entries) : [];
+  // Own actions are no news; entries marked read stay hidden
+  const unread = entries ? entries.filter((entry) => entry.actorId !== props.userId && !readIds.has(entry.id)) : [];
+  const groups = groupLogEntries(unread);
+  const showSince = logFailed || (entries !== null && (groups.length > 0 || wikiNews.length > 0));
+
+  const markGroupRead = (group: LogGroup) => {
+    const ids = group.entries.map((entry) => entry.id);
+    setReadIds((current) => new Set([...current, ...ids]));
+    markLogsRead(campaignId, { logIds: ids }).catch((err) => {
+      console.error('[dashboard] Marking entries read failed:', err);
+      showToast(t.since.markFailed, 'danger');
+      setReadIds((current) => new Set([...current].filter((id) => !ids.includes(id))));
+    });
+  };
+
+  const markWikiNewsRead = async () => {
+    const news = wikiNews;
+    setWikiNews([]);
+    await Promise.all(news.map((entry) => markWikiRead(campaignId, entry.id)));
+  };
+
+  const markAllRead = () =>
+    void answer(
+      'read-all',
+      async () => {
+        await Promise.all([markLogsRead(campaignId, { all: true }), markWikiNewsRead()]);
+        setReadIds(new Set());
+        setEntries([]);
+        setHasMore(false);
+        setSince(new Date().toISOString());
+      },
+      t.since.allRead,
+    );
   const logsHref = campaignLogsPath(campaignPublicId);
   const codexHref = `${campaignPath(campaignPublicId)}/codex`;
   const wikiNewsTitles =
     wikiNews.slice(0, WIKI_TITLES_SHOWN).map((entry) => entry.title).join(', ') +
     (wikiNews.length > WIKI_TITLES_SHOWN ? ` ${formatMessage(t.since.more, { count: wikiNews.length - WIKI_TITLES_SHOWN })}` : '');
 
+  const showAttention = attentionFailed || total > 0;
+  // Nothing open and nothing new: no block at all, so the spacing below the banner stays even
+  if (!showAttention && !showSince) return null;
+
   return (
     <div className="mb-6 grid gap-6">
+      {/* Shown only while something is open (or loading it failed) */}
+      {showAttention && (
       <Zone icon="bell" title={t.attention.heading} count={total}>
         {attentionFailed && <Alert tone="danger">{t.loadFailed}</Alert>}
-        {!attention && !attentionFailed && <Icon name="loader" className="animate-spin text-accent" />}
-        {attention && total === 0 && (
-          <p className="flex items-center gap-2 text-sm text-fg-muted">
-            <Icon name="check" className="text-success" />
-            {isDm ? t.attention.emptyDm : t.attention.emptyPlayer}
-          </p>
-        )}
-        {attention && total > 0 && (
+        {open && total > 0 && (
           <ul className="space-y-2">
-            {attention.partyRequests.map((request) => {
+            {open.partyRequests.map((request) => {
               const key = `${request.partyId}:${request.characterId}`;
               return (
                 <AttentionRow
@@ -379,17 +474,17 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                 </Button>
               </AttentionRow>
             ))}
-            {attention.unapproved.map((item) => (
+            {open.unapproved.map((item) => (
               <AttentionRow
                 key={`review:${item.characterId}`}
                 icon="shield-check"
                 text={formatMessage(t.attention.unapproved, { character: characterName(item.characterId) })}
                 meta={when(item.at)}
-                href={characterReviewPath(campaignPublicId, item.publicId)}
+                href={campaignCharacterPath(campaignPublicId, item.publicId)}
                 linkLabel={t.review}
               />
             ))}
-            {attention.proposals.map((item) => (
+            {open.proposals.map((item) => (
               <AttentionRow
                 key={`proposal:${item.characterId}`}
                 icon="pencil"
@@ -402,59 +497,84 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
           </ul>
         )}
       </Zone>
+      )}
 
-      <Zone
-        icon="clock"
-        title={since ? t.since.heading : t.since.headingFirst}
-        action={
-          <a href={logsHref} className="realm-btn realm-btn--ghost realm-btn--sm">
-            <Icon name="scroll-text" />
-            {t.since.openLog}
-          </a>
-        }
-      >
-        {since && <p className="text-2xs text-fg-muted">{formatMessage(t.since.window, { time: when(since) })}</p>}
-        {logFailed && <Alert tone="danger">{t.loadFailed}</Alert>}
-        {entries === null && !logFailed && <Icon name="loader" className="animate-spin text-accent" />}
-        {wikiNews.length > 0 && (
-          <a href={wikiNews.length === 1 ? `${codexHref}?entry=${wikiNews[0].code}` : `${codexHref}?new=1`} className="realm-dashboard-row">
-            <Icon name="book-open" className="shrink-0 text-accent" />
-            <span className="min-w-0 flex-1 text-sm text-fg">
-              {wikiNews.length === 1 ? t.since.wikiOne : formatMessage(t.since.wikiMany, { count: wikiNews.length })}
-              <span className="block truncate text-xs text-fg-muted">{wikiNewsTitles}</span>
-            </span>
-            <span className="shrink-0 text-2xs text-fg-muted">{t.since.wikiCategory}</span>
-            <Icon name="chevron-right" className="shrink-0 text-fg-faint" />
-          </a>
-        )}
-        {entries !== null && groups.length === 0 && wikiNews.length === 0 && <p className="text-sm text-fg-muted">{since ? t.since.empty : t.since.emptyFirst}</p>}
-        {groups.length > 0 && (
-          <ul className="space-y-1">
-            {groups.slice(0, GROUPS_SHOWN).map((group) => {
-              const style = SEVERITY_ICON[group.severity];
-              return (
-                <li key={group.key}>
-                  <a href={logGroupTarget(group, target)} className="realm-dashboard-row">
-                    <Icon name={style.icon} className={`shrink-0 ${style.tone}`} />
-                    <span className="min-w-0 flex-1 text-sm text-fg">{groupText(group)}</span>
-                    <span className="shrink-0 text-2xs text-fg-muted">{logT.categories[group.category]}</span>
-                    <time className="shrink-0 text-2xs text-fg-faint" dateTime={group.latest}>
-                      {when(group.latest)}
-                    </time>
-                    <Icon name="chevron-right" className="shrink-0 text-fg-faint" />
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {(groups.length > GROUPS_SHOWN || hasMore) && (
-          <a href={logsHref} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
-            {t.since.showAll}
-            <Icon name="arrow-right" />
-          </a>
-        )}
-      </Zone>
+      {showSince && (
+        <Zone
+          icon="clock"
+          title={since ? t.since.heading : t.since.headingFirst}
+          action={
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="ghost" icon="check-check" busy={busy === 'read-all'} disabled={busy !== null} onClick={markAllRead}>
+                {t.since.markAllRead}
+              </Button>
+              <a href={logsHref} className="realm-btn realm-btn--ghost realm-btn--sm">
+                <Icon name="scroll-text" />
+                {t.since.openLog}
+              </a>
+            </div>
+          }
+        >
+          {since && <p className="text-2xs text-fg-muted">{formatMessage(t.since.window, { time: when(since) })}</p>}
+          {logFailed && <Alert tone="danger">{t.loadFailed}</Alert>}
+          {wikiNews.length > 0 && (
+            <div className="realm-dashboard-item">
+              <button
+                type="button"
+                className="realm-dashboard-item__read"
+                aria-label={t.since.markRead}
+                title={t.since.markRead}
+                onClick={() =>
+                  void markWikiNewsRead().catch((err) => {
+                    console.error('[dashboard] Marking wiki entries read failed:', err);
+                    showToast(t.since.markFailed, 'danger');
+                  })
+                }
+              >
+                <Icon name="book-open" className="realm-dashboard-item__icon text-accent" />
+                <Icon name="check" className="realm-dashboard-item__check" />
+              </button>
+              <a href={wikiNews.length === 1 ? `${codexHref}?entry=${wikiNews[0].code}` : `${codexHref}?new=1`} className="realm-dashboard-row min-w-0 flex-1">
+                <span className="min-w-0 flex-1 text-sm text-fg">
+                  {wikiNews.length === 1 ? t.since.wikiOne : formatMessage(t.since.wikiMany, { count: wikiNews.length })}
+                  <span className="block truncate text-xs text-fg-muted">{wikiNewsTitles}</span>
+                </span>
+                <span className="shrink-0 text-2xs text-fg-muted">{t.since.wikiCategory}</span>
+                <Icon name="chevron-right" className="shrink-0 text-fg-faint" />
+              </a>
+            </div>
+          )}
+          {groups.length > 0 && (
+            <ul className="space-y-1">
+              {groups.slice(0, GROUPS_SHOWN).map((group) => {
+                const style = SEVERITY_ICON[group.severity];
+                return (
+                  <li key={group.key} className="realm-dashboard-item">
+                    <button type="button" className="realm-dashboard-item__read" aria-label={t.since.markRead} title={t.since.markRead} onClick={() => markGroupRead(group)}>
+                      <Icon name={style.icon} className={`realm-dashboard-item__icon ${style.tone}`} />
+                      <Icon name="check" className="realm-dashboard-item__check" />
+                    </button>
+                    <a href={logGroupTarget(group, target)} className="realm-dashboard-row min-w-0 flex-1" onClick={() => markGroupRead(group)}>
+                      <span className="min-w-0 flex-1 text-sm text-fg">{groupText(group)}</span>
+                      <span className="shrink-0 text-2xs text-fg-muted">{logT.categories[group.category]}</span>
+                      <time className="shrink-0 text-2xs text-fg-faint" dateTime={group.latest}>
+                        {when(group.latest)}
+                      </time>
+                      <Icon name="chevron-right" className="shrink-0 text-fg-faint" />
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {(groups.length > GROUPS_SHOWN || hasMore) && (
+            <a href={logsHref} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
+              {t.since.showAll}
+              <Icon name="arrow-right" />
+            </a>
+          )}
+        </Zone>
+      )}
     </div>
   );
 }

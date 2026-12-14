@@ -6,23 +6,37 @@
  * sheet with the rules engine and shows what changed since the last
  * approval. DM roles approve the current revision with their signature.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
+import BackLink from '../base/BackLink';
 import IdentityGate from '../identity/IdentityGate';
-import CharacterSheetView from './CharacterSheetView';
-import { ApprovalLine } from './CampaignSharing';
+import CharacterSheetTabs from './sheet/CharacterSheetTabs';
+import CoreStats from './sheet/CoreStats';
+import { useInventoryLedger } from './useInventoryLedger';
+import { useCampaignSheet } from './useCampaignSheet';
+import InspirationPortrait from '../play/InspirationPortrait';
+import XpBar from '../play/XpBar';
+import { PlaySession, PlayableSheet, type PlaySessionValue } from '../play/PlayableSheet';
+import type { PlayStateWriter } from '../play/usePlayState';
+import { useAdvancement } from '../play/useAdvancement';
+import { playPatch, sendPlayRequest, type RollAsk } from '../../lib/play/requests';
+import type { CharacterPlayState } from '../../lib/play/state';
+import { CharacterHeader, OwnerActions } from './CharacterHeader';
+import { ApprovalLine, NoApprovalNeeded } from './CampaignSharing';
 import { PortraitImage } from './wizard/StepDetails';
 import { createRulesLabels, type RulesLabels } from './labels';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
+import { queueToast, showToast } from '../../lib/ui/toast';
 import type { Identity } from '../../lib/crypto/identity';
 import type { ContentKind } from '../../lib/srd/content';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { campaignPath } from '../../lib/campaign/invites';
+import { characterCheckpointsPath, characterEditPath, characterPath } from '../../lib/characters/paths';
 import { CharacterApiError, releaseCharacter, type OpenResult } from '../../lib/characters/client';
 import {
   approvalDiff,
@@ -37,12 +51,10 @@ import { refKey, type ContentSource, type RulesContent } from '../../lib/rules/s
 import CampaignRulesGate from './CampaignRulesGate';
 import { CHARACTER_OPTION_KINDS } from '../../lib/campaignContent/characterContent';
 import { resolveBuild, type ResolvedBuild } from '../../lib/rules/srd521/choices';
-import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { validateCharacterBuild } from '../../lib/rules/srd521/validate';
 import { approvalRequiredPicks } from '../../lib/campaignContent/characterContent';
 import { toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
 import type { SheetChange } from '../../lib/rules/srd521/diff';
-import { STORY_FIELDS } from '../../lib/rules/srd521/parse';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import DetailDrawer from '../base/DetailDrawer';
 import { useCreatureNames } from './sheet/useCreatureNames';
@@ -57,16 +69,20 @@ interface CharacterReviewProps {
   isDm: boolean;
   /** Another DM role exists, so the owner may not approve their own character */
   otherDmExists: boolean;
+  /** The owner is a DM role: their characters need no approval */
+  ownerIsDm: boolean;
   /** The campaign's rules for characters (plan section 6.5) */
   rules: CampaignCharacterRules;
 }
 
-type Section<S extends 'card' | 'sheet' | 'story'> = OpenResult<S, 'missing' | 'damaged' | 'locked'>;
+type Section<S extends 'card' | 'sheet' | 'story' | 'state'> = OpenResult<S, 'missing' | 'damaged' | 'locked'>;
 
 interface Opened {
   card: Section<'card'>;
   sheet: Section<'sheet'>;
   story: Section<'story'>;
+  /** Play state, for DM roles once the owner granted it */
+  state: Section<'state'>;
   approval: ApprovalState | null;
   /** null: no earlier approval or no comparable snapshot */
   changes: SheetChange[] | null;
@@ -196,6 +212,7 @@ function Review({
   campaignPublicId,
   isDm,
   otherDmExists,
+  ownerIsDm,
   rules,
 }: Omit<CharacterReviewProps, 'userId' | 'sources'> & { identity: Identity; content: RulesContent; dictionary: TranslationDictionary }) {
   const t = dictionary.characters.review;
@@ -211,10 +228,11 @@ function Review({
       try {
         const keys = await ensureCampaignKeys(record.campaignId, identity);
         const ownerKeys = record.owner.signingKeys;
-        const [card, sheet, story] = await Promise.all([
+        const [card, sheet, story, state] = await Promise.all([
           openGrantedSection(record.id, 'card', record.sections.card, ownerKeys, keys),
           openGrantedSection(record.id, 'sheet', record.sections.sheet, ownerKeys, keys),
           openGrantedSection(record.id, 'story', record.sections.story, ownerKeys, keys),
+          openGrantedSection(record.id, 'state', record.sections.state, ownerKeys, keys),
         ]);
         let approval: ApprovalState | null = null;
         let changes: SheetChange[] | null = null;
@@ -222,7 +240,7 @@ function Review({
           approval = await approvalState(target, sheet.plaintext);
           if (approval.kind === 'changed') changes = await approvalDiff(target, approval.approval, sheet.handle, sheet.value);
         }
-        if (active) setOpened({ card, sheet, story, approval, changes });
+        if (active) setOpened({ card, sheet, story, state, approval, changes });
       } catch (err) {
         console.error('[characters] Opening the character failed:', err);
         if (active) setFailed(true);
@@ -235,7 +253,67 @@ function Review({
 
   const sheetValue = opened?.sheet.ok ? opened.sheet.value : null;
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, sheetValue?.references), [dictionary, lang, content, sheetValue]);
-  const derived = useMemo(() => (sheetValue ? deriveCharacterSheet(sheetValue.build, content) : null), [sheetValue, content]);
+  // DM roles see the holdings (inventory ledger) and the play state, and manage them like the owner
+  const playable = isDm && record.status === 'complete';
+  const inventory = useInventoryLedger(playable ? record.campaignId : null, record.id, identity, lang, 'dm');
+  const derived = useCampaignSheet(sheetValue?.build ?? null, content, playable ? inventory : null);
+  const stateOpened = playable && opened?.state.ok ? opened.state : null;
+  const stateKey = stateOpened?.handle ?? null;
+  const ownerName = record.owner.name;
+  // What DM roles change on the sheet goes to the owner's browser as a play request
+  const baseline = useRef<CharacterPlayState | null>(null);
+  const skipNext = useRef(false);
+  const shownRevision = useRef(0);
+  const [external, setExternal] = useState<CharacterPlayState | null>(null);
+  useEffect(() => {
+    if (!stateOpened) return;
+    if (baseline.current === null) {
+      baseline.current = stateOpened.value;
+      shownRevision.current = stateOpened.handle.revision;
+    } else if (stateOpened.handle.revision > shownRevision.current) {
+      // The owner stored a newer play state (applied a request or played on)
+      shownRevision.current = stateOpened.handle.revision;
+      skipNext.current = true;
+      setExternal(stateOpened.value);
+    }
+  }, [stateOpened]);
+  const dmStore = useCallback<PlayStateWriter>(
+    async (value, handle) => {
+      const before = baseline.current;
+      baseline.current = value;
+      if (skipNext.current) {
+        skipNext.current = false;
+        return handle;
+      }
+      if (!before || !stateKey) return handle;
+      const patch = playPatch(before, value);
+      if (Object.keys(patch).length === 0) return handle;
+      await sendPlayRequest(stateKey.key, record.id, stateKey.keyVersion, { kind: 'change', patch, at: Date.now() });
+      return handle;
+    },
+    [stateKey, record.id],
+  );
+  const askRoll = useCallback(
+    (roll: RollAsk) => {
+      if (!stateKey) return;
+      sendPlayRequest(stateKey.key, record.id, stateKey.keyVersion, { kind: 'roll', roll, at: Date.now() })
+        .then(() => showToast(formatMessage(dictionary.characters.play.requests.sent, { name: ownerName })))
+        .catch((err) => {
+          console.error('[characters] Sending a roll request failed:', err);
+          showToast(dictionary.characters.play.requests.sendFailed, 'danger');
+        });
+    },
+    [stateKey, record.id, ownerName, dictionary],
+  );
+  const advancementRules = useMemo(() => ({ advancement: rules.advancement, playerAdvancement: rules.playerAdvancement }), [rules.advancement, rules.playerAdvancement]);
+  const advancement = useAdvancement({
+    campaignId: playable ? record.campaignId : null,
+    characterId: record.id,
+    ownerId: record.owner.id,
+    identity,
+    rules: advancementRules,
+    level: sheetValue?.build.level ?? null,
+  });
   const resolved = useMemo(() => (sheetValue ? resolveBuild(sheetValue.build, content) : null), [sheetValue, content]);
   const checked = useMemo(() => (sheetValue ? validateCharacterBuild(sheetValue.build, content, toRulesOptions(rules)) : []), [sheetValue, content, rules]);
   const issues = checked.filter((issue) => issue.severity === 'error');
@@ -260,7 +338,7 @@ function Review({
   const ownCharacter = record.owner.id === identity.userId;
   const selfBlocked = ownCharacter && otherDmExists;
   const approved = opened.approval?.kind === 'approved';
-  const canApprove = isDm && record.status === 'complete' && opened.sheet.ok && !approved && !selfBlocked;
+  const canApprove = isDm && !ownerIsDm && record.status === 'complete' && opened.sheet.ok && !approved && !selfBlocked;
 
   const approve = async () => {
     if (!opened.sheet.ok) return;
@@ -268,6 +346,7 @@ function Review({
     setMessage(null);
     try {
       await approveCharacter(target, { handle: opened.sheet.handle, plaintext: opened.sheet.plaintext }, identity);
+      queueToast(t.approvedNow);
       window.location.reload();
     } catch (err) {
       setMessage({ tone: 'danger', text: err instanceof CharacterApiError && err.status !== 500 ? err.message : t.approveFailed });
@@ -287,46 +366,97 @@ function Review({
     }
   };
 
-  return (
-    <div className="space-y-6">
-      <a href={campaignPath(campaignPublicId)} className="inline-flex items-center gap-1.5 text-xs text-fg-muted hover:text-fg">
-        <Icon name="arrow-left" />
-        {t.back}
+  const portrait = <PortraitImage portrait={card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-24 h-24 shrink-0" />;
+  // DM roles get their actions in place of the owner's; other members see the owner's greyed out
+  const actions = isDm ? (
+    <>
+      {!ownerIsDm && (
+        <Button
+          variant={issues.length > 0 ? 'secondary' : 'primary'}
+          size="sm"
+          icon="shield-check"
+          className="justify-center"
+          busy={busy}
+          disabled={!canApprove || busy}
+          title={selfBlocked ? t.selfApprovalBlocked : record.status !== 'complete' ? t.notComplete : approved ? t.alreadyApproved : undefined}
+          onClick={() => void approve()}
+        >
+          {busy ? t.approving : issues.length > 0 ? t.approveWithIssues : t.approve}
+        </Button>
+      )}
+      {ownCharacter ? (
+        <Button variant="ghost" size="sm" icon="log-out" className="justify-center" disabled title={t.releaseOwn}>
+          {t.release}
+        </Button>
+      ) : (
+        <ConfirmButton variant="ghost" size="sm" icon="log-out" className="justify-center" confirmLabel={t.releaseConfirm} busy={busy} disabled={busy} onConfirm={release}>
+          {t.release}
+        </ConfirmButton>
+      )}
+    </>
+  ) : ownCharacter ? (
+    // The owner opens their own page for everything else (play, duplicate, delete)
+    <>
+      <a className="realm-btn realm-btn--primary realm-btn--sm col-span-2 justify-center" href={characterPath(record.publicId)}>
+        <Icon name="user" />
+        {t.openOwn}
       </a>
+      <OwnerActions dictionary={dictionary} complete={record.status === 'complete'} editHref={characterEditPath(record.publicId)} checkpointsHref={characterCheckpointsPath(record.publicId)} />
+    </>
+  ) : (
+    <OwnerActions dictionary={dictionary} complete={record.status === 'complete'} lockedReason={formatMessage(t.ownerOnly, { name: record.owner.name })} />
+  );
+  const showAssign = isDm && !ownCharacter && record.status === 'complete';
+  const assign = showAssign && (
+    <>
+      <Button variant="secondary" size="sm" icon="paw-print" onClick={() => setAssigning(true)}>
+        {dictionary.characters.companions.assign}
+      </Button>
+      <DetailDrawer open={assigning} title={formatMessage(dictionary.characters.companions.assignTitle, { name })} onClose={closeAssign} closeLabel={dictionary.ui.close}>
+        {assigning && <AssignCompanion record={record} identity={identity} dictionary={dictionary} lang={lang} onDone={closeAssign} />}
+      </DetailDrawer>
+    </>
+  );
+  const standing = advancement.value?.standing;
+  const level = sheetValue?.build.level ?? card?.level ?? 1;
 
-      <header className="flex flex-col sm:flex-row sm:items-center gap-5 p-5 rounded-xl border border-line bg-surface">
-        <PortraitImage portrait={card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
-        <div className="min-w-0 flex-1 space-y-1">
-          <h1 className="font-serif text-2xl font-bold text-heading truncate">{name}</h1>
-          {card && (
-            <p className="text-sm text-fg-muted">
-              {[card.speciesLabel, card.classLabel, formatMessage(dictionary.characters.card.level, { level: card.level })].filter(Boolean).join(' · ')}
-            </p>
-          )}
-          <p className="text-xs text-fg-muted">{formatMessage(t.playedBy, { name: record.owner.name })}</p>
-        </div>
-        {isDm && (
-          <div className="flex flex-col items-start sm:items-end gap-2">
-            <Button
-              variant={issues.length > 0 ? 'secondary' : 'primary'}
-              size="sm"
-              icon="shield-check"
-              busy={busy}
-              disabled={!canApprove || busy}
-              onClick={() => void approve()}
+  const body = (session: PlaySessionValue | null) => (
+    <div className="space-y-6">
+      <BackLink labels={dictionary.ui} fallback={campaignPath(campaignPublicId)} />
+
+      <CharacterHeader
+        portrait={
+          session ? (
+            <InspirationPortrait
+              active={session.play.state.inspiration}
+              onChange={(inspiration) => session.play.update({ ...session.play.state, inspiration })}
+              labels={dictionary.characters.play}
             >
-              {busy ? t.approving : issues.length > 0 ? t.approveWithIssues : t.approve}
-            </Button>
-            {!ownCharacter && (
-              <ConfirmButton variant="ghost" size="sm" icon="log-out" confirmLabel={t.releaseConfirm} busy={busy} disabled={busy} onConfirm={release}>
-                {t.release}
-              </ConfirmButton>
-            )}
-            {selfBlocked && <span className="text-2xs text-fg-muted">{t.selfApprovalBlocked}</span>}
-            {record.status !== 'complete' && <span className="text-2xs text-fg-muted">{t.notComplete}</span>}
+              {portrait}
+            </InspirationPortrait>
+          ) : (
+            portrait
+          )
+        }
+        name={name}
+        subtitle={card ? [card.speciesLabel, card.classLabel, formatMessage(dictionary.characters.card.level, { level: card.level })].filter(Boolean).join(' · ') : null}
+        actions={actions}
+        aside={
+          isDm && (selfBlocked || record.status !== 'complete') ? (
+            <span className="text-2xs text-fg-muted">{selfBlocked && !ownerIsDm ? t.selfApprovalBlocked : t.notComplete}</span>
+          ) : undefined
+        }
+      >
+        {record.status !== 'complete' && (
+          <span className="inline-block text-2xs px-2 py-0.5 rounded border border-warning-line text-warning bg-warning-surface">{dictionary.characters.card.draft}</span>
+        )}
+        <p className="text-xs text-fg-muted">{formatMessage(t.playedBy, { name: ownerName })}</p>
+        {playable && rules.advancement === 'xp' && standing && (
+          <div className="pt-2 max-w-md">
+            <XpBar xp={standing.xp} level={level} labels={dictionary.advancement.bar} lang={lang} />
           </div>
         )}
-      </header>
+      </CharacterHeader>
 
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
       {(opened.card.ok ? opened.card.rollback : false) || (opened.sheet.ok && opened.sheet.rollback) ? (
@@ -336,35 +466,36 @@ function Review({
         <Alert tone="danger">{dictionary.characters.card.damaged}</Alert>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <section className="p-5 rounded-xl border border-line bg-surface">
-          {derived ? (
-            <CharacterSheetView sheet={derived} content={content} labels={labels} dictionary={dictionary} />
-          ) : (
-            <p className="text-sm text-fg-muted">{t.sheetLocked}</p>
-          )}
-        </section>
-        <aside className="space-y-6">
-          {opened.approval && (
+      {/* What DM roles check before approving: approval state with changes and the rules */}
+      {(isDm || ownerIsDm || opened.approval) && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {ownerIsDm ? (
             <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
               <h2 className="font-serif font-bold text-heading">{dictionary.characters.approval.heading}</h2>
-              <ApprovalLine state={opened.approval} dictionary={dictionary} lang={lang} />
-              {opened.approval.kind === 'changed' && (
-                <div className="space-y-2">
-                  <h3 className="text-xs font-semibold text-fg-muted">{t.diffHeading}</h3>
-                  {opened.changes === null ? (
-                    <p className="text-xs text-fg-muted">{t.diffUnavailable}</p>
-                  ) : opened.changes.length === 0 || (resolved === null) ? (
-                    <p className="text-xs text-fg-muted">{t.noChanges}</p>
-                  ) : (
-                    <ChangeList changes={opened.changes} resolved={resolved} labels={labels} dictionary={dictionary} content={content} creatureName={creatureName} />
-                  )}
-                </div>
-              )}
+              <NoApprovalNeeded dictionary={dictionary} />
             </section>
+          ) : (
+            opened.approval && (
+              <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
+                <h2 className="font-serif font-bold text-heading">{dictionary.characters.approval.heading}</h2>
+                <ApprovalLine state={opened.approval} dictionary={dictionary} lang={lang} />
+                {opened.approval.kind === 'changed' && (
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-semibold text-fg-muted">{t.diffHeading}</h3>
+                    {opened.changes === null ? (
+                      <p className="text-xs text-fg-muted">{t.diffUnavailable}</p>
+                    ) : opened.changes.length === 0 || resolved === null ? (
+                      <p className="text-xs text-fg-muted">{t.noChanges}</p>
+                    ) : (
+                      <ChangeList changes={opened.changes} resolved={resolved} labels={labels} dictionary={dictionary} content={content} creatureName={creatureName} />
+                    )}
+                  </div>
+                )}
+              </section>
+            )
           )}
 
-          {sheetValue && (
+          {sheetValue && isDm && (
             <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
               <h2 className="font-serif font-bold text-heading">{t.rulesHeading}</h2>
               {needsApproval.length > 0 && (
@@ -384,59 +515,85 @@ function Review({
               )}
             </section>
           )}
+        </div>
+      )}
 
-          {(companions.length > 0 || (isDm && !ownCharacter && record.status === 'complete')) && (
-            <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
-              <h2 className="font-serif font-bold text-heading">{dictionary.characters.companions.heading}</h2>
-              {companions.length === 0 ? (
-                <p className="text-xs text-fg-muted">{dictionary.characters.companions.emptyReadonly}</p>
-              ) : (
-                <ul className="space-y-1">
-                  {companions.map((companion) => (
-                    <li key={companion.id} className="text-sm text-fg">
-                      {companion.name} <span className="text-xs text-fg-muted">({creatureName(companion.creature)})</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {isDm && !ownCharacter && record.status === 'complete' && (
-                <>
-                  <Button variant="secondary" size="sm" icon="paw-print" onClick={() => setAssigning(true)}>
-                    {dictionary.characters.companions.assign}
-                  </Button>
-                  <DetailDrawer open={assigning} title={formatMessage(dictionary.characters.companions.assignTitle, { name })} onClose={closeAssign} closeLabel={dictionary.ui.close}>
-                    {assigning && <AssignCompanion record={record} identity={identity} dictionary={dictionary} lang={lang} onDone={closeAssign} />}
-                  </DetailDrawer>
-                </>
-              )}
-            </section>
-          )}
-
-          {story && STORY_FIELDS.some((field) => story.fields[field].trim()) && (
-            <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
-              <h2 className="font-serif font-bold text-heading">{dictionary.characters.view.storyHeading}</h2>
-              <dl className="space-y-3">
-                {STORY_FIELDS.filter((field) => story.fields[field].trim()).map((field) => (
-                  <div key={field}>
-                    <dt className="text-2xs font-semibold text-fg-muted">{dictionary.characterWizard.detailsStep.fields[field]}</dt>
-                    <dd className="text-sm text-fg-secondary whitespace-pre-line">{story.fields[field]}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          )}
-
-          {sheetValue?.notes.trim() && (
-            <section className="p-5 rounded-xl border border-line bg-surface space-y-2">
-              <h2 className="font-serif font-bold text-heading">{dictionary.characters.view.notesHeading}</h2>
-              <p className="text-sm text-fg-secondary whitespace-pre-line">{sheetValue.notes}</p>
-            </section>
-          )}
-        </aside>
-      </div>
+      {session && derived ? (
+        // DM roles: the playable sheet, as the owner sees it
+        <div className="space-y-6 min-w-0">
+          <p className="flex items-start gap-2 text-xs text-fg-muted">
+            <Icon name="info" className="shrink-0 mt-0.5" />
+            {formatMessage(dictionary.characters.play.requests.dmNote, { name: ownerName })}
+          </p>
+          <PlayableSheet
+            session={session}
+            opened={{ sheet: sheetValue, story, state: stateOpened ? { value: stateOpened.value, handle: stateOpened.handle } : null, stateDamaged: false }}
+            content={content}
+            labels={labels}
+            dictionary={dictionary}
+            lang={lang}
+            userId={identity.userId}
+            inventory={inventory}
+            companionAction={assign || undefined}
+            portrait={<PortraitImage portrait={card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="realm-doll__image" tall />}
+          />
+        </div>
+      ) : derived ? (
+        // Other members (and DM roles before the owner shared the play state): the same sheet, read only
+        <div className="space-y-6 min-w-0">
+          {playable && opened.state.ok === false && <Alert tone="info">{formatMessage(dictionary.characters.play.requests.waiting, { name: ownerName })}</Alert>}
+          <div className="flex flex-wrap items-stretch gap-2">
+            <CoreStats sheet={derived} labels={labels} dictionary={dictionary} />
+          </div>
+          <CharacterSheetTabs
+            sheet={derived}
+            build={sheetValue?.build ?? null}
+            story={story}
+            notes={sheetValue?.notes ?? ''}
+            references={sheetValue?.references}
+            content={content}
+            labels={labels}
+            dictionary={dictionary}
+            lang={lang}
+            userId={identity.userId}
+            companions={companions}
+            inventory={playable ? inventory : null}
+            hiddenTabs={isDm ? undefined : OTHER_MEMBER_HIDDEN_TABS}
+            companionAction={assign || undefined}
+          />
+        </div>
+      ) : (
+        <section className="p-5 rounded-xl border border-line bg-surface">
+          <p className="text-sm text-fg-muted">{t.sheetLocked}</p>
+        </section>
+      )}
     </div>
   );
+
+  return stateOpened && derived ? (
+    <PlaySession
+      keyVersion={stateOpened.handle.keyVersion}
+      writable
+      store={dmStore}
+      userId={identity.userId}
+      opened={{ sheet: sheetValue, story, state: { value: stateOpened.value, handle: stateOpened.handle }, stateDamaged: false }}
+      sheet={derived}
+      content={content}
+      dictionary={dictionary}
+      name={name}
+      dropOwnXp={false}
+      askRoll={askRoll}
+      external={external}
+    >
+      {body}
+    </PlaySession>
+  ) : (
+    body(null)
+  );
 }
+
+/** Other members see the character's rolls, actions, spells, features and companions */
+const OTHER_MEMBER_HIDDEN_TABS = ['persona', 'inventory'] as const;
 
 const REVIEW_TABLES = ['characters', 'character_approvals', 'character_key_grants'] as const;
 

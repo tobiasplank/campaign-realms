@@ -15,16 +15,23 @@ import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { CampaignKeys } from '../../lib/campaign/keys';
+import EncounterLobby from './EncounterLobby';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { appendEvents, endEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
-import { applyHpChange, attackOutcome, healthOf, HEALTH_STATES, manualInitiative, outcomeAmount, rollD6, rollInitiative, type AttackOption, type AttackOutcome, type HealthState, type HpChange } from '../../lib/encounters/events';
-import { AttackLog, AttackPanel } from './EncounterAttacks';
+import { applyHpChange, attackOutcome, healthOf, HEALTH_STATES, manualInitiative, outcomeAmount, rollD6, rollInitiative, saveOutcome, type AttackOption, type AttackOutcome, type EncounterResult, type HealthState, type HpChange } from '../../lib/encounters/events';
+import { AttackLog, AttackPanel, ResultChips } from './EncounterAttacks';
+import type { OwnPlay } from './CharacterLink';
+import type { SpellAction } from '../../lib/encounters/actions';
+import type { Ability } from '../../lib/srd/schema';
 import CombatantStatus from './CombatantStatus';
 import CombatantResources, { resourceName } from './CombatantResources';
 import { rollD20 } from '../../lib/play/dice';
 import HpControl from './HpControl';
-import { deriveState, nextTurn, type AttackRecord, type Combatant, type EncounterState } from '../../lib/encounters/state';
+import { decidedResult, deriveState, nextTurn, pursuitExhaustion, type AttackRecord, type Combatant, type EncounterState } from '../../lib/encounters/state';
+import Alert from '../base/Alert';
+import { PursuitPanel, PursuitStart } from './EncounterPursuit';
+import type { ChaseValues, PursuitQuarry, PursuitSettings } from '../../lib/encounters/pursuit';
 
 interface EncounterRunProps {
   dictionary: TranslationDictionary;
@@ -35,15 +42,21 @@ interface EncounterRunProps {
   loaded: LoadedEncounter & { encounter: NonNullable<LoadedEncounter['encounter']> };
   onChanged: () => void;
   /** DM roles: after ending, opens the distribution with the loot of the defeated opponents (phase L4) */
-  onLoot?: (state: EncounterState) => Promise<void>;
+  onLoot?: (state: EncounterState, result?: EncounterResult) => Promise<void>;
   /** Initiative modifiers from the character sheets, by character id */
   initiativeMods: ReadonlyMap<string, number>;
   /** Attacks of player characters from their sheets, by character id (phase P6c) */
   pcAttacks: ReadonlyMap<string, AttackOption[]>;
   /** DM roles: armor class of player characters from their sheets */
   pcArmor: ReadonlyMap<string, number>;
-  /** Constitution save bonus of player characters from their sheets (phase P6d) */
-  pcConSaves: ReadonlyMap<string, number>;
+  /** Save bonuses of player characters from their sheets (phase P6d, E5) */
+  pcSaves: ReadonlyMap<string, Record<Ability, number>>;
+  /** Spells of player characters from their sheets (phase E5) */
+  pcSpells: ReadonlyMap<string, SpellAction[]>;
+  /** Pursuit values of the reader's own characters (phase E6) */
+  pcChase: ReadonlyMap<string, ChaseValues>;
+  /** Play states of the reader's own characters: spells spend their slots */
+  ownPlay: ReadonlyMap<string, OwnPlay>;
   /** DM roles: the panel that adds participants */
   addPanel?: ReactNode;
 }
@@ -62,7 +75,7 @@ function storedMod(characterId: string): number {
   }
 }
 
-export default function EncounterRun({ dictionary, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcConSaves, loaded, onChanged, addPanel, onLoot }: EncounterRunProps) {
+export default function EncounterRun({ dictionary, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSaves, pcSpells, pcChase, ownPlay, loaded, onChanged, addPanel, onLoot }: EncounterRunProps) {
   const t = dictionary.encounters.run;
   const sides = dictionary.encounters.sides;
   const state = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
@@ -72,6 +85,12 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
   const [editing, setEditing] = useState<string | null>(null);
   const [manual, setManual] = useState(10);
   const [mods, setMods] = useState<Record<string, number>>({});
+  /** DM roles: initiative values, order, removal, revealed values and other corrections */
+  const [corrections, setCorrections] = useState(false);
+  /** The decided result the DM chose to fight on past */
+  const [dismissed, setDismissed] = useState<EncounterResult | null>(null);
+  /** DM roles: the pursuit start form, with who flees */
+  const [pursuing, setPursuing] = useState<PursuitQuarry | null>(null);
 
   const mine = (item: Combatant) => !!item.characterId && loaded.authority.owners.get(item.characterId) === userId;
   const current = state.turn ? state.combatants.find((item) => item.pid === state.turn) : undefined;
@@ -136,26 +155,52 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
     return events;
   };
   /** DM roles: sets or replaces the outcome of an attack */
-  const resolve = (record: AttackRecord, outcome: AttackOutcome) => {
+  const resolve = (record: AttackRecord, outcome: AttackOutcome, extra: OutgoingEvent[] = []) => {
     const amount = outcomeAmount(outcome, record.damage);
     const target = state.combatants.find((item) => item.pid === record.target);
-    const delta = amount - record.applied;
+    // Healing counts the other way round
+    const delta = (amount - record.applied) * (record.heals ? -1 : 1);
     const nextHp = target?.hp && delta !== 0 ? applyHpChange(target.hp, delta > 0 ? 'damage' : 'heal', Math.abs(delta)) : null;
-    return send(`resolve:${record.seq}`, [
-      { scope: 'all', event: { t: 'resolve', attack: record.seq, outcome, amount, ...(record.outcome !== 'pending' ? { override: true as const } : {}) } },
+    return send(`resolve:${record.seq}:${record.target}`, [
+      {
+        scope: 'all',
+        event: { t: 'resolve', attack: record.seq, ...(record.kind !== 'attack' ? { target: record.target } : {}), outcome, amount, ...(record.outcome !== 'pending' ? { override: true as const } : {}) },
+      },
       ...(target && nextHp ? followHp(target, nextHp) : []),
+      ...extra,
     ]);
   };
+  /** Rolls a target's saving throw against a save action */
+  const saveMod = (item: Combatant, ability: Ability) => (item.characterId ? (pcSaves.get(item.characterId)?.[ability] ?? 0) : (item.saves[ability] ?? (ability === 'con' ? item.conSave : null) ?? 0));
+  const saveEvent = (record: AttackRecord): OutgoingEvent => {
+    const item = state.combatants.find((other) => other.pid === record.target)!;
+    const mod = saveMod(item, record.save!.ability);
+    const roll = rollD20(mod);
+    return { scope: 'all', event: { t: 'save', act: record.seq, pid: record.target, mode: 'normal', dice: roll.rolls, mod } };
+  };
+  const owedSaves = state.attacks.filter((record) => record.kind === 'save' && record.outcome === 'pending' && record.save?.total === null && state.combatants.some((item) => item.pid === record.target));
+  const owedMonsterSaves = owedSaves.filter((record) => state.combatants.find((item) => item.pid === record.target)?.kind !== 'pc');
   // DM roles resolve attacks against a known armor class right away
-  const resolving = useRef(new Set<number>());
+  const resolving = useRef(new Set<string>());
   useEffect(() => {
     if (!isDm || busy !== null) return;
-    const record = state.attacks.find((item) => item.outcome === 'pending' && !resolving.current.has(item.seq));
+    const key = (record: AttackRecord) => `${record.seq}:${record.target}`;
+    // Rolled saves settle right away: a failure takes it all and gives the condition
+    const saved = state.attacks.find((item) => item.kind === 'save' && item.outcome === 'pending' && item.save?.total !== null && !resolving.current.has(key(item)));
+    if (saved?.save && saved.save.total !== null) {
+      resolving.current.add(key(saved));
+      const outcome = saveOutcome(saved.save.total, saved.save.dc, saved.save.half, saved.damage);
+      const target = state.combatants.find((item) => item.pid === saved.target);
+      const condition = outcome === 'hit' && saved.condition && target && !target.conditions.includes(saved.condition) ? saved.condition : null;
+      void resolve(saved, outcome, condition ? [{ scope: 'all', event: { t: 'cond', pid: saved.target, condition, on: true } }] : []);
+      return;
+    }
+    const record = state.attacks.find((item) => item.kind === 'attack' && item.outcome === 'pending' && !resolving.current.has(key(item)));
     if (!record) return;
     const target = state.combatants.find((item) => item.pid === record.target);
     const ac = target ? (target.characterId ? pcArmor.get(target.characterId) : target.stats?.ac) : undefined;
     if (ac === undefined || ac === null) return;
-    resolving.current.add(record.seq);
+    resolving.current.add(key(record));
     const roll = { mode: 'normal' as const, dice: [record.natural], mod: record.total - record.natural };
     void resolve(record, attackOutcome(roll, ac));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -163,7 +208,7 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
 
   /** Constitution save to keep concentration */
   const concentrationSave = (item: Combatant, dc: number) => {
-    const mod = item.characterId ? (pcConSaves.get(item.characterId) ?? 0) : (item.conSave ?? 0);
+    const mod = item.characterId ? (pcSaves.get(item.characterId)?.con ?? 0) : (item.conSave ?? 0);
     const roll = rollD20(mod);
     return send(`conc:${item.pid}`, [{ scope: 'all', event: { t: 'concsave', pid: item.pid, dc, mode: 'normal', dice: roll.rolls, mod } }]);
   };
@@ -214,14 +259,14 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
     [ranked[index], ranked[target]] = [ranked[target], ranked[index]];
     void send(`move:${item.pid}`, [{ scope: 'all', event: { t: 'order', pids: ranked } }]);
   };
-  const end = async (withLoot = false) => {
+  const end = async (withLoot = false, result?: EncounterResult) => {
     setBusy(withLoot ? 'loot' : 'end');
     try {
-      await appendEvents(campaignId, loaded.encounter.id, keys, [{ scope: 'all', event: { t: 'end' } }]);
+      await appendEvents(campaignId, loaded.encounter.id, keys, [{ scope: 'all', event: { t: 'end', ...(result ? { result } : {}) } }]);
       await endEncounter(campaignId, loaded.encounter.id);
       showToast(t.ended);
       if (withLoot && onLoot) {
-        await onLoot(state);
+        await onLoot(state, result);
         return;
       }
       onChanged();
@@ -233,8 +278,201 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
     }
   };
 
+  /** Before the first turn the encounter is in its lobby (phase E3) */
+  const lobby = !state.ended && state.turn === null && !state.pursuit;
+  /** While a pursuit runs the fight pauses (phase E6) */
+  const chasing = !state.ended && !!state.pursuit;
+  /**
+   * Exhaustion a combatant rolls with in a pursuit: own characters from the
+   * play state plus failed strain saves not booked yet; monsters and NPCs
+   * from their level before plus the pursuit's
+   */
+  const exhaustionOf = (item: Combatant): number => {
+    const play = item.characterId ? ownPlay.get(item.characterId) : undefined;
+    if (item.kind !== 'pc' || !play) return item.kind === 'pc' ? (state.pursuit?.exhaustion[item.pid] ?? 0) : pursuitExhaustion(state, item);
+    const booked = play.state.encounter?.id === loaded.encounter.id ? play.state.encounter.seq : 0;
+    const pending = state.pcEffects.filter((effect) => effect.pid === item.pid && effect.change === 'exhaustion' && effect.seq > booked).length;
+    return (play.state.exhaustion ?? 0) + pending;
+  };
+  const startPursuit = (settings: PursuitSettings) =>
+    void send('chase', [{ scope: 'all', event: { t: 'chase', quarry: settings.quarry, lead: settings.lead, strainFrom: settings.strainFrom } }]).then((stored) => stored && setPursuing(null));
   const healthOptions = HEALTH_STATES.map((value) => ({ value, label: t.health[value] }));
   const ranked = state.combatants.filter((item) => item.initiative !== null);
+  const decided = isDm ? decidedResult(state) : null;
+  const showDecided = decided !== null && decided !== dismissed && !state.pursuit;
+  /** Corrections show in the lobby (ties, values) and when DM roles open them */
+  const correcting = isDm && (corrections || lobby);
+  const ownInFight = state.combatants.filter((item) => item.kind === 'pc' && mine(item));
+
+  /** Results of this turn against a combatant */
+  const results = (item: Combatant) => state.attacks.filter((record) => record.target === item.pid && record.seq > state.turnSeq);
+  const nameOf = (pid: string) => state.combatants.find((item) => item.pid === pid)?.name ?? dictionary.cockpitChat.encounter.someone;
+  const abilities = dictionary.rules.abilities;
+  const savesHere = owedSaves.filter((record) => {
+    const target = state.combatants.find((item) => item.pid === record.target);
+    return target?.kind === 'pc' && (isDm || mine(target));
+  });
+
+  const row = (item: Combatant, compact: boolean) => {
+    const active = item.pid === state.turn;
+    const own = mine(item);
+    const rankIndex = ranked.findIndex((other) => other.pid === item.pid);
+    const isMonster = item.kind !== 'pc';
+    return (
+      <>
+        <span className="w-10 shrink-0 text-center font-mono text-lg font-bold text-gold" title={item.dice.length > 0 ? formatMessage(t.diceTitle, { dice: item.dice.join(', '), mod: item.initMod }) : undefined}>
+          {item.initiative ?? '–'}
+        </span>
+        <div className="min-w-32 flex-1">
+          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
+            {active && <Icon name="chevron-right" className="text-accent" />}
+            {item.name}
+            {item.surprised && item.initiative === null && <Tag variant="warning">{t.surprised}</Tag>}
+            {item.gaveUp && <Tag variant="warning">{t.gaveUp}</Tag>}
+            {compact && active && <span className="text-2xs font-normal text-accent">{t.actingNow}</span>}
+            {compact && !active && next?.pid === item.pid && state.turn !== null && <span className="text-2xs font-normal text-fg-muted">{t.upNext}</span>}
+          </p>
+          <p className="text-2xs text-fg-muted">
+            {sides[item.side]}
+            {isMonster && !isDm && ` · ${t.health[item.health]}`}
+            {!isMonster && !isDm && item.pc && ` · ${formatMessage(t.hpValue, { hp: item.pc.hp, hpMax: item.pc.hpMax })}${item.pc.temp > 0 ? ` ${formatMessage(t.hpTemp, { temp: item.pc.temp })}` : ''}${item.pc.dead ? ` · ${t.dead}` : item.pc.dying ? ` · ${t.dying}` : ''}`}
+            {item.revealed && ` · ${formatMessage(t.values, { ac: item.revealed.ac, hp: item.revealed.hp, hpMax: item.revealed.hpMax })}`}
+            {isDm && item.stats?.ac != null && !item.revealed && ` · ${formatMessage(t.secretAc, { ac: item.stats.ac })}`}
+            {isDm && isMonster && item.hp && ` · ${formatMessage(t.hpValue, { hp: item.hp.hp, hpMax: item.hp.hpMax })}`}
+          </p>
+        </div>
+
+        {results(item).length > 0 && (
+          <div className="basis-full pl-13">
+            <ResultChips dictionary={dictionary} records={results(item)} isDm={isDm} busy={busy !== null} name={nameOf} onResolve={(record, outcome) => void resolve(record, outcome)} />
+          </div>
+        )}
+
+        {/* Players roll their own initiative */}
+        {!compact && !isDm && own && item.initiative === null && (
+          <div className="flex flex-wrap items-center gap-2">
+            {sheetMod(item) !== undefined ? (
+              <span className="text-xs text-fg-secondary">{formatMessage(t.fromSheet, { mod: signed(sheetMod(item) ?? 0) })}</span>
+            ) : (
+              <NumberStepper
+                value={mods[item.pid] ?? 0}
+                min={-5}
+                max={15}
+                onChange={(value) => setMods((previous) => ({ ...previous, [item.pid]: value }))}
+                label={t.modifier}
+                decreaseLabel={t.modLess}
+                increaseLabel={t.modMore}
+                format={signed}
+              />
+            )}
+            <Button size="sm" variant="primary" icon="dices" busy={busy === `roll:${item.pid}`} disabled={busy !== null} onClick={() => rollOwn(item)}>
+              {item.surprised ? t.rollDisadvantage : t.rollInitiative}
+            </Button>
+          </div>
+        )}
+
+        {!compact && isDm && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isMonster && (
+              <SelectField<HealthState>
+                label={t.healthLabel}
+                value={item.health}
+                options={healthOptions}
+                onChange={(value) => void send(`health:${item.pid}`, [{ scope: 'all', event: { t: 'health', pid: item.pid, state: value } }])}
+                className="w-44"
+              />
+            )}
+            {correcting && isMonster && item.stats?.ac != null && item.hp && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={item.revealed ? 'eye-off' : 'eye'}
+                disabled={busy !== null}
+                onClick={() =>
+                  void send(`reveal:${item.pid}`, [
+                    item.revealed
+                      ? { scope: 'all', event: { t: 'hide', pid: item.pid } }
+                      : { scope: 'all', event: { t: 'reveal', pid: item.pid, ac: item.stats!.ac!, hp: item.hp!.hp, hpMax: item.hp!.hpMax } },
+                  ])
+                }
+              >
+                {item.revealed ? t.hideValues : t.revealValues}
+              </Button>
+            )}
+            {correcting &&
+              (editing === item.pid ? (
+                <>
+                  <NumberStepper value={manual} min={-5} max={40} onChange={setManual} label={t.setInitiative} decreaseLabel={t.modLess} increaseLabel={t.modMore} />
+                  <Button size="sm" variant="primary" onClick={() => setValue(item)}>
+                    {t.set}
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon="pencil"
+                  aria-label={formatMessage(t.setFor, { name: item.name })}
+                  onClick={() => {
+                    setManual(item.initiative ?? 10);
+                    setEditing(item.pid);
+                  }}
+                >
+                  {t.set}
+                </Button>
+              ))}
+            {correcting && (
+              <>
+                <Button size="sm" variant="ghost" icon="chevron-up" aria-label={formatMessage(t.moveUp, { name: item.name })} disabled={rankIndex <= 0 || busy !== null} onClick={() => move(item, -1)} />
+                <Button size="sm" variant="ghost" icon="chevron-down" aria-label={formatMessage(t.moveDown, { name: item.name })} disabled={rankIndex === -1 || rankIndex >= ranked.length - 1 || busy !== null} onClick={() => move(item, 1)} />
+                <ConfirmButton size="sm" variant="ghost" icon="close" confirmLabel={t.confirmRemove} ariaLabel={formatMessage(t.removeNamed, { name: item.name })} onConfirm={async () => { await send(`leave:${item.pid}`, [{ scope: 'all', event: { t: 'leave', pid: item.pid } }]); }}>
+                  {t.remove}
+                </ConfirmButton>
+              </>
+            )}
+          </div>
+        )}
+
+        {!compact && (
+          <div className="basis-full pl-13 empty:hidden">
+            <CombatantStatus
+              item={item}
+              dictionary={dictionary}
+              editable={isDm || own}
+              rolls={isDm || own}
+              busy={busy !== null}
+              concentrationToggle={correcting || (!isDm && own)}
+              onCondition={(condition, on) => void send(`cond:${item.pid}`, [{ scope: 'all', event: { t: 'cond', pid: item.pid, condition, on } }])}
+              onConcentration={(on) => void send(`conc:${item.pid}`, [{ scope: 'all', event: { t: 'conc', pid: item.pid, on } }])}
+              onConcentrationSave={(dc) => void concentrationSave(item, dc)}
+              onDeathSave={() => void send(`death:${item.pid}`, [{ scope: 'all', event: { t: 'deathsave', pid: item.pid, die: rollD20(0).natural } }])}
+            />
+          </div>
+        )}
+
+        {!compact && isDm && (
+          <div className="basis-full pl-13">
+            {isMonster ? (
+              <div className="flex flex-col gap-2">
+                <HpControl name={item.name} hp={item.hp} busy={busy !== null} dictionary={dictionary} full={correcting} onChange={(change, amount) => changeHp(item, change, amount)} />
+                <CombatantResources item={item} dictionary={dictionary} busy={busy !== null} onUse={(key, delta) => void send(`use:${item.pid}`, [{ scope: 'gm', event: { t: 'use', pid: item.pid, key, delta } }])} />
+              </div>
+            ) : (
+              <HpControl
+                name={item.name}
+                hp={item.pc ? { hp: item.pc.hp, hpMax: item.pc.hpMax, temp: item.pc.temp } : null}
+                pc={{ pending: item.pendingHp, dying: item.pc?.dying ?? false, dead: item.pc?.dead ?? false }}
+                busy={busy !== null}
+                dictionary={dictionary}
+                full={correcting}
+                onChange={(change, amount) => changePcHp(item, change, amount)}
+              />
+            )}
+          </div>
+        )}
+      </>
+    );
+  };
 
   return (
     <section className="space-y-4 rounded-xl border border-line-accent bg-surface p-5" aria-labelledby="running-encounter">
@@ -245,43 +483,115 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
             {state.title || t.untitled}
           </h2>
           <p className="text-sm text-fg-secondary">
-            {state.round > 0 ? formatMessage(t.round, { round: state.round }) : t.notStarted}
-            {current && ` · ${formatMessage(t.turnOf, { name: current.name })}`}
+            {chasing ? dictionary.encounters.pursuit.title : state.round > 0 ? formatMessage(t.round, { round: state.round }) : t.notStarted}
+            {current && !chasing && ` · ${formatMessage(t.turnOf, { name: current.name })}`}
           </p>
           {loaded.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.unreadable, { count: loaded.unreadable })}</p>}
         </div>
         {isDm ? (
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={!next || busy !== null} onClick={advance}>
-              {state.turn ? t.nextTurn : t.firstTurn}
-            </Button>
-            {missing.length > 0 && (
+            {!chasing && (
+              <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={!next || busy !== null} onClick={advance}>
+                {state.turn ? t.endTurn : t.startFight}
+              </Button>
+            )}
+            {correcting && !lobby && !chasing && (
+              <Button variant="ghost" icon="footprints" aria-pressed={pursuing !== null} onClick={() => setPursuing((open) => (open ? null : 'players'))}>
+                {dictionary.encounters.pursuit.startButton}
+              </Button>
+            )}
+            {lobby && missing.length > 0 && (
               <Button icon="dices" busy={busy === 'missing'} disabled={busy !== null} onClick={rollMissing}>
                 {formatMessage(t.rollMissing, { count: missing.length })}
+              </Button>
+            )}
+            {!lobby && (
+              <Button variant="ghost" icon="wrench" aria-pressed={corrections} onClick={() => setCorrections((open) => !open)}>
+                {corrections ? t.correctionsDone : t.corrections}
               </Button>
             )}
             <Button variant="ghost" icon="plus" onClick={() => setAdding((open) => !open)}>
               {t.addParticipants}
             </Button>
             {onLoot && (
-              <ConfirmButton variant="secondary" icon="package" confirmLabel={t.confirmEndLoot} busy={busy === 'loot'} onConfirm={() => end(true)}>
+              <ConfirmButton variant="secondary" icon="package" confirmLabel={t.confirmEndLoot} busy={busy === 'loot'} onConfirm={() => end(true, decided ?? undefined)}>
                 {t.endLoot}
               </ConfirmButton>
             )}
-            <ConfirmButton variant="danger" icon="flag" confirmLabel={t.confirmEnd} busy={busy === 'end'} onConfirm={() => end()}>
+            <ConfirmButton variant="danger" icon="flag" confirmLabel={t.confirmEnd} busy={busy === 'end'} onConfirm={() => end(false, decided ?? undefined)}>
               {t.end}
             </ConfirmButton>
           </div>
         ) : (
-          current &&
-          mine(current) &&
-          next && (
-            <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={busy !== null} onClick={advance}>
-              {t.endMyTurn}
-            </Button>
-          )
+          <div className="flex flex-wrap gap-2">
+            {current && mine(current) && next && !chasing && (
+              <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={busy !== null} onClick={advance}>
+                {t.endMyTurn}
+              </Button>
+            )}
+            {!lobby &&
+              !chasing &&
+              ownInFight.map((item) =>
+                item.gaveUp ? (
+                  <Button key={item.pid} variant="secondary" icon="swords" disabled={busy !== null} onClick={() => void send(`giveup:${item.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: item.pid, on: false } }])}>
+                    {ownInFight.length > 1 ? formatMessage(t.rejoinNamed, { name: item.name }) : t.rejoin}
+                  </Button>
+                ) : (
+                  <ConfirmButton key={item.pid} variant="ghost" icon="flag" confirmLabel={t.confirmGiveUp} onConfirm={async () => { await send(`giveup:${item.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: item.pid, on: true } }]); }}>
+                    {ownInFight.length > 1 ? formatMessage(t.giveUpNamed, { name: item.name }) : t.giveUp}
+                  </ConfirmButton>
+                ),
+              )}
+          </div>
         )}
       </div>
+
+      {showDecided && (
+        <Alert tone={decided === 'victory' ? 'success' : 'warning'}>
+          <span className="block font-semibold">{decided === 'victory' ? t.decided.victory : t.decided.defeat}</span>
+          <span className="block">{decided === 'victory' ? t.decided.victoryHint : t.decided.defeatHint}</span>
+          <span className="mt-2 flex flex-wrap gap-2">
+            {decided === 'victory' && onLoot && (
+              <Button size="sm" variant="primary" icon="package" busy={busy === 'loot'} disabled={busy !== null} onClick={() => void end(true, 'victory')}>
+                {t.endLoot}
+              </Button>
+            )}
+            {decided === 'defeat' && onLoot && (
+              <Button size="sm" variant="secondary" icon="package" busy={busy === 'loot'} disabled={busy !== null} onClick={() => void end(true, 'defeat')}>
+                {t.decided.endDefeatDistribute}
+              </Button>
+            )}
+            <Button size="sm" variant="secondary" icon="flag" busy={busy === 'end'} disabled={busy !== null} onClick={() => void end(false, decided)}>
+              {decided === 'victory' ? t.decided.endVictory : t.decided.endDefeat}
+            </Button>
+            {decided === 'defeat' && (
+              <Button size="sm" variant="secondary" icon="footprints" disabled={busy !== null} onClick={() => setPursuing('players')}>
+                {dictionary.encounters.pursuit.start}
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" onClick={() => setDismissed(decided)}>
+              {t.decided.fightOn}
+            </Button>
+          </span>
+        </Alert>
+      )}
+
+      {isDm && pursuing && !chasing && <PursuitStart key={pursuing} dictionary={dictionary} initial={pursuing} busy={busy === 'chase'} onStart={startPursuit} onCancel={() => setPursuing(null)} />}
+
+      {chasing && (
+        <PursuitPanel
+          dictionary={dictionary}
+          state={state}
+          isDm={isDm}
+          mine={mine}
+          pcChase={pcChase}
+          exhaustionOf={exhaustionOf}
+          busy={busy}
+          onSend={send}
+          canDistribute={!!onLoot}
+          {...(isDm ? { onEnd: (withLoot: boolean, result?: EncounterResult) => void end(withLoot, result) } : {})}
+        />
+      )}
 
       {isDm && adding && addPanel}
 
@@ -292,172 +602,65 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
         </p>
       )}
 
-      {!state.ended && state.combatants.length > 1 && (
+      {lobby && <EncounterLobby dictionary={dictionary} state={state} isDm={isDm} mine={mine} busy={busy !== null} onRoll={rollOwn} />}
+
+      {!lobby && !chasing && current && !state.ended && (
+        <section className="space-y-2" aria-labelledby="now-acting">
+          <h3 id="now-acting" className="text-2xs font-semibold uppercase tracking-wider text-accent">
+            {t.nowActing}
+          </h3>
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-line-accent bg-surface-hover px-3 py-3">{row(current, false)}</div>
+        </section>
+      )}
+
+      {!state.ended && !lobby && (savesHere.length > 0 || (isDm && owedMonsterSaves.length > 0)) && (
+        <section className="space-y-2 rounded-lg border border-line-gold bg-surface-sunken p-3" aria-label={dictionary.encounters.attack.save.roll}>
+          {isDm && owedMonsterSaves.length > 0 && (
+            <Button size="sm" variant="primary" icon="dices" busy={busy === 'saves'} disabled={busy !== null} onClick={() => void send('saves', owedMonsterSaves.map(saveEvent))}>
+              {formatMessage(dictionary.encounters.attack.save.rollMonsters, { count: owedMonsterSaves.length })}
+            </Button>
+          )}
+          {savesHere.map((record) => (
+            <div key={`${record.seq}:${record.target}`} className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="min-w-0 flex-1 text-fg">
+                {formatMessage(dictionary.encounters.attack.save.prompt, { name: nameOf(record.target), ability: abilities[record.save!.ability], action: record.name })}
+              </span>
+              <Button size="sm" variant={isDm ? 'secondary' : 'primary'} icon="dices" busy={busy === `save:${record.seq}:${record.target}`} disabled={busy !== null} onClick={() => void send(`save:${record.seq}:${record.target}`, [saveEvent(record)])}>
+                {dictionary.encounters.attack.save.roll}
+              </Button>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {!state.ended && !lobby && !chasing && state.combatants.length > 1 && (
         <AttackPanel
           dictionary={dictionary}
           state={state}
           isDm={isDm}
           canAttackWith={(item) => isDm || mine(item)}
           pcAttacks={pcAttacks}
+          pcSpells={pcSpells}
+          ownPlay={ownPlay}
           busy={busy !== null}
-          onAttack={(event) => void send('attack', [{ scope: 'all', event }])}
+          onSend={(events) => send('attack', events)}
         />
       )}
-      <AttackLog dictionary={dictionary} state={state} isDm={isDm} busy={busy !== null} onResolve={(record, outcome) => void resolve(record, outcome)} />
+      {!lobby && <AttackLog dictionary={dictionary} state={state} isDm={isDm} busy={busy !== null} onResolve={(record, outcome) => void resolve(record, outcome)} />}
 
       {state.combatants.length === 0 ? (
         <p className="text-sm text-fg-muted">{t.empty}</p>
       ) : (
-        <ol className="space-y-1.5">
+        <ol className="space-y-1.5" aria-label={t.order}>
           {state.combatants.map((item) => {
-            const active = item.pid === state.turn;
-            const own = mine(item);
-            const rankIndex = ranked.findIndex((other) => other.pid === item.pid);
-            const isMonster = item.kind !== 'pc';
+            const active = item.pid === state.turn && !chasing;
             return (
               <li
                 key={item.pid}
                 aria-current={active ? 'true' : undefined}
                 className={`flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 ${active ? 'border-line-accent bg-surface-hover' : 'border-line-subtle bg-surface'}`}
               >
-                <span className="w-10 shrink-0 text-center font-mono text-lg font-bold text-gold" title={item.dice.length > 0 ? formatMessage(t.diceTitle, { dice: item.dice.join(', '), mod: item.initMod }) : undefined}>
-                  {item.initiative ?? '–'}
-                </span>
-                <div className="min-w-32 flex-1">
-                  <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
-                    {active && <Icon name="chevron-right" className="text-accent" />}
-                    {item.name}
-                    {item.surprised && item.initiative === null && <Tag variant="warning">{t.surprised}</Tag>}
-                  </p>
-                  <p className="text-2xs text-fg-muted">
-                    {sides[item.side]}
-                    {isMonster && !isDm && ` · ${t.health[item.health]}`}
-                    {!isMonster && !isDm && item.pc && ` · ${formatMessage(t.hpValue, { hp: item.pc.hp, hpMax: item.pc.hpMax })}${item.pc.temp > 0 ? ` ${formatMessage(t.hpTemp, { temp: item.pc.temp })}` : ''}${item.pc.dead ? ` · ${t.dead}` : item.pc.dying ? ` · ${t.dying}` : ''}`}
-                    {item.revealed && ` · ${formatMessage(t.values, { ac: item.revealed.ac, hp: item.revealed.hp, hpMax: item.revealed.hpMax })}`}
-                    {isDm && item.stats?.ac != null && !item.revealed && ` · ${formatMessage(t.secretAc, { ac: item.stats.ac })}`}
-                  </p>
-                </div>
-
-                {/* Players roll their own initiative */}
-                {!isDm && own && item.initiative === null && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {sheetMod(item) !== undefined ? (
-                      <span className="text-xs text-fg-secondary">{formatMessage(t.fromSheet, { mod: signed(sheetMod(item) ?? 0) })}</span>
-                    ) : (
-                    <NumberStepper
-                      value={mods[item.pid] ?? 0}
-                      min={-5}
-                      max={15}
-                      onChange={(value) => setMods((previous) => ({ ...previous, [item.pid]: value }))}
-                      label={t.modifier}
-                      decreaseLabel={t.modLess}
-                      increaseLabel={t.modMore}
-                      format={signed}
-                    />
-                    )}
-                    <Button size="sm" variant="primary" icon="dices" busy={busy === `roll:${item.pid}`} disabled={busy !== null} onClick={() => rollOwn(item)}>
-                      {item.surprised ? t.rollDisadvantage : t.rollInitiative}
-                    </Button>
-                  </div>
-                )}
-
-                {isDm && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {isMonster && (
-                      <SelectField<HealthState>
-                        label={t.healthLabel}
-                        value={item.health}
-                        options={healthOptions}
-                        onChange={(value) => void send(`health:${item.pid}`, [{ scope: 'all', event: { t: 'health', pid: item.pid, state: value } }])}
-                        className="w-44"
-                      />
-                    )}
-                    {isMonster && item.stats?.ac != null && item.hp && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        icon={item.revealed ? 'eye-off' : 'eye'}
-                        disabled={busy !== null}
-                        onClick={() =>
-                          void send(`reveal:${item.pid}`, [
-                            item.revealed
-                              ? { scope: 'all', event: { t: 'hide', pid: item.pid } }
-                              : { scope: 'all', event: { t: 'reveal', pid: item.pid, ac: item.stats!.ac!, hp: item.hp!.hp, hpMax: item.hp!.hpMax } },
-                          ])
-                        }
-                      >
-                        {item.revealed ? t.hideValues : t.revealValues}
-                      </Button>
-                    )}
-                    {editing === item.pid ? (
-                      <>
-                        <NumberStepper value={manual} min={-5} max={40} onChange={setManual} label={t.setInitiative} decreaseLabel={t.modLess} increaseLabel={t.modMore} />
-                        <Button size="sm" variant="primary" onClick={() => setValue(item)}>
-                          {t.set}
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        icon="pencil"
-                        aria-label={formatMessage(t.setFor, { name: item.name })}
-                        onClick={() => {
-                          setManual(item.initiative ?? 10);
-                          setEditing(item.pid);
-                        }}
-                      >
-                        {t.set}
-                      </Button>
-                    )}
-                    <Button size="sm" variant="ghost" icon="chevron-up" aria-label={formatMessage(t.moveUp, { name: item.name })} disabled={rankIndex <= 0 || busy !== null} onClick={() => move(item, -1)} />
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      icon="chevron-down"
-                      aria-label={formatMessage(t.moveDown, { name: item.name })}
-                      disabled={rankIndex === -1 || rankIndex >= ranked.length - 1 || busy !== null}
-                      onClick={() => move(item, 1)}
-                    />
-                    <ConfirmButton size="sm" variant="ghost" icon="close" confirmLabel={t.confirmRemove} ariaLabel={formatMessage(t.removeNamed, { name: item.name })} onConfirm={async () => { await send(`leave:${item.pid}`, [{ scope: 'all', event: { t: 'leave', pid: item.pid } }]); }}>
-                      {t.remove}
-                    </ConfirmButton>
-                  </div>
-                )}
-
-                <div className="basis-full pl-13 empty:hidden">
-                  <CombatantStatus
-                    item={item}
-                    dictionary={dictionary}
-                    editable={isDm || own}
-                    rolls={isDm || own}
-                    busy={busy !== null}
-                    onCondition={(condition, on) => void send(`cond:${item.pid}`, [{ scope: 'all', event: { t: 'cond', pid: item.pid, condition, on } }])}
-                    onConcentration={(on) => void send(`conc:${item.pid}`, [{ scope: 'all', event: { t: 'conc', pid: item.pid, on } }])}
-                    onConcentrationSave={(dc) => void concentrationSave(item, dc)}
-                    onDeathSave={() => void send(`death:${item.pid}`, [{ scope: 'all', event: { t: 'deathsave', pid: item.pid, die: rollD20(0).natural } }])}
-                  />
-                </div>
-
-                {isDm && (
-                  <div className="basis-full pl-13">
-                    {isMonster ? (
-                      <div className="flex flex-col gap-2">
-                        <HpControl name={item.name} hp={item.hp} busy={busy !== null} dictionary={dictionary} onChange={(change, amount) => changeHp(item, change, amount)} />
-                        <CombatantResources item={item} dictionary={dictionary} busy={busy !== null} onUse={(key, delta) => void send(`use:${item.pid}`, [{ scope: 'gm', event: { t: 'use', pid: item.pid, key, delta } }])} />
-                      </div>
-                    ) : (
-                      <HpControl
-                        name={item.name}
-                        hp={item.pc ? { hp: item.pc.hp, hpMax: item.pc.hpMax, temp: item.pc.temp } : null}
-                        pc={{ pending: item.pendingHp, dying: item.pc?.dying ?? false, dead: item.pc?.dead ?? false }}
-                        busy={busy !== null}
-                        dictionary={dictionary}
-                        onChange={(change, amount) => changePcHp(item, change, amount)}
-                      />
-                    )}
-                  </div>
-                )}
+                {row(item, active && !lobby && !chasing)}
               </li>
             );
           })}

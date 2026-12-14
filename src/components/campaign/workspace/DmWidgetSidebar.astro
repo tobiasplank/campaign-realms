@@ -10,7 +10,7 @@ import type { CampaignRole } from '../../../types/database.types';
 interface Props {
   userRole?: CampaignRole;
   locale?: Locale;
-  /** Area pages (players, log, content) start collapsed to leave room; their choice is kept separately */
+  /** Area pages (players, log, content, character views) always start collapsed to leave room; opening it there lasts for the visit */
   collapsedByDefault?: boolean;
   campaignId?: string;
   userId?: string;
@@ -52,7 +52,7 @@ const notesLabels = {
   id="dm-workspace-sidebar"
   class="realm-sidebar realm-navbar"
   data-collapsed={String(collapsedByDefault)}
-  data-storage-key={collapsedByDefault ? 'realm_dm_sidebar_collapsed_area' : 'realm_dm_sidebar_collapsed'}>
+  data-storage-key={collapsedByDefault ? undefined : 'realm_dm_sidebar_collapsed'}>
   <!-- Header / collapse toggle -->
   <div class="px-4 py-3 border-b border-line-subtle flex items-center justify-between">
     <div class="realm-sidebar__content flex items-center gap-2">
@@ -111,19 +111,20 @@ const notesLabels = {
   const toggleBtn = document.getElementById('dm-sidebar-toggle');
 
   // 1. Collapse / expand (styled through data-collapsed, see .realm-sidebar in global.css)
-  // Dashboard and area pages keep their own choice; area pages start collapsed
+  // The dashboard keeps the member's choice; area pages always start collapsed
+  // and don't remember it, so opening a review never opens the cockpit
   if (sidebar && toggleBtn) {
-    const storageKey = sidebar.dataset.storageKey ?? 'realm_dm_sidebar_collapsed';
+    const storageKey = sidebar.dataset.storageKey;
     const setCollapsed = (collapsed: boolean, persist = true) => {
       sidebar.dataset.collapsed = String(collapsed);
-      if (!persist) return;
+      if (!persist || !storageKey) return;
       try {
         localStorage.setItem(storageKey, String(collapsed));
       } catch {}
     };
     toggleBtn.addEventListener('click', () => setCollapsed(sidebar.dataset.collapsed !== 'true'));
     try {
-      const stored = localStorage.getItem(storageKey);
+      const stored = storageKey ? localStorage.getItem(storageKey) : null;
       if (stored === 'true' || stored === 'false') setCollapsed(stored === 'true', false);
     } catch {}
   }

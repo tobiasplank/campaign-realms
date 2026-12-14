@@ -40,8 +40,22 @@ import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { dissolveParty, PartyForm, type PartyData } from '../workspace/CampaignParties';
 import PartyStorage from '../distribution/PartyStorage';
+import { partyAnchor } from '../../../lib/campaign/dashboard';
+
+/**
+ * Links from other pages point at a party with #party-<id>. The roster
+ * renders after the browser looked for the anchor, so the party scrolls
+ * itself into view once it appears (once per page load).
+ */
+let scrolledToLinked = false;
+const scrollToLinked = (element: HTMLLIElement | null) => {
+  if (!element || scrolledToLinked || window.location.hash !== `#${element.id}`) return;
+  scrolledToLinked = true;
+  requestAnimationFrame(() => element.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+};
 import type { ContentSource } from '../../../lib/rules/srd521/content';
 import type { Locale } from '../../../i18n';
+import type { PartyCast } from '../../../lib/campaignContent/payload';
 
 interface PartyRosterProps {
   campaignId: string;
@@ -59,6 +73,8 @@ interface PartyRosterProps {
   memberNames: ReadonlyMap<string, string>;
   /** Rules content, for the names of items in party storages */
   sources: ContentSource[];
+  /** Which parties to show; new parties get this cast */
+  cast: PartyCast;
   dictionary: TranslationDictionary;
 }
 
@@ -276,7 +292,12 @@ export default function PartyRoster(props: PartyRosterProps) {
     }
 
     return (
-      <li key={party.id} className={`rounded-xl border bg-surface p-4 space-y-3 ${inactive ? 'border-line-subtle opacity-75' : 'border-line'}`}>
+      <li
+        key={party.id}
+        id={partyAnchor(party.id)}
+        ref={scrollToLinked}
+        className={`scroll-mt-24 rounded-xl border bg-surface p-4 space-y-3 ${inactive ? 'border-line-subtle opacity-75' : 'border-line'}`}
+      >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <h3 className="flex flex-wrap items-center gap-2 font-serif text-base font-bold text-heading">
@@ -384,40 +405,30 @@ export default function PartyRoster(props: PartyRosterProps) {
     );
   };
 
-  const withoutParty = records.filter((record) => !parties.memberships.some((row) => row.characterId === record.id));
+  const shown = parties.parties.filter((party) => party.cast === props.cast);
+  const headingId = `roster-parties-${props.cast}`;
 
   return (
-    <div className="space-y-6">
-      <section className="space-y-3" aria-labelledby="roster-parties">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="roster-parties" className="font-serif text-lg font-bold text-heading">
-            {p.heading}
-          </h2>
-          {isDm && panel?.kind !== 'create' && (
-            <Button variant="secondary" size="sm" icon="plus" onClick={() => setPanel({ kind: 'create' })}>
-              {p.create}
-            </Button>
-          )}
-        </div>
-        {panel?.kind === 'create' && (
-          <div className="rounded-xl border border-line-subtle bg-surface-sunken p-4">
-            <PartyForm campaignId={campaignId} identity={props.identity} locale={props.lang} party={null} data={parties} labels={p} onDone={() => setPanel(null)} />
-          </div>
+    <section className="space-y-3" aria-labelledby={headingId}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id={headingId} className="font-serif text-lg font-bold text-heading">
+          {p.heading}
+        </h2>
+        {isDm && panel?.kind !== 'create' && (
+          <Button variant="secondary" size="sm" icon="plus" onClick={() => setPanel({ kind: 'create' })}>
+            {p.create}
+          </Button>
         )}
-        {!parties.ready && !parties.failed && <Icon name="loader" className="animate-spin text-accent" />}
-        {parties.ready && parties.parties.length === 0 && <p className="text-sm text-fg-muted">{isDm ? t.noPartiesDm : p.noParties}</p>}
-        {parties.parties.length > 0 && <ul className="grid gap-4 xl:grid-cols-2">{parties.parties.map(partyCard)}</ul>}
-      </section>
-
-      {withoutParty.length > 0 && (
-        <section className="space-y-3" aria-labelledby="roster-loose">
-          <h2 id="roster-loose" className="font-serif text-lg font-bold text-heading">
-            {t.withoutParty}
-          </h2>
-          <ul className="rounded-xl border border-line bg-surface px-4 divide-y divide-line-subtle">{withoutParty.map((record) => characterLine(record.id, null, null))}</ul>
-        </section>
+      </div>
+      {panel?.kind === 'create' && (
+        <div className="rounded-xl border border-line-subtle bg-surface-sunken p-4">
+          <PartyForm campaignId={campaignId} identity={props.identity} locale={props.lang} party={null} cast={props.cast} data={parties} labels={p} onDone={() => setPanel(null)} />
+        </div>
       )}
-    </div>
+      {!parties.ready && !parties.failed && <Icon name="loader" className="animate-spin text-accent" />}
+      {parties.ready && shown.length === 0 && <p className="text-sm text-fg-muted">{isDm ? t.noPartiesDm : p.noParties}</p>}
+      {shown.length > 0 && <ul className="grid gap-4 xl:grid-cols-2">{shown.map(partyCard)}</ul>}
+    </section>
   );
 }
 

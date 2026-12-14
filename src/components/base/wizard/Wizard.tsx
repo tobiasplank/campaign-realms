@@ -54,6 +54,11 @@ interface WizardProps<TData> {
    * created it. A new object (new `nonce`) requests the jump again.
    */
   requestedStep?: { key: string; nonce: number } | null;
+  /**
+   * Editing something that already exists: Save is the primary action on
+   * every step and "Next step" becomes secondary.
+   */
+  saveAnytime?: boolean;
 }
 
 export default function Wizard<TData>({
@@ -74,6 +79,7 @@ export default function Wizard<TData>({
   aside,
   navFooterNote,
   requestedStep,
+  saveAnytime = false,
 }: WizardProps<TData>) {
   const wizard = useWizard(steps, data);
   const step = wizard.currentStep;
@@ -219,16 +225,19 @@ export default function Wizard<TData>({
         </div>
 
         {!step.hideFooterActions && !isFooterStep && (
-          wizard.isLast ? (
-            <Button variant="primary" busy={isSubmitting} onClick={handleSubmit}>
-              {isSubmitting ? submittingLabel : submitLabel}
-            </Button>
-          ) : (
-            <Button variant="primary" onClick={wizard.next}>
-              <span>{labels.next}</span>
-              <Icon name="arrow-right" />
-            </Button>
-          )
+          <div className="flex flex-wrap justify-end gap-2">
+            {!wizard.isLast && (
+              <Button variant={saveAnytime ? 'secondary' : 'primary'} onClick={wizard.next} disabled={isSubmitting}>
+                <span>{labels.next}</span>
+                <Icon name="arrow-right" />
+              </Button>
+            )}
+            {(wizard.isLast || saveAnytime) && (
+              <Button variant="primary" busy={isSubmitting} onClick={handleSubmit}>
+                {isSubmitting ? submittingLabel : submitLabel}
+              </Button>
+            )}
+          </div>
         )}
       </footer>
     </section>

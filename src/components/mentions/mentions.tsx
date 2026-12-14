@@ -261,10 +261,7 @@ function MentionDetails({ target, directory, onClose }: { target: MentionTarget;
   } else if (ref?.kind === 'srd') {
     const entry: ResolvedEntry = { key: target.ref, kind: ref.srdKind, source: 'srd', name: { en: target.name }, facts: {}, srdKey: target.ref };
     body = (
-      <div className="space-y-3">
-        <EntryDetail entry={entry} locale={directory.lang} dictionary={directory.dictionary} />
-        <p className="text-2xs text-fg-faint">{t.srdNotice}</p>
-      </div>
+      <EntryDetail entry={entry} locale={directory.lang} dictionary={directory.dictionary} />
     );
   }
   return (

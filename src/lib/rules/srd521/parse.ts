@@ -258,12 +258,14 @@ export interface CharacterSheetSection {
 
 /**
  * An encrypted portrait in the `character-portraits` bucket, its AES-256 key
- * (base64) and the visible square (phase F8, fractions of the image)
+ * (base64), the visible square (phase F8, fractions of the image) and the
+ * visible upright part for the paper doll (3:4)
  */
 export interface PortraitRef {
   path: string;
   key: string;
   crop?: ImageCrop;
+  cropTall?: ImageCrop;
 }
 
 /** `card`: what every campaign member sees on the character card */
@@ -343,12 +345,14 @@ export function parseCharacterCard(value: unknown): CharacterCardSection | null 
   let portrait: CharacterCardSection['portrait'] = null;
   if (value.portrait !== null) {
     const p = value.portrait;
-    if (!isObject(p) || !hasKeys(p, ['path', 'key', 'crop'], ['path', 'key'])) return null;
+    if (!isObject(p) || !hasKeys(p, ['path', 'key', 'crop', 'cropTall'], ['path', 'key'])) return null;
     const validPath = typeof p.path === 'string' && p.path.length <= LIMITS.portraitPath && PORTRAIT_PATH.test(p.path);
     if (!validPath || typeof p.key !== 'string' || !AES_KEY.test(p.key)) return null;
     const crop = p.crop === undefined ? null : parseImageCrop(p.crop);
     if (p.crop !== undefined && !crop) return null;
-    portrait = { path: p.path as string, key: p.key, ...(crop ? { crop } : {}) };
+    const cropTall = p.cropTall === undefined ? null : parseImageCrop(p.cropTall);
+    if (p.cropTall !== undefined && !cropTall) return null;
+    portrait = { path: p.path as string, key: p.key, ...(crop ? { crop } : {}), ...(cropTall ? { cropTall } : {}) };
   }
   return {
     version: SECTION_VERSION,

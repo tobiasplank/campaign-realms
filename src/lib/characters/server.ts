@@ -14,6 +14,7 @@ import type { CampaignRole } from '../../types/database.types';
 import { canBringCharacters } from '../rbac';
 import { parseCharacterRules } from '../campaign/rules';
 import type { CharacterSectionName } from '../crypto/characterSections';
+import { CHECKPOINT_SECTIONS, sameRevisions, toCheckpointReason, type StoredCheckpoint } from './checkpoints';
 import {
   sectionRowToEnvelope,
   toCampaignRecipientKind,
@@ -334,12 +335,52 @@ export async function loadCampaignCharacterLists(
   return { own, ownApprovals, others: campaignCharacters.filter((record) => record.owner.id !== userId) };
 }
 
-export async function countRevisions(supabase: ServerClient, characterId: string): Promise<number> {
-  const { count } = await supabase
-    .from('character_section_revisions')
-    .select('revision', { count: 'exact', head: true })
-    .eq('character_id', characterId);
-  return count ?? 0;
+/** Byte length of a bytea column as PostgREST returns it (`\\x` hex) */
+const byteaLength = (value: unknown): number => (typeof value === 'string' && value.startsWith('\\x') ? (value.length - 2) / 2 : 0);
+
+/**
+ * Checkpoints of an own character, newest first, with the owner's wrapped
+ * key of each section's key version (null when that key is gone).
+ */
+export async function loadCheckpoints(supabase: ServerClient, userId: string, characterId: string): Promise<StoredCheckpoint[]> {
+  const { data: checkpoints } = await supabase
+    .from('character_checkpoints')
+    .select('id, reason, created_at')
+    .eq('character_id', characterId)
+    .eq('owner_id', userId)
+    .order('created_at', { ascending: false });
+  if (!checkpoints?.length) return [];
+  const [{ data: sections }, { data: live }, { data: grants }] = await Promise.all([
+    supabase
+      .from('character_checkpoint_sections')
+      .select('checkpoint_id, section, key_version, revision, iv, ciphertext, owner_signature')
+      .in('checkpoint_id', checkpoints.map((checkpoint) => checkpoint.id)),
+    supabase.from('character_sections').select('section, key_version, revision').eq('character_id', characterId).in('section', [...CHECKPOINT_SECTIONS]),
+    supabase
+      .from('character_key_grants')
+      .select('section, key_version, wrapped_key')
+      .eq('character_id', characterId)
+      .eq('recipient_kind', 'owner')
+      .eq('recipient_id', userId),
+  ]);
+  const liveRows = (live ?? []).map((row) => ({ section: row.section, keyVersion: row.key_version, revision: row.revision }));
+  return checkpoints.flatMap((checkpoint) => {
+    const reason = toCheckpointReason(checkpoint.reason);
+    if (!reason) return [];
+    const own = (sections ?? []).filter((row) => row.checkpoint_id === checkpoint.id);
+    const stored: StoredCheckpoint['sections'] = {};
+    let bytes = 0;
+    for (const row of own) {
+      const section = toCharacterSection(row.section);
+      const envelope = sectionRowToEnvelope(row);
+      if (!section || section === 'state' || !envelope) continue;
+      const grant = (grants ?? []).find((candidate) => candidate.section === section && candidate.key_version === row.key_version);
+      stored[section] = { envelope, wrappedKey: grant ? byteaToBase64(grant.wrapped_key) : null };
+      bytes += byteaLength(row.iv) + byteaLength(row.ciphertext) + byteaLength(row.owner_signature);
+    }
+    const revisions = own.map((row) => ({ section: row.section, keyVersion: row.key_version, revision: row.revision }));
+    return [{ id: checkpoint.id, reason, createdAt: checkpoint.created_at, bytes, sections: stored, matchesCurrent: sameRevisions(revisions, liveRows) }];
+  });
 }
 
 /** Campaign a new character joins when the wizard completes (plan section 6.11) */

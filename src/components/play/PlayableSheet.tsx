@@ -3,7 +3,7 @@
  * (hit points, uses, rests, conditions), the roller and the sheet tabs.
  * Where the play state is stored is up to the page (`store`).
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ItemCareContext, useItemCare } from '../character/useItemCare';
 import Alert from '../base/Alert';
 import CharacterSheetTabs from '../character/sheet/CharacterSheetTabs';
@@ -18,6 +18,7 @@ import type { SectionHandle, SectionValues } from '../../lib/characters/client';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../lib/rules/srd521/types';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
+import { wornFromState } from '../../lib/play/equipment';
 import { sheetContextOf } from '../../lib/items/carried';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
@@ -30,6 +31,9 @@ import ConditionsBar from './ConditionsBar';
 import { usePlayState, type PlayStateStore, type PlayStateWriter } from './usePlayState';
 import { useEncounterLink, type EncounterLinkTarget } from '../encounters/useEncounterLink';
 import { useRoller, type Roller, type RollConditions } from './useRoller';
+import { useOwnerPlayRequests, type PlayRequestLink } from './usePlayRequests';
+import RollAskDialog from './RollAskDialog';
+import type { RollAsk } from '../../lib/play/requests';
 
 /** The opened sections the playable sheet needs */
 export interface PlayOpened {
@@ -68,8 +72,17 @@ export function PlaySession({
   name,
   dropOwnXp,
   encounterLink = null,
+  requestLink = null,
+  askRoll,
+  external,
   children,
 }: {
+  /** The owner in a campaign: applies what DM roles changed and shows the rolls they ask for */
+  requestLink?: PlayRequestLink | null;
+  /** DM roles at a player's sheet: rolls become requests to the player instead of being rolled */
+  askRoll?: (ask: RollAsk) => void;
+  /** A newer play state from elsewhere (DM roles: the owner stored one); replaces the shown one */
+  external?: CharacterPlayState | null;
   /** In a campaign: books changes from the running encounter and reports hit points (phase P6b) */
   encounterLink?: EncounterLinkTarget | null;
   /** The character plays in a campaign: its own XP lapse (plan section 12.2) */
@@ -106,22 +119,70 @@ export function PlaySession({
     () => ({ active: activeConditions(state.conditions ?? [], state.exhaustion ?? 0, zeroHp), exhaustion: state.exhaustion ?? 0 }),
     [state.conditions, state.exhaustion, zeroHp],
   );
-  const roller = useRoller(userId, name, dictionary, conditions);
+  const ownRoller = useRoller(userId, name, dictionary, conditions);
+  // DM roles never roll for a player: each roll goes to the player as a request
+  const roller = useMemo<Roller>(
+    () =>
+      askRoll
+        ? {
+            ...ownRoller,
+            d20: (kind, label, modifier, ability) => {
+              askRoll({ type: 'd20', kind, label, modifier, ...(ability ? { ability } : {}) });
+              return null;
+            },
+            formula: (kind, label, formula, options) => {
+              askRoll({ type: 'formula', kind, label, formula, ...(options?.critical ? { critical: true } : {}), ...(options?.percent !== undefined ? { percent: options.percent } : {}) });
+              return null;
+            },
+          }
+        : ownRoller,
+    [ownRoller, askRoll],
+  );
+  const stateKey = useMemo(() => (opened.state ? { key: opened.state.handle.key, keyVersion: opened.state.handle.keyVersion } : null), [opened.state]);
+  const requests = useOwnerPlayRequests({
+    link: requestLink,
+    stateKey,
+    state,
+    update,
+    enabled: !opened.stateDamaged && writable,
+    changedText: dictionary.characters.play.requests.changed,
+  });
+  // In a campaign the play state is stored right away, so DM roles can see the sheet at the table
+  const stored = useRef(false);
+  useEffect(() => {
+    if (stored.current || !requestLink || opened.state || opened.stateDamaged || !writable) return;
+    stored.current = true;
+    update(state);
+  }, [requestLink, opened.state, opened.stateDamaged, writable, update, state]);
+  useEffect(() => {
+    if (external) update(external);
+  }, [external, update]);
   useEffect(() => {
     if (dropOwnXp && state.xp !== undefined && !opened.stateDamaged && writable) update(withoutOwnXp(state));
   }, [dropOwnXp, state, update, opened.stateDamaged, writable]);
   const build = opened.sheet?.build ?? null;
   // Limits stay on the approved sheet; only the picks (spells, masteries) follow the rest choices
+  // Worn armor and Shield (paper doll) decide Armor Class once the player used a slot
+  const worn = useMemo(
+    () => wornFromState(state.equipped, sheet.carried ?? sheet.equipment.items, !!sheet.itemConditions, (ref) => content.get('item', ref)),
+    [state.equipped, sheet, content],
+  );
   const playSheet = useMemo(() => {
-    if (!build || !state.restChoices) return sheet;
-    const effective = withRestChoices(build, state.restChoices, content);
-    return effective === build || !sheet ? sheet : deriveCharacterSheet(effective, content, sheetContextOf(sheet));
-  }, [build, state.restChoices, content, sheet]);
+    if (!build || (!state.restChoices && !worn)) return sheet;
+    const effective = state.restChoices ? withRestChoices(build, state.restChoices, content) : build;
+    if (effective === build && !worn) return sheet;
+    return deriveCharacterSheet(effective, content, { ...sheetContextOf(sheet), ...(worn ? { worn } : {}) });
+  }, [build, state.restChoices, content, sheet, worn]);
   const restSwaps = useMemo(() => {
     const resolved = build ? resolveBuild(build, content) : null;
     return { short: resolved ? restSwapSlots(resolved, content, 'short').length > 0 : false, long: resolved ? restSwapSlots(resolved, content, 'long').length > 0 : false };
   }, [build, content]);
-  return <>{children({ play, sheet: playSheet, restSwaps, limits, roller, conditions })}</>;
+  return (
+    <>
+      {children({ play, sheet: playSheet, restSwaps, limits, roller, conditions })}
+      {requestLink && <RollAskDialog asks={requests.asks} roller={ownRoller} onDone={requests.dismiss} dictionary={dictionary} />}
+    </>
+  );
 }
 
 /** Hit points with the core values above the clickable sheet tabs */
@@ -136,7 +197,13 @@ export function PlayableSheet({
   companionEdit,
   spellbookEdit,
   inventory,
+  portrait,
+  companionAction,
 }: {
+  /** Another action in the Companions tab (DM roles: assign a companion) */
+  companionAction?: ReactNode;
+  /** The portrait in the middle of the paper doll (inventory tab) */
+  portrait?: ReactNode;
   companionEdit?: CompanionEdit;
   spellbookEdit?: SpellbookEdit;
   inventory: InventoryLedgerView | null;
@@ -166,27 +233,29 @@ export function PlayableSheet({
     <ItemCareContext.Provider value={care}>
       {opened.stateDamaged && <Alert tone="warning">{t.stateDamaged}</Alert>}
       {play.failed && <Alert tone="danger">{t.saveFailed}</Alert>}
+      {/* Hit points as wide as their content, the conditions take the rest of the row */}
+      <div className="flex flex-wrap xl:flex-nowrap items-stretch gap-3">
       <PlayPanel
         state={play.state}
         limits={limits}
         onChange={play.update}
         roller={roller}
         dictionary={dictionary}
-        className="realm-sheet-header"
+        className="max-w-full xl:shrink-0"
         onLongRest={restSwaps.long ? () => openRest('long') : undefined}
         onShortRest={restSwaps.short ? () => openRest('short') : undefined}
         stats={<CoreStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} speed={speed} />}
-        conditions={
-          <ConditionsBar
-            set={play.state.conditions ?? []}
-            onSet={(condition, on) => play.update(setCondition(play.state, condition, on))}
-            exhaustion={{ level: play.state.exhaustion ?? 0, onChange: (level) => play.update(setExhaustion(play.state, level)) }}
-            active={conditions.active}
-            dictionary={dictionary}
-            disabled={isDead(play.state)}
-          />
-        }
       />
+      <ConditionsBar
+        panel
+        set={play.state.conditions ?? []}
+        onSet={(condition, on) => play.update(setCondition(play.state, condition, on))}
+        exhaustion={{ level: play.state.exhaustion ?? 0, onChange: (level) => play.update(setExhaustion(play.state, level)) }}
+        active={conditions.active}
+        dictionary={dictionary}
+        disabled={isDead(play.state)}
+      />
+      </div>
       {restOpen && build && (
         // A new rest starts a new panel: its limits count from the picks at that rest
         <RestChoicesPanel key={`${restOpen}-${restCount}`} rest={restOpen} build={build} state={play.state} onChange={play.update} onClose={() => setRestOpen(null)} content={content} labels={labels} dictionary={dictionary} />
@@ -209,6 +278,8 @@ export function PlayableSheet({
         companionEdit={companionEdit}
         spellbookEdit={spellbookEdit}
         inventory={inventory}
+        portrait={portrait}
+        companionAction={companionAction}
       />
     </ItemCareContext.Provider>
   );

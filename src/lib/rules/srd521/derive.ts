@@ -18,7 +18,10 @@ import type { AbilityScores, CharacterBuild, CharacterSheet, InventoryEntry, She
 export interface SheetContext {
   carried?: readonly InventoryEntry[];
   conditions?: SheetConditions | null;
+  /** Armor and Shield the player put on (paper doll); absent: the best combination */
+  worn?: WornArmor;
 }
+import type { WornArmor } from '../../play/equipment.ts';
 import { SIZES, SPEED_MODES, type Size, type SpeedMode } from '../../srd/schema.ts';
 
 export function deriveCharacterSheet(build: CharacterBuild, content: RulesContent, context: SheetContext = {}): CharacterSheet {
@@ -36,7 +39,7 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
   const skills = deriveSkills(resolved, scores, proficiencies, bonus);
   const equipment = startingEquipment(resolved, content);
   const conditions = context.conditions && context.conditions.stages.length > 0 ? context.conditions : null;
-  const ac = armorClass(resolved, content, scores, context.carried ?? equipment.items, proficiencies.armor, conditions);
+  const ac = armorClass(resolved, content, scores, context.carried ?? equipment.items, proficiencies.armor, conditions, context.worn ?? null);
   const species = resolved.species?.data;
 
   let speed = species?.speed ?? 0;
@@ -114,6 +117,7 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
     freeCasts: freeCasts(resolved, content, bonus),
     equipment: { items: equipment.items, coins: equipment.coins },
     ...(context.carried ? { carried: [...context.carried] } : {}),
+    ...(context.worn ? { worn: context.worn } : {}),
     ...(conditions ? { itemConditions: conditions } : {}),
   };
 }

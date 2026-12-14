@@ -32,5 +32,5 @@ export function campaignSheetContext(equipment: CharacterSheet['equipment'], sou
 
 /** The context a sheet was derived with, to derive a variant of it (rest choices) */
 export function sheetContextOf(sheet: CharacterSheet): SheetContext {
-  return { ...(sheet.carried ? { carried: sheet.carried } : {}), ...(sheet.itemConditions ? { conditions: sheet.itemConditions } : {}) };
+  return { ...(sheet.carried ? { carried: sheet.carried } : {}), ...(sheet.itemConditions ? { conditions: sheet.itemConditions } : {}), ...(sheet.worn ? { worn: sheet.worn } : {}) };
 }

@@ -12,6 +12,7 @@ import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import { isCampaignDm } from '../../../lib/rbac';
 import { loadCampaignPlayers, loadOwnCharacters } from '../../../lib/characters/server';
 import { loadWizardContent } from '../../../lib/srd/load';
+import { parseEncounterSettings } from '../../../lib/encounters/settings';
 import { t } from '../../../i18n';
 
 const page = await memberPage(Astro);
@@ -20,12 +21,15 @@ const { campaign, locale, publicId, role } = page;
 const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
 if (!modules.encounters) return Astro.redirect(campaignPath(publicId));
 const isDm = isCampaignDm(role);
+const xpUsed = page.workspace.character_rules?.advancement === 'xp';
 // The sheets give initiative modifiers; the play states take hit point changes (P6b)
-const [{ records: allRecords }, own, sources] = await Promise.all([
+const [{ records: allRecords }, own, sources, moduleRow] = await Promise.all([
   loadCampaignPlayers(page.supabase, campaign.id),
   loadOwnCharacters(page.supabase, page.userId, { sections: ['sheet', 'state'] }),
   loadWizardContent(page.supabase, locale),
+  page.supabase.from('campaigns').select('module_settings').eq('id', campaign.id).maybeSingle(),
 ]);
+const { lootMode } = parseEncounterSettings(moduleRow.data?.module_settings);
 // Drafts (sheets still in the wizard) never take part; missing DM approval doesn't matter
 const records = allRecords.filter((record) => record.status === 'complete');
 const ownRecords = own.filter((record) => record.campaignId === campaign.id && record.status === 'complete');
@@ -38,6 +42,6 @@ const ownRecords = own.filter((record) => record.campaignId === campaign.id && r
       <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('encounters.title', {}, locale)}</h1>
       <p class="max-w-3xl text-sm text-fg-secondary">{t(isDm ? 'encounters.intro' : 'encounters.introPlayer', {}, locale)}</p>
     </header>
-    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} records={records} ownRecords={ownRecords} sources={sources} />
+    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} records={records} ownRecords={ownRecords} sources={sources} xpUsed={xpUsed} lootMode={lootMode} />
   </div>
 </CampaignAreaLayout>

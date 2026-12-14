@@ -1,0 +1,196 @@
+/**
+ * Actions of combatants in a running encounter (phase E5): attacks, save
+ * actions and Multiattack read from a stat block's English rules text (the
+ * numbers are the same in every language), and the spells of a player
+ * character's sheet as actions. Pure; numbers come only from the rules text
+ * (`creatureAttack`, `spellFacts` / `spellAt`).
+ */
+import { creatureAttack } from '../play/companions';
+import { TOGGLE_CONDITIONS, type ToggleCondition } from '../play/conditions';
+import { castingStats, spellbookEntries, type CastingStats, type SpellbookEntry } from '../play/spellbook';
+import type { RulesContent } from '../rules/srd521/content';
+import { spellAt, spellFacts } from '../rules/srd521/spellFacts';
+import type { CharacterSheet } from '../rules/srd521/types';
+import { localize, type LocalizedText } from '../srd/content';
+import { ABILITIES, type Ability } from '../srd/schema';
+import { ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, MULTIATTACK_MAX, parseDamage, type AttackOption } from './events';
+
+const MINUS = /[−–]/g;
+const ABILITY_NAMES: Record<string, Ability> = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
+const COUNTS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+
+type Entry = { name: LocalizedText; text: LocalizedText };
+type Sections = Partial<Record<string, { entries?: readonly Entry[] }>>;
+
+const plain = (text: string) => text.replace(MINUS, '-').replaceAll('*', '');
+
+/** "7 (2d6) Fire damage plus 3 (1d6) Cold damage": the dice, joined */
+function damageDice(text: string): string | null {
+  const parts: string[] = [];
+  let end = 0;
+  for (const match of text.matchAll(/\d+\s*\((\d+d\d+(?:\s*[+-]\s*\d+)?)\)\s*[A-Za-z]+\s+damage/g)) {
+    if (parts.length > 0 && /\bor\b/.test(text.slice(end, match.index))) break;
+    parts.push(match[1].replace(/\s+/g, ''));
+    end = (match.index ?? 0) + match[0].length;
+  }
+  if (parts.length === 0) return null;
+  const formula = parts.join('+');
+  return parseDamage(formula) ? formula : null;
+}
+
+/** The first condition a text gives ("has the Frightened condition") */
+function conditionIn(text: string): ToggleCondition | undefined {
+  for (const match of text.matchAll(/\b(?:has|have|gains?) the ([A-Z][a-z]+) condition/g)) {
+    const name = match[1].toLowerCase();
+    if ((TOGGLE_CONDITIONS as readonly string[]).includes(name)) return name as ToggleCondition;
+  }
+  return undefined;
+}
+
+/** A save action of a stat block ("Dexterity Saving Throw: DC 13 ... Failure: ... Success: Half damage."); attacks with a rider stay attacks */
+export function creatureSave(text: string): Omit<AttackOption, 'name'> | null {
+  const clean = plain(text);
+  if (/Attack Roll:/i.test(clean)) return null;
+  const save = /\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw:\s*DC (\d{1,2})\b/.exec(clean);
+  if (!save) return null;
+  const failureAt = clean.search(/\bFailure:/);
+  const successAt = clean.search(/\bSuccess:/);
+  const failure = failureAt >= 0 ? clean.slice(failureAt, successAt > failureAt ? successAt : undefined) : '';
+  const success = successAt >= 0 ? clean.slice(successAt) : '';
+  const damage = damageDice(failure.split(/\n/)[0]);
+  const condition = conditionIn(failure);
+  return {
+    toHit: 0,
+    damage,
+    save: { ability: ABILITY_NAMES[save[1].toLowerCase()], dc: Number(save[2]), half: damage !== null && /^Success:\s*Half damage/i.test(success) },
+    ...(condition ? { condition } : {}),
+  };
+}
+
+/** Name without "(Recharge 5-6)", "(1/Day)" or a form note, for matching */
+const baseName = (name: string) => name.replace(/\s*\([^)]*\)\s*/g, ' ').trim().toLowerCase();
+
+/** Actions of a stat block: attack rolls and save actions among its actions and bonus actions */
+export function statBlockActions(data: Record<string, unknown>, locale: string): AttackOption[] {
+  const sections = data.sections as Sections | undefined;
+  const options: AttackOption[] = [];
+  for (const key of ['actions', 'bonusActions']) {
+    for (const entry of sections?.[key]?.entries ?? []) {
+      const name = localize(entry.name, locale).trim().slice(0, ATTACK_NAME_MAX);
+      if (!name) continue;
+      const text = entry.text.en ?? localize(entry.text, locale);
+      const attack = creatureAttack(text);
+      if (attack) {
+        if (attack.toHit >= -10 && attack.toHit <= 30) options.push({ name, toHit: attack.toHit, damage: attack.damage });
+        continue;
+      }
+      const save = creatureSave(text);
+      if (save) options.push({ name, ...save });
+    }
+  }
+  return options.slice(0, ATTACK_OPTIONS_MAX);
+}
+
+/**
+ * The attacks of a stat block's Multiattack, in order, by their (localized)
+ * option names: "makes two Claw attacks and one Bite attack", "makes two
+ * attacks, using Javelin or Tusk", "and uses Roar". Unknown names are left out.
+ */
+export function multiattackOf(data: Record<string, unknown>, options: readonly AttackOption[], locale: string): string[] {
+  const sections = data.sections as Sections | undefined;
+  const entries = [...(sections?.actions?.entries ?? []), ...(sections?.bonusActions?.entries ?? [])];
+  const multi = entries.find((entry) => (entry.name.en ?? '').startsWith('Multiattack'));
+  if (!multi) return [];
+  // English names of the options, to read the English text
+  const byEnglish = new Map<string, string>();
+  for (const entry of entries) {
+    const local = localize(entry.name, locale).trim().slice(0, ATTACK_NAME_MAX);
+    if (options.some((option) => option.name === local)) byEnglish.set(baseName(entry.name.en ?? local), local);
+  }
+  const find = (english: string) => byEnglish.get(baseName(english));
+  const sentence = plain(multi.text.en ?? '').split(/\.\s/)[0];
+  const steps: string[] = [];
+  const add = (count: number, name: string | undefined) => {
+    if (name) for (let index = 0; index < count; index++) steps.push(name);
+  };
+  // "Javelin or Morningstar": the first choice
+  const first = (names: string) => find(names.split(/ or | and /)[0]);
+  for (const match of sentence.matchAll(/\b(one|two|three|four|five|six) (?:other )?attacks, using ([A-Z][\w'’ -]*?)(?: or | and |,| in any)/g)) add(COUNTS[match[1]], first(match[2]));
+  for (const match of sentence.matchAll(/\b(one|two|three|four|five|six) ([A-Z][\w'’ -]*?) attacks?\b/g)) add(COUNTS[match[1]], first(match[2]));
+  for (const match of sentence.matchAll(/\buses ([A-Z][\w'’ -]*?)(?: twice|\.|,|$| and)/g)) add(/ twice/.test(match[0]) ? 2 : 1, first(match[1]));
+  return steps.slice(0, MULTIATTACK_MAX);
+}
+
+/** Save bonuses of a stat block's abilities */
+export function savesOf(data: Record<string, unknown>): Partial<Record<Ability, number>> {
+  const abilities = data.abilities as Partial<Record<Ability, { save?: unknown }>> | undefined;
+  const saves: Partial<Record<Ability, number>> = {};
+  for (const ability of ABILITIES) {
+    const value = abilities?.[ability]?.save;
+    if (Number.isInteger(value)) saves[ability] = value as number;
+  }
+  return saves;
+}
+
+/** Save bonuses of a derived sheet */
+export const sheetSaves = (sheet: CharacterSheet): Record<Ability, number> =>
+  Object.fromEntries(ABILITIES.map((ability) => [ability, sheet.abilities[ability].save])) as Record<Ability, number>;
+
+/** A spell of a sheet as an action; `at` builds the action for a slot level */
+export interface SpellAction {
+  entry: SpellbookEntry;
+  name: string;
+  concentration: boolean;
+  /** The action at a slot level (cantrips: the character level counts) */
+  at: (castLevel: number) => AttackOption;
+}
+
+const HALF_DAMAGE = /half as much damage|Success:\*{0,2}\s*Half damage/i;
+
+/** The action a spell is at a slot level */
+export function spellAction(text: string | undefined, level: number, castLevel: number, characterLevel: number, stats: CastingStats | null, proficiency: number, name: string, concentration: boolean): AttackOption {
+  const facts = spellFacts(text);
+  const at = spellAt(facts, level, castLevel, characterLevel);
+  const damage = at.damage.length > 0 ? at.damage.map((entry) => entry.dice.replace(/\s+/g, '')).join('+') : null;
+  const valid = damage && parseDamage(damage) ? damage : null;
+  const base = { name: name.slice(0, ATTACK_NAME_MAX), ...(concentration ? { concentration: true as const } : {}) };
+  const condition = facts.conditions.find((entry): entry is ToggleCondition => (TOGGLE_CONDITIONS as readonly string[]).includes(entry));
+  if (facts.attack) return { ...base, toHit: Math.max(-10, Math.min(30, stats?.attackBonus ?? 0)), damage: valid };
+  if (facts.save) {
+    return {
+      ...base,
+      toHit: 0,
+      damage: valid,
+      save: { ability: facts.save, dc: Math.max(1, Math.min(40, stats?.saveDc ?? 10)), half: valid !== null && HALF_DAMAGE.test(text ?? '') },
+      ...(condition ? { condition } : {}),
+    };
+  }
+  if (at.heal) {
+    const modifier = stats ? stats.attackBonus - proficiency : 0;
+    const formula = (at.heal.modifier && modifier !== 0 ? `${at.heal.dice}${modifier > 0 ? '+' : ''}${modifier}` : at.heal.dice).replace(/\s+/g, '');
+    if (parseDamage(formula)) return { ...base, toHit: 0, damage: null, effect: true, heal: formula };
+  }
+  // Automatic damage (Magic Missile) or no roll at all (Bless)
+  return { ...base, toHit: 0, damage: valid, effect: true };
+}
+
+/**
+ * Castable spells of a sheet (class, feat and species spells; spells only in
+ * a Wizard's spellbook are left out). Item spells need the carried items
+ * and are cast on the sheet.
+ */
+export function sheetSpellActions(sheet: CharacterSheet, content: RulesContent, locale: string): SpellAction[] {
+  const stats = castingStats(sheet);
+  return spellbookEntries(sheet, content)
+    .filter((entry) => !entry.bookOnly)
+    .flatMap((entry): SpellAction[] => {
+      const spell = content.get('spell', entry.ref);
+      if (!spell) return [];
+      const own = stats.find((item) => item.key === entry.statsKey) ?? stats[0] ?? null;
+      const text = spell.description?.en ?? Object.values(spell.description ?? {})[0];
+      const name = localize(spell.name, locale);
+      const concentration = spell.data.concentration === true;
+      return [{ entry, name, concentration, at: (castLevel) => spellAction(text, entry.level, castLevel, sheet.level, own, sheet.proficiencyBonus, name, concentration) }];
+    })
+    .sort((a, b) => a.entry.level - b.entry.level || a.name.localeCompare(b.name, locale));
+}

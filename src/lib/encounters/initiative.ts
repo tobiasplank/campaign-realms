@@ -15,6 +15,7 @@ import type { CampaignCharacterRecord, CharacterRecord } from '../characters/wir
 import type { Identity } from '../crypto/identity';
 import { createRulesContent, type ContentSource } from '../rules/srd521/content';
 import { deriveCharacterSheet } from '../rules/srd521/derive';
+import { withRestChoices } from '../rules/srd521/restChoices';
 import type { CharacterBuild, CharacterSheet } from '../rules/srd521/types';
 import type { RulesContent } from '../rules/srd521/content';
 
@@ -43,14 +44,24 @@ export async function loadInitiativeModifiers(input: InitiativeInput): Promise<M
 /** Derived sheets by character id; characters that can't be read are left out */
 export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<string, DerivedSheet>> {
   const builds = new Map<string, CharacterBuild>();
+  // Choices changed after a Long Rest (prepared spells) live in the play state, as on the character page
+  const restChoices = new Map<string, Record<string, string[]>>();
   await Promise.all([
     ...input.own.map(async (record) => {
-      const sheet = await openOwnSection(record.id, 'sheet', record.sections.sheet, input.identity).catch(() => null);
+      const [sheet, play] = await Promise.all([
+        openOwnSection(record.id, 'sheet', record.sections.sheet, input.identity).catch(() => null),
+        openOwnSection(record.id, 'state', record.sections.state, input.identity).catch(() => null),
+      ]);
       if (sheet?.ok) builds.set(record.id, sheet.value.build);
+      if (play?.ok && play.value.restChoices) restChoices.set(record.id, play.value.restChoices);
     }),
     ...input.shared.map(async (record) => {
-      const sheet = await openGrantedSection(record.id, 'sheet', record.sections.sheet, record.owner.signingKeys, input.keys).catch(() => null);
+      const [sheet, play] = await Promise.all([
+        openGrantedSection(record.id, 'sheet', record.sections.sheet, record.owner.signingKeys, input.keys).catch(() => null),
+        openGrantedSection(record.id, 'state', record.sections.state, record.owner.signingKeys, input.keys).catch(() => null),
+      ]);
       if (sheet?.ok && !builds.has(record.id)) builds.set(record.id, sheet.value.build);
+      if (play?.ok && play.value.restChoices && !restChoices.has(record.id)) restChoices.set(record.id, play.value.restChoices);
     }),
   ]);
   const result = new Map<string, DerivedSheet>();
@@ -71,7 +82,8 @@ export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<s
       } else {
         content = createRulesContent(input.sources);
       }
-      result.set(characterId, { sheet: deriveCharacterSheet(build, content), content });
+      const choices = restChoices.get(characterId);
+      result.set(characterId, { sheet: deriveCharacterSheet(choices ? withRestChoices(build, choices, content) : build, content), content });
     } catch (err) {
       console.error('[encounters] Deriving a sheet failed:', err);
     }

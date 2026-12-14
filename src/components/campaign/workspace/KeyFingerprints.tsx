@@ -89,7 +89,7 @@ export default function KeyFingerprints({ lang, userId, campaignId }: KeyFingerp
     row.userId === userId ? null : row.status === 'verified' ? t.verified : row.status === 'unverified' ? t.unverified : row.status === 'no-keys' ? t.noKeys : null;
 
   return (
-    <section id={KEY_FINGERPRINTS_ANCHOR} className="mb-6 p-5 rounded-xl border border-line bg-surface space-y-3" aria-labelledby={`${KEY_FINGERPRINTS_ANCHOR}-title`}>
+    <section id={KEY_FINGERPRINTS_ANCHOR} className="p-5 rounded-xl border border-line bg-surface space-y-3" aria-labelledby={`${KEY_FINGERPRINTS_ANCHOR}-title`}>
       <h3 id={`${KEY_FINGERPRINTS_ANCHOR}-title`} className="flex items-center gap-2 font-serif font-bold text-heading">
         <Icon name="fingerprint" className="text-accent" />
         {t.title}

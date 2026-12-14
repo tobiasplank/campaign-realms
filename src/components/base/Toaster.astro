@@ -13,7 +13,7 @@ const reportLabel = Astro.locals.user ? t('reports.reportBug', {}, locale) : und
 const notices = Object.fromEntries(Object.keys(NOTICES).map((key) => [key, t(`auth.confirm.${key}`, {}, locale)]));
 ---
 
-<section class="realm-toaster" data-toaster data-notices={JSON.stringify(notices)} data-report-label={reportLabel} aria-label={t('toast.region', {}, locale)} aria-live="polite">
+<section class="realm-toaster" data-toaster data-notices={JSON.stringify(notices)} data-report-label={reportLabel} data-undo-label={t('toast.undo', {}, locale)} data-undone-label={t('toast.undone', {}, locale)} data-undo-failed-label={t('toast.undoFailed', {}, locale)} aria-label={t('toast.region', {}, locale)} aria-live="polite">
   <template data-toast-template>
     <div class="realm-alert realm-toast" data-tone="info" role="status">
       <span class="realm-alert__icon" data-alert-icon="success"><Icon name="check-circle" /></span>
@@ -21,6 +21,7 @@ const notices = Object.fromEntries(Object.keys(NOTICES).map((key) => [key, t(`au
       <span class="realm-alert__icon" data-alert-icon="danger"><Icon name="alert-circle" /></span>
       <span class="realm-alert__icon" data-alert-icon="info"><Icon name="info" /></span>
       <span class="realm-alert__message" data-alert-message></span>
+      <button type="button" class="realm-toast__action" data-toast-undo hidden></button>
       <button type="button" class="realm-toast__action" data-toast-report hidden></button>
       <button type="button" class="realm-toast__close" data-toast-close aria-label={t('toast.dismiss', {}, locale)}>
         <Icon name="close" />

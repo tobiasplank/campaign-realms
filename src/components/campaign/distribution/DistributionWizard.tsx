@@ -72,6 +72,8 @@ import { activeStages, stageName, type ConditionStage } from '../../../lib/items
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
 import { defaultConditionOf } from '../../../lib/items/carried';
 import { lootCondition, matchGear, mergeLoot, takeLootPrefill, type LootPrefill } from '../../../lib/items/loot';
+import { trinketOf } from '../../../lib/encounters/trinkets';
+import { localize } from '../../../lib/srd/content';
 
 export interface DistributionWizardProps {
   lang: Locale;
@@ -140,7 +142,7 @@ const INITIAL: DistributionData = {
 };
 
 /** The wizard after an encounter: its characters, the XP and the gear of the defeated opponents (phase L4) */
-function lootData(loot: LootPrefill, context: WizardContext, xpUsed: boolean): DistributionData {
+function lootData(loot: LootPrefill, context: WizardContext, xpUsed: boolean, lang: string): DistributionData {
   const characters = loot.characters.filter((id) => context.names.has(id));
   const armor = new Set(context.itemOptions.filter((option) => option.armor).map((option) => option.ref));
   const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
@@ -156,18 +158,26 @@ function lootData(loot: LootPrefill, context: WizardContext, xpUsed: boolean): D
   // Exact items (quest rewards) keep the condition the DM chose
   const known = new Set(context.itemOptions.map((option) => option.ref));
   const exact = (loot.items ?? []).filter((item) => known.has(item.ref) && (!item.condition || context.stages.some((stage) => stage.id === item.condition)));
+  // Trinkets of the fight become named items (phase E6)
+  const trinkets: ItemRow[] = (loot.trinkets ?? []).flatMap((n) => {
+    const trinket = trinketOf(n);
+    if (!trinket) return [];
+    const name = localize(trinket.name, lang).slice(0, INVENTORY_LIMITS.name);
+    return [{ key: `name:${name.toLocaleLowerCase(lang)}`, label: name, name, quantity: 1, mode: 'equal' as const, individual: {} }];
+  });
   const items: ItemRow[] = mergeLoot([...found, ...exact])
-    .slice(0, INVENTORY_LIMITS.items)
-    .map((item) => ({
+    .slice(0, INVENTORY_LIMITS.items - trinkets.length)
+    .map((item): ItemRow => ({
       key: `ref:${item.ref}|${item.condition ?? ''}`,
       label: context.labelOf(item),
       ref: item.ref,
       ...(item.condition ? { condition: item.condition } : {}),
       quantity: item.quantity,
       // Loot is shared out, not given to everyone
-      mode: 'equal',
+      mode: 'equal' as const,
       individual: {},
-    }));
+    }))
+    .concat(trinkets);
   // Reward coins name coins of the standard currency
   const standard = currencyOf(context.book, STANDARD_CURRENCY);
   const coins = Object.fromEntries(Object.entries(loot.coins ?? {}).flatMap(([id, amount]) => (standard?.coins.some((coin) => coin.id === id) ? [[coinKey(STANDARD_CURRENCY, id), amount]] : [])));
@@ -378,10 +388,13 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const t = dictionary.distribution;
   const c = dictionary.currencies;
   const { book, roster } = context;
+  // The loot of an encounter, taken once
+  const [loot] = useState<LootPrefill | null>(() =>
+    !(props.preselectNpc && context.npcs.some((npc) => npc.id === props.preselectNpc)) && isDm && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('loot') ? takeLootPrefill(campaignId) : null,
+  );
   const [data, setData] = useState<DistributionData>(() => {
     if (props.preselectNpc && context.npcs.some((npc) => npc.id === props.preselectNpc)) return { ...INITIAL, npcs: [props.preselectNpc] };
-    const loot = isDm && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('loot') ? takeLootPrefill(campaignId) : null;
-    return loot ? lootData(loot, context, isDm && rules.advancement === 'xp') : INITIAL;
+    return loot ? lootData(loot, context, isDm && rules.advancement === 'xp', lang) : INITIAL;
   });
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'danger' | 'warning'; message: string } | null>(null);
@@ -520,6 +533,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     render: () => (
       <div className="space-y-6">
         <WizardStepHeader title={t.steps.recipients} description={t.recipientsIntro} />
+        {loot?.result === 'defeat' && <Alert tone="info">{t.afterDefeat}</Alert>}
+        {(loot?.trinkets?.length ?? 0) > 0 && <Alert tone="info">{t.trinketFound}</Alert>}
         {!leaderPartyId && (
           <div className="space-y-2">
             <p className="text-sm font-semibold text-fg">{t.direction}</p>

@@ -7,6 +7,7 @@
  * NPC enters the fight wounded. Opened in the DM's browser through the DM
  * key; NPCs without combat values or whose sheet can't be read are left out.
  */
+import { sheetChase } from './pursuit';
 import type { CampaignKeys } from '../campaign/keys';
 import { commonerContentSources } from '../campaignContent/characterContent';
 import { loadCampaignLibrary } from '../campaignContent/library';
@@ -23,6 +24,7 @@ import type { CharacterBuild, CharacterSheet } from '../rules/srd521/types';
 import { localize } from '../srd/content';
 import { ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, type AttackOption } from './events';
 import { attackOptionsOf, combatStatsOf, resourcesOf, type CombatStats } from './sources';
+import { sheetSaves } from './actions';
 
 /** Weapon attacks of a derived sheet as encounter attack options */
 export function sheetAttackOptions(sheet: CharacterSheet, content: RulesContent, locale: string, unarmedName: string): AttackOption[] {
@@ -44,6 +46,8 @@ export function sheetCombatStats(sheet: CharacterSheet, content: RulesContent, l
     hpMax: Math.max(1, sheet.hitPoints.max),
     initMod: sheet.initiative,
     conSave: sheet.abilities.con.save,
+    saves: sheetSaves(sheet),
+    chase: sheetChase(sheet),
     ...(attacks.length > 0 ? { attacks } : {}),
   };
 }
@@ -63,9 +67,9 @@ async function statBlockStats(record: NpcRecord, list: NpcListResponse, keys: Ca
   const data = sheet.value.statBlock as unknown as Record<string, unknown>;
   const values = combatStatsOf(data);
   if (!values) return null;
-  const attacks = attackOptionsOf(data, locale);
+  const actions = attackOptionsOf(data, locale);
   const resources = resourcesOf(sheet.value.statBlock, locale, play?.ok ? play.value : {});
-  const stats = { ...values, ...(attacks.length > 0 ? { attacks } : {}), ...(resources.length > 0 ? { resources } : {}) };
+  const stats = { ...values, ...actions, ...(resources.length > 0 ? { resources } : {}) };
   return play?.ok ? wounded(stats, companionHp(play.value, stats.hpMax), play.value.tempHp) : stats;
 }
 
@@ -119,7 +123,10 @@ export async function loadNpcCombatStats(input: NpcCombatInput): Promise<Map<str
         const sheet = deriveCharacterSheet(build, content);
         const stats = sheetCombatStats(sheet, content, locale, input.unarmedName);
         const play = await openNpcSection(record, 'state', list, keys, identity).catch(() => null);
-        result.set(record.id, play?.ok ? wounded(stats, currentHp(play.value, playLimits(sheet, content)), play.value.tempHp) : stats);
+        // Exhaustion before the encounter weighs on a pursuit
+        const exhaustion = play?.ok ? play.value.exhaustion : undefined;
+        const withChase = exhaustion && stats.chase ? { ...stats, chase: { ...stats.chase, exhaustion } } : stats;
+        result.set(record.id, play?.ok ? wounded(withChase, currentHp(play.value, playLimits(sheet, content)), play.value.tempHp) : withChase);
       } catch (err) {
         console.warn('[encounters] Deriving an NPC sheet failed:', err);
       }

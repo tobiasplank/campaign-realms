@@ -7,9 +7,11 @@
  * sheet goes into the 'stats' event so DM roles can roll for them.
  */
 import { loadStatBlock } from '../companions/creatures';
-import { newPid, rollInitiative, type InitEntry, type JoinedCombatant, type StatsEntry } from './events';
-import type { EncounterSide, PreparedParticipant } from './prepared';
+import { newPid, REWARD_GROUPS_MAX, REWARD_LINES_MAX, rollInitiative, type InitEntry, type JoinedCombatant, type RewardPlan, type StatsEntry } from './events';
+import { DEFAULT_LOOT_MODE, type LootMode, type EncounterPayload, type EncounterSide, type PreparedParticipant } from './prepared';
 import { attackOptionsOf, resourcesOf, sourceKey, type CombatStats } from './sources';
+import { savesOf } from './actions';
+import { monsterChase } from './pursuit';
 
 export interface LaunchContext {
   /** Names by `source:ref` */
@@ -37,26 +39,31 @@ export interface Launch {
   combatants: JoinedCombatant[];
   stats: StatsEntry[];
   initiatives: InitEntry[];
+  /** Combatants of each monster or NPC participant, by participant key (for the reward plan) */
+  groups: { key: string; pids: string[] }[];
 }
 
 async function loadSrdStats(slug: string, locale: string): Promise<CombatStats | null> {
   const block = await loadStatBlock(slug);
   if (!block) return null;
-  const attacks = attackOptionsOf(block.data as unknown as Record<string, unknown>, locale);
+  const actions = attackOptionsOf(block.data as unknown as Record<string, unknown>, locale);
   const resources = resourcesOf(block.data, locale);
+  const chase = monsterChase(block.data as unknown as Record<string, unknown>);
   return {
     ac: block.data.armorClass,
     hpMax: block.data.hitPoints.average,
     initMod: block.data.initiative,
     conSave: block.data.abilities.con.save,
-    ...(attacks.length > 0 ? { attacks } : {}),
+    saves: savesOf(block.data as unknown as Record<string, unknown>),
+    ...(chase ? { chase } : {}),
+    ...actions,
     ...(resources.length > 0 ? { resources } : {}),
   };
 }
 
 export async function buildLaunch(participants: readonly PreparedParticipant[], ctx: LaunchContext, existingCharacters: ReadonlySet<string> = new Set()): Promise<Launch> {
   const srdStats = ctx.srdStats ?? loadSrdStats;
-  const launch: Launch = { combatants: [], stats: [], initiatives: [] };
+  const launch: Launch = { combatants: [], stats: [], initiatives: [], groups: [] };
   const seen = new Set(existingCharacters);
 
   const addCharacter = (characterId: string, side: EncounterSide) => {
@@ -92,8 +99,11 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
         : participant.source === 'creature'
           ? (ctx.creatureStats.get(participant.ref) ?? null)
           : (ctx.npcStats?.get(participant.ref) ?? null);
+    const group = { key: participant.key, pids: [] as string[] };
+    launch.groups.push(group);
     for (let index = 1; index <= participant.count; index++) {
       const pid = newPid();
+      group.pids.push(pid);
       launch.combatants.push({
         pid,
         name: participant.count > 1 ? `${base} ${index}` : base,
@@ -109,6 +119,9 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
         initMod,
         ...(stats?.attacks ? { attacks: stats.attacks } : {}),
         ...(stats?.conSave !== undefined ? { conSave: stats.conSave } : {}),
+        ...(stats?.saves ? { saves: stats.saves } : {}),
+        ...(stats?.multi ? { multi: stats.multi } : {}),
+        ...(stats?.chase ? { chase: stats.chase } : {}),
         ...(stats?.hp !== undefined ? { hp: stats.hp } : {}),
         ...(stats?.temp ? { temp: stats.temp } : {}),
         ...(participant.source === 'npc' ? { npcId: participant.ref } : { source: `${participant.source}:${participant.ref}` }),
@@ -119,4 +132,28 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
     }
   }
   return launch;
+}
+
+/** The reward plan of a launched encounter: each opponent group's loot and XP by its combatants (phase E2) */
+export function rewardPlan(
+  payload: Pick<EncounterPayload, 'participants' | 'loot' | 'lootMode' | 'xp'>,
+  groups: readonly { key: string; pids: string[] }[],
+  /** The campaign's loot mode for encounters without their own */
+  defaultLootMode: LootMode = DEFAULT_LOOT_MODE,
+): RewardPlan {
+  const byKey = new Map(payload.participants.map((participant) => [participant.key, participant]));
+  const planned = groups
+    .flatMap((group) => {
+      const participant = byKey.get(group.key);
+      if (!participant || group.pids.length === 0) return [];
+      return [{ pids: group.pids, ...(participant.loot ? { loot: participant.loot.slice(0, REWARD_LINES_MAX) } : {}), ...(participant.xp !== undefined ? { xp: participant.xp } : {}) }];
+    })
+    .slice(0, REWARD_GROUPS_MAX);
+  return {
+    mode: payload.lootMode ?? defaultLootMode,
+    groups: planned,
+    ...(payload.loot?.items ? { items: payload.loot.items } : {}),
+    ...(payload.loot?.coins ? { coins: payload.loot.coins } : {}),
+    ...(payload.xp !== undefined ? { xp: payload.xp } : {}),
+  };
 }

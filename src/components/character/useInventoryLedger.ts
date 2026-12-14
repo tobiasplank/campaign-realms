@@ -10,15 +10,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
-import { tradePartner, tradeSides, type InventoryChange, type ItemChange, type TransferLine } from '../../lib/campaign/inventory';
+import { negateLine, tradePartner, tradeSides, type InventoryChange, type ItemChange, type TransferLine } from '../../lib/campaign/inventory';
+import { cancelTrade, confirmTrade, EMPTY_LINE, fetchTrades, openTrade, otherSide, partnerOf, reviseTrade, sideOf, tableOf } from '../../lib/campaign/trades';
+import type { StoredTrade, TradeSide } from '../../lib/campaign/tradeWire';
 import {
   countingChanges,
   decideCharacterTrade,
   fetchInventory,
   openInventory,
-  openTrades,
+  openOffers,
   recordCharacterTrade,
   recordOwnExchange,
+  recordOwnUse,
+  recordInventoryChanges,
+  undoOwnEntry,
   recordPartyTransfer,
   recordOwnConditionChange,
   decideConditionRequest,
@@ -31,12 +36,15 @@ import { fetchMemberships, loadParties } from '../../lib/campaign/parties';
 import { localize } from '../../lib/srd/content';
 import { defaultCurrencyBook, type CurrencyBook, type Purse } from '../../lib/campaign/currency';
 import { loadCurrencyBook } from '../../lib/campaign/currencyStore';
-import { ensureCampaignKeys } from '../../lib/campaign/keys';
+import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
+import { fetchNpcs, openNpcSection } from '../../lib/npcs/client';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { defaultConditionSettings, type ConditionSettings } from '../../lib/items/conditions';
 import { loadConditionSettings } from '../../lib/items/conditionStore';
 
 export interface InventoryLedgerView {
+  /** Who acts on the sheet: the owner, or a DM role (DM entries; no trades, gifts or exchanges) */
+  actor: 'owner' | 'dm';
   changes: InventoryChange[];
   /** Entries that could not be opened or verified */
   unreadable: number;
@@ -49,8 +57,8 @@ export interface InventoryLedgerView {
   parties: { id: string; name: string }[];
   /** Puts coins and items (positive counts) into a party storage */
   deposit: (partyId: string, coins: Purse, items: ItemChange[], reason: string) => Promise<void>;
-  /** Other complete characters of the campaign the character may trade with */
-  partners: { id: string; name: string }[];
+  /** Other complete characters and the NPCs the member knows, to give to or trade with */
+  partners: TradePartner[];
   /** Open offers the character made or received */
   trades: OpenTrade[];
   /** What open offers of this character set aside (only the parts it gives) */
@@ -58,6 +66,20 @@ export interface InventoryLedgerView {
   /** Offers coins and items (positive counts) to another character, optionally for coins */
   offer: (toId: string, coins: Purse, items: ItemChange[], reason: string, asked: Purse) => Promise<void>;
   decideTrade: (distributionId: string, decision: RequestDecision) => Promise<void>;
+  /** Open negotiations of the character (trades both sides confirm) */
+  negotiations: Negotiation[];
+  /** Starts a negotiation with `offer` (positive counts) on this character's side */
+  negotiate: (toId: string, offer: TransferLine) => Promise<void>;
+  /** Puts a new offer of this character on the table */
+  reviseOffer: (tradeId: string, offer: TransferLine) => Promise<void>;
+  confirmTrade: (tradeId: string, confirmed: boolean) => Promise<'open' | 'completed'>;
+  cancelTrade: (tradeId: string) => Promise<void>;
+  /** Offers and negotiations that wait for this character */
+  waitingCount: number;
+  /** Uses up or removes items (positive counts); resolves with the entry id, for undo */
+  use: (items: ItemChange[]) => Promise<string | null>;
+  /** Takes back an own entry of the last 15 minutes (undo from the toast) */
+  undo: (entryId: string) => Promise<void>;
   /** Own repair requests waiting for a DM role (phase L3) */
   repairRequests: { distributionId: string; items: ItemChange[]; coins: Purse }[];
   /** Moves own items to another condition stage (wear, repair) at once or as a request */
@@ -77,14 +99,36 @@ export interface OpenTrade {
   reason: string;
 }
 
-const LIVE_TABLES = ['campaign_inventory_entries', 'campaign_content', 'campaign_party_members'] as const;
+export interface TradePartner {
+  id: string;
+  name: string;
+  kind: 'pc' | 'npc';
+  /** The member acts for this NPC too (DM roles, its controller): it can only be given to */
+  giftOnly?: true;
+}
+
+export interface Negotiation {
+  trade: StoredTrade;
+  partnerId: string;
+  partnerName: string;
+  side: TradeSide;
+  /** What this character and the partner put on the table; null while the state can't be read */
+  mine: TransferLine | null;
+  theirs: TransferLine | null;
+  myConfirmed: boolean;
+  theirConfirmed: boolean;
+  /** The partner changed the table last, or confirmed: this side has to answer */
+  waitingForMe: boolean;
+}
+
+const LIVE_TABLES = ['campaign_inventory_entries', 'campaign_content', 'campaign_party_members', 'campaign_trades'] as const;
 
 /**
  * `reader` 'dm': DM roles open the entries through the DM key (NPC sheets);
  * 'owner': the owner, or the member an NPC is assigned to, through their own keys.
  */
 export function useInventoryLedger(campaignId: string | null, characterId: string, identity: Identity, locale = 'en', reader: 'owner' | 'dm' = 'owner'): InventoryLedgerView | null {
-  const [state, setState] = useState<Omit<InventoryLedgerView, 'exchange' | 'deposit' | 'offer' | 'decideTrade' | 'changeCondition' | 'withdrawRepair'> | null>(null);
+  const [state, setState] = useState<Omit<InventoryLedgerView, 'actor' | 'exchange' | 'deposit' | 'offer' | 'decideTrade' | 'changeCondition' | 'withdrawRepair' | 'negotiate' | 'reviseOffer' | 'confirmTrade' | 'cancelTrade' | 'use' | 'undo'> | null>(null);
   const [run, setRun] = useState(0);
   useRealtime(campaignId, LIVE_TABLES, () => setRun((count) => count + 1), { enabled: campaignId !== null, throttleMs: 1200 });
 
@@ -96,7 +140,7 @@ export function useInventoryLedger(campaignId: string | null, characterId: strin
     let active = true;
     (async () => {
       const keys = await ensureCampaignKeys(campaignId, identity);
-      const [response, opened, memberships, parties, records, conditions] = await Promise.all([
+      const [response, opened, memberships, parties, records, conditions, stored] = await Promise.all([
         fetchInventory(campaignId, [characterId]),
         loadCurrencyBook(campaignId, keys, identity).catch(() => null),
         fetchMemberships(campaignId).catch(() => []),
@@ -105,17 +149,24 @@ export function useInventoryLedger(campaignId: string | null, characterId: strin
         loadConditionSettings(campaignId, keys, identity)
           .then((loaded) => loaded.settings)
           .catch(() => defaultConditionSettings()),
+        fetchTrades(campaignId, characterId).catch(() => [] as StoredTrade[]),
       ]);
+      const npcNames = await knownNpcNames(campaignId, keys, identity).catch(() => new Map<string, { name: string; ownSide: boolean }>());
       const names = await characterNames(campaignId, records, identity).catch(() => new Map<string, string>());
       const book = opened?.book ?? defaultCurrencyBook();
       const { entries, unreadable } = await openInventory(campaignId, response, reader === 'dm' ? { kind: 'dm', keys } : { kind: 'owner', identity });
       const mine = new Set(memberships.filter((row) => row.characterId === characterId && row.status === 'active').map((row) => row.partyId));
       const ownParties = parties.filter((party) => mine.has(party.id)).map((party) => ({ id: party.id, name: localize(party.name, locale, ['en']) }));
-      const partners = records
-        .filter((record) => record.id !== characterId && record.status === 'complete' && names.has(record.id))
-        .map((record) => ({ id: record.id, name: names.get(record.id) ?? '' }))
-        .sort((a, b) => a.name.localeCompare(b.name, locale));
-      const open = openTrades(entries, characterId, book);
+      for (const [id, npc] of npcNames) names.set(id, npc.name);
+      const partners: TradePartner[] = [
+        ...records
+          .filter((record) => record.id !== characterId && record.status === 'complete' && names.has(record.id))
+          .map((record) => ({ id: record.id, name: names.get(record.id) ?? '', kind: 'pc' as const })),
+        ...[...npcNames]
+          .filter(([id]) => id !== characterId)
+          .map(([id, npc]) => ({ id, name: npc.name, kind: 'npc' as const, ...(npc.ownSide ? { giftOnly: true as const } : {}) })),
+      ].sort((a, b) => a.name.localeCompare(b.name, locale));
+      const open = openOffers(entries, characterId, book);
       const trades: OpenTrade[] = open.flatMap((item) => {
         const partnerId = tradePartner(item.change);
         if (!partnerId || !item.entry.distributionId) return [];
@@ -130,19 +181,38 @@ export function useInventoryLedger(campaignId: string | null, characterId: strin
           },
         ];
       });
-      // Coins and items an open offer gives away are set aside until it is decided
-      const reserved = open.map((item) => {
-        const { gives } = tradeSides(item.change);
+      const negotiations: Negotiation[] = stored.map((trade) => {
+        const side = sideOf(trade, characterId);
+        const table = tableOf(trade, entries);
+        const partnerId = partnerOf(trade, characterId);
+        const myConfirmed = side === 'from' ? trade.fromConfirmed : trade.toConfirmed;
+        const theirConfirmed = side === 'from' ? trade.toConfirmed : trade.fromConfirmed;
         return {
-          ...item.change,
-          coins: Object.fromEntries(Object.entries(gives.coins).map(([coin, count]) => [coin, -count])),
-          items: gives.items.map((entry) => ({ ...entry, quantity: -entry.quantity })),
+          trade,
+          partnerId,
+          partnerName: names.get(partnerId) ?? '',
+          side,
+          mine: table ? table[side] : null,
+          theirs: table ? table[otherSide(side)] : null,
+          myConfirmed,
+          theirConfirmed,
+          waitingForMe: !myConfirmed && (trade.changedBy !== side || theirConfirmed),
         };
       });
+      // Coins and items an open offer or a negotiation gives away are set aside until it is decided
+      const reserved = [
+        ...open.map((item) => ({ ...item.change, ...negateLine(tradeSides(item.change).gives) })),
+        ...negotiations.flatMap((item) => (item.mine ? [{ ...emptyChange(characterId), ...negateLine(item.mine) }] : [])),
+      ];
       const repairRequests = openConditionRequests(entries, book)
         .filter((item) => item.entry.characterId === characterId && item.entry.distributionId)
         .map((item) => ({ distributionId: item.entry.distributionId!, items: item.change.items, coins: item.change.coins }));
-      return { changes: countingChanges(entries, characterId, book), unreadable, book, conditions, repairRequests, parties: ownParties, partners, trades, reserved };
+      const waitingCount = trades.filter((trade) => !trade.outgoing).length + negotiations.filter((item) => item.waitingForMe).length;
+      if (reader === 'dm') {
+        // DM roles change the holdings with their own entries; trades and gifts stay with the owner
+        return { changes: countingChanges(entries, characterId, book), unreadable, book, conditions, repairRequests: [], parties: [], partners: [], trades: [], reserved: [], negotiations: [], waitingCount: 0 };
+      }
+      return { changes: countingChanges(entries, characterId, book), unreadable, book, conditions, repairRequests, parties: ownParties, partners, trades, reserved, negotiations, waitingCount };
     })()
       .then((next) => active && setState(next))
       .catch((err) => console.warn('[inventory] Loading the ledger failed:', err));
@@ -150,6 +220,18 @@ export function useInventoryLedger(campaignId: string | null, characterId: strin
       active = false;
     };
   }, [campaignId, characterId, identity, locale, reader, run]);
+
+  // DM roles: one DM entry for the character (counts at once, no undo)
+  const recordAsDm = useCallback(
+    async (coins: Purse, items: ItemChange[], reason: string) => {
+      if (!campaignId) return;
+      const keys = await ensureCampaignKeys(campaignId, identity);
+      const response = await fetchInventory(campaignId, [characterId]);
+      await recordInventoryChanges(campaignId, keys, identity, response, [{ id: uuidV7(), characterId, coins, items, reason }], null);
+      setRun((count) => count + 1);
+    },
+    [campaignId, characterId, identity],
+  );
 
   const exchange = useCallback(
     async (coins: Purse) => {
@@ -196,11 +278,16 @@ export function useInventoryLedger(campaignId: string | null, characterId: strin
   const changeCondition = useCallback(
     async (items: ItemChange[], coins: Purse, mode: ConditionChangeMode, reason: string) => {
       if (!campaignId) return;
+      if (reader === 'dm') {
+        // A DM role's change of stage needs nobody's approval
+        await recordAsDm(coins, items, reason);
+        return;
+      }
       const keys = await ensureCampaignKeys(campaignId, identity);
       await recordOwnConditionChange(campaignId, keys, identity, { id: uuidV7(), characterId, coins, items, reason }, mode);
       setRun((count) => count + 1);
     },
-    [campaignId, characterId, identity],
+    [campaignId, characterId, identity, reader, recordAsDm],
   );
 
   const withdrawRepair = useCallback(
@@ -212,8 +299,97 @@ export function useInventoryLedger(campaignId: string | null, characterId: strin
     [campaignId],
   );
 
-  return state ? { ...state, exchange, deposit, offer, decideTrade, changeCondition, withdrawRepair } : null;
+  const use = useCallback(
+    async (items: ItemChange[]) => {
+      if (!campaignId) return null;
+      if (reader === 'dm') {
+        await recordAsDm({}, items.map((item) => ({ ...item, quantity: -Math.abs(item.quantity) })), '');
+        return null;
+      }
+      const keys = await ensureCampaignKeys(campaignId, identity);
+      const id = await recordOwnUse(campaignId, keys, identity, { id: uuidV7(), characterId, coins: {}, items: items.map((item) => ({ ...item, quantity: -Math.abs(item.quantity) })), reason: '' });
+      setRun((count) => count + 1);
+      return id;
+    },
+    [campaignId, characterId, identity, reader, recordAsDm],
+  );
+
+  const undo = useCallback(
+    async (entryId: string) => {
+      if (!campaignId) return;
+      await undoOwnEntry(campaignId, entryId);
+      setRun((count) => count + 1);
+    },
+    [campaignId],
+  );
+
+  const negotiate = useCallback(
+    async (toId: string, offer: TransferLine) => {
+      if (!campaignId) return;
+      const keys = await ensureCampaignKeys(campaignId, identity);
+      await openTrade(campaignId, keys, identity, characterId, toId, offer);
+      setRun((count) => count + 1);
+    },
+    [campaignId, characterId, identity],
+  );
+
+  const negotiations = state?.negotiations;
+  const reviseOffer = useCallback(
+    async (tradeId: string, offer: TransferLine) => {
+      const item = negotiations?.find((entry) => entry.trade.id === tradeId);
+      if (!campaignId || !item) return;
+      const keys = await ensureCampaignKeys(campaignId, identity);
+      const theirs = item.theirs ?? EMPTY_LINE;
+      const table = item.side === 'from' ? { from: offer, to: theirs } : { from: theirs, to: offer };
+      await reviseTrade(campaignId, keys, identity, item.trade, table);
+      setRun((count) => count + 1);
+    },
+    [campaignId, identity, negotiations],
+  );
+
+  const confirm = useCallback(
+    async (tradeId: string, confirmed: boolean) => {
+      const item = negotiations?.find((entry) => entry.trade.id === tradeId);
+      if (!campaignId || !item) return 'open' as const;
+      const status = await confirmTrade(campaignId, item.trade, confirmed);
+      setRun((count) => count + 1);
+      return status;
+    },
+    [campaignId, negotiations],
+  );
+
+  const cancel = useCallback(
+    async (tradeId: string) => {
+      if (!campaignId) return;
+      await cancelTrade(campaignId, tradeId);
+      setRun((count) => count + 1);
+    },
+    [campaignId],
+  );
+
+  return state ? { ...state, actor: reader, exchange, deposit, offer, decideTrade, changeCondition, withdrawRepair, negotiate, reviseOffer, confirmTrade: confirm, cancelTrade: cancel, use, undo } : null;
 }
+
+/**
+ * The NPCs whose card the reader may open (revealed or assigned ones; DM
+ * roles: all) and whether the reader acts for them as well (DM roles, the
+ * member an NPC is assigned to): a trade needs someone else on the other side.
+ */
+async function knownNpcNames(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Map<string, { name: string; ownSide: boolean }>> {
+  const list = await fetchNpcs(campaignId);
+  const isDm = list.dmIds.includes(identity.userId);
+  const names = new Map<string, { name: string; ownSide: boolean }>();
+  await Promise.all(
+    list.records.map(async (record) => {
+      const card = await openNpcSection(record, 'card', list, keys, identity).catch(() => null);
+      if (card?.ok && card.value.name) names.set(record.id, { name: card.value.name, ownSide: isDm || record.settings.controllerId === identity.userId });
+    }),
+  );
+  return names;
+}
+
+/** A change that only sets aside (never stored) */
+const emptyChange = (characterId: string): InventoryChange => ({ v: 2, id: characterId, characterId, coins: {}, items: [], reason: '' });
 
 /** Every character of the campaign (cards readable by members) */
 async function fetchCampaignRecords(campaignId: string): Promise<CampaignCharacterRecord[]> {
