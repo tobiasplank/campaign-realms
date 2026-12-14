@@ -302,7 +302,7 @@ const adminMessages = Object.fromEntries(
         <div class="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
           <div class="space-y-2 max-w-2xl">
             <div class="flex items-center gap-2.5">
-              <span class="text-amber-400 font-serif font-bold text-sm tracking-wider uppercase">
+              <span class="text-gold font-serif font-bold text-sm tracking-wider uppercase">
                 {t('admin.badge')}
               </span>
             </div>
@@ -322,7 +322,7 @@ const adminMessages = Object.fromEntries(
             </div>
             <div class="px-3 py-2 rounded-lg bg-[var(--realm-bg-card)] border border-[var(--realm-border-subtle)] text-center min-w-[90px]">
               <span class="block text-2xs text-fg-muted uppercase tracking-wider font-semibold">{m('heroBanned')}</span>
-              <span class="text-sm font-serif font-bold text-rose-400">{stats.bannedUsers}</span>
+              <span class="text-sm font-serif font-bold text-danger">{stats.bannedUsers}</span>
             </div>
             <div class="px-3 py-2 rounded-lg bg-[var(--realm-bg-card)] border border-[var(--realm-border-subtle)] text-center min-w-[90px]">
               <span class="block text-2xs text-fg-muted uppercase tracking-wider font-semibold">{m('heroCampaigns')}</span>
@@ -697,7 +697,7 @@ const adminMessages = Object.fromEntries(
               <div class="flex items-center gap-1.5">
                 <button
                   type="button"
-                  class="audit-filter-btn px-2.5 py-1 rounded text-2xs font-serif font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30 cursor-pointer"
+                  class="audit-filter-btn px-2.5 py-1 rounded text-2xs font-serif font-semibold bg-warning-surface text-warning border border-warning-line cursor-pointer"
                   data-filter="all"
                 >
                   {t('admin.auditSection.filterAll')}
@@ -744,7 +744,7 @@ const adminMessages = Object.fromEntries(
                       <td class="py-2.5 px-3 text-fg-muted whitespace-nowrap">
                         {new Date(log.created_at).toLocaleString()}
                       </td>
-                      <td class="py-2.5 px-3 text-amber-300 font-bold whitespace-nowrap">
+                      <td class="py-2.5 px-3 text-warning font-bold whitespace-nowrap">
                         {log.admin_name}
                       </td>
                       <td class="py-2.5 px-3 whitespace-nowrap">
@@ -888,7 +888,7 @@ const adminMessages = Object.fromEntries(
         auditFilterBtns.forEach((b) => {
           b.className = 'audit-filter-btn px-2.5 py-1 rounded text-2xs font-serif font-semibold text-fg-muted hover:text-fg cursor-pointer';
         });
-        btn.className = 'audit-filter-btn px-2.5 py-1 rounded text-2xs font-serif font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30 cursor-pointer';
+        btn.className = 'audit-filter-btn px-2.5 py-1 rounded text-2xs font-serif font-semibold bg-warning-surface text-warning border border-warning-line cursor-pointer';
 
         const rows = document.querySelectorAll<HTMLElement>('.audit-row');
         rows.forEach((row) => {

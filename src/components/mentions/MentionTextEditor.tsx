@@ -271,7 +271,7 @@ export default function MentionTextEditor(props: MentionTextEditorProps) {
           )}
         </span>
       </div>
-      <div className="rounded-lg border border-line bg-surface-sunken focus-within:border-line-accent">
+      <div className="rounded-lg border border-line bg-surface-sunken focus-within:border-line-strong">
         {editor ? (
           <SecretsContext.Provider value={props.secrets ?? null}>
           <EditorContent editor={editor} className={`realm-mention-editor text-sm text-fg ${props.compact ? 'realm-mention-editor--compact' : ''}`} />

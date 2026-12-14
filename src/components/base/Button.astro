@@ -88,7 +88,7 @@ const {
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    font-family: var(--font-serif, ui-serif, Georgia, serif);
+    font-family: var(--font-serif);
     font-weight: 700;
     line-height: 1.2;
     text-align: center;
@@ -100,7 +100,7 @@ const {
     outline: none;
     background: var(--btn-bg);
     border: 1px solid var(--btn-border);
-    box-shadow: var(--btn-inner-shadow, none);
+    box-shadow: var(--btn-inner-shadow);
   }
 
   .btn::before {
@@ -108,7 +108,7 @@ const {
   }
 
   .btn:focus-visible {
-    box-shadow: 0 0 0 2px #020617, 0 0 0 4px var(--realm-forest-leaf, #52b788);
+    box-shadow: var(--realm-focus-ring);
   }
 
   .btn:disabled {
@@ -169,10 +169,23 @@ const {
     position: absolute;
     inset: 1px;
     background: var(--btn-bg);
-    box-shadow: var(--btn-inner-shadow, none);
+    box-shadow: var(--btn-inner-shadow);
     z-index: 0;
     pointer-events: none;
     transition: all 180ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* clip-path cuts off box-shadow rings, so polygon shapes show focus as a thick accent border */
+  .btn--shape-octagon:focus-visible,
+  .btn--shape-hexagon:focus-visible,
+  .btn--shape-chamfered:focus-visible {
+    --btn-border: var(--realm-border-accent-strong);
+  }
+
+  .btn--shape-octagon:focus-visible::before,
+  .btn--shape-hexagon:focus-visible::before,
+  .btn--shape-chamfered:focus-visible::before {
+    inset: 3px;
   }
 
   .btn--shape-octagon {
@@ -250,65 +263,65 @@ const {
     );
   }
 
-  /* Variants */
+  /* Variants: colors only from the --btn-* tokens in global.css (themes and light mode) */
   .btn--primary {
-    --btn-color: var(--btn-primary-color, #ffffff);
-    --btn-bg: var(--btn-primary-bg, linear-gradient(135deg, #2d6a4f 0%, #1e4a37 55%, #133326 100%));
-    --btn-border: var(--btn-primary-border, rgba(149, 213, 178, 0.85));
-    --btn-inner-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.3);
+    --btn-color: var(--btn-primary-color);
+    --btn-bg: var(--btn-primary-bg);
+    --btn-border: var(--btn-primary-border);
+    --btn-inner-shadow: var(--btn-raised-highlight);
     color: var(--btn-color);
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
-    filter: drop-shadow(var(--btn-primary-shadow, 0 4px 14px rgba(13, 40, 24, 0.65)));
+    text-shadow: var(--btn-label-shadow);
+    filter: drop-shadow(var(--btn-primary-shadow));
   }
 
   .btn--primary:hover:not(:disabled) {
-    --btn-bg: var(--btn-primary-bg-hover, linear-gradient(135deg, #3d8c68 0%, #29684b 55%, #1b4533 100%));
-    --btn-border: var(--btn-primary-border-hover, #ffffff);
-    filter: drop-shadow(var(--btn-primary-shadow-hover, 0 6px 20px rgba(45, 106, 79, 0.7))) brightness(1.05);
+    --btn-bg: var(--btn-primary-bg-hover);
+    --btn-border: var(--btn-primary-border-hover);
+    filter: drop-shadow(var(--btn-primary-shadow-hover)) brightness(1.05);
     transform: translateY(-1px);
   }
 
   .btn--primary:active:not(:disabled) {
     transform: translateY(0);
-    filter: drop-shadow(var(--btn-primary-shadow, 0 4px 14px rgba(13, 40, 24, 0.65)));
+    filter: drop-shadow(var(--btn-primary-shadow));
   }
 
   .btn--gold {
-    --btn-color: var(--btn-gold-color, #1c1305);
-    --btn-bg: var(--btn-gold-bg, linear-gradient(135deg, #e2c275 0%, #c5a059 50%, #8a6d3b 100%));
-    --btn-border: var(--btn-gold-border, rgba(250, 237, 205, 0.85));
-    --btn-inner-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -1px 0 rgba(0, 0, 0, 0.3);
+    --btn-color: var(--btn-gold-color);
+    --btn-bg: var(--btn-gold-bg);
+    --btn-border: var(--btn-gold-border);
+    --btn-inner-shadow: var(--btn-raised-highlight);
     color: var(--btn-color);
-    filter: drop-shadow(var(--btn-gold-shadow, 0 4px 12px rgba(138, 109, 59, 0.4)));
+    filter: drop-shadow(var(--btn-gold-shadow));
   }
 
   .btn--gold:hover:not(:disabled) {
-    --btn-bg: var(--btn-gold-bg-hover, linear-gradient(135deg, #faedcd 0%, #e2c275 50%, #c5a059 100%));
-    --btn-border: var(--btn-gold-border-hover, #ffffff);
-    filter: drop-shadow(var(--btn-gold-shadow-hover, 0 6px 18px rgba(197, 160, 89, 0.5))) brightness(1.08);
+    --btn-bg: var(--btn-gold-bg-hover);
+    --btn-border: var(--btn-gold-border-hover);
+    filter: drop-shadow(var(--btn-gold-shadow-hover)) brightness(1.08);
     transform: translateY(-1px);
   }
 
   .btn--secondary {
-    --btn-color: #f1f5f9; /* slate-100 */
-    --btn-bg: linear-gradient(180deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%);
-    --btn-border: rgba(71, 85, 105, 0.8);
-    --btn-inner-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -1px 0 rgba(0, 0, 0, 0.4);
+    --btn-color: var(--btn-secondary-color);
+    --btn-bg: var(--btn-secondary-bg);
+    --btn-border: var(--btn-secondary-border);
+    --btn-inner-shadow: var(--btn-raised-highlight-soft);
     color: var(--btn-color);
-    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.4));
+    filter: drop-shadow(var(--btn-drop-shadow));
     backdrop-filter: blur(8px);
   }
 
   .btn--secondary:hover:not(:disabled) {
-    --btn-color: #ffffff;
-    --btn-bg: linear-gradient(180deg, rgba(51, 65, 85, 0.95) 0%, rgba(30, 41, 59, 0.95) 100%);
-    --btn-border: #888888;
-    filter: drop-shadow(0 6px 14px var(--realm-border-accent-glow, rgba(82, 183, 136, 0.25))) brightness(1.1);
+    --btn-color: var(--btn-secondary-color-hover);
+    --btn-bg: var(--btn-secondary-bg-hover);
+    --btn-border: var(--btn-secondary-border-hover);
+    filter: drop-shadow(0 6px 14px var(--realm-border-accent-glow));
     transform: translateY(-1px);
   }
 
   .btn--ghost {
-    --btn-color: #cbd5e1; /* slate-300 */
+    --btn-color: var(--realm-text-secondary);
     --btn-bg: transparent;
     --btn-border: transparent;
     --btn-inner-shadow: none;
@@ -316,31 +329,29 @@ const {
   }
 
   .btn--ghost:hover:not(:disabled) {
-    --btn-color: var(--btn-ghost-hover-color, #74c69d);
-    --btn-bg: var(--btn-ghost-hover-bg, rgba(45, 106, 79, 0.12));
+    --btn-color: var(--btn-ghost-hover-color);
+    --btn-bg: var(--btn-ghost-hover-bg);
   }
 
   .btn--danger {
-    --btn-color: #fecaca; /* red-200 */
-    --btn-bg: linear-gradient(180deg, rgba(127, 29, 29, 0.95) 0%, rgba(69, 10, 10, 0.95) 100%);
-    --btn-border: rgba(185, 28, 28, 0.85);
-    --btn-inner-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), inset 0 -1px 0 rgba(0, 0, 0, 0.4);
+    --btn-color: var(--btn-danger-color);
+    --btn-bg: var(--btn-danger-bg);
+    --btn-border: var(--btn-danger-border);
+    --btn-inner-shadow: var(--btn-raised-highlight-soft);
     color: var(--btn-color);
-    filter: drop-shadow(0 4px 10px rgba(153, 27, 27, 0.4));
+    filter: drop-shadow(var(--btn-drop-shadow));
   }
 
   .btn--danger:hover:not(:disabled) {
-    --btn-color: #ffffff;
-    --btn-bg: linear-gradient(180deg, rgba(185, 28, 28, 0.95) 0%, rgba(127, 29, 29, 0.95) 100%);
-    --btn-border: rgba(239, 68, 68, 0.9);
-    filter: drop-shadow(0 6px 16px rgba(220, 38, 38, 0.5)) brightness(1.1);
+    --btn-bg: var(--btn-danger-bg-hover);
+    --btn-border: var(--btn-danger-border-hover);
     transform: translateY(-1px);
   }
 
   .btn--icon {
-    --btn-color: #cbd5e1;
-    --btn-bg: rgba(15, 23, 42, 0.6);
-    --btn-border: rgba(71, 85, 105, 0.7);
+    --btn-color: var(--btn-icon-color);
+    --btn-bg: var(--btn-icon-bg);
+    --btn-border: var(--btn-icon-border);
     --btn-inner-shadow: none;
     min-height: 0;
     padding: 0;
@@ -364,9 +375,9 @@ const {
   }
 
   .btn--icon:hover:not(:disabled) {
-    --btn-color: #34d399;
-    --btn-bg: rgba(30, 41, 59, 0.85);
-    --btn-border: rgba(16, 185, 129, 0.6);
+    --btn-color: var(--btn-icon-color-hover);
+    --btn-bg: var(--btn-icon-bg-hover);
+    --btn-border: var(--btn-icon-border-hover);
   }
 
   /* Content & Loading state */

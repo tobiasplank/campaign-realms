@@ -25,7 +25,7 @@ const clientStrings = {
 >
   <!-- Ambient Backdrop -->
   <div
-    class="fixed inset-0 bg-slate-950/85 backdrop-blur-md transition-opacity duration-200"
+    class="fixed inset-0 bg-overlay backdrop-blur-md transition-opacity duration-200"
     data-recovery-backdrop
   ></div>
 
@@ -55,7 +55,7 @@ const clientStrings = {
       <!-- Codes Grid (2 columns of 4 codes) -->
       <div
         id="recovery-codes-grid"
-        class="grid grid-cols-2 gap-2.5 p-4 rounded-xl bg-slate-950/70 border border-line-subtle font-mono text-sm tracking-widest text-center text-fg select-all"
+        class="grid grid-cols-2 gap-2.5 p-4 rounded-xl bg-surface-sunken border border-line-subtle font-mono text-sm tracking-widest text-center text-fg select-all"
       >
         <!-- Populated dynamically via JS -->
       </div>
@@ -126,7 +126,7 @@ const clientStrings = {
         grid.innerHTML = codes
           .map(
             (code) => `
-          <div class="py-1.5 px-2 rounded-md bg-slate-900 border border-slate-800 text-emerald-400 font-bold select-all">
+          <div class="py-1.5 px-2 rounded-md bg-surface-sunken border border-line text-success font-bold select-all">
             ${code}
           </div>
         `

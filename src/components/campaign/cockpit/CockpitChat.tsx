@@ -207,7 +207,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
             onChange={(event) => setDraft(event.target.value)}
             placeholder={t.placeholder}
             aria-label={t.placeholder}
-            className="min-w-0 flex-1 rounded-lg border border-line bg-surface-sunken px-3 py-1.5 text-xs text-fg-secondary outline-none transition-colors focus:border-line-accent"
+            className="realm-input realm-input--compact min-w-0 flex-1"
           />
           <button
             type="submit"

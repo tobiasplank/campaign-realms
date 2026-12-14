@@ -76,7 +76,7 @@ export default function XpBar({ xp, level, onChange, labels, lang }: XpBarProps)
   return (
     <button
       type="button"
-      className="block w-full text-left rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-accent"
+      className="block w-full text-left rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-strong"
       title={labels.edit}
       aria-label={labels.edit}
       onClick={() => {

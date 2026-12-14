@@ -176,7 +176,7 @@ export default function CockpitNotes({ userId, campaignId, lang, journalHref, la
               void send();
             }
           }}
-          className="min-w-0 flex-1 resize-none rounded-lg border border-line bg-surface-sunken p-2 text-xs leading-relaxed text-fg-secondary outline-none transition-colors focus:border-line-gold"
+          className="realm-input realm-input--compact min-w-0 flex-1 resize-none leading-relaxed"
         />
         <button
           type="submit"

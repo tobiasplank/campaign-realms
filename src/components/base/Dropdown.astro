@@ -45,7 +45,7 @@ const shapeClasses = {
     <slot name="trigger">
       <button
         type="button"
-        class="realm-dropdown-btn flex items-center gap-2 px-3.5 py-2 rounded-lg realm-dropdown-trigger text-fg-secondary hover:text-fg text-xs font-serif font-semibold transition-all duration-150 cursor-pointer shadow-sm focus:outline-none focus:ring-2 focus:ring-line-accent"
+        class="realm-dropdown-btn flex items-center gap-2 px-3.5 py-2 rounded-lg realm-dropdown-trigger text-fg-secondary hover:text-fg text-xs font-serif font-semibold transition-all duration-150 cursor-pointer shadow-sm focus:outline-none focus:ring-2 focus:ring-line-strong"
         aria-expanded="false"
         aria-haspopup="true"
       >
@@ -60,7 +60,7 @@ const shapeClasses = {
   <!-- Dropdown Menu Content -->
   <div
     class:list={[
-      'realm-dropdown-menu-container hidden absolute mt-2 origin-top z-50 backdrop-blur-md p-1.5 ring-1 ring-white/5 realm-dropdown-menu',
+      'realm-dropdown-menu-container hidden absolute mt-2 origin-top z-50 backdrop-blur-md p-1.5 realm-dropdown-menu',
       align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left',
       widthClasses,
       shapeClasses,

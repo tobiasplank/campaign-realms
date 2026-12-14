@@ -71,7 +71,7 @@ const Tag = tagName;
 
 <style>
   .heading {
-    font-family: var(--font-serif, ui-serif, Georgia, Cambria, "Times New Roman", Times, serif);
+    font-family: var(--font-serif);
     font-weight: 700;
     line-height: 1.25;
     letter-spacing: 0.02em;
@@ -114,35 +114,35 @@ const Tag = tagName;
 
   /* Variants */
   .heading--variant-default {
-    color: var(--realm-text-heading, #f8fafc);
+    color: var(--realm-text-heading);
   }
 
   .heading--variant-emerald,
   .heading--variant-green,
   .heading--variant-forest {
-    color: var(--realm-text-heading-accent, #d8f3dc);
-    background: linear-gradient(135deg, var(--realm-forest-mist, #d8f3dc) 0%, var(--realm-forest-sprout, #74c69d) 50%, var(--realm-forest-light, #40916c) 100%);
+    color: var(--realm-text-heading-accent);
+    background: var(--realm-heading-gradient-accent);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
   }
 
   .heading--variant-gold {
-    color: var(--realm-gold-shimmer, #faedcd);
-    background: linear-gradient(135deg, var(--realm-gold-shimmer, #faedcd) 0%, var(--realm-gold-light, #e2c275) 50%, var(--realm-gold, #c5a059) 100%);
+    color: var(--realm-text-gold);
+    background: var(--realm-heading-gradient-gold);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
   }
 
   .heading--variant-amber {
-    color: var(--realm-gold-light, #e2c275);
+    color: var(--realm-text-gold);
   }
 
   .heading--variant-muted {
-    color: var(--realm-text-subheading, #94a3b8);
+    color: var(--realm-text-subheading);
   }
 
   .heading--variant-subtle {
-    color: #cbd5e1;
+    color: var(--realm-text-secondary);
   }
 
   /* Animation */

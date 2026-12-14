@@ -97,26 +97,27 @@ const {
 </div>
 
 <style>
+  /* Same tokens as .realm-input (TextField) in global.css */
   .input-control {
     width: 100%;
-    background-color: rgba(2, 6, 23, 0.75); /* slate-950/75 */
-    border: 1px solid rgba(51, 65, 85, 0.85); /* slate-700/85 */
-    color: #f8fafc; /* slate-50 */
+    background-color: var(--realm-bg-sunken);
+    border: 1px solid var(--realm-border-control);
+    color: var(--realm-text-primary);
     font-size: 0.875rem;
     line-height: 1.25rem;
     padding: 0.625rem 0.875rem;
-    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.25);
+    box-shadow: var(--input-inset-shadow);
     transition: all 180ms ease;
     outline: none;
   }
 
   .input-control::placeholder {
-    color: #64748b; /* slate-500 */
+    color: var(--realm-text-faint);
   }
 
   .input-control:focus {
-    border-color: var(--input-focus-border, rgba(64, 145, 108, 0.85));
-    box-shadow: 0 0 0 3px var(--input-focus-ring, rgba(64, 145, 108, 0.25)), inset 0 2px 4px rgba(0, 0, 0, 0.25);
+    border-color: var(--input-focus-border);
+    box-shadow: 0 0 0 3px var(--input-focus-ring), var(--input-inset-shadow);
   }
 
   .input-control--has-prefix {
@@ -124,17 +125,17 @@ const {
   }
 
   .input-control--has-error {
-    border-color: rgba(239, 68, 68, 0.85); /* red-500 */
+    border-color: var(--realm-status-danger-text);
   }
 
   .input-control--has-error:focus {
-    border-color: #ef4444;
-    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25);
+    border-color: var(--realm-status-danger-text);
+    box-shadow: 0 0 0 3px var(--realm-status-danger-bg), var(--input-inset-shadow);
   }
 
   .input-control--disabled {
     opacity: 0.6;
-    background-color: rgba(15, 23, 42, 0.5);
+    background-color: var(--realm-bg-card);
     cursor: not-allowed;
   }
 
