@@ -132,6 +132,25 @@ export function mergeEditedData(base: unknown, edited: unknown): unknown {
   return edited;
 }
 
+/**
+ * Whether an override changes the entry's texts or data (not only its
+ * image), for lists that don't load the original to compare (audit WP-07, F-A9a-2)
+ */
+export const overrideChangesEntry = (override: SrdOverride | undefined): boolean => !!override && (override.name !== null || override.description !== null || override.data !== null);
+
+/**
+ * List facts of an index row with an override's data winning (audit WP-07,
+ * F-A9a-3): spell level and school and challenge rating live in `data` too.
+ */
+export function overriddenFacts<T extends { level?: number; school?: string; challengeRating?: number }>(facts: T, data: SrdData | null | undefined): T {
+  if (!data) return facts;
+  const result = { ...facts };
+  if (typeof data.level === 'number' && Number.isInteger(data.level)) result.level = data.level;
+  if (typeof data.school === 'string' && data.school) result.school = data.school;
+  if (typeof data.challengeRating === 'number' && Number.isFinite(data.challengeRating)) result.challengeRating = data.challengeRating;
+  return result;
+}
+
 /** Overrides by `<kind>:<slug>` */
 export type OverrideMap = ReadonlyMap<string, SrdOverride>;
 export const overrideKey = (kind: ContentKind, slug: string) => `${kind}:${slug}`;

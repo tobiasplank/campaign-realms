@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import Alert from '../../base/Alert';
 import Icon from '../../base/Icon';
 import SearchField from '../../base/SearchField';
+import SrdNotice from '../SrdNotice';
 import { searchable } from '../workspace';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { localize, type ContentKind, type LocalizedText } from '../../../lib/srd/content';
@@ -100,6 +101,8 @@ export default function TemplatePicker({ entries, selected, locale, dictionary, 
           })}
         </ul>
       )}
+      {/* Templates copy SRD text into campaign content (audit WP-07) */}
+      <SrdNotice dictionary={dictionary} />
     </div>
   );
 }

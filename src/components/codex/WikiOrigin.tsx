@@ -21,6 +21,8 @@ import { formatMessage } from '../../lib/ui/format';
 import { WIKI_SOURCE_MODES, type WikiOriginRef, type WikiSourceMode } from '../../lib/wiki/entry';
 export { takeOverText } from '../../lib/wiki/origin';
 import type { CodexLabels } from './shared';
+import { getTranslations, type Locale } from '../../i18n';
+import SrdNotice from '../content/SrdNotice';
 
 type Labels = CodexLabels['encyclopedia'];
 
@@ -28,7 +30,7 @@ export interface OriginContext {
   campaignId: string;
   keys: CampaignKeys;
   identity: Identity;
-  lang: string;
+  lang: Locale;
 }
 
 export interface OriginText {
@@ -104,7 +106,12 @@ export function WikiOriginBlock({ source, context, t }: { source: WikiOriginRef;
   if (!state) return <p className="text-sm text-fg-muted">{t.loading}</p>;
   if (state.failed) return <Alert tone="warning">{t.failed}</Alert>;
   if (!state.text) return <p className="text-sm text-fg-muted">{t.hidden}</p>;
-  const notice = state.text.source === 'srd' ? (state.text.modified ? t.fromSrdAdapted : t.fromSrd) : formatMessage(t.fromCampaign, { name: state.text.name });
+  const notice =
+    state.text.source === 'srd' && context ? (
+      <SrdNotice dictionary={getTranslations(context.lang)} modified={state.text.modified} />
+    ) : (
+      <p className="text-2xs text-fg-faint">{formatMessage(t.fromCampaign, { name: state.text.name })}</p>
+    );
   if (source.mode === 'replace') {
     return (
       <p className="flex flex-wrap items-center gap-2 text-2xs text-fg-muted">
@@ -116,7 +123,7 @@ export function WikiOriginBlock({ source, context, t }: { source: WikiOriginRef;
           <DetailDrawer open title={state.text.name} onClose={() => setOpen(false)} closeLabel={t.close}>
             <div className="space-y-3">
               <RulesText text={state.text.description} className="text-sm text-fg" />
-              <p className="text-2xs text-fg-faint">{notice}</p>
+              {notice}
             </div>
           </DetailDrawer>
         )}
@@ -126,7 +133,7 @@ export function WikiOriginBlock({ source, context, t }: { source: WikiOriginRef;
   return (
     <section className="space-y-2 rounded-lg border border-line-subtle bg-surface-sunken p-4" aria-label={state.text.name}>
       {state.text.description ? <RulesText text={state.text.description} className="text-sm text-fg" /> : <p className="text-sm text-fg-muted">{state.text.name}</p>}
-      <p className="text-2xs text-fg-faint">{notice}</p>
+      {notice}
     </section>
   );
 }

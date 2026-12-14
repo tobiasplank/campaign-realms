@@ -5,6 +5,7 @@
  * that belonged to the previous one; changing the level drops picks of
  * slots the new level doesn't have.
  */
+import { EntryNotice } from '../../content/SrdNotice';
 import { useState } from 'react';
 import DetailDrawer from '../../base/DetailDrawer';
 import Icon from '../../base/Icon';
@@ -367,6 +368,7 @@ export function StepSubclass(props: StepProps) {
                 <RulesText text={labels.text(feature.description)} />
               </div>
             ))}
+            <EntryNotice dictionary={dictionary} entry={detailEntry} />
           </div>
         </DetailDrawer>
       )}

@@ -92,7 +92,9 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
 
   const text = (value: LocalizedText) => localize(value, locale, ['en']);
   // The stat block needs complete data; SRD rows and parsed payloads both pass this check
-  const notice = !payload && entry.source === 'srd' ? <SrdNotice dictionary={dictionary} modified={content.modified} /> : null;
+  // Campaign variants of SRD entries are adapted SRD text (audit WP-07, F-A1-10)
+  const notice =
+    !payload && entry.source === 'srd' ? <SrdNotice dictionary={dictionary} modified={content.modified} /> : entry.source === 'variant' ? <SrdNotice dictionary={dictionary} variant /> : null;
   if (entry.kind === 'monster' && validateContentData('monster', content.data, []).length === 0) {
     return (
       <div className="space-y-3">

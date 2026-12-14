@@ -13,7 +13,7 @@ import type { ContentSource } from '../rules/srd521/content';
 import { isSlug, parseRows, parseSrdEntry, parseSrdLocalizedText, SRD_RULESET, type ContentKind, type LocalizedText, type SrdEntry } from './content';
 import type { Json } from '../../types/supabase.generated';
 import type { SrdIndexEntry, SrdLibraryKind } from '../campaignContent/resolve';
-import { applySrdOverride, mergeLocalizedText, overrideKey, parseSrdOverride, type SrdOverride } from './overrides';
+import { applySrdOverride, mergeLocalizedText, overrideChangesEntry, overriddenFacts, overrideKey, parseSrdOverride, type SrdOverride } from './overrides';
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 
@@ -88,6 +88,7 @@ export async function loadWizardContent(supabase: ServerClient, locale: string, 
           description: pickLanguages(entry.description, languages) as LocalizedText,
           data: pickLanguages(entry.data, languages),
           ...(row.category ? { category: row.category } : {}),
+          ...(entry.modified ? { modified: true as const } : {}),
         };
         return source;
       });
@@ -135,14 +136,15 @@ export async function loadSrdIndex(supabase: ServerClient, locale: string, kinds
       return ((data ?? []) as unknown as IndexRow[]).flatMap((row): SrdIndexEntry[] => {
         const original = parseSrdLocalizedText(row.name);
         if (!original || !isSlug(row.slug)) return [];
-        const name = mergeLocalizedText(original, overrides.get(overrideKey(kind, row.slug))?.name ?? null);
+        const override = overrides.get(overrideKey(kind, row.slug));
+        const name = mergeLocalizedText(original, override?.name ?? null);
         const facts: SrdIndexEntry['facts'] = {};
         if (row.category) facts.category = row.category;
         if (typeof row.level === 'number') facts.level = row.level;
         if (row.school) facts.school = row.school;
         if (row.challenge_rating !== undefined) facts.challengeRating = Number(row.challenge_rating);
         const picked = Object.fromEntries(languages.filter((lang) => name[lang]).map((lang) => [lang, name[lang]])) as LocalizedText;
-        return [{ kind, slug: row.slug, name: { ...picked, en: name.en }, facts }];
+        return [{ kind, slug: row.slug, name: { ...picked, en: name.en }, facts: overriddenFacts(facts, override?.data), ...(overrideChangesEntry(override) ? { modified: true as const } : {}) }];
       });
     }),
   );

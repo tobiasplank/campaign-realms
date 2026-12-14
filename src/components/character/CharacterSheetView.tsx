@@ -3,6 +3,7 @@
  * read-only by the wizard summary; on the character page a `roller` makes
  * checks, saves, skills, initiative and attacks clickable.
  */
+import SrdNotice from '../content/SrdNotice';
 import type { ReactNode } from 'react';
 import SegmentedControl from '../base/SegmentedControl';
 import { equip, handednessOf, setGrip, type Equipped } from '../../lib/play/equipment';
@@ -672,6 +673,7 @@ export default function CharacterSheetView({ sheet, content, labels, dictionary,
           {sheet.equipment.coins > 0 && <li className="text-gold">{formatMessage(t.coins, { gp: sheet.equipment.coins / 100 })}</li>}
         </ul>
       </section>
+      <SrdNotice dictionary={dictionary} />
     </div>
   );
 }

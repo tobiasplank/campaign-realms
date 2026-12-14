@@ -27,6 +27,17 @@ describe('StatBlock', () => {
     expect(html).toContain('<strong class="font-semibold text-fg">Nimble Escape.</strong>');
   });
 
+  it('shows the CC-BY notice with the license link only for SRD stat blocks (audit WP-07)', () => {
+    const goblin = bySlug('goblin-warrior');
+    const dictionary = getTranslations('en');
+    const plain = renderToStaticMarkup(<StatBlock name={goblin.name} data={goblin.data} locale="en" dictionary={dictionary} />);
+    expect(plain).not.toContain(dictionary.srdEntry.notice);
+    const srd = renderToStaticMarkup(<StatBlock name={goblin.name} data={goblin.data} locale="en" dictionary={dictionary} srd={{ modified: true }} />);
+    expect(srd).toContain(dictionary.srdEntry.notice);
+    expect(srd).toContain(dictionary.srdEntry.modified);
+    expect(srd).toContain('href="/imprint#srd-license"');
+  });
+
   it('uses German labels, texts and number formats', () => {
     const dragon = bySlug('adult-gold-dragon');
     const html = renderToStaticMarkup(<StatBlock name={dragon.name} data={dragon.data} locale="de" dictionary={getTranslations('de')} />);

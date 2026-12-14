@@ -4,6 +4,7 @@
  * - bar:   full-width footer bar with themed background and top border
  * - plain: text only, for centered layouts such as the auth pages
  */
+import { SRD_LICENSE_HREF } from '../content/SrdNotice';
 const { t } = Astro.locals;
 
 interface Props {
@@ -24,6 +25,7 @@ const { variant = 'bar', class: className } = Astro.props;
   <nav class="realm-footer-links flex justify-center gap-4" aria-label={t('footer.legalNav')}>
     <a href="/imprint">{t('footer.imprint')}</a>
     <a href="/privacy">{t('footer.privacy')}</a>
+    <a href={SRD_LICENSE_HREF}>{t('footer.srdLicense')}</a>
   </nav>
   <p>{t('footer.copyright', { year: new Date().getFullYear(), brand: t('nav.brand') })}</p>
 </footer>

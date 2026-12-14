@@ -3,7 +3,7 @@
  * entries and merging edited one-language mechanics into the full data.
  */
 import { describe, expect, it } from 'vitest';
-import { applySrdOverride, imageFormat, mergeEditedData, mergeLocalizedText, parseSrdImage, parseSrdOverride, srdImagePath, type SrdOverride } from '../overrides';
+import { applySrdOverride, overrideChangesEntry, overriddenFacts, imageFormat, mergeEditedData, mergeLocalizedText, parseSrdImage, parseSrdOverride, srdImagePath, type SrdOverride } from '../overrides';
 
 const PATH = 'monster/goblin-warrior/0198c3f0-1234-7abc-8def-0123456789ab.webp';
 const row = (patch: Record<string, unknown> = {}) => ({
@@ -118,5 +118,20 @@ describe('imageFormat', () => {
     expect(imageFormat(bytes(0x89, 0x50, 0x4e, 0x47))).toBeNull();
     expect(imageFormat(bytes(...ascii('<svg onload=x>')))).toBeNull();
     expect(imageFormat(bytes())).toBeNull();
+  });
+});
+
+describe('override facts in lists (audit WP-07)', () => {
+  it('takes level, school and challenge rating from the override data', () => {
+    expect(overriddenFacts({ level: 3, school: 'evocation' }, { level: 4, school: 'abjuration' })).toEqual({ level: 4, school: 'abjuration' });
+    expect(overriddenFacts({ challengeRating: 1 }, { challengeRating: 0.5 })).toEqual({ challengeRating: 0.5 });
+    expect(overriddenFacts({ level: 3 }, null)).toEqual({ level: 3 });
+    expect(overriddenFacts({ level: 3 }, { level: 'x' })).toEqual({ level: 3 });
+  });
+
+  it('marks an entry as changed only when texts or data are overridden', () => {
+    expect(overrideChangesEntry(undefined)).toBe(false);
+    expect(overrideChangesEntry(parseSrdOverride(row({ image: { path: PATH, width: 10, height: 10 } }))!)).toBe(false);
+    expect(overrideChangesEntry(parseSrdOverride(row({ name: { en: 'Goblin Captain' } }))!)).toBe(true);
   });
 });

@@ -96,6 +96,8 @@ export interface ContentEntry<K extends ContentKind = ContentKind> {
   requiresApproval?: boolean;
   /** Campaign content: lineage across campaigns and copies (plan section 7.9) */
   lineageId?: string;
+  /** SRD entries a platform admin changed (audit WP-07) */
+  modified?: true;
   data: K extends keyof ContentDataByKind ? ContentDataByKind[K] : never;
 }
 

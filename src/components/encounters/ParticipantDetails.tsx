@@ -33,7 +33,7 @@ function SrdStatBlock({ slug, dictionary, locale }: { slug: string; dictionary: 
   }, [slug]);
   if (block === undefined) return <Icon name="loader" className="animate-spin text-accent" />;
   if (block === null) return <p className="text-sm text-fg-muted">{dictionary.encounters.wizard.detailsMissing}</p>;
-  return <StatBlock name={block.name} data={block.data} locale={locale} dictionary={dictionary} />;
+  return <StatBlock name={block.name} data={block.data} locale={locale} dictionary={dictionary} srd={{ modified: block.modified }} />;
 }
 
 export default function ParticipantDetails({ option, full, partyMembers, campaignBase, dictionary, locale }: ParticipantDetailsProps) {

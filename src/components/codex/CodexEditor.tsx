@@ -13,6 +13,7 @@ import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
+import type { Locale } from '../../i18n';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
@@ -32,6 +33,8 @@ import { wikiCode, type WikiGraph } from '../../lib/wiki/graph';
 import { deleteWikiEntry, fetchWikiRecipients, saveWikiEntry, type OpenWikiItem, type WikiVisibility } from '../../lib/wiki/store';
 import WikiTextEditor from './WikiTextEditor';
 import { WikiOriginEditor, takeOverText } from './WikiOrigin';
+import { takenOrigin } from '../../lib/wiki/origin';
+import SrdNotice from '../content/SrdNotice';
 import { typeName, type CodexLabels, type CodexRoute, type SecretView } from './shared';
 
 type Visibility = WikiVisibility;
@@ -42,7 +45,7 @@ const REACH: Record<Visibility, number> = { party: 2, selected: 1, gm: 0 };
 interface CodexEditorProps {
   t: CodexLabels;
   dictionary: TranslationDictionary;
-  lang: string;
+  lang: Locale;
   graph: WikiGraph;
   campaignId: string;
   keys: CampaignKeys;
@@ -318,12 +321,13 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
         veilLabel={secretView.veilLabel}
       />
 
-      {(ENCYCLOPEDIA_TYPES.includes(draft.type as WikiType) || draft.source) && (
+      {draft.source?.taken && <SrdNotice dictionary={dictionary} taken />}
+      {ENCYCLOPEDIA_TYPES.includes(draft.type as WikiType) && !draft.source?.taken && (
         <WikiOriginEditor
           value={draft.source}
           onChange={(source) => update({ source })}
           onTakeOver={(text, mode) => {
-            update({ doc: takeOverText(draft.doc, text, mode), source: undefined });
+            update({ doc: takeOverText(draft.doc, text, mode), source: takenOrigin(draft.source) });
             setDocVersion((version) => version + 1);
             showToast(t.encyclopedia.tookOver);
           }}

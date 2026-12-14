@@ -29,6 +29,8 @@ export interface ContentSource {
   requiresApproval?: boolean;
   /** Campaign content: lineage across campaigns and copies (plan section 7.9) */
   lineageId?: string;
+  /** SRD entries a platform admin changed: shown with the adaptation note (audit WP-07) */
+  modified?: true;
   data: unknown;
 }
 
@@ -83,6 +85,7 @@ export function createRulesContent(sources: Iterable<ContentSource>): RulesConte
       ...(source.category ? { category: source.category } : {}),
       ...(source.requiresApproval ? { requiresApproval: true } : {}),
       ...(source.lineageId ? { lineageId: source.lineageId } : {}),
+      ...(source.modified ? { modified: true } : {}),
       data: source.data,
     } as ContentEntry;
     byRef.set(ref, entry);

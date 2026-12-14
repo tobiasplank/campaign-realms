@@ -38,6 +38,8 @@ export interface SrdIndexEntry {
   slug: string;
   name: LocalizedText;
   facts: EntryFacts;
+  /** A platform admin changed the entry (audit WP-07) */
+  modified?: true;
 }
 
 /** A decrypted content row of an entry kind */

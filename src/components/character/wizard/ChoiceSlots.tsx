@@ -9,6 +9,7 @@
  * - Feats, subclasses and class options show their rules text on demand;
  *   repeatable class options can be taken several times.
  */
+import SrdNotice from '../../content/SrdNotice';
 import { useMemo, useState } from 'react';
 import DetailDrawer from '../../base/DetailDrawer';
 import Icon from '../../base/Icon';
@@ -77,6 +78,8 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
   };
   const taken = useMemo(() => takenOptions(resolved, content), [resolved, content]);
   const detailText = detail ? details(detail.slot, detail.value) : undefined;
+  const detailKind = detail ? (detail.slot.kind === 'feat' ? 'feat' : detail.slot.kind === 'subclass' ? 'subclass' : detail.slot.kind === 'cantrip' || detail.slot.kind === 'spell' ? 'spell' : null) : null;
+  const detailModified = detail && detailKind ? content.get(detailKind, detail.value)?.modified === true : false;
 
   function details(slot: ChoiceSlot, value: string): LocalizedText | undefined {
     switch (slot.kind) {
@@ -258,7 +261,11 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
       })}
       {detail && detailText && (
         <DetailDrawer open title={labels.pick(detail.slot, detail.value, resolved)} onClose={() => setDetail(null)} closeLabel={dictionary.ui.close}>
-          <RulesText text={labels.text(detailText)} />
+          <div className="space-y-4">
+            <RulesText text={labels.text(detailText)} />
+            {/* Options without a campaign reference are SRD rules (feats, spells, subclasses, skills, tools) */}
+            {!detail.value.startsWith('campaign:') && <SrdNotice dictionary={dictionary} modified={detailModified} />}
+          </div>
         </DetailDrawer>
       )}
     </div>

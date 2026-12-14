@@ -12,12 +12,16 @@ export interface MonsterIndexEntry {
   name: Record<string, string>;
   challengeRating: number;
   creatureType: string | null;
+  /** A platform admin changed the entry (audit WP-07) */
+  modified?: true;
 }
 
 export interface CreatureStatBlock {
   slug: string;
   name: LocalizedText;
   data: MonsterData;
+  /** A platform admin changed the entry (audit WP-07) */
+  modified?: true;
 }
 
 let index: Promise<MonsterIndexEntry[]> | null = null;
@@ -39,10 +43,10 @@ export function loadStatBlock(slug: string): Promise<CreatureStatBlock | null> {
   let block = blocks.get(slug);
   if (!block) {
     block = fetch(`/api/srd/monster/${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } })
-      .then(async (response): Promise<{ entry?: { slug: string; name: LocalizedText; data: unknown } }> => (response.ok ? response.json() : {}))
+      .then(async (response): Promise<{ entry?: { slug: string; name: LocalizedText; data: unknown; modified?: unknown } }> => (response.ok ? response.json() : {}))
       .then(({ entry }) => {
         if (!entry || validateContentData('monster', entry.data, []).length > 0) return null;
-        return { slug: entry.slug, name: entry.name, data: entry.data as MonsterData };
+        return { slug: entry.slug, name: entry.name, data: entry.data as MonsterData, ...(entry.modified === true ? { modified: true as const } : {}) };
       })
       .catch((err) => {
         console.error('[companions] Loading a stat block failed:', err);

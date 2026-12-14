@@ -4,6 +4,7 @@
  * full spell text in a side drawer, so the list keeps its place. Spells a feature always prepares are shown as
  * greyed out with their source (always prepared, other choices).
  */
+import { EntryNotice } from '../../content/SrdNotice';
 import { useMemo, useState } from 'react';
 import OptionCard from '../../base/OptionCard';
 import { useWizardFilter } from '../../base/wizard/WizardSearch';
@@ -60,6 +61,7 @@ export function SpellDetails({ spell, labels, dictionary }: { spell: ContentEntr
       </dl>
       <p className="text-2xs text-fg-muted">{formatMessage(t.components, { components })}</p>
       <RulesText text={labels.text(spell.description)} />
+      <EntryNotice dictionary={dictionary} entry={spell} />
     </div>
   );
 }

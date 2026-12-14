@@ -11,6 +11,7 @@
  * changing the class of an earlier level never leaves stale picks behind.
  * The plan is kept in sessionStorage until the level up is saved.
  */
+import { EntryNotice } from '../../content/SrdNotice';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
 import DetailDrawer from '../../base/DetailDrawer';
@@ -479,7 +480,10 @@ function Editor({
       />
       {detail && (
         <DetailDrawer open title={featureName(detail, content, labels)} onClose={() => setDetail(null)} closeLabel={dictionary.ui.close}>
-          <RulesText text={featureDescription(detail, content, labels)} />
+          <div className="space-y-4">
+            <RulesText text={featureDescription(detail, content, labels)} />
+            <EntryNotice dictionary={dictionary} entry={{ ref: content.resolve(detail.source, detail.ref) ?? detail.ref, modified: content.get(detail.source, detail.ref)?.modified }} />
+          </div>
         </DetailDrawer>
       )}
     </RollStreamProvider>
