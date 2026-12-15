@@ -24,7 +24,7 @@ import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { campaignWelcomePath } from '../../../lib/campaign/invites';
 import { campaignPlayersPath, characterReviewPath, partyAnchor } from '../../../lib/campaign/dashboard';
 import { campaignCharacterPath, characterPath } from '../../../lib/characters/paths';
-import { openOwnSection } from '../../../lib/characters/client';
+import { fetchCampaignCharacterLists, openOwnSection } from '../../../lib/characters/client';
 import { openGrantedSection } from '../../../lib/characters/sharing';
 import type { ApprovalRecord, CampaignCharacterRecord, CharacterRecord } from '../../../lib/characters/wire';
 import type { CharacterCardSection } from '../../../lib/rules/srd521/parse';
@@ -363,10 +363,7 @@ export default function CampaignCharacters(props: CampaignCharactersProps) {
 
   const reload = useCallback(async () => {
     try {
-      const response = await fetch(`/api/campaigns/${props.campaignId}/characters`);
-      if (!response.ok) return;
-      const body = (await response.json()) as { success: boolean } & CampaignCharacterLists;
-      if (body.success) setLists({ own: body.own, ownApprovals: body.ownApprovals, others: body.others });
+      setLists(await fetchCampaignCharacterLists(props.campaignId));
     } catch (err) {
       console.error('[characters] Reloading the campaign characters failed:', err);
     }

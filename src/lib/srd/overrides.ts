@@ -11,7 +11,7 @@
  * - image: added to the entry.
  */
 import { parseImageCrops, type ImageCrops } from '../images/crop';
-import { CONTENT_KINDS, isSlug, type ContentKind, type SrdData, type SrdLocalizedText } from './content';
+import { CONTENT_KINDS, isSlug, isSrdData, type ContentKind, type SrdData, type SrdLocalizedText } from './content';
 import type { LocalizedText } from './content';
 
 /** Crops kept for an SRD image: round avatars, portrait cards and wide cards */
@@ -66,24 +66,30 @@ export function parseSrdImage(value: unknown): SrdImage | null {
 /** Partial localized text of an override: any languages, no English needed */
 export function parseOverrideText(value: unknown): LocalizedText | null {
   if (!isObject(value)) return null;
-  const entries = Object.entries(value);
-  if (entries.length === 0 || !entries.every(([lang, text]) => /^[a-z]{2}$/.test(lang) && typeof text === 'string')) return null;
-  return value as LocalizedText;
+  const text: Record<string, string> = {};
+  for (const [lang, entry] of Object.entries(value)) {
+    if (!/^[a-z]{2}$/.test(lang) || typeof entry !== 'string') return null;
+    text[lang] = entry;
+  }
+  return Object.keys(text).length > 0 ? text : null;
 }
 
 /** Narrows a row of `srd_overrides` (from the database or as the admin API sends it); null when malformed */
 export function parseSrdOverride(value: unknown): SrdOverride | null {
   if (!isObject(value)) return null;
-  const row = value as { kind?: unknown; slug?: unknown; name?: unknown; description?: unknown; data?: unknown; image?: unknown; revision?: unknown; updated_at?: unknown };
-  if (typeof row.kind !== 'string' || !(CONTENT_KINDS as readonly string[]).includes(row.kind) || !isSlug(row.slug)) return null;
-  if (!Number.isInteger(row.revision) || (row.revision as number) < 1 || typeof row.updated_at !== 'string') return null;
+  const row = value;
+  const kind = CONTENT_KINDS.find((entry) => entry === row.kind);
+  const revision = row.revision;
+  if (!kind || !isSlug(row.slug)) return null;
+  if (typeof revision !== 'number' || !Number.isInteger(revision) || revision < 1 || typeof row.updated_at !== 'string') return null;
   if (row.name === undefined || row.description === undefined || row.data === undefined || row.image === undefined) return null;
   const name = row.name === null ? null : parseOverrideText(row.name);
   const description = row.description === null ? null : parseOverrideText(row.description);
   const image = row.image === null ? null : parseSrdImage(row.image);
   if ((row.name !== null && !name) || (row.description !== null && !description) || (row.image !== null && !image)) return null;
-  if (row.data !== null && !isObject(row.data)) return null;
-  return { kind: row.kind as ContentKind, slug: row.slug, name, description, data: (row.data as SrdData | null) ?? null, image, revision: row.revision as number, updatedAt: row.updated_at };
+  const data = row.data === null ? null : isSrdData(row.data) ? row.data : undefined;
+  if (data === undefined) return null;
+  return { kind, slug: row.slug, name, description, data, image, revision, updatedAt: row.updated_at };
 }
 
 /** Languages of `override` replace those of `original`; empty strings remove nothing */

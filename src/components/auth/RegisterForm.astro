@@ -99,6 +99,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
 
   const texts = pageMessages('register-texts');
   import { rememberPendingEmail } from '../../lib/auth/pendingEmail';
+  import { readAnswer } from '../../lib/api/client';
 
   const form = document.getElementById('register-form') as HTMLFormElement | null;
   const submitBtn = document.getElementById('register-form-submit-btn') as HTMLButtonElement | null;
@@ -171,20 +172,21 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
           body: JSON.stringify({ email, username, password, redirect, invite }),
         });
 
-        const data = await response.json();
+        const data = await readAnswer(response);
+        const error = data.text('error');
 
-        if (!response.ok || data.error) {
-          showError(data.error || 'unknownError');
+        if (!response.ok || error) {
+          showError(error ?? 'unknownError');
           setLoading(false);
           return;
         }
 
-        if (data.confirmationRequired) {
+        if (data.flag('confirmationRequired')) {
           rememberPendingEmail(email.trim().toLowerCase());
-          window.location.href = `/register/check-email?redirect=${encodeURIComponent(data.redirect || redirect)}`;
+          window.location.href = `/register/check-email?redirect=${encodeURIComponent(data.text('redirect') || redirect)}`;
           return;
         }
-        window.location.href = data.redirect || redirect || '/dashboard';
+        window.location.href = data.text('redirect') || redirect || '/dashboard';
       } catch (err) {
         showError('serverError');
         setLoading(false);

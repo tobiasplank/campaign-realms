@@ -5,28 +5,27 @@
  */
 import type { Json } from '../../types/database.types';
 import { DEFAULT_LOOT_MODE, LOOT_MODES, type LootMode } from './prepared';
+import { isObject } from '../validate';
+import { fetchWire } from '../api/client';
+import { looseObject, obj, oneOf } from '../api/wire';
+import { ServerMessageError } from '../ui/serverMessage';
 
 export interface EncounterModuleSettings {
   lootMode: LootMode;
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Reads campaigns.module_settings.encounters; unknown values fall back to the defaults */
 export function parseEncounterSettings(value: Json | null | undefined): EncounterModuleSettings {
   const encounters = isObject(value) && isObject(value.encounters) ? value.encounters : {};
-  const lootMode = (LOOT_MODES as readonly unknown[]).includes(encounters.lootMode) ? (encounters.lootMode as LootMode) : DEFAULT_LOOT_MODE;
-  return { lootMode };
+  return { lootMode: LOOT_MODES.find((mode) => mode === encounters.lootMode) ?? DEFAULT_LOOT_MODE };
 }
 
 /** DM roles change the module options */
 export async function saveEncounterSettings(campaignId: string, settings: EncounterModuleSettings): Promise<EncounterModuleSettings> {
-  const response = await fetch(`/api/campaigns/${campaignId}/encounter-settings`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(settings),
+  const init = { method: 'PATCH', body: JSON.stringify(settings) };
+  const body = await fetchWire(`/api/campaigns/${campaignId}/encounter-settings`, init, looseObject({ settings: obj({ lootMode: oneOf(LOOT_MODES) }) }), (_status, message) => new ServerMessageError(message ?? ''), {
+    requireSuccess: true,
   });
-  const body = (await response.json().catch(() => null)) as { success?: boolean; settings?: EncounterModuleSettings; error?: string } | null;
-  if (!response.ok || !body?.success || !body.settings) throw new Error(body?.error ?? `HTTP ${response.status}`);
   return body.settings;
 }

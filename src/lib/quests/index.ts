@@ -15,6 +15,9 @@ import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
 import { parseAudience } from '../wiki/audience';
+import { isObject } from '../validate';
+import { fetchWire, type ErrorFactory } from '../api/client';
+import { arr, looseObject, nullable, obj, raw, str, type Parser } from '../api/wire';
 import { loadFragments, saveFragments, deleteFragments, type FragmentDraft, type OpenFragment } from '../textFragments';
 import {
   DEFAULT_QUEST_SETTINGS,
@@ -324,23 +327,21 @@ export class QuestRequestError extends Error {
 
 const acceptUrl = (campaignId: string) => `/api/campaigns/${campaignId}/quest-acceptances`;
 
-async function acceptRequest<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers } });
-  const body = (await response.json().catch(() => ({}))) as { error?: string; code?: string } & T;
-  if (!response.ok) throw new QuestRequestError(response.status, body.error ?? response.statusText, body.code);
-  return body;
-}
+const acceptError: ErrorFactory = (status, message, body) =>
+  new QuestRequestError(status, message ?? '', isObject(body) && typeof body.code === 'string' ? body.code : undefined);
+
+const acceptanceWire: Parser<QuestAcceptance> = obj({ questId: str, characterId: nullable(str), partyId: nullable(str), acceptedBy: str, createdAt: str });
 
 export async function fetchAcceptances(campaignId: string): Promise<QuestAcceptance[]> {
-  return (await acceptRequest<{ acceptances: QuestAcceptance[] }>(acceptUrl(campaignId))).acceptances;
+  return (await fetchWire(acceptUrl(campaignId), undefined, looseObject({ acceptances: arr(acceptanceWire) }), acceptError)).acceptances;
 }
 
 export async function acceptQuest(campaignId: string, questId: string, characterId: string | null, partyId: string | null): Promise<void> {
-  await acceptRequest(acceptUrl(campaignId), { method: 'POST', body: JSON.stringify({ questId, characterId, partyId }) });
+  await fetchWire(acceptUrl(campaignId), { method: 'POST', body: JSON.stringify({ questId, characterId, partyId }) }, raw, acceptError);
 }
 
 export async function withdrawAcceptance(campaignId: string, questId: string): Promise<void> {
-  await acceptRequest(`${acceptUrl(campaignId)}?quest=${encodeURIComponent(questId)}`, { method: 'DELETE' });
+  await fetchWire(`${acceptUrl(campaignId)}?quest=${encodeURIComponent(questId)}`, { method: 'DELETE' }, raw, acceptError);
 }
 
 /** Whether an acceptance fits the quest: a character for single quests, a party for party quests */

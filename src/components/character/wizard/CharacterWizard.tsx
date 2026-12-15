@@ -67,7 +67,7 @@ import CampaignSharing from '../CampaignSharing';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import { isComplete } from '../../../lib/rules/srd521/validate';
 import { createEmptyBuild } from '../../../lib/rules/srd521/index';
-import { isEmptyProfile, parseCharacterProfile, SECTION_VERSION, STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
+import { isEmptyProfile, parseCharacterProfile, parseCharacterSheet, SECTION_VERSION, STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
 import type { CharacterSectionName } from '../../../lib/crypto/characterSections';
 
 const AUTOSAVE_INTERVAL_MS = 2000;
@@ -293,7 +293,7 @@ function Editor({
             logId: saved.logId,
             identity,
             characterName: draft.name.trim() || null,
-            before: previous ? (JSON.parse(previous) as SectionValues['sheet']) : null,
+            before: previous ? parseCharacterSheet(JSON.parse(previous)) : null,
             after,
             content,
             labels,

@@ -13,7 +13,14 @@ export const defaultLocale: Locale = "en";
 /** Every language with a dictionary */
 export const LOCALES: readonly Locale[] = ["en", "de"];
 
-export function resolveLocale(context?: { request?: Request; cookies?: any; locals?: any }): Locale {
+/** The parts of an Astro context the language comes from */
+interface LocaleContext {
+  request?: Request;
+  cookies?: { get(name: string): { value: string } | undefined };
+  locals?: { locale?: unknown };
+}
+
+export function resolveLocale(context?: LocaleContext): Locale {
   // 1. Check locals
   if (context?.locals?.locale && (context.locals.locale === "de" || context.locals.locale === "en")) {
     return context.locals.locale;

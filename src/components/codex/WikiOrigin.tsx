@@ -23,6 +23,7 @@ export { takeOverText } from '../../lib/wiki/origin';
 import type { CodexLabels } from './shared';
 import { getTranslations, type Locale } from '../../i18n';
 import SrdNotice from '../content/SrdNotice';
+import { fetchSrdEntry, fetchSrdNames } from '../../lib/srd/client';
 
 type Labels = CodexLabels['encyclopedia'];
 
@@ -67,9 +68,12 @@ export async function loadOrigin(ref: string, context: OriginContext): Promise<O
     const [, kind, slug] = ref.split(':');
     let pending = srdTexts.get(`${context.lang}:${ref}`);
     if (!pending) {
-      pending = fetch(`/api/srd/${kind}/${slug}`, { headers: { Accept: 'application/json' } })
-        .then((response) => (response.ok ? (response.json() as Promise<{ entry: { name: LocalizedText; description: LocalizedText; modified?: unknown } }>) : Promise.reject(new Error(String(response.status)))))
-        .then((body) => ({ name: text(body.entry.name), description: text(body.entry.description), source: 'srd' as const, modified: body.entry.modified === true }));
+      pending = fetchSrdEntry(kind ?? '', slug ?? '').then((entry) => ({
+        name: text(entry.name),
+        description: text(entry.description),
+        source: 'srd' as const,
+        modified: entry.modified === true,
+      }));
       pending.catch(() => srdTexts.delete(`${context.lang}:${ref}`));
       srdTexts.set(`${context.lang}:${ref}`, pending);
     }
@@ -140,10 +144,7 @@ export function WikiOriginBlock({ source, context, t }: { source: WikiOriginRef;
 
 let srdIndex: Promise<SrdIndexEntry[]> | null = null;
 function fetchOriginIndex(): Promise<SrdIndexEntry[]> {
-  srdIndex ??= fetch('/api/srd/names?species=1', { headers: { Accept: 'application/json' } })
-    .then((response) => (response.ok ? (response.json() as Promise<{ entries: SrdIndexEntry[] }>) : Promise.reject(new Error(String(response.status)))))
-    .then((body) => body.entries)
-    .catch((err) => {
+  srdIndex ??= fetchSrdNames(true).catch((err) => {
       srdIndex = null;
       throw err;
     });

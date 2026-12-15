@@ -14,7 +14,7 @@ import { resolveLocale, translate } from '../../../../i18n';
 import { json } from '../../../../lib/http';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
 import { isSlug, parseSrdEntry, SRD_RULESET, SRD_TABLE_BY_KIND, toContentKind } from '../../../../lib/srd/content';
-import { loadSrdOverrides, pickLanguages } from '../../../../lib/srd/load';
+import { loadSrdOverrides, pickLanguages, pickText } from '../../../../lib/srd/load';
 import { applySrdOverride, overrideKey } from '../../../../lib/srd/overrides';
 
 export const GET: APIRoute = async (context) => {
@@ -49,7 +49,7 @@ export const GET: APIRoute = async (context) => {
       kind,
       slug: entry.slug,
       name: entry.name,
-      description: pickLanguages(entry.description, languages),
+      description: pickText(entry.description, languages),
       data: pickLanguages(entry.data, languages),
       ...(entry.modified ? { modified: true } : {}),
       ...(entry.image ? { image: entry.image } : {}),

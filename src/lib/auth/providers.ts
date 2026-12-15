@@ -6,13 +6,14 @@
  */
 import type { IconName } from '../icons/registry.generated';
 import { getSupabaseConfig } from '../supabase';
+import { isObject } from '../validate';
 
 export const SSO_PROVIDERS = ['google', 'github'] as const;
 export type SsoProvider = (typeof SSO_PROVIDERS)[number];
 
 export const PROVIDER_ICONS: Record<SsoProvider, IconName> = { google: 'provider-google', github: 'provider-github' };
 
-export const isSsoProvider = (value: unknown): value is SsoProvider => SSO_PROVIDERS.includes(value as SsoProvider);
+export const isSsoProvider = (value: unknown): value is SsoProvider => SSO_PROVIDERS.some((provider) => provider === value);
 
 const CACHE_MS = 60_000;
 let cache: { at: number; providers: SsoProvider[] } | null = null;
@@ -25,11 +26,12 @@ export async function enabledSsoProviders(): Promise<SsoProvider[]> {
   try {
     const response = await fetch(`${supabaseUrl}/auth/v1/settings`, { headers: { apikey: supabaseAnonKey }, signal: AbortSignal.timeout(3000) });
     if (response.ok) {
-      const settings = (await response.json()) as { external?: Record<string, unknown> };
-      providers = SSO_PROVIDERS.filter((provider) => settings.external?.[provider] === true);
+      const settings: unknown = await response.json();
+      const external = isObject(settings) && isObject(settings.external) ? settings.external : {};
+      providers = SSO_PROVIDERS.filter((provider) => external[provider] === true);
     }
   } catch (error) {
-    console.warn('[auth] Reading the enabled sign-in providers failed:', error instanceof Error ? error.message : error);
+    console.warn('[auth] Reading the enabled sign-in providers failed:', error instanceof Error ? error.name : 'unknown');
   }
   cache = { at: Date.now(), providers };
   return providers;

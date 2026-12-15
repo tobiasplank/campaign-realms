@@ -91,11 +91,13 @@ export async function encryptJson(
   return encryptAesGcm(keyInput, jsonString, aad);
 }
 
-export async function decryptJson<T = unknown>(
+/** Decrypted JSON as `unknown`; callers parse it with their strict parser ([CODE-2]) */
+export async function decryptJson(
   keyInput: Uint8Array | CryptoKey,
   payload: AesEncryptedPayload,
   aad?: Uint8Array
-): Promise<T> {
+): Promise<unknown> {
   const jsonString = await decryptAesGcmUtf8(keyInput, payload, aad);
-  return JSON.parse(jsonString) as T;
+  const value: unknown = JSON.parse(jsonString);
+  return value;
 }

@@ -19,7 +19,7 @@ import {
 } from '../crypto/keyWrap';
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
-import { CharacterApiError, newSectionHandle, parseSectionValue, recordRevision, request, type OpenResult, type SectionHandle, type SectionValues } from '../characters/client';
+import { CharacterApiError, createdWire, newSectionHandle, parseSectionValue, recordRevision, request, type OpenResult, type SectionHandle, type SectionValues } from '../characters/client';
 import { SECTION_VERSION, type CharacterCardSection, type CharacterSheetSection, type CharacterStorySection } from '../rules/srd521/parse';
 import { emptyPlayState, parsePlayState } from '../play/state';
 import { emptyStatBlockPlay, npcStatBlockSheet, parseNpcStatBlockPlay, type NpcStatBlockPlay, type NpcStatBlockSheet } from './statBlock';
@@ -27,12 +27,12 @@ import type { LocalizedText } from '../srd/content';
 import type { MonsterData } from '../srd/schema';
 import type { CharacterBuild } from '../rules/srd521/types';
 import { shareNpcEntries } from '../campaign/inventoryStore';
-import type { NpcAction, NpcCombat, NpcGrantWrite, NpcListResponse, NpcRecord } from './wire';
+import { npcListWire, type NpcAction, type NpcCombat, type NpcGrantWrite, type NpcListResponse, type NpcRecord } from './wire';
 
 const base = (campaignId: string) => `/api/campaigns/${campaignId}/npcs`;
 
 export async function fetchNpcs(campaignId: string): Promise<NpcListResponse> {
-  return request<NpcListResponse>(base(campaignId), { method: 'GET' });
+  return request(base(campaignId), { method: 'GET' }, npcListWire);
 }
 
 const post = (campaignId: string, npcId: string, action: NpcAction) =>
@@ -190,7 +190,7 @@ export async function createNpc(
   story: CharacterStorySection,
   revealed: boolean,
 ): Promise<{ id: string; publicId: string }> {
-  const created = await request<{ id: string; publicId: string; keyVersion: number }>(base(campaignId), { method: 'POST', body: '{}' });
+  const created = await request(base(campaignId), { method: 'POST', body: '{}' }, createdWire);
   const cardHandle = newSectionHandle(created.keyVersion);
   await saveNpcSection(campaignId, created.id, 'card', card, cardHandle, keys, identity);
   await saveNpcSection(campaignId, created.id, 'story', story, newSectionHandle(created.keyVersion), keys, identity);

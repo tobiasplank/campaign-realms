@@ -8,7 +8,8 @@ import MeterRow from '../components/base/MeterRow.astro';
 import AppNavbar from '../components/base/AppNavbar.astro';
 import MetricCard from '../components/admin/MetricCard.astro';
 import { AVAILABLE_CAMPAIGN_MODULES } from '../lib/campaign/modules';
-import type { CampaignModules } from '../types/database.types';
+import type { Database } from '../types/database.types';
+import { parseCampaignModules } from '../lib/campaign/modules';
 import Layout from '../layouts/Layout.astro';
 import Card from '../components/base/Card.astro';
 import Heading from '../components/base/Heading.astro';
@@ -46,8 +47,17 @@ const adminLabels = getTranslations(Astro.locals.locale ?? 'en').admin;
 // 1. Preload System Settings
 const settings = await getSystemSettings(db, true);
 
+type Tables = Database['public']['Tables'];
+type ListedUser = Database['public']['Functions']['admin_list_users']['Returns'][number];
+type ListedCampaign = Pick<Tables['campaigns']['Row'], 'id' | 'owner_id' | 'title' | 'description' | 'modules' | 'is_suspended' | 'suspension_reason' | 'is_archived' | 'created_at'> & {
+  owner_username: string | null;
+  member_count: number;
+  storage_bytes: number;
+};
+type ListedAuditLog = Tables['admin_audit_logs']['Row'] & { admin_name: string };
+
 // 2. Preload Users
-let users: any[] = [];
+let users: ListedUser[] = [];
 try {
   // Email addresses live only in auth.users; admin_list_users joins them for the service role.
   const { data: userData } = await db.rpc('admin_list_users', { p_limit: 100 });
@@ -57,7 +67,7 @@ try {
 }
 
 // 3. Preload Campaigns with Quotas (Zero-Knowledge)
-let campaigns: any[] = [];
+let campaigns: ListedCampaign[] = [];
 try {
   const { data: campaignData } = await db
     .from('campaigns')
@@ -104,7 +114,7 @@ try {
 }
 
 // 4. Preload Audit Logs
-let auditLogs: any[] = [];
+let auditLogs: ListedAuditLog[] = [];
 try {
   const { data: logData } = await db
     .from('admin_audit_logs')
@@ -175,10 +185,10 @@ const seatUtilizationPercent = totalSeatsMax > 0 ? Math.round((totalSeatsOccupie
 const totalStorageBytes = campaigns.reduce((acc, c) => acc + (c.storage_bytes || 0), 0);
 const totalStorageMB = new Intl.NumberFormat(Astro.locals.locale, { maximumFractionDigits: 2 }).format(totalStorageBytes / (1024 * 1024));
 
-// Modules count as enabled unless explicitly switched off.
+// Modules as the campaign uses them (stored switches over the defaults)
 const moduleAdoption = AVAILABLE_CAMPAIGN_MODULES.map((module) => ({
   ...module,
-  count: campaigns.filter((c) => (c.modules as Partial<CampaignModules> | null)?.[module.id] !== false).length,
+  count: campaigns.filter((c) => parseCampaignModules(c.modules)[module.id]).length,
 }));
 
 const stats = {
@@ -783,6 +793,7 @@ const adminMessages = Object.fromEntries(
   import { formatMessage } from '../lib/ui/format';
   import { showToast as showRealmToast } from '../lib/ui/toast';
   import { setupTabs, switchTab } from '../lib/ui/tabs';
+  import { readAnswer } from '../lib/api/client';
 
   function setupAdminDashboard() {
     const root = document.querySelector<HTMLElement>('[data-admin-root]');
@@ -834,10 +845,10 @@ const adminMessages = Object.fromEntries(
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
           });
-          const data = await res.json();
+          const data = await readAnswer(res);
 
-          if (!res.ok || data.error) {
-            showToast(data.message || msg('settingsError'), true);
+          if (!res.ok || data.text('error')) {
+            showToast(data.text('message') ?? msg('settingsError'), true);
           } else {
             showToast(msg('settingsSaved'));
           }
@@ -864,12 +875,13 @@ const adminMessages = Object.fromEntries(
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.success) {
+        const data = await readAnswer(res);
+        if (res.ok && data.flag('success')) {
           showToast(msg('limitsSaved'));
-        } else if (data.error === 'invalidLimits') {
-          const input = data.field ? limitsForm.querySelector<HTMLInputElement>(`[name="${data.field}"]`) : null;
-          input?.focus();
+        } else if (data.text('error') === 'invalidLimits') {
+          const field = data.text('field');
+          const input = field ? limitsForm.elements.namedItem(field) : null;
+          if (input instanceof HTMLInputElement) input.focus();
           showToast(msg('limitsInvalid'), true);
         } else {
           showToast(msg('limitsError'), true);

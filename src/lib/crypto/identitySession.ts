@@ -15,6 +15,8 @@
  * memory for the current page only.
  */
 import { decryptJson, encryptJson } from './aes';
+import { parseHybridPrivateKeys } from './vaultWire';
+import { int, num, obj, parseWire, str } from '../api/wire';
 import { cryptoMemoryStore } from './memoryStore';
 import { notifyIdentityUnlocked } from '../realtime/events';
 import type { AesEncryptedPayload, HybridPrivateKeys, HybridPublicKeys } from './types';
@@ -76,7 +78,13 @@ async function sessionKey(create: boolean): Promise<CryptoKey | null> {
   return key;
 }
 
-const readRecord = () => withStore<StoredIdentity | undefined>('readonly', (store) => store.get(RECORD_KEY));
+const storedPublicKeys = obj({ x25519PublicKey: str, mlkemPublicKey: str }, { ed25519PublicKey: str, mldsaPublicKey: str, keyVersion: int });
+const storedPayload = obj({ ciphertext: str, iv: str });
+const parseStoredIdentity = obj({ userId: str, payload: storedPayload, publicKeys: storedPublicKeys, unlockedAt: num, lastActiveAt: num });
+const parseLegacyIdentity = obj({ userId: str, payload: storedPayload, publicKeys: storedPublicKeys });
+
+/** The stored session; a damaged record reads as none, so the vault asks again */
+const readRecord = async (): Promise<StoredIdentity | null> => parseWire(parseStoredIdentity, await withStore<unknown>('readonly', (store) => store.get(RECORD_KEY)));
 const writeRecord = (record: StoredIdentity) => withStore('readwrite', (store) => store.put(record, RECORD_KEY));
 
 function readLegacyRecord(): Omit<StoredIdentity, 'unlockedAt' | 'lastActiveAt'> | null {
@@ -84,7 +92,8 @@ function readLegacyRecord(): Omit<StoredIdentity, 'unlockedAt' | 'lastActiveAt'>
     const raw = sessionStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return null;
     sessionStorage.removeItem(LEGACY_STORAGE_KEY);
-    return JSON.parse(raw) as Omit<StoredIdentity, 'unlockedAt' | 'lastActiveAt'>;
+    const value: unknown = JSON.parse(raw);
+    return parseWire(parseLegacyIdentity, value);
   } catch {
     return null;
   }
@@ -185,7 +194,11 @@ export async function restoreIdentitySession(userId: string): Promise<boolean> {
     }
     const key = await sessionKey(false);
     if (!key) return false;
-    const privateKeys = await decryptJson<HybridPrivateKeys>(key, record.payload);
+    const privateKeys = parseHybridPrivateKeys(await decryptJson(key, record.payload));
+    if (!privateKeys) {
+      await clearIdentitySession(false);
+      return false;
+    }
     cryptoMemoryStore.setIdentity(userId, privateKeys, record.publicKeys);
     await writeRecord({ ...record, lastActiveAt: now });
     lastTouch = now;

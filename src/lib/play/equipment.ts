@@ -16,6 +16,7 @@
  */
 import { ITEM_SLOTS, type ItemData } from '../srd/schema.ts';
 import { itemUse } from '../items/use.ts';
+import { isObject } from '../validate.ts';
 import type { InventoryEntry } from '../rules/srd521/types.ts';
 
 export const EQUIPMENT_SLOTS = ITEM_SLOTS;
@@ -29,6 +30,33 @@ export interface WornItem {
   grip?: 'two';
   /** A lamp or lantern: hours of fuel left */
   fuel?: number;
+}
+
+/** What is dragged on the sheet: an inventory line, the pack it comes from or the slot it leaves */
+export interface DraggedLine extends WornItem {
+  from?: string;
+  fromSlot?: EquipmentSlot;
+}
+
+/** Drag data of the sheet (audit WP-21, F-A5-13); null for anything else dropped on it */
+export function parseDraggedLine(value: unknown): DraggedLine | null {
+  if (!isObject(value)) return null;
+  const { ref, condition, grip, fuel, from, fromSlot, ...rest } = value;
+  if (Object.keys(rest).length > 0 || typeof ref !== 'string' || !ref) return null;
+  if (condition !== undefined && typeof condition !== 'string') return null;
+  if (grip !== undefined && grip !== 'two') return null;
+  if (fuel !== undefined && (typeof fuel !== 'number' || !Number.isFinite(fuel) || fuel < 0)) return null;
+  if (from !== undefined && typeof from !== 'string') return null;
+  const slot = fromSlot === undefined ? undefined : EQUIPMENT_SLOTS.find((entry) => entry === fromSlot);
+  if (fromSlot !== undefined && !slot) return null;
+  return {
+    ref,
+    ...(condition !== undefined ? { condition } : {}),
+    ...(grip !== undefined ? { grip } : {}),
+    ...(fuel !== undefined ? { fuel } : {}),
+    ...(from !== undefined ? { from } : {}),
+    ...(slot ? { fromSlot: slot } : {}),
+  };
 }
 
 /** How a weapon is held: one hand, both hands, or either (Versatile) */

@@ -28,7 +28,9 @@ import {
 import type { CurrencyBook } from './currency';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { activeStages, defaultStage, type ConditionSettings } from '../items/conditions';
-import { MAX_FLAGGED_WRAPS } from './inventoryWire';
+import { inventoryResponseWire, MAX_FLAGGED_WRAPS, missingWrapsWire, staleEntriesWire } from './inventoryWire';
+import { fetchWire } from '../api/client';
+import { arr, bool, int, looseObject, nullable, str, type Parser } from '../api/wire';
 import type {
   CharacterEntryWrite,
   ConditionChangeMode,
@@ -36,7 +38,6 @@ import type {
   InventoryResponse,
   InventoryWrite,
   RequestDecision,
-  StaleInventoryEntry,
   StoredInventoryEntry,
   TransferKind,
 } from './inventoryWire';
@@ -52,29 +53,28 @@ export class InventoryError extends Error {
 
 const url = (campaignId: string) => `/api/campaigns/${campaignId}/inventory`;
 
-async function request<T>(target: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(target, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers } });
-  const body = (await response.json().catch(() => ({}))) as { error?: string } & T;
-  if (!response.ok) throw new InventoryError(response.status, body.error ?? response.statusText);
-  return body;
-}
+const request = <T>(target: string, init: RequestInit, parser: Parser<T>): Promise<T> =>
+  fetchWire(target, init, parser, (status, message) => new InventoryError(status, message ?? String(status)));
+
+const done = looseObject({});
+const get = <T>(target: string, parser: Parser<T>): Promise<T> => request(target, {}, parser);
 
 /** Entries of characters and party storages the caller may read */
 export function fetchInventory(campaignId: string, characterIds: readonly string[], partyIds: readonly string[] = []): Promise<InventoryResponse> {
   const params = new URLSearchParams();
   if (characterIds.length) params.set('characters', characterIds.join(','));
   if (partyIds.length) params.set('parties', partyIds.join(','));
-  return request<InventoryResponse>(`${url(campaignId)}?${params}`);
+  return get(`${url(campaignId)}?${params}`, inventoryResponseWire);
 }
 
 /** DM roles: open requests of the campaign (automatic shop booking) */
-export const fetchPendingInventory = (campaignId: string): Promise<InventoryResponse> => request<InventoryResponse>(`${url(campaignId)}?pending=1`);
+export const fetchPendingInventory = (campaignId: string): Promise<InventoryResponse> => get(`${url(campaignId)}?pending=1`, inventoryResponseWire);
 
 /** DM roles: transfers waiting for a DM browser's check (audit WP-05c) */
-export const fetchWaitingTransfers = (campaignId: string): Promise<InventoryResponse> => request<InventoryResponse>(`${url(campaignId)}?checks=1`);
+export const fetchWaitingTransfers = (campaignId: string): Promise<InventoryResponse> => get(`${url(campaignId)}?checks=1`, inventoryResponseWire);
 
 /** DM roles: every entry of the campaign (distribution history) */
-export const fetchAllInventory = (campaignId: string): Promise<InventoryResponse> => request<InventoryResponse>(`${url(campaignId)}?all=1`);
+export const fetchAllInventory = (campaignId: string): Promise<InventoryResponse> => get(`${url(campaignId)}?all=1`, inventoryResponseWire);
 
 export interface OpenedEntry {
   entry: StoredInventoryEntry;
@@ -129,7 +129,7 @@ function reportBrokenDmWraps(campaignId: string, entryIds: readonly string[]): v
   if (fresh.length === 0) return;
   for (const id of fresh) reportedWraps.add(id);
   const body: InventoryWrite = { flagDmWraps: { entryIds: fresh } };
-  request<{ flagged: number }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) }).catch((err: unknown) => {
+  request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({ flagged: int })).catch((err: unknown) => {
     for (const id of fresh) reportedWraps.delete(id);
     console.warn('[inventory] Reporting broken DM wraps failed:', err);
   });
@@ -308,7 +308,7 @@ export async function recordInventoryChanges(
   if (!keys.dmKeypair) throw new InventoryError(409, 'dm-key-missing');
   const entries = await Promise.all(drafts.map((draft) => sealDraft(campaignId, keys, identity, recipients, draft)));
   const body: InventoryWrite = { distributionId, entries };
-  const result = await request<{ ids: string[] }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({ ids: arr(str) }));
   return result.ids;
 }
 
@@ -319,13 +319,13 @@ export async function recordOwnExchange(campaignId: string, keys: CampaignKeys, 
   const entry = await sealDraft(campaignId, keys, identity, recipients, { ...draft, items: [], kind: 'exchange' });
   if (!('characterId' in entry)) throw new InventoryError(400, 'invalid-change');
   const body: InventoryWrite = { exchange: entry };
-  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done);
 }
 
 /** The owner takes back an own entry written in the last 15 minutes (use, exchange, wear) */
 export async function undoOwnEntry(campaignId: string, entryId: string): Promise<void> {
   const body: InventoryWrite = { undo: entryId };
-  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done);
 }
 
 /** The owner uses up consumables of their own character (`items` with negative counts); returns the entry id */
@@ -335,7 +335,7 @@ export async function recordOwnUse(campaignId: string, keys: CampaignKeys, ident
   const entry = await sealDraft(campaignId, keys, identity, recipients, { ...draft, coins: {}, kind: 'use' });
   if (!('characterId' in entry)) throw new InventoryError(400, 'invalid-change');
   const body: InventoryWrite = { use: entry };
-  const result = await request<{ ids?: string[] }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({}, { ids: arr(str) }));
   return result.ids?.[0] ?? null;
 }
 
@@ -356,20 +356,20 @@ export async function recordOwnConditionChange(
   const entry = await sealDraft(campaignId, keys, identity, recipients, { ...draft, kind: 'condition' });
   if (!('characterId' in entry)) throw new InventoryError(400, 'invalid-change');
   const body: InventoryWrite = { condition: { mode, entry } };
-  const result = await request<{ distributionId: string | null }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({ distributionId: nullable(str) }));
   return result.distributionId;
 }
 
 /** DM roles confirm or decline a waiting transfer (audit WP-05c); false when another browser decided it first */
 export async function checkTransfer(campaignId: string, distributionId: string, confirmed: boolean): Promise<boolean> {
   const body: InventoryWrite = { checkTransfer: { distributionId, confirmed } };
-  const result = await request<{ decided?: boolean }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({}, { decided: bool }));
   return result.decided === true;
 }
 
 export async function decideConditionRequest(campaignId: string, distributionId: string, decision: RequestDecision): Promise<void> {
   const body: InventoryWrite = { decideCondition: { distributionId, decision } };
-  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done);
 }
 
 /**
@@ -382,13 +382,13 @@ export async function recordShopRequest(campaignId: string, keys: CampaignKeys, 
   const entry = await sealDraft(campaignId, keys, identity, recipients, draft);
   if (!('characterId' in entry)) throw new InventoryError(400, 'invalid-change');
   const body: InventoryWrite = { shopRequest: { shopId, entry } };
-  const result = await request<{ distributionId: string | null }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({ distributionId: nullable(str) }));
   return result.distributionId;
 }
 
 export async function decideShopRequest(campaignId: string, distributionId: string, decision: RequestDecision): Promise<void> {
   const body: InventoryWrite = { decideShop: { distributionId, decision } };
-  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done);
 }
 
 /** Open shop requests among opened entries */
@@ -435,14 +435,14 @@ export async function recordPartyTransfer(
   const characters: ChangeDraft[] = parts.map((part) => ({ id: uuidV7(), characterId: part.characterId, coins: part.coins, items: part.items, reason, kind }));
   const entries = await Promise.all([storage, ...characters].map((draft) => sealDraft(campaignId, keys, identity, recipients, draft)));
   const body: InventoryWrite = { transfer: { partyId, kind, entries } };
-  const result = await request<{ distributionId: string }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({ distributionId: str }));
   return result.distributionId;
 }
 
 /** A DM role or the leader decides a withdrawal; the member who asked may withdraw it */
 export async function decidePartyRequest(campaignId: string, distributionId: string, decision: RequestDecision): Promise<void> {
   const body: InventoryWrite = { decide: { distributionId, decision } };
-  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done);
 }
 
 /**
@@ -464,7 +464,7 @@ export async function recordCharacterTrade(
 ): Promise<string> {
   const entries = await sealTradePair(campaignId, keys, identity, recipients, fromId, toId, give, ask, reason, false);
   const body: InventoryWrite = { trade: { fromId, toId, entries } };
-  const result = await request<{ distributionId: string }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({ distributionId: str }));
   return result.distributionId;
 }
 
@@ -500,7 +500,7 @@ export async function sealTradePair(
 /** The receiving side accepts or declines an offer; the member who offered may withdraw it */
 export async function decideCharacterTrade(campaignId: string, distributionId: string, decision: RequestDecision): Promise<void> {
   const body: InventoryWrite = { decideTrade: { distributionId, decision } };
-  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done);
 }
 
 /**
@@ -508,7 +508,7 @@ export async function decideCharacterTrade(campaignId: string, distributionId: s
  * later. Returns the number of keys shared.
  */
 export async function shareWithNewMembers(campaignId: string, partyId: string, reader: InventoryReader, response: InventoryResponse): Promise<number> {
-  const { missing } = await request<{ missing: { entryId: string; userId: string }[] }>(`${url(campaignId)}?missing=${partyId}`);
+  const { missing } = await get(`${url(campaignId)}?missing=${partyId}`, missingWrapsWire);
   if (missing.length === 0) return 0;
   const members = new Map((response.members[partyId] ?? []).map((member) => [member.id, member.publicKeys]));
   const rows: { entryId: string; userId: string; wrappedKey: string }[] = [];
@@ -525,7 +525,7 @@ export async function shareWithNewMembers(campaignId: string, partyId: string, r
   }
   if (rows.length === 0) return 0;
   const body: InventoryWrite = { share: { partyId, rows } };
-  const result = await request<{ shared: number }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({ shared: int }));
   return result.shared;
 }
 
@@ -540,7 +540,7 @@ export async function shareNpcEntries(
   keys: CampaignKeys,
   readerKeys: HybridPublicKeys,
 ): Promise<number> {
-  const { missing } = await request<{ missing: { entryId: string; userId: string }[] }>(`${url(campaignId)}?npcMissing=${characterId}`);
+  const { missing } = await get(`${url(campaignId)}?npcMissing=${characterId}`, missingWrapsWire);
   if (missing.length === 0) return 0;
   const response = await fetchInventory(campaignId, [characterId]);
   const rows: { entryId: string; wrappedKey: string }[] = [];
@@ -556,7 +556,7 @@ export async function shareNpcEntries(
   }
   if (rows.length === 0) return 0;
   const body: InventoryWrite = { shareNpc: { characterId, rows } };
-  const result = await request<{ shared: number }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+  const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({ shared: int }));
   return result.shared;
 }
 
@@ -594,7 +594,7 @@ export async function rewrapInventoryForDm(campaignId: string, keys: CampaignKey
   let total = 0;
   // Up to 200 per round; stops when nothing is left or a round makes no progress
   for (let round = 0; round < 50; round++) {
-    const { stale } = await request<{ stale: StaleInventoryEntry[] }>(`${url(campaignId)}?dmStale=1`);
+    const { stale } = await get(`${url(campaignId)}?dmStale=1`, staleEntriesWire);
     if (stale.length === 0) break;
     const rows: { entryId: string; wrappedKey: string }[] = [];
     for (const item of stale) {
@@ -609,7 +609,7 @@ export async function rewrapInventoryForDm(campaignId: string, keys: CampaignKey
     }
     if (rows.length === 0) break;
     const body: InventoryWrite = { rewrapDm: { dmKeyVersion: dmVersion, rows } };
-    const result = await request<{ rewrapped: number }>(url(campaignId), { method: 'POST', body: JSON.stringify(body) });
+    const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({ rewrapped: int }));
     total += result.rewrapped;
     if (result.rewrapped === 0 || stale.length < 200) break;
   }

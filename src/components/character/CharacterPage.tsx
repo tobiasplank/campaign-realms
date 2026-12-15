@@ -39,6 +39,7 @@ import {
   CharacterApiError,
   deleteCharacter,
   duplicateCharacter,
+  fetchApprovals,
   openOwnSection,
   saveSectionWithLog,
   storeSection,
@@ -504,9 +505,8 @@ export default function CharacterPage({ lang, userId, sources, record, campaign,
 
   // A DM approves while the owner looks at the page (phase F3).
   useRealtime(record.campaignId, APPROVAL_TABLES, () => {
-    fetch(`/api/characters/${record.id}/approvals`)
-      .then((response) => (response.ok ? (response.json() as Promise<{ success: boolean; approvals: ApprovalRecord[] }>) : null))
-      .then((body) => body?.success && setApprovals(body.approvals))
+    fetchApprovals(record.id)
+      .then(setApprovals)
       .catch((err) => console.error('[characters] Reloading approvals failed:', err));
   }, { enabled: record.campaignId !== null });
   return (

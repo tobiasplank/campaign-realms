@@ -15,7 +15,7 @@ const { t } = Astro.locals;
 const pageTexts = messagesAttribute(getTranslations(Astro.locals.locale).auth.errors);
 
 const { data } = await Astro.locals.supabase.auth.getClaims();
-const allowed = hasRecentRecovery(data?.claims?.amr as Parameters<typeof hasRecentRecovery>[0]);
+const allowed = hasRecentRecovery(data?.claims?.amr);
 ---
 
 <AuthLayout title={t('auth.reset.title')}>
@@ -62,6 +62,7 @@ const allowed = hasRecentRecovery(data?.claims?.amr as Parameters<typeof hasRece
 
 <script>
   import { pageMessages } from '../../lib/ui/pageMessages';
+  import { readAnswer } from '../../lib/api/client';
 
   const texts = pageMessages('reset-texts');
 
@@ -91,13 +92,14 @@ const allowed = hasRecentRecovery(data?.claims?.amr as Parameters<typeof hasRece
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password, confirmPassword }),
       });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || data.error) {
-        showError(data.error ?? 'serverError');
+      const data = await readAnswer(response);
+      const error = data.text('error');
+      if (!response.ok || error) {
+        showError(error ?? 'serverError');
         if (submitBtn) submitBtn.disabled = false;
         return;
       }
-      window.location.href = data.redirect ?? '/dashboard';
+      window.location.href = data.text('redirect') ?? '/dashboard';
     } catch {
       showError('serverError');
       if (submitBtn) submitBtn.disabled = false;

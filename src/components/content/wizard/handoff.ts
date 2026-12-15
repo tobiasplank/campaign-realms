@@ -3,6 +3,8 @@
  * without putting its UUID into the URL (AGENTS.md: browser URLs never show
  * UUIDs). sessionStorage stays in this tab and is cleared with it.
  */
+import { isObject } from '../../../lib/validate';
+
 const KEY = 'campaign-realms.content-edit';
 
 export interface EditTarget {
@@ -22,7 +24,7 @@ export function getEditTarget(campaignId: string): string | null {
   try {
     const value: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? 'null');
     if (typeof value !== 'object' || value === null) return null;
-    const target = value as Partial<EditTarget>;
+    const target: { campaignId?: unknown; contentId?: unknown } = value;
     return target.campaignId === campaignId && typeof target.contentId === 'string' ? target.contentId : null;
   } catch {
     return null;
@@ -67,15 +69,17 @@ export function stashDraft<T>(draft: StashedDraft<T>): boolean {
   }
 }
 
-/** The stashed draft of the campaign, once; null without one */
-export function takeStashedDraft<T>(campaignId: string): StashedDraft<T> | null {
+/** The stashed draft of the campaign, once; null without one or when `isData` rejects its data */
+export function takeStashedDraft<T>(campaignId: string, isData: (value: unknown) => value is T): StashedDraft<T> | null {
   try {
     const value: unknown = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null');
     sessionStorage.removeItem(DRAFT_KEY);
-    if (typeof value !== 'object' || value === null) return null;
-    const draft = value as Partial<StashedDraft<T>>;
-    if (draft.campaignId !== campaignId || typeof draft.step !== 'string' || (draft.field !== 'creature.gear' && draft.field !== 'commoner.gear') || !draft.data) return null;
-    return draft as StashedDraft<T>;
+    if (!isObject(value)) return null;
+    const { campaignId: stashedCampaign, contentId, data, step, field } = value;
+    if (stashedCampaign !== campaignId || typeof step !== 'string' || (field !== 'creature.gear' && field !== 'commoner.gear')) return null;
+    if (contentId !== null && typeof contentId !== 'string') return null;
+    if (!isData(data)) return null;
+    return { campaignId, contentId, data, step, field };
   } catch {
     return null;
   }

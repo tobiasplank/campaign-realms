@@ -22,7 +22,10 @@ import {
   wrapKeyWithCampaignKey,
   type KeyWrapContext,
 } from '../crypto/keyWrap';
-import type { CharacterSectionName } from '../crypto/characterSections';
+import { CHARACTER_SECTIONS, type CharacterSectionName } from '../crypto/characterSections';
+import { fetchWire } from '../api/client';
+import { arr, bool, int, looseObject, nullable, obj, oneOf, str, type Parser } from '../api/wire';
+import { hybridKeysWire } from '../crypto/keysWire';
 import { unwrapContentKey, wrapContentKey, type ContentKeyContext } from '../crypto/campaignContent';
 import { CAMPAIGN_KEY_KINDS, type CampaignKeyKind } from '../../types/database.types';
 
@@ -106,18 +109,29 @@ const MAX_ROTATE_ATTEMPTS = 3;
 const keysUrl = (campaignId: string) => `/api/campaigns/${campaignId}/keys`;
 const cache = new Map<string, CampaignKeys>();
 
-async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(url, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers },
-  });
-  const body = (await response.json().catch(() => ({}))) as { error?: string } & T;
-  if (!response.ok) throw new CampaignKeyError(response.status, body.error ?? response.statusText);
-  return body;
-}
+const request = <T>(url: string, init: RequestInit, parser: Parser<T>): Promise<T> =>
+  fetchWire(url, init, parser, (status, message) => new CampaignKeyError(status, message ?? String(status)));
+
+const done = looseObject({});
+const keyKindWire = oneOf(['campaign', 'dm'] as const);
+const recipientKindWire = oneOf(['campaign', 'campaign_gm'] as const);
+const perKind = <T>(parser: Parser<T>) => obj({ campaign: parser, dm: parser });
+
+const keyStateWire: Parser<CampaignKeyState> = obj({
+  campaignId: str,
+  isDm: bool,
+  rotation: perKind(bool),
+  grants: arr(obj({ id: str, characterId: str, section: oneOf(CHARACTER_SECTIONS), keyVersion: int, recipientKind: recipientKindWire, wrappedKey: str })),
+  contentGrants: arr(obj({ id: str, contentId: str, keyVersion: int, recipientKind: recipientKindWire, wrappedKey: str })),
+  versions: perKind(int),
+  checks: perKind(nullable(str)),
+  dmPublicKeys: nullable(hybridKeysWire),
+  own: perKind(nullable(str)),
+  recipients: arr(obj({ userId: str, keyKind: keyKindWire, keyVersion: int, publicKeys: obj({ x25519PublicKey: str, mlkemPublicKey: str }) })),
+});
 
 export async function fetchCampaignKeyState(campaignId: string): Promise<CampaignKeyState> {
-  return (await request<{ state: CampaignKeyState }>(keysUrl(campaignId))).state;
+  return (await request(keysUrl(campaignId), {}, looseObject({ state: keyStateWire }))).state;
 }
 
 interface RewrappedGrant {
@@ -158,7 +172,7 @@ async function createKey(
       rewrapped,
       rewrappedContent,
     }),
-  });
+  }, done);
 }
 
 /**
@@ -254,7 +268,7 @@ async function openOwnKeys(state: CampaignKeyState, identity: Identity): Promise
     } catch (err) {
       if (!(err instanceof KeyWrapError)) throw err;
       // A wrong or damaged copy: drop it so another member delivers a new one.
-      await request(keysUrl(state.campaignId), { method: 'DELETE', body: JSON.stringify({ keyKind, keyVersion: version }) }).catch(() => undefined);
+      await request(keysUrl(state.campaignId), { method: 'DELETE', body: JSON.stringify({ keyKind, keyVersion: version }) }, done).catch(() => undefined);
       waiting.push(keyKind);
     }
   }
@@ -299,7 +313,7 @@ async function deliverKeys(state: CampaignKeyState, keys: CampaignKeys['keys'], 
     await request(keysUrl(state.campaignId), {
       method: 'POST',
       body: JSON.stringify({ action: 'distribute', keys: deliveries.slice(index, index + MAX_KEYS_PER_REQUEST) }),
-    });
+    }, done);
   }
   return { delivered: deliveries.length, keyChanges: changed };
 }

@@ -37,7 +37,7 @@ import type { ContentKind } from '../../lib/srd/content';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { campaignPath } from '../../lib/campaign/invites';
 import { characterCheckpointsPath, characterEditPath, characterPath } from '../../lib/characters/paths';
-import { CharacterApiError, releaseCharacter, type OpenResult } from '../../lib/characters/client';
+import { CharacterApiError, fetchCampaignCharacter, releaseCharacter, type OpenResult } from '../../lib/characters/client';
 import {
   approvalDiff,
   approvalState,
@@ -617,9 +617,8 @@ export default function CharacterReview({ lang, userId, sources, ...initialProps
   // The player edits, shares or the character gets approved (phase F3).
   useRealtime(record.campaignId, REVIEW_TABLES, () => {
     if (!record.campaignId) return;
-    fetch(`/api/campaigns/${record.campaignId}/characters?character=${encodeURIComponent(record.publicId)}`)
-      .then((response) => (response.ok ? (response.json() as Promise<{ success: boolean; record: CampaignCharacterRecord }>) : null))
-      .then((body) => body?.success && setRecord(body.record))
+    fetchCampaignCharacter(record.campaignId, record.publicId)
+      .then(setRecord)
       .catch((err) => console.error('[characters] Reloading the character failed:', err));
   }, { throttleMs: 1500 });
   return (

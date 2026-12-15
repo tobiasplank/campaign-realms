@@ -25,7 +25,7 @@ const { t } = Astro.locals;
 interface Props {
   campaign?: Partial<Campaign>;
   userRole?: CampaignRole;
-  user?: any;
+  user?: App.Locals['user'];
   locale?: Locale;
   /** The area the page shows, highlighted in the ribbon */
   current?: RibbonArea;

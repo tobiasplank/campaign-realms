@@ -13,18 +13,17 @@ import TextField from '../../base/TextField';
 import SearchField from '../../base/SearchField';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Container, Pack, PackLine } from '../../../lib/play/packs';
-import type { EquipmentSlot, WornItem } from '../../../lib/play/equipment';
+import { parseDraggedLine, type DraggedLine } from '../../../lib/play/equipment';
 import { formatMessage } from '../../../lib/ui/format';
 import { DRAG_TYPE } from './PaperDoll';
 import { formatUnits } from '../../../lib/ui/units';
 
-/** What is dragged: an inventory line, and the pack it comes from */
-export type DraggedLine = WornItem & { from?: string; fromSlot?: EquipmentSlot };
+export type { DraggedLine };
 
 export const readDragged = (event: DragEvent): DraggedLine | null => {
   try {
-    const line = JSON.parse(event.dataTransfer.getData(DRAG_TYPE)) as DraggedLine;
-    return typeof line?.ref === 'string' ? line : null;
+    const value: unknown = JSON.parse(event.dataTransfer.getData(DRAG_TYPE));
+    return parseDraggedLine(value);
   } catch {
     return null;
   }

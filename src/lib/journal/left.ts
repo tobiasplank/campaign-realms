@@ -6,8 +6,9 @@
  */
 import type { Identity } from '../crypto/identity';
 import type { LeftJournalSummary } from '../../pages/api/journal/left';
-import type { PrivateJournalRow } from '../../pages/api/campaigns/[id]/journal';
-import { openPrivateEntries, type OpenPrivateEntry } from './store';
+import { openPrivateEntries, privateJournalRowWire, type OpenPrivateEntry } from './store';
+import { fetchWire, type ErrorFactory } from '../api/client';
+import { arr, int, looseObject, obj, raw, str, type Parser } from '../api/wire';
 import type { ExportDocument, ExportEntry } from './export';
 
 export type { LeftJournalSummary };
@@ -49,23 +50,23 @@ export function leftJournalDocument(entries: readonly OpenPrivateEntry[], labels
   };
 }
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { credentials: 'same-origin', ...init });
-  if (!response.ok) throw new Error(`left journal request failed: ${response.status}`);
-  return (await response.json()) as T;
-}
+const leftError: ErrorFactory = (status) => new Error(`left journal request failed: ${status}`);
+
+const request = <T>(url: string, init: RequestInit | undefined, parser: Parser<T>): Promise<T> => fetchWire(url, init, parser, leftError);
+
+const summaryWire: Parser<LeftJournalSummary> = obj({ campaignId: str, title: str, leftAt: str, entries: int });
 
 const leftUrl = (campaignId?: string) => (campaignId ? `/api/journal/left?campaign=${encodeURIComponent(campaignId)}` : '/api/journal/left');
 
 export async function fetchLeftJournals(): Promise<LeftJournalSummary[]> {
-  return (await request<{ journals: LeftJournalSummary[] }>(leftUrl())).journals;
+  return (await request(leftUrl(), undefined, looseObject({ journals: arr(summaryWire) }))).journals;
 }
 
 export async function openLeftJournal(campaignId: string, identity: Identity): Promise<{ entries: OpenPrivateEntry[]; unreadable: number }> {
-  const body = await request<{ entries: PrivateJournalRow[] }>(leftUrl(campaignId));
+  const body = await request(leftUrl(campaignId), undefined, looseObject({ entries: arr(privateJournalRowWire) }));
   return openPrivateEntries(campaignId, body.entries, identity);
 }
 
 export async function deleteLeftJournal(campaignId: string): Promise<void> {
-  await request(leftUrl(campaignId), { method: 'DELETE' });
+  await request(leftUrl(campaignId), { method: 'DELETE' }, raw);
 }

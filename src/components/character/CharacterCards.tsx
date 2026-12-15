@@ -17,7 +17,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import { campaignPath } from '../../lib/campaign/invites';
 import { characterEditPath, characterPath } from '../../lib/characters/paths';
-import { assignCharacter, CharacterApiError, duplicateCharacter, openOwnSection, rekeyCharacter, type SectionValues } from '../../lib/characters/client';
+import { assignCharacter, CharacterApiError, duplicateCharacter, fetchOwnCharacters, openOwnSection, rekeyCharacter, type SectionValues } from '../../lib/characters/client';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CharacterRecord } from '../../lib/characters/wire';
@@ -223,9 +223,8 @@ export default function CharacterCards({ lang, userId, records: initialRecords, 
 
   // Assignments, removals and re-encryption from other devices or DMs (phase F3).
   useRealtime(null, CARD_TABLES, () => {
-    fetch('/api/characters')
-      .then((response) => (response.ok ? (response.json() as Promise<{ success: boolean; records: CharacterRecord[] }>) : null))
-      .then((body) => body?.success && setRecords(body.records))
+    fetchOwnCharacters()
+      .then(setRecords)
       .catch((err) => console.error('[characters] Reloading characters failed:', err));
   }, { throttleMs: 1500 });
   const byId = new Map(campaigns.map((campaign) => [campaign.id, campaign]));

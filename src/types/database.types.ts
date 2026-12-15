@@ -227,7 +227,7 @@ export interface AdminAuditLog {
   action: string;
   target_type: 'user' | 'campaign' | 'system';
   target_id?: string | null;
-  metadata: Record<string, any>;
+  metadata: Json;
   ip_address?: string | null;
   created_at: string;
 }

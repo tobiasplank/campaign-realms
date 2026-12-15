@@ -12,9 +12,37 @@ import TextField from '../base/TextField';
 import { getTranslations, type Locale } from '../../i18n';
 import type { AdminBugReport, AdminFeedback, ReportStatus } from '../../lib/feedback/admin';
 import { showToast } from '../../lib/ui/toast';
+import { fetchWire } from '../../lib/api/client';
+import { arr, looseObject, nullable, obj, oneOf, str, type Parser } from '../../lib/api/wire';
+import { FEEDBACK_KINDS } from '../../lib/feedback/sanitize';
 
 type Labels = ReturnType<typeof getTranslations>['reports']['admin'];
 type View = 'feedback' | 'bug';
+
+const statusWire = oneOf(['new', 'in_progress'] as const);
+
+const reportsWire: Parser<{ feedback: AdminFeedback[]; bugs: AdminBugReport[] }> = looseObject({
+  feedback: arr(
+    obj({ id: str, kind: oneOf(FEEDBACK_KINDS), message: str, contact: nullable(str), username: nullable(str), status: statusWire, note: str, createdAt: str }),
+  ),
+  bugs: arr(
+    obj({
+      id: str,
+      code: str,
+      message: str,
+      stack: str,
+      route: str,
+      version: str,
+      userAgent: str,
+      locale: str,
+      comment: str,
+      errors: arr(obj({ message: str, stack: str })),
+      status: statusWire,
+      note: str,
+      createdAt: str,
+    }),
+  ),
+});
 
 export default function AdminReports({ lang }: { lang: Locale }) {
   const dictionary = getTranslations(lang).reports;
@@ -24,12 +52,15 @@ export default function AdminReports({ lang }: { lang: Locale }) {
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
-    const response = await fetch('/api/admin/reports', { headers: { Accept: 'application/json' } }).catch(() => null);
-    if (!response?.ok) {
+    const body = await fetchWire('/api/admin/reports', undefined, reportsWire, (status) => new Error(`reports request failed (${status})`)).catch((err: unknown) => {
+      console.error('[reports] Loading reports failed:', err);
+      return null;
+    });
+    if (!body) {
       setFailed(true);
       return;
     }
-    setData((await response.json()) as { feedback: AdminFeedback[]; bugs: AdminBugReport[] });
+    setData(body);
     setFailed(false);
   }, []);
 

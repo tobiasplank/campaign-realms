@@ -7,7 +7,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { localize, type ContentKind } from '../../../lib/srd/content';
-import type { ClassData, FeatData } from '../../../lib/srd/schema';
+import { parseContentData, type ContentDataByKind } from '../../../lib/srd/schema';
+import { fetchSrdEntry } from '../../../lib/srd/client';
 import type { SrdIndexEntry } from '../../../lib/campaignContent/resolve';
 import type { SrdName } from '../../../lib/srd/load';
 import type { CreatureForm, WizardKind } from '../../../lib/campaignContent/drafts';
@@ -48,14 +49,13 @@ interface SrdMechanicsFieldsProps {
 }
 
 /** Rules data of another SRD entry (the class of a subclass, the feat of a background) */
-function useSrdData<T>(kind: ContentKind, slug: string | null): T | null {
-  const [state, setState] = useState<{ slug: string; data: T } | null>(null);
+function useSrdData<K extends 'class' | 'feat'>(kind: K, slug: string | null): ContentDataByKind[K] | null {
+  const [state, setState] = useState<{ slug: string; data: ContentDataByKind[K] | null } | null>(null);
   useEffect(() => {
     if (!slug) return;
     let active = true;
-    fetch(`/api/srd/${kind}/${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } })
-      .then((response) => (response.ok ? (response.json() as Promise<{ entry: { data: T } }>) : Promise.reject(new Error(String(response.status)))))
-      .then((body) => active && setState({ slug, data: body.entry.data }))
+    fetchSrdEntry(kind, slug)
+      .then((entry) => active && setState({ slug, data: parseContentData(kind, entry.data) }))
       .catch((err) => console.error('[admin-srd] Loading a related entry failed:', err));
     return () => {
       active = false;
@@ -89,8 +89,8 @@ export default function SrdMechanicsFields({ kind, draft, onChange, lang, dictio
   const gear = useMemo(() => gearChoices(srd, null, refs), [srd, refs]);
   const classChoices: ClassChoice[] = useMemo(() => namedChoices(srd, 'class', lang), [srd, lang]);
   const spellOptions = useMemo(() => namedChoices(srd, 'spell', lang), [srd, lang]);
-  const subclassClass = useSrdData<ClassData>('class', kind === 'subclass' ? draft.subclass.classRef || null : null);
-  const backgroundFeat = useSrdData<FeatData>('feat', kind === 'background' ? draft.background.feat || null : null);
+  const subclassClass = useSrdData('class', kind === 'subclass' ? draft.subclass.classRef || null : null);
+  const backgroundFeat = useSrdData('feat', kind === 'background' ? draft.background.feat || null : null);
   const featChoices: FeatChoice[] = srd
     .filter((entry) => entry.kind === 'feat' && entry.facts.category === 'origin')
     .map((entry) => ({

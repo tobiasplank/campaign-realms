@@ -8,6 +8,24 @@ import { byteaToBase64, sectionRowToEnvelope, toCharacterStatus } from '../chara
 import { toCharacterSection } from '../characters/wire';
 import { loadPeople } from '../characters/server';
 import { toNpcCombat, toNpcRecipientKind, type NpcGrantKey, type NpcListResponse, type NpcRecord } from './wire';
+import { isObject } from '../validate';
+
+interface NpcSettingsRow {
+  revealed: boolean;
+  controller_id: string | null;
+  controller_can_play: boolean;
+  combat: unknown;
+  updated_at: string;
+}
+
+/** The embedded `campaign_npcs` row; null when malformed */
+function parseNpcSettingsRow(value: unknown): NpcSettingsRow | null {
+  if (!isObject(value)) return null;
+  const { revealed, controller_id: controllerId, controller_can_play: canPlay, combat, updated_at: updatedAt } = value;
+  if (typeof revealed !== 'boolean' || typeof canPlay !== 'boolean' || typeof updatedAt !== 'string') return null;
+  if (controllerId !== null && typeof controllerId !== 'string') return null;
+  return { revealed, controller_id: controllerId, controller_can_play: canPlay, combat, updated_at: updatedAt };
+}
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 
@@ -60,7 +78,7 @@ export async function loadCampaignNpcs(
     const status = toCharacterStatus(character.status);
     // One-to-one: PostgREST returns an object, the generated types an array
     const embedded: unknown = character.npc;
-    const settings = (Array.isArray(embedded) ? embedded[0] : embedded) as (typeof character.npc)[number] | undefined;
+    const settings = parseNpcSettingsRow(Array.isArray(embedded) ? embedded[0] : embedded);
     const combat = toNpcCombat(settings?.combat);
     if (!status || !settings || !combat) return [];
     const record: NpcRecord = {

@@ -4,6 +4,7 @@
  * what the server answers. Server and browser use the same checks; the
  * database repeats the size and format limits as check constraints.
  */
+import type { AesEncryptedPayload, HybridPrivateKeys } from './types';
 
 export const PASSWORD_VAULT = 'password_argon2id';
 export const RECOVERY_VAULT = 'recovery_seed';
@@ -74,6 +75,29 @@ export function isVaultEnvelope(value: unknown): value is string {
   }
   if (!isRecord(parsed) || !onlyKeys(parsed, ['ciphertext', 'iv'])) return false;
   return typeof parsed.ciphertext === 'string' && BASE64.test(parsed.ciphertext) && typeof parsed.iv === 'string' && IV.test(parsed.iv);
+}
+
+/** The stored envelope as an AES payload; null when it is not one */
+export function parseVaultEnvelope(value: unknown): AesEncryptedPayload | null {
+  if (!isVaultEnvelope(value)) return null;
+  const parsed: unknown = JSON.parse(value);
+  if (!isRecord(parsed) || typeof parsed.ciphertext !== 'string' || typeof parsed.iv !== 'string') return null;
+  return { ciphertext: parsed.ciphertext, iv: parsed.iv };
+}
+
+/**
+ * Decrypted private keys of a vault or the session store: encryption keys
+ * always, signing keys both or neither (older vaults have none). Lengths are
+ * not pinned, so vaults from earlier key formats still open.
+ */
+export function parseHybridPrivateKeys(value: unknown): HybridPrivateKeys | null {
+  if (!isRecord(value) || !onlyKeys(value, ['x25519PrivateKey', 'mlkemSecretKey', 'ed25519PrivateKey', 'mldsaSecretKey'])) return null;
+  const { x25519PrivateKey, mlkemSecretKey, ed25519PrivateKey, mldsaSecretKey } = value;
+  const isKey = (key: unknown): key is string => typeof key === 'string' && key.length > 0 && BASE64.test(key);
+  if (!isKey(x25519PrivateKey) || !isKey(mlkemSecretKey)) return null;
+  if (ed25519PrivateKey === undefined && mldsaSecretKey === undefined) return { x25519PrivateKey, mlkemSecretKey };
+  if (!isKey(ed25519PrivateKey) || !isKey(mldsaSecretKey)) return null;
+  return { x25519PrivateKey, mlkemSecretKey, ed25519PrivateKey, mldsaSecretKey };
 }
 
 function validIterations(type: VaultType, value: unknown): value is number {

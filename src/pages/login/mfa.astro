@@ -121,6 +121,7 @@ if (!user) {
 
 <script>
   import { pageMessages } from '../../lib/ui/pageMessages';
+  import { readAnswer } from '../../lib/api/client';
 
   const texts = pageMessages('mfa-texts');
 
@@ -213,12 +214,12 @@ if (!user) {
           }),
         });
 
-        const data = await res.json();
+        const data = await readAnswer(res);
 
-        if (res.ok && data.success) {
-          window.location.href = data.redirect || '/dashboard';
+        if (res.ok && data.flag('success')) {
+          window.location.href = data.text('redirect') ?? '/dashboard';
         } else {
-          showAlert(data.error || texts.invalidCredentials);
+          showAlert(data.text('error') ?? texts.invalidCredentials);
         }
       } catch (err) {
         console.error('[auth] The second factor request failed:', err);

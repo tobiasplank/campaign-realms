@@ -56,18 +56,21 @@ function rowToProposal(row: Record<string, unknown>): StoredProposal | null {
   const player = { iv: read('player_iv'), ciphertext: read('player_ciphertext'), signature: read('player_signature') };
   const dmWrappedKey = read('dm_wrapped_key');
   const ownerWrappedKey = read('owner_wrapped_key');
+  const { revision, author_id: authorId, dm_key_version: dmKeyVersion, player_revision: playerRevision, updated_at: updatedAt } = row;
   if (!status || !dm.iv || !dm.ciphertext || !dm.signature || !dmWrappedKey || !ownerWrappedKey) return null;
+  if (typeof revision !== 'number' || typeof authorId !== 'string' || typeof dmKeyVersion !== 'number') return null;
+  if (typeof playerRevision !== 'number' || typeof updatedAt !== 'string') return null;
   return {
     status,
-    revision: row.revision as number,
-    authorId: row.author_id as string,
-    dmKeyVersion: row.dm_key_version as number,
+    revision,
+    authorId,
+    dmKeyVersion,
     dmWrappedKey,
     ownerWrappedKey,
     dm: { iv: dm.iv, ciphertext: dm.ciphertext, signature: dm.signature },
-    playerRevision: row.player_revision as number,
+    playerRevision,
     player: player.iv && player.ciphertext && player.signature ? { iv: player.iv, ciphertext: player.ciphertext, signature: player.signature } : null,
-    updatedAt: row.updated_at as string,
+    updatedAt,
   };
 }
 

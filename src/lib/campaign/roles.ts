@@ -23,8 +23,7 @@ const INVITE_ROLE_VALUES: readonly InviteRole[] = ['dm', 'player', 'guest'];
  * Narrows a role read from the database (text column with a CHECK constraint)
  * to CampaignRole; returns null for anything unexpected.
  */
-export const toCampaignRole = (value: string | null | undefined): CampaignRole | null =>
-  CAMPAIGN_ROLES.includes(value as CampaignRole) ? (value as CampaignRole) : null;
+export const toCampaignRole = (value: unknown): CampaignRole | null => CAMPAIGN_ROLES.find((role) => role === value) ?? null;
 
 /** Same as toCampaignRole for roles an invite can grant; falls back to 'player'. */
 export const toInviteRole = (value: string | null | undefined): InviteRole =>

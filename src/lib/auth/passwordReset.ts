@@ -6,6 +6,7 @@
  * new password without the current one. The reset never
  * touches the vault: its password and recovery seed stay as they are.
  */
+import { isObject } from '../validate';
 export const PASSWORD_RESET_PATH = '/login/reset';
 export const PASSWORD_FORGOT_PATH = '/login/forgot';
 /** Same rule as the registration */
@@ -15,13 +16,11 @@ export const PASSWORD_RESET_WINDOW_MS = 30 * 60 * 1000;
 
 const EMAIL_PROOF_METHODS = new Set(['otp', 'recovery']);
 
-type AmrClaim = ReadonlyArray<{ method?: unknown; timestamp?: unknown } | string> | undefined;
-
 /** True when the session was opened through an email link within the window */
-export function hasRecentRecovery(amr: AmrClaim, now = Date.now()): boolean {
+export function hasRecentRecovery(amr: unknown, now = Date.now()): boolean {
   if (!Array.isArray(amr)) return false;
-  return amr.some((entry) => {
-    if (typeof entry !== 'object' || entry === null || typeof entry.method !== 'string' || !EMAIL_PROOF_METHODS.has(entry.method)) return false;
+  return amr.some((entry: unknown) => {
+    if (!isObject(entry) || typeof entry.method !== 'string' || !EMAIL_PROOF_METHODS.has(entry.method)) return false;
     if (typeof entry.timestamp !== 'number') return false;
     const age = now - entry.timestamp * 1000;
     return age >= -60_000 && age <= PASSWORD_RESET_WINDOW_MS;

@@ -245,6 +245,7 @@ const clientStrings = Object.fromEntries(
 <script>
   import { hideAlert as hideAlertBox, showAlert as showAlertBox } from '../../lib/ui/alert';
   import { showToast } from '../../lib/ui/toast';
+  import { readAnswer } from '../../lib/api/client';
   function setupMfaSettings() {
     const container = document.querySelector('[data-mfa-settings-container]');
     if (!container) return;
@@ -303,16 +304,17 @@ const clientStrings = Object.fromEntries(
           headers: { 'Content-Type': 'application/json' },
         });
 
-        const data = await res.json();
-        if (res.ok && data.success) {
-          currentFactorId = data.factorId;
-          if (qrImage) qrImage.src = data.qrCode;
-          if (secretText) secretText.value = data.secret;
+        const data = await readAnswer(res);
+        const factorId = data.text('factorId');
+        if (res.ok && data.flag('success') && factorId) {
+          currentFactorId = factorId;
+          if (qrImage) qrImage.src = data.text('qrCode') ?? '';
+          if (secretText) secretText.value = data.text('secret') ?? '';
 
           inactiveView?.classList.add('hidden');
           wizardView?.classList.remove('hidden');
         } else {
-          showAlert(data.error || msg.mfaEnrollError);
+          showAlert(data.text('error') ?? msg.mfaEnrollError);
         }
       } catch (err) {
         console.error('[mfa] The request failed:', err);
@@ -374,8 +376,8 @@ const clientStrings = Object.fromEntries(
           }),
         });
 
-        const data = await res.json();
-        if (res.ok && data.success) {
+        const data = await readAnswer(res);
+        if (res.ok && data.flag('success')) {
           // Switch to active view
           wizardView?.classList.add('hidden');
           inactiveView?.classList.add('hidden');
@@ -390,17 +392,18 @@ const clientStrings = Object.fromEntries(
           );
 
           // Show recovery codes dialog if recovery codes returned
-          if (data.recoveryCodes && Array.isArray(data.recoveryCodes)) {
+          const recoveryCodes = data.texts('recoveryCodes');
+          if (recoveryCodes) {
             window.dispatchEvent(
               new CustomEvent('open-recovery-codes-modal', {
-                detail: { codes: data.recoveryCodes },
+                detail: { codes: recoveryCodes },
               })
             );
           } else {
             showAlert(msg.mfaEnabledMessage, false);
           }
         } else {
-          showAlert(data.error || msg.mfaInvalidCode);
+          showAlert(data.text('error') ?? msg.mfaInvalidCode);
         }
       } catch (err) {
         console.error('[mfa] The request failed:', err);
@@ -443,8 +446,8 @@ const clientStrings = Object.fromEntries(
           body: JSON.stringify({ password }),
         });
 
-        const data = await res.json();
-        if (res.ok && data.success) {
+        const data = await readAnswer(res);
+        if (res.ok && data.flag('success')) {
           disableForm.classList.add('hidden');
           activeView?.classList.add('hidden');
           inactiveView?.classList.remove('hidden');
@@ -459,7 +462,7 @@ const clientStrings = Object.fromEntries(
 
           showAlert(msg.mfaDisabledMessage, false);
         } else {
-          showAlert(data.error || msg.mfaDisableError);
+          showAlert(data.text('error') ?? msg.mfaDisableError);
         }
       } catch (err) {
         console.error('[mfa] The request failed:', err);

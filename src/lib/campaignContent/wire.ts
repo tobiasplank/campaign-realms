@@ -3,7 +3,8 @@
  * PostgREST (phase 10.1). Ciphertext only; decryption happens in the browser.
  */
 import { base64ByteLength, base64ToBytea, byteaToBase64 } from '../characters/wire';
-import type { CharacterPerson } from '../characters/wire';
+import { characterPersonWire, envelopeWire, type CharacterPerson } from '../characters/wire';
+import { arr, bool, int, narrowed, nullable, obj, str, type Parser } from '../api/wire';
 import { parseContentEnvelope, toContentRecipientKind, type ContentEnvelope, type ContentRecipientKind } from '../crypto/campaignContent';
 import { HYBRID_WRAPPED_BYTES, SYMMETRIC_WRAPPED_BYTES } from '../crypto/keyWrap';
 import {
@@ -177,3 +178,35 @@ export function toSaveArgs(campaignId: string, contentId: string, body: SaveCont
     p_grants: body.grants.map((grant) => ({ ...grant })),
   };
 }
+
+// Response parsers (audit fix plan WP-21, F-A5-11)
+const contentGrantWire: Parser<ContentGrant> = obj({
+  id: str,
+  recipientKind: narrowed(toContentRecipientKind),
+  recipientId: str,
+  keyVersion: int,
+  campaignKeyVersion: nullable(int),
+  wrappedKey: str,
+});
+
+export const contentRecordWire: Parser<ContentRecord> = obj({
+  id: str,
+  campaignId: str,
+  kind: narrowed(toCampaignContentKind),
+  visibility: narrowed(toCampaignContentVisibility),
+  envelope: envelopeWire,
+  author: nullable(characterPersonWire),
+  creatorId: nullable(str),
+  rekeyRequired: bool,
+  createdAt: str,
+  updatedAt: str,
+  grants: arr(contentGrantWire),
+});
+
+export const contentRevisionWire: Parser<ContentRevisionRecord> = obj({
+  revision: int,
+  visibility: narrowed(toCampaignContentVisibility),
+  envelope: envelopeWire,
+  author: nullable(characterPersonWire),
+  savedAt: str,
+});

@@ -46,7 +46,8 @@ import type { ContentSource } from '../rules/srd521/content';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { loadWizardSources } from '../srd/wizardSources';
 import { loadConditionSettings } from '../items/conditionStore';
-import type { ItemData } from '../srd/schema';
+import { parseContentData } from '../srd/schema';
+import { fetchSrdEntry } from '../srd/client';
 import { addJournalEvent, emptyShopSecret, splitAdjustmentNotes, type BaseStockLine, type DeclineReason, type ShopEvent, type ShopPayload, type ShopSecretPayload } from './shop';
 import { bookCash, bookStock, checkTrade, restockShop, plunderShop, itemInfoOf, orderItems, type Customer, type ItemInfo, type PricedOrder, type ShopOrder } from './order';
 import { compareLabels } from '../ui/collate';
@@ -285,16 +286,16 @@ export async function itemInfoResolver(campaignId: string, keys: CampaignKeys, i
   await Promise.all(
     srd.map(async (ref) => {
       const slug = ref.slice('srd:item:'.length);
-      const response = await fetch(`/api/srd/item/${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } }).catch(() => null);
-      if (!response?.ok) return infos.set(ref, null);
-      const body = (await response.json().catch(() => null)) as { entry?: { data?: ItemData } } | null;
-      infos.set(ref, body?.entry?.data ? itemInfoOf(body.entry.data) : null);
+      const entry = await fetchSrdEntry('item', slug).catch(() => null);
+      const data = entry ? parseContentData('item', entry.data) : null;
+      infos.set(ref, data ? itemInfoOf(data) : null);
     }),
   );
   if (campaign) {
     const library = await loadCampaignLibrary(campaignId, keys, identity).catch(() => null);
     for (const entry of library?.entries ?? []) {
-      if (entry.kind === 'item') infos.set(`campaign:${entry.id}`, itemInfoOf(entry.payload.data as ItemData));
+      const data = entry.kind === 'item' ? parseContentData('item', entry.payload.data) : null;
+      if (data) infos.set(`campaign:${entry.id}`, itemInfoOf(data));
     }
   }
   return (ref: string) => {

@@ -6,6 +6,8 @@ import type { CampaignModules } from '../../types/database.types';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { MessageRetention } from './messages';
 import type { CampaignCharacterRules } from './rules';
+import { readAnswer } from '../api/client';
+import { isObject } from '../validate';
 
 export const CAMPAIGN_TITLE_MIN = 3;
 export const CAMPAIGN_TITLE_MAX = 60;
@@ -79,19 +81,16 @@ export async function saveCampaign(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    const json = await response.json().catch(() => null);
+    const answer = await readAnswer(response);
 
-    if (!response.ok || !json?.success) {
-      return { ok: false, error: typeof json?.error === 'string' ? json.error : null };
+    if (!response.ok || !answer.flag('success')) {
+      return { ok: false, error: answer.text('error') ?? null };
     }
 
-    const publicId = mode === 'create' ? json.publicId : json.campaign?.public_id;
-    const savedId = mode === 'create' ? json.campaignId : campaignId;
-    return {
-      ok: true,
-      publicId: typeof publicId === 'string' ? publicId : undefined,
-      campaignId: typeof savedId === 'string' ? savedId : undefined,
-    };
+    const campaign = isObject(answer.body) && isObject(answer.body.campaign) ? answer.body.campaign : null;
+    const publicId = mode === 'create' ? answer.text('publicId') : typeof campaign?.public_id === 'string' ? campaign.public_id : undefined;
+    const savedId = mode === 'create' ? answer.text('campaignId') : campaignId;
+    return { ok: true, publicId, campaignId: savedId };
   } catch (err) {
     console.error('Saving campaign failed:', err);
     return { ok: false, error: null };

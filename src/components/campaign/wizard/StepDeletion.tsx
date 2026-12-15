@@ -7,6 +7,7 @@ import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import { formatMessage } from '../../../lib/ui/format';
 import type { CampaignWizardText } from './types';
 import { ServerMessageError, serverMessageOf, shownMessage } from '../../../lib/ui/serverMessage';
+import { readAnswer } from '../../../lib/api/client';
 
 /** What deleting removes, matching the foreign keys on `campaigns` */
 const CONSEQUENCES: { key: keyof CampaignWizardText['deletion']['consequences']; icon: IconName }[] = [
@@ -45,8 +46,8 @@ export default function StepDeletion({ campaignId, campaignTitle, t, onDeleted }
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ confirmTitle: typedTitle.trim() }),
       });
-      const json = await response.json().catch(() => null);
-      if (!response.ok || !json?.success) throw new ServerMessageError(serverMessageOf(json, text.error));
+      const answer = await readAnswer(response);
+      if (!response.ok || !answer.flag('success')) throw new ServerMessageError(serverMessageOf(answer.body, text.error));
 
       setDeleted(true);
       onDeleted();

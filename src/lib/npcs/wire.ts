@@ -10,7 +10,9 @@
  */
 import type { SectionEnvelope, CharacterSectionName } from '../crypto/characterSections';
 import type { HybridPublicKeys, SigningPublicKeys } from '../crypto/types';
-import type { CharacterStatus } from '../characters/wire';
+import { CHARACTER_STATUSES, envelopeWire, sectionMap, type CharacterStatus } from '../characters/wire';
+import { arr, bool, int, looseObject, nullable, obj, oneOf, record, str, type Parser } from '../api/wire';
+import { hybridKeysWire, signingKeysWire } from '../crypto/keysWire';
 
 export const NPC_COMBAT_KINDS = ['none', 'build', 'statblock'] as const;
 export type NpcCombat = (typeof NPC_COMBAT_KINDS)[number];
@@ -87,3 +89,30 @@ export type NpcAction =
   | { action: 'controller'; userId: string | null; canPlay: boolean }
   | { action: 'combat'; combat: NpcCombat }
   | { action: 'status'; status: CharacterStatus };
+
+// Response parsers (audit fix plan WP-21, F-A5-11)
+const npcRecordWire: Parser<NpcRecord> = obj({
+  id: str,
+  publicId: str,
+  status: oneOf(CHARACTER_STATUSES),
+  keyVersion: int,
+  campaignId: str,
+  ownerId: str,
+  createdAt: str,
+  updatedAt: str,
+  settings: obj({ revealed: bool, controllerId: nullable(str), canPlay: bool, combat: oneOf(NPC_COMBAT_KINDS) }),
+  sections: sectionMap(
+    obj({
+      envelope: envelopeWire,
+      signedBy: nullable(str),
+      grants: arr(obj({ recipientKind: oneOf(NPC_RECIPIENT_KINDS), campaignKeyVersion: nullable(int), wrappedKey: str })),
+    }),
+  ),
+});
+
+export const npcListWire: Parser<NpcListResponse> = looseObject({
+  records: arr(npcRecordWire),
+  signers: record(nullable(signingKeysWire)),
+  dmIds: arr(str),
+  memberKeys: record(nullable(hybridKeysWire)),
+});

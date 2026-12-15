@@ -3,6 +3,8 @@
  * Browser code shows `err.message` only for this class; native errors of fetch and
  * JSON parsing ("Failed to fetch", "Unexpected token") fall back to a dictionary text.
  */
+import { isObject } from '../validate';
+
 export class ServerMessageError extends Error {
   constructor(message: string) {
     super(message);
@@ -12,7 +14,7 @@ export class ServerMessageError extends Error {
 
 /** The server's text when `body.error` is one, otherwise the dictionary `fallback` */
 export function serverMessageOf(body: unknown, fallback: string): string {
-  const error = body && typeof body === 'object' ? (body as { error?: unknown }).error : undefined;
+  const error = isObject(body) ? body.error : undefined;
   return typeof error === 'string' && error ? error : fallback;
 }
 

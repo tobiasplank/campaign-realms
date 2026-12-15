@@ -4,6 +4,8 @@
  * in `wiki_editors` (ids only) and go through /api/campaigns/<id>/wiki-editors.
  */
 import type { Audience } from './audience';
+import { fetchWire, type ErrorFactory } from '../api/client';
+import { arr, looseObject, nullable, obj, raw, str, type Parser } from '../api/wire';
 
 export interface WikiEditorRow {
   contentId: string;
@@ -19,21 +21,20 @@ export interface WikiEditors {
 
 const editorsUrl = (campaignId: string) => `/api/campaigns/${campaignId}/wiki-editors`;
 
-async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers } });
-  const body = (await response.json().catch(() => ({}))) as { success?: boolean; error?: string } & T;
-  if (!response.ok || body.success === false) throw new Error(body.error ?? response.statusText);
-  return body;
-}
+const editorsWire: Parser<WikiEditors> = looseObject({
+  editors: arr(obj({ contentId: str, characterId: nullable(str), partyId: nullable(str) })),
+  editable: arr(str),
+});
 
-export async function fetchWikiEditors(campaignId: string): Promise<WikiEditors> {
-  const body = await request<WikiEditors>(editorsUrl(campaignId));
-  return { editors: body.editors, editable: body.editable };
+const wikiError: ErrorFactory = (status, message) => new Error(message ?? String(status));
+
+export function fetchWikiEditors(campaignId: string): Promise<WikiEditors> {
+  return fetchWire(editorsUrl(campaignId), undefined, editorsWire, wikiError, { requireSuccess: true });
 }
 
 /** Replaces the editors of one entry */
 export async function saveWikiEditors(campaignId: string, contentId: string, editors: Audience): Promise<void> {
-  await request(editorsUrl(campaignId), { method: 'PUT', body: JSON.stringify({ contentId, characters: editors.characters, parties: editors.parties }) });
+  await fetchWire(editorsUrl(campaignId), { method: 'PUT', body: JSON.stringify({ contentId, characters: editors.characters, parties: editors.parties }) }, raw, wikiError, { requireSuccess: true });
 }
 
 /** The editors of one entry as an audience */

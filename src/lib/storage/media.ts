@@ -9,7 +9,7 @@
 import { type Locale, translate } from '../../i18n';
 import { json } from '../http';
 import type { createSupabaseServiceClient } from '../supabase';
-import type { AllowedAssetBucket } from '../assets';
+import { isAllowedAssetBucket, type AllowedAssetBucket } from '../assets';
 import { isRateLimitError, parseQuotaError, type QuotaKind } from './quota';
 
 export type ServiceClient = NonNullable<ReturnType<typeof createSupabaseServiceClient>>;
@@ -79,7 +79,8 @@ export async function campaignMedia(service: ServiceClient, campaignId: string):
     .eq('subject_id', campaignId);
   const byBucket: MediaGroups = new Map();
   for (const row of data ?? []) {
-    const bucket = row.bucket_id as AllowedAssetBucket;
+    const bucket = row.bucket_id;
+    if (!isAllowedAssetBucket(bucket)) continue;
     byBucket.set(bucket, [...(byBucket.get(bucket) ?? []), row.object_path]);
   }
   return byBucket;

@@ -7,8 +7,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Icon from '../base/Icon';
 import { useRealtime } from '../../lib/realtime/useRealtime';
-import type { NotificationItem, NotificationList } from '../../lib/notifications/model';
+import { notificationListWire, type NotificationItem, type NotificationList } from '../../lib/notifications/model';
 import type { TranslationDictionary } from '../../i18n/en';
+import { fetchWire } from '../../lib/api/client';
 
 interface Props {
   labels: TranslationDictionary['notifications'];
@@ -26,9 +27,7 @@ export default function NotificationBell({ labels, locale }: Props) {
 
   const load = useCallback(async () => {
     try {
-      const response = await fetch('/api/notifications');
-      if (!response.ok) throw new Error(String(response.status));
-      setList((await response.json()) as NotificationList);
+      setList(await fetchWire('/api/notifications', undefined, notificationListWire, (status) => new Error(String(status))));
       setFailed(false);
     } catch {
       setFailed(true);

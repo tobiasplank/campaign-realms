@@ -72,6 +72,7 @@ const pageTexts = messagesAttribute({ ...dictionary.errors, sent: dictionary.for
 
 <script>
   import { pageMessages } from '../../lib/ui/pageMessages';
+  import { readAnswer } from '../../lib/api/client';
   import type { ChoiceChangeDetail } from '../../lib/ui/choice-group';
 
   document.addEventListener('choice-change', (event) => {
@@ -107,9 +108,10 @@ const pageTexts = messagesAttribute({ ...dictionary.errors, sent: dictionary.for
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),
       });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || data.error) {
-        showError(data.error ?? 'serverError');
+      const data = await readAnswer(response);
+      const error = data.text('error');
+      if (!response.ok || error) {
+        showError(error ?? 'serverError');
         if (submitBtn) submitBtn.disabled = false;
         return;
       }

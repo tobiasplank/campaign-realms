@@ -10,7 +10,7 @@ import Icon from '../base/Icon';
 import Tag from '../base/Tag';
 import Toggle from '../base/Toggle';
 import { fieldLabel } from '../content/fieldLabels';
-import { fetchSrdEntry } from '../content/wizard/TemplatePicker';
+import { fetchSrdTemplate } from '../content/wizard/TemplatePicker';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
@@ -89,7 +89,7 @@ export default function CatalogDetail({ group, dictionary, locale, identity, sou
         }),
       );
       if (!group.srd) return members;
-      const original = await fetchSrdEntry(group.srd.kind, group.srd.slug).catch(() => null);
+      const original = await fetchSrdTemplate(group.srd.kind, group.srd.slug).catch(() => null);
       const srdColumn: Column = {
         key: 'srd',
         heading: t.detail.srdOriginal,

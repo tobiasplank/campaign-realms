@@ -8,6 +8,7 @@ import { CAMPAIGN_ROLE_ICONS, TRANSFER_PREVIOUS_ROLES, type TransferPreviousRole
 import type { CampaignRole } from '../../../types/database.types';
 import type { CampaignWizardText } from './types';
 import { ServerMessageError, serverMessageOf, shownMessage } from '../../../lib/ui/serverMessage';
+import { readAnswer } from '../../../lib/api/client';
 
 /** A member who can take over the campaign */
 export interface TransferCandidate {
@@ -46,8 +47,8 @@ export default function StepTransfer({ campaignId, candidates, roleNames, t, onT
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ newOwnerId: target, previousRole }),
       });
-      const json = await response.json().catch(() => null);
-      if (!response.ok || !json?.success) throw new ServerMessageError(serverMessageOf(json, text.errors.failed));
+      const answer = await readAnswer(response);
+      if (!response.ok || !answer.flag('success')) throw new ServerMessageError(serverMessageOf(answer.body, text.errors.failed));
       setDone(true);
       onTransferred();
       window.location.assign(redirectHref);

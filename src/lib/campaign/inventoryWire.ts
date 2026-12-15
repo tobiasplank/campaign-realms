@@ -4,6 +4,8 @@
  */
 import type { SealedInventoryChange } from '../crypto/inventory';
 import type { HybridPublicKeys, SigningPublicKeys } from '../crypto/types';
+import { hybridKeysWire, signingKeysWire } from '../crypto/keysWire';
+import { arr, int, looseObject, nullable, obj, oneOf, record, str, type Parser } from '../api/wire';
 
 export type InventoryAuthorRole = 'dm' | 'owner' | 'leader';
 export type InventoryStatus = 'pending' | 'applied' | 'declined' | 'withdrawn';
@@ -128,3 +130,41 @@ export const toInventoryStatus = (value: unknown): InventoryStatus | null =>
   (INVENTORY_STATUSES as readonly unknown[]).includes(value) ? (value as InventoryStatus) : null;
 export const toCheckState = (value: unknown): InventoryCheckState | null => (value === 'waiting' || value === 'confirmed' || value === 'declined' ? value : null);
 export const toAuthorRole = (value: unknown): InventoryAuthorRole => (value === 'owner' || value === 'leader' ? value : 'dm');
+
+// ---------------------------------------------------------------------------
+// Response parsers (audit fix plan WP-21, F-A5-11)
+// ---------------------------------------------------------------------------
+
+const storedEntryWire: Parser<StoredInventoryEntry> = obj({
+  id: str,
+  characterId: nullable(str),
+  partyId: nullable(str),
+  authorId: str,
+  authorRole: oneOf(['dm', 'owner', 'leader'] as const),
+  status: oneOf(['pending', 'applied', 'declined', 'withdrawn'] as const),
+  distributionId: nullable(str),
+  dmKeyVersion: int,
+  readerKeyVersion: int,
+  dmWrappedKey: str,
+  readerWrappedKey: nullable(str),
+  sealed: obj({ iv: str, ciphertext: str, signature: str }),
+  createdAt: str,
+  decidedBy: nullable(str),
+  shopId: nullable(str),
+  checkState: nullable(oneOf(['waiting', 'confirmed', 'declined'] as const)),
+});
+
+const ownerWire: Parser<InventoryOwner> = obj({ id: str, publicKeys: nullable(hybridKeysWire) });
+
+export const inventoryResponseWire: Parser<InventoryResponse> = looseObject({
+  entries: arr(storedEntryWire),
+  authors: record(signingKeysWire),
+  owners: record(ownerWire),
+  members: record(arr(ownerWire)),
+});
+
+export const staleEntriesWire = looseObject({
+  stale: arr(obj({ entryId: str, characterId: nullable(str), partyId: nullable(str), wrappedKey: str, readerKeyVersion: int })),
+});
+
+export const missingWrapsWire = looseObject({ missing: arr(obj({ entryId: str, userId: str })) });

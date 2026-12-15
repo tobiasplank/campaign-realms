@@ -47,6 +47,8 @@ import { fetchWikiReads, markWikiRead, newWikiEntries } from '../../../lib/wiki/
 import { wikiTitlesOf } from '../../../lib/wiki/titles';
 import { useEncounterTitles } from '../../../lib/encounters/titles';
 import { campaignPath } from '../../../lib/campaign/invites';
+import { fetchWire, type ErrorFactory } from '../../../lib/api/client';
+import { arr, looseObject, nullable, obj, raw, str, type Parser } from '../../../lib/api/wire';
 
 interface CampaignDashboardProps {
   lang: Locale;
@@ -77,32 +79,30 @@ const SEVERITY_ICON: Record<LogSeverity, { icon: IconName; tone: string }> = {
   info: { icon: 'info', tone: 'text-fg-muted' },
 };
 
+const dashboardError = (what: string): ErrorFactory => (status) => new Error(`${what} request failed (${status})`);
+const dashboardUrl = (campaignId: string) => `/api/campaigns/${campaignId}/dashboard`;
+
+const attentionCharacterWire = obj({ characterId: str, publicId: str, at: str });
+const attentionWire: Parser<CampaignAttention> = obj({
+  partyRequests: arr(obj({ partyId: str, characterId: str, createdAt: str })),
+  unapproved: arr(attentionCharacterWire),
+  proposals: arr(attentionCharacterWire),
+});
+
 async function fetchAttention(campaignId: string): Promise<CampaignAttention> {
-  const response = await fetch(`/api/campaigns/${campaignId}/dashboard`, { headers: { Accept: 'application/json' } });
-  const body = (await response.json().catch(() => ({}))) as { success?: boolean; attention?: CampaignAttention };
-  if (!response.ok || !body.success || !body.attention) throw new Error('attention request failed');
+  const body = await fetchWire(dashboardUrl(campaignId), undefined, looseObject({ attention: attentionWire }), dashboardError('attention'), { requireSuccess: true });
   return body.attention;
 }
 
 /** Records the visit once per page load; the answer is the start of the window and the entries read after it */
-async function markVisit(campaignId: string): Promise<{ since: string | null; readIds: string[] }> {
-  const response = await fetch(`/api/campaigns/${campaignId}/dashboard`, { method: 'POST', headers: { Accept: 'application/json' } });
-  const body = (await response.json().catch(() => ({}))) as { success?: boolean; since?: string | null; readIds?: string[] };
-  if (!response.ok || !body.success) throw new Error('visit request failed');
-  return { since: body.since ?? null, readIds: Array.isArray(body.readIds) ? body.readIds : [] };
+function markVisit(campaignId: string): Promise<{ since: string | null; readIds: string[] }> {
+  return fetchWire(dashboardUrl(campaignId), { method: 'POST' }, looseObject({ since: nullable(str), readIds: arr(str) }), dashboardError('visit'), { requireSuccess: true });
 }
 
 /** Marks log entries read, or with `all` everything up to now */
 async function markLogsRead(campaignId: string, change: { logIds: string[] } | { all: true }): Promise<void> {
-  const response = await fetch(`/api/campaigns/${campaignId}/dashboard`, {
-    method: 'PATCH',
-    // Survives the navigation when a row is opened
-    keepalive: true,
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify(change),
-  });
-  const body = (await response.json().catch(() => ({}))) as { success?: boolean };
-  if (!response.ok || !body.success) throw new Error('read request failed');
+  // keepalive: survives the navigation when a row is opened
+  await fetchWire(dashboardUrl(campaignId), { method: 'PATCH', keepalive: true, body: JSON.stringify(change) }, raw, dashboardError('read'), { requireSuccess: true });
 }
 
 function Zone({ icon, title, count, action, children }: { icon: IconName; title: string; count?: number; action?: ReactNode; children: ReactNode }) {

@@ -24,10 +24,10 @@ export async function encryptCampaignMessage(
 /**
  * Decrypts a campaign message with the campaign key
  */
-export async function decryptCampaignMessage<T = unknown>(
+export async function decryptCampaignMessage(
   campaignKey: Uint8Array,
   ciphertext: string,
   iv: string
-): Promise<T> {
-  return await decryptJson<T>(campaignKey, { ciphertext, iv });
+): Promise<unknown> {
+  return await decryptJson(campaignKey, { ciphertext, iv });
 }

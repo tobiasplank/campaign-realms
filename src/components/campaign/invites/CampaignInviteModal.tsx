@@ -24,8 +24,30 @@ import { CAMPAIGN_ROLE_ICONS } from '../../../lib/campaign/roles';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import type { CampaignInvite, InviteRole } from '../../../types/database.types';
+import { fetchWire, type ErrorFactory } from '../../../lib/api/client';
+import { arr, int, looseObject, nullable, obj, oneOf, raw, str, type Parser } from '../../../lib/api/wire';
 
 type ActiveInvite = Omit<CampaignInvite, 'campaign_id' | 'created_by'>;
+
+/** The invite routes answer dictionary codes in `error` ([CODE-6] exception for invite routes) */
+class InviteError extends Error {
+  constructor(readonly code: string | undefined) {
+    super('invite request failed');
+  }
+}
+
+const inviteError: ErrorFactory = (_status, code) => new InviteError(code);
+const inviteWire: Parser<ActiveInvite> = obj({
+  id: str,
+  code: str,
+  role: oneOf(['dm', 'player', 'guest'] as const),
+  expires_at: str,
+  max_uses: nullable(int),
+  use_count: int,
+  revoked_at: nullable(str),
+  created_at: str,
+});
+const codeOf = (err: unknown) => (err instanceof InviteError ? err.code : undefined);
 type ExpiryDays = (typeof INVITE_EXPIRY_DAYS)[number];
 type MaxUses = (typeof INVITE_MAX_USES)[number];
 
@@ -56,12 +78,11 @@ export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) 
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(apiBase);
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error);
+      const data = await fetchWire(apiBase, undefined, looseObject({ invites: arr(inviteWire) }), inviteError, { requireSuccess: true });
       setInvites(data.invites);
     } catch (err) {
-      setError(errorFor((err as Error).message, t.loadError));
+      console.error('[invites] Loading invites failed:', err);
+      setError(errorFor(codeOf(err), t.loadError));
     } finally {
       setLoading(false);
     }
@@ -82,17 +103,13 @@ export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) 
     setCreating(true);
     setError(null);
     try {
-      const res = await fetch(apiBase, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role, expiresInDays, maxUses }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error);
-      setInvites((current) => [data.invite, ...current]);
-      copyLink(data.invite);
+      const init = { method: 'POST', body: JSON.stringify({ role, expiresInDays, maxUses }) };
+      const { invite } = await fetchWire(apiBase, init, looseObject({ invite: inviteWire }), inviteError, { requireSuccess: true });
+      setInvites((current) => [invite, ...current]);
+      copyLink(invite);
     } catch (err) {
-      setError(errorFor((err as Error).message, t.createError));
+      console.error('[invites] Creating an invite failed:', err);
+      setError(errorFor(codeOf(err), t.createError));
     } finally {
       setCreating(false);
     }
@@ -102,13 +119,12 @@ export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) 
     setRevokingId(invite.id);
     setError(null);
     try {
-      const res = await fetch(`${apiBase}/${invite.id}`, { method: 'DELETE' });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error);
+      await fetchWire(`${apiBase}/${invite.id}`, { method: 'DELETE' }, raw, inviteError, { requireSuccess: true });
       setInvites((current) => current.filter((item) => item.id !== invite.id));
       showToast(t.revoked);
     } catch (err) {
-      setError(errorFor((err as Error).message, t.revokeError));
+      console.error('[invites] Revoking an invite failed:', err);
+      setError(errorFor(codeOf(err), t.revokeError));
     } finally {
       setRevokingId(null);
     }

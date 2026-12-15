@@ -88,7 +88,7 @@ const shapeClasses = {
 
 <script>
   function setupDropdowns() {
-    const dropdowns = document.querySelectorAll('.realm-dropdown-wrapper');
+    const dropdowns = document.querySelectorAll<HTMLElement>('.realm-dropdown-wrapper');
     dropdowns.forEach((wrapper) => {
       // Find trigger inside wrapper (either button or elements with data-dropdown-trigger / .realm-dropdown-btn)
       const trigger =
@@ -104,8 +104,8 @@ const shapeClasses = {
       if (!trigger || !menu) return;
 
       // Avoid double event listeners if re-run
-      if ((wrapper as any)._dropdownInitialized) return;
-      (wrapper as any)._dropdownInitialized = true;
+      if (wrapper.dataset.dropdownReady === 'true') return;
+      wrapper.dataset.dropdownReady = 'true';
 
       function open() {
         menu?.classList.remove('hidden');

@@ -15,7 +15,7 @@ import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import { answerProposal, fetchProposal, openProposalAsOwner, type OpenProposal } from '../../lib/characters/proposals';
-import { openOwnSection, saveSection, saveSectionWithLog, CharacterApiError } from '../../lib/characters/client';
+import { fetchOwnCharacters, openOwnSection, saveSection, saveSectionWithLog, CharacterApiError } from '../../lib/characters/client';
 import { reportSheetSave } from './logReport';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { acceptedCompanions, applyAccepted, applyChange, changesBuild, PROPOSAL_LIMITS, PROPOSAL_VERSION, type ProposalItem } from '../../lib/rules/srd521/proposals';
@@ -25,7 +25,6 @@ import { resolveBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterBuild, CharacterSheet } from '../../lib/rules/srd521/types';
 import type { CharacterSheetSection } from '../../lib/rules/srd521/parse';
-import type { CharacterRecord } from '../../lib/characters/wire';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
@@ -74,9 +73,11 @@ type Answer = { accepted: boolean | null; comment: string };
 
 /** A stored section with its handle (the sheet is the base the accepted points apply to) */
 async function loadOwnSection<S extends 'sheet' | 'card'>(characterId: string, section: S, identity: Identity) {
-  const response = await fetch('/api/characters', { headers: { Accept: 'application/json' } });
-  const body = (await response.json().catch(() => ({}))) as { records?: CharacterRecord[] };
-  const record = body.records?.find((candidate) => candidate.id === characterId);
+  const records = await fetchOwnCharacters().catch((err: unknown) => {
+    console.error('[characters] Loading own characters failed:', err);
+    return [];
+  });
+  const record = records.find((candidate) => candidate.id === characterId);
   const stored = record?.sections[section];
   if (!stored) return null;
   const opened = await openOwnSection(characterId, section, stored, identity);

@@ -25,7 +25,7 @@ import SearchField from '../../base/SearchField';
 import SegmentedControl from '../../base/SegmentedControl';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { HeldItem } from '../../../lib/campaign/inventory';
-import { bothHands, canRefuel, equip, fitsSlot, handednessOf, isConsumable, setFuel, setGrip, unequip, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
+import { bothHands, canRefuel, equip, fitsSlot, handednessOf, isConsumable, parseDraggedLine, setFuel, setGrip, unequip, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
 import { itemUse } from '../../../lib/items/use';
 import NumberStepper from '../../base/NumberStepper';
 import type { ItemData } from '../../../lib/srd/schema';
@@ -110,8 +110,8 @@ export default function PaperDoll({ equipped, onChange, items, itemOf, labelOf, 
 
   const readDrop = (event: DragEvent): (WornItem & { fromSlot?: EquipmentSlot }) | null => {
     try {
-      const worn = JSON.parse(event.dataTransfer.getData(DRAG_TYPE)) as WornItem & { fromSlot?: EquipmentSlot };
-      return typeof worn?.ref === 'string' ? worn : null;
+      const value: unknown = JSON.parse(event.dataTransfer.getData(DRAG_TYPE));
+      return parseDraggedLine(value);
     } catch {
       return null;
     }

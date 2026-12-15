@@ -887,7 +887,7 @@ class Checker {
   }
 
   text(path: string, value: unknown) {
-    const text = parseLocalizedText(value as never);
+    const text = parseLocalizedText(value);
     if (!text) return this.fail(path, 'not a localized text');
     for (const lang of this.languages) {
       if (!text[lang]?.trim()) this.fail(path, `missing language ${lang}`);
@@ -1659,6 +1659,18 @@ export function validateContentData(kind: ContentKind, data: unknown, languages:
   const checker = new Checker(languages);
   CHECKS[kind]?.(checker, data);
   return checker.problems;
+}
+
+/**
+ * Typed rules data of a kind, or null when it fails `validateContentData`
+ * (audit fix plan WP-21, F-A5-12). The one place that narrows checked data
+ * to its kind's type; callers never cast `data` themselves. `languages`
+ * names the languages every text must carry (none for display reads).
+ */
+export function parseContentData<K extends keyof ContentDataByKind>(kind: K, data: unknown, languages: readonly string[] = []): ContentDataByKind[K] | null {
+  if (validateContentData(kind, data, languages).length > 0) return null;
+  // Checked field by field above; the checks are the type's strict parser
+  return data as ContentDataByKind[K];
 }
 
 /**

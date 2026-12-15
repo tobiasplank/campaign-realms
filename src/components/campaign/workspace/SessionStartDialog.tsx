@@ -16,6 +16,8 @@ import SegmentedControl from '../../base/SegmentedControl';
 import { getTranslations, type Locale } from '../../../i18n';
 import { endFromClock, endFromTimer } from '../../../lib/campaign/sessionTimer';
 import { formatMessage } from '../../../lib/ui/format';
+import { postSessionAction } from '../../../lib/campaign/sessionsClient';
+import { shownMessage } from '../../../lib/ui/serverMessage';
 
 export const OPEN_SESSION_START_EVENT = 'open-session-start';
 
@@ -223,19 +225,12 @@ export default function SessionStartDialog({ campaignId, lang }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(`/api/campaigns/${campaignId}/sessions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'start', plannedEndAt: plannedEnd?.toISOString() }),
-      });
-      const body = (await response.json().catch(() => null)) as { success?: boolean; error?: string } | null;
-      if (response.ok && body?.success) {
-        window.location.reload();
-        return;
-      }
-      setError(typeof body?.error === 'string' ? body.error : t.networkError);
-    } catch {
-      setError(t.networkError);
+      await postSessionAction(campaignId, { action: 'start', plannedEndAt: plannedEnd?.toISOString() });
+      window.location.reload();
+      return;
+    } catch (err) {
+      console.error('[sessions] Starting the session failed:', err);
+      setError(shownMessage(err, t.networkError));
     }
     setBusy(false);
   };

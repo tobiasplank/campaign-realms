@@ -30,7 +30,11 @@ import { parsePlayState, type CharacterPlayState } from '../play/state';
 import { reducePlayState } from '../play/detach';
 import { buildRefs, isFormerRef, reduceReferences } from '../rules/srd521/references';
 import type { OwnerCheckpointReason } from './checkpoints';
-import type { CampaignCharacterRecord, CampaignRecipientKind, CharacterRecord, CharacterStatus, StoredSection } from './wire';
+import { approvalRecordWire, campaignCharacterRecordWire, characterRecordWire, type ApprovalRecord, type CampaignCharacterRecord, type CampaignRecipientKind, type CharacterRecord, type CharacterStatus, type StoredSection } from './wire';
+import { fetchWire, type ErrorFactory } from '../api/client';
+import { arr, int, looseObject, narrowed, nullable, obj, raw, record, str, type Parser } from '../api/wire';
+import { toCampaignRole } from '../campaign/roles';
+import type { CampaignCharacterLists, CampaignPlayer } from './server';
 
 export interface SectionValues {
   card: CharacterCardSection;
@@ -132,25 +136,27 @@ export async function openOwnSection<S extends CharacterSectionName>(
   }
 }
 
-export async function request<T>(url: string, init: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers },
-  });
-  const body = (await response.json().catch(() => ({}))) as { error?: string } & T;
-  if (!response.ok) throw new CharacterApiError(response.status, body.error ?? response.statusText);
-  return body;
+// Without a server text the views show their own fallback, which they do for status 500
+const characterError: ErrorFactory = (status, message) => (message ? new CharacterApiError(status, message) : new CharacterApiError(500, 'unexpected-response'));
+
+/** JSON request of the character routes; the answer is read only through `parser` (audit WP-21) */
+export function request(url: string, init: RequestInit): Promise<unknown>;
+export function request<T>(url: string, init: RequestInit, parser: Parser<T>): Promise<T>;
+export function request(url: string, init: RequestInit, parser: Parser<unknown> = raw): Promise<unknown> {
+  return fetchWire(url, init, parser, characterError);
 }
 
 /** The caller's own character as stored now (after autosaves), or null */
 export async function fetchOwnCharacter(characterId: string): Promise<CharacterRecord | null> {
-  const { records } = await request<{ records: CharacterRecord[] }>('/api/characters', { method: 'GET' });
+  const records = await fetchOwnCharacters();
   return records.find((record) => record.id === characterId) ?? null;
 }
 
+export const createdWire = looseObject({ id: str, publicId: str, keyVersion: int });
+
 /** Creates an empty draft; `reserveCampaignId`: a DM role parks it in reserve for a later player of that campaign */
 export async function createCharacter(reserveCampaignId?: string): Promise<{ id: string; publicId: string; keyVersion: number }> {
-  return request('/api/characters', { method: 'POST', body: JSON.stringify(reserveCampaignId ? { reserveCampaignId } : {}) });
+  return request('/api/characters', { method: 'POST', body: JSON.stringify(reserveCampaignId ? { reserveCampaignId } : {}) }, createdWire);
 }
 
 /**
@@ -209,12 +215,13 @@ export async function storeSection<S extends CharacterSectionName>(
     revision === 1
       ? await wrapKeyForOwner(handle.key, ownerContext(characterId, section, handle.keyVersion, identity), identity.publicKeys)
       : undefined;
-  const body = await request<{ logId?: unknown }>(`/api/characters/${characterId}/sections/${section}`, {
-    method: 'PUT',
-    body: JSON.stringify({ envelope, ...(wrappedKey ? { wrappedKey } : {}) }),
-  });
+  const body = await request(
+    `/api/characters/${characterId}/sections/${section}`,
+    { method: 'PUT', body: JSON.stringify({ envelope, ...(wrappedKey ? { wrappedKey } : {}) }) },
+    looseObject({}, { logId: nullable(str) }),
+  );
   checkRevision(revisionStore, characterId, section, revision);
-  const logId = typeof body.logId === 'string' ? body.logId : null;
+  const logId = body.logId ?? null;
   return { handle: { ...handle, revision }, stored: { envelope, wrappedKey: wrappedKey ?? ownerWrappedKey }, logId };
 }
 
@@ -228,7 +235,7 @@ export async function deleteCharacter(characterId: string, media: string[]): Pro
 
 /** Copies the live card, sheet and story as a checkpoint; null when nothing changed since the newest one */
 export async function createCheckpoint(characterId: string, reason: OwnerCheckpointReason): Promise<string | null> {
-  const body = await request<{ id: string | null }>(`/api/characters/${characterId}/checkpoints`, { method: 'POST', body: JSON.stringify({ reason }) });
+  const body = await request(`/api/characters/${characterId}/checkpoints`, { method: 'POST', body: JSON.stringify({ reason }) }, looseObject({ id: nullable(str) }));
   return body.id;
 }
 
@@ -368,10 +375,8 @@ export async function uploadPortrait(webp: Blob): Promise<{ path: string; key: s
   const form = new FormData();
   form.append('bucket', PORTRAIT_BUCKET);
   form.append('file', new File([encrypted.slice().buffer], 'portrait.bin', { type: 'application/octet-stream' }));
-  const response = await fetch('/api/assets/upload', { method: 'POST', body: form });
-  const body = (await response.json().catch(() => ({}))) as { path?: string; error?: string };
-  if (!response.ok || !body.path) throw new CharacterApiError(response.status, body.error ?? response.statusText);
-  return { path: body.path, key: bytesToBase64(key) };
+  const { path } = await request('/api/assets/upload', { method: 'POST', body: form }, looseObject({ path: str }));
+  return { path, key: bytesToBase64(key) };
 }
 
 export async function deletePortrait(path: string): Promise<void> {
@@ -447,10 +452,42 @@ export async function duplicateCharacter(
   return { id: created.id, publicId: created.publicId, handles };
 }
 
+const campaignPlayersWire = looseObject({
+  members: arr(obj({ id: str, name: str, role: narrowed(toCampaignRole) })),
+  records: arr(campaignCharacterRecordWire),
+});
+
+/** Members (names and roles) and every character of the campaign (cards readable by members, sections granted to the reader) */
+export function fetchCampaignPlayers(campaignId: string): Promise<{ members: CampaignPlayer[]; records: CampaignCharacterRecord[] }> {
+  return request(`/api/campaigns/${campaignId}/characters?players=1`, { method: 'GET' }, campaignPlayersWire);
+}
+
 /** Every character of the campaign (cards readable by members, sections granted to the reader) */
 export async function fetchCampaignRecords(campaignId: string): Promise<CampaignCharacterRecord[]> {
-  const response = await fetch(`/api/campaigns/${campaignId}/characters?players=1`);
-  if (!response.ok) throw new Error(`Loading characters failed (${response.status})`);
-  const body = (await response.json()) as { records?: CampaignCharacterRecord[] };
-  return body.records ?? [];
+  return (await fetchCampaignPlayers(campaignId)).records;
+}
+
+/** The caller's own characters with owner grants */
+export async function fetchOwnCharacters(): Promise<CharacterRecord[]> {
+  return (await request('/api/characters', { method: 'GET' }, looseObject({ records: arr(characterRecordWire) }))).records;
+}
+
+/** Approvals of a character */
+export async function fetchApprovals(characterId: string): Promise<ApprovalRecord[]> {
+  return (await request(`/api/characters/${characterId}/approvals`, { method: 'GET' }, looseObject({ approvals: arr(approvalRecordWire) }))).approvals;
+}
+
+/** One character of the campaign as the review page shows it */
+export async function fetchCampaignCharacter(campaignId: string, publicId: string): Promise<CampaignCharacterRecord> {
+  const url = `/api/campaigns/${campaignId}/characters?character=${encodeURIComponent(publicId)}`;
+  return (await request(url, { method: 'GET' }, looseObject({ record: campaignCharacterRecordWire }))).record;
+}
+
+/** The character lists of the campaign workspace */
+export function fetchCampaignCharacterLists(campaignId: string): Promise<CampaignCharacterLists> {
+  return request(
+    `/api/campaigns/${campaignId}/characters`,
+    { method: 'GET' },
+    looseObject({ own: arr(characterRecordWire), ownApprovals: record(arr(approvalRecordWire)), others: arr(campaignCharacterRecordWire) }),
+  );
 }

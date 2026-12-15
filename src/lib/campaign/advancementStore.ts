@@ -18,7 +18,8 @@ import { fetchCampaignContent, openCampaignContent, saveCampaignContent, Content
 import { saveWithRetry } from '../campaignContent/library';
 import type { CampaignKeys } from './keys';
 import { fetchMemberKeys } from './memberKeys';
-import type { MessageEnvelope } from './rollStream';
+import { fetchStreamMessages, postStreamMessage } from './rollStream';
+import { isObject } from '../validate';
 import { emptyLedger, parseAdvancementRequest, type AdvancementLedger, type AdvancementRequest, type OpenRequest } from './advancements';
 
 export interface OpenLedger {
@@ -96,15 +97,7 @@ export async function sendAdvancementRequest(campaignId: string, keys: CampaignK
   const signature = bytesToBase64(signHybrid('advancement-request', signedBytes(campaignId, identity.userId, normalized), identity.signingKeys));
   const content: SignedRequest = { request: normalized, signature };
   const { ciphertext, iv } = await encryptCampaignMessage(campaignKey.key, content);
-  const response = await fetch(`/api/campaigns/${campaignId}/messages`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ type: 'advancement', keyVersion: campaignKey.version, iv, ciphertext }),
-  });
-  if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { error?: string };
-    throw new AdvancementError(response.status, body.error ?? 'send failed');
-  }
+  await postStreamMessage(campaignId, { type: 'advancement', keyVersion: campaignKey.version, iv, ciphertext }, (status, text) => new AdvancementError(status, text ?? 'send failed'));
 }
 
 /**
@@ -112,21 +105,20 @@ export async function sendAdvancementRequest(campaignId: string, keys: CampaignK
  * newest first. Entries under an older campaign key are left out.
  */
 export async function loadAdvancementRequests(campaignId: string, keys: CampaignKeys): Promise<OpenRequest[]> {
-  const response = await fetch(`/api/campaigns/${campaignId}/messages?type=advancement`, { headers: { Accept: 'application/json' } });
-  const body = (await response.json().catch(() => ({}))) as { success?: boolean; messages?: MessageEnvelope[]; error?: string };
-  if (!response.ok || !body.success || !body.messages) throw new AdvancementError(response.status, body.error ?? 'load failed');
+  const messages = await fetchStreamMessages(campaignId, 'advancement', (status, text) => new AdvancementError(status, text ?? 'load failed'));
   const campaignKey = keys.keys.campaign;
-  if (!campaignKey || body.messages.length === 0) return [];
+  if (!campaignKey || messages.length === 0) return [];
   const members = new Map((await fetchMemberKeys(campaignId)).map((member) => [member.userId, member.publicKeys]));
   const result: OpenRequest[] = [];
-  for (const envelope of body.messages) {
+  for (const envelope of messages) {
     if (envelope.keyVersion !== campaignKey.version) continue;
     const senderKeys = members.get(envelope.senderId);
     if (!senderKeys) continue;
     try {
-      const content = (await decryptCampaignMessage(campaignKey.key, envelope.ciphertext, envelope.iv)) as Partial<SignedRequest> | null;
-      const request = parseAdvancementRequest(content?.request);
-      if (!request || typeof content?.signature !== 'string') continue;
+      const content = await decryptCampaignMessage(campaignKey.key, envelope.ciphertext, envelope.iv);
+      if (!isObject(content) || typeof content.signature !== 'string') continue;
+      const request = parseAdvancementRequest(content.request);
+      if (!request) continue;
       const valid = verifyHybrid(
         'advancement-request',
         signedBytes(campaignId, envelope.senderId, request),

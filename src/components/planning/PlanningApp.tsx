@@ -51,8 +51,9 @@ import {
   type PlanFolderPayload,
 } from '../../lib/planning/entry';
 import { deletePlanItem, loadPlanning, savePlanEntry, savePlanFolder, type OpenPlanEntry, type OpenPlanFolder, type PlanningLoad } from '../../lib/planning/store';
-import { ServerMessageError, serverMessageOf, shownMessage } from '../../lib/ui/serverMessage';
+import { shownMessage } from '../../lib/ui/serverMessage';
 import { scrollBehavior } from '../../lib/ui/motion';
+import { fetchSessionFolders, postSessionAction, type LinkedSession } from '../../lib/campaign/sessionsClient';
 
 interface PlanningAppProps {
   lang: Locale;
@@ -68,13 +69,6 @@ interface PlanningAppProps {
 
 type Dictionary = TranslationDictionary;
 type Labels = Dictionary['planning'];
-
-interface LinkedSession {
-  id: string;
-  startedAt: string;
-  endedAt: string | null;
-  planFolderId: string | null;
-}
 
 interface SessionState {
   running: { id: string; planFolderId?: string | null } | null;
@@ -101,19 +95,6 @@ export default function PlanningApp(props: PlanningAppProps) {
   );
 }
 
-async function fetchSessions(campaignId: string): Promise<SessionState> {
-  const response = await fetch(`/api/campaigns/${campaignId}/sessions?folders=1`, { headers: { Accept: 'application/json' } });
-  const body = (await response.json().catch(() => null)) as { session?: SessionState['running']; linked?: LinkedSession[] } | null;
-  return { running: body?.session ?? null, linked: body?.linked ?? [] };
-}
-
-async function postSession(campaignId: string, body: Record<string, unknown>): Promise<void> {
-  const response = await fetch(`/api/campaigns/${campaignId}/sessions`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
-  if (!response.ok) {
-    const data: unknown = await response.json().catch(() => null);
-    throw new ServerMessageError(serverMessageOf(data, ''));
-  }
-}
 
 function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Dictionary }) {
   const { dictionary, identity } = props;
@@ -139,7 +120,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
       const campaignKeys = await ensureCampaignKeys(props.campaignId, identity);
       const [planning, sessionState, prepared] = await Promise.all([
         loadPlanning(props.campaignId, campaignKeys, identity),
-        fetchSessions(props.campaignId),
+        fetchSessionFolders(props.campaignId),
         props.encountersHref ? loadPreparedEncounters(props.campaignId, campaignKeys, identity).catch(() => []) : Promise.resolve([]),
       ]);
       setKeys(campaignKeys);
@@ -260,8 +241,8 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
   const sessionAction = async (body: Record<string, unknown>, message: string) => {
     setBusy(true);
     try {
-      await postSession(props.campaignId, body);
-      setSessions(await fetchSessions(props.campaignId));
+      await postSessionAction(props.campaignId, body);
+      setSessions(await fetchSessionFolders(props.campaignId));
       showToast(message, 'success');
     } catch (err) {
       showToast(shownMessage(err, t.sessionFailed), 'danger');

@@ -11,7 +11,7 @@
  * Resistance (per day). Their limits are read from the stat block text.
  */
 import { parseLocalizedText, type LocalizedText } from '../srd/content';
-import { MONSTER_SECTIONS, validateContentData, type MonsterData, type MonsterEntry, type MonsterSection } from '../srd/schema';
+import { MONSTER_SECTIONS, parseContentData, type MonsterData, type MonsterEntry, type MonsterSection } from '../srd/schema';
 import { parseEncounterMarker } from '../play/state';
 import { creatureAttack, parseCompanionPlay, restCompanion, type CompanionPlay, type CreatureAttack } from '../play/companions';
 
@@ -63,11 +63,11 @@ export function parseNpcStatBlockSheet(value: unknown): NpcStatBlockSheet | null
   const keys = Object.keys(value);
   if (keys.length !== 5 || !['version', 'kind', 'name', 'statBlock', 'source'].every((key) => Object.hasOwn(value, key))) return null;
   if (value.version !== NPC_STATBLOCK_VERSION || value.kind !== 'statblock') return null;
-  if (!(STATBLOCK_SOURCES as readonly unknown[]).includes(value.source)) return null;
-  const name = parseLocalizedText(value.name as never);
-  if (!name) return null;
-  if (validateContentData('monster', value.statBlock, []).length > 0) return null;
-  return npcStatBlockSheet(name, value.statBlock as MonsterData, value.source as StatBlockSource);
+  const source = STATBLOCK_SOURCES.find((entry) => entry === value.source);
+  const name = parseLocalizedText(value.name);
+  const statBlock = parseContentData('monster', value.statBlock);
+  if (!source || !name || !statBlock) return null;
+  return npcStatBlockSheet(name, statBlock, source);
 }
 
 export const emptyStatBlockPlay = (): NpcStatBlockPlay => ({ version: NPC_STATBLOCK_VERSION, kind: 'statblock', damage: 0, tempHp: 0, tempMax: 0 });

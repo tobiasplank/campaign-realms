@@ -9,25 +9,20 @@ import { decryptCampaignMessage } from '../crypto/campaignCrypto';
 import type { Identity } from '../crypto/identity';
 import { campaignPath } from '../campaign/invites';
 import { parseEventBody } from './events';
+import { fetchWire } from '../api/client';
+import { arr, int, looseObject, obj, str } from '../api/wire';
 
-interface StartEnvelope {
-  encounterId: string;
-  keyVersion: number;
-  iv: string;
-  ciphertext: string;
-}
+const startsWire = looseObject({ starts: arr(obj({ encounterId: str, keyVersion: int, iv: str, ciphertext: str })) });
 
 export const encountersPath = (campaignPublicId: string): string => `${campaignPath(campaignPublicId)}/encounters`;
 
 export async function loadEncounterTitles(campaignId: string, identity: Identity): Promise<Map<string, string>> {
-  const response = await fetch(`/api/campaigns/${campaignId}/encounters?titles=1`, { headers: { Accept: 'application/json' } });
-  const body = (await response.json().catch(() => ({}))) as { success?: boolean; starts?: StartEnvelope[] };
-  if (!response.ok || !body.success) throw new Error('loading encounter titles failed');
+  const body = await fetchWire(`/api/campaigns/${campaignId}/encounters?titles=1`, undefined, startsWire, () => new Error('loading encounter titles failed'), { requireSuccess: true });
   const key = (await ensureCampaignKeys(campaignId, identity)).keys.campaign;
   const titles = new Map<string, string>();
   if (!key) return titles;
   await Promise.all(
-    (body.starts ?? []).map(async (start) => {
+    body.starts.map(async (start) => {
       if (start.keyVersion !== key.version) return;
       try {
         const event = parseEventBody(await decryptCampaignMessage(key.key, start.ciphertext, start.iv), 'all');

@@ -20,7 +20,7 @@ import { monsterChase, type ChaseValues } from './pursuit';
 import type { Ability } from '../srd/schema';
 import { ATTACK_NAME_MAX, LEGENDARY_ACTIONS, LEGENDARY_RESISTANCE, RESOURCES_MAX, type AttackOption, type ResourceEntry } from './events';
 import { legendaryLimits, limitedEntries, limitIn, usesOf } from '../npcs/statBlock';
-import type { MonsterData } from '../srd/schema';
+import { parseContentData, type MonsterData } from '../srd/schema';
 import type { LocalizedText } from '../srd/content';
 
 export interface SourceOption {
@@ -159,11 +159,12 @@ export async function loadEncounterSources(
         const challenge = Number(opened.value.payload.data.challengeRating);
         const values = combatStatsOf(opened.value.payload.data);
         const actions = attackOptionsOf(opened.value.payload.data, locale);
-        const resources = resourcesOf(opened.value.payload.data as unknown as MonsterData, locale);
+        const monster = parseContentData('monster', opened.value.payload.data);
+        const resources = monster ? resourcesOf(monster, locale) : [];
         const stats = values ? { ...values, ...actions, ...(resources.length > 0 ? { resources } : {}) } : null;
         creatures.push({
           ...(stats ? { stats } : {}),
-          statBlock: { name: opened.value.payload.name, data: opened.value.payload.data as unknown as MonsterData },
+          ...(monster ? { statBlock: { name: opened.value.payload.name, data: monster } } : {}),
           source: 'creature',
           ref: record.id,
           name: localize(opened.value.payload.name, locale),

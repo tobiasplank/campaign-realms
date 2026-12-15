@@ -21,6 +21,7 @@ import {
 } from '../../lib/images/compressor';
 import { formatBytes } from '../../lib/storage/quota';
 import type { TranslationDictionary } from '../../i18n/en';
+import { readAnswer } from '../../lib/api/client';
 
 export interface ImageUploadValue {
   url: string;
@@ -89,18 +90,19 @@ export default function ImageUploadField({
       formData.append('thumb', result.thumbnail.file);
 
       const response = await fetch(uploadUrl, { method: 'POST', body: formData });
-      const json = await response.json().catch(() => null);
+      const answer = await readAnswer(response);
+      const url = answer.text('url');
 
-      if (!response.ok || !json?.success || typeof json.url !== 'string') {
+      if (!response.ok || !answer.flag('success') || !url) {
         // Quota and rate limits come with a translated message from the server.
         const limitHit = response.status === 413 || response.status === 429;
-        setError(limitHit && typeof json?.error === 'string' ? json.error : labels.uploadFailed);
+        setError((limitHit && answer.text('error')) || labels.uploadFailed);
         return;
       }
 
       setCropping(false);
       onChange({
-        url: json.url,
+        url,
         crops: {},
         stats: {
           originalSize: result.full.originalSize,

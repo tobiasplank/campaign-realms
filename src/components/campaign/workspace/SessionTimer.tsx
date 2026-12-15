@@ -15,6 +15,8 @@ import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { remainingParts, timerState, type RunningSession } from '../../../lib/campaign/sessionTimer';
+import { fetchRunningSession, postSessionAction } from '../../../lib/campaign/sessionsClient';
+import { shownMessage } from '../../../lib/ui/serverMessage';
 
 interface SessionTimerProps {
   lang: Locale;
@@ -34,11 +36,11 @@ export default function SessionTimer({ lang, campaignId, isDm, initial }: Sessio
   const toasted = useRef<string | null>(null);
 
   const reload = useCallback(async () => {
-    const response = await fetch(`/api/campaigns/${campaignId}/sessions`, { headers: { Accept: 'application/json' } }).catch(() => null);
-    const body = (await response?.json().catch(() => null)) as { session?: RunningSession | null } | null;
-    if (response?.ok && body) {
-      setSession(body.session ?? null);
+    try {
+      setSession(await fetchRunningSession(campaignId));
       setNow(Date.now());
+    } catch (err) {
+      console.error('[sessions] Reloading the session failed:', err);
     }
   }, [campaignId]);
   useRealtime(campaignId, LIVE_TABLES, () => void reload());
@@ -89,20 +91,12 @@ export default function SessionTimer({ lang, campaignId, isDm, initial }: Sessio
   const act = async (body: Record<string, unknown>) => {
     setBusy(true);
     try {
-      const response = await fetch(`/api/campaigns/${campaignId}/sessions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const result = (await response.json().catch(() => null)) as { error?: string } | null;
-      if (!response.ok) {
-        showToast(result?.error ?? t.networkError, 'danger');
-        return;
-      }
+      await postSessionAction(campaignId, body);
       if (body.action === 'end') window.location.reload();
       else await reload();
-    } catch {
-      showToast(t.networkError, 'danger');
+    } catch (err) {
+      console.error('[sessions] Changing the session failed:', err);
+      showToast(shownMessage(err, t.networkError), 'danger');
     } finally {
       setBusy(false);
     }

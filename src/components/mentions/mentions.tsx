@@ -24,6 +24,7 @@ import { parseMentionRef, splitMentions } from '../../lib/mentions';
 import type { VeilHints } from '../../lib/textFragments/fragment';
 import { Veil } from '../codex/WikiDocView';
 import { compareLabels } from '../../lib/ui/collate';
+import { fetchSrdNames } from '../../lib/srd/client';
 
 export const MENTION_GROUPS = ['place', 'group', 'person', 'character', 'quest', 'monster', 'spell', 'item'] as const;
 export type MentionGroup = (typeof MENTION_GROUPS)[number];
@@ -73,10 +74,7 @@ export const useMentions = (): MentionDirectory | null => useContext(MentionCont
 
 let srdCache: Promise<SrdIndexEntry[]> | null = null;
 function fetchSrdIndex(): Promise<SrdIndexEntry[]> {
-  srdCache ??= fetch('/api/srd/names', { headers: { Accept: 'application/json' } })
-    .then((response) => (response.ok ? (response.json() as Promise<{ entries: SrdIndexEntry[] }>) : Promise.reject(new Error(String(response.status)))))
-    .then((body) => body.entries)
-    .catch((err) => {
+  srdCache ??= fetchSrdNames().catch((err) => {
       srdCache = null;
       throw err;
     });

@@ -8,7 +8,7 @@ export interface AuditLogParams {
   action: string;
   targetType: 'user' | 'campaign' | 'system' | 'srd';
   targetId?: string | null;
-  metadata?: Record<string, any>;
+  metadata?: { [key: string]: Json | undefined };
   ipAddress?: string | null;
   client?: SupabaseClient<Database> | null;
 }
@@ -29,7 +29,7 @@ export async function logAdminAction(params: AuditLogParams): Promise<boolean> {
       action: params.action,
       target_type: params.targetType,
       target_id: params.targetId ?? null,
-      metadata: (params.metadata ?? {}) as NonNullable<Json>,
+      metadata: params.metadata ?? {},
       ip_address: params.ipAddress ?? null,
     });
 

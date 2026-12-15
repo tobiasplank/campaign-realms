@@ -11,6 +11,8 @@
  */
 import { hasOnly, isInt, isOneOf } from '../validate';
 import { decryptJson, encryptJson } from '../crypto/aes';
+import { fetchWire } from '../api/client';
+import { arr, int, looseObject, obj, oneOf, str, type Parser } from '../api/wire';
 import { utf8ToBytes } from '../crypto/encoding';
 import { ABILITIES, type Ability } from '../srd/schema';
 import { ROLL_KINDS, type RollKind } from './rollLog';
@@ -187,15 +189,21 @@ export async function openPlayRequest(key: Uint8Array, characterId: string, keyV
 // API
 // ---------------------------------------------------------------------------
 
-async function call<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { headers: { 'content-type': 'application/json' }, ...init });
-  const body = (await response.json().catch(() => null)) as ({ success: boolean; error?: string } & T) | null;
-  if (!response.ok || !body?.success) throw new Error(body?.error ?? `HTTP ${response.status}`);
-  return body;
-}
+const call = <T>(url: string, init: RequestInit | undefined, parser: Parser<T>): Promise<T> =>
+  fetchWire(url, init, parser, (status, message) => new Error(message ?? `HTTP ${status}`), { requireSuccess: true });
+
+const storedRequestWire: Parser<StoredPlayRequest> = obj({
+  id: str,
+  kind: oneOf(['change', 'roll'] as const),
+  keyVersion: int,
+  iv: str,
+  ciphertext: str,
+  senderId: str,
+  createdAt: str,
+});
 
 export async function fetchPlayRequests(characterId: string): Promise<StoredPlayRequest[]> {
-  const body = await call<{ requests: StoredPlayRequest[] }>(`/api/characters/${characterId}/play-requests`);
+  const body = await call(`/api/characters/${characterId}/play-requests`, undefined, looseObject({ requests: arr(storedRequestWire) }));
   return body.requests;
 }
 
@@ -206,10 +214,10 @@ export async function sendPlayRequest(key: Uint8Array, characterId: string, keyV
   await call(`/api/characters/${characterId}/play-requests`, {
     method: 'POST',
     body: JSON.stringify({ id, kind: body.kind, keyVersion, ...sealed }),
-  });
+  }, looseObject({}));
 }
 
 export async function deletePlayRequests(characterId: string, ids: string[]): Promise<void> {
   if (ids.length === 0) return;
-  await call(`/api/characters/${characterId}/play-requests`, { method: 'DELETE', body: JSON.stringify({ ids }) });
+  await call(`/api/characters/${characterId}/play-requests`, { method: 'DELETE', body: JSON.stringify({ ids }) }, looseObject({}));
 }
