@@ -4637,6 +4637,7 @@ export const en = {
     },
     attack: {
       title: "Actions",
+      tabs: { label: "Steps of an action", actions: "Actions", spells: "Spellbook", target: "Target", rolls: "Rolls", toTarget: "Choose a target", noRolls: "Nothing rolled this turn yet." },
       spentUse: "Used up",
       economy: {
         label: "What {name} used this turn",
@@ -4771,6 +4772,7 @@ export const en = {
       giveUp: "Give up",
       giveUpNamed: "Give up with {name}",
       moreActions: "More actions",
+      sheetParts: "From the character sheet",
       hiddenFromPlayers: "Hidden",
       unveilNow: "Show now",
       rejoin: "Fight on",

@@ -1962,6 +1962,21 @@
   border-bottom-color: var(--btn-primary-border);
 }
 
+/* Tabs that share the width (encounter action steps, G2): on phones the symbol stands over a short label */
+.realm-tabs--fill .realm-tab {
+  flex: 1 1 0;
+  justify-content: center;
+}
+
+@media (max-width: 639.98px) {
+  .realm-tabs--fill .realm-tab {
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.5rem 0.25rem;
+    font-size: 0.8125rem;
+  }
+}
+
 .realm-tab--pill {
   padding: 0.625rem 1rem;
   font-size: 0.875rem;

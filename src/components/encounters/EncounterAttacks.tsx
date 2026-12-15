@@ -9,7 +9,10 @@
  * override or take back any result. Players never see a monster's armor
  * class or save values: they only learn the outcome.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import Tabs, { tabPanelProps, type TabItem } from '../base/Tabs';
+import ActionResult from './ActionResult';
+import { resultText } from './resultText';
 import TargetPicker from './TargetPicker';
 import type { PortraitRef } from '../../lib/rules/srd521/parse';
 import Button from '../base/Button';
@@ -56,7 +59,12 @@ interface ActionPanelProps {
   onSend: (events: OutgoingEvent[]) => Promise<boolean>;
   /** A reaction prompt's choice (G5): who reacts, with which spell, against whom; read once when the panel mounts */
   preset?: ReactionPreset;
+  /** The acting character's sheet parts (limited uses, standard actions), shown in the Actions tab (G2) */
+  sheetParts?: ReactNode;
 }
+
+/** The panel's tabs (G2): pick an action or a spell, then the target, then read the rolls */
+type PanelTab = 'actions' | 'spells' | 'target' | 'rolls';
 
 /** What a reaction prompt opens the panel with */
 export interface ReactionPreset {
@@ -66,7 +74,7 @@ export interface ReactionPreset {
   target?: string;
 }
 
-export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcSpells, ownPlay, portraits, busy, onSend, preset }: ActionPanelProps) {
+export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcSpells, ownPlay, portraits, busy, onSend, preset, sheetParts }: ActionPanelProps) {
   const t = dictionary.encounters.attack;
   const economy = t.economy;
   const play = dictionary.characters.play;
@@ -84,6 +92,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const [customName, setCustomName] = useState('');
   const [customHit, setCustomHit] = useState(3);
   const [customDamage, setCustomDamage] = useState('1d6');
+  const [tab, setTab] = useState<PanelTab>('actions');
 
   // Follow the turn while the reader hasn't picked someone else
   useEffect(() => {
@@ -91,6 +100,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   }, [preferred, actors, actorPid]);
   useEffect(() => {
     if (state.turn && actors.some((item) => item.pid === state.turn)) setActorPid(state.turn);
+    setTab('actions');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- follow the turn only; a manual choice stays until the next turn
   }, [state.turn]);
 
@@ -109,10 +119,12 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     if (spellIndex >= 0) {
       setChoice({ from: 'spell', index: spellIndex });
       setChosenTargets(wanted?.target ? [wanted.target] : null);
+      setTab('target');
       return;
     }
     setChoice(options.length > 0 ? { from: 'option', index: 0 } : spells.length > 0 ? { from: 'spell', index: 0 } : { from: 'custom' });
     setChosenTargets(null);
+    setTab(options.length > 0 || spells.length === 0 ? 'actions' : 'spells');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when the actor or its lists change in size; a slot spent on a cast keeps the choice
   }, [actorPid, options.length, spells.length]);
 
@@ -181,7 +193,10 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     if (!stored) return;
     // The owner's browser spends the slot as on the sheet
     if (spell && cast && ownState) ownState.update(castWith(ownState.state, ownState.limits, cast));
-    if (queue) setQueue(queue.step + 1 < queue.steps.length ? { ...queue, step: queue.step + 1 } : null);
+    const more = !!queue && queue.step + 1 < queue.steps.length;
+    if (queue) setQueue(more ? { ...queue, step: queue.step + 1 } : null);
+    // Multiattack stays on its target for the next step; otherwise the rolls show
+    if (!more) setTab('rolls');
   };
 
   /** The limited ability behind a stat block action (Fire Breath with Recharge, Spellcasting X/Day) */
@@ -218,7 +233,21 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     setChoice(next);
     setChosenTargets(null);
     setCastIndex('0');
+    // Custom attacks fill their fields here first
+    if (next.from !== 'custom') setTab('target');
   };
+  /** What the actor rolled this turn (reactions included) */
+  const rolled = state.attacks.filter((record) => record.pid === actor.pid && record.seq > state.turnSeq);
+  const nameOf = (pid: string) => state.combatants.find((item) => item.pid === pid)?.name ?? '';
+  const chosenLabel = queued ? queued.name : choice.from === 'spell' && spell ? spell.name : choice.from === 'option' ? (options[choice.index]?.name ?? null) : customName.trim() || t.custom;
+  const tabs: TabItem<PanelTab>[] = [
+    { id: 'actions', label: t.tabs.actions, icon: 'swords' },
+    ...(spells.length > 0 ? [{ id: 'spells' as const, label: t.tabs.spells, icon: 'book-open' as const }] : []),
+    { id: 'target', label: t.tabs.target, icon: 'crosshair' },
+    { id: 'rolls', label: t.tabs.rolls, icon: 'dices', ...(rolled.length > 0 ? { count: rolled.length } : {}) },
+  ];
+  const shown: PanelTab = tab === 'spells' && spells.length === 0 ? 'actions' : tab;
+  const prefix = `action-panel-${actor.pid}`;
 
   return (
     <div className="@container space-y-3 rounded-lg border border-line-subtle bg-surface-sunken p-3" role="group" aria-label={t.title}>
@@ -243,6 +272,9 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
         )}
       </div>
 
+      <Tabs tabs={tabs} value={shown} onChange={setTab} label={t.tabs.label} idPrefix={prefix} className="realm-tabs--fill" />
+
+      <div {...tabPanelProps(prefix, 'actions', shown === 'actions')} className="space-y-4">
       <div className="space-y-2">
         {options.length > 0 && (
           <div className="grid gap-2 @md:grid-cols-2 @3xl:grid-cols-3" role="group" aria-label={t.actions}>
@@ -254,9 +286,26 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
                 // Each step attacks one target; it stays for the next step
                 setChosenTargets(targets.length > 0 ? [targets[0]] : null);
                 setQueue({ steps: actor.multi, step: 0 });
+                setTab('target');
               }, busy)}
           </div>
         )}
+        <div className="flex flex-wrap items-center gap-1.5">{chip('custom', t.custom, !queue && choice.from === 'custom', () => pick({ from: 'custom' }))}</div>
+      </div>
+      {choice.from === 'custom' && !queue && (
+        <div className="grid items-end gap-3 sm:grid-cols-3">
+          <TextField label={t.customName} value={customName} onChange={setCustomName} maxLength={80} />
+          <NumberStepper value={customHit} min={-10} max={30} onChange={setCustomHit} label={t.toHit} decreaseLabel={t.less} increaseLabel={t.more} format={signed} />
+          <TextField label={t.damageFormula} value={customDamage} onChange={setCustomDamage} maxLength={40} placeholder={`1${dictionary.characters.rolls.dieSymbol}8+3`} hint={isDm ? undefined : t.damageHint} />
+          <Button variant="secondary" icon="crosshair" disabled={!customValid} onClick={() => setTab('target')} className="sm:col-span-3 sm:justify-self-start">
+            {t.tabs.toTarget}
+          </Button>
+        </div>
+      )}
+      {sheetParts}
+      </div>
+
+      <div {...tabPanelProps(prefix, 'spells', shown === 'spells')}>
         {spells.length > 0 && (
           <div className="grid gap-2 @md:grid-cols-2 @3xl:grid-cols-3" role="group" aria-label={t.spells}>
             {spells.map((item, index) => {
@@ -266,9 +315,15 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
             })}
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-1.5">{chip('custom', t.custom, !queue && choice.from === 'custom', () => pick({ from: 'custom' }))}</div>
       </div>
 
+      <div {...tabPanelProps(prefix, 'target', shown === 'target')} className="space-y-3">
+      {chosenLabel && (
+        <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+          <span className="font-serif text-base font-semibold text-heading">{chosenLabel}</span>
+          {option && <span className="text-xs text-fg-secondary">{summary(option)}</span>}
+        </p>
+      )}
       {queue && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-line-accent bg-surface px-3 py-2 text-xs">
           <span className="font-semibold text-fg">{formatMessage(t.multiStep, { step: queue.step + 1, count: queue.steps.length })}</span>
@@ -285,15 +340,6 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
         </div>
       )}
 
-      {option && (queue || choice.from === 'custom') && <p className="text-xs text-fg-secondary">{summary(option)}</p>}
-
-      {choice.from === 'custom' && !queue && (
-        <div className="grid items-end gap-3 sm:grid-cols-3">
-          <TextField label={t.customName} value={customName} onChange={setCustomName} maxLength={80} />
-          <NumberStepper value={customHit} min={-10} max={30} onChange={setCustomHit} label={t.toHit} decreaseLabel={t.less} increaseLabel={t.more} format={signed} />
-          <TextField label={t.damageFormula} value={customDamage} onChange={setCustomDamage} maxLength={40} placeholder={`1${dictionary.characters.rolls.dieSymbol}8+3`} hint={isDm ? undefined : t.damageHint} />
-        </div>
-      )}
 
       {spell && spell.entry.level > 0 && casts.length > 0 && (
         <SelectField label={t.castWith} value={String(Math.min(Number(castIndex), casts.length - 1))} options={casts.map((entry, index) => ({ value: String(index), label: castLabel(entry) }))} onChange={setCastIndex} className="max-w-sm" />
@@ -335,29 +381,21 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
           {kind === 'attack' ? (targets.length > 1 ? formatMessage(t.rollEach, { count: targets.length }) : t.roll) : spell ? t.cast : t.use}
         </Button>
       </div>
+      </div>
+
+      <div {...tabPanelProps(prefix, 'rolls', shown === 'rolls')}>
+        {rolled.length === 0 ? (
+          <p className="text-sm text-fg-muted">{t.tabs.noRolls}</p>
+        ) : (
+          <ul className="grid gap-2 @md:grid-cols-2" aria-live="polite">
+            {rolled.map((record) => (
+              <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} nameOf={nameOf} />
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
-}
-
-/** Short result of a record for the target card: "Hit 7", "Miss", "Save failed, 12", "Healed 6" */
-export function resultText(record: AttackRecord, dictionary: TranslationDictionary): string {
-  const t = dictionary.encounters.attack;
-  if (record.outcome === 'void') return t.result.void;
-  if (record.kind === 'effect') {
-    if (record.outcome === 'pending') return t.result.pending;
-    if (record.heals) return formatMessage(t.result.healed, { amount: record.applied });
-    return record.damage > 0 ? formatMessage(t.result.damage, { amount: record.applied }) : formatMessage(t.result.affected, { name: record.name });
-  }
-  if (record.kind === 'save') {
-    if (record.save?.total === null && record.outcome === 'pending') return t.result.saveOwed;
-    const failed = record.save && record.save.total !== null ? record.save.total < record.save.dc : record.outcome === 'hit';
-    const head = failed ? t.result.saveFailed : t.result.saveMade;
-    return record.applied > 0 ? formatMessage(t.result.withAmount, { head, amount: record.applied }) : head;
-  }
-  if (record.outcome === 'pending') return t.result.pending;
-  if (record.outcome === 'miss') return t.outcomes.miss;
-  if (record.outcome === 'none') return t.outcomes.none;
-  return formatMessage(record.critical ? t.result.critical : t.result.hit, { amount: record.applied });
 }
 
 interface ResultChipsProps {

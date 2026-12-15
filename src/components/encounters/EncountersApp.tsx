@@ -654,6 +654,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         pcAttacks={combat.attacks}
         pcArmor={combat.armor}
       pcSpeed={combat.speed}
+      pcSheets={sheets}
       reactionSeconds={moduleSettings.reactionSeconds}
         pcSaves={combat.saves}
         pcSpells={combat.spells}
@@ -799,6 +800,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
       pcAttacks={combat.attacks}
       pcArmor={combat.armor}
       pcSpeed={combat.speed}
+      pcSheets={sheets}
       reactionSeconds={props.reactionSeconds}
       pcSaves={combat.saves}
       pcSpells={combat.spells}

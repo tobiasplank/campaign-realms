@@ -28,6 +28,8 @@ import { scrollBehavior } from '../../lib/ui/motion';
 import { lastRecordSeq, reactionTriggers } from '../../lib/encounters/reactions';
 import { playerView, unveilEvent } from '../../lib/encounters/conceal';
 import ActionResult from './ActionResult';
+import TurnSheetParts from './TurnSheetParts';
+import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { formatMeasure } from '../../lib/ui/units';
 import type { OwnPlay } from './CharacterLink';
 import type { SpellAction } from '../../lib/encounters/actions';
@@ -65,6 +67,8 @@ interface EncounterRunProps {
   pcArmor: ReadonlyMap<string, number>;
   /** Walking Speed of player characters from their sheets, in feet (G2) */
   pcSpeed: ReadonlyMap<string, number>;
+  /** Derived sheets of the reader's own characters: the Actions tab parts on their turn (G2) */
+  pcSheets: ReadonlyMap<string, DerivedSheet>;
   /** Seconds players have to answer a reaction prompt, 0 for none (module options, G5) */
   reactionSeconds: number;
   /** Save bonuses of player characters from their sheets (phase P6d, E5) */
@@ -97,7 +101,7 @@ function storedMod(characterId: string): number {
   }
 }
 
-export default function EncounterRun({ dictionary, lang, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, reactionSeconds, pcSaves, pcSpells, pcChase, ownPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot, countXp }: EncounterRunProps) {
+export default function EncounterRun({ dictionary, lang, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, pcSheets, reactionSeconds, pcSaves, pcSpells, pcChase, ownPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot, countXp }: EncounterRunProps) {
   const t = dictionary.encounters.run;
   const sides = dictionary.encounters.sides;
   const full = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
@@ -941,6 +945,11 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
           portraits={portraits}
           busy={busy !== null}
           onSend={(events) => send('attack', events)}
+          sheetParts={
+            current?.characterId && mine(current) && pcSheets.has(current.characterId) ? (
+              <TurnSheetParts dictionary={dictionary} lang={lang} name={current.name} derived={pcSheets.get(current.characterId)!} play={ownPlay.get(current.characterId)} />
+            ) : undefined
+          }
         />
       )}
       </div>

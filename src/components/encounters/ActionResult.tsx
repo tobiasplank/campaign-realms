@@ -10,7 +10,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import { naturalOf } from '../../lib/encounters/events';
 import type { AttackRecord } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
-import { resultText } from './EncounterAttacks';
+import { resultText } from './resultText';
 
 interface ActionResultProps {
   record: AttackRecord;

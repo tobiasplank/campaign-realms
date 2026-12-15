@@ -32,11 +32,13 @@ interface ActionsTabProps {
   roller?: Roller;
   /** Play state for class uses (complete characters only) */
   play?: { state: CharacterPlayState; limits: PlayLimits; onChange: (next: CharacterPlayState) => void };
+  /** False in an encounter's turn view (G2): the encounter's action cards attack there, the rest of the tab stays the sheet's */
+  attacks?: boolean;
 }
 
 const heading = 'font-serif font-bold text-heading mb-2';
 
-export default function ActionsTab({ sheet, content, labels, dictionary, roller, play }: ActionsTabProps) {
+export default function ActionsTab({ sheet, content, labels, dictionary, roller, play, attacks = true }: ActionsTabProps) {
   const t = dictionary.characters.sheet;
   const info = dictionary.characters.info;
   const [detail, setDetail] = useState<{ kind: 'action'; action: StandardAction } | { kind: 'use'; use: PlayResource } | null>(null);
@@ -55,7 +57,7 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
   };
   return (
     <div className="space-y-6">
-      {shows('attacks') && <WeaponCards
+      {attacks && shows('attacks') && <WeaponCards
           sheet={sheet}
           content={content}
           labels={labels}

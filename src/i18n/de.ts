@@ -4639,6 +4639,7 @@ export const de: TranslationDictionary = {
     },
     attack: {
       title: "Aktionen",
+      tabs: { label: "Schritte einer Aktion", actions: "Aktionen", spells: "Zauberbuch", target: "Ziel", rolls: "Würfe", toTarget: "Ziel wählen", noRolls: "In diesem Zug noch nichts gewürfelt." },
       spentUse: "Verbraucht",
       economy: {
         label: "Was {name} in diesem Zug genutzt hat",
@@ -4773,6 +4774,7 @@ export const de: TranslationDictionary = {
       giveUp: "Aufgeben",
       giveUpNamed: "Mit {name} aufgeben",
       moreActions: "Weitere Aktionen",
+      sheetParts: "Aus dem Charakterbogen",
       hiddenFromPlayers: "Verborgen",
       unveilNow: "Jetzt zeigen",
       rejoin: "Weiterkämpfen",
