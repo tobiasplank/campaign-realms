@@ -62,7 +62,7 @@ export function useNpcBooking({ campaignId, identity, keys, loaded, sources, ena
           ]);
           if (!sheet.ok || !play.ok) return true;
           const result = bookNpcStatBlock(play.value, creatureMaxHp(sheet.value.statBlock), encounter.id, state, npcId);
-          if (result.booked > 0) await saveNpcSection(campaignId, npcId, 'state', result.state as never, play.handle, keys, identity);
+          if (result.booked > 0) await saveNpcSection(campaignId, npcId, 'state', result.state, play.handle, keys, identity);
         } else if (record.settings.combat === 'build') {
           const [sheet, play] = await Promise.all([openNpcSection(record, 'sheet', list, keys, identity), openNpcSection(record, 'state', list, keys, identity)]);
           if (!sheet.ok || !play.ok) return true;

@@ -77,7 +77,8 @@ export default function WeaponCards({ sheet, content, labels, dictionary, roller
             wield={wield}
             itemOf={itemOf}
             held={attack.ref === UNARMED_STRIKE ? 1 : Math.max(1, heldOf(attack.ref, attack.condition))}
-            ammoHeld={(slug) => heldOf(`srd:item:${slug}`)}
+            ammoRef={(slug) => content.resolve('item', slug)}
+            ammoHeld={(ref) => heldOf(ref)}
             stageLabel={(id) => {
               const stage = stages.find((entry) => entry.id === id);
               return stage ? stageName(stage, dictionary.itemConditions.stages) : null;
@@ -104,6 +105,7 @@ function WeaponCard({
   wield,
   itemOf,
   held,
+  ammoRef,
   ammoHeld,
   stageLabel,
   level,
@@ -118,7 +120,9 @@ function WeaponCard({
   wield?: WeaponCardsProps['wield'];
   itemOf: (ref: string) => ItemLike;
   held: number;
-  ammoHeld: (slug: string) => number;
+  /** The ammunition item a weapon's `ammunition` names, as the campaign's content resolves it */
+  ammoRef: (slug: string) => string | null;
+  ammoHeld: (ref: string) => number;
   stageLabel: (id: string) => string | null;
   level: ReturnType<typeof conditionLevel>;
   durability: { left: number; total: number } | null;
@@ -158,9 +162,9 @@ function WeaponCard({
   };
 
   // Ammunition: one piece per attack must be there
-  const ammoSlug = weapon?.properties.includes('ammunition') ? weapon.ammunition : undefined;
-  const ammoLeft = ammoSlug ? ammoHeld(ammoSlug) : null;
-  const ammoName = ammoSlug ? labels.entry('item', `srd:item:${ammoSlug}`) : null;
+  const ammo = weapon?.properties.includes('ammunition') && weapon.ammunition ? ammoRef(weapon.ammunition) : null;
+  const ammoLeft = ammo ? ammoHeld(ammo) : null;
+  const ammoName = ammo ? labels.entry('item', ammo) : null;
 
   const mustHold = !!wield && !unarmed;
   const blocked = attack.unusable ? conditionTexts.unusable : mustHold && hands === 'none' ? play.holdToAttack : ammoLeft === 0 ? formatMessage(play.noAmmo, { ammo: ammoName ?? '' }) : null;

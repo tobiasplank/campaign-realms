@@ -15,17 +15,36 @@ describe('play patches', () => {
   it('holds only the changed top-level keys and applies them', () => {
     const before = emptyPlayState();
     const after = { ...before, damage: 3, inspiration: true };
-    const patch = playPatch(before, after);
+    const { patch, merge } = playPatch(before, after);
     expect(Object.keys(patch).sort()).toEqual(['damage', 'inspiration']);
-    expect(applyPlayPatch(before, patch)).toEqual(after);
+    expect(merge).toEqual({});
+    expect(applyPlayPatch(before, patch, merge)).toEqual(after);
   });
 
   it('removes keys set to null and refuses invalid states', () => {
     const before = { ...emptyPlayState(), exhaustion: 2 };
-    const patch = playPatch(before, emptyPlayState());
+    const { patch } = playPatch(before, emptyPlayState());
     expect(patch).toEqual({ exhaustion: null });
     expect(applyPlayPatch(before, patch)?.exhaustion).toBeUndefined();
     expect(applyPlayPatch(before, { damage: 'lots' })).toBeNull();
+  });
+
+  it('patches maps by entry, so a change keeps what the owner changed meanwhile in the same map', () => {
+    const before = { ...emptyPlayState(), spentUses: { rages: 1 } };
+    // The DM spends a Second Wind while the owner spent a Channel Divinity
+    const { patch, merge } = playPatch(before, { ...before, spentUses: { rages: 1, 'second-wind': 1 } });
+    expect(patch).toEqual({});
+    expect(merge).toEqual({ spentUses: { 'second-wind': 1 } });
+    const owner = { ...before, spentUses: { rages: 2, 'channel-divinity': 1 } };
+    expect(applyPlayPatch(owner, patch, merge)?.spentUses).toEqual({ rages: 2, 'channel-divinity': 1, 'second-wind': 1 });
+    // Removed entries, and maps that go when empty
+    const worn = { ...emptyPlayState(), wear: { 'srd:item:longsword|good': 2 }, equipped: { mainHand: { ref: 'srd:item:longsword' } } };
+    const cleared = playPatch(worn, { ...worn, wear: {}, equipped: {} });
+    expect(cleared.merge).toEqual({ wear: { 'srd:item:longsword|good': null }, equipped: { mainHand: null } });
+    const applied = applyPlayPatch(worn, cleared.patch, cleared.merge);
+    expect(applied?.wear).toBeUndefined();
+    expect(applied?.equipped).toEqual({});
+    expect(applyPlayPatch(worn, {}, { damage: { a: 1 } } as never)).toBeNull();
   });
 });
 

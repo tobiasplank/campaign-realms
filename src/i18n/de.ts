@@ -3405,6 +3405,7 @@ export const de: TranslationDictionary = {
         limitReached: "Keine weitere Änderung in dieser Rast",
         hint: "Deine Spielleitung und die Kampagne sehen die Wahlen des freigegebenen Stands.",
       },
+      shortRestAskedHint: "Die kurze Rast beginnt für den Charakter. Trefferwürfel gibt die Person, die ihn spielt, auf dem eigenen Bogen aus.",
       shortRestHint: "Ziehe den Balken nach rechts, um festzulegen, wie viele Trefferwürfel du ausgibst. Jeder Würfel heilt seinen Wurf plus deinen Konstitutionsmodifikator. Ausgegebene Trefferwürfel kommen mit einer langen Rast zurück.",
       shortRestFinish: "Kurze Rast beenden",
       shortRestCancel: "Abbrechen",
@@ -5314,7 +5315,7 @@ export const de: TranslationDictionary = {
   trades: {
     sectionTitle: "Handel",
     newTradeOrGift: "Handeln oder schenken",
-    giftOnlyHint: "Du handelst selbst für diesen NSC, deshalb kannst du ihm nur etwas schenken.",
+    giftOnlyHint: "Du handelst selbst für diese Seite, deshalb kannst du ihr nur etwas schenken.",
     pill: "Tauschen",
     waitingCount: "{count} warten auf dich",
     dialogTitle: "Geschenke und Tauschgeschäfte",

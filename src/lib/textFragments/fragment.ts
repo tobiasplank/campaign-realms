@@ -91,3 +91,17 @@ export function resolveVeils(text: string, passages: ReadonlyMap<string, string>
 
 /** A passage revealed for everyone: the token replaced by its text */
 export const revealPassage = (text: string, id: string, passage: string): string => text.replace(new RegExp(`@\\[veil:${id}\\]`, 'gi'), passage);
+
+/**
+ * Players keep the DM's hidden passages when they edit a text (journal,
+ * [DOM-CAMPAIGN-JOURNAL]): veil tokens they removed go back to the end,
+ * and the hints of the passages the text holds stay.
+ */
+export function keepPassages<T extends { text: string; veils?: VeilHints }>(payload: T, previous: { text: string; veils?: VeilHints }): T {
+  const kept = new Set(veilIdsOf(payload.text));
+  const missing = veilIdsOf(previous.text).filter((id) => !kept.has(id));
+  const text = missing.length > 0 ? `${payload.text}\n\n${missing.map(veilToken).join(' ')}`.trim() : payload.text;
+  const veils = keptHints(text, previous.veils);
+  const { veils: _dropped, ...rest } = payload;
+  return { ...rest, text, ...(veils ? { veils } : {}) } as T;
+}

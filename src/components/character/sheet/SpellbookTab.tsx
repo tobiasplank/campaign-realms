@@ -130,7 +130,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
   const stats = useMemo(() => castingStats(sheet), [sheet]);
   const distinct = distinctStats(stats);
   const statsOf = (entry: SpellbookEntry): CastingStats | null => stats.find((entry2) => entry2.key === entry.statsKey) ?? stats[0] ?? null;
-  const modifierOf = (entry: CastingStats | null) => (entry ? entry.attackBonus - sheet.proficiencyBonus : 0);
+  const modifierOf = (entry: CastingStats | null) => entry?.modifier ?? 0;
   const sourceName = (entry: CastingStats) => labels.entry(entry.kind === 'class' ? 'class' : entry.kind, entry.ref);
 
   // Prepared spells as rest choices on top of the approved build

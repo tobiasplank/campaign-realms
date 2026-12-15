@@ -21,6 +21,7 @@ import type { PlayStateWriter } from '../../play/usePlayState';
 import { loadCampaignContext } from '../../../lib/characters/campaignCheck';
 import { commonerContentSources } from '../../../lib/campaignContent/characterContent';
 import { createRulesContent, type RulesContent } from '../../../lib/rules/srd521/content';
+import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
 import type { CharacterPlayState } from '../../../lib/play/state';
 import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -147,7 +148,8 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
             }
           : null,
         content,
-        holdings: holdingsOf(entries, record.id, book, undefined, conditions),
+        // NPCs with a build start with its equipment, as their inventory tab shows it
+        holdings: holdingsOf(entries, record.id, book, sheet?.ok ? deriveCharacterSheet(sheet.value.build, content).equipment : undefined, conditions),
         book,
         labelOf,
       };
@@ -382,7 +384,7 @@ function NpcSheetTab({
     [campaignId, record.id, loaded.keys, identity],
   );
   const storeStatBlock = useCallback<PlayStateWriter<NpcStatBlockPlay>>(
-    (value, handle) => saveNpcSection(campaignId, record.id, 'state', value as never, handle, loaded.keys, identity),
+    (value, handle) => saveNpcSection(campaignId, record.id, 'state', value, handle, loaded.keys, identity),
     [campaignId, record.id, loaded.keys, identity],
   );
   const statBlockHref = `${campaignPlayersPath(campaignPublicId)}/npcs/${record.publicId}/statblock`;

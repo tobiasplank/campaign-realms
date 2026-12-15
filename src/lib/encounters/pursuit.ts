@@ -14,6 +14,7 @@
  * round on every runner makes a Constitution save or gains 1 Exhaustion level.
  */
 import type { CharacterSheet } from '../rules/srd521/types';
+import { abilityModifier } from '../rules/srd521/abilities';
 
 export const LEAD_MAX = 6;
 export const LEAD_DEFAULT = 2;
@@ -52,10 +53,7 @@ export interface ChaseValues {
   exhaustion?: number;
 }
 
-/** SRD 5.2.1 Exhaustion: d20 Tests drop by 2 per level */
-export const exhaustionPenalty = (level: number) => 2 * level;
-/** SRD 5.2.1 Exhaustion: Speed drops by 5 feet per level */
-export const exhaustedSpeed = (speed: number, level: number) => Math.max(0, speed - 5 * level);
+export { exhaustedSpeed, exhaustionPenalty } from '../play/conditions';
 
 /** DC of the strain save in a round, or null before the strain round: 11 in the first strain round, 1 more each round */
 export const strainDc = (round: number, strainFrom: number): number | null => (round >= strainFrom ? 10 + (round - strainFrom + 1) : null);
@@ -72,7 +70,6 @@ export function leadChange(difference: number): number {
 /** Bonus for being faster than the slowest mover of the other side */
 export const speedBonus = (speed: number, slowestOther: number | null): number => (slowestOther === null ? 0 : Math.max(0, Math.floor((speed - slowestOther) / 10)));
 
-const modifier = (score: number) => Math.floor((score - 10) / 2);
 
 /** Chase values of a stat block: skills from the English skill line, ability modifiers otherwise */
 export function monsterChase(data: Record<string, unknown>): ChaseValues | null {
@@ -85,8 +82,8 @@ export function monsterChase(data: Record<string, unknown>): ChaseValues | null 
     const match = new RegExp(`${name}\\s*([+-]\\d+)`, 'i').exec(skills);
     return match ? Number(match[1]) : null;
   };
-  const strMod = modifier(str as number);
-  const dexMod = modifier(dex as number);
+  const strMod = abilityModifier(str as number);
+  const dexMod = abilityModifier(dex as number);
   const speed = (data.speed as { walk?: unknown } | undefined)?.walk;
   const perception = data.passivePerception;
   const con = abilities?.con?.save;

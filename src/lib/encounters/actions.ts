@@ -14,7 +14,9 @@ import { spellAt, spellFacts } from '../rules/srd521/spellFacts';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { localize, type LocalizedText } from '../srd/content';
 import { ABILITIES, type Ability } from '../srd/schema';
-import { ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, MULTIATTACK_MAX, parseDamage, type AttackOption } from './events';
+import { actionKind, ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, MULTIATTACK_MAX, parseDamage, type AttackEvent, type AttackMode, type AttackOption, type RolledDice } from './events';
+import type { OutgoingEvent } from './client';
+import { cryptoRng, rollD20, rollFormula, type Rng } from '../play/dice';
 
 const MINUS = /[−–]/g;
 const ABILITY_NAMES: Record<string, Ability> = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
@@ -194,4 +196,64 @@ export function sheetSpellActions(sheet: CharacterSheet, content: RulesContent, 
       return [{ entry, name, concentration, at: (castLevel) => spellAction(text, entry.level, castLevel, sheet.level, own, sheet.proficiencyBonus, name, concentration) }];
     })
     .sort((a, b) => a.entry.level - b.entry.level || a.name.localeCompare(b.name, locale));
+}
+
+// ---------------------------------------------------------------------------
+// Rolling actions into events (audit WP-17: moved from EncounterAttacks)
+// ---------------------------------------------------------------------------
+
+/** Rolls a formula into the shape events carry */
+function rolled(formula: string, critical = false, rng: Rng = cryptoRng): RolledDice | null {
+  const parsed = parseDamage(formula);
+  if (!parsed) return null;
+  const result = rollFormula(parsed, rng, critical);
+  return { formula, dice: result.dice.map((die) => die.value), mod: result.modifier };
+}
+
+/** A natural 20 on the attack roll is a Critical Hit: the damage dice are rolled twice (SRD 5.2.1) */
+export const isCriticalHit = (natural: number): boolean => natural === 20;
+
+/** Rolls an attack and its damage (dice doubled on a Critical Hit) */
+export function rollAttack(attacker: string, target: string, option: AttackOption, mode: AttackMode, extra: { level?: number; conc?: true } = {}, rng: Rng = cryptoRng): AttackEvent {
+  const d20 = rollD20(option.toHit, mode, rng);
+  return {
+    t: 'attack',
+    pid: attacker,
+    target,
+    name: option.name,
+    mode,
+    dice: d20.rolls,
+    mod: option.toHit,
+    damage: option.damage ? rolled(option.damage, isCriticalHit(d20.natural), rng) : null,
+    ...extra,
+  };
+}
+
+/** The events of one action against its targets: an attack roll per target, one save action or one effect */
+export function actionEvents(actor: string, option: AttackOption, targets: readonly string[], mode: AttackMode, level?: number, rng: Rng = cryptoRng): OutgoingEvent[] {
+  const extra = { ...(level ? { level } : {}), ...(option.concentration ? { conc: true as const } : {}) };
+  const kind = actionKind(option);
+  if (kind === 'attack') return targets.map((target, index) => ({ scope: 'all' as const, event: rollAttack(actor, target, option, mode, index === 0 ? extra : { ...(level ? { level } : {}) }, rng) }));
+  if (kind === 'save' && option.save) {
+    return [
+      {
+        scope: 'all',
+        event: {
+          t: 'saveact',
+          pid: actor,
+          targets: [...targets],
+          name: option.name,
+          ability: option.save.ability,
+          dc: option.save.dc,
+          half: option.save.half,
+          damage: option.damage ? rolled(option.damage, false, rng) : null,
+          ...(option.condition ? { condition: option.condition } : {}),
+          ...extra,
+        },
+      },
+    ];
+  }
+  const heal = option.heal ? rolled(option.heal, false, rng) : null;
+  const damage = !heal && option.damage ? rolled(option.damage, false, rng) : null;
+  return [{ scope: 'all', event: { t: 'effect', pid: actor, targets: heal || damage ? [...targets] : [], name: option.name, ...(heal ? { heal } : {}), ...(damage ? { damage } : {}), ...extra } }];
 }

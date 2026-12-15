@@ -11,6 +11,7 @@
  */
 import type { ItemData } from '../srd/schema.ts';
 import { itemUse } from '../items/use.ts';
+import { carriedWeight } from '../items/load.ts';
 
 export interface PackLine {
   ref: string;
@@ -142,8 +143,8 @@ export const assignPack = (packs: Packs, key: string, companion: string | null):
     return companion ? { ...rest, companion } : rest;
   });
 
-/** Weight of a pack's contents in pounds */
-export const packWeight = (pack: Pack, itemOf: ItemOf) => pack.items.reduce((sum, line) => sum + (itemOf(line.ref)?.data.weight ?? 0) * line.quantity, 0);
+/** Weight of a pack's contents in pounds, as the carried weight counts it (`carriedWeight`: empty vessels plus their water) */
+export const packWeight = (pack: Pack, itemOf: ItemOf, liquids?: Record<string, number>) => carriedWeight(pack.items, itemOf, 0, liquids);
 
 const KEY = /^[a-z0-9:@._-]{1,200}#[0-9]{1,3}$/i;
 const REF = /^[a-z0-9:@._-]{1,200}$/i;

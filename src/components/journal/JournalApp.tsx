@@ -22,7 +22,7 @@ import MentionTextEditor from '../mentions/MentionTextEditor';
 import { MentionProvider, MentionText, VeilProvider, useMentionDirectory, type VeilScope } from '../mentions/mentions';
 import { useSecretPassages } from '../mentions/SecretPassages';
 import type { AudienceOptions } from '../codex/AudiencePicker';
-import { deleteFragments, loadFragments, passagesOf, resolveVeils, saveFragments, veilIdsOf, veilToken, keptHints, type FragmentDraft, type OpenFragment, type VeilHints } from '../../lib/textFragments';
+import { deleteFragments, loadFragments, passagesOf, resolveVeils, saveFragments, veilIdsOf, keepPassages, keptHints, type FragmentDraft, type OpenFragment, type VeilHints } from '../../lib/textFragments';
 import { audienceLabel, DM_ONLY } from '../../lib/wiki/audience';
 import { fetchWikiRecipients } from '../../lib/wiki/store';
 import { loadParties } from '../../lib/campaign/parties';
@@ -404,7 +404,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
           const previous = editing.kind !== 'private' ? editing.entry : null;
           const before = previous ? (fragments.get(previous.id) ?? []) : [];
           let payload = result.payload;
-          if (!props.isDm && previous) payload = keepPassages(payload, previous);
+          if (!props.isDm && previous) payload = keepPassages(payload, previous.payload);
           const handle = await savePartyEntry(props.campaignId, payload, previous, keys, identity);
           if (props.isDm && (result.fragments.length > 0 || before.length > 0)) {
             const recipients = await fetchWikiRecipients(props.campaignId, identity);
@@ -635,16 +635,6 @@ interface EntrySecrets {
 function hintsFor(text: string, hints: VeilHints): { veils?: VeilHints } {
   const veils = keptHints(text, hints);
   return veils ? { veils } : {};
-}
-
-/** Players keep the DM's hidden passages when they edit: tokens they removed go back to the end, hints stay */
-function keepPassages(payload: JournalEntryPayload, previous: OpenJournalEntry): JournalEntryPayload {
-  const kept = new Set(veilIdsOf(payload.text));
-  const missing = veilIdsOf(previous.payload.text).filter((id) => !kept.has(id));
-  const text = missing.length > 0 ? `${payload.text}\n\n${missing.map(veilToken).join(' ')}`.trim() : payload.text;
-  const veils = keptHints(text, previous.payload.veils);
-  const { veils: _dropped, ...rest } = payload;
-  return { ...rest, text, ...(veils ? { veils } : {}) };
 }
 
 function EntryForm(props: {

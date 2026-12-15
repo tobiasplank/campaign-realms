@@ -54,7 +54,7 @@ import {
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import { refKey, withCurrentRefs, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { deriveFromResolved } from '../../../lib/rules/srd521/derive';
-import { averageHitDie, laterLevelDice } from '../../../lib/rules/srd521/hitPoints';
+import { averageHitDie, laterLevelDice, levelHitPoints } from '../../../lib/rules/srd521/hitPoints';
 import { collectReferences } from '../../../lib/rules/srd521/references';
 import { isComplete, MAX_LEVEL, validateResolved, type RulesOptions } from '../../../lib/rules/srd521/validate';
 import type { CharacterBuild, ChoiceSlot, DerivedFeature } from '../../../lib/rules/srd521/types';
@@ -679,7 +679,7 @@ function HitPointsStep({
     set(result);
     stream?.({ occasion: { kind: 'hit-points', level: info.level }, formula: `1d${die}`, dice: [result] });
   };
-  const gain = value === null ? null : Math.max(1, (value === 'fixed' ? averageHitDie(die) : value) + modifier);
+  const gain = value === null ? null : levelHitPoints(die, value, modifier);
   return (
     <div className="space-y-6">
       <WizardStepHeader title={s.title} description={formatMessage(s.text, { die, modifier: labels.modifier(modifier) })} />

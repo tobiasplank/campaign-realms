@@ -15,7 +15,8 @@ import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../lib/rules/srd521/types';
 import { durabilityOf, wearPoints } from '../../lib/rules/srd521/durability';
 import { activeStages, repairRules, stageName, stageOf, worseStage, type ConditionStage } from '../../lib/items/conditions';
-import { lineDurability, mendingBlocked, repairOptions, stageShift, toolOutcome, type LineDurability, type RepairOption } from '../../lib/items/care';
+import { lineDurability, mendingBlocked, repairOptions, stageShift, type LineDurability, type RepairOption } from '../../lib/items/care';
+import { toolOutcome } from '../../lib/rules/srd521/repair';
 import { applyInventoryChanges, copperToCoins, type ItemChange } from '../../lib/campaign/inventory';
 import type { HeldMaterial } from '../../lib/items/materials';
 import { takeFromPurse } from '../../lib/campaign/currency';
@@ -124,7 +125,7 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
     (ref: string, condition: string): RepairOption[] => {
       const item = content.get('item', ref);
       if (!item || stages.length === 0) return [];
-      return repairOptions({
+      const options = repairOptions({
         ref,
         data: item.data,
         condition,
@@ -139,8 +140,10 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
         ...(automatic ? { wear: latest.current.wear?.[wearKey(ref, stageOf(stages, condition)?.id ?? condition)] ?? 0 } : {}),
         ...(rules.materials ? { materials: heldMaterials } : {}),
       });
+      // A check asked of the owner never comes back here: DM roles get the repairs without one
+      return roller?.asks ? options.filter((option) => option.dc === undefined) : options;
     },
-    [content, stages, rules, sheet, tried, automatic, heldMaterials],
+    [content, stages, rules, sheet, tried, automatic, heldMaterials, roller],
   );
 
   const repair = useCallback(

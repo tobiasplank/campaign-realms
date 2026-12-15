@@ -288,6 +288,7 @@ function tradeBalanced(change: InventoryChange): boolean {
   const lines = Object.values(transfer);
   const own = change.characterId ? transfer[change.characterId] : undefined;
   if (!(lines.length === 2 && !!own && sameLine(change, own) && !lines.some(isEmptyLine) && isEmptyLine(sumLines(lines)))) return false;
+  // Without offers: a gift, or a one-step trade stored before negotiations; both keep counting
   if (!change.offers) return true;
   // Each side's net line is what the other side offers minus its own offer
   const ids = Object.keys(transfer);

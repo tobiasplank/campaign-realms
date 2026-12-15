@@ -24,7 +24,7 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { InventoryError } from '../../lib/campaign/inventoryStore';
-import { buyPrice, haggleKey, haggleShift, priceOrder, sellPrice, type Customer, type ShopOrder } from '../../lib/shops/order';
+import { buyPrice, haggleKey, haggleShift, lineTotal, priceOrder, sellPrice, type Customer, type ShopOrder } from '../../lib/shops/order';
 import { openRequestsOf, requestShopTrade, type OpenShop } from '../../lib/shops';
 
 interface ShopCartProps {
@@ -323,7 +323,7 @@ export default function ShopCart(props: ShopCartProps) {
                 <li key={key} className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="min-w-0 flex-1 text-fg">{formatMessage(t.cartBuy, { count: line.quantity, item: name })}</span>
                   {haggleButton(key, name)}
-                  <span className="font-medium text-heading">{price(line.price * line.quantity)}</span>
+                  <span className="font-medium text-heading">{price(lineTotal(line))}</span>
                   <Button variant="ghost" size="sm" icon="minus" aria-label={t.remove} onClick={() => setBuy((current) => ({ ...current, [line.stockId ?? '']: Math.max(0, (current[line.stockId ?? ''] ?? 0) - 1) }))} />
                 </li>
               );
@@ -335,7 +335,7 @@ export default function ShopCart(props: ShopCartProps) {
                 <li key={key} className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="min-w-0 flex-1 text-fg">{formatMessage(t.cartSell, { count: line.quantity, item: name })}</span>
                   {haggleButton(haggleKey('sell', line.ref, line.condition), name)}
-                  <span className="font-medium text-success">{price(line.price * line.quantity)}</span>
+                  <span className="font-medium text-success">{price(lineTotal(line))}</span>
                   <Button
                     variant="ghost"
                     size="sm"

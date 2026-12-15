@@ -17,68 +17,14 @@ import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
-import { cryptoRng, rollD20, rollFormula } from '../../lib/play/dice';
 import { castOptions, castWith, type CastOption } from '../../lib/play/spellbook';
-import type { SpellAction } from '../../lib/encounters/actions';
+import { actionEvents, rollAttack, type SpellAction } from '../../lib/encounters/actions';
 import type { OutgoingEvent } from '../../lib/encounters/client';
-import { actionKind, parseDamage, type AttackEvent, type AttackMode, type AttackOption, type AttackOutcome, type RolledDice } from '../../lib/encounters/events';
+import { actionKind, parseDamage, type AttackMode, type AttackOption, type AttackOutcome } from '../../lib/encounters/events';
 import type { AttackRecord, Combatant, EncounterState } from '../../lib/encounters/state';
 import type { OwnPlay } from './CharacterLink';
 
 const LOG_SIZE = 12;
-
-/** Rolls a formula into the shape events carry */
-function rolled(formula: string, critical = false): RolledDice | null {
-  const parsed = parseDamage(formula);
-  if (!parsed) return null;
-  const result = rollFormula(parsed, cryptoRng, critical);
-  return { formula, dice: result.dice.map((die) => die.value), mod: result.modifier };
-}
-
-/** Rolls an attack and its damage (dice doubled on a natural 20) */
-export function rollAttack(attacker: string, target: string, option: AttackOption, mode: AttackMode, extra: { level?: number; conc?: true } = {}): AttackEvent {
-  const d20 = rollD20(option.toHit, mode);
-  return {
-    t: 'attack',
-    pid: attacker,
-    target,
-    name: option.name,
-    mode,
-    dice: d20.rolls,
-    mod: option.toHit,
-    damage: option.damage ? rolled(option.damage, d20.natural === 20) : null,
-    ...extra,
-  };
-}
-
-/** The events of one action against its targets: an attack roll per target, one save action or one effect */
-export function actionEvents(actor: string, option: AttackOption, targets: readonly string[], mode: AttackMode, level?: number): OutgoingEvent[] {
-  const extra = { ...(level ? { level } : {}), ...(option.concentration ? { conc: true as const } : {}) };
-  const kind = actionKind(option);
-  if (kind === 'attack') return targets.map((target, index) => ({ scope: 'all' as const, event: rollAttack(actor, target, option, mode, index === 0 ? extra : { ...(level ? { level } : {}) }) }));
-  if (kind === 'save' && option.save) {
-    return [
-      {
-        scope: 'all',
-        event: {
-          t: 'saveact',
-          pid: actor,
-          targets: [...targets],
-          name: option.name,
-          ability: option.save.ability,
-          dc: option.save.dc,
-          half: option.save.half,
-          damage: option.damage ? rolled(option.damage) : null,
-          ...(option.condition ? { condition: option.condition } : {}),
-          ...extra,
-        },
-      },
-    ];
-  }
-  const heal = option.heal ? rolled(option.heal) : null;
-  const damage = !heal && option.damage ? rolled(option.damage) : null;
-  return [{ scope: 'all', event: { t: 'effect', pid: actor, targets: heal || damage ? [...targets] : [], name: option.name, ...(heal ? { heal } : {}), ...(damage ? { damage } : {}), ...extra } }];
-}
 
 /** Opposing sides: the players' side against the enemies; neutral against everyone */
 const opposes = (actor: Combatant, other: Combatant) =>

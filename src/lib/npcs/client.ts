@@ -22,7 +22,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import { CharacterApiError, newSectionHandle, parseSectionValue, recordRevision, request, type OpenResult, type SectionHandle, type SectionValues } from '../characters/client';
 import { SECTION_VERSION, type CharacterCardSection, type CharacterSheetSection, type CharacterStorySection } from '../rules/srd521/parse';
 import { emptyPlayState, parsePlayState } from '../play/state';
-import { emptyStatBlockPlay, npcStatBlockSheet, parseNpcStatBlockPlay, type NpcStatBlockSheet } from './statBlock';
+import { emptyStatBlockPlay, npcStatBlockSheet, parseNpcStatBlockPlay, type NpcStatBlockPlay, type NpcStatBlockSheet } from './statBlock';
 import type { LocalizedText } from '../srd/content';
 import type { MonsterData } from '../srd/schema';
 import type { CharacterBuild } from '../rules/srd521/types';
@@ -139,11 +139,18 @@ function dmTarget(keys: CampaignKeys) {
 }
 
 /** Seals and stores the next revision; revision 1 brings the DM grant along */
+/** What an NPC section holds: a character's section, or for NPCs with a stat block its sheet and play state */
+export type NpcSectionValue<S extends CharacterSectionName> = S extends 'state'
+  ? SectionValues['state'] | NpcStatBlockPlay
+  : S extends 'sheet'
+    ? SectionValues['sheet'] | NpcStatBlockSheet
+    : SectionValues[S];
+
 export async function saveNpcSection<S extends CharacterSectionName>(
   campaignId: string,
   npcId: string,
   section: S,
-  value: SectionValues[S],
+  value: NpcSectionValue<S>,
   handle: SectionHandle,
   keys: CampaignKeys,
   identity: Identity,
@@ -288,7 +295,7 @@ export async function setNpcCombat(record: NpcRecord, combat: NpcCombat): Promis
  * its key and grants and continues its revisions. The play state starts
  * empty whenever it is missing or of the other kind.
  */
-async function saveCombat<Sheet, State>(
+async function saveCombat<Sheet extends NpcSectionValue<'sheet'>, State extends NpcSectionValue<'state'>>(
   record: NpcRecord,
   combat: 'build' | 'statblock',
   sheet: { value: Sheet; handle: SectionHandle | null },
@@ -300,13 +307,13 @@ async function saveCombat<Sheet, State>(
   const { campaignId, id, keyVersion } = record;
   const created: { section: CharacterSectionName; key: Uint8Array }[] = [];
   const sheetHandle = sheet.handle ?? (await nextHandle(record, 'sheet', keys, identity));
-  await saveNpcSection(campaignId, id, 'sheet', sheet.value as never, sheetHandle, keys, identity);
+  await saveNpcSection(campaignId, id, 'sheet', sheet.value, sheetHandle, keys, identity);
   if (!record.sections.sheet) created.push({ section: 'sheet', key: sheetHandle.key });
 
   const current = record.sections.state && !state.reset ? await openNpcSectionWith(record, 'state', state.parse, list, keys, identity) : null;
   if (!current?.ok) {
     const stateHandle = await nextHandle(record, 'state', keys, identity);
-    await saveNpcSection(campaignId, id, 'state', state.empty() as never, stateHandle, keys, identity);
+    await saveNpcSection(campaignId, id, 'state', state.empty(), stateHandle, keys, identity);
     if (!record.sections.state) created.push({ section: 'state', key: stateHandle.key });
   }
   if (record.settings.combat !== combat) await setNpcCombat(record, combat);

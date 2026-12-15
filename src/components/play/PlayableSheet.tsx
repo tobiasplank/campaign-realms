@@ -23,7 +23,7 @@ import { sheetContextOf } from '../../lib/items/carried';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import type { RestKind } from '../../lib/srd/schema';
-import { emptyPlayState, isDead, isDying, keepCompanions, normalizePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { emptyPlayState, heal, isDead, isDying, keepCompanions, normalizePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { activeConditions, speedWithConditions } from '../../lib/play/conditions';
 import PlayPanel, { RollModeSwitch } from './PlayPanel';
 import RestChoicesPanel from './RestChoicesPanel';
@@ -126,12 +126,21 @@ export function PlaySession({
       askRoll
         ? {
             ...ownRoller,
+            asks: true,
             d20: (kind, label, modifier, ability) => {
               askRoll({ type: 'd20', kind, label, modifier, ...(ability ? { ability } : {}) });
               return null;
             },
             formula: (kind, label, formula, options) => {
-              askRoll({ type: 'formula', kind, label, formula, ...(options?.critical ? { critical: true } : {}), ...(options?.percent !== undefined ? { percent: options.percent } : {}) });
+              askRoll({
+                type: 'formula',
+                kind,
+                label,
+                formula,
+                ...(options?.critical ? { critical: true } : {}),
+                ...(options?.percent !== undefined ? { percent: options.percent } : {}),
+                ...(options?.then ? { then: options.then } : {}),
+              });
               return null;
             },
           }
@@ -180,7 +189,7 @@ export function PlaySession({
   return (
     <>
       {children({ play, sheet: playSheet, restSwaps, limits, roller, conditions })}
-      {requestLink && <RollAskDialog asks={requests.asks} roller={ownRoller} onDone={requests.dismiss} dictionary={dictionary} />}
+      {requestLink && <RollAskDialog asks={requests.asks} roller={ownRoller} onDone={requests.dismiss} onHeal={(amount) => update(heal(state, limits, amount))} dictionary={dictionary} />}
     </>
   );
 }

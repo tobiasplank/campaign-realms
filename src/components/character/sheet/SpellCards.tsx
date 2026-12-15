@@ -17,7 +17,7 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { spellAt, spellFacts, type SpellAtLevel, type SpellFacts } from '../../../lib/rules/srd521/spellFacts';
 import type { CastOption, CastingStats, SpellbookEntry } from '../../../lib/play/spellbook';
 import type { FreeCast } from '../../../lib/rules/srd521/types';
-import type { PlayResource } from '../../../lib/play/state';
+import { SPELL_LEVELS, type PlayResource } from '../../../lib/play/state';
 import { formatMessage } from '../../../lib/ui/format';
 import { localDice, type Roller } from '../../play/useRoller';
 import type { RulesLabels } from '../labels';
@@ -303,7 +303,7 @@ export function HigherLevels({ entry, content, dictionary, locale, characterLeve
   const t = dictionary.characters.spellbook;
   const facts = factsOf(content, entry.ref);
   if (entry.level === 0 || !facts.upcast || facts.upcast.kind === 'text') return null;
-  const rows = Array.from({ length: 9 - entry.level }, (_, index) => entry.level + index + 1).map((level) => {
+  const rows = Array.from({ length: SPELL_LEVELS - entry.level }, (_, index) => entry.level + index + 1).map((level) => {
     const at = spellAt(facts, entry.level, level, characterLevel);
     return [level, [effectText(at, facts, dictionary, abilityModifier), areaText(at.area, t, locale), ...extrasOf(at, t, locale)].filter(Boolean).join(' · ')] as const;
   });

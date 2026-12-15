@@ -3403,6 +3403,7 @@ export const en = {
         limitReached: "No further change this rest",
         hint: "Your DM and the campaign see the choices of the approved build.",
       },
+      shortRestAskedHint: "The short rest starts for the character. Its player spends hit dice on their own sheet.",
       shortRestHint: "Drag the bar to the right to choose how many hit dice you spend. Each die heals its roll plus your Constitution modifier. Spent hit dice come back with a long rest.",
       shortRestFinish: "Finish short rest",
       shortRestCancel: "Cancel",
@@ -5312,7 +5313,7 @@ export const en = {
   trades: {
     sectionTitle: "Trades",
     newTradeOrGift: "Trade or give",
-    giftOnlyHint: "You act for this NPC yourself, so you can only give it something.",
+    giftOnlyHint: "You act for this side yourself, so you can only give it something.",
     pill: "Trades",
     waitingCount: "{count} waiting for you",
     dialogTitle: "Gifts and trades",

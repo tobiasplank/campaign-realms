@@ -37,6 +37,11 @@ export function hitDicePool(resolved: ResolvedBuild): { die: number; count: numb
   return [...pool].map(([die, count]) => ({ die, count })).sort((a, b) => b.die - a.die);
 }
 
+/** Hit points a level after the first adds: the roll or the die's average, plus the Constitution modifier, at least 1 */
+export function levelHitPoints(die: number, roll: number | 'fixed', conModifier: number): number {
+  return Math.max(1, (roll === 'fixed' ? averageHitDie(die) : roll) + conModifier);
+}
+
 export function maxHitPoints(resolved: ResolvedBuild, conModifier: number): number {
   const hitDie = resolved.classEntry?.data.hitDie;
   if (!hitDie) return 0;
@@ -45,7 +50,7 @@ export function maxHitPoints(resolved: ResolvedBuild, conModifier: number): numb
   laterLevelDice(resolved).forEach((die, index) => {
     const roll = hitPoints.method === 'rolled' ? hitPoints.rolls[index] : undefined;
     const value = roll !== undefined && Number.isInteger(roll) && roll >= 1 && roll <= die ? roll : averageHitDie(die);
-    total += Math.max(1, value + conModifier);
+    total += levelHitPoints(die, value, conModifier);
   });
   for (const { grant } of resolved.grants) if (grant.type === 'hit-points') total += grant.perLevel * level;
   return total;

@@ -418,7 +418,8 @@ function ShortRestPanel({
   const finish = () => {
     let next = state;
     let healed = 0;
-    for (const group of limits.hitDice) {
+    // Asked rolls come back only to the owner: a DM role grants the rest, the player spends hit dice on their own sheet
+    for (const group of roller.asks ? [] : limits.hitDice) {
       const count = total(group.die) - spentHitDice(next, group.die);
       if (count < 1) continue;
       const die = localDice(`d${group.die}`, rolls);
@@ -433,9 +434,9 @@ function ShortRestPanel({
 
   return (
     <div className="space-y-4 rounded-lg border border-line-accent bg-surface-sunken p-4">
-      <p className="text-xs text-fg-muted">{t.shortRestHint}</p>
+      <p className="text-xs text-fg-muted">{roller.asks ? t.shortRestAskedHint : t.shortRestHint}</p>
       <ul className="space-y-4">
-        {limits.hitDice.map((group) => {
+        {(roller.asks ? [] : limits.hitDice).map((group) => {
           const spent = spentHitDice(state, group.die);
           const value = total(group.die);
           const die = localDice(`d${group.die}`, rolls);
@@ -614,9 +615,11 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
                 t={t}
               />
             </div>
-            <Button variant="secondary" size="sm" icon="dices" disabled={dead || stable} onClick={rollDeathSave}>
-              {t.rollDeathSave}
-            </Button>
+            {!roller.asks && (
+              <Button variant="secondary" size="sm" icon="dices" disabled={dead || stable} onClick={rollDeathSave}>
+                {t.rollDeathSave}
+              </Button>
+            )}
           </div>
         </div>
       )}

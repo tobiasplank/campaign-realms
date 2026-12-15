@@ -23,7 +23,7 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterStorySection } from '../../../lib/rules/srd521/parse';
 import type { CharacterReferences } from '../../../lib/rules/srd521/references';
 import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
-import { heal, playLimits, setEquipped, setExhaustion, setLiquids, setPacks, setSustenance, setPlayNotes, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
+import { heal, playLimits, setEquipped, setExhaustion, setLiquids, setPacks, setStowedFuel, setSustenance, setPlayNotes, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
 import { searchSheet } from '../../../lib/sheetSearch/search';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
@@ -295,7 +295,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                             if (patch.exhaustion !== undefined) next = setExhaustion(next, patch.exhaustion);
                             if (patch.equipped) next = setEquipped(next, patch.equipped);
                             if (patch.packs) next = setPacks(next, patch.packs);
-                            if (patch.stowedFuel) next = { ...next, stowedFuel: patch.stowedFuel };
+                            if (patch.fuel) next = setStowedFuel(next, patch.fuel.ref, patch.fuel.hours);
                             play.onChange(next);
                           },
                           snapshot: () => {

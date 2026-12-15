@@ -22,6 +22,8 @@ export const DURABILITY_LIMITS = { uses: 10_000 } as const;
 /** Magic items last longer the rarer they are; artifacts never wear */
 const RARITY_FACTOR = { common: 1, uncommon: 2, rare: 3, 'very-rare': 5, legendary: 5, artifact: null } as const;
 
+const SRD_ITEM = 'srd:item:';
+
 /** Uses per stage, or null when the item doesn't wear (gear, ammunition, indestructible) */
 export function durabilityOf(ref: string, data: ItemData): number | null {
   const own = data.durability;
@@ -38,9 +40,10 @@ export function durabilityOf(ref: string, data: ItemData): number | null {
     } else {
       return null;
     }
-    // Special metals (campaign items named so); own values already include this
-    if (/adamantine/i.test(ref)) base *= 5;
-    else if (/mithral/i.test(ref)) base *= 3;
+    // Special metals of the SRD (Adamantine and Mithral Armor); campaign items set their own `durability.uses`
+    const slug = ref.startsWith(SRD_ITEM) ? ref.slice(SRD_ITEM.length) : '';
+    if (slug.includes('adamantine')) base *= 5;
+    else if (slug.includes('mithral')) base *= 3;
   }
   if (data.magic) {
     const factor = RARITY_FACTOR[data.magic.rarity];

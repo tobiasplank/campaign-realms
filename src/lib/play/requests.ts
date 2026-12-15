@@ -9,7 +9,7 @@
  * data binds character, key version, kind and request id, so the server
  * can't move a request to another character or change its kind.
  */
-import { hasOnly, isInt } from '../validate';
+import { hasOnly, isInt, isOneOf } from '../validate';
 import { decryptJson, encryptJson } from '../crypto/aes';
 import { utf8ToBytes } from '../crypto/encoding';
 import { ABILITIES, type Ability } from '../srd/schema';
@@ -18,15 +18,32 @@ import { parsePlayState, type CharacterPlayState } from './state';
 
 export type PlayRequestKind = 'change' | 'roll';
 
+/** What the owner's browser does with an asked roll's result (audit WP-17): `heal` heals the character by the total */
+export const ROLL_FOLLOW_UPS = ['heal'] as const;
+export type RollFollowUp = (typeof ROLL_FOLLOW_UPS)[number];
+
 /** A roll a DM role asks the player to make, as the sheet computed it */
 export type RollAsk =
   | { type: 'd20'; kind: RollKind; label: string; modifier: number; ability?: Ability }
-  | { type: 'formula'; kind: RollKind; label: string; formula: string; critical?: boolean; percent?: number };
+  | { type: 'formula'; kind: RollKind; label: string; formula: string; critical?: boolean; percent?: number; then?: RollFollowUp };
 
 /** Top-level keys of the play state that changed; null removes a key */
 export type PlayPatch = Partial<Record<keyof CharacterPlayState, unknown>>;
 
-export type PlayRequestBody = { kind: 'change'; patch: PlayPatch; at: number } | { kind: 'roll'; roll: RollAsk; at: number };
+/**
+ * Keys of the play state that are maps: a change patches only the entries
+ * that changed (audit WP-17), so a DM change never overwrites what the owner
+ * changed meanwhile in another entry of the same map.
+ */
+export const PLAY_MAP_KEYS = ['spentHitDice', 'spentUses', 'companions', 'restChoices', 'wear', 'repairs', 'equipped', 'packs', 'liquids', 'stowedFuel'] as const;
+type PlayMapKey = (typeof PLAY_MAP_KEYS)[number];
+/** Maps whose emptiness means something (nothing spent, every slot cleared); the others go when empty */
+const KEEP_EMPTY: readonly PlayMapKey[] = ['spentHitDice', 'spentUses', 'equipped'];
+
+/** Changed entries of map keys; null removes an entry */
+export type PlayMerge = Partial<Record<PlayMapKey, Record<string, unknown>>>;
+
+export type PlayRequestBody = { kind: 'change'; patch: PlayPatch; merge?: PlayMerge; at: number } | { kind: 'roll'; roll: RollAsk; at: number };
 
 /** A stored request as the API returns it */
 export interface StoredPlayRequest {
@@ -49,23 +66,51 @@ const aad = (characterId: string, keyVersion: number, kind: PlayRequestKind, id:
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-/** The top-level keys that differ between two play states (null for removed keys) */
-export function playPatch(before: CharacterPlayState, after: CharacterPlayState): PlayPatch {
+const isMapKey = (key: string): key is PlayMapKey => (PLAY_MAP_KEYS as readonly string[]).includes(key);
+const isMap = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * What differs between two play states: maps present on both sides by
+ * entry (`merge`), everything else by top-level key (`patch`, null for
+ * removed keys).
+ */
+export function playPatch(before: CharacterPlayState, after: CharacterPlayState): { patch: PlayPatch; merge: PlayMerge } {
   const patch: PlayPatch = {};
+  const merge: PlayMerge = {};
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof CharacterPlayState>;
   for (const key of keys) {
-    if (same(before[key], after[key])) continue;
-    patch[key] = after[key] === undefined ? null : after[key];
+    const was: unknown = before[key];
+    const now: unknown = after[key];
+    if (same(was, now)) continue;
+    if (isMapKey(key) && isMap(was) && isMap(now)) {
+      const entries: Record<string, unknown> = {};
+      for (const entry of new Set([...Object.keys(was), ...Object.keys(now)])) {
+        if (!same(was[entry], now[entry])) entries[entry] = now[entry] === undefined ? null : now[entry];
+      }
+      merge[key] = entries;
+      continue;
+    }
+    patch[key] = now === undefined ? null : now;
   }
-  return patch;
+  return { patch, merge };
 }
 
-/** Applies a patch; null when the result is no valid play state */
-export function applyPlayPatch(state: CharacterPlayState, patch: PlayPatch): CharacterPlayState | null {
+/** Applies a patch and its map entries; null when the result is no valid play state */
+export function applyPlayPatch(state: CharacterPlayState, patch: PlayPatch, merge: PlayMerge = {}): CharacterPlayState | null {
   const next: Record<string, unknown> = { ...state };
   for (const [key, value] of Object.entries(patch)) {
     if (value === null) delete next[key];
     else next[key] = value;
+  }
+  for (const [key, entries] of Object.entries(merge)) {
+    if (!isMapKey(key) || !isMap(entries)) return null;
+    const current = isMap(next[key]) ? { ...next[key] } : {};
+    for (const [entry, value] of Object.entries(entries)) {
+      if (value === null) delete current[entry];
+      else current[entry] = value;
+    }
+    if (Object.keys(current).length === 0 && !KEEP_EMPTY.includes(key)) delete next[key];
+    else next[key] = current;
   }
   return parsePlayState(next);
 }
@@ -74,7 +119,7 @@ export function applyPlayPatch(state: CharacterPlayState, patch: PlayPatch): Cha
 export function parseRollAsk(value: unknown): RollAsk | null {
   if (!value || typeof value !== 'object') return null;
   const v = value as Record<string, unknown>;
-  if (!hasOnly(v, v.type === 'd20' ? ['type', 'kind', 'label', 'modifier', 'ability'] : ['type', 'kind', 'label', 'formula', 'critical', 'percent'])) return null;
+  if (!hasOnly(v, v.type === 'd20' ? ['type', 'kind', 'label', 'modifier', 'ability'] : ['type', 'kind', 'label', 'formula', 'critical', 'percent', 'then'])) return null;
   if (!(ROLL_KINDS as readonly unknown[]).includes(v.kind)) return null;
   if (typeof v.label !== 'string' || v.label.length === 0 || v.label.length > MAX_LABEL) return null;
   const kind = v.kind as RollKind;
@@ -87,6 +132,7 @@ export function parseRollAsk(value: unknown): RollAsk | null {
     if (typeof v.formula !== 'string' || !FORMULA.test(v.formula)) return null;
     if (v.critical !== undefined && typeof v.critical !== 'boolean') return null;
     if (v.percent !== undefined && !isInt(v.percent, 1, 100)) return null;
+    if (v.then !== undefined && !isOneOf(ROLL_FOLLOW_UPS, v.then)) return null;
     return {
       type: 'formula',
       kind,
@@ -94,6 +140,7 @@ export function parseRollAsk(value: unknown): RollAsk | null {
       formula: v.formula,
       ...(v.critical ? { critical: true } : {}),
       ...(v.percent !== undefined ? { percent: v.percent } : {}),
+      ...(v.then !== undefined ? { then: v.then } : {}),
     };
   }
   return null;
@@ -102,14 +149,15 @@ export function parseRollAsk(value: unknown): RollAsk | null {
 function parseBody(kind: PlayRequestKind, value: unknown): PlayRequestBody | null {
   if (!value || typeof value !== 'object') return null;
   const v = value as Record<string, unknown>;
-  if (!hasOnly(v, ['kind', kind === 'roll' ? 'roll' : 'patch', 'at'])) return null;
+  if (!hasOnly(v, kind === 'roll' ? ['kind', 'roll', 'at'] : ['kind', 'patch', 'merge', 'at'])) return null;
   if (v.kind !== kind || typeof v.at !== 'number' || !Number.isFinite(v.at)) return null;
   if (kind === 'roll') {
     const roll = parseRollAsk(v.roll);
     return roll ? { kind, roll, at: v.at } : null;
   }
-  if (!v.patch || typeof v.patch !== 'object' || Array.isArray(v.patch)) return null;
-  return { kind, patch: v.patch as PlayPatch, at: v.at };
+  // Values are checked when the patch is applied (`parsePlayState`); here only the shape
+  if (!isMap(v.patch) || (v.merge !== undefined && (!isMap(v.merge) || !Object.entries(v.merge).every(([key, entries]) => isMapKey(key) && isMap(entries))))) return null;
+  return { kind, patch: v.patch, ...(v.merge !== undefined ? { merge: v.merge } : {}), at: v.at };
 }
 
 export async function sealPlayRequest(

@@ -261,8 +261,8 @@ function Review({
   const stateKey = stateOpened?.handle ?? null;
   const ownerName = record.owner.name;
   // What DM roles change on the sheet goes to the owner's browser as a play request
+  // What the DM's view was last based on: the owner's stored state, plus the DM's own changes sent since
   const baseline = useRef<CharacterPlayState | null>(null);
-  const skipNext = useRef(false);
   const shownRevision = useRef(0);
   const [external, setExternal] = useState<CharacterPlayState | null>(null);
   useEffect(() => {
@@ -273,7 +273,8 @@ function Review({
     } else if (stateOpened.handle.revision > shownRevision.current) {
       // The owner stored a newer play state (applied a request or played on)
       shownRevision.current = stateOpened.handle.revision;
-      skipNext.current = true;
+      // Changes are measured against the owner's state from now on, so applying it sends nothing and a change made right after still goes out
+      baseline.current = stateOpened.value;
       setExternal(stateOpened.value);
     }
   }, [stateOpened]);
@@ -281,14 +282,10 @@ function Review({
     async (value, handle) => {
       const before = baseline.current;
       baseline.current = value;
-      if (skipNext.current) {
-        skipNext.current = false;
-        return handle;
-      }
       if (!before || !stateKey) return handle;
-      const patch = playPatch(before, value);
-      if (Object.keys(patch).length === 0) return handle;
-      await sendPlayRequest(stateKey.key, record.id, stateKey.keyVersion, { kind: 'change', patch, at: Date.now() });
+      const { patch, merge } = playPatch(before, value);
+      if (Object.keys(patch).length === 0 && Object.keys(merge).length === 0) return handle;
+      await sendPlayRequest(stateKey.key, record.id, stateKey.keyVersion, { kind: 'change', patch, ...(Object.keys(merge).length > 0 ? { merge } : {}), at: Date.now() });
       return handle;
     },
     [stateKey, record.id],

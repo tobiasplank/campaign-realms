@@ -112,7 +112,7 @@ export function parseCompanionPlay(value: unknown): CompanionPlay | null {
 // Rolls from the stat block
 // ---------------------------------------------------------------------------
 
-export const abilityModifier = (score: number) => Math.floor((score - 10) / 2);
+export { abilityModifier } from '../rules/srd521/abilities';
 
 export interface CreatureAttack {
   toHit: number;

@@ -6,7 +6,7 @@
 import type { Ability } from '../srd/schema';
 import type { ItemData } from '../srd/schema';
 import type { CharacterSheet } from '../rules/srd521/types';
-import { REPAIR_TOOLS, materialOf, repairCost, repairDc } from '../rules/srd521/repair';
+import { NICK_DC, REPAIR_TOOLS, materialOf, repairCost, repairDc, toolCheckBonus } from '../rules/srd521/repair';
 import type { ItemChange } from '../campaign/inventory';
 import { chooseMaterial, gradeFor, type HeldMaterial, type MaterialChoice } from './materials';
 import { betterStage, defaultStage, stageOf, type ConditionStage, type RepairRules } from './conditions';
@@ -127,7 +127,7 @@ export function repairOptions(input: RepairInput): RepairOption[] {
         ...(nicks ? { touchUp: true } : {}),
         tool,
         ability,
-        bonus: sheet.abilities[ability].modifier + (proficient ? sheet.proficiencyBonus : 0),
+        bonus: toolCheckBonus(sheet.abilities[ability].modifier, proficient, sheet.proficiencyBonus),
         dc: nicks ? NICK_DC : repairDc(index, defaultIndex, current.unusable, index === stages.length - 1),
         cost: material ? 0 : nicks ? Math.ceil((fullCost * Math.min(wear, perStage)) / perStage) : fullCost,
         ...(material ? { material } : {}),
@@ -161,9 +161,6 @@ function materialFor(input: RepairInput, current: ConditionStage, target: Condit
   return chooseMaterial(input.materials ?? [], kind, gradeFor(input.data), points);
 }
 
-/** DC of mending small nicks with tools */
-export const NICK_DC = 8;
-
 /**
  * Why Mending offers no repair for a line, so the repair dialog can say so:
  * spells are off in the campaign, the character doesn't know the cantrip, or
@@ -177,8 +174,3 @@ export function mendingBlocked(input: Pick<RepairInput, 'stages' | 'rules' | 'sh
   return stageOf(stages, condition)?.unusable ? { reason: 'broken' } : null;
 }
 
-/** Result of a tool check: success moves a stage, a failure by 5 or more uses up the material */
-export function toolOutcome(total: number, dc: number): { success: boolean; materialLost: boolean } {
-  const success = total >= dc;
-  return { success, materialLost: success || dc - total >= 5 };
-}

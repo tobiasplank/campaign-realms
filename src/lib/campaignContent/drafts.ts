@@ -70,7 +70,7 @@ export function challengeDefaults(cr: number): { xp: number; proficiencyBonus: n
   return { xp: XP_BY_CR[cr] ?? 0, proficiencyBonus: cr < 5 ? 2 : Math.min(9, Math.floor((cr - 1) / 4) + 2) };
 }
 
-export const abilityModifier = (score: number): number => Math.floor((score - 10) / 2);
+export { abilityModifier } from '../rules/srd521/abilities';
 
 /** "18d12+126": average of the dice plus the modifier, rounded down; null if not hit dice */
 export function averageOfDice(formula: string): number | null {

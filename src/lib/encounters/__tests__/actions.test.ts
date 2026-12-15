@@ -42,7 +42,7 @@ describe('stat block actions', () => {
 });
 
 describe('spell actions', () => {
-  const stats = { key: 'wizard', kind: 'class' as const, ref: 'wizard', saveDc: 14, attackBonus: 6 };
+  const stats = { key: 'wizard', kind: 'class' as const, ref: 'wizard', saveDc: 14, attackBonus: 6, modifier: 4 };
   it('turns save, attack and healing spells into actions', () => {
     const fireball = spellAction('Each creature in a 20-foot-radius Sphere centered on that point makes a Dexterity saving throw, taking 8d6 Fire damage on a failed save or half as much damage on a successful one.\n\n**Using a Higher-Level Spell Slot.** The damage increases by 1d6 for each spell slot level above 3.', 3, 4, 5, stats, 2, 'Fireball', false);
     expect(fireball).toMatchObject({ damage: '9d6', save: { ability: 'dex', dc: 14, half: true } });
