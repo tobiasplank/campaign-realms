@@ -5,15 +5,20 @@
  * - Loads the self-hosted fonts and the global theme stylesheet.
  * - Renders the user's appearance settings as data attributes on <html>
  *   (SSR, so the first paint already uses the right theme and fonts).
- * - Re-applies choices from localStorage before paint to avoid a flash
- *   when the cookie is older than the latest local change.
+ * - Settings the account stores (`preferences.appearance`) win on every
+ *   device: the head script copies them into localStorage and the cookie.
+ *   Settings it doesn't store come from localStorage before paint, which
+ *   avoids a flash when the cookie is older than the latest local change.
+ * - `data-mode` resolves 'system' with the OS color scheme; without one
+ *   it stays dark (plan 20261215_plan_system_preferences.md).
  */
 import '@fontsource-variable/inter';
 import '@fontsource-variable/cinzel';
 import '@fontsource-variable/eb-garamond';
 import '../styles/global.css';
-import { APPEARANCE_FIELDS, appearanceToAttributes, resolveAppearance } from '../lib/appearance';
+import { APPEARANCE_COOKIE_MAX_AGE, APPEARANCE_FIELDS, appearanceToAttributes, resolveAppearance, type AppearanceKey } from '../lib/appearance';
 import type { Locale } from '../i18n';
+import type { UnitSystem } from '../lib/ui/units';
 import Toaster from '../components/base/Toaster.astro';
 import ReportDialogs from '../components/feedback/ReportDialogs';
 
@@ -22,16 +27,24 @@ interface Props {
   lang?: Locale;
   htmlClass?: string;
   bodyClass?: string;
+  /** The campaign's unit system (`data-units`, read by src/lib/ui/units.ts); the language's when unset */
+  units?: UnitSystem;
 }
 
-const { title, lang = Astro.locals.locale || 'en', htmlClass, bodyClass } = Astro.props;
-const appearance = resolveAppearance(Astro.cookies, Astro.locals.user);
+const { title, lang = Astro.locals.locale || 'en', htmlClass, bodyClass, units } = Astro.props;
+const stored = Astro.locals.user?.preferences.appearance ?? {};
+const appearance = resolveAppearance(Astro.cookies, stored);
 const appearanceAttributes = appearanceToAttributes(appearance);
-const appearanceFields = Object.values(APPEARANCE_FIELDS);
+const appearanceFields = (Object.entries(APPEARANCE_FIELDS) as [AppearanceKey, { storageKey: string; attribute: string }][]).map(([key, field]) => ({
+  ...field,
+  // The account's value, copied to this device instead of read from it
+  stored: stored[key] === undefined ? null : String(stored[key]),
+}));
+const cookieMaxAge = APPEARANCE_COOKIE_MAX_AGE;
 ---
 
 <!doctype html>
-<html lang={lang} class={htmlClass} {...appearanceAttributes}>
+<html lang={lang} class={htmlClass} data-units={units} {...appearanceAttributes}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -39,11 +52,17 @@ const appearanceFields = Object.values(APPEARANCE_FIELDS);
     <link rel="icon" href="/favicon.ico" />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
-    <script is:inline define:vars={{ appearanceFields }}>
+    <script is:inline define:vars={{ appearanceFields, cookieMaxAge }}>
       try {
         // Heading font values stored by earlier versions
         const legacyHeadingFonts = { sans: 'inter' };
         for (const field of appearanceFields) {
+          if (field.stored !== null) {
+            // The account decides; this device keeps it for visits signed out
+            localStorage.setItem(field.storageKey, field.stored);
+            document.cookie = field.storageKey + '=' + field.stored + '; path=/; max-age=' + cookieMaxAge + '; SameSite=Lax';
+            continue;
+          }
           let value = localStorage.getItem(field.storageKey);
           if (field.attribute === 'data-heading-font' && legacyHeadingFonts[value]) {
             value = legacyHeadingFonts[value];

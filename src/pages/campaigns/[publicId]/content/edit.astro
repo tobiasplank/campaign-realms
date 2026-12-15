@@ -16,7 +16,8 @@ const { campaign, locale, publicId } = page;
 // The stored row decides the kind: monsters for commoner stat blocks, classes and feats for references
 // Items and languages for the gear and languages of stat blocks (phase F7)
 const [index, srdLanguages] = await Promise.all([loadSrdIndex(page.supabase, locale), loadSrdLanguageNames(page.supabase, locale)]);
-const srd = index.filter((entry) => entry.kind === 'monster' || entry.kind === 'class' || entry.kind === 'feat' || entry.kind === 'item');
+// Spells for the spells magic items cast
+const srd = index.filter((entry) => entry.kind === 'monster' || entry.kind === 'class' || entry.kind === 'feat' || entry.kind === 'item' || entry.kind === 'spell');
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('contentManager.pageTitle')}`} current="content" width="wide">

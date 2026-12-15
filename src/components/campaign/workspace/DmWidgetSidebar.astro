@@ -92,7 +92,7 @@ const notesLabels = {
     )}
 
     <!-- Chat, dice stream and encounter events (phase P5a) -->
-    <div class="flex-1 flex flex-col min-h-[320px] p-3 border-b border-line-subtle">
+    <div class="flex-1 flex flex-col min-h-[320px] p-3 border-b border-line-subtle" data-cockpit-chat>
       {campaignId && userId ? (
         <CockpitChat client:only="react" lang={locale} userId={userId} campaignId={campaignId} encounters={encounters} />
       ) : (
@@ -116,6 +116,9 @@ const notesLabels = {
 </aside>
 
 <script>
+  import { OPEN_COCKPIT_EVENT } from '../../../lib/ui/cockpit';
+  import { scrollBehavior } from '../../../lib/ui/motion';
+
   const sidebar = document.getElementById('dm-workspace-sidebar');
   const toggleBtn = document.getElementById('dm-sidebar-toggle');
   const phone = window.matchMedia('(max-width: 39.99rem)');
@@ -171,6 +174,12 @@ const notesLabels = {
       setMobileOpen(false);
     });
     phone.addEventListener('change', () => setMobileOpen(false));
+    // "See all" on the dashboard's stream board: open the cockpit (the chat selects the filter itself)
+    window.addEventListener(OPEN_COCKPIT_EVENT, () => {
+      if (phone.matches) setMobileOpen(true);
+      else setCollapsed(false);
+      sidebar.querySelector<HTMLElement>('[data-cockpit-chat]')?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
+    });
     try {
       const stored = storageKey ? localStorage.getItem(storageKey) : null;
       if (stored === 'true' || stored === 'false') setCollapsed(stored === 'true', false);

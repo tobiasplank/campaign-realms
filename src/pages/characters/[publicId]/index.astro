@@ -10,6 +10,7 @@ import { isCharacterPublicId } from '../../../lib/characters/paths';
 import { loadWizardContent } from '../../../lib/srd/load';
 import { parseCharacterRules } from '../../../lib/campaign/rules';
 import { toCampaignRole } from '../../../lib/campaign/roles';
+import { campaignUnitSystem } from '../../../lib/campaign/units';
 import { isCampaignDm } from '../../../lib/rbac';
 import { resolveLocale } from '../../../i18n';
 const { t } = Astro.locals;
@@ -28,7 +29,7 @@ const locale = Astro.locals.locale || resolveLocale(Astro);
 const [sources, campaignRow, approvals, ownRole] = await Promise.all([
   loadWizardContent(page.supabase, locale),
   record.campaignId
-    ? page.supabase.from('campaigns').select('id, public_id, title, character_rules').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
+    ? page.supabase.from('campaigns').select('id, public_id, title, character_rules, module_settings').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
     : Promise.resolve(null),
   record.campaignId ? loadApprovals(page.supabase, [record.id]) : Promise.resolve(new Map()),
   record.campaignId
@@ -51,6 +52,6 @@ const campaign =
     : null;
 ---
 
-<WizardLayout title={`${t('dashboard.charactersHeading')} | ${t('nav.brand')}`}>
+<WizardLayout title={`${t('dashboard.charactersHeading')} | ${t('nav.brand')}`} units={campaignUnitSystem(campaignRow?.module_settings)}>
   <CharacterPage client:only="react" lang={locale} userId={page.userId} sources={sources} record={record} campaign={campaign} approvals={approvals.get(record.id) ?? []} />
 </WizardLayout>

@@ -3,8 +3,7 @@
  * repairs a line offers and the inventory lines a stage change writes. Pure
  * functions; the sheet hook `useItemCare` stores the results.
  */
-import type { Ability } from '../srd/schema';
-import type { ItemData } from '../srd/schema';
+import type { Ability, ItemData, SpellData, SpellRepair } from '../srd/schema';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { NICK_DC, REPAIR_TOOLS, materialOf, repairCost, repairDc, toolCheckBonus } from '../rules/srd521/repair';
 import type { ItemChange } from '../campaign/inventory';
@@ -14,6 +13,46 @@ import { betterStage, defaultStage, stageOf, type ConditionStage, type RepairRul
 /** The SRD spell that mends items (Mending cantrip) */
 export const MENDING = 'srd:spell:mending';
 
+/** Mending: one stage, up to the default stage, never broken items */
+export const MENDING_POWER: SpellRepair = { stages: 1, aboveDefault: false, broken: false };
+
+/** A spell that repairs, with its power and level */
+export interface RepairSpell {
+  ref: string;
+  level: number;
+  power: SpellRepair;
+}
+
+/** Repair power of a spell: Mending's, or a campaign spell's own (house rule); null for spells that don't repair */
+export function repairPowerOf(ref: string, data: SpellData | null | undefined): SpellRepair | null {
+  if (ref === MENDING) return MENDING_POWER;
+  return data?.repair ?? null;
+}
+
+/** Every spell the sheet knows: class cantrips and spells, feature spells, feat and species spells */
+export function knownSpellRefs(sheet: CharacterSheet): string[] {
+  const refs = new Set<string>();
+  for (const info of sheet.spellcastingClasses) {
+    for (const list of [info.knownCantrips, info.featureCantrips, info.preparedList, info.alwaysPrepared, info.featureSpells]) for (const ref of list) refs.add(ref);
+  }
+  for (const group of sheet.spellGroups) for (const ref of [...group.cantrips, ...group.spells]) refs.add(ref);
+  return [...refs];
+}
+
+/**
+ * Repair spells the sheet casts without spending anything (cantrips), as
+ * item cards and the repair drawer offer them; repair spells of higher
+ * levels are cast from the spellbook, where the slot is spent.
+ */
+export function cantripRepairSpells(sheet: CharacterSheet, spellOf: (ref: string) => SpellData | null): RepairSpell[] {
+  return knownSpellRefs(sheet).flatMap((ref) => {
+    const data = spellOf(ref);
+    const power = repairPowerOf(ref, data);
+    const level = data?.level ?? 0;
+    return power && level === 0 ? [{ ref, level, power }] : [];
+  });
+}
+
 /** Moves `quantity` items of one line from one stage to another */
 export const stageShift = (ref: string, from: string, to: string, quantity = 1): ItemChange[] => [
   { ref, quantity: -quantity, condition: from },
@@ -22,6 +61,10 @@ export const stageShift = (ref: string, from: string, to: string, quantity = 1):
 
 export interface RepairOption {
   method: 'tool' | 'spell';
+  /** The spell that repairs (method 'spell') */
+  spell?: string;
+  /** The target lies above the default stage: only a Dungeon Master's decision moves it there */
+  aboveDefault?: boolean;
   /** The stage a success leads to */
   target: ConditionStage;
   /** Only small nicks: the stage stays and the uses worn off in it come back (cheaper, easier) */
@@ -56,6 +99,8 @@ export interface RepairInput {
   perStage?: number;
   /** Repair materials the character carries (material rule) */
   materials?: readonly HeldMaterial[];
+  /** Repair spells to offer (Mending, campaign spells with a repair power) */
+  spells?: readonly RepairSpell[];
 }
 
 /** Durability of a line over all its stages, and within the stage it is in */
@@ -87,10 +132,18 @@ export function lineDurability(stages: readonly ConditionStage[], condition: str
   return { left, total, stageLeft, stageTotal: perStage };
 }
 
-/** Whether the sheet can cast Mending (class cantrips or a feat or species) */
-export function knowsMending(sheet: CharacterSheet): boolean {
-  const classes = sheet.spellcastingClasses.some((info) => info.knownCantrips.includes(MENDING) || info.featureCantrips.includes(MENDING));
-  return classes || sheet.spellGroups.some((group) => group.cantrips.includes(MENDING));
+/**
+ * The stage a repair spell leads to: up by its stages, not above the
+ * default stage unless the spell may; null when it can't raise the item
+ * (broken items only with a spell that repairs them).
+ */
+export function spellTarget(stages: readonly ConditionStage[], current: ConditionStage, power: SpellRepair): ConditionStage | null {
+  const fallback = defaultStage(stages);
+  const index = stages.indexOf(current);
+  if (!fallback || index < 0 || (current.unusable && !power.broken)) return null;
+  const cap = power.aboveDefault ? 0 : stages.indexOf(fallback);
+  const to = Math.max(cap, index - power.stages);
+  return to < index ? stages[to] : null;
 }
 
 /**
@@ -98,7 +151,8 @@ export function knowsMending(sheet: CharacterSheet): boolean {
  * Tools reach the default stage ("good") at best; small nicks (uses worn
  * off in a stage nothing better can be reached from) cost only their share
  * of the material and an easier check. Mending reaches the default stage
- * too and mends nicks, but never an unusable (broken) item.
+ * too and mends nicks, but never an unusable (broken) item; campaign spells
+ * with a repair power (house rule) reach as far as their power allows.
  */
 export function repairOptions(input: RepairInput): RepairOption[] {
   const { stages, rules, sheet, condition } = input;
@@ -135,8 +189,22 @@ export function repairOptions(input: RepairInput): RepairOption[] {
       });
     }
   }
-  if (rules.spells && knowsMending(sheet) && !current.unusable && (target || nicks)) {
-    options.push({ method: 'spell', target: target ?? current, ...(nicks ? { touchUp: true } : {}), cost: 0, tried: input.tried(`spell:${input.lineKey}`) });
+  if (rules.spells) {
+    for (const spell of input.spells ?? []) {
+      const reached = spellTarget(stages, current, spell.power);
+      // Small nicks: nothing better to reach, but uses worn off in the stage
+      const spellNicks = !reached && !current.unusable && wear > 0 && perStage > 0;
+      if (!reached && !spellNicks) continue;
+      options.push({
+        method: 'spell',
+        spell: spell.ref,
+        target: reached ?? current,
+        ...(spellNicks ? { touchUp: true } : {}),
+        ...(reached && stages.indexOf(reached) < defaultIndex ? { aboveDefault: true } : {}),
+        cost: 0,
+        tried: input.tried(`spell:${input.lineKey}`),
+      });
+    }
   }
   return options;
 }
@@ -162,15 +230,15 @@ function materialFor(input: RepairInput, current: ConditionStage, target: Condit
 }
 
 /**
- * Why Mending offers no repair for a line, so the repair dialog can say so:
- * spells are off in the campaign, the character doesn't know the cantrip, or
- * the item is broken (Mending fixes nicks and tears, not broken items).
- * Null otherwise.
+ * Why no repair spell offers a repair for a line, so the repair dialog can
+ * say so: spells are off in the campaign, the character knows no repair
+ * spell, or the item is broken and no spell repairs broken items (Mending
+ * fixes nicks and tears). Null otherwise.
  */
-export function mendingBlocked(input: Pick<RepairInput, 'stages' | 'rules' | 'sheet' | 'condition'>): { reason: 'off' | 'unknown' | 'broken' } | null {
-  const { stages, rules, sheet, condition } = input;
+export function spellBlocked(input: Pick<RepairInput, 'stages' | 'rules' | 'condition'> & { spells: readonly RepairSpell[] }): { reason: 'off' | 'unknown' | 'broken' } | null {
+  const { stages, rules, condition, spells } = input;
   if (!rules.spells) return { reason: 'off' };
-  if (!knowsMending(sheet)) return { reason: 'unknown' };
-  return stageOf(stages, condition)?.unusable ? { reason: 'broken' } : null;
+  if (spells.length === 0) return { reason: 'unknown' };
+  return stageOf(stages, condition)?.unusable && !spells.some((spell) => spell.power.broken) ? { reason: 'broken' } : null;
 }
 

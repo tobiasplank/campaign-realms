@@ -19,7 +19,7 @@ import type { RulesLabels } from './labels';
 import SearchAlias from './sheet/SearchAlias';
 import InfoDot from './sheet/InfoDot';
 import { searchId, useSearchFilter } from './sheet/searchContext';
-import { formatUnits } from '../../lib/ui/units';
+import { formatMeasure } from '../../lib/ui/units';
 
 interface SheetProps {
   sheet: CharacterSheet;
@@ -92,7 +92,7 @@ export function CombatStats({ sheet, labels, dictionary }: Omit<SheetProps, 'con
     [t.armorClass, String(sheet.armorClass.value)],
     [t.proficiency, labels.modifier(sheet.proficiencyBonus)],
     [t.initiative, labels.modifier(sheet.initiative)],
-    [t.speed, formatMessage(dictionary.characters.equipment.length, { feet: formatUnits(sheet.speed, 'foot') })],
+    [t.speed, formatMeasure(sheet.speed, 'foot')],
     [t.passivePerception, String(sheet.passivePerception)],
   ];
   return (

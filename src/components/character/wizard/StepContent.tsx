@@ -37,7 +37,7 @@ import ChoiceSlots from './ChoiceSlots';
 import type { StepProps } from './types';
 import { useRollStream } from '../../play/RollStream';
 import { diceFormula } from '../../../lib/campaign/rollStream';
-import { formatUnits } from '../../../lib/ui/units';
+import { formatMeasure } from '../../../lib/ui/units';
 
 /** Slots with their own wizard steps; the class options step shows the rest */
 export const isSubclassSlot = (slot: ChoiceSlot) => isSubclassSlotId(slot.id);
@@ -526,8 +526,8 @@ export function StepSpecies(props: StepProps) {
               hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
               description={[
                 entry.data.sizes.map((size) => props.dictionary.rules.sizes[size]).join(' / '),
-                formatMessage(t.speciesStep.speed, { speed: formatUnits(entry.data.speed, 'foot') }),
-                entry.data.darkvision ? formatMessage(t.speciesStep.darkvision, { range: formatUnits(entry.data.darkvision, 'foot') }) : null,
+                formatMessage(t.speciesStep.speed, { speed: formatMeasure(entry.data.speed, 'foot') }),
+                entry.data.darkvision ? formatMessage(t.speciesStep.darkvision, { range: formatMeasure(entry.data.darkvision, 'foot') }) : null,
               ]
                 .filter(Boolean)
                 .join(' · ')}

@@ -12,6 +12,7 @@
  */
 import type { TranslationDictionary } from "./en";
 import { isObject } from '../lib/validate';
+import { localeFromAcceptLanguage, type LocaleSetting } from './negotiate';
 
 export type Locale = "en" | "de";
 
@@ -64,41 +65,37 @@ interface LocaleContext {
   locals?: { locale?: unknown };
 }
 
-export function resolveLocale(context?: LocaleContext): Locale {
-  // 1. Check locals
-  if (context?.locals?.locale && (context.locals.locale === "de" || context.locals.locale === "en")) {
-    return context.locals.locale;
+/** Cookie that keeps the language of an account on this device for the next visit signed out */
+export const LOCALE_COOKIE = "preferred_locale";
+/** One year, like the appearance cookies */
+export const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+/**
+ * The language of a request. Precedence: a language already bound to the
+ * request, the account's stored choice (`preference`; 'system' follows the
+ * browser), the device cookie (only without a stored choice), the browser's
+ * Accept-Language, English.
+ */
+export function resolveLocale(context?: LocaleContext, preference?: LocaleSetting): Locale {
+  const bound = context?.locals?.locale;
+  if (isLocale(bound)) return bound;
+  if (preference && preference !== "system") return preference;
+
+  if (!preference) {
+    try {
+      const cookie = context?.cookies?.get?.(LOCALE_COOKIE)?.value;
+      if (isLocale(cookie)) return cookie;
+    } catch {
+      // No cookies in this context (prerendering): the header decides
+    }
   }
 
-  // 2. Cookie 'preferred_locale'
   try {
-    const cookieVal = context?.cookies?.get?.("preferred_locale")?.value;
-    if (cookieVal === "de" || cookieVal === "en") {
-      return cookieVal;
-    }
-  } catch {
-    // No cookies in this context (prerendering): the header decides
-  }
-
-  // 3. Accept-Language header
-  try {
-    const acceptHeader = context?.request?.headers?.get?.("accept-language");
-    if (acceptHeader) {
-      const lower = acceptHeader.toLowerCase();
-      const deIndex = lower.indexOf("de");
-      const enIndex = lower.indexOf("en");
-      if (deIndex !== -1 && (enIndex === -1 || deIndex < enIndex)) {
-        return "de";
-      }
-      if (enIndex !== -1 && (deIndex === -1 || enIndex < deIndex)) {
-        return "en";
-      }
-    }
+    return localeFromAcceptLanguage(context?.request?.headers?.get?.("accept-language"), LOCALES) ?? defaultLocale;
   } catch {
     // No request headers in this context: the default language applies
+    return defaultLocale;
   }
-
-  return defaultLocale;
 }
 
 /**

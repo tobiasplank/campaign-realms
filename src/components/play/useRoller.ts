@@ -7,6 +7,10 @@
  * (src/lib/play/conditions.ts): Exhaustion lowers the result, Advantage and
  * Disadvantage from conditions combine with the chosen mode, and saving
  * throws that fail automatically are not rolled. The toast names why.
+ *
+ * Inside a `RollStreamProvider` (a character playing in a campaign) every
+ * roll also goes to the campaign's dice stream (plan
+ * 20261215_plan_play_streams_and_casting.md, phase P2).
  */
 import { useCallback, useMemo, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -17,6 +21,8 @@ import { pushRoll, type RollEntry, type RollKind } from '../../lib/play/rollLog'
 import type { RollFollowUp } from '../../lib/play/requests';
 import { formatMessage } from '../../lib/ui/format';
 import { showRollToast } from '../../lib/ui/toast';
+import { sheetRollAnnouncement } from '../../lib/campaign/rollStream';
+import { useRollStream } from './RollStream';
 
 type RollLabels = TranslationDictionary['characters']['rolls'];
 
@@ -67,6 +73,7 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
   const texts = dictionary.characters.conditions;
   const conditionNames = dictionary.contentWizard.vocabulary.conditions;
   const [mode, setMode] = useState<RollMode>('normal');
+  const stream = useRollStream();
 
   const d20 = useCallback(
     (kind: RollKind, label: string, base: number, ability?: Ability) => {
@@ -101,10 +108,11 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
         ...(result.natural === 20 ? { natural: 'critical' as const } : result.natural === 1 ? { natural: 'fumble' as const } : {}),
       });
       announce(entry, labels, note || undefined);
+      stream?.(sheetRollAnnouncement(entry));
       setMode('normal');
       return entry;
     },
-    [mode, userId, source, labels, conditions, conditionNames, texts, play],
+    [mode, userId, source, labels, conditions, conditionNames, texts, play, stream],
   );
 
   const formula = useCallback(
@@ -133,9 +141,10 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
         return null;
       }
       announce(entry, labels);
+      stream?.(sheetRollAnnouncement(entry));
       return entry;
     },
-    [userId, source, labels],
+    [userId, source, labels, stream],
   );
 
   return useMemo(() => ({ mode, setMode, d20, formula }), [mode, d20, formula]);

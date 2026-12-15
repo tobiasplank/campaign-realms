@@ -36,6 +36,10 @@ import { restOverride, restSwapSlots, withRestChoices } from '../../../lib/rules
 import { castOptions, castWith, castingStats, distinctStats, itemSpellGrants, preparedCounts, spellbookEntries, type CastOption, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
 import { HigherLevels, SpellCard, SpellSources } from './SpellCards';
 import SpellFilterBar from './SpellFilterBar';
+import RepairSpellDialog from './RepairSpellDialog';
+import { useRepairOffersContext } from '../useRepairOffers';
+import { repairPowerOf, type RepairSpell } from '../../../lib/items/care';
+import { useItemCareContext } from '../useItemCare';
 import SpellPreparePanel, { type PrepareSlot } from './SpellPreparePanel';
 import { compareSpells, emptySpellFilter, matchesSpell, type SpellFilter } from './spellFilters';
 
@@ -118,6 +122,22 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
   const close = useCallback(() => setDetailRef(null), []);
   const [filter, setFilter] = useState<SpellFilter>(emptySpellFilter());
   const [panel, setPanel] = useState(false);
+  // Repair dialog of a repair spell (Mending, campaign spells with a repair power); the sheet's item care does the repair (phases P4, R)
+  const [repairing, setRepairing] = useState<{ spell: RepairSpell; entry: SpellbookEntry } | null>(null);
+  const care = useItemCareContext();
+  const repairOffers = useRepairOffersContext();
+  const repairSpellOf = (entry: SpellbookEntry): RepairSpell | null => {
+    const power = repairPowerOf(entry.ref, content.get('spell', entry.ref)?.data);
+    return power ? { ref: entry.ref, level: entry.level, power } : null;
+  };
+  // A leveled spell spends what casting it spends (the first way to cast it)
+  const spendFor = (entry: SpellbookEntry): (() => boolean) | undefined => {
+    if (entry.level === 0) return undefined;
+    return () => {
+      const option = optionsOf(entry)?.[0];
+      return option ? cast(entry, option) : false;
+    };
+  };
   const [activeSlot, setActiveSlot] = useState('');
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string[]>>(new Map());
   const name = useCallback((ref: string) => labels.entry('spell', ref), [labels]);
@@ -382,6 +402,31 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
                       favorite={favorites.has(entry.ref)}
                       onFavorite={onFavorite?.(entry.ref)}
                       onUnprepare={slot ? () => putBack(entry, slot.slot.id) : undefined}
+                      extraActions={(() => {
+                        const repairSpell = care && roller && !roller.asks ? repairSpellOf(entry) : null;
+                        if (!repairSpell) return undefined;
+                        const waiting = repairOffers?.sent.filter((offer) => offer.spell === entry.ref) ?? [];
+                        // Leveled repair spells need a way to cast them (a slot, a free cast, an item)
+                        const castable = entry.level === 0 || !!optionsOf(entry)?.length;
+                        return (
+                          <>
+                            {castable && (
+                              <Button size="sm" variant="secondary" icon="wrench" onClick={() => setRepairing({ spell: repairSpell, entry })}>
+                                {dictionary.itemConditions.mending.repair}
+                              </Button>
+                            )}
+                            {waiting.map((offer) => (
+                              <span key={offer.id} className="inline-flex items-center gap-2 text-2xs text-fg-muted">
+                                <Icon name="hourglass" />
+                                {formatMessage(dictionary.itemConditions.mending.waiting, { character: offer.target })}
+                                <button type="button" className="realm-details-link" onClick={() => repairOffers?.withdraw(offer.id)}>
+                                  {dictionary.itemConditions.mending.withdraw}
+                                </button>
+                              </span>
+                            ))}
+                          </>
+                        );
+                      })()}
                     />
                   );
                 })}
@@ -501,6 +546,9 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
           </div>
         )}
       </DetailDrawer>
+      {care && repairing && (
+        <RepairSpellDialog open onClose={() => setRepairing(null)} care={care} spell={repairing.spell} spend={spendFor(repairing.entry)} labels={labels} dictionary={dictionary} />
+      )}
     </div>
   );
 }

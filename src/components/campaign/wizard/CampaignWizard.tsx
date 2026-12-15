@@ -23,6 +23,7 @@ import { DEFAULT_CAMPAIGN_MODULES, parseModulesInput } from '../../../lib/campai
 import { saveCampaign, validateCampaignBasics } from '../../../lib/campaign/wizard';
 import { DEFAULT_LOG_RETENTION, DEFAULT_MESSAGE_RETENTION, parseMessageRetention } from '../../../lib/campaign/messages';
 import { DEFAULT_CHARACTER_RULES, parseCharacterRulesInput } from '../../../lib/campaign/rules';
+import { parseUnitChoice } from '../../../lib/campaign/units';
 import { isObject } from '../../../lib/validate';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import type { CampaignWizardFormData, CampaignWizardProps } from './types';
@@ -42,6 +43,7 @@ function toInitialData(lang: string, initial?: Partial<Data>): Data {
     retention: initial?.retention ?? { ...DEFAULT_MESSAGE_RETENTION },
     logRetention: initial?.logRetention ?? { ...DEFAULT_LOG_RETENTION },
     rules: initial?.rules ?? { ...DEFAULT_CHARACTER_RULES, abilityMethods: [...DEFAULT_CHARACTER_RULES.abilityMethods] },
+    units: initial?.units ?? 'language',
   };
 }
 
@@ -69,6 +71,7 @@ function readDraft(key: string | undefined, defaults: Data): Data | null {
       retention: parseMessageRetention(draft.retention) ?? defaults.retention,
       logRetention: parseMessageRetention(draft.logRetention) ?? defaults.logRetention,
       rules: parseCharacterRulesInput(draft.rules) ?? defaults.rules,
+      units: parseUnitChoice(draft.units) ?? defaults.units,
     };
   } catch {
     return null;
@@ -245,6 +248,7 @@ export default function CampaignWizard({
         message_retention: data.retention,
         log_retention: data.logRetention,
         character_rules: data.rules,
+        units: data.units,
       },
       campaignId
     );

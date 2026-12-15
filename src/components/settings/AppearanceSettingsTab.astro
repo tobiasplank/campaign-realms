@@ -1,10 +1,12 @@
 ---
 /**
- * AppearanceSettingsTab: theme, color mode, ambient glow, typography, density and motion.
+ * AppearanceSettingsTab: language, theme, color mode, ambient glow, typography, density and motion.
  *
  * Options come from src/lib/appearance.ts; every choice is applied as a data
  * attribute on <html> (styled in global.css), stored in localStorage + cookie
- * for SSR, and synced to the user profile via /api/user/appearance.
+ * for SSR, and synced to the account via /api/user/appearance, which wins on
+ * every device. The language goes to /api/user/language and reloads the page
+ * (plan 20261215_plan_system_preferences.md).
  */
 import Card from '../base/Card.astro';
 import Heading from '../base/Heading.astro';
@@ -18,17 +20,15 @@ import {
   THEME_SWATCH_TOKENS,
   resolveAppearance,
 } from '../../lib/appearance';
+import { messagesAttribute } from '../../lib/ui/pageMessages';
 const { t } = Astro.locals;
 
-interface Props {
-  user?: unknown;
-}
-
-const { user } = Astro.props;
+const stored = Astro.locals.user?.preferences;
 const tr = (key: string, params?: Record<string, string | number>) =>
   t(`settings.appearance.${key}`, params);
 
-const appearance = resolveAppearance(Astro.cookies, user);
+const appearance = resolveAppearance(Astro.cookies, stored?.appearance);
+const language = stored?.language ?? 'system';
 
 const ambientOptions = [
   { value: 'rich', title: tr('glowRich'), description: tr('glowRichDesc') },
@@ -44,6 +44,7 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
   data-appearance-settings-tab
   data-theme-labels={JSON.stringify(themeLabels)}
   data-theme-changed-template={tr('themeChanged')}
+  data-messages={messagesAttribute({ syncFailed: tr('syncErrorNotice'), languageFailed: tr('languageFailed') })}
 >
   <!-- Section Header -->
   <div class="space-y-1">
@@ -54,6 +55,27 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
     </div>
     <p class="text-xs text-fg-muted font-sans">{tr('subtitle')}</p>
   </div>
+
+  <!-- Language -->
+  <Card variant="default" shape="rounded" padding="md">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="space-y-0.5">
+        <Heading tagName="h4" tagSize="h5" variant="default" class="!mb-0.5">{tr('languageHeading')}</Heading>
+        <p class="text-xs text-fg-muted font-sans">{tr('languageDescription')}</p>
+      </div>
+      <SegmentedControl
+        group="language"
+        label={tr('languageHeading')}
+        value={language}
+        options={[
+          { value: 'system', label: tr('languageSystem') },
+          { value: 'en', label: tr('languageEnglish') },
+          { value: 'de', label: tr('languageGerman') },
+        ]}
+        class="shrink-0"
+      />
+    </div>
+  </Card>
 
   <!-- 1. Color themes -->
   <Card variant="default" shape="rounded" padding="md">
@@ -237,6 +259,8 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
   } from '../../lib/appearance';
   import { showToast } from '../../lib/ui/toast';
   import { setChoice, type ChoiceChangeDetail } from '../../lib/ui/choice-group';
+  import { parseMessages } from '../../lib/ui/pageMessages';
+  import { parseLocaleSetting } from '../../i18n/negotiate';
 
   const SYNC_DELAY_MS = 300;
 
@@ -258,18 +282,40 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
       if (key in state) setChoice(group, String(state[key]));
     });
 
+    const messages = parseMessages(tab.dataset.messages) ?? {};
+
+    async function saveLanguage(value: string) {
+      const language = parseLocaleSetting(value);
+      if (!language) return;
+      try {
+        const response = await fetch('/api/user/language', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ language }),
+        });
+        if (!response.ok) throw new Error(`status ${response.status}`);
+        // Every text on the page comes from the server in the request's language
+        window.location.reload();
+      } catch (err) {
+        console.error('[Appearance Settings] Language error:', err);
+        showToast(messages.languageFailed ?? '', 'danger');
+      }
+    }
+
     let syncTimer: number | undefined;
     function queueSync() {
       window.clearTimeout(syncTimer);
       syncTimer = window.setTimeout(async () => {
         try {
-          await fetch('/api/user/appearance', {
+          const response = await fetch('/api/user/appearance', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(state),
           });
+          if (!response.ok) throw new Error(`status ${response.status}`);
         } catch (err) {
           console.error('[Appearance Settings] Sync error:', err);
+          showToast(messages.syncFailed ?? '', 'danger');
         }
       }, SYNC_DELAY_MS);
     }
@@ -288,6 +334,10 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
 
     tab.addEventListener('choice-change', (event) => {
       const { group, value } = (event as CustomEvent<ChoiceChangeDetail>).detail;
+      if (group === 'language') {
+        void saveLanguage(value);
+        return;
+      }
       if (!(group in APPEARANCE_FIELDS)) return;
       const validated = normalizeAppearance({ ...state, [group]: value });
       const key = group as AppearanceKey;

@@ -1,6 +1,7 @@
 /**
  * GET/POST /api/user/appearance: the appearance settings (theme, color mode,
- * fonts, motion) in cookies and, for signed-in users, the account metadata.
+ * fonts, motion) in cookies and, for signed-in users, the account metadata,
+ * which wins on every device (plan 20261215_plan_system_preferences.md).
  */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../lib/supabase';
@@ -11,9 +12,11 @@ import {
   resolveAppearance,
   type AppearanceKey,
 } from '../../../lib/appearance';
-import { errorCode } from '../../../lib/api/errors';
-import { readJsonOrNull } from '../../../lib/http';
-import { isObject } from '../../../lib/validate';
+import { errorCode, logApiError } from '../../../lib/api/errors';
+import { readJsonObject } from '../../../lib/http';
+import { readUserPreferences } from '../../../lib/preferences';
+
+const APPEARANCE_KEYS = Object.keys(APPEARANCE_FIELDS) as AppearanceKey[];
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -23,7 +26,7 @@ export const GET: APIRoute = async (context) => {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const appearance = resolveAppearance(context.cookies, user);
+  const appearance = resolveAppearance(context.cookies, readUserPreferences(user?.user_metadata).appearance);
   return new Response(JSON.stringify({ success: true, appearance }), { status: 200, headers: JSON_HEADERS });
 };
 
@@ -35,14 +38,14 @@ export const POST: APIRoute = async (context) => {
   } = await supabase.auth.getUser();
 
   try {
-    const body = await readJsonOrNull(context.request);
-    if (!isObject(body)) {
+    const body = await readJsonObject(context.request, APPEARANCE_KEYS);
+    if (!body.ok) {
       return new Response(
         JSON.stringify({ success: false, error: context.locals.t('api.invalidRequest') }),
-        { status: 400, headers: JSON_HEADERS }
+        { status: body.status, headers: JSON_HEADERS }
       );
     }
-    const appearance = normalizeAppearance(body);
+    const appearance = normalizeAppearance(body.value);
 
     // Persist every setting as a cookie so SSR renders the right attributes.
     for (const [key, field] of Object.entries(APPEARANCE_FIELDS) as [AppearanceKey, { storageKey: string }][]) {
@@ -54,15 +57,19 @@ export const POST: APIRoute = async (context) => {
       });
     }
 
-    // Signed-in users also keep their choice in the profile (user_metadata).
+    // Signed-in users keep their choice in the account, so every device follows it
+    // (GoTrue merges the given keys into user_metadata).
     if (user && !authError) {
-      await supabase.auth.updateUser({
-        data: {
-          ...(user.user_metadata || {}),
-          theme: appearance.theme,
-          appearance: { ...appearance, updatedAt: new Date().toISOString() },
-        },
+      const { error } = await supabase.auth.updateUser({
+        data: { theme: appearance.theme, appearance: { ...appearance, updatedAt: new Date().toISOString() } },
       });
+      if (error) {
+        logApiError('Appearance API', 'Saving to the account failed', error);
+        return new Response(
+          JSON.stringify({ success: false, error: context.locals.t('api.appearance.failed') }),
+          { status: 500, headers: JSON_HEADERS }
+        );
+      }
     }
 
     return new Response(

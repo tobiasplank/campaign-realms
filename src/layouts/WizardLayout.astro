@@ -6,16 +6,19 @@
 import Layout from './Layout.astro';
 import AppNavbar from '../components/base/AppNavbar.astro';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
+import type { UnitSystem } from '../lib/ui/units';
 
 interface Props {
   title: string;
+  /** The campaign's unit system on pages of a campaign character */
+  units?: UnitSystem;
 }
 
-const { title } = Astro.props;
+const { title, units } = Astro.props;
 const user = Astro.locals.user;
 ---
 
-<Layout title={title}>
+<Layout title={title} units={units}>
   <div class="min-h-screen flex flex-col">
     <AppNavbar sticky brandHref="/dashboard">
       {user && <ProfileDropdown user={user} />}

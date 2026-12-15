@@ -1696,6 +1696,68 @@ export type Database = {
           },
         ]
       }
+      character_repair_offers: {
+        Row: {
+          answer_ciphertext: string | null
+          answer_iv: string | null
+          answered_at: string | null
+          campaign_id: string
+          character_id: string
+          ciphertext: string
+          created_at: string
+          id: string
+          iv: string
+          key_version: number
+          release: string | null
+          released_at: string | null
+          sender_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer_ciphertext?: string | null
+          answer_iv?: string | null
+          answered_at?: string | null
+          campaign_id: string
+          character_id: string
+          ciphertext: string
+          created_at?: string
+          id?: string
+          iv: string
+          key_version: number
+          release?: string | null
+          released_at?: string | null
+          sender_id?: string
+        }
+        Update: {
+          answer_ciphertext?: string | null
+          answer_iv?: string | null
+          answered_at?: string | null
+          campaign_id?: string
+          character_id?: string
+          ciphertext?: string
+          created_at?: string
+          id?: string
+          iv?: string
+          key_version?: number
+          release?: string | null
+          released_at?: string | null
+          sender_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_repair_offers_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_repair_offers_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       character_sections: {
         Row: {
           character_id: string
