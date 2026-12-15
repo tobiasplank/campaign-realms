@@ -5,6 +5,7 @@
  */
 import { en, type TranslationDictionary } from "./en";
 import { de } from "./de";
+import { isObject } from '../lib/validate';
 
 export type Locale = "en" | "de";
 
@@ -74,8 +75,8 @@ export type Translator = (path: string, params?: TranslationParams) => string;
 function lookup(dict: TranslationDictionary, path: string): string | null {
   let current: unknown = dict;
   for (const key of path.split(".")) {
-    if (typeof current !== "object" || current === null || !(key in current)) return null;
-    current = (current as Record<string, unknown>)[key];
+    if (!isObject(current) || !(key in current)) return null;
+    current = current[key];
   }
   return typeof current === "string" ? current : null;
 }

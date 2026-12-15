@@ -51,6 +51,7 @@ import { parseCharacterBuild } from '../rules/srd521/parse';
 import type { CharacterBuild } from '../rules/srd521/types';
 import type { RepairMaterial } from '../rules/srd521/repair';
 import type { CounterRecharge, MaterialGrade } from '../srd/schema';
+import { recordOf } from '../validate';
 
 // ---------------------------------------------------------------------------
 // Rules tables
@@ -735,7 +736,7 @@ export function commonerGmData(form: CommonerForm, profileId: string, lang: stri
     ...(motives ? { motives } : {}),
     ...(secrets ? { secrets } : {}),
     ...(form.statBlock ? { statBlock: creatureToMonster(form.statBlock, lang) } : {}),
-    ...(form.build && !form.statBlock ? { build: form.build as unknown as Record<string, unknown> } : {}),
+    ...(form.build && !form.statBlock ? { build: recordOf(form.build) } : {}),
   };
 }
 
@@ -764,7 +765,7 @@ export const entryPayload = (lineageId: string, name: string, description: strin
   lineageId,
   name: wrap(name, lang),
   description: { [lang]: description.trim() },
-  data: data as Record<string, unknown>,
+  data: recordOf(data),
 });
 
 /** Content kinds with a wizard (phases 10.4 and 10.5) */

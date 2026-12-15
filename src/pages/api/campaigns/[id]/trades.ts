@@ -21,10 +21,10 @@ import type { CharacterEntryWrite } from '../../../../lib/campaign/inventoryWire
 import type { StoredTrade } from '../../../../lib/campaign/tradeWire';
 import { errorCode } from '../../../../lib/api/errors';
 import { limitErrorResponse } from '../../../../lib/storage/media';
+import { isObject } from '../../../../lib/validate';
 
 const MAX_BODY_BYTES = 300_000;
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
 const isPair = (value: unknown): value is CharacterEntryWrite[] => Array.isArray(value) && value.length === 2 && value.every(isCharacterEntry);
 const exactly = (value: Record<string, unknown>, keys: readonly string[]) => Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));

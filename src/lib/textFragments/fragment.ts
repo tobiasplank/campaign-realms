@@ -11,7 +11,7 @@
  * passage exists at that spot, nothing more.
  */
 import { isAudienceKey } from '../wiki/doc';
-import { UUID } from '../validate';
+import { isObject, UUID } from '../validate';
 
 export const FRAGMENT_VERSION = 1;
 export const FRAGMENT_LIMITS = { text: 20000, hint: 160, perText: 50 } as const;
@@ -33,9 +33,6 @@ export interface TextFragmentPayload {
 export type VeilHints = Record<string, string>;
 
 const VEIL_TOKEN = /@\[veil:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\]/gi;
-
-type Unknown = Record<string, unknown>;
-const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export function parseTextFragment(value: unknown): TextFragmentPayload | null {
   if (!isObject(value) || value.v !== FRAGMENT_VERSION || !Object.keys(value).every((key) => ['v', 'entryId', 'audience', 'text', 'held', 'also'].includes(key))) return null;

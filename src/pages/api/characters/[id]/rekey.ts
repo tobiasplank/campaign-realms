@@ -3,7 +3,8 @@
  * version sealed in the browser.
  */
 import type { APIRoute } from 'astro';
-import { json, readJsonBody } from '../../../../lib/http';
+import { json, readJsonObject } from '../../../../lib/http';
+import { objectWith } from '../../../../lib/validate';
 import { CHARACTER_SECTIONS } from '../../../../lib/crypto/characterSections';
 import { HYBRID_WRAPPED_BYTES } from '../../../../lib/crypto/keyWrap';
 import { base64ByteLength, MAX_SECTION_BODY_BYTES, parseSealedSections, toCharacterSection, toSectionArgs } from '../../../../lib/characters/wire';
@@ -25,9 +26,9 @@ export const POST: APIRoute = async (context) => {
   const characterId = context.params.id ?? '';
   if (!UUID.test(characterId)) return errorResponse('invalidRequest', 400, locale);
 
-  const body = await readJsonBody(context.request, MAX_BODY_BYTES);
+  const body = await readJsonObject(context.request, ['sections', 'ownerGrants'], MAX_BODY_BYTES);
   if (!body.ok) return errorResponse(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
-  const { sections, ownerGrants } = (body.value ?? {}) as Record<string, unknown>;
+  const { sections, ownerGrants } = body.value;
   if (!Array.isArray(sections) || !Array.isArray(ownerGrants) || ownerGrants.length !== sections.length) {
     return errorResponse('invalidRequest', 400, locale);
   }
@@ -38,7 +39,8 @@ export const POST: APIRoute = async (context) => {
 
   const grants = [];
   for (const entry of ownerGrants as unknown[]) {
-    const item = (entry ?? {}) as Record<string, unknown>;
+    const item = objectWith(entry, ['section', 'wrappedKey']);
+    if (!item) return errorResponse('invalidRequest', 400, locale);
     const section = toCharacterSection(item.section);
     if (!section || base64ByteLength(item.wrappedKey, HYBRID_WRAPPED_BYTES) !== HYBRID_WRAPPED_BYTES) {
       return errorResponse('invalidEnvelope', 400, locale);

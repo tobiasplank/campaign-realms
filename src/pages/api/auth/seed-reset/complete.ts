@@ -14,11 +14,11 @@ import { digestsEqual, SEED_CHALLENGE_MAX_ATTEMPTS, sha256Hex } from '../../../.
 import { validateNewPassword } from '../../../../lib/auth/passwordReset';
 import { hashRecoveryCode } from '../../../../lib/mfa/recoveryCodes';
 import { errorCode } from '../../../../lib/api/errors';
-import { UUID } from '../../../../lib/validate';
-
+import { objectWith, UUID } from '../../../../lib/validate';
 
 export const POST: APIRoute = async ({ request, locals }) => {
-  const body = ((await readJsonOrNull(request)) ?? {}) as Record<string, unknown>;
+  const body = objectWith(await readJsonOrNull(request), ['challengeId', 'proof', 'password', 'confirmPassword', 'mfaCode']);
+  if (!body) return json({ error: 'missingFields' }, 400);
   const { challengeId, proof, password, confirmPassword, mfaCode } = body;
   if (typeof challengeId !== 'string' || !UUID.test(challengeId) || typeof proof !== 'string' || proof.length > 100) {
     return json({ error: 'missingFields' }, 400);

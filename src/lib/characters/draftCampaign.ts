@@ -11,6 +11,7 @@
  * Only ids are stored, never names; the server checks membership again
  * when the page loads with `?campaign=`.
  */
+import { isObject } from '../validate';
 const KEY = (draftId: string) => `realm:draft-campaign:${draftId}`;
 const PUBLIC_ID = /^[0-9a-hjkmnp-tv-z]{10}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -23,10 +24,10 @@ export interface DraftCampaign {
 
 /** Strict parser: null for anything but `{ campaign, parties }` with valid ids */
 export function parseDraftCampaign(value: unknown): DraftCampaign | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  if (!isObject(value)) return null;
   const keys = Object.keys(value);
   if (keys.length !== 2 || !keys.includes('campaign') || !keys.includes('parties')) return null;
-  const { campaign, parties } = value as Record<string, unknown>;
+  const { campaign, parties } = value;
   if (typeof campaign !== 'string' || !PUBLIC_ID.test(campaign)) return null;
   if (!Array.isArray(parties) || parties.length > MAX_PARTIES) return null;
   if (!parties.every((party): party is string => typeof party === 'string' && UUID.test(party))) return null;

@@ -34,7 +34,7 @@ import {
   type CurrencyBook,
   type Purse,
 } from './currency';
-import { hasOnly, UUID } from '../validate';
+import { hasOnly, isObject, UUID } from '../validate';
 
 export const INVENTORY_VERSION = 2;
 
@@ -126,7 +126,6 @@ export interface Holdings {
 }
 
 const REF = /^[a-z0-9:@._-]{1,200}$/i;
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isInt = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 
 export function parseItem(value: unknown): ItemChange | null {

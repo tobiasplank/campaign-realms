@@ -9,7 +9,7 @@
  *   sections: `plan:<entryId>#<headingId>`.
  */
 import { safeHref } from '../wiki/doc';
-import { UUID } from '../validate';
+import { isObject, UUID } from '../validate';
 
 export const PLAN_DOC_LIMITS = { nodes: 20_000, depth: 24, text: 200_000 } as const;
 
@@ -39,7 +39,6 @@ export interface PlanDoc {
 }
 
 export const HEADING_ID = /^[0-9a-z]{8}$/;
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Kind of children a node takes */
 const CHILDREN: Record<string, 'inline' | 'block' | 'listItem' | 'none'> = {

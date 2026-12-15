@@ -8,6 +8,7 @@
  * covers the box; browsers without it fall back to `object-position`,
  * which keeps the rectangle's position but not its zoom.
  */
+import { isObject } from '../validate';
 
 export interface ImageCrop {
   x: number;
@@ -36,8 +37,8 @@ const isFraction = (value: unknown): value is number => typeof value === 'number
 
 /** A crop from untrusted data; null when it is not a rectangle inside the image */
 export function parseImageCrop(value: unknown): ImageCrop | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const record = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const record = value;
   const keys = Object.keys(record);
   if (keys.length !== 4 || !['x', 'y', 'width', 'height'].every((key) => keys.includes(key))) return null;
   const { x, y, width, height } = record;
@@ -48,10 +49,10 @@ export function parseImageCrop(value: unknown): ImageCrop | null {
 
 /** The crops of the given uses; unknown uses and broken crops are dropped */
 export function parseImageCrops<U extends ImageUse>(value: unknown, uses: readonly U[]): ImageCrops<U> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  if (!isObject(value)) return {};
   const crops: ImageCrops<U> = {};
   for (const use of uses) {
-    const crop = parseImageCrop((value as Record<string, unknown>)[use]);
+    const crop = parseImageCrop(value[use]);
     if (crop) crops[use] = crop;
   }
   return crops;

@@ -29,6 +29,10 @@ const projectRules = {
     { selector: 'TSAsExpression > TSNeverKeyword', message: '`as never` is allowed only in tests (CODE-2).' },
     { selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']", message: 'Never render user text as HTML (SEC-6).' },
     {
+      selector: "TSAsExpression > TSTypeReference[typeName.name='Record'][typeArguments.params.0.type='TSStringKeyword'][typeArguments.params.1.type='TSUnknownKeyword']",
+      message: 'Narrow with isObject / objectWith (src/lib/validate.ts) or readJsonObject instead of casting (CODE-2, SEC-3).',
+    },
+    {
       selector: "CallExpression[callee.object.name='request'][callee.property.name=/^(json|formData|text|arrayBuffer)$/]",
       message: 'Read request bodies through the capped readers in src/lib/http.ts (SEC-3).',
     },

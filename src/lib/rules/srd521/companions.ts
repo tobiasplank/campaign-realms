@@ -10,6 +10,7 @@
  * state (src/lib/play/companions.ts).
  */
 import { parseContentRef, srdRef } from '../../srd/content.ts';
+import { isObject } from '../../validate.ts';
 
 export interface Companion {
   /** Stable id, the key of the companion's play state */
@@ -55,8 +56,8 @@ export function parseCompanions(value: unknown): Companion[] | null {
   const ids = new Set<string>();
   const result: Companion[] = [];
   for (const entry of value) {
-    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return null;
-    const record = entry as Record<string, unknown>;
+    if (!isObject(entry)) return null;
+    const record = entry;
     const keys = Object.keys(record);
     if (keys.length !== 3 || !['id', 'creature', 'name'].every((key) => Object.hasOwn(record, key))) return null;
     if (!isCompanionId(record.id) || ids.has(record.id) || !isCompanionCreature(record.creature) || !isCompanionName(record.name)) return null;

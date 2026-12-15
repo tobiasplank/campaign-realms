@@ -9,6 +9,7 @@
  */
 import type { MonsterData } from '../srd/schema';
 import { TOGGLE_CONDITIONS, type ToggleCondition } from './conditions';
+import { isObject } from '../validate';
 
 export interface CompanionPlay {
   /** Hit points lost; current hit points are `max - damage` */
@@ -77,7 +78,6 @@ export function setCompanionNotes(play: CompanionPlay, notes: string): Companion
 /** Long rest: all hit points back, temporary hit points end */
 export const restCompanion = (play: CompanionPlay): CompanionPlay => compact({ ...play, damage: 0, tempHp: 0, tempMax: 0 });
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
 
 /** Strict parser of one companion's play state */

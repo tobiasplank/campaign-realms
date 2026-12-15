@@ -203,9 +203,9 @@ export function parseEquipped(value: unknown): Equipped | null {
   const result: Equipped = {};
   for (const [slot, item] of Object.entries(value)) {
     if (!(EQUIPMENT_SLOTS as readonly string[]).includes(slot)) return null;
-    if (typeof item !== 'object' || item === null || Array.isArray(item)) return null;
+    if (!isObject(item)) return null;
     const keys = Object.keys(item);
-    const { ref, condition, grip, fuel } = item as Record<string, unknown>;
+    const { ref, condition, grip, fuel } = item;
     if (!keys.every((key) => key === 'ref' || key === 'condition' || key === 'grip' || key === 'fuel')) return null;
     if (fuel !== undefined && (typeof fuel !== 'number' || !Number.isFinite(fuel) || fuel <= 0 || fuel > 24)) return null;
     if (typeof ref !== 'string' || !REF.test(ref)) return null;

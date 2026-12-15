@@ -27,6 +27,26 @@ export const isText = (value: unknown, max: number, min = 1): value is string =>
 /** True when `value` has no keys outside `keys` */
 export const hasOnly = (value: PlainObject, keys: readonly string[]): boolean => Object.keys(value).every((key) => keys.includes(key));
 
+/**
+ * `value` as an object that holds only the listed keys, or null: not an
+ * object, an array, or an unknown key ([SEC-3]: unknown keys are rejected,
+ * never dropped). The fields stay `unknown` until their own checks narrow them;
+ * keys the value doesn't hold stay absent, so `'key' in result` still works.
+ */
+export function objectWith<K extends string>(value: unknown, keys: readonly K[]): Partial<Record<K, unknown>> | null {
+  if (!isObject(value) || !hasOnly(value, keys)) return null;
+  const fields: Partial<Record<K, unknown>> = {};
+  for (const key of keys) if (Object.hasOwn(value, key)) fields[key] = value[key];
+  return fields;
+}
+
+/**
+ * A typed value of our own (an interface without an index signature) as a
+ * plain record, for helpers that read fields by name. A shallow copy, so no
+ * cast is needed; never use it to trust outside data (parse that instead).
+ */
+export const recordOf = (value: object): PlainObject => Object.fromEntries(Object.entries(value));
+
 /** One of the listed strings */
 export const isOneOf = <T extends string>(list: readonly T[], value: unknown): value is T =>
   typeof value === 'string' && (list as readonly string[]).includes(value);

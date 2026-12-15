@@ -73,13 +73,13 @@ const keyOf = (kind: string, slug: string) => `${kind}:${slug}`;
 
 /** Narrows the list answer of /api/admin/srd */
 function parseIndex(body: unknown): IndexData | null {
-  if (typeof body !== 'object' || body === null) return null;
-  const { entries, languages, overrides } = body as Record<string, unknown>;
+  if (!isObject(body)) return null;
+  const { entries, languages, overrides } = body;
   if (!Array.isArray(entries) || !Array.isArray(languages) || !Array.isArray(overrides)) return null;
   const map = new Map<string, OverrideSummary>();
   for (const item of overrides) {
-    if (typeof item !== 'object' || item === null) continue;
-    const record = item as Record<string, unknown>;
+    if (!isObject(item)) continue;
+    const record = item;
     if (!(CONTENT_KINDS as readonly unknown[]).includes(record.kind) || typeof record.slug !== 'string') continue;
     const image = record.image === null ? null : parseSrdImage(record.image);
     map.set(keyOf(String(record.kind), record.slug), {
@@ -233,14 +233,13 @@ interface Loaded {
 }
 
 function parseEntry(body: unknown): Loaded | null {
-  if (typeof body !== 'object' || body === null) return null;
-  const { original, override } = body as Record<string, unknown>;
-  if (typeof original !== 'object' || original === null) return null;
-  const { name, description, data } = original as Record<string, unknown>;
-  const isText = (value: unknown): value is SrdLocalizedText => typeof value === 'object' && value !== null && typeof (value as Record<string, unknown>).en === 'string';
-  if (!isText(name) || !isText(description) || typeof data !== 'object' || data === null || Array.isArray(data)) return null;
+  if (!isObject(body) || !isObject(body.original)) return null;
+  const { override } = body;
+  const { name, description, data } = body.original;
+  const isText = (value: unknown): value is SrdLocalizedText => isObject(value) && typeof value.en === 'string';
+  if (!isText(name) || !isText(description) || !isObject(data)) return null;
   const parsedOverride = override === null || override === undefined ? null : parseSrdOverride(override);
-  return { original: { name, description, data: data as Record<string, unknown> }, override: parsedOverride };
+  return { original: { name, description, data }, override: parsedOverride };
 }
 
 /** Texts per edit language: the original with the override's languages */
@@ -317,8 +316,10 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
   }, [loadEntry]);
 
   /** The rules data with unsaved form edits merged in */
-  const currentData = (): Record<string, unknown> =>
-    draft && draftDirty && wizardKind ? (mergeEditedData(data, draftData(wizardKind, draft, language)) as Record<string, unknown>) : data;
+  const currentData = (): Record<string, unknown> => {
+    const merged = draft && draftDirty && wizardKind ? mergeEditedData(data, draftData(wizardKind, draft, language)) : data;
+    return isObject(merged) ? merged : data;
+  };
 
   const openForm = (source: Record<string, unknown>, formLanguage: EditLanguage) => {
     if (!wizardKind) return;

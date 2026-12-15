@@ -21,6 +21,7 @@
  * panel.
  */
 import { isLead, isStrainFrom, PURSUIT_QUARRIES, type PursuitQuarry, type PursuitSettings } from './pursuit';
+import { isObject } from '../validate';
 
 export const ENCOUNTER_PAYLOAD_VERSION = 1;
 export const ENCOUNTER_NAME_MAX = 120;
@@ -136,8 +137,8 @@ const IMAGE_KEY = /^[A-Za-z0-9+/]{43}=$/;
 const isEdge = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0 && (value as number) <= 10_000;
 
 function parseSlideImage(value: unknown): SlideImage | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const { path, key, width, height, ...rest } = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const { path, key, width, height, ...rest } = value;
   if (Object.keys(rest).length > 0 || typeof path !== 'string' || !IMAGE_PATH.test(path) || typeof key !== 'string' || !IMAGE_KEY.test(key)) return null;
   return isEdge(width) && isEdge(height) ? { path, key, width, height } : null;
 }
@@ -147,8 +148,8 @@ export function parseSlides(value: unknown): Slide[] | null {
   if (!Array.isArray(value) || value.length === 0 || value.length > SLIDES_MAX) return null;
   const slides: Slide[] = [];
   for (const item of value) {
-    if (typeof item !== 'object' || item === null || Array.isArray(item)) return null;
-    const { image, text, ...rest } = item as Record<string, unknown>;
+    if (!isObject(item)) return null;
+    const { image, text, ...rest } = item;
     const parsed = parseSlideImage(image);
     if (Object.keys(rest).length > 0 || !parsed) return null;
     if (text !== undefined && !isText(text, SLIDE_TEXT_MAX)) return null;
@@ -160,8 +161,8 @@ export function parseSlides(value: unknown): Slide[] | null {
 const isXp = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= XP_MAX;
 
 function parseLootLine(value: unknown): LootLine | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const { ref, quantity, condition, ...rest } = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const { ref, quantity, condition, ...rest } = value;
   if (Object.keys(rest).length > 0 || typeof ref !== 'string' || !ITEM_REF.test(ref)) return null;
   if (!Number.isInteger(quantity) || (quantity as number) < 1 || (quantity as number) > LOOT_QUANTITY_MAX) return null;
   if (condition !== undefined && (typeof condition !== 'string' || !STAGE.test(condition))) return null;
@@ -186,8 +187,8 @@ export function parseCoins(value: unknown): Record<string, number> | null {
 }
 
 function parseEncounterLoot(value: unknown): EncounterLoot | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const { items, coins, ...rest } = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const { items, coins, ...rest } = value;
   if (Object.keys(rest).length > 0) return null;
   const parsedItems = items === undefined ? undefined : parseLootLines(items);
   const parsedCoins = coins === undefined ? undefined : parseCoins(coins);
@@ -204,8 +205,8 @@ export const isCountable = (source: ParticipantSource): boolean => source === 's
 export const defaultSide = (source: ParticipantSource): EncounterSide => (source === 'pc' || source === 'party' ? 'players' : 'enemies');
 
 export function parseParticipant(value: unknown): PreparedParticipant | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const { key, source, ref, count, side, label, loot, xp, ...rest } = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const { key, source, ref, count, side, label, loot, xp, ...rest } = value;
   if (Object.keys(rest).length > 0) return null;
   if (typeof key !== 'string' || !KEY.test(key)) return null;
   if (!(PARTICIPANT_SOURCES as readonly unknown[]).includes(source)) return null;
@@ -251,8 +252,8 @@ function parseTags(value: unknown): string[] | null {
 
 /** Validates a decrypted payload (older `notes` become DM notes); null when it isn't a valid encounter */
 export function parseEncounterPayload(value: unknown): EncounterPayload | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const record = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const record = value;
   // Encounters saved before the overhaul kept their DM notes in `notes`
   if ('notes' in record && 'dmNotes' in record) return null;
   const { notes, ...current } = record;
@@ -293,8 +294,8 @@ export function parseEncounterPayload(value: unknown): EncounterPayload | null {
 }
 
 function parsePursuit(value: unknown): PursuitSettings | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const { lead, strainFrom, quarry, ...rest } = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const { lead, strainFrom, quarry, ...rest } = value;
   if (Object.keys(rest).length > 0 || !isLead(lead) || !isStrainFrom(strainFrom) || !(PURSUIT_QUARRIES as readonly unknown[]).includes(quarry)) return null;
   return { lead, strainFrom, quarry: quarry as PursuitQuarry };
 }

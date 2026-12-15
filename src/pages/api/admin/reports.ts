@@ -10,7 +10,7 @@ import { json, readJsonOrNull } from '../../../lib/http';
 import { adminRequest } from '../../../lib/auth/admin';
 import { getClientIp, logAdminAction } from '../../../lib/audit';
 import type { AdminBugReport, AdminFeedback } from '../../../lib/feedback/admin';
-import { isObject, UUID } from '../../../lib/validate';
+import { isObject, UUID, objectWith } from '../../../lib/validate';
 import { FEEDBACK_KINDS } from '../../../lib/feedback/sanitize';
 
 const TABLES = { feedback: 'feedback_reports', bug: 'bug_reports' } as const;
@@ -70,7 +70,7 @@ export const PATCH: APIRoute = async ({ locals, request }) => {
   const gate = await adminRequest(locals);
   if (!gate.ok) return gate.response;
   const { db } = gate;
-  const body = (await readJsonOrNull(request)) as Record<string, unknown> | null;
+  const body = objectWith(await readJsonOrNull(request), ['type', 'id', 'status', 'note']);
   if (!body || !isType(body.type) || typeof body.id !== 'string' || !UUID.test(body.id)) return json({ error: 'invalidRequest' }, 400);
   const change: { status?: string; admin_note?: string | null; updated_at: string } = { updated_at: new Date().toISOString() };
   if (body.status !== undefined) {

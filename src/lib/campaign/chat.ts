@@ -8,6 +8,7 @@ import { encryptCampaignMessage, decryptCampaignMessage } from '../crypto/campai
 import type { Identity } from '../crypto/identity';
 import { ensureCampaignKeys } from './keys';
 import { fetchStreamMessages, postStreamMessage } from './rollStream';
+import { isObject } from '../validate';
 
 export const CHAT_MESSAGE_VERSION = 1;
 export const CHAT_TEXT_MAX = 1000;
@@ -35,8 +36,8 @@ export function cleanChatText(value: string): string | null {
 
 /** Validates decrypted content; null when it isn't a chat message of this version */
 export function parseChatPayload(value: unknown): ChatPayload | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const { v, text } = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const { v, text } = value;
   if (v !== CHAT_MESSAGE_VERSION || typeof text !== 'string') return null;
   const clean = cleanChatText(text);
   return clean === text ? { v, text } : null;

@@ -3,7 +3,8 @@
  * a character.
  */
 import type { APIRoute } from 'astro';
-import { json, readJsonBody } from '../../../../lib/http';
+import { json, readJsonObject } from '../../../../lib/http';
+import { objectWith } from '../../../../lib/validate';
 import { HYBRID_SIGNATURE_BYTES } from '../../../../lib/crypto/signing';
 import { isCiphertextTierSize } from '../../../../lib/crypto/padding';
 import { base64ByteLength, base64ToBytea, MAX_SECTION_BODY_BYTES } from '../../../../lib/characters/wire';
@@ -27,10 +28,10 @@ export const POST: APIRoute = async (context) => {
   const characterId = context.params.id ?? '';
   if (!UUID.test(characterId)) return errorResponse('invalidRequest', 400, locale);
 
-  const body = await readJsonBody(context.request, MAX_BODY_BYTES);
+  const body = await readJsonObject(context.request, ['revision', 'sheetHash', 'signature', 'snapshot'], MAX_BODY_BYTES);
   if (!body.ok) return errorResponse(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
-  const { revision, sheetHash, signature, snapshot } = (body.value ?? {}) as Record<string, unknown>;
-  const { iv, ct } = (snapshot ?? {}) as Record<string, unknown>;
+  const { revision, sheetHash, signature, snapshot } = body.value;
+  const { iv, ct } = objectWith(snapshot, ['iv', 'ct']) ?? {};
   if (!Number.isInteger(revision) || (revision as number) < 1 || (revision as number) > MAX_COUNTER) return errorResponse('invalidRequest', 400, locale);
   const ctLength = base64ByteLength(ct, 256 * 1024);
   if (

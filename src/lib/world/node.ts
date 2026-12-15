@@ -7,7 +7,7 @@
  * person lives in a city); `wikiId` optionally links the node's article in
  * the codex.
  */
-import { UUID } from '../validate';
+import { isObject, UUID } from '../validate';
 
 export const WORLD_NODE_VERSION = 1;
 
@@ -32,7 +32,6 @@ export interface WorldNodePayload {
 
 const KEYS = ['v', 'title', 'type', 'parentId', 'summary', 'wikiId'];
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const optionalId = (value: unknown): string | null | undefined => (value === null ? null : typeof value === 'string' && UUID.test(value) ? value.toLowerCase() : undefined);
 
 export function parseWorldNode(value: unknown): WorldNodePayload | null {

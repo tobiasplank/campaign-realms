@@ -28,7 +28,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { CharacterRecord } from '../../lib/characters/wire';
 import { characterPath } from '../../lib/characters/paths';
 import { CharacterApiError, createCheckpoint, deleteCheckpoint, openOwnSection, saveSectionWithLog, type SectionValues } from '../../lib/characters/client';
-import { CHECKPOINT_SECTIONS, MAX_CHECKPOINTS, type StoredCheckpoint } from '../../lib/characters/checkpoints';
+import { CHECKPOINT_SECTIONS, MAX_CHECKPOINTS, type CheckpointSection, type StoredCheckpoint } from '../../lib/characters/checkpoints';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { toConformRules, toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
 import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content';
@@ -54,15 +54,17 @@ interface OpenedCheckpoint {
 const CHECKPOINT_PARAM = 'checkpoint';
 
 async function openCheckpoint(record: CharacterRecord, checkpoint: StoredCheckpoint, identity: Identity): Promise<OpenedCheckpoint> {
-  const opened: OpenedCheckpoint = { sheet: null, card: null, story: null, unreadable: false };
-  for (const section of CHECKPOINT_SECTIONS) {
+  let unreadable = false;
+  const open = async <S extends CheckpointSection>(section: S): Promise<SectionValues[S] | null> => {
     const stored = checkpoint.sections[section];
-    if (!stored) continue;
+    if (!stored) return null;
     const result = await openOwnSection(record.id, section, stored, identity, false);
-    if (result.ok) (opened as unknown as Record<string, unknown>)[section] = result.value;
-    else opened.unreadable = true;
-  }
-  return opened;
+    if (result.ok) return result.value;
+    unreadable = true;
+    return null;
+  };
+  const [sheet, card, story] = await Promise.all([open('sheet'), open('card'), open('story')]);
+  return { sheet, card, story, unreadable };
 }
 
 /** Name and level of every checkpoint for the list (cards are small) */

@@ -4,6 +4,7 @@
  */
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../../lib/http';
+import { hasOnly, isObject, objectWith } from '../../../../../lib/validate';
 import { parseSectionEnvelope } from '../../../../../lib/crypto/characterSections';
 import { base64ToBytea, envelopeToSectionColumns, isWrappedKey, MAX_SECTION_BODY_BYTES, toCharacterSection, toCharacterStatus } from '../../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../../lib/characters/server';
@@ -31,6 +32,16 @@ async function npcOf(supabase: Awaited<ReturnType<typeof characterRequest>>, cam
   return data && data.campaign_id === campaignId ? data : null;
 }
 
+/** The keys each action of the body may carry besides `action` ([SEC-3]: anything else is rejected) */
+const ACTION_KEYS = new Map<string, readonly string[]>([
+  ['section', ['section', 'envelope', 'dmWrappedKey', 'dmKeyVersion']],
+  ['grants', ['grants']],
+  ['reveal', ['revealed']],
+  ['controller', ['userId', 'canPlay']],
+  ['combat', ['combat']],
+  ['status', ['status']],
+]);
+
 export const POST: APIRoute = async (context) => {
   const request = await characterRequest(context);
   if (request instanceof Response) return request;
@@ -41,7 +52,9 @@ export const POST: APIRoute = async (context) => {
 
   const body = await readJsonBody(context.request, MAX_SECTION_BODY_BYTES);
   if (!body.ok) return errorResponse(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
-  const value = (body.value ?? {}) as Record<string, unknown>;
+  const value = isObject(body.value) ? body.value : null;
+  const keys = value && typeof value.action === 'string' ? ACTION_KEYS.get(value.action) : undefined;
+  if (!value || !keys || !hasOnly(value, ['action', ...keys])) return errorResponse('invalidRequest', 400, locale);
 
   const npc = await npcOf(request, campaignId, npcId);
   if (!npc) return errorResponse('notFound', 404, locale);
@@ -94,9 +107,11 @@ export const POST: APIRoute = async (context) => {
       if (!Array.isArray(value.grants) || value.grants.length === 0 || value.grants.length > MAX_GRANTS) return errorResponse('invalidRequest', 400, locale);
       const { data: settings } = await supabase.from('campaign_npcs').select('controller_id').eq('character_id', npcId).maybeSingle();
       const rows = [];
-      for (const raw of value.grants as Record<string, unknown>[]) {
-        const section = toCharacterSection(raw?.section);
-        const recipientKind = toNpcRecipientKind(raw?.recipientKind);
+      for (const entry of value.grants) {
+        const raw = objectWith(entry, ['section', 'recipientKind', 'campaignKeyVersion', 'wrappedKey']);
+        if (!raw) return errorResponse('invalidRequest', 400, locale);
+        const section = toCharacterSection(raw.section);
+        const recipientKind = toNpcRecipientKind(raw.recipientKind);
         if (!section || !recipientKind || !isWrappedKey(raw.wrappedKey)) return errorResponse('invalidRequest', 400, locale);
         const controller = recipientKind === 'controller';
         if (controller ? !settings?.controller_id : !Number.isInteger(raw.campaignKeyVersion)) return errorResponse('invalidRequest', 400, locale);

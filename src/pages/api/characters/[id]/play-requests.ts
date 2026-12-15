@@ -3,7 +3,7 @@
  * from DM roles to the owner's browser ([DOM-TRADES-AND-WORN-ITEMS]).
  */
 import type { APIRoute } from 'astro';
-import { json, readJsonBody } from '../../../../lib/http';
+import { json, readJsonObject } from '../../../../lib/http';
 import { base64ByteLength, base64ToBytea, byteaToBase64 } from '../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';
 
@@ -45,9 +45,9 @@ export const POST: APIRoute = async (context) => {
   const characterId = context.params.id ?? '';
   if (!UUID.test(characterId)) return errorResponse('invalidRequest', 400, locale);
 
-  const body = await readJsonBody(context.request, MAX_BODY_BYTES);
+  const body = await readJsonObject(context.request, ['id', 'kind', 'keyVersion', 'iv', 'ciphertext'], MAX_BODY_BYTES);
   if (!body.ok) return errorResponse(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
-  const { id, kind, keyVersion, iv, ciphertext } = (body.value ?? {}) as Record<string, unknown>;
+  const { id, kind, keyVersion, iv, ciphertext } = body.value;
   if (typeof id !== 'string' || !UUID.test(id)) return errorResponse('invalidRequest', 400, locale);
   if (!(KINDS as readonly unknown[]).includes(kind) || !Number.isInteger(keyVersion) || (keyVersion as number) < 1) return errorResponse('invalidRequest', 400, locale);
   if (base64ByteLength(iv, 12) !== 12) return errorResponse('invalidEnvelope', 400, locale);
@@ -77,9 +77,9 @@ export const DELETE: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const characterId = context.params.id ?? '';
   if (!UUID.test(characterId)) return errorResponse('invalidRequest', 400, request.locale);
-  const body = await readJsonBody(context.request, 8_000);
+  const body = await readJsonObject(context.request, ['ids'], 8_000);
   if (!body.ok) return errorResponse('invalidRequest', 400, request.locale);
-  const ids = (body.value as { ids?: unknown } | null)?.ids;
+  const { ids } = body.value;
   if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100 || !ids.every((value) => typeof value === 'string' && UUID.test(value))) {
     return errorResponse('invalidRequest', 400, request.locale);
   }

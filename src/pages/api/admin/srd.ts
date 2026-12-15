@@ -18,6 +18,7 @@
  */
 import type { APIRoute } from 'astro';
 import { json, readFormBody, readJsonBody } from '../../../lib/http';
+import { objectWith } from '../../../lib/validate';
 import { adminRequest } from '../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../lib/audit';
 import { isSlug, parseSrdEntry, SRD_RULESET, SRD_TABLE_BY_KIND, toContentKind, type ContentKind } from '../../../lib/srd/content';
@@ -96,10 +97,11 @@ interface PutBody {
 
 /** Narrows the body; a string names the error */
 function parseBody(value: unknown): PutBody | string {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return 'invalidRequest';
-  const { kind: rawKind, slug, revision, name, description, data, image, ...rest } = value as Record<string, unknown>;
+  const body = objectWith(value, ['kind', 'slug', 'revision', 'name', 'description', 'data', 'image']);
+  if (!body) return 'invalidRequest';
+  const { kind: rawKind, slug, revision, name, description, data, image } = body;
   const kind = toContentKind(typeof rawKind === 'string' ? rawKind : undefined);
-  if (Object.keys(rest).length > 0 || !kind || !isSlug(slug) || !Number.isInteger(revision) || (revision as number) < 0) return 'invalidRequest';
+  if (!kind || !isSlug(slug) || !Number.isInteger(revision) || (revision as number) < 0) return 'invalidRequest';
   const parsedName = name === null || name === undefined ? null : parseOverrideText(name);
   const parsedDescription = description === null || description === undefined ? null : parseOverrideText(description);
   if ((name != null && !parsedName) || (description != null && !parsedDescription)) return 'invalidText';

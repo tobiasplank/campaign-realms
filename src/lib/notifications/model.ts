@@ -5,7 +5,7 @@
  */
 import { campaignPath } from '../campaign/invites';
 import { isLogSeverity, type LogSeverity } from '../campaign/logs';
-import { UUID } from '../validate';
+import { isObject, UUID } from '../validate';
 import { arr, bool, int, looseObject, narrowed, nullable, obj, oneOf, str, type Parser } from '../api/wire';
 
 export const NOTIFICATION_KINDS = [
@@ -88,11 +88,10 @@ export function notificationHref(kind: NotificationKind, campaignPublicId: strin
   }
 }
 
-
 /** The body of POST /api/notifications: either a list of ids or all */
 export function parseMarkRead(body: unknown): { all: true } | { ids: string[] } | null {
-  if (typeof body !== 'object' || body === null) return null;
-  const record = body as Record<string, unknown>;
+  if (!isObject(body)) return null;
+  const record = body;
   if (record.all === true) return { all: true };
   if (Array.isArray(record.ids) && record.ids.length > 0 && record.ids.length <= 100 && record.ids.every((id) => typeof id === 'string' && UUID.test(id))) {
     return { ids: [...new Set(record.ids as string[])] };

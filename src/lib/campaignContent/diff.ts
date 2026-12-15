@@ -8,6 +8,7 @@
  *   so inserting a feature doesn't mark every later one as changed.
  * - Other lists align by position; lists of plain values are one field.
  */
+import { isObject } from '../validate';
 
 export type FieldPath = string[];
 
@@ -16,8 +17,6 @@ export type FieldValue = string | number | boolean | null | readonly (string | n
 
 const isPlain = (value: unknown): value is string | number | boolean | null =>
   value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
-
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Segment of a list element: `#<key>` for keyed objects, the position otherwise */
 function listSegments(list: readonly unknown[]): string[] {

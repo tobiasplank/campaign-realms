@@ -39,6 +39,7 @@ import { validateContentData, validateCommonerData } from '../srd/schema';
 import { parseCharacterBuild } from '../rules/srd521/parse';
 import type { Json } from '../../types/supabase.generated';
 import { CHARACTER_OPTION_KINDS, type CampaignContentKind, type CharacterOptionKind } from '../../types/database.types';
+import { isObject } from '../validate';
 
 export const PAYLOAD_VERSION = 1;
 
@@ -135,8 +136,6 @@ export type ContentPayload =
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 
 type Unknown = Record<string, unknown>;
-
-const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function hasExactly(record: Unknown, keys: readonly string[], optional: readonly string[] = []): boolean {
   const present = Object.keys(record);

@@ -5,6 +5,7 @@
  * (src/components/play/useRollLog.ts).
  */
 import type { RollMode } from './dice';
+import { isObject } from '../validate';
 
 export const ROLL_LOG_LIMIT = 50;
 
@@ -34,8 +35,8 @@ const storageKey = (userId: string) => `realm-roll-log:${userId}`;
 const EVENT = 'realm-roll-log';
 
 const isEntry = (value: unknown): value is RollEntry => {
-  if (typeof value !== 'object' || value === null) return false;
-  const entry = value as Record<string, unknown>;
+  if (!isObject(value)) return false;
+  const entry = value;
   return (
     typeof entry.id === 'string' &&
     typeof entry.at === 'number' &&

@@ -3,7 +3,7 @@
  * it with its portrait.
  */
 import type { APIRoute } from 'astro';
-import { json, readJsonBody } from '../../../../lib/http';
+import { json, readJsonObject } from '../../../../lib/http';
 import { createSupabaseServiceClient } from '../../../../lib/supabase';
 import { deleteMedia } from '../../../../lib/storage/media';
 import { toCharacterStatus } from '../../../../lib/characters/wire';
@@ -24,9 +24,9 @@ export const PATCH: APIRoute = async (context) => {
 
   const characterId = context.params.id ?? '';
   if (!UUID.test(characterId)) return errorResponse('invalidRequest', 400, locale);
-  const body = await readJsonBody(context.request, MAX_BODY_BYTES);
+  const body = await readJsonObject(context.request, ['status'], MAX_BODY_BYTES);
   if (!body.ok) return errorResponse('invalidRequest', body.status, locale);
-  const status = toCharacterStatus((body.value as Record<string, unknown> | null)?.status);
+  const status = toCharacterStatus(body.value.status);
   if (!status) return errorResponse('invalidRequest', 400, locale);
 
   if (status === 'complete') {
@@ -57,14 +57,13 @@ export const DELETE: APIRoute = async (context) => {
 
   let media: string[] = [];
   if (context.request.headers.get('content-length') !== '0' && context.request.body) {
-    const body = await readJsonBody(context.request, MAX_BODY_BYTES);
-    if (body.ok) {
-      const list = (body.value as Record<string, unknown> | null)?.media;
-      if (Array.isArray(list)) {
-        media = list
-          .filter((path): path is string => typeof path === 'string' && path.startsWith(`${userId}/`) && path.length <= 200)
-          .slice(0, 4);
-      }
+    const body = await readJsonObject(context.request, ['media'], MAX_BODY_BYTES);
+    if (!body.ok) return errorResponse('invalidRequest', body.status, locale);
+    const list = body.value.media;
+    if (Array.isArray(list)) {
+      media = list
+        .filter((path): path is string => typeof path === 'string' && path.startsWith(`${userId}/`) && path.length <= 200)
+        .slice(0, 4);
     }
   }
 

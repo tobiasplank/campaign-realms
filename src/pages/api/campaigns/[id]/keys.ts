@@ -19,7 +19,8 @@
  */
 import type { APIContext, APIRoute } from 'astro';
 import { resolveLocale, type Locale, translate } from '../../../../i18n';
-import { json, readJsonBody } from '../../../../lib/http';
+import { json, readJsonBody, readJsonObject } from '../../../../lib/http';
+import { hasOnly, objectWith } from '../../../../lib/validate';
 import { limitErrorResponse } from '../../../../lib/storage/media';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
 import { UUID } from '../../../../lib/characters/server';
@@ -72,8 +73,8 @@ function parseRewrapped(value: unknown, grantBytes: number): { grantId: string; 
   if (!Array.isArray(list) || list.length > MAX_REWRAPPED_GRANTS) return null;
   const cleaned: { grantId: string; wrappedKey: string }[] = [];
   for (const entry of list as unknown[]) {
-    const item = (entry ?? {}) as Record<string, unknown>;
-    if (typeof item.grantId !== 'string' || !UUID.test(item.grantId) || base64ByteLength(item.wrappedKey, grantBytes) !== grantBytes) return null;
+    const item = objectWith(entry, ['grantId', 'wrappedKey']);
+    if (!item || typeof item.grantId !== 'string' || !UUID.test(item.grantId) || base64ByteLength(item.wrappedKey, grantBytes) !== grantBytes) return null;
     cleaned.push({ grantId: item.grantId, wrappedKey: item.wrappedKey as string });
   }
   return cleaned;
@@ -200,10 +201,10 @@ export const POST: APIRoute = async (context) => {
 
   const body = await readJsonBody(context.request, MAX_BODY_BYTES);
   if (!body.ok) return fail(body.status === 413 ? 'tooLarge' : 'invalidRequest', body.status, locale);
-  const input = body.value as Record<string, unknown> | null;
-  if (!input || typeof input !== 'object') return fail('invalidRequest', 400, locale);
+  const input = objectWith(body.value, ['action', 'keyKind', 'fromVersion', 'keyCheck', 'wrappedKey', 'dmPublicKeys', 'rewrapped', 'rewrappedContent', 'keys']);
+  if (!input) return fail('invalidRequest', 400, locale);
 
-  if (input.action === 'rotate') {
+  if (input.action === 'rotate' && !('keys' in input)) {
     const keyKind = toCampaignKeyKind(input.keyKind);
     const fromVersion = input.fromVersion;
     if (
@@ -215,9 +216,10 @@ export const POST: APIRoute = async (context) => {
     ) {
       return fail('invalidRequest', 400, locale);
     }
-    const dmPublicKeys = input.dmPublicKeys as Record<string, unknown> | null | undefined;
-    const x25519 = dmPublicKeys?.x25519PublicKey;
-    const mlkem = dmPublicKeys?.mlkemPublicKey;
+    const dmPublicKeys = input.dmPublicKeys === undefined ? {} : objectWith(input.dmPublicKeys, ['x25519PublicKey', 'mlkemPublicKey']);
+    if (!dmPublicKeys) return fail('invalidRequest', 400, locale);
+    const x25519 = dmPublicKeys.x25519PublicKey;
+    const mlkem = dmPublicKeys.mlkemPublicKey;
     if ((keyKind === 'dm') !== (typeof x25519 === 'string' && typeof mlkem === 'string')) return fail('invalidRequest', 400, locale);
     const grantBytes = keyKind === 'dm' ? HYBRID_WRAPPED_BYTES : SYMMETRIC_WRAPPED_BYTES;
     const cleaned = parseRewrapped(input.rewrapped, grantBytes);
@@ -237,13 +239,13 @@ export const POST: APIRoute = async (context) => {
     return json({ success: true, keyVersion: data });
   }
 
-  if (input.action === 'distribute') {
+  if (input.action === 'distribute' && hasOnly(input, ['action', 'keys'])) {
     if (!Array.isArray(input.keys) || input.keys.length === 0 || input.keys.length > MAX_KEYS_PER_REQUEST) {
       return fail('invalidRequest', 400, locale);
     }
     const rows = [];
     for (const entry of input.keys as unknown[]) {
-      const item = entry as Record<string, unknown> | null;
+      const item = objectWith(entry, ['userId', 'keyKind', 'keyVersion', 'wrappedKey']);
       const keyKind = toCampaignKeyKind(item?.keyKind);
       if (!item || !keyKind || typeof item.userId !== 'string' || !UUID.test(item.userId) || !isPositiveInt(item.keyVersion) || !isWrappedKey(item.wrappedKey)) {
         return fail('invalidRequest', 400, locale);
@@ -275,11 +277,11 @@ export const DELETE: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const { supabase, userId, locale, campaignId } = request;
 
-  const body = await readJsonBody(context.request, 1_000);
+  const body = await readJsonObject(context.request, ['keyKind', 'keyVersion'], 1_000);
   if (!body.ok) return fail('invalidRequest', body.status, locale);
-  const input = body.value as Record<string, unknown> | null;
-  const keyKind = toCampaignKeyKind(input?.keyKind);
-  if (!keyKind || !isPositiveInt(input?.keyVersion)) return fail('invalidRequest', 400, locale);
+  const input = body.value;
+  const keyKind = toCampaignKeyKind(input.keyKind);
+  if (!keyKind || !isPositiveInt(input.keyVersion)) return fail('invalidRequest', 400, locale);
 
   const { error } = await supabase
     .from('campaign_keys')

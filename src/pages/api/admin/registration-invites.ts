@@ -6,9 +6,8 @@ import type { APIRoute } from 'astro';
 import { adminRequest } from '../../../lib/auth/admin';
 import { getClientIp, logAdminAction } from '../../../lib/audit';
 import { parseRegistrationInviteInput, type RegistrationInviteSummary } from '../../../lib/auth/registrationInvites';
-import { hasOnly, isObject, isUuid } from '../../../lib/validate';
+import { hasOnly, isObject, isUuid, objectWith } from '../../../lib/validate';
 import { json, readJsonOrNull } from '../../../lib/http';
-
 
 export const GET: APIRoute = async ({ locals }) => {
   const gate = await adminRequest(locals);
@@ -49,8 +48,8 @@ export const POST: APIRoute = async ({ locals, request }) => {
   if (!gate.ok) return gate.response;
   const { db, userId } = gate;
 
-  const body = await readJsonOrNull(request);
-  if (body === null) return json({ error: 'invalidRequest' }, 400);
+  const body = objectWith(await readJsonOrNull(request), ['note', 'expiryDays', 'maxUses', 'campaignInvite']);
+  if (!body) return json({ error: 'invalidRequest' }, 400);
   const input = parseRegistrationInviteInput(body);
   if (typeof input === 'string') return json({ error: input }, 400);
 

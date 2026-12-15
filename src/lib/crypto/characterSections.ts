@@ -18,6 +18,7 @@ import { base64ToBytes, bytesToBase64, bytesToUtf8, toBufferSource, utf8ToBytes 
 import { isCiphertextTierSize, padPlaintext, unpadPlaintext } from './padding';
 import { HYBRID_SIGNATURE_BYTES, signHybrid, verifyHybrid } from './signing';
 import type { SigningPrivateKeys, SigningPublicKeys } from './types';
+import { isObject } from '../validate';
 
 /** `state` is the owner's play state (hit points, slots, uses); it is never approved or shared */
 export const CHARACTER_SECTIONS = ['card', 'sheet', 'story', 'state'] as const;
@@ -151,8 +152,8 @@ function base64Length(value: unknown, maxBytes: number): number | null {
  * signature length and counters.
  */
 export function parseSectionEnvelope(value: unknown): SectionEnvelope | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const record = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const record = value;
   const keys = Object.keys(record);
   const expected = ['v', 'iv', 'ct', 'sig', 'keyVersion', 'revision'];
   if (keys.length !== expected.length || !expected.every((key) => Object.hasOwn(record, key))) return null;

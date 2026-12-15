@@ -7,7 +7,7 @@
  * NPC enters the fight wounded. Opened in the DM's browser through the DM
  * key; NPCs without combat values or whose sheet can't be read are left out.
  */
-import { clip } from '../validate';
+import { clip, recordOf } from '../validate';
 import { sheetChase } from './pursuit';
 import type { CampaignKeys } from '../campaign/keys';
 import { commonerContentSources } from '../campaignContent/characterContent';
@@ -65,7 +65,7 @@ async function statBlockStats(record: NpcRecord, list: NpcListResponse, keys: Ca
     openNpcSectionWith(record, 'state', parseNpcStatBlockPlay, list, keys, identity).catch(() => null),
   ]);
   if (!sheet.ok) return null;
-  const data = sheet.value.statBlock as unknown as Record<string, unknown>;
+  const data = recordOf(sheet.value.statBlock);
   const values = combatStatsOf(data);
   if (!values) return null;
   const actions = attackOptionsOf(data, locale);

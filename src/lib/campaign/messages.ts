@@ -10,6 +10,7 @@
  * correct between two runs of the job.
  */
 import type { MessageRetentionMode } from '../../types/database.types';
+import { isObject } from '../validate';
 
 export const MESSAGE_RETENTION_DAYS_MIN = 1;
 export const MESSAGE_RETENTION_MAX_DAYS = 365;
@@ -33,8 +34,8 @@ const isIntInRange = (value: unknown, min: number, max: number): value is number
 
 /** Validates untrusted input (API bodies); null when invalid */
 export function parseMessageRetention(value: unknown): MessageRetention | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const { mode, days, sessions } = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const { mode, days, sessions } = value;
   if (mode !== 'days' && mode !== 'sessions' && mode !== 'unlimited') return null;
   if (!isIntInRange(days, MESSAGE_RETENTION_DAYS_MIN, MESSAGE_RETENTION_MAX_DAYS)) return null;
   if (!isIntInRange(sessions, MESSAGE_RETENTION_SESSIONS_MIN, MESSAGE_RETENTION_SESSIONS_MAX)) return null;

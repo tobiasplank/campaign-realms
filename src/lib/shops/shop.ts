@@ -12,7 +12,7 @@
  *   shop journal: every booked, declined and undone trade.
  */
 import { isAudienceKey } from '../wiki/doc';
-import { UUID } from '../validate';
+import { isObject, UUID } from '../validate';
 
 export const SHOP_VERSION = 1;
 
@@ -158,7 +158,6 @@ const STAGE_ID = /^[a-z0-9_-]{1,40}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;
 
 type Unknown = Record<string, unknown>;
-const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
 const hasOnly = (record: Unknown, keys: readonly string[]) => Object.keys(record).every((key) => keys.includes(key));
 const text = (value: unknown, max: number): string | null => (typeof value === 'string' && value.trim().length <= max ? value.trim() : null);
 const int = (value: unknown, min: number, max: number): number | null => (Number.isInteger(value) && (value as number) >= min && (value as number) <= max ? (value as number) : null);

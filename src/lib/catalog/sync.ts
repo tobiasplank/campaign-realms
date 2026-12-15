@@ -20,6 +20,7 @@ import type { CampaignRole } from '../../types/database.types';
 import { CATALOG_VERSION, HASH_SCHEME, contentHash, emptyCatalogIndex, parseCatalogIndex, type CatalogEntry, type CatalogIndex } from './model';
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { int, looseObject, nullable, obj, raw, str } from '../api/wire';
+import { recordOf } from '../validate';
 
 export interface CatalogCampaign {
   id: string;
@@ -126,7 +127,7 @@ async function toEntry({ record, payload, readonly }: OpenedRow, lineages: Reado
     name: payload.payload.name,
     revision: record.envelope.revision,
     keyVersion: record.envelope.keyVersion,
-    hash: await contentHash(payload.payload as unknown as Record<string, unknown>, lineages),
+    hash: await contentHash(recordOf(payload.payload), lineages),
     readonly,
   };
 }

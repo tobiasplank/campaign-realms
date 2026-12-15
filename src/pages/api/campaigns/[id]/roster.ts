@@ -14,6 +14,7 @@
 import type { APIRoute } from 'astro';
 import { json, readJsonOrNull } from '../../../../lib/http';
 import { UUID } from '../../../../lib/characters/server';
+import { hasOnly, objectWith } from '../../../../lib/validate';
 import { contentError, contentRequest } from '../../../../lib/campaignContent/server';
 import type { PartySettings, Roster, RosterAction } from '../../../../lib/campaign/roster';
 import { limitErrorResponse } from '../../../../lib/storage/media';
@@ -23,23 +24,24 @@ const isIdOrNull = (value: unknown): value is string | null => value === null ||
 
 /** Reads one change from the body; null when malformed */
 function parseAction(body: unknown): RosterAction | null {
-  if (typeof body !== 'object' || body === null) return null;
-  const value = body as Record<string, unknown>;
+  const value = objectWith(body, ['action', 'partyId', 'voterCharacterId', 'choiceCharacterId', 'characterId', 'inactive']);
+  if (!value) return null;
+  const only = (...keys: string[]) => hasOnly(value, ['action', ...keys]);
   switch (value.action) {
     case 'vote':
-      return isId(value.partyId) && isId(value.voterCharacterId) && isIdOrNull(value.choiceCharacterId)
+      return only('partyId', 'voterCharacterId', 'choiceCharacterId') && isId(value.partyId) && isId(value.voterCharacterId) && isIdOrNull(value.choiceCharacterId)
         ? { action: 'vote', partyId: value.partyId, voterCharacterId: value.voterCharacterId, choiceCharacterId: value.choiceCharacterId }
         : null;
     case 'withdrawVote':
-      return isId(value.partyId) && isId(value.voterCharacterId) ? { action: 'withdrawVote', partyId: value.partyId, voterCharacterId: value.voterCharacterId } : null;
+      return only('partyId', 'voterCharacterId') && isId(value.partyId) && isId(value.voterCharacterId) ? { action: 'withdrawVote', partyId: value.partyId, voterCharacterId: value.voterCharacterId } : null;
     case 'appoint':
-      return isId(value.partyId) && isIdOrNull(value.characterId) ? { action: 'appoint', partyId: value.partyId, characterId: value.characterId } : null;
+      return only('partyId', 'characterId') && isId(value.partyId) && isIdOrNull(value.characterId) ? { action: 'appoint', partyId: value.partyId, characterId: value.characterId } : null;
     case 'deputy':
-      return isId(value.partyId) && isIdOrNull(value.characterId) ? { action: 'deputy', partyId: value.partyId, characterId: value.characterId } : null;
+      return only('partyId', 'characterId') && isId(value.partyId) && isIdOrNull(value.characterId) ? { action: 'deputy', partyId: value.partyId, characterId: value.characterId } : null;
     case 'characterInactive':
-      return isId(value.characterId) && typeof value.inactive === 'boolean' ? { action: 'characterInactive', characterId: value.characterId, inactive: value.inactive } : null;
+      return only('characterId', 'inactive') && isId(value.characterId) && typeof value.inactive === 'boolean' ? { action: 'characterInactive', characterId: value.characterId, inactive: value.inactive } : null;
     case 'partyInactive':
-      return isId(value.partyId) && typeof value.inactive === 'boolean' ? { action: 'partyInactive', partyId: value.partyId, inactive: value.inactive } : null;
+      return only('partyId', 'inactive') && isId(value.partyId) && typeof value.inactive === 'boolean' ? { action: 'partyInactive', partyId: value.partyId, inactive: value.inactive } : null;
     default:
       return null;
   }

@@ -26,6 +26,7 @@ import {
   type FeatCategory,
   type LocalizedText,
 } from './content.ts';
+import { isObject } from '../validate';
 
 // ---------------------------------------------------------------------------
 // Shared vocabularies
@@ -856,9 +857,6 @@ export interface ContentDataByKind {
 
 type Problems = string[];
 type Unknown = Record<string, unknown>;
-
-const isObject = (value: unknown): value is Unknown =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isInt = (value: unknown, min: number, max: number): value is number =>
   Number.isInteger(value) && (value as number) >= min && (value as number) <= max;

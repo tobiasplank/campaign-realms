@@ -2,6 +2,7 @@
  * HTTP helpers shared by the API routes: JSON answers, bounded body readers
  * (checked before parsing, audit fix plan WP-11) and safe redirects.
  */
+import { objectWith } from './validate';
 
 /** JSON response helper for API routes. */
 export const json = (body: unknown, status = 200): Response =>
@@ -65,6 +66,20 @@ export async function readJsonBody(request: Request, maxBytes: number): Promise<
   } catch {
     return { ok: false, status: 400 };
   }
+}
+
+export type ObjectResult<K extends string> = { ok: true; value: Partial<Record<K, unknown>> } | { ok: false; status: 400 | 413 };
+
+/**
+ * Reads a JSON body that must be an object with only the listed keys
+ * (`objectWith`); 413 when too large, 400 for anything else. Routes then
+ * check each field on its own.
+ */
+export async function readJsonObject<K extends string>(request: Request, keys: readonly K[], maxBytes = SMALL_BODY_BYTES): Promise<ObjectResult<K>> {
+  const body = await readJsonBody(request, maxBytes);
+  if (!body.ok) return body;
+  const value = objectWith(body.value, keys);
+  return value ? { ok: true, value } : { ok: false, status: 400 };
 }
 
 export type FormResult = { ok: true; form: FormData } | { ok: false; status: 400 | 413 };

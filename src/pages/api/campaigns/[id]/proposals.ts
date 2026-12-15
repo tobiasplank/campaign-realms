@@ -10,7 +10,8 @@
  * Contents are end-to-end encrypted; the server checks sizes only.
  */
 import type { APIRoute } from 'astro';
-import { json, readJsonBody } from '../../../../lib/http';
+import { json, readJsonObject } from '../../../../lib/http';
+import { objectWith } from '../../../../lib/validate';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';
 import { base64ByteLength, base64ToBytea, byteaToBase64 } from '../../../../lib/characters/wire';
 import { CIPHERTEXT_TIERS } from '../../../../lib/crypto/padding';
@@ -26,11 +27,10 @@ const COLUMNS =
 const isCounter = (value: unknown, min = 1): value is number => typeof value === 'number' && Number.isInteger(value) && value >= min && value < 2 ** 31;
 
 function isSealedPart(value: unknown): value is SealedProposalPart {
-  if (typeof value !== 'object' || value === null) return false;
-  const part = value as Record<string, unknown>;
+  const part = objectWith(value, ['iv', 'ciphertext', 'signature']);
   const maxTier = CIPHERTEXT_TIERS[CIPHERTEXT_TIERS.length - 1];
   return (
-    Object.keys(part).length === 3 &&
+    part !== null &&
     base64ByteLength(part.iv, 12) === 12 &&
     (CIPHERTEXT_TIERS as readonly number[]).includes(base64ByteLength(part.ciphertext, maxTier) ?? -1) &&
     base64ByteLength(part.signature, HYBRID_SIGNATURE_BYTES) === HYBRID_SIGNATURE_BYTES
@@ -115,11 +115,10 @@ export const PUT: APIRoute = async (context) => {
   const { supabase, locale } = request;
   const campaignId = context.params.id ?? '';
   if (!UUID.test(campaignId)) return errorResponse('notFound', 404, locale);
-  const body = await readJsonBody(context.request, MAX_BODY_BYTES);
+  const body = await readJsonObject(context.request, ['characterId', 'status', 'revision', 'dmKeyVersion', 'dmWrappedKey', 'ownerWrappedKey', 'dm'], MAX_BODY_BYTES);
   if (!body.ok) return errorResponse('invalidRequest', body.status, locale);
-  const input = body.value as Record<string, unknown> | null;
+  const input = body.value;
   if (
-    !input ||
     typeof input.characterId !== 'string' ||
     !UUID.test(input.characterId) ||
     (input.status !== 'draft' && input.status !== 'sent') ||
@@ -161,10 +160,10 @@ export const POST: APIRoute = async (context) => {
   const { supabase, locale } = request;
   const campaignId = context.params.id ?? '';
   if (!UUID.test(campaignId)) return errorResponse('notFound', 404, locale);
-  const body = await readJsonBody(context.request, MAX_BODY_BYTES);
+  const body = await readJsonObject(context.request, ['characterId', 'revision', 'player'], MAX_BODY_BYTES);
   if (!body.ok) return errorResponse('invalidRequest', body.status, locale);
-  const input = body.value as Record<string, unknown> | null;
-  if (!input || typeof input.characterId !== 'string' || !UUID.test(input.characterId) || !isCounter(input.revision) || !isSealedPart(input.player)) {
+  const input = body.value;
+  if (typeof input.characterId !== 'string' || !UUID.test(input.characterId) || !isCounter(input.revision) || !isSealedPart(input.player)) {
     return errorResponse('invalidRequest', 400, locale);
   }
   const { error, count } = await supabase

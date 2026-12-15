@@ -14,8 +14,7 @@
  */
 import type { Json } from '../../types/database.types';
 import { parseVeilHints, type VeilHints } from '../textFragments/fragment';
-import { UUID } from '../validate';
-
+import { isObject, UUID } from '../validate';
 
 export const JOURNAL_LIMITS = { title: 200, text: 20000, comment: 2000, inGameDate: 100 } as const;
 
@@ -90,7 +89,6 @@ export const bulletsOf = (text: string): string[] =>
     .map((line) => line.slice(2));
 
 type Unknown = Record<string, unknown>;
-const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
 const hasOnly = (record: Unknown, keys: readonly string[]) => Object.keys(record).every((key) => keys.includes(key));
 const optionalId = (value: unknown): string | null | undefined => (value === null ? null : typeof value === 'string' && UUID.test(value) ? value : undefined);
 

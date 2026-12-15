@@ -9,7 +9,7 @@
  * data binds character, key version, kind and request id, so the server
  * can't move a request to another character or change its kind.
  */
-import { hasOnly, isInt, isOneOf } from '../validate';
+import { hasOnly, isInt, isObject, isOneOf } from '../validate';
 import { decryptJson, encryptJson } from '../crypto/aes';
 import { fetchWire } from '../api/client';
 import { arr, int, looseObject, obj, oneOf, str, type Parser } from '../api/wire';
@@ -119,8 +119,8 @@ export function applyPlayPatch(state: CharacterPlayState, patch: PlayPatch, merg
 
 /** Strict parser for an asked roll */
 export function parseRollAsk(value: unknown): RollAsk | null {
-  if (!value || typeof value !== 'object') return null;
-  const v = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const v = value;
   if (!hasOnly(v, v.type === 'd20' ? ['type', 'kind', 'label', 'modifier', 'ability'] : ['type', 'kind', 'label', 'formula', 'critical', 'percent', 'then'])) return null;
   if (!(ROLL_KINDS as readonly unknown[]).includes(v.kind)) return null;
   if (typeof v.label !== 'string' || v.label.length === 0 || v.label.length > MAX_LABEL) return null;
@@ -149,8 +149,8 @@ export function parseRollAsk(value: unknown): RollAsk | null {
 }
 
 function parseBody(kind: PlayRequestKind, value: unknown): PlayRequestBody | null {
-  if (!value || typeof value !== 'object') return null;
-  const v = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const v = value;
   if (!hasOnly(v, kind === 'roll' ? ['kind', 'roll', 'at'] : ['kind', 'patch', 'merge', 'at'])) return null;
   if (v.kind !== kind || typeof v.at !== 'number' || !Number.isFinite(v.at)) return null;
   if (kind === 'roll') {
