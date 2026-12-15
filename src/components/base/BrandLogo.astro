@@ -26,10 +26,12 @@ const {
 } = Astro.props;
 
 const emblemSize = {
-  sm: 'w-9 h-9 rounded-lg text-xl',
-  md: 'w-10 h-10 rounded-lg text-2xl',
-  xl: 'w-16 h-16 rounded-2xl text-4xl shadow-xl ring-2 ring-line-accent',
+  sm: 'w-9 h-9 rounded-lg',
+  md: 'w-10 h-10 rounded-lg',
+  xl: 'w-16 h-16 rounded-2xl shadow-xl ring-2 ring-line-accent',
 }[size];
+// Game Icons emblems render at 32px or more ([ICON-3])
+const iconSize = { sm: 32, md: 32, xl: 45 }[size];
 
 const nameSize = { sm: 'text-xl', md: 'text-2xl', xl: 'text-3xl' }[size];
 const Tag = href ? 'a' : 'div';
@@ -43,7 +45,7 @@ const Tag = href ? 'a' : 'div';
       { 'animate-pulse': pulse },
     ]}
   >
-    <Icon name="brand" />
+    <Icon name="brand" size={iconSize} />
   </span>
   {showName && (
     <span class:list={['realm-font-brand font-bold tracking-wider realm-text-brand', nameSize, { 'hidden sm:inline': compactName }]}>

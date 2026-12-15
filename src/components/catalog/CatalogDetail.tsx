@@ -151,7 +151,7 @@ export default function CatalogDetail({ group, dictionary, locale, identity, sou
               <li key={member.contentId} className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="font-medium text-fg">{title(member.campaignId)}</span>
                 <span className="text-fg-muted">{formatMessage(t.detail.revision, { revision: member.revision })}</span>
-                {member.readonly && <Tag variant="success">{t.readonlyTag}</Tag>}
+                {member.readonly && <Tag variant="neutral">{t.readonlyTag}</Tag>}
                 {href && (
                   <a href={href} className="inline-flex items-center gap-1 text-accent hover:underline">
                     <Icon name="arrow-right" />

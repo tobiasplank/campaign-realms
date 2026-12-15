@@ -47,6 +47,7 @@ import { isCharacterOptionKind } from '../../../lib/campaignContent/characterCon
 import { createRulesLabels, type RulesLabels } from '../../character/labels';
 import { useCreatureNames } from '../../character/sheet/useCreatureNames';
 import { formatMessage } from '../../../lib/ui/format';
+import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
 import { showToast } from '../../../lib/ui/toast';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import type { ContentSource, RulesContent } from '../../../lib/rules/srd521/content';
@@ -342,6 +343,8 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
   const [response, setResponse] = useState(session.response);
   const [opened, setOpened] = useState(session.opened);
   const [saving, setSaving] = useState(false);
+  // The note says "Saving..." only when a save takes longer than a moment ([UI-6])
+  const showSaving = useDelayedFlag(saving);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<WizardNotice | null>(null);
   const key = useRef<Uint8Array | null>(session.opened?.key ?? null);
@@ -599,7 +602,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
     },
   ];
 
-  const statusText = saving ? t.saving : opened ? formatMessage(t.status[opened.status], {}) : t.notSaved;
+  const statusText = showSaving ? t.saving : opened ? formatMessage(t.status[opened.status], {}) : t.notSaved;
 
   return (
     <Wizard
@@ -619,7 +622,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
       notice={notice}
       navFooterNote={
         <p className="flex items-center gap-1.5 text-2xs text-fg-muted" aria-live="polite">
-          <Icon name={saving ? 'loader' : 'save'} className={saving ? 'animate-spin' : undefined} />
+          <Icon name={showSaving ? 'loader' : 'save'} className={showSaving ? 'animate-spin' : undefined} />
           {statusText}
         </p>
       }

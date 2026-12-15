@@ -17,6 +17,7 @@ import SearchField from '../base/SearchField';
 import Toggle from '../base/Toggle';
 import IdentityGate from '../identity/IdentityGate';
 import { searchable } from '../content/workspace';
+import DetailDrawer from '../base/DetailDrawer';
 import CatalogDetail from './CatalogDetail';
 import CollectionManager from './CollectionManager';
 import { getTranslations, type Locale } from '../../i18n';
@@ -194,6 +195,7 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
     setLimit(PAGE_SIZE);
   };
   const shown = filtered.slice(0, limit);
+  const openGroup = open ? filtered.find((group) => group.lineageId === open) : undefined;
 
   return (
     <div className="space-y-5">
@@ -260,7 +262,6 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
         <ul className="divide-y divide-line-subtle overflow-hidden rounded-xl border border-line bg-surface">
           {shown.map((group) => {
             const expanded = open === group.lineageId;
-            const detailId = `catalog-detail-${group.lineageId.replace(/[^a-z0-9-]/gi, '-')}`;
             const campaignCount = new Set(group.members.map((member) => member.campaignId)).size;
             const versionCount = new Set(group.members.map((member) => member.hash)).size;
             return (
@@ -268,8 +269,8 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
                 <button
                   type="button"
                   className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-surface-hover"
+                  aria-haspopup="dialog"
                   aria-expanded={expanded}
-                  aria-controls={detailId}
                   onClick={() => setOpen(expanded ? null : group.lineageId)}
                 >
                   <span className="min-w-0 flex-1 font-medium text-fg">{groupName(group, lang)}</span>
@@ -279,32 +280,34 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
                     <Tag variant="neutral">{formatMessage(t.campaignsTag, { count: campaignCount })}</Tag>
                     {versionCount > 1 && <Tag variant="neutral">{formatMessage(t.versionsTag, { count: versionCount })}</Tag>}
                     {group.differs && <Tag variant="warning">{t.differsTag}</Tag>}
-                    {group.members.every((member) => member.readonly) && <Tag variant="success">{t.readonlyTag}</Tag>}
+                    {group.members.every((member) => member.readonly) && <Tag variant="neutral">{t.readonlyTag}</Tag>}
                   </span>
-                  <Icon name="chevron-down" className={`text-fg-muted transition-transform ${expanded ? 'rotate-180' : ''}`} />
+                  <Icon name="chevron-right" className="text-fg-muted" />
                 </button>
-                {expanded && (
-                  <div id={detailId} className="border-t border-line-subtle bg-surface-sunken px-4 py-4">
-                    <CatalogDetail
-                      group={group}
-                      dictionary={dictionary}
-                      locale={lang}
-                      identity={identity}
-                      sources={sources}
-                      campaignTitles={campaignTitles}
-                      index={index}
-                      srd={srd}
-                      campaigns={campaigns}
-                      onChanged={refresh}
-                      changeIndex={changeIndex}
-                    />
-                  </div>
-                )}
               </li>
             );
           })}
         </ul>
       )}
+
+      {/* The open entry sits in the detail drawer, so the list keeps its place ([UI-2]) */}
+      <DetailDrawer open={openGroup !== undefined} title={openGroup ? groupName(openGroup, lang) : ''} subtitle={openGroup ? kindLabel(openGroup.kind, dictionary) : undefined} onClose={() => setOpen(null)} closeLabel={dictionary.ui.close}>
+        {openGroup && (
+          <CatalogDetail
+            group={openGroup}
+            dictionary={dictionary}
+            locale={lang}
+            identity={identity}
+            sources={sources}
+            campaignTitles={campaignTitles}
+            index={index}
+            srd={srd}
+            campaigns={campaigns}
+            onChanged={refresh}
+            changeIndex={changeIndex}
+          />
+        )}
+      </DetailDrawer>
 
       {filtered.length > shown.length && (
         <Button variant="secondary" size="sm" onClick={() => setLimit(limit + PAGE_SIZE)}>

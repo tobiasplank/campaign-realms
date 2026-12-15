@@ -131,7 +131,9 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
       if (!persist) return;
       try {
         localStorage.setItem(STORAGE_KEY, String(value));
-      } catch {}
+      } catch {
+        // Storage unavailable (private mode): the ribbon just doesn't remember its state
+      }
     };
     const setMobileOpen = (open: boolean) => {
       if (open) ribbon.dataset.mobileOpen = 'true';
@@ -155,7 +157,9 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
     phone.addEventListener('change', () => setMobileOpen(false));
     try {
       if (localStorage.getItem(STORAGE_KEY) === 'true') setCollapsed(true, false);
-    } catch {}
+    } catch {
+      // Storage unavailable: the ribbon starts expanded
+    }
     syncLabel();
   }
 </script>

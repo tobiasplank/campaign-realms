@@ -38,6 +38,7 @@ import type { NpcSummary } from './useNpcSummaries';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
+import { scrollBehavior } from '../../../lib/ui/motion';
 import { dissolveParty, PartyForm, type PartyData } from '../workspace/CampaignParties';
 import PartyStorage from '../distribution/PartyStorage';
 import { partyAnchor } from '../../../lib/campaign/dashboard';
@@ -51,7 +52,7 @@ let scrolledToLinked = false;
 const scrollToLinked = (element: HTMLLIElement | null) => {
   if (!element || scrolledToLinked || window.location.hash !== `#${element.id}`) return;
   scrolledToLinked = true;
-  requestAnimationFrame(() => element.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  requestAnimationFrame(() => element.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }));
 };
 import type { ContentSource } from '../../../lib/rules/srd521/content';
 import type { Locale } from '../../../i18n';

@@ -876,6 +876,18 @@
     scroll-behavior: auto !important;
   }
 
+  /* The operating system's preference counts like the app setting ([A11Y-4]) */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
   body {
     background-color: var(--realm-bg-canvas);
     color: var(--realm-text-heading);
@@ -1888,6 +1900,16 @@
   display: flex;
   flex-direction: column;
   max-height: inherit;
+}
+
+.realm-dialog--sm {
+  width: min(100% - 1.5rem, 32rem);
+}
+
+/* Settings: the wide tabbed window (SettingsModal.astro) */
+.realm-dialog--xl {
+  width: min(100% - 1.5rem, 56rem);
+  max-height: min(100% - 1.5rem, 88vh);
 }
 
 .realm-cover-shade {

@@ -381,9 +381,11 @@ const adminMessages = Object.fromEntries(
               <Heading tagName="h3" tagSize="h4" variant="gold">
                 {t('admin.metricsSection.healthTitle')}
               </Heading>
-              <Tag variant={settings.maintenance_mode ? 'danger' : 'success'} size="sm" shape="pill">
-                {settings.maintenance_mode ? m('statusMaintenance') : m('statusOperational')}
-              </Tag>
+              {settings.maintenance_mode && (
+                <Tag variant="danger" size="sm" shape="pill">
+                  {m('statusMaintenance')}
+                </Tag>
+              )}
             </div>
 
             <div class="space-y-3.5">

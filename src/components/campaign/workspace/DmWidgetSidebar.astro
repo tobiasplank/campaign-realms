@@ -66,6 +66,7 @@ const notesLabels = {
       type="button"
       title={tr('collapse')}
       aria-label={tr('collapse')}
+      aria-expanded="true"
       data-label-collapse={tr('collapse')}
       data-label-expand={tr('expand')}
       class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors"
@@ -134,7 +135,9 @@ const notesLabels = {
       if (!persist || !storageKey) return;
       try {
         localStorage.setItem(storageKey, String(value));
-      } catch {}
+      } catch {
+        // Storage unavailable (private mode): the sidebar just doesn't remember its state
+      }
     };
     const setMobileOpen = (open: boolean) => {
       if (open) sidebar.dataset.mobileOpen = 'true';
@@ -167,7 +170,9 @@ const notesLabels = {
     try {
       const stored = storageKey ? localStorage.getItem(storageKey) : null;
       if (stored === 'true' || stored === 'false') setCollapsed(stored === 'true', false);
-    } catch {}
+    } catch {
+      // Storage unavailable: the sidebar starts open
+    }
     syncLabel();
   }
 </script>

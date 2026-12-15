@@ -4,36 +4,22 @@ import Alert from '../base/Alert.astro';
 import IconBadge from '../base/IconBadge.astro';
 import Heading from '../base/Heading.astro';
 import Button from '../base/Button.astro';
-import Card from '../base/Card.astro';
 const { t } = Astro.locals;
 
 const clientStrings = {
-  copied: t('settings.account.copiedKey'),
+  copied: t('settings.account.codesCopied'),
   fileHeader: t('settings.account.recoveryCodesFileHeader'),
   fileFooter: t('settings.account.recoveryCodesFileFooter'),
 };
 ---
 
-<div
+<dialog
   id="mfa-recovery-codes-modal"
   data-i18n={JSON.stringify(clientStrings)}
-  class="fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-200 opacity-0 pointer-events-none aria-hidden:hidden"
-  role="dialog"
-  aria-modal="true"
+  class="realm-dialog realm-dialog--sm"
   aria-labelledby="recovery-modal-title"
-  aria-hidden="true"
 >
-  <!-- Ambient Backdrop -->
-  <div
-    class="fixed inset-0 bg-overlay backdrop-blur-md transition-opacity duration-200"
-    data-recovery-backdrop
-  ></div>
-
-  <!-- Modal Container -->
-  <div
-    class="relative w-full max-w-lg bg-[var(--realm-bg-card)] border border-[var(--realm-border-accent)] rounded-2xl shadow-2xl flex flex-col overflow-hidden text-fg z-10 transition-transform duration-200 scale-95"
-    data-recovery-card
-  >
+  <div class="realm-dialog__panel">
     <!-- Header -->
     <div class="px-5 py-4 sm:px-6 sm:py-5 border-b border-line-subtle bg-canvas/60 flex items-center gap-3">
       <IconBadge icon="shield-alert" tone="warning" />
@@ -48,7 +34,7 @@ const clientStrings = {
     </div>
 
     <!-- Body -->
-    <div class="p-5 sm:p-6 space-y-4">
+    <div class="p-5 sm:p-6 space-y-4 overflow-y-auto">
       <!-- Warning Box -->
       <Alert tone="warning" class="text-xs leading-relaxed">{t('settings.account.recoveryCodesNotice')}</Alert>
 
@@ -71,7 +57,7 @@ const clientStrings = {
           id="copy-recovery-codes-btn"
         >
           <Icon name="copy" class="text-fg-muted" />
-          <span class="btn-copy-text">{t('settings.account.copyCodesButton')}</span>
+          <span>{t('settings.account.copyCodesButton')}</span>
         </Button>
 
         <Button
@@ -102,19 +88,21 @@ const clientStrings = {
       </Button>
     </div>
   </div>
-</div>
+</dialog>
 
 <script>
+  import { showToast } from '../../lib/ui/toast';
+
+  // Native dialog: focus moves in, the page behind is inert, Escape closes it and focus returns
   function setupRecoveryCodesModal() {
-    const modal = document.getElementById('mfa-recovery-codes-modal');
-    if (!modal) return;
+    const element = document.getElementById('mfa-recovery-codes-modal');
+    if (!(element instanceof HTMLDialogElement)) return;
+    // Kept as a const so the closures below see the narrowed type
+    const modal: HTMLDialogElement = element;
     const strings: Record<string, string> = JSON.parse(modal.dataset.i18n || '{}');
 
-    const backdrop = modal.querySelector('[data-recovery-backdrop]');
-    const card = modal.querySelector('[data-recovery-card]');
     const grid = modal.querySelector('#recovery-codes-grid');
     const copyBtn = modal.querySelector('#copy-recovery-codes-btn');
-    const copyBtnText = copyBtn?.querySelector('.btn-copy-text');
     const downloadBtn = modal.querySelector('#download-recovery-codes-btn');
     const confirmBtn = modal.querySelector('#confirm-recovery-codes-btn');
 
@@ -133,38 +121,19 @@ const clientStrings = {
           })
         );
       }
-
-      modal?.classList.remove('opacity-0', 'pointer-events-none', 'aria-hidden:hidden');
-      modal?.setAttribute('aria-hidden', 'false');
-
-      if (card) {
-        card.classList.remove('scale-95');
-        card.classList.add('scale-100');
-      }
-    }
-
-    function closeModal() {
-      modal?.classList.add('opacity-0', 'pointer-events-none');
-      modal?.setAttribute('aria-hidden', 'true');
-
-      if (card) {
-        card.classList.remove('scale-100');
-        card.classList.add('scale-95');
-      }
+      if (!modal.open) modal.showModal();
     }
 
     // Copy action
     copyBtn?.addEventListener('click', async () => {
       if (currentCodes.length === 0) return;
       const textToCopy = `${strings.fileHeader}\n\n${currentCodes.join('\n')}\n\n${strings.fileFooter}`;
-      await navigator.clipboard.writeText(textToCopy);
-
-      if (copyBtnText) {
-        const originalText = copyBtnText.textContent;
-        copyBtnText.textContent = strings.copied;
-        setTimeout(() => {
-          copyBtnText.textContent = originalText;
-        }, 2000);
+      try {
+        await navigator.clipboard.writeText(textToCopy);
+        showToast(strings.copied);
+      } catch (err) {
+        // Clipboard unavailable: the codes stay visible and can be downloaded
+        console.error('[mfa] Copying the recovery codes failed:', err);
       }
     });
 
@@ -191,16 +160,13 @@ const clientStrings = {
       URL.revokeObjectURL(url);
     });
 
-    // Close actions
-    confirmBtn?.addEventListener('click', closeModal);
-    backdrop?.addEventListener('click', closeModal);
+    // Close actions: only the confirm button and Escape, so a stray click beside the codes keeps them on screen
+    confirmBtn?.addEventListener('click', () => modal.close());
 
-    // Custom Event Listener
     window.addEventListener('open-recovery-codes-modal', (e: Event) => {
-      const customEvent = e as CustomEvent<{ codes: string[] }>;
-      if (customEvent.detail?.codes) {
-        openModal(customEvent.detail.codes);
-      }
+      const detail = e instanceof CustomEvent ? e.detail : null;
+      const codes: unknown = detail && typeof detail === 'object' ? detail.codes : null;
+      if (Array.isArray(codes) && codes.every((code) => typeof code === 'string')) openModal(codes);
     });
   }
 

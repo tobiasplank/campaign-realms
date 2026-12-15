@@ -142,7 +142,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
   // Exports resolve mentions to the names this reader sees
   // and secret passages to what this reader may read
   const plain = (text: string, entry?: OpenJournalEntry) =>
-    replaceMentions(entry ? resolveVeils(text, passagesOf(fragments.get(entry.id)), entry.payload.veils, dictionary.secretPassages.veilLabel) : text, (ref) => mentions.resolve(ref)?.name ?? dictionary.mentions.unknown);
+    replaceMentions(entry ? resolveVeils(text, passagesOf(fragments.get(entry.id)), entry.payload.veils, dictionary.secretPassages.veilLabel, (passage) => formatMessage(dictionary.secretPassages.exportMark, { text: passage })) : text, (ref) => mentions.resolve(ref)?.name ?? dictionary.mentions.unknown);
 
   const reload = useCallback(async () => {
     try {

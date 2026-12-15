@@ -395,6 +395,7 @@ export function AttackLog({ dictionary, state, isDm, busy, onResolve }: AttackLo
                     key={outcome}
                     size="sm"
                     variant={record.outcome === outcome ? 'primary' : 'ghost'}
+                    aria-pressed={outcome === 'void' ? undefined : record.outcome === outcome}
                     disabled={busy || record.outcome === outcome || (outcome === 'half' && record.damage === 0)}
                     onClick={() => onResolve(record, outcome)}
                   >

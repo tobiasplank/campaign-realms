@@ -8,9 +8,20 @@
  *
  * The free-text notes this block held before (private row kind 'notes', and
  * the older localStorage notes) move into a private entry once.
+ *
+ * Mentions added in the journal render as names (audit WP-18): the names of
+ * places, quests and SRD entries load only when a shown bullet mentions one.
+ * Character names need the roster, which the cockpit does not hold; they show
+ * as unknown here and resolve in the journal.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { getTranslations, type Locale } from '../../../i18n';
+import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
+import { mentionedRefs } from '../../../lib/mentions';
+import { formatMessage } from '../../../lib/ui/format';
+import { MentionProvider, MentionText, useMentionDirectory } from '../../mentions/mentions';
+import { useWorldGraph } from '../../world/useWorldGraph';
 import { onIdentityUnlocked } from '../../../lib/realtime/events';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { QUICK_NOTE_MAX, bulletsOf } from '../../../lib/journal/entry';
@@ -46,9 +57,55 @@ export interface CockpitNotesLabels {
 interface CockpitNotesProps {
   userId: string;
   campaignId: string;
-  lang: string;
+  lang: Locale;
   journalHref?: string;
   labels: CockpitNotesLabels;
+}
+
+const NO_RECORDS: [] = [];
+const NO_NAMES: ReadonlyMap<string, string> = new Map();
+
+/** The shown bullets, with mentions as chips */
+function NoteBullets({ bullets, campaignId, identity, lang }: { bullets: readonly string[]; campaignId: string; identity: Identity; lang: Locale }) {
+  const dictionary = getTranslations(lang);
+  const mentions = useMemo(() => bullets.some((bullet) => mentionedRefs(bullet).size > 0), [bullets]);
+  const [keys, setKeys] = useState<CampaignKeys | null>(null);
+  useEffect(() => {
+    if (!mentions || keys) return;
+    let active = true;
+    ensureCampaignKeys(campaignId, identity)
+      .then((loaded) => active && setKeys(loaded))
+      .catch((err) => console.error('[cockpit-notes] Opening the campaign keys for names failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [mentions, keys, campaignId, identity]);
+  const world = useWorldGraph(campaignId, keys, identity, lang);
+  const directory = useMentionDirectory({
+    campaignId,
+    keys,
+    identity,
+    lang,
+    dictionary,
+    records: NO_RECORDS,
+    graph: world.graph,
+    quests: keys !== null,
+    codexHref: null,
+    questsHref: null,
+    characterNames: NO_NAMES,
+  });
+  return (
+    <MentionProvider value={directory}>
+      {bullets.map((bullet, index) => (
+        <li key={`${index}-${bullet}`} className="flex gap-1.5">
+          <span aria-hidden="true" className="text-fg-faint">
+            -
+          </span>
+          <MentionText text={bullet} className="min-w-0 break-words" />
+        </li>
+      ))}
+    </MentionProvider>
+  );
 }
 
 export default function CockpitNotes({ userId, campaignId, lang, journalHref, labels }: CockpitNotesProps) {
@@ -83,7 +140,9 @@ export default function CockpitNotes({ userId, campaignId, lang, journalHref, la
     let legacy = '';
     try {
       legacy = window.localStorage.getItem(LEGACY_KEY) ?? '';
-    } catch {}
+    } catch {
+      // Storage unavailable: there are no old local notes to move
+    }
     try {
       const result = await loadQuickNotes(campaignId, identity, titles, legacy);
       setState(result.state);
@@ -91,7 +150,9 @@ export default function CockpitNotes({ userId, campaignId, lang, journalHref, la
       if (legacy) {
         try {
           window.localStorage.removeItem(LEGACY_KEY);
-        } catch {}
+        } catch {
+          // Storage unavailable: the old notes were moved, removing them can wait
+        }
       }
       if (result.migrated) showToast(labels.migrated);
     } catch (err) {
@@ -138,7 +199,7 @@ export default function CockpitNotes({ userId, campaignId, lang, journalHref, la
   return (
     <div className="flex flex-1 flex-col gap-2">
       <p className="text-2xs text-fg-muted">
-        {labels.target.replace('{title}', target)}
+        {formatMessage(labels.target, { title: target })}
         {journalHref && (
           <>
             {' '}
@@ -150,14 +211,7 @@ export default function CockpitNotes({ userId, campaignId, lang, journalHref, la
       </p>
       {bullets.length > 0 ? (
         <ul ref={list} className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-line-subtle bg-surface-sunken p-2.5 text-xs leading-relaxed text-fg-secondary">
-          {bullets.map((bullet, index) => (
-            <li key={`${index}-${bullet}`} className="flex gap-1.5">
-              <span aria-hidden="true" className="text-fg-faint">
-                -
-              </span>
-              <span className="min-w-0 break-words">{bullet}</span>
-            </li>
-          ))}
+          <NoteBullets bullets={bullets} campaignId={campaignId} identity={identity} lang={lang} />
         </ul>
       ) : (
         <p className="text-2xs text-fg-faint">{labels.empty}</p>

@@ -19,6 +19,7 @@ import { WizardSearchField, WizardSearchProvider, type WizardSearchLabels } from
 import type { AlertTone } from '../../../lib/ui/alert';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { flashElement } from '../../../lib/ui/focusTarget';
+import { scrollBehavior } from '../../../lib/ui/motion';
 
 export interface WizardNotice {
   tone: AlertTone;
@@ -131,7 +132,7 @@ export default function Wizard<TData>({
       requestAnimationFrame(() => {
         const target = wizard.error ? contentRef.current?.querySelector('[data-open-choice="true"], [aria-invalid="true"]') : null;
         if (target) flashElement(target);
-        else messageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        else messageRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
       }),
     );
     return () => cancelAnimationFrame(frame);

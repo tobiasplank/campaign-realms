@@ -21,6 +21,7 @@ import type { RestKind } from '../../lib/srd/schema';
 import { resetRestChoices, setRestChoice, type CharacterPlayState } from '../../lib/play/state';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
+import { scrollBehavior } from '../../lib/ui/motion';
 
 interface RestChoicesPanelProps {
   /** The rest that just ended */
@@ -67,7 +68,7 @@ export default function RestChoicesPanel({ rest, build, state, onChange, onClose
   // Opens after the long rest, below the play panel: bring it into view
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
-    section.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    section.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
   }, []);
   const reset = () => {
     setDrafts(new Map());

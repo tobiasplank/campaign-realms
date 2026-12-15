@@ -29,6 +29,7 @@ import type { CharacterDraft, StepProps } from './types';
 import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
+import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CharacterRecord, WizardCampaign } from '../../../lib/characters/wire';
 import { toConformRules, toRulesOptions, wizardRulesOptions, type CampaignCharacterRules } from '../../../lib/campaign/rules';
@@ -187,6 +188,9 @@ function Editor({
   const [data, setData] = useState<CharacterDraft>(initial);
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, data.references), [dictionary, lang, content, data.references]);
   const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
+  // "Saving..." shows only when a save takes longer than a moment; until then the changes count as unsaved ([UI-6])
+  const showSaving = useDelayedFlag(saveState.kind === 'saving');
+  const shownKind = saveState.kind === 'saving' && !showSaving ? 'pending' : saveState.kind;
   // Choices from a previous campaign that this campaign has a copy of: the
   // player decides whether to use it (plan section 7.9).
   const [notice, setNotice] = useState<WizardNotice | null>(() => {
@@ -455,7 +459,7 @@ function Editor({
   const statusText =
     saveState.kind === 'failed'
       ? formatMessage(t.autosave.failed, { error: saveState.message })
-      : t.autosave[saveState.kind === 'idle' && dirty ? 'pending' : saveState.kind];
+      : t.autosave[shownKind === 'idle' && dirty ? 'pending' : shownKind];
 
   const aside = resolved.classEntry ? (
     <div className="space-y-4">
@@ -508,7 +512,7 @@ function Editor({
           />
         )}
         <p className={`flex items-center gap-1.5 text-2xs ${saveState.kind === 'failed' ? 'text-danger' : 'text-fg-muted'}`} aria-live="polite">
-          <Icon name={saveState.kind === 'saving' ? 'loader' : saveState.kind === 'failed' ? 'alert-circle' : 'save'} className={saveState.kind === 'saving' ? 'animate-spin' : undefined} />
+          <Icon name={shownKind === 'saving' ? 'loader' : shownKind === 'failed' ? 'alert-circle' : 'save'} className={shownKind === 'saving' ? 'animate-spin' : undefined} />
           {statusText}
         </p>
         </>

@@ -77,13 +77,14 @@ export function keptHints(text: string, hints: VeilHints | undefined): VeilHints
 
 /**
  * The text as one reader sees it in plain form (exports, search): passages
- * the reader can open in place, veils as "[hint]" or nothing.
+ * the reader can open in place, veils as "[hint]" or nothing. Exports pass
+ * `mark`, so a file handed on shows which parts were secret (audit WP-18).
  */
-export function resolveVeils(text: string, passages: ReadonlyMap<string, string>, hints: VeilHints | undefined, veilLabel: string): string {
+export function resolveVeils(text: string, passages: ReadonlyMap<string, string>, hints: VeilHints | undefined, veilLabel: string, mark?: (passage: string) => string): string {
   return text.replace(VEIL_TOKEN, (_match, id: string) => {
     const key = id.toLowerCase();
     const passage = passages.get(key);
-    if (passage !== undefined) return passage;
+    if (passage !== undefined) return mark ? mark(passage) : passage;
     if (hints && key in hints) return `[${hints[key] || veilLabel}]`;
     return '';
   });

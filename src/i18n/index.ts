@@ -25,7 +25,9 @@ export function resolveLocale(context?: { request?: Request; cookies?: any; loca
     if (cookieVal === "de" || cookieVal === "en") {
       return cookieVal;
     }
-  } catch {}
+  } catch {
+    // No cookies in this context (prerendering): the header decides
+  }
 
   // 3. Accept-Language header
   try {
@@ -41,7 +43,9 @@ export function resolveLocale(context?: { request?: Request; cookies?: any; loca
         return "en";
       }
     }
-  } catch {}
+  } catch {
+    // No request headers in this context: the default language applies
+  }
 
   return defaultLocale;
 }

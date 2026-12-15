@@ -56,7 +56,9 @@ const appearanceFields = Object.values(APPEARANCE_FIELDS);
           }
           if (value) document.documentElement.setAttribute(field.attribute, value);
         }
-      } catch (e) {}
+      } catch (e) {
+        // Storage unavailable: the server-rendered appearance stays
+      }
       // Resolved color mode: 'system' follows the device, also when it switches while the page is open
       try {
         const root = document.documentElement;
@@ -68,7 +70,9 @@ const appearanceFields = Object.values(APPEARANCE_FIELDS);
         resolve();
         query.addEventListener('change', resolve);
         new MutationObserver(resolve).observe(root, { attributes: true, attributeFilter: ['data-color-mode'] });
-      } catch (e) {}
+      } catch (e) {
+        // Old browsers without matchMedia listeners: the dark mode set by the server stays
+      }
     </script>
     <slot name="head" />
   </head>

@@ -39,26 +39,13 @@ const tabs: { id: SettingsTab; icon: IconName }[] = [
 ];
 ---
 
-<div
+<dialog
   id="realm-settings-modal"
-  class="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-200 opacity-0 pointer-events-none"
-  role="dialog"
-  aria-modal="true"
+  class:list={['realm-dialog realm-dialog--xl text-fg-secondary', className]}
   aria-labelledby="settings-modal-title"
-  aria-hidden="true"
   data-initial-tab={initialTab}
 >
-  <!-- Backdrop -->
-  <div class="fixed inset-0 bg-canvas/80 backdrop-blur-md transition-opacity duration-200" data-settings-backdrop></div>
-
-  <!-- Modal Container -->
-  <div
-    class:list={[
-      'relative w-full max-w-4xl bg-surface border border-line-accent rounded-2xl shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[88vh] overflow-hidden text-fg-secondary z-10 transition-transform duration-200 scale-95',
-      className,
-    ]}
-    data-settings-card
-  >
+  <div class="realm-dialog__panel">
     <!-- Header -->
     <div class="px-5 py-4 sm:px-6 sm:py-5 border-b border-line-subtle bg-canvas/50 flex items-center justify-between gap-4 shrink-0">
       <div class="flex items-center gap-3">
@@ -116,7 +103,7 @@ const tabs: { id: SettingsTab; icon: IconName }[] = [
 
     </div>
   </div>
-</div>
+</dialog>
 
 <!-- Emergency Recovery Codes Dialog -->
 <MfaRecoveryCodesModal />
@@ -124,70 +111,36 @@ const tabs: { id: SettingsTab; icon: IconName }[] = [
 <script>
   import { setupTabs, switchTab as activateTab } from '../../lib/ui/tabs';
 
+  // Native dialog: focus moves in, the page behind is inert, Escape closes it and focus returns
   function setupSettingsModal() {
-    const modal = document.getElementById('realm-settings-modal');
-    if (!modal) return;
+    const element = document.getElementById('realm-settings-modal');
+    if (!(element instanceof HTMLDialogElement)) return;
+    // Kept as a const so the closures below see the narrowed type
+    const modal: HTMLDialogElement = element;
 
-    const backdrop = modal.querySelector('[data-settings-backdrop]');
-    const card = modal.querySelector('[data-settings-card]');
-    const closeButtons = modal.querySelectorAll('[data-settings-close]');
     const switchTab = (tabId: string) => activateTab(modal, tabId);
 
     function openModal(tabId?: string) {
-      if (tabId) {
-        switchTab(tabId);
-      }
-      modal?.classList.remove('opacity-0', 'pointer-events-none');
-      modal?.setAttribute('aria-hidden', 'false');
-      document.body.classList.add('overflow-hidden');
-
-      if (card) {
-        card.classList.remove('scale-95');
-        card.classList.add('scale-100');
-      }
+      if (tabId) switchTab(tabId);
+      if (!modal.open) modal.showModal();
     }
 
-    function closeModal() {
-      modal?.classList.add('opacity-0', 'pointer-events-none');
-      modal?.setAttribute('aria-hidden', 'true');
-      document.body.classList.remove('overflow-hidden');
-
-      if (card) {
-        card.classList.remove('scale-100');
-        card.classList.add('scale-95');
-      }
-    }
+    const closeModal = () => modal.close();
 
     setupTabs(modal);
 
-    // Close buttons
-    closeButtons.forEach((btn) => {
-      btn.addEventListener('click', closeModal);
+    modal.querySelectorAll('[data-settings-close]').forEach((btn) => btn.addEventListener('click', closeModal));
+    // A click on the backdrop (the dialog element itself) closes it
+    modal.addEventListener('click', (event) => {
+      if (event.target === modal) closeModal();
     });
 
-    // Backdrop click
-    backdrop?.addEventListener('click', closeModal);
-
-    // Escape key
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && modal && modal.getAttribute('aria-hidden') === 'false') {
-        closeModal();
-      }
-    });
-
-    // Custom Event Listeners
     window.addEventListener('open-settings-modal', (e: Event) => {
-      const customEvent = e as CustomEvent<{ tab?: string }>;
-      openModal(customEvent.detail?.tab || 'account');
+      const detail = e instanceof CustomEvent ? e.detail : null;
+      const tab: unknown = detail && typeof detail === 'object' ? detail.tab : null;
+      openModal(typeof tab === 'string' ? tab : 'account');
     });
-
-    window.addEventListener('close-settings-modal', () => {
-      closeModal();
-    });
-
-    // Global Helpers
-    (window as any).openSettingsModal = openModal;
-    (window as any).closeSettingsModal = closeModal;
+    window.addEventListener('close-settings-modal', closeModal);
   }
 
   if (document.readyState === 'loading') {

@@ -52,6 +52,7 @@ import {
 } from '../../lib/planning/entry';
 import { deletePlanItem, loadPlanning, savePlanEntry, savePlanFolder, type OpenPlanEntry, type OpenPlanFolder, type PlanningLoad } from '../../lib/planning/store';
 import { ServerMessageError, serverMessageOf, shownMessage } from '../../lib/ui/serverMessage';
+import { scrollBehavior } from '../../lib/ui/motion';
 
 interface PlanningAppProps {
   lang: Locale;
@@ -185,7 +186,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
     if (!pendingJump) return;
     const element = document.getElementById(pendingJump);
     if (!element) return;
-    element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    element.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     element.classList.add('realm-plan-section--target');
     window.setTimeout(() => element.classList.remove('realm-plan-section--target'), 2000);
     setPendingJump(null);

@@ -83,7 +83,9 @@ export default function CockpitPlan({ userId, campaignId, planningHref, labels }
     } catch (err) {
       try {
         if (err instanceof ContentRequestError && err.status === 409) return await attempt(await reload());
-      } catch {}
+      } catch (retryErr) {
+        console.error('[cockpit-plan] Saving after a reload failed:', retryErr);
+      }
       console.error('[cockpit-plan] Saving failed:', err);
       showToast(labels.failed, 'danger');
     }

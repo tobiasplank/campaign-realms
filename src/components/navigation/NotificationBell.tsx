@@ -4,7 +4,7 @@
  * the panel lists the latest ones and marks them read when opened. New
  * notifications arrive through the user's change signals.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Icon from '../base/Icon';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { NotificationItem, NotificationList } from '../../lib/notifications/model';
@@ -22,6 +22,7 @@ export default function NotificationBell({ labels, locale }: Props) {
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const panelId = useId();
 
   const load = useCallback(async () => {
     try {
@@ -88,14 +89,14 @@ export default function NotificationBell({ labels, locale }: Props) {
         className="realm-notification-trigger realm-dropdown-trigger"
         aria-label={list.unread > 0 ? fill(labels.unreadLabel, { count: String(list.unread) }) : labels.title}
         aria-expanded={open}
-        aria-haspopup="dialog"
+        aria-controls={open ? panelId : undefined}
         onClick={() => setOpen((value) => !value)}
       >
         <Icon name="bell" />
         {list.unread > 0 && <span className="realm-notification-badge">{badge}</span>}
       </button>
       {open && (
-        <div className="realm-notification-panel realm-dropdown-menu" role="dialog" aria-label={labels.title}>
+        <div id={panelId} className="realm-notification-panel realm-dropdown-menu" role="region" aria-label={labels.title}>
           <div className="flex items-center justify-between gap-2 border-b border-line-subtle px-3 py-2">
             <span className="font-serif text-sm font-semibold text-heading">{labels.title}</span>
             {list.unread > 0 && (

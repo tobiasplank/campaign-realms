@@ -34,14 +34,10 @@ const clientStrings = Object.fromEntries(
       <Heading tagName="h3" tagSize="h4" variant="default" class="!mb-0 font-serif">
         {t('settings.account.mfaSectionTitle')}
       </Heading>
+      <!-- Only the state that needs action gets a tag ([UI-5]); the active view says 2FA is on -->
       <div id="mfa-status-badge">
-        <span id="mfa-badge-active" class={isMfaActive ? '' : 'hidden'}>
-          <Tag variant="success" size="sm" shape="pill">
-            {t('settings.account.mfaStatusActive')}
-          </Tag>
-        </span>
         <span id="mfa-badge-inactive" class={isMfaActive ? 'hidden' : ''}>
-          <Tag variant="secondary" size="sm" shape="pill">
+          <Tag variant="warning" size="sm" shape="pill">
             {t('settings.account.mfaStatusInactive')}
           </Tag>
         </span>
@@ -183,7 +179,7 @@ const clientStrings = Object.fromEntries(
                 id="mfa-copy-secret-btn"
                 class="shrink-0"
               >
-                <span class="btn-copy-label">{t('settings.account.copyKeyButton')}</span>
+                <span>{t('settings.account.copyKeyButton')}</span>
               </Button>
             </div>
           </div>
@@ -248,12 +244,12 @@ const clientStrings = Object.fromEntries(
 
 <script>
   import { hideAlert as hideAlertBox, showAlert as showAlertBox } from '../../lib/ui/alert';
+  import { showToast } from '../../lib/ui/toast';
   function setupMfaSettings() {
     const container = document.querySelector('[data-mfa-settings-container]');
     if (!container) return;
 
     const alertBox = container.querySelector('#mfa-alert');
-    const badgeActive = container.querySelector('#mfa-badge-active');
     const badgeInactive = container.querySelector('#mfa-badge-inactive');
     const activeView = container.querySelector('#mfa-active-view');
     const inactiveView = container.querySelector('#mfa-inactive-view');
@@ -261,10 +257,8 @@ const clientStrings = Object.fromEntries(
 
     function updateBadgeState(isActive: boolean) {
       if (isActive) {
-        badgeActive?.classList.remove('hidden');
         badgeInactive?.classList.add('hidden');
       } else {
-        badgeActive?.classList.add('hidden');
         badgeInactive?.classList.remove('hidden');
       }
     }
@@ -276,7 +270,6 @@ const clientStrings = Object.fromEntries(
     const qrImage = container.querySelector('#mfa-qr-image') as HTMLImageElement | null;
     const secretText = container.querySelector('#mfa-secret-text') as HTMLInputElement | null;
     const copySecretBtn = container.querySelector('#mfa-copy-secret-btn') as HTMLButtonElement | null;
-    const copySecretLabel = copySecretBtn?.querySelector('.btn-copy-label');
     const verifyForm = container.querySelector('#mfa-verify-form') as HTMLFormElement | null;
     const cancelEnrollBtn = container.querySelector('#mfa-cancel-enroll-btn');
     const confirmVerifyBtn = container.querySelector('#mfa-confirm-verify-btn') as HTMLButtonElement | null;
@@ -334,13 +327,12 @@ const clientStrings = Object.fromEntries(
     // 2. Copy Secret Key
     copySecretBtn?.addEventListener('click', async () => {
       if (!secretText?.value) return;
-      await navigator.clipboard.writeText(secretText.value);
-      if (copySecretLabel) {
-        const original = copySecretLabel.textContent;
-        copySecretLabel.textContent = msg.copiedKey;
-        setTimeout(() => {
-          copySecretLabel.textContent = original;
-        }, 2000);
+      try {
+        await navigator.clipboard.writeText(secretText.value);
+        showToast(msg.copiedKey);
+      } catch (err) {
+        // Clipboard unavailable: the key stays visible to copy by hand
+        console.error('[mfa] Copying the key failed:', err);
       }
     });
 

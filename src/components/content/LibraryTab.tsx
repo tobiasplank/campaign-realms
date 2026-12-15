@@ -8,6 +8,7 @@ import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon, { type IconName } from '../base/Icon';
 import ConfirmButton from '../base/ConfirmButton';
+import DetailDrawer from '../base/DetailDrawer';
 import Tag from '../base/Tag';
 import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
@@ -153,6 +154,113 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
   const kindOptions = LIBRARY_KINDS.filter((value) => counts.has(value));
   const shown = filtered.slice(0, limit);
 
+  // The open entry's description and actions sit in the detail drawer, so the list keeps its place ([UI-2])
+  const openEntry = open ? filtered.find((entry) => entry.key === open) : undefined;
+  const detailOf = (entry: ResolvedEntry) => {
+    const payload = entry.contentId ? library.entries.find((row) => row.id === entry.contentId)?.payload : undefined;
+    const gmPayload = entry.gmContentId ? library.entries.find((row) => row.id === entry.gmContentId)?.payload : undefined;
+    const slug = entry.source === 'srd' ? entry.srdKey?.split(':')[2] : undefined;
+    return (
+      <div className="space-y-4">
+        <EntryDetail entry={entry} payload={payload} gmPayload={gmPayload} locale={locale} dictionary={dictionary} library={library} />
+        {entry.source === 'campaign' && entry.contentId && isCharacterOptionKind(entry.kind) && (
+          <div className="border-t border-line-subtle pt-3">
+            <UnlockEditor
+              key={`${entry.contentId}:${JSON.stringify(unlocked[entry.contentId] ?? null)}`}
+              rule={unlocked[entry.contentId]}
+              targets={targets}
+              locale={locale}
+              busy={busy === entry.key}
+              labels={t.unlockScope}
+              onSave={(rule) => void setUnlockRule(entry, rule)}
+            />
+          </div>
+        )}
+        {entry.contentId && history === entry.contentId && payload && (() => {
+          const row = library.entries.find((candidate) => candidate.id === entry.contentId);
+          return row ? (
+            <HistoryPanel
+              campaignId={workspace.campaignId}
+              handle={row.handle}
+              current={row.payload}
+              keys={workspace.keys}
+              identity={workspace.identity}
+              dictionary={dictionary}
+              locale={locale}
+              onRestored={(restored, next) =>
+                workspace.setLibrary((current) => ({
+                  ...current,
+                  entries: current.entries.map((candidate) => (candidate.id === row.id ? { ...candidate, payload: restored, handle: next, updatedAt: new Date().toISOString() } : candidate)),
+                }))
+              }
+            />
+          ) : null;
+        })()}
+        {entry.source === 'variant' && entry.visibility !== 'party' && isCharacterOptionKind(entry.kind) && (
+          <p className="text-2xs text-warning">{t.variantHidden}</p>
+        )}
+        <div className="flex flex-wrap items-center gap-3 border-t border-line-subtle pt-3">
+          {entry.contentId && entry.source !== 'srd' && (
+            <Button type="button" size="sm" variant="secondary" icon="pencil" disabled={busy !== null} onClick={() => edit(entry.contentId as string)}>
+              {t.edit}
+            </Button>
+          )}
+          {entry.contentId && entry.source !== 'srd' && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              icon="clock"
+              aria-expanded={history === entry.contentId}
+              onClick={() => setHistory(history === entry.contentId ? null : (entry.contentId as string))}
+            >
+              {history === entry.contentId ? dictionary.contentHistory.close : dictionary.contentHistory.open}
+            </Button>
+          )}
+          {slug && (
+            <>
+              <a href={templateHref(entry.kind, slug, false)} className="realm-btn realm-btn--secondary realm-btn--sm">
+                <Icon name="files" />
+                <span>{t.useTemplate}</span>
+              </a>
+              <a href={templateHref(entry.kind, slug, true)} className="realm-btn realm-btn--secondary realm-btn--sm" title={t.variantHint}>
+                <Icon name="wrench" />
+                <span>{t.createVariant}</span>
+              </a>
+            </>
+          )}
+          {entry.source === 'srd' && (
+            <>
+              <ConfirmButton
+                variant="danger"
+                icon="ban"
+                confirmLabel={t.removeConfirm}
+                busy={busy === entry.key}
+                disabled={busy !== null}
+                onConfirm={() => removeSrd(entry)}
+              >
+                {t.remove}
+              </ConfirmButton>
+              <p className="text-2xs text-fg-muted">{t.removeHint}</p>
+            </>
+          )}
+          {entry.source !== 'srd' && (
+            <ConfirmButton
+              variant="danger"
+              icon={entry.source === 'variant' ? 'rotate-ccw' : 'trash'}
+              confirmLabel={entry.source === 'variant' ? t.resetConfirm : t.deleteConfirm}
+              busy={busy === entry.key}
+              disabled={busy !== null}
+              onConfirm={() => deleteEntry(entry)}
+            >
+              {entry.source === 'variant' ? t.resetVariant : t.deleteContent}
+            </ConfirmButton>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-4">
       <div className="space-y-2">
@@ -218,17 +326,13 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
         <ul className="divide-y divide-line-subtle overflow-hidden rounded-xl border border-line bg-surface">
           {shown.map((entry) => {
             const expanded = open === entry.key;
-            const payload = entry.contentId ? library.entries.find((row) => row.id === entry.contentId)?.payload : undefined;
-            const gmPayload = entry.gmContentId ? library.entries.find((row) => row.id === entry.gmContentId)?.payload : undefined;
-            const slug = entry.source === 'srd' ? entry.srdKey?.split(':')[2] : undefined;
-            const detailId = `content-detail-${entry.key.replace(/[^a-z0-9-]/gi, '-')}`;
             return (
               <li key={entry.key}>
                 <button
                   type="button"
                   className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-surface-hover"
+                  aria-haspopup="dialog"
                   aria-expanded={expanded}
-                  aria-controls={detailId}
                   onClick={() => setOpen(expanded ? null : entry.key)}
                 >
                   <span className="min-w-0 flex-1 font-medium text-fg">{name(entry)}</span>
@@ -237,112 +341,17 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
                   <Tag variant={SOURCE_VARIANT[entry.source]}>{t.sourceTags[entry.source]}</Tag>
                   {entry.visibility && <Tag>{t.visibility[entry.visibility]}</Tag>}
                   {entry.source === 'campaign' && entry.contentId && Object.hasOwn(unlocked, entry.contentId) && <Tag variant="success">{t.unlockedTag}</Tag>}
-                  <Icon name="chevron-down" className={`text-fg-muted transition-transform ${expanded ? 'rotate-180' : ''}`} />
+                  <Icon name="chevron-right" className="text-fg-muted" />
                 </button>
-                {expanded && (
-                  <div id={detailId} className="space-y-4 border-t border-line-subtle bg-surface-sunken/40 px-4 py-4">
-                    <EntryDetail entry={entry} payload={payload} gmPayload={gmPayload} locale={locale} dictionary={dictionary} library={library} />
-                    {entry.source === 'campaign' && entry.contentId && isCharacterOptionKind(entry.kind) && (
-                      <div className="border-t border-line-subtle pt-3">
-                        <UnlockEditor
-                          key={`${entry.contentId}:${JSON.stringify(unlocked[entry.contentId] ?? null)}`}
-                          rule={unlocked[entry.contentId]}
-                          targets={targets}
-                          locale={locale}
-                          busy={busy === entry.key}
-                          labels={t.unlockScope}
-                          onSave={(rule) => void setUnlockRule(entry, rule)}
-                        />
-                      </div>
-                    )}
-                    {entry.contentId && history === entry.contentId && payload && (() => {
-                      const row = library.entries.find((candidate) => candidate.id === entry.contentId);
-                      return row ? (
-                        <HistoryPanel
-                          campaignId={workspace.campaignId}
-                          handle={row.handle}
-                          current={row.payload}
-                          keys={workspace.keys}
-                          identity={workspace.identity}
-                          dictionary={dictionary}
-                          locale={locale}
-                          onRestored={(restored, next) =>
-                            workspace.setLibrary((current) => ({
-                              ...current,
-                              entries: current.entries.map((candidate) => (candidate.id === row.id ? { ...candidate, payload: restored, handle: next, updatedAt: new Date().toISOString() } : candidate)),
-                            }))
-                          }
-                        />
-                      ) : null;
-                    })()}
-                    {entry.source === 'variant' && entry.visibility !== 'party' && isCharacterOptionKind(entry.kind) && (
-                      <p className="text-2xs text-warning">{t.variantHidden}</p>
-                    )}
-                    <div className="flex flex-wrap items-center gap-3 border-t border-line-subtle pt-3">
-                      {entry.contentId && entry.source !== 'srd' && (
-                        <Button type="button" size="sm" variant="secondary" icon="pencil" disabled={busy !== null} onClick={() => edit(entry.contentId as string)}>
-                          {t.edit}
-                        </Button>
-                      )}
-                      {entry.contentId && entry.source !== 'srd' && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          icon="clock"
-                          aria-expanded={history === entry.contentId}
-                          onClick={() => setHistory(history === entry.contentId ? null : (entry.contentId as string))}
-                        >
-                          {history === entry.contentId ? dictionary.contentHistory.close : dictionary.contentHistory.open}
-                        </Button>
-                      )}
-                      {slug && (
-                        <>
-                          <a href={templateHref(entry.kind, slug, false)} className="realm-btn realm-btn--secondary realm-btn--sm">
-                            <Icon name="files" />
-                            <span>{t.useTemplate}</span>
-                          </a>
-                          <a href={templateHref(entry.kind, slug, true)} className="realm-btn realm-btn--secondary realm-btn--sm" title={t.variantHint}>
-                            <Icon name="wrench" />
-                            <span>{t.createVariant}</span>
-                          </a>
-                        </>
-                      )}
-                      {entry.source === 'srd' && (
-                        <>
-                          <ConfirmButton
-                            variant="danger"
-                            icon="ban"
-                            confirmLabel={t.removeConfirm}
-                            busy={busy === entry.key}
-                            disabled={busy !== null}
-                            onConfirm={() => removeSrd(entry)}
-                          >
-                            {t.remove}
-                          </ConfirmButton>
-                          <p className="text-2xs text-fg-muted">{t.removeHint}</p>
-                        </>
-                      )}
-                      {entry.source !== 'srd' && (
-                        <ConfirmButton
-                          variant="danger"
-                          icon={entry.source === 'variant' ? 'rotate-ccw' : 'trash'}
-                          confirmLabel={entry.source === 'variant' ? t.resetConfirm : t.deleteConfirm}
-                          busy={busy === entry.key}
-                          disabled={busy !== null}
-                          onConfirm={() => deleteEntry(entry)}
-                        >
-                          {entry.source === 'variant' ? t.resetVariant : t.deleteContent}
-                        </ConfirmButton>
-                      )}
-                    </div>
-                  </div>
-                )}
               </li>
             );
           })}
         </ul>
       )}
+
+      <DetailDrawer open={openEntry !== undefined} title={openEntry ? name(openEntry) : ''} subtitle={openEntry ? facts(openEntry) : undefined} onClose={() => setOpen(null)} closeLabel={dictionary.ui.close}>
+        {openEntry && detailOf(openEntry)}
+      </DetailDrawer>
 
       {filtered.length > shown.length && (
         <Button variant="secondary" size="sm" icon="chevron-down" onClick={() => setLimit(limit + PAGE_SIZE)}>

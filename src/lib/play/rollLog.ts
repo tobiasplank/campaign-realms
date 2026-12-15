@@ -87,8 +87,18 @@ export function pushRoll(userId: string, entry: Omit<RollEntry, 'id' | 'at'>): R
   return full;
 }
 
-export function clearRollLog(userId: string): void {
+/** Empties the list and returns what it held, so the caller can offer undo */
+export function clearRollLog(userId: string): RollEntry[] {
+  const cleared = readRollLog(userId);
   write(userId, []);
+  return cleared;
+}
+
+/** Puts cleared rolls back below the rolls made since the clear */
+export function restoreRollLog(userId: string, cleared: readonly RollEntry[]): void {
+  const current = readRollLog(userId);
+  const known = new Set(current.map((entry) => entry.id));
+  write(userId, [...current, ...cleared.filter((entry) => !known.has(entry.id))]);
 }
 
 function subscribe(callback: () => void): () => void {

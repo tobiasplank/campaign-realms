@@ -214,7 +214,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
     }),
   );
   const panel = (tab: SheetTab, children: ReactNode) => (
-    <div key={tab} {...tabPanelProps(ID_PREFIX, tab, active === tab)} className="pt-5 focus-visible:outline-none">
+    <div key={tab} {...tabPanelProps(ID_PREFIX, tab, active === tab)} className="pt-5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-strong focus-visible:ring-offset-4 focus-visible:ring-offset-canvas">
       {active === tab && children}
     </div>
   );

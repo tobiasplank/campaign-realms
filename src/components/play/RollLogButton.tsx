@@ -13,8 +13,9 @@ import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import { DIE_SIZES, type DieSize } from '../../lib/play/dice';
 import { addTrayDie, trayCounts } from '../../lib/play/diceTray';
-import { clearRollLog, useRollLog } from '../../lib/play/rollLog';
+import { clearRollLog, restoreRollLog, useRollLog } from '../../lib/play/rollLog';
 import { formatMessage } from '../../lib/ui/format';
+import { showUndoToast } from '../../lib/ui/toast';
 import { localDice, rollDetail, useRoller } from './useRoller';
 
 interface RollLogButtonProps {
@@ -75,7 +76,15 @@ export default function RollLogButton({ userId, lang, dictionary: given }: RollL
             <h2 className="font-serif font-bold text-heading">{t.heading}</h2>
             <div className="flex items-center gap-1">
               {entries.length > 0 && (
-                <Button variant="ghost" size="sm" icon="trash" onClick={() => clearRollLog(userId)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon="trash"
+                  onClick={() => {
+                    const cleared = clearRollLog(userId);
+                    showUndoToast(t.cleared, () => restoreRollLog(userId, cleared));
+                  }}
+                >
                   {t.clear}
                 </Button>
               )}
