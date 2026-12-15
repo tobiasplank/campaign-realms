@@ -1,0 +1,54 @@
+/**
+ * What the agent must know about a campaign (plan
+ * 20261215_plan_claude_mcp_server.md, focus of 2026-12-15): what each
+ * module is for, who reads what, and how to split a member's own documents
+ * into the right modules. Sent as the server instructions (short form) and
+ * as the `realm://guide` resource. Written for the model, so in English;
+ * it is not interface text.
+ */
+import { WORLD_GROUP_TYPES, WORLD_PERSON_TYPES, WORLD_PLACE_TYPES } from '../../src/lib/world/node';
+
+export const INSTRUCTIONS = `CampaignRealms is a campaign manager for tabletop roleplaying games (D&D 5e, SRD 5.2.1). This server reads and writes one member's campaigns with that member's own rights.
+Start with the "connect" tool: if it returns a link, show it to the user, who signs in there (never ask for passwords in the chat). Then use "list_campaigns".
+Before writing anything, read the resource realm://guide: it says what each module is for and how to split documents (quests, journals, DM notes, places, persons) into the right modules. Always look up what exists before creating (world_list), create places before the texts that mention them, and link them as mentions.
+Only System Reference Document (SRD 5.1 / 5.2.1) game content and the user's own material may be written; never add non-SRD Wizards of the Coast content (monsters, spells, subclasses, lore or tables from other books).`;
+
+export const GUIDE = `# CampaignRealms for the assistant
+
+## Rights
+- You act as the signed-in member, never more. Roles: owner, co_owner and dm are "DM roles"; player and guest are players.
+- Visibility of campaign content: \`party\` (every member), \`gm\` (DM roles only), \`selected\` (an audience of parties or characters).
+- Everything is end-to-end encrypted. The tools decrypt and encrypt on the member's device.
+- The assistant only works while every member of the campaign agreed to it; if a tool says the campaign is not ready, tell the user who still has to agree in the campaign.
+
+## Modules and what belongs where
+- **World register** (always on, DM roles write): places, organizations and persons as a tree. Every place, organization or important person a text mentions belongs here, once. Place types: ${WORLD_PLACE_TYPES.join(', ')}. Group types: ${WORLD_GROUP_TYPES.join(', ')}. Person types: ${WORLD_PERSON_TYPES.join(', ')}. \`parent\` means "located in" / "part of" / "lives in" (a tavern lies in a village, the village in a duchy). Use visibility \`gm\` for places and persons the players have not met yet, \`party\` for known ones. A node mentioned in a text the players read (party journal entries, released quests) should be \`party\`; players see a \`gm\` node only as an unknown name.
+- **Journal** (module journal, every member writes): party entries (\`party\`, everyone reads; diaries, session summaries written by players, in-world letters the party found) and private entries (only the author reads; personal notes, a character's diary). DM roles also write session reports (type \`session\`).
+- **Planning** (module planning, DM roles only, always \`gm\`): folders per session or collections ("Ideas", "Later") with entries of type scene, encounter, npc, place, puzzle or note. The DM's preparation, secrets, plot twists, scene plans and notes the players must not read go here.
+- **Quests** (module quests, DM roles write): tasks with status (draft, offered, active, completed, failed, abandoned), who gave them (a world node), objectives, rewards and DM notes (hidden). New quests are drafts that only DM roles see until they are released.
+- **Encyclopedia / codex** (module codex): longer articles about lore, history, deities, peoples, items. Places and persons get a register entry; a long description of one can be a codex article linked to it.
+- **Characters**: player characters belong to their player; a member creates their own. DM roles can create characters for players and NPCs.
+- **Encounters, shops, calendar**: fights, merchants and the in-game calendar; only change them when the user asks.
+
+## Tools per module
+- World register: world_list, world_create.
+- Journal: journal_list, journal_read, journal_write (scope party or private), journal_append (extends an entry; prefer it over rewriting).
+- Planning: plan_list, plan_read, plan_write (Markdown; a folder by id or by title, created when missing), plan_append.
+- Quests: quest_list, quest_read, quest_create (always a draft; public part in summary, text and objectives, secrets in dmNotes and hiddenObjectives).
+- Codex: codex_list, codex_read, codex_write (Markdown, optionally linked to a world node), codex_append.
+- Characters: character_options, character_create (a draft of the member's own from SRD class, species and background with scores and story; show the member the returned link to finish the open choices in the wizard and bring it into a campaign).
+
+## Mentions
+Journal and quest texts mention world nodes as \`@[world:<id>]\` tokens (the id from world_list or world_create). Write the token where the name stands; the app shows the name. Never invent ids. Planning entries and codex articles are Markdown documents without mention tokens: write names there.
+
+## Moving a document into a campaign
+1. Read the whole document first and make a plan: which parts are quests, which are journal entries (party or private), which are DM notes (planning), which are lore (codex), and which places, organizations and persons appear.
+2. Show the plan to the user and ask about anything unclear, above all what players may read (\`party\`) and what stays with the DM (\`gm\`). When unsure, keep it for the DM.
+3. Call world_list and reuse existing nodes; create missing places parent first (region, then city, then building), then persons and organizations.
+4. Write the texts with \`@[world:<id>]\` mentions, keep the user's wording, and do not invent content that is not in the document.
+5. Report what was created where.
+
+## Limits
+- Titles up to 200 characters, world summaries up to 1000, journal and quest texts up to 20000, quest summaries up to 500. Split longer material into several entries.
+- Rules values and game terms follow the SRD 5.2.1. Never add non-SRD Wizards of the Coast content; the user's own homebrew is fine.
+`;

@@ -76,6 +76,16 @@ Bug reports contain technical details only: error code and message, the technica
 
 We delete feedback and bug reports once they have been handled.
 
+<span id="assistant"></span>
+
+### Assistant (Claude)
+
+The owner of a campaign can switch on an assistant for it. Members can then use Claude, an AI assistant by Anthropic PBC, for the campaign, for example to extend notes, create character sheets or move existing documents into the campaign. The assistant is a program that runs on the device of the member who uses it.
+
+When a member uses it, the program reads the campaign content this member can also read in the app, decrypts it on their device and sends the parts a request needs to Anthropic, which produces the answer. This can include content other members wrote, such as party journal entries or comments. Our servers see no plaintext in the process; roles and visibility of the campaign apply unchanged.
+
+Because of this, the assistant works for a campaign only after every member has agreed. We store who agreed to which version of the text and when, and show it to the members of the campaign. The legal basis is your consent (Art. 6(1)(a) GDPR). You can withdraw it at any time on the campaign dashboard; from then on the assistant stops for the whole campaign. Withdrawing does not affect requests made before. The data is sent on behalf of the member who uses the assistant; Anthropic processes it under its own terms and privacy policy (https://www.anthropic.com/legal/privacy). We store agreements as long as the member belongs to the campaign and the assistant is switched on.
+
 ### Cookies and local storage
 
 We only use cookies and browser storage techniques that are strictly necessary to provide the service (Section 25(2) no. 2 of the German Telecommunications Digital Services Data Protection Act, TDDDG). No consent is required for them.

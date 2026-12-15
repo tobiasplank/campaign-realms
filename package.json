@@ -18,7 +18,8 @@
     "premade:seed": "node scripts/premade/seed.mjs",
     "check": "astro check --minimumFailingSeverity hint",
     "lint": "eslint . --max-warnings 0 --report-unused-disable-directives-severity error",
-    "test": "vitest run"
+    "test": "vitest run",
+    "mcp:build": "vite build -c mcp/vite.config.ts"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.13",

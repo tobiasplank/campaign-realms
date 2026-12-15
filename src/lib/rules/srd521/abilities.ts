@@ -31,6 +31,19 @@ export function pointBuyCost(scores: AbilityScores): number | null {
   return total;
 }
 
+/**
+ * The method that explains given base scores: the standard array, a point
+ * buy within the budget, or else manual entry (assistant drafts, plan
+ * 20261215_plan_claude_mcp_server.md). Rolled scores need their dice and are
+ * never guessed.
+ */
+export function abilityMethodFor(scores: AbilityScores): 'standard-array' | 'point-buy' | 'manual' {
+  const values = ABILITIES.map((ability) => scores[ability]);
+  if (isPermutation(values, STANDARD_ARRAY)) return 'standard-array';
+  const cost = pointBuyCost(scores);
+  return cost !== null && cost <= POINT_BUY_BUDGET ? 'point-buy' : 'manual';
+}
+
 const isDie = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 6;
 
 /** Total of four d6 without the lowest die; null for anything but four d6 */

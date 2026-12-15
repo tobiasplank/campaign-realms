@@ -44,6 +44,7 @@ export default defineConfig(
   {
     ignores: [
       'dist/**',
+      'mcp/dist/**',
       'scripts/srd/.cache/**',
       'scripts/srd/sources/**',
       'node_modules/**',

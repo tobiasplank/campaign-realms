@@ -76,6 +76,16 @@ Fehlerberichte enthalten ausschließlich technische Angaben: Fehlercode und Fehl
 
 Feedback und Fehlerberichte löschen wir, sobald sie bearbeitet sind.
 
+<span id="assistant"></span>
+
+### Assistent (Claude)
+
+Wer eine Kampagne besitzt, kann für sie einen Assistenten einschalten. Mitglieder können dann Claude, einen KI-Assistenten von Anthropic PBC, für die Kampagne nutzen, etwa um Notizen zu erweitern, Charakterbögen anzulegen oder vorhandene Dokumente in die Kampagne zu übernehmen. Der Assistent ist ein Programm, das auf dem Gerät des Mitglieds läuft, das ihn nutzt.
+
+Nutzt ein Mitglied ihn, liest das Programm die Kampagneninhalte, die dieses Mitglied auch in der App lesen kann, entschlüsselt sie auf dessen Gerät und schickt die Teile, die eine Anfrage braucht, an Anthropic, wo die Antwort entsteht. Darunter können Inhalte anderer Mitglieder sein, etwa Tagebucheinträge der Gruppe oder Kommentare. Unsere Server sehen dabei keinen Klartext; Rollen und Sichtbarkeit der Kampagne gelten unverändert.
+
+Deshalb arbeitet der Assistent für eine Kampagne erst, wenn alle Mitglieder zugestimmt haben. Wir speichern, wer welcher Fassung des Textes wann zugestimmt hat, und zeigen es den Mitgliedern der Kampagne. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Du kannst sie jederzeit auf dem Kampagnen-Dashboard zurücknehmen; ab dann arbeitet der Assistent für die ganze Kampagne nicht mehr. Frühere Anfragen bleiben vom Widerruf unberührt. Die Daten werden im Auftrag des Mitglieds übertragen, das den Assistenten nutzt; Anthropic verarbeitet sie nach den eigenen Bedingungen und der eigenen Datenschutzerklärung (https://www.anthropic.com/legal/privacy). Zustimmungen speichern wir, solange das Mitglied zur Kampagne gehört und der Assistent eingeschaltet ist.
+
 ### Cookies und lokale Speicherung
 
 Wir verwenden ausschließlich Cookies und Speichertechniken des Browsers, die für die Bereitstellung des Dienstes unbedingt erforderlich sind (§ 25 Abs. 2 Nr. 2 TDDDG). Eine Einwilligung ist hierfür nicht erforderlich.

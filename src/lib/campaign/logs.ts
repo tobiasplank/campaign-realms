@@ -91,6 +91,10 @@ export const LOG_EVENTS = [
   'shop.declined',
   'shop.undone',
   'shop.moved',
+  'assistant.enabled',
+  'assistant.disabled',
+  'assistant.consented',
+  'assistant.withdrawn',
 ] as const;
 export type LogEvent = (typeof LOG_EVENTS)[number];
 

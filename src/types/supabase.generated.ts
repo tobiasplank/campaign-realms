@@ -160,6 +160,38 @@ export type Database = {
         }
         Relationships: []
       }
+      campaign_assistant_consents: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          id: string
+          user_id: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          id?: string
+          user_id?: string
+          version: number
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          id?: string
+          user_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_assistant_consents_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_content: {
         Row: {
           author_id: string | null
@@ -3257,6 +3289,10 @@ export type Database = {
           p_visibility: string
         }
         Returns: number
+      }
+      set_campaign_assistant: {
+        Args: { p_campaign_id: string; p_enabled: boolean }
+        Returns: boolean
       }
       set_character_inactive: {
         Args: { p_character_id: string; p_inactive: boolean }
