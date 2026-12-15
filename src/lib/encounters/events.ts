@@ -9,6 +9,7 @@ import { ENCOUNTER_DESCRIPTION_MAX, ENCOUNTER_SIDES, LOOT_MODES, parseCoins, par
 import { parseDice, type DiceFormula } from '../play/dice';
 import { TOGGLE_CONDITIONS, type ToggleCondition } from '../play/conditions';
 import { ABILITIES, type Ability } from '../srd/schema';
+import { isObject } from '../validate';
 
 export const EVENT_VERSION = 1;
 export const COMBATANT_NAME_MAX = 80;
@@ -447,7 +448,6 @@ const PID = /^[a-z0-9]{1,16}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 type Unknown = Record<string, unknown>;
-const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isInt = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 const isText = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim() === value && value.length > 0 && value.length <= max;
 const isPid = (value: unknown): value is string => typeof value === 'string' && PID.test(value);

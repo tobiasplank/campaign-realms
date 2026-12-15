@@ -11,6 +11,7 @@
  */
 import { parseContentRef } from '../srd/content.ts';
 import { isCompanionCreature, isCompanionId, isCompanionName, creatureSlug, newCompanionId } from '../rules/srd521/companions.ts';
+import { isObject } from '../validate.ts';
 
 export interface Summon {
   /** Stable id, the key of the creature's play state (same space as companion ids) */
@@ -63,8 +64,8 @@ export function parseSummons(value: unknown): Summon[] | null {
   const ids = new Set<string>();
   const result: Summon[] = [];
   for (const entry of value) {
-    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return null;
-    const record = entry as Record<string, unknown>;
+    if (!isObject(entry)) return null;
+    const record = entry;
     const keys = Object.keys(record);
     if (keys.length !== 4 || !['id', 'creature', 'name', 'spell'].every((key) => Object.hasOwn(record, key))) return null;
     if (!isCompanionId(record.id) || ids.has(record.id) || !isCompanionCreature(record.creature) || !isCompanionName(record.name) || !isSummonSpell(record.spell)) return null;

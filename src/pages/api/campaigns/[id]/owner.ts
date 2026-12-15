@@ -4,7 +4,7 @@
  */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
-import { json, readJsonBody } from '../../../../lib/http';
+import { json, readJsonObject } from '../../../../lib/http';
 import { limitErrorResponse } from '../../../../lib/storage/media';
 import { TRANSFER_PREVIOUS_ROLES } from '../../../../lib/campaign/roles';
 import { UUID } from '../../../../lib/characters/server';
@@ -36,8 +36,8 @@ export const POST: APIRoute = async (context) => {
   const campaignId = context.params.id ?? '';
   if (!UUID.test(campaignId)) return failure('invalidRequest', 400, locale);
 
-  const body = await readJsonBody(context.request, 1_000);
-  const { newOwnerId, previousRole } = (body.ok ? body.value ?? {} : {}) as Record<string, unknown>;
+  const body = await readJsonObject(context.request, ['newOwnerId', 'previousRole'], 1_000);
+  const { newOwnerId, previousRole } = body.ok ? body.value : {};
   if (typeof newOwnerId !== 'string' || !UUID.test(newOwnerId)) return failure('invalidTarget', 400, locale);
   if (typeof previousRole !== 'string' || !(TRANSFER_PREVIOUS_ROLES as readonly string[]).includes(previousRole)) {
     return failure('invalidRole', 400, locale);

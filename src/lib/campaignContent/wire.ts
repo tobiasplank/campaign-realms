@@ -13,6 +13,7 @@ import {
   type CampaignContentKind,
   type CampaignContentVisibility,
 } from '../../types/database.types';
+import { isObject } from '../validate';
 
 /** 256 KiB ciphertext in base64 plus signature and up to 200 grants of 1.2 KB */
 export const MAX_CONTENT_BODY_BYTES = 700_000;
@@ -115,8 +116,8 @@ export function parseGrantInputs(value: unknown): ContentGrantInput[] | null {
   if (!Array.isArray(value) || value.length > MAX_CONTENT_GRANTS) return null;
   const grants: ContentGrantInput[] = [];
   for (const entry of value as unknown[]) {
-    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return null;
-    const item = entry as Record<string, unknown>;
+    if (!isObject(entry)) return null;
+    const item = entry;
     const recipientKind = toContentRecipientKind(item.recipientKind);
     if (!recipientKind || typeof item.recipientId !== 'string' || !UUID.test(item.recipientId)) return null;
     const expectedBytes = recipientKind === 'campaign' ? SYMMETRIC_WRAPPED_BYTES : HYBRID_WRAPPED_BYTES;
@@ -135,8 +136,8 @@ export function parseGrantInputs(value: unknown): ContentGrantInput[] | null {
 }
 
 export function parseSaveContentBody(value: unknown): SaveContentBody | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const record = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const record = value;
   const kind = toCampaignContentKind(record.kind);
   const visibility = toCampaignContentVisibility(record.visibility);
   const envelope = parseContentEnvelope(record.envelope);

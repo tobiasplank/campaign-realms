@@ -13,6 +13,7 @@
  *   `<currencyId>:<coinId>`.
  * - Coins are archived rather than deleted, so held coins keep their name.
  */
+import { isObject } from '../validate';
 
 export const CURRENCY_VERSION = 1;
 export const STANDARD_CURRENCY = 'srd';
@@ -121,7 +122,6 @@ export function splitCoinKey(key: string): { currencyId: string; coinId: string 
 // ---------------------------------------------------------------------------
 
 const ID = /^[a-z0-9-]{1,40}$/;
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isInt = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 const isText = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 const keysOk = (record: Record<string, unknown>, required: readonly string[], optional: readonly string[] = []) =>

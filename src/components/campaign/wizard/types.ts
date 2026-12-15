@@ -9,6 +9,7 @@ import type { MessageRetention } from '../../../lib/campaign/messages';
 import type { CampaignStorageInfo } from './StepStorage';
 import type { TransferCandidate } from './StepTransfer';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
+import type { UnitChoice } from '../../../lib/campaign/units';
 
 export interface CampaignWizardFormData {
   title: string;
@@ -20,6 +21,8 @@ export interface CampaignWizardFormData {
   /** Retention of the campaign log */
   logRetention: MessageRetention;
   rules: CampaignCharacterRules;
+  /** Unit system of the campaign's displays (module_settings.units) */
+  units: UnitChoice;
 }
 
 export type WizardMode = 'create' | 'settings';

@@ -4,6 +4,7 @@
  * Base32 format as campaign invites (src/lib/campaign/invites.ts).
  */
 import { formatInviteCode, isInviteCode, normalizeInviteCode } from '../campaign/invites';
+import { isObject } from '../validate';
 
 export const REGISTRATION_INVITE_EXPIRY_DAYS = [1, 3, 7, 14, 30] as const;
 export const DEFAULT_REGISTRATION_INVITE_EXPIRY_DAYS = 7;
@@ -52,7 +53,7 @@ export type RegistrationInviteInputError = 'noteTooLong' | 'expiryInvalid' | 'ma
 
 /** Validates the admin's create request; never trusts the client's numbers */
 export function parseRegistrationInviteInput(body: unknown): RegistrationInviteInput | RegistrationInviteInputError {
-  const value = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
+  const value = isObject(body) ? body : {};
 
   const rawNote = typeof value.note === 'string' ? value.note.trim() : '';
   if (rawNote.length > REGISTRATION_INVITE_NOTE_MAX) return 'noteTooLong';

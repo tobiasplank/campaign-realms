@@ -6,7 +6,7 @@
  * disadvantage). Player characters roll their own; their modifier from the
  * sheet goes into the 'stats' event so DM roles can roll for them.
  */
-import { clip } from '../validate';
+import { clip, recordOf } from '../validate';
 import { loadStatBlock } from '../companions/creatures';
 import { newPid, REWARD_GROUPS_MAX, REWARD_LINES_MAX, rollInitiative, type InitEntry, type JoinedCombatant, type RewardPlan, type StatsEntry } from './events';
 import { DEFAULT_LOOT_MODE, type LootMode, type EncounterPayload, type EncounterSide, type PreparedParticipant } from './prepared';
@@ -47,15 +47,16 @@ export interface Launch {
 async function loadSrdStats(slug: string, locale: string): Promise<CombatStats | null> {
   const block = await loadStatBlock(slug);
   if (!block) return null;
-  const actions = attackOptionsOf(block.data as unknown as Record<string, unknown>, locale);
+  const data = recordOf(block.data);
+  const actions = attackOptionsOf(data, locale);
   const resources = resourcesOf(block.data, locale);
-  const chase = monsterChase(block.data as unknown as Record<string, unknown>);
+  const chase = monsterChase(data);
   return {
     ac: block.data.armorClass,
     hpMax: block.data.hitPoints.average,
     initMod: block.data.initiative,
     conSave: block.data.abilities.con.save,
-    saves: savesOf(block.data as unknown as Record<string, unknown>),
+    saves: savesOf(data),
     ...(chase ? { chase } : {}),
     ...actions,
     ...(resources.length > 0 ? { resources } : {}),

@@ -10,6 +10,7 @@ import { canManageCampaign, hasCampaignPermission } from '../../../lib/rbac';
 import { toAssetProxyUrl } from '../../../lib/assets';
 import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaign } from '../../../lib/campaign/campaign';
+import { campaignUnitSystem } from '../../../lib/campaign/units';
 import { toCampaignRole, TRANSFER_TARGET_ROLES } from '../../../lib/campaign/roles';
 import type { TransferCandidate } from '../../../components/campaign/wizard/StepTransfer';
 import type { CampaignRole } from '../../../types/database.types';
@@ -120,6 +121,7 @@ if (isOwner) {
         sessions: campaign.log_retention_sessions,
       },
       rules: campaign.character_rules,
+      units: campaignUnitSystem(row.module_settings) ?? 'language',
     }}
   />
 </CampaignAreaLayout>

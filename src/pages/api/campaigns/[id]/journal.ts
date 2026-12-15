@@ -16,7 +16,7 @@
  * revision chain, size tiers, quotas and the rate limit.
  */
 import type { APIRoute } from 'astro';
-import { json, readJsonBody } from '../../../../lib/http';
+import { json, readJsonObject } from '../../../../lib/http';
 import { UUID } from '../../../../lib/characters/server';
 import { base64ByteLength, base64ToBytea, byteaToBase64 } from '../../../../lib/characters/wire';
 import { contentRequest } from '../../../../lib/campaignContent/server';
@@ -103,19 +103,19 @@ export const PUT: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId } = request;
 
-  const body = await readJsonBody(context.request, MAX_BODY_BYTES);
+  const body = await readJsonObject(context.request, ['id', 'kind', 'revision', 'iv', 'ciphertext'], MAX_BODY_BYTES);
   if (!body.ok) return journalError('invalidRequest', body.status, locale);
-  const value = body.value as Record<string, unknown> | null;
-  const id = value?.id;
-  const revision = value?.revision;
+  const value = body.value;
+  const id = value.id;
+  const revision = value.revision;
   if (typeof id !== 'string' || !UUID.test(id) || typeof revision !== 'number' || !Number.isInteger(revision) || revision < 1) {
     return journalError('invalidRequest', 400, locale);
   }
-  if (base64ByteLength(value?.iv, 12) !== 12 || !isTier(value?.ciphertext)) return journalError('invalidRequest', 400, locale);
-  const kind = value?.kind;
+  if (base64ByteLength(value.iv, 12) !== 12 || !isTier(value.ciphertext)) return journalError('invalidRequest', 400, locale);
+  const kind = value.kind;
   if (kind !== 'entry' && kind !== 'notes') return journalError('invalidRequest', 400, locale);
-  const iv = base64ToBytea(value?.iv as string);
-  const ciphertext = base64ToBytea(value?.ciphertext as string);
+  const iv = base64ToBytea(value.iv as string);
+  const ciphertext = base64ToBytea(value.ciphertext as string);
 
   if (revision === 1) {
     const { error } = await supabase.from('campaign_journal_private').insert({ id, campaign_id: campaignId, kind, revision, iv, ciphertext });
@@ -154,9 +154,9 @@ export const PATCH: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId, userId } = request;
 
-  const body = await readJsonBody(context.request, 1000);
+  const body = await readJsonObject(context.request, ['authors'], 1000);
   if (!body.ok) return journalError('invalidRequest', body.status, locale);
-  const authors = (body.value as Record<string, unknown> | null)?.authors;
+  const { authors } = body.value;
   if (!(JOURNAL_AUTHOR_MODES as readonly unknown[]).includes(authors)) return journalError('invalidRequest', 400, locale);
 
   const { data: member } = await supabase.from('campaign_members').select('role').eq('campaign_id', campaignId).eq('user_id', userId).maybeSingle();

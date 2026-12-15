@@ -113,7 +113,7 @@ async function openSession(props: CharacterTakeoverProps, identity: Identity, t:
   const offered = takeoverContent(props.sources, context, record.id);
   const ctx = { characterId: record.id, campaignId: props.campaignId };
   const response = await fetchProposal(props.campaignId, record.id);
-  let opened: OpenProposal | null = null;
+  let opened: OpenProposal | null;
   try {
     opened = await openProposalAsDm(response, ctx, keys);
   } catch (err) {

@@ -4,26 +4,39 @@
  * second factor via mfaGate, admin, vault onboarding) and adds the security
  * headers to every answer (audit fix plan WP-06, WP-11, WP-22).
  */
+import type { AstroCookies } from 'astro';
 import { defineMiddleware, sequence } from 'astro:middleware';
 import { createSupabaseServerClient, createSupabaseServiceClient } from './lib/supabase';
 import { readProfileFlags } from './lib/auth/profileFlags';
 import { hasMfaFactor, mfaGate, readSessionAssurance, MFA_CHALLENGE_PATH, MFA_SETUP_PATH } from './lib/auth/mfaGate';
 import { getSystemSettings } from './lib/settings';
-import { resolveLocale, translator } from './i18n';
+import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, resolveLocale, translator } from './i18n';
+import type { LocaleSetting } from './i18n/negotiate';
 import { json, safeRedirectPath } from './lib/http';
 import { needsVaultOnboarding, VAULT_ONBOARDING_PATH, VAULT_UNLOCK_PATH } from './lib/auth/vaultOnboarding';
 import { PASSWORD_RESET_PATH } from './lib/auth/passwordReset';
 import { withSecurityHeaders } from './lib/securityHeaders';
+import { readUserPreferences, type UserPreferences } from './lib/preferences';
 
 const PROTECTED_ROUTES = ['/dashboard', '/campaigns', '/characters', '/profile', '/settings', '/admin', '/onboarding', VAULT_UNLOCK_PATH, PASSWORD_RESET_PATH];
 const AUTH_ROUTES = ['/login', '/register'];
 
+/**
+ * Keeps the device's language cookie in line with the account's choice, so
+ * this device stays in that language after signing out.
+ */
+function syncLocaleCookie(cookies: AstroCookies, language: LocaleSetting | undefined): void {
+  if (!language) return;
+  const current = cookies.get(LOCALE_COOKIE)?.value;
+  if (language === 'system') {
+    if (current !== undefined) cookies.delete(LOCALE_COOKIE, { path: '/' });
+  } else if (current !== language) {
+    cookies.set(LOCALE_COOKIE, language, { path: '/', maxAge: LOCALE_COOKIE_MAX_AGE, sameSite: 'lax', httpOnly: false });
+  }
+}
+
 const guard = defineMiddleware(async (context, next) => {
   const { pathname, search } = context.url;
-
-  // Resolve user / request locale
-  context.locals.locale = resolveLocale(context);
-  context.locals.t = translator(context.locals.locale);
 
   // Initialize server-side Supabase client with cookie management
   const supabase = createSupabaseServerClient(context);
@@ -40,6 +53,7 @@ const guard = defineMiddleware(async (context, next) => {
     isAdmin?: boolean;
     isBanned?: boolean;
     hasIdentity?: boolean;
+    preferences: UserPreferences;
   } | null = null;
 
   try {
@@ -98,6 +112,7 @@ const guard = defineMiddleware(async (context, next) => {
         isAdmin,
         isBanned,
         hasIdentity,
+        preferences: readUserPreferences(authUser.user_metadata),
       };
     }
   } catch {
@@ -105,6 +120,11 @@ const guard = defineMiddleware(async (context, next) => {
   }
 
   context.locals.user = user;
+
+  // The account's language choice beats the browser's (plan 20261215_plan_system_preferences.md)
+  context.locals.locale = resolveLocale(context, user?.preferences.language);
+  context.locals.t = translator(context.locals.locale);
+  syncLocaleCookie(context.cookies, user?.preferences.language);
 
   // 1. Check if user is banned
   if (user && user.isBanned) {

@@ -21,6 +21,7 @@ import {
   type CharacterBuild,
 } from './types.ts';
 import { MAX_LEVEL, MIN_LEVEL } from './validate.ts';
+import { isObject } from '../../validate.ts';
 import { MAX_MULTICLASSES } from './multiclass.ts';
 import { isFormerRef, MAX_REFERENCES, type CharacterReferences } from './references.ts';
 import { parseImageCrop, type ImageCrop } from '../../images/crop.ts';
@@ -50,8 +51,6 @@ export const LIMITS = {
 } as const;
 
 type Unknown = Record<string, unknown>;
-
-const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isInt = (value: unknown, min: number, max: number): value is number =>
   Number.isInteger(value) && (value as number) >= min && (value as number) <= max;

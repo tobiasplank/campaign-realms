@@ -13,6 +13,7 @@
 import { parseImageCrops, type ImageCrops } from '../images/crop';
 import { CONTENT_KINDS, isSlug, isSrdData, type ContentKind, type SrdData, type SrdLocalizedText } from './content';
 import type { LocalizedText } from './content';
+import { isObject } from '../validate';
 
 /** Crops kept for an SRD image: round avatars, portrait cards and wide cards */
 export const SRD_IMAGE_USES = ['avatar', 'portrait', 'card'] as const;
@@ -40,8 +41,6 @@ export interface SrdOverride {
   revision: number;
   updatedAt: string;
 }
-
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Storage path of a new SRD image: `<kind>/<slug>/<uuid>.<ext>` */
 export const srdImagePath = (kind: ContentKind, slug: string, id: string, extension: 'webp' | 'jpg') => `${kind}/${slug}/${id}.${extension}`;

@@ -7,7 +7,7 @@
  * campaign content, only a mode name).
  */
 import type { APIRoute } from 'astro';
-import { json, readJsonBody } from '../../../../lib/http';
+import { json, readJsonObject } from '../../../../lib/http';
 import { contentRequest } from '../../../../lib/campaignContent/server';
 import { createSupabaseServiceClient } from '../../../../lib/supabase';
 import { isCampaignDm } from '../../../../lib/rbac';
@@ -24,9 +24,9 @@ export const PATCH: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId, userId } = request;
 
-  const body = await readJsonBody(context.request, 1000);
+  const body = await readJsonObject(context.request, ['lootMode'], 1000);
   if (!body.ok) return settingsError('invalidRequest', body.status, locale);
-  const lootMode = (body.value as Record<string, unknown> | null)?.lootMode;
+  const lootMode = body.value.lootMode;
   if (!(LOOT_MODES as readonly unknown[]).includes(lootMode)) return settingsError('invalidRequest', 400, locale);
 
   const { data: member } = await supabase.from('campaign_members').select('role').eq('campaign_id', campaignId).eq('user_id', userId).maybeSingle();

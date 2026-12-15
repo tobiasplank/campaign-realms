@@ -31,6 +31,7 @@ import {
   type SpeedMode,
   type SpellComponent,
   type SpellData,
+  type SpellRepair,
   type SpellSchool,
   type WeaponCategory,
   type WeaponMastery,
@@ -51,6 +52,7 @@ import { parseCharacterBuild } from '../rules/srd521/parse';
 import type { CharacterBuild } from '../rules/srd521/types';
 import type { RepairMaterial } from '../rules/srd521/repair';
 import type { CounterRecharge, MaterialGrade } from '../srd/schema';
+import { recordOf } from '../validate';
 
 // ---------------------------------------------------------------------------
 // Rules tables
@@ -390,6 +392,8 @@ export interface SpellForm {
   material: string;
   concentration: boolean;
   duration: string;
+  /** Repair power (house rule item conditions); null for spells that don't repair */
+  repair: SpellRepair | null;
 }
 
 export const blankSpell = (): SpellForm => ({
@@ -403,6 +407,7 @@ export const blankSpell = (): SpellForm => ({
   material: '',
   concentration: false,
   duration: '',
+  repair: null,
 });
 
 export const spellFromData = (data: SpellData, lang: string): SpellForm => ({
@@ -416,6 +421,7 @@ export const spellFromData = (data: SpellData, lang: string): SpellForm => ({
   material: textIn(data.material, lang),
   concentration: data.concentration,
   duration: textIn(data.duration, lang),
+  repair: data.repair ? { ...data.repair } : null,
 });
 
 export function spellToData(form: SpellForm, lang: string): SpellData {
@@ -431,6 +437,7 @@ export function spellToData(form: SpellForm, lang: string): SpellData {
     ...(components.includes('M') ? { material: wrap(form.material, lang) } : {}),
     concentration: form.concentration,
     duration: wrap(form.duration, lang),
+    ...(form.repair ? { repair: { ...form.repair } } : {}),
   };
 }
 
@@ -735,7 +742,7 @@ export function commonerGmData(form: CommonerForm, profileId: string, lang: stri
     ...(motives ? { motives } : {}),
     ...(secrets ? { secrets } : {}),
     ...(form.statBlock ? { statBlock: creatureToMonster(form.statBlock, lang) } : {}),
-    ...(form.build && !form.statBlock ? { build: form.build as unknown as Record<string, unknown> } : {}),
+    ...(form.build && !form.statBlock ? { build: recordOf(form.build) } : {}),
   };
 }
 
@@ -764,7 +771,7 @@ export const entryPayload = (lineageId: string, name: string, description: strin
   lineageId,
   name: wrap(name, lang),
   description: { [lang]: description.trim() },
-  data: data as Record<string, unknown>,
+  data: recordOf(data),
 });
 
 /** Content kinds with a wizard (phases 10.4 and 10.5) */

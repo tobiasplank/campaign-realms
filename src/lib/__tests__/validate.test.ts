@@ -1,6 +1,6 @@
 /** Shared input checks (audit fix plan WP-11). */
 import { describe, expect, it } from 'vitest';
-import { BASE64, escapeLike, hasOnly, isInt, isObject, isOneOf, isText, isUuid } from '../validate';
+import { BASE64, escapeLike, hasOnly, isInt, isObject, isOneOf, isText, isUuid, objectWith, recordOf } from '../validate';
 
 describe('validate', () => {
   it('accepts UUIDs in either case and rejects anything else', () => {
@@ -38,5 +38,37 @@ describe('escapeLike', () => {
   it('escapes the LIKE wildcards and the escape character', () => {
     expect(escapeLike('a_b%c\\d')).toBe('a\\_b\\%c\\\\d');
     expect(escapeLike('plain')).toBe('plain');
+  });
+});
+
+describe('objectWith', () => {
+  it('keeps the listed keys the value holds', () => {
+    expect(objectWith({ a: 1, b: 'x' }, ['a', 'b', 'c'])).toEqual({ a: 1, b: 'x' });
+    const result = objectWith({ a: undefined }, ['a', 'b']);
+    expect(result && 'a' in result).toBe(true);
+    expect(result && 'b' in result).toBe(false);
+  });
+
+  it('rejects unknown keys instead of dropping them', () => {
+    expect(objectWith({ a: 1, admin: true }, ['a'])).toBeNull();
+  });
+
+  it('rejects everything that is not a plain object', () => {
+    for (const value of [null, undefined, 1, 'a', true, [], [1]]) expect(objectWith(value, ['a'])).toBeNull();
+  });
+
+  it('never takes keys from the prototype chain', () => {
+    const inherited = Object.create({ a: 1 }) as object;
+    expect(objectWith(inherited, ['a'])).toEqual({});
+  });
+});
+
+describe('recordOf', () => {
+  it('copies the own fields of a typed value', () => {
+    const source = { a: 1, nested: { b: 2 } };
+    const record = recordOf(source);
+    expect(record).toEqual(source);
+    expect(record).not.toBe(source);
+    expect(record.nested).toBe(source.nested);
   });
 });

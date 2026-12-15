@@ -3,7 +3,8 @@
  * campaign keys.
  */
 import type { APIRoute } from 'astro';
-import { json, readJsonBody } from '../../../../lib/http';
+import { json, readJsonObject } from '../../../../lib/http';
+import { objectWith } from '../../../../lib/validate';
 import { CHARACTER_SECTIONS } from '../../../../lib/crypto/characterSections';
 import { HYBRID_WRAPPED_BYTES, SYMMETRIC_WRAPPED_BYTES } from '../../../../lib/crypto/keyWrap';
 import { base64ByteLength, MAX_SECTION_BODY_BYTES, parseSealedSections, toCharacterSection, toSectionArgs } from '../../../../lib/characters/wire';
@@ -28,16 +29,17 @@ export const POST: APIRoute = async (context) => {
   const characterId = context.params.id ?? '';
   if (!UUID.test(characterId)) return errorResponse('invalidRequest', 400, locale);
 
-  const body = await readJsonBody(context.request, MAX_BODY_BYTES);
+  const body = await readJsonObject(context.request, ['sections', 'grants'], MAX_BODY_BYTES);
   if (!body.ok) return errorResponse(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
-  const { sections, grants } = (body.value ?? {}) as Record<string, unknown>;
+  const { sections, grants } = body.value;
   const sealed = parseSealedSections(sections);
   if (!sealed) return errorResponse('invalidEnvelope', 400, locale);
   if (!Array.isArray(grants) || grants.length === 0 || grants.length > MAX_GRANTS) return errorResponse('invalidRequest', 400, locale);
 
   const cleaned = [];
   for (const entry of grants as unknown[]) {
-    const grant = (entry ?? {}) as Record<string, unknown>;
+    const grant = objectWith(entry, ['section', 'recipientKind', 'campaignKeyVersion', 'wrappedKey']);
+    if (!grant) return errorResponse('invalidRequest', 400, locale);
     const section = toCharacterSection(grant.section);
     const kind = grant.recipientKind;
     if (!section || (kind !== 'owner' && kind !== 'campaign' && kind !== 'campaign_gm')) return errorResponse('invalidRequest', 400, locale);

@@ -15,7 +15,7 @@ import { absoluteDay, isValidDate, type CalendarPayload, type GameDate } from '.
 import { isAudienceKey } from '../wiki/doc';
 import { parseVeilHints, type VeilHints } from '../textFragments/fragment';
 import { STANDARD_CURRENCY, coinKey } from '../campaign/currency';
-import { UUID } from '../validate';
+import { isObject, UUID } from '../validate';
 
 export const QUEST_VERSION = 1;
 
@@ -175,7 +175,6 @@ const STAGE_ID = /^[a-z0-9_-]{1,40}$/;
 const CATEGORY_ID = /^(main|side|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
 type Unknown = Record<string, unknown>;
-const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
 const hasOnly = (record: Unknown, keys: readonly string[]) => Object.keys(record).every((key) => keys.includes(key));
 const text = (value: unknown, max: number): string | null => (typeof value === 'string' && value.trim().length <= max ? value.trim() : null);
 const count = (value: unknown, max: number): number | null => (Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max ? (value as number) : null);

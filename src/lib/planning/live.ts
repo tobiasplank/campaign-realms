@@ -12,7 +12,7 @@
 import { decryptAesGcm, encryptAesGcm, importAesKey } from '../crypto/aes';
 import { hkdfSha256 } from '../crypto/kdf';
 import { utf8ToBytes } from '../crypto/encoding';
-import { UUID } from '../validate';
+import { isObject, UUID } from '../validate';
 
 export const LIVE_TYPES = ['hello', 'sync', 'update', 'awareness', 'bye'] as const;
 export type LiveType = (typeof LIVE_TYPES)[number];
@@ -39,9 +39,6 @@ export interface RelayedPacket extends LivePacket {
 
 const SESSION = /^[0-9a-f]{16}$/;
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
-
-type Unknown = Record<string, unknown>;
-const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export function parseLivePacket(value: unknown): LivePacket | null {
   if (!isObject(value)) return null;

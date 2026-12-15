@@ -10,6 +10,7 @@ import { base64ToBytes, bytesToBase64 } from '../crypto/encoding';
 import { decryptPortrait, encryptPortrait } from '../crypto/keyWrap';
 import { fetchWire } from '../api/client';
 import { looseObject, str } from '../api/wire';
+import { isObject } from '../validate';
 
 export interface WikiImage {
   /** Object path in the secure bucket: `<uploader id>/<uuid>.bin` */
@@ -26,7 +27,6 @@ export const WIKI_IMAGE_LIMITS = { alt: 200, edge: 1600, gallery: 48, bytes: 4 *
 const BUCKET = 'campaign-assets-secure';
 const PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.bin$/;
 const KEY = /^[A-Za-z0-9+/]{43}=$/;
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isSide = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0 && (value as number) <= 10_000;
 
 export function parseWikiImage(value: unknown): WikiImage | null {

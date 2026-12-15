@@ -5,6 +5,7 @@
  * for, is read once and expires after a few minutes, so a value from an
  * abandoned click never shows up for another target.
  */
+import { isObject } from '../validate';
 
 const PREFIX = 'realm-handoff:';
 const MAX_AGE_MS = 10 * 60 * 1000;
@@ -45,7 +46,7 @@ export function storeHandoff(target: string, value: string, maxLength: number, n
 export function takeHandoff(target: string, maxLength: number, now = Date.now(), store = sessionStore()): string | null {
   const key = keyOf(target);
   if (!store || !key) return null;
-  let raw: string | null = null;
+  let raw: string | null;
   try {
     raw = store.getItem(key);
     store.removeItem(key);
@@ -59,8 +60,8 @@ export function takeHandoff(target: string, maxLength: number, now = Date.now(),
   } catch {
     return null;
   }
-  if (typeof parsed !== 'object' || parsed === null) return null;
-  const record = parsed as Record<string, unknown>;
+  if (!isObject(parsed)) return null;
+  const record = parsed;
   if (Object.keys(record).some((name) => name !== 'v' && name !== 'value' && name !== 'at')) return null;
   const { v, value, at } = record;
   if (v !== 1 || typeof value !== 'string' || typeof at !== 'number' || !Number.isFinite(at)) return null;

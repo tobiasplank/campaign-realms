@@ -9,7 +9,7 @@
  *      of one entry (DM roles; RLS and the prepare trigger check the ids).
  */
 import type { APIRoute } from 'astro';
-import { json, readJsonBody } from '../../../../lib/http';
+import { json, readJsonObject } from '../../../../lib/http';
 import { UUID } from '../../../../lib/characters/server';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import type { WikiEditorRow } from '../../../../lib/wiki/editors';
@@ -44,12 +44,11 @@ export const PUT: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId } = request;
-  const body = await readJsonBody(context.request, 16 * 1024);
+  const body = await readJsonObject(context.request, ['contentId', 'characters', 'parties'], 16 * 1024);
   if (!body.ok) return contentError('invalidRequest', body.status, locale);
-  const raw = body.value as Record<string, unknown> | null;
-  const contentId = raw?.contentId;
-  const characters = ids(raw?.characters);
-  const parties = ids(raw?.parties);
+  const { contentId } = body.value;
+  const characters = ids(body.value.characters);
+  const parties = ids(body.value.parties);
   if (typeof contentId !== 'string' || !UUID.test(contentId) || !characters || !parties || characters.length + parties.length > MAX_EDITORS) {
     return contentError('invalidRequest', 400, locale);
   }

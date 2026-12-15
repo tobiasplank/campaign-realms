@@ -11,6 +11,7 @@ import { isAllowedAssetBucket, isReadableAssetBucket } from '../../../../lib/ass
 import { json } from '../../../../lib/http';
 import { resolveLocale, translate } from '../../../../i18n';
 import { deleteMedia, mediaUnavailableResponse, mediaWithPreview } from '../../../../lib/storage/media';
+import { readUserPreferences } from '../../../../lib/preferences';
 
 /**
  * Authenticated Asset Proxy endpoint.
@@ -34,6 +35,7 @@ export const GET: APIRoute = async (context) => {
         user = {
           id: authUser.id,
           email: authUser.email,
+          preferences: readUserPreferences(authUser.user_metadata),
         };
       }
     } catch {

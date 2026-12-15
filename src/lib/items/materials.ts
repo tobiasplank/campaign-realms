@@ -11,6 +11,7 @@ import { REPAIR_MATERIALS, type RepairMaterial } from '../rules/srd521/repair';
 import type { EntryPayload } from '../campaignContent/payload';
 import { PAYLOAD_VERSION } from '../campaignContent/payload';
 import { uuidV7 } from '../crypto/campaignContent';
+import { recordOf } from '../validate';
 
 /** Uses of durability one piece mends, by grade */
 export const MATERIAL_POINTS: Record<MaterialGrade, number> = { plain: 10, fine: 25, masterwork: 50 };
@@ -67,7 +68,7 @@ export function materialPayload(definition: MaterialDefinition, texts: Record<st
     name[lang] = text.name;
     description[lang] = text.description;
   }
-  return { v: PAYLOAD_VERSION, lineageId: uuidV7(), name: name as LocalizedText, description: description as LocalizedText, data: materialData(definition) as unknown as Record<string, unknown> };
+  return { v: PAYLOAD_VERSION, lineageId: uuidV7(), name: name as LocalizedText, description: description as LocalizedText, data: recordOf(materialData(definition)) };
 }
 
 /** Materials of the package the campaign has no item for yet (any item with the same material and grade counts) */

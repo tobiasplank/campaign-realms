@@ -5,6 +5,7 @@
  */
 import type { APIRoute } from 'astro';
 import { json, readJsonOrNull, SEALED_BODY_BYTES } from '../../../../../../lib/http';
+import { objectWith } from '../../../../../../lib/validate';
 import { UUID } from '../../../../../../lib/characters/server';
 import { contentError, contentRequest, contentWriteError } from '../../../../../../lib/campaignContent/server';
 import { isLogSeverity } from '../../../../../../lib/campaign/logs';
@@ -17,7 +18,7 @@ export const POST: APIRoute = async (context) => {
   const { supabase, locale } = request;
   const logId = context.params.logId ?? '';
   if (!UUID.test(logId)) return contentError('notFound', 404, locale);
-  const body = (await readJsonOrNull(context.request, SEALED_BODY_BYTES)) as Record<string, unknown> | null;
+  const body = objectWith(await readJsonOrNull(context.request, SEALED_BODY_BYTES), ['severity', 'keyVersion', 'iv', 'ciphertext']);
   if (!body) return contentError('invalidRequest', 400, locale);
   const { severity, keyVersion, iv, ciphertext } = body;
   if (!isLogSeverity(severity) || !Number.isInteger(keyVersion) || (keyVersion as number) < 1) return contentError('invalidRequest', 400, locale);

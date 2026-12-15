@@ -40,6 +40,7 @@ import type { HybridPublicKeys, SigningPublicKeys } from '../../../../lib/crypto
 import type { Json } from '../../../../types/database.types';
 import { errorCode } from '../../../../lib/api/errors';
 import { limitErrorResponse } from '../../../../lib/storage/media';
+import { isObject } from '../../../../lib/validate';
 
 const MAX_HOLDERS = 200;
 const MAX_RECIPIENTS = 100;
@@ -48,7 +49,6 @@ const MAX_SHARE_ROWS = 500;
 const MAX_REWRAP_ROWS = 200;
 const MAX_BODY_BYTES = 4_000_000;
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
 
 function isEntryWrite(value: unknown): value is InventoryEntryWrite {

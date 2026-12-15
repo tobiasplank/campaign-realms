@@ -15,6 +15,7 @@ import { toCampaignContentKind, type CampaignContentKind } from '../../types/dat
 import { libraryKindOf, type LibraryKind, type SrdIndexEntry } from '../campaignContent/resolve';
 import { bytesToHex, utf8ToBytes } from '../crypto/encoding';
 import { remapCampaignRefs } from './transfer';
+import { isObject } from '../validate';
 
 export const CATALOG_VERSION = 1;
 
@@ -55,7 +56,6 @@ export interface CatalogIndex {
 export const emptyCatalogIndex = (): CatalogIndex => ({ v: CATALOG_VERSION, hashScheme: HASH_SCHEME, entries: [], collections: [] });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0;
 
 function parseEntry(value: unknown): CatalogEntry | null {

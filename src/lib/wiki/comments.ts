@@ -10,8 +10,7 @@
  */
 import type { ContentHandle } from '../campaignContent/client';
 import type { ContentRecord } from '../campaignContent/wire';
-import { UUID } from '../validate';
-
+import { isObject, UUID } from '../validate';
 
 export const WIKI_COMMENT_LIMITS = { text: 2000 } as const;
 
@@ -38,8 +37,8 @@ export function isCommentAudience(value: unknown): value is WikiCommentAudience 
 }
 
 export function parseWikiComment(value: unknown): WikiCommentPayload | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const raw = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const raw = value;
   if (raw.v !== 1 || typeof raw.entryId !== 'string' || !UUID.test(raw.entryId)) return null;
   if (typeof raw.text !== 'string') return null;
   const text = raw.text.trim();

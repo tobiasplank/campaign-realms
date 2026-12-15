@@ -119,10 +119,10 @@ export default function ImageCropEditor<U extends ImageUse>({ src, alt, uses, va
             }}
           />
           {crop && (
-            // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the crop frame moves with the arrow keys and the pointer
+            // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions -- the crop frame moves with the arrow keys and the pointer
             <div
               role="group"
-              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the crop frame takes focus so the arrow keys move it
+              // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- the crop frame takes focus so the arrow keys move it
               tabIndex={0}
               aria-label={labels.cropFrame}
               className={`realm-crop-frame ${use === 'avatar' ? 'realm-crop-frame--round' : ''}`}

@@ -62,3 +62,33 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  # Applies every migration to an empty Postgres (the image of the local stack)
+  # and checks the invariants of AGENTS.md section 10: RLS, policies, quota
+  # triggers, ciphertext size checks, definer search_path and grants.
+  database:
+    name: database
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Pinned CLI: newer versions may change the Postgres image or the migration runner
+      - name: Start Postgres with all migrations
+        run: pnpm dlx supabase@3.5.0 db start
+
+      - name: Database invariants
+        run: docker exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-invariants.sql

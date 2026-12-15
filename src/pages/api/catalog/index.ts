@@ -9,7 +9,7 @@
  */
 import type { APIRoute } from 'astro';
 import { resolveLocale, translate } from '../../../i18n';
-import { json, readJsonBody } from '../../../lib/http';
+import { json, readJsonObject } from '../../../lib/http';
 import { createSupabaseServerClient } from '../../../lib/supabase';
 import { base64ByteLength, base64ToBytea, byteaToBase64 } from '../../../lib/characters/wire';
 import { CIPHERTEXT_TIERS } from '../../../lib/crypto/padding';
@@ -50,12 +50,11 @@ export const PUT: APIRoute = async (context) => {
   } = await supabase.auth.getUser();
   if (!user) return fail('signInRequired', 401);
 
-  const body = await readJsonBody(context.request, MAX_BODY_BYTES);
+  const body = await readJsonObject(context.request, ['revision', 'wrappedKey', 'iv', 'ciphertext'], MAX_BODY_BYTES);
   if (!body.ok) return fail('invalidRequest', body.status);
-  const input = body.value as Record<string, unknown> | null;
-  const revision = input?.revision;
+  const input = body.value;
+  const revision = input.revision;
   if (
-    !input ||
     typeof revision !== 'number' ||
     !Number.isInteger(revision) ||
     revision < 1 ||

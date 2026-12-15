@@ -2,7 +2,8 @@
  * POST /api/characters/<id>/assign: brings an own character into a campaign.
  */
 import type { APIRoute } from 'astro';
-import { json, readJsonBody } from '../../../../lib/http';
+import { json, readJsonObject } from '../../../../lib/http';
+import { objectWith } from '../../../../lib/validate';
 import { base64ByteLength, toCharacterSection } from '../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';
 import { HYBRID_WRAPPED_BYTES, SYMMETRIC_WRAPPED_BYTES } from '../../../../lib/crypto/keyWrap';
@@ -25,16 +26,17 @@ export const POST: APIRoute = async (context) => {
   const characterId = context.params.id ?? '';
   if (!UUID.test(characterId)) return errorResponse('invalidRequest', 400, locale);
 
-  const body = await readJsonBody(context.request, MAX_BODY_BYTES);
+  const body = await readJsonObject(context.request, ['campaignId', 'grants'], MAX_BODY_BYTES);
   if (!body.ok) return errorResponse(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
-  const { campaignId, grants } = (body.value ?? {}) as Record<string, unknown>;
+  const { campaignId, grants } = body.value;
   if (typeof campaignId !== 'string' || !UUID.test(campaignId) || !Array.isArray(grants) || grants.length === 0 || grants.length > 3) {
     return errorResponse('invalidRequest', 400, locale);
   }
 
   const cleaned = [];
   for (const entry of grants as unknown[]) {
-    const grant = (entry ?? {}) as Record<string, unknown>;
+    const grant = objectWith(entry, ['section', 'recipientKind', 'campaignKeyVersion', 'wrappedKey']);
+    if (!grant) return errorResponse('invalidRequest', 400, locale);
     const section = toCharacterSection(grant.section);
     const kind = grant.recipientKind;
     if (!section || (kind !== 'campaign' && kind !== 'campaign_gm')) return errorResponse('invalidRequest', 400, locale);

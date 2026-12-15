@@ -3,7 +3,7 @@
  * `{ table, op, campaign }` and the strict parser the SSE relay and the
  * islands share. Signals never carry row data.
  */
-import { isUuid } from '../validate';
+import { isObject, isUuid } from '../validate';
 /**
  * Change signals sent by the database trigger private.broadcast_change()
  * (migration realtime_broadcasts). A signal names the table and operation,
@@ -34,6 +34,7 @@ export const REALTIME_TABLES = [
   'campaign_quest_acceptances',
   'campaign_trades',
   'character_play_requests',
+  'character_repair_offers',
 ] as const;
 
 export type RealtimeTable = (typeof REALTIME_TABLES)[number];
@@ -50,8 +51,8 @@ const OPS: readonly RealtimeOp[] = ['INSERT', 'UPDATE', 'DELETE'];
 
 /** Strict parser; anything else is dropped. */
 export function parseChangeSignal(value: unknown): ChangeSignal | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const { table, op, campaign } = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const { table, op, campaign } = value;
   if (!(REALTIME_TABLES as readonly unknown[]).includes(table)) return null;
   if (!(OPS as readonly unknown[]).includes(op)) return null;
   if (campaign !== null && campaign !== undefined && !isUuid(campaign)) return null;

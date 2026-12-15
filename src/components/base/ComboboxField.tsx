@@ -149,7 +149,7 @@ export default function ComboboxField({
           {expanded && (
             <ul id={listId} role="listbox" aria-label={label} className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-line bg-surface py-1 shadow-lg">
               {matches.map((option, index) => (
-                // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the input drives the options with arrow keys and Enter (aria-activedescendant)
+                // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events -- the input drives the options with arrow keys and Enter (aria-activedescendant)
                 <li
                   key={option.value}
                   id={`${id}-option-${index}`}
@@ -165,7 +165,7 @@ export default function ComboboxField({
               ))}
               {matches.length === 0 && <li className="px-3 py-1.5 text-xs text-fg-muted">{noMatches}</li>}
               {canCreate && create && (
-                // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the input drives the options with arrow keys and Enter (aria-activedescendant)
+                // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events -- the input drives the options with arrow keys and Enter (aria-activedescendant)
                 <li
                   id={`${id}-option-${matches.length}`}
                   role="option"

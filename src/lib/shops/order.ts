@@ -17,7 +17,7 @@
 import { stageOf, type ConditionStage } from '../items/conditions';
 import type { ItemData } from '../srd/schema';
 import { ITEM_REF, SHOP_LIMITS, baseStockKey, type BaseStockLine, type DeclineReason, type ShopCategory, type ShopPayload, type ShopSecretPayload, type StockLine, type TradeLine } from './shop';
-import { UUID } from '../validate';
+import { isObject, UUID } from '../validate';
 
 export interface Customer {
   characterId: string;
@@ -128,7 +128,6 @@ export const haggleKey = (side: 'buy' | 'sell', id: string, condition?: string):
 
 const STAGE_ID = /^[a-z0-9_-]{1,40}$/;
 type Unknown = Record<string, unknown>;
-const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
 const hasOnly = (record: Unknown, keys: readonly string[]) => Object.keys(record).every((key) => keys.includes(key));
 const quantity = (value: unknown) => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= SHOP_LIMITS.quantity;
 

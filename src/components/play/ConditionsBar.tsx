@@ -13,7 +13,7 @@ import Icon from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
 import SearchField from '../base/SearchField';
 import Toggle from '../base/Toggle';
-import { getTranslations, LOCALES } from '../../i18n';
+import { useAllTranslations } from '../../i18n/useAllTranslations';
 import type { TranslationDictionary } from '../../i18n/en';
 import { EXHAUSTION_MAX, TOGGLE_CONDITIONS, type ActiveCondition, type ToggleCondition } from '../../lib/play/conditions';
 import { searchWords, wordMatches } from '../../lib/sheetSearch/search';
@@ -49,13 +49,14 @@ export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaust
   const exhaustion = exhaustionControl?.level ?? 0;
   const set = new Set(setList);
 
-  // Condition names in every language, for the search in the drawer
+  // Condition names in every language, for the search in the drawer (the other languages load when it opens)
+  const languages = useAllTranslations(open);
   const searchable = useMemo(
     () =>
       new Map(
-        TOGGLE_CONDITIONS.map((condition) => [condition, LOCALES.flatMap((locale) => searchWords(getTranslations(locale).contentWizard.vocabulary.conditions[condition]))]),
+        TOGGLE_CONDITIONS.map((condition) => [condition, languages.flatMap(({ dictionary: each }) => searchWords(each.contentWizard.vocabulary.conditions[condition]))]),
       ),
-    [],
+    [languages],
   );
   const tokens = searchWords(query);
   const listed = TOGGLE_CONDITIONS.filter((condition) => tokens.every((token) => (searchable.get(condition) ?? []).some((word) => wordMatches(token, word))));

@@ -11,6 +11,7 @@
  */
 import { isBuildRef, isChoiceId, isPickValue } from './parse.ts';
 import { MAX_LEVEL, MIN_LEVEL } from './validate.ts';
+import { isObject } from '../../validate.ts';
 import type { CharacterBuild } from './types.ts';
 import { addCompanion, isCompanionCreature, isCompanionName, type Companion } from './companions.ts';
 
@@ -60,7 +61,6 @@ export interface PlayerAnswers {
 }
 
 const ITEM_ID = /^[a-z0-9]{1,24}$/;
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const hasOnly = (value: Record<string, unknown>, keys: readonly string[]) => Object.keys(value).every((key) => keys.includes(key));
 const isText = (value: unknown, max: number): value is string => typeof value === 'string' && value.length <= max;
 

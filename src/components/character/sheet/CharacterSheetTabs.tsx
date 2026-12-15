@@ -17,7 +17,7 @@ import { itemSpellGrants } from '../../../lib/play/spellbook';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import SearchField from '../../base/SearchField';
 import Tabs, { panelId, tabPanelProps, type TabItem } from '../../base/Tabs';
-import { getTranslations, LOCALES } from '../../../i18n';
+import { useAllTranslations } from '../../../i18n/useAllTranslations';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterStorySection } from '../../../lib/rules/srd521/parse';
@@ -151,12 +151,14 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
     show(tab);
   };
 
-  // Search index: every entry with its name in all languages
+  // Search index: every entry with its name in all languages (the other languages load with the first search)
+  const languages = useAllTranslations(query !== '');
   const index = useMemo(() => {
-    const locales = LOCALES.map((locale) => {
-      const localeDictionary = getTranslations(locale);
-      return { locale, dictionary: localeDictionary, labels: locale === lang ? labels : createRulesLabels(localeDictionary, locale, content, references) };
-    });
+    const locales = languages.map(({ locale, dictionary: localeDictionary }) => ({
+      locale,
+      dictionary: localeDictionary,
+      labels: locale === lang ? labels : createRulesLabels(localeDictionary, locale, content, references),
+    }));
     return buildSheetIndex({
       sheet,
       content,
@@ -168,7 +170,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
       locales,
       companions: [...companions, ...summons].map((companion) => ({ id: companion.id, names: companionSearchNames(companion, monsterIndex), notes: play?.state.companions?.[companion.id]?.notes ?? '' })),
     });
-  }, [sheet, content, build, story, notes, play?.state.notes, play?.state.companions, play?.limits, labels, lang, references, companions, summons, monsterIndex]);
+  }, [languages, sheet, content, build, story, notes, play?.state.notes, play?.state.companions, play?.limits, labels, lang, references, companions, summons, monsterIndex]);
   const result = useMemo(() => searchSheet(index, query, lang), [index, query, lang]);
   const total = [...result.tabCounts.values()].reduce((sum, count) => sum + count, 0);
 

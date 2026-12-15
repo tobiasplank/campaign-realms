@@ -12,7 +12,7 @@
  */
 import { cleanVeilHint, emptyWikiDoc, isAudienceKey, parseWikiDoc, type WikiDoc, type WikiVeil } from './doc';
 import { parseWikiImage, WIKI_IMAGE_LIMITS, type WikiImage } from './images';
-import { UUID } from '../validate';
+import { isObject, UUID } from '../validate';
 
 export const WIKI_PAYLOAD_VERSION = 1;
 
@@ -72,8 +72,8 @@ export interface WikiOriginRef {
 const ORIGIN_REF = /^(?:srd:(?:monster|spell|item|species):[a-z0-9]+(?:-[a-z0-9]+)*|campaign:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
 export function parseWikiOrigin(value: unknown): WikiOriginRef | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const record = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const record = value;
   if (!Object.keys(record).every((key) => key === 'ref' || key === 'mode' || key === 'taken')) return null;
   if (typeof record.ref !== 'string' || record.ref.length > 120 || !ORIGIN_REF.test(record.ref)) return null;
   if (!(WIKI_SOURCE_MODES as readonly unknown[]).includes(record.mode)) return null;
@@ -156,7 +156,6 @@ export interface WikiPayload {
   source?: WikiOriginRef;
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isId = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
 const isLabel = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= max && value === value.trim();
 const includes = <T extends string>(list: readonly T[], value: unknown): value is T => (list as readonly unknown[]).includes(value);

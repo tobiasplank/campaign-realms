@@ -1,9 +1,9 @@
 import type { CharacterSheet } from '../../rules/srd521/types';
-import { lineDurability, mendingBlocked, MENDING } from '../care';
+import { cantripRepairSpells, knownSpellRefs, lineDurability, MENDING, MENDING_POWER, repairPowerOf, spellBlocked, spellTarget, type RepairSpell } from '../care';
 import { NICK_DC, toolOutcome } from '../../rules/srd521/repair';
 import { describe, expect, it } from 'vitest';
 import { STANDARD_STAGES, DEFAULT_REPAIR, betterStage, defaultConditionSettings, parseConditionSettings, worseStage } from '../conditions';
-import { knowsMending, repairOptions, stageShift } from '../care';
+import { repairOptions, stageShift } from '../care';
 import { durabilityOf } from '../../rules/srd521/durability';
 import { materialOf, repairDc } from '../../rules/srd521/repair';
 import { changeAllowed, type InventoryChange } from '../../campaign/inventory';
@@ -76,7 +76,7 @@ describe('repair rules', () => {
     // Strength check, not proficient; chain mail 75 gp, 10 % material
     expect(option).toMatchObject({ method: 'tool', target: { id: 'worn' }, ability: 'str', bonus: base.abilities.str.modifier, dc: 10, cost: 750, tried: false });
     expect(repairOptions({ ...input, sheet: withTools, rules: { ...DEFAULT_REPAIR, tools: false } })).toEqual([]);
-    expect(knowsMending(base)).toBe(false);
+    expect(knownSpellRefs(base)).not.toContain(MENDING);
   });
 
   it('parses repair settings', () => {
@@ -125,16 +125,53 @@ describe('wear and repair attempts in the play state', () => {
   });
 });
 
-describe('why Mending offers no repair', () => {
-  const mender = { spellcastingClasses: [{ knownCantrips: [MENDING], featureCantrips: [] }], spellGroups: [] } as unknown as CharacterSheet;
-  const plain = { spellcastingClasses: [], spellGroups: [] } as unknown as CharacterSheet;
-  const rules = { ...DEFAULT_REPAIR };
+const mending: RepairSpell = { ref: MENDING, level: 0, power: MENDING_POWER };
 
-  it('names the reason: off, not known, or broken', () => {
-    expect(mendingBlocked({ stages: STANDARD_STAGES, rules: { ...rules, spells: false }, sheet: mender, condition: 'worn' })).toEqual({ reason: 'off' });
-    expect(mendingBlocked({ stages: STANDARD_STAGES, rules, sheet: plain, condition: 'worn' })).toEqual({ reason: 'unknown' });
-    expect(mendingBlocked({ stages: STANDARD_STAGES, rules, sheet: mender, condition: 'broken' })).toEqual({ reason: 'broken' });
-    expect(mendingBlocked({ stages: STANDARD_STAGES, rules, sheet: mender, condition: 'worn' })).toBeNull();
+describe('why no repair spell offers a repair', () => {
+  const rules = { ...DEFAULT_REPAIR };
+  const stages = STANDARD_STAGES;
+
+  it('names the reason: off, none known, or broken', () => {
+    expect(spellBlocked({ stages, rules: { ...rules, spells: false }, spells: [mending], condition: 'worn' })).toEqual({ reason: 'off' });
+    expect(spellBlocked({ stages, rules, spells: [], condition: 'worn' })).toEqual({ reason: 'unknown' });
+    expect(spellBlocked({ stages, rules, spells: [mending], condition: 'broken' })).toEqual({ reason: 'broken' });
+    expect(spellBlocked({ stages, rules, spells: [mending], condition: 'worn' })).toBeNull();
+    // A spell that repairs broken items
+    expect(spellBlocked({ stages, rules, spells: [{ ref: 'campaign:x@1', level: 3, power: { stages: 3, aboveDefault: false, broken: true } }], condition: 'broken' })).toBeNull();
+  });
+});
+
+describe('repair spells', () => {
+  const stage = (id: string) => STANDARD_STAGES.find((entry) => entry.id === id)!;
+
+  it('knows Mending and reads campaign spell powers', () => {
+    expect(repairPowerOf(MENDING, null)).toEqual(MENDING_POWER);
+    expect(repairPowerOf('srd:spell:fire-bolt', null)).toBeNull();
+    const power = { stages: 2, aboveDefault: true, broken: false };
+    const data = { ...srd.get('spell', 'srd:spell:fire-bolt')!.data, repair: power };
+    expect(repairPowerOf('campaign:mend@1', data)).toEqual(power);
+  });
+
+  it('moves up by its stages, up to the default stage unless the spell may go above', () => {
+    expect(spellTarget(STANDARD_STAGES, stage('badly-worn'), MENDING_POWER)?.id).toBe('worn');
+    expect(spellTarget(STANDARD_STAGES, stage('badly-worn'), { stages: 2, aboveDefault: false, broken: false })?.id).toBe('good');
+    expect(spellTarget(STANDARD_STAGES, stage('badly-worn'), { stages: 5, aboveDefault: false, broken: false })?.id).toBe('good');
+    expect(spellTarget(STANDARD_STAGES, stage('good'), { stages: 1, aboveDefault: false, broken: false })).toBeNull();
+    expect(spellTarget(STANDARD_STAGES, stage('good'), { stages: 1, aboveDefault: true, broken: false })?.id).toBe('excellent');
+    expect(spellTarget(STANDARD_STAGES, stage('broken'), { stages: 1, aboveDefault: false, broken: false })).toBeNull();
+    expect(spellTarget(STANDARD_STAGES, stage('broken'), { stages: 1, aboveDefault: false, broken: true })?.id).toBe('badly-worn');
+  });
+
+  it('lists the repair cantrips a sheet knows', () => {
+    const sheet = { spellcastingClasses: [{ knownCantrips: [MENDING], featureCantrips: [], preparedList: ['campaign:fix@1'], alwaysPrepared: [], featureSpells: [] }], spellGroups: [{ cantrips: ['campaign:tinker@1'], spells: [] }] } as unknown as CharacterSheet;
+    const powered = { stages: 1, aboveDefault: false, broken: true };
+    const spells = cantripRepairSpells(sheet, (spellRef) => {
+      const base = srd.get('spell', 'srd:spell:fire-bolt')!.data;
+      if (spellRef === 'campaign:fix@1') return { ...base, level: 2, repair: powered };
+      if (spellRef === 'campaign:tinker@1') return { ...base, level: 0, repair: powered };
+      return null;
+    });
+    expect(spells.map((spell) => spell.ref).sort()).toEqual(['campaign:tinker@1', MENDING].sort());
   });
 });
 
@@ -172,8 +209,17 @@ describe('repairs of small nicks and Mending', () => {
   });
 
   it('lets Mending reach the default stage but never repair broken items', () => {
-    expect(repairOptions({ ...input, sheet: mender, condition: 'worn' }).find((option) => option.method === 'spell')).toMatchObject({ target: { id: 'good' } });
-    expect(repairOptions({ ...input, sheet: mender, condition: 'good', wear: 3 }).find((option) => option.method === 'spell')).toMatchObject({ target: { id: 'good' }, touchUp: true });
-    expect(repairOptions({ ...input, sheet: mender, condition: 'broken' }).some((option) => option.method === 'spell')).toBe(false);
+    const spells = [{ ref: MENDING, level: 0, power: MENDING_POWER }];
+    expect(repairOptions({ ...input, sheet: mender, spells, condition: 'worn' }).find((option) => option.method === 'spell')).toMatchObject({ spell: MENDING, target: { id: 'good' } });
+    expect(repairOptions({ ...input, sheet: mender, spells, condition: 'good', wear: 3 }).find((option) => option.method === 'spell')).toMatchObject({ target: { id: 'good' }, touchUp: true });
+    expect(repairOptions({ ...input, sheet: mender, spells, condition: 'broken' }).some((option) => option.method === 'spell')).toBe(false);
+    expect(repairOptions({ ...input, sheet: mender, spells, rules: { ...DEFAULT_REPAIR, spells: false }, condition: 'worn' }).some((option) => option.method === 'spell')).toBe(false);
+  });
+
+  it('lets stronger spells repair broken items and go above the default stage as a request', () => {
+    const strong = [{ ref: 'campaign:restore@1', level: 3, power: { stages: 3, aboveDefault: true, broken: true } }];
+    expect(repairOptions({ ...input, sheet: base, spells: strong, condition: 'broken' }).find((option) => option.method === 'spell')).toMatchObject({ spell: 'campaign:restore@1', target: { id: 'good' } });
+    const [above] = repairOptions({ ...input, sheet: base, spells: strong, condition: 'good' }).filter((option) => option.method === 'spell');
+    expect(above).toMatchObject({ target: { id: 'excellent' }, aboveDefault: true });
   });
 });

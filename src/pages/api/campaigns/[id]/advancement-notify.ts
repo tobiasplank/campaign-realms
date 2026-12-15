@@ -10,7 +10,7 @@
 import type { APIRoute } from 'astro';
 import { json, readJsonOrNull } from '../../../../lib/http';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
-import { UUID } from '../../../../lib/validate';
+import { UUID, objectWith } from '../../../../lib/validate';
 
 const KINDS = ['xp_awarded', 'level_granted'] as const;
 const MAX_CHARACTERS = 200;
@@ -19,7 +19,7 @@ export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId } = request;
-  const body = (await readJsonOrNull(context.request)) as Record<string, unknown> | null;
+  const body = objectWith(await readJsonOrNull(context.request), ['kind', 'characterIds']);
   const kind = body?.kind;
   const ids = body?.characterIds;
   if (!KINDS.includes(kind as (typeof KINDS)[number]) || !Array.isArray(ids) || ids.length === 0 || ids.length > MAX_CHARACTERS) {

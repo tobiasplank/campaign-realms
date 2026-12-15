@@ -24,6 +24,8 @@ import SettingsModal from '../components/settings/SettingsModal.astro';
 import { DEFAULT_CAMPAIGN_MODULES } from '../lib/campaign/modules';
 import type { Campaign, CampaignRole } from '../types/database.types';
 import type { RibbonArea } from '../lib/campaign/modules';
+import type { UnitSystem } from '../lib/ui/units';
+import { campaignUnitSystem } from '../lib/campaign/units';
 const { t } = Astro.locals;
 
 interface Props {
@@ -75,20 +77,23 @@ const overviewHref = campaign.public_id ? campaignPath(campaign.public_id) : und
 const playersAttention = playersHref && campaign.id && isCampaignDm(userRole) ? await countPlayerAttention(createSupabaseServerClient(Astro), campaign.id).catch(() => 0) : 0;
 // Running play session with its planned end: the timer bar under the navbar (phase S)
 let runningSession: RunningSession | null = null;
+// The campaign's unit system for every measure on its pages
+let units: UnitSystem | undefined;
 if (campaign.id) {
-  const { data } = await createSupabaseServerClient(Astro)
-    .from('campaign_sessions')
-    .select('id, started_at, planned_end_at')
-    .eq('campaign_id', campaign.id)
-    .is('ended_at', null)
-    .maybeSingle();
+  const db = createSupabaseServerClient(Astro);
+  const [{ data }, { data: settings }] = await Promise.all([
+    db.from('campaign_sessions').select('id, started_at, planned_end_at').eq('campaign_id', campaign.id).is('ended_at', null).maybeSingle(),
+    db.from('campaigns').select('module_settings').eq('id', campaign.id).maybeSingle(),
+  ]);
   if (data) runningSession = { id: data.id, startedAt: data.started_at, plannedEndAt: data.planned_end_at };
+  units = campaignUnitSystem(settings?.module_settings);
 }
 ---
 
 <BaseDocument
   title={pageTitle ? `${pageTitle} | ${campaignTitle}` : `${campaignTitle} | ${boardTitle}`}
   lang={locale}
+  units={units}
   htmlClass="h-full overflow-hidden"
   bodyClass="h-full w-full overflow-hidden flex flex-col font-sans select-none bg-canvas text-heading"
 >

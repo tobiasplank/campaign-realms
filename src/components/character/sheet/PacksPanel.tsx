@@ -16,7 +16,7 @@ import type { Container, Pack, PackLine } from '../../../lib/play/packs';
 import { parseDraggedLine, type DraggedLine } from '../../../lib/play/equipment';
 import { formatMessage } from '../../../lib/ui/format';
 import { DRAG_TYPE } from './PaperDoll';
-import { formatUnits } from '../../../lib/ui/units';
+import { formatMeasure } from '../../../lib/ui/units';
 
 export type { DraggedLine };
 
@@ -171,7 +171,7 @@ function PackCard({
             <p className="text-2xs text-fg-muted">
               {pack.name && <span>{labelOf({ ref: container.ref })} · </span>}
               <span className={weight > container.capacity ? 'text-danger' : undefined}>
-                {formatMessage(t.weight, { weight: formatUnits(weight, 'pound', lang, 1), capacity: formatUnits(container.capacity, 'pound', lang, 1) })}
+                {formatMessage(t.weight, { weight: formatMeasure(weight, 'pound', lang, 1), capacity: formatMeasure(container.capacity, 'pound', lang, 1) })}
                 {weight > container.capacity && ` · ${t.tooHeavy}`}
               </span>
             </p>

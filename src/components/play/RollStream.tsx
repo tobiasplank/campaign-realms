@@ -16,9 +16,13 @@ import { showToast } from '../../lib/ui/toast';
 export type AnnounceRoll = (roll: RollAnnouncement) => void;
 
 const RollStreamContext = createContext<AnnounceRoll | null>(null);
+const CharacterNameContext = createContext<string | null>(null);
 
 /** Sends a roll to the dice stream; null outside a campaign */
 export const useRollStream = (): AnnounceRoll | null => useContext(RollStreamContext);
+
+/** Name of the character the stream speaks for (Mending's character choice); null outside a provider */
+export const useStreamCharacterName = (): string | null => useContext(CharacterNameContext);
 
 export function RollStreamProvider({
   campaignId,
@@ -48,5 +52,9 @@ export function RollStreamProvider({
     },
     [campaignId, identity, labels],
   );
-  return <RollStreamContext.Provider value={campaignId ? announce : null}>{children}</RollStreamContext.Provider>;
+  return (
+    <RollStreamContext.Provider value={campaignId ? announce : null}>
+      <CharacterNameContext.Provider value={characterName}>{children}</CharacterNameContext.Provider>
+    </RollStreamContext.Provider>
+  );
 }

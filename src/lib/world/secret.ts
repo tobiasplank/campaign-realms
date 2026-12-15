@@ -8,7 +8,7 @@
  * the linked figure to the encounter.
  */
 import type { ParticipantSource } from '../encounters/prepared';
-import { UUID } from '../validate';
+import { isObject, UUID } from '../validate';
 
 export const WORLD_SECRET_VERSION = 1;
 
@@ -27,9 +27,6 @@ export interface WorldSecretPayload {
 }
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,119}$/;
-
-type Unknown = Record<string, unknown>;
-const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function parseStatBlock(value: unknown): StatBlockLink | null | undefined {
   if (value === null) return null;

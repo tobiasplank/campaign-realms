@@ -11,6 +11,8 @@ import Alert from '../base/Alert';
 import BackLink from '../base/BackLink';
 import Icon from '../base/Icon';
 import IdentityGate from '../identity/IdentityGate';
+import { RollStreamProvider } from '../play/RollStream';
+import { RepairLinkContext } from './useRepairOffers';
 import { useInventoryLedger } from './useInventoryLedger';
 import CharacterSheetTabs from './sheet/CharacterSheetTabs';
 import { CharacterHeader, OwnerActions } from './CharacterHeader';
@@ -171,6 +173,11 @@ function View({
     level: opened?.sheet?.build.level ?? null,
   });
 
+  // Repair spells between characters of the campaign (phase R)
+  const repairLink = useMemo(
+    () => (inCampaign && record.campaignId && !record.rekeyRequired ? { campaignId: record.campaignId, characterId: record.id, identity } : null),
+    [inCampaign, record.campaignId, record.id, record.rekeyRequired, identity],
+  );
   const requestLink = useMemo(() => (inCampaign && record.campaignId && !record.rekeyRequired ? { campaignId: record.campaignId, characterId: record.id } : null), [inCampaign, record.campaignId, record.id, record.rekeyRequired]);
   // In a campaign the play state goes to the DM key as well, so DM roles see and manage the sheet at the table
   const stateShared = liveRecord.shares.some((share) => share.section === PLAY_STATE_SHARE.section && share.recipientKind === PLAY_STATE_SHARE.recipientKind);
@@ -475,7 +482,10 @@ function View({
     );
   };
 
+  // Every roll and cast of a character playing in a campaign goes to its dice stream
   return playable ? (
+    <RollStreamProvider campaignId={requestLink?.campaignId ?? null} identity={identity} characterName={name} labels={dictionary.rollStream}>
+    <RepairLinkContext.Provider value={repairLink}>
     <PlaySession
       keyVersion={record.keyVersion}
       writable={!record.rekeyRequired}
@@ -492,6 +502,8 @@ function View({
     >
       {body}
     </PlaySession>
+    </RepairLinkContext.Provider>
+    </RollStreamProvider>
   ) : (
     body(null)
   );

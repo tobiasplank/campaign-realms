@@ -15,6 +15,7 @@
  */
 import type { CharacterSheet } from '../rules/srd521/types';
 import { abilityModifier } from '../rules/srd521/abilities';
+import { isObject } from '../validate';
 
 export const LEAD_MAX = 6;
 export const LEAD_DEFAULT = 2;
@@ -70,7 +71,6 @@ export function leadChange(difference: number): number {
 /** Bonus for being faster than the slowest mover of the other side */
 export const speedBonus = (speed: number, slowestOther: number | null): number => (slowestOther === null ? 0 : Math.max(0, Math.floor((speed - slowestOther) / 10)));
 
-
 /** Chase values of a stat block: skills from the English skill line, ability modifiers otherwise */
 export function monsterChase(data: Record<string, unknown>): ChaseValues | null {
   const abilities = data.abilities as Partial<Record<'str' | 'dex' | 'con', { score?: unknown; save?: unknown }>> | undefined;
@@ -106,8 +106,8 @@ export const sheetChase = (sheet: CharacterSheet): ChaseValues => ({
 });
 
 export const isChase = (value: unknown): value is ChaseValues => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
-  const entry = value as Record<string, unknown>;
+  if (!isObject(value)) return false;
+  const entry = value;
   const keys = Object.keys(entry);
   const int = (item: unknown, min: number, max: number) => Number.isInteger(item) && (item as number) >= min && (item as number) <= max;
   return (

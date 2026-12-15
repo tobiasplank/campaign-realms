@@ -10,7 +10,7 @@
  * fragments (secrets.ts) and leave a `veil` / `veilBlock` placeholder when
  * the DM chose to show a veil.
  */
-import { UUID } from '../validate';
+import { isObject, UUID } from '../validate';
 
 export const WIKI_DOC_LIMITS = { nodes: 20_000, depth: 24, text: 200_000, href: 2_000 } as const;
 
@@ -69,10 +69,7 @@ export interface WikiDoc {
   content: WikiNode[];
 }
 
-
 export const emptyWikiDoc = (): WikiDoc => ({ type: 'doc', content: [{ type: 'paragraph' }] });
-
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Links open in the browser only for web and mail addresses */
 export function safeHref(value: unknown): string | null {

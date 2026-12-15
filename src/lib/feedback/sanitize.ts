@@ -8,6 +8,7 @@
  * anything quoted (error messages often quote user content such as names).
  * Routes keep only fixed path words; every other segment becomes `:id`.
  */
+import { isObject } from '../validate';
 
 export const REPORT_LIMITS = {
   message: 500,
@@ -160,8 +161,6 @@ export interface BugReportInput {
   errors: CapturedError[];
 }
 
-type Unknown = Record<string, unknown>;
-const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
 const str = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 /** Sanitizes a report from anywhere (browser input or request body); null when it isn't one */

@@ -1,6 +1,7 @@
 /**
  * ESLint configuration (audit fix plan WP-22, F-A10-6): TypeScript, React
- * hooks, accessibility and the project's hard rules that a pattern can catch
+ * hooks, accessibility (`eslint-plugin-jsx-a11y-x`, the maintained fork that
+ * supports ESLint 10) and the project's hard rules that a pattern can catch
  * (AGENTS.md CODE-2, SEC-3, SEC-6, THEME-2, TYPE-1). `pnpm lint` runs it; CI
  * fails on any finding.
  */
@@ -8,7 +9,7 @@ import { defineConfig } from 'eslint/config';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
-import jsxA11y from 'eslint-plugin-jsx-a11y';
+import jsxA11y from 'eslint-plugin-jsx-a11y-x';
 import astro from 'eslint-plugin-astro';
 
 /** Palette utilities and arbitrary pixel sizes inside class strings (THEME-2, TYPE-1) */
@@ -28,6 +29,10 @@ const projectRules = {
     { selector: 'JSXText[value=/[A-Za-zÄÖÜäöüß]{2,}/]', message: 'User-facing text comes from the dictionaries (I18N-1).' },
     { selector: 'TSAsExpression > TSNeverKeyword', message: '`as never` is allowed only in tests (CODE-2).' },
     { selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']", message: 'Never render user text as HTML (SEC-6).' },
+    {
+      selector: "TSAsExpression > TSTypeReference[typeName.name='Record'][typeArguments.params.0.type='TSStringKeyword'][typeArguments.params.1.type='TSUnknownKeyword']",
+      message: 'Narrow with isObject / objectWith (src/lib/validate.ts) or readJsonObject instead of casting (CODE-2, SEC-3).',
+    },
     {
       selector: "CallExpression[callee.object.name='request'][callee.property.name=/^(json|formData|text|arrayBuffer)$/]",
       message: 'Read request bodies through the capped readers in src/lib/http.ts (SEC-3).',
@@ -75,9 +80,9 @@ export default defineConfig(
   },
   {
     files: ['src/**/*.tsx'],
-    plugins: { 'jsx-a11y': jsxA11y },
+    plugins: { 'jsx-a11y-x': jsxA11y },
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
-    rules: jsxA11y.flatConfigs.recommended.rules,
+    rules: jsxA11y.configs.recommended.rules,
   },
   {
     files: ['src/**/*.{ts,tsx,astro}'],

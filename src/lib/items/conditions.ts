@@ -10,6 +10,7 @@
  * campaign, visibility 'party', DM roles write), so own stage names stay
  * encrypted. Inventory entries store the stage id, never its name.
  */
+import { isObject } from '../validate';
 
 export const CONDITION_VERSION = 1;
 export const CONDITION_MODES = ['off', 'standard', 'custom'] as const;
@@ -85,7 +86,6 @@ export const isStandardStage = (id: string): id is StandardStageId => STANDARD_S
 
 export const defaultConditionSettings = (): ConditionSettings => ({ v: CONDITION_VERSION, mode: 'off', stages: STANDARD_STAGES.map((stage) => ({ ...stage })), weaponPenalty: true, wear: 'manual' });
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isPercent = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 100;
 
 function parseStage(value: unknown): ConditionStage | null {

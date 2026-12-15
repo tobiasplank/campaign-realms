@@ -3,19 +3,16 @@
  * of the sealed sections.
  */
 import type { APIRoute } from 'astro';
-import { json, readJsonBody } from '../../../../lib/http';
+import { json, readJsonObject } from '../../../../lib/http';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';
 import { isOwnerCheckpointReason } from '../../../../lib/characters/checkpoints';
 
 const MAX_BODY_BYTES = 1024;
 
-/** The single string field of a small JSON body, or null */
+/** The single field of a small JSON body that holds only that key, or the error status */
 async function field(request: Request, name: string): Promise<{ value: unknown } | { status: 400 | 413 }> {
-  const body = await readJsonBody(request, MAX_BODY_BYTES);
-  if (!body.ok) return { status: body.status };
-  const value = body.value as Record<string, unknown> | null;
-  if (!value || typeof value !== 'object' || Object.keys(value).length !== 1) return { status: 400 };
-  return { value: value[name] };
+  const body = await readJsonObject(request, [name], MAX_BODY_BYTES);
+  return body.ok ? { value: body.value[name] } : { status: body.status };
 }
 
 /**

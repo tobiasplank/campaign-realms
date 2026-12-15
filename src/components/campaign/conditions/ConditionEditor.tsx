@@ -135,7 +135,8 @@ function Editor({ campaignId, identity, t }: { campaignId: string; identity: Ide
       showToast(t.saved);
       // The material rule needs the materials: add the package where it is missing
       if (settings.mode !== 'off' && settings.repair?.materials) {
-        addMaterialPack(campaignId, keys, identity, materialTexts())
+        materialTexts()
+          .then((texts) => addMaterialPack(campaignId, keys, identity, texts))
           .then((count) => count > 0 && showToast(formatMessage(t.materialsAdded, { count })))
           .catch((err) => {
             console.error('[conditions] Adding the repair materials failed:', err);

@@ -23,6 +23,7 @@ import { parseEquipped, stowFuel, type Equipped } from './equipment';
 import { parsePacks, type Packs } from './packs';
 import { parseLiquids, parseSustenance, type Sustenance } from './sustenance';
 import { addSummon, parseSummons, renameSummon, SUMMON_LIMITS, type Summon, type SummonSpell } from './summons';
+import { isObject } from '../validate';
 
 export const PLAY_STATE_VERSION = 1;
 export const SPELL_LEVELS = 9;
@@ -510,7 +511,6 @@ export function setPlayNotes(state: CharacterPlayState, notes: string): Characte
 // Parser for the decrypted section
 // ---------------------------------------------------------------------------
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
 // Class counters and own resources (`favored-enemy`), and item charges (`item:<item reference>`)
 const COUNT_KEY = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|item:[a-z0-9:@._-]{1,200})$/i;

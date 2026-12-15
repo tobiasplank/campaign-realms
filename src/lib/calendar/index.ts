@@ -7,6 +7,7 @@
  * Years have no leap days: a year is the sum of its months. Dates count
  * months from 0 and days from 1; year 1 starts on `firstWeekday`.
  */
+import { isObject } from '../validate';
 
 export const CALENDAR_VERSION = 1;
 export const CALENDAR_LIMITS = { months: 24, weekdays: 14, name: 40, yearLabel: 40, daysPerMonth: 400, year: 99_999 } as const;
@@ -37,7 +38,6 @@ export interface CalendarPayload {
 }
 
 const KEYS = ['v', 'months', 'weekdays', 'yearLabel', 'firstWeekday', 'current'];
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isInt = (value: unknown, min: number, max: number): value is number => typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 const isName = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 

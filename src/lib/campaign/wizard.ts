@@ -8,6 +8,7 @@ import type { MessageRetention } from './messages';
 import type { CampaignCharacterRules } from './rules';
 import { readAnswer } from '../api/client';
 import { isObject } from '../validate';
+import type { UnitChoice } from './units';
 
 export const CAMPAIGN_TITLE_MIN = 3;
 export const CAMPAIGN_TITLE_MAX = 60;
@@ -58,6 +59,8 @@ export interface CampaignPayload {
   message_retention: MessageRetention;
   log_retention: MessageRetention;
   character_rules: CampaignCharacterRules;
+  /** Unit system of the campaign's displays; 'language' stores none */
+  units: UnitChoice;
 }
 
 export type SaveCampaignResult =

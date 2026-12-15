@@ -9,7 +9,7 @@
 import type { APIRoute } from 'astro';
 import { json, readJsonOrNull } from '../../../../lib/http';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
-import { UUID } from '../../../../lib/validate';
+import { UUID, objectWith } from '../../../../lib/validate';
 
 const EVENTS = ['shop.undone', 'shop.moved'] as const;
 
@@ -17,7 +17,7 @@ export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId } = request;
-  const body = (await readJsonOrNull(context.request)) as Record<string, unknown> | null;
+  const body = objectWith(await readJsonOrNull(context.request), ['shopId', 'event', 'characterId']);
   const shopId = body?.shopId;
   const event = body?.event;
   const characterId = body?.characterId ?? null;

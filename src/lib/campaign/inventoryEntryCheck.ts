@@ -10,11 +10,10 @@ import { HYBRID_WRAPPED_BYTES } from '../crypto/keyWrap';
 import { HYBRID_SIGNATURE_BYTES } from '../crypto/signing';
 import type { CharacterEntryWrite } from './inventoryWire';
 import type { Json } from '../../types/database.types';
+import { isObject } from '../validate';
 
 /** Tiers up to 64 KiB, the column limit */
 const TIERS = CIPHERTEXT_TIERS.filter((tier) => tier <= 64 * 1024) as readonly number[];
-
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export const isWrapped = (value: unknown) => base64ByteLength(value, HYBRID_WRAPPED_BYTES) === HYBRID_WRAPPED_BYTES;
 

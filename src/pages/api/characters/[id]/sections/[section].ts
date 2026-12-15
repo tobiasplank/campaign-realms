@@ -3,7 +3,7 @@
  * revision check, grants and the campaign log entry.
  */
 import type { APIRoute } from 'astro';
-import { json, readJsonBody } from '../../../../../lib/http';
+import { json, readJsonObject } from '../../../../../lib/http';
 import { parseSectionEnvelope } from '../../../../../lib/crypto/characterSections';
 import { base64ToBytea, envelopeToSectionColumns, isWrappedKey, MAX_SECTION_BODY_BYTES, toCharacterSection } from '../../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID, type CharacterRequest } from '../../../../../lib/characters/server';
@@ -55,9 +55,9 @@ export const PUT: APIRoute = async (context) => {
   const section = toCharacterSection(context.params.section);
   if (!UUID.test(characterId) || !section) return errorResponse('invalidRequest', 400, locale);
 
-  const body = await readJsonBody(context.request, MAX_SECTION_BODY_BYTES);
+  const body = await readJsonObject(context.request, ['envelope', 'wrappedKey'], MAX_SECTION_BODY_BYTES);
   if (!body.ok) return errorResponse(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
-  const { envelope: rawEnvelope, wrappedKey } = (body.value ?? {}) as Record<string, unknown>;
+  const { envelope: rawEnvelope, wrappedKey } = body.value;
   const envelope = parseSectionEnvelope(rawEnvelope);
   if (!envelope) return errorResponse('invalidEnvelope', 400, locale);
 

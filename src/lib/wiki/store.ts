@@ -21,6 +21,7 @@ import { audienceUsers, audienceVisibility, toRecipients } from './audience';
 import { deleteWikiImage } from './images';
 import { fragmentPayload, mergeWikiDoc, mergeWikiExtras, splitWikiDoc, splitWikiExtras, type WikiFragment, type WikiFragmentPayload } from './secrets';
 import { wikiCode, type WikiItem } from './graph';
+import { isObject } from '../validate';
 
 export interface OpenWikiFragment {
   id: string;
@@ -48,7 +49,7 @@ const toFragment = ({ id, payload }: OpenWikiFragment): WikiFragment => {
 /** JSON with sorted keys, so equal payloads compare equal */
 function canonical(value: unknown): string {
   return JSON.stringify(value, (_key, inner: unknown) =>
-    inner && typeof inner === 'object' && !Array.isArray(inner) ? Object.fromEntries(Object.entries(inner as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))) : inner,
+    isObject(inner) ? Object.fromEntries(Object.entries(inner).sort(([a], [b]) => a.localeCompare(b))) : inner,
   );
 }
 

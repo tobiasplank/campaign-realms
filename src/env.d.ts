@@ -6,7 +6,7 @@ type Database = import('./types/database.types').Database;
 
 declare namespace App {
   interface Locals {
-    /** Language of the request, set first by the middleware */
+    /** Language of the request, set by the middleware once the user is known */
     locale: import('./i18n').Locale;
     /** Translator bound to `locale`, set by the middleware (audit WP-06) */
     t: import('./i18n').Translator;
@@ -21,6 +21,8 @@ declare namespace App {
       isBanned?: boolean;
       /** Whether the account has a vault (public keys); undefined when unknown */
       hasIdentity?: boolean;
+      /** Appearance and language stored in the account (src/lib/preferences.ts) */
+      preferences: import('./lib/preferences').UserPreferences;
     } | null;
     supabase: SupabaseClient<Database>;
   }

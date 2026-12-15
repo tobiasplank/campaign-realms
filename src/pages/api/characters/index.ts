@@ -3,7 +3,7 @@
  * character or a reserve character for a campaign.
  */
 import type { APIRoute } from 'astro';
-import { json, readJsonBody } from '../../../lib/http';
+import { json, readJsonObject } from '../../../lib/http';
 import { characterRequest, characterWriteError, errorResponse, loadOwnCharacters, UUID } from '../../../lib/characters/server';
 import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
 
@@ -22,13 +22,10 @@ export const POST: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const { supabase, userId, locale } = request;
 
-  const body = await readJsonBody(context.request, 1_000);
+  const body = await readJsonObject(context.request, ['reserveCampaignId'], 1_000);
   if (!body.ok) return errorResponse(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
-  const value = body.value;
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return errorResponse('invalidRequest', 400, locale);
-  const keys = Object.keys(value);
-  if (keys.length > 0) {
-    const reserveCampaignId = keys.length === 1 && keys[0] === 'reserveCampaignId' ? (value as Record<string, unknown>).reserveCampaignId : null;
+  if ('reserveCampaignId' in body.value) {
+    const { reserveCampaignId } = body.value;
     if (typeof reserveCampaignId !== 'string' || !UUID.test(reserveCampaignId)) return errorResponse('invalidRequest', 400, locale);
     const { data, error } = await supabase.rpc('create_reserve_character', { p_campaign_id: reserveCampaignId }).single();
     if (error || !data) return characterWriteError(error ?? {}, locale);

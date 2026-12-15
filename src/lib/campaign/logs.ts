@@ -14,7 +14,7 @@ import type { Identity } from '../crypto/identity';
 import { multiclassesOf } from '../rules/srd521/multiclass';
 import type { CharacterBuild } from '../rules/srd521/types';
 import { ensureCampaignKeys } from './keys';
-import { UUID } from '../validate';
+import { isObject, UUID } from '../validate';
 import { fetchWire } from '../api/client';
 import { arr, bool, int, looseObject, nullable, obj, oneOf, record, str, type Parser } from '../api/wire';
 
@@ -135,7 +135,6 @@ export interface LogFilter {
 
 export const DEFAULT_LOG_FILTER: LogFilter = { severities: [], categories: [], player: null, sort: 'newest' };
 
-
 const csv = <T extends string>(value: string | null, check: (item: unknown) => item is T): T[] =>
   [...new Set((value ?? '').split(',').filter(check))];
 
@@ -216,15 +215,15 @@ const isTextList = (value: unknown): value is string[] => Array.isArray(value) &
 const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
 
 function parseRange(value: unknown, max: number): { from: number; to: number } | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const { from, to } = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const { from, to } = value;
   return isCount(from, max) && isCount(to, max) ? { from, to } : null;
 }
 
 /** Validates decrypted details; null when they aren't details of this version */
 export function parseLogDetails(value: unknown): LogDetails | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const { v, character, level, changes, companions, issues } = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const { v, character, level, changes, companions, issues } = value;
   if (v !== LOG_DETAILS_VERSION) return null;
   const details: LogDetails = { v };
   if (character !== undefined) {
@@ -245,8 +244,8 @@ export function parseLogDetails(value: unknown): LogDetails | null {
     if (!Array.isArray(changes) || changes.length > MAX_LIST) return null;
     const parsed: LogSlotChange[] = [];
     for (const change of changes) {
-      if (typeof change !== 'object' || change === null) return null;
-      const { slot, added, removed } = change as Record<string, unknown>;
+      if (!isObject(change)) return null;
+      const { slot, added, removed } = change;
       if (!isText(slot) || !isTextList(added) || !isTextList(removed)) return null;
       parsed.push({ slot, added, removed });
     }

@@ -10,7 +10,7 @@ import { isObject } from '../validate';
 
 /** The error texts the server rendered into the form (code to text) */
 function parseErrorTexts(value: string | undefined): Map<string, string> {
-  let parsed: unknown = null;
+  let parsed: unknown;
   try {
     parsed = JSON.parse(value || '{}');
   } catch {

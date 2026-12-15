@@ -6,6 +6,8 @@
  * keep an admin from locking everyone out (0) or effectively disabling a
  * limit by typo.
  */
+import { isObject } from '../validate';
+
 export const MB = 1024 * 1024;
 
 export const PLAN_LIMIT_FIELDS = [
@@ -39,13 +41,13 @@ export type PlanLimitsParseResult =
  * keys are left unchanged. Returns the values in storage units (bytes).
  */
 export function parsePlanLimitsInput(input: unknown): PlanLimitsParseResult {
-  if (typeof input !== 'object' || input === null || Array.isArray(input)) return { ok: false, field: null };
+  if (!isObject(input)) return { ok: false, field: null };
   const known = new Set<string>(PLAN_LIMIT_FIELDS.map((f) => f.key));
   if (Object.keys(input).some((key) => !known.has(key))) return { ok: false, field: null };
 
   const values: Partial<PlanLimitValues> = {};
   for (const field of PLAN_LIMIT_FIELDS) {
-    const raw = (input as Record<string, unknown>)[field.key];
+    const raw = input[field.key];
     if (raw === undefined) continue;
     const number = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : raw;
     if (!Number.isInteger(number) || (number as number) < field.min || (number as number) > field.max) {

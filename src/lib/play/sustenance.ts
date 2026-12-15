@@ -10,6 +10,7 @@
  *   at the end of the fifth day and every day after.
  * - The player ends the day on the sheet; the meters then start over.
  */
+import { isObject } from '../validate';
 
 export interface Sustenance {
   /** Food eaten today, in pounds */
@@ -61,8 +62,8 @@ export function endDay(sustenance: Sustenance | undefined, needs: { food: number
 const isAmount = (value: unknown, max: number) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= max;
 
 export function parseSustenance(value: unknown): Sustenance | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const { food, water, fasting, ...rest } = value as Record<string, unknown>;
+  if (!isObject(value)) return null;
+  const { food, water, fasting, ...rest } = value;
   if (Object.keys(rest).length > 0 || !isAmount(food, 1000) || !isAmount(water, 1000) || !isAmount(fasting, 365) || !Number.isInteger(fasting)) return null;
   return { food: food as number, water: water as number, fasting: fasting as number };
 }
@@ -71,8 +72,8 @@ const REF = /^[a-z0-9:@._-]{1,200}$/i;
 
 /** Pints left in liquid containers, by item reference */
 export function parseLiquids(value: unknown): Record<string, number> | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const entries = Object.entries(value as Record<string, unknown>);
+  if (!isObject(value)) return null;
+  const entries = Object.entries(value);
   if (entries.length > 100 || !entries.every(([ref, pints]) => REF.test(ref) && isAmount(pints, 100000))) return null;
   return Object.fromEntries(entries) as Record<string, number>;
 }

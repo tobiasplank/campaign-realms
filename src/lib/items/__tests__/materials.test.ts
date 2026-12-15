@@ -14,9 +14,9 @@ const steel = (held: number): HeldMaterial => ({ ref: 'campaign:steel', held, re
 const iron = (held: number): HeldMaterial => ({ ref: 'campaign:iron', condition: 'good', held, repairs: { material: 'metal', grade: 'plain', points: 10 } });
 
 describe('repair material package', () => {
-  it('holds every material in every grade with valid item data and texts', () => {
+  it('holds every material in every grade with valid item data and texts', async () => {
     expect(MATERIAL_PACK).toHaveLength(15);
-    const texts = materialTexts();
+    const texts = await materialTexts();
     for (const definition of MATERIAL_PACK) {
       expect(validateContentData('item', materialData(definition))).toEqual([]);
       const payload = materialPayload(definition, texts);

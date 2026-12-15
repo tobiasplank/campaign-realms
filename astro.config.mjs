@@ -20,5 +20,7 @@ export default defineConfig({
   }),
   vite: {
     plugins: [tailwindcss()],
+    // Top-level await: the i18n core loads the page's dictionary before islands render (fix plan WP-25)
+    build: { target: 'es2022' },
   },
 });

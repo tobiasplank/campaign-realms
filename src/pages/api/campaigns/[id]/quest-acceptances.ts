@@ -11,7 +11,7 @@
 import type { APIRoute } from 'astro';
 import { json, readJsonOrNull } from '../../../../lib/http';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
-import { UUID } from '../../../../lib/validate';
+import { UUID, objectWith } from '../../../../lib/validate';
 
 const optionalId = (value: unknown): string | null | undefined => (value === null || value === undefined ? null : typeof value === 'string' && UUID.test(value) ? value : undefined);
 
@@ -38,7 +38,7 @@ export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale } = request;
-  const body = (await readJsonOrNull(context.request)) as Record<string, unknown> | null;
+  const body = objectWith(await readJsonOrNull(context.request), ['questId', 'characterId', 'partyId']);
   const questId = body?.questId;
   const characterId = optionalId(body?.characterId);
   const partyId = optionalId(body?.partyId);

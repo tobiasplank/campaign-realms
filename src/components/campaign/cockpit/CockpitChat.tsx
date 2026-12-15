@@ -5,21 +5,18 @@
  * (phase P5d); they also appear in "All messages". Members write in
  * "All messages" and "Chat only". Everything is decrypted in the browser.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import Icon from '../../base/Icon';
 import SegmentedControl from '../../base/SegmentedControl';
 import { getTranslations, type Locale } from '../../../i18n';
-import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
-import { CHAT_TEXT_MAX, loadChat, sendChatMessage, type ChatEntry } from '../../../lib/campaign/chat';
-import { loadRolls, rollTotal, type StreamRoll } from '../../../lib/campaign/rollStream';
-import { describeEncounter, type EventLine } from '../../../lib/encounters/describe';
-import { loadRunningEncounter, type LoadedEncounter } from '../../../lib/encounters/client';
-import { onIdentityUnlocked } from '../../../lib/realtime/events';
-import { useRealtime } from '../../../lib/realtime/useRealtime';
+import { CHAT_TEXT_MAX, sendChatMessage, type ChatEntry } from '../../../lib/campaign/chat';
+import type { StreamRoll } from '../../../lib/campaign/rollStream';
+import type { EventLine } from '../../../lib/encounters/describe';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
-import { localDice } from '../../play/useRoller';
-import { occasionText } from '../workspace/CampaignRollStream';
+import { rollLine } from '../streams/rollLine';
+import { useCampaignStreams } from './useCampaignStreams';
+import { OPEN_COCKPIT_EVENT, cockpitTabOf, type CockpitTab } from '../../../lib/ui/cockpit';
 
 interface CockpitChatProps {
   lang: Locale;
@@ -29,74 +26,30 @@ interface CockpitChatProps {
   encounters: boolean;
 }
 
-type ChatTab = 'all' | 'chat' | 'roll' | 'encounter';
-
 type StreamItem =
   | { kind: 'chat'; at: string; id: string; chat: ChatEntry }
   | { kind: 'roll'; at: string; id: string; roll: StreamRoll }
   | { kind: 'encounter'; at: string; id: string; line: EventLine };
 
-const LIVE_TABLES = ['campaign_messages', 'campaign_keys'] as const;
-const LIVE_TABLES_ENCOUNTERS = ['campaign_messages', 'campaign_keys', 'campaign_encounters', 'campaign_encounter_events'] as const;
-
 export default function CockpitChat({ lang, userId, campaignId, encounters }: CockpitChatProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.cockpitChat;
   const rollT = dictionary.rollStream;
-  const [identity, setIdentity] = useState<Identity | null>(null);
-  const [chat, setChat] = useState<ChatEntry[] | null>(null);
-  const [rolls, setRolls] = useState<StreamRoll[] | null>(null);
-  const [encounter, setEncounter] = useState<LoadedEncounter | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [tab, setTab] = useState<ChatTab>('all');
+  const { identity, chat, rolls, encounterLines, failed, reload } = useCampaignStreams(campaignId, userId, encounters, dictionary);
+  const [tab, setTab] = useState<CockpitTab>('all');
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
-  const [run, setRun] = useState(0);
   const list = useRef<HTMLOListElement>(null);
 
-  const checkIdentity = useCallback(() => {
-    void loadIdentityState(userId).then((state) => {
-      if (state.state === 'unlocked') setIdentity(state.identity);
-    });
-  }, [userId]);
+  // "See all" on the dashboard opens the cockpit with its filter
   useEffect(() => {
-    checkIdentity();
-    return onIdentityUnlocked(checkIdentity);
-  }, [checkIdentity]);
-
-  useRealtime(campaignId, encounters ? LIVE_TABLES_ENCOUNTERS : LIVE_TABLES, () => setRun((count) => count + 1), { enabled: identity !== null, throttleMs: 300 });
-
-  useEffect(() => {
-    if (!identity) return;
-    let active = true;
-    // A failing encounter request must not hide the chat
-    const running = encounters
-      ? loadRunningEncounter(campaignId, identity).catch((err: unknown) => {
-          console.error('[cockpit] Loading the encounter failed:', err);
-          return null;
-        })
-      : Promise.resolve(null);
-    Promise.all([loadChat(campaignId, identity), loadRolls(campaignId, identity), running])
-      .then(([loadedChat, loadedRolls, loadedEncounter]) => {
-        if (!active) return;
-        setChat(loadedChat);
-        setRolls(loadedRolls);
-        setEncounter(loadedEncounter);
-        setFailed(false);
-      })
-      .catch((err) => {
-        console.error('[cockpit] Loading the chat failed:', err);
-        if (active) setFailed(true);
-      });
-    return () => {
-      active = false;
+    const open = (event: Event) => {
+      const wanted = cockpitTabOf(event);
+      if (wanted && (wanted !== 'encounter' || encounters)) setTab(wanted);
     };
-  }, [campaignId, identity, run, encounters]);
-
-  const encounterLines = useMemo(
-    () => (encounter?.encounter ? describeEncounter(encounter.events, encounter.authority, t.encounter, dictionary.encounters.run.health, dictionary.encounters.attack.outcomes, dictionary.contentWizard.vocabulary.conditions, dictionary.rules.abilities) : []),
-    [encounter, t.encounter, dictionary.encounters.run.health, dictionary.encounters.attack.outcomes, dictionary.contentWizard.vocabulary.conditions, dictionary.rules.abilities],
-  );
+    window.addEventListener(OPEN_COCKPIT_EVENT, open);
+    return () => window.removeEventListener(OPEN_COCKPIT_EVENT, open);
+  }, [encounters]);
 
   // Oldest first, like a chat
   const items = useMemo(() => {
@@ -114,7 +67,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [shown.length, tab]);
 
-  const tabs: { value: ChatTab; label: string }[] = [
+  const tabs: { value: CockpitTab; label: string }[] = [
     { value: 'all', label: t.tabs.all },
     { value: 'chat', label: t.tabs.chat },
     { value: 'roll', label: t.tabs.rolls },
@@ -130,7 +83,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
     try {
       await sendChatMessage(campaignId, identity, draft);
       setDraft('');
-      setRun((count) => count + 1);
+      reload();
     } catch (err) {
       console.error('[cockpit] Sending failed:', err);
       showToast(t.sendFailed, 'danger');
@@ -182,15 +135,15 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
                       {time.format(new Date(item.at))}
                     </time>
                   </p>
-                  <p className="flex items-baseline justify-between gap-2 text-xs">
-                    <span className="text-fg-muted">
-                      {occasionText(item.roll, rollT)} · {localDice(item.roll.formula, dictionary.characters.rolls)}
-                      {item.roll.groups.length > 1 && ` × ${item.roll.groups.length}`}
-                    </span>
-                    <span className="shrink-0 font-semibold text-gold">
-                      {item.roll.groups.length > 1 ? item.roll.groups.map((group) => group.join(' ')).join(' | ') : rollTotal(item.roll)}
-                    </span>
-                  </p>
+                  {(() => {
+                    const line = rollLine(item.roll, dictionary);
+                    return (
+                      <p className="flex items-baseline justify-between gap-2 text-xs">
+                        <span className="text-fg-muted">{line.detail ? `${line.title} · ${line.detail}` : line.title}</span>
+                        {line.result !== null && <span className="shrink-0 font-semibold text-gold">{line.result}</span>}
+                      </p>
+                    );
+                  })()}
                 </li>
               ),
             )}

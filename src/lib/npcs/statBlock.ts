@@ -14,6 +14,7 @@ import { parseLocalizedText, type LocalizedText } from '../srd/content';
 import { MONSTER_SECTIONS, parseContentData, type MonsterData, type MonsterEntry, type MonsterSection } from '../srd/schema';
 import { parseEncounterMarker } from '../play/state';
 import { creatureAttack, parseCompanionPlay, restCompanion, type CompanionPlay, type CreatureAttack } from '../play/companions';
+import { isObject } from '../validate';
 
 export const NPC_STATBLOCK_VERSION = 1;
 export const STATBLOCK_SOURCES = ['new', 'srd', 'creature', 'commoner', 'npc'] as const;
@@ -50,7 +51,6 @@ export interface NpcStatBlockPlay extends CompanionPlay {
 /** Most limited entries tracked, and the longest key */
 const USED_LIMITS = { entries: 64, key: 160 } as const;
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= max;
 
 export function npcStatBlockSheet(name: LocalizedText, statBlock: MonsterData, source: StatBlockSource): NpcStatBlockSheet {

@@ -12,6 +12,7 @@
 import type { ItemData } from '../srd/schema.ts';
 import { itemUse } from '../items/use.ts';
 import { carriedWeight } from '../items/load.ts';
+import { isObject } from '../validate.ts';
 
 export interface PackLine {
   ref: string;
@@ -153,21 +154,21 @@ const ID = /^[a-z0-9_-]{1,80}$/i;
 
 /** Strict parser of stored packs; null when anything is off */
 export function parsePacks(value: unknown): Packs | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const entries = Object.entries(value as Record<string, unknown>);
+  if (!isObject(value)) return null;
+  const entries = Object.entries(value);
   if (entries.length > 50) return null;
   const result: Packs = {};
   for (const [key, raw] of entries) {
-    if (!KEY.test(key) || !raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-    const { name, companion, items, ...rest } = raw as Record<string, unknown>;
+    if (!KEY.test(key) || !isObject(raw)) return null;
+    const { name, companion, items, ...rest } = raw;
     if (Object.keys(rest).length > 0) return null;
     if (name !== undefined && (typeof name !== 'string' || name.length === 0 || name.length > 60)) return null;
     if (companion !== undefined && (typeof companion !== 'string' || !ID.test(companion))) return null;
     if (!Array.isArray(items) || items.length > 200) return null;
     const lines: PackLine[] = [];
     for (const item of items) {
-      if (!item || typeof item !== 'object') return null;
-      const { ref, condition, quantity, ...extra } = item as Record<string, unknown>;
+      if (!isObject(item)) return null;
+      const { ref, condition, quantity, ...extra } = item;
       if (Object.keys(extra).length > 0 || typeof ref !== 'string' || !REF.test(ref)) return null;
       if (condition !== undefined && (typeof condition !== 'string' || !STAGE.test(condition))) return null;
       if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > 100000) return null;

@@ -31,10 +31,18 @@ const returnParam = Astro.url.searchParams.get('return');
 const returnHref = returnParam ? safeRedirectPath(returnParam, '') || undefined : undefined;
 
 // Templates of the kind, monsters for commoner stat blocks, classes for spell lists and subclasses, feats for backgrounds
-// Items and languages for the gear and languages of stat blocks (phase F7); items for the tools and starting equipment of classes and backgrounds
+// Items and languages for the gear and languages of stat blocks (phase F7); items for the tools and starting equipment of classes and backgrounds;
+// spells for the spells magic items cast
 const statBlocks = kind === 'commoner' || kind === 'creature';
 const gear = kind === 'class' || kind === 'background';
-const needed = new Set<string>([...(templateKind ? [templateKind] : []), 'class', 'feat', ...(kind === 'commoner' ? ['monster'] : []), ...(statBlocks || gear ? ['item'] : [])]);
+const needed = new Set<string>([
+  ...(templateKind ? [templateKind] : []),
+  'class',
+  'feat',
+  ...(kind === 'commoner' ? ['monster'] : []),
+  ...(statBlocks || gear ? ['item'] : []),
+  ...(kind === 'item' ? ['spell'] : []),
+]);
 const [index, srdLanguages] = await Promise.all([loadSrdIndex(page.supabase, locale), statBlocks ? loadSrdLanguageNames(page.supabase, locale) : Promise.resolve([])]);
 const srd = index.filter((entry) => needed.has(entry.kind));
 ---

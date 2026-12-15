@@ -3,7 +3,7 @@
  * the DM key.
  */
 import type { APIRoute } from 'astro';
-import { json, readJsonBody } from '../../../../lib/http';
+import { json, readJsonObject } from '../../../../lib/http';
 import { base64ByteLength, base64ToBytea, OPTIONAL_SHARES, PLAY_STATE_SHARE } from '../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';
 import { HYBRID_WRAPPED_BYTES, SYMMETRIC_WRAPPED_BYTES } from '../../../../lib/crypto/keyWrap';
@@ -27,9 +27,9 @@ export const POST: APIRoute = async (context) => {
   const characterId = context.params.id ?? '';
   if (!UUID.test(characterId)) return errorResponse('invalidRequest', 400, locale);
 
-  const body = await readJsonBody(context.request, MAX_BODY_BYTES);
+  const body = await readJsonObject(context.request, ['section', 'recipientKind', 'campaignKeyVersion', 'wrappedKey'], MAX_BODY_BYTES);
   if (!body.ok) return errorResponse(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
-  const { section, recipientKind, campaignKeyVersion, wrappedKey } = (body.value ?? {}) as Record<string, unknown>;
+  const { section, recipientKind, campaignKeyVersion, wrappedKey } = body.value;
   const share = [...OPTIONAL_SHARES, PLAY_STATE_SHARE].find((candidate) => candidate.section === section && candidate.recipientKind === recipientKind);
   if (!share || !Number.isInteger(campaignKeyVersion) || (campaignKeyVersion as number) < 1) return errorResponse('invalidRequest', 400, locale);
   const layout = RECIPIENT_LAYOUT[share.recipientKind];
