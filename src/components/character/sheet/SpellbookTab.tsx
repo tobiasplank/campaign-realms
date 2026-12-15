@@ -15,6 +15,7 @@
 import SegmentRing from '../../play/SegmentRing';
 import { useCallback, useMemo, useState } from 'react';
 import Button from '../../base/Button';
+import SplitButton from '../../base/SplitButton';
 import Icon from '../../base/Icon';
 import DetailDrawer from '../../base/DetailDrawer';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -33,7 +34,7 @@ import CopySpell, { type SpellbookEdit } from './CopySpell';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
 import { restOverride, restSwapSlots, withRestChoices } from '../../../lib/rules/srd521/restChoices';
-import { castOptions, castWith, castingStats, distinctStats, itemSpellGrants, preparedCounts, spellbookEntries, type CastOption, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
+import { castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemSpellGrants, optionFor, preparedCounts, spellbookEntries, type CastChoice, type CastOption, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
 import { HigherLevels, SpellCard, SpellSources } from './SpellCards';
 import SpellFilterBar from './SpellFilterBar';
 import RepairSpellDialog from './RepairSpellDialog';
@@ -123,19 +124,19 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
   const [filter, setFilter] = useState<SpellFilter>(emptySpellFilter());
   const [panel, setPanel] = useState(false);
   // Repair dialog of a repair spell (Mending, campaign spells with a repair power); the sheet's item care does the repair (phases P4, R)
-  const [repairing, setRepairing] = useState<{ spell: RepairSpell; entry: SpellbookEntry } | null>(null);
+  const [repairing, setRepairing] = useState<{ spell: RepairSpell; entry: SpellbookEntry; option: CastOption | null } | null>(null);
   const care = useItemCareContext();
   const repairOffers = useRepairOffersContext();
   const repairSpellOf = (entry: SpellbookEntry): RepairSpell | null => {
     const power = repairPowerOf(entry.ref, content.get('spell', entry.ref)?.data);
     return power ? { ref: entry.ref, level: entry.level, power } : null;
   };
-  // A leveled spell spends what casting it spends (the first way to cast it)
-  const spendFor = (entry: SpellbookEntry): (() => boolean) | undefined => {
-    if (entry.level === 0) return undefined;
+  // A leveled spell spends exactly the way the caster chose (still usable when the choice is made)
+  const spendFor = (entry: SpellbookEntry, option: CastOption | null): (() => boolean) | undefined => {
+    if (entry.level === 0 || !option) return undefined;
     return () => {
-      const option = optionsOf(entry)?.[0];
-      return option ? cast(entry, option) : false;
+      const usable = optionFor(optionsOf(entry) ?? [], castWayOf(option));
+      return usable ? cast(entry, usable) : false;
     };
   };
   const [activeSlot, setActiveSlot] = useState('');
@@ -218,6 +219,8 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
   const onFavorite = play ? (ref: string) => (favorite: boolean) => play.onChange(setFavoriteSpell(play.state, ref, favorite)) : undefined;
 
   const optionsOf = (entry: SpellbookEntry): CastOption[] | null => (play ? castOptions(entry, play.state, play.limits) : null);
+  // Every way including used up ones: the cards grey those out, the caster chooses the level
+  const choicesOf = (entry: SpellbookEntry): CastChoice[] | null => (play ? castChoices(entry, play.state, play.limits) : null);
   const counterName = (key: string): string | null => {
     const cast = play?.limits.freeCasts.find((entry) => entry.key === key);
     const use = play?.limits.uses.find((entry) => entry.key === key);
@@ -289,7 +292,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
 
   const detailEntry = detailRef ? (shownEntries.find((entry) => entry.ref === detailRef) ?? null) : null;
   const detailSpell = detailRef ? content.get('spell', detailRef) : null;
-  const detailOptions = detailEntry ? optionsOf(detailEntry) : null;
+  const detailChoices = detailEntry ? choicesOf(detailEntry) : null;
   const counts = prepareSlots.length > 0 ? prepareSlots.map((slot) => ({ key: slot.slot.id, title: slot.title, count: slot.picks.length, max: slot.max })) : preparedCounts(sheet).map((entry) => ({ key: entry.key, title: labels.entry('class', entry.ref), count: entry.count, max: entry.max }));
   const panelOpen = panel && prepareSlots.length > 0;
   const activeId = prepareSlots.some((slot) => slot.slot.id === activeSlot) ? activeSlot : (prepareSlots[0]?.slot.id ?? '');
@@ -391,7 +394,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
                       characterLevel={sheet.level}
                       stats={own}
                       abilityModifier={modifierOf(own)}
-                      options={optionsOf(entry)}
+                      choices={choicesOf(entry)}
                       free={freeOf(entry.ref)}
                       itemName={itemName}
                       optionLabel={optionLabel}
@@ -406,15 +409,38 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
                         const repairSpell = care && roller && !roller.asks ? repairSpellOf(entry) : null;
                         if (!repairSpell) return undefined;
                         const waiting = repairOffers?.sent.filter((offer) => offer.spell === entry.ref) ?? [];
-                        // Leveled repair spells need a way to cast them (a slot, a free cast, an item)
-                        const castable = entry.level === 0 || !!optionsOf(entry)?.length;
+                        // Leveled repair spells: the caster chooses the way like on the cast button; used up ways stay greyed out
+                        const ways = entry.level === 0 ? [] : (choicesOf(entry) ?? []);
+                        const first = ways[0];
+                        const repairLabel = (option: CastOption) => formatMessage(dictionary.itemConditions.mending.repairWith, { option: optionLabel(option) });
                         return (
                           <>
-                            {castable && (
-                              <Button size="sm" variant="secondary" icon="wrench" onClick={() => setRepairing({ spell: repairSpell, entry })}>
+                            {entry.level === 0 ? (
+                              <Button size="sm" variant="secondary" icon="wrench" onClick={() => setRepairing({ spell: repairSpell, entry, option: null })}>
                                 {dictionary.itemConditions.mending.repair}
                               </Button>
-                            )}
+                            ) : first && ways.length > 1 ? (
+                              <SplitButton
+                                variant="secondary"
+                                icon="wrench"
+                                mainDisabled={!first.usable}
+                                onClick={() => setRepairing({ spell: repairSpell, entry, option: first.option })}
+                                menuLabel={formatMessage(dictionary.itemConditions.mending.repairMenu, { spell: name(entry.ref) })}
+                                items={ways.map(({ option, usable }, index) => ({
+                                  id: `repair-${option.kind}-${option.level}-${index}`,
+                                  label: optionLabel(option),
+                                  icon: 'wrench',
+                                  disabled: !usable,
+                                  onSelect: () => setRepairing({ spell: repairSpell, entry, option }),
+                                }))}
+                              >
+                                {repairLabel(first.option)}
+                              </SplitButton>
+                            ) : first ? (
+                              <Button size="sm" variant="secondary" icon="wrench" disabled={!first.usable} onClick={() => setRepairing({ spell: repairSpell, entry, option: first.option })}>
+                                {repairLabel(first.option)}
+                              </Button>
+                            ) : null}
                             {waiting.map((offer) => (
                               <span key={offer.id} className="inline-flex items-center gap-2 text-2xs text-fg-muted">
                                 <Icon name="hourglass" />
@@ -467,7 +493,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
                         characterLevel={sheet.level}
                         stats={own}
                         abilityModifier={modifierOf(own)}
-                        options={null}
+                        choices={null}
                         free={null}
                         itemName={itemName}
                         optionLabel={optionLabel}
@@ -511,17 +537,18 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
         onClose={close}
         closeLabel={dictionary.ui.close}
         footer={
-          detailEntry && detailOptions && detailEntry.level > 0 ? (
-            detailOptions.length > 0 ? (
+          detailEntry && detailChoices && detailEntry.level > 0 ? (
+            detailChoices.length > 0 ? (
               <div className="space-y-2">
                 <p className="text-2xs font-semibold text-fg-muted">{p.castHeading}</p>
                 <div className="flex flex-wrap gap-2">
-                  {detailOptions.map((option, index) => (
+                  {detailChoices.map(({ option, usable }, index) => (
                     <Button
                       key={`${option.kind}-${option.level}-${index}`}
                       variant="secondary"
                       size="sm"
                       icon="wand"
+                      disabled={!usable}
                       onClick={() => {
                         cast(detailEntry, option);
                         close();
@@ -547,7 +574,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
         )}
       </DetailDrawer>
       {care && repairing && (
-        <RepairSpellDialog open onClose={() => setRepairing(null)} care={care} spell={repairing.spell} spend={spendFor(repairing.entry)} labels={labels} dictionary={dictionary} />
+        <RepairSpellDialog open onClose={() => setRepairing(null)} care={care} spell={repairing.spell} way={repairing.option ? castWayOf(repairing.option) : undefined} spend={spendFor(repairing.entry, repairing.option)} labels={labels} dictionary={dictionary} />
       )}
     </div>
   );

@@ -15,7 +15,7 @@ import type { ActionMenuItem } from '../../base/ActionMenu';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { spellAt, spellFacts, type SpellAtLevel, type SpellFacts } from '../../../lib/rules/srd521/spellFacts';
-import type { CastOption, CastingStats, SpellbookEntry } from '../../../lib/play/spellbook';
+import type { CastChoice, CastOption, CastingStats, SpellbookEntry } from '../../../lib/play/spellbook';
 import type { FreeCast } from '../../../lib/rules/srd521/types';
 import { SPELL_LEVELS, type PlayResource } from '../../../lib/play/state';
 import { formatMessage } from '../../../lib/ui/format';
@@ -85,7 +85,8 @@ export interface SpellCardProps {
   stats: CastingStats | null;
   /** Spellcasting ability modifier (healing) */
   abilityModifier: number;
-  options: CastOption[] | null;
+  /** Every way to cast, used up ones greyed out (the caster chooses the level) */
+  choices: CastChoice[] | null;
   free: { cast: FreeCast; left: number; max: number; recharge: PlayResource['recharge'] } | null;
   itemName: (ref: string) => string;
   optionLabel: (option: CastOption) => string;
@@ -107,7 +108,7 @@ export interface SpellCardProps {
   extraActions?: ReactNode;
 }
 
-export function SpellCard({ entry, content, labels, dictionary, locale, characterLevel, stats, abilityModifier, options, free, itemName, optionLabel, roller, onCast, onDetails, preparedFor, onUnprepare, onPrepare, prepareBlocked, favorite = false, onFavorite, extraActions }: SpellCardProps) {
+export function SpellCard({ entry, content, labels, dictionary, locale, characterLevel, stats, abilityModifier, choices, free, itemName, optionLabel, roller, onCast, onDetails, preparedFor, onUnprepare, onPrepare, prepareBlocked, favorite = false, onFavorite, extraActions }: SpellCardProps) {
   const t = dictionary.characters.spellbook;
   const play = dictionary.characters.play;
   const rolls = dictionary.characters.rolls;
@@ -167,17 +168,19 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
 
   const dice = shown.damage.length > 0 ? shown.damage.map((damage) => localDice(damage.dice, rolls)).join(' + ') : shown.heal ? localDice(shown.heal.dice, rolls) : null;
   const critical = cast?.attack?.critical ?? false;
-  const castable = entry.level > 0 && options !== null && !entry.bookOnly;
+  const castable = entry.level > 0 && choices !== null && !entry.bookOnly;
   // DM roles asking a player to roll don't cast for them
   const cantripCast = entry.level === 0 && !!roller && !roller.asks;
   const cantripRoll = entry.level === 0 && !!roller;
 
   // Arrow menu: every way to cast with what its level changes
-  const menu: ActionMenuItem[] = (options ?? []).map((option, index) => {
+  const menu: ActionMenuItem[] = (choices ?? []).map(({ option, usable }, index) => {
     const at = spellAt(facts, entry.level, option.level, characterLevel);
     const changes = [effectText(at, facts, dictionary, abilityModifier), areaText(at.area, t, locale), ...extrasOf(at, t, locale)].filter((value): value is string => !!value);
-    return { id: `${option.kind}-${option.level}-${index}`, label: optionLabel(option), hint: changes.join(' · ') || undefined, icon: 'wand', onSelect: () => doCast(option) };
+    return { id: `${option.kind}-${option.level}-${index}`, label: optionLabel(option), hint: changes.join(' · ') || undefined, icon: 'wand', disabled: !usable, onSelect: () => doCast(option) };
   });
+  // The main half is the spell's own way (its lowest level); used up, it stays greyed out and the arrow offers the others
+  const main = choices?.[0] ?? null;
 
   return (
     <li
@@ -258,14 +261,14 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
       {(castable || cantripRoll || extraActions) && (
         <div className="realm-cover__keep flex flex-wrap items-center gap-2">
           {castable &&
-            (options.length > 0 ? (
-              options.length > 1 ? (
-                <SplitButton variant="secondary" icon="wand" onClick={() => doCast(options[0])} menuLabel={formatMessage(t.card.castMenu, { spell: name })} items={menu}>
-                  {formatMessage(t.card.castWith, { option: optionLabel(options[0]) })}
+            (main ? (
+              choices.length > 1 ? (
+                <SplitButton variant="secondary" icon="wand" onClick={() => doCast(main.option)} mainDisabled={!main.usable} menuLabel={formatMessage(t.card.castMenu, { spell: name })} items={menu}>
+                  {formatMessage(t.card.castWith, { option: optionLabel(main.option) })}
                 </SplitButton>
               ) : (
-                <Button size="sm" variant="secondary" icon="wand" onClick={() => doCast(options[0])}>
-                  {formatMessage(t.card.castWith, { option: optionLabel(options[0]) })}
+                <Button size="sm" variant="secondary" icon="wand" disabled={!main.usable} onClick={() => doCast(main.option)}>
+                  {formatMessage(t.card.castWith, { option: optionLabel(main.option) })}
                 </Button>
               )
             ) : (

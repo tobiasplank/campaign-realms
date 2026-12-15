@@ -19,6 +19,7 @@ import { decryptJson, encryptJson } from '../crypto/aes';
 import { utf8ToBytes } from '../crypto/encoding';
 import { fetchWire } from '../api/client';
 import { arr, int, looseObject, nullable, obj, oneOf, str, type Parser } from '../api/wire';
+import { parseCastWay, type CastWay } from '../play/spellbook';
 import { clip, hasOnly, isInt, isObject, isText, isUuid } from '../validate';
 
 export const REPAIR_OFFER_VERSION = 1;
@@ -42,6 +43,8 @@ export interface RepairOfferBody {
   caster: string;
   /** Name of the target character, for the caster's waiting list */
   target: string;
+  /** The way to cast the caster chose (slot level, free cast, item); its browser spends exactly this one. Offers from before it was added carry none */
+  cast?: CastWay;
   at: number;
 }
 
@@ -68,10 +71,12 @@ export interface StoredRepairOffer {
 
 /** Strict parser of an opened offer; null on anything unexpected */
 export function parseRepairOfferBody(value: unknown): RepairOfferBody | null {
-  if (!isObject(value) || !hasOnly(value, ['v', 'spell', 'level', 'from', 'caster', 'target', 'at'])) return null;
+  if (!isObject(value) || !hasOnly(value, ['v', 'spell', 'level', 'from', 'caster', 'target', 'cast', 'at'])) return null;
   if (value.v !== REPAIR_OFFER_VERSION || !isText(value.spell, REF_MAX) || !isInt(value.level, 0, 9) || !isUuid(value.from)) return null;
   if (!isText(value.caster, NAME_MAX) || !isText(value.target, NAME_MAX) || typeof value.at !== 'number' || !Number.isFinite(value.at)) return null;
-  return { v: REPAIR_OFFER_VERSION, spell: value.spell, level: value.level, from: value.from, caster: value.caster, target: value.target, at: value.at };
+  const cast = value.cast === undefined ? null : parseCastWay(value.cast);
+  if (value.cast !== undefined && !cast) return null;
+  return { v: REPAIR_OFFER_VERSION, spell: value.spell, level: value.level, from: value.from, caster: value.caster, target: value.target, ...(cast ? { cast } : {}), at: value.at };
 }
 
 /** Strict parser of an opened answer; accepted answers carry item and line, declined ones neither */
@@ -87,8 +92,8 @@ export function parseRepairAnswerBody(value: unknown): RepairAnswerBody | null {
 const offerAad = (characterId: string, keyVersion: number, id: string) => utf8ToBytes(`campaign-realms/repair-offer/v1|${characterId}|${keyVersion}|${id}`);
 const answerAad = (characterId: string, keyVersion: number, id: string) => utf8ToBytes(`campaign-realms/repair-answer/v1|${characterId}|${keyVersion}|${id}`);
 
-export function repairOfferBody(input: { spell: string; level: number; from: string; caster: string; target: string }, now = Date.now()): RepairOfferBody {
-  return { v: REPAIR_OFFER_VERSION, spell: input.spell, level: input.level, from: input.from, caster: clip(input.caster, NAME_MAX), target: clip(input.target, NAME_MAX), at: now };
+export function repairOfferBody(input: { spell: string; level: number; from: string; caster: string; target: string; cast?: CastWay }, now = Date.now()): RepairOfferBody {
+  return { v: REPAIR_OFFER_VERSION, spell: input.spell, level: input.level, from: input.from, caster: clip(input.caster, NAME_MAX), target: clip(input.target, NAME_MAX), ...(input.cast ? { cast: { ...input.cast } } : {}), at: now };
 }
 
 export function repairAnswerBody(choice: { item: string; line: { ref: string; condition: string } } | null, now = Date.now()): RepairAnswerBody {

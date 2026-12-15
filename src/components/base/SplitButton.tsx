@@ -16,16 +16,18 @@ interface SplitButtonProps {
   size?: 'sm' | 'md';
   onClick: () => void;
   disabled?: boolean;
+  /** Only the main half is off (its way is used up); the arrow still offers the others */
+  mainDisabled?: boolean;
   /** Accessible name of the arrow, e.g. "More healing options" */
   menuLabel: string;
   items: ActionMenuItem[];
   className?: string;
 }
 
-export default function SplitButton({ children, icon, variant = 'primary', size = 'sm', onClick, disabled = false, menuLabel, items, className }: SplitButtonProps) {
+export default function SplitButton({ children, icon, variant = 'primary', size = 'sm', onClick, disabled = false, mainDisabled = false, menuLabel, items, className }: SplitButtonProps) {
   return (
     <div className={`realm-split-button${className ? ` ${className}` : ''}`}>
-      <Button variant={variant} size={size} icon={icon} className="realm-split-button__main" disabled={disabled} onClick={onClick}>
+      <Button variant={variant} size={size} icon={icon} className="realm-split-button__main" disabled={disabled || mainDisabled} onClick={onClick}>
         {children}
       </Button>
       <ActionMenu

@@ -2,9 +2,10 @@
  * "Repair" of a repair spell (Mending, campaign spells with a repair power;
  * plan 20261215_plan_play_streams_and_casting.md, phases P4 and R):
  * - `RepairSpellDialog`: the caster chooses the character. Their own
- *   character goes on to its items (the slot of a leveled spell is spent
- *   on the choice); another character of the campaign gets the spell as a
- *   repair offer, nothing is spent before its player chose an item;
+ *   character goes on to its items (the way to cast a leveled spell the
+ *   caster chose is spent on the choice); another character of the campaign
+ *   gets the spell as a repair offer with that way, nothing is spent before
+ *   its player chose an item;
  * - `RepairOfferDialog`: the owner's side of an offer (`useRepairOffers`);
  * - `RepairItemList`: the items of the own character with a condition
  *   stage. Items the spell can't repair stay in the list, greyed out with
@@ -19,6 +20,7 @@ import { castAnnouncement } from '../../../lib/campaign/rollStream';
 import { openCharacterCards } from '../../../lib/campaign/characterCards';
 import { fetchCampaignCharacterLists } from '../../../lib/characters/client';
 import type { RepairSpell } from '../../../lib/items/care';
+import type { CastWay } from '../../../lib/play/spellbook';
 import { stageName } from '../../../lib/items/conditions';
 import { formatMessage } from '../../../lib/ui/format';
 import { compareLabels } from '../../../lib/ui/collate';
@@ -127,16 +129,19 @@ interface RepairSpellDialogProps {
   spell: RepairSpell;
   labels: RulesLabels;
   dictionary: TranslationDictionary;
-  /** Spends the slot of a leveled spell; false when none is left */
+  /** The way to cast a leveled spell the caster chose (slot level, free cast, item) */
+  way?: CastWay;
+  /** Spends exactly that way; false when it is used up */
   spend?: () => boolean;
 }
 
-export default function RepairSpellDialog({ open, onClose, care, spell, labels, dictionary, spend }: RepairSpellDialogProps) {
+export default function RepairSpellDialog({ open, onClose, care, spell, labels, dictionary, way, spend }: RepairSpellDialogProps) {
   const t = dictionary.itemConditions.mending;
   const link = useRepairLink();
   const stream = useRollStream();
   const character = useStreamCharacterName() ?? t.thisCharacter;
   const spellName = labels.entry('spell', spell.ref);
+  const castLevel = way?.level ?? spell.level;
   const [chosen, setChosen] = useState(false);
   const [others, setOthers] = useState<Other[] | 'loading' | 'failed'>('loading');
   const [sending, setSending] = useState<string | null>(null);
@@ -174,7 +179,7 @@ export default function RepairSpellDialog({ open, onClose, care, spell, labels, 
   const repairOwn = async (choice: RepairChoice) => {
     if (spend && !spend()) return;
     await care.repair(choice.ref, choice.condition, choice.option);
-    stream?.(castAnnouncement(spellName, spell.level, { character, item: choice.name }));
+    stream?.(castAnnouncement(spellName, castLevel, { character, item: choice.name }));
     close();
   };
 
@@ -183,7 +188,7 @@ export default function RepairSpellDialog({ open, onClose, care, spell, labels, 
     if (!link || sending) return;
     setSending(other.id);
     try {
-      await offerRepair(link, other, spell.ref, spell.level, character);
+      await offerRepair(link, other, spell.ref, spell.level, character, way);
       showToast(formatMessage(t.offerSent, { spell: spellName, character: other.name }));
       close();
     } catch (err) {
