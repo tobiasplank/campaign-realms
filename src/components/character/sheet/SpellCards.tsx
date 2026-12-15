@@ -24,7 +24,7 @@ import type { RulesLabels } from '../labels';
 import { InfoMarker } from './InfoDot';
 import SearchAlias from './SearchAlias';
 import { searchId } from './searchContext';
-import { formatUnits } from '../../../lib/ui/units';
+import { formatMeasure } from '../../../lib/ui/units';
 
 type Labels = TranslationDictionary['characters']['spellbook'];
 
@@ -40,14 +40,14 @@ export function factsOf(content: RulesContent, ref: string): SpellFacts {
 }
 
 /** "20 ft." or "6 m" */
-export function distance(feet: number, t: Labels, locale: string): string {
-  return formatMessage(t.distance, { value: formatUnits(feet, 'foot', locale, 1) });
+function distance(feet: number, locale: string): string {
+  return formatMeasure(feet, 'foot', locale, 1);
 }
 
 export function areaText(area: SpellFacts['area'], t: Labels, locale: string): string | null {
   if (!area) return null;
-  const size = distance(area.size, t, locale);
-  if (area.shape === 'line' && area.width) return formatMessage(t.area.lineWide, { size, width: distance(area.width, t, locale) });
+  const size = distance(area.size, locale);
+  if (area.shape === 'line' && area.width) return formatMessage(t.area.lineWide, { size, width: distance(area.width, locale) });
   return formatMessage(t.area[area.shape], { size });
 }
 

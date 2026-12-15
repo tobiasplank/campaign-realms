@@ -740,8 +740,12 @@
      backgrounds and ink-dark text, derived from the active theme's palette
      scales (--realm-forest-*, --realm-gold-*), so every theme has a light
      variant without tokens of its own. Comes after the themes, so it wins.
+     Theme previews (swatches in the appearance settings) define their own
+     palette scales, so they get the light tokens too and show the theme as
+     it looks in the active mode.
      ========================================================================== */
-  :root[data-mode="light"] {
+  :root[data-mode="light"],
+  :root[data-mode="light"] [data-theme-preview] {
     color-scheme: light;
 
     --realm-bg-canvas: color-mix(in oklab, var(--realm-forest-mist) 18%, #f6f2e9);

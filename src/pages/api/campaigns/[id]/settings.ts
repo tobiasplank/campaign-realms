@@ -9,6 +9,7 @@ import { createSupabaseServerClient, createSupabaseServiceClient } from '../../.
 import { canManageCampaign } from '../../../../lib/rbac';
 import type { CampaignRole, TablesUpdate } from '../../../../types/database.types';
 import { parseCampaignModules, parseModulesInput } from '../../../../lib/campaign/modules';
+import { parseUnitChoice, withUnitChoice } from '../../../../lib/campaign/units';
 import { parseCampaignLanguages } from '../../../../lib/campaign/wizard';
 import { readJsonOrNull } from '../../../../lib/http';
 import { hasOnly, isObject, isText, isUuid } from '../../../../lib/validate';
@@ -31,6 +32,7 @@ const SETTINGS_KEYS = [
   'message_retention',
   'log_retention',
   'character_rules',
+  'units',
 ] as const;
 
 export const GET: APIRoute = async (context) => {
@@ -304,6 +306,12 @@ export const PATCH: APIRoute = async (context) => {
         );
       }
       updates.character_rules = { ...rules };
+    }
+
+    if (body.units !== undefined) {
+      const units = parseUnitChoice(body.units);
+      if (!units) return apiError(context.locals.locale, 'api.invalidRequest', 400);
+      updates.module_settings = withUnitChoice(existingCampaign.module_settings, units);
     }
 
     if (body.modules !== undefined) {

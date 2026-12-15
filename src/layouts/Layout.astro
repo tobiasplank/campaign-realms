@@ -6,6 +6,7 @@
 import BaseDocument from './BaseDocument.astro';
 import SettingsModal from '../components/settings/SettingsModal.astro';
 import SiteFooter from '../components/navigation/SiteFooter.astro';
+import type { UnitSystem } from '../lib/ui/units';
 
 interface Props {
   title?: string;
@@ -13,13 +14,15 @@ interface Props {
   footer?: boolean;
   /** Pages that render a settings part themselves (MFA setup) turn the modal off */
   settingsModal?: boolean;
+  /** The campaign's unit system on pages of a campaign character */
+  units?: UnitSystem;
 }
 
-const { title = 'CampaignRealms', footer = true, settingsModal = true } = Astro.props;
+const { title = 'CampaignRealms', footer = true, settingsModal = true, units } = Astro.props;
 const user = Astro.locals.user;
 ---
 
-<BaseDocument title={title} bodyClass="min-h-screen flex flex-col font-sans">
+<BaseDocument title={title} bodyClass="min-h-screen flex flex-col font-sans" units={units}>
   <slot />
   {user && settingsModal && <SettingsModal user={user} />}
   {footer && <SiteFooter />}

@@ -13,7 +13,7 @@ import Button from '../../base/Button';
 import Icon, { type IconName } from '../../base/Icon';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
-import { formatUnits } from '../../../lib/ui/units';
+import { formatMeasure, formatUnits } from '../../../lib/ui/units';
 
 interface NeedsBarsProps {
   food: number;
@@ -40,9 +40,9 @@ export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, ca
   return (
     <div className="realm-needs">
       <div className="realm-needs__bars">
-        {bar('food', 'utensils', food, foodNeed, (eaten) => formatMessage(t.foodText, { eaten: formatUnits(eaten, 'pound', lang), need: formatUnits(foodNeed, 'pound', lang) }), (eaten) => needState(eaten, foodNeed), onSetFood)}
-        {bar('water', 'droplet', water, waterNeed, (drunk) => formatMessage(t.waterText, { drunk: formatUnits(drunk, 'gallon', lang), need: formatUnits(waterNeed, 'gallon', lang) }), (drunk) => needState(drunk, waterNeed), onSetWater)}
-        {bar('weight', 'weight', weight, capacity, () => formatMessage(t.weightText, { weight: formatUnits(weight, 'pound', lang), capacity: formatUnits(capacity, 'pound', lang) }), () => (over ? 'over' : 'ok'))}
+        {bar('food', 'utensils', food, foodNeed, (eaten) => formatMessage(t.foodText, { eaten: formatMeasure(eaten, 'pound', lang), need: formatMeasure(foodNeed, 'pound', lang) }), (eaten) => needState(eaten, foodNeed), onSetFood)}
+        {bar('water', 'droplet', water, waterNeed, (drunk) => formatMessage(t.waterText, { drunk: formatMeasure(drunk, 'gallon', lang), need: formatMeasure(waterNeed, 'gallon', lang) }), (drunk) => needState(drunk, waterNeed), onSetWater)}
+        {bar('weight', 'weight', weight, capacity, () => formatMessage(t.weightText, { weight: formatMeasure(weight, 'pound', lang), capacity: formatMeasure(capacity, 'pound', lang) }), () => (over ? 'over' : 'ok'))}
       </div>
       {over && <p className="text-2xs text-danger text-center">{t.overloaded}</p>}
       {fasting > 0 && <p className="text-2xs text-warning text-center">{formatMessage(t.fasting, { days: fasting })}</p>}

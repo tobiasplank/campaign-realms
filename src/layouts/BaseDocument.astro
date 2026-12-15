@@ -18,6 +18,7 @@ import '@fontsource-variable/eb-garamond';
 import '../styles/global.css';
 import { APPEARANCE_COOKIE_MAX_AGE, APPEARANCE_FIELDS, appearanceToAttributes, resolveAppearance, type AppearanceKey } from '../lib/appearance';
 import type { Locale } from '../i18n';
+import type { UnitSystem } from '../lib/ui/units';
 import Toaster from '../components/base/Toaster.astro';
 import ReportDialogs from '../components/feedback/ReportDialogs';
 
@@ -26,9 +27,11 @@ interface Props {
   lang?: Locale;
   htmlClass?: string;
   bodyClass?: string;
+  /** The campaign's unit system (`data-units`, read by src/lib/ui/units.ts); the language's when unset */
+  units?: UnitSystem;
 }
 
-const { title, lang = Astro.locals.locale || 'en', htmlClass, bodyClass } = Astro.props;
+const { title, lang = Astro.locals.locale || 'en', htmlClass, bodyClass, units } = Astro.props;
 const stored = Astro.locals.user?.preferences.appearance ?? {};
 const appearance = resolveAppearance(Astro.cookies, stored);
 const appearanceAttributes = appearanceToAttributes(appearance);
@@ -41,7 +44,7 @@ const cookieMaxAge = APPEARANCE_COOKIE_MAX_AGE;
 ---
 
 <!doctype html>
-<html lang={lang} class={htmlClass} {...appearanceAttributes}>
+<html lang={lang} class={htmlClass} data-units={units} {...appearanceAttributes}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

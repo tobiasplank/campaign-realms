@@ -54,7 +54,7 @@ import PaperDoll from './PaperDoll';
 import ItemCards, { type ItemCard } from './ItemCards';
 import TradeDialog, { TradeList } from '../trades/TradeDialog';
 import DmInventoryDialog from './DmInventoryDialog';
-import { formatUnits } from '../../../lib/ui/units';
+import { formatMeasure } from '../../../lib/ui/units';
 
 interface InventoryTabProps {
   sheet: CharacterSheet;
@@ -214,7 +214,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const lineWeight = (line: TransferLine) => line.items.reduce((sum, item) => sum + ('ref' in item ? itemWeight(itemOf(item.ref)) * item.quantity : 0), 0) + Object.values(line.coins).reduce((sum, count) => sum + count, 0) / COINS_PER_POUND;
   // Taking more than the carrying capacity allows is refused (SRD: a creature can't carry more)
   const tooHeavy = (gain: number) => gain > 0 && weight + gain > capacity;
-  const refuseHeavy = () => showToast(formatMessage(dictionary.characters.needs.refused, { capacity: formatUnits(capacity, 'pound', lang) }), 'warning');
+  const refuseHeavy = () => showToast(formatMessage(dictionary.characters.needs.refused, { capacity: formatMeasure(capacity, 'pound', lang) }), 'warning');
   const guardedLedger: LedgerView | null = ledger
     ? {
         ...ledger,
@@ -242,12 +242,12 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const amountText = (ref: string, quantity: number, rules: Parameters<typeof itemWeight>[0]): string => {
     const parts: string[] = [];
     const length = itemLength(rules);
-    if (length) parts.push(formatMessage(e.length, { feet: formatUnits(length * quantity, 'foot', lang) }));
+    if (length) parts.push(formatMeasure(length * quantity, 'foot', lang));
     const liquid = liquidOf(rules);
-    if (liquid?.capacity) parts.push(formatMessage(e.liquidFill, { pints: formatUnits(waterIn(ref, quantity, liquid.capacity, equipment?.liquids), 'pint', lang), capacity: formatUnits(liquid.capacity * quantity, 'pint', lang) }));
-    else if (liquid?.contains) parts.push(formatMessage(e.liquid, { pints: formatUnits(liquid.contains * quantity, 'pint', lang) }));
+    if (liquid?.capacity) parts.push(formatMessage(e.liquidFill, { pints: formatMeasure(waterIn(ref, quantity, liquid.capacity, equipment?.liquids), 'pint', lang), capacity: formatMeasure(liquid.capacity * quantity, 'pint', lang) }));
+    else if (liquid?.contains) parts.push(formatMeasure(liquid.contains * quantity, 'pint', lang));
     const water = liquid?.capacity ? waterIn(ref, quantity, liquid.capacity, equipment?.liquids) * POUNDS_PER_PINT : 0;
-    parts.push(formatMessage(e.weightText, { weight: formatUnits(itemWeight(rules) * quantity + water, 'pound', lang) }));
+    parts.push(formatMeasure(itemWeight(rules) * quantity + water, 'pound', lang));
     return parts.join(' · ');
   };
 
@@ -363,7 +363,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     const pints = Math.min(1, water.pints);
     const restore = equipment.snapshot();
     equipment.onLife({ liquids: { ...(equipment.liquids ?? {}), [ref]: water.pints - pints }, sustenance: drink(equipment.sustenance, pints / PINTS_PER_GALLON) });
-    showUndoToast(formatMessage(e.drankWater, { pints: formatUnits(pints, 'pint', lang), item: labels.entry('item', ref) }), undoWith(null, restore));
+    showUndoToast(formatMessage(e.drankWater, { pints: formatMeasure(pints, 'pint', lang), item: labels.entry('item', ref) }), undoWith(null, restore));
   };
   const fillWater = (ref: string) => {
     if (!equipment) return;
@@ -413,7 +413,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         label: e.fill.water,
         value: water.pints,
         max: water.full,
-        text: (pints) => formatMessage(e.liquidFill, { pints: formatUnits(pints, 'pint', lang), capacity: formatUnits(water.full, 'pint', lang) }),
+        text: (pints) => formatMessage(e.liquidFill, { pints: formatMeasure(pints, 'pint', lang), capacity: formatMeasure(water.full, 'pint', lang) }),
         onSet: equipment ? (pints) => equipment.onLife({ liquids: { ...(equipment.liquids ?? {}), [ref]: pints } }) : undefined,
       };
     if (use.light?.fuel) {
@@ -435,7 +435,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       if (keys.length === 0) return null;
       const load = keys.reduce((sum, key) => sum + packWeight(packs[key], itemOf, equipment?.liquids), 0);
       const max = use.container.capacity * keys.length;
-      return { label: e.fill.load, value: load, max, text: (weight) => formatMessage(e.fill.loadText, { weight: formatUnits(weight, 'pound', lang), max: formatUnits(max, 'pound', lang) }) };
+      return { label: e.fill.load, value: load, max, text: (weight) => formatMessage(e.fill.loadText, { weight: formatMeasure(weight, 'pound', lang), max: formatMeasure(max, 'pound', lang) }) };
     }
     return null;
   };
@@ -449,9 +449,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     if (use.slots?.length) facts.push([e.facts.slots, [...new Set(use.slots.map((slot) => e.slots[slot]))].join(', ')]);
     if (use.consume) facts.push([e.facts.use, e.verbs[use.consume.verb] + (use.consume.heal ? ` · ${formatMessage(e.heals, { dice: use.consume.heal })}` : '')]);
     if (use.light) facts.push([e.facts.light, use.light.fuel ? formatMessage(e.facts.burns, { hours: use.light.hours, fuel: labels.entry('item', use.light.fuel) }) : formatMessage(e.facts.hours, { hours: use.light.hours })]);
-    if (use.container) facts.push([e.facts.capacity, formatMessage(e.weightText, { weight: formatUnits(use.container.capacity, 'pound', lang) })]);
+    if (use.container) facts.push([e.facts.capacity, formatMeasure(use.container.capacity, 'pound', lang)]);
     if (!use.slots?.length && !use.consume && !use.container && !use.fuelFor && use.category === 'gear') facts.push([e.facts.use, e.facts.roleplay]);
-    facts.push([e.facts.weight, formatMessage(e.weightText, { weight: formatUnits(itemWeight(rules), 'pound', lang) })]);
+    facts.push([e.facts.weight, formatMeasure(itemWeight(rules), 'pound', lang)]);
     if (held > 0) facts.push([e.facts.held, amountText(ref, held, rules)]);
     if (rules.data.cost !== undefined) facts.push([e.facts.price, formatPurse(copperToCoins(rules.data.cost, book), book, dictionary.currencies, lang)]);
     const stage = conditionName(condition);
@@ -862,7 +862,7 @@ function ConsumablesDialog({
               <li key={water.ref} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-3 py-2">
                 <span className="min-w-0">
                   <span className="block truncate text-sm text-fg">{water.label}</span>
-                  <span className="block text-2xs text-fg-muted">{formatMessage(e.liquidFill, { pints: formatUnits(water.pints, 'pint'), capacity: formatUnits(water.full, 'pint') })}</span>
+                  <span className="block text-2xs text-fg-muted">{formatMessage(e.liquidFill, { pints: formatMeasure(water.pints, 'pint'), capacity: formatMeasure(water.full, 'pint') })}</span>
                 </span>
                 <span className="flex gap-2">
                   <Button size="sm" variant="ghost" icon="droplet" disabled={water.pints >= water.full} onClick={() => onFillWater(water.ref)}>

@@ -1,6 +1,6 @@
 /**
  * Campaign wizard step: character rules (ability score methods, levels,
- * approval, advancement).
+ * approval, advancement) and the campaign's units of measure.
  */
 import Checkbox from '../../base/Checkbox';
 import SegmentedControl from '../../base/SegmentedControl';
@@ -8,6 +8,7 @@ import Toggle from '../../base/Toggle';
 import { fitPlayerAdvancement, playerAdvancementsFor } from '../../../lib/campaign/rules';
 import { FREE_TEXT_ITEM_RULES } from '../../../lib/campaign/inventory';
 import { ABILITY_METHODS, ADVANCEMENTS, type AbilityMethod, type Advancement } from '../../../lib/rules/srd521/types';
+import { UNIT_CHOICES, type UnitChoice } from '../../../lib/campaign/units';
 import type { CampaignStepProps } from './types';
 
 /** Offered higher starting levels; the database accepts 1 to 20 */
@@ -109,6 +110,17 @@ export default function StepRules({ data, update, t }: CampaignStepProps) {
           options={FREE_TEXT_ITEM_RULES.map((value) => ({ value, label: r.freeTextItems[value] }))}
         />
         <p className="text-xs text-fg-muted max-w-2xl leading-relaxed">{r.freeTextItemsHint}</p>
+      </div>
+
+      <div className="space-y-2.5">
+        <p className="text-sm font-medium text-fg">{r.unitsLabel}</p>
+        <SegmentedControl<UnitChoice>
+          label={r.unitsLabel}
+          value={data.units}
+          onChange={(units) => update({ units })}
+          options={UNIT_CHOICES.map((value) => ({ value, label: r.units[value] }))}
+        />
+        <p className="text-xs text-fg-muted max-w-2xl leading-relaxed">{r.unitsHint}</p>
       </div>
     </div>
   );
