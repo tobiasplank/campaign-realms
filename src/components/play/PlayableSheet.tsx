@@ -5,7 +5,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ItemCareContext, useItemCare } from '../character/useItemCare';
-import { useRepairLink, useRepairOffers } from '../character/useRepairOffers';
+import { RepairOffersContext, useRepairLink, useRepairOffers } from '../character/useRepairOffers';
+import { castOptions, castWith, itemSpellGrants, spellbookEntries } from '../../lib/play/spellbook';
 import { RepairOfferDialog } from '../character/sheet/RepairSpellDialog';
 import Alert from '../base/Alert';
 import CharacterSheetTabs from '../character/sheet/CharacterSheetTabs';
@@ -247,11 +248,28 @@ export function PlayableSheet({
   const speed = speedWithConditions(sheet.speed, conditions.active, conditions.exhaustion);
   const itemName = useCallback((ref: string) => labels.entry('item', ref), [labels]);
   const care = useItemCare({ sheet, content, ledger: inventory, state: play.state, update: play.update, roller, dictionary, itemName, countsWear });
-  // Repairs other characters offer (phase R): only the owner's browser answers them
-  const repairOffers = useRepairOffers(useRepairLink(), content, countsWear && care !== null);
+  // Repair offers between characters (phase R): this browser answers offers for the character and spends its own casts
+  const latestPlay = useRef(play);
+  latestPlay.current = play;
+  const spendSpell = useCallback(
+    (spell: string): boolean => {
+      const current = latestPlay.current;
+      const grants = itemSpellGrants(sheet.carried ?? sheet.equipment.items, current.state.equipped, content);
+      const entry = spellbookEntries(sheet, content, grants).find((candidate) => candidate.ref === spell);
+      if (!entry) return false;
+      if (entry.level === 0) return true;
+      const option = castOptions(entry, current.state, limits)[0];
+      if (!option) return false;
+      current.update(castWith(current.state, limits, option));
+      return true;
+    },
+    [sheet, content, limits],
+  );
+  const repairOffers = useRepairOffers({ link: useRepairLink(), enabled: countsWear, content, care, labels, dictionary, spend: spendSpell });
   return (
     <ItemCareContext.Provider value={care}>
-      {care && <RepairOfferDialog offer={repairOffers.offers[0] ?? null} care={care} labels={labels} dictionary={dictionary} onAnswer={repairOffers.answer} />}
+    <RepairOffersContext.Provider value={repairOffers}>
+      {care && <RepairOfferDialog offers={repairOffers} care={care} labels={labels} dictionary={dictionary} />}
       {opened.stateDamaged && <Alert tone="warning">{t.stateDamaged}</Alert>}
       {play.failed && <Alert tone="danger">{t.saveFailed}</Alert>}
       {/* Hit points as wide as their content, the conditions take the rest of the row */}
@@ -302,6 +320,7 @@ export function PlayableSheet({
         portrait={portrait}
         companionAction={companionAction}
       />
+    </RepairOffersContext.Provider>
     </ItemCareContext.Provider>
   );
 }
