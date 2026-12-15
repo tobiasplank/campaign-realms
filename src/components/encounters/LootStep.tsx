@@ -18,29 +18,13 @@ import type { TranslationDictionary } from '../../i18n/en';
 import { STANDARD_COINS } from '../../lib/campaign/currency';
 import { difficultyOf, partyBudget } from '../../lib/encounters/difficulty';
 import { generateLoot } from '../../lib/encounters/lootGenerator';
-import type { OpponentFacts } from '../../lib/encounters/reward';
-import { campOf, cleanLines, LOOT_LINES_MAX, LOOT_MODES, LOOT_QUANTITY_MAX, XP_MAX, type EncounterLoot, type LootLine, type LootMode, type PreparedParticipant } from '../../lib/encounters/prepared';
+import { factsKey, opponentGroups, opponentsXp, type OpponentFacts } from '../../lib/encounters/reward';
+import { cleanLines, LOOT_LINES_MAX, LOOT_MODES, LOOT_QUANTITY_MAX, XP_MAX, type EncounterLoot, type LootLine, type LootMode, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { formatMessage } from '../../lib/ui/format';
 import type { LootContext } from './useLootContext';
 import { SOURCE_ICONS } from './ParticipantBoard';
 
 const MATCHES = 8;
-
-/** Facts key of a participant: `srd:<slug>` or `creature:<id>` */
-export const factsKey = (participant: Pick<PreparedParticipant, 'source' | 'ref'>): string | null =>
-  participant.source === 'srd' || participant.source === 'creature' ? `${participant.source}:${participant.ref}` : null;
-
-/** Opponents with loot and XP: monsters, creatures and NPCs on the other side */
-export const opponentGroups = (participants: readonly PreparedParticipant[]) =>
-  participants.filter((item) => campOf(item.side) === 'foe' && item.source !== 'pc' && item.source !== 'party');
-
-/** XP of all opponents: overrides first, then the stat blocks */
-export function opponentsXp(participants: readonly PreparedParticipant[], facts: ReadonlyMap<string, OpponentFacts>): number {
-  return opponentGroups(participants).reduce((sum, item) => {
-    const key = factsKey(item);
-    return sum + (item.xp ?? (key ? (facts.get(key)?.xp ?? 0) : 0)) * item.count;
-  }, 0);
-}
 
 interface LinesEditorProps {
   dictionary: TranslationDictionary;
@@ -275,6 +259,7 @@ export default function LootStep(props: LootStepProps) {
         {difficulty ? (
           <Alert tone={difficulty === 'deadly' ? 'danger' : difficulty === 'high' ? 'warning' : 'info'}>
             {formatMessage(l.difficultyLine, { difficulty: l.difficulties[difficulty], xp: totalXp, low: budget.low, moderate: budget.moderate, high: budget.high, count: props.levels.length })}
+            {(difficulty === 'trivial' || difficulty === 'deadly') && <span className="block text-xs">{l.difficultyOwnBand}</span>}
           </Alert>
         ) : (
           <p className="text-xs text-fg-muted">{l.noCharacters}</p>

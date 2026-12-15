@@ -1,4 +1,8 @@
 ---
+/**
+ * Base primitive ([ARCH-3]): status tag with optional dot, variants and
+ * fantasy shapes; only for states that need attention ([UI-5]).
+ */
 import type { HTMLAttributes } from 'astro/types';
 
 interface Props extends HTMLAttributes<'span'> {
@@ -94,47 +98,47 @@ const {
     );
   }
 
-  /* Variants */
+  /* Variants: colors from the --tag-* and status tokens in global.css (themes and light mode) */
   .tag--primary {
-    background-color: var(--tag-primary-bg, rgba(45, 106, 79, 0.18));
-    border-color: var(--tag-primary-border, rgba(64, 145, 108, 0.4));
-    color: var(--tag-primary-color, #74c69d);
+    background-color: var(--tag-primary-bg);
+    border-color: var(--tag-primary-border);
+    color: var(--tag-primary-color);
   }
 
   .tag--gold {
-    background: var(--tag-gold-bg, linear-gradient(135deg, rgba(226, 194, 117, 0.15), rgba(94, 70, 31, 0.25)));
-    border-color: var(--tag-gold-border, rgba(197, 160, 89, 0.45));
-    color: var(--tag-gold-color, #faedcd);
+    background: var(--tag-gold-bg);
+    border-color: var(--tag-gold-border);
+    color: var(--tag-gold-color);
   }
 
   .tag--secondary {
-    background-color: rgba(30, 41, 59, 0.7); /* slate-800 */
-    border-color: rgba(51, 65, 85, 0.7); /* slate-700 */
-    color: #cbd5e1; /* slate-300 */
+    background-color: var(--realm-bg-sunken);
+    border-color: var(--realm-border-default);
+    color: var(--realm-text-secondary);
   }
 
   .tag--success {
-    background-color: var(--tag-success-bg, rgba(13, 40, 24, 0.55));
-    border-color: var(--tag-success-border, rgba(45, 106, 79, 0.45));
-    color: var(--tag-success-color, #74c69d);
+    background-color: var(--tag-success-bg);
+    border-color: var(--tag-success-border);
+    color: var(--tag-success-color);
   }
 
   .tag--danger {
-    background-color: rgba(127, 29, 29, 0.45); /* red-900 */
-    border-color: rgba(239, 68, 68, 0.35);
-    color: #f87171; /* red-400 */
+    background-color: var(--realm-status-danger-bg);
+    border-color: var(--realm-status-danger-border);
+    color: var(--realm-status-danger-text);
   }
 
   .tag--warning {
-    background-color: rgba(113, 63, 18, 0.45); /* yellow-900 */
-    border-color: rgba(234, 179, 8, 0.35);
-    color: #facc15; /* yellow-400 */
+    background-color: var(--realm-status-warning-bg);
+    border-color: var(--realm-status-warning-border);
+    color: var(--realm-status-warning-text);
   }
 
   .tag--outline {
     background-color: transparent;
-    border-color: rgba(148, 163, 184, 0.3);
-    color: #94a3b8;
+    border-color: var(--realm-border-default);
+    color: var(--realm-text-muted);
   }
 
   /* Indicator Dot */

@@ -1,3 +1,8 @@
+/**
+ * Localization core ([I18N-4]): locale resolution per request, the typed
+ * dictionaries and `translate` / `translator`, which throw on unknown keys
+ * in development and tests.
+ */
 import { en, type TranslationDictionary } from "./en";
 import { de } from "./de";
 
@@ -13,7 +18,14 @@ export const defaultLocale: Locale = "en";
 /** Every language with a dictionary */
 export const LOCALES: readonly Locale[] = ["en", "de"];
 
-export function resolveLocale(context?: { request?: Request; cookies?: any; locals?: any }): Locale {
+/** The parts of an Astro context the language comes from */
+interface LocaleContext {
+  request?: Request;
+  cookies?: { get(name: string): { value: string } | undefined };
+  locals?: { locale?: unknown };
+}
+
+export function resolveLocale(context?: LocaleContext): Locale {
   // 1. Check locals
   if (context?.locals?.locale && (context.locals.locale === "de" || context.locals.locale === "en")) {
     return context.locals.locale;
@@ -25,7 +37,9 @@ export function resolveLocale(context?: { request?: Request; cookies?: any; loca
     if (cookieVal === "de" || cookieVal === "en") {
       return cookieVal;
     }
-  } catch {}
+  } catch {
+    // No cookies in this context (prerendering): the header decides
+  }
 
   // 3. Accept-Language header
   try {
@@ -41,7 +55,9 @@ export function resolveLocale(context?: { request?: Request; cookies?: any; loca
         return "en";
       }
     }
-  } catch {}
+  } catch {
+    // No request headers in this context: the default language applies
+  }
 
   return defaultLocale;
 }

@@ -1,3 +1,7 @@
+/**
+ * POST /api/characters/<id>/leveled: tells the campaign that a character
+ * gained a level (log entry).
+ */
 import type { APIRoute } from 'astro';
 import { json } from '../../../../lib/http';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';

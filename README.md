@@ -61,19 +61,21 @@ The `.env*.example` files are templates without values. Real `.env` files are ne
 | `pnpm build` | Build the production server to `./dist/` |
 | `pnpm preview` | Preview the production build locally |
 | `pnpm astro …` | Run Astro CLI commands such as `astro check` |
+| `pnpm check` | Type and template check (0 errors, 0 warnings, 0 hints) |
+| `pnpm test` | Run the Vitest suite |
+| `pnpm lint` | ESLint with the project's patterns |
+| `pnpm db:types` | Regenerate the database types from the local stack |
 | `pnpm dlx supabase start` / `stop` | Start or stop the local Supabase stack |
 | `pnpm dlx supabase migration new <name>` | Create a new migration file |
 | `pnpm dlx supabase migration up` | Apply pending migrations to the local database |
 | `pnpm dlx supabase db diff` | Show schema drift between migrations and the local database |
-| `node scripts/verify-campaign-flow.mjs` | Check the campaign flow (i18n consistency and more) |
-| `node scripts/verify-asset-pipeline.mjs` | Check the asset / WebP pipeline |
 
 ## Project structure
 
 ```text
 /
 ├── public/                  Static files (favicons)
-├── scripts/                 Verification scripts and the Node compat shim
+├── scripts/                 SRD build and seed scripts, icon build and the Node compat shim
 ├── src/
 │   ├── components/
 │   │   ├── base/            Shared UI primitives (Button, Card, Input, Form, …)
@@ -86,8 +88,8 @@ The `.env*.example` files are templates without values. Real `.env` files are ne
 │   ├── lib/                 Supabase clients, RBAC, audit log, crypto, images, MFA
 │   ├── pages/               Routes and API endpoints (src/pages/api/)
 │   ├── styles/global.css    Theme tokens (single source of truth for colors)
-│   ├── types/               Generated database types
-│   └── middleware.ts        Session handling
+│   ├── types/               Generated database types and the domain types over them
+│   └── middleware.ts        Session, guards and security headers
 └── supabase/
     ├── config.toml          Local stack configuration
     └── migrations/          Database schema history (YYYYMMDDHHMMSS_name.sql)
@@ -98,8 +100,8 @@ The `.env*.example` files are templates without values. Real `.env` files are ne
 - **Every change goes through a migration** in `supabase/migrations/`. Do not change the schema by hand in Studio without capturing it in a migration.
 - **RLS is mandatory** on every table. Policies use `(select auth.uid())` and target roles with `TO authenticated`.
 - **Campaign membership checks** use the helpers in the non-exposed `private` schema (`private.is_campaign_member`, `private.has_campaign_role`, `private.is_user_in_campaign`). Do not query `campaign_members` directly inside policies: it causes infinite recursion.
-- **Game content tables** use a nullable `campaign_id`: `NULL` is global SRD content, a value scopes homebrew to that campaign.
-- After schema changes, regenerate the types in `src/types/database.types.ts` and check the advisors (`pnpm dlx supabase db advisors`).
+- **Global SRD content** lives in plaintext tables without a `campaign_id` (`classes`, `spells`, `monsters`, ...). **Campaign content** (homebrew, NPCs, notes) is end-to-end encrypted in `campaign_content` with a fixed `campaign_id`; the server never sees its text.
+- After schema changes, apply the migration locally, regenerate `src/types/supabase.generated.ts` with `pnpm db:types` (from the local stack only, never from production) and check the advisors (`pnpm dlx supabase db advisors`). `src/types/database.types.ts` holds the hand-written domain types.
 
 ## Content and licensing
 

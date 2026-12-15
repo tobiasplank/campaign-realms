@@ -1,4 +1,8 @@
 ---
+/**
+ * Workspace sidebar: session tools (timer, chat and rolls, cockpit widgets);
+ * an overlay strip below 640px ([TYPE-3]).
+ */
 import { type Locale } from '../../../i18n';
 import { isCampaignDm } from '../../../lib/rbac';
 import Icon from '../../base/Icon.astro';
@@ -55,7 +59,7 @@ const notesLabels = {
   data-collapsed={String(collapsedByDefault)}
   data-storage-key={collapsedByDefault ? undefined : 'realm_dm_sidebar_collapsed'}>
   <!-- Header / collapse toggle -->
-  <div class="px-4 py-3 border-b border-line-subtle flex items-center justify-between">
+  <div class="realm-sidebar__head px-4 py-3 border-b border-line-subtle flex items-center justify-between">
     <div class="realm-sidebar__content flex items-center gap-2">
       <Icon name="dices" class="text-accent" />
       <h3 class="text-xs font-bold uppercase tracking-wider text-heading">{tr('title')}</h3>
@@ -65,7 +69,11 @@ const notesLabels = {
       id="dm-sidebar-toggle"
       type="button"
       title={tr('collapse')}
-      class="w-7 h-7 rounded-lg flex items-center justify-center text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors"
+      aria-label={tr('collapse')}
+      aria-expanded="true"
+      data-label-collapse={tr('collapse')}
+      data-label-expand={tr('expand')}
+      class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors"
     >
       <Icon name="chevron-right" class="realm-sidebar__toggle-icon" />
     </button>
@@ -110,23 +118,65 @@ const notesLabels = {
 <script>
   const sidebar = document.getElementById('dm-workspace-sidebar');
   const toggleBtn = document.getElementById('dm-sidebar-toggle');
+  const phone = window.matchMedia('(max-width: 39.99rem)');
 
   // 1. Collapse / expand (styled through data-collapsed, see .realm-sidebar in global.css)
   // The dashboard keeps the member's choice; area pages always start collapsed
-  // and don't remember it, so opening a review never opens the cockpit
+  // and don't remember it, so opening a review never opens the cockpit.
+  // On phones the sidebar is a narrow strip that opens as an overlay (data-mobile-open, never stored).
   if (sidebar && toggleBtn) {
     const storageKey = sidebar.dataset.storageKey;
-    const setCollapsed = (collapsed: boolean, persist = true) => {
-      sidebar.dataset.collapsed = String(collapsed);
+    const collapsed = () => (phone.matches ? sidebar.dataset.mobileOpen !== 'true' : sidebar.dataset.collapsed === 'true');
+    const syncLabel = () => {
+      const label = (collapsed() ? toggleBtn.dataset.labelExpand : toggleBtn.dataset.labelCollapse) ?? '';
+      toggleBtn.title = label;
+      toggleBtn.setAttribute('aria-label', label);
+      toggleBtn.setAttribute('aria-expanded', String(!collapsed()));
+    };
+    const setCollapsed = (value: boolean, persist = true) => {
+      sidebar.dataset.collapsed = String(value);
+      syncLabel();
       if (!persist || !storageKey) return;
       try {
-        localStorage.setItem(storageKey, String(collapsed));
-      } catch {}
+        localStorage.setItem(storageKey, String(value));
+      } catch {
+        // Storage unavailable (private mode): the sidebar just doesn't remember its state
+      }
     };
-    toggleBtn.addEventListener('click', () => setCollapsed(sidebar.dataset.collapsed !== 'true'));
+    const setMobileOpen = (open: boolean) => {
+      if (open) sidebar.dataset.mobileOpen = 'true';
+      else delete sidebar.dataset.mobileOpen;
+      syncLabel();
+    };
+    toggleBtn.addEventListener('click', () => {
+      if (phone.matches) setMobileOpen(sidebar.dataset.mobileOpen !== 'true');
+      else setCollapsed(sidebar.dataset.collapsed !== 'true');
+    });
+    // The overlay closes on Escape and on a tap beside it; dialogs opened from it are portaled
+    // to the body, so an open dialog keeps it open (Escape then closes the dialog only)
+    // (hidden modals stay in the page with pointer-events off, so only shown ones count)
+    const dialogOpen = () =>
+      [...document.querySelectorAll('[role="dialog"], dialog[open]')].some((el) => {
+        const style = getComputedStyle(el);
+        return el.getClientRects().length > 0 && style.pointerEvents !== 'none' && style.visibility !== 'hidden';
+      });
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || sidebar.dataset.mobileOpen !== 'true' || dialogOpen()) return;
+      setMobileOpen(false);
+      toggleBtn.focus();
+    });
+    document.addEventListener('pointerdown', (event) => {
+      if (sidebar.dataset.mobileOpen !== 'true' || !(event.target instanceof Element)) return;
+      if (sidebar.contains(event.target) || event.target.closest('[role="dialog"]')) return;
+      setMobileOpen(false);
+    });
+    phone.addEventListener('change', () => setMobileOpen(false));
     try {
       const stored = storageKey ? localStorage.getItem(storageKey) : null;
       if (stored === 'true' || stored === 'false') setCollapsed(stored === 'true', false);
-    } catch {}
+    } catch {
+      // Storage unavailable: the sidebar starts open
+    }
+    syncLabel();
   }
 </script>

@@ -72,6 +72,7 @@ import { activeStages, stageName, type ConditionSettings, type ConditionStage } 
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
 import { defaultConditionOf } from '../../../lib/items/carried';
 import { lootCondition, matchGear, mergeLoot, takeLootPrefill, type LootPrefill } from '../../../lib/items/loot';
+import { bookLoot } from '../../../lib/items/lootBooking';
 import { trinketOf } from '../../../lib/encounters/trinkets';
 import { localize } from '../../../lib/srd/content';
 
@@ -361,8 +362,7 @@ function Loader(props: Inner) {
     return () => {
       active = false;
     };
-    // The context is set once; reloading storages on every change would loop
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the context is set once; reloading storages on every change would loop
   }, [isDm, parties.ready, parties.parties, campaignId, context?.keys]);
 
   if (!isDm && !leaderPartyId) return <Alert tone="warning">{t.notAllowed}</Alert>;
@@ -516,8 +516,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       short,
       storageShort,
     };
-    // `before` reads context, which is stable for the wizard's life
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `before` reads context, which is stable for the wizard's life
   }, [data, book, direction, characters.join(), npcs.join(), storages.join()]);
 
   const remainderText = (remainder: Record<string, number>) =>
@@ -1078,6 +1077,16 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           if (gained.length > 0) void notifyAdvancement(campaignId, 'xp_awarded', gained);
         }
       }
+      // The quest parts or the plundered shop are booked only now; the
+      // distribution itself is saved, so a failure here only warns.
+      if (loot?.booking) {
+        try {
+          await bookLoot(campaignId, loot.booking, context.keys, identity);
+        } catch (err) {
+          console.error('[distribution] Booking the source failed:', err);
+          queueToast(loot.booking.kind === 'quest' ? t.bookingQuestFailed : t.bookingShopFailed, 'warning');
+        }
+      }
       queueToast(t.done);
       window.location.assign(props.backHref);
     } catch (err) {
@@ -1140,8 +1149,9 @@ function ReviewCard({ name, before, change, xp, short, context, t, c, lang }: Re
             <>
               <dt className="text-fg-muted">{t.xpShort}</dt>
               <dd className="text-fg">
-                {xp.before !== null ? `${xp.before.toLocaleString(lang)} → ${(xp.before + xp.amount).toLocaleString(lang)}` : ''} ({xp.amount > 0 ? '+' : ''}
-                {xp.amount.toLocaleString(lang)})
+                {xp.before !== null
+                  ? formatMessage(t.xpChange, { before: xp.before.toLocaleString(lang), after: (xp.before + xp.amount).toLocaleString(lang), amount: `${xp.amount > 0 ? '+' : ''}${xp.amount.toLocaleString(lang)}` })
+                  : `${xp.amount > 0 ? '+' : ''}${xp.amount.toLocaleString(lang)}`}
               </dd>
             </>
           )}

@@ -75,6 +75,7 @@ export const ITEM_LIQUIDS: Record<string, { capacity?: number; empty?: number; c
 
 export const POUNDS_PER_PINT = 1;
 export const COINS_PER_POUND = 50;
+export const PINTS_PER_GALLON = 8;
 
 /** Weight of one item in pounds (empty, for liquid containers) */
 export function itemWeight(item: ItemLike): number {

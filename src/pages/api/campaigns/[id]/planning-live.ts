@@ -11,15 +11,15 @@
  * only checks the role, the shape, sizes and a rate limit.
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonBody } from '../../../../lib/http';
 import { contentError, contentRequest, type ContentRequest } from '../../../../lib/campaignContent/server';
 import { broadcastLive, listenLive, realtimeAvailable } from '../../../../lib/realtime/hub';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { LIVE_LIMITS, WindowLimiter, parseLivePacket, parseRelayedPacket } from '../../../../lib/planning/live';
+import { UUID } from '../../../../lib/validate';
 
 const HEARTBEAT_MS = 25_000;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Typing sends a few packets per second; this leaves room for bursts */
 const limiter = new WindowLimiter(400, 60_000);
 
@@ -83,7 +83,21 @@ export const GET: APIRoute = async (context) => {
       });
       // Tells the browser the relay is listening, so its first packets aren't lost
       write('event: ready\ndata: {}\n\n');
-      heartbeat = setInterval(() => write(': keep-alive\n\n'), HEARTBEAT_MS);
+      // Each heartbeat checks the role again: a demoted member stops receiving packets.
+      heartbeat = setInterval(() => {
+        void isDm(request, true).then((dm) => {
+          if (dm) {
+            write(': keep-alive\n\n');
+            return;
+          }
+          teardown();
+          try {
+            controller.close();
+          } catch {
+            // Already closed.
+          }
+        });
+      }, HEARTBEAT_MS);
     },
     cancel() {
       teardown();
@@ -104,9 +118,10 @@ export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { locale } = request;
-  const length = Number(context.request.headers.get('content-length') ?? '0');
-  if (length > LIVE_LIMITS.data + 1024) return contentError('bodyTooLarge', 413, locale);
-  const packet = parseLivePacket(await context.request.json().catch(() => null));
+  // The packet's own limits plus room for the JSON keys and the iv
+  const body = await readJsonBody(context.request, LIVE_LIMITS.data + 1024);
+  if (!body.ok) return contentError(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
+  const packet = parseLivePacket(body.value);
   if (!packet) return contentError('invalidRequest', 400, locale);
   if (!realtimeAvailable()) return contentError('liveUnavailable', 503, locale);
   if (!limiter.allow(request.userId)) return contentError('liveRateLimited', 429, locale);

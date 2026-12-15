@@ -1,3 +1,6 @@
+/**
+ * Campaign wizard step: title, description, languages and cover image.
+ */
 import Icon from '../../base/Icon';
 import { CAMPAIGN_IMAGE_USES } from '../../../lib/images/crop';
 import TextField from '../../base/TextField';

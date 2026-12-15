@@ -1,3 +1,8 @@
+/**
+ * MFA recovery codes: random XXXX-XXXX codes from an unambiguous alphabet
+ * and their SHA-256 digests, the only form the server stores
+ * (`user_recovery_codes`).
+ */
 const RECOVERY_CHARSET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 /**

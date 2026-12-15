@@ -8,6 +8,8 @@
  * their own key and stored in the campaign's secure bucket (charged to the
  * campaign quota); path and key live inside the encrypted book.
  */
+import { fetchWire } from '../api/client';
+import { looseObject, str } from '../api/wire';
 import { generateRawAesKey } from '../crypto/aes';
 import { base64ToBytes, bytesToBase64 } from '../crypto/encoding';
 import type { Identity } from '../crypto/identity';
@@ -81,14 +83,8 @@ export async function uploadCoinImage(campaignId: string, file: Blob): Promise<{
   form.append('bucket', IMAGE_BUCKET);
   form.append('campaignId', campaignId);
   form.append('file', new File([encrypted.slice().buffer], 'coin.bin', { type: 'application/octet-stream' }));
-  const response = await fetch('/api/assets/upload', { method: 'POST', body: form });
-  const body = (await response.json().catch(() => ({}))) as { path?: string; error?: string };
-  if (!response.ok || !body.path) throw new CoinImageError(response.status, body.error ?? response.statusText);
+  const body = await fetchWire('/api/assets/upload', { method: 'POST', body: form }, looseObject({ path: str }), (status, message) => new CoinImageError(status, message ?? String(status)));
   return { path: body.path, key: bytesToBase64(key) };
-}
-
-export async function deleteCoinImage(path: string): Promise<void> {
-  await fetch(`/api/assets/${IMAGE_BUCKET}/${path}`, { method: 'DELETE' }).catch(() => undefined);
 }
 
 const imageCache = new Map<string, Promise<string | null>>();

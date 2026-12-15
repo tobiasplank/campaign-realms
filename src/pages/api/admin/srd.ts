@@ -17,8 +17,7 @@
  * admin_audit_logs. Mechanics are validated like campaign content.
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../lib/http';
-import { readJsonBody } from '../../../lib/characters/wire';
+import { json, readFormBody, readJsonBody } from '../../../lib/http';
 import { adminRequest } from '../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../lib/audit';
 import { isSlug, parseSrdEntry, SRD_RULESET, SRD_TABLE_BY_KIND, toContentKind, type ContentKind } from '../../../lib/srd/content';
@@ -29,6 +28,7 @@ import { loadSrdIndex, loadSrdLanguageNames } from '../../../lib/srd/load';
 import type { Database, Json } from '../../../types/database.types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { type Locale, translate } from '../../../i18n';
+import { errorCode } from '../../../lib/api/errors';
 
 const MAX_BODY_BYTES = 300_000;
 const COLUMNS = 'kind, slug, name, description, data, image, revision, updated_at';
@@ -57,7 +57,7 @@ export const GET: APIRoute = async (context) => {
   if (!entry) {
     const { data, error } = await admin.from('srd_overrides').select(COLUMNS).eq('ruleset', SRD_RULESET).order('updated_at', { ascending: false });
     if (error) {
-      console.error('[admin-srd] Listing the overrides failed:', error.code, error.message);
+      console.error('[admin-srd] Listing the overrides failed:', error.code);
       return fail('loadFailed', 500, locale);
     }
     const overrides = (data ?? []).flatMap((row) => {
@@ -74,7 +74,7 @@ export const GET: APIRoute = async (context) => {
     admin.from('srd_overrides').select(COLUMNS).eq('ruleset', SRD_RULESET).eq('kind', entry.kind).eq('slug', entry.slug).maybeSingle(),
   ]);
   if (error || storedError) {
-    console.error('[admin-srd] Loading an entry failed:', (error ?? storedError)?.code, (error ?? storedError)?.message);
+    console.error('[admin-srd] Loading an entry failed:', (error ?? storedError)?.code);
     return fail('loadFailed', 500, locale);
   }
   const original = row ? parseSrdEntry(row) : null;
@@ -160,14 +160,10 @@ export const POST: APIRoute = async (context) => {
   const ctx = await adminContext(context);
   if (!ctx.ok) return ctx.response;
   const { admin, locale, userId } = ctx;
-  const declared = Number(context.request.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > MAX_IMAGE_BYTES + 4096) return fail('imageTooLarge', 413, locale);
-  let form: FormData;
-  try {
-    form = await context.request.formData();
-  } catch {
-    return fail('invalidRequest', 400, locale);
-  }
+  // Capped before parsing, the declared length and the bytes actually sent
+  const read = await readFormBody(context.request, MAX_IMAGE_BYTES + 4096);
+  if (!read.ok) return fail(read.status === 413 ? 'imageTooLarge' : 'invalidRequest', read.status, locale);
+  const form = read.form;
   const kind = toContentKind(form.get('kind')?.toString());
   const slug = form.get('slug')?.toString();
   const file = form.get('file');
@@ -182,7 +178,7 @@ export const POST: APIRoute = async (context) => {
   const path = srdImagePath(kind, slug, crypto.randomUUID(), format);
   const { error } = await admin.storage.from(SRD_IMAGE_BUCKET).upload(path, bytes, { contentType: format === 'webp' ? 'image/webp' : 'image/jpeg', upsert: false });
   if (error) {
-    console.error('[admin-srd] Uploading an image failed:', error.message);
+    console.error('[admin-srd] Uploading an image failed:', errorCode(error));
     return fail('saveFailed', 500, locale);
   }
   await logAdminAction({ adminId: userId, action: 'srd.image_upload', targetType: 'srd', targetId: null, metadata: { kind, slug, bytes: bytes.length }, ipAddress: getClientIp(context.request), client: admin });
@@ -207,17 +203,17 @@ async function pruneImages(admin: SupabaseClient<Database>, kind: ContentKind, s
   const folder = `${kind}/${slug}`;
   const { data, error } = await admin.storage.from(SRD_IMAGE_BUCKET).list(folder, { limit: 100 });
   if (error) {
-    console.error('[admin-srd] Listing images failed:', error.message);
+    console.error('[admin-srd] Listing images failed:', errorCode(error));
     return;
   }
   const paths = (data ?? []).map((file) => `${folder}/${file.name}`).filter((path) => path !== keep);
   if (paths.length === 0) return;
   const { error: removeError } = await admin.storage.from(SRD_IMAGE_BUCKET).remove(paths);
-  if (removeError) console.error('[admin-srd] Removing images failed:', removeError.message);
+  if (removeError) console.error('[admin-srd] Removing images failed:', errorCode(removeError));
 }
 
 function writeError(error: { code?: string | null; message?: string | null }, locale: Locale): Response {
   if (['23514', '22023', '22P02'].includes(error.code ?? '')) return fail('invalidRequest', 400, locale);
-  console.error('[admin-srd] Saving failed:', error.code, error.message);
+  console.error('[admin-srd] Saving failed:', error.code);
   return fail('saveFailed', 500, locale);
 }

@@ -37,7 +37,11 @@ export function Veil({
   /** Fills its box (gallery previews) */
   fill?: boolean;
 }) {
-  const ref = useRef<HTMLElement>(null);
+  const ref = useRef<HTMLElement | null>(null);
+  // One callback ref fits both the span and the div variant
+  const setRef = (node: HTMLElement | null) => {
+    ref.current = node;
+  };
   const markRef = useRef<HTMLSpanElement>(null);
   const [active, setActive] = useState(false);
   const [bubble, setBubble] = useState<DOMRect | null>(null);
@@ -65,7 +69,7 @@ export function Veil({
   const cut = Boolean(hint) && !block && !fill;
   return (
     <Tag
-      ref={ref as never}
+      ref={setRef}
       className={`realm-veil realm-veil--v${veilVariant(seed)} ${shape} ${hint ? 'realm-veil--text' : 'realm-veil--empty'}`}
       data-active={active ? 'true' : 'false'}
       role="img"

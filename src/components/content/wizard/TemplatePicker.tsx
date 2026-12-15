@@ -6,10 +6,12 @@ import { useMemo, useState } from 'react';
 import Alert from '../../base/Alert';
 import Icon from '../../base/Icon';
 import SearchField from '../../base/SearchField';
+import SrdNotice from '../SrdNotice';
 import { searchable } from '../workspace';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { localize, type ContentKind, type LocalizedText } from '../../../lib/srd/content';
 import type { SrdIndexEntry } from '../../../lib/campaignContent/resolve';
+import { fetchSrdEntry } from '../../../lib/srd/client';
 
 export interface SrdTemplate {
   kind: ContentKind;
@@ -19,11 +21,9 @@ export interface SrdTemplate {
   data: Record<string, unknown>;
 }
 
-export async function fetchSrdEntry(kind: ContentKind, slug: string): Promise<SrdTemplate> {
-  const response = await fetch(`/api/srd/${kind}/${slug}`, { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error(`SRD ${kind}: ${response.status}`);
-  const body = (await response.json()) as { entry: Omit<SrdTemplate, 'kind' | 'slug'> };
-  return { kind, slug, ...body.entry };
+export async function fetchSrdTemplate(kind: ContentKind, slug: string): Promise<SrdTemplate> {
+  const entry = await fetchSrdEntry(kind, slug);
+  return { kind, slug, name: entry.name, description: entry.description, data: entry.data };
 }
 
 const RESULT_LIMIT = 24;
@@ -59,7 +59,7 @@ export default function TemplatePicker({ entries, selected, locale, dictionary, 
     setLoading(entry.slug);
     setFailed(false);
     try {
-      onApply(await fetchSrdEntry(entry.kind, entry.slug));
+      onApply(await fetchSrdTemplate(entry.kind, entry.slug));
     } catch (err) {
       console.error('[content] Loading the template failed:', err);
       setFailed(true);
@@ -100,6 +100,8 @@ export default function TemplatePicker({ entries, selected, locale, dictionary, 
           })}
         </ul>
       )}
+      {/* Templates copy SRD text into campaign content (audit WP-07) */}
+      <SrdNotice dictionary={dictionary} />
     </div>
   );
 }

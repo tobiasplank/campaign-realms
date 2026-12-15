@@ -10,7 +10,7 @@ import Icon from '../base/Icon';
 import Tag from '../base/Tag';
 import Toggle from '../base/Toggle';
 import { fieldLabel } from '../content/fieldLabels';
-import { fetchSrdEntry } from '../content/wizard/TemplatePicker';
+import { fetchSrdTemplate } from '../content/wizard/TemplatePicker';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
@@ -89,7 +89,7 @@ export default function CatalogDetail({ group, dictionary, locale, identity, sou
         }),
       );
       if (!group.srd) return members;
-      const original = await fetchSrdEntry(group.srd.kind, group.srd.slug).catch(() => null);
+      const original = await fetchSrdTemplate(group.srd.kind, group.srd.slug).catch(() => null);
       const srdColumn: Column = {
         key: 'srd',
         heading: t.detail.srdOriginal,
@@ -103,7 +103,7 @@ export default function CatalogDetail({ group, dictionary, locale, identity, sou
     return () => {
       active = false;
     };
-    // Reload when a version changes
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when a version changes
   }, [group.lineageId, group.members.map((member) => `${member.contentId}@${member.revision}`).join(','), sources, identity]);
 
   // Version history: DM roles of the campaign, where the version is readable
@@ -151,7 +151,7 @@ export default function CatalogDetail({ group, dictionary, locale, identity, sou
               <li key={member.contentId} className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="font-medium text-fg">{title(member.campaignId)}</span>
                 <span className="text-fg-muted">{formatMessage(t.detail.revision, { revision: member.revision })}</span>
-                {member.readonly && <Tag variant="success">{t.readonlyTag}</Tag>}
+                {member.readonly && <Tag variant="neutral">{t.readonlyTag}</Tag>}
                 {href && (
                   <a href={href} className="inline-flex items-center gap-1 text-accent hover:underline">
                     <Icon name="arrow-right" />

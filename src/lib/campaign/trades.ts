@@ -10,6 +10,8 @@ import type { CampaignKeys } from './keys';
 import { fetchInventory, sealTradePair, type OpenedEntry } from './inventoryStore';
 import type { TransferLine } from './inventory';
 import type { StoredTrade, TradeSide } from './tradeWire';
+import { fetchWire } from '../api/client';
+import { arr, bool, looseObject, obj, oneOf, str, type Parser } from '../api/wire';
 
 export class TradeError extends Error {
   constructor(
@@ -22,15 +24,24 @@ export class TradeError extends Error {
 
 const url = (campaignId: string) => `/api/campaigns/${campaignId}/trades`;
 
-async function request<T>(campaignId: string, init: RequestInit = {}, query = ''): Promise<T> {
-  const response = await fetch(`${url(campaignId)}${query}`, { ...init, headers: { 'Content-Type': 'application/json', ...(init.headers ?? {}) } });
-  const body = (await response.json().catch(() => ({}))) as T & { error?: string };
-  if (!response.ok) throw new TradeError(response.status, body.error ?? `Request failed (${response.status})`);
-  return body;
-}
+const request = <T>(campaignId: string, init: RequestInit, parser: Parser<T>, query = ''): Promise<T> =>
+  fetchWire(`${url(campaignId)}${query}`, init, parser, (status, message) => new TradeError(status, message ?? `Request failed (${status})`));
+
+const tradeWire: Parser<StoredTrade> = obj({
+  id: str,
+  fromId: str,
+  toId: str,
+  createdBy: str,
+  distributionId: str,
+  changedBy: oneOf(['from', 'to'] as const),
+  fromConfirmed: bool,
+  toConfirmed: bool,
+  createdAt: str,
+  updatedAt: str,
+});
 
 export const fetchTrades = (campaignId: string, characterId: string): Promise<StoredTrade[]> =>
-  request<{ trades: StoredTrade[] }>(campaignId, {}, `?character=${characterId}`).then((body) => body.trades);
+  request(campaignId, {}, looseObject({ trades: arr(tradeWire) }), `?character=${characterId}`).then((body) => body.trades);
 
 /** What each side puts on the table (positive counts) */
 export interface TradeTable {
@@ -55,30 +66,32 @@ async function sealTable(campaignId: string, keys: CampaignKeys, identity: Ident
 
 export async function openTrade(campaignId: string, keys: CampaignKeys, identity: Identity, fromId: string, toId: string, offer: TransferLine): Promise<string> {
   const entries = await sealTable(campaignId, keys, identity, fromId, toId, { from: offer, to: EMPTY_LINE });
-  const body = await request<{ tradeId: string }>(campaignId, { method: 'POST', body: JSON.stringify({ open: { fromId, toId, entries } }) });
+  const body = await request(campaignId, { method: 'POST', body: JSON.stringify({ open: { fromId, toId, entries } }) }, looseObject({ tradeId: str }));
   return body.tradeId;
 }
 
 /** Puts a new state on the table: the caller's side changed */
 export async function reviseTrade(campaignId: string, keys: CampaignKeys, identity: Identity, trade: StoredTrade, table: TradeTable): Promise<string> {
   const entries = await sealTable(campaignId, keys, identity, trade.fromId, trade.toId, table);
-  const body = await request<{ distributionId: string }>(campaignId, {
-    method: 'POST',
-    body: JSON.stringify({ revise: { tradeId: trade.id, distributionId: trade.distributionId, entries } }),
-  });
+  const body = await request(
+    campaignId,
+    { method: 'POST', body: JSON.stringify({ revise: { tradeId: trade.id, distributionId: trade.distributionId, entries } }) },
+    looseObject({ distributionId: str }),
+  );
   return body.distributionId;
 }
 
 export async function confirmTrade(campaignId: string, trade: StoredTrade, confirmed: boolean): Promise<'open' | 'completed'> {
-  const body = await request<{ status: 'open' | 'completed' }>(campaignId, {
-    method: 'POST',
-    body: JSON.stringify({ confirm: { tradeId: trade.id, distributionId: trade.distributionId, confirmed } }),
-  });
+  const body = await request(
+    campaignId,
+    { method: 'POST', body: JSON.stringify({ confirm: { tradeId: trade.id, distributionId: trade.distributionId, confirmed } }) },
+    looseObject({ status: oneOf(['open', 'completed'] as const) }),
+  );
   return body.status;
 }
 
 export async function cancelTrade(campaignId: string, tradeId: string): Promise<void> {
-  await request(campaignId, { method: 'POST', body: JSON.stringify({ cancel: { tradeId } }) });
+  await request(campaignId, { method: 'POST', body: JSON.stringify({ cancel: { tradeId } }) }, looseObject({}));
 }
 
 /** The side a character is on */

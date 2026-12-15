@@ -1,3 +1,7 @@
+/**
+ * Types of the shared wizard (steps, flow, footer steps, search) used by every
+ * wizard built on src/components/base/wizard.
+ */
 import type { ReactNode } from 'react';
 import type { IconName } from '../Icon';
 

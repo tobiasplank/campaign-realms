@@ -1,3 +1,7 @@
+/**
+ * GET /api/characters/<id>/approvals: the character's approval history in its
+ * campaign.
+ */
 import type { APIRoute } from 'astro';
 import { json } from '../../../../lib/http';
 import { characterRequest, errorResponse, loadApprovals, UUID } from '../../../../lib/characters/server';

@@ -7,7 +7,7 @@
 import { encryptCampaignMessage, decryptCampaignMessage } from '../crypto/campaignCrypto';
 import type { Identity } from '../crypto/identity';
 import { ensureCampaignKeys } from './keys';
-import type { MessageEnvelope } from './rollStream';
+import { fetchStreamMessages, postStreamMessage } from './rollStream';
 
 export const CHAT_MESSAGE_VERSION = 1;
 export const CHAT_TEXT_MAX = 1000;
@@ -59,26 +59,16 @@ export async function sendChatMessage(campaignId: string, identity: Identity, va
   if (!campaignKey) throw new ChatError(409, 'campaign key missing');
   const payload: ChatPayload = { v: CHAT_MESSAGE_VERSION, text };
   const { ciphertext, iv } = await encryptCampaignMessage(campaignKey.key, payload);
-  const response = await fetch(`/api/campaigns/${campaignId}/messages`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ type: 'chat', keyVersion: campaignKey.version, iv, ciphertext }),
-  });
-  if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { error?: string };
-    throw new ChatError(response.status, body.error ?? 'send failed');
-  }
+  await postStreamMessage(campaignId, { type: 'chat', keyVersion: campaignKey.version, iv, ciphertext }, (status, text) => new ChatError(status, text ?? 'send failed'));
 }
 
 /** Latest chat messages, newest first; older key versions and damaged content are left out */
 export async function loadChat(campaignId: string, identity: Identity): Promise<ChatEntry[]> {
-  const response = await fetch(`/api/campaigns/${campaignId}/messages?type=chat`, { headers: { Accept: 'application/json' } });
-  const body = (await response.json().catch(() => ({}))) as { success?: boolean; messages?: MessageEnvelope[]; error?: string };
-  if (!response.ok || !body.success || !body.messages) throw new ChatError(response.status, body.error ?? 'load failed');
+  const messages = await fetchStreamMessages(campaignId, 'chat', (status, text) => new ChatError(status, text ?? 'load failed'));
   const campaignKey = (await ensureCampaignKeys(campaignId, identity)).keys.campaign;
   if (!campaignKey) return [];
   const entries: ChatEntry[] = [];
-  for (const envelope of body.messages) {
+  for (const envelope of messages) {
     if (envelope.keyVersion !== campaignKey.version) continue;
     try {
       const payload = parseChatPayload(await decryptCampaignMessage(campaignKey.key, envelope.ciphertext, envelope.iv));

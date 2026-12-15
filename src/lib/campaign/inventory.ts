@@ -34,6 +34,7 @@ import {
   type CurrencyBook,
   type Purse,
 } from './currency';
+import { hasOnly, UUID } from '../validate';
 
 export const INVENTORY_VERSION = 2;
 
@@ -124,13 +125,12 @@ export interface Holdings {
   items: HeldItem[];
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REF = /^[a-z0-9:@._-]{1,200}$/i;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isInt = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 
 export function parseItem(value: unknown): ItemChange | null {
-  if (!isObject(value)) return null;
+  if (!isObject(value) || !hasOnly(value, ['ref', 'name', 'quantity', 'condition'])) return null;
   const { ref, name, quantity, condition } = value;
   if (!isInt(quantity, -INVENTORY_LIMITS.quantity, INVENTORY_LIMITS.quantity) || quantity === 0) return null;
   if (condition !== undefined && (typeof condition !== 'string' || !STAGE_ID.test(condition))) return null;
@@ -146,6 +146,7 @@ export function parseItem(value: unknown): ItemChange | null {
 /** Ledger key of a line; the same item in another condition is another line */
 const itemKey = (item: HeldItem | ItemChange) => `${'ref' in item ? `ref:${item.ref}` : `name:${item.name.toLocaleLowerCase()}`}${item.condition ? `|${item.condition}` : ''}`;
 
+const V1_KEYS = ['v', 'id', 'characterId', 'coins', 'items', 'reason'];
 const V2_KEYS = ['v', 'id', 'characterId', 'partyId', 'coins', 'items', 'reason', 'kind', 'transfer', 'offers', 'shop'];
 /** Characters in one transfer (a leader hands out to at most this many) */
 const MAX_TRANSFER = 100;
@@ -187,6 +188,7 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
   const list = parseItems(value.items);
   if (!list) return null;
   if (value.v === 1) {
+    if (!hasOnly(value, V1_KEYS)) return null;
     if (!isInt(coins, -INVENTORY_LIMITS.coins, INVENTORY_LIMITS.coins) || (coins === 0 && list.length === 0)) return null;
     return { v: INVENTORY_VERSION, id, ...holder, coins: {}, items: list, reason, ...(coins !== 0 ? { legacyCopper: coins } : {}) };
   }
@@ -286,6 +288,7 @@ function tradeBalanced(change: InventoryChange): boolean {
   const lines = Object.values(transfer);
   const own = change.characterId ? transfer[change.characterId] : undefined;
   if (!(lines.length === 2 && !!own && sameLine(change, own) && !lines.some(isEmptyLine) && isEmptyLine(sumLines(lines)))) return false;
+  // Without offers: a gift, or a one-step trade stored before negotiations; both keep counting
   if (!change.offers) return true;
   // Each side's net line is what the other side offers minus its own offer
   const ids = Object.keys(transfer);

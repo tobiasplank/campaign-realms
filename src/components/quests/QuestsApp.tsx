@@ -82,6 +82,7 @@ import {
   fetchQuestRecipients,
   loadQuestBook,
   questShare,
+  releaseShare,
   rewardCharacters,
   saveQuest,
   saveQuestSettings,
@@ -91,6 +92,7 @@ import {
   type QuestAcceptance,
   type QuestBook,
   type QuestRecipients,
+  type QuestVisibility,
   type VeiledQuest,
 } from '../../lib/quests';
 
@@ -331,7 +333,10 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   };
 
   /** Quick changes from the details (status, objective states, reveal) */
-  const patch = async (quest: OpenQuest, change: { payload?: Partial<QuestPayload>; hiddenObjectives?: QuestObjective[]; paid?: PaidPart[] }): Promise<boolean> => {
+  const patch = async (
+    quest: OpenQuest,
+    change: { payload?: Partial<QuestPayload>; hiddenObjectives?: QuestObjective[]; paid?: PaidPart[]; visibility?: QuestVisibility },
+  ): Promise<boolean> => {
     if (!context || !recipients) return false;
     setBusy(true);
     try {
@@ -340,7 +345,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
           campaignId: props.campaignId,
           id: quest.id,
           payload: { ...quest.payload, ...change.payload },
-          visibility: questShare(quest),
+          visibility: change.visibility ?? questShare(quest),
           notes: quest.secret?.payload.notes ?? '',
           hiddenObjectives: change.hiddenObjectives ?? quest.secret?.payload.objectives ?? [],
           previous: quest,
@@ -363,23 +368,31 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   };
 
   const release = async (quest: OpenQuest) => {
-    if (await patch(quest, { payload: { status: quest.payload.status === 'draft' ? 'offered' : quest.payload.status } })) showToast(t.released);
+    const status = quest.payload.status === 'draft' ? 'offered' : quest.payload.status;
+    if (await patch(quest, { payload: { status }, visibility: releaseShare(quest) })) showToast(t.released);
   };
 
-  /** Opens the distribution wizard with reward parts; marks them handed out */
+  /**
+   * Opens the distribution wizard with reward parts; they are marked handed
+   * out (and the status set) only when the distribution is confirmed. Without
+   * anything to distribute they are marked at once.
+   */
   const handOut = async (quest: OpenQuest, parts: { part: PaidPart; reward: QuestReward }[], status?: QuestStatus) => {
     if (!context) return;
-    const paid = [...new Set([...(quest.secret?.payload.paid ?? []), ...parts.map((entry) => entry.part)])];
-    const saved = await patch(quest, { paid, ...(status ? { payload: { status } } : {}) });
-    if (!saved || !props.distributeHref) return;
     const memberships = recipients?.memberships ?? context.memberships;
     const characters = rewardCharacters(quest.payload, memberships);
     const total = sumRewards(
       parts.map((entry) => entry.reward),
       characters.length,
     );
-    if (!hasReward(total)) return;
+    if (!props.distributeHref || !hasReward(total)) {
+      const paid = [...new Set([...(quest.secret?.payload.paid ?? []), ...parts.map((entry) => entry.part)])];
+      await patch(quest, { paid, ...(status ? { payload: { status } } : {}) });
+      return;
+    }
+    const booked = status === 'completed' || status === 'failed' || status === 'abandoned' || status === 'active' ? status : undefined;
     storeLootPrefill(props.campaignId, {
+      booking: { kind: 'quest', questId: quest.id, parts: parts.map((entry) => entry.part), ...(booked ? { status: booked } : {}) },
       v: 1,
       title: formatMessage(t.rewardReason, { title: quest.payload.title }),
       characters,
@@ -678,7 +691,7 @@ function QuestDetails(props: DetailsProps) {
         return fragment ? formatMessage(dictionary.secretPassages.onlyFor, { audience: audienceLabel(fragment.payload.audience, names, { dmOnly: dictionary.codex.audience.dmOnly, unknown }) }) : undefined;
       },
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts are fixed for the page
     [quest.fragments, payload.veils, dictionary, props.partyNames, props.characterNames],
   );
   const rewardLines = (reward: QuestReward) => {

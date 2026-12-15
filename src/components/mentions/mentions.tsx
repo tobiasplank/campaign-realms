@@ -23,6 +23,8 @@ import { formatMessage } from '../../lib/ui/format';
 import { parseMentionRef, splitMentions } from '../../lib/mentions';
 import type { VeilHints } from '../../lib/textFragments/fragment';
 import { Veil } from '../codex/WikiDocView';
+import { compareLabels } from '../../lib/ui/collate';
+import { fetchSrdNames } from '../../lib/srd/client';
 
 export const MENTION_GROUPS = ['place', 'group', 'person', 'character', 'quest', 'monster', 'spell', 'item'] as const;
 export type MentionGroup = (typeof MENTION_GROUPS)[number];
@@ -72,10 +74,7 @@ export const useMentions = (): MentionDirectory | null => useContext(MentionCont
 
 let srdCache: Promise<SrdIndexEntry[]> | null = null;
 function fetchSrdIndex(): Promise<SrdIndexEntry[]> {
-  srdCache ??= fetch('/api/srd/names', { headers: { Accept: 'application/json' } })
-    .then((response) => (response.ok ? (response.json() as Promise<{ entries: SrdIndexEntry[] }>) : Promise.reject(new Error(String(response.status)))))
-    .then((body) => body.entries)
-    .catch((err) => {
+  srdCache ??= fetchSrdNames().catch((err) => {
       srdCache = null;
       throw err;
     });
@@ -189,7 +188,7 @@ export function searchMentions(targets: readonly MentionTarget[], query: string,
   const words = needle.split(/\s+/).filter(Boolean);
   const matches = targets.filter((target) => (group === 'all' || target.group === group) && words.every((word) => target.name.toLowerCase().includes(word)));
   return matches
-    .sort((a, b) => Number(!a.name.toLowerCase().startsWith(needle)) - Number(!b.name.toLowerCase().startsWith(needle)) || a.name.localeCompare(b.name))
+    .sort((a, b) => Number(!a.name.toLowerCase().startsWith(needle)) - Number(!b.name.toLowerCase().startsWith(needle)) || compareLabels(a.name, b.name))
     .slice(0, limit);
 }
 
@@ -384,6 +383,7 @@ export function MentionPicker(props: PickerProps) {
       ) : (
         <ul ref={list} id={props.listId} role="listbox" aria-label={labels.pickerTitle} className="max-h-64 space-y-0.5 overflow-y-auto">
           {props.options.map((target, index) => (
+            // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the editor drives the options with arrow keys and Enter (aria-activedescendant)
             <li
               key={target.ref}
               id={`${props.listId}-${index}`}

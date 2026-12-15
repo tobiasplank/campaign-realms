@@ -46,14 +46,15 @@ import { unequip, assumedEquipped, consumeOf, EQUIPMENT_SLOTS, handednessOf, hea
 import { assignPack, containersOf, isContainer, packedCount, packItem, packsNow, packWeight, renamePack, unpackItem, type Packs } from '../../../lib/play/packs';
 import PacksPanel, { readDragged, type DraggedLine } from './PacksPanel';
 import NeedsBars, { FillSlider } from './NeedsBars';
-import { carriedWeight, carryingCapacity, dailyNeeds, itemLength, itemWeight, liquidOf, POUNDS_PER_PINT, waterIn } from '../../../lib/items/load';
-import { drink, eat, EMPTY_SUSTENANCE, endDay, type Sustenance } from '../../../lib/play/sustenance';
-import { itemUse } from '../../../lib/items/use';
+import { carriedWeight, carryingCapacity, COINS_PER_POUND, dailyNeeds, itemLength, itemWeight, liquidOf, PINTS_PER_GALLON, POUNDS_PER_PINT, waterIn } from '../../../lib/items/load';
+import { drink, eat, EMPTY_SUSTENANCE, endDay, foodSaveExhaustion, type Sustenance } from '../../../lib/play/sustenance';
+import { itemCategory, itemUse } from '../../../lib/items/use';
 import type { InventoryLedgerView as LedgerView } from '../useInventoryLedger';
 import PaperDoll from './PaperDoll';
 import ItemCards, { type ItemCard } from './ItemCards';
 import TradeDialog, { TradeList } from '../trades/TradeDialog';
 import DmInventoryDialog from './DmInventoryDialog';
+import { formatUnits } from '../../../lib/ui/units';
 
 interface InventoryTabProps {
   sheet: CharacterSheet;
@@ -78,7 +79,8 @@ interface InventoryTabProps {
     stowedFuel: Record<string, number> | undefined;
     exhaustion: number;
     /** Changes food and water, liquids and Exhaustion together */
-    onLife: (patch: { sustenance?: Sustenance; liquids?: Record<string, number>; exhaustion?: number; equipped?: Equipped; packs?: Packs; stowedFuel?: Record<string, number> }) => void;
+    /** `fuel`: hours left in a light source that is not in a slot (`setStowedFuel`) */
+    onLife: (patch: { sustenance?: Sustenance; liquids?: Record<string, number>; exhaustion?: number; equipped?: Equipped; packs?: Packs; fuel?: { ref: string; hours: number } }) => void;
     /** Remembers the play state now; the returned function puts it back (undo from the toast) */
     snapshot: () => () => void;
   };
@@ -154,8 +156,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const itemOf = useCallback((ref: string) => content.get('item', ref), [content]);
   const categoryOf = (entry: HeldItem): Exclude<ItemFilter, 'all'> => {
     if (!('ref' in entry)) return 'gear';
-    const data = content.get('item', entry.ref)?.data;
-    return data?.weapon ? 'weapon' : data?.armor ? 'armor' : data?.tool ? 'tool' : 'gear';
+    const category = itemCategory(itemOf(entry.ref));
+    return category === 'weapon' || category === 'armor' || category === 'tool' ? category : 'gear';
   };
 
   // Worn items the character still carries; until a slot is used, what Armor Class assumes
@@ -209,10 +211,10 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const weight = carriedWeight(weightLines, itemOf, coinCount, equipment?.liquids);
   const capacity = carryingCapacity(sheet.abilities.str.score, sheet.size);
   const needs = dailyNeeds(sheet.size);
-  const lineWeight = (line: TransferLine) => line.items.reduce((sum, item) => sum + ('ref' in item ? itemWeight(itemOf(item.ref)) * item.quantity : 0), 0) + Object.values(line.coins).reduce((sum, count) => sum + count, 0) / 50;
+  const lineWeight = (line: TransferLine) => line.items.reduce((sum, item) => sum + ('ref' in item ? itemWeight(itemOf(item.ref)) * item.quantity : 0), 0) + Object.values(line.coins).reduce((sum, count) => sum + count, 0) / COINS_PER_POUND;
   // Taking more than the carrying capacity allows is refused (SRD: a creature can't carry more)
   const tooHeavy = (gain: number) => gain > 0 && weight + gain > capacity;
-  const refuseHeavy = () => showToast(formatMessage(dictionary.characters.needs.refused, { capacity: String(capacity) }), 'warning');
+  const refuseHeavy = () => showToast(formatMessage(dictionary.characters.needs.refused, { capacity: formatUnits(capacity, 'pound', lang) }), 'warning');
   const guardedLedger: LedgerView | null = ledger
     ? {
         ...ledger,
@@ -240,12 +242,12 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const amountText = (ref: string, quantity: number, rules: Parameters<typeof itemWeight>[0]): string => {
     const parts: string[] = [];
     const length = itemLength(rules);
-    if (length) parts.push(formatMessage(e.length, { feet: number.format(length * quantity) }));
+    if (length) parts.push(formatMessage(e.length, { feet: formatUnits(length * quantity, 'foot', lang) }));
     const liquid = liquidOf(rules);
-    if (liquid?.capacity) parts.push(formatMessage(e.liquidFill, { pints: number.format(waterIn(ref, quantity, liquid.capacity, equipment?.liquids)), capacity: number.format(liquid.capacity * quantity) }));
-    else if (liquid?.contains) parts.push(formatMessage(e.liquid, { pints: number.format(liquid.contains * quantity) }));
+    if (liquid?.capacity) parts.push(formatMessage(e.liquidFill, { pints: formatUnits(waterIn(ref, quantity, liquid.capacity, equipment?.liquids), 'pint', lang), capacity: formatUnits(liquid.capacity * quantity, 'pint', lang) }));
+    else if (liquid?.contains) parts.push(formatMessage(e.liquid, { pints: formatUnits(liquid.contains * quantity, 'pint', lang) }));
     const water = liquid?.capacity ? waterIn(ref, quantity, liquid.capacity, equipment?.liquids) * POUNDS_PER_PINT : 0;
-    parts.push(formatMessage(e.weightText, { weight: number.format(itemWeight(rules) * quantity + water) }));
+    parts.push(formatMessage(e.weightText, { weight: formatUnits(itemWeight(rules) * quantity + water, 'pound', lang) }));
     return parts.join(' · ');
   };
 
@@ -321,7 +323,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       showToast(e.removeFailed, 'danger');
     }
   };
-  const useItem = async (line: WornItem) => {
+  const consumeItem = async (line: WornItem) => {
     const name = labels.entry('item', line.ref);
     const verb = consumeOf(itemOf(line.ref))?.verb ?? 'apply';
     const restore = equipment?.snapshot();
@@ -336,7 +338,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       }
       const formula = healingOf(itemOf(line.ref));
       if (formula && roller && equipment) {
-        const entry = roller.formula('dice', formatMessage(e.healingRoll, { item: name }), formula);
+        // Asked of the owner when a DM role uses it: their browser heals after rolling
+        const entry = roller.formula('dice', formatMessage(e.healingRoll, { item: name }), formula, { then: 'heal' });
         if (entry) equipment.onHeal(entry.total);
       }
       showUndoToast(formatMessage(e.usedVerb[verb], { item: name }), undoWith(id, restore));
@@ -359,8 +362,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     if (!equipment || !water || water.pints <= 0) return;
     const pints = Math.min(1, water.pints);
     const restore = equipment.snapshot();
-    equipment.onLife({ liquids: { ...(equipment.liquids ?? {}), [ref]: water.pints - pints }, sustenance: drink(equipment.sustenance, pints / 8) });
-    showUndoToast(formatMessage(e.drankWater, { pints: number.format(pints), item: labels.entry('item', ref) }), undoWith(null, restore));
+    equipment.onLife({ liquids: { ...(equipment.liquids ?? {}), [ref]: water.pints - pints }, sustenance: drink(equipment.sustenance, pints / PINTS_PER_GALLON) });
+    showUndoToast(formatMessage(e.drankWater, { pints: formatUnits(pints, 'pint', lang), item: labels.entry('item', ref) }), undoWith(null, restore));
   };
   const fillWater = (ref: string) => {
     if (!equipment) return;
@@ -377,7 +380,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     let gained = result.exhaustion;
     if (result.foodSave && roller) {
       const save = roller.d20('save', dictionary.characters.needs.foodSave, sheet.abilities.con.save);
-      if (save && save.total < 10) gained += 1;
+      if (save) gained += foodSaveExhaustion(save.total);
     }
     equipment.onLife({ sustenance: result.next, ...(gained > 0 ? { exhaustion: equipment.exhaustion + gained } : {}) });
     const n = dictionary.characters.needs;
@@ -410,7 +413,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         label: e.fill.water,
         value: water.pints,
         max: water.full,
-        text: (pints) => formatMessage(e.liquidFill, { pints: number.format(pints), capacity: number.format(water.full) }),
+        text: (pints) => formatMessage(e.liquidFill, { pints: formatUnits(pints, 'pint', lang), capacity: formatUnits(water.full, 'pint', lang) }),
         onSet: equipment ? (pints) => equipment.onLife({ liquids: { ...(equipment.liquids ?? {}), [ref]: pints } }) : undefined,
       };
     if (use.light?.fuel) {
@@ -424,15 +427,15 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         value: equipment?.stowedFuel?.[ref] ?? 0,
         max: hours,
         text,
-        onSet: equipment ? (fuel) => equipment.onLife({ stowedFuel: { ...(equipment.stowedFuel ?? {}), [ref]: Math.round(fuel * 100) / 100 } }) : undefined,
+        onSet: equipment ? (fuel) => equipment.onLife({ fuel: { ref, hours: fuel } }) : undefined,
       };
     }
     if (use.container) {
       const keys = Object.keys(packs).filter((key) => key.startsWith(`${ref}#`));
       if (keys.length === 0) return null;
-      const load = keys.reduce((sum, key) => sum + packWeight(packs[key], itemOf), 0);
+      const load = keys.reduce((sum, key) => sum + packWeight(packs[key], itemOf, equipment?.liquids), 0);
       const max = use.container.capacity * keys.length;
-      return { label: e.fill.load, value: load, max, text: (weight) => formatMessage(e.fill.loadText, { weight: number.format(weight), max: number.format(max) }) };
+      return { label: e.fill.load, value: load, max, text: (weight) => formatMessage(e.fill.loadText, { weight: formatUnits(weight, 'pound', lang), max: formatUnits(max, 'pound', lang) }) };
     }
     return null;
   };
@@ -446,13 +449,13 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     if (use.slots?.length) facts.push([e.facts.slots, [...new Set(use.slots.map((slot) => e.slots[slot]))].join(', ')]);
     if (use.consume) facts.push([e.facts.use, e.verbs[use.consume.verb] + (use.consume.heal ? ` · ${formatMessage(e.heals, { dice: use.consume.heal })}` : '')]);
     if (use.light) facts.push([e.facts.light, use.light.fuel ? formatMessage(e.facts.burns, { hours: use.light.hours, fuel: labels.entry('item', use.light.fuel) }) : formatMessage(e.facts.hours, { hours: use.light.hours })]);
-    if (use.container) facts.push([e.facts.capacity, formatMessage(e.weightText, { weight: number.format(use.container.capacity) })]);
+    if (use.container) facts.push([e.facts.capacity, formatMessage(e.weightText, { weight: formatUnits(use.container.capacity, 'pound', lang) })]);
     if (!use.slots?.length && !use.consume && !use.container && !use.fuelFor && use.category === 'gear') facts.push([e.facts.use, e.facts.roleplay]);
-    facts.push([e.facts.weight, formatMessage(e.weightText, { weight: number.format(itemWeight(rules)) })]);
+    facts.push([e.facts.weight, formatMessage(e.weightText, { weight: formatUnits(itemWeight(rules), 'pound', lang) })]);
     if (held > 0) facts.push([e.facts.held, amountText(ref, held, rules)]);
     if (rules.data.cost !== undefined) facts.push([e.facts.price, formatPurse(copperToCoins(rules.data.cost, book), book, dictionary.currencies, lang)]);
     const stage = conditionName(condition);
-    if (stage) facts.push([dictionary.itemConditions.condition, stage]);
+    if (stage) facts.push([dictionary.itemConditions.conditionHouseRule, stage]);
     const durability = care?.durability(ref, condition);
     if (durability) facts.push([e.facts.durability, formatMessage(e.facts.durabilityPerStage, { total: durability.stageTotal })]);
     return facts;
@@ -564,7 +567,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             dictionary={dictionary}
             dragging={dragging}
             onDragEnd={() => setDragging(null)}
-            onPortrait={(dropped) => (dropped ? void useItem(dropped) : setUsingOpen(true))}
+            onPortrait={(dropped) => (dropped ? void consumeItem(dropped) : setUsingOpen(true))}
             onRefuel={(slot, fuel) => void refuelSlot(slot, fuel)}
             onDetails={(slot, line) => setDetailRef(line.ref, line.condition, slot)}
             choosing={choosing}
@@ -581,7 +584,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
                 fasting={equipment.sustenance?.fasting ?? 0}
                 dictionary={dictionary}
                 lang={lang}
-                onEndDay={finishDay}
+                onEndDay={roller?.asks ? undefined : finishDay}
                 onSetFood={(food) => equipment.onLife({ sustenance: { ...(equipment.sustenance ?? EMPTY_SUSTENANCE), food } })}
                 onSetWater={(water) => equipment.onLife({ sustenance: { ...(equipment.sustenance ?? EMPTY_SUSTENANCE), water } })}
               />
@@ -644,7 +647,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             packs={packs}
             companions={companions}
             labelOf={(line) => labelWithCondition({ ...line, quantity: 1 })}
-            weightOf={(entry) => packWeight(entry, itemOf)}
+            weightOf={(entry) => packWeight(entry, itemOf, equipment?.liquids)}
             dictionary={dictionary}
             lang={lang}
             dragging={dragging}
@@ -699,7 +702,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           labelOf={labelWithCondition}
           canUse={ledger !== null}
           dictionary={dictionary}
-          onUse={(line) => void useItem(line)}
+          onUse={(line) => void consumeItem(line)}
           onClose={() => setUsingOpen(false)}
         />
       )}
@@ -859,7 +862,7 @@ function ConsumablesDialog({
               <li key={water.ref} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-3 py-2">
                 <span className="min-w-0">
                   <span className="block truncate text-sm text-fg">{water.label}</span>
-                  <span className="block text-2xs text-fg-muted">{formatMessage(e.liquidFill, { pints: water.pints, capacity: water.full })}</span>
+                  <span className="block text-2xs text-fg-muted">{formatMessage(e.liquidFill, { pints: formatUnits(water.pints, 'pint'), capacity: formatUnits(water.full, 'pint') })}</span>
                 </span>
                 <span className="flex gap-2">
                   <Button size="sm" variant="ghost" icon="droplet" disabled={water.pints >= water.full} onClick={() => onFillWater(water.ref)}>

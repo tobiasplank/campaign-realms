@@ -21,6 +21,7 @@ import type { RestKind } from '../../lib/srd/schema';
 import { resetRestChoices, setRestChoice, type CharacterPlayState } from '../../lib/play/state';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
+import { scrollBehavior } from '../../lib/ui/motion';
 
 interface RestChoicesPanelProps {
   /** The rest that just ended */
@@ -43,7 +44,7 @@ export default function RestChoicesPanel({ rest, build, state, onChange, onClose
   const swaps = useMemo(() => restSwapSlots(resolved, content, rest), [resolved, content, rest]);
   // Picks when the panel opened: the changes of this rest count against them
   const [start] = useState(() => new Map(swaps.map((swap) => [swap.slot.id, swap.picks])));
-  const basePicks = useMemo(() => new Map(restSwapSlots(base, content, rest).map((swap) => [swap.slot.id, swap.picks])), [base, content]);
+  const basePicks = useMemo(() => new Map(restSwapSlots(base, content, rest).map((swap) => [swap.slot.id, swap.picks])), [base, content, rest]);
 
   // A slot with a pick removed and no replacement yet stays a draft here: stored, the build would fill it up again
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string[]>>(new Map());
@@ -67,7 +68,7 @@ export default function RestChoicesPanel({ rest, build, state, onChange, onClose
   // Opens after the long rest, below the play panel: bring it into view
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
-    section.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    section.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
   }, []);
   const reset = () => {
     setDrafts(new Map());

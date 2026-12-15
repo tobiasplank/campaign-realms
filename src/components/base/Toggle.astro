@@ -1,4 +1,8 @@
 ---
+/**
+ * Base primitive ([UI-1]): on/off switch for server-rendered forms; same
+ * tokens as Toggle.tsx.
+ */
 import type { HTMLAttributes } from 'astro/types';
 
 export interface Props extends Omit<HTMLAttributes<'input'>, 'size' | 'type'> {

@@ -1,4 +1,8 @@
 ---
+/**
+ * Base primitive ([ARCH-3]): horizontal or vertical rule with optional
+ * centered text or icon and gold accent.
+ */
 import type { HTMLAttributes } from 'astro/types';
 
 interface Props extends HTMLAttributes<'div'> {
@@ -69,7 +73,7 @@ const hasContent = Boolean(label) || Astro.slots.has('default');
   .divider__line {
     flex: 1;
     height: 1px;
-    background-color: rgba(51, 65, 85, 0.7); /* slate-700/70 */
+    background-color: var(--realm-border-default);
   }
 
   .divider--vertical .divider__line {
@@ -83,7 +87,7 @@ const hasContent = Boolean(label) || Astro.slots.has('default');
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #64748b; /* slate-500 */
+    color: var(--realm-text-faint);
     white-space: nowrap;
     user-select: none;
     padding: 0 0.25rem;
@@ -94,22 +98,22 @@ const hasContent = Boolean(label) || Astro.slots.has('default');
     background: linear-gradient(
       90deg,
       transparent 0%,
-      var(--realm-border-accent, rgba(64, 145, 108, 0.5)) 50%,
+      var(--realm-border-accent) 50%,
       transparent 100%
     );
   }
 
   .divider--gold .divider__content {
-    color: var(--realm-text-gold, #e2c275);
+    color: var(--realm-text-gold);
   }
 
   .divider--subtle .divider__line {
-    background-color: rgba(30, 41, 59, 0.5); /* slate-800/50 */
+    background-color: var(--realm-border-subtle);
   }
 
   .divider--dashed .divider__line {
     background: transparent;
-    border-top: 1px dashed rgba(71, 85, 105, 0.7);
+    border-top: 1px dashed var(--realm-border-default);
     height: 0;
   }
 </style>

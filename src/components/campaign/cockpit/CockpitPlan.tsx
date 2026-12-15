@@ -15,6 +15,7 @@ import { showToast } from '../../../lib/ui/toast';
 import { planHeadings } from '../../../lib/planning/doc';
 import { sortEntries, type PlanEntryPayload } from '../../../lib/planning/entry';
 import { loadPlanning, savePlanEntry, type OpenPlanEntry, type OpenPlanFolder } from '../../../lib/planning/store';
+import { fetchRunningSession } from '../../../lib/campaign/sessionsClient';
 
 interface CockpitPlanProps {
   userId: string;
@@ -44,9 +45,8 @@ export default function CockpitPlan({ userId, campaignId, planningHref, labels }
   const reload = useCallback(async () => {
     if (!identity) return null;
     try {
-      const response = await fetch(`/api/campaigns/${campaignId}/sessions`, { headers: { Accept: 'application/json' } });
-      const body = (await response.json().catch(() => null)) as { session?: { planFolderId?: string | null } | null } | null;
-      const folderId = body?.session?.planFolderId ?? null;
+      const session = await fetchRunningSession(campaignId);
+      const folderId = session?.planFolderId ?? null;
       if (!folderId) {
         setFolder(null);
         setEntries([]);
@@ -83,7 +83,9 @@ export default function CockpitPlan({ userId, campaignId, planningHref, labels }
     } catch (err) {
       try {
         if (err instanceof ContentRequestError && err.status === 409) return await attempt(await reload());
-      } catch {}
+      } catch (retryErr) {
+        console.error('[cockpit-plan] Saving after a reload failed:', retryErr);
+      }
       console.error('[cockpit-plan] Saving failed:', err);
       showToast(labels.failed, 'danger');
     }

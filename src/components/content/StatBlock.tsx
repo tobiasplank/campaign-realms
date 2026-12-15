@@ -4,6 +4,8 @@
  * dictionary, rules texts from the content in the user's language (with
  * English as fallback), rendered by RulesText.
  */
+import { abilityModifier } from '../../lib/rules/srd521/abilities';
+import SrdNotice from './SrdNotice';
 import type { TranslationDictionary } from '../../i18n/en';
 import { localize, type LocalizedText } from '../../lib/srd/content';
 import { ABILITIES, MONSTER_DETAILS, MONSTER_SECTIONS, type MonsterData } from '../../lib/srd/schema';
@@ -16,6 +18,8 @@ interface StatBlockProps {
   locale: string;
   dictionary: TranslationDictionary;
   className?: string;
+  /** An SRD stat block: shows the CC-BY notice, with the adaptation note when a platform admin changed it (audit WP-07) */
+  srd?: { modified?: boolean };
 }
 
 const FRACTIONS: Record<number, string> = { 0.125: '1/8', 0.25: '1/4', 0.5: '1/2' };
@@ -24,9 +28,8 @@ const FRACTIONS: Record<number, string> = { 0.125: '1/8', 0.25: '1/4', 0.5: '1/2
 export const formatChallengeRating = (value: number): string => FRACTIONS[value] ?? String(value);
 
 const signed = (value: number) => (value >= 0 ? `+${value}` : `−${Math.abs(value)}`);
-const abilityModifier = (score: number) => Math.floor((score - 10) / 2);
 
-export default function StatBlock({ name, data, locale, dictionary, className }: StatBlockProps) {
+export default function StatBlock({ name, data, locale, dictionary, className, srd }: StatBlockProps) {
   const t = dictionary.statBlock;
   const text = (value: LocalizedText) => localize(value, locale, ['en']);
   const number = new Intl.NumberFormat(locale);
@@ -136,6 +139,7 @@ export default function StatBlock({ name, data, locale, dictionary, className }:
           </section>
         );
       })}
+      {srd && <SrdNotice dictionary={dictionary} modified={srd.modified} />}
     </article>
   );
 }

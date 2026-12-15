@@ -25,11 +25,12 @@ import SearchField from '../../base/SearchField';
 import SegmentedControl from '../../base/SegmentedControl';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { HeldItem } from '../../../lib/campaign/inventory';
-import { bothHands, canRefuel, equip, fitsSlot, handednessOf, isConsumable, setFuel, setGrip, unequip, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
+import { bothHands, canRefuel, equip, fitsSlot, handednessOf, isConsumable, parseDraggedLine, setFuel, setGrip, unequip, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
 import { itemUse } from '../../../lib/items/use';
 import NumberStepper from '../../base/NumberStepper';
 import type { ItemData } from '../../../lib/srd/schema';
 import { formatMessage } from '../../../lib/ui/format';
+import { compareLabels } from '../../../lib/ui/collate';
 
 /** Data type of a dragged inventory line */
 export const DRAG_TYPE = 'application/x-realm-item';
@@ -109,8 +110,8 @@ export default function PaperDoll({ equipped, onChange, items, itemOf, labelOf, 
 
   const readDrop = (event: DragEvent): (WornItem & { fromSlot?: EquipmentSlot }) | null => {
     try {
-      const worn = JSON.parse(event.dataTransfer.getData(DRAG_TYPE)) as WornItem & { fromSlot?: EquipmentSlot };
-      return typeof worn?.ref === 'string' ? worn : null;
+      const value: unknown = JSON.parse(event.dataTransfer.getData(DRAG_TYPE));
+      return parseDraggedLine(value);
     } catch {
       return null;
     }
@@ -272,7 +273,7 @@ function SlotDialog({
         return line && fitsSlot(itemOf(line.ref), slot) && !blocked?.(line) ? [{ line, quantity: item.quantity }] : [];
       })
       .filter(({ line }) => !needle || labelOf(line).toLocaleLowerCase().includes(needle))
-      .sort((a, b) => labelOf(a.line).localeCompare(labelOf(b.line)));
+      .sort((a, b) => compareLabels(labelOf(a.line), labelOf(b.line)));
   }, [items, itemOf, labelOf, query, slot, blocked]);
   const versatileInHand = slot === 'mainHand' && current && handednessOf(itemOf(current.ref)) === 'versatile';
   const light = current ? itemUse(itemOf(current.ref)).light : undefined;

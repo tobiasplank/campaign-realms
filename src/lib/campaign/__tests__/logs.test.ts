@@ -8,7 +8,6 @@ import {
   notifies,
   parseLogDetails,
   parseLogFilter,
-  severityFloor,
   type LogFilter,
 } from '../logs';
 import type { CharacterBuild } from '../../rules/srd521/types';
@@ -30,14 +29,6 @@ const build = (overrides: Partial<CharacterBuild> = {}): CharacterBuild =>
   }) as CharacterBuild;
 
 describe('severity', () => {
-  it('gives sheet changes, new characters and advancement a warning floor', () => {
-    expect(severityFloor('character.sheet_changed')).toBe('warning');
-    expect(severityFloor('character.submitted')).toBe('warning');
-    expect(severityFloor('advancement.requested')).toBe('warning');
-    expect(severityFloor('character.story_changed')).toBe('info');
-    expect(severityFloor('member.joined')).toBe('info');
-  });
-
   it('notifies from the chosen level on, never with none', () => {
     expect(notifies('error', 'error')).toBe(true);
     expect(notifies('warning', 'error')).toBe(false);

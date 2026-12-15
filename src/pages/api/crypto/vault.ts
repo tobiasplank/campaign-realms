@@ -6,10 +6,9 @@
  */
 import type { APIRoute } from 'astro';
 import { resolveLocale, type Locale, translate } from '../../../i18n';
-import { json } from '../../../lib/http';
+import { json, readJsonBody } from '../../../lib/http';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { updateProfileAsServer } from '../../../lib/auth/profileFlags';
-import { readJsonBody } from '../../../lib/characters/wire';
 import { parseVaultUpload, VAULT_BODY_MAX_BYTES, type VaultPublicKeys } from '../../../lib/crypto/vaultWire';
 
 const vaultError = (key: string, status: number, locale: Locale): Response =>

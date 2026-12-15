@@ -19,10 +19,11 @@ import ConditionEditor from '../conditions/ConditionEditor';
 import CampaignPreviewCard from './CampaignPreviewCard';
 import { getTranslations } from '../../../i18n';
 import { campaignPath } from '../../../lib/campaign/invites';
-import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
+import { DEFAULT_CAMPAIGN_MODULES, parseModulesInput } from '../../../lib/campaign/modules';
 import { saveCampaign, validateCampaignBasics } from '../../../lib/campaign/wizard';
-import { DEFAULT_LOG_RETENTION, DEFAULT_MESSAGE_RETENTION } from '../../../lib/campaign/messages';
-import { DEFAULT_CHARACTER_RULES } from '../../../lib/campaign/rules';
+import { DEFAULT_LOG_RETENTION, DEFAULT_MESSAGE_RETENTION, parseMessageRetention } from '../../../lib/campaign/messages';
+import { DEFAULT_CHARACTER_RULES, parseCharacterRulesInput } from '../../../lib/campaign/rules';
+import { isObject } from '../../../lib/validate';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import type { CampaignWizardFormData, CampaignWizardProps } from './types';
 import { queueToast } from '../../../lib/ui/toast';
@@ -45,27 +46,29 @@ function toInitialData(lang: string, initial?: Partial<Data>): Data {
 }
 
 /**
- * Reads a create draft from localStorage. Only the shape is checked here;
- * the API validates everything again on submit.
+ * Reads a create draft from localStorage. Each part goes through the same
+ * parser as the API (modules, retention, rules), so a stale or edited draft
+ * falls back to the defaults part by part instead of breaking the wizard.
  */
 function readDraft(key: string | undefined, defaults: Data): Data | null {
   if (!key) return null;
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
-    const draft = parsed as Partial<Data>;
+    const draft: unknown = JSON.parse(raw);
+    if (!isObject(draft)) return null;
+    const { title, description, languages, thumbnail } = draft;
+    const thumbnailUrl = isObject(thumbnail) && typeof thumbnail.url === 'string' ? thumbnail.url : null;
     return {
       ...defaults,
-      ...(typeof draft.title === 'string' ? { title: draft.title } : {}),
-      ...(typeof draft.description === 'string' ? { description: draft.description } : {}),
-      ...(Array.isArray(draft.languages) && draft.languages.every((value) => typeof value === 'string') ? { languages: draft.languages } : {}),
-      ...(draft.thumbnail && typeof draft.thumbnail.url === 'string' ? { thumbnail: draft.thumbnail } : {}),
-      ...(draft.modules && typeof draft.modules === 'object' ? { modules: { ...defaults.modules, ...draft.modules } } : {}),
-      ...(draft.retention && typeof draft.retention === 'object' ? { retention: { ...defaults.retention, ...draft.retention } } : {}),
-      ...(draft.logRetention && typeof draft.logRetention === 'object' ? { logRetention: { ...defaults.logRetention, ...draft.logRetention } } : {}),
-      ...(draft.rules && typeof draft.rules === 'object' ? { rules: { ...defaults.rules, ...draft.rules } } : {}),
+      ...(typeof title === 'string' ? { title } : {}),
+      ...(typeof description === 'string' ? { description } : {}),
+      ...(Array.isArray(languages) && languages.every((value): value is string => typeof value === 'string') ? { languages } : {}),
+      ...(thumbnailUrl !== null && isObject(thumbnail) ? { thumbnail: { url: thumbnailUrl, stats: null, crops: parseImageCrops(thumbnail.crops, CAMPAIGN_IMAGE_USES) } } : {}),
+      modules: parseModulesInput(draft.modules, defaults.modules) ?? defaults.modules,
+      retention: parseMessageRetention(draft.retention) ?? defaults.retention,
+      logRetention: parseMessageRetention(draft.logRetention) ?? defaults.logRetention,
+      rules: parseCharacterRulesInput(draft.rules) ?? defaults.rules,
     };
   } catch {
     return null;
@@ -224,8 +227,7 @@ export default function CampaignWizard({
     }
 
     return list;
-    // Only the set of active modules changes the step list.
-  }, [data.modules, mode, canDelete, campaignId, publicId, initial.title, t, dictionary.imageUpload, dictionary.roles, storage, transferCandidates, lang, userId]);
+  }, [mode, canDelete, campaignId, publicId, initial.title, t, dictionary.imageUpload, dictionary.roles, storage, transferCandidates, lang, userId]);
 
   const handleSubmit = async () => {
     setIsSubmitting(true);

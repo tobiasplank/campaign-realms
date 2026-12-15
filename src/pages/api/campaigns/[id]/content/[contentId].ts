@@ -11,9 +11,8 @@
  * DELETE  removes the row with its history and grants (DM roles).
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../../lib/http';
+import { json, readJsonBody } from '../../../../../lib/http';
 import { UUID } from '../../../../../lib/characters/server';
-import { readJsonBody } from '../../../../../lib/characters/wire';
 import { contentError, contentRequest, contentWriteError, loadCampaignContent } from '../../../../../lib/campaignContent/server';
 import { MAX_CONTENT_BODY_BYTES, parseSaveContentBody, toSaveArgs } from '../../../../../lib/campaignContent/wire';
 

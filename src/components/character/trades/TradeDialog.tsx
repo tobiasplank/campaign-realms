@@ -279,7 +279,7 @@ function OfferStep({
         await ledger.deposit(target.id, offer.coins, offer.items, reason.trim());
         showToast(dictionary.partyStorage.deposited);
       } else if (mode === 'gift') {
-        await ledger.offer(target.id, offer.coins, offer.items, reason.trim(), {});
+        await ledger.offer(target.id, offer.coins, offer.items, reason.trim());
         showToast(t.sent);
       } else {
         await ledger.negotiate(target.id, offer);

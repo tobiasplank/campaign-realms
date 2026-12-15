@@ -1,6 +1,13 @@
+/**
+ * POST /api/admin/users/toggle-admin: grants or removes the platform admin
+ * flag (never on oneself), logged in the audit log.
+ */
 import type { APIRoute } from 'astro';
 import { adminRequest } from '../../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../../lib/audit';
+import { errorCode } from '../../../../lib/api/errors';
+import { hasOnly, isObject, isUuid } from '../../../../lib/validate';
+import { readJsonOrNull } from '../../../../lib/http';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const gate = await adminRequest(locals);
@@ -8,9 +15,11 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const { db, userId } = gate;
 
   try {
-    const body = await request.json();
-    const targetUserId = body.userId?.trim();
-    const newIsAdmin = Boolean(body.isAdmin);
+    const body = await readJsonOrNull(request);
+    const input = isObject(body) && hasOnly(body, ['userId', 'isAdmin']) && typeof body.isAdmin === 'boolean' ? body : null;
+    const rawId = input?.userId;
+    const targetUserId = isUuid(rawId) ? rawId : '';
+    const newIsAdmin = input?.isAdmin === true;
 
     if (!targetUserId) {
       return new Response(
@@ -73,13 +82,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
     }
 
     // Sync app_metadata in Auth
-    try {
-      await db.auth.admin.updateUserById(targetUserId, {
-        app_metadata: { is_admin: newIsAdmin },
-      });
-    } catch (authSyncErr: any) {
-      console.warn('[Admin Toggle] Auth metadata sync notice:', authSyncErr?.message);
-    }
+    const { error: authSyncError } = await db.auth.admin.updateUserById(targetUserId, {
+      app_metadata: { is_admin: newIsAdmin },
+    });
+    if (authSyncError) console.warn('[Admin Toggle] Auth metadata sync failed:', errorCode(authSyncError));
 
     // Audit log
     await logAdminAction({
@@ -99,7 +105,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       JSON.stringify({ success: true, isAdmin: newIsAdmin }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
+  } catch {
     return new Response(
       JSON.stringify({ success: false, error: 'serverError', message: locals.t('api.serverError') }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }

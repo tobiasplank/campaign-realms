@@ -28,6 +28,7 @@ export default function Icon({ name, size = '1.25em', label, className }: IconPr
       aria-label={label}
       aria-hidden={label ? undefined : true}
       focusable="false"
+      // eslint-disable-next-line no-restricted-syntax -- the icon registry is built from the bundled icon sets, never from user text (SEC-6 exception)
       dangerouslySetInnerHTML={{ __html: icon.body }}
     />
   );

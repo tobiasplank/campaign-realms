@@ -1,7 +1,8 @@
 /**
  * A roll a DM role asked for (play requests): the player sees which roll,
  * picks advantage or disadvantage and rolls it with their own roller, or
- * declines. Several asks wait in order.
+ * declines. Several asks wait in order. A roll asked with a follow-up
+ * (`then: 'heal'`) applies it here, in the owner's browser.
  */
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
@@ -13,7 +14,16 @@ import type { AskedRoll } from './usePlayRequests';
 
 const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
 
-export default function RollAskDialog({ asks, roller, onDone, dictionary }: { asks: AskedRoll[]; roller: Roller; onDone: (id: string) => void; dictionary: TranslationDictionary }) {
+interface RollAskDialogProps {
+  asks: AskedRoll[];
+  roller: Roller;
+  onDone: (id: string) => void;
+  /** Heals the character after a roll asked with `then: 'heal'` (a potion a DM role used) */
+  onHeal: (amount: number) => void;
+  dictionary: TranslationDictionary;
+}
+
+export default function RollAskDialog({ asks, roller, onDone, onHeal, dictionary }: RollAskDialogProps) {
   const t = dictionary.characters.play.requests;
   const ask = asks[0];
   if (!ask) return null;
@@ -21,7 +31,10 @@ export default function RollAskDialog({ asks, roller, onDone, dictionary }: { as
   const value = roll.type === 'd20' ? `d20 ${signed(roll.modifier)}` : roll.formula;
   const rollNow = () => {
     if (roll.type === 'd20') roller.d20(roll.kind, roll.label, roll.modifier, roll.ability);
-    else roller.formula(roll.kind, roll.label, roll.formula, { ...(roll.critical ? { critical: true } : {}), ...(roll.percent !== undefined ? { percent: roll.percent } : {}) });
+    else {
+      const entry = roller.formula(roll.kind, roll.label, roll.formula, { ...(roll.critical ? { critical: true } : {}), ...(roll.percent !== undefined ? { percent: roll.percent } : {}) });
+      if (entry && roll.then === 'heal') onHeal(entry.total);
+    }
     onDone(ask.id);
   };
   return (

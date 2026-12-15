@@ -4,7 +4,7 @@ import { parseRewardPlan } from '../events';
 import { rewardPlan } from '../launch';
 import type { PreparedParticipant } from '../prepared';
 
-const goblin: OpponentFacts = { xp: 50, challengeRating: 0.25, creatureType: 'humanoid', gear: [{ ref: 'srd:item:scimitar', quantity: 1 }, { ref: 'srd:item:leather-armor', quantity: 1 }] };
+const goblin: OpponentFacts = { xp: 50, creatureType: 'humanoid', gear: [{ ref: 'srd:item:scimitar', quantity: 1 }, { ref: 'srd:item:leather-armor', quantity: 1 }] };
 const facts = (source: string) => (source === 'srd:goblin-warrior' ? goblin : null);
 const stages = [{ id: 'good', value: 100, armor: 0 }, { id: 'worn', value: 50, armor: 10 }] as never;
 const base = { facts, stages: [], isArmor: () => false, pool: [], random: () => 0.5 };

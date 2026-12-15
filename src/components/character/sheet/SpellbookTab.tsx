@@ -130,7 +130,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
   const stats = useMemo(() => castingStats(sheet), [sheet]);
   const distinct = distinctStats(stats);
   const statsOf = (entry: SpellbookEntry): CastingStats | null => stats.find((entry2) => entry2.key === entry.statsKey) ?? stats[0] ?? null;
-  const modifierOf = (entry: CastingStats | null) => (entry ? entry.attackBonus - sheet.proficiencyBonus : 0);
+  const modifierOf = (entry: CastingStats | null) => entry?.modifier ?? 0;
   const sourceName = (entry: CastingStats) => labels.entry(entry.kind === 'class' ? 'class' : entry.kind, entry.ref);
 
   // Prepared spells as rest choices on top of the approved build
@@ -263,7 +263,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
       return [...(favored.length > 0 ? [['favorites', favored] as const] : []), ...levels];
     };
     return { ready: byLevel(list.filter((entry) => !entry.bookOnly)), learned: byLevel(list.filter((entry) => entry.bookOnly)) };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts are fixed for the page
   }, [shownEntries, filter, content, name, lang, visible, play?.state, play?.limits, favorites]);
   const levels = useMemo(() => [...new Set(shownEntries.map((entry) => entry.level))].sort((a, b) => a - b), [shownEntries]);
 

@@ -53,7 +53,8 @@ export function partyBudget(levels: readonly number[]): PartyBudget {
 /**
  * Where an encounter's XP lands: below half the Low budget it is trivial,
  * then Low, Moderate and High up to their budgets, and above the High
- * budget deadly (beyond what the table plans for).
+ * budget deadly (beyond what the table plans for). Trivial and deadly
+ * ("Beyond High") are house rule bands around the SRD's three ([LEGAL-3]).
  */
 export function difficultyOf(xp: number, budget: PartyBudget): Difficulty | null {
   if (budget.high <= 0) return null;

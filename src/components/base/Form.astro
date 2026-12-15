@@ -1,4 +1,8 @@
 ---
+/**
+ * Base primitive ([ARCH-3]): form frame with header, error/success banners,
+ * field slot, submit button with loading state and footer.
+ */
 import Icon from './Icon.astro';
 import type { HTMLAttributes } from 'astro/types';
 import Heading from './Heading.astro';
@@ -124,7 +128,7 @@ const {
   {Astro.slots.has('footer') ? (
     <slot name="footer" />
   ) : (footerText || footerLinkText) ? (
-    <div class="text-center text-xs text-fg-muted pt-3 border-t border-slate-800">
+    <div class="text-center text-xs text-fg-muted pt-3 border-t border-line-subtle">
       <span>{footerText}</span>
       {footerLinkText && footerLinkHref && (
         <Link href={footerLinkHref} variant="ghost" class="font-semibold ml-1">
@@ -137,12 +141,12 @@ const {
 
 <style>
   .form__success-alert {
-    background-color: var(--alert-success-bg, rgba(13, 40, 24, 0.7));
-    border: 1px solid var(--alert-success-border, rgba(45, 106, 79, 0.8));
-    color: var(--alert-success-text, #d8f3dc);
+    background-color: var(--alert-success-bg);
+    border: 1px solid var(--alert-success-border);
+    color: var(--alert-success-text);
   }
 
   .form__success-icon {
-    color: var(--alert-success-icon, #74c69d);
+    color: var(--alert-success-icon);
   }
 </style>

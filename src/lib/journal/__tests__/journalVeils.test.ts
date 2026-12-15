@@ -47,4 +47,9 @@ describe('journal secret passages (J3)', () => {
     expect(resolveVeils(text, new Map([[A, 'secret']]), { [B]: 'tip' }, 'Veiled')).toContain('secret');
     expect(resolveVeils(text, new Map(), { [B]: 'tip' }, 'Veiled')).not.toContain('secret');
   });
+
+  it('marks opened passages when the export asks for it', () => {
+    const text = `Before ${veilToken(A)} after ${veilToken(B)}`;
+    expect(resolveVeils(text, new Map([[A, 'secret']]), { [B]: 'tip' }, 'Veiled', (passage) => `[Secret: ${passage}]`)).toBe('Before [Secret: secret] after [tip]');
+  });
 });

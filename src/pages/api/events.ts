@@ -1,7 +1,12 @@
+/**
+ * GET /api/events: SSE relay of Realtime change signals for one campaign or
+ * the user ([ARCH-5]); cookie auth and a membership check, signals only, never
+ * row data.
+ */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../lib/supabase';
 import { listen, realtimeAvailable } from '../../lib/realtime/hub';
-import { isUuid } from '../../lib/realtime/signal';
+import { isUuid } from '../../lib/validate';
 
 const HEARTBEAT_MS = 25_000;
 

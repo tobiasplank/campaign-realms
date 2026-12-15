@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { reencryptRecoveryVault } from '../vault';
 import { generateRecoveryMnemonic } from '../recoverySeed';
-import { isVaultEnvelope, parseVaultPublicKeys, parseVaultResponse, parseVaultUpload, VAULT_ENVELOPE_MAX_LENGTH } from '../vaultWire';
+import { isVaultEnvelope, parseHybridPrivateKeys, parseVaultEnvelope, parseVaultPublicKeys, parseVaultResponse, parseVaultUpload, VAULT_ENVELOPE_MAX_LENGTH } from '../vaultWire';
 
 const b64 = (bytes: number) => Buffer.from(new Uint8Array(bytes).fill(7)).toString('base64');
 const envelope = JSON.stringify({ ciphertext: b64(8000), iv: b64(12) });
@@ -93,5 +93,28 @@ describe('parseVaultResponse', () => {
     expect(parseVaultResponse({ success: true, publicKeys: { x25519PublicKey: 'x' }, vaults: [] })).toBeNull();
     expect(parseVaultResponse({ success: true, publicKeys })).toBeNull();
     expect(parseVaultResponse(null)).toBeNull();
+  });
+});
+
+describe('decrypted vault contents (WP-21, F-A5-16)', () => {
+  const keys = { x25519PrivateKey: b64(32), mlkemSecretKey: b64(2400) };
+  const signingKeys = { ed25519PrivateKey: b64(32), mldsaSecretKey: b64(4032) };
+
+  it('reads the stored envelope', () => {
+    expect(parseVaultEnvelope(envelope)).toEqual(JSON.parse(envelope));
+    expect(parseVaultEnvelope('{"ciphertext":"x"}')).toBeNull();
+    expect(parseVaultEnvelope(42)).toBeNull();
+  });
+
+  it('accepts encryption keys with or without both signing keys', () => {
+    expect(parseHybridPrivateKeys(keys)).toEqual(keys);
+    expect(parseHybridPrivateKeys({ ...keys, ...signingKeys })).toEqual({ ...keys, ...signingKeys });
+  });
+
+  it('rejects missing, half and unknown keys', () => {
+    expect(parseHybridPrivateKeys({ x25519PrivateKey: keys.x25519PrivateKey })).toBeNull();
+    expect(parseHybridPrivateKeys({ ...keys, ed25519PrivateKey: signingKeys.ed25519PrivateKey })).toBeNull();
+    expect(parseHybridPrivateKeys({ ...keys, extra: 'x' })).toBeNull();
+    expect(parseHybridPrivateKeys({ ...keys, mlkemSecretKey: 'not base64!' })).toBeNull();
   });
 });

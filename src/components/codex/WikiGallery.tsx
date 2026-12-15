@@ -24,6 +24,7 @@ export function useWikiImage(image: WikiImage | null): string | null | undefined
     return () => {
       active = false;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the stored image changes, not with every new object
   }, [image?.path, image?.key]);
   return url;
 }

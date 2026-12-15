@@ -1,4 +1,8 @@
 ---
+/**
+ * Sign-in form (password or user name) with SSO buttons; the page script posts
+ * to /api/auth/login and translates its answer codes.
+ */
 import Form from '../base/Form.astro';
 import Input from '../base/Input.astro';
 import Link from '../base/Link.astro';
@@ -72,6 +76,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
 
   const texts = pageMessages('login-texts');
   import { rememberPendingEmail } from '../../lib/auth/pendingEmail';
+  import { readAnswer } from '../../lib/api/client';
 
   const form = document.getElementById('login-form') as HTMLFormElement | null;
   const submitBtn = document.getElementById('login-form-submit-btn') as HTMLButtonElement | null;
@@ -82,7 +87,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
 
   function showError(msgKey: string) {
     if (errorAlert && errorText) {
-      errorText.textContent = texts[msgKey] ?? (msgKey || texts.unknownError);
+      errorText.textContent = texts[msgKey] ?? texts.unknownError;
       errorAlert.classList.remove('hidden');
     }
   }
@@ -130,21 +135,23 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
           body: JSON.stringify({ identifier, password, redirect }),
         });
 
-        const data = await response.json();
+        const data = await readAnswer(response);
+        const error = data.text('error');
+        const pendingEmail = data.text('email');
 
-        if (data.error === 'emailNotConfirmed' && typeof data.email === 'string') {
-          rememberPendingEmail(data.email);
+        if (error === 'emailNotConfirmed' && pendingEmail) {
+          rememberPendingEmail(pendingEmail);
           window.location.href = `/register/check-email?redirect=${encodeURIComponent(redirect)}`;
           return;
         }
-        if (!response.ok || data.error) {
-          showError(data.error || 'invalidCredentials');
+        if (!response.ok || error) {
+          showError(error ?? 'invalidCredentials');
           setLoading(false);
           return;
         }
 
-        window.location.href = data.redirect || redirect || '/dashboard';
-      } catch (err) {
+        window.location.href = data.text('redirect') || redirect || '/dashboard';
+      } catch {
         showError('serverError');
         setLoading(false);
       }

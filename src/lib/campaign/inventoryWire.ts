@@ -4,9 +4,13 @@
  */
 import type { SealedInventoryChange } from '../crypto/inventory';
 import type { HybridPublicKeys, SigningPublicKeys } from '../crypto/types';
+import { hybridKeysWire, signingKeysWire } from '../crypto/keysWire';
+import { arr, int, looseObject, nullable, obj, oneOf, record, str, type Parser } from '../api/wire';
 
 export type InventoryAuthorRole = 'dm' | 'owner' | 'leader';
 export type InventoryStatus = 'pending' | 'applied' | 'declined' | 'withdrawn';
+/** Deposits, gifts and trades of members wait for a DM browser's check (audit WP-05c) */
+export type InventoryCheckState = 'waiting' | 'confirmed' | 'declined';
 
 export interface StoredInventoryEntry {
   id: string;
@@ -31,6 +35,8 @@ export interface StoredInventoryEntry {
   decidedBy: string | null;
   /** The shop of a shop request (phase H) */
   shopId: string | null;
+  /** Null for entries that need no check (and every entry written before WP-05c) */
+  checkState: InventoryCheckState | null;
 }
 
 export interface InventoryOwner {
@@ -89,6 +95,7 @@ export type InventoryWrite =
   | { trade: { fromId: string; toId: string; entries: CharacterEntryWrite[] } }
   /** The receiving side accepts or declines an offer; the member who offered may withdraw it */
   | { decideTrade: { distributionId: string; decision: RequestDecision } }
+  | { checkTransfer: { distributionId: string; confirmed: boolean } }
   /** The owner moves own items to another condition stage (phase L): at once (wear, repair) or as a request */
   | { condition: { mode: ConditionChangeMode; entry: CharacterEntryWrite } }
   /** DM roles decide a repair request; the member who asked may withdraw it */
@@ -101,7 +108,12 @@ export type InventoryWrite =
   | { share: { partyId: string; rows: { entryId: string; userId: string; wrappedKey: string }[] } }
   | { shareNpc: { characterId: string; rows: { entryId: string; wrappedKey: string }[] } }
   /** Readers wrap their entries for the current DM key after a rotation */
-  | { rewrapDm: { dmKeyVersion: number; rows: { entryId: string; wrappedKey: string }[] } };
+  | { rewrapDm: { dmKeyVersion: number; rows: { entryId: string; wrappedKey: string }[] } }
+  /** DM roles: entries whose DM wrap doesn't open, so their readers wrap them again (F-A5-3) */
+  | { flagDmWraps: { entryIds: string[] } };
+
+/** Entries a DM browser reports as broken per request */
+export const MAX_FLAGGED_WRAPS = 200;
 
 /** An entry the caller reads that is still wrapped for an older DM key */
 export interface StaleInventoryEntry {
@@ -116,4 +128,43 @@ export interface StaleInventoryEntry {
 export const INVENTORY_STATUSES = ['pending', 'applied', 'declined', 'withdrawn'] as const;
 export const toInventoryStatus = (value: unknown): InventoryStatus | null =>
   (INVENTORY_STATUSES as readonly unknown[]).includes(value) ? (value as InventoryStatus) : null;
+export const toCheckState = (value: unknown): InventoryCheckState | null => (value === 'waiting' || value === 'confirmed' || value === 'declined' ? value : null);
 export const toAuthorRole = (value: unknown): InventoryAuthorRole => (value === 'owner' || value === 'leader' ? value : 'dm');
+
+// ---------------------------------------------------------------------------
+// Response parsers (audit fix plan WP-21, F-A5-11)
+// ---------------------------------------------------------------------------
+
+const storedEntryWire: Parser<StoredInventoryEntry> = obj({
+  id: str,
+  characterId: nullable(str),
+  partyId: nullable(str),
+  authorId: str,
+  authorRole: oneOf(['dm', 'owner', 'leader'] as const),
+  status: oneOf(['pending', 'applied', 'declined', 'withdrawn'] as const),
+  distributionId: nullable(str),
+  dmKeyVersion: int,
+  readerKeyVersion: int,
+  dmWrappedKey: str,
+  readerWrappedKey: nullable(str),
+  sealed: obj({ iv: str, ciphertext: str, signature: str }),
+  createdAt: str,
+  decidedBy: nullable(str),
+  shopId: nullable(str),
+  checkState: nullable(oneOf(['waiting', 'confirmed', 'declined'] as const)),
+});
+
+const ownerWire: Parser<InventoryOwner> = obj({ id: str, publicKeys: nullable(hybridKeysWire) });
+
+export const inventoryResponseWire: Parser<InventoryResponse> = looseObject({
+  entries: arr(storedEntryWire),
+  authors: record(signingKeysWire),
+  owners: record(ownerWire),
+  members: record(arr(ownerWire)),
+});
+
+export const staleEntriesWire = looseObject({
+  stale: arr(obj({ entryId: str, characterId: nullable(str), partyId: nullable(str), wrappedKey: str, readerKeyVersion: int })),
+});
+
+export const missingWrapsWire = looseObject({ missing: arr(obj({ entryId: str, userId: str })) });

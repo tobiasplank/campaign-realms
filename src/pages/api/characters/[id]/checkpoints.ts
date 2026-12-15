@@ -1,6 +1,9 @@
+/**
+ * POST/DELETE /api/characters/<id>/checkpoints: stores or drops a checkpoint
+ * of the sealed sections.
+ */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
-import { readJsonBody } from '../../../../lib/characters/wire';
+import { json, readJsonBody } from '../../../../lib/http';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';
 import { isOwnerCheckpointReason } from '../../../../lib/characters/checkpoints';
 

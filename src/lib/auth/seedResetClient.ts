@@ -3,12 +3,12 @@
  * src/lib/auth/seedReset.ts). The seed opens the vault locally; only the
  * decapsulated challenge secret goes to the server.
  */
-import { decryptJson } from '../crypto/aes';
+import { openVaultRecord } from '../crypto/vault';
 import { base64ToBytes, bytesToBase64 } from '../crypto/encoding';
 import { decapsulateHybrid } from '../crypto/hybridKem';
 import { deriveVaultKeyFromMnemonic, verifyRecoveryMnemonic } from '../crypto/recoverySeed';
 import type { HybridPrivateKeys } from '../crypto/types';
-import type { SeedChallengeResponse } from './seedReset';
+import { bool, looseObject, obj, parseWire, str } from '../api/wire';
 
 export interface PreparedSeedReset {
   challengeId: string;
@@ -23,10 +23,21 @@ export class SeedResetError extends Error {
   }
 }
 
-async function postJson(url: string, body: unknown): Promise<{ status: number; data: Record<string, unknown> }> {
+async function postJson(url: string, body: unknown): Promise<{ status: number; data: unknown }> {
   const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  return { status: response.status, data: (await response.json().catch(() => ({}))) as Record<string, unknown> };
+  const data: unknown = await response.json().catch(() => ({}));
+  return { status: response.status, data };
 }
+
+/** The server's error code, or `fallback` */
+const errorCodeOf = (data: unknown, fallback: string): string => parseWire(looseObject({ error: str }), data)?.error || fallback;
+
+const parseChallenge = looseObject({
+  challengeId: str,
+  userId: str,
+  vault: obj({ encryptedPrivateKey: str, kdfSalt: str }),
+  encapsulation: obj({ ephemeralX25519PublicKey: str, mlkemCiphertext: str }),
+});
 
 export const normalizeMnemonic = (mnemonic: string): string => mnemonic.trim().toLowerCase().split(/\s+/).join(' ');
 
@@ -35,13 +46,14 @@ export async function prepareSeedReset(identifier: string, mnemonic: string): Pr
   const words = normalizeMnemonic(mnemonic);
   if (!verifyRecoveryMnemonic(words)) throw new SeedResetError('wrongSeed');
   const { status, data } = await postJson('/api/auth/seed-reset/challenge', { identifier });
-  if (status !== 200) throw new SeedResetError(typeof data.error === 'string' ? data.error : 'serverError');
-  const challenge = data as unknown as SeedChallengeResponse;
+  if (status !== 200) throw new SeedResetError(errorCodeOf(data, 'serverError'));
+  const challenge = parseWire(parseChallenge, data);
+  if (!challenge) throw new SeedResetError('serverError');
 
   let privateKeys: HybridPrivateKeys;
   try {
     const vaultKey = await deriveVaultKeyFromMnemonic(words, '', base64ToBytes(challenge.vault.kdfSalt));
-    privateKeys = await decryptJson<HybridPrivateKeys>(vaultKey, JSON.parse(challenge.vault.encryptedPrivateKey));
+    privateKeys = await openVaultRecord(vaultKey, challenge.vault.encryptedPrivateKey);
   } catch {
     // Wrong seed, or an identifier without account: both look the same
     throw new SeedResetError('wrongSeed');
@@ -59,5 +71,5 @@ export async function completeSeedReset(prepared: PreparedSeedReset, password: s
     confirmPassword,
     mfaCode: mfaCode || undefined,
   });
-  if (status !== 200 || !data.success) throw new SeedResetError(typeof data.error === 'string' ? data.error : 'serverError');
+  if (status !== 200 || !parseWire(looseObject({ success: bool }), data)?.success) throw new SeedResetError(errorCodeOf(data, 'serverError'));
 }

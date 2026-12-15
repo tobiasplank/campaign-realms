@@ -7,6 +7,8 @@
  * asking the server. Plaintext ids only.
  */
 import type { PartyMembership } from './parties';
+import { fetchWire } from '../api/client';
+import { arr, looseObject, nullable, obj, oneOf, str, type Parser } from '../api/wire';
 
 export interface PartySettings {
   partyId: string;
@@ -95,18 +97,31 @@ export type RosterAction =
   | { action: 'characterInactive'; characterId: string; inactive: boolean }
   | { action: 'partyInactive'; partyId: string; inactive: boolean };
 
-async function call<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init?.headers } });
-  const body = (await response.json().catch(() => ({}))) as { success?: boolean; error?: string } & T;
-  if (!response.ok || !body.success) throw new Error(body.error ?? 'request failed');
-  return body;
-}
+const call = <T>(url: string, init: RequestInit | undefined, parser: Parser<T>): Promise<T> =>
+  fetchWire(url, init, parser, (_status, message) => new Error(message ?? 'request failed'), { requireSuccess: true });
+
+const rosterWire: Parser<Roster> = obj({
+  settings: arr(
+    obj(
+      {
+        partyId: str,
+        inactiveSince: nullable(str),
+        leaderCharacterId: nullable(str),
+        leaderSource: nullable(oneOf(['dm', 'vote'] as const)),
+        leaderSince: nullable(str),
+      },
+      { deputyCharacterId: nullable(str) },
+    ),
+  ),
+  votes: arr(obj({ partyId: str, voterCharacterId: str, choiceCharacterId: nullable(str) })),
+  inactiveCharacters: arr(str),
+});
 
 export async function fetchRoster(campaignId: string): Promise<Roster> {
-  const { roster } = await call<{ roster: Roster }>(`/api/campaigns/${campaignId}/roster`);
+  const { roster } = await call(`/api/campaigns/${campaignId}/roster`, undefined, looseObject({ roster: rosterWire }));
   return roster;
 }
 
 export async function changeRoster(campaignId: string, change: RosterAction): Promise<void> {
-  await call(`/api/campaigns/${campaignId}/roster`, { method: 'POST', body: JSON.stringify(change) });
+  await call(`/api/campaigns/${campaignId}/roster`, { method: 'POST', body: JSON.stringify(change) }, looseObject({}));
 }

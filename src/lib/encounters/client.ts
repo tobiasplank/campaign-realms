@@ -6,8 +6,10 @@
 import { decryptCampaignMessage, encryptCampaignMessage } from '../crypto/campaignCrypto';
 import type { Identity } from '../crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
-import { EVENT_VERSION, parseEventBody, type DmEvent, type EncounterEvent, type EventScope, type PublicEvent } from './events';
+import { COMBATANTS_MAX, EVENT_VERSION, eventProblem, parseEventBody, type DmEvent, type EncounterEvent, type EventScope, type PublicEvent } from './events';
 import type { Authority } from './state';
+import { fetchWire } from '../api/client';
+import { arr, int, looseObject, nullable, obj, oneOf, record, str, type Parser } from '../api/wire';
 
 export interface RunningEncounter {
   id: string;
@@ -45,15 +47,22 @@ export class EncounterError extends Error {
 
 const url = (campaignId: string) => `/api/campaigns/${campaignId}/encounters`;
 
-async function request<T>(campaignId: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url(campaignId), { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init?.headers } });
-  const body = (await response.json().catch(() => ({}))) as { success?: boolean; error?: string } & T;
-  if (!response.ok || !body.success) throw new EncounterError(response.status, body.error ?? 'request failed');
-  return body;
-}
+const request = <T>(campaignId: string, init: RequestInit | undefined, parser: Parser<T>): Promise<T> =>
+  fetchWire(url(campaignId), init, parser, (status, message) => new EncounterError(status, message ?? 'request failed'), { requireSuccess: true });
+
+const done = looseObject({});
+
+const parseEnvelope: Parser<EncounterEnvelope> = obj({ seq: int, authorId: nullable(str), scope: oneOf(['all', 'gm'] as const), keyVersion: int, iv: str, ciphertext: str, createdAt: str });
+
+const parseLoaded = looseObject({
+  encounter: nullable(obj({ id: str, startedAt: str, startedBy: nullable(str) })),
+  events: arr(parseEnvelope),
+  dmIds: arr(str),
+  owners: record(str),
+});
 
 export async function loadRunningEncounter(campaignId: string, identity: Identity): Promise<LoadedEncounter> {
-  const body = await request<{ encounter: RunningEncounter | null; events: EncounterEnvelope[]; dmIds: string[]; owners: Record<string, string> }>(campaignId);
+  const body = await request(campaignId, undefined, parseLoaded);
   const authority: Authority = { dmIds: new Set(body.dmIds), owners: new Map(Object.entries(body.owners)) };
   if (!body.encounter) return { encounter: null, events: [], authority, unreadable: 0 };
   const keys = await ensureCampaignKeys(campaignId, identity);
@@ -78,20 +87,51 @@ export async function loadRunningEncounter(campaignId: string, identity: Identit
 
 export type OutgoingEvent = { scope: 'all'; event: PublicEvent } | { scope: 'gm'; event: DmEvent };
 
-/** Appends events in the given order */
-export async function appendEvents(campaignId: string, encounterId: string, keys: CampaignKeys, events: readonly OutgoingEvent[]): Promise<void> {
+/** An outgoing event that readers would reject, found before anything was sent (audit WP-16) */
+export class EventCheckError extends Error {
+  constructor(readonly problem: 'invalid' | 'too-large' | 'too-many') {
+    super(problem);
+    this.name = 'EventCheckError';
+  }
+}
+
+/**
+ * Checks every event before one is sent: it must parse as its readers parse
+ * it and fit the size cap, and the encounter may hold at most
+ * `COMBATANTS_MAX` combatants (`present`: those already in it).
+ */
+export function checkEvents(events: readonly OutgoingEvent[], present = 0): void {
+  let joining = 0;
+  for (const { scope, event } of events) {
+    const problem = eventProblem(event, scope);
+    if (problem) throw new EventCheckError(problem);
+    if (event.t === 'join') joining += event.combatants.length;
+  }
+  if (present + joining > COMBATANTS_MAX) throw new EventCheckError('too-many');
+}
+
+/** Appends events in the given order, after checking all of them */
+export async function appendEvents(campaignId: string, encounterId: string, keys: CampaignKeys, events: readonly OutgoingEvent[], present = 0): Promise<void> {
+  checkEvents(events, present);
   for (const { scope, event } of events) {
     const key = scope === 'all' ? keys.keys.campaign : keys.keys.dm;
     if (!key) throw new EncounterError(409, 'key missing');
     const { ciphertext, iv } = await encryptCampaignMessage(key.key, { v: EVENT_VERSION, event });
-    await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'append', encounterId, scope, keyVersion: key.version, iv, ciphertext }) });
+    await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'append', encounterId, scope, keyVersion: key.version, iv, ciphertext }) }, done);
   }
 }
 
-export async function startEncounter(campaignId: string): Promise<string> {
-  return (await request<{ id: string }>(campaignId, { method: 'POST', body: JSON.stringify({ action: 'start' }) })).id;
+async function startEncounter(campaignId: string): Promise<string> {
+  return (await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'start' }) }, looseObject({ id: str }))).id;
+}
+
+/** Starts an encounter with its first events; checks them first, so a refused launch leaves no encounter behind */
+export async function launchEncounter(campaignId: string, keys: CampaignKeys, events: readonly OutgoingEvent[]): Promise<void> {
+  checkEvents(events);
+  const encounterId = await startEncounter(campaignId);
+  await appendEvents(campaignId, encounterId, keys, events);
 }
 
 export async function endEncounter(campaignId: string, encounterId: string): Promise<void> {
-  await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'end', encounterId }) });
+  await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'end', encounterId }) }, done);
 }

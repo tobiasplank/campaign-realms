@@ -1,6 +1,15 @@
+/**
+ * POST /api/admin/campaigns/suspend: suspends a campaign with a reason, logged
+ * in the audit log.
+ */
 import type { APIRoute } from 'astro';
 import { adminRequest } from '../../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../../lib/audit';
+import { hasOnly, isObject, isText, isUuid } from '../../../../lib/validate';
+import { readJsonOrNull } from '../../../../lib/http';
+
+/** Longest reason stored in the audit log */
+const REASON_MAX = 500;
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const gate = await adminRequest(locals);
@@ -8,9 +17,13 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const { db, userId } = gate;
 
   try {
-    const body = await request.json();
-    const campaignId = body.campaignId?.trim();
-    const reason = (body.reason || locals.t('admin.messages.suspendReasonDefault')).trim();
+    const body = await readJsonOrNull(request);
+    const input = isObject(body) && hasOnly(body, ['campaignId', 'reason']) ? body : null;
+    const rawId = input?.campaignId;
+    const rawReason = input?.reason;
+    const validReason = rawReason === undefined || rawReason === '' || isText(rawReason, REASON_MAX);
+    const campaignId = isUuid(rawId) && validReason ? rawId : '';
+    const reason = isText(rawReason, REASON_MAX) ? rawReason.trim() : locals.t('admin.messages.suspendReasonDefault');
 
     if (!campaignId) {
       return new Response(
@@ -67,7 +80,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       JSON.stringify({ success: true, message: locals.t('api.admin.suspended') }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
+  } catch {
     return new Response(
       JSON.stringify({ success: false, error: 'serverError', message: locals.t('api.serverError') }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }

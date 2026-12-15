@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { baseValueCp, coinsFor, generateLoot, itemValueCp, pickItems, typeFactor, type PoolItem } from '../lootGenerator';
 import { difficultyOf, partyBudget, statBlockXp } from '../difficulty';
 
-const goblin = { xp: 50, challengeRating: 0.25, creatureType: 'humanoid' };
-const wolf = { xp: 50, challengeRating: 0.25, creatureType: 'beast' };
+const goblin = { xp: 50, creatureType: 'humanoid' };
+const wolf = { xp: 50, creatureType: 'beast' };
 const pool: PoolItem[] = [
   { ref: 'srd:item:healers-kit', cost: 500, consumable: false },
   { ref: 'srd:item:potion-of-healing', cost: 5000, consumable: true },
@@ -21,11 +21,15 @@ describe('loot generator', () => {
     expect(typeFactor('dragon')).toBe(2);
   });
 
-  it('pays low tiers in silver and copper, high tiers in gold and platinum', () => {
-    const low = coinsFor(2345, 1);
-    expect(sum(low)).toBe(2345);
+  it('pays small sums in silver and copper, large ones in gold and platinum', () => {
+    const low = coinsFor(1234);
+    expect(sum(low)).toBe(1234);
     expect(low.gp).toBeUndefined();
-    const high = coinsFor(1_234_567, 20);
+    const middle = coinsFor(23_456);
+    expect(sum(middle)).toBe(23_456);
+    expect(middle.gp).toBeGreaterThan(0);
+    expect(middle.pp).toBeUndefined();
+    const high = coinsFor(1_234_567);
     expect(sum(high)).toBe(1_234_567);
     expect(high.pp).toBeGreaterThan(0);
   });

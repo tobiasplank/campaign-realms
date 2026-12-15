@@ -12,6 +12,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { InputRule, Mark, mergeAttributes, Node } from '@tiptap/core';
+import type { DOMOutputSpec } from '@tiptap/pm/model';
 import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
@@ -129,12 +130,11 @@ interface VeilOptions {
 const veilAttributes = () => ({ id: { default: null, rendered: false }, size: { default: 1, rendered: false }, hint: { default: null, rendered: false } });
 
 /** DOM of a veil placeholder; the same classes as the reader's veil */
-function veilDom(tag: 'span' | 'div', attrs: Record<string, unknown>, label: string, shape: string) {
+function veilDom(tag: 'span' | 'div', attrs: Record<string, unknown>, label: string, shape: string): DOMOutputSpec {
   const hint = typeof attrs.hint === 'string' && attrs.hint ? attrs.hint : null;
-  const className = `realm-veil realm-veil--v${veilVariant(attrs.id as string)} ${shape} realm-veil--size-${attrs.size} ${hint ? 'realm-veil--text' : 'realm-veil--empty'}`;
-  const dom: [string, Record<string, string>, ...unknown[]] = [tag, { class: className, role: 'img', 'aria-label': hint ? `${label}: ${hint}` : label }];
-  if (hint) dom.push(['span', { class: 'realm-veil__mark' }, hint]);
-  return dom as never;
+  const className = `realm-veil realm-veil--v${veilVariant(typeof attrs.id === 'string' ? attrs.id : '')} ${shape} realm-veil--size-${attrs.size} ${hint ? 'realm-veil--text' : 'realm-veil--empty'}`;
+  const attributes = { class: className, role: 'img', 'aria-label': hint ? `${label}: ${hint}` : label };
+  return hint ? [tag, attributes, ['span', { class: 'realm-veil__mark' }, hint]] : [tag, attributes];
 }
 
 /** Placeholder of a passage the editor can't open */

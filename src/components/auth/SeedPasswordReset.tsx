@@ -4,7 +4,7 @@
  * browser; afterwards the vault stays unlocked, so the user lands directly
  * on the dashboard.
  */
-import { useState, type FormEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import TextField from '../base/TextField';
@@ -34,7 +34,7 @@ export default function SeedPasswordReset({ labels, errors }: { labels: Labels; 
     return (errors as Record<string, string>)[code] ?? errors.unknownError;
   };
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const invalid = validateNewPassword(password, confirm);
     if (invalid) {

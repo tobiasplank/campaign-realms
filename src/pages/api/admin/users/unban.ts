@@ -1,6 +1,11 @@
+/**
+ * POST /api/admin/users/unban: lifts a ban, logged in the audit log.
+ */
 import type { APIRoute } from 'astro';
 import { adminRequest } from '../../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../../lib/audit';
+import { hasOnly, isObject, isUuid } from '../../../../lib/validate';
+import { readJsonOrNull } from '../../../../lib/http';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const gate = await adminRequest(locals);
@@ -8,8 +13,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const { db, userId } = gate;
 
   try {
-    const body = await request.json();
-    const targetUserId = body.userId?.trim();
+    const body = await readJsonOrNull(request);
+    const rawId = isObject(body) && hasOnly(body, ['userId']) ? body.userId : null;
+    const targetUserId = isUuid(rawId) ? rawId : '';
 
     if (!targetUserId) {
       return new Response(
@@ -63,7 +69,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       JSON.stringify({ success: true, message: locals.t('api.admin.unbanned') }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
+  } catch {
     return new Response(
       JSON.stringify({ success: false, error: 'serverError', message: locals.t('api.serverError') }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }

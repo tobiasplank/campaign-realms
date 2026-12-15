@@ -1,9 +1,12 @@
+/**
+ * POST /api/campaigns/<id>/owner: transfers ownership to a co-owner or DM, who
+ * already holds the DM key.
+ */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
-import { json } from '../../../../lib/http';
+import { json, readJsonBody } from '../../../../lib/http';
 import { limitErrorResponse } from '../../../../lib/storage/media';
 import { TRANSFER_PREVIOUS_ROLES } from '../../../../lib/campaign/roles';
-import { readJsonBody } from '../../../../lib/characters/wire';
 import { UUID } from '../../../../lib/characters/server';
 import { resolveLocale, type Locale, translate } from '../../../../i18n';
 
@@ -50,7 +53,7 @@ export const POST: APIRoute = async (context) => {
     if (limit) return limit;
     const known = error.details ? ERROR_DETAILS[error.details] : undefined;
     if (known) return failure(known[0], known[1], locale);
-    console.error('[campaigns] Ownership transfer failed:', error.code, error.message);
+    console.error('[campaigns] Ownership transfer failed:', error.code);
     return failure('failed', 500, locale);
   }
   return json({ success: true });

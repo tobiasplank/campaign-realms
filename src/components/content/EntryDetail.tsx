@@ -13,8 +13,9 @@ import StatBlock from './StatBlock';
 import SrdNotice from './SrdNotice';
 import type { TranslationDictionary } from '../../i18n/en';
 import { localize, parseContentRef, parseLocalizedText, type LocalizedText } from '../../lib/srd/content';
-import { validateContentData, type ItemData, type MonsterData, type CommonerGmData, type CommonerProfileData } from '../../lib/srd/schema';
-import type { Json } from '../../types/supabase.generated';
+import { parseContentData, type CommonerGmData, type CommonerProfileData } from '../../lib/srd/schema';
+import { fetchSrdEntry } from '../../lib/srd/client';
+import { isObject } from '../../lib/validate';
 import type { ResolvedEntry } from '../../lib/campaignContent/resolve';
 import type { EntryPayload } from '../../lib/campaignContent/payload';
 import type { CampaignLibrary } from '../../lib/campaignContent/library';
@@ -49,23 +50,20 @@ function namedTexts(data: Record<string, unknown>): { name: LocalizedText; descr
     const list = data[key];
     if (!Array.isArray(list)) continue;
     return list.flatMap((item) => {
-      if (typeof item !== 'object' || item === null) return [];
-      const record = item as Record<string, Json>;
-      const name = parseLocalizedText(record.name);
-      const description = parseLocalizedText(record.description);
+      if (!isObject(item)) return [];
+      const name = parseLocalizedText(item.name);
+      const description = parseLocalizedText(item.description);
       return name && description ? [{ name, description }] : [];
     });
   }
   return [];
 }
 
-async function fetchSrdEntry(srdKey: string): Promise<DetailContent> {
+async function fetchSrdDetail(srdKey: string): Promise<DetailContent> {
   const ref = parseContentRef(srdKey);
   if (ref?.source !== 'srd') throw new Error('Not an SRD key');
-  const response = await fetch(`/api/srd/${ref.kind}/${ref.slug}`, { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error(`SRD entry: ${response.status}`);
-  const body = (await response.json()) as { entry: DetailContent };
-  return { ...body.entry, modified: body.entry.modified === true };
+  const entry = await fetchSrdEntry(ref.kind, ref.slug);
+  return { name: entry.name, description: entry.description, data: entry.data, modified: entry.modified === true };
 }
 
 export default function EntryDetail({ entry, payload, gmPayload, locale, dictionary, library }: EntryDetailProps) {
@@ -76,7 +74,7 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
   useEffect(() => {
     if (payload || entry.source !== 'srd' || !entry.srdKey) return;
     let active = true;
-    fetchSrdEntry(entry.srdKey)
+    fetchSrdDetail(entry.srdKey)
       .then((loaded) => active && setContent(loaded))
       .catch((err) => {
         console.error('[content] Loading SRD details failed:', err);
@@ -92,11 +90,14 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
 
   const text = (value: LocalizedText) => localize(value, locale, ['en']);
   // The stat block needs complete data; SRD rows and parsed payloads both pass this check
-  const notice = !payload && entry.source === 'srd' ? <SrdNotice dictionary={dictionary} modified={content.modified} /> : null;
-  if (entry.kind === 'monster' && validateContentData('monster', content.data, []).length === 0) {
+  // Campaign variants of SRD entries are adapted SRD text (audit WP-07, F-A1-10)
+  const notice =
+    !payload && entry.source === 'srd' ? <SrdNotice dictionary={dictionary} modified={content.modified} /> : entry.source === 'variant' ? <SrdNotice dictionary={dictionary} variant /> : null;
+  const monster = entry.kind === 'monster' ? parseContentData('monster', content.data) : null;
+  if (monster) {
     return (
       <div className="space-y-3">
-        <StatBlock name={content.name} data={content.data as unknown as MonsterData} locale={locale} dictionary={dictionary} />
+        <StatBlock name={content.name} data={monster} locale={locale} dictionary={dictionary} />
         {notice}
       </div>
     );
@@ -106,7 +107,7 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
 
   const description = text(content.description);
   const named = namedTexts(content.data);
-  const magic = entry.kind === 'item' ? (content.data as ItemData).magic : undefined;
+  const magic = entry.kind === 'item' ? parseContentData('item', content.data)?.magic : undefined;
   const vocabulary = dictionary.contentWizard.vocabulary;
   return (
     <div className="space-y-3">

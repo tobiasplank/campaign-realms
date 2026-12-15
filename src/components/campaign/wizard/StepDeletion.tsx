@@ -1,3 +1,7 @@
+/**
+ * Campaign wizard step (settings mode): delete the campaign after confirmation
+ * (owner only).
+ */
 import { useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
@@ -6,6 +10,8 @@ import TextField from '../../base/TextField';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import { formatMessage } from '../../../lib/ui/format';
 import type { CampaignWizardText } from './types';
+import { ServerMessageError, serverMessageOf, shownMessage } from '../../../lib/ui/serverMessage';
+import { readAnswer } from '../../../lib/api/client';
 
 /** What deleting removes, matching the foreign keys on `campaigns` */
 const CONSEQUENCES: { key: keyof CampaignWizardText['deletion']['consequences']; icon: IconName }[] = [
@@ -44,8 +50,8 @@ export default function StepDeletion({ campaignId, campaignTitle, t, onDeleted }
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ confirmTitle: typedTitle.trim() }),
       });
-      const json = await response.json().catch(() => null);
-      if (!response.ok || !json?.success) throw new Error(typeof json?.error === 'string' ? json.error : text.error);
+      const answer = await readAnswer(response);
+      if (!response.ok || !answer.flag('success')) throw new ServerMessageError(serverMessageOf(answer.body, text.error));
 
       setDeleted(true);
       onDeleted();
@@ -53,7 +59,7 @@ export default function StepDeletion({ campaignId, campaignTitle, t, onDeleted }
       window.setTimeout(() => window.location.assign('/dashboard'), 1000);
     } catch (err) {
       console.error('Campaign deletion failed:', err);
-      setError(err instanceof Error ? err.message : text.error);
+      setError(shownMessage(err, text.error));
       setIsDeleting(false);
     }
   };

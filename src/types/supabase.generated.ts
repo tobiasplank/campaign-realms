@@ -1,8 +1,8 @@
 // GENERATED FILE - do not edit by hand.
-// Source: Supabase project schema (public). Regenerate after every migration
-// with the Supabase MCP tool generate_typescript_types or
-// `supabase gen types typescript --project-id <project-ref> --schema public`.
-// Domain types (roles, modules, ...) live in ./database.types.ts.
+// Source: the local Supabase schema (public), rendered by postgres-meta.
+// Regenerate after every migration with `pnpm db:types` (scripts/gen-types.sh),
+// never from the production database. Domain types (roles, modules, ...)
+// live in ./database.types.ts.
 
 export type Json =
   | string
@@ -450,6 +450,9 @@ export type Database = {
           author_id: string
           author_role: string
           campaign_id: string
+          check_state: string | null
+          checked_at: string | null
+          checked_by: string | null
           ciphertext: string
           created_at: string
           decided_at: string | null
@@ -470,6 +473,9 @@ export type Database = {
           author_id: string
           author_role?: string
           campaign_id: string
+          check_state?: string | null
+          checked_at?: string | null
+          checked_by?: string | null
           ciphertext: string
           created_at?: string
           decided_at?: string | null
@@ -489,6 +495,9 @@ export type Database = {
           author_id?: string
           author_role?: string
           campaign_id?: string
+          check_state?: string | null
+          checked_at?: string | null
+          checked_by?: string | null
           ciphertext?: string
           created_at?: string
           decided_at?: string | null
@@ -2881,6 +2890,10 @@ export type Database = {
           p_withdraw?: boolean
         }
         Returns: undefined
+      }
+      check_inventory_transfer: {
+        Args: { p_confirmed: boolean; p_distribution_id: string }
+        Returns: boolean
       }
       check_registration_invite: { Args: { p_code: string }; Returns: boolean }
       claim_password_seed_challenge: {

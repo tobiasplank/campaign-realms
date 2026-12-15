@@ -70,7 +70,7 @@ export function challengeDefaults(cr: number): { xp: number; proficiencyBonus: n
   return { xp: XP_BY_CR[cr] ?? 0, proficiencyBonus: cr < 5 ? 2 : Math.min(9, Math.floor((cr - 1) / 4) + 2) };
 }
 
-export const abilityModifier = (score: number): number => Math.floor((score - 10) / 2);
+export { abilityModifier } from '../rules/srd521/abilities';
 
 /** "18d12+126": average of the dice plus the modifier, rounded down; null if not hit dice */
 export function averageOfDice(formula: string): number | null {
@@ -770,9 +770,6 @@ export const entryPayload = (lineageId: string, name: string, description: strin
 /** Content kinds with a wizard (phases 10.4 and 10.5) */
 export const WIZARD_KINDS = ['commoner', 'creature', 'spell', 'item', 'class', 'subclass', 'species', 'background', 'feat'] as const;
 export type WizardKind = (typeof WIZARD_KINDS)[number];
-
-/** Kinds a DM can use for player characters (plan section 7.9) */
-export const OPTION_WIZARD_KINDS = ['class', 'subclass', 'species', 'background', 'feat'] as const satisfies readonly WizardKind[];
 
 /** SRD kind of a wizard kind's templates and variants (creatures start from monsters); null for commoners */
 export const templateKindOf = (kind: WizardKind): Exclude<WizardKind, 'commoner' | 'creature'> | 'monster' | null =>

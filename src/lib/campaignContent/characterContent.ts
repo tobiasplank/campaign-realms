@@ -139,10 +139,6 @@ export function unlockForCharacters(manifest: RulesetManifest, ids: readonly str
   return { ...manifest, characterOptions };
 }
 
-export function lockForCharacters(manifest: RulesetManifest, id: string): RulesetManifest {
-  return { ...manifest, characterOptions: Object.fromEntries(Object.entries(manifest.characterOptions).filter(([key]) => key !== id)) };
-}
-
 /** Sets the unlock rule of entries (and their dependencies); null locks them */
 export function setCharacterOption(manifest: RulesetManifest, ids: readonly string[], rule: CharacterOptionRule | null): RulesetManifest {
   const characterOptions = { ...manifest.characterOptions };

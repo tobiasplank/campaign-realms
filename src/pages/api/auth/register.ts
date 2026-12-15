@@ -1,38 +1,42 @@
+/**
+ * POST /api/auth/register: creates an account when registration is open or a
+ * registration invite is valid; answers dictionary codes.
+ */
 import type { APIRoute } from 'astro';
+import { escapeLike } from '../../../lib/validate';
 import { createSupabaseServiceClient } from '../../../lib/supabase';
 import { getSystemSettings } from '../../../lib/settings';
-import { safeRedirectPath } from '../../../lib/http';
+import { readTextFields, safeRedirectPath } from '../../../lib/http';
 import { confirmRedirectUrl } from '../../../lib/auth/confirm';
 import { isInviteCode, normalizeInviteCode } from '../../../lib/campaign/invites';
+import { errorCode } from '../../../lib/api/errors';
 
 export const POST: APIRoute = async ({ request, locals, url }) => {
   try {
-    let email = '';
-    let username = '';
-    let password = '';
-    let redirectTarget: string | null = null;
-    let inviteInput = '';
-
-    const contentType = request.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      const body = await request.json();
-      email = (body.email || '').trim().toLowerCase();
-      username = (body.username || '').trim();
-      password = body.password || '';
-      redirectTarget = typeof body.redirect === 'string' ? body.redirect : null;
-      inviteInput = typeof body.invite === 'string' ? body.invite : '';
-    } else if (contentType.includes('application/x-www-form-urlencoded') || contentType.includes('multipart/form-data')) {
-      const formData = await request.formData();
-      email = (formData.get('email')?.toString() || '').trim().toLowerCase();
-      username = (formData.get('username')?.toString() || '').trim();
-      password = formData.get('password')?.toString() || '';
-      redirectTarget = formData.get('redirect')?.toString() ?? null;
-      inviteInput = formData.get('invite')?.toString() ?? '';
+    const fields = await readTextFields(request, ['email', 'username', 'password', 'confirmPassword', 'redirect', 'invite']);
+    if (!fields) {
+      return new Response(
+        JSON.stringify({ error: 'missingFields' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
     }
+    const email = fields.email.trim().toLowerCase();
+    const username = fields.username.trim();
+    const password = fields.password;
+    const redirectTarget = fields.redirect || null;
+    const inviteInput = fields.invite;
 
     if (!email || !username || !password) {
       return new Response(
         JSON.stringify({ error: 'missingFields' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Same rule as the profile settings (user/profile.ts)
+    if (!/^[a-zA-Z0-9_-]{3,24}$/.test(username)) {
+      return new Response(
+        JSON.stringify({ error: 'usernameInvalid' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -77,36 +81,15 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
       }
     }
 
-    // Check if username is already claimed in profiles table or user metadata
-    let usernameExists = false;
-    try {
-      const { data: existingUser } = await dbClient
-        .from('profiles')
-        .select('id')
-        .ilike('username', username)
-        .maybeSingle();
-
-      if (existingUser) {
-        usernameExists = true;
-      }
-    } catch {
-      // Ignore if profiles table is protected or not accessible
-    }
-
-    if (!usernameExists && serviceClient) {
-      try {
-        const { data: usersData } = await serviceClient.auth.admin.listUsers({ perPage: 1000 });
-        const match = usersData?.users?.find((u) => {
-          const metaUsername = u.user_metadata?.username || u.user_metadata?.user_name;
-          return typeof metaUsername === 'string' && metaUsername.toLowerCase() === username.toLowerCase();
-        });
-        if (match) {
-          usernameExists = true;
-        }
-      } catch {
-        // Ignore
-      }
-    }
+    // Usernames are unique case-insensitively (profiles_username_lower_idx);
+    // LIKE wildcards are escaped so the check matches the name exactly.
+    const { data: existingUser, error: usernameError } = await dbClient
+      .from('profiles')
+      .select('id')
+      .ilike('username', escapeLike(username))
+      .maybeSingle();
+    if (usernameError) console.warn('[Auth Register] Username check failed:', errorCode(usernameError));
+    const usernameExists = existingUser !== null;
 
     if (usernameExists) {
       return new Response(
@@ -134,22 +117,22 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     });
 
     if (error || !data.user) {
-      // Status, code and message only; never the address or the password
-      console.error('[Auth Register] Sign-up failed:', error?.status ?? 'no status', error?.code ?? 'no code', error?.message ?? 'no user returned');
-      let errorCode = 'unknownError';
+      // Status and code only; the message can quote the address
+      console.error('[Auth Register] Sign-up failed:', error ? errorCode(error) : 'no user returned');
+      let failureKey = 'unknownError';
       const msg = error?.message?.toLowerCase() || '';
       if (msg.includes('registration_invite_required') || (inviteCode && msg.includes('database error saving new user'))) {
         // Hook rejection, or the last use was taken by a parallel sign-up
-        errorCode = 'registrationInviteInvalid';
+        failureKey = 'registrationInviteInvalid';
       } else if (msg.includes('already registered') || msg.includes('unique')) {
-        errorCode = 'emailAlreadyInUse';
+        failureKey = 'emailAlreadyInUse';
       } else if (error?.status === 429) {
-        errorCode = 'rateLimited';
+        failureKey = 'rateLimited';
       }
 
-      const status = error?.status === 429 ? 429 : errorCode === 'registrationInviteInvalid' ? 403 : 400;
+      const status = error?.status === 429 ? 429 : failureKey === 'registrationInviteInvalid' ? 403 : 400;
       return new Response(
-        JSON.stringify({ error: errorCode }),
+        JSON.stringify({ error: failureKey }),
         { status, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -171,7 +154,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
   } catch (err: unknown) {
-    console.error('[Auth Register] Unexpected error:', err instanceof Error ? err.message : err);
+    console.error('[Auth Register] Unexpected error:', errorCode(err));
     return new Response(
       JSON.stringify({ error: 'serverError' }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }

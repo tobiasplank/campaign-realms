@@ -5,6 +5,7 @@
 import type { APIContext } from 'astro';
 import { resolveLocale, type Locale, translate } from '../../i18n';
 import { json } from '../http';
+import { logApiError } from '../api/errors';
 import { createSupabaseServerClient } from '../supabase';
 import { limitErrorResponse } from '../storage/media';
 import { loadPeople, UUID } from '../characters/server';
@@ -53,7 +54,7 @@ export function contentWriteError(error: { code?: string | null; message?: strin
   if (error.code === '40001' || error.code === '23505') return contentError('revisionConflict', 409, locale);
   if (error.code === '42501') return contentError('forbidden', 403, locale);
   if (['23514', '23503', '22023', '22P02'].includes(error.code ?? '')) return contentError('invalidRequest', 400, locale);
-  console.error('[campaign-content] Write failed:', error.code, error.message);
+  logApiError('campaign-content', 'Write failed', error);
   return contentError('saveFailed', 500, locale);
 }
 
@@ -75,7 +76,7 @@ export async function loadCampaignContent(
   if (options.id) query = query.eq('id', options.id);
   const { data: rows, error } = await query;
   if (error) {
-    console.error('[campaign-content] Load failed:', error.code, error.message);
+    logApiError('campaign-content', 'Load failed', error);
     return null;
   }
   if (!rows?.length) return [];

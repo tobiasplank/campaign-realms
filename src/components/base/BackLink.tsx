@@ -24,7 +24,7 @@ export default function BackLink({ labels, fallback = '/dashboard', fallbackName
   useEffect(() => setTarget(resolveBackTarget(fallback)), [fallback]);
   const name = target.name ?? (target.href === fallback ? fallbackName : null);
   return (
-    <a href={target.href} className={['inline-flex items-center gap-1.5 text-xs text-fg-muted hover:text-fg min-w-0', className].filter(Boolean).join(' ')}>
+    <a href={target.href} className={['inline-flex items-center gap-1.5 min-h-6 text-xs text-fg-muted hover:text-fg min-w-0', className].filter(Boolean).join(' ')}>
       <Icon name="arrow-left" />
       <span className="truncate">{name ? formatMessage(labels.backTo, { page: name }) : labels.back}</span>
     </a>

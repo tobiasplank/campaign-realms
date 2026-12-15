@@ -11,7 +11,7 @@
  *       { action: 'append', encounterId, scope, keyVersion, iv, ciphertext }
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonOrNull, SEALED_BODY_BYTES } from '../../../../lib/http';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { isCampaignDm } from '../../../../lib/rbac';
@@ -32,7 +32,7 @@ export const GET: APIRoute = async (context) => {
   if (context.url.searchParams.has('titles')) {
     const { data: rows, error: listError } = await supabase.from('campaign_encounters').select('id').eq('campaign_id', campaignId).order('started_at', { ascending: false }).limit(TITLES_MAX);
     if (listError) {
-      console.error('[encounters] Loading the list failed:', listError.code, listError.message);
+      console.error('[encounters] Loading the list failed:', listError.code);
       return contentError('loadFailed', 500, locale);
     }
     const ids = (rows ?? []).map((row) => row.id);
@@ -44,7 +44,7 @@ export const GET: APIRoute = async (context) => {
       .eq('seq', 1)
       .eq('scope', 'all');
     if (startError) {
-      console.error('[encounters] Loading start events failed:', startError.code, startError.message);
+      console.error('[encounters] Loading start events failed:', startError.code);
       return contentError('loadFailed', 500, locale);
     }
     return json({ success: true, starts: (starts ?? []).map((row) => ({ encounterId: row.encounter_id, keyVersion: row.key_version, iv: row.iv, ciphertext: row.ciphertext })) });
@@ -56,7 +56,7 @@ export const GET: APIRoute = async (context) => {
     supabase.from('characters').select('id, owner_id').eq('campaign_id', campaignId).eq('kind', 'pc'),
   ]);
   if (error) {
-    console.error('[encounters] Loading failed:', error.code, error.message);
+    console.error('[encounters] Loading failed:', error.code);
     return contentError('loadFailed', 500, locale);
   }
   if (!members || members.length === 0) return contentError('notFound', 404, locale);
@@ -69,7 +69,7 @@ export const GET: APIRoute = async (context) => {
       .eq('encounter_id', encounter.id)
       .order('seq');
     if (eventsError) {
-      console.error('[encounters] Loading events failed:', eventsError.code, eventsError.message);
+      console.error('[encounters] Loading events failed:', eventsError.code);
       return contentError('loadFailed', 500, locale);
     }
     events = (data ?? []).flatMap((row) =>
@@ -96,7 +96,7 @@ export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId } = request;
-  const body = (await context.request.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await readJsonOrNull(context.request, SEALED_BODY_BYTES)) as Record<string, unknown> | null;
   if (!body) return contentError('invalidRequest', 400, locale);
 
   if (body.action === 'start') {

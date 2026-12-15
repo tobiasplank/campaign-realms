@@ -11,6 +11,7 @@ import type { Json } from '../../types/database.types';
 import { ABILITY_METHODS, ADVANCEMENTS, type AbilityMethod, type Advancement } from '../rules/srd521/types';
 import { MAX_LEVEL, MIN_LEVEL, type RulesOptions } from '../rules/srd521/validate';
 import { FREE_TEXT_ITEM_RULES, type FreeTextItemRule } from './inventory';
+import { hasOnly, isInt, isObject } from '../validate';
 
 export interface CampaignCharacterRules {
   /** Allowed methods for ability scores, at least one */
@@ -60,12 +61,15 @@ const isPlayerAdvancement = (value: unknown): value is PlayerAdvancement => (PLA
 const isFreeTextItemRule = (value: unknown): value is FreeTextItemRule => (FREE_TEXT_ITEM_RULES as readonly unknown[]).includes(value);
 
 /** Validates untrusted input (API bodies); null when invalid */
+/** The keys a rule set may hold (the database checks the same list) */
+const RULE_KEYS = ['abilityMethods', 'maxStartingLevel', 'homebrew', 'multiclass', 'advancement', 'playerAdvancement', 'freeTextItems'] as const;
+
 export function parseCharacterRulesInput(value: unknown): CampaignCharacterRules | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const { abilityMethods, maxStartingLevel, homebrew, multiclass, advancement, playerAdvancement, freeTextItems } = value as Record<string, unknown>;
+  if (!isObject(value) || !hasOnly(value, RULE_KEYS)) return null;
+  const { abilityMethods, maxStartingLevel, homebrew, multiclass, advancement, playerAdvancement, freeTextItems } = value;
   if (!Array.isArray(abilityMethods) || abilityMethods.length === 0 || !abilityMethods.every(isMethod)) return null;
   if (new Set(abilityMethods).size !== abilityMethods.length) return null;
-  if (!Number.isInteger(maxStartingLevel) || (maxStartingLevel as number) < MIN_LEVEL || (maxStartingLevel as number) > MAX_LEVEL) return null;
+  if (!isInt(maxStartingLevel, MIN_LEVEL, MAX_LEVEL)) return null;
   if (typeof homebrew !== 'boolean') return null;
   // Optional: rules stored before phase 14 have no multiclass key.
   if (multiclass !== undefined && typeof multiclass !== 'boolean') return null;
@@ -80,7 +84,7 @@ export function parseCharacterRulesInput(value: unknown): CampaignCharacterRules
   // Stored in the canonical order, so comparing two rule sets is simple.
   return {
     abilityMethods: ABILITY_METHODS.filter((method) => abilityMethods.includes(method)),
-    maxStartingLevel: maxStartingLevel as number,
+    maxStartingLevel,
     homebrew,
     multiclass: multiclass === true,
     advancement: kind,

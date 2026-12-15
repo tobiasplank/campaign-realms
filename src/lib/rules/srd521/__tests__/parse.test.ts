@@ -14,7 +14,9 @@ describe('parseCharacterBuild', () => {
     expect(parsed).not.toBe(valid);
   });
 
-  const broken: [string, (build: any) => void][] = [
+  /** A cloned build as loose JSON, so the cases can break it in any way */
+  type LooseBuild = Record<string, unknown> & { abilities: Record<string, unknown> & { base: Record<string, unknown> }; choices: Record<string, unknown> };
+  const broken: [string, (build: LooseBuild) => void][] = [
     ['wrong version', (b) => (b.version = 2)],
     ['level 0', (b) => (b.level = 0)],
     ['level 21', (b) => (b.level = 21)],
@@ -36,7 +38,7 @@ describe('parseCharacterBuild', () => {
     ['pick with markup', (b) => (b.choices['class.skills'] = ['<script>'])],
     ['too many picks', (b) => (b.choices['class.skills'] = Array.from({ length: 257 }, () => 'arcana'))],
     ['too many choices', (b) => (b.choices = Object.fromEntries(Array.from({ length: 201 }, (_, i) => [`c${i}`, []])))],
-    ['choices as array', (b) => (b.choices = [])],
+    ['choices as array', (b) => (b.choices = [] as never)],
     ['hit die roll 13', (b) => (b.hitPoints = { method: 'rolled', rolls: [13] })],
     ['20 hit die rolls', (b) => (b.hitPoints = { method: 'rolled', rolls: Array.from({ length: 20 }, () => 1) })],
     ['unknown alignment', (b) => (b.alignment = 'chaotic-stupid')],
@@ -47,7 +49,7 @@ describe('parseCharacterBuild', () => {
 
   it.each(broken)('rejects %s', (_, mutate) => {
     const build = clone(valid);
-    mutate(build);
+    mutate(build as never);
     expect(parseCharacterBuild(build)).toBeNull();
   });
 

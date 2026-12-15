@@ -12,13 +12,15 @@ import { docHeadings } from '../../lib/wiki/doc';
 import { ancestors, type WikiGraph, type WikiItem } from '../../lib/wiki/graph';
 import { EntryLink } from './CodexHome';
 import WikiDocView from './WikiDocView';
+import { getTranslations, type Locale } from '../../i18n';
+import SrdNotice from '../content/SrdNotice';
 import { WikiOriginBlock, type OriginContext } from './WikiOrigin';
 import WikiGallery from './WikiGallery';
 import { routeQuery, statusName, typeName, type CodexLabels, type CodexRoute, type SecretView } from './shared';
 
 interface CodexEntryProps {
   t: CodexLabels;
-  lang: string;
+  lang: Locale;
   graph: WikiGraph;
   isDm: boolean;
   code: string;
@@ -156,13 +158,14 @@ export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openH
               </ol>
             </nav>
           )}
-          {payload.source && payload.source.mode === 'after' && <WikiOriginBlock source={payload.source} context={origin} t={t.encyclopedia} />}
+          {payload.source && !payload.source.taken && payload.source.mode === 'after' && <WikiOriginBlock source={payload.source} context={origin} t={t.encyclopedia} />}
           {hasText ? (
             <WikiDocView doc={payload.doc} linkTarget={linkTarget} onOpen={openHref} secretTitle={secretView.title} veilLabel={secretView.veilLabel} />
           ) : (
             !payload.source && <p className="text-sm text-fg-muted">{t.entry.noText}</p>
           )}
-          {payload.source && payload.source.mode !== 'after' && <WikiOriginBlock source={payload.source} context={origin} t={t.encyclopedia} />}
+          {payload.source && !payload.source.taken && payload.source.mode !== 'after' && <WikiOriginBlock source={payload.source} context={origin} t={t.encyclopedia} />}
+          {payload.source?.taken && <SrdNotice dictionary={getTranslations(lang)} taken />}
           {comments}
         </div>
 

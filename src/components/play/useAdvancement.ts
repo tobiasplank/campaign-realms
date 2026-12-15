@@ -77,6 +77,7 @@ export function useAdvancement({
     return () => {
       active = false;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the two advancement flags of the rules are read
   }, [enabled, campaignId, characterId, ownerId, identity, rules.advancement, rules.playerAdvancement, level, run]);
 
   const send = useCallback(

@@ -5,6 +5,7 @@
  * state is sealed into the NPC's `state` section; DM roles and the assigned
  * member with play permission write it.
  */
+import SrdNotice from '../../content/SrdNotice';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import Button from '../../base/Button';
 import DetailDrawer from '../../base/DetailDrawer';
@@ -364,7 +365,9 @@ export default function NpcStatBlockPlay({ name, sheet, state: opened, stateDama
 
       {hasSections && (
         <DetailDrawer open={statOpen} title={name} subtitle={text(sheet.name)} onClose={closeStat} closeLabel={dictionary.ui.close}>
+          {/* Copied from the SRD and editable in the campaign: adapted SRD text (audit WP-07) */}
           <StatBlock name={sheet.name} data={data} locale={lang} dictionary={dictionary} />
+          {sheet.source === 'srd' && <SrdNotice dictionary={dictionary} taken />}
         </DetailDrawer>
       )}
     </article>

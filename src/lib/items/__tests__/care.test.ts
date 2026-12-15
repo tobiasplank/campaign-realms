@@ -1,8 +1,9 @@
 import type { CharacterSheet } from '../../rules/srd521/types';
-import { lineDurability, mendingBlocked, MENDING, NICK_DC } from '../care';
+import { lineDurability, mendingBlocked, MENDING } from '../care';
+import { NICK_DC, toolOutcome } from '../../rules/srd521/repair';
 import { describe, expect, it } from 'vitest';
 import { STANDARD_STAGES, DEFAULT_REPAIR, betterStage, defaultConditionSettings, parseConditionSettings, worseStage } from '../conditions';
-import { knowsMending, repairOptions, stageShift, toolOutcome } from '../care';
+import { knowsMending, repairOptions, stageShift } from '../care';
 import { durabilityOf } from '../../rules/srd521/durability';
 import { materialOf, repairDc } from '../../rules/srd521/repair';
 import { changeAllowed, type InventoryChange } from '../../campaign/inventory';

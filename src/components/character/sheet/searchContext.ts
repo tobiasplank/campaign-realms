@@ -54,14 +54,6 @@ export interface SheetSearchValue {
 
 export const SheetSearchContext = createContext<SheetSearchValue>({ result: EMPTY_RESULT });
 
-/** Visibility and matched alias of one entry; everything shows without a query */
-export function useSearchHit(id: string): { visible: boolean; alias: string | null } {
-  const { result } = useContext(SheetSearchContext);
-  if (!result.active) return { visible: true, alias: null };
-  const hit = result.hits.get(id);
-  return { visible: hit !== undefined, alias: hit?.alias ?? null };
-}
-
 /** Filter for lists: whether an entry shows */
 export function useSearchFilter(): (id: string) => boolean {
   const { result } = useContext(SheetSearchContext);

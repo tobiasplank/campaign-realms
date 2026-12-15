@@ -1,3 +1,7 @@
+/**
+ * GET /api/campaigns/<id>/characters: the campaign's characters (ciphertext
+ * and metadata) for its members.
+ */
 import type { APIRoute } from 'astro';
 import { json } from '../../../../lib/http';
 import { canBringCharacters } from '../../../../lib/rbac';

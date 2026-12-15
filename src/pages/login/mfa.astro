@@ -1,4 +1,7 @@
 ---
+/**
+ * Second-factor challenge after sign-in: TOTP code or recovery code.
+ */
 import Icon from '../../components/base/Icon.astro';
 import AuthLayout from '../../layouts/AuthLayout.astro';
 import Heading from '../../components/base/Heading.astro';
@@ -36,7 +39,7 @@ if (!user) {
     <!-- Error Alert Container matching Form.astro -->
     <div
       id="mfa-challenge-alert"
-      class="hidden p-3.5 rounded-lg bg-red-950/60 border border-red-800/80 text-red-200 text-xs flex items-start gap-2.5 shadow-md transition-all"
+      class="hidden p-3.5 rounded-lg bg-danger-surface border border-danger-line text-danger text-xs flex items-start gap-2.5 shadow-md transition-all"
       role="alert"
     >
       <Icon name="warning" class="shrink-0 mt-0.5 text-base" />
@@ -103,14 +106,16 @@ if (!user) {
     </form>
 
     <!-- Footer Section with Back to Login -->
-    <div class="text-center text-xs text-fg-muted pt-3 border-t border-slate-800">
-      <a
-        href="/api/auth/logout"
-        class="inline-flex items-center justify-center gap-1.5 text-xs text-fg-muted hover:text-fg-secondary transition-colors"
-      >
-        <Icon name="arrow-left" />
-        <span>{t('auth.mfaChallenge.backToLogin')}</span>
-      </a>
+    <div class="text-center text-xs text-fg-muted pt-3 border-t border-line-subtle">
+      <form action="/api/auth/logout" method="POST" class="m-0">
+        <button
+          type="submit"
+          class="inline-flex min-h-6 items-center justify-center gap-1.5 text-xs text-fg-muted hover:text-fg-secondary transition-colors"
+        >
+          <Icon name="arrow-left" />
+          <span>{t('auth.mfaChallenge.backToLogin')}</span>
+        </button>
+      </form>
     </div>
   </div>
 </AuthLayout>
@@ -119,6 +124,7 @@ if (!user) {
 
 <script>
   import { pageMessages } from '../../lib/ui/pageMessages';
+  import { readAnswer } from '../../lib/api/client';
 
   const texts = pageMessages('mfa-texts');
 
@@ -211,12 +217,12 @@ if (!user) {
           }),
         });
 
-        const data = await res.json();
+        const data = await readAnswer(res);
 
-        if (res.ok && data.success) {
-          window.location.href = data.redirect || '/dashboard';
+        if (res.ok && data.flag('success')) {
+          window.location.href = data.text('redirect') ?? '/dashboard';
         } else {
-          showAlert(data.error || texts.invalidCredentials);
+          showAlert(data.text('error') ?? texts.invalidCredentials);
         }
       } catch (err) {
         console.error('[auth] The second factor request failed:', err);

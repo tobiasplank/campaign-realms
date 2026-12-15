@@ -4,6 +4,7 @@
  * characters and adventuring parties. Also loads and saves prepared
  * encounters (DM-only campaign content of kind 'encounter').
  */
+import { clip } from '../validate';
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
@@ -19,7 +20,7 @@ import { monsterChase, type ChaseValues } from './pursuit';
 import type { Ability } from '../srd/schema';
 import { ATTACK_NAME_MAX, LEGENDARY_ACTIONS, LEGENDARY_RESISTANCE, RESOURCES_MAX, type AttackOption, type ResourceEntry } from './events';
 import { legendaryLimits, limitedEntries, limitIn, usesOf } from '../npcs/statBlock';
-import type { MonsterData } from '../srd/schema';
+import { parseContentData, type MonsterData } from '../srd/schema';
 import type { LocalizedText } from '../srd/content';
 
 export interface SourceOption {
@@ -84,7 +85,7 @@ export function resourcesOf(data: MonsterData, locale: string, spent: SpentUses 
   const resistances = limitIn(legendary.resistances, spent.inLair === true);
   if (resistances > 0) add({ key: LEGENDARY_RESISTANCE, max: Math.min(resistances, 20), reset: 'day' }, spent.legendaryResistances);
   for (const item of limitedEntries(data)) {
-    const name = localize(item.entry.name, locale).trim().slice(0, ATTACK_NAME_MAX);
+    const name = clip(localize(item.entry.name, locale), ATTACK_NAME_MAX);
     if (!name) continue;
     const base = { key: item.key, name, max: Math.min(usesOf(item.limit), 20) };
     add(item.limit.kind === 'recharge' ? { ...base, reset: 'recharge', min: item.limit.min } : { ...base, reset: 'day' }, spent.used?.[item.key]);
@@ -158,11 +159,12 @@ export async function loadEncounterSources(
         const challenge = Number(opened.value.payload.data.challengeRating);
         const values = combatStatsOf(opened.value.payload.data);
         const actions = attackOptionsOf(opened.value.payload.data, locale);
-        const resources = resourcesOf(opened.value.payload.data as unknown as MonsterData, locale);
+        const monster = parseContentData('monster', opened.value.payload.data);
+        const resources = monster ? resourcesOf(monster, locale) : [];
         const stats = values ? { ...values, ...actions, ...(resources.length > 0 ? { resources } : {}) } : null;
         creatures.push({
           ...(stats ? { stats } : {}),
-          statBlock: { name: opened.value.payload.name, data: opened.value.payload.data as unknown as MonsterData },
+          ...(monster ? { statBlock: { name: opened.value.payload.name, data: monster } } : {}),
           source: 'creature',
           ref: record.id,
           name: localize(opened.value.payload.name, locale),

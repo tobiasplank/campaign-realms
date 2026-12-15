@@ -1,3 +1,6 @@
+/**
+ * Data and props shared by the campaign wizard steps.
+ */
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignModules } from '../../../types/database.types';
 import type { ImageUploadValue } from '../../base/ImageUploadField';

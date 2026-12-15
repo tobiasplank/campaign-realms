@@ -2,7 +2,7 @@
  * Admin console: registration links for the closed alpha. Create, copy and
  * revoke links; see who registered through which link.
  */
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
@@ -21,6 +21,8 @@ import {
   registrationInviteStatus,
   type RegistrationInviteSummary,
 } from '../../lib/auth/registrationInvites';
+import { fetchWire, type ErrorFactory } from '../../lib/api/client';
+import { arr, int, looseObject, nullable, obj, raw, str, type Parser } from '../../lib/api/wire';
 
 type Labels = TranslationDictionary['admin']['registrationInvites'];
 
@@ -32,10 +34,31 @@ interface RegistrationInvitesProps {
 
 const UNLIMITED = 'unlimited';
 
-function errorText(labels: Labels, code: unknown): string {
-  const errors = labels.errors as Record<string, string>;
-  return typeof code === 'string' && errors[code] ? errors[code] : labels.errors.createFailed;
+function errorText(labels: Labels, code: string | undefined): string {
+  return Object.entries(labels.errors).find(([key]) => key === code)?.[1] ?? labels.errors.createFailed;
 }
+
+/** The route answers dictionary codes in `error` ([CODE-6] exception for admin routes) */
+class InviteRequestError extends Error {
+  constructor(readonly code: string | undefined) {
+    super('registration invite request failed');
+  }
+}
+
+const inviteError: ErrorFactory = (_status, code) => new InviteRequestError(code);
+
+const inviteWire: Parser<RegistrationInviteSummary> = obj({
+  id: str,
+  code: str,
+  note: nullable(str),
+  expiresAt: str,
+  maxUses: nullable(int),
+  useCount: int,
+  revokedAt: nullable(str),
+  createdAt: str,
+  campaignTitle: nullable(str),
+  usernames: arr(str),
+});
 
 async function copyLink(code: string): Promise<boolean> {
   try {
@@ -61,9 +84,7 @@ export default function RegistrationInvites({ labels, locale, registrationOpen }
 
   const load = useCallback(async () => {
     try {
-      const response = await fetch('/api/admin/registration-invites', { headers: { Accept: 'application/json' } });
-      if (!response.ok) throw new Error('load');
-      const body = (await response.json()) as { invites: RegistrationInviteSummary[] };
+      const body = await fetchWire('/api/admin/registration-invites', undefined, looseObject({ invites: arr(inviteWire) }), inviteError);
       setInvites(body.invites);
       setLoadFailed(false);
     } catch {
@@ -78,26 +99,20 @@ export default function RegistrationInvites({ labels, locale, registrationOpen }
 
   const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
 
-  const handleCreate = async (event: FormEvent) => {
+  const handleCreate = async (event: SubmitEvent) => {
     event.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch('/api/admin/registration-invites', {
+      const init = {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          note,
-          expiryDays: Number(expiryDays),
-          maxUses: maxUses === UNLIMITED ? null : Number(maxUses),
-          campaignInvite,
-        }),
+        body: JSON.stringify({ note, expiryDays: Number(expiryDays), maxUses: maxUses === UNLIMITED ? null : Number(maxUses), campaignInvite }),
+      };
+      const body = await fetchWire('/api/admin/registration-invites', init, looseObject({ code: str }), inviteError).catch((err: unknown) => {
+        setError(errorText(labels, err instanceof InviteRequestError ? err.code : undefined));
+        return null;
       });
-      const body = (await response.json()) as { code?: string; error?: string };
-      if (!response.ok || !body.code) {
-        setError(errorText(labels, body.error));
-        return;
-      }
+      if (!body) return;
       const copied = await copyLink(body.code);
       showToast(copied ? labels.created : labels.copyFailed, copied ? 'success' : 'warning');
       setNote('');
@@ -113,12 +128,7 @@ export default function RegistrationInvites({ labels, locale, registrationOpen }
   const handleRevoke = async (id: string) => {
     setRevoking(id);
     try {
-      const response = await fetch('/api/admin/registration-invites', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id }),
-      });
-      if (!response.ok) throw new Error('revoke');
+      await fetchWire('/api/admin/registration-invites', { method: 'DELETE', body: JSON.stringify({ id }) }, raw, inviteError);
       showToast(labels.revoked);
       await load();
     } catch {

@@ -1,3 +1,6 @@
+/**
+ * POST /api/characters/<id>/release: takes a character out of its campaign.
+ */
 import type { APIRoute } from 'astro';
 import { json } from '../../../../lib/http';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';

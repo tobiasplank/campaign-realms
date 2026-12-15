@@ -15,6 +15,7 @@ import { absoluteDay, isValidDate, type CalendarPayload, type GameDate } from '.
 import { isAudienceKey } from '../wiki/doc';
 import { parseVeilHints, type VeilHints } from '../textFragments/fragment';
 import { STANDARD_CURRENCY, coinKey } from '../campaign/currency';
+import { UUID } from '../validate';
 
 export const QUEST_VERSION = 1;
 
@@ -166,7 +167,6 @@ export interface QuestSettingsPayload {
 
 export const DEFAULT_QUEST_SETTINGS: QuestSettingsPayload = { v: 1, categories: [{ id: MAIN_CATEGORY, name: '' }, { id: SIDE_CATEGORY, name: '' }] };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ITEM_REF = /^(srd|campaign):\S{1,200}$/;
 const INVOLVED_REF = /^(world|party):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LEGACY_COIN_ID = /^[a-z0-9_-]{1,20}$/;

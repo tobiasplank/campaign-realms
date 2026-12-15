@@ -7,16 +7,17 @@
  * POST /api/auth/reset { password, confirmPassword }
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../lib/http';
+import { json, readJsonOrNull } from '../../../lib/http';
 import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
 import { hasRecentRecovery, validateNewPassword } from '../../../lib/auth/passwordReset';
+import { errorCode } from '../../../lib/api/errors';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const { data: claimsData, error: claimsError } = await locals.supabase.auth.getClaims();
   if (claimsError || !claimsData?.claims) return json({ error: 'resetExpired' }, 401);
   if (!hasRecentRecovery(claimsData.claims.amr as Parameters<typeof hasRecentRecovery>[0])) return json({ error: 'resetExpired' }, 403);
 
-  const body = (await request.json().catch(() => ({}))) as { password?: unknown; confirmPassword?: unknown };
+  const body = ((await readJsonOrNull(request)) ?? {}) as { password?: unknown; confirmPassword?: unknown };
   const invalid = validateNewPassword(body.password, body.confirmPassword);
   if (invalid) return json({ error: invalid }, 400);
 
@@ -25,7 +26,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     if (error.status === 429) return json({ error: 'rateLimited' }, 429);
     if (error.code === 'same_password') return json({ error: 'samePassword' }, 400);
     if (error.code === 'weak_password') return json({ error: 'passwordMinLengthError' }, 400);
-    console.error('[auth] Resetting the password failed:', error.message);
+    console.error('[auth] Resetting the password failed:', errorCode(error));
     return json({ error: 'serverError' }, 500);
   }
   return json({ success: true, redirect: afterLoginPath('/dashboard') });

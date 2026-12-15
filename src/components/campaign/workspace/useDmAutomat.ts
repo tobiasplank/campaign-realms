@@ -1,0 +1,72 @@
+/**
+ * Shared loop of the DM automats (shop booking, quest acceptances, transfer
+ * checks, audience reconciliation; phases H and Q2, audit WP-05c and WP-15).
+ * Runs only once the vault is unlocked in this tab (it never asks for it),
+ * then on start, on every change signal of the given tables and every minute
+ * (unless `everyMinute` is false); one run at a time, with one more run
+ * queued when a signal arrives meanwhile.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
+import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
+import { useRealtime } from '../../../lib/realtime/useRealtime';
+import type { RealtimeTable } from '../../../lib/realtime/signal';
+
+const INTERVAL_MS = 60_000;
+
+export function useDmAutomat(
+  userId: string,
+  campaignId: string,
+  tables: readonly RealtimeTable[],
+  work: (keys: CampaignKeys, identity: Identity) => Promise<void>,
+  { everyMinute = true, throttleMs = 1500 }: { everyMinute?: boolean; throttleMs?: number } = {},
+): void {
+  const [identity, setIdentity] = useState<Identity | null>(null);
+  const [run, setRun] = useState(0);
+  const running = useRef(false);
+  const again = useRef(false);
+  const workRef = useRef(work);
+  workRef.current = work;
+
+  useEffect(() => {
+    if (identity) return;
+    let active = true;
+    const check = () =>
+      loadIdentityState(userId)
+        .then((state) => active && state.state === 'unlocked' && setIdentity(state.identity))
+        .catch(() => undefined);
+    void check();
+    const timer = window.setInterval(check, INTERVAL_MS / 2);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [identity, userId]);
+
+  const trigger = useCallback(() => setRun((count) => count + 1), []);
+  useRealtime(campaignId, tables, trigger, { enabled: identity !== null, throttleMs });
+  useEffect(() => {
+    if (!identity || !everyMinute) return;
+    const timer = window.setInterval(trigger, INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [identity, everyMinute, trigger]);
+
+  useEffect(() => {
+    if (!identity) return;
+    if (running.current) {
+      again.current = true;
+      return;
+    }
+    running.current = true;
+    ensureCampaignKeys(campaignId, identity)
+      .then((keys) => workRef.current(keys, identity))
+      .catch((err: unknown) => console.error('[automat] Opening the campaign keys failed:', err))
+      .finally(() => {
+        running.current = false;
+        if (again.current) {
+          again.current = false;
+          trigger();
+        }
+      });
+  }, [campaignId, identity, run, trigger]);
+}

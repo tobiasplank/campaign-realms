@@ -43,6 +43,12 @@ export interface DayEnd {
   starving: boolean;
 }
 
+/** DC of the Constitution save for eating less than half the food needed (SRD "Malnutrition") */
+export const FOOD_SAVE_DC = 10;
+
+/** Exhaustion levels a food save adds: one on a failure */
+export const foodSaveExhaustion = (total: number): number => (total < FOOD_SAVE_DC ? 1 : 0);
+
 export function endDay(sustenance: Sustenance | undefined, needs: { food: number; water: number }): DayEnd {
   const current = sustenance ?? EMPTY_SUSTENANCE;
   const thirsty = current.water < needs.water / 2;

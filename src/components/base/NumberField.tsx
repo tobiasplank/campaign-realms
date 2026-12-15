@@ -37,7 +37,7 @@ export default function NumberField({ label, value, onChange, min, max, step = 1
       setText(value === null ? '' : String(value));
       setInvalid(false);
     }
-    // Only outside changes of `value` matter here; the typed text is compared, not tracked
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only outside changes of `value` matter here; the typed text is compared, not tracked
   }, [value]);
 
   const handle = (next: string) => {

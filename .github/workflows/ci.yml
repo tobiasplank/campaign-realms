@@ -40,11 +40,25 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      # Fails on hints too, so their count stays at zero
       - name: Astro check
-        run: pnpm exec astro check
+        run: pnpm check
 
+      - name: Lint
+        run: pnpm lint
+
+      # Includes the dictionary checks (src/i18n/__tests__/dictionaries.test.ts)
       - name: Tests
-        run: pnpm exec vitest run
+        run: pnpm test
+
+      - name: SRD content check
+        run: pnpm srd:check
+
+      # The icon registry and THIRD_PARTY_LICENSES.md are generated; they must match the manifest
+      - name: Icons up to date
+        run: |
+          pnpm icons
+          git diff --exit-code -- src/lib/icons/registry.generated.ts THIRD_PARTY_LICENSES.md
 
       - name: Build
         run: pnpm build

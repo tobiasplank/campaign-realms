@@ -2,8 +2,9 @@
  * Loading and saving quests (phase Q). A quest is campaign content of kind
  * 'quest' for all members, DM roles or an audience of parties and
  * characters; its hidden objectives and DM notes are a 'quest_secret' row
- * (DM key). Audiences follow party changes through `reconcileQuests`, run
- * by the campaign workspace's reconciler next to the wiki's.
+ * (DM key). Audiences follow party changes through `reconcileQuestAudiences`
+ * (`reconcileQuests` for loaded quests), which `AudienceAutomat` runs on the
+ * campaign pages of DM roles next to the wiki's.
  */
 import type { Identity } from '../crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
@@ -14,11 +15,12 @@ import { saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
-import { parseAudience } from '../wiki/audience';
+import { isObject } from '../validate';
+import { fetchWire, type ErrorFactory } from '../api/client';
+import { arr, looseObject, nullable, obj, raw, str, type Parser } from '../api/wire';
 import { loadFragments, saveFragments, deleteFragments, type FragmentDraft, type OpenFragment } from '../textFragments';
 import {
   DEFAULT_QUEST_SETTINGS,
-  OPEN_QUEST_STATUSES,
   isReleased,
   questCategoryOf,
   questKindOf,
@@ -28,6 +30,7 @@ import {
   type QuestPayload,
   type QuestSecretPayload,
   type QuestSettingsPayload,
+  type QuestStatus,
   type QuestVeilPayload,
 } from './quest';
 
@@ -129,8 +132,26 @@ export interface SaveQuestInput {
 export const storedFragments = (quest: OpenQuest | null): FragmentDraft[] =>
   (quest?.fragments ?? []).map((fragment) => ({ id: fragment.id, audience: fragment.payload.audience, text: fragment.payload.text }));
 
-/** The visibility a quest is meant for once released */
-export const questShare = (quest: OpenQuest): QuestVisibility => quest.payload.share ?? (quest.payload.audience ? 'selected' : quest.visibility === 'party' ? 'party' : 'party');
+/**
+ * The visibility to save a quest with: the intended share, or `gm` for quests
+ * stored DM-only before phase Q2 (no `share`), which stay DM-only until the
+ * Release action (`releaseShare`).
+ */
+export const questShare = (quest: Pick<OpenQuest, 'payload' | 'visibility'>): QuestVisibility =>
+  quest.payload.share ?? (quest.payload.audience ? 'selected' : quest.visibility === 'gm' ? 'gm' : 'party');
+
+/** The visibility the Release action gives a quest */
+export const releaseShare = (quest: Pick<OpenQuest, 'payload'>): 'party' | 'selected' =>
+  quest.payload.share ?? (quest.payload.audience ? 'selected' : 'party');
+
+/**
+ * How a quest is stored: drafts and DM-only quests keep visibility `gm`; a
+ * DM-only quest gets no `share`, so a later quick change can't release it.
+ */
+export function questStorage(visibility: QuestVisibility, status: QuestPayload['status']): { share: 'party' | 'selected' | null; released: boolean } {
+  const share = visibility === 'gm' ? null : visibility;
+  return { share, released: status !== 'draft' && share !== null };
+}
 
 /**
  * Stores the quest row, its secret row, its veil and its secret passages;
@@ -140,9 +161,10 @@ export const questShare = (quest: OpenQuest): QuestVisibility => quest.payload.s
 export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipients, keys: CampaignKeys, identity: Identity): Promise<string> {
   const { campaignId, previous } = input;
   const id = previous?.id ?? input.id;
-  const share: 'party' | 'selected' = input.visibility === 'selected' ? 'selected' : 'party';
-  const released = input.payload.status !== 'draft' && input.visibility !== 'gm';
-  const payload: QuestPayload = { ...input.payload, share };
+  const { share, released } = questStorage(input.visibility, input.payload.status);
+  const payload: QuestPayload = { ...input.payload };
+  if (share) payload.share = share;
+  else delete payload.share;
   if (share !== 'selected') {
     delete payload.audience;
     delete payload.veil;
@@ -241,7 +263,7 @@ export async function reconcileQuests(campaignId: string, quests: readonly OpenQ
   return stored;
 }
 
-/** The whole run for the workspace reconciler; skips the decryption when no quest can have an audience */
+/** The whole run for `AudienceAutomat`; skips the decryption when no quest can have an audience */
 export async function reconcileQuestAudiences(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
   const records = await fetchCampaignContent(campaignId, ['quest']);
   if (!records.some((record) => record.visibility === 'selected' || record.rekeyRequired)) return 0;
@@ -254,22 +276,12 @@ export function questBoard(quests: readonly OpenQuest[], worldId: string, inside
   return quests.filter((quest) => quest.payload.status === 'offered' && quest.payload.origin.worldId !== null && (quest.payload.origin.worldId === worldId || inside.has(quest.payload.origin.worldId)));
 }
 
-/** Whether a character works on a quest, directly or through one of its parties */
-export function questOf(quest: QuestPayload, characterId: string, partiesOf: (characterId: string) => readonly string[]): boolean {
-  return quest.contractors.characters.includes(characterId) || partiesOf(characterId).some((party) => quest.contractors.parties.includes(party));
-}
-
 /** Characters who receive the reward: direct contractors and active members of contractor parties */
 export function rewardCharacters(quest: QuestPayload, memberships: readonly { partyId: string; characterId: string; status: string }[]): string[] {
   const result = new Set(quest.contractors.characters);
   for (const row of memberships) if (row.status === 'active' && quest.contractors.parties.includes(row.partyId)) result.add(row.characterId);
   return [...result];
 }
-
-export const isOpenQuest = (quest: QuestPayload): boolean => OPEN_QUEST_STATUSES.includes(quest.status);
-
-/** Audience of a quest as parties and characters (empty for DM only) */
-export const questAudience = (quest: QuestPayload) => parseAudience(quest.audience ?? 'gm');
 
 /** Titles of the quests the reader can open (campaign log) */
 export async function loadQuestTitles(campaignId: string, identity: Identity): Promise<Map<string, string>> {
@@ -304,23 +316,21 @@ export class QuestRequestError extends Error {
 
 const acceptUrl = (campaignId: string) => `/api/campaigns/${campaignId}/quest-acceptances`;
 
-async function acceptRequest<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers } });
-  const body = (await response.json().catch(() => ({}))) as { error?: string; code?: string } & T;
-  if (!response.ok) throw new QuestRequestError(response.status, body.error ?? response.statusText, body.code);
-  return body;
-}
+const acceptError: ErrorFactory = (status, message, body) =>
+  new QuestRequestError(status, message ?? '', isObject(body) && typeof body.code === 'string' ? body.code : undefined);
+
+const acceptanceWire: Parser<QuestAcceptance> = obj({ questId: str, characterId: nullable(str), partyId: nullable(str), acceptedBy: str, createdAt: str });
 
 export async function fetchAcceptances(campaignId: string): Promise<QuestAcceptance[]> {
-  return (await acceptRequest<{ acceptances: QuestAcceptance[] }>(acceptUrl(campaignId))).acceptances;
+  return (await fetchWire(acceptUrl(campaignId), undefined, looseObject({ acceptances: arr(acceptanceWire) }), acceptError)).acceptances;
 }
 
 export async function acceptQuest(campaignId: string, questId: string, characterId: string | null, partyId: string | null): Promise<void> {
-  await acceptRequest(acceptUrl(campaignId), { method: 'POST', body: JSON.stringify({ questId, characterId, partyId }) });
+  await fetchWire(acceptUrl(campaignId), { method: 'POST', body: JSON.stringify({ questId, characterId, partyId }) }, raw, acceptError);
 }
 
 export async function withdrawAcceptance(campaignId: string, questId: string): Promise<void> {
-  await acceptRequest(`${acceptUrl(campaignId)}?quest=${encodeURIComponent(questId)}`, { method: 'DELETE' });
+  await fetchWire(`${acceptUrl(campaignId)}?quest=${encodeURIComponent(questId)}`, { method: 'DELETE' }, raw, acceptError);
 }
 
 /** Whether an acceptance fits the quest: a character for single quests, a party for party quests */
@@ -337,6 +347,38 @@ export function acceptedPayload(quest: QuestPayload, acceptance: QuestAcceptance
 }
 
 /**
+ * Marks reward parts handed out (and sets the status) once their distribution
+ * is confirmed (audit WP-14); the quest is read fresh, so parts paid
+ * meanwhile stay paid.
+ */
+export async function bookQuestParts(campaignId: string, questId: string, parts: PaidPart[], status: QuestStatus | undefined, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const book = await loadQuestBook(campaignId, keys, identity);
+  const quest = book.quests.find((entry) => entry.id === questId);
+  if (!quest) throw new Error('quest-missing');
+  const recipients = await fetchWikiRecipients(campaignId, identity);
+  await saveQuest(
+    {
+      campaignId,
+      id: quest.id,
+      payload: { ...quest.payload, ...(status ? { status } : {}) },
+      visibility: questShare(quest),
+      notes: quest.secret?.payload.notes ?? '',
+      hiddenObjectives: quest.secret?.payload.objectives ?? [],
+      previous: quest,
+      fragments: storedFragments(quest),
+      paid: [...new Set([...(quest.secret?.payload.paid ?? []), ...parts])],
+    },
+    recipients,
+    keys,
+    identity,
+  );
+}
+
+/** Whether the acceptor already is a contractor of the quest (the acceptance was applied) */
+export const acceptanceApplied = (quest: QuestPayload, acceptance: QuestAcceptance): boolean =>
+  acceptance.partyId ? quest.contractors.parties.includes(acceptance.partyId) : acceptance.characterId !== null && quest.contractors.characters.includes(acceptance.characterId);
+
+/**
  * DM browsers: applies new acceptances (quest becomes active, acceptor a
  * contractor) and withdraws those that don't fit the quest. Returns how
  * many quests changed.
@@ -348,10 +390,14 @@ export async function processAcceptances(campaignId: string, keys: CampaignKeys,
   const acceptances = (await fetchAcceptances(campaignId)).filter((acceptance) => !handledAcceptances.has(acceptanceKey(acceptance)));
   if (acceptances.length === 0) return 0;
   const book = await loadQuestBook(campaignId, keys, identity);
-  // Quests that are no longer offered were handled before (here or in another DM browser)
+  // Quests that are no longer offered: an acceptance that made its acceptor a
+  // contractor was applied before (here or in another DM browser); any other
+  // was posted for a quest that wasn't offered and is withdrawn.
   for (const acceptance of acceptances) {
     const quest = book.quests.find((entry) => entry.id === acceptance.questId);
-    if (quest && quest.payload.status !== 'offered') handledAcceptances.add(acceptanceKey(acceptance));
+    if (!quest || quest.payload.status === 'offered') continue;
+    if (!acceptanceApplied(quest.payload, acceptance)) await withdrawAcceptance(campaignId, acceptance.questId);
+    handledAcceptances.add(acceptanceKey(acceptance));
   }
   let recipients: QuestRecipients | null = null;
   let changed = 0;
@@ -372,7 +418,7 @@ export async function processAcceptances(campaignId: string, keys: CampaignKeys,
         notes: quest.secret?.payload.notes ?? '',
         hiddenObjectives: quest.secret?.payload.objectives ?? [],
         previous: quest,
-          logStatus: false,
+        logStatus: false,
       },
       recipients,
       keys,

@@ -25,6 +25,7 @@ export default function CoinIcon({ icon, label, className = '' }: CoinIconProps)
     return () => {
       active = false;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the stored image changes, not with every new props object
   }, [image?.path, image?.key]);
 
   if (icon.kind === 'set') {

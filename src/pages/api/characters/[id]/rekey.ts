@@ -1,15 +1,12 @@
+/**
+ * POST /api/characters/<id>/rekey: replaces all sections with a new key
+ * version sealed in the browser.
+ */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonBody } from '../../../../lib/http';
 import { CHARACTER_SECTIONS } from '../../../../lib/crypto/characterSections';
 import { HYBRID_WRAPPED_BYTES } from '../../../../lib/crypto/keyWrap';
-import {
-  base64ByteLength,
-  MAX_SECTION_BODY_BYTES,
-  parseSealedSections,
-  readJsonBody,
-  toCharacterSection,
-  toSectionArgs,
-} from '../../../../lib/characters/wire';
+import { base64ByteLength, MAX_SECTION_BODY_BYTES, parseSealedSections, toCharacterSection, toSectionArgs } from '../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';
 
 const MAX_BODY_BYTES = MAX_SECTION_BODY_BYTES * CHARACTER_SECTIONS.length + 16_000;

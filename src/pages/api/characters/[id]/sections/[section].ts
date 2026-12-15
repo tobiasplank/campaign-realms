@@ -1,14 +1,11 @@
+/**
+ * PUT /api/characters/<id>/sections/<section>: saves one sealed section with
+ * revision check, grants and the campaign log entry.
+ */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../../lib/http';
+import { json, readJsonBody } from '../../../../../lib/http';
 import { parseSectionEnvelope } from '../../../../../lib/crypto/characterSections';
-import {
-  base64ToBytea,
-  envelopeToSectionColumns,
-  isWrappedKey,
-  MAX_SECTION_BODY_BYTES,
-  readJsonBody,
-  toCharacterSection,
-} from '../../../../../lib/characters/wire';
+import { base64ToBytea, envelopeToSectionColumns, isWrappedKey, MAX_SECTION_BODY_BYTES, toCharacterSection } from '../../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID, type CharacterRequest } from '../../../../../lib/characters/server';
 
 /**
@@ -78,13 +75,14 @@ export const PUT: APIRoute = async (context) => {
     if (existing) return errorResponse('revisionConflict', 409, locale);
 
     // A grant left over from a failed first save is replaced.
-    await supabase
+    const { error: staleGrantError } = await supabase
       .from('character_key_grants')
       .delete()
       .eq('character_id', characterId)
       .eq('section', section)
       .eq('key_version', envelope.keyVersion)
       .eq('recipient_kind', 'owner');
+    if (staleGrantError) return characterWriteError(staleGrantError, locale);
 
     const { error: grantError } = await supabase.from('character_key_grants').insert({
       character_id: characterId,

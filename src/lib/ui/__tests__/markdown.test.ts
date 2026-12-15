@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { markdownToPlainText, parseInline, parseMarkdown } from '../markdown.ts';
+import { parseInline, parseMarkdown, type MarkdownInline } from '../markdown.ts';
+
+/** Plain text of a Markdown source, to find markers the parser leaves behind */
+function markdownToPlainText(source: string): string {
+  const inline = (nodes: MarkdownInline[]): string => nodes.map((node) => (node.type === 'text' ? node.text : inline(node.children))).join('');
+  return parseMarkdown(source)
+    .map((block) => {
+      if (block.type === 'paragraph') return inline(block.children);
+      if (block.type === 'list') return block.items.map(inline).join(' ');
+      return [block.header, ...block.rows].map((row) => row.map(inline).join(' ')).join(' ');
+    })
+    .join(' ');
+}
 
 describe('parseMarkdown', () => {
   it('parses paragraphs and joins single line breaks', () => {

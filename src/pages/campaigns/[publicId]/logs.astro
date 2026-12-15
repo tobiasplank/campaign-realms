@@ -6,10 +6,8 @@
  * Details and character names are decrypted in the browser.
  */
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
-import Icon from '../../../components/base/Icon.astro';
 import CampaignLog from '../../../components/campaign/logs/CampaignLog';
 import { memberPage } from '../../../lib/campaignContent/pages';
-import { campaignPath } from '../../../lib/campaign/invites';
 import { loadCampaignPlayers } from '../../../lib/characters/server';
 import { parseLogFilter } from '../../../lib/campaign/logs';
 import { isCampaignDm } from '../../../lib/rbac';

@@ -5,6 +5,8 @@
  */
 import { campaignPath } from '../campaign/invites';
 import { isLogSeverity, type LogSeverity } from '../campaign/logs';
+import { UUID } from '../validate';
+import { arr, bool, int, looseObject, narrowed, nullable, obj, oneOf, str, type Parser } from '../api/wire';
 
 export const NOTIFICATION_KINDS = [
   'member_joined',
@@ -23,8 +25,7 @@ export const NOTIFICATION_KINDS = [
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
-export const isNotificationKind = (value: unknown): value is NotificationKind =>
-  NOTIFICATION_KINDS.includes(value as NotificationKind);
+export const isNotificationKind = (value: unknown): value is NotificationKind => NOTIFICATION_KINDS.some((kind) => kind === value);
 
 export interface NotificationItem {
   id: string;
@@ -43,6 +44,17 @@ export interface NotificationList {
   items: NotificationItem[];
   unread: number;
 }
+
+/** Parser of the `/api/notifications` answer (audit fix plan WP-21) */
+export const notificationListWire: Parser<NotificationList> = looseObject({
+  items: arr(
+    obj(
+      { id: str, kind: oneOf(NOTIFICATION_KINDS), createdAt: str, read: bool, campaignTitle: nullable(str), actorName: nullable(str), href: nullable(str) },
+      { logSeverity: narrowed((value) => (isLogSeverity(value) ? value : null)) },
+    ),
+  ),
+  unread: int,
+});
 
 /** Severity of a campaign_log notification from its subject key (`log:<campaign>:<severity>`) */
 export function logSeverityOf(subjectKey: string | null): LogSeverity | null {
@@ -76,7 +88,6 @@ export function notificationHref(kind: NotificationKind, campaignPublicId: strin
   }
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The body of POST /api/notifications: either a list of ids or all */
 export function parseMarkRead(body: unknown): { all: true } | { ids: string[] } | null {

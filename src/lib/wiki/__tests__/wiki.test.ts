@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { docHeadings, docText, docWikiLinks, parseWikiDoc, safeHref } from '../doc';
 import { cleanWikiPayload, newWikiPayload, parseWikiPayload, type WikiPayload } from '../entry';
-import { ancestors, buildWikiGraph, isWikiCode, searchWiki, wikiCode, wikiTree, type WikiItem } from '../graph';
+import { ancestors, buildWikiGraph, searchWiki, wikiCode, wikiTree, type WikiItem } from '../graph';
 import { parseContentPayload } from '../../campaignContent/payload';
 
 const ID = (n: number) => `01a26${String(n).padStart(3, '0')}-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -98,7 +98,6 @@ describe('wiki graph', () => {
   const graph = buildWikiGraph([hale, mill, brook, vale, watch, loopA, loopB], 'en');
 
   it('codes are short, stable and resolvable', () => {
-    expect(isWikiCode(brook.code)).toBe(true);
     expect(wikiCode(ID(2))).toBe(brook.code);
     expect(graph.byCode.get(brook.code)).toBe(brook);
   });

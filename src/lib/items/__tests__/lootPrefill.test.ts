@@ -29,4 +29,19 @@ describe('loot prefill', () => {
     expect(loot?.coins).toEqual({ gp: 1 });
     expect(loot?.share).toBeUndefined();
   });
+
+  it('carries the booking of quest parts or a plundered shop, and drops malformed ones', () => {
+    stubStorage();
+    const quest = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
+    storeLootPrefill(C, { v: 1, title: 'Reward', characters: [], xp: 0, gear: [], booking: { kind: 'quest', questId: quest, parts: ['advance', 'o1'], status: 'completed' } });
+    expect(takeLootPrefill(C)?.booking).toEqual({ kind: 'quest', questId: quest, parts: ['advance', 'o1'], status: 'completed' });
+    storeLootPrefill(C, { v: 1, title: 'Plunder', characters: [], xp: 0, gear: [], booking: { kind: 'shop', shopId: quest } });
+    expect(takeLootPrefill(C)?.booking).toEqual({ kind: 'shop', shopId: quest });
+    for (const booking of [{ kind: 'shop', shopId: 'x' }, { kind: 'quest', questId: quest, parts: [] }, { kind: 'other' }]) {
+      sessionStorage.setItem(`realm-loot:${C}`, JSON.stringify({ v: 1, title: 'x', characters: [], xp: 0, gear: [], booking }));
+      expect(takeLootPrefill(C)?.booking).toBeUndefined();
+    }
+    sessionStorage.setItem(`realm-loot:${C}`, JSON.stringify({ v: 1, title: 'x', characters: [], xp: 0, gear: [], booking: { kind: 'quest', questId: quest, parts: ['o1'], status: 'draft' } }));
+    expect(takeLootPrefill(C)?.booking).toEqual({ kind: 'quest', questId: quest, parts: ['o1'] });
+  });
 });

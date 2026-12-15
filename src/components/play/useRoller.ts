@@ -14,6 +14,7 @@ import { combinedMode, rollAdjustment, type ActiveCondition, type RollAdjustment
 import { cryptoRng, parseDice, rollD20, rollFormula, type RollMode } from '../../lib/play/dice';
 import type { Ability, Condition } from '../../lib/srd/schema';
 import { pushRoll, type RollEntry, type RollKind } from '../../lib/play/rollLog';
+import type { RollFollowUp } from '../../lib/play/requests';
 import { formatMessage } from '../../lib/ui/format';
 import { showRollToast } from '../../lib/ui/toast';
 
@@ -44,7 +45,14 @@ export interface Roller {
   d20: (kind: RollKind, label: string, modifier: number, ability?: Ability) => RollEntry | null;
   /** Rolls dice or a fixed amount (`3` for an unarmed strike); null for an invalid formula */
   /** `percent`: share of the total that counts (worn weapons, phase L); rounded down, at least 1 */
-  formula: (kind: RollKind, label: string, formula: string, options?: { critical?: boolean; percent?: number }) => RollEntry | null;
+  /** `then`: what the owner's browser does with the result when the roll is asked of them (`heal`: heals by the total) */
+  formula: (kind: RollKind, label: string, formula: string, options?: { critical?: boolean; percent?: number; then?: RollFollowUp }) => RollEntry | null;
+  /**
+   * The rolls go to the owner as requests (DM roles on a player's sheet):
+   * results never come back here, so controls whose outcome needs the
+   * result (death saves, hit dice, repair checks, the food save) stay off.
+   */
+  asks?: boolean;
 }
 
 /** The character's conditions for their own rolls */
@@ -74,8 +82,8 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
       const rollMode = combinedMode(mode, adjustment);
       const modifier = base + adjustment.modifier;
       const note = [
-        adjustment.advantage.length > 0 ? `${play.advantage}: ${names(adjustment.advantage)}` : null,
-        adjustment.disadvantage.length > 0 ? `${play.disadvantage}: ${names(adjustment.disadvantage)}` : null,
+        adjustment.advantage.length > 0 ? formatMessage(play.advantageFrom, { reasons: names(adjustment.advantage) }) : null,
+        adjustment.disadvantage.length > 0 ? formatMessage(play.disadvantageFrom, { reasons: names(adjustment.disadvantage) }) : null,
         adjustment.modifier !== 0 ? formatMessage(texts.exhaustionNote, { value: adjustment.modifier }) : null,
       ]
         .filter(Boolean)

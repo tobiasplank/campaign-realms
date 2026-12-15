@@ -1,0 +1,48 @@
+/**
+ * Browser calls of `/api/campaigns/<id>/sessions` (plan section 8.8, phases
+ * S and P; parsed answers since audit fix plan WP-21, F-A5-11). Errors carry
+ * the server's localized text as `ServerMessageError`.
+ */
+import { fetchWire, type ErrorFactory } from '../api/client';
+import { arr, looseObject, nullable, obj, str, type Parser } from '../api/wire';
+import { ServerMessageError } from '../ui/serverMessage';
+import type { RunningSession } from './sessionTimer';
+
+/** A played session linked to a planning folder (DM roles) */
+export interface LinkedSession {
+  id: string;
+  startedAt: string;
+  endedAt: string | null;
+  planFolderId: string | null;
+}
+
+const sessionsUrl = (campaignId: string) => `/api/campaigns/${campaignId}/sessions`;
+const sessionError: ErrorFactory = (_status, message) => new ServerMessageError(message ?? '');
+
+const runningWire: Parser<RunningSession> = obj({ id: str, startedAt: str, plannedEndAt: nullable(str), planFolderId: nullable(str) });
+const linkedWire: Parser<LinkedSession> = obj({ id: str, startedAt: str, endedAt: nullable(str), planFolderId: nullable(str) });
+
+/** The running session, or null */
+export async function fetchRunningSession(campaignId: string): Promise<RunningSession | null> {
+  return (await fetchWire(sessionsUrl(campaignId), undefined, looseObject({ session: nullable(runningWire) }), sessionError, { requireSuccess: true })).session;
+}
+
+/** DM roles: the running session and the sessions played from planning folders */
+export async function fetchSessionFolders(campaignId: string): Promise<{ running: RunningSession | null; linked: LinkedSession[] }> {
+  const body = await fetchWire(
+    `${sessionsUrl(campaignId)}?folders=1`,
+    undefined,
+    looseObject({ session: nullable(runningWire) }, { linked: arr(linkedWire) }),
+    sessionError,
+    { requireSuccess: true },
+  );
+  return { running: body.session, linked: body.linked ?? [] };
+}
+
+/** Starts, plans, links or ends a session; returns the running session the server answers with, if any */
+export async function postSessionAction(campaignId: string, body: Record<string, unknown>): Promise<RunningSession | null> {
+  const answer = await fetchWire(sessionsUrl(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({}, { session: nullable(runningWire) }), sessionError, {
+    requireSuccess: true,
+  });
+  return answer.session ?? null;
+}

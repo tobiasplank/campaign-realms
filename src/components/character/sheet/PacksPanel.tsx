@@ -13,17 +13,17 @@ import TextField from '../../base/TextField';
 import SearchField from '../../base/SearchField';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Container, Pack, PackLine } from '../../../lib/play/packs';
-import type { EquipmentSlot, WornItem } from '../../../lib/play/equipment';
+import { parseDraggedLine, type DraggedLine } from '../../../lib/play/equipment';
 import { formatMessage } from '../../../lib/ui/format';
 import { DRAG_TYPE } from './PaperDoll';
+import { formatUnits } from '../../../lib/ui/units';
 
-/** What is dragged: an inventory line, and the pack it comes from */
-export type DraggedLine = WornItem & { from?: string; fromSlot?: EquipmentSlot };
+export type { DraggedLine };
 
 export const readDragged = (event: DragEvent): DraggedLine | null => {
   try {
-    const line = JSON.parse(event.dataTransfer.getData(DRAG_TYPE)) as DraggedLine;
-    return typeof line?.ref === 'string' ? line : null;
+    const value: unknown = JSON.parse(event.dataTransfer.getData(DRAG_TYPE));
+    return parseDraggedLine(value);
   } catch {
     return null;
   }
@@ -120,7 +120,6 @@ function PackCard({
   const fits = !!dragging && dragging.from !== container.key && canPack(dragging.ref);
   // Weight of everything in it, also while a search shows only some lines
   const weight = weightOf(total);
-  const number = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
   const carrier = companions.find((companion) => companion.id === pack.companion);
   const title = pack.name ?? (container.index > 1 ? `${labelOf({ ref: container.ref })} ${container.index}` : labelOf({ ref: container.ref }));
 
@@ -172,7 +171,7 @@ function PackCard({
             <p className="text-2xs text-fg-muted">
               {pack.name && <span>{labelOf({ ref: container.ref })} · </span>}
               <span className={weight > container.capacity ? 'text-danger' : undefined}>
-                {formatMessage(t.weight, { weight: number.format(weight), capacity: number.format(container.capacity) })}
+                {formatMessage(t.weight, { weight: formatUnits(weight, 'pound', lang, 1), capacity: formatUnits(container.capacity, 'pound', lang, 1) })}
                 {weight > container.capacity && ` · ${t.tooHeavy}`}
               </span>
             </p>

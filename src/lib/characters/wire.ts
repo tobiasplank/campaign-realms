@@ -11,6 +11,9 @@
  */
 import type { CampaignCharacterRules } from '../campaign/rules';
 import { CHARACTER_SECTIONS, parseSectionEnvelope, type CharacterSectionName, type SectionEnvelope } from '../crypto/characterSections';
+import { signingKeysWire } from '../crypto/keysWire';
+import { hasOnly, isObject } from '../validate';
+import { arr, bool, int, narrowed, nullable, obj, oneOf, record, str, WireError, type Parser } from '../api/wire';
 
 /** Request bodies of section writes (plan section 6.6): 256 KiB ciphertext in base64 plus signature and key */
 export const MAX_SECTION_BODY_BYTES = 300_000;
@@ -200,42 +203,6 @@ export function envelopeToSectionColumns(envelope: SectionEnvelope) {
   };
 }
 
-export type BodyResult = { ok: true; value: unknown } | { ok: false; status: 400 | 413 };
-
-/**
- * Reads a JSON body with a size limit, checked before parsing: the declared
- * length first, then the bytes actually received.
- */
-export async function readJsonBody(request: Request, maxBytes: number): Promise<BodyResult> {
-  const declared = Number(request.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > maxBytes) return { ok: false, status: 413 };
-  const reader = request.body?.getReader();
-  if (!reader) return { ok: false, status: 400 };
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel();
-      return { ok: false, status: 413 };
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  try {
-    return { ok: true, value: JSON.parse(new TextDecoder().decode(bytes)) };
-  } catch {
-    return { ok: false, status: 400 };
-  }
-}
-
 /** A section sealed for a new key version, as the rekey functions take it */
 export interface SealedSectionInput {
   section: CharacterSectionName;
@@ -253,8 +220,8 @@ export interface SealedSectionInput {
 export function parseSealedSections(value: unknown): SealedSectionInput[] | null {
   if (!Array.isArray(value) || value.length === 0 || value.length > CHARACTER_SECTIONS.length) return null;
   const sealed: SealedSectionInput[] = [];
-  for (const entry of value as unknown[]) {
-    const item = (entry ?? {}) as Record<string, unknown>;
+  for (const item of value) {
+    if (!isObject(item) || !hasOnly(item, ['section', 'envelope'])) return null;
     const section = toCharacterSection(item.section);
     const envelope = parseSectionEnvelope(item.envelope);
     if (!section || !envelope || sealed.some((other) => other.section === section)) return null;
@@ -279,3 +246,77 @@ export interface WizardCampaign extends WizardCampaignLink {
   /** The user holds a DM role here and may park new characters in reserve for a later player */
   dm?: true;
 }
+
+// ---------------------------------------------------------------------------
+// Response parsers (audit fix plan WP-21, F-A5-11)
+// ---------------------------------------------------------------------------
+
+export const envelopeWire: Parser<SectionEnvelope> = narrowed(parseSectionEnvelope);
+const trueWire: Parser<true> = (value, path) => {
+  if (value !== true) throw new WireError(path ?? '');
+  return true;
+};
+
+/** A map from section names to `parser` values; other keys are rejected */
+export function sectionMap<T>(parser: Parser<T>): Parser<Partial<Record<CharacterSectionName, T>>> {
+  const all = record(parser);
+  return (value, path) => {
+    const parsed = all(value, path);
+    const out: Partial<Record<CharacterSectionName, T>> = {};
+    for (const [key, entry] of Object.entries(parsed)) {
+      const section = toCharacterSection(key);
+      if (!section) throw new WireError(`${path ?? ''} (unknown section)`);
+      out[section] = entry;
+    }
+    return out;
+  };
+}
+
+export const characterPersonWire: Parser<CharacterPerson> = obj({
+  id: str,
+  name: str,
+  signingKeys: nullable(signingKeysWire),
+});
+
+export const characterRecordWire: Parser<CharacterRecord> = obj(
+  {
+    id: str,
+    publicId: str,
+    status: oneOf(CHARACTER_STATUSES),
+    keyVersion: int,
+    campaignId: nullable(str),
+    rekeyRequired: bool,
+    ruleset: str,
+    updatedAt: str,
+    sections: sectionMap(obj({ envelope: envelopeWire, wrappedKey: nullable(str) })),
+    shares: arr(obj({ section: oneOf(CHARACTER_SECTIONS), recipientKind: oneOf(CAMPAIGN_RECIPIENT_KINDS) })),
+  },
+  { reserveCampaignId: str, handoverFrom: characterPersonWire },
+);
+
+export const approvalRecordWire: Parser<ApprovalRecord> = obj({
+  id: str,
+  approver: characterPersonWire,
+  revision: int,
+  keyVersion: int,
+  sheetHash: str,
+  signature: str,
+  snapshot: obj({ iv: str, ct: str }),
+  approvedAt: str,
+});
+
+export const campaignCharacterRecordWire: Parser<CampaignCharacterRecord> = obj(
+  {
+    id: str,
+    publicId: str,
+    status: oneOf(CHARACTER_STATUSES),
+    keyVersion: int,
+    campaignId: str,
+    ruleset: str,
+    owner: characterPersonWire,
+    updatedAt: str,
+    sections: sectionMap(obj({ envelope: envelopeWire, grants: arr(obj({ recipientKind: oneOf(CAMPAIGN_RECIPIENT_KINDS), campaignKeyVersion: int, wrappedKey: str })) })),
+    approvals: arr(approvalRecordWire),
+  },
+  { reserve: trueWire, handoverPending: trueWire },
+);

@@ -9,7 +9,6 @@ import {
   parseConditionSettings,
   stageOf,
   stageValue,
-  weaponDamage,
   weaponUnusable,
   type ConditionSettings,
 } from '../conditions';
@@ -48,9 +47,6 @@ describe('condition settings', () => {
     // Chain mail: 6 over 10, badly worn loses 25 % (4.5, rounded down)
     expect(armorContribution(6, stage('badly-worn'))).toBe(4);
     expect(armorContribution(2, stage('broken'))).toBe(0);
-    expect(weaponDamage(7, stage('worn'), true)).toBe(6);
-    expect(weaponDamage(1, stage('badly-worn'), true)).toBe(1);
-    expect(weaponDamage(7, stage('worn'), false)).toBe(7);
     expect(weaponUnusable(stage('broken'), true)).toBe(true);
     expect(weaponUnusable(stage('broken'), false)).toBe(false);
   });

@@ -12,6 +12,7 @@
  *   shop journal: every booked, declined and undone trade.
  */
 import { isAudienceKey } from '../wiki/doc';
+import { UUID } from '../validate';
 
 export const SHOP_VERSION = 1;
 
@@ -54,8 +55,12 @@ export interface ShopAdjustment {
   id: string;
   target: AdjustmentTarget;
   percent: number;
-  /** Why (guild members, bad blood) */
-  note: string;
+  /**
+   * Why (guild members, bad blood). Shops saved before audit WP-14 carry it
+   * here, readable by every customer; saves move it to the secret row
+   * (`ShopSecretPayload.adjustmentNotes`).
+   */
+  note?: string;
 }
 
 export interface StockLine {
@@ -139,6 +144,8 @@ export interface ShopSecretPayload {
    * so customers don't see what the merchant plans to bring in.
    */
   baseStock?: BaseStockLine[];
+  /** Reasons of the price adjustments by adjustment id (DM only) */
+  adjustmentNotes?: Record<string, string>;
 }
 
 /** A default stock line: matched to the stock by item and condition */
@@ -146,7 +153,6 @@ export type BaseStockLine = Omit<StockLine, 'id' | 'quantity'> & { quantity: num
 
 export const baseStockKey = (line: { ref: string; condition?: string }): string => `${line.ref}|${line.condition ?? ''}`;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const ITEM_REF = /^(srd|campaign):\S{1,200}$/;
 const STAGE_ID = /^[a-z0-9_-]{1,40}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;
@@ -185,9 +191,9 @@ function parseAdjustments(value: unknown): ShopAdjustment[] | null {
     const id = uuid(item.id);
     const target = parseTarget(item.target);
     const percent = int(item.percent, SHOP_LIMITS.adjustment.min, SHOP_LIMITS.adjustment.max);
-    const note = text(item.note, SHOP_LIMITS.note);
+    const note = item.note === undefined ? '' : text(item.note, SHOP_LIMITS.note);
     if (!id || !target || percent === null || note === null) return null;
-    result.push({ id, target, percent, note });
+    result.push({ id, target, percent, ...(note ? { note } : {}) });
   }
   return result;
 }
@@ -298,8 +304,29 @@ function parseEvent(value: unknown): ShopEvent | null {
   return { id, at: value.at, characterId, status: value.status as TradeStatus, bought, sold, total, ...(value.reason !== undefined ? { reason: value.reason as DeclineReason } : {}) };
 }
 
+function parseAdjustmentNotes(value: unknown): Record<string, string> | null {
+  if (!isObject(value) || Object.keys(value).length > SHOP_LIMITS.adjustments) return null;
+  const notes: Record<string, string> = {};
+  for (const [id, note] of Object.entries(value)) {
+    const clean = text(note, SHOP_LIMITS.note);
+    if (!uuid(id) || !clean) return null;
+    notes[id] = clean;
+  }
+  return notes;
+}
+
+/** Splits the reasons off the adjustments: the shop row keeps target and percent, the secret row the reasons */
+export function splitAdjustmentNotes(adjustments: ShopAdjustment[]): { adjustments: ShopAdjustment[]; notes: Record<string, string> } {
+  const notes: Record<string, string> = {};
+  const stripped = adjustments.map(({ note, ...rest }) => {
+    if (note) notes[rest.id] = note;
+    return rest;
+  });
+  return { adjustments: stripped, notes };
+}
+
 export function parseShopSecret(value: unknown): ShopSecretPayload | null {
-  if (!isObject(value) || value.v !== SHOP_VERSION || !hasOnly(value, ['v', 'shopId', 'cash', 'notes', 'journal', 'baseStock'])) return null;
+  if (!isObject(value) || value.v !== SHOP_VERSION || !hasOnly(value, ['v', 'shopId', 'cash', 'notes', 'journal', 'baseStock', 'adjustmentNotes'])) return null;
   const shopId = uuid(value.shopId);
   const cash = value.cash === null ? null : int(value.cash, 0, SHOP_LIMITS.cash);
   const notes = text(value.notes, SHOP_LIMITS.notes);
@@ -312,7 +339,17 @@ export function parseShopSecret(value: unknown): ShopSecretPayload | null {
   }
   const baseStock = value.baseStock === undefined ? undefined : parseBaseStock(value.baseStock);
   if (baseStock === null) return null;
-  return { v: SHOP_VERSION, shopId, cash, notes, journal, ...(baseStock && baseStock.length > 0 ? { baseStock } : {}) };
+  const adjustmentNotes = value.adjustmentNotes === undefined ? {} : parseAdjustmentNotes(value.adjustmentNotes);
+  if (adjustmentNotes === null) return null;
+  return {
+    v: SHOP_VERSION,
+    shopId,
+    cash,
+    notes,
+    journal,
+    ...(baseStock && baseStock.length > 0 ? { baseStock } : {}),
+    ...(Object.keys(adjustmentNotes).length > 0 ? { adjustmentNotes } : {}),
+  };
 }
 
 export const emptyShop = (name = ''): ShopPayload => ({

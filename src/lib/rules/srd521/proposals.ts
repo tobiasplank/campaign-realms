@@ -64,7 +64,8 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const hasOnly = (value: Record<string, unknown>, keys: readonly string[]) => Object.keys(value).every((key) => keys.includes(key));
 const isText = (value: unknown, max: number): value is string => typeof value === 'string' && value.length <= max;
 
-export const newItemId = (): string => Math.random().toString(36).slice(2, 12) || 'item';
+/** A new proposal item id; `random` is injected in tests ([TEST-5]) */
+export const newItemId = (random: () => number = Math.random): string => random().toString(36).slice(2, 12) || 'item';
 
 function parseChange(value: unknown): BuildChange | null {
   if (!isObject(value)) return null;

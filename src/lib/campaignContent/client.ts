@@ -24,7 +24,9 @@ import { KeyWrapError } from '../crypto/keyWrap';
 import { localStorageRevisionStore, type RevisionStore } from '../crypto/revisionGuard';
 import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
 import { parseContentPayload, type ContentPayload } from './payload';
-import type { ContentGrant, ContentGrantInput, ContentRecord, ContentRevisionRecord, SaveContentBody } from './wire';
+import { contentRecordWire, contentRevisionWire, type ContentGrant, type ContentGrantInput, type ContentRecord, type ContentRevisionRecord, type SaveContentBody } from './wire';
+import { fetchWire, type ErrorFactory } from '../api/client';
+import { arr, looseObject, raw, type Parser } from '../api/wire';
 
 export class ContentRequestError extends Error {
   readonly status: number;
@@ -38,19 +40,18 @@ export class ContentRequestError extends Error {
 const contentUrl = (campaignId: string, contentId?: string) =>
   `/api/campaigns/${campaignId}/content${contentId ? `/${contentId}` : ''}`;
 
-async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(url, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers },
-  });
-  const body = (await response.json().catch(() => ({}))) as { error?: string } & T;
-  if (!response.ok) throw new ContentRequestError(response.status, body.error ?? response.statusText);
-  return body;
+// Without a server text the views show their own fallback (empty message)
+const contentError: ErrorFactory = (status, message) => new ContentRequestError(status, message ?? '');
+
+function request(url: string, init?: RequestInit): Promise<unknown>;
+function request<T>(url: string, init: RequestInit | undefined, parser: Parser<T>): Promise<T>;
+function request(url: string, init: RequestInit = {}, parser: Parser<unknown> = raw): Promise<unknown> {
+  return fetchWire(url, init, parser, contentError);
 }
 
 export async function fetchCampaignContent(campaignId: string, kinds: readonly CampaignContentKind[] = []): Promise<ContentRecord[]> {
   const query = kinds.length ? `?kind=${kinds.join(',')}` : '';
-  return (await request<{ content: ContentRecord[] }>(contentUrl(campaignId) + query)).content;
+  return (await request(contentUrl(campaignId) + query, undefined, looseObject({ content: arr(contentRecordWire) }))).content;
 }
 
 export async function deleteCampaignContent(campaignId: string, contentId: string): Promise<void> {
@@ -259,7 +260,7 @@ export async function saveCampaignContent(input: SaveContentInput, keys: Campaig
 // ---------------------------------------------------------------------------
 
 export async function fetchContentRevisions(campaignId: string, contentId: string): Promise<ContentRevisionRecord[]> {
-  return (await request<{ revisions: ContentRevisionRecord[] }>(`${contentUrl(campaignId, contentId)}/revisions`)).revisions;
+  return (await request(`${contentUrl(campaignId, contentId)}/revisions`, undefined, looseObject({ revisions: arr(contentRevisionWire) }))).revisions;
 }
 
 export type OpenRevisionResult = { ok: true; revision: number; savedAt: string; authorName: string | null; value: ContentPayload } | { ok: false; revision: number; reason: 'no-key' | 'unsigned' | 'damaged' };

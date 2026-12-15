@@ -22,6 +22,7 @@ import type { RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
 import { STANDARD_ACTIONS, type StandardAction } from './standardActions';
+import { compareLabels } from '../../../lib/ui/collate';
 
 interface ActionsTabProps {
   sheet: CharacterSheet;
@@ -43,9 +44,9 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
   const visible = useSearchFilter();
   const shows = useSearchModule();
   // A to Z in the reader's language; columns read top to bottom like the skills
-  const actions = STANDARD_ACTIONS.filter((action) => visible(searchId.action(action))).sort((a, b) => t.actions[a].name.localeCompare(t.actions[b].name));
+  const actions = STANDARD_ACTIONS.filter((action) => visible(searchId.action(action))).sort((a, b) => compareLabels(t.actions[a].name, t.actions[b].name));
   // Rules of a use: the spell of a free cast, otherwise the class feature the counter belongs to
-  const useText = (use: PlayResource): string => {
+  const resourceText = (use: PlayResource): string => {
     const cast = sheet.freeCasts?.find((entry) => entry.key === use.key);
     if (cast) return labels.text(content.get('spell', cast.spell)?.description);
     const name = labels.text(use.name);
@@ -116,7 +117,7 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
               <dt className="text-fg-muted">{info.use.recharge}</dt>
               <dd className="text-fg">{rechargeLabel(detail.use.recharge, dictionary.characters.play)}</dd>
             </dl>
-            {useText(detail.use) ? <RulesText text={useText(detail.use)} /> : <p className="text-xs text-fg-muted">{info.use.noText}</p>}
+            {resourceText(detail.use) ? <RulesText text={resourceText(detail.use)} /> : <p className="text-xs text-fg-muted">{info.use.noText}</p>}
           </div>
         )}
       </DetailDrawer>

@@ -19,6 +19,7 @@ import { AbilityGrid, Rollable } from '../CharacterSheetView';
 import type { RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
+import { formatUnits } from '../../../lib/ui/units';
 
 export type SkillOrder = 'alpha' | 'ability';
 
@@ -215,7 +216,7 @@ export default function AbilitiesTab(props: AbilitiesTabProps) {
   const { sheet, labels, dictionary, roller } = props;
   const t = dictionary.characters.sheet;
   const damageTypes = dictionary.contentWizard.vocabulary.damageTypes;
-  const feet = (value: number) => formatMessage(t.feet, { value });
+  const feet = (value: number) => formatMessage(t.feet, { value: formatUnits(value, 'foot') });
   const shows = useSearchModule();
   const facts = (['senses', 'defenses', 'weaknesses'] as const).filter(shows);
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -346,7 +347,7 @@ function DetailBody({ detail, sheet, labels, dictionary }: { detail: Detail; she
           [t.passivePerception, String(sheet.passivePerception)],
           [t.passiveInsight, String(sheet.passiveInsight)],
           [t.passiveInvestigation, String(sheet.passiveInvestigation)],
-          ...(sheet.darkvision > 0 ? [[t.darkvision, formatMessage(t.feet, { value: sheet.darkvision })] as [string, string]] : []),
+          ...(sheet.darkvision > 0 ? [[t.darkvision, formatMessage(t.feet, { value: formatUnits(sheet.darkvision, 'foot') })] as [string, string]] : []),
         ])}
         {text(info.senses.perception)}
         {text(info.senses.insight)}

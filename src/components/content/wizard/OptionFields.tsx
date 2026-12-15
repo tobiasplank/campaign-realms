@@ -31,6 +31,7 @@ import {
   type SlotTable,
 } from '../../../lib/campaignContent/optionDrafts';
 import { gearProblemText, ToolProficiencyFields, type GearChoices } from './GearFields';
+import { compareLabels } from '../../../lib/ui/collate';
 
 interface FieldsProps<T> {
   form: T;
@@ -79,7 +80,7 @@ function LevelsField({ label, hint, levels, onChange, error }: { label: string; 
   const [invalid, setInvalid] = useState(false);
   useEffect(() => {
     if (JSON.stringify(parseLevels(text)) !== JSON.stringify(levels)) setText(levels.join(', '));
-    // Only outside changes matter; the typed text is compared, not tracked
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only outside changes matter; the typed text is compared, not tracked
   }, [levels]);
   return (
     <TextField
@@ -100,7 +101,7 @@ function LevelsField({ label, hint, levels, onChange, error }: { label: string; 
 
 const abilityOptions = (dictionary: TranslationDictionary) => ABILITIES.map((ability) => ({ value: ability, label: dictionary.rules.abilities[ability] }));
 const skillOptions = (dictionary: TranslationDictionary) =>
-  SKILLS.map((skill) => ({ value: skill, label: dictionary.rules.skills[skill] })).sort((a, b) => a.label.localeCompare(b.label));
+  SKILLS.map((skill) => ({ value: skill, label: dictionary.rules.skills[skill] })).sort((a, b) => compareLabels(a.label, b.label));
 
 // ---------------------------------------------------------------------------
 // Features
@@ -283,12 +284,12 @@ export function ClassSpellcastingFields({ form, onChange, dictionary }: FieldsPr
                       {index + 1}
                     </th>
                     <td className="px-3 py-1">
-                      <NumberField hideLabel label={`${t.cantrips} ${index + 1}`} value={cantrips} min={0} max={10} optional onChange={(value) => setColumn('cantrips', index, value)} />
+                      <NumberField hideLabel label={formatMessage(t.cantripsAt, { level: index + 1 })} value={cantrips} min={0} max={10} optional onChange={(value) => setColumn('cantrips', index, value)} />
                     </td>
                     <td className="px-3 py-1">
                       <NumberField
                         hideLabel
-                        label={`${t.prepared} ${index + 1}`}
+                        label={formatMessage(t.preparedAt, { level: index + 1 })}
                         value={form.preparedSpells[index]}
                         min={0}
                         max={30}

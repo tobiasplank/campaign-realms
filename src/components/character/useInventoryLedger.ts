@@ -66,7 +66,7 @@ export interface InventoryLedgerView {
   /** What open offers of this character set aside (only the parts it gives) */
   reserved: InventoryChange[];
   /** Offers coins and items (positive counts) to another character, optionally for coins */
-  offer: (toId: string, coins: Purse, items: ItemChange[], reason: string, asked: Purse) => Promise<void>;
+  offer: (toId: string, coins: Purse, items: ItemChange[], reason: string) => Promise<void>;
   decideTrade: (distributionId: string, decision: RequestDecision) => Promise<void>;
   /** Open negotiations of the character (trades both sides confirm) */
   negotiations: Negotiation[];
@@ -177,7 +177,8 @@ export function useInventoryLedger(
       const partners: TradePartner[] = [
         ...records
           .filter((record) => record.id !== characterId && record.status === 'complete' && names.has(record.id))
-          .map((record) => ({ id: record.id, name: names.get(record.id) ?? '', kind: 'pc' as const })),
+          // A member never trades with a side they act for: their own characters only get gifts
+          .map((record) => ({ id: record.id, name: names.get(record.id) ?? '', kind: 'pc' as const, ...(record.owner.id === identity.userId ? { giftOnly: true as const } : {}) })),
         ...[...npcNames]
           .filter(([id]) => id !== characterId)
           .map(([id, npc]) => ({ id, name: npc.name, kind: 'npc' as const, ...(npc.ownSide ? { giftOnly: true as const } : {}) })),
@@ -272,11 +273,11 @@ export function useInventoryLedger(
   );
 
   const offer = useCallback(
-    async (toId: string, coins: Purse, items: ItemChange[], reason: string, asked: Purse) => {
+    async (toId: string, coins: Purse, items: ItemChange[], reason: string) => {
       if (!campaignId) return;
       const keys = await ensureCampaignKeys(campaignId, identity);
       const response = await fetchInventory(campaignId, [characterId, toId]);
-      await recordCharacterTrade(campaignId, keys, identity, response, characterId, toId, { coins, items }, { coins: asked, items: [] }, reason);
+      await recordCharacterTrade(campaignId, keys, identity, response, characterId, toId, { coins, items }, { coins: {}, items: [] }, reason);
       setRun((count) => count + 1);
     },
     [campaignId, characterId, identity],

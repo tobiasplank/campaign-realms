@@ -50,7 +50,6 @@ export const SRD_TABLE_BY_KIND = {
   monster: 'monsters',
 } as const satisfies Record<ContentKind, string>;
 export type SrdContentTable = (typeof SRD_TABLE_BY_KIND)[ContentKind];
-export const SRD_CONTENT_TABLES = Object.values(SRD_TABLE_BY_KIND) as SrdContentTable[];
 
 export const SPELL_SCHOOLS = [
   'abjuration',
@@ -96,12 +95,22 @@ const LANGUAGE_CODE = /^[a-z]{2}$/;
 /** Upper bound of languages per text, so malformed input cannot grow unbounded */
 const MAX_LANGUAGES = 16;
 
-function isJsonObject(value: Json | undefined): value is { [key: string]: Json | undefined } {
+function isJsonObject(value: unknown): value is { [key: string]: unknown } {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** True for a JSON value as PostgREST returns it (rows read without generated column types) */
+export function isJson(value: unknown): value is Json {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (Array.isArray(value)) return value.every(isJson);
+  return isJsonObject(value) && Object.values(value).every(isJson);
+}
+
+export const isSrdData = (value: unknown): value is SrdData => isJsonObject(value) && Object.values(value).every(isJson);
+
 /** Localized text with at least one language; null if malformed. */
-export function parseLocalizedText(value: Json | undefined): LocalizedText | null {
+export function parseLocalizedText(value: unknown): LocalizedText | null {
   if (!isJsonObject(value)) return null;
   const entries = Object.entries(value);
   if (entries.length === 0 || entries.length > MAX_LANGUAGES) return null;
@@ -114,7 +123,7 @@ export function parseLocalizedText(value: Json | undefined): LocalizedText | nul
 }
 
 /** Same rule as private.is_localized_text in the database: English required. */
-export function parseSrdLocalizedText(value: Json | undefined): SrdLocalizedText | null {
+export function parseSrdLocalizedText(value: unknown): SrdLocalizedText | null {
   const text = parseLocalizedText(value);
   return text && typeof text.en === 'string' ? (text as SrdLocalizedText) : null;
 }
@@ -184,23 +193,19 @@ export interface SrdEntry {
   data: SrdData;
 }
 
-type SharedRow = Pick<Tables<'classes'>, 'id' | 'ruleset' | 'slug' | 'name' | 'description' | 'data'>;
-
-/** Narrows the shared columns of any SRD content row; null if malformed. */
-export function parseSrdEntry(row: SharedRow): SrdEntry | null {
+/** Narrows the shared columns of any SRD content row (id, ruleset, slug, name, description, data); null if malformed. */
+export function parseSrdEntry(row: unknown): SrdEntry | null {
+  if (!isJsonObject(row)) return null;
+  const { id, ruleset, slug, data } = row;
+  if (typeof id !== 'string' || typeof ruleset !== 'string' || typeof slug !== 'string') return null;
   const name = parseSrdLocalizedText(row.name);
   const description = parseSrdLocalizedText(row.description);
-  if (!name || !description || !isJsonObject(row.data)) return null;
-  return { id: row.id, ruleset: row.ruleset, slug: row.slug, name, description, data: row.data };
+  if (!name || !description || !isSrdData(data)) return null;
+  return { id, ruleset, slug, name, description, data };
 }
 
 export interface SrdSubclass extends SrdEntry {
   classId: string;
-}
-
-export function parseSrdSubclass(row: Tables<'subclasses'>): SrdSubclass | null {
-  const entry = parseSrdEntry(row);
-  return entry && { ...entry, classId: row.class_id };
 }
 
 export interface SrdFeat extends SrdEntry {

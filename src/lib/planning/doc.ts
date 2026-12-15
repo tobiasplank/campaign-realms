@@ -9,6 +9,7 @@
  *   sections: `plan:<entryId>#<headingId>`.
  */
 import { safeHref } from '../wiki/doc';
+import { UUID } from '../validate';
 
 export const PLAN_DOC_LIMITS = { nodes: 20_000, depth: 24, text: 200_000 } as const;
 
@@ -37,7 +38,6 @@ export interface PlanDoc {
   content: PlanNode[];
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const HEADING_ID = /^[0-9a-z]{8}$/;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 

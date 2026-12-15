@@ -61,6 +61,7 @@ function usePortraitUrl(portrait: PortraitRef | null): string | null {
       active = false;
       if (created) URL.revokeObjectURL(created);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the stored portrait changes, not with every new object
   }, [portrait?.path, portrait?.key]);
   return url;
 }

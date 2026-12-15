@@ -1,8 +1,13 @@
+/**
+ * POST /api/auth/mfa/enroll: starts enrolling a TOTP factor (QR code and
+ * secret for the authenticator app).
+ */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { hasMfaFactor, readSessionAssurance } from '../../../../lib/auth/mfaGate';
 import { json } from '../../../../lib/http';
 import { translate } from '../../../../i18n';
+import { errorCode } from '../../../../lib/api/errors';
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -52,7 +57,7 @@ export const POST: APIRoute = async (context) => {
           }).catch(() => {});
         }
       } catch (adminErr) {
-        console.warn('[MFA Enroll API] Admin factor cleanup warning:', adminErr);
+        console.warn('[MFA Enroll API] Admin factor cleanup warning:', errorCode(adminErr));
       }
     } else {
       const { data: factorsData } = await supabase.auth.mfa.listFactors();
@@ -72,7 +77,7 @@ export const POST: APIRoute = async (context) => {
     });
 
     if (enrollError || !enrollData) {
-      console.error('[MFA Enroll API] Error:', enrollError);
+      console.error('[MFA Enroll API] Error:', errorCode(enrollError));
       return new Response(
         JSON.stringify({
           success: false,
@@ -92,8 +97,8 @@ export const POST: APIRoute = async (context) => {
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
-    console.error('[MFA Enroll API] Unexpected error:', err);
+  } catch (err) {
+    console.error('[MFA Enroll API] Unexpected error:', errorCode(err));
     return new Response(
       JSON.stringify({
         success: false,

@@ -22,6 +22,7 @@ import { fetchMemberKeys, type MemberKeys } from '../../../lib/campaign/memberKe
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { onIdentityUnlocked } from '../../../lib/realtime/events';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
+import { compareLabels } from '../../../lib/ui/collate';
 
 interface KeyFingerprintsProps {
   lang: Locale;
@@ -57,7 +58,7 @@ export default function KeyFingerprints({ lang, userId, campaignId }: KeyFingerp
         setRows(
           members
             .map((member) => ({ ...member, status: member.publicKeys ? trust.observe(member.userId, member.publicKeys) : ('no-keys' as const) }))
-            .sort((a, b) => Number(b.userId === userId) - Number(a.userId === userId) || a.name.localeCompare(b.name)),
+            .sort((a, b) => Number(b.userId === userId) - Number(a.userId === userId) || compareLabels(a.name, b.name, lang)),
         );
         setFailed(false);
       })
@@ -68,6 +69,7 @@ export default function KeyFingerprints({ lang, userId, campaignId }: KeyFingerp
     return () => {
       active = false;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the language is fixed for the page
   }, [campaignId, userId, run]);
 
   // Own keys come from the unlocked vault, never from the server's list.

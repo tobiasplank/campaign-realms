@@ -49,9 +49,9 @@ import {
   type ClassChoice,
   type FeatChoice,
 } from './OptionFields';
-import TemplatePicker, { fetchSrdEntry, type SrdTemplate } from './TemplatePicker';
+import TemplatePicker, { fetchSrdTemplate, type SrdTemplate } from './TemplatePicker';
 import { gearChoices, gearProblemText, StartingEquipmentFields, ToolProficiencyFields } from './GearFields';
-import { blankDraft, draftData, textOf, withData, type ContentDraft } from './draft';
+import { blankDraft, draftData, isStashedDraftData, textOf, withData, type ContentDraft } from './draft';
 import { clearEditTarget, getEditTarget, setEditTarget, stashDraft, takeStashedDraft, type StashedDraft } from './handoff';
 import { statBlockChoices } from './statBlockRefs';
 import type { SrdName } from '../../../lib/srd/load';
@@ -62,7 +62,7 @@ import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/key
 import type { Identity } from '../../../lib/crypto/identity';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { localize, parseContentRef, type ContentKind } from '../../../lib/srd/content';
-import type { ClassData, FeatData, CommonerGmData, CommonerProfileData } from '../../../lib/srd/schema';
+import type { ContentDataByKind, CommonerGmData, CommonerProfileData } from '../../../lib/srd/schema';
 import type { CampaignContentVisibility } from '../../../types/database.types';
 import { saveCampaignContent, type ContentHandle } from '../../../lib/campaignContent/client';
 import { loadCampaignLibrary, saveWithRetry, updateRulesetManifest, type CampaignLibrary } from '../../../lib/campaignContent/library';
@@ -89,8 +89,8 @@ import {
   type StatBlockNames,
   type WizardKind,
 } from '../../../lib/campaignContent/drafts';
-import type { MonsterData } from '../../../lib/srd/schema';
 import { CONTENT_NAME_MAX, contentNameTarget, storeHandoff, takeHandoff } from '../../../lib/ui/handoff';
+import { parseContentData, problemFields } from '../../../lib/srd/schema';
 
 export type WizardMode = { type: 'new'; template: string | null; variant: boolean } | { type: 'edit' };
 
@@ -168,7 +168,7 @@ type LoadState = { kind: 'loading' } | { kind: 'failed' } | { kind: 'missing' } 
  */
 async function openSession(props: ContentWizardProps, identity: Identity): Promise<LoadState> {
   const params = new URLSearchParams(window.location.search);
-  const stash = params.get('resume') === '1' ? takeStashedDraft<ContentDraft>(props.campaignId) : null;
+  const stash = params.get('resume') === '1' ? takeStashedDraft(props.campaignId, (value): value is ContentDraft => isStashedDraftData(value, props.lang)) : null;
   if (stash?.contentId) setEditTarget({ campaignId: props.campaignId, contentId: stash.contentId });
   const state = await openStored(props, identity);
   if (params.has('resume') || params.has('created')) {
@@ -205,7 +205,7 @@ async function openStored(props: ContentWizardProps, identity: Identity): Promis
     if (props.prefillName) initial = { ...initial, name: props.prefillName };
     if (templateKind && props.mode.template) {
       try {
-        const template = await fetchSrdEntry(templateKind, props.mode.template);
+        const template = await fetchSrdTemplate(templateKind, props.mode.template);
         // A second variant of the same SRD entry would push the first one out of the manifest
         initial = { ...withTemplate(initial, kind, template, props.lang, props.srd, namesIn(props.lang)), variant: props.mode.variant && !hasVariant(library, templateKind, props.mode.template) };
       } catch (err) {
@@ -264,21 +264,21 @@ async function openStored(props: ContentWizardProps, identity: Identity): Promis
 const campaignRef = (handle: ContentHandle): string => `campaign:${handle.id}@${handle.revision}`;
 
 /** Data of an SRD entry or campaign entry, loaded on demand; variants replace their SRD original */
-function useEntryData<T>(library: CampaignLibrary, kind: ContentKind, value: string | null): T | null | undefined {
-  const [loaded, setLoaded] = useState<Record<string, T | null>>({});
+function useEntryData<K extends 'class' | 'feat'>(library: CampaignLibrary, kind: K, value: string | null): ContentDataByKind[K] | null | undefined {
+  const [loaded, setLoaded] = useState<Record<string, ContentDataByKind[K] | null>>({});
   const local = useMemo(() => {
     if (!value) return null;
     const ref = parseContentRef(value);
     const id = ref?.source === 'campaign' ? ref.contentId : library.ruleset.manifest.overrides[srdKey(kind, value)];
     const row = id ? library.entries.find((entry) => entry.id === id) : undefined;
-    return row ? (row.payload.data as T) : null;
+    return row ? parseContentData(kind, row.payload.data) : null;
   }, [library, kind, value]);
 
   useEffect(() => {
     if (!value || local || parseContentRef(value) || Object.hasOwn(loaded, value)) return;
     let active = true;
-    fetchSrdEntry(kind, value)
-      .then((entry) => active && setLoaded((current) => ({ ...current, [value]: entry.data as T })))
+    fetchSrdTemplate(kind, value)
+      .then((entry) => active && setLoaded((current) => ({ ...current, [value]: parseContentData(kind, entry.data) })))
       .catch((err) => {
         console.error('[content] Loading an SRD entry failed:', err);
         if (active) setLoaded((current) => ({ ...current, [value]: null }));
@@ -402,7 +402,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       ...srdOf('spell').filter((entry) => !excluded.has(srdKey('spell', entry.slug))).map((entry) => ({ value: entry.slug, label: name(entry) })),
       ...library.entries.filter((entry) => entry.kind === 'spell' && !parseContentRef(entry.payload.lineageId)).map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload) })),
     ].sort((a, b) => a.label.localeCompare(b.label, lang)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- labels only depend on the language; srdOf follows props.srd
     [props.srd, library, excluded, lang],
   );
 
@@ -413,10 +413,10 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         .filter((entry) => entry.kind === 'class' && !parseContentRef(entry.payload.lineageId))
         .map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload) })),
     ],
-    // eslint-free: labels only depend on the language
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- labels only depend on the language
     [srdClasses, library, excluded, lang],
   );
-  const subclassClass = useEntryData<ClassData>(library, 'class', kind === 'subclass' ? data.subclass.classRef || null : null);
+  const subclassClass = useEntryData(library, 'class', kind === 'subclass' ? data.subclass.classRef || null : null);
   const subclassLevels = subclassClass ? subclassClass.subclassFeatureLevels : null;
 
   const featChoices: FeatChoice[] = useMemo(
@@ -425,12 +425,13 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         .filter((entry) => entry.facts.category === 'origin' && !excluded.has(srdKey('feat', entry.slug)))
         .map((entry) => ({ value: entry.slug, label: name(entry), variants: null })),
       ...library.entries
-        .filter((entry) => entry.kind === 'feat' && !parseContentRef(entry.payload.lineageId) && (entry.payload.data as unknown as FeatData).category === 'origin')
+        .filter((entry) => entry.kind === 'feat' && !parseContentRef(entry.payload.lineageId) && parseContentData('feat', entry.payload.data)?.category === 'origin')
         .map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload), variants: null })),
     ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- labels only depend on the language; srdOf follows props.srd
     [props.srd, library, excluded, lang],
   );
-  const backgroundFeat = useEntryData<FeatData>(library, 'feat', kind === 'background' ? data.background.feat || null : null);
+  const backgroundFeat = useEntryData(library, 'feat', kind === 'background' ? data.background.feat || null : null);
   const featsWithVariants: FeatChoice[] = featChoices.map((choice) =>
     choice.value === data.background.feat && backgroundFeat?.variants
       ? { ...choice, variants: backgroundFeat.variants.map((variant) => ({ key: variant.key, label: localize(variant.name, lang) })) }
@@ -697,9 +698,10 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
               locale={lang}
               dictionary={dictionary}
               facts={factsOf}
-              onApply={(picked) =>
-                setData((current) => ({ ...current, template: picked.slug, commoner: { ...current.commoner, statBlock: creatureFromMonster(picked.data as unknown as MonsterData, lang, refs.names) } }))
-              }
+              onApply={(picked) => {
+                const monster = parseContentData('monster', picked.data);
+                if (monster) setData((current) => ({ ...current, template: picked.slug, commoner: { ...current.commoner, statBlock: creatureFromMonster(monster, lang, refs.names) } }));
+              }}
             />
             </>
             )}
@@ -837,7 +839,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
     const profileId = current?.main?.id ?? uuidV7();
     const payloads = buildPayloads(lineageId, profileId);
     if ('problems' in payloads) {
-      setNotice({ tone: 'danger', message: formatMessage(t.invalid, { problems: payloads.problems.slice(0, 5).join('; ') }) });
+      setNotice({ tone: 'danger', message: formatMessage(t.invalid, { problems: problemFields(payloads.problems) }) });
       setSubmitting(false);
       return;
     }
@@ -961,7 +963,7 @@ function Loader({ props, identity }: { props: ContentWizardProps; identity: Iden
     return () => {
       active = false;
     };
-    // The page props never change; the identity is fixed once unlocked
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the page props never change; the identity is fixed once unlocked
   }, [identity]);
 
   if (state.kind === 'loading') {

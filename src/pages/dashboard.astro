@@ -1,4 +1,8 @@
 ---
+/**
+ * Dashboard: the user's campaigns and characters (ciphertext; the cards
+ * decrypt in the browser) and private journals kept after leaving.
+ */
 import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../lib/images/crop';
 import Layout from '../layouts/Layout.astro';
 import Card from '../components/base/Card.astro';
@@ -12,8 +16,10 @@ import CampaignCard, { type CampaignCardData } from '../components/campaign/Camp
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
 import { canBringCharacters, isCampaignDm } from '../lib/rbac';
 import type { CampaignRole } from '../types/database.types';
+import { toCampaignRole } from '../lib/campaign/roles';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../lib/supabase';
 import { toAssetProxyUrl } from '../lib/assets';
+import { logApiError } from '../lib/api/errors';
 import { resolveLocale } from '../i18n';
 import CharacterCards, { type CampaignLink } from '../components/character/CharacterCards';
 import { loadOwnCharacters } from '../lib/characters/server';
@@ -55,7 +61,7 @@ try {
   if (cData) {
     for (const c of cData) {
       const membership = memberRows?.find((m) => m.campaign_id === c.id);
-      const role: CampaignRole = c.owner_id === user.id ? 'owner' : ((membership?.role as CampaignRole) || 'player');
+      const role: CampaignRole = c.owner_id === user.id ? 'owner' : (toCampaignRole(membership?.role) ?? 'player');
       campaigns.push({
         id: c.id,
         publicId: c.public_id,
@@ -70,7 +76,7 @@ try {
     }
   }
 } catch (e) {
-  console.error('Error fetching campaigns for dashboard:', e);
+  logApiError('dashboard', 'Loading the campaigns failed', e);
 }
 
 // Characters: only ciphertext and metadata here; the cards decrypt in the browser.

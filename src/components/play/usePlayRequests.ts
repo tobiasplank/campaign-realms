@@ -69,7 +69,7 @@ export function useOwnerPlayRequests({
         seen.current.add(item.id);
         const body = await openPlayRequest(stateKey.key, link.characterId, stateKey.keyVersion, item);
         if (body?.kind === 'change') {
-          const applied = applyPlayPatch(next, body.patch);
+          const applied = applyPlayPatch(next, body.patch, body.merge);
           // A change that changes nothing isn't stored (no save back to the DM roles)
           if (applied && JSON.stringify(applied) !== JSON.stringify(next)) {
             next = applied;

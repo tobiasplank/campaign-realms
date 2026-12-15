@@ -6,6 +6,7 @@
  * disadvantage). Player characters roll their own; their modifier from the
  * sheet goes into the 'stats' event so DM roles can roll for them.
  */
+import { clip } from '../validate';
 import { loadStatBlock } from '../companions/creatures';
 import { newPid, REWARD_GROUPS_MAX, REWARD_LINES_MAX, rollInitiative, type InitEntry, type JoinedCombatant, type RewardPlan, type StatsEntry } from './events';
 import { DEFAULT_LOOT_MODE, type LootMode, type EncounterPayload, type EncounterSide, type PreparedParticipant } from './prepared';
@@ -92,7 +93,7 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
       for (const characterId of ctx.partyMembers.get(participant.ref) ?? []) addCharacter(characterId, participant.side);
       continue;
     }
-    const base = (participant.label ?? ctx.names.get(sourceKey(participant.source, participant.ref)) ?? ctx.unknownName).slice(0, 70);
+    const base = clip(participant.label ?? ctx.names.get(sourceKey(participant.source, participant.ref)) ?? ctx.unknownName, 70) || ctx.unknownName;
     const stats =
       participant.source === 'srd'
         ? await srdStats(participant.ref, ctx.locale ?? 'en')

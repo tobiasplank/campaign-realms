@@ -1,3 +1,6 @@
+/**
+ * Campaign wizard step: choose the campaign modules (campaigns.modules).
+ */
 import OptionCard from '../../base/OptionCard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import { AVAILABLE_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';

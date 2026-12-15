@@ -1,4 +1,10 @@
 /**
+ * Realtime change signals ([ARCH-5]): the tables that broadcast
+ * `{ table, op, campaign }` and the strict parser the SSE relay and the
+ * islands share. Signals never carry row data.
+ */
+import { isUuid } from '../validate';
+/**
  * Change signals sent by the database trigger private.broadcast_change()
  * (migration realtime_broadcasts). A signal names the table and operation,
  * never row data; clients reload through the API.
@@ -40,12 +46,7 @@ export interface ChangeSignal {
   campaign: string | null;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OPS: readonly RealtimeOp[] = ['INSERT', 'UPDATE', 'DELETE'];
-
-export function isUuid(value: unknown): value is string {
-  return typeof value === 'string' && UUID.test(value);
-}
 
 /** Strict parser; anything else is dropped. */
 export function parseChangeSignal(value: unknown): ChangeSignal | null {

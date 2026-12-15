@@ -15,7 +15,7 @@ import { CREATURE_TYPES } from '../../../lib/srd/schema';
 import type { Json } from '../../../types/supabase.generated';
 import type { MonsterIndexEntry } from '../../../lib/companions/creatures';
 import { loadSrdOverrides } from '../../../lib/srd/load';
-import { mergeLocalizedText, overrideKey } from '../../../lib/srd/overrides';
+import { mergeLocalizedText, overrideChangesEntry, overriddenFacts, overrideKey } from '../../../lib/srd/overrides';
 
 interface Row {
   slug: string;
@@ -37,19 +37,19 @@ export const GET: APIRoute = async (context) => {
     loadSrdOverrides(supabase, ['monster']),
   ]);
   if (error) {
-    console.error('[srd] Loading the monster index failed:', error.code, error.message);
+    console.error('[srd] Loading the monster index failed:', error.code);
     return json({ success: false, error: translate(locale, 'srdEntry.errors.loadFailed') }, 500);
   }
   const monsters = ((data ?? []) as unknown as Row[]).flatMap((row): MonsterIndexEntry[] => {
     const original = parseSrdLocalizedText(row.name);
-    const challengeRating = Number(row.challenge_rating);
-    if (!original || !isSlug(row.slug) || !Number.isFinite(challengeRating)) return [];
     // Admin changes win (phase I1)
     const override = overrides.get(overrideKey('monster', row.slug));
+    const challengeRating = overriddenFacts({ challengeRating: Number(row.challenge_rating) }, override?.data).challengeRating ?? NaN;
+    if (!original || !isSlug(row.slug) || !Number.isFinite(challengeRating)) return [];
     const name = mergeLocalizedText(original, override?.name ?? null);
     const type = override?.data ? override.data.creatureType : row.creature_type;
     const creatureType = (CREATURE_TYPES as readonly unknown[]).includes(type) ? (type as string) : null;
-    return [{ slug: row.slug, name, challengeRating, creatureType }];
+    return [{ slug: row.slug, name, challengeRating, creatureType, ...(overrideChangesEntry(override) ? { modified: true as const } : {}) }];
   });
   const response = json({ success: true, monsters });
   // Admins may change entries: browsers check again after a few minutes

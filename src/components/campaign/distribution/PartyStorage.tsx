@@ -17,6 +17,7 @@ import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
 import type { CurrencyBook, Purse } from '../../../lib/campaign/currency';
 import type { HeldItem, Holdings, ItemChange } from '../../../lib/campaign/inventory';
+import { negateLine } from '../../../lib/campaign/inventory';
 import {
   decidePartyRequest,
   entryValid,
@@ -109,7 +110,7 @@ export default function PartyStorage(props: PartyStorageProps) {
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts are fixed for the page; reload only for another party, role or signal
   }, [campaignId, identity, partyId, isDm, run]);
 
   const act = async (key: string, work: () => Promise<unknown>, done: string) => {
@@ -148,6 +149,8 @@ export default function PartyStorage(props: PartyStorageProps) {
   const { holdings, book, labelOf, entries } = loaded;
   const empty = Object.keys(holdings.coins).length === 0 && holdings.items.length === 0;
   const requests = entries.filter((opened) => opened.entry.status === 'pending' && opened.entry.partyId && opened.change.kind === 'withdrawal' && entryValid(opened, entries, book));
+  // Deposits count once a DM browser checked them (audit WP-05c)
+  const checks = entries.filter((opened) => opened.entry.status === 'applied' && opened.entry.checkState === 'waiting' && opened.entry.partyId && opened.change.kind === 'deposit');
   const decides = isDm || isLeader;
   const handOutHref = `${campaignPlayersPath(props.campaignPublicId)}/distribute${isDm ? '' : `?party=${partyId}`}`;
 
@@ -199,6 +202,23 @@ export default function PartyStorage(props: PartyStorageProps) {
           onCancel={() => setAsking(false)}
           onSubmit={requestWithdrawal}
         />
+      )}
+
+      {checks.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{t.waitingChecks}</p>
+          <ul className="space-y-2">
+            {checks.map((opened) => {
+              const [characterId, line] = Object.entries(opened.change.transfer ?? {})[0] ?? ['', { coins: {}, items: [] }];
+              const what = [formatPurse(negateLine(line).coins, book, dictionary.currencies, lang), itemsText(negateLine(line).items, labelOf, lang)].filter(Boolean).join(', ');
+              return (
+                <li key={opened.entry.id} className="rounded-md border border-line-subtle bg-surface p-2 text-xs text-fg">
+                  {formatMessage(t.depositBy, { character: props.nameOf(characterId), what })}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
 
       {requests.length > 0 && (

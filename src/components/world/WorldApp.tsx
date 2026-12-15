@@ -262,7 +262,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
           )}
         </div>
       )}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section className="space-y-3 rounded-xl border border-line bg-surface p-4" aria-label={t.listLabel}>
           <SegmentedControl options={filters} value={kind} onChange={setKind} label={t.filterLabel} />
           <SearchField label={dictionary.world.search} value={query} onChange={setQuery} placeholder={dictionary.world.search} clearLabel={dictionary.world.clearSearch} hideLabel />
@@ -283,6 +283,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
               key={editing.mode === 'edit' ? editing.node.id : `new-${editing.parentId ?? ''}`}
               editing={editing}
               graph={graph}
+              lang={props.lang}
               wiki={wiki}
               links={links}
               dictionary={dictionary}
@@ -514,6 +515,7 @@ function NodeForm(props: {
   wiki: WikiSource[] | null;
   links: PersonLinkData | null;
   dictionary: Dictionary;
+  lang: Locale;
   onCancel: () => void;
   /** `personLinks` only for persons while the DM's links are loaded */
   onSave: (input: NodeFormInput, previous: WorldNode | null, personLinks: PersonLinkValue | null) => Promise<void>;
@@ -534,7 +536,7 @@ function NodeForm(props: {
   const [personLinks, setPersonLinks] = useState<PersonLinkValue>({ npcId: storedLinks?.npcId ?? null, statBlock: storedLinks?.statBlock ?? null });
 
   const wikiOptions = useMemo(() => {
-    const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+    const collator = new Intl.Collator(props.lang, { sensitivity: 'base', numeric: true });
     const options = (props.wiki ?? [])
       .filter((item) => item.id === wikiId || !graph.byWikiId.has(item.id) || graph.byWikiId.get(item.id)?.id === previous?.id)
       .sort((a, b) => collator.compare(a.payload.title, b.payload.title))
@@ -542,7 +544,7 @@ function NodeForm(props: {
     // A linked article the reader can't open (or without the codex) keeps its value
     if (wikiId && !options.some((option) => option.value === wikiId)) options.unshift({ value: wikiId, label: t.wikiHidden });
     return [{ value: '', label: t.wikiNone }, ...options];
-  }, [props.wiki, graph, wikiId, previous?.id, t.wikiHidden, t.wikiNone]);
+  }, [props.wiki, props.lang, graph, wikiId, previous?.id, t.wikiHidden, t.wikiNone]);
 
   const submit = async () => {
     if (!title.trim()) return setError(labels.titleRequired);

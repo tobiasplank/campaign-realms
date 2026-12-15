@@ -5,7 +5,8 @@
  * - A shop is campaign content of kind 'shop' for all members, DM roles
  *   (hidden) or an audience of parties and characters; its cash, notes and
  *   journal are a 'shop_secret' row (DM key). Audiences follow party changes
- *   through `reconcileShopAudiences` (workspace reconciler).
+ *   through `reconcileShopAudiences`, which `AudienceAutomat` runs on the
+ *   campaign pages of DM roles.
  * - Customers send a pending ledger entry of kind 'shop' with their order.
  *   Every open DM browser runs `processShopRequests`: it prices the order
  *   with the current shop, books it (stock, cash, journal) or declines it.
@@ -46,9 +47,11 @@ import type { ContentSource } from '../rules/srd521/content';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { loadWizardSources } from '../srd/wizardSources';
 import { loadConditionSettings } from '../items/conditionStore';
-import type { ItemData } from '../srd/schema';
-import { addJournalEvent, emptyShopSecret, type BaseStockLine, type DeclineReason, type ShopEvent, type ShopPayload, type ShopSecretPayload } from './shop';
+import { parseContentData } from '../srd/schema';
+import { fetchSrdEntry } from '../srd/client';
+import { addJournalEvent, emptyShopSecret, splitAdjustmentNotes, type BaseStockLine, type DeclineReason, type ShopEvent, type ShopPayload, type ShopSecretPayload } from './shop';
 import { bookCash, bookStock, checkTrade, restockShop, plunderShop, itemInfoOf, orderItems, type Customer, type ItemInfo, type PricedOrder, type ShopOrder } from './order';
+import { compareLabels } from '../ui/collate';
 
 export type ShopVisibility = Extract<CampaignContentVisibility, 'party' | 'gm' | 'selected'>;
 
@@ -77,7 +80,7 @@ export async function loadShops(campaignId: string, keys: CampaignKeys, identity
       }
     }),
   );
-  return shops.map((shop) => ({ ...shop, secret: secrets.get(shop.id) ?? null })).sort((a, b) => a.payload.name.localeCompare(b.payload.name));
+  return shops.map((shop) => ({ ...shop, secret: secrets.get(shop.id) ?? null })).sort((a, b) => compareLabels(a.payload.name, b.payload.name));
 }
 
 export { fetchWikiRecipients as fetchShopRecipients };
@@ -100,7 +103,9 @@ export interface SaveShopInput {
 export async function saveShop(input: SaveShopInput, recipients: ShopRecipients, keys: CampaignKeys, identity: Identity): Promise<string> {
   const { campaignId, previous } = input;
   const id = previous?.id ?? input.id;
-  const payload: ShopPayload = { ...input.payload };
+  // Reasons of price adjustments are DM notes: only the secret row keeps them
+  const split = splitAdjustmentNotes(input.payload.adjustments);
+  const payload: ShopPayload = { ...input.payload, adjustments: split.adjustments };
   if (input.visibility !== 'selected') delete payload.audience;
   let visibility: CampaignContentVisibility = input.visibility;
   let shopRecipients: ReturnType<typeof audiencePlan>['recipients'] | undefined;
@@ -118,8 +123,14 @@ export async function saveShop(input: SaveShopInput, recipients: ShopRecipients,
   );
 
   const base = previous?.secret?.payload ?? emptyShopSecret(id);
-  const { baseStock: _old, ...rest } = base;
-  const secret: ShopSecretPayload = { ...rest, cash: input.cash, notes: input.notes.trim(), ...(input.baseStock.length > 0 ? { baseStock: input.baseStock } : {}) };
+  const { baseStock: _old, adjustmentNotes: _oldNotes, ...rest } = base;
+  const secret: ShopSecretPayload = {
+    ...rest,
+    cash: input.cash,
+    notes: input.notes.trim(),
+    ...(input.baseStock.length > 0 ? { baseStock: input.baseStock } : {}),
+    ...(Object.keys(split.notes).length > 0 ? { adjustmentNotes: split.notes } : {}),
+  };
   if (previous?.secret) {
     if (JSON.stringify(previous.secret.payload) !== JSON.stringify(secret)) {
       const handle = previous.secret.handle;
@@ -276,16 +287,16 @@ export async function itemInfoResolver(campaignId: string, keys: CampaignKeys, i
   await Promise.all(
     srd.map(async (ref) => {
       const slug = ref.slice('srd:item:'.length);
-      const response = await fetch(`/api/srd/item/${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } }).catch(() => null);
-      if (!response?.ok) return infos.set(ref, null);
-      const body = (await response.json().catch(() => null)) as { entry?: { data?: ItemData } } | null;
-      infos.set(ref, body?.entry?.data ? itemInfoOf(body.entry.data) : null);
+      const entry = await fetchSrdEntry('item', slug).catch(() => null);
+      const data = entry ? parseContentData('item', entry.data) : null;
+      infos.set(ref, data ? itemInfoOf(data) : null);
     }),
   );
   if (campaign) {
     const library = await loadCampaignLibrary(campaignId, keys, identity).catch(() => null);
     for (const entry of library?.entries ?? []) {
-      if (entry.kind === 'item') infos.set(`campaign:${entry.id}`, itemInfoOf(entry.payload.data as ItemData));
+      const data = entry.kind === 'item' ? parseContentData('item', entry.payload.data) : null;
+      if (data) infos.set(`campaign:${entry.id}`, itemInfoOf(data));
     }
   }
   return (ref: string) => {
@@ -542,11 +553,17 @@ export async function previewUndo(campaignId: string, keys: CampaignKeys, identi
   const { entries } = await openInventory(campaignId, response, { kind: 'dm', keys });
   const booked = entries.find((opened) => opened.entry.distributionId === event.id && opened.entry.status === 'applied' && opened.change.kind === 'shop');
   if (!booked) return null;
-  const book = await loadCurrencyBook(campaignId, keys, identity)
-    .then((loaded) => loaded.book)
-    .catch(() => defaultCurrencyBook());
-  // The ledger alone (without the starting equipment): bought items came through it
-  const holdings = applyInventoryChanges({ items: [], coins: 0 }, countingChanges(entries, characterId, book, null), book);
+  const [book, conditions] = await Promise.all([
+    loadCurrencyBook(campaignId, keys, identity)
+      .then((loaded) => loaded.book)
+      .catch(() => defaultCurrencyBook()),
+    loadConditionSettings(campaignId, keys, identity)
+      .then((loaded) => loaded.settings)
+      .catch(() => null),
+  ]);
+  // The ledger alone (without the starting equipment): bought items came
+  // through it. With the campaign's conditions, so lines keep their stage.
+  const holdings = applyInventoryChanges({ items: [], coins: 0 }, countingChanges(entries, characterId, book, conditions), book, defaultConditionOf(conditions));
   const missingItems = booked.change.items
     .filter((item): item is { ref: string; quantity: number; condition?: string } => 'ref' in item && item.quantity > 0)
     .flatMap((item) => {

@@ -102,7 +102,7 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
     const initial: Record<string, number> = {};
     for (const item of state.combatants) if (item.characterId && mine(item)) initial[item.pid] = storedMod(item.characterId);
     setMods((previous) => ({ ...initial, ...previous }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stored modifiers are read when combatants join; later edits stay
   }, [state.combatants.length]);
 
   /** Appends events; resolves to whether they were stored */
@@ -203,7 +203,7 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
     resolving.current.add(key(record));
     const roll = { mode: 'normal' as const, dice: [record.natural], mod: record.total - record.natural };
     void resolve(record, attackOutcome(roll, ac));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when attacks change; the resolving set stops repeats
   }, [isDm, busy, state.attacks, pcArmor]);
 
   /** Constitution save to keep concentration */
@@ -230,7 +230,7 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
         showToast(formatMessage(success ? dictionary.encounters.resources.recharged : dictionary.encounters.resources.notRecharged, { name: resourceName(resource, dictionary), roll: die }), success ? 'success' : 'info');
       }
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when combatants change; the guard set stops repeats
   }, [isDm, busy, state.combatants]);
 
   // DM roles roll owed saves of monsters with known values right away
@@ -243,7 +243,7 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
     if (saving.current.has(key)) return;
     saving.current.add(key);
     void concentrationSave(item, item.concChecks[0]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when combatants change; the saving set stops repeats
   }, [isDm, busy, state.combatants]);
 
   /** Player characters: the owner's browser books the change into the sheet (P6b) */

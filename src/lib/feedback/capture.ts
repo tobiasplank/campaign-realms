@@ -66,15 +66,6 @@ export function installErrorCapture(): void {
   window.addEventListener('unhandledrejection', (event) => unhandled(describe(event.reason)));
 }
 
-/** Opens the "Report bug" dialog, optionally for a specific error */
-export function openBugReport(detail: BugDetail = { code: 'manual', message: '' }): void {
-  window.dispatchEvent(new CustomEvent<BugDetail>(BUG_REPORT_EVENT, { detail }));
-}
-
-export function openFeedback(): void {
-  window.dispatchEvent(new CustomEvent(FEEDBACK_EVENT));
-}
-
 /** The report as it will be sent: sanitized, with the last errors of the page */
 export function buildBugReport(detail: BugDetail, comment: string, locale: string): BugReportInput | null {
   return sanitizeBugReport({

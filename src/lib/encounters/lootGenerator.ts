@@ -6,7 +6,7 @@
  *   value (GP) = sum over defeated opponents of (XP x type factor) x 0.1 x spread
  *
  * with the spread a random factor from 0.5 to 1.5. About 70 % become coins
- * in denominations that fit the opponents' challenge rating; the rest buys
+ * in denominations that fit the amount (bands of our own, by value); the rest buys
  * items from the pool at their SRD prices, consumables first, and at most
  * one magic item once the item share reaches its rarity value (SRD "Magic
  * Item Rarities and Values"; consumables at half). Whatever the items leave
@@ -57,17 +57,20 @@ export const RARITY_VALUES_GP: Readonly<Record<ItemRarity, number>> = {
 const COIN_VALUES_CP = { cp: 1, sp: 10, ep: 50, gp: 100, pp: 1000 } as const;
 type Coin = keyof typeof COIN_VALUES_CP;
 
-/** Coin mix by the highest challenge rating among the opponents: low tiers pay in copper and silver */
-const COIN_TIERS: readonly { upTo: number; mix: readonly [Coin, number][] }[] = [
-  { upTo: 4, mix: [['sp', 0.7], ['cp', 0.3]] },
-  { upTo: 10, mix: [['gp', 0.6], ['sp', 0.4]] },
-  { upTo: 16, mix: [['gp', 0.7], ['pp', 0.3]] },
-  { upTo: Number.POSITIVE_INFINITY, mix: [['pp', 0.6], ['gp', 0.4]] },
+/**
+ * Coin mix by the amount in copper pieces (our own bands, not tied to
+ * challenge ratings): small sums pay in copper and silver, large ones in
+ * gold and platinum, so a purse never holds thousands of small coins.
+ */
+const COIN_BANDS: readonly { upToCp: number; mix: readonly [Coin, number][] }[] = [
+  { upToCp: 2_000, mix: [['sp', 0.7], ['cp', 0.3]] },
+  { upToCp: 50_000, mix: [['gp', 0.6], ['sp', 0.4]] },
+  { upToCp: 500_000, mix: [['gp', 0.7], ['pp', 0.3]] },
+  { upToCp: Number.POSITIVE_INFINITY, mix: [['pp', 0.6], ['gp', 0.4]] },
 ];
 
 export interface DefeatedOpponent {
   xp: number;
-  challengeRating: number;
   creatureType: string | null;
 }
 
@@ -103,13 +106,13 @@ export function itemValueCp(item: PoolItem): number | null {
   return item.cost && item.cost > 0 ? item.cost : null;
 }
 
-/** Coins worth `valueCp`, split by the tier's mix; the rest of a share goes to the next smaller coin */
-export function coinsFor(valueCp: number, highestCr: number): Partial<Record<Coin, number>> {
-  const tier = COIN_TIERS.find((entry) => highestCr <= entry.upTo) ?? COIN_TIERS[COIN_TIERS.length - 1];
+/** Coins worth `valueCp`, split by the band's mix; the rest of a share goes to the next smaller coin */
+export function coinsFor(valueCp: number): Partial<Record<Coin, number>> {
+  const band = COIN_BANDS.find((entry) => valueCp <= entry.upToCp) ?? COIN_BANDS[COIN_BANDS.length - 1];
   const coins: Partial<Record<Coin, number>> = {};
   let left = Math.max(0, Math.round(valueCp));
   // Larger coins first, so the remainder ends in the smaller ones
-  const mix = [...tier.mix].sort((a, b) => COIN_VALUES_CP[b[0]] - COIN_VALUES_CP[a[0]]);
+  const mix = [...band.mix].sort((a, b) => COIN_VALUES_CP[b[0]] - COIN_VALUES_CP[a[0]]);
   mix.forEach(([coin, share], index) => {
     const value = index === mix.length - 1 ? left : Math.round(valueCp * share);
     const count = Math.floor(Math.min(value, left) / COIN_VALUES_CP[coin]);
@@ -158,6 +161,5 @@ export function generateLoot(opponents: readonly DefeatedOpponent[], pool: reado
   const valueCp = Math.round(baseValueCp(opponents) * spread);
   if (valueCp <= 0) return { coins: {}, items: [], valueCp: 0 };
   const { items, spentCp } = pickItems(Math.round(valueCp * (1 - COIN_SHARE)), pool, random);
-  const highestCr = Math.max(0, ...opponents.map((item) => item.challengeRating));
-  return { coins: coinsFor(valueCp - spentCp, highestCr), items, valueCp };
+  return { coins: coinsFor(valueCp - spentCp), items, valueCp };
 }

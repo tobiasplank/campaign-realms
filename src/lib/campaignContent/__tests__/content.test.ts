@@ -132,7 +132,7 @@ describe('payload parsers', () => {
 
     const monsters = JSON.parse(readFileSync(new URL('../../../data/srd/5.2.1/monsters.json', import.meta.url), 'utf8'));
     const guard = monsters.find((monster: { slug: string }) => monster.slug === 'guard');
-    const german = JSON.parse(JSON.stringify(guard.data), (key, value) =>
+    const german = JSON.parse(JSON.stringify(guard.data), (_key, value) =>
       value && typeof value === 'object' && typeof value.en === 'string' && typeof value.de === 'string' ? { de: value.de } : value,
     );
     const gm = { ...profile, data: { part: 'gm', profile: CONTENT, secrets: { de: 'Spioniert für den Baron.' }, statBlock: german } };

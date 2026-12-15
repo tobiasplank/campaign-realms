@@ -1,4 +1,8 @@
 ---
+/**
+ * Registration form with optional registration invite; the page script posts
+ * to /api/auth/register.
+ */
 import Form from '../base/Form.astro';
 import Input from '../base/Input.astro';
 import Alert from '../base/Alert.astro';
@@ -17,6 +21,8 @@ interface Props {
 const { redirect = '/dashboard', errorMessage = '', inviteCode = null } = Astro.props;
 // Only known error codes from the URL; free text there could be anything
 const errorKey = `auth.errors.${errorMessage}`;
+// One sentence with the link in its place, split where the link goes
+const [privacyBefore = '', privacyAfter = ''] = t('auth.register.privacyNotice', { link: '{link}' }).split('{link}');
 const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
 ---
 
@@ -86,7 +92,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
   </p>
 
   <p class="text-2xs text-fg-faint leading-tight">
-    {t('auth.register.privacyNotice')} <a href="/privacy" target="_blank" class="text-accent underline underline-offset-2">{t('auth.register.privacyLink')}</a>.
+    {privacyBefore}<a href="/privacy" target="_blank" class="text-accent underline underline-offset-2">{t('auth.register.privacyLink')}</a>{privacyAfter}
   </p>
 </Form>
 
@@ -97,6 +103,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
 
   const texts = pageMessages('register-texts');
   import { rememberPendingEmail } from '../../lib/auth/pendingEmail';
+  import { readAnswer } from '../../lib/api/client';
 
   const form = document.getElementById('register-form') as HTMLFormElement | null;
   const submitBtn = document.getElementById('register-form-submit-btn') as HTMLButtonElement | null;
@@ -107,7 +114,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
 
   function showError(msgKey: string) {
     if (errorAlert && errorText) {
-      errorText.textContent = texts[msgKey] ?? (msgKey || texts.unknownError);
+      errorText.textContent = texts[msgKey] ?? texts.unknownError;
       errorAlert.classList.remove('hidden');
     }
   }
@@ -169,21 +176,22 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
           body: JSON.stringify({ email, username, password, redirect, invite }),
         });
 
-        const data = await response.json();
+        const data = await readAnswer(response);
+        const error = data.text('error');
 
-        if (!response.ok || data.error) {
-          showError(data.error || 'unknownError');
+        if (!response.ok || error) {
+          showError(error ?? 'unknownError');
           setLoading(false);
           return;
         }
 
-        if (data.confirmationRequired) {
+        if (data.flag('confirmationRequired')) {
           rememberPendingEmail(email.trim().toLowerCase());
-          window.location.href = `/register/check-email?redirect=${encodeURIComponent(data.redirect || redirect)}`;
+          window.location.href = `/register/check-email?redirect=${encodeURIComponent(data.text('redirect') || redirect)}`;
           return;
         }
-        window.location.href = data.redirect || redirect || '/dashboard';
-      } catch (err) {
+        window.location.href = data.text('redirect') || redirect || '/dashboard';
+      } catch {
         showError('serverError');
         setLoading(false);
       }

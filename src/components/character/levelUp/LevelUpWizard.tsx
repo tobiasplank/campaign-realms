@@ -11,6 +11,7 @@
  * changing the class of an earlier level never leaves stale picks behind.
  * The plan is kept in sessionStorage until the level up is saved.
  */
+import { EntryNotice } from '../../content/SrdNotice';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
 import DetailDrawer from '../../base/DetailDrawer';
@@ -47,13 +48,15 @@ import {
   withoutSwaps,
   type Advancement,
   type LevelUpChanges,
+  type LevelUpHitPoints,
   type LevelUpPlan,
   type LevelUpValue,
 } from '../../../lib/rules/srd521/advancement';
+import { arr, int, obj, parseWire, record, str, type Parser } from '../../../lib/api/wire';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import { refKey, withCurrentRefs, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { deriveFromResolved } from '../../../lib/rules/srd521/derive';
-import { averageHitDie, laterLevelDice } from '../../../lib/rules/srd521/hitPoints';
+import { averageHitDie, laterLevelDice, levelHitPoints } from '../../../lib/rules/srd521/hitPoints';
 import { collectReferences } from '../../../lib/rules/srd521/references';
 import { isComplete, MAX_LEVEL, validateResolved, type RulesOptions } from '../../../lib/rules/srd521/validate';
 import type { CharacterBuild, ChoiceSlot, DerivedFeature } from '../../../lib/rules/srd521/types';
@@ -94,26 +97,23 @@ interface Opened {
 
 const storageKey = (record: CharacterRecord, revision: number) => `realm-level-up:${record.id}:${revision}`;
 
+const hitPointChoice: Parser<LevelUpHitPoints> = (value, path) => (value === null || value === 'fixed' ? value : int(value, path));
+
+/** The plan stored for this tab; a stale or edited one reads as none */
+const parseStoredData = obj({
+  count: int,
+  plan: obj(
+    { classes: arr(str), hitPoints: arr(hitPointChoice), choices: record(arr(str)) },
+    { swaps: arr(obj({ level: int, slot: str, remove: str, add: str })) },
+  ),
+});
+
 function loadStoredData(key: string): LevelUpData | null {
   try {
     const raw = window.sessionStorage.getItem(key);
     if (!raw) return null;
-    const value = JSON.parse(raw) as LevelUpData;
-    const valid =
-      Number.isInteger(value.count) &&
-      Array.isArray(value.plan?.classes) &&
-      value.plan.classes.every((entry) => typeof entry === 'string') &&
-      Array.isArray(value.plan.hitPoints) &&
-      value.plan.hitPoints.every((entry) => entry === null || entry === 'fixed' || Number.isInteger(entry)) &&
-      typeof value.plan.choices === 'object' &&
-      value.plan.choices !== null &&
-      Object.values(value.plan.choices).every((picks) => Array.isArray(picks) && picks.every((pick) => typeof pick === 'string')) &&
-      (value.plan.swaps === undefined ||
-        (Array.isArray(value.plan.swaps) &&
-          value.plan.swaps.every(
-            (swap) => Number.isInteger(swap?.level) && typeof swap.slot === 'string' && typeof swap.remove === 'string' && typeof swap.add === 'string',
-          )));
-    return valid ? value : null;
+    const value: unknown = JSON.parse(raw);
+    return parseWire(parseStoredData, value);
   } catch {
     return null;
   }
@@ -479,7 +479,10 @@ function Editor({
       />
       {detail && (
         <DetailDrawer open title={featureName(detail, content, labels)} onClose={() => setDetail(null)} closeLabel={dictionary.ui.close}>
-          <RulesText text={featureDescription(detail, content, labels)} />
+          <div className="space-y-4">
+            <RulesText text={featureDescription(detail, content, labels)} />
+            <EntryNotice dictionary={dictionary} entry={{ ref: content.resolve(detail.source, detail.ref) ?? detail.ref, modified: content.get(detail.source, detail.ref)?.modified }} />
+          </div>
         </DetailDrawer>
       )}
     </RollStreamProvider>
@@ -675,7 +678,7 @@ function HitPointsStep({
     set(result);
     stream?.({ occasion: { kind: 'hit-points', level: info.level }, formula: `1d${die}`, dice: [result] });
   };
-  const gain = value === null ? null : Math.max(1, (value === 'fixed' ? averageHitDie(die) : value) + modifier);
+  const gain = value === null ? null : levelHitPoints(die, value, modifier);
   return (
     <div className="space-y-6">
       <WizardStepHeader title={s.title} description={formatMessage(s.text, { die, modifier: labels.modifier(modifier) })} />

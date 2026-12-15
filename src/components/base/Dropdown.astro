@@ -1,4 +1,8 @@
 ---
+/**
+ * Base primitive: disclosure dropdown for server-rendered menus (button with
+ * aria-expanded and a panel).
+ */
 import Icon from './Icon.astro';
 const { t } = Astro.locals;
 export interface Props {
@@ -45,7 +49,7 @@ const shapeClasses = {
     <slot name="trigger">
       <button
         type="button"
-        class="realm-dropdown-btn flex items-center gap-2 px-3.5 py-2 rounded-lg realm-dropdown-trigger text-fg-secondary hover:text-fg text-xs font-serif font-semibold transition-all duration-150 cursor-pointer shadow-sm focus:outline-none focus:ring-2 focus:ring-line-accent"
+        class="realm-dropdown-btn flex items-center gap-2 px-3.5 py-2 rounded-lg realm-dropdown-trigger text-fg-secondary hover:text-fg text-xs font-serif font-semibold transition-all duration-150 cursor-pointer shadow-sm focus:outline-none focus:ring-2 focus:ring-line-strong"
         aria-expanded="false"
         aria-haspopup="true"
       >
@@ -60,7 +64,7 @@ const shapeClasses = {
   <!-- Dropdown Menu Content -->
   <div
     class:list={[
-      'realm-dropdown-menu-container hidden absolute mt-2 origin-top z-50 backdrop-blur-md p-1.5 ring-1 ring-white/5 realm-dropdown-menu',
+      'realm-dropdown-menu-container hidden absolute mt-2 origin-top z-50 backdrop-blur-md p-1.5 realm-dropdown-menu',
       align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left',
       widthClasses,
       shapeClasses,
@@ -88,7 +92,7 @@ const shapeClasses = {
 
 <script>
   function setupDropdowns() {
-    const dropdowns = document.querySelectorAll('.realm-dropdown-wrapper');
+    const dropdowns = document.querySelectorAll<HTMLElement>('.realm-dropdown-wrapper');
     dropdowns.forEach((wrapper) => {
       // Find trigger inside wrapper (either button or elements with data-dropdown-trigger / .realm-dropdown-btn)
       const trigger =
@@ -104,8 +108,8 @@ const shapeClasses = {
       if (!trigger || !menu) return;
 
       // Avoid double event listeners if re-run
-      if ((wrapper as any)._dropdownInitialized) return;
-      (wrapper as any)._dropdownInitialized = true;
+      if (wrapper.dataset.dropdownReady === 'true') return;
+      wrapper.dataset.dropdownReady = 'true';
 
       function open() {
         menu?.classList.remove('hidden');

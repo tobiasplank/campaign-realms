@@ -5,6 +5,7 @@
  * Keeping everything is the default; the replacement goes into
  * `LevelUpPlan.swaps` and the engine applies it (`applyLevelUp`).
  */
+import SrdNotice from '../../content/SrdNotice';
 import { useMemo, useState } from 'react';
 import DetailDrawer from '../../base/DetailDrawer';
 import Icon from '../../base/Icon';
@@ -153,7 +154,10 @@ export default function SwapStep({ index, level, slots, resolved, plan, onChange
       })}
       {detail && (
         <DetailDrawer open title={labels.pick(detail.slot, detail.value, resolved)} onClose={() => setDetail(null)} closeLabel={dictionary.ui.close}>
-          <RulesText text={labels.text(detail.text)} />
+          <div className="space-y-4">
+            <RulesText text={labels.text(detail.text)} />
+            {!detail.value.startsWith('campaign:') && <SrdNotice dictionary={dictionary} />}
+          </div>
         </DetailDrawer>
       )}
     </div>

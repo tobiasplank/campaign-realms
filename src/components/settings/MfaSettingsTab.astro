@@ -1,4 +1,7 @@
 ---
+/**
+ * Settings tab: set up or remove the TOTP second factor.
+ */
 import Alert from '../base/Alert.astro';
 import IconBadge from '../base/IconBadge.astro';
 import Card from '../base/Card.astro';
@@ -34,14 +37,10 @@ const clientStrings = Object.fromEntries(
       <Heading tagName="h3" tagSize="h4" variant="default" class="!mb-0 font-serif">
         {t('settings.account.mfaSectionTitle')}
       </Heading>
+      <!-- Only the state that needs action gets a tag ([UI-5]); the active view says 2FA is on -->
       <div id="mfa-status-badge">
-        <span id="mfa-badge-active" class={isMfaActive ? '' : 'hidden'}>
-          <Tag variant="success" size="sm" shape="pill">
-            {t('settings.account.mfaStatusActive')}
-          </Tag>
-        </span>
         <span id="mfa-badge-inactive" class={isMfaActive ? 'hidden' : ''}>
-          <Tag variant="secondary" size="sm" shape="pill">
+          <Tag variant="warning" size="sm" shape="pill">
             {t('settings.account.mfaStatusInactive')}
           </Tag>
         </span>
@@ -75,13 +74,13 @@ const clientStrings = Object.fromEntries(
         <button
           type="button"
           id="mfa-show-disable-btn"
-          class="text-xs font-sans text-rose-400 hover:text-rose-300 underline cursor-pointer"
+          class="text-xs font-sans text-danger hover:text-fg underline cursor-pointer"
         >
           {t('settings.account.disableMfaButton')}
         </button>
 
-        <form id="mfa-disable-form" class="hidden mt-3 p-4 rounded-xl bg-rose-950/20 border border-rose-500/30 space-y-3">
-          <p class="text-xs text-rose-300 font-sans">
+        <form id="mfa-disable-form" class="hidden mt-3 p-4 rounded-xl bg-danger-surface border border-danger-line space-y-3">
+          <p class="text-xs text-danger font-sans">
             {t('settings.account.disableMfaConfirmText')}
           </p>
           <div>
@@ -142,7 +141,7 @@ const clientStrings = Object.fromEntries(
     <!-- State 3: Enrollment Wizard (QR Code & Verify Code) -->
     <div id="mfa-wizard-view" class="hidden space-y-6">
       <!-- Step 1: Scan QR Code -->
-      <div class="space-y-3 p-4 rounded-xl bg-slate-950/60 border border-[var(--realm-border-subtle)]">
+      <div class="space-y-3 p-4 rounded-xl bg-surface-sunken border border-line-subtle">
         <div class="space-y-0.5">
           <p class="text-sm font-serif font-bold text-fg">
             {t('settings.account.scanQrTitle')}
@@ -154,7 +153,7 @@ const clientStrings = Object.fromEntries(
 
         <div class="flex flex-col sm:flex-row items-center gap-5 pt-2">
           <!-- QR Code Container -->
-          <div class="w-44 h-44 p-2 bg-white rounded-xl shadow-md flex items-center justify-center shrink-0">
+          <div class="w-44 h-44 p-2 bg-qr rounded-xl shadow-md flex items-center justify-center shrink-0">
             <img
               id="mfa-qr-image"
               src=""
@@ -173,7 +172,7 @@ const clientStrings = Object.fromEntries(
                 type="text"
                 id="mfa-secret-text"
                 readonly
-                class="w-full font-mono text-xs text-emerald-400 bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 select-all focus:outline-none"
+                class="realm-input font-mono text-xs text-success select-all"
               />
               <Button
                 type="button"
@@ -183,7 +182,7 @@ const clientStrings = Object.fromEntries(
                 id="mfa-copy-secret-btn"
                 class="shrink-0"
               >
-                <span class="btn-copy-label">{t('settings.account.copyKeyButton')}</span>
+                <span>{t('settings.account.copyKeyButton')}</span>
               </Button>
             </div>
           </div>
@@ -248,12 +247,13 @@ const clientStrings = Object.fromEntries(
 
 <script>
   import { hideAlert as hideAlertBox, showAlert as showAlertBox } from '../../lib/ui/alert';
+  import { showToast } from '../../lib/ui/toast';
+  import { readAnswer } from '../../lib/api/client';
   function setupMfaSettings() {
     const container = document.querySelector('[data-mfa-settings-container]');
     if (!container) return;
 
     const alertBox = container.querySelector('#mfa-alert');
-    const badgeActive = container.querySelector('#mfa-badge-active');
     const badgeInactive = container.querySelector('#mfa-badge-inactive');
     const activeView = container.querySelector('#mfa-active-view');
     const inactiveView = container.querySelector('#mfa-inactive-view');
@@ -261,10 +261,8 @@ const clientStrings = Object.fromEntries(
 
     function updateBadgeState(isActive: boolean) {
       if (isActive) {
-        badgeActive?.classList.remove('hidden');
         badgeInactive?.classList.add('hidden');
       } else {
-        badgeActive?.classList.add('hidden');
         badgeInactive?.classList.remove('hidden');
       }
     }
@@ -276,7 +274,6 @@ const clientStrings = Object.fromEntries(
     const qrImage = container.querySelector('#mfa-qr-image') as HTMLImageElement | null;
     const secretText = container.querySelector('#mfa-secret-text') as HTMLInputElement | null;
     const copySecretBtn = container.querySelector('#mfa-copy-secret-btn') as HTMLButtonElement | null;
-    const copySecretLabel = copySecretBtn?.querySelector('.btn-copy-label');
     const verifyForm = container.querySelector('#mfa-verify-form') as HTMLFormElement | null;
     const cancelEnrollBtn = container.querySelector('#mfa-cancel-enroll-btn');
     const confirmVerifyBtn = container.querySelector('#mfa-confirm-verify-btn') as HTMLButtonElement | null;
@@ -310,19 +307,21 @@ const clientStrings = Object.fromEntries(
           headers: { 'Content-Type': 'application/json' },
         });
 
-        const data = await res.json();
-        if (res.ok && data.success) {
-          currentFactorId = data.factorId;
-          if (qrImage) qrImage.src = data.qrCode;
-          if (secretText) secretText.value = data.secret;
+        const data = await readAnswer(res);
+        const factorId = data.text('factorId');
+        if (res.ok && data.flag('success') && factorId) {
+          currentFactorId = factorId;
+          if (qrImage) qrImage.src = data.text('qrCode') ?? '';
+          if (secretText) secretText.value = data.text('secret') ?? '';
 
           inactiveView?.classList.add('hidden');
           wizardView?.classList.remove('hidden');
         } else {
-          showAlert(data.error || msg.mfaEnrollError);
+          showAlert(data.text('error') ?? msg.mfaEnrollError);
         }
-      } catch (err: any) {
-        showAlert(err?.message || msg.networkError);
+      } catch (err) {
+        console.error('[mfa] The request failed:', err);
+        showAlert(msg.networkError);
       } finally {
         startEnrollBtn.disabled = false;
         btnText?.classList.remove('hidden');
@@ -333,13 +332,12 @@ const clientStrings = Object.fromEntries(
     // 2. Copy Secret Key
     copySecretBtn?.addEventListener('click', async () => {
       if (!secretText?.value) return;
-      await navigator.clipboard.writeText(secretText.value);
-      if (copySecretLabel) {
-        const original = copySecretLabel.textContent;
-        copySecretLabel.textContent = msg.copiedKey;
-        setTimeout(() => {
-          copySecretLabel.textContent = original;
-        }, 2000);
+      try {
+        await navigator.clipboard.writeText(secretText.value);
+        showToast(msg.copiedKey);
+      } catch (err) {
+        // Clipboard unavailable: the key stays visible to copy by hand
+        console.error('[mfa] Copying the key failed:', err);
       }
     });
 
@@ -381,8 +379,8 @@ const clientStrings = Object.fromEntries(
           }),
         });
 
-        const data = await res.json();
-        if (res.ok && data.success) {
+        const data = await readAnswer(res);
+        if (res.ok && data.flag('success')) {
           // Switch to active view
           wizardView?.classList.add('hidden');
           inactiveView?.classList.add('hidden');
@@ -397,20 +395,22 @@ const clientStrings = Object.fromEntries(
           );
 
           // Show recovery codes dialog if recovery codes returned
-          if (data.recoveryCodes && Array.isArray(data.recoveryCodes)) {
+          const recoveryCodes = data.texts('recoveryCodes');
+          if (recoveryCodes) {
             window.dispatchEvent(
               new CustomEvent('open-recovery-codes-modal', {
-                detail: { codes: data.recoveryCodes },
+                detail: { codes: recoveryCodes },
               })
             );
           } else {
             showAlert(msg.mfaEnabledMessage, false);
           }
         } else {
-          showAlert(data.error || msg.mfaInvalidCode);
+          showAlert(data.text('error') ?? msg.mfaInvalidCode);
         }
-      } catch (err: any) {
-        showAlert(err?.message || msg.networkError);
+      } catch (err) {
+        console.error('[mfa] The request failed:', err);
+        showAlert(msg.networkError);
       } finally {
         if (confirmVerifyBtn) confirmVerifyBtn.disabled = false;
         btnText?.classList.remove('hidden');
@@ -449,8 +449,8 @@ const clientStrings = Object.fromEntries(
           body: JSON.stringify({ password }),
         });
 
-        const data = await res.json();
-        if (res.ok && data.success) {
+        const data = await readAnswer(res);
+        if (res.ok && data.flag('success')) {
           disableForm.classList.add('hidden');
           activeView?.classList.add('hidden');
           inactiveView?.classList.remove('hidden');
@@ -465,10 +465,11 @@ const clientStrings = Object.fromEntries(
 
           showAlert(msg.mfaDisabledMessage, false);
         } else {
-          showAlert(data.error || msg.mfaDisableError);
+          showAlert(data.text('error') ?? msg.mfaDisableError);
         }
-      } catch (err: any) {
-        showAlert(err?.message || msg.networkError);
+      } catch (err) {
+        console.error('[mfa] The request failed:', err);
+        showAlert(msg.networkError);
       } finally {
         if (confirmDisableBtn) confirmDisableBtn.disabled = false;
         btnText?.classList.remove('hidden');

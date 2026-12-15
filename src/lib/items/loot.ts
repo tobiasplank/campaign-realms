@@ -10,6 +10,7 @@
  * the defeated and the loot generator (src/lib/encounters/lootGenerator.ts).
  */
 import type { ConditionStage } from './conditions';
+import { isObject, isUuid } from '../validate';
 
 /** What the wizard opens with after an encounter */
 export interface LootPrefill {
@@ -32,6 +33,26 @@ export interface LootPrefill {
   trinkets?: number[];
   /** How the fight ended; a defeat hands over XP only (phase E6) */
   result?: 'victory' | 'defeat';
+  /** What the confirmed distribution books afterwards (audit WP-14): quest parts paid, or the shop emptied */
+  booking?: LootBooking;
+}
+
+/** Booked only when the distribution is confirmed, so a cancelled wizard changes nothing */
+export type LootBooking =
+  | { kind: 'quest'; questId: string; parts: string[]; status?: 'completed' | 'failed' | 'abandoned' | 'active' }
+  | { kind: 'shop'; shopId: string };
+
+const BOOKING_STATUSES = ['completed', 'failed', 'abandoned', 'active'] as const;
+
+function parseBooking(value: unknown): LootBooking | undefined {
+  if (!isObject(value)) return undefined;
+  const booking = value;
+  if (booking.kind === 'shop') return typeof booking.shopId === 'string' && isUuid(booking.shopId) ? { kind: 'shop', shopId: booking.shopId } : undefined;
+  if (booking.kind !== 'quest' || typeof booking.questId !== 'string' || !isUuid(booking.questId)) return undefined;
+  const parts = Array.isArray(booking.parts) ? booking.parts.filter((part): part is string => typeof part === 'string' && part.length > 0 && part.length <= 80).slice(0, 50) : [];
+  if (parts.length === 0) return undefined;
+  const status = BOOKING_STATUSES.find((entry) => entry === booking.status);
+  return { kind: 'quest', questId: booking.questId, parts, ...(status ? { status } : {}) };
 }
 
 export interface LootItem {
@@ -92,6 +113,7 @@ export function takeLootPrefill(campaignId: string): LootPrefill | null {
         : {}),
       ...(value.result === 'victory' || value.result === 'defeat' ? { result: value.result } : {}),
       ...(value.share === 'each' ? { share: 'each' as const } : {}),
+      ...(parseBooking(value.booking) ? { booking: parseBooking(value.booking) } : {}),
     };
   } catch {
     return null;

@@ -1,15 +1,11 @@
+/**
+ * POST/DELETE /api/campaigns/<id>/npcs/<npcId>: saves an NPC's sealed sections
+ * and grants, or deletes the NPC (DM roles).
+ */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../../lib/http';
+import { json, readJsonBody } from '../../../../../lib/http';
 import { parseSectionEnvelope } from '../../../../../lib/crypto/characterSections';
-import {
-  base64ToBytea,
-  envelopeToSectionColumns,
-  isWrappedKey,
-  MAX_SECTION_BODY_BYTES,
-  readJsonBody,
-  toCharacterSection,
-  toCharacterStatus,
-} from '../../../../../lib/characters/wire';
+import { base64ToBytea, envelopeToSectionColumns, isWrappedKey, MAX_SECTION_BODY_BYTES, toCharacterSection, toCharacterStatus } from '../../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../../lib/characters/server';
 import { toNpcCombat, toNpcRecipientKind } from '../../../../../lib/npcs/wire';
 
@@ -59,13 +55,14 @@ export const POST: APIRoute = async (context) => {
       if (envelope.revision === 1) {
         if (!isWrappedKey(value.dmWrappedKey) || !Number.isInteger(value.dmKeyVersion)) return errorResponse('invalidEnvelope', 400, locale);
         // A grant left over from a failed first save is replaced
-        await supabase
+        const { error: staleGrantError } = await supabase
           .from('character_key_grants')
           .delete()
           .eq('character_id', npcId)
           .eq('section', section)
           .eq('key_version', envelope.keyVersion)
           .eq('recipient_kind', 'campaign_gm');
+        if (staleGrantError) return characterWriteError(staleGrantError, locale);
         const { error: grantError } = await supabase.from('character_key_grants').insert({
           character_id: npcId,
           owner_id: userId,
@@ -116,13 +113,14 @@ export const POST: APIRoute = async (context) => {
       }
       // Replaced as a whole per section and recipient
       for (const row of rows) {
-        await supabase
+        const { error: staleGrantError } = await supabase
           .from('character_key_grants')
           .delete()
           .eq('character_id', npcId)
           .eq('section', row.section)
           .eq('key_version', row.key_version)
           .eq('recipient_kind', row.recipient_kind);
+        if (staleGrantError) return characterWriteError(staleGrantError, locale);
       }
       const { error } = await supabase.from('character_key_grants').insert(rows);
       if (error) return characterWriteError(error, locale);

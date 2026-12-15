@@ -46,12 +46,12 @@ function listenEvent(topicName: string, event: string, listener: (payload: unkno
           try {
             notify(payload);
           } catch (err) {
-            console.error('[realtime] Listener failed:', err);
+            console.error('[realtime] Listener failed:', err instanceof Error ? err.name : 'unknown');
           }
         }
       })
       .subscribe((status, err) => {
-        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') console.warn(`[realtime] ${topicName}: ${status}`, err?.message ?? '');
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') console.warn('[realtime] Channel failed:', status, err?.name ?? 'unknown');
       });
     topic = { channel, listeners };
     topics.set(topicName, topic);

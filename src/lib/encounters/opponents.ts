@@ -21,7 +21,6 @@ export function factsOf(data: Partial<MonsterData>, srdItems: readonly { slug: s
   const printed = data.details?.gear?.en;
   return {
     xp: statBlockXp(data),
-    challengeRating: Number.isFinite(Number(data.challengeRating)) ? Number(data.challengeRating) : 0,
     creatureType: typeof data.creatureType === 'string' ? data.creatureType : null,
     gear: counted.size > 0 ? [...counted].map(([ref, quantity]) => ({ ref, quantity })) : printed ? gearItems(printed, srdItems).lines : [],
   };

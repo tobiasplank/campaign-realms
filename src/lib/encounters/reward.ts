@@ -13,13 +13,29 @@ import type { RewardPlan } from './events';
 import type { AttackRecord } from './state';
 import { wearPoints } from '../rules/srd521/durability';
 import { generateLoot, type DefeatedOpponent, type PoolItem } from './lootGenerator';
-import type { LootLine } from './prepared';
+import { campOf, type LootLine, type PreparedParticipant } from './prepared';
 import { rollTrinket } from './trinkets';
 
 /** Stat block facts of an opponent */
 export interface OpponentFacts extends DefeatedOpponent {
   /** Gear of the stat block as items */
   gear: LootLine[];
+}
+
+/** Facts key of a participant: `srd:<slug>` or `creature:<id>` */
+export const factsKey = (participant: Pick<PreparedParticipant, 'source' | 'ref'>): string | null =>
+  participant.source === 'srd' || participant.source === 'creature' ? `${participant.source}:${participant.ref}` : null;
+
+/** Opponents with loot and XP: monsters, creatures and NPCs on the other side */
+export const opponentGroups = (participants: readonly PreparedParticipant[]) =>
+  participants.filter((item) => campOf(item.side) === 'foe' && item.source !== 'pc' && item.source !== 'party');
+
+/** XP of all opponents: overrides first, then the stat blocks */
+export function opponentsXp(participants: readonly PreparedParticipant[], facts: ReadonlyMap<string, OpponentFacts>): number {
+  return opponentGroups(participants).reduce((sum, item) => {
+    const key = factsKey(item);
+    return sum + (item.xp ?? (key ? (facts.get(key)?.xp ?? 0) : 0)) * item.count;
+  }, 0);
 }
 
 export interface DefeatedCombatant {

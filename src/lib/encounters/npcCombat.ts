@@ -7,6 +7,7 @@
  * NPC enters the fight wounded. Opened in the DM's browser through the DM
  * key; NPCs without combat values or whose sheet can't be read are left out.
  */
+import { clip } from '../validate';
 import { sheetChase } from './pursuit';
 import type { CampaignKeys } from '../campaign/keys';
 import { commonerContentSources } from '../campaignContent/characterContent';
@@ -32,7 +33,7 @@ export function sheetAttackOptions(sheet: CharacterSheet, content: RulesContent,
     .filter((attack) => !attack.unusable)
     .map((attack): AttackOption => {
       const item = attack.ref === UNARMED_STRIKE ? null : content.get('item', attack.ref);
-      const name = (item ? localize(item.name, locale) : unarmedName).slice(0, ATTACK_NAME_MAX);
+      const name = clip(item ? localize(item.name, locale) : unarmedName, ATTACK_NAME_MAX);
       return { name, toHit: attack.attackBonus, damage: attack.damage === '0' ? null : attack.damage };
     })
     .slice(0, ATTACK_OPTIONS_MAX);

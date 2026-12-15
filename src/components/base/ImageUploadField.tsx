@@ -16,11 +16,12 @@ import ImageCropEditor from './ImageCropEditor';
 import { cropStyle, type ImageCrops, type ImageUse } from '../../lib/images/crop';
 import {
   compressWithDualVariants,
-  formatBytes,
   isImageFile,
   type CompressionOptions,
 } from '../../lib/images/compressor';
+import { formatBytes } from '../../lib/storage/quota';
 import type { TranslationDictionary } from '../../i18n/en';
+import { readAnswer } from '../../lib/api/client';
 
 export interface ImageUploadValue {
   url: string;
@@ -89,18 +90,19 @@ export default function ImageUploadField({
       formData.append('thumb', result.thumbnail.file);
 
       const response = await fetch(uploadUrl, { method: 'POST', body: formData });
-      const json = await response.json().catch(() => null);
+      const answer = await readAnswer(response);
+      const url = answer.text('url');
 
-      if (!response.ok || !json?.success || typeof json.url !== 'string') {
+      if (!response.ok || !answer.flag('success') || !url) {
         // Quota and rate limits come with a translated message from the server.
         const limitHit = response.status === 413 || response.status === 429;
-        setError(limitHit && typeof json?.error === 'string' ? json.error : labels.uploadFailed);
+        setError((limitHit && answer.text('error')) || labels.uploadFailed);
         return;
       }
 
       setCropping(false);
       onChange({
-        url: json.url,
+        url,
         crops: {},
         stats: {
           originalSize: result.full.originalSize,
@@ -149,14 +151,15 @@ export default function ImageUploadField({
             {value.stats && (
               <span className="absolute bottom-2 left-2 px-2.5 py-1 rounded text-2xs font-semibold flex items-center gap-1.5 bg-surface border border-line-accent text-accent">
                 <Icon name="zap" />
+                {/* eslint-disable-next-line no-restricted-syntax -- a format name, the same in every language */}
                 <span>WebP</span>
                 <span aria-hidden="true">·</span>
-                <span>{formatBytes(value.stats.compressedSize)}</span>
+                <span>{formatBytes(value.stats.compressedSize, document.documentElement.lang)}</span>
                 <span>(-{value.stats.ratio}%)</span>
               </span>
             )}
           </div>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs font-medium text-accent flex items-center gap-1.5">
               <Icon name="check" />
               {labels.optimized}

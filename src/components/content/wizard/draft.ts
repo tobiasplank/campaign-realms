@@ -4,7 +4,7 @@
  */
 import type { CampaignContentVisibility } from '../../../types/database.types';
 import { localize, toFeatCategory, type FeatCategory, type LocalizedText } from '../../../lib/srd/content';
-import type { BackgroundData, ClassData, FeatData, ItemData, MonsterData, SpeciesData, SpellData, SubclassData } from '../../../lib/srd/schema';
+import { parseContentData, type ContentDataByKind } from '../../../lib/srd/schema';
 import {
   blankCreature,
   blankItem,
@@ -87,28 +87,53 @@ export function blankDraft(kind: WizardKind, lang: string): ContentDraft {
   };
 }
 
+const kindOf = (value: unknown): string => (value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value);
+
+/** True when `value` has every key of `template` with a value of the same kind (nulls in the template take anything) */
+function hasShapeOf(value: unknown, template: unknown): boolean {
+  if (template === null) return true;
+  if (kindOf(value) !== kindOf(template)) return false;
+  if (kindOf(template) !== 'object' || typeof template !== 'object' || typeof value !== 'object' || value === null) return true;
+  return Object.entries(template).every(([key, entry]) => entry === undefined || hasShapeOf(Object.getOwnPropertyDescriptor(value, key)?.value, entry));
+}
+
+/**
+ * A draft stashed in this tab (`handoff.ts`): it must have the shape of a
+ * blank draft of this code version, so a stash from an older version is
+ * dropped instead of breaking the wizard. The values are form state the
+ * wizard validates again on save.
+ */
+export function isStashedDraftData(value: unknown, lang: string): value is ContentDraft {
+  return hasShapeOf(value, blankDraft('creature', lang));
+}
+
 /** Puts entry data into the form of its kind; `category` is the feat category of SRD feats */
 export function withData(draft: ContentDraft, kind: WizardKind, data: Record<string, unknown>, lang: string, category?: string, names?: StatBlockNames): ContentDraft {
+  // Data that fails its kind's checks leaves the form as it is
+  const form = <K extends keyof ContentDataByKind>(of: K, apply: (value: ContentDataByKind[K]) => ContentDraft): ContentDraft => {
+    const parsed = parseContentData(of, data);
+    return parsed ? apply(parsed) : draft;
+  };
   switch (kind) {
     case 'creature':
-      return { ...draft, creature: creatureFromMonster(data as unknown as MonsterData, lang, names) };
+      return form('monster', (value) => ({ ...draft, creature: creatureFromMonster(value, lang, names) }));
     case 'spell':
-      return { ...draft, spell: spellFromData(data as unknown as SpellData, lang) };
+      return form('spell', (value) => ({ ...draft, spell: spellFromData(value, lang) }));
     case 'item':
-      return { ...draft, item: itemFromData(data as unknown as ItemData, lang) };
+      return form('item', (value) => ({ ...draft, item: itemFromData(value, lang) }));
     case 'class':
-      return { ...draft, class: classFromData(data as unknown as ClassData, lang) };
+      return form('class', (value) => ({ ...draft, class: classFromData(value, lang) }));
     case 'subclass':
-      return { ...draft, subclass: subclassFromData(data as unknown as SubclassData, lang) };
+      return form('subclass', (value) => ({ ...draft, subclass: subclassFromData(value, lang) }));
     case 'species':
-      return { ...draft, species: speciesFromData(data as unknown as SpeciesData, lang) };
+      return form('species', (value) => ({ ...draft, species: speciesFromData(value, lang) }));
     case 'background':
-      return { ...draft, background: backgroundFromData(data as unknown as BackgroundData) };
-    case 'feat': {
-      const feat = data as unknown as FeatData;
-      const featCategory: FeatCategory = feat.category ?? toFeatCategory(category) ?? 'general';
-      return { ...draft, feat: featFromData(feat, featCategory, lang) };
-    }
+      return form('background', (value) => ({ ...draft, background: backgroundFromData(value) }));
+    case 'feat':
+      return form('feat', (feat) => {
+        const featCategory: FeatCategory = feat.category ?? toFeatCategory(category) ?? 'general';
+        return { ...draft, feat: featFromData(feat, featCategory, lang) };
+      });
     default:
       return draft;
   }

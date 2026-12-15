@@ -45,9 +45,9 @@ import { localize } from '../../lib/srd/content';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
-import { itemInfoOf, type ItemInfo } from '../../lib/shops/order';
+import { itemInfoOf, plunderShop, type ItemInfo } from '../../lib/shops/order';
 import type { ShopCategory, ShopEvent } from '../../lib/shops/shop';
-import { deleteShop, fetchShopRecipients, loadShops, plunderFromShop, previewUndo, restockFromBase, saveShop, undoShopTrade, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
+import { deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
 
 interface ShopsAppProps {
   lang: Locale;
@@ -265,24 +265,25 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
     }
   };
 
-  /** Hands stock and cash to the distribution wizard and empties the shop */
-  const plunder = async (shop: OpenShop) => {
-    if (!context || !props.distributeHref) return;
-    setBusy(true);
-    try {
-      const taken = await plunderFromShop(props.campaignId, shop.id, context.keys, identity);
-      if (taken.items.length === 0 && Object.keys(taken.coins).length === 0) {
-        showToast(t.plunderEmpty, 'warning');
-        setBusy(false);
-        return;
-      }
-      storeLootPrefill(props.campaignId, { v: 1, title: formatMessage(t.plunderTitle, { name: shop.payload.name }), characters: [], xp: 0, gear: [], items: taken.items, ...(Object.keys(taken.coins).length > 0 ? { coins: taken.coins } : {}) });
-      window.location.assign(`${props.distributeHref}?loot=1`);
-    } catch (err) {
-      console.error('[shops] Plundering failed:', err);
-      showToast(t.saveFailed, 'danger');
-      setBusy(false);
+  /** Hands stock and cash to the distribution wizard; the shop is emptied when the distribution is confirmed */
+  const plunder = (shop: OpenShop) => {
+    if (!context || !props.distributeHref || !shop.secret) return;
+    const taken = plunderShop(shop.payload, shop.secret.payload);
+    if (taken.items.length === 0 && Object.keys(taken.coins).length === 0) {
+      showToast(t.plunderEmpty, 'warning');
+      return;
     }
+    storeLootPrefill(props.campaignId, {
+      v: 1,
+      title: formatMessage(t.plunderTitle, { name: shop.payload.name }),
+      characters: [],
+      xp: 0,
+      gear: [],
+      items: taken.items,
+      ...(Object.keys(taken.coins).length > 0 ? { coins: taken.coins } : {}),
+      booking: { kind: 'shop', shopId: shop.id },
+    });
+    window.location.assign(`${props.distributeHref}?loot=1`);
   };
 
   const remove = async (shop: OpenShop) => {

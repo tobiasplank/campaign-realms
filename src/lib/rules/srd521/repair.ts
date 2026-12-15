@@ -47,3 +47,15 @@ export const repairCost = (copper: number | undefined, percent = 10): number => 
 
 /** A failed check by this much or more uses up the material */
 export const REPAIR_MATERIAL_LOST_BY = 5;
+
+/** DC of mending small nicks with tools */
+export const NICK_DC = 8;
+
+/** Bonus of a tool check: the ability modifier plus the Proficiency Bonus when proficient with the tool */
+export const toolCheckBonus = (abilityModifier: number, proficient: boolean, proficiencyBonus: number): number => abilityModifier + (proficient ? proficiencyBonus : 0);
+
+/** Result of a tool check: success moves a stage, a failure by `REPAIR_MATERIAL_LOST_BY` or more uses up the material */
+export function toolOutcome(total: number, dc: number): { success: boolean; materialLost: boolean } {
+  const success = total >= dc;
+  return { success, materialLost: success || dc - total >= REPAIR_MATERIAL_LOST_BY };
+}

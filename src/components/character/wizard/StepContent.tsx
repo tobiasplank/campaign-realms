@@ -5,6 +5,7 @@
  * that belonged to the previous one; changing the level drops picks of
  * slots the new level doesn't have.
  */
+import { EntryNotice } from '../../content/SrdNotice';
 import { useState } from 'react';
 import DetailDrawer from '../../base/DetailDrawer';
 import Icon from '../../base/Icon';
@@ -36,6 +37,7 @@ import ChoiceSlots from './ChoiceSlots';
 import type { StepProps } from './types';
 import { useRollStream } from '../../play/RollStream';
 import { diceFormula } from '../../../lib/campaign/rollStream';
+import { formatUnits } from '../../../lib/ui/units';
 
 /** Slots with their own wizard steps; the class options step shows the rest */
 export const isSubclassSlot = (slot: ChoiceSlot) => isSubclassSlotId(slot.id);
@@ -367,6 +369,7 @@ export function StepSubclass(props: StepProps) {
                 <RulesText text={labels.text(feature.description)} />
               </div>
             ))}
+            <EntryNotice dictionary={dictionary} entry={detailEntry} />
           </div>
         </DetailDrawer>
       )}
@@ -523,8 +526,8 @@ export function StepSpecies(props: StepProps) {
               hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
               description={[
                 entry.data.sizes.map((size) => props.dictionary.rules.sizes[size]).join(' / '),
-                formatMessage(t.speciesStep.speed, { speed: entry.data.speed }),
-                entry.data.darkvision ? formatMessage(t.speciesStep.darkvision, { range: entry.data.darkvision }) : null,
+                formatMessage(t.speciesStep.speed, { speed: formatUnits(entry.data.speed, 'foot') }),
+                entry.data.darkvision ? formatMessage(t.speciesStep.darkvision, { range: formatUnits(entry.data.darkvision, 'foot') }) : null,
               ]
                 .filter(Boolean)
                 .join(' · ')}

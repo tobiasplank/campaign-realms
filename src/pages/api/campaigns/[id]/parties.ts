@@ -11,7 +11,7 @@
  *         character out or withdraw a request
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonOrNull } from '../../../../lib/http';
 import { UUID } from '../../../../lib/characters/server';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import { toPartyMemberStatus } from '../../../../types/database.types';
@@ -26,7 +26,7 @@ function toMembership(row: { party_id: string; character_id: string; status: str
 
 /** Reads `{ partyId, characterId }` from the body; null when malformed */
 async function target(request: Request): Promise<{ partyId: string; characterId: string } | null> {
-  const body = (await request.json().catch(() => null)) as { partyId?: unknown; characterId?: unknown } | null;
+  const body = (await readJsonOrNull(request)) as { partyId?: unknown; characterId?: unknown } | null;
   if (!body || typeof body.partyId !== 'string' || typeof body.characterId !== 'string') return null;
   if (!UUID.test(body.partyId) || !UUID.test(body.characterId)) return null;
   return { partyId: body.partyId, characterId: body.characterId };
@@ -38,7 +38,7 @@ export const GET: APIRoute = async (context) => {
   const { supabase, locale, campaignId } = request;
   const { data, error } = await supabase.from('campaign_party_members').select(COLUMNS).eq('campaign_id', campaignId).order('created_at');
   if (error) {
-    console.error('[parties] Loading memberships failed:', error.code, error.message);
+    console.error('[parties] Loading memberships failed:', error.code);
     return contentError('loadFailed', 500, locale);
   }
   const memberships = (data ?? []).map(toMembership).filter((row): row is PartyMembership => row !== null);

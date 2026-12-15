@@ -1,3 +1,6 @@
+/**
+ * Types shared by the character wizard steps (draft, step props, labels).
+ */
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import type { CharacterBuild } from '../../../lib/rules/srd521/types';
@@ -33,7 +36,3 @@ export interface StepProps {
   t: TranslationDictionary['characterWizard'];
   dictionary: TranslationDictionary;
 }
-
-export const updateBuild = (data: CharacterDraft, patch: Partial<CharacterBuild>): Partial<CharacterDraft> => ({
-  build: { ...data.build, ...patch },
-});

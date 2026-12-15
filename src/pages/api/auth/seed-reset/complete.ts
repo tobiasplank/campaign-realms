@@ -7,17 +7,18 @@
  * POST /api/auth/seed-reset/complete { challengeId, proof, password, confirmPassword, mfaCode? }
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonOrNull } from '../../../../lib/http';
 import { createSupabaseServiceClient } from '../../../../lib/supabase';
 import { base64ToBytes } from '../../../../lib/crypto/encoding';
 import { digestsEqual, SEED_CHALLENGE_MAX_ATTEMPTS, sha256Hex } from '../../../../lib/auth/seedReset';
 import { validateNewPassword } from '../../../../lib/auth/passwordReset';
 import { hashRecoveryCode } from '../../../../lib/mfa/recoveryCodes';
+import { errorCode } from '../../../../lib/api/errors';
+import { UUID } from '../../../../lib/validate';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const POST: APIRoute = async ({ request, locals }) => {
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = ((await readJsonOrNull(request)) ?? {}) as Record<string, unknown>;
   const { challengeId, proof, password, confirmPassword, mfaCode } = body;
   if (typeof challengeId !== 'string' || !UUID.test(challengeId) || typeof proof !== 'string' || proof.length > 100) {
     return json({ error: 'missingFields' }, 400);
@@ -53,18 +54,18 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (!email) return json({ error: 'seedResetFailed' }, 403);
   const { data: link, error: linkError } = await service.auth.admin.generateLink({ type: 'magiclink', email });
   if (linkError || !link.properties?.hashed_token) {
-    console.error('[auth] Seed reset sign-in link failed:', linkError?.message);
+    console.error('[auth] Seed reset sign-in link failed:', errorCode(linkError));
     return json({ error: 'serverError' }, 500);
   }
   const { error: verifyError } = await locals.supabase.auth.verifyOtp({ token_hash: link.properties.hashed_token, type: 'magiclink' });
   if (verifyError) {
     // Banned accounts end here
-    console.error('[auth] Seed reset sign-in failed:', verifyError.message);
+    console.error('[auth] Seed reset sign-in failed:', errorCode(verifyError));
     return json({ error: 'seedResetFailed' }, 403);
   }
 
   if (totp) {
-    const passed = /-/.test(code) || code.length >= 8 ? await useMfaRecoveryCode(service, userId, code) : await verifyTotp(locals.supabase, totp.id, code);
+    const passed = /-/.test(code) || code.length >= 8 ? await redeemMfaRecoveryCode(service, userId, code) : await verifyTotp(locals.supabase, totp.id, code);
     if (!passed) {
       await locals.supabase.auth.signOut({ scope: 'local' });
       return json({ error: 'mfaInvalid' }, 403);
@@ -76,7 +77,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     await locals.supabase.auth.signOut({ scope: 'local' });
     if (updateError.code === 'same_password') return json({ error: 'samePassword' }, 400);
     if (updateError.code === 'weak_password') return json({ error: 'passwordMinLengthError' }, 400);
-    console.error('[auth] Seed reset password update failed:', updateError.message);
+    console.error('[auth] Seed reset password update failed:', errorCode(updateError));
     return json({ error: 'serverError' }, 500);
   }
 
@@ -92,7 +93,7 @@ async function verifyTotp(supabase: App.Locals['supabase'], factorId: string, co
 }
 
 /** Same effect as at the login: the code is used up and MFA is reset */
-async function useMfaRecoveryCode(service: NonNullable<ReturnType<typeof createSupabaseServiceClient>>, userId: string, code: string): Promise<boolean> {
+async function redeemMfaRecoveryCode(service: NonNullable<ReturnType<typeof createSupabaseServiceClient>>, userId: string, code: string): Promise<boolean> {
   const { data: match } = await service
     .from('user_recovery_codes')
     .update({ is_used: true, used_at: new Date().toISOString() })

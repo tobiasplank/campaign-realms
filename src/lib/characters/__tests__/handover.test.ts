@@ -64,7 +64,7 @@ function stubApi() {
   const bodies = new Map<string, Record<string, unknown>>();
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     if (init.body) bodies.set(url, JSON.parse(String(init.body)));
-    const body = url.includes('/inventory') ? { entries: [] } : { success: true };
+    const body = url.includes('/inventory') ? { success: true, entries: [], authors: {}, owners: {}, members: {} } : { success: true };
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
   });
   return bodies;

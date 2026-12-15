@@ -5,6 +5,7 @@
  */
 
 import { decryptJson, encryptJson } from './aes';
+import { parseHybridPrivateKeys, parseVaultEnvelope } from './vaultWire';
 import { base64ToBytes, bytesToBase64 } from './encoding';
 import {
   generateHybridKeypair,
@@ -16,7 +17,6 @@ import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPu
 import { cryptoMemoryStore } from './memoryStore';
 import { deriveVaultKeyFromMnemonic, generateRecoveryMnemonic } from './recoverySeed';
 import type {
-  AesEncryptedPayload,
   HybridKeypair,
   HybridPrivateKeys,
   HybridPublicKeys,
@@ -85,6 +85,15 @@ export async function createNewIdentityVault(
   };
 }
 
+/** Opens a stored vault envelope; a damaged envelope or key set fails like a wrong password */
+export async function openVaultRecord(vaultKey: Uint8Array | CryptoKey, encryptedPrivateKey: string): Promise<HybridPrivateKeys> {
+  const payload = parseVaultEnvelope(encryptedPrivateKey);
+  if (!payload) throw new Error('vault envelope malformed');
+  const privateKeys = parseHybridPrivateKeys(await decryptJson(vaultKey, payload));
+  if (!privateKeys) throw new Error('vault keys malformed');
+  return privateKeys;
+}
+
 /**
  * Unlocks the Identity Vault using the user's login password
  */
@@ -102,8 +111,7 @@ export async function unlockVaultWithPassword(
   const iterations = vaultRecord.iterations ?? 3;
   const vaultKey = await deriveVaultKeyArgon2id(password, salt, iterations);
 
-  const payload: AesEncryptedPayload = JSON.parse(vaultRecord.encryptedPrivateKey);
-  const privateKeys = await decryptJson<HybridPrivateKeys>(vaultKey, payload);
+  const privateKeys = await openVaultRecord(vaultKey, vaultRecord.encryptedPrivateKey);
 
   cryptoMemoryStore.setIdentity(userId, privateKeys, publicKeys);
   return privateKeys;
@@ -124,8 +132,7 @@ export async function unlockVaultWithRecoverySeed(
   const salt = base64ToBytes(vaultRecord.kdfSalt);
   const vaultKey = await deriveVaultKeyFromMnemonic(mnemonic, '', salt);
 
-  const payload: AesEncryptedPayload = JSON.parse(vaultRecord.encryptedPrivateKey);
-  const privateKeys = await decryptJson<HybridPrivateKeys>(vaultKey, payload);
+  const privateKeys = await openVaultRecord(vaultKey, vaultRecord.encryptedPrivateKey);
 
   cryptoMemoryStore.setIdentity(userId, privateKeys, publicKeys);
   return privateKeys;

@@ -1,3 +1,8 @@
+/**
+ * Campaign roles and their permissions, and the platform admin gates.
+ * Pure checks shared by pages, routes and islands; the database enforces
+ * the same rules through RLS.
+ */
 import type { CampaignRole } from '../types/database.types';
 
 export type { CampaignRole };
@@ -155,54 +160,4 @@ export function canCreateCampaign(user: { isAdmin?: boolean } | null | undefined
 export function canCreateCharacter(user: { isAdmin?: boolean } | null | undefined): boolean {
   if (!user) return false;
   return !user.isAdmin;
-}
-
-/**
- * Returns true if the user account is globally banned.
- */
-export function isUserBanned(user: { isBanned?: boolean } | null | undefined): boolean {
-  return Boolean(user && user.isBanned === true);
-}
-
-/**
- * Returns numeric hierarchy weight (1 = highest, 5 = lowest).
- */
-export function getRoleHierarchy(role: CampaignRole): number {
-  return ROLE_HIERARCHY[role] ?? 99;
-}
-
-/**
- * Evaluates whether an actor role can modify or reassign another member's role.
- * - Owner can reassign any role except creating a second owner.
- * - Co-owner can manage DMs, Players, and Guests, but cannot touch Owner or Co-owners.
- */
-export function canModifyMemberRole(
-  actorRole: CampaignRole,
-  targetCurrentRole: CampaignRole,
-  targetNewRole: CampaignRole
-): boolean {
-  // If target is owner, no one (not even co-owner) can change their role through member management
-  if (targetCurrentRole === 'owner') {
-    return false;
-  }
-
-  // Only owner can assign owner role (transfer of ownership is a separate flow)
-  if (targetNewRole === 'owner') {
-    return false;
-  }
-
-  // Owner can manage all other roles
-  if (actorRole === 'owner') {
-    return true;
-  }
-
-  // Co-owner can only manage roles strictly below co-owner (dm, player, guest)
-  if (actorRole === 'co_owner') {
-    if (targetCurrentRole === 'co_owner' || targetNewRole === 'co_owner') {
-      return false;
-    }
-    return true;
-  }
-
-  return false;
 }

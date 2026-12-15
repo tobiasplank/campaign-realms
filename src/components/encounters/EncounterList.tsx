@@ -19,6 +19,7 @@ import SegmentedControl from '../base/SegmentedControl';
 import type { OpenEncounter } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
 import type { Surprise } from './EncounterWizard';
+import { compareLabels } from '../../lib/ui/collate';
 
 type Status = 'all' | 'open' | 'played';
 type Sort = 'changed' | 'name' | 'played';
@@ -57,7 +58,7 @@ export default function EncounterList(props: EncounterListProps) {
   const [surprise, setSurprise] = useState<Surprise>('none');
 
   const placeIds = useMemo(() => [...new Set(prepared.flatMap((item) => (item.payload.location ? [parseWorldRef(item.payload.location)] : [])).filter((id): id is string => id !== null))], [prepared]);
-  const tags = useMemo(() => [...new Set(prepared.flatMap((item) => item.payload.tags ?? []))].sort((a, b) => a.localeCompare(b)), [prepared]);
+  const tags = useMemo(() => [...new Set(prepared.flatMap((item) => item.payload.tags ?? []))].sort((a, b) => compareLabels(a, b, props.lang)), [prepared, props.lang]);
   const placeTitle = (id: string) => graph?.byId.get(id)?.payload.title ?? dictionary.world.unknown;
 
   const shown = useMemo(() => {
@@ -74,11 +75,11 @@ export default function EncounterList(props: EncounterListProps) {
       const text = [payload.name, payload.description ?? '', ...(payload.tags ?? []), location ? placeTitle(location) : '', ...payload.participants.map(nameOf)].join(' ').toLocaleLowerCase();
       return text.includes(needle);
     });
-    const byName = (a: OpenEncounter, b: OpenEncounter) => a.payload.name.localeCompare(b.payload.name);
+    const byName = (a: OpenEncounter, b: OpenEncounter) => compareLabels(a.payload.name, b.payload.name, props.lang);
     if (sort === 'name') return list.sort(byName);
     if (sort === 'played') return list.sort((a, b) => (b.payload.playedAt ?? '').localeCompare(a.payload.playedAt ?? '') || byName(a, b));
     return list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts are fixed for the page
   }, [prepared, query, place, status, tag, sort, graph, nameOf]);
 
   const filtered = query.trim() !== '' || place !== '' || status !== 'all' || tag !== '';
@@ -126,7 +127,7 @@ export default function EncounterList(props: EncounterListProps) {
           <SelectField<string>
             label={l.place}
             value={place}
-            options={[{ value: '', label: l.anyPlace }, ...placeIds.map((id) => ({ value: id, label: placeTitle(id) })).sort((a, b) => a.label.localeCompare(b.label))]}
+            options={[{ value: '', label: l.anyPlace }, ...placeIds.map((id) => ({ value: id, label: placeTitle(id) })).sort((a, b) => compareLabels(a.label, b.label, props.lang))]}
             onChange={setPlace}
           />
           <SelectField<Status>

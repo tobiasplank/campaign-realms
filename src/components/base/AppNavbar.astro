@@ -14,12 +14,12 @@ const { brandHref = '/', sticky = false } = Astro.props;
 ---
 
 <header class:list={['realm-navbar', sticky ? 'sticky top-0 z-50' : 'relative z-10']}>
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-    <div class="flex items-center gap-3">
-      <BrandLogo href={brandHref} size="sm" />
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <BrandLogo href={brandHref} size="sm" compactName />
       <slot name="badge" />
     </div>
-    <nav class="flex items-center gap-3">
+    <nav class="flex items-center gap-2 sm:gap-3 shrink-0">
       <slot />
     </nav>
   </div>

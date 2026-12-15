@@ -11,9 +11,10 @@
 import type { createSupabaseServerClient } from '../supabase';
 import type { ContentSource } from '../rules/srd521/content';
 import { isSlug, parseRows, parseSrdEntry, parseSrdLocalizedText, SRD_RULESET, type ContentKind, type LocalizedText, type SrdEntry } from './content';
-import type { Json } from '../../types/supabase.generated';
+import { isObject } from '../validate';
+import { logApiError } from '../api/errors';
 import type { SrdIndexEntry, SrdLibraryKind } from '../campaignContent/resolve';
-import { applySrdOverride, mergeLocalizedText, overrideKey, parseSrdOverride, type SrdOverride } from './overrides';
+import { applySrdOverride, mergeLocalizedText, overrideChangesEntry, overriddenFacts, overrideKey, parseSrdOverride, type SrdOverride } from './overrides';
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 
@@ -24,7 +25,7 @@ export async function loadSrdOverrides(supabase: ServerClient, kinds?: readonly 
   const { data, error } = await query;
   const overrides = new Map<string, SrdOverride>();
   if (error) {
-    console.error('[srd] Loading the overrides failed:', error.code, error.message);
+    logApiError('srd', 'Loading the overrides failed', error);
     return overrides;
   }
   for (const row of data ?? []) {
@@ -53,8 +54,8 @@ const WIZARD_TABLES = [
  */
 export function pickLanguages(value: unknown, languages: readonly string[]): unknown {
   if (Array.isArray(value)) return value.map((item) => pickLanguages(item, languages));
-  if (typeof value !== 'object' || value === null) return value;
-  const record = value as Record<string, unknown>;
+  if (!isObject(value)) return value;
+  const record = value;
   const keys = Object.keys(record);
   const isLocalized = keys.length > 0 && keys.includes('en') && keys.every((key) => /^[a-z]{2}$/.test(key) && typeof record[key] === 'string');
   if (isLocalized) {
@@ -62,6 +63,12 @@ export function pickLanguages(value: unknown, languages: readonly string[]): unk
     return language ? { [language]: record[language] } : record;
   }
   return Object.fromEntries(keys.map((key) => [key, pickLanguages(record[key], languages)]));
+}
+
+/** `pickLanguages` for one text: the first of `languages` it has, else the whole text */
+export function pickText(text: LocalizedText, languages: readonly string[]): LocalizedText {
+  const language = languages.find((candidate) => typeof text[candidate] === 'string' && text[candidate] !== '');
+  return language ? { [language]: text[language] } : text;
 }
 
 export async function loadWizardContent(supabase: ServerClient, locale: string, kinds?: readonly string[]): Promise<ContentSource[]> {
@@ -73,21 +80,23 @@ export async function loadWizardContent(supabase: ServerClient, locale: string, 
       const columns = table === 'feats' || table === 'items' ? 'id, ruleset, slug, name, description, data, category' : 'id, ruleset, slug, name, description, data';
       const { data, error } = await supabase.from(table).select(columns).eq('ruleset', SRD_RULESET).order('slug');
       if (error) {
-        console.error(`[srd] Loading ${table} failed:`, error.message);
+        console.error(`[srd] Loading ${table} failed:`, error.code);
         return [];
       }
-      const rows = (data ?? []) as unknown as (Parameters<typeof parseSrdEntry>[0] & { category?: string })[];
+      const rows: readonly unknown[] = data ?? [];
       return parseRows(rows, (row) => {
         const parsed: SrdEntry | null = parseSrdEntry(row);
         if (!parsed) return null;
+        const category = isObject(row) && typeof row.category === 'string' && row.category ? row.category : null;
         const entry = applySrdOverride(parsed, overrides.get(overrideKey(kind, parsed.slug)));
         const source: ContentSource = {
           kind,
           slug: parsed.slug,
-          name: pickLanguages(entry.name, languages) as LocalizedText,
-          description: pickLanguages(entry.description, languages) as LocalizedText,
+          name: pickText(entry.name, languages),
+          description: pickText(entry.description, languages),
           data: pickLanguages(entry.data, languages),
-          ...(row.category ? { category: row.category } : {}),
+          ...(category ? { category } : {}),
+          ...(entry.modified ? { modified: true as const } : {}),
         };
         return source;
       });
@@ -110,12 +119,32 @@ const INDEX_TABLES = [
 
 interface IndexRow {
   slug: string;
-  name: Json;
+  name: unknown;
   category?: string;
   level?: number;
   school?: string;
   challenge_rating?: number | string;
 }
+
+/** A row of an index query (`slug, name` plus the table's list columns); null when malformed */
+function parseIndexRow(value: unknown): IndexRow | null {
+  if (!isObject(value) || !isSlug(value.slug)) return null;
+  const { slug, name, category, level, school, challenge_rating: challenge } = value;
+  if (category !== undefined && category !== null && typeof category !== 'string') return null;
+  if (level !== undefined && level !== null && typeof level !== 'number') return null;
+  if (school !== undefined && school !== null && typeof school !== 'string') return null;
+  if (challenge !== undefined && challenge !== null && typeof challenge !== 'number' && typeof challenge !== 'string') return null;
+  return {
+    slug,
+    name,
+    ...(typeof category === 'string' ? { category } : {}),
+    ...(typeof level === 'number' ? { level } : {}),
+    ...(typeof school === 'string' ? { school } : {}),
+    ...(typeof challenge === 'number' || typeof challenge === 'string' ? { challenge_rating: challenge } : {}),
+  };
+}
+
+const indexRows = (data: readonly unknown[] | null): IndexRow[] => parseRows(data, parseIndexRow);
 
 /**
  * Names and list facts of all SRD entries a campaign can remove or
@@ -129,20 +158,21 @@ export async function loadSrdIndex(supabase: ServerClient, locale: string, kinds
     tables.map(async ([kind, table, extra]) => {
       const { data, error } = await supabase.from(table).select(`slug, name${extra}`).eq('ruleset', SRD_RULESET).order('slug');
       if (error) {
-        console.error(`[srd] Loading the ${table} index failed:`, error.message);
+        logApiError('srd', `Loading the ${table} index failed`, error);
         return [];
       }
-      return ((data ?? []) as unknown as IndexRow[]).flatMap((row): SrdIndexEntry[] => {
+      return indexRows(data).flatMap((row): SrdIndexEntry[] => {
         const original = parseSrdLocalizedText(row.name);
         if (!original || !isSlug(row.slug)) return [];
-        const name = mergeLocalizedText(original, overrides.get(overrideKey(kind, row.slug))?.name ?? null);
+        const override = overrides.get(overrideKey(kind, row.slug));
+        const name = mergeLocalizedText(original, override?.name ?? null);
         const facts: SrdIndexEntry['facts'] = {};
         if (row.category) facts.category = row.category;
         if (typeof row.level === 'number') facts.level = row.level;
         if (row.school) facts.school = row.school;
         if (row.challenge_rating !== undefined) facts.challengeRating = Number(row.challenge_rating);
         const picked = Object.fromEntries(languages.filter((lang) => name[lang]).map((lang) => [lang, name[lang]])) as LocalizedText;
-        return [{ kind, slug: row.slug, name: { ...picked, en: name.en }, facts }];
+        return [{ kind, slug: row.slug, name: { ...picked, en: name.en }, facts: overriddenFacts(facts, override?.data), ...(overrideChangesEntry(override) ? { modified: true as const } : {}) }];
       });
     }),
   );
@@ -160,10 +190,10 @@ export async function loadSrdLanguageNames(supabase: ServerClient, locale: strin
   const languages = locale === 'en' ? ['en'] : [locale, 'en'];
   const [{ data, error }, overrides] = await Promise.all([supabase.from('languages').select('slug, name').eq('ruleset', SRD_RULESET).order('slug'), loadSrdOverrides(supabase, ['language'])]);
   if (error) {
-    console.error('[srd] Loading the language names failed:', error.message);
+    logApiError('srd', 'Loading the language names failed', error);
     return [];
   }
-  return ((data ?? []) as unknown as IndexRow[]).flatMap((row): SrdName[] => {
+  return indexRows(data).flatMap((row): SrdName[] => {
     const original = parseSrdLocalizedText(row.name);
     if (!original || !isSlug(row.slug)) return [];
     const name = mergeLocalizedText(original, overrides.get(overrideKey('language', row.slug))?.name ?? null);

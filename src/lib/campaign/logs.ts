@@ -14,6 +14,9 @@ import type { Identity } from '../crypto/identity';
 import { multiclassesOf } from '../rules/srd521/multiclass';
 import type { CharacterBuild } from '../rules/srd521/types';
 import { ensureCampaignKeys } from './keys';
+import { UUID } from '../validate';
+import { fetchWire } from '../api/client';
+import { arr, bool, int, looseObject, nullable, obj, oneOf, record, str, type Parser } from '../api/wire';
 
 export const LOG_SEVERITIES = ['error', 'warning', 'info'] as const;
 export type LogSeverity = (typeof LOG_SEVERITIES)[number];
@@ -59,6 +62,8 @@ export const LOG_EVENTS = [
   'inventory.trade_offered',
   'inventory.trade_accepted',
   'inventory.trade_declined',
+  'inventory.transfer_confirmed',
+  'inventory.transfer_declined',
   'npc.created',
   'npc.deleted',
   'npc.revealed',
@@ -111,11 +116,6 @@ export const isLogSort = (value: unknown): value is LogSort => includes(LOG_SORT
 const RANK: Record<LogSeverity, number> = { info: 1, warning: 2, error: 3 };
 export const severityRank = (severity: LogSeverity): number => RANK[severity];
 
-/** The lowest severity an event can have (mirrors private.log_severity_floor) */
-export function severityFloor(event: LogEvent): LogSeverity {
-  return event === 'character.sheet_changed' || event === 'character.submitted' || event === 'advancement.requested' ? 'warning' : 'info';
-}
-
 /** Whether an entry of `severity` notifies someone with `level` */
 export const notifies = (severity: LogSeverity, level: LogNotifyLevel): boolean => level !== 'none' && RANK[severity] >= RANK[level];
 
@@ -135,7 +135,6 @@ export interface LogFilter {
 
 export const DEFAULT_LOG_FILTER: LogFilter = { severities: [], categories: [], player: null, sort: 'newest' };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const csv = <T extends string>(value: string | null, check: (item: unknown) => item is T): T[] =>
   [...new Set((value ?? '').split(',').filter(check))];
@@ -363,12 +362,31 @@ export class CampaignLogError extends Error {
   }
 }
 
-async function call<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init?.headers } });
-  const body = (await response.json().catch(() => ({}))) as { success?: boolean; error?: string } & T;
-  if (!response.ok || !body.success) throw new CampaignLogError(response.status, body.error ?? 'request failed');
-  return body;
-}
+const call = <T>(url: string, init: RequestInit | undefined, parser: Parser<T>): Promise<T> =>
+  fetchWire(url, init, parser, (status, message) => new CampaignLogError(status, message ?? 'request failed'), { requireSuccess: true });
+
+const logPageWire: Parser<LogPage> = looseObject({
+  entries: arr(
+    obj({
+      id: str,
+      actorId: nullable(str),
+      subjectUserId: nullable(str),
+      characterId: nullable(str),
+      contentId: nullable(str),
+      encounterId: nullable(str),
+      category: oneOf(LOG_CATEGORIES),
+      severity: oneOf(LOG_SEVERITIES),
+      event: oneOf(LOG_EVENTS),
+      createdAt: str,
+      keyVersion: nullable(int),
+      iv: nullable(str),
+      ciphertext: nullable(str),
+    }),
+  ),
+  people: record(str),
+  hasMore: bool,
+  notifyLevel: oneOf(LOG_NOTIFY_LEVELS),
+});
 
 /** A page of the log; details of an older key version or that don't parse are left out */
 export async function loadLogPage(
@@ -380,7 +398,7 @@ export async function loadLogPage(
 ): Promise<{ entries: LogEntry[]; people: Record<string, string>; hasMore: boolean; notifyLevel: LogNotifyLevel }> {
   const params = logFilterParams(filter, offset);
   if (after) params.set('after', after);
-  const page = await call<LogPage>(`/api/campaigns/${campaignId}/logs?${params}`);
+  const page = await call(`/api/campaigns/${campaignId}/logs?${params}`, undefined, logPageWire);
   const needsKey = page.entries.some((entry) => entry.ciphertext !== null);
   const campaignKey = needsKey ? (await ensureCampaignKeys(campaignId, identity)).keys.campaign : null;
   const entries: LogEntry[] = [];
@@ -411,9 +429,9 @@ export async function enrichLog(campaignId: string, logId: string, identity: Ide
   await call(`/api/campaigns/${campaignId}/logs/${logId}/enrich`, {
     method: 'POST',
     body: JSON.stringify({ severity, keyVersion: campaignKey.version, iv, ciphertext }),
-  });
+  }, looseObject({}));
 }
 
 export async function setLogNotifyLevel(campaignId: string, level: LogNotifyLevel): Promise<void> {
-  await call(`/api/campaigns/${campaignId}/logs/notify`, { method: 'PUT', body: JSON.stringify({ level }) });
+  await call(`/api/campaigns/${campaignId}/logs/notify`, { method: 'PUT', body: JSON.stringify({ level }) }, looseObject({}));
 }

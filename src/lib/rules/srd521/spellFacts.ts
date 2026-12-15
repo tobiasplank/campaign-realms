@@ -121,12 +121,6 @@ export function spellFacts(text: string | undefined): SpellFacts {
   return facts;
 }
 
-/** The text of the higher-level paragraph in any language (the `text` upcast rule shows it) */
-export function higherLevelText(text: string | undefined): string | null {
-  if (!text) return null;
-  return text.match(/\*\*[^*\n]+\.\*\*\s*([^\n]+)\s*$/)?.[1]?.trim() ?? null;
-}
-
 /** "3d6" plus "2d6" is "5d6"; different dice are listed ("3d6 + 1d8") */
 export function addDice(base: string, extra: string, times: number): string {
   if (times <= 0) return base;

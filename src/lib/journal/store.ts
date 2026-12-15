@@ -12,7 +12,10 @@ import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveC
 import { saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { JournalSessionRow, PrivateJournalRow } from '../../pages/api/campaigns/[id]/journal';
+import { fetchWire, type ErrorFactory } from '../api/client';
+import { arr, int, looseObject, nullable, obj, oneOf, raw, record, str, type Parser } from '../api/wire';
 import {
+  JOURNAL_AUTHOR_MODES,
   JOURNAL_LIMITS,
   appendBullet,
   parseCockpitNotes,
@@ -76,12 +79,33 @@ export class JournalError extends Error {
 
 const journalUrl = (campaignId: string) => `/api/campaigns/${campaignId}/journal`;
 
-async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers } });
-  const body = (await response.json().catch(() => ({}))) as { error?: string } & T;
-  if (!response.ok) throw new JournalError(response.status, body.error ?? response.statusText);
-  return body;
+const journalError: ErrorFactory = (status, message) => new JournalError(status, message ?? '');
+
+function request(url: string, init?: RequestInit): Promise<unknown>;
+function request<T>(url: string, init: RequestInit | undefined, parser: Parser<T>): Promise<T>;
+function request(url: string, init: RequestInit = {}, parser: Parser<unknown> = raw): Promise<unknown> {
+  return fetchWire(url, init, parser, journalError);
 }
+
+/** Private journal rows as the journal routes send them (audit WP-21) */
+export const privateJournalRowWire: Parser<PrivateJournalRow> = obj({
+  id: str,
+  kind: oneOf(['entry', 'notes'] as const),
+  revision: int,
+  iv: str,
+  ciphertext: str,
+  createdAt: str,
+  updatedAt: str,
+});
+
+const settingsWire: Parser<JournalModuleSettings> = obj({ authors: oneOf(JOURNAL_AUTHOR_MODES) });
+
+const journalStateWire: Parser<JournalState> = looseObject({
+  entries: arr(privateJournalRowWire),
+  counts: nullable(record(int)),
+  sessions: arr(obj({ id: str, startedAt: str, endedAt: nullable(str) })),
+  settings: settingsWire,
+});
 
 export async function loadPartyJournal(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<PartyJournal> {
   const records = await fetchCampaignContent(campaignId, ['journal', 'journal_comment']);
@@ -127,8 +151,7 @@ export async function deleteJournalContent(campaignId: string, id: string): Prom
 // ---------------------------------------------------------------------------
 
 export async function fetchJournalState(campaignId: string): Promise<JournalState> {
-  const body = await request<JournalState>(journalUrl(campaignId));
-  return { entries: body.entries, counts: body.counts, sessions: body.sessions, settings: body.settings };
+  return request(journalUrl(campaignId), undefined, journalStateWire);
 }
 
 const revisionStore = localStorageRevisionStore('campaign-realms.journal-revision.');
@@ -198,7 +221,7 @@ export async function deletePrivateEntry(campaignId: string, id: string): Promis
 }
 
 export async function saveJournalSettings(campaignId: string, authors: JournalAuthorMode): Promise<JournalModuleSettings> {
-  return (await request<{ settings: JournalModuleSettings }>(journalUrl(campaignId), { method: 'PATCH', body: JSON.stringify({ authors }) })).settings;
+  return (await request(journalUrl(campaignId), { method: 'PATCH', body: JSON.stringify({ authors }) }, looseObject({ settings: settingsWire }))).settings;
 }
 
 // ---------------------------------------------------------------------------

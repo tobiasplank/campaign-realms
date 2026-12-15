@@ -5,10 +5,23 @@
  */
 import { hideAlert, showAlert } from './alert';
 import { setButtonBusy } from './button';
+import { readAnswer } from '../api/client';
+import { isObject } from '../validate';
+
+/** The error texts the server rendered into the form (code to text) */
+function parseErrorTexts(value: string | undefined): Map<string, string> {
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(value || '{}');
+  } catch {
+    parsed = null;
+  }
+  return new Map(isObject(parsed) ? Object.entries(parsed).flatMap(([key, text]) => (typeof text === 'string' ? [[key, text] as const] : [])) : []);
+}
 
 export function setupInviteRedeemForm(form: HTMLFormElement | null, alertId: string): void {
   if (!form) return;
-  const errors: Record<string, string> = JSON.parse(form.dataset.i18n || '{}');
+  const errors = parseErrorTexts(form.dataset.i18n);
   const alertBox = document.getElementById(alertId);
   const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
 
@@ -24,14 +37,16 @@ export function setupInviteRedeemForm(form: HTMLFormElement | null, alertId: str
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code }),
       });
-      const data = await res.json();
-      if (res.ok && data.success && typeof data.redirect === 'string') {
-        window.location.href = data.redirect;
+      const data = await readAnswer(res);
+      const redirect = data.text('redirect');
+      if (res.ok && data.flag('success') && redirect) {
+        window.location.href = redirect;
         return;
       }
-      showAlert(alertBox, errors[data.error] ?? errors.invite_unknown, 'danger');
+      const errorCode = data.text('error');
+      showAlert(alertBox, (errorCode && errors.get(errorCode)) || errors.get('invite_unknown') || '', 'danger');
     } catch {
-      showAlert(alertBox, errors.invite_unknown, 'danger');
+      showAlert(alertBox, errors.get('invite_unknown') ?? '', 'danger');
     }
     setButtonBusy(submit, false);
   });

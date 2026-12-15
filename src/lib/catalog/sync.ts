@@ -18,6 +18,8 @@ import { PaddingError } from '../crypto/padding';
 import { isCampaignDm } from '../rbac';
 import type { CampaignRole } from '../../types/database.types';
 import { CATALOG_VERSION, HASH_SCHEME, contentHash, emptyCatalogIndex, parseCatalogIndex, type CatalogEntry, type CatalogIndex } from './model';
+import { fetchWire, type ErrorFactory } from '../api/client';
+import { int, looseObject, nullable, obj, raw, str } from '../api/wire';
 
 export interface CatalogCampaign {
   id: string;
@@ -45,16 +47,16 @@ export interface StoredIndex {
   revision: number;
 }
 
-async function request<T>(init?: RequestInit): Promise<T> {
-  const response = await fetch('/api/catalog', { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init?.headers } });
-  const body = (await response.json().catch(() => ({}))) as { error?: string } & T;
-  if (!response.ok) throw new ContentRequestError(response.status, body.error ?? response.statusText);
-  return body;
-}
+const catalogError: ErrorFactory = (status, message) => new ContentRequestError(status, message ?? '');
+
+const storedWire = looseObject(
+  { index: nullable(obj({ revision: int, wrappedKey: str, iv: str, ciphertext: str })) },
+  { damagedRevision: int },
+);
 
 /** The stored index, or an empty one when there is none or it can't be opened */
 export async function loadStoredIndex(identity: Identity): Promise<StoredIndex> {
-  const body = await request<{ index: SealedCatalogIndex | null; damagedRevision?: number }>();
+  const body = await fetchWire('/api/catalog', undefined, storedWire, catalogError);
   if (!body.index) return { index: emptyCatalogIndex(), revision: body.damagedRevision ?? 0 };
   try {
     const parsed = parseCatalogIndex(await openCatalogIndex(body.index, identity.userId, identity.privateKeys));
@@ -83,7 +85,7 @@ export async function saveIndex(index: CatalogIndex, identity: Identity, revisio
       throw err;
     }
     try {
-      await request({ method: 'PUT', body: JSON.stringify(sealed) });
+      await fetchWire('/api/catalog', { method: 'PUT', body: JSON.stringify(sealed) }, raw, catalogError);
       return { index: current.index, revision: next };
     } catch (err) {
       if (!(err instanceof ContentRequestError) || err.status !== 409) throw err;

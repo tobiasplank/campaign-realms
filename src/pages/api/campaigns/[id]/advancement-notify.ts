@@ -8,18 +8,18 @@
  * POST { kind: 'xp_awarded' | 'level_granted', characterIds: uuid[] }
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonOrNull } from '../../../../lib/http';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
+import { UUID } from '../../../../lib/validate';
 
 const KINDS = ['xp_awarded', 'level_granted'] as const;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_CHARACTERS = 200;
 
 export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId } = request;
-  const body = (await context.request.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await readJsonOrNull(context.request)) as Record<string, unknown> | null;
   const kind = body?.kind;
   const ids = body?.characterIds;
   if (!KINDS.includes(kind as (typeof KINDS)[number]) || !Array.isArray(ids) || ids.length === 0 || ids.length > MAX_CHARACTERS) {

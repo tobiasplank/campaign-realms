@@ -5,8 +5,12 @@
  */
 import { applyInventoryChanges, type CountedChange } from '../campaign/inventory';
 import type { CurrencyBook } from '../campaign/currency';
-import type { CharacterSheet, InventoryEntry } from '../rules/srd521/types';
-import type { SheetContext } from '../rules/srd521/derive';
+import type { CharacterBuild, CharacterSheet, InventoryEntry } from '../rules/srd521/types';
+import { deriveCharacterSheet, type SheetContext } from '../rules/srd521/derive';
+import type { RulesContent } from '../rules/srd521/content';
+import { withRestChoices } from '../rules/srd521/restChoices';
+import { wornFromState } from '../play/equipment';
+import type { CharacterPlayState } from '../play/state';
 import { activeStages, defaultStage, type ConditionSettings } from './conditions';
 
 export interface CarriedSource {
@@ -33,4 +37,29 @@ export function campaignSheetContext(equipment: CharacterSheet['equipment'], sou
 /** The context a sheet was derived with, to derive a variant of it (rest choices) */
 export function sheetContextOf(sheet: CharacterSheet): SheetContext {
   return { ...(sheet.carried ? { carried: sheet.carried } : {}), ...(sheet.itemConditions ? { conditions: sheet.itemConditions } : {}), ...(sheet.worn ? { worn: sheet.worn } : {}) };
+}
+
+/** What a campaign sheet of play adds to the approved build: the ledger and the play state */
+export interface PlaySheetInput {
+  /** Changes of the inventory ledger; absent when the reader can't read it */
+  ledger?: CarriedSource | null;
+  /** Worn items and rest choices from the play state */
+  play?: Pick<CharacterPlayState, 'equipped' | 'restChoices'> | null;
+}
+
+/**
+ * The sheet at the table (audit WP-16): carried items and their conditions
+ * from the ledger, then worn armor and Shield (paper doll) and the picks
+ * changed after rests, in the same steps as `useCampaignSheet` and
+ * `PlayableSheet`. Never derive campaign Armor Class from the starting
+ * equipment alone.
+ */
+export function campaignPlaySheet(build: CharacterBuild, content: RulesContent, input: PlaySheetInput): CharacterSheet {
+  const base = deriveCharacterSheet(build, content);
+  const sheet = input.ledger ? deriveCharacterSheet(build, content, campaignSheetContext(base.equipment, input.ledger)) : base;
+  const play = input.play;
+  const worn = play ? wornFromState(play.equipped, sheet.carried ?? sheet.equipment.items, !!sheet.itemConditions, (ref) => content.get('item', ref)) : null;
+  if (!play?.restChoices && !worn) return sheet;
+  const effective = play?.restChoices ? withRestChoices(build, play.restChoices, content) : build;
+  return deriveCharacterSheet(effective, content, { ...sheetContextOf(sheet), ...(worn ? { worn } : {}) });
 }

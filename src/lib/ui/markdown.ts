@@ -140,16 +140,3 @@ function closingEmphasis(text: string, from: number): number {
   }
   return -1;
 }
-
-/** Plain text of a Markdown source, for search and short previews */
-export function markdownToPlainText(source: string): string {
-  const inline = (nodes: MarkdownInline[]): string =>
-    nodes.map((node) => (node.type === 'text' ? node.text : inline(node.children))).join('');
-  return parseMarkdown(source)
-    .map((block) => {
-      if (block.type === 'paragraph') return inline(block.children);
-      if (block.type === 'list') return block.items.map(inline).join(' ');
-      return [block.header, ...block.rows].map((row) => row.map(inline).join(' ')).join(' ');
-    })
-    .join(' ');
-}

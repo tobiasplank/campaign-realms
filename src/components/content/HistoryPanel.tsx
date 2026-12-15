@@ -61,7 +61,7 @@ export default function HistoryPanel({ campaignId, handle, current, keys, identi
     return () => {
       active = false;
     };
-    // Reload after every new revision of the row
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload after every new revision of the row
   }, [campaignId, handle.id, handle.revision]);
 
   const restore = async (payload: EntryPayload, revision: number) => {

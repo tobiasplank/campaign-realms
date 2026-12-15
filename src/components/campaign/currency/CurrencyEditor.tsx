@@ -38,7 +38,7 @@ import { ContentRequestError } from '../../../lib/campaignContent/client';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import CoinIcon from './CoinIcon';
-import { coinAbbr, coinName, currencyName, smallestCoin } from './labels';
+import { coinAbbr, coinName, smallestCoin } from './labels';
 
 interface CurrencyEditorProps {
   campaignId: string;
@@ -82,13 +82,13 @@ export default function CurrencyEditor({ campaignId, userId, lang }: CurrencyEdi
         <p className="max-w-3xl text-sm text-fg-secondary">{t.intro}</p>
       </div>
       <IdentityGate userId={userId} labels={dictionary.identity} compact>
-        {(identity) => <Editor campaignId={campaignId} identity={identity} t={t} />}
+        {(identity) => <Editor campaignId={campaignId} identity={identity} t={t} lang={lang} />}
       </IdentityGate>
     </section>
   );
 }
 
-function Editor({ campaignId, identity, t }: { campaignId: string; identity: Identity; t: Labels }) {
+function Editor({ campaignId, identity, t, lang }: { campaignId: string; identity: Identity; t: Labels; lang: Locale }) {
   const [opened, setOpened] = useState<OpenCurrencyBook | null>(null);
   const [draft, setDraft] = useState<CurrencyBook>(defaultCurrencyBook);
   const [failed, setFailed] = useState(false);
@@ -161,6 +161,7 @@ function Editor({ campaignId, identity, t }: { campaignId: string; identity: Ide
         <CurrencyCard
           key={currency.id}
           campaignId={campaignId}
+          lang={lang}
           currency={currency}
           onChange={(next) => setCurrency(currency.id, next)}
           onRemove={savedIds.has(currency.id) ? null : () => setDraft((book) => ({ ...book, currencies: book.currencies.filter((entry) => entry.id !== currency.id) }))}
@@ -193,8 +194,10 @@ function CurrencyCard({
   onChange,
   onRemove,
   t,
+  lang,
 }: {
   campaignId: string;
+  lang: Locale;
   currency: Currency;
   onChange: (next: Currency) => void;
   onRemove: (() => void) | null;
@@ -271,7 +274,7 @@ function CurrencyCard({
         </div>
       )}
 
-      <Conversion currency={currency} unitAbbr={unitAbbr} copperAbbr={copperAbbr} t={t} />
+      <Conversion currency={currency} unitAbbr={unitAbbr} copperAbbr={copperAbbr} t={t} lang={lang} />
       <ul className="divide-y divide-line-subtle rounded-lg border border-line-subtle">
         {coins.map((coin) => (
           <CoinRow key={coin.id} campaignId={campaignId} currency={currency} coin={coin} unitAbbr={unitAbbr} onChange={(patch) => setCoin(coin.id, patch)} t={t} />
@@ -285,7 +288,7 @@ function CurrencyCard({
 }
 
 /** "1 PP = 1000 CP · 1 GP = 100 CP" or, for own currencies, "1 CR = 12 LF = 300 CP" */
-function Conversion({ currency, unitAbbr, copperAbbr, t }: { currency: Currency; unitAbbr: string; copperAbbr: string; t: Labels }) {
+function Conversion({ currency, unitAbbr, copperAbbr, t, lang }: { currency: Currency; unitAbbr: string; copperAbbr: string; t: Labels; lang: Locale }) {
   const standard = currency.id === STANDARD_CURRENCY;
   const copper = (value: number) => (value * currency.rate.copper) / currency.rate.units;
   const lines = activeCoins(currency)
@@ -293,8 +296,8 @@ function Conversion({ currency, unitAbbr, copperAbbr, t }: { currency: Currency;
     .sort((a, b) => b.value - a.value)
     .map((coin) => {
       const parts = [`1 ${coinAbbr(currency, coin, t)}`];
-      if (coin.value > 1) parts.push(`${coin.value} ${unitAbbr}`);
-      if (!standard) parts.push(`${Number(copper(coin.value).toFixed(2))} ${copperAbbr}`);
+      if (coin.value > 1) parts.push(`${coin.value.toLocaleString(lang)} ${unitAbbr}`);
+      if (!standard) parts.push(`${copper(coin.value).toLocaleString(lang, { maximumFractionDigits: 2 })} ${copperAbbr}`);
       return parts.join(' = ');
     });
   if (lines.length === 0) return null;

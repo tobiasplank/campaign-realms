@@ -1,10 +1,13 @@
 /**
  * CampaignInviteModal: owners and co-owners create, copy and revoke invite
- * links. Opened by the window event "open-campaign-invites".
+ * links. Opened by the window event "open-campaign-invites"; built on the
+ * native `Dialog`, so focus stays inside and returns to the opener.
  */
 import { useCallback, useEffect, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
+import ConfirmButton from '../../base/ConfirmButton';
+import Dialog from '../../base/Dialog';
 import Icon from '../../base/Icon';
 import SegmentedControl from '../../base/SegmentedControl';
 import { de } from '../../../i18n/de';
@@ -19,9 +22,32 @@ import {
 } from '../../../lib/campaign/invites';
 import { CAMPAIGN_ROLE_ICONS } from '../../../lib/campaign/roles';
 import { formatMessage } from '../../../lib/ui/format';
+import { showToast } from '../../../lib/ui/toast';
 import type { CampaignInvite, InviteRole } from '../../../types/database.types';
+import { fetchWire, type ErrorFactory } from '../../../lib/api/client';
+import { arr, int, looseObject, nullable, obj, oneOf, raw, str, type Parser } from '../../../lib/api/wire';
 
 type ActiveInvite = Omit<CampaignInvite, 'campaign_id' | 'created_by'>;
+
+/** The invite routes answer dictionary codes in `error` ([CODE-6] exception for invite routes) */
+class InviteError extends Error {
+  constructor(readonly code: string | undefined) {
+    super('invite request failed');
+  }
+}
+
+const inviteError: ErrorFactory = (_status, code) => new InviteError(code);
+const inviteWire: Parser<ActiveInvite> = obj({
+  id: str,
+  code: str,
+  role: oneOf(['dm', 'player', 'guest'] as const),
+  expires_at: str,
+  max_uses: nullable(int),
+  use_count: int,
+  revoked_at: nullable(str),
+  created_at: str,
+});
+const codeOf = (err: unknown) => (err instanceof InviteError ? err.code : undefined);
 type ExpiryDays = (typeof INVITE_EXPIRY_DAYS)[number];
 type MaxUses = (typeof INVITE_MAX_USES)[number];
 
@@ -29,8 +55,6 @@ interface Props {
   campaignId: string;
   lang?: 'de' | 'en';
 }
-
-const COPY_FEEDBACK_MS = 2000;
 
 export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) {
   const i18n = lang === 'de' ? de : en;
@@ -42,29 +66,27 @@ export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) 
   const [loading, setLoading] = useState(false);
   const [creating, setCreating] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [role, setRole] = useState<InviteRole>('player');
   const [expiresInDays, setExpiresInDays] = useState<ExpiryDays>(DEFAULT_INVITE_EXPIRY_DAYS);
   const [maxUses, setMaxUses] = useState<MaxUses>(null);
 
-  const errorFor = (code: string | undefined, fallback: string) => (code === 'forbidden' ? t.forbidden : fallback);
+  const errorFor = useCallback((code: string | undefined, fallback: string) => (code === 'forbidden' ? t.forbidden : fallback), [t.forbidden]);
 
   const loadInvites = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(apiBase);
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error);
+      const data = await fetchWire(apiBase, undefined, looseObject({ invites: arr(inviteWire) }), inviteError, { requireSuccess: true });
       setInvites(data.invites);
     } catch (err) {
-      setError(errorFor((err as Error).message, t.loadError));
+      console.error('[invites] Loading invites failed:', err);
+      setError(errorFor(codeOf(err), t.loadError));
     } finally {
       setLoading(false);
     }
-  }, [apiBase]);
+  }, [apiBase, errorFor, t.loadError]);
 
   useEffect(() => {
     const open = () => setIsOpen(true);
@@ -75,26 +97,19 @@ export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) 
   useEffect(() => {
     if (!isOpen) return;
     loadInvites();
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setIsOpen(false);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, loadInvites]);
 
   const createInvite = async () => {
     setCreating(true);
     setError(null);
     try {
-      const res = await fetch(apiBase, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role, expiresInDays, maxUses }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error);
-      setInvites((current) => [data.invite, ...current]);
-      copyLink(data.invite);
+      const init = { method: 'POST', body: JSON.stringify({ role, expiresInDays, maxUses }) };
+      const { invite } = await fetchWire(apiBase, init, looseObject({ invite: inviteWire }), inviteError, { requireSuccess: true });
+      setInvites((current) => [invite, ...current]);
+      copyLink(invite);
     } catch (err) {
-      setError(errorFor((err as Error).message, t.createError));
+      console.error('[invites] Creating an invite failed:', err);
+      setError(errorFor(codeOf(err), t.createError));
     } finally {
       setCreating(false);
     }
@@ -104,12 +119,12 @@ export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) 
     setRevokingId(invite.id);
     setError(null);
     try {
-      const res = await fetch(`${apiBase}/${invite.id}`, { method: 'DELETE' });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error);
+      await fetchWire(`${apiBase}/${invite.id}`, { method: 'DELETE' }, raw, inviteError, { requireSuccess: true });
       setInvites((current) => current.filter((item) => item.id !== invite.id));
+      showToast(t.revoked);
     } catch (err) {
-      setError(errorFor((err as Error).message, t.revokeError));
+      console.error('[invites] Revoking an invite failed:', err);
+      setError(errorFor(codeOf(err), t.revokeError));
     } finally {
       setRevokingId(null);
     }
@@ -118,14 +133,13 @@ export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) 
   const copyLink = async (invite: ActiveInvite) => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}${invitePath(invite.code)}`);
-      setCopiedId(invite.id);
-      window.setTimeout(() => setCopiedId((id) => (id === invite.id ? null : id)), COPY_FEEDBACK_MS);
-    } catch {
-      // Clipboard can be unavailable (insecure context); the code stays visible to copy by hand.
+      showToast(t.copied);
+    } catch (err) {
+      // Clipboard can be unavailable (insecure context); the code stays visible to copy by hand
+      console.error('[invites] Copying the link failed:', err);
+      showToast(t.copyFailed, 'warning');
     }
   };
-
-  if (!isOpen) return null;
 
   const dateFormat = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
   const roleOptions = INVITE_ROLES.map((value) => ({ value, label: i18n.roles[value] }));
@@ -133,31 +147,8 @@ export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) 
   const usesOptions = INVITE_MAX_USES.map((value) => ({ value, label: value === null ? t.uses.unlimited : t.uses[`u${value}`] }));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-      <div className="fixed inset-0 bg-canvas/85 backdrop-blur-md" onClick={() => setIsOpen(false)} aria-hidden="true" />
-
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="campaign-invite-title"
-        className="relative w-full max-w-xl rounded-2xl border border-line-accent bg-surface shadow-2xl text-fg select-text"
-      >
-        <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-4 border-b border-line-subtle">
-          <div className="flex items-start gap-3">
-            <span className="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center bg-brand/15 border border-line-accent text-accent">
-              <Icon name="user-plus" />
-            </span>
-            <div>
-              <h2 id="campaign-invite-title" className="font-serif font-bold text-lg text-heading">
-                {t.title}
-              </h2>
-              <p className="text-xs text-fg-muted mt-0.5">{t.subtitle}</p>
-            </div>
-          </div>
-          <Button variant="ghost" size="sm" icon="close" aria-label={t.close} title={t.close} onClick={() => setIsOpen(false)} />
-        </div>
-
-        <div className="px-6 py-5 space-y-5">
+    <Dialog open={isOpen} title={t.title} description={t.subtitle} onClose={() => setIsOpen(false)} closeLabel={t.close}>
+        <div className="space-y-5">
           {error && <Alert tone="danger">{error}</Alert>}
 
           <div className="space-y-4">
@@ -211,12 +202,12 @@ export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) 
                       </p>
                     </div>
                     <div className="flex gap-2 shrink-0">
-                      <Button size="sm" icon={copiedId === invite.id ? 'check' : 'copy'} onClick={() => copyLink(invite)}>
-                        {copiedId === invite.id ? t.copied : t.copyLink}
+                      <Button size="sm" icon="copy" onClick={() => copyLink(invite)}>
+                        {t.copyLink}
                       </Button>
-                      <Button size="sm" variant="danger" icon="trash" busy={revokingId === invite.id} onClick={() => revokeInvite(invite)}>
+                      <ConfirmButton size="sm" variant="danger" icon="trash" confirmLabel={t.revokeConfirm} busy={revokingId === invite.id} onConfirm={() => revokeInvite(invite)}>
                         {t.revoke}
-                      </Button>
+                      </ConfirmButton>
                     </div>
                   </li>
                 ))}
@@ -224,7 +215,6 @@ export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) 
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

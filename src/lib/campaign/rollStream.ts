@@ -7,6 +7,9 @@
  *
  * The server only sees sender, campaign, time, size and key version.
  */
+import { fetchWire, type ErrorFactory } from '../api/client';
+import { arr, int, looseObject, obj, str } from '../api/wire';
+import { hasOnly, isObject } from '../validate';
 import { encryptCampaignMessage, decryptCampaignMessage } from '../crypto/campaignCrypto';
 import type { Identity } from '../crypto/identity';
 import { ensureCampaignKeys } from './keys';
@@ -58,6 +61,19 @@ export interface MessageEnvelope {
   ciphertext: string;
 }
 
+/** Answer of GET /api/campaigns/<id>/messages (chat and rolls) */
+export const messagesWire = looseObject({
+  messages: arr(obj({ id: str, senderId: str, senderName: str, createdAt: str, keyVersion: int, iv: str, ciphertext: str })),
+});
+
+/** Sends one sealed message of the cockpit stream; `toError` raises the area's error */
+export const postStreamMessage = (campaignId: string, body: object, toError: ErrorFactory): Promise<unknown> =>
+  fetchWire(`/api/campaigns/${campaignId}/messages`, { method: 'POST', body: JSON.stringify(body) }, looseObject({}), toError);
+
+/** Loads the latest messages of one type */
+export const fetchStreamMessages = (campaignId: string, type: 'chat' | 'roll' | 'advancement', toError: ErrorFactory): Promise<MessageEnvelope[]> =>
+  fetchWire(`/api/campaigns/${campaignId}/messages?type=${type}`, undefined, messagesWire, toError, { requireSuccess: true }).then((body) => body.messages);
+
 const MAX_GROUPS = 20;
 const MAX_DICE = 40;
 const MAX_TEXT = 200;
@@ -65,8 +81,9 @@ const isDie = (value: unknown): value is number => Number.isInteger(value) && (v
 const isLevel = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 20;
 
 function parseOccasion(value: unknown): RollOccasion | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const { kind, level } = value as Record<string, unknown>;
+  if (!isObject(value) || !hasOnly(value, ['kind', 'level'])) return null;
+  const { kind, level } = value;
+  if (kind === 'ability-scores' && level !== undefined) return null;
   if (kind === 'ability-scores') return { kind };
   if ((kind === 'starting-hit-points' || kind === 'hit-points') && isLevel(level)) return { kind, level };
   return null;
@@ -74,8 +91,8 @@ function parseOccasion(value: unknown): RollOccasion | null {
 
 /** Validates decrypted content; null when it isn't a roll of this version */
 export function parseRollMessage(value: unknown): RollMessage | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const { v, characterName, occasion, formula, groups } = value as Record<string, unknown>;
+  if (!isObject(value) || !hasOnly(value, ['v', 'characterName', 'occasion', 'formula', 'groups'])) return null;
+  const { v, characterName, occasion, formula, groups } = value;
   if (v !== ROLL_MESSAGE_VERSION || typeof characterName !== 'string' || characterName.length > MAX_TEXT) return null;
   if (typeof formula !== 'string' || formula.length === 0 || formula.length > MAX_TEXT || !/^[0-9d+ ]+$/.test(formula)) return null;
   const parsedOccasion = parseOccasion(occasion);
@@ -112,15 +129,7 @@ export async function sendRoll(campaignId: string, identity: Identity, character
   const message: RollMessage = { v: ROLL_MESSAGE_VERSION, characterName: characterName.slice(0, MAX_TEXT), occasion: roll.occasion, formula: roll.formula, groups };
   if (!parseRollMessage(message)) throw new RollStreamError(400, 'invalid roll');
   const { ciphertext, iv } = await encryptCampaignMessage(campaignKey.key, message);
-  const response = await fetch(`/api/campaigns/${campaignId}/messages`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ type: 'roll', keyVersion: campaignKey.version, iv, ciphertext }),
-  });
-  if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { error?: string };
-    throw new RollStreamError(response.status, body.error ?? 'send failed');
-  }
+  await postStreamMessage(campaignId, { type: 'roll', keyVersion: campaignKey.version, iv, ciphertext }, (status, text) => new RollStreamError(status, text ?? 'send failed'));
 }
 
 /**
@@ -128,14 +137,12 @@ export async function sendRoll(campaignId: string, identity: Identity, character
  * version or with content that doesn't parse are left out.
  */
 export async function loadRolls(campaignId: string, identity: Identity): Promise<StreamRoll[]> {
-  const response = await fetch(`/api/campaigns/${campaignId}/messages?type=roll`, { headers: { Accept: 'application/json' } });
-  const body = (await response.json().catch(() => ({}))) as { success?: boolean; messages?: MessageEnvelope[]; error?: string };
-  if (!response.ok || !body.success || !body.messages) throw new RollStreamError(response.status, body.error ?? 'load failed');
+  const messages = await fetchStreamMessages(campaignId, 'roll', (status, text) => new RollStreamError(status, text ?? 'load failed'));
   const keys = await ensureCampaignKeys(campaignId, identity);
   const campaignKey = keys.keys.campaign;
   if (!campaignKey) return [];
   const rolls: StreamRoll[] = [];
-  for (const envelope of body.messages) {
+  for (const envelope of messages) {
     if (envelope.keyVersion !== campaignKey.version) continue;
     try {
       const message = parseRollMessage(await decryptCampaignMessage(campaignKey.key, envelope.ciphertext, envelope.iv));

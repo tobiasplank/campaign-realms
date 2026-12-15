@@ -13,6 +13,7 @@ import Button from '../../base/Button';
 import Icon, { type IconName } from '../../base/Icon';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
+import { formatUnits } from '../../../lib/ui/units';
 
 interface NeedsBarsProps {
   food: number;
@@ -32,17 +33,16 @@ interface NeedsBarsProps {
 
 export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, capacity, fasting, dictionary, lang, onEndDay, onSetFood, onSetWater }: NeedsBarsProps) {
   const t = dictionary.characters.needs;
-  const number = new Intl.NumberFormat(lang, { maximumFractionDigits: 2 });
   const bar = (key: 'food' | 'water' | 'weight', icon: IconName, value: number, max: number, text: (value: number) => string, state: (value: number) => NeedState, set?: (value: number) => void) => (
-    <NeedBar key={key} label={t[key]} hint={t.setHint} icon={icon} value={value} max={max} text={text} state={state} onSet={set} shown={key === 'weight' ? number.format(weight) : null} />
+    <NeedBar key={key} label={t[key]} hint={t.setHint} icon={icon} value={value} max={max} text={text} state={state} onSet={set} shown={key === 'weight' ? formatUnits(weight, 'pound', lang) : null} />
   );
   const over = weight > capacity;
   return (
     <div className="realm-needs">
       <div className="realm-needs__bars">
-        {bar('food', 'utensils', food, foodNeed, (eaten) => formatMessage(t.foodText, { eaten: number.format(eaten), need: number.format(foodNeed) }), (eaten) => needState(eaten, foodNeed), onSetFood)}
-        {bar('water', 'droplet', water, waterNeed, (drunk) => formatMessage(t.waterText, { drunk: number.format(drunk), need: number.format(waterNeed) }), (drunk) => needState(drunk, waterNeed), onSetWater)}
-        {bar('weight', 'weight', weight, capacity, () => formatMessage(t.weightText, { weight: number.format(weight), capacity: number.format(capacity) }), () => (over ? 'over' : 'ok'))}
+        {bar('food', 'utensils', food, foodNeed, (eaten) => formatMessage(t.foodText, { eaten: formatUnits(eaten, 'pound', lang), need: formatUnits(foodNeed, 'pound', lang) }), (eaten) => needState(eaten, foodNeed), onSetFood)}
+        {bar('water', 'droplet', water, waterNeed, (drunk) => formatMessage(t.waterText, { drunk: formatUnits(drunk, 'gallon', lang), need: formatUnits(waterNeed, 'gallon', lang) }), (drunk) => needState(drunk, waterNeed), onSetWater)}
+        {bar('weight', 'weight', weight, capacity, () => formatMessage(t.weightText, { weight: formatUnits(weight, 'pound', lang), capacity: formatUnits(capacity, 'pound', lang) }), () => (over ? 'over' : 'ok'))}
       </div>
       {over && <p className="text-2xs text-danger text-center">{t.overloaded}</p>}
       {fasting > 0 && <p className="text-2xs text-warning text-center">{formatMessage(t.fasting, { days: fasting })}</p>}

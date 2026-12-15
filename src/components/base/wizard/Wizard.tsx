@@ -19,6 +19,7 @@ import { WizardSearchField, WizardSearchProvider, type WizardSearchLabels } from
 import type { AlertTone } from '../../../lib/ui/alert';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { flashElement } from '../../../lib/ui/focusTarget';
+import { scrollBehavior } from '../../../lib/ui/motion';
 
 export interface WizardNotice {
   tone: AlertTone;
@@ -93,19 +94,19 @@ export default function Wizard<TData>({
 
   // Jump to a requested step once it is part of the flow.
   const handledRequest = useRef<number | null>(null);
+  const { flow, goTo } = wizard;
   useEffect(() => {
     if (!requestedStep || handledRequest.current === requestedStep.nonce) return;
-    if (!wizard.flow.some((candidate) => candidate.key === requestedStep.key)) return;
+    if (!flow.some((candidate) => candidate.key === requestedStep.key)) return;
     handledRequest.current = requestedStep.nonce;
-    wizard.goTo(requestedStep.key);
-  }, [requestedStep, wizard.flow, wizard.goTo]);
+    goTo(requestedStep.key);
+  }, [requestedStep, flow, goTo]);
 
   // Warn before closing the tab or navigating away with unsaved changes.
   useEffect(() => {
     if (!isDirty) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
-      event.returnValue = '';
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
@@ -131,7 +132,7 @@ export default function Wizard<TData>({
       requestAnimationFrame(() => {
         const target = wizard.error ? contentRef.current?.querySelector('[data-open-choice="true"], [aria-invalid="true"]') : null;
         if (target) flashElement(target);
-        else messageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        else messageRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
       }),
     );
     return () => cancelAnimationFrame(frame);

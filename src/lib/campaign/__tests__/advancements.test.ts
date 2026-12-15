@@ -85,6 +85,7 @@ describe('players entries', () => {
   it('accepts positive XP and level requests only', () => {
     expect(parseAdvancementRequest(request(1).request)).not.toBeNull();
     expect(parseAdvancementRequest({ ...request(1).request, amount: -50 })).toBeNull();
+    expect(parseAdvancementRequest({ ...request(1).request, extra: 1 })).toBeNull();
     expect(parseAdvancementRequest({ ...request(1).request, kind: 'level', amount: 3 })).not.toBeNull();
     expect(parseAdvancementRequest({ ...request(1).request, characterId: 'nope' })).toBeNull();
   });

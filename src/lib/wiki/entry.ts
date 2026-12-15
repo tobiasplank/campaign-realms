@@ -12,6 +12,7 @@
  */
 import { cleanVeilHint, emptyWikiDoc, isAudienceKey, parseWikiDoc, type WikiDoc, type WikiVeil } from './doc';
 import { parseWikiImage, WIKI_IMAGE_LIMITS, type WikiImage } from './images';
+import { UUID } from '../validate';
 
 export const WIKI_PAYLOAD_VERSION = 1;
 
@@ -59,10 +60,13 @@ export type WikiSourceMode = (typeof WIKI_SOURCE_MODES)[number];
  * (`campaign:<content id>`). Its description is shown live, never copied, so
  * corrections of the original arrive; `mode` places it after the DM's text
  * (the original first), before it, or replaces it with the DM's text.
+ * `taken`: the DM took an SRD original's text over as their own; the entry
+ * keeps the reference only for the CC-BY notice (audit WP-07, F-A9b-10).
  */
 export interface WikiOriginRef {
   ref: string;
   mode: WikiSourceMode;
+  taken?: true;
 }
 
 const ORIGIN_REF = /^(?:srd:(?:monster|spell|item|species):[a-z0-9]+(?:-[a-z0-9]+)*|campaign:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
@@ -70,10 +74,11 @@ const ORIGIN_REF = /^(?:srd:(?:monster|spell|item|species):[a-z0-9]+(?:-[a-z0-9]
 export function parseWikiOrigin(value: unknown): WikiOriginRef | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
-  if (!Object.keys(record).every((key) => key === 'ref' || key === 'mode')) return null;
+  if (!Object.keys(record).every((key) => key === 'ref' || key === 'mode' || key === 'taken')) return null;
   if (typeof record.ref !== 'string' || record.ref.length > 120 || !ORIGIN_REF.test(record.ref)) return null;
   if (!(WIKI_SOURCE_MODES as readonly unknown[]).includes(record.mode)) return null;
-  return { ref: record.ref, mode: record.mode as WikiSourceMode };
+  if (record.taken !== undefined && (record.taken !== true || !record.ref.startsWith('srd:'))) return null;
+  return { ref: record.ref, mode: record.mode as WikiSourceMode, ...(record.taken ? { taken: true as const } : {}) };
 }
 
 /** Types shown in the geography view */
@@ -151,7 +156,6 @@ export interface WikiPayload {
   source?: WikiOriginRef;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isId = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
 const isLabel = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= max && value === value.trim();
@@ -334,7 +338,8 @@ export function cleanWikiPayload(payload: WikiPayload, selfId: string): WikiPayl
     return { kind: 'image' as const, image, secret: { ...secret, ...(hint ? { hint } : {}) } };
   });
   if (gallery.length > 0) result.gallery = gallery;
+  // Only encyclopedia types have an original (F-A9b-10); a taken-over SRD text keeps its reference for the notice
   const source = payload.source ? parseWikiOrigin(payload.source) : null;
-  if (source) result.source = source;
+  if (source && ((ENCYCLOPEDIA_TYPES as readonly string[]).includes(result.type) || source.taken)) result.source = source;
   return result;
 }

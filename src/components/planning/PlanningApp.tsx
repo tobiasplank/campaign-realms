@@ -51,6 +51,9 @@ import {
   type PlanFolderPayload,
 } from '../../lib/planning/entry';
 import { deletePlanItem, loadPlanning, savePlanEntry, savePlanFolder, type OpenPlanEntry, type OpenPlanFolder, type PlanningLoad } from '../../lib/planning/store';
+import { shownMessage } from '../../lib/ui/serverMessage';
+import { scrollBehavior } from '../../lib/ui/motion';
+import { fetchSessionFolders, postSessionAction, type LinkedSession } from '../../lib/campaign/sessionsClient';
 
 interface PlanningAppProps {
   lang: Locale;
@@ -66,13 +69,6 @@ interface PlanningAppProps {
 
 type Dictionary = TranslationDictionary;
 type Labels = Dictionary['planning'];
-
-interface LinkedSession {
-  id: string;
-  startedAt: string;
-  endedAt: string | null;
-  planFolderId: string | null;
-}
 
 interface SessionState {
   running: { id: string; planFolderId?: string | null } | null;
@@ -99,19 +95,6 @@ export default function PlanningApp(props: PlanningAppProps) {
   );
 }
 
-async function fetchSessions(campaignId: string): Promise<SessionState> {
-  const response = await fetch(`/api/campaigns/${campaignId}/sessions?folders=1`, { headers: { Accept: 'application/json' } });
-  const body = (await response.json().catch(() => null)) as { session?: SessionState['running']; linked?: LinkedSession[] } | null;
-  return { running: body?.session ?? null, linked: body?.linked ?? [] };
-}
-
-async function postSession(campaignId: string, body: Record<string, unknown>): Promise<void> {
-  const response = await fetch(`/api/campaigns/${campaignId}/sessions`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
-  if (!response.ok) {
-    const data = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(data?.error ?? response.statusText);
-  }
-}
 
 function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Dictionary }) {
   const { dictionary, identity } = props;
@@ -137,7 +120,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
       const campaignKeys = await ensureCampaignKeys(props.campaignId, identity);
       const [planning, sessionState, prepared] = await Promise.all([
         loadPlanning(props.campaignId, campaignKeys, identity),
-        fetchSessions(props.campaignId),
+        fetchSessionFolders(props.campaignId),
         props.encountersHref ? loadPreparedEncounters(props.campaignId, campaignKeys, identity).catch(() => []) : Promise.resolve([]),
       ]);
       setKeys(campaignKeys);
@@ -159,7 +142,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
   useRealtime(props.campaignId, LIVE_TABLES, () => void reload(), { throttleMs: 1000 });
 
   const folders = useMemo(() => sortFolders(load?.folders ?? []), [load]);
-  const allEntries = load?.entries ?? [];
+  const allEntries = useMemo(() => load?.entries ?? [], [load]);
   const links = useMemo(() => backlinks(allEntries), [allEntries]);
   const folder = folders.find((item) => item.id === folderId) ?? folders[0] ?? null;
   const entries = useMemo(() => (folder ? sortEntries(allEntries.filter((entry) => entry.payload.folderId === folder.id)) : []), [allEntries, folder]);
@@ -184,7 +167,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
     if (!pendingJump) return;
     const element = document.getElementById(pendingJump);
     if (!element) return;
-    element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    element.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     element.classList.add('realm-plan-section--target');
     window.setTimeout(() => element.classList.remove('realm-plan-section--target'), 2000);
     setPendingJump(null);
@@ -258,11 +241,11 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
   const sessionAction = async (body: Record<string, unknown>, message: string) => {
     setBusy(true);
     try {
-      await postSession(props.campaignId, body);
-      setSessions(await fetchSessions(props.campaignId));
+      await postSessionAction(props.campaignId, body);
+      setSessions(await fetchSessionFolders(props.campaignId));
       showToast(message, 'success');
     } catch (err) {
-      showToast(err instanceof Error && err.message ? err.message : t.sessionFailed, 'danger');
+      showToast(shownMessage(err, t.sessionFailed), 'danger');
     } finally {
       setBusy(false);
     }

@@ -14,7 +14,9 @@ import {
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { parseDmProposal, parsePlayerAnswers, type DmProposal, type PlayerAnswers } from '../rules/srd521/proposals';
-import type { ProposalAnswerWrite, ProposalResponse, ProposalStatus, ProposalWrite } from './proposalWire';
+import { proposalResponseWire, type ProposalAnswerWrite, type ProposalResponse, type ProposalStatus, type ProposalWrite } from './proposalWire';
+import { fetchWire, type ErrorFactory } from '../api/client';
+import { int, looseObject, raw, type Parser } from '../api/wire';
 
 export class ProposalError extends Error {
   readonly status: number;
@@ -28,15 +30,16 @@ export class ProposalError extends Error {
 const url = (campaignId: string, characterId?: string) =>
   `/api/campaigns/${campaignId}/proposals${characterId ? `?character=${characterId}` : ''}`;
 
-async function request<T>(target: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(target, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers } });
-  const body = (await response.json().catch(() => ({}))) as { error?: string } & T;
-  if (!response.ok) throw new ProposalError(response.status, body.error ?? response.statusText);
-  return body;
+const proposalError: ErrorFactory = (status, message) => new ProposalError(status, message ?? '');
+
+function request(target: string, init?: RequestInit): Promise<unknown>;
+function request<T>(target: string, init: RequestInit | undefined, parser: Parser<T>): Promise<T>;
+function request(target: string, init: RequestInit = {}, parser: Parser<unknown> = raw): Promise<unknown> {
+  return fetchWire(target, init, parser, proposalError);
 }
 
 export function fetchProposal(campaignId: string, characterId: string): Promise<ProposalResponse> {
-  return request<ProposalResponse>(url(campaignId, characterId));
+  return request(url(campaignId, characterId), undefined, proposalResponseWire);
 }
 
 /** An opened proposal; `answers` only when they refer to the current revision */
@@ -115,7 +118,7 @@ export async function saveProposal(
     ...wraps,
     dm: await sealProposalPart(key, ctx, 'dm', current + 1, proposal, identity.signingKeys),
   };
-  const result = await request<{ revision: number }>(url(ctx.campaignId), { method: 'PUT', body: JSON.stringify(body) });
+  const result = await request(url(ctx.campaignId), { method: 'PUT', body: JSON.stringify(body) }, looseObject({ revision: int }));
   return { key, revision: result.revision };
 }
 

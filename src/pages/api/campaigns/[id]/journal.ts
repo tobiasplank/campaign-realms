@@ -16,9 +16,9 @@
  * revision chain, size tiers, quotas and the rate limit.
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonBody } from '../../../../lib/http';
 import { UUID } from '../../../../lib/characters/server';
-import { base64ByteLength, base64ToBytea, byteaToBase64, readJsonBody } from '../../../../lib/characters/wire';
+import { base64ByteLength, base64ToBytea, byteaToBase64 } from '../../../../lib/characters/wire';
 import { contentRequest } from '../../../../lib/campaignContent/server';
 import { limitErrorResponse } from '../../../../lib/storage/media';
 import { createSupabaseServiceClient } from '../../../../lib/supabase';
@@ -171,7 +171,7 @@ export const PATCH: APIRoute = async (context) => {
   const settings: { [key: string]: Json | undefined } = { ...current, journal: { authors: authors as JournalAuthorMode } };
   const { error } = await admin.from('campaigns').update({ module_settings: settings }).eq('id', campaignId);
   if (error) {
-    console.error('[journal] Saving the settings failed:', error.code, error.message);
+    console.error('[journal] Saving the settings failed:', error.code);
     return journalError('saveFailed', 500, locale);
   }
   return json({ success: true, settings: parseJournalSettings(settings) });
@@ -183,6 +183,6 @@ function writeError(error: { code?: string | null; message?: string | null; deta
   if (error.code === '40001' || error.code === '23505' || error.details === 'revision_conflict') return journalError('revisionConflict', 409, locale);
   if (error.code === '42501') return journalError('forbidden', 403, locale);
   if (['23514', '23503', '22023', '22P02'].includes(error.code ?? '')) return journalError('invalidRequest', 400, locale);
-  console.error('[journal] Write failed:', error.code, error.message);
+  console.error('[journal] Write failed:', error.code);
   return journalError('saveFailed', 500, locale);
 }

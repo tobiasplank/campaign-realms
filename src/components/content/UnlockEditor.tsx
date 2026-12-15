@@ -13,9 +13,9 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { CharacterOptionRule } from '../../lib/campaignContent/payload';
 import { localize } from '../../lib/srd/content';
 import { loadParties, type OpenParty } from '../../lib/campaign/parties';
-import { openOwnSection } from '../../lib/characters/client';
+import { fetchCampaignCharacterLists, openOwnSection } from '../../lib/characters/client';
 import { openGrantedSection } from '../../lib/characters/sharing';
-import type { CampaignCharacterLists } from '../../lib/characters/server';
+import { compareLabels } from '../../lib/ui/collate';
 
 type Mode = 'off' | 'all' | 'selected';
 
@@ -32,22 +32,21 @@ export function useUnlockTargets(campaignId: string, keys: CampaignKeys, identit
     void (async () => {
       try {
         const nameOf = (text: Parameters<typeof localize>[0]) => localize(text, locale, ['en']);
-        const response = await fetch(`/api/campaigns/${campaignId}/characters`);
-        const lists = (await response.json()) as { success: boolean } & CampaignCharacterLists;
+        const lists = await fetchCampaignCharacterLists(campaignId);
         const parties = await loadParties(campaignId, keys, identity, nameOf);
         const own = await Promise.all(
-          (lists.own ?? []).map(async (record) => {
+          lists.own.map(async (record) => {
             const card = await openOwnSection(record.id, 'card', record.sections.card, identity);
             return { id: record.id, name: card.ok ? card.value.name || unnamed : unnamed };
           }),
         );
         const others = await Promise.all(
-          (lists.others ?? []).map(async (record) => {
+          lists.others.map(async (record) => {
             const card = await openGrantedSection(record.id, 'card', record.sections.card, record.owner.signingKeys, keys);
             return { id: record.id, name: card.ok ? `${card.value.name || unnamed} (${record.owner.name})` : unnamed };
           }),
         );
-        if (active) setTargets({ parties, characters: [...own, ...others].sort((a, b) => a.name.localeCompare(b.name)) });
+        if (active) setTargets({ parties, characters: [...own, ...others].sort((a, b) => compareLabels(a.name, b.name, locale)) });
       } catch (err) {
         console.error('[content] Loading parties and characters failed:', err);
         if (active) setTargets({ parties: [], characters: [] });

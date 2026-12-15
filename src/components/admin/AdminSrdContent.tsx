@@ -27,7 +27,9 @@ import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { srdImageUrl } from '../../lib/assets';
 import { compressImageToWebP } from '../../lib/images/compressor';
 import { CONTENT_KINDS, localize, type ContentKind, type LocalizedText, type SrdLocalizedText } from '../../lib/srd/content';
-import { validateContentData } from '../../lib/srd/schema';
+import { validateContentData, problemFields } from '../../lib/srd/schema';
+import { isObject } from '../../lib/validate';
+import { serverMessageOf } from '../../lib/ui/serverMessage';
 import { mergeEditedData, parseSrdImage, parseSrdOverride, SRD_IMAGE_CREDIT_MAX, SRD_IMAGE_USES, type SrdImage, type SrdOverride } from '../../lib/srd/overrides';
 import type { SrdIndexEntry } from '../../lib/campaignContent/resolve';
 import type { SrdName } from '../../lib/srd/load';
@@ -292,7 +294,7 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
     setNames(textsOf(next.original.name, next.override?.name ?? null));
     setDescriptions(textsOf(next.original.description, next.override?.description ?? null));
     setImage(next.override?.image ?? null);
-    setData((next.override?.data as Record<string, unknown> | null) ?? next.original.data);
+    setData(next.override?.data ?? next.original.data);
     setDraft(null);
     setDraftDirty(false);
     setRevision(next.override?.revision ?? 0);
@@ -352,11 +354,11 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
       form.append('slug', slug);
       form.append('file', compressed.file);
       const response = await fetch('/api/admin/srd', { method: 'POST', body: form });
-      const body = (await response.json().catch(() => null)) as { path?: unknown; error?: unknown } | null;
-      const next = parseSrdImage({ path: body?.path, width: compressed.width, height: compressed.height, ...(image?.credit ? { credit: image.credit } : {}) });
+      const body: unknown = await response.json().catch(() => null);
+      const next = parseSrdImage({ path: isObject(body) ? body.path : undefined, width: compressed.width, height: compressed.height, ...(image?.credit ? { credit: image.credit } : {}) });
       if (!response.ok || !next) {
         console.error('[admin-srd] Uploading a picture failed:', response.status);
-        showToast(typeof body?.error === 'string' ? body.error : t.image.failed, 'danger');
+        showToast(serverMessageOf(body, t.image.failed), 'danger');
         return;
       }
       setImage(next);
@@ -397,13 +399,13 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
           image,
         }),
       });
-      const body = (await response.json().catch(() => null)) as { override?: unknown; error?: unknown } | null;
+      const body: unknown = await response.json().catch(() => null);
       if (!response.ok) {
         console.error('[admin-srd] Saving failed:', response.status);
-        showToast(typeof body?.error === 'string' ? body.error : t.errors.saveFailed, 'danger');
+        showToast(serverMessageOf(body, t.errors.saveFailed), 'danger');
         return;
       }
-      const override = body?.override ? parseSrdOverride(body.override) : null;
+      const override = isObject(body) && body.override ? parseSrdOverride(body.override) : null;
       apply({ original, override });
       setBaseline('');
       showToast(t.saved);
@@ -566,7 +568,7 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
             {t.mechanics.reset}
           </Button>
         )}
-        {problems.length > 0 && <Alert tone="danger">{formatMessage(t.mechanics.invalid, { problems: problems.slice(0, 5).join('; ') })}</Alert>}
+        {problems.length > 0 && <Alert tone="danger">{formatMessage(t.mechanics.invalid, { problems: problemFields(problems) })}</Alert>}
       </section>
 
       <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-line-subtle bg-canvas py-3">

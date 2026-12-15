@@ -1,7 +1,14 @@
+/**
+ * POST /api/auth/mfa/verify: confirms a new TOTP factor and stores the digests
+ * of fresh recovery codes.
+ */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
 import { generateRecoveryCodes, hashRecoveryCode } from '../../../../lib/mfa/recoveryCodes';
+import { readTextFields } from '../../../../lib/http';
+import { isUuid } from '../../../../lib/validate';
+import { apiError, errorCode, logApiError } from '../../../../lib/api/errors';
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -22,10 +29,11 @@ export const POST: APIRoute = async (context) => {
   }
 
   try {
-    const body = await context.request.json();
-    const { factorId, code } = body;
+    const body = await readTextFields(context.request, ['factorId', 'code'], 64);
+    const factorId = body?.factorId ?? '';
+    const code = body?.code ?? '';
 
-    if (!factorId || !code) {
+    if (!isUuid(factorId) || !code) {
       return new Response(
         JSON.stringify({
           success: false,
@@ -35,16 +43,16 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
-    const trimmedCode = code.toString().trim();
+    const trimmedCode = code.trim();
 
     // 1. Verify TOTP code with Supabase Auth MFA
-    const { data: verifyData, error: verifyError } = await supabase.auth.mfa.challengeAndVerify({
+    const { error: verifyError } = await supabase.auth.mfa.challengeAndVerify({
       factorId,
       code: trimmedCode,
     });
 
     if (verifyError) {
-      console.error('[MFA Verify API] Challenge & Verify error:', verifyError);
+      console.error('[MFA Verify API] Challenge & Verify error:', errorCode(verifyError));
       return new Response(
         JSON.stringify({
           success: false,
@@ -67,23 +75,30 @@ export const POST: APIRoute = async (context) => {
     const serviceClient = createSupabaseServiceClient();
     const dbClient = serviceClient || supabase;
 
-    // Delete existing unused recovery codes for clean slate
-    await dbClient.from('user_recovery_codes').delete().eq('user_id', currentUser.id);
+    // Every later step must succeed, or the factor is taken back: recovery codes
+    // that were not stored must never be shown, and the account stays as it was.
+    const enrollFailed = async (what: string, error: unknown) => {
+      logApiError('mfa', what, error);
+      await dbClient.from('user_recovery_codes').delete().eq('user_id', currentUser.id);
+      const { error: unenrollError } = await supabase.auth.mfa.unenroll({ factorId });
+      if (unenrollError) logApiError('mfa', 'Taking the factor back failed', unenrollError);
+      return apiError(context.locals.locale, 'api.mfa.enrollFailed', 500);
+    };
 
-    // Insert new hashed recovery codes
+    // Replace the earlier codes
+    const { error: deleteCodesError } = await dbClient.from('user_recovery_codes').delete().eq('user_id', currentUser.id);
+    if (deleteCodesError) return enrollFailed('Removing old recovery codes failed', deleteCodesError);
+
     const { error: insertCodesError } = await dbClient.from('user_recovery_codes').insert(hashedCodes);
-    if (insertCodesError) {
-      console.error('[MFA Verify API] Error inserting recovery codes:', insertCodesError);
-    }
+    if (insertCodesError) return enrollFailed('Storing recovery codes failed', insertCodesError);
 
     // 3. Mark mfa_enabled = true in profiles and user metadata
-    await updateProfileAsServer(serviceClient, currentUser.id, { mfa_enabled: true });
+    if (!(await updateProfileAsServer(serviceClient, currentUser.id, { mfa_enabled: true }))) {
+      return enrollFailed('Marking the profile failed', null);
+    }
 
-    await supabase.auth.updateUser({
-      data: {
-        mfa_enabled: true,
-      },
-    });
+    const { error: metadataError } = await supabase.auth.updateUser({ data: { mfa_enabled: true } });
+    if (metadataError) logApiError('mfa', 'Saving the account metadata failed', metadataError);
 
     return new Response(
       JSON.stringify({
@@ -93,8 +108,8 @@ export const POST: APIRoute = async (context) => {
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
-    console.error('[MFA Verify API] Unexpected error:', err);
+  } catch (err) {
+    console.error('[MFA Verify API] Unexpected error:', errorCode(err));
     return new Response(
       JSON.stringify({
         success: false,

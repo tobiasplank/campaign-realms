@@ -5,7 +5,7 @@
  * functions; the editor saves the entries as campaign content of kind `item`.
  */
 import type { ItemData, MaterialGrade } from '../srd/schema';
-import { MATERIAL_GRADES } from '../srd/schema';
+import { MATERIAL_GRADES, parseContentData } from '../srd/schema';
 import type { LocalizedText } from '../srd/content';
 import { REPAIR_MATERIALS, type RepairMaterial } from '../rules/srd521/repair';
 import type { EntryPayload } from '../campaignContent/payload';
@@ -74,7 +74,7 @@ export function materialPayload(definition: MaterialDefinition, texts: Record<st
 export function missingMaterials(items: readonly { data: Record<string, unknown> | ItemData }[]): MaterialDefinition[] {
   const present = new Set(
     items.flatMap((item) => {
-      const repairs = (item.data as ItemData).repairs;
+      const repairs = parseContentData('item', item.data)?.repairs;
       return repairs ? [`${repairs.material}-${repairs.grade}`] : [];
     }),
   );

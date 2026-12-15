@@ -22,6 +22,8 @@ import { loadCampaignLibrary, saveWithRetry, type CampaignLibrary } from './libr
 import type { RulesetManifest } from './payload';
 import { isCharacterOptionKind, unlockRecipients, unlockVisibility } from './characterContent';
 import { parseContentRef } from '../srd/content';
+import { fetchWire } from '../api/client';
+import { arr, looseObject, obj, str, type Parser } from '../api/wire';
 
 /** Response of GET /api/campaigns/<id>/unlock-recipients (DM roles) */
 export interface UnlockRecipientsResponse {
@@ -36,11 +38,14 @@ export interface UnlockChange {
   recipients: string[];
 }
 
-export async function fetchUnlockRecipients(campaignId: string): Promise<UnlockRecipientsResponse> {
-  const response = await fetch(`/api/campaigns/${campaignId}/unlock-recipients`, { headers: { Accept: 'application/json' } });
-  const body = (await response.json().catch(() => ({}))) as { success?: boolean; error?: string } & Partial<UnlockRecipientsResponse>;
-  if (!response.ok || !body.success) throw new Error(body.error ?? response.statusText);
-  return { characters: body.characters ?? [], memberships: body.memberships ?? [], publicKeys: body.publicKeys ?? [] };
+const recipientsWire: Parser<UnlockRecipientsResponse> = looseObject({
+  characters: arr(obj({ characterId: str, ownerId: str })),
+  memberships: arr(obj({ partyId: str, characterId: str, status: str })),
+  publicKeys: arr(obj({ userId: str, publicKeys: obj({ x25519PublicKey: str, mlkemPublicKey: str }) })),
+});
+
+export function fetchUnlockRecipients(campaignId: string): Promise<UnlockRecipientsResponse> {
+  return fetchWire(`/api/campaigns/${campaignId}/unlock-recipients`, undefined, recipientsWire, (status, message) => new Error(message ?? String(status)), { requireSuccess: true });
 }
 
 const sameSet = (a: readonly string[], b: ReadonlySet<string>) => a.length === b.size && a.every((value) => b.has(value));

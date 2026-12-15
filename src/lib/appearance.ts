@@ -9,6 +9,7 @@
  */
 import type { AstroCookies } from 'astro';
 import type { IconName } from './icons/registry.generated';
+import { isObject } from './validate';
 
 export const THEMES = ['deep-forest', 'ancient-gold', 'midnight-realm', 'amethyst-sanctum'] as const;
 export type RealmTheme = (typeof THEMES)[number];
@@ -121,14 +122,14 @@ function pickSettings(sources: Array<Partial<Record<AppearanceKey, unknown>>>): 
 
 /** Validates untrusted input (e.g. a request body); invalid values fall back to defaults. */
 export function normalizeAppearance(input: unknown): AppearanceSettings {
-  return pickSettings([input && typeof input === 'object' ? (input as Record<string, unknown>) : {}]);
+  return pickSettings([isObject(input) ? input : {}]);
 }
 
 /** Reads the stored appearance of a user (Supabase user_metadata). */
 function readUserAppearance(user: unknown): Partial<Record<AppearanceKey, unknown>> {
-  const metadata = (user as { user_metadata?: Record<string, any> } | null | undefined)?.user_metadata;
-  if (!metadata) return {};
-  return { theme: metadata.theme, ...(metadata.appearance ?? {}) };
+  const metadata = isObject(user) ? user.user_metadata : null;
+  if (!isObject(metadata)) return {};
+  return { theme: metadata.theme, ...(isObject(metadata.appearance) ? metadata.appearance : {}) };
 }
 
 function readCookies(cookies: AstroCookies): Partial<Record<AppearanceKey, unknown>> {

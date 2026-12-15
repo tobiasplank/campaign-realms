@@ -11,11 +11,13 @@
     "preview": "NODE_OPTIONS='--require ./scripts/node-compat.cjs' astro preview",
     "astro": "NODE_OPTIONS='--require ./scripts/node-compat.cjs' astro",
     "icons": "node scripts/generate-icons.mjs",
+    "db:types": "scripts/gen-types.sh",
     "srd:build": "node scripts/srd/build.mjs",
     "srd:check": "node scripts/srd/check.mjs",
     "srd:seed": "node scripts/srd/seed.mjs",
     "premade:seed": "node scripts/premade/seed.mjs",
-    "check": "astro check",
+    "check": "astro check --minimumFailingSeverity hint",
+    "lint": "eslint . --max-warnings 0 --report-unused-disable-directives-severity error",
     "test": "vitest run"
   },
   "dependencies": {
@@ -48,6 +50,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@eslint/js": "^9.39.5",
     "@iconify-json/game-icons": "^1.2.4",
     "@iconify-json/lucide": "^1.2.163",
     "@iconify-json/simple-icons": "^1.2.105",
@@ -55,7 +58,12 @@
     "@types/node": "^24.19.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "eslint": "9.39.5",
+    "eslint-plugin-astro": "1.7.0",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "eslint-plugin-react-hooks": "7.1.1",
     "typescript": "^6.0.3",
+    "typescript-eslint": "8.75.0",
     "vitest": "^5.1.2"
   }
 }

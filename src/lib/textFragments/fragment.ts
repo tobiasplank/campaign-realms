@@ -11,6 +11,7 @@
  * passage exists at that spot, nothing more.
  */
 import { isAudienceKey } from '../wiki/doc';
+import { UUID } from '../validate';
 
 export const FRAGMENT_VERSION = 1;
 export const FRAGMENT_LIMITS = { text: 20000, hint: 160, perText: 50 } as const;
@@ -31,7 +32,6 @@ export interface TextFragmentPayload {
 /** Hints of veiled passages by fragment id ('' for a veil without hint) */
 export type VeilHints = Record<string, string>;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VEIL_TOKEN = /@\[veil:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\]/gi;
 
 type Unknown = Record<string, unknown>;
@@ -40,11 +40,14 @@ const isObject = (value: unknown): value is Unknown => typeof value === 'object'
 export function parseTextFragment(value: unknown): TextFragmentPayload | null {
   if (!isObject(value) || value.v !== FRAGMENT_VERSION || !Object.keys(value).every((key) => ['v', 'entryId', 'audience', 'text', 'held', 'also'].includes(key))) return null;
   if (value.held !== undefined && value.held !== true) return null;
-  const also = value.also === undefined ? [] : value.also;
-  if (!Array.isArray(also) || also.length > 8 || !also.every((id) => typeof id === 'string' && UUID.test(id))) return null;
-  if (typeof value.entryId !== 'string' || !UUID.test(value.entryId) || !isAudienceKey(value.audience)) return null;
-  if (typeof value.text !== 'string' || value.text.length > FRAGMENT_LIMITS.text) return null;
-  return { v: FRAGMENT_VERSION, entryId: value.entryId.toLowerCase(), audience: value.audience as string, text: value.text, ...(value.held ? { held: true as const } : {}), ...(also.length > 0 ? { also: (also as string[]).map((id) => id.toLowerCase()) } : {}) };
+  const rawAlso = value.also === undefined ? [] : value.also;
+  if (!Array.isArray(rawAlso) || rawAlso.length > 8) return null;
+  const also = rawAlso.filter((id): id is string => typeof id === 'string' && UUID.test(id));
+  if (also.length !== rawAlso.length) return null;
+  const { entryId, audience, text } = value;
+  if (typeof entryId !== 'string' || !UUID.test(entryId) || !isAudienceKey(audience)) return null;
+  if (typeof text !== 'string' || text.length > FRAGMENT_LIMITS.text) return null;
+  return { v: FRAGMENT_VERSION, entryId: entryId.toLowerCase(), audience, text, ...(value.held ? { held: true as const } : {}), ...(also.length > 0 ? { also: also.map((id) => id.toLowerCase()) } : {}) };
 }
 
 /** Parses a `veils` map of a text payload; undefined when invalid */
@@ -77,13 +80,14 @@ export function keptHints(text: string, hints: VeilHints | undefined): VeilHints
 
 /**
  * The text as one reader sees it in plain form (exports, search): passages
- * the reader can open in place, veils as "[hint]" or nothing.
+ * the reader can open in place, veils as "[hint]" or nothing. Exports pass
+ * `mark`, so a file handed on shows which parts were secret (audit WP-18).
  */
-export function resolveVeils(text: string, passages: ReadonlyMap<string, string>, hints: VeilHints | undefined, veilLabel: string): string {
+export function resolveVeils(text: string, passages: ReadonlyMap<string, string>, hints: VeilHints | undefined, veilLabel: string, mark?: (passage: string) => string): string {
   return text.replace(VEIL_TOKEN, (_match, id: string) => {
     const key = id.toLowerCase();
     const passage = passages.get(key);
-    if (passage !== undefined) return passage;
+    if (passage !== undefined) return mark ? mark(passage) : passage;
     if (hints && key in hints) return `[${hints[key] || veilLabel}]`;
     return '';
   });
@@ -91,3 +95,17 @@ export function resolveVeils(text: string, passages: ReadonlyMap<string, string>
 
 /** A passage revealed for everyone: the token replaced by its text */
 export const revealPassage = (text: string, id: string, passage: string): string => text.replace(new RegExp(`@\\[veil:${id}\\]`, 'gi'), passage);
+
+/**
+ * Players keep the DM's hidden passages when they edit a text (journal,
+ * [DOM-CAMPAIGN-JOURNAL]): veil tokens they removed go back to the end,
+ * and the hints of the passages the text holds stay.
+ */
+export function keepPassages<T extends { text: string; veils?: VeilHints }>(payload: T, previous: { text: string; veils?: VeilHints }): T {
+  const kept = new Set(veilIdsOf(payload.text));
+  const missing = veilIdsOf(previous.text).filter((id) => !kept.has(id));
+  const text = missing.length > 0 ? `${payload.text}\n\n${missing.map(veilToken).join(' ')}`.trim() : payload.text;
+  const veils = keptHints(text, previous.veils);
+  const { veils: _dropped, ...rest } = payload;
+  return { ...rest, text, ...(veils ? { veils } : {}) } as T;
+}

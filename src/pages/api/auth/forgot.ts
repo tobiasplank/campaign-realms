@@ -6,12 +6,13 @@
  * POST /api/auth/forgot { email }
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../lib/http';
+import { json, readJsonOrNull } from '../../../lib/http';
 import { confirmRedirectUrl } from '../../../lib/auth/confirm';
 import { PASSWORD_RESET_PATH } from '../../../lib/auth/passwordReset';
+import { errorCode } from '../../../lib/api/errors';
 
 export const POST: APIRoute = async ({ request, locals, url }) => {
-  const body = (await request.json().catch(() => ({}))) as { email?: unknown };
+  const body = ((await readJsonOrNull(request)) ?? {}) as { email?: unknown };
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 320) return json({ error: 'missingFields' }, 400);
 
@@ -20,7 +21,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   });
   if (error) {
     if (error.status === 429) return json({ error: 'rateLimited' }, 429);
-    console.error('[auth] Sending the password reset failed:', error.message);
+    console.error('[auth] Sending the password reset failed:', errorCode(error));
   }
   return json({ success: true });
 };

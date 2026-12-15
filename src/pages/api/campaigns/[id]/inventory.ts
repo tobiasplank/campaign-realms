@@ -11,18 +11,23 @@
  *      gifts and trades to other characters, which the receiving side
  *      accepts or declines (`trade`, `decideTrade`); members share
  *      party entries with newcomers; readers re-wrap entries for a new DM
- *      key (`rewrapDm`). See InventoryWrite.
+ *      key (`rewrapDm`); DM roles flag entries whose DM wrap doesn't open
+ *      (`flagDmWraps`). See InventoryWrite.
+ * GET  ?checks=1 (DM roles): transfers waiting for a DM browser's check.
+ *      POST `checkTransfer` confirms or declines one (audit WP-05c).
  * GET  ?dmStale=1  entries the caller reads that are still wrapped for an
- *      older DM key (after a rotation).
+ *      older DM key (after a rotation) or whose DM wrap a DM role flagged.
  *
  * Contents are end-to-end encrypted; the server checks sizes and roles only.
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../../lib/http';
+import { json, readJsonBody } from '../../../../lib/http';
 import { characterRequest, errorResponse, UUID } from '../../../../lib/characters/server';
-import { byteaToBase64, readJsonBody } from '../../../../lib/characters/wire';
+import { byteaToBase64 } from '../../../../lib/characters/wire';
 import {
+  MAX_FLAGGED_WRAPS,
   toAuthorRole,
+  toCheckState,
   toInventoryStatus,
   type CharacterEntryWrite,
   type InventoryEntryWrite,
@@ -33,6 +38,8 @@ import {
 import { isCharacterEntry, isWrapped, sealedOk } from '../../../../lib/campaign/inventoryEntryCheck';
 import type { HybridPublicKeys, SigningPublicKeys } from '../../../../lib/crypto/types';
 import type { Json } from '../../../../types/database.types';
+import { errorCode } from '../../../../lib/api/errors';
+import { limitErrorResponse } from '../../../../lib/storage/media';
 
 const MAX_HOLDERS = 200;
 const MAX_RECIPIENTS = 100;
@@ -109,7 +116,9 @@ export const GET: APIRoute = async (context) => {
   }
   // DM roles: open requests of the campaign (the automatic shop booking, phase H)
   const pending = context.url.searchParams.get('pending') === '1';
-  const all = pending || context.url.searchParams.get('all') === '1';
+  // DM roles: transfers waiting for a check (audit WP-05c)
+  const checks = context.url.searchParams.get('checks') === '1';
+  const all = pending || checks || context.url.searchParams.get('all') === '1';
   const characterIds = ids(context.url.searchParams.get('characters'));
   const partyIds = ids(context.url.searchParams.get('parties'));
   if (
@@ -141,10 +150,11 @@ export const GET: APIRoute = async (context) => {
   let query = supabase
     .from('campaign_inventory_parties')
     .select(
-      'character_id, party_id, recipient_id, wrapped_key, entry:campaign_inventory_entries!inner(id, author_id, author_role, status, distribution_id, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at, decided_by, shop_id)',
+      'character_id, party_id, recipient_id, wrapped_key, entry:campaign_inventory_entries!inner(id, author_id, author_role, status, distribution_id, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at, decided_by, shop_id, check_state)',
     )
     .eq('campaign_id', campaignId);
   if (pending) query = query.eq('entry.status', 'pending');
+  if (checks) query = query.eq('entry.check_state', 'waiting');
   if (!all) {
     const filters = [found.length ? `character_id.in.(${found.join(',')})` : null, partyIds.length ? `party_id.in.(${partyIds.join(',')})` : null].filter(Boolean);
     if (filters.length === 0) return errorResponse('notFound', 404, locale);
@@ -152,7 +162,7 @@ export const GET: APIRoute = async (context) => {
   }
   const { data: rows, error } = await query;
   if (error) {
-    console.error('[inventory] Loading failed:', error.message);
+    console.error('[inventory] Loading failed:', errorCode(error));
     return errorResponse('serverError', 500, locale);
   }
 
@@ -185,6 +195,7 @@ export const GET: APIRoute = async (context) => {
       createdAt: entry.created_at,
       decidedBy: entry.decided_by,
       shopId: entry.shop_id,
+      checkState: toCheckState(entry.check_state),
     });
   }
   const entries = [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
@@ -220,13 +231,15 @@ export const GET: APIRoute = async (context) => {
   return json({ success: true, ...body });
 };
 
-function rpcError(error: { code?: string; message: string }, locale: Parameters<typeof errorResponse>[2], what: string): Response {
+function rpcError(error: { code?: string; message: string; details?: string }, locale: Parameters<typeof errorResponse>[2], what: string): Response {
+  const limit = limitErrorResponse(error, locale);
+  if (limit) return limit;
   if (error.code === '42501') return errorResponse('forbidden', 403, locale);
   if (error.code === '40001' || error.code === '23505') return errorResponse('revisionConflict', 409, locale);
   if (error.code === '23503') return errorResponse('notFound', 404, locale);
   if (error.code === '23514' || error.code === '22023') return errorResponse('invalidRequest', 400, locale);
   if (error.code === 'P0002') return errorResponse('notFound', 404, locale);
-  console.error(`[inventory] ${what} failed:`, error.message);
+  console.error(`[inventory] ${what} failed:`, errorCode(error));
   return errorResponse('serverError', 500, locale);
 }
 
@@ -361,6 +374,16 @@ export const POST: APIRoute = async (context) => {
     return json({ success: true, distributionId: data });
   }
 
+  if ('checkTransfer' in input) {
+    const check = input.checkTransfer;
+    if (Object.keys(input).length !== 1 || !isObject(check) || Object.keys(check).length !== 2 || !isUuid(check.distributionId) || typeof check.confirmed !== 'boolean') {
+      return errorResponse('invalidRequest', 400, locale);
+    }
+    const { data, error } = await supabase.rpc('check_inventory_transfer', { p_distribution_id: check.distributionId, p_confirmed: check.confirmed });
+    if (error) return rpcError(error, locale, 'Checking a transfer');
+    return json({ success: true, decided: data === true });
+  }
+
   if ('decideTrade' in input) {
     const decide = input.decideTrade;
     if (Object.keys(input).length !== 1 || !isObject(decide) || !isUuid(decide.distributionId) || !['applied', 'declined', 'withdrawn'].includes(decide.decision as string)) {
@@ -391,6 +414,26 @@ export const POST: APIRoute = async (context) => {
     });
     if (error) return rpcError(error, locale, 'Sharing NPC entries');
     return json({ success: true, shared: data ?? 0 });
+  }
+
+  // DM roles report entries whose DM wrap doesn't open (F-A5-3); the RPC checks the role
+  if ('flagDmWraps' in input) {
+    const flag = input.flagDmWraps;
+    const ids = isObject(flag) ? flag.entryIds : null;
+    if (
+      Object.keys(input).length !== 1 ||
+      !isObject(flag) ||
+      Object.keys(flag).length !== 1 ||
+      !Array.isArray(ids) ||
+      ids.length === 0 ||
+      ids.length > MAX_FLAGGED_WRAPS ||
+      !ids.every(isUuid)
+    ) {
+      return errorResponse('invalidRequest', 400, locale);
+    }
+    const { data, error } = await supabase.rpc('flag_inventory_dm_wraps', { p_campaign_id: campaignId, p_entry_ids: ids });
+    if (error) return rpcError(error, locale, 'Flagging broken DM wraps');
+    return json({ success: true, flagged: data ?? 0 });
   }
 
   if ('rewrapDm' in input) {

@@ -7,24 +7,19 @@
  * POST BugReportInput
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../lib/http';
+import { json, readJsonBody } from '../../lib/http';
 import { createSupabaseServiceClient } from '../../lib/supabase';
 import { sanitizeBugReport } from '../../lib/feedback/sanitize';
 import { allowReport } from '../../lib/feedback/rateLimit';
+import { errorCode } from '../../lib/api/errors';
 
 const MAX_BODY = 64 * 1024;
 
 export const POST: APIRoute = async ({ locals, request }) => {
   if (!locals.user) return json({ success: false, error: 'signInRequired' }, 401);
-  const text = await request.text().catch(() => '');
-  if (text.length > MAX_BODY) return json({ success: false, error: 'invalidRequest' }, 413);
-  let body: unknown = null;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    return json({ success: false, error: 'invalidRequest' }, 400);
-  }
-  const report = sanitizeBugReport(body);
+  const body = await readJsonBody(request, MAX_BODY);
+  if (!body.ok) return json({ success: false, error: 'invalidRequest' }, body.status);
+  const report = sanitizeBugReport(body.value);
   if (!report) return json({ success: false, error: 'invalidRequest' }, 400);
   if (!allowReport(`bug:${locals.user.id}`, 20)) return json({ success: false, error: 'tooMany' }, 429);
   const db = createSupabaseServiceClient();
@@ -41,7 +36,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     errors: report.errors.map((entry) => ({ message: entry.message, stack: entry.stack })),
   });
   if (error) {
-    console.error('[bug-reports] Storing a report failed:', error.message);
+    console.error('[bug-reports] Storing a report failed:', errorCode(error));
     return json({ success: false, error: 'serverError' }, 500);
   }
   return json({ success: true });

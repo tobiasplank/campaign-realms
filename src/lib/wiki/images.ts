@@ -8,6 +8,8 @@
 import { generateRawAesKey } from '../crypto/aes';
 import { base64ToBytes, bytesToBase64 } from '../crypto/encoding';
 import { decryptPortrait, encryptPortrait } from '../crypto/keyWrap';
+import { fetchWire } from '../api/client';
+import { looseObject, str } from '../api/wire';
 
 export interface WikiImage {
   /** Object path in the secure bucket: `<uploader id>/<uuid>.bin` */
@@ -76,10 +78,8 @@ export async function uploadWikiImage(campaignId: string, file: Blob): Promise<W
   form.append('bucket', BUCKET);
   form.append('campaignId', campaignId);
   form.append('file', new File([encrypted.slice().buffer], 'image.bin', { type: 'application/octet-stream' }));
-  const response = await fetch('/api/assets/upload', { method: 'POST', body: form });
-  const body = (await response.json().catch(() => ({}))) as { path?: string; error?: string };
-  if (!response.ok || !body.path) throw new WikiImageError(response.status, body.error ?? response.statusText);
-  return { path: body.path, key: bytesToBase64(key), width, height };
+  const { path } = await fetchWire('/api/assets/upload', { method: 'POST', body: form }, looseObject({ path: str }), (status, message) => new WikiImageError(status, message ?? ''));
+  return { path, key: bytesToBase64(key), width, height };
 }
 
 export async function deleteWikiImage(path: string): Promise<void> {

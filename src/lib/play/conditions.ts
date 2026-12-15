@@ -53,12 +53,17 @@ export function activeConditions(set: readonly ToggleCondition[], exhaustion: nu
   return [...result.values()];
 }
 
+/** SRD 5.2.1 Exhaustion: D20 Tests drop by 2 per level */
+export const exhaustionPenalty = (level: number): number => 2 * level;
+/** SRD 5.2.1 Exhaustion: Speed drops by 5 feet per level */
+export const exhaustedSpeed = (speed: number, level: number): number => Math.max(0, speed - 5 * level);
+
 const SPEED_ZERO: readonly Condition[] = ['grappled', 'paralyzed', 'petrified', 'restrained', 'unconscious'];
 
 /** Speed with conditions: 0 for the conditions that set it, minus 5 feet per Exhaustion level */
 export function speedWithConditions(speed: number, active: readonly ActiveCondition[], exhaustion: number): number {
   if (active.some(({ condition }) => SPEED_ZERO.includes(condition))) return 0;
-  return Math.max(0, speed - 5 * exhaustion);
+  return exhaustedSpeed(speed, exhaustion);
 }
 
 export interface RollAdjustment {
@@ -81,7 +86,7 @@ export function rollAdjustment(active: readonly ActiveCondition[], exhaustion: n
   const pick = (conditions: readonly Condition[]) => conditions.filter(has);
   const adjustment: RollAdjustment = { modifier: 0, advantage: [], disadvantage: [], autoFail: [] };
   if (!D20_TESTS.includes(kind)) return adjustment;
-  adjustment.modifier = -2 * exhaustion;
+  adjustment.modifier = -exhaustionPenalty(exhaustion);
   if (ATTACKS.includes(kind)) {
     adjustment.disadvantage = pick(['blinded', 'poisoned', 'prone', 'restrained']);
     adjustment.advantage = pick(['invisible']);

@@ -50,6 +50,8 @@ export interface CastingStats {
   ref: string;
   saveDc: number;
   attackBonus: number;
+  /** Modifier of the spellcasting ability (healing and effects add it) */
+  modifier: number;
 }
 
 /** A spell a worn or carried item grants */
@@ -89,9 +91,18 @@ export function itemSpellGrants(carried: readonly { item: string; quantity: numb
 /** Every save DC and spell attack of the sheet, by casting key */
 export function castingStats(sheet: CharacterSheet): CastingStats[] {
   return [
-    ...sheet.spellcastingClasses.map((casting) => ({ key: casting.prefix, kind: 'class' as const, ref: casting.class, saveDc: casting.saveDc, attackBonus: casting.attackBonus })),
+    ...sheet.spellcastingClasses.map((casting) => ({
+      key: casting.prefix,
+      kind: 'class' as const,
+      ref: casting.class,
+      saveDc: casting.saveDc,
+      attackBonus: casting.attackBonus,
+      modifier: sheet.abilities[casting.ability].modifier,
+    })),
     ...sheet.spellGroups.flatMap((group) =>
-      group.saveDc !== null && group.attackBonus !== null ? [{ key: group.key, kind: group.source, ref: group.ref, saveDc: group.saveDc, attackBonus: group.attackBonus }] : [],
+      group.ability && group.saveDc !== null && group.attackBonus !== null
+        ? [{ key: group.key, kind: group.source, ref: group.ref, saveDc: group.saveDc, attackBonus: group.attackBonus, modifier: sheet.abilities[group.ability].modifier }]
+        : [],
     ),
   ];
 }

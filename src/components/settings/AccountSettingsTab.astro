@@ -1,4 +1,7 @@
 ---
+/**
+ * Settings tab: public name and avatar, and account deletion.
+ */
 import Alert from '../base/Alert.astro';
 import Card from '../base/Card.astro';
 import Heading from '../base/Heading.astro';
@@ -126,6 +129,7 @@ const clientStrings = {
 <script>
   import { hideAlert, showAlert } from '../../lib/ui/alert';
   import { showToast } from '../../lib/ui/toast';
+  import { readAnswer } from '../../lib/api/client';
   function setupAccountSettings() {
     const form = document.getElementById('account-profile-form') as HTMLFormElement | null;
     if (!form) return;
@@ -168,7 +172,7 @@ const clientStrings = {
       btnLoading?.classList.remove('hidden');
 
       try {
-        const payload: Record<string, any> = { username, displayName, email };
+        const payload: Record<string, string | undefined> = { username, displayName, email };
         if (email !== originalEmail && currentPassword) {
           payload.currentPassword = currentPassword;
         }
@@ -179,24 +183,20 @@ const clientStrings = {
           body: JSON.stringify(payload),
         });
 
-        const data = await res.json();
+        const data = await readAnswer(res);
 
         if (alertBox) {
-          if (res.ok && data.success) {
+          if (res.ok && data.flag('success')) {
             hideAlert(alertBox);
-            showToast(data.emailPending ? msg.emailChangePending : msg.profileSuccessMessage, data.emailPending ? 'info' : 'success');
-
-            // Dispatch global event for updated profile
-            window.dispatchEvent(
-              new CustomEvent('profile-updated', {
-                detail: data.user,
-              })
-            );
+            const pending = data.flag('emailPending');
+            showToast(pending ? msg.emailChangePending : msg.profileSuccessMessage, pending ? 'info' : 'success');
           } else {
-            showAlert(alertBox, msg.errors[data.error] || msg.profileErrorMessage, 'danger');
+            const code = data.text('error');
+            showAlert(alertBox, Object.entries(msg.errors).find(([key]) => key === code)?.[1] ?? msg.profileErrorMessage, 'danger');
           }
         }
-      } catch (err: any) {
+      } catch (err) {
+        console.error('[settings] Saving the profile failed:', err);
         showAlert(alertBox, msg.networkError, 'danger');
       } finally {
         if (submitBtn) submitBtn.disabled = false;

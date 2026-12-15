@@ -10,6 +10,7 @@
  * The pins live in localStorage, per signed-in user and device; the server
  * never sees or changes them. A new device starts with empty pins.
  */
+import { bool, obj, parseWire, str } from '../api/wire';
 import type { PublicIdentityKeys } from './fingerprint';
 
 const STORAGE_PREFIX = 'realm-key-trust:';
@@ -24,6 +25,21 @@ interface TrustRecord {
 }
 
 type TrustStore = Record<string, TrustRecord>;
+
+const parseTrustRecord = obj(
+  { keys: obj({ x25519PublicKey: str, mlkemPublicKey: str }, { ed25519PublicKey: str, mldsaPublicKey: str }), verified: bool, firstSeen: str },
+);
+
+/** Pins from storage; damaged entries are dropped, so they count as never seen (not as "same keys") */
+export function parseTrustStore(value: unknown): TrustStore {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  const store: TrustStore = {};
+  for (const [userId, record] of Object.entries(value)) {
+    const parsed = parseWire(parseTrustRecord, record);
+    if (parsed) store[userId] = parsed;
+  }
+  return store;
+}
 
 export interface TrustStorage {
   getItem(key: string): string | null;
@@ -41,8 +57,8 @@ const defaultStorage = (): TrustStorage | null => {
 function read(viewerId: string, storage: TrustStorage | null): TrustStore {
   if (!storage) return {};
   try {
-    const value = JSON.parse(storage.getItem(STORAGE_PREFIX + viewerId) ?? '{}');
-    return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as TrustStore) : {};
+    const value: unknown = JSON.parse(storage.getItem(STORAGE_PREFIX + viewerId) ?? '{}');
+    return parseTrustStore(value);
   } catch {
     return {};
   }

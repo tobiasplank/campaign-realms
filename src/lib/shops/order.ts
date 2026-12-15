@@ -17,6 +17,7 @@
 import { stageOf, type ConditionStage } from '../items/conditions';
 import type { ItemData } from '../srd/schema';
 import { ITEM_REF, SHOP_LIMITS, baseStockKey, type BaseStockLine, type DeclineReason, type ShopCategory, type ShopPayload, type ShopSecretPayload, type StockLine, type TradeLine } from './shop';
+import { UUID } from '../validate';
 
 export interface Customer {
   characterId: string;
@@ -125,7 +126,6 @@ export interface ShopOrder {
 
 export const haggleKey = (side: 'buy' | 'sell', id: string, condition?: string): string => (side === 'buy' ? `buy:${id}` : `sell:${id}@${condition ?? ''}`);
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STAGE_ID = /^[a-z0-9_-]{1,40}$/;
 type Unknown = Record<string, unknown>;
 const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -229,9 +229,12 @@ export function priceOrder(
     }
     sold.push({ ref: line.ref, ...(line.condition ? { condition: line.condition } : {}), quantity: line.quantity, price });
   }
-  const total = bought.reduce((sum, line) => sum + line.price * line.quantity, 0) - sold.reduce((sum, line) => sum + line.price * line.quantity, 0);
+  const total = bought.reduce((sum, line) => sum + lineTotal(line), 0) - sold.reduce((sum, line) => sum + lineTotal(line), 0);
   return { bought, sold, total, problems: [...problems] };
 }
+
+/** Price of a priced line: the piece price times the count */
+export const lineTotal = (line: { price: number; quantity: number }): number => line.price * line.quantity;
 
 /** Item lines of the ledger change for a priced order: purchases come in, sales go out */
 export function orderItems(priced: Pick<PricedOrder, 'bought' | 'sold'>): { ref: string; quantity: number; condition?: string }[] {

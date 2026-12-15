@@ -15,7 +15,6 @@
  */
 
 export const MENTION_KINDS = ['world', 'character', 'quest', 'srd'] as const;
-export type MentionKind = (typeof MENTION_KINDS)[number];
 
 export const MENTION_SRD_KINDS = ['monster', 'spell', 'item'] as const;
 export type MentionSrdKind = (typeof MENTION_SRD_KINDS)[number];

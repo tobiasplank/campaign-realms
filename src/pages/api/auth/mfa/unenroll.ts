@@ -8,9 +8,8 @@ import type { APIRoute } from 'astro';
 import { createSupabaseAnonClient, createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
 import { hasMfaFactor, readSessionAssurance } from '../../../../lib/auth/mfaGate';
-import { readJsonBody } from '../../../../lib/characters/wire';
 import { getSystemSettings } from '../../../../lib/settings';
-import { json } from '../../../../lib/http';
+import { json, readJsonBody } from '../../../../lib/http';
 import { translate } from '../../../../i18n';
 
 const MAX_BODY_BYTES = 2_000;
@@ -58,10 +57,15 @@ export const POST: APIRoute = async (context) => {
     }
   }
 
+  // Every step can be repeated, so a failure answers with an error and the user tries again
   const { error: codesError } = await service.from('user_recovery_codes').delete().eq('user_id', currentUser.id);
-  if (codesError) console.error('[auth] Deleting recovery codes failed:', codesError.code);
-  await updateProfileAsServer(service, currentUser.id, { mfa_enabled: false });
-  await supabase.auth.updateUser({ data: { mfa_enabled: false } });
+  if (codesError) {
+    console.error('[auth] Deleting recovery codes failed:', codesError.code);
+    return fail('disableFailed', 500);
+  }
+  if (!(await updateProfileAsServer(service, currentUser.id, { mfa_enabled: false }))) return fail('disableFailed', 500);
+  const { error: metadataError } = await supabase.auth.updateUser({ data: { mfa_enabled: false } });
+  if (metadataError) console.error('[auth] Saving the account metadata failed:', metadataError.status ?? 'unknown');
 
   return json({ success: true });
 };

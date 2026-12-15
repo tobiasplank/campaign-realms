@@ -249,6 +249,7 @@ function TransferSection({ dictionary, identity, sources, own, library, title, m
     return () => {
       active = false;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the library and the own campaign come with the page; reload only for another version or source
   }, [member.contentId, member.revision, sources]);
 
   const plans = useMemo(() => {

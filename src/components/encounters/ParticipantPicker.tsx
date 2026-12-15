@@ -10,6 +10,7 @@ import SegmentedControl from '../base/SegmentedControl';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { ParticipantSource } from '../../lib/encounters/prepared';
 import { sourceKey, type SourceOption } from '../../lib/encounters/sources';
+import { formatMessage } from '../../lib/ui/format';
 
 const SHOWN = 30;
 
@@ -50,7 +51,7 @@ export default function ParticipantPicker({ t, ui, options, taken, onAdd }: Part
             <li key={option.ref} className="flex items-center justify-between gap-3 py-1.5">
               <span className="min-w-0 truncate text-sm text-fg">
                 {option.name}
-                {option.detail && <span className="ml-2 text-2xs text-fg-muted">{`${t.challenge} ${option.detail}`}</span>}
+                {option.detail && <span className="ml-2 text-2xs text-fg-muted">{formatMessage(t.challengeValue, { cr: option.detail })}</span>}
               </span>
               <Button size="sm" variant="ghost" icon="plus" onClick={() => onAdd(option)}>
                 {t.add}

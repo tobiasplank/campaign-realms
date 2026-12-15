@@ -38,6 +38,7 @@ import PartyRoster from './PartyRoster';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import { useNpcSummaries } from './useNpcSummaries';
 import { NEW_CHARACTER_PATH } from '../../../lib/characters/paths';
+import { fetchCampaignPlayers } from '../../../lib/characters/client';
 import type { PartyCast } from '../../../lib/campaignContent/payload';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
@@ -118,10 +119,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
 
   const reload = useCallback(async () => {
     try {
-      const response = await fetch(`/api/campaigns/${props.campaignId}/characters?players=1`);
-      if (!response.ok) return;
-      const body = (await response.json()) as { members: CampaignPlayer[]; records: CampaignCharacterRecord[] };
-      if (!Array.isArray(body.members) || !Array.isArray(body.records)) return;
+      const body = await fetchCampaignPlayers(props.campaignId);
       setMembers(body.members);
       setRecords(body.records);
     } catch (err) {
@@ -159,7 +157,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
     return () => {
       active = false;
     };
-    // `props` only changes with the page
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `props` only changes with the page
   }, [records, identity, dictionary]);
 
   const requests = parties.memberships.filter((row) => row.status === 'requested').length;
@@ -304,7 +302,7 @@ function useTab(available: readonly PlayerTab[]): [PlayerTab, (tab: PlayerTab) =
     const requested = FORMER_TABS[param] ?? param;
     const match = PLAYER_TABS.find((candidate) => candidate === requested);
     if (match && available.includes(match)) setTab(match);
-    // Read once on load
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- read once on load
   }, []);
   const change = (next: PlayerTab) => {
     setTab(next);

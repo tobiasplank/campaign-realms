@@ -10,7 +10,9 @@
 import type { CampaignKeys } from './keys';
 import type { Identity } from '../crypto/identity';
 import type { LocalizedText } from '../srd/content';
-import type { PartyMemberStatus } from '../../types/database.types';
+import { PARTY_MEMBER_STATUSES, type PartyMemberStatus } from '../../types/database.types';
+import { fetchWire } from '../api/client';
+import { arr, looseObject, obj, oneOf, str, type Parser } from '../api/wire';
 import { uuidV7 } from '../crypto/campaignContent';
 import {
   deleteCampaignContent,
@@ -21,6 +23,7 @@ import {
 } from '../campaignContent/client';
 import type { NotePayload, PartyCast, RulesetManifest } from '../campaignContent/payload';
 import { saveWithRetry } from '../campaignContent/library';
+import { compareLabels } from '../ui/collate';
 
 export interface PartyMembership {
   partyId: string;
@@ -45,12 +48,10 @@ export const PARTY_LIMITS = { name: MAX_PARTY_NAME, description: MAX_PARTY_DESCR
 
 const partiesUrl = (campaignId: string) => `/api/campaigns/${campaignId}/parties`;
 
-async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers } });
-  const body = (await response.json().catch(() => ({}))) as { success?: boolean; error?: string } & T;
-  if (!response.ok || body.success === false) throw new Error(body.error ?? response.statusText);
-  return body;
-}
+const request = <T>(url: string, init: RequestInit, parser: Parser<T>): Promise<T> =>
+  fetchWire(url, init, parser, (status, message) => new Error(message ?? String(status)));
+
+const membershipWire: Parser<PartyMembership> = obj({ partyId: str, characterId: str, status: oneOf(PARTY_MEMBER_STATUSES), createdAt: str });
 
 /** Parties the caller can open, sorted by name in `locale` */
 export async function loadParties(campaignId: string, keys: CampaignKeys, identity: Identity, nameOf: (text: LocalizedText) => string): Promise<OpenParty[]> {
@@ -62,7 +63,7 @@ export async function loadParties(campaignId: string, keys: CampaignKeys, identi
     const { payload } = result.value;
     parties.push({ id: result.handle.id, lineageId: payload.lineageId, name: payload.name, description: payload.body, cast: payload.cast ?? 'pc', handle: result.handle });
   }
-  return parties.sort((a, b) => nameOf(a.name).localeCompare(nameOf(b.name)));
+  return parties.sort((a, b) => compareLabels(nameOf(a.name), nameOf(b.name)));
 }
 
 /** Creates or renames a party; texts in other languages are kept */
@@ -109,20 +110,20 @@ export function forgetParty(manifest: RulesetManifest, partyId: string): Ruleset
 }
 
 export async function fetchMemberships(campaignId: string): Promise<PartyMembership[]> {
-  return (await request<{ memberships: PartyMembership[] }>(partiesUrl(campaignId))).memberships;
+  return (await request(partiesUrl(campaignId), {}, looseObject({ memberships: arr(membershipWire) }))).memberships;
 }
 
 /** DM roles add directly; for players the server stores a request */
 export async function joinParty(campaignId: string, partyId: string, characterId: string): Promise<PartyMembership> {
-  return (await request<{ membership: PartyMembership }>(partiesUrl(campaignId), { method: 'POST', body: JSON.stringify({ partyId, characterId }) })).membership;
+  return (await request(partiesUrl(campaignId), { method: 'POST', body: JSON.stringify({ partyId, characterId }) }, looseObject({ membership: membershipWire }))).membership;
 }
 
 export async function acceptPartyRequest(campaignId: string, partyId: string, characterId: string): Promise<void> {
-  await request(partiesUrl(campaignId), { method: 'PATCH', body: JSON.stringify({ partyId, characterId }) });
+  await request(partiesUrl(campaignId), { method: 'PATCH', body: JSON.stringify({ partyId, characterId }) }, looseObject({}));
 }
 
 export async function leaveParty(campaignId: string, partyId: string, characterId: string): Promise<void> {
-  await request(partiesUrl(campaignId), { method: 'DELETE', body: JSON.stringify({ partyId, characterId }) });
+  await request(partiesUrl(campaignId), { method: 'DELETE', body: JSON.stringify({ partyId, characterId }) }, looseObject({}));
 }
 
 /** Parties of a character; `activeOnly` leaves out open requests (unlocks only count accepted memberships) */

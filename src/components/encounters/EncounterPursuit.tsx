@@ -10,6 +10,7 @@ import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
+import Tag from '../base/Tag';
 import SegmentedControl from '../base/SegmentedControl';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { EncounterResult, MoveEvent } from '../../lib/encounters/events';
@@ -146,6 +147,7 @@ export function PursuitPanel({ dictionary, state, isDm, mine, pcChase, exhaustio
         <h3 id="pursuit-title" className="flex items-center gap-2 font-serif text-lg font-semibold text-heading">
           <Icon name="footprints" className="text-gold" />
           {t.title}
+          <Tag variant="gold">{dictionary.ui.houseRule}</Tag>
         </h3>
         <p className="text-2xs text-fg-muted">
           {t.quarries[pursuit.quarry]} · {formatMessage(t.round, { round: pursuit.round })} · {dc !== null ? formatMessage(t.strainNow, { dc }) : formatMessage(t.strainLater, { round: pursuit.strainFrom })}

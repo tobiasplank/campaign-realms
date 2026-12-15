@@ -3,6 +3,8 @@
  * the open point instead of the top of the page). Waits a few frames for the
  * element, because it may belong to a step that is only now rendering.
  */
+import { scrollBehavior } from './motion';
+
 const FLASH_MS = 1600;
 const MAX_FRAMES = 60;
 
@@ -11,8 +13,7 @@ export function slotAnchorId(slotId: string): string {
 }
 
 export function flashElement(element: Element): void {
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  element.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+  element.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
   element.removeAttribute('data-flash');
   // Restart the animation when the same element is flashed twice.
   void (element as HTMLElement).offsetWidth;

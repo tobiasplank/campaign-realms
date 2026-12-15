@@ -66,17 +66,6 @@ export function isImageFile(file: File): boolean {
   return file.type.startsWith('image/');
 }
 
-/**
- * Formats byte values into human readable KB / MB strings.
- */
-export function formatBytes(bytes: number, decimals: number = 1): string {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const dm = decimals < 0 ? 0 : decimals;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
-}
 
 /**
  * Calculates aspect-ratio preserving dimensions without upscaling.
@@ -170,7 +159,7 @@ async function loadSourceImage(file: File): Promise<{ sourceImage: CanvasImageSo
   if (typeof createImageBitmap !== 'undefined') {
     try {
       // Auto-correct EXIF orientation via createImageBitmap options
-      const bitmap = await (createImageBitmap as any)(file, { imageOrientation: 'from-image' });
+      const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
       return { sourceImage: bitmap, originalWidth: bitmap.width, originalHeight: bitmap.height };
     } catch {
       // Fallback without options if unsupported

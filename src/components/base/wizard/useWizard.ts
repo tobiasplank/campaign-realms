@@ -84,7 +84,8 @@ export function useWizard<TData>(steps: WizardStep<TData>[], data: TData): Wizar
   useEffect(() => {
     const fromUrl = readStepFromUrl();
     if (fromUrl && allKeys.has(fromUrl)) setCurrentKey(fromUrl);
-  }, []); // only on mount
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- read the step from the URL once after hydration
+  }, []);
 
   // Fall back when the current step is no longer part of the wizard.
   useEffect(() => {

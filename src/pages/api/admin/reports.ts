@@ -6,12 +6,13 @@
  * DELETE ?type=feedback|bug&id=<uuid>   completes a report: deletes it for good
  */
 import type { APIRoute } from 'astro';
-import { json } from '../../../lib/http';
+import { json, readJsonOrNull } from '../../../lib/http';
 import { adminRequest } from '../../../lib/auth/admin';
 import { getClientIp, logAdminAction } from '../../../lib/audit';
 import type { AdminBugReport, AdminFeedback } from '../../../lib/feedback/admin';
+import { isObject, UUID } from '../../../lib/validate';
+import { FEEDBACK_KINDS } from '../../../lib/feedback/sanitize';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TABLES = { feedback: 'feedback_reports', bug: 'bug_reports' } as const;
 type ReportType = keyof typeof TABLES;
 const isType = (value: unknown): value is ReportType => value === 'feedback' || value === 'bug';
@@ -31,16 +32,22 @@ export const GET: APIRoute = async ({ locals }) => {
     const { data } = await db.from('profiles').select('id, username').in('id', userIds);
     for (const row of data ?? []) usernames.set(row.id, row.username ?? '');
   }
-  const feedbackList: AdminFeedback[] = (feedback.data ?? []).map((row) => ({
-    id: row.id,
-    kind: row.kind as AdminFeedback['kind'],
-    message: row.message,
-    contact: row.contact,
-    username: row.user_id ? (usernames.get(row.user_id) ?? null) : null,
-    status: row.status === 'in_progress' ? 'in_progress' : 'new',
-    note: row.admin_note ?? '',
-    createdAt: row.created_at,
-  }));
+  const feedbackList: AdminFeedback[] = (feedback.data ?? []).flatMap((row): AdminFeedback[] => {
+    const kind = FEEDBACK_KINDS.find((entry) => entry === row.kind);
+    if (!kind) return [];
+    return [
+      {
+        id: row.id,
+        kind,
+        message: row.message,
+        contact: row.contact,
+        username: row.user_id ? (usernames.get(row.user_id) ?? null) : null,
+        status: row.status === 'in_progress' ? 'in_progress' : 'new',
+        note: row.admin_note ?? '',
+        createdAt: row.created_at,
+      },
+    ];
+  });
   const bugList: AdminBugReport[] = (bugs.data ?? []).map((row) => ({
     id: row.id,
     code: row.code,
@@ -51,7 +58,7 @@ export const GET: APIRoute = async ({ locals }) => {
     userAgent: row.user_agent,
     locale: row.locale,
     comment: row.comment,
-    errors: Array.isArray(row.errors) ? (row.errors as { message: string; stack: string }[]) : [],
+    errors: Array.isArray(row.errors) ? row.errors.flatMap((entry) => (isObject(entry) && typeof entry.message === 'string' && typeof entry.stack === 'string' ? [{ message: entry.message, stack: entry.stack }] : [])) : [],
     status: row.status === 'in_progress' ? 'in_progress' : 'new',
     note: row.admin_note ?? '',
     createdAt: row.created_at,
@@ -63,7 +70,7 @@ export const PATCH: APIRoute = async ({ locals, request }) => {
   const gate = await adminRequest(locals);
   if (!gate.ok) return gate.response;
   const { db } = gate;
-  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = (await readJsonOrNull(request)) as Record<string, unknown> | null;
   if (!body || !isType(body.type) || typeof body.id !== 'string' || !UUID.test(body.id)) return json({ error: 'invalidRequest' }, 400);
   const change: { status?: string; admin_note?: string | null; updated_at: string } = { updated_at: new Date().toISOString() };
   if (body.status !== undefined) {

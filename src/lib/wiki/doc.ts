@@ -10,6 +10,7 @@
  * fragments (secrets.ts) and leave a `veil` / `veilBlock` placeholder when
  * the DM chose to show a veil.
  */
+import { UUID } from '../validate';
 
 export const WIKI_DOC_LIMITS = { nodes: 20_000, depth: 24, text: 200_000, href: 2_000 } as const;
 
@@ -68,7 +69,6 @@ export interface WikiDoc {
   content: WikiNode[];
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const emptyWikiDoc = (): WikiDoc => ({ type: 'doc', content: [{ type: 'paragraph' }] });
 

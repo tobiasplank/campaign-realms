@@ -8,6 +8,8 @@
 import type { ContentRecord } from '../campaignContent/wire';
 import type { OpenWikiComment } from './comments';
 import type { OpenWikiItem } from './store';
+import { fetchWire, type ErrorFactory } from '../api/client';
+import { arr, looseObject, obj, str } from '../api/wire';
 
 export interface WikiRead {
   contentId: string;
@@ -16,23 +18,18 @@ export interface WikiRead {
 
 const readsUrl = (campaignId: string) => `/api/campaigns/${campaignId}/wiki-reads`;
 
-async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...init.headers } });
-  const body = (await response.json().catch(() => ({}))) as { success?: boolean; error?: string } & T;
-  if (!response.ok || body.success === false) throw new Error(body.error ?? response.statusText);
-  return body;
-}
+const wikiError: ErrorFactory = (status, message) => new Error(message ?? String(status));
 
 /** Last read time per entry id */
 export async function fetchWikiReads(campaignId: string): Promise<Map<string, string>> {
-  const { reads } = await request<{ reads: WikiRead[] }>(readsUrl(campaignId));
+  const { reads } = await fetchWire(readsUrl(campaignId), undefined, looseObject({ reads: arr(obj({ contentId: str, readAt: str })) }), wikiError, { requireSuccess: true });
   return new Map(reads.map((read) => [read.contentId, read.readAt]));
 }
 
 /** Marks an entry read now; returns the server's time */
 export async function markWikiRead(campaignId: string, contentId: string): Promise<string> {
-  const { readAt } = await request<{ readAt: string }>(readsUrl(campaignId), { method: 'POST', body: JSON.stringify({ contentId }) });
-  return readAt;
+  const init = { method: 'POST', body: JSON.stringify({ contentId }) };
+  return (await fetchWire(readsUrl(campaignId), init, looseObject({ readAt: str }), wikiError, { requireSuccess: true })).readAt;
 }
 
 /** Latest change of a row by someone else, or null */

@@ -1,0 +1,40 @@
+/* Body readers of the API routes (audit fix plan WP-11) */
+import { describe, expect, it } from 'vitest';
+import { readJsonBody, readTextFields } from '../http';
+
+describe('readJsonBody', () => {
+  const request = (body: string, headers: Record<string, string> = {}) => new Request('http://x', { method: 'PUT', body, headers });
+
+  it('parses bodies within the limit', async () => {
+    expect(await readJsonBody(request('{"a":1}'), 100)).toEqual({ ok: true, value: { a: 1 } });
+  });
+
+  it('rejects bodies above the limit, declared or actual', async () => {
+    expect(await readJsonBody(request('{}', { 'content-length': '5000' }), 100)).toEqual({ ok: false, status: 413 });
+    expect(await readJsonBody(request(`"${'x'.repeat(200)}"`), 100)).toEqual({ ok: false, status: 413 });
+  });
+
+  it('rejects invalid JSON', async () => {
+    expect(await readJsonBody(request('{'), 100)).toEqual({ ok: false, status: 400 });
+  });
+});
+
+describe('readTextFields', () => {
+  const jsonRequest = (body: unknown) =>
+    new Request('http://x', { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
+
+  it('reads named text fields from JSON and forms, missing ones as empty', async () => {
+    expect(await readTextFields(jsonRequest({ code: '123456', redirect: null }), ['code', 'redirect'])).toEqual({ code: '123456', redirect: '' });
+    const form = new URLSearchParams({ identifier: 'a', password: 'b' });
+    const request = new Request('http://x', { method: 'POST', body: form, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+    expect(await readTextFields(request, ['identifier', 'password', 'redirect'])).toEqual({ identifier: 'a', password: 'b', redirect: '' });
+  });
+
+  it('rejects unknown keys, non-text values, long texts and other content types', async () => {
+    expect(await readTextFields(jsonRequest({ code: '1', extra: '2' }), ['code'])).toBeNull();
+    expect(await readTextFields(jsonRequest({ code: 123456 }), ['code'])).toBeNull();
+    expect(await readTextFields(jsonRequest({ code: 'x'.repeat(65) }), ['code'], 64)).toBeNull();
+    expect(await readTextFields(jsonRequest(['code']), ['code'])).toBeNull();
+    expect(await readTextFields(new Request('http://x', { method: 'POST', body: '{}' }), ['code'])).toBeNull();
+  });
+});

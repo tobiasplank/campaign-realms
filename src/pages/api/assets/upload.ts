@@ -1,6 +1,10 @@
+/**
+ * POST /api/assets/upload: stores an image after reserving its quota in
+ * media_objects ([SEC-9]).
+ */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
-import { json } from '../../../lib/http';
+import { json, readFormBody } from '../../../lib/http';
 import { resolveLocale, translate } from '../../../i18n';
 import { isAllowedAssetBucket, type AllowedAssetBucket } from '../../../lib/assets';
 import {
@@ -9,6 +13,7 @@ import {
   quotaExceededResponse,
   uploadMedia,
 } from '../../../lib/storage/media';
+import { errorCode } from '../../../lib/api/errors';
 
 interface BucketConfig {
   maxBytes: number;
@@ -16,6 +21,9 @@ interface BucketConfig {
   /** Files in this bucket always belong to a campaign */
   campaignRequired: boolean;
 }
+
+/** Room for the multipart boundaries and the other form fields */
+const FORM_OVERHEAD_BYTES = 64 * 1024;
 
 const BUCKET_CONFIGS: Record<AllowedAssetBucket, BucketConfig> = {
   'campaign-thumbnails': {
@@ -49,6 +57,8 @@ const EXTENSIONS: Record<string, string> = {
  * `bucket`, optional `campaignId` (charges the file to that campaign; only
  * owner, co-owner and DM may add campaign media).
  */
+const MAX_FORM_BYTES = Math.max(...Object.values(BUCKET_CONFIGS).map((config) => config.maxBytes)) + FORM_OVERHEAD_BYTES;
+
 export const POST: APIRoute = async (context) => {
   const locale = context.locals.locale || resolveLocale(context);
   const supabase = createSupabaseServerClient(context);
@@ -61,7 +71,12 @@ export const POST: APIRoute = async (context) => {
   if (!service) return mediaUnavailableResponse(locale);
 
   try {
-    const formData = await context.request.formData();
+    // Capped before parsing: the largest bucket plus room for the form fields
+    const form = await readFormBody(context.request, MAX_FORM_BYTES);
+    if (!form.ok) {
+      return json({ success: false, error: translate(locale, form.status === 413 ? 'storage.fileTooLarge' : 'storage.noFile') }, form.status);
+    }
+    const formData = form.form;
     const file = formData.get('file');
     const bucket = formData.get('bucket')?.toString() ?? '';
     const campaignField = formData.get('campaignId')?.toString() ?? '';
@@ -89,7 +104,7 @@ export const POST: APIRoute = async (context) => {
     if (!result.ok) {
       if (result.reason === 'quota') return quotaExceededResponse(result.quota, locale);
       if (result.reason === 'forbidden') return json({ success: false, error: translate(locale, 'storage.forbidden') }, 403);
-      console.warn(`[assets/upload] Upload to '${bucket}' failed:`, result.message);
+      console.warn(`[assets/upload] Upload to '${bucket}' failed:`, errorCode(result));
       return json({ success: false, error: translate(locale, 'storage.uploadFailed') }, 500);
     }
 
@@ -102,7 +117,7 @@ export const POST: APIRoute = async (context) => {
       contentType: file.type,
     });
   } catch (err) {
-    console.error('[assets/upload] Request failed:', err);
+    console.error('[assets/upload] Request failed:', errorCode(err));
     return json({ success: false, error: translate(locale, 'storage.uploadFailed') }, 500);
   }
 };
