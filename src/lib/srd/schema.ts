@@ -26,7 +26,7 @@ import {
   type FeatCategory,
   type LocalizedText,
 } from './content.ts';
-import { isObject } from '../validate';
+import { isObject } from '../validate.ts';
 
 // ---------------------------------------------------------------------------
 // Shared vocabularies
