@@ -4685,6 +4685,7 @@ export const de: TranslationDictionary = {
       undo: "Rückgängig",
       logCount: "Aktionsprotokoll ({count})",
       card: { title: "{actor} setzt {action} gegen {target} ein", critical: "Kritischer Treffer", dropped: "(verworfen)", damage: "{amount} Schaden" },
+      damageLater: { roll: "Schaden würfeln", waiting: "Schaden erst nach dem Treffer", open: "Treffer, Schaden offen" },
       lineAction: "{actor} setzt {action} gegen {target} ein: {result}.",
       result: {
         hit: "Treffer {amount}",
@@ -4905,6 +4906,7 @@ export const de: TranslationDictionary = {
       attackCritical: "{attacker} greift {target} mit {attack} an: kritischer Treffer ({total}).",
       resolved: "{attacker} gegen {target}: {outcome}, {amount} Schaden.",
       resolvedNoDamage: "{attacker} gegen {target}: {outcome}.",
+      damageRolled: "{attacker} würfelt {amount} Schaden gegen {target}.",
       conditionOn: "{name}: {condition}.",
       conditionOff: "{name}: nicht mehr {condition}.",
       concentrationOn: "{name} konzentriert sich.",

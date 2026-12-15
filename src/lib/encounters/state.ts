@@ -17,7 +17,7 @@ import { campOf, type EncounterSide, type Slide } from './prepared';
 import { exhaustedSpeed, HIDE_FROM_LEAD, LEAD_MAX, leadChange, speedBonus, strainDc, type ChaseValues, type PursuitMove, type PursuitQuarry } from './pursuit';
 import type { ToggleCondition } from '../play/conditions';
 import type { Ability } from '../srd/schema';
-import { applyHpChange, attackTotal, concentrationDc, damageTotal, isCritical, naturalOf, rolledTotal, type ActionCost, type AttackMode, type AttackOption, type AttackOutcome, type CombatantImage, type CombatantKind, type DmEvent, type EncounterEvent, type ExtraCost, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type ResourceEntry, type Revealed, type RewardPlan, type EncounterResult } from './events';
+import { applyHpChange, outcomeAmount, parseDamage, attackTotal, concentrationDc, damageTotal, isCritical, naturalOf, rolledTotal, type ActionCost, type AttackMode, type AttackOption, type AttackOutcome, type CombatantImage, type CombatantKind, type DmEvent, type EncounterEvent, type ExtraCost, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type RolledDice, type ResourceEntry, type Revealed, type RewardPlan, type EncounterResult } from './events';
 
 export interface Combatant {
   pid: string;
@@ -138,6 +138,10 @@ export interface AttackRecord {
   /** Attacks: the d20s and how they were rolled, for the result card (G4) */
   dice?: number[];
   mode?: AttackMode;
+  /** Attacks of player characters: the damage formula still to roll after the hit (G4) */
+  later?: string;
+  /** The damage came with its own roll after the hit */
+  rolledLater?: true;
 }
 
 /** A change to a player character's hit points the owner's browser books (phase P6b, P6c) */
@@ -263,6 +267,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if (event.t === 'attack' && (!find(event.pid) || !find(event.target))) continue;
     if ((event.t === 'saveact' || event.t === 'effect') && !find(event.pid)) continue;
     if (event.t === 'save' && !owedSave(event.act, event.pid)) continue;
+    if (event.t === 'dmg' && !damageOwed(event.attack, event.target, event.damage)) continue;
     state.accepted.push(entry.seq);
     if (event.t === 'attack' || event.t === 'saveact' || event.t === 'effect') spend(event.pid, event.cost);
     switch (event.t) {
@@ -442,9 +447,19 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
           dice: event.dice,
           mode: event.mode,
           ...(event.level ? { level: event.level } : {}),
+          ...(event.later ? { later: event.later } : {}),
         });
         if (event.conc) startConcentration(event.pid);
         break;
+      case 'dmg': {
+        const record = recordOf(event.attack, event.target)!;
+        record.damage = rolledTotal(event.damage);
+        record.later = undefined;
+        record.rolledLater = true;
+        // Once the hit stands, the damage counts at once; a pending attack takes it when it is resolved
+        if (record.outcome === 'hit' || record.outcome === 'half') settle(record, record.outcome, outcomeAmount(record.outcome, record.damage), entry.seq);
+        break;
+      }
       case 'saveact':
         for (const target of event.targets) {
           if (!find(target)) continue;
@@ -662,13 +677,14 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
   /** Sets an outcome and applies the change in hit points against what was applied before */
   function settle(record: AttackRecord, outcome: AttackOutcome, amount: number, seq: number) {
     const first = record.outcome === 'pending';
+    const before = record.applied;
     // Healing counts the other way round
     const delta = (amount - record.applied) * (record.heals ? -1 : 1);
     record.outcome = outcome;
     record.applied = amount;
     const target = find(record.target);
     if (!target || delta === 0) return;
-    const critical = delta > 0 && first && record.critical;
+    const critical = delta > 0 && (first || before === 0) && record.critical;
     if (target.kind === 'pc') {
       target.pendingHp++;
       state.pcEffects.push({ seq, pid: target.pid, change: delta > 0 ? 'damage' : 'heal', amount: Math.abs(delta), critical });
@@ -681,6 +697,15 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
 
   function recordOf(seq: number, target: string | undefined): AttackRecord | undefined {
     return state.attacks.find((item) => item.seq === seq && (target === undefined || item.target === target));
+  }
+
+  /** An attack whose damage is still to roll, with dice that fit its formula and a Critical Hit */
+  function damageOwed(seq: number, target: string, damage: RolledDice): boolean {
+    const record = state.attacks.find((item) => item.seq === seq && item.target === target && item.kind === 'attack');
+    if (!record?.later || record.outcome === 'miss' || record.outcome === 'none' || damage.formula !== record.later) return false;
+    const parsed = parseDamage(record.later);
+    const count = parsed ? parsed.terms.reduce((sum, term) => sum + term.count, 0) * (record.critical ? 2 : 1) : -1;
+    return damage.dice.length === count;
   }
 
   /** A save the target still owes */
@@ -723,6 +748,11 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if (authorId === null) return false;
     if (event.t === 'attack' || event.t === 'saveact' || event.t === 'effect' || event.t === 'save') {
       const item = find(event.pid);
+      return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
+    }
+    if (event.t === 'dmg') {
+      const record = recordOf(event.attack, event.target);
+      const item = record ? find(record.pid) : undefined;
       return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
     }
     if (event.t === 'init') {

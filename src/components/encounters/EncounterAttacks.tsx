@@ -24,7 +24,7 @@ import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import { castOptions, castWith, type CastOption } from '../../lib/play/spellbook';
-import { actionEvents, type SpellAction } from '../../lib/encounters/actions';
+import { actionEvents, damageRoll, type SpellAction } from '../../lib/encounters/actions';
 import type { OutgoingEvent } from '../../lib/encounters/client';
 import { ACTION_COSTS, actionKind, parseDamage, type AttackMode, type AttackOption, type AttackOutcome } from '../../lib/encounters/events';
 import type { AttackRecord, Combatant, EncounterState } from '../../lib/encounters/state';
@@ -186,7 +186,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     const limited = resourceOf(option);
     // Outside the own turn an action is a Reaction (G5)
     const cost = option.cost ?? (actor.pid === state.turn ? undefined : 'reaction');
-    const events = actionEvents(actor.pid, option, needsTargets ? targets : [], kind === 'attack' ? mode : 'normal', spell && castLevel > 0 ? castLevel : undefined, undefined, cost);
+    // Player characters roll the damage of an attack as its own step once it hit (G4)
+    const events = actionEvents(actor.pid, option, needsTargets ? targets : [], kind === 'attack' ? mode : 'normal', spell && castLevel > 0 ? castLevel : undefined, undefined, cost, !!actor.characterId);
     // A limited stat block action (Recharge, X/Day) spends its use with it
     if (limited) events.push({ scope: 'gm', event: { t: 'use', pid: actor.pid, key: limited.key, delta: 1 } });
     const stored = await onSend(events);
@@ -197,6 +198,11 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     if (queue) setQueue(more ? { ...queue, step: queue.step + 1 } : null);
     // Multiattack stays on its target for the next step; otherwise the rolls show
     if (!more) setTab('rolls');
+  };
+
+  const rollDamage = (record: AttackRecord) => {
+    const event = damageRoll(record);
+    if (event) void onSend([{ scope: 'all', event }]);
   };
 
   /** The limited ability behind a stat block action (Fire Breath with Recharge, Spellcasting X/Day) */
@@ -389,7 +395,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
         ) : (
           <ul className="grid gap-2 @md:grid-cols-2" aria-live="polite">
             {rolled.map((record) => (
-              <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} nameOf={nameOf} />
+              <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} nameOf={nameOf} busy={busy} onDamage={rollDamage} />
             ))}
           </ul>
         )}

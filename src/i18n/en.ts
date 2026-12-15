@@ -4683,6 +4683,7 @@ export const en = {
       undo: "Undo",
       logCount: "Action log ({count})",
       card: { title: "{actor} uses {action} on {target}", critical: "Critical hit", dropped: "(dropped)", damage: "{amount} damage" },
+      damageLater: { roll: "Roll damage", waiting: "Damage once it hits", open: "Hit, damage to roll" },
       lineAction: "{actor} uses {action} on {target}: {result}.",
       result: {
         hit: "Hit {amount}",
@@ -4903,6 +4904,7 @@ export const en = {
       attackCritical: "{attacker} attacks {target} with {attack}: critical hit ({total}).",
       resolved: "{attacker} against {target}: {outcome}, {amount} damage.",
       resolvedNoDamage: "{attacker} against {target}: {outcome}.",
+      damageRolled: "{attacker} rolls {amount} damage against {target}.",
       conditionOn: "{name} is now {condition}.",
       conditionOff: "{name} is no longer {condition}.",
       concentrationOn: "{name} concentrates.",

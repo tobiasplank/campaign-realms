@@ -5,7 +5,7 @@
  */
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../ui/format';
-import type { EncounterEvent, PublicEvent } from './events';
+import { rolledTotal, type EncounterEvent, type PublicEvent } from './events';
 import { deriveState, type Authority } from './state';
 
 export interface EventLine {
@@ -97,6 +97,10 @@ export function describeEncounter(
         return event.outcome === 'miss' || event.outcome === 'none'
           ? formatMessage(t.resolvedNoDamage, { attacker: name(record.pid), target: name(record.target), outcome })
           : formatMessage(t.resolved, { attacker: name(record.pid), target: name(record.target), outcome, amount: event.amount });
+      }
+      case 'dmg': {
+        const record = recordOf(event.attack, event.target);
+        return record ? formatMessage(t.damageRolled, { attacker: name(record.pid), target: name(record.target), amount: rolledTotal(event.damage) }) : null;
       }
       case 'cond':
         return formatMessage(event.on ? t.conditionOn : t.conditionOff, { name: name(event.pid), condition: conditions[event.condition] ?? event.condition });

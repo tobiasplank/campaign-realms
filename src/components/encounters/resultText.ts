@@ -25,5 +25,6 @@ export function resultText(record: AttackRecord, dictionary: TranslationDictiona
   if (record.outcome === 'pending') return t.result.pending;
   if (record.outcome === 'miss') return t.outcomes.miss;
   if (record.outcome === 'none') return t.outcomes.none;
+  if (record.later) return t.damageLater.open;
   return formatMessage(record.critical ? t.result.critical : t.result.hit, { amount: record.applied });
 }

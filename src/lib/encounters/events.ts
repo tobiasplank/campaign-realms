@@ -104,6 +104,8 @@ export type PublicEvent =
    * action or an effect (`target`); `override` replaces an earlier outcome
    */
   | { t: 'resolve'; attack: number; target?: string; outcome: AttackOutcome; amount: number; override?: true }
+  /** The damage of an attack rolled after its hit (G4); dice doubled on a Critical Hit */
+  | { t: 'dmg'; attack: number; target: string; damage: RolledDice }
   /** A condition on or off (phase P6d); for player characters it is booked into the sheet */
   | { t: 'cond'; pid: string; condition: ToggleCondition; on: boolean }
   /** Concentration starts or ends */
@@ -171,6 +173,11 @@ export interface AttackEvent {
   mod: number;
   /** Damage roll; dice doubled on a natural 20 */
   damage: RolledDice | null;
+  /**
+   * Damage rolled as its own step once the attack hit (G4, player
+   * characters): the formula, with `damage` null; a `dmg` event follows
+   */
+  later?: string;
   /** A spell: the slot level it was cast with */
   level?: number;
   /** The action starts concentration */
@@ -726,14 +733,15 @@ function parseTargets(value: unknown, max = ACTION_TARGETS_MAX): string[] | null
 }
 
 function parseAttack(value: Unknown): AttackEvent | null {
-  if (!only(value, ['t', 'pid', 'target', 'name', 'mode', 'dice', 'mod', 'damage', 'level', 'conc', 'cost'])) return null;
-  const { pid, target, name, mode, dice, mod, damage } = value;
+  if (!only(value, ['t', 'pid', 'target', 'name', 'mode', 'dice', 'mod', 'damage', 'later', 'level', 'conc', 'cost'])) return null;
+  const { pid, target, name, mode, dice, mod, damage, later } = value;
   if (!isPid(pid) || !isPid(target) || !isText(name, ATTACK_NAME_MAX) || !(ROLL_MODES as readonly unknown[]).includes(mode) || !isInt(mod, -10, 30)) return null;
   if (!isLevel(value.level) || !isConc(value.conc) || !isCost(value.cost)) return null;
   const count = mode === 'normal' ? 1 : 2;
   if (!Array.isArray(dice) || dice.length !== count || !dice.every((die) => isInt(die, 1, 20))) return null;
   const attackMode = mode as AttackMode;
   const base = { t: 'attack' as const, pid, target, name, mode: attackMode, dice: dice as number[], mod, ...extras(value) };
+  if (later !== undefined) return damage === null && typeof later === 'string' && later.length <= 40 && parseDamage(later) ? { ...base, damage: null, later } : null;
   if (damage === null) return { ...base, damage: null };
   const rolled = parseRolled(damage, naturalOf(attackMode, dice as number[]) === 20 ? 2 : 1);
   return rolled ? { ...base, damage: rolled } : null;
@@ -893,6 +901,12 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       if (value.target !== undefined && !isPid(value.target)) return null;
       if (!isInt(value.amount, 0, HP_MAX) || (value.override !== undefined && value.override !== true)) return null;
       return { t: 'resolve', attack: value.attack, ...(value.target !== undefined ? { target: value.target as string } : {}), outcome: value.outcome as AttackOutcome, amount: value.amount, ...(value.override ? { override: true as const } : {}) };
+    case 'dmg': {
+      if (!only(value, ['t', 'attack', 'target', 'damage']) || !isInt(value.attack, 1, 1_000_000) || !isPid(value.target)) return null;
+      // One set of dice, or two on a Critical Hit; the state checks which one the attack allows
+      const damage = parseRolled(value.damage) ?? parseRolled(value.damage, 2);
+      return damage ? { t: 'dmg', attack: value.attack, target: value.target, damage } : null;
+    }
     case 'chase':
       return only(value, ['t', 'quarry', 'lead', 'strainFrom']) && (PURSUIT_QUARRIES as readonly unknown[]).includes(value.quarry) && isLead(value.lead) && isStrainFrom(value.strainFrom)
         ? { t: 'chase', quarry: value.quarry as PursuitQuarry, lead: value.lead, strainFrom: value.strainFrom }

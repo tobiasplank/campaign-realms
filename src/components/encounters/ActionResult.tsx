@@ -5,6 +5,7 @@
  * hit, miss or critical hit, and the damage only once the attack hit. Saves
  * and effects show their short result.
  */
+import Button from '../base/Button';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
 import { naturalOf } from '../../lib/encounters/events';
@@ -16,9 +17,12 @@ interface ActionResultProps {
   record: AttackRecord;
   dictionary: TranslationDictionary;
   nameOf: (pid: string) => string;
+  /** The attacker's owner rolls the damage of a hit as its own step (G4) */
+  onDamage?: (record: AttackRecord) => void;
+  busy?: boolean;
 }
 
-export default function ActionResult({ record, dictionary, nameOf }: ActionResultProps) {
+export default function ActionResult({ record, dictionary, nameOf, onDamage, busy = false }: ActionResultProps) {
   const t = dictionary.encounters.attack;
   const play = dictionary.characters.play;
   const title = formatMessage(t.card.title, { actor: nameOf(record.pid), action: record.name, target: nameOf(record.target) });
@@ -59,7 +63,13 @@ export default function ActionResult({ record, dictionary, nameOf }: ActionResul
           {verdict}
         </span>
         {landed && record.applied > 0 && <span className="font-semibold text-danger">{formatMessage(t.card.damage, { amount: record.applied })}</span>}
+        {record.later && record.outcome === 'pending' && <span className="text-2xs text-fg-muted">{t.damageLater.waiting}</span>}
       </span>
+      {record.later && landed && onDamage && (
+        <Button variant="primary" size="sm" icon="dices" className="justify-self-start" disabled={busy} onClick={() => onDamage(record)}>
+          {t.damageLater.roll}
+        </Button>
+      )}
     </li>
   );
 }

@@ -32,7 +32,7 @@ import TurnSheetParts from './TurnSheetParts';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { formatMeasure } from '../../lib/ui/units';
 import type { OwnPlay } from './CharacterLink';
-import type { SpellAction } from '../../lib/encounters/actions';
+import { damageRoll, type SpellAction } from '../../lib/encounters/actions';
 import type { Ability } from '../../lib/srd/schema';
 import CombatantStatus from './CombatantStatus';
 import CombatantAvatar from './CombatantAvatar';
@@ -302,12 +302,13 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   }, [isDm, busy, state.attacks, pcArmor]);
 
   // DM roles bring the players' health description in line after damage or
-  // healing that took effect at once (effects of DM roles and players, G3)
+  // healing that took effect at once (effects of DM roles and players, G3;
+  // damage a player rolled after the hit, G4)
   const synced = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!isDm || busy !== null) return;
     const key = (record: AttackRecord) => `${record.seq}:${record.target}`;
-    const effects = state.attacks.filter((record) => record.kind === 'effect' && record.outcome === 'hit' && record.applied > 0);
+    const effects = state.attacks.filter((record) => (record.kind === 'effect' || record.rolledLater) && (record.outcome === 'hit' || record.outcome === 'half') && record.applied > 0);
     if (synced.current === null) {
       synced.current = new Set(effects.map(key));
       return;
@@ -462,6 +463,10 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
     );
   };
   /** What the acting combatant did this turn, for everyone to follow */
+  const rollDamage = (record: AttackRecord) => {
+    const event = damageRoll(record);
+    if (event) void send('damage', [{ scope: 'all', event }]);
+  };
   const turnLines = current ? state.attacks.filter((record) => record.pid === current.pid && record.seq > state.turnSeq) : [];
   const abilities = dictionary.rules.abilities;
   const savesHere = owedSaves.filter((record) => {
@@ -888,7 +893,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
           {turnLines.length > 0 && (
             <ul className="grid gap-2 sm:grid-cols-2" aria-label={t.thisTurn} aria-live="polite">
               {turnLines.map((record) => (
-                <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} nameOf={nameOf} />
+                <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} nameOf={nameOf} busy={!!busy} onDamage={mine(current) ? rollDamage : undefined} />
               ))}
             </ul>
           )}
