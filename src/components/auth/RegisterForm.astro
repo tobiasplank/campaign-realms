@@ -17,6 +17,8 @@ interface Props {
 const { redirect = '/dashboard', errorMessage = '', inviteCode = null } = Astro.props;
 // Only known error codes from the URL; free text there could be anything
 const errorKey = `auth.errors.${errorMessage}`;
+// One sentence with the link in its place, split where the link goes
+const [privacyBefore = '', privacyAfter = ''] = t('auth.register.privacyNotice', { link: '{link}' }).split('{link}');
 const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
 ---
 
@@ -86,7 +88,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
   </p>
 
   <p class="text-2xs text-fg-faint leading-tight">
-    {t('auth.register.privacyNotice')} <a href="/privacy" target="_blank" class="text-accent underline underline-offset-2">{t('auth.register.privacyLink')}</a>.
+    {privacyBefore}<a href="/privacy" target="_blank" class="text-accent underline underline-offset-2">{t('auth.register.privacyLink')}</a>{privacyAfter}
   </p>
 </Form>
 

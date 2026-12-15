@@ -4,12 +4,12 @@ import { en } from '../src/i18n/en.ts';
 import { de } from '../src/i18n/de.ts';
 import {
   calculateTargetDimensions,
-  formatBytes,
   CAMPAIGN_THUMBNAIL_PRESET,
   CHARACTER_AVATAR_PRESET,
   MAP_HIGH_RES_PRESET,
   PREVIEW_THUMBNAIL_PRESET,
 } from '../src/lib/images/compressor.ts';
+import { formatBytes } from '../src/lib/storage/quota.ts';
 import {
   toAssetProxyUrl,
   parseAssetProxyUrl,
@@ -68,11 +68,11 @@ console.log('  [ok] Smart resizing and aspect ratio preservation verified.');
 
 // 3. Verify Byte Formatter
 console.log('3. Verifying byte formatting utility...');
-assert.strictEqual(formatBytes(0), '0 B');
-assert.strictEqual(formatBytes(512), '512 B');
-assert.strictEqual(formatBytes(1024), '1 KB');
-assert.strictEqual(formatBytes(350 * 1024), '350 KB');
-assert.strictEqual(formatBytes(1048576), '1 MB');
+assert.strictEqual(formatBytes(0, 'en'), '0 B');
+assert.strictEqual(formatBytes(512, 'en'), '512 B');
+assert.strictEqual(formatBytes(1024, 'en'), '1 KB');
+assert.strictEqual(formatBytes(350 * 1024, 'en'), '350 KB');
+assert.strictEqual(formatBytes(1048576, 'en'), '1 MB');
 console.log('  [ok] Byte formatter verified.');
 
 // 4. Verify Supabase Storage Specifications & MIME Types

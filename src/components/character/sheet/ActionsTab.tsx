@@ -22,6 +22,7 @@ import type { RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
 import { STANDARD_ACTIONS, type StandardAction } from './standardActions';
+import { compareLabels } from '../../../lib/ui/collate';
 
 interface ActionsTabProps {
   sheet: CharacterSheet;
@@ -43,7 +44,7 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
   const visible = useSearchFilter();
   const shows = useSearchModule();
   // A to Z in the reader's language; columns read top to bottom like the skills
-  const actions = STANDARD_ACTIONS.filter((action) => visible(searchId.action(action))).sort((a, b) => t.actions[a].name.localeCompare(t.actions[b].name));
+  const actions = STANDARD_ACTIONS.filter((action) => visible(searchId.action(action))).sort((a, b) => compareLabels(t.actions[a].name, t.actions[b].name));
   // Rules of a use: the spell of a free cast, otherwise the class feature the counter belongs to
   const useText = (use: PlayResource): string => {
     const cast = sheet.freeCasts?.find((entry) => entry.key === use.key);

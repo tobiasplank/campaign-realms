@@ -30,6 +30,7 @@ import { itemUse } from '../../../lib/items/use';
 import NumberStepper from '../../base/NumberStepper';
 import type { ItemData } from '../../../lib/srd/schema';
 import { formatMessage } from '../../../lib/ui/format';
+import { compareLabels } from '../../../lib/ui/collate';
 
 /** Data type of a dragged inventory line */
 export const DRAG_TYPE = 'application/x-realm-item';
@@ -272,7 +273,7 @@ function SlotDialog({
         return line && fitsSlot(itemOf(line.ref), slot) && !blocked?.(line) ? [{ line, quantity: item.quantity }] : [];
       })
       .filter(({ line }) => !needle || labelOf(line).toLocaleLowerCase().includes(needle))
-      .sort((a, b) => labelOf(a.line).localeCompare(labelOf(b.line)));
+      .sort((a, b) => compareLabels(labelOf(a.line), labelOf(b.line)));
   }, [items, itemOf, labelOf, query, slot, blocked]);
   const versatileInHand = slot === 'mainHand' && current && handednessOf(itemOf(current.ref)) === 'versatile';
   const light = current ? itemUse(itemOf(current.ref)).light : undefined;

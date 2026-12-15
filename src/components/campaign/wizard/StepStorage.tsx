@@ -1,5 +1,6 @@
 import MeterRow from '../../base/MeterRow';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
+import { formatMessage } from '../../../lib/ui/format';
 import { CAMPAIGN_STORAGE_MODULES, formatBytes, type CampaignStorageModule, type StorageLimits, type StorageUsage } from '../../../lib/storage/quota';
 import type { IconName } from '../../base/Icon';
 import type { CampaignWizardText } from './types';
@@ -23,7 +24,7 @@ interface StepStorageProps {
 export default function StepStorage({ storage, lang, t }: StepStorageProps) {
   const s = t.storage;
   const value = (used: number, limit: number) =>
-    s.value.replace('{used}', formatBytes(used, lang)).replace('{limit}', formatBytes(limit, lang));
+    formatMessage(s.value, { used: formatBytes(used, lang), limit: formatBytes(limit, lang) });
 
   return (
     <div className="space-y-6">

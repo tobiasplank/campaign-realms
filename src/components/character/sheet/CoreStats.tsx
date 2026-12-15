@@ -13,6 +13,7 @@ import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
 import type { RulesLabels } from '../labels';
+import { formatUnits } from '../../../lib/ui/units';
 
 interface CoreStatsProps {
   sheet: CharacterSheet;
@@ -108,7 +109,7 @@ export default function CoreStats({ sheet, labels, dictionary, roller, speed }: 
         t.speed,
         <div className="realm-stat-tile">
           <span className="block text-2xs text-fg-muted whitespace-nowrap">{t.speed}</span>
-          <span className={`block font-mono text-2xl font-bold leading-tight ${reduced ? 'text-warning' : 'text-fg'}`}>{formatMessage(t.feet, { value: speed ?? sheet.speed })}</span>
+          <span className={`block font-mono text-2xl font-bold leading-tight ${reduced ? 'text-warning' : 'text-fg'}`}>{formatMessage(t.feet, { value: formatUnits(speed ?? sheet.speed, 'foot') })}</span>
         </div>,
       )}
       {host(
@@ -138,9 +139,9 @@ export default function CoreStats({ sheet, labels, dictionary, roller, speed }: 
         )}
         {detail === 'speed' && (
           <div className="space-y-3">
-            <StatFacts rows={[[t.speed, formatMessage(t.feet, { value: speed ?? sheet.speed })]]} />
+            <StatFacts rows={[[t.speed, formatMessage(t.feet, { value: formatUnits(speed ?? sheet.speed, 'foot') })]]} />
             <p className="text-sm text-fg-secondary">{info.stats.speed}</p>
-            {reduced && <p className="text-xs text-warning">{formatMessage(info.stats.speedReduced, { speed: formatMessage(t.feet, { value: sheet.speed }) })}</p>}
+            {reduced && <p className="text-xs text-warning">{formatMessage(info.stats.speedReduced, { speed: formatMessage(t.feet, { value: formatUnits(sheet.speed, 'foot') }) })}</p>}
           </div>
         )}
         {detail === 'proficiency' && (

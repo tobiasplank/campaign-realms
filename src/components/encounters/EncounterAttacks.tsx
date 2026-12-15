@@ -426,8 +426,8 @@ export function attackLine(record: AttackRecord, name: (pid: string) => string, 
   const t = dictionary.encounters.attack;
   if (record.kind !== 'attack') return formatMessage(t.lineAction, { actor: name(record.pid), target: name(record.target), action: record.name, result: resultText(record, dictionary) });
   const head = formatMessage(record.critical ? t.lineCritical : t.line, { attacker: name(record.pid), target: name(record.target), attack: record.name, total: record.total });
-  if (record.outcome === 'pending') return `${head} ${t.pending}`;
-  if (record.outcome === 'void') return `${head} ${t.result.void}.`;
+  if (record.outcome === 'pending') return formatMessage(t.lineWith, { line: head, result: t.pending });
+  if (record.outcome === 'void') return formatMessage(t.lineWith, { line: head, result: t.result.void });
   const result = record.outcome === 'miss' || record.outcome === 'none' ? t.outcomes[record.outcome] : formatMessage(t.withDamage, { outcome: t.outcomes[record.outcome], amount: record.applied });
-  return `${head} ${result}.`;
+  return formatMessage(t.lineWith, { line: head, result });
 }

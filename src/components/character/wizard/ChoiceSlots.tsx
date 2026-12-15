@@ -216,7 +216,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
                       description={slot.kind === 'equipment-option' ? undefined : note || undefined}
                       checked={checked}
                       disabled={fixed || (!checked && full && !single) || (!checked && blocked !== null)}
-                      hint={fixed ? t.choices.kept : blockedLabel && checked ? `${t.choices.takenConflict} ${blockedLabel}` : (blockedLabel ?? approvalHint)}
+                      hint={fixed ? t.choices.kept : blockedLabel && checked ? formatMessage(t.choices.takenConflict, { reason: blockedLabel }) : (blockedLabel ?? approvalHint)}
                       hintTone={blocked && checked ? 'warning' : 'muted'}
                       onSelect={() => {
                         if (single) setPicks(slot, checked ? [] : [value]);

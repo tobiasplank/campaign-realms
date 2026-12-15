@@ -21,6 +21,7 @@ import {
 } from '../campaignContent/client';
 import type { NotePayload, PartyCast, RulesetManifest } from '../campaignContent/payload';
 import { saveWithRetry } from '../campaignContent/library';
+import { compareLabels } from '../ui/collate';
 
 export interface PartyMembership {
   partyId: string;
@@ -62,7 +63,7 @@ export async function loadParties(campaignId: string, keys: CampaignKeys, identi
     const { payload } = result.value;
     parties.push({ id: result.handle.id, lineageId: payload.lineageId, name: payload.name, description: payload.body, cast: payload.cast ?? 'pc', handle: result.handle });
   }
-  return parties.sort((a, b) => nameOf(a.name).localeCompare(nameOf(b.name)));
+  return parties.sort((a, b) => compareLabels(nameOf(a.name), nameOf(b.name)));
 }
 
 /** Creates or renames a party; texts in other languages are kept */

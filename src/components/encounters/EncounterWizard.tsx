@@ -250,7 +250,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
             <div className="flex items-center justify-between gap-3">
               <h2 id="review-sides" className="font-serif font-bold text-heading">
                 {formatMessage(w.versus, { friends: counts.friend, foes: counts.foe })}
-                {current.pursuit && <span className="ml-2 text-sm font-normal text-fg-secondary">{`· ${t.pursuit.title}: ${t.pursuit.quarries[current.pursuit.quarry]}`}</span>}
+                {current.pursuit && <span className="ml-2 text-sm font-normal text-fg-secondary">{formatMessage(t.pursuit.summary, { quarry: t.pursuit.quarries[current.pursuit.quarry] })}</span>}
               </h2>
               <button type="button" className="realm-details-link" onClick={() => goTo('participants')}>
                 {w.editStep}

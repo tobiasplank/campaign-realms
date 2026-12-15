@@ -49,6 +49,7 @@ import { loadConditionSettings } from '../items/conditionStore';
 import type { ItemData } from '../srd/schema';
 import { addJournalEvent, emptyShopSecret, splitAdjustmentNotes, type BaseStockLine, type DeclineReason, type ShopEvent, type ShopPayload, type ShopSecretPayload } from './shop';
 import { bookCash, bookStock, checkTrade, restockShop, plunderShop, itemInfoOf, orderItems, type Customer, type ItemInfo, type PricedOrder, type ShopOrder } from './order';
+import { compareLabels } from '../ui/collate';
 
 export type ShopVisibility = Extract<CampaignContentVisibility, 'party' | 'gm' | 'selected'>;
 
@@ -77,7 +78,7 @@ export async function loadShops(campaignId: string, keys: CampaignKeys, identity
       }
     }),
   );
-  return shops.map((shop) => ({ ...shop, secret: secrets.get(shop.id) ?? null })).sort((a, b) => a.payload.name.localeCompare(b.payload.name));
+  return shops.map((shop) => ({ ...shop, secret: secrets.get(shop.id) ?? null })).sort((a, b) => compareLabels(a.payload.name, b.payload.name));
 }
 
 export { fetchWikiRecipients as fetchShopRecipients };

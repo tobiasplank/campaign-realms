@@ -82,8 +82,8 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
       const rollMode = combinedMode(mode, adjustment);
       const modifier = base + adjustment.modifier;
       const note = [
-        adjustment.advantage.length > 0 ? `${play.advantage}: ${names(adjustment.advantage)}` : null,
-        adjustment.disadvantage.length > 0 ? `${play.disadvantage}: ${names(adjustment.disadvantage)}` : null,
+        adjustment.advantage.length > 0 ? formatMessage(play.advantageFrom, { reasons: names(adjustment.advantage) }) : null,
+        adjustment.disadvantage.length > 0 ? formatMessage(play.disadvantageFrom, { reasons: names(adjustment.disadvantage) }) : null,
         adjustment.modifier !== 0 ? formatMessage(texts.exhaustionNote, { value: adjustment.modifier }) : null,
       ]
         .filter(Boolean)

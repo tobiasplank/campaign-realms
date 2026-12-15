@@ -65,7 +65,6 @@ The `.env*.example` files are templates without values. Real `.env` files are ne
 | `pnpm dlx supabase migration new <name>` | Create a new migration file |
 | `pnpm dlx supabase migration up` | Apply pending migrations to the local database |
 | `pnpm dlx supabase db diff` | Show schema drift between migrations and the local database |
-| `node scripts/verify-campaign-flow.mjs` | Check the campaign flow (i18n consistency and more) |
 | `node scripts/verify-asset-pipeline.mjs` | Check the asset / WebP pipeline |
 
 ## Project structure

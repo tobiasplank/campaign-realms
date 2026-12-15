@@ -115,7 +115,7 @@ export default function ParticipantBoard({ dictionary, options, participants, on
                   <span className="block truncate text-sm font-semibold text-fg">{option.name}</span>
                   <span className="block truncate text-2xs text-fg-muted">
                     {t.sourceNames[option.source]}
-                    {option.detail && ` · ${t.challenge} ${option.detail}`}
+                    {option.detail && ` · ${formatMessage(t.challengeValue, { cr: option.detail })}`}
                   </span>
                 </button>
                 <span className="realm-cover__keep flex items-center gap-2">

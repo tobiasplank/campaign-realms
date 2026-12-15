@@ -371,7 +371,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       entry: (entry.contentId && wikiTitles.get(entry.contentId)) || logT.unknownEntry,
       encounter: (entry.encounterId && encounterTitles.get(entry.encounterId)) || logT.unknownEncounter,
     });
-    return group.entries.length > 1 ? `${text} ${formatMessage(t.since.more, { count: group.entries.length - 1 })}` : text;
+    return group.entries.length > 1 ? formatMessage(t.since.titlesMore, { titles: text, count: group.entries.length - 1 }) : text;
   };
 
   // Own actions are no news; entries marked read stay hidden
@@ -409,9 +409,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     );
   const logsHref = campaignLogsPath(campaignPublicId);
   const codexHref = `${campaignPath(campaignPublicId)}/codex`;
-  const wikiNewsTitles =
-    wikiNews.slice(0, WIKI_TITLES_SHOWN).map((entry) => entry.title).join(', ') +
-    (wikiNews.length > WIKI_TITLES_SHOWN ? ` ${formatMessage(t.since.more, { count: wikiNews.length - WIKI_TITLES_SHOWN })}` : '');
+  const shownTitles = wikiNews.slice(0, WIKI_TITLES_SHOWN).map((entry) => entry.title).join(', ');
+  const wikiNewsTitles = wikiNews.length > WIKI_TITLES_SHOWN ? formatMessage(t.since.titlesMore, { titles: shownTitles, count: wikiNews.length - WIKI_TITLES_SHOWN }) : shownTitles;
 
   const showAttention = attentionFailed || total > 0;
   // Nothing open and nothing new: no block at all, so the spacing below the banner stays even

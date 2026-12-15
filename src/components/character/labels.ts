@@ -65,7 +65,7 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
         return item.quantity > 1 ? `${item.quantity} ${name}` : name;
       }
       if (item.matchesToolChoice) return choices.equipmentMatchesTool;
-      const groups = item.groups.map((group) => lookup(rules.itemGroups, group)).join(` ${choices.or} `);
+      const groups = new Intl.ListFormat(locale, { type: 'disjunction' }).format(item.groups.map((group) => lookup(rules.itemGroups, group)));
       return formatMessage(choices.equipmentAnyOf, { groups });
     });
     if (option.coins > 0) parts.push(gp(option.coins));

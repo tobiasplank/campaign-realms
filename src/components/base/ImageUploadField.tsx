@@ -16,10 +16,10 @@ import ImageCropEditor from './ImageCropEditor';
 import { cropStyle, type ImageCrops, type ImageUse } from '../../lib/images/crop';
 import {
   compressWithDualVariants,
-  formatBytes,
   isImageFile,
   type CompressionOptions,
 } from '../../lib/images/compressor';
+import { formatBytes } from '../../lib/storage/quota';
 import type { TranslationDictionary } from '../../i18n/en';
 
 export interface ImageUploadValue {
@@ -151,7 +151,7 @@ export default function ImageUploadField({
                 <Icon name="zap" />
                 <span>WebP</span>
                 <span aria-hidden="true">·</span>
-                <span>{formatBytes(value.stats.compressedSize)}</span>
+                <span>{formatBytes(value.stats.compressedSize, document.documentElement.lang)}</span>
                 <span>(-{value.stats.ratio}%)</span>
               </span>
             )}

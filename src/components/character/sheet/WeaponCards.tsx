@@ -32,6 +32,7 @@ import { useItemCareContext } from '../useItemCare';
 import ConditionRing from './ConditionRing';
 import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter } from './searchContext';
+import { formatUnits } from '../../../lib/ui/units';
 
 type Hands = 'none' | 'main' | 'off' | 'both';
 
@@ -256,7 +257,7 @@ function WeaponDetails({ attack, sheet, content, labels, dictionary }: { attack:
     [w.damage, `${localDice(attack.damage, rolls)} ${vocabulary.damageTypes[attack.damageType]}`],
     ...(attack.versatile ? [[w.versatile, localDice(attack.versatile, rolls)] as [string, string]] : []),
     ...(weapon ? [[w.category, dictionary.contentWizard.item.weaponCategories[weapon.category]] as [string, string]] : []),
-    ...(weapon ? [[w.range, weapon.distance ? formatMessage(w.rangeValue, { normal: weapon.distance[0], long: weapon.distance[1] }) : w.melee] as [string, string]] : []),
+    ...(weapon ? [[w.range, weapon.distance ? formatMessage(w.rangeValue, { normal: formatUnits(weapon.distance[0], 'foot'), long: formatUnits(weapon.distance[1], 'foot') }) : w.melee] as [string, string]] : []),
     ...(stage ? [[dictionary.itemConditions.condition, stage] as [string, string]] : []),
     ...(attack.damagePercent < 100 ? [[w.damage, formatMessage(dictionary.itemConditions.damageAfter, { percent: attack.damagePercent })] as [string, string]] : []),
   ];

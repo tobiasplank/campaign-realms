@@ -41,6 +41,7 @@ import {
   type GeneratedDetail,
 } from '../../../lib/campaignContent/drafts';
 import type { StatBlockChoices } from './statBlockRefs';
+import { compareLabels } from '../../../lib/ui/collate';
 
 export interface CreatureFieldsProps {
   form: CreatureForm;
@@ -235,8 +236,8 @@ function CreatureDetailLines(props: CreatureFieldsProps) {
   const sync = useSync(props);
   const t = dictionary.contentWizard.creature;
   const vocabulary = dictionary.contentWizard.vocabulary;
-  const damageOptions: ComboboxOption[] = DAMAGE_TYPES.map((type) => ({ value: type, label: vocabulary.damageTypes[type] })).sort((a, b) => a.label.localeCompare(b.label));
-  const conditionOptions: ComboboxOption[] = CONDITIONS.map((condition) => ({ value: condition, label: vocabulary.conditions[condition] })).sort((a, b) => a.label.localeCompare(b.label));
+  const damageOptions: ComboboxOption[] = DAMAGE_TYPES.map((type) => ({ value: type, label: vocabulary.damageTypes[type] })).sort((a, b) => compareLabels(a.label, b.label, lang));
+  const conditionOptions: ComboboxOption[] = CONDITIONS.map((condition) => ({ value: condition, label: vocabulary.conditions[condition] })).sort((a, b) => compareLabels(a.label, b.label, lang));
 
   const combobox = (field: string, options: readonly ComboboxOption[], value: readonly string[], onChange: (value: string[]) => void, extra?: Partial<React.ComponentProps<typeof ComboboxField>>) => (
     <ComboboxField

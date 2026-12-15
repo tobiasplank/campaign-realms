@@ -177,7 +177,7 @@ export default function DistributionHistory({ campaignId, identity, records, mem
                   <span className="min-w-0 space-y-0.5">
                     <span className="block font-semibold text-fg">{holderName(opened)}</span>
                     <span className="block text-fg-secondary">
-                      {itemsText(lost, loaded.labelOf, lang)} → {itemsText(gained, loaded.labelOf, lang)}
+                      {formatMessage(t.exchange, { given: itemsText(lost, loaded.labelOf, lang), received: itemsText(gained, loaded.labelOf, lang) })}
                     </span>
                     {Object.keys(opened.change.coins).length > 0 && <span className="block text-fg-muted">{signedPurse(opened.change.coins, loaded.book, c, lang)}</span>}
                   </span>

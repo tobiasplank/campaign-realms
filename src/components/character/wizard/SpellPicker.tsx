@@ -19,6 +19,7 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { ChoiceSlot, ContentEntry } from '../../../lib/rules/srd521/types';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { RulesLabels } from '../labels';
+import { compareLabels } from '../../../lib/ui/collate';
 
 interface SpellPickerProps {
   slot: ChoiceSlot;
@@ -77,7 +78,7 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
       (slot.options ?? [])
         .map((ref) => content.get('spell', ref))
         .filter((spell): spell is ContentEntry<'spell'> => spell !== null)
-        .sort((a, b) => a.data.level - b.data.level || labels.text(a.name).localeCompare(labels.text(b.name))),
+        .sort((a, b) => a.data.level - b.data.level || compareLabels(labels.text(a.name), labels.text(b.name))),
     [slot.options, content, labels],
   );
   const levels = useMemo(() => [...new Set(spells.map((spell) => spell.data.level))], [spells]);
@@ -138,7 +139,7 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
                   title={labels.text(spell.name)}
                   checked={checked}
                   disabled={fixed || isLocked || (!checked && full && slot.count !== 1)}
-                  hint={fixed ? dictionary.characterWizard.choices.kept : takenReason && checked ? `${dictionary.characterWizard.choices.takenConflict} ${takenReason}` : (takenReason ?? (spell.requiresApproval ? dictionary.characterWizard.choices.needsApproval : undefined))}
+                  hint={fixed ? dictionary.characterWizard.choices.kept : takenReason && checked ? formatMessage(dictionary.characterWizard.choices.takenConflict, { reason: takenReason }) : (takenReason ?? (spell.requiresApproval ? dictionary.characterWizard.choices.needsApproval : undefined))}
                   hintTone={takenReason && checked ? 'warning' : 'muted'}
                   badge={spellLevelLabel(data.level, dictionary)}
                   description={[labels.text(data.castingTime), labels.text(data.range), labels.text(data.duration)].join(' · ')}

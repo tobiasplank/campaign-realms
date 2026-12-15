@@ -16,6 +16,7 @@ import { loadParties, type OpenParty } from '../../lib/campaign/parties';
 import { openOwnSection } from '../../lib/characters/client';
 import { openGrantedSection } from '../../lib/characters/sharing';
 import type { CampaignCharacterLists } from '../../lib/characters/server';
+import { compareLabels } from '../../lib/ui/collate';
 
 type Mode = 'off' | 'all' | 'selected';
 
@@ -47,7 +48,7 @@ export function useUnlockTargets(campaignId: string, keys: CampaignKeys, identit
             return { id: record.id, name: card.ok ? `${card.value.name || unnamed} (${record.owner.name})` : unnamed };
           }),
         );
-        if (active) setTargets({ parties, characters: [...own, ...others].sort((a, b) => a.name.localeCompare(b.name)) });
+        if (active) setTargets({ parties, characters: [...own, ...others].sort((a, b) => compareLabels(a.name, b.name, locale)) });
       } catch (err) {
         console.error('[content] Loading parties and characters failed:', err);
         if (active) setTargets({ parties: [], characters: [] });

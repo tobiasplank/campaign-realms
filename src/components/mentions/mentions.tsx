@@ -23,6 +23,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { parseMentionRef, splitMentions } from '../../lib/mentions';
 import type { VeilHints } from '../../lib/textFragments/fragment';
 import { Veil } from '../codex/WikiDocView';
+import { compareLabels } from '../../lib/ui/collate';
 
 export const MENTION_GROUPS = ['place', 'group', 'person', 'character', 'quest', 'monster', 'spell', 'item'] as const;
 export type MentionGroup = (typeof MENTION_GROUPS)[number];
@@ -189,7 +190,7 @@ export function searchMentions(targets: readonly MentionTarget[], query: string,
   const words = needle.split(/\s+/).filter(Boolean);
   const matches = targets.filter((target) => (group === 'all' || target.group === group) && words.every((word) => target.name.toLowerCase().includes(word)));
   return matches
-    .sort((a, b) => Number(!a.name.toLowerCase().startsWith(needle)) - Number(!b.name.toLowerCase().startsWith(needle)) || a.name.localeCompare(b.name))
+    .sort((a, b) => Number(!a.name.toLowerCase().startsWith(needle)) - Number(!b.name.toLowerCase().startsWith(needle)) || compareLabels(a.name, b.name))
     .slice(0, limit);
 }
 

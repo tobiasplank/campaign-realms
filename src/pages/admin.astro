@@ -173,7 +173,7 @@ const campaignRows: AdminCampaignRow[] = campaigns.map((c) => ({
 const totalSeatsMax = campaigns.length * seatLimit;
 const seatUtilizationPercent = totalSeatsMax > 0 ? Math.round((totalSeatsOccupied / totalSeatsMax) * 100) : 0;
 const totalStorageBytes = campaigns.reduce((acc, c) => acc + (c.storage_bytes || 0), 0);
-const totalStorageMB = (totalStorageBytes / (1024 * 1024)).toFixed(2);
+const totalStorageMB = new Intl.NumberFormat(Astro.locals.locale, { maximumFractionDigits: 2 }).format(totalStorageBytes / (1024 * 1024));
 
 // Modules count as enabled unless explicitly switched off.
 const moduleAdoption = AVAILABLE_CAMPAIGN_MODULES.map((module) => ({
@@ -744,7 +744,7 @@ const adminMessages = Object.fromEntries(
                   {auditLogs.map((log) => (
                     <tr class="audit-row hover:bg-[var(--realm-bg-card-hover)] transition-colors" data-target-type={log.target_type}>
                       <td class="py-2.5 px-3 text-fg-muted whitespace-nowrap">
-                        {new Date(log.created_at).toLocaleString()}
+                        {new Date(log.created_at).toLocaleString(Astro.locals.locale)}
                       </td>
                       <td class="py-2.5 px-3 text-warning font-bold whitespace-nowrap">
                         {log.admin_name}

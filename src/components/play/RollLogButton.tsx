@@ -60,7 +60,7 @@ export default function RollLogButton({ userId, lang, dictionary: given }: RollL
   const rollFree = (event: FormEvent) => {
     event.preventDefault();
     const text = formula.trim();
-    const entry = roller.formula('dice', `${t.freeRoll} ${localDice(text.toLowerCase().replaceAll('w', 'd'), t)}`, text);
+    const entry = roller.formula('dice', formatMessage(t.freeRoll, { dice: localDice(text.toLowerCase().replaceAll('w', 'd'), t) }), text);
     setInvalid(entry === null);
   };
 

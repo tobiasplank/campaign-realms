@@ -283,6 +283,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
               key={editing.mode === 'edit' ? editing.node.id : `new-${editing.parentId ?? ''}`}
               editing={editing}
               graph={graph}
+              lang={props.lang}
               wiki={wiki}
               links={links}
               dictionary={dictionary}
@@ -514,6 +515,7 @@ function NodeForm(props: {
   wiki: WikiSource[] | null;
   links: PersonLinkData | null;
   dictionary: Dictionary;
+  lang: Locale;
   onCancel: () => void;
   /** `personLinks` only for persons while the DM's links are loaded */
   onSave: (input: NodeFormInput, previous: WorldNode | null, personLinks: PersonLinkValue | null) => Promise<void>;
@@ -534,7 +536,7 @@ function NodeForm(props: {
   const [personLinks, setPersonLinks] = useState<PersonLinkValue>({ npcId: storedLinks?.npcId ?? null, statBlock: storedLinks?.statBlock ?? null });
 
   const wikiOptions = useMemo(() => {
-    const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+    const collator = new Intl.Collator(props.lang, { sensitivity: 'base', numeric: true });
     const options = (props.wiki ?? [])
       .filter((item) => item.id === wikiId || !graph.byWikiId.has(item.id) || graph.byWikiId.get(item.id)?.id === previous?.id)
       .sort((a, b) => collator.compare(a.payload.title, b.payload.title))

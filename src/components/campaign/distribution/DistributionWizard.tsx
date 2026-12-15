@@ -1151,8 +1151,9 @@ function ReviewCard({ name, before, change, xp, short, context, t, c, lang }: Re
             <>
               <dt className="text-fg-muted">{t.xpShort}</dt>
               <dd className="text-fg">
-                {xp.before !== null ? `${xp.before.toLocaleString(lang)} → ${(xp.before + xp.amount).toLocaleString(lang)}` : ''} ({xp.amount > 0 ? '+' : ''}
-                {xp.amount.toLocaleString(lang)})
+                {xp.before !== null
+                  ? formatMessage(t.xpChange, { before: xp.before.toLocaleString(lang), after: (xp.before + xp.amount).toLocaleString(lang), amount: `${xp.amount > 0 ? '+' : ''}${xp.amount.toLocaleString(lang)}` })
+                  : `${xp.amount > 0 ? '+' : ''}${xp.amount.toLocaleString(lang)}`}
               </dd>
             </>
           )}
