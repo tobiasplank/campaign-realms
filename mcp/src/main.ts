@@ -15,6 +15,7 @@ import { coreTools } from './tools/core';
 import { characterTools } from './tools/characters';
 import { codexTools } from './tools/codex';
 import { importTools } from './tools/importPlan';
+import { overviewTools } from './tools/overview';
 import { journalTools } from './tools/journal';
 import { planningTools } from './tools/planning';
 import { questTools } from './tools/quests';
@@ -44,7 +45,7 @@ const context: ToolContext = {
 };
 
 /** Read tools whose answers hold text members wrote */
-const CONTENT_READS = /^(world|journal|plan|quest|codex)_(list|read)$/;
+const CONTENT_READS = /^((world|journal|plan|quest|codex|shop|encounter)_(list|read)|campaign_roster|calendar_get)$/;
 
 /** Read results that hold members' text are framed as data; tools that write take from the budget before they run; `writes` returning 0 means the tool takes itself (import) */
 const guarded = (tool: Tool): Tool =>
@@ -69,7 +70,7 @@ const guarded = (tool: Tool): Tool =>
 // Keys leave memory after an hour without tool calls, also when no call comes
 setInterval(() => session.expireIdle(), 60_000).unref();
 
-const tools = [...coreTools(context), ...worldTools(context), ...journalTools(context), ...planningTools(context), ...questTools(context), ...codexTools(context), ...characterTools(context), ...importTools(context)].map(guarded);
+const tools = [...coreTools(context), ...worldTools(context), ...journalTools(context), ...planningTools(context), ...questTools(context), ...codexTools(context), ...characterTools(context), ...importTools(context), ...overviewTools(context)].map(guarded);
 
 const server: ServerDefinition = {
   name: 'campaign-realms',

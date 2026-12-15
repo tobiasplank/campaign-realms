@@ -36,7 +36,7 @@ const NOTES_MAX = 4000;
 const OPTION_KINDS = ['class', 'species', 'background'] as const;
 
 let contentCache: Promise<RulesContent> | null = null;
-function srdContent(): Promise<RulesContent> {
+export function srdContent(): Promise<RulesContent> {
   contentCache ??= loadWizardSources()
     .then((sources) => createRulesContent(sources))
     .catch((err: unknown) => {

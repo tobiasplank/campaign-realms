@@ -37,10 +37,11 @@ export const GUIDE = `# CampaignRealms for the assistant
 - Planning: plan_list, plan_read, plan_write (Markdown; a folder by id or by title, created when missing), plan_append.
 - Quests: quest_list, quest_read, quest_create (always a draft; public part in summary, text and objectives, secrets in dmNotes and hiddenObjectives).
 - Codex: codex_list, codex_read, codex_write (Markdown, optionally linked to a world node), codex_append.
+- Campaign overview: campaign_roster (members, characters as @[character:<id>]), calendar_get (in-game date for journal entries), shop_list, encounter_list (DM roles).
 - Characters: character_options, character_create (a draft of the member's own from SRD class, species and background with scores and story; show the member the returned link to finish the open choices in the wizard and bring it into a campaign).
 
 ## Mentions
-Journal and quest texts mention world nodes as \`@[world:<id>]\` tokens (the id from world_list or world_create). Write the token where the name stands; the app shows the name. Never invent ids. Planning entries and codex articles are Markdown documents without mention tokens: write names there.
+Journal and quest texts mention world nodes as \`@[world:<id>]\` tokens (the id from world_list or world_create). Characters are mentioned as \`@[character:<id>]\` (ids from campaign_roster). Write the token where the name stands; the app shows the name. Never invent ids. Planning entries and codex articles are Markdown documents without mention tokens: write names there.
 
 ## Moving a document into a campaign
 1. Read the whole document first and make a plan: which parts are quests, which are journal entries (party or private), which are DM notes (planning), which are lore (codex), and which places, organizations and persons appear.
