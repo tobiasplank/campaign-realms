@@ -10,8 +10,7 @@ import ConfirmButton from '../../base/ConfirmButton';
 import Dialog from '../../base/Dialog';
 import Icon from '../../base/Icon';
 import SegmentedControl from '../../base/SegmentedControl';
-import { de } from '../../../i18n/de';
-import { en } from '../../../i18n/en';
+import { getTranslations } from '../../../i18n';
 import {
   DEFAULT_INVITE_EXPIRY_DAYS,
   INVITE_EXPIRY_DAYS,
@@ -57,7 +56,7 @@ interface Props {
 }
 
 export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) {
-  const i18n = lang === 'de' ? de : en;
+  const i18n = getTranslations(lang);
   const t = i18n.invites.manage;
   const apiBase = `/api/campaigns/${campaignId}/invites`;
 

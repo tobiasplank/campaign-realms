@@ -22,7 +22,7 @@ export default function HomebrewPacks({ workspace, onAdded }: { workspace: Conte
   const add = async () => {
     setBusy(true);
     try {
-      const count = await addMaterialPack(workspace.campaignId, workspace.keys, workspace.identity, materialTexts());
+      const count = await addMaterialPack(workspace.campaignId, workspace.keys, workspace.identity, await materialTexts());
       showToast(formatMessage(t.added, { count }));
       onAdded();
     } catch (err) {

@@ -2,22 +2,60 @@
  * Localization core ([I18N-4]): locale resolution per request, the typed
  * dictionaries and `translate` / `translator`, which throw on unknown keys
  * in development and tests.
+ *
+ * Each dictionary is its own chunk (audit F-A10-5, fix plan WP-25). The
+ * server and tests load every language; a browser loads only the page's
+ * language (`<html lang>`) before any island renders, so `getTranslations`
+ * stays synchronous and hydration sees the same texts as the server.
+ * Features that search or store texts in every language load the others on
+ * demand (`loadTranslations`, `useAllTranslations`).
  */
-import { en, type TranslationDictionary } from "./en";
-import { de } from "./de";
+import type { TranslationDictionary } from "./en";
 import { isObject } from '../lib/validate';
 
 export type Locale = "en" | "de";
-
-const dictionaries: Record<Locale, TranslationDictionary> = {
-  en,
-  de,
-};
 
 export const defaultLocale: Locale = "en";
 
 /** Every language with a dictionary */
 export const LOCALES: readonly Locale[] = ["en", "de"];
+
+const isLocale = (value: unknown): value is Locale => value === "en" || value === "de";
+
+const LOADERS: Record<Locale, () => Promise<TranslationDictionary>> = {
+  en: () => import("./en").then((module) => module.en),
+  de: () => import("./de").then((module) => module.de),
+};
+
+const dictionaries: Partial<Record<Locale, TranslationDictionary>> = {};
+const pending = new Map<Locale, Promise<TranslationDictionary>>();
+
+/** Loads one dictionary once; later calls share the same request */
+export function loadTranslations(locale: Locale): Promise<TranslationDictionary> {
+  const loaded = dictionaries[locale];
+  if (loaded) return Promise.resolve(loaded);
+  let request = pending.get(locale);
+  if (!request) {
+    request = LOADERS[locale]().then((dictionary) => {
+      dictionaries[locale] = dictionary;
+      return dictionary;
+    });
+    pending.set(locale, request);
+  }
+  return request;
+}
+
+/** Whether `getTranslations(locale)` can answer now */
+export const hasTranslations = (locale: Locale): boolean => dictionaries[locale] !== undefined;
+
+/** The languages a browser page starts with: only its own; everything elsewhere */
+function startLocales(): readonly Locale[] {
+  if (import.meta.env.SSR || import.meta.env.MODE === "test" || typeof document === "undefined") return LOCALES;
+  const lang = document.documentElement.lang;
+  return [isLocale(lang) ? lang : defaultLocale];
+}
+
+await Promise.all(startLocales().map((locale) => loadTranslations(locale)));
 
 /** The parts of an Astro context the language comes from */
 interface LocaleContext {
@@ -63,8 +101,16 @@ export function resolveLocale(context?: LocaleContext): Locale {
   return defaultLocale;
 }
 
+/**
+ * The dictionary of a loaded language. In the browser only the page's
+ * language is loaded at start; asking for another one before
+ * `loadTranslations` finished is a programming error ([I18N-4]: never an
+ * English fallback for a known language).
+ */
 export function getTranslations(locale: Locale): TranslationDictionary {
-  return dictionaries[locale] || dictionaries[defaultLocale];
+  const dictionary = dictionaries[isLocale(locale) ? locale : defaultLocale];
+  if (!dictionary) throw new Error(`[i18n] Dictionary not loaded: ${locale}`);
+  return dictionary;
 }
 
 export type TranslationParams = Record<string, string | number>;
