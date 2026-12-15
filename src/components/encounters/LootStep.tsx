@@ -259,6 +259,7 @@ export default function LootStep(props: LootStepProps) {
         {difficulty ? (
           <Alert tone={difficulty === 'deadly' ? 'danger' : difficulty === 'high' ? 'warning' : 'info'}>
             {formatMessage(l.difficultyLine, { difficulty: l.difficulties[difficulty], xp: totalXp, low: budget.low, moderate: budget.moderate, high: budget.high, count: props.levels.length })}
+            {(difficulty === 'trivial' || difficulty === 'deadly') && <span className="block text-xs">{l.difficultyOwnBand}</span>}
           </Alert>
         ) : (
           <p className="text-xs text-fg-muted">{l.noCharacters}</p>

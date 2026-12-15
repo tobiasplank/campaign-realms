@@ -119,7 +119,7 @@ describe('fighter (human soldier)', () => {
       {
         ...build,
         level: 4,
-        species: 'srd:species:beholder',
+        species: 'srd:species:unknown-species',
         purchases: [{ item: ref('item', 'plate-armor'), quantity: 1 }],
       },
       srd,

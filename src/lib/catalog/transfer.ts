@@ -3,7 +3,10 @@
  * Pure planning; the catalog UI seals and stores the results.
  *
  * - Copying: only the creator copies, into campaigns where they hold a DM
- *   role (the insert policy of `campaign_content` enforces both). Campaign
+ *   role. The insert policy of `campaign_content` enforces the role and that
+ *   the new row is the copier's own; that the copier created the source is
+ *   a client rule (`planCopy`), because the server can't compare
+ *   ciphertexts. Bypassing it equals retyping what one can read. Campaign
  *   content the entry needs is reused when the target already has the same
  *   lineage, otherwise copied along. A commoner brings its DM part.
  * - Transferring corrections: the change between two versions of one copy

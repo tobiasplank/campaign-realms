@@ -455,7 +455,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     if (held > 0) facts.push([e.facts.held, amountText(ref, held, rules)]);
     if (rules.data.cost !== undefined) facts.push([e.facts.price, formatPurse(copperToCoins(rules.data.cost, book), book, dictionary.currencies, lang)]);
     const stage = conditionName(condition);
-    if (stage) facts.push([dictionary.itemConditions.condition, stage]);
+    if (stage) facts.push([dictionary.itemConditions.conditionHouseRule, stage]);
     const durability = care?.durability(ref, condition);
     if (durability) facts.push([e.facts.durability, formatMessage(e.facts.durabilityPerStage, { total: durability.stageTotal })]);
     return facts;

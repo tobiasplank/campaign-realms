@@ -34,7 +34,7 @@ describe('opponent XP', () => {
     count,
     ...(xp !== undefined ? { xp } : {}),
   });
-  const facts = new Map<string, OpponentFacts>([['srd:goblin-warrior', { xp: 50, challengeRating: 0.25, creatureType: 'humanoid', gear: [] }]]);
+  const facts = new Map<string, OpponentFacts>([['srd:goblin-warrior', { xp: 50, creatureType: 'humanoid', gear: [] }]]);
 
   it('sums the stat block XP of the other side, overrides first', () => {
     const list = [participant('a', 'enemies', 'srd', 'goblin-warrior', 3), participant('b', 'enemies', 'npc', 'x', 1, 200), participant('c', 'players', 'pc', 'y', 1)];

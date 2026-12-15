@@ -7,6 +7,7 @@ import { useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import DetailDrawer from '../../base/DetailDrawer';
+import Tag from '../../base/Tag';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { RepairOption } from '../../../lib/items/care';
 import type { MaterialChoice } from '../../../lib/items/materials';
@@ -63,6 +64,7 @@ export default function RepairDrawer({ line, care, onClose, labels, dictionary, 
   return (
     <DetailDrawer open={line !== null} title={formatMessage(t.repairTitle, { item: name })} onClose={onClose} closeLabel={dictionary.ui.close}>
       <div className="space-y-4 text-sm">
+        <Tag variant="gold">{dictionary.ui.houseRule}</Tag>
         <p className="text-fg-secondary">
           {line && `${t.condition}: ${stageLabel(line.condition)}. `}
           {t.repairIntro}
