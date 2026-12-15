@@ -12,6 +12,7 @@
  * listed combatants; others (joined or rolled later) are placed by their
  * initiative among them. Combatants without initiative come last.
  */
+import type { Difficulty } from './difficulty';
 import { campOf, type EncounterSide, type Slide } from './prepared';
 import { exhaustedSpeed, HIDE_FROM_LEAD, LEAD_MAX, leadChange, speedBonus, strainDc, type ChaseValues, type PursuitMove, type PursuitQuarry } from './pursuit';
 import type { ToggleCondition } from '../play/conditions';
@@ -71,6 +72,8 @@ export interface Combatant {
    * features such as Action Surge grant more.
    */
   spent: ActionCost[];
+  /** Hidden from players until its first turn (G7); DM roles know name and picture from the stats */
+  hidden: boolean;
 }
 
 /** A move in a pursuit round (phase E6) */
@@ -168,9 +171,11 @@ export interface EncounterState {
   ended: boolean;
   /** How the fight ended, when the DM chose it */
   result: EncounterResult | null;
+  /** Experience Points the ending DM's browser counted (end screen, plan G7) */
+  xp: number | null;
   notes: string | null;
   /** Lobby text for everyone (phase E3) */
-  brief: { description?: string; place?: string } | null;
+  brief: { description?: string; place?: string; difficulty?: Difficulty } | null;
   /** Presentation for everyone (phase E3) */
   slides: Slide[];
   /** DM roles only: planned loot and XP (phase E2) */
@@ -195,7 +200,7 @@ export interface Authority {
 /** Conditions that end concentration (they include Incapacitated) */
 const INCAPACITATING = new Set<ToggleCondition>(['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious']);
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], pcEffects: [], npcEffects: [], pursuit: null });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], pcEffects: [], npcEffects: [], pursuit: null });
 
 const byInitiative = (a: Combatant, b: Combatant): number => {
   if (a.initiative === null || b.initiative === null) return a.initiative === null ? (b.initiative === null ? a.joined - b.joined : 1) : -1;
@@ -306,10 +311,20 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
             chase: null,
             image: item.image ?? null,
             spent: [],
+            hidden: item.hidden === true,
           });
         }
         reorder();
         break;
+      case 'unveil': {
+        const item = find(event.pid);
+        if (item?.hidden) {
+          item.hidden = false;
+          item.name = event.name;
+          item.image = event.image ?? null;
+        }
+        break;
+      }
       case 'look': {
         const item = find(event.pid);
         if (item && !item.characterId) item.image = event.image;
@@ -557,6 +572,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       case 'end':
         state.ended = true;
         state.result = event.result ?? null;
+        state.xp = event.xp ?? null;
         break;
     }
   }
@@ -607,6 +623,9 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       if (entry.npcId && item.kind === 'npc') item.npcId = entry.npcId;
       if (entry.source && item.kind === 'monster') item.source = entry.source;
       if (entry.chase) item.chase = entry.chase;
+      // Only hidden opponents take name and picture from the DM-only stats
+      if (item.hidden && entry.name) item.name = entry.name;
+      if (item.hidden && entry.image) item.image = entry.image;
       if (entry.resources) item.resources = entry.resources.map((resource) => ({ ...resource, spent: resource.spent ?? 0, due: false }));
       if (!item.hp && entry.hpMax !== null && item.kind !== 'pc') item.hp = { hp: entry.hp ?? entry.hpMax, hpMax: entry.hpMax, temp: entry.temp ?? 0 };
       if (item.initiative === null) item.initMod = entry.initMod;

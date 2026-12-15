@@ -13,6 +13,7 @@ import { isObject } from '../validate';
 import { parseImageCrop, type ImageCrop } from '../images/crop';
 import { isSrdImagePath } from '../srd/overrides';
 import { parsePortraitRef, type PortraitRef } from '../rules/srd521/parse';
+import { DIFFICULTIES, type Difficulty } from './difficulty';
 
 export const EVENT_VERSION = 1;
 export const COMBATANT_NAME_MAX = 80;
@@ -42,6 +43,12 @@ export interface JoinedCombatant {
   surprised?: boolean;
   /** The picture every member sees (plan 20261215_plan_encounter_gui.md, G1); player characters use their card instead */
   image?: CombatantImage;
+  /**
+   * Hidden until its first turn (G7, a switch of the prepared encounter):
+   * joins without name and picture, which travel in its DM-only stats entry
+   * until `unveil` shows them
+   */
+  hidden?: true;
 }
 
 /**
@@ -61,7 +68,8 @@ export interface Revealed {
 export type PublicEvent =
   | { t: 'start'; title: string }
   /** What the players read in the lobby (phase E3): the description and where it happens */
-  | { t: 'brief'; description?: string; place?: string }
+  /** `difficulty`: the band the starting DM's browser computed (G7 lobby header) */
+  | { t: 'brief'; description?: string; place?: string; difficulty?: Difficulty }
   /** The presentation the players page through in the lobby (phase E3) */
   | { t: 'story'; slides: Slide[] }
   | { t: 'join'; combatants: JoinedCombatant[] }
@@ -77,6 +85,8 @@ export type PublicEvent =
   | { t: 'health'; pid: string; state: HealthState }
   | ({ t: 'reveal'; pid: string } & Revealed)
   | { t: 'hide'; pid: string }
+  /** DM roles show a hidden opponent with its name and picture (G7), at the latest when its first turn starts */
+  | { t: 'unveil'; pid: string; name: string; image?: CombatantImage }
   /** DM roles change a player character's hit points; the owner's browser books it into the sheet (phase P6b) */
   | { t: 'pchp'; pid: string; change: PcHpChange; amount: number; critical?: true }
   /** The owner's browser reports the character's hit points after a change */
@@ -113,7 +123,8 @@ export type PublicEvent =
   /** DM roles leave the pursuit: back to the fight */
   | { t: 'chaseoff' }
   /** `result`: how the fight ended, when the DM chose it (phase E4) */
-  | { t: 'end'; result?: EncounterResult };
+  /** `xp`: Experience Points of the defeated opponents, computed by the ending DM's browser for the end screen (plan G7) */
+  | { t: 'end'; result?: EncounterResult; xp?: number };
 
 export interface MoveEvent {
   t: 'move';
@@ -359,6 +370,9 @@ export interface StatsEntry {
   source?: string;
   /** What the combatant brings to a pursuit (phase E6) */
   chase?: ChaseValues;
+  /** Hidden opponents (G7): the name and picture players get with `unveil` */
+  name?: string;
+  image?: CombatantImage;
 }
 
 /** Legendary Actions and Legendary Resistance; other keys name a limited stat block entry */
@@ -501,9 +515,10 @@ export function parseCombatantImage(value: unknown): CombatantImage | null {
 }
 
 function parseCombatant(value: unknown): JoinedCombatant | null {
-  if (!isObject(value) || !only(value, ['pid', 'name', 'side', 'kind', 'characterId', 'surprised', 'image'])) return null;
-  const { pid, name, side, kind, characterId, surprised } = value;
-  if (!isPid(pid) || !isText(name, COMBATANT_NAME_MAX)) return null;
+  if (!isObject(value) || !only(value, ['pid', 'name', 'side', 'kind', 'characterId', 'surprised', 'image', 'hidden'])) return null;
+  const { pid, name, side, kind, characterId, surprised, hidden } = value;
+  if (hidden !== undefined && (hidden !== true || kind === 'pc' || name !== '' || value.image !== undefined)) return null;
+  if (!isPid(pid) || (!hidden && !isText(name, COMBATANT_NAME_MAX))) return null;
   if (!(ENCOUNTER_SIDES as readonly unknown[]).includes(side) || !(COMBATANT_KINDS as readonly unknown[]).includes(kind)) return null;
   if (characterId !== undefined && (kind !== 'pc' || typeof characterId !== 'string' || !UUID.test(characterId))) return null;
   if (surprised !== undefined && surprised !== true) return null;
@@ -512,12 +527,13 @@ function parseCombatant(value: unknown): JoinedCombatant | null {
   if (value.image !== undefined && !image) return null;
   return {
     pid,
-    name,
+    name: name as string,
     side: side as EncounterSide,
     kind: kind as CombatantKind,
     ...(characterId !== undefined ? { characterId: characterId as string } : {}),
     ...(surprised ? { surprised: true } : {}),
     ...(image ? { image } : {}),
+    ...(hidden ? { hidden: true as const } : {}),
   };
 }
 
@@ -579,7 +595,10 @@ function parseResourceEntry(value: unknown): ResourceEntry | null {
 }
 
 function parseStatsEntry(value: unknown): StatsEntry | null {
-  if (!isObject(value) || !only(value, ['pid', 'ac', 'hpMax', 'initMod', 'attacks', 'conSave', 'saves', 'multi', 'hp', 'temp', 'npcId', 'resources', 'source', 'chase']) || !isPid(value.pid) || !isInt(value.initMod, -10, 30)) return null;
+  if (!isObject(value) || !only(value, ['pid', 'ac', 'hpMax', 'initMod', 'attacks', 'conSave', 'saves', 'multi', 'hp', 'temp', 'npcId', 'resources', 'source', 'chase', 'name', 'image']) || !isPid(value.pid) || !isInt(value.initMod, -10, 30)) return null;
+  if (value.name !== undefined && !isText(value.name, COMBATANT_NAME_MAX)) return null;
+  const image = value.image === undefined ? null : parseCombatantImage(value.image);
+  if (value.image !== undefined && !image) return null;
   if (value.saves !== undefined && (!isObject(value.saves) || !Object.entries(value.saves).every(([key, bonus]) => isAbility(key) && isInt(bonus, -10, 30)))) return null;
   if (value.multi !== undefined && (!Array.isArray(value.multi) || value.multi.length === 0 || value.multi.length > MULTIATTACK_MAX || !value.multi.every((name) => isText(name, ATTACK_NAME_MAX)))) return null;
   if (value.source !== undefined && (typeof value.source !== 'string' || !STATS_SOURCE.test(value.source))) return null;
@@ -619,6 +638,8 @@ function parseStatsEntry(value: unknown): StatsEntry | null {
     ...(resources ? { resources } : {}),
     ...(value.source !== undefined ? { source: value.source as string } : {}),
     ...(value.chase !== undefined ? { chase: value.chase as ChaseValues } : {}),
+    ...(value.name !== undefined ? { name: value.name as string } : {}),
+    ...(image ? { image } : {}),
   };
 }
 
@@ -757,10 +778,16 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
     case 'start':
       return only(value, ['t', 'title']) && isText(value.title, TITLE_MAX) ? { t: 'start', title: value.title } : null;
     case 'brief': {
-      if (!only(value, ['t', 'description', 'place'])) return null;
+      if (!only(value, ['t', 'description', 'place', 'difficulty'])) return null;
       if (value.description !== undefined && !isText(value.description, ENCOUNTER_DESCRIPTION_MAX)) return null;
       if (value.place !== undefined && !isText(value.place, PLACE_MAX)) return null;
-      return { t: 'brief', ...(value.description !== undefined ? { description: value.description as string } : {}), ...(value.place !== undefined ? { place: value.place as string } : {}) };
+      if (value.difficulty !== undefined && !(DIFFICULTIES as readonly unknown[]).includes(value.difficulty)) return null;
+      return {
+        t: 'brief',
+        ...(value.description !== undefined ? { description: value.description as string } : {}),
+        ...(value.place !== undefined ? { place: value.place as string } : {}),
+        ...(value.difficulty !== undefined ? { difficulty: value.difficulty as Difficulty } : {}),
+      };
     }
     case 'story': {
       const slides = only(value, ['t', 'slides']) ? parseSlides(value.slides) : null;
@@ -776,6 +803,12 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
     case 'leave':
     case 'hide':
       return only(value, ['t', 'pid']) && isPid(value.pid) ? { t: value.t, pid: value.pid } : null;
+    case 'unveil': {
+      if (!only(value, ['t', 'pid', 'name', 'image']) || !isPid(value.pid) || !isText(value.name, COMBATANT_NAME_MAX)) return null;
+      if (value.image === undefined) return { t: 'unveil', pid: value.pid, name: value.name };
+      const image = parseCombatantImage(value.image);
+      return image ? { t: 'unveil', pid: value.pid, name: value.name, image } : null;
+    }
     case 'look': {
       if (!only(value, ['t', 'pid', 'image']) || !isPid(value.pid)) return null;
       if (value.image === null) return { t: 'look', pid: value.pid, image: null };
@@ -874,9 +907,10 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
     case 'giveup':
       return only(value, ['t', 'pid', 'on']) && isPid(value.pid) && typeof value.on === 'boolean' ? { t: 'giveup', pid: value.pid, on: value.on } : null;
     case 'end':
-      if (!only(value, ['t', 'result'])) return null;
-      if (value.result === undefined) return { t: 'end' };
-      return (ENCOUNTER_RESULTS as readonly unknown[]).includes(value.result) ? { t: 'end', result: value.result as EncounterResult } : null;
+      if (!only(value, ['t', 'result', 'xp'])) return null;
+      if (value.result !== undefined && !(ENCOUNTER_RESULTS as readonly unknown[]).includes(value.result)) return null;
+      if (value.xp !== undefined && !isInt(value.xp, 0, XP_MAX)) return null;
+      return { t: 'end', ...(value.result !== undefined ? { result: value.result as EncounterResult } : {}), ...(value.xp !== undefined ? { xp: value.xp } : {}) };
     default:
       return null;
   }

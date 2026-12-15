@@ -26,6 +26,7 @@ import ActionMenu from '../base/ActionMenu';
 import InitiativeTrack from './InitiativeTrack';
 import { scrollBehavior } from '../../lib/ui/motion';
 import { lastRecordSeq, reactionTriggers } from '../../lib/encounters/reactions';
+import { playerView, unveilEvent } from '../../lib/encounters/conceal';
 import ActionResult from './ActionResult';
 import { formatMeasure } from '../../lib/ui/units';
 import type { OwnPlay } from './CharacterLink';
@@ -54,6 +55,8 @@ interface EncounterRunProps {
   onChanged: () => void;
   /** DM roles: after ending, opens the distribution with the loot of the defeated opponents (phase L4) */
   onLoot?: (state: EncounterState, result?: EncounterResult) => Promise<void>;
+  /** DM roles: Experience Points of the defeated opponents, sent with the end for the end screen (G7) */
+  countXp?: (state: EncounterState) => Promise<number | null>;
   /** Initiative modifiers from the character sheets, by character id */
   initiativeMods: ReadonlyMap<string, number>;
   /** Attacks of player characters from their sheets, by character id (phase P6c) */
@@ -94,11 +97,13 @@ function storedMod(characterId: string): number {
   }
 }
 
-export default function EncounterRun({ dictionary, lang, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, reactionSeconds, pcSaves, pcSpells, pcChase, ownPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot }: EncounterRunProps) {
+export default function EncounterRun({ dictionary, lang, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, reactionSeconds, pcSaves, pcSpells, pcChase, ownPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot, countXp }: EncounterRunProps) {
   const t = dictionary.encounters.run;
   const sides = dictionary.encounters.sides;
-  const state = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
-  const next = nextTurn(state);
+  const full = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
+  /** Players don't see opponents hidden until their first turn (G7); turns still follow the full order */
+  const state = useMemo(() => (isDm ? full : playerView(full)), [full, isDm]);
+  const next = nextTurn(full);
   const [busy, setBusy] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -179,7 +184,28 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
     }
   };
 
-  const advance = () => next && void send('turn', [{ scope: 'all', event: { t: 'turn', pid: next.pid, round: next.round } }]);
+  /** A hidden opponent shows up as its first turn starts (G7) */
+  const unveilFirst = (pid: string): OutgoingEvent[] => {
+    const event = isDm ? unveilEvent(full, pid) : null;
+    return event ? [{ scope: 'all', event }] : [];
+  };
+  const advance = () => next && void send('turn', [...unveilFirst(next.pid), { scope: 'all', event: { t: 'turn', pid: next.pid, round: next.round } }]);
+  // A player's "End my turn" can hand the turn to a hidden opponent: a DM browser unveils it
+  const unveiling = useRef(new Set<string>());
+  const hiddenTurn = isDm && full.turn && full.combatants.some((item) => item.pid === full.turn && item.hidden) ? full.turn : null;
+  useEffect(() => {
+    if (!hiddenTurn || unveiling.current.has(hiddenTurn)) return;
+    const events = unveilFirst(hiddenTurn);
+    if (events.length === 0) return;
+    unveiling.current.add(hiddenTurn);
+    void appendEvents(campaignId, loaded.encounter.id, keys, events)
+      .then(onChanged)
+      .catch((err: unknown) => {
+        unveiling.current.delete(hiddenTurn);
+        console.error('[encounters] Unveiling failed:', err);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per hidden turn; the events come from the state of that moment
+  }, [hiddenTurn]);
   const rollMissing = () =>
     missing.length > 0 &&
     void send('missing', [{ scope: 'all', event: { t: 'inits', rolls: missing.map((item) => ({ pid: item.pid, ...rollInitiative(sheetMod(item) ?? item.initMod, item.surprised) })) } }]);
@@ -347,7 +373,14 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   const end = async (withLoot = false, result?: EncounterResult) => {
     setBusy(withLoot ? 'loot' : 'end');
     try {
-      await appendEvents(campaignId, loaded.encounter.id, keys, [{ scope: 'all', event: { t: 'end', ...(result ? { result } : {}) } }]);
+      // The end screen shows the XP; without it the screen says they follow with the distribution
+      const xp = countXp
+        ? await countXp(state).catch((err: unknown) => {
+            console.error('[encounters] Counting the XP failed:', err);
+            return null;
+          })
+        : null;
+      await appendEvents(campaignId, loaded.encounter.id, keys, [{ scope: 'all', event: { t: 'end', ...(result ? { result } : {}), ...(xp !== null ? { xp } : {}) } }]);
       await endEncounter(campaignId, loaded.encounter.id);
       showToast(t.ended);
       if (withLoot && onLoot) {
@@ -487,6 +520,12 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
             {active && <Icon name="chevron-right" className="text-accent" />}
             {item.name}
             {item.surprised && item.initiative === null && <Tag variant="warning">{t.surprised}</Tag>}
+            {isDm && item.hidden && (
+              <Tag variant="neutral">
+                <Icon name="eye-off" />
+                {t.hiddenFromPlayers}
+              </Tag>
+            )}
             {item.gaveUp && <Tag variant="warning">{t.gaveUp}</Tag>}
             {compact && active && <span className="text-2xs font-normal text-accent">{t.actingNow}</span>}
             {compact && !active && next?.pid === item.pid && state.turn !== null && <span className="text-2xs font-normal text-fg-muted">{t.upNext}</span>}
@@ -559,7 +598,13 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
                 {item.revealed ? t.hideValues : t.revealValues}
               </Button>
             )}
-            {correcting && isMonster && (item.image || pictureFor) && (
+            {correcting && item.hidden && (
+              <Button size="sm" variant="ghost" icon="eye" busy={busy === `unveil:${item.pid}`} disabled={busy !== null} onClick={() => void send(`unveil:${item.pid}`, unveilFirst(item.pid))}>
+                {t.unveilNow}
+              </Button>
+            )}
+            {/* A hidden opponent's picture would reach players before its name; it shows with the unveil */}
+            {correcting && isMonster && !item.hidden && (item.image || pictureFor) && (
               <Button size="sm" variant="ghost" icon={item.image ? 'image-off' : 'image'} busy={busy === `look:${item.pid}`} disabled={busy !== null} onClick={() => void togglePicture(item)}>
                 {item.image ? t.hidePicture : t.showPicture}
               </Button>

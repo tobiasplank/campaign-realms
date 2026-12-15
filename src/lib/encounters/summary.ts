@@ -1,0 +1,60 @@
+/**
+ * End screen of an encounter (plan 20261215_plan_encounter_gui.md, G7):
+ * what everyone reads once the DM ended the fight. Pure: derived from the
+ * encounter state, the XP the ending DM's browser put into the end event,
+ * and the XP split of the distribution (equal shares).
+ */
+import { shareAmount } from '../campaign/distribution';
+import type { EncounterResult } from './events';
+import type { Combatant, EncounterState } from './state';
+
+export type CharacterOutcome = 'standing' | 'dying' | 'dead' | 'gaveUp';
+
+export interface SummaryCharacter {
+  combatant: Combatant;
+  outcome: CharacterOutcome;
+  /** Equal share of the encounter's XP, null when the XP is unknown */
+  xp: number | null;
+}
+
+export interface EncounterSummary {
+  title: string;
+  result: EncounterResult | null;
+  rounds: number;
+  xp: number | null;
+  characters: SummaryCharacter[];
+  defeated: Combatant[];
+  /** Opponents that got away in a pursuit */
+  fled: Combatant[];
+  /** Opponents still on their feet when the fight ended */
+  remaining: Combatant[];
+}
+
+function outcomeOf(item: Combatant): CharacterOutcome {
+  if (item.pc?.dead) return 'dead';
+  if (item.pc?.dying) return 'dying';
+  return item.gaveUp ? 'gaveUp' : 'standing';
+}
+
+export function summarize(state: EncounterState): EncounterSummary {
+  const seen = new Set<string>();
+  const pcs = state.combatants.filter((item) => {
+    if (item.kind !== 'pc' || !item.characterId || seen.has(item.characterId)) return false;
+    seen.add(item.characterId);
+    return true;
+  });
+  const shares = state.xp === null ? null : shareAmount(state.xp, pcs.map((item) => item.pid), 'equal').shares;
+  const opponents = state.combatants.filter((item) => item.side === 'enemies' && item.kind !== 'pc');
+  const escaped = state.pursuit?.quarry === 'opponents' && state.pursuit.outcome === 'escaped';
+  const standing = opponents.filter((item) => item.health !== 'defeated');
+  return {
+    title: state.title,
+    result: state.result,
+    rounds: state.round,
+    xp: state.xp,
+    characters: pcs.map((combatant) => ({ combatant, outcome: outcomeOf(combatant), xp: shares ? (shares[combatant.pid] ?? 0) : null })),
+    defeated: opponents.filter((item) => item.health === 'defeated'),
+    fled: escaped ? standing : [],
+    remaining: escaped ? [] : standing,
+  };
+}

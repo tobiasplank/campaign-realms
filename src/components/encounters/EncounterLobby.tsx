@@ -5,10 +5,13 @@
  * every character on its own line with picture and name, equal opponents
  * grouped with their count. Players press "Ready", which rolls their
  * initiative; DM roles may roll for everyone missing and start the fight
- * only once everyone is ready.
+ * only once everyone is ready. A header shows the opponents' pictures, the
+ * place and the difficulty band; opponents hidden until their first turn
+ * are left out for players (they get `playerView`), DM roles see them marked.
  */
 import Button from '../base/Button';
 import Icon from '../base/Icon';
+import Tag from '../base/Tag';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Camp } from '../../lib/encounters/prepared';
 import { entryReady, lobbyEntries } from '../../lib/encounters/lobby';
@@ -42,6 +45,11 @@ export default function EncounterLobby({ dictionary, state, isDm, mine, portrait
   const own = state.combatants.filter(mine);
   const ownWaiting = own.filter((item) => item.initiative === null);
   const hasNeutral = state.combatants.some((item) => item.side === 'neutral');
+  /** The opponents' faces for the header: one per group, at most five */
+  const faces = lobbyEntries(state.combatants, 'foe').slice(0, 5);
+  const difficulty = state.brief?.difficulty;
+  /** Trivial and Beyond High are our own bands (`[LEGAL-3]`) */
+  const ownBand = difficulty === 'trivial' || difficulty === 'deadly';
 
   const camp = (which: Camp, title: string) => {
     const entries = lobbyEntries(state.combatants, which);
@@ -51,7 +59,11 @@ export default function EncounterLobby({ dictionary, state, isDm, mine, portrait
           {title}
         </span>
         {entries.length === 0 ? (
-          <span className="text-sm text-fg-muted">{w.nobody}</span>
+          // Players never learn whether opponents hide; to them the other side is still unknown
+          <span className="flex items-center gap-1.5 text-sm text-fg-muted">
+            {which === 'foe' && !isDm && <Icon name="eye-off" />}
+            {which === 'foe' && !isDm ? t.unknownOpponents : w.nobody}
+          </span>
         ) : (
           <ul className="space-y-3">
             {entries.map((entry) => {
@@ -66,6 +78,12 @@ export default function EncounterLobby({ dictionary, state, isDm, mine, portrait
                       {entry.name}
                       {entry.members.length > 1 && <span className="ml-2 whitespace-nowrap text-gold">{formatMessage(t.count, { count: entry.members.length })}</span>}
                     </span>
+                    {isDm && first.hidden && (
+                      <span className="flex items-center gap-1 whitespace-nowrap text-xs text-fg-muted">
+                        <Icon name="eye-off" />
+                        {t.hiddenUntilTurn}
+                      </span>
+                    )}
                     {(isPc || !ready) &&
                       (ready ? (
                         <span className="flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-success">
@@ -90,18 +108,38 @@ export default function EncounterLobby({ dictionary, state, isDm, mine, portrait
 
   return (
     <section className="space-y-5" aria-labelledby="encounter-lobby">
-      <div className="space-y-1">
-        <h3 id="encounter-lobby" className="font-serif text-lg font-semibold text-heading">
+      <header className="realm-lobby-hero flex flex-col items-center gap-3 text-center">
+        {faces.length > 0 && (
+          <ul className="realm-lobby-hero__faces flex items-center justify-center" aria-label={t.facesLabel}>
+            {faces.map((entry) => (
+              <li key={entry.key} title={entry.name}>
+                <CombatantAvatar combatant={entry.members[0]!} portraits={portraits} size="lg" />
+                <span className="sr-only">{entry.name}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <h3 id="encounter-lobby" className="font-serif text-2xl font-semibold text-heading">
           {t.title}
         </h3>
-        {state.brief?.place && (
-          <p className="flex items-center gap-1 text-xs text-fg-muted">
-            <Icon name="map-pin" />
-            {state.brief.place}
+        {(state.brief?.place || difficulty) && (
+          <p className="flex flex-wrap items-center justify-center gap-2 text-xs text-fg-muted">
+            {state.brief?.place && (
+              <span className="flex items-center gap-1">
+                <Icon name="map-pin" />
+                {state.brief.place}
+              </span>
+            )}
+            {difficulty && (
+              <Tag variant={difficulty === 'deadly' ? 'danger' : difficulty === 'high' ? 'warning' : 'neutral'}>
+                {formatMessage(t.difficulty, { difficulty: dictionary.encounters.loot.difficulties[difficulty] })}
+              </Tag>
+            )}
+            {ownBand && <Tag variant="gold">{dictionary.ui.houseRule}</Tag>}
           </p>
         )}
-      </div>
-      {state.brief?.description && <p className="whitespace-pre-line text-sm text-fg-secondary">{state.brief.description}</p>}
+        {state.brief?.description && <p className="max-w-prose whitespace-pre-line text-sm text-fg-secondary">{state.brief.description}</p>}
+      </header>
       {state.slides.length > 0 && <SlideViewer slides={state.slides} dictionary={dictionary} />}
 
       <div className="realm-lobby-versus">

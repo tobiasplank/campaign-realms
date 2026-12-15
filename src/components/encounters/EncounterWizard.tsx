@@ -32,6 +32,7 @@ import type { LootMode } from '../../lib/encounters/prepared';
 import { DEFAULT_PURSUIT } from '../../lib/encounters/pursuit';
 import { PursuitFields } from './EncounterPursuit';
 import SegmentedControl from '../base/SegmentedControl';
+import Toggle from '../base/Toggle';
 import type { SourceOption } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
 import ParticipantBoard from './ParticipantBoard';
@@ -176,6 +177,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
             onChange={(kind) => set({ pursuit: kind === 'pursuit' ? (current.pursuit ?? DEFAULT_PURSUIT) : null })}
           />
           {current.pursuit && <PursuitFields dictionary={dictionary} value={current.pursuit} onChange={(pursuit) => set({ pursuit })} />}
+          {!current.pursuit && <Toggle checked={current.hideOpponents} onChange={(hideOpponents) => set({ hideOpponents })} label={w.hideOpponents} description={w.hideOpponentsHint} />}
         </div>
         <ParticipantBoard
           dictionary={dictionary}

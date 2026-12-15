@@ -4850,6 +4850,31 @@ textarea.realm-input {
   }
 }
 
+/* Lobby header (G7): the opponents' faces overlap like a hand of cards; each keeps its side-coloured ring */
+.realm-lobby-hero__faces > li + li {
+  margin-left: -0.75rem;
+}
+
+/* End screen of an encounter (G7): a seal for the result beside the heading */
+.realm-encounter-summary__seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  flex-shrink: 0;
+  font-size: 1.5rem;
+  border-radius: 9999px;
+  border: 2px solid var(--realm-border-gold);
+  background: var(--realm-bg-sunken);
+  color: var(--realm-text-gold);
+}
+
+.realm-encounter-summary[data-result='defeat'] .realm-encounter-summary__seal {
+  border-color: var(--realm-status-warning-border);
+  color: var(--realm-status-warning-text);
+}
+
 /* The side's name over its column: a line in the side's colour, no card */
 .realm-lobby-side {
   border-bottom: 2px solid var(--realm-side-neutral);

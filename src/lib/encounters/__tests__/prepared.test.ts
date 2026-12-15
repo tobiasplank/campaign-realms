@@ -23,10 +23,18 @@ describe('encounter payload', () => {
   });
 
   it('builds a clean payload from the wizard', () => {
-    const base = { description: '', dmNotes: '  ', location: null, tags: [] as string[], slides: [], loot: {}, lootMode: 'auto' as const, xp: null, pursuit: null };
+    const base = { description: '', dmNotes: '  ', location: null, tags: [] as string[], slides: [], loot: {}, lootMode: 'auto' as const, xp: null, pursuit: null, hideOpponents: false };
     const built = buildEncounterPayload({ ...base, name: '  Docks  ', participants: [{ ...goblins, count: 99, label: '  ' }, { ...bram, count: 3 }] });
     expect(built).toEqual({ v: 1, name: 'Docks', participants: [{ ...goblins, count: 20 }, bram], lootMode: 'auto' });
     expect(buildEncounterPayload({ ...base, name: ' ', participants: [] })).toBeNull();
+  });
+
+  it('keeps the switch that hides opponents until their first turn (G7)', () => {
+    const base = { description: '', dmNotes: '', location: null, tags: [] as string[], slides: [], loot: {}, lootMode: 'auto' as const, xp: null, pursuit: null };
+    expect(buildEncounterPayload({ ...base, name: 'Woods', participants: [goblins], hideOpponents: true })).toEqual({ v: 1, name: 'Woods', participants: [goblins], lootMode: 'auto', hideOpponents: true });
+    expect(buildEncounterPayload({ ...base, name: 'Woods', participants: [goblins], hideOpponents: false })).not.toHaveProperty('hideOpponents');
+    expect(parseEncounterPayload({ v: 1, name: 'x', participants: [], hideOpponents: false })).toBeNull();
+    expect(parseEncounterPayload({ v: 1, name: 'x', participants: [], hideOpponents: 'yes' })).toBeNull();
   });
 
   it('keeps description, notes, location and unique tags', () => {
@@ -42,6 +50,7 @@ describe('encounter payload', () => {
       lootMode: 'auto',
       xp: null,
       pursuit: null,
+      hideOpponents: false,
     });
     expect(built).toEqual({ v: 1, name: 'Docks', description: 'Fog over the water.', dmNotes: 'Goblins flee at half hit points.', location: `world:${place}`, tags: ['Chapter 2', 'Ambush'], participants: [goblins], lootMode: 'auto' });
   });
@@ -77,6 +86,7 @@ describe('encounter payload', () => {
       loot: { items: [{ ref: 'srd:item:potion-of-healing', quantity: 2, condition: 'worn' }], coins: { gp: 12.2, sp: 0 } },
       lootMode: 'semi',
       pursuit: null,
+      hideOpponents: false,
       xp: 300,
     });
     expect(built).toEqual({
@@ -101,7 +111,7 @@ describe('encounter payload', () => {
 
   it('keeps slides; a slide without text is a comic panel', () => {
     const image = { path: `${char}/${place}.bin`, key: `${'A'.repeat(43)}=`, width: 800, height: 600 };
-    const built = buildEncounterPayload({ name: 'x', description: '', dmNotes: '', location: null, tags: [], slides: [{ image, text: '  The bridge creaks.  ' }, { image, text: '   ' }], participants: [], loot: {}, lootMode: 'auto', xp: null, pursuit: null });
+    const built = buildEncounterPayload({ name: 'x', description: '', dmNotes: '', location: null, tags: [], slides: [{ image, text: '  The bridge creaks.  ' }, { image, text: '   ' }], participants: [], loot: {}, lootMode: 'auto', xp: null, pursuit: null, hideOpponents: false });
     expect(built?.slides).toEqual([{ image, text: 'The bridge creaks.' }, { image }]);
     expect(parseEncounterPayload({ v: 1, name: 'x', participants: [], slides: [{ image: { ...image, path: '../x' } }] })).toBeNull();
     expect(parseEncounterPayload({ v: 1, name: 'x', participants: [], slides: [] })).toBeNull();

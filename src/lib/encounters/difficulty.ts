@@ -31,7 +31,8 @@ export const XP_BUDGET_PER_CHARACTER: readonly (readonly [number, number, number
   [6400, 13200, 22000],
 ];
 
-export type Difficulty = 'trivial' | 'low' | 'moderate' | 'high' | 'deadly';
+export const DIFFICULTIES = ['trivial', 'low', 'moderate', 'high', 'deadly'] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
 
 export interface PartyBudget {
   low: number;
