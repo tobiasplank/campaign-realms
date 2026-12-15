@@ -10,7 +10,7 @@ import { resolveLocale } from '../../../i18n';
 import { canBringCharacters, canManageCampaign, isCampaignDm } from '../../../lib/rbac';
 import CampaignBanner from '../../../components/campaign/workspace/CampaignBanner.astro';
 import CampaignKeyStatus from '../../../components/campaign/workspace/CampaignKeyStatus';
-import CampaignRollStream from '../../../components/campaign/workspace/CampaignRollStream';
+import CampaignStreams from '../../../components/campaign/streams/CampaignStreams';
 import CampaignCharacters from '../../../components/campaign/workspace/CampaignCharacters';
 import CampaignNpcs from '../../../components/campaign/workspace/CampaignNpcs';
 import CampaignDashboard from '../../../components/campaign/dashboard/CampaignDashboard';
@@ -167,8 +167,8 @@ const [{ own: ownCharacters, ownApprovals, others: otherCharacters }, { members,
       </div>
     )}
 
-    <!-- Dice stream: rolls made for characters of this campaign -->
-    {!isAdmin && <CampaignRollStream client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} />}
+    <!-- Streams side by side: chat, dice stream, running encounter; "See all" opens the cockpit -->
+    {!isAdmin && <CampaignStreams client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} encounters={encountersOn} />}
 
     <!-- Key fingerprints: compare once to rule out swapped keys (phase 12) -->
 

@@ -36,6 +36,9 @@ import { restOverride, restSwapSlots, withRestChoices } from '../../../lib/rules
 import { castOptions, castWith, castingStats, distinctStats, itemSpellGrants, preparedCounts, spellbookEntries, type CastOption, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
 import { HigherLevels, SpellCard, SpellSources } from './SpellCards';
 import SpellFilterBar from './SpellFilterBar';
+import MendingDialog from './MendingDialog';
+import { MENDING } from '../../../lib/items/care';
+import { useItemCareContext } from '../useItemCare';
 import SpellPreparePanel, { type PrepareSlot } from './SpellPreparePanel';
 import { compareSpells, emptySpellFilter, matchesSpell, type SpellFilter } from './spellFilters';
 
@@ -118,6 +121,9 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
   const close = useCallback(() => setDetailRef(null), []);
   const [filter, setFilter] = useState<SpellFilter>(emptySpellFilter());
   const [panel, setPanel] = useState(false);
+  // Mending's repair dialog; the sheet's item care does the repair (phase P4)
+  const [mending, setMending] = useState(false);
+  const care = useItemCareContext();
   const [activeSlot, setActiveSlot] = useState('');
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string[]>>(new Map());
   const name = useCallback((ref: string) => labels.entry('spell', ref), [labels]);
@@ -382,6 +388,13 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
                       favorite={favorites.has(entry.ref)}
                       onFavorite={onFavorite?.(entry.ref)}
                       onUnprepare={slot ? () => putBack(entry, slot.slot.id) : undefined}
+                      extraActions={
+                        entry.ref === MENDING && care && roller && !roller.asks ? (
+                          <Button size="sm" variant="secondary" icon="wrench" onClick={() => setMending(true)}>
+                            {dictionary.itemConditions.mending.repair}
+                          </Button>
+                        ) : undefined
+                      }
                     />
                   );
                 })}
@@ -501,6 +514,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
           </div>
         )}
       </DetailDrawer>
+      {care && <MendingDialog open={mending} onClose={() => setMending(false)} care={care} spell={name(MENDING)} labels={labels} dictionary={dictionary} />}
     </div>
   );
 }

@@ -42,6 +42,8 @@ export interface ItemCare {
   byRequest: boolean;
   /** Uses left before the line loses its next stage, of how many per stage; null when it doesn't wear or wear is set by hand */
   durability: (ref: string, condition: string | undefined) => LineDurability | null;
+  /** Carried rules item lines with their stage (Mending's item choice) */
+  lines: readonly { ref: string; condition: string; quantity: number }[];
 }
 
 export const ItemCareContext = createContext<ItemCare | null>(null);
@@ -206,6 +208,12 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
     [ledger, itemName, rules.rest, update, automatic, t, nameOf, sheet.equipment, settings, roller],
   );
 
+  const lines = useMemo(() => {
+    if (!ledger) return [];
+    const holdings = applyInventoryChanges(sheet.equipment, ledger.changes, ledger.book, defaultConditionOf(settings));
+    return holdings.items.flatMap((line) => ('ref' in line && line.condition && line.quantity > 0 ? [{ ref: line.ref, condition: line.condition, quantity: line.quantity }] : []));
+  }, [ledger, sheet.equipment, settings]);
+
   // Only automatic wear counts uses; with conditions set by Dungeon Masters there is nothing to count down
   const durability = (ref: string, condition: string | undefined): LineDurability | null => {
     if (!automatic) return null;
@@ -217,5 +225,5 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
   };
 
   if (!ledger || stages.length === 0) return null;
-  return { stages, weaponUsed, optionsFor, mendingBlocked: (condition: string) => mendingBlocked({ stages, rules, sheet, condition }), repair, byRequest: !automatic, durability };
+  return { stages, weaponUsed, optionsFor, mendingBlocked: (condition: string) => mendingBlocked({ stages, rules, sheet, condition }), repair, byRequest: !automatic, durability, lines };
 }

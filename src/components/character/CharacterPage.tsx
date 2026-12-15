@@ -11,6 +11,7 @@ import Alert from '../base/Alert';
 import BackLink from '../base/BackLink';
 import Icon from '../base/Icon';
 import IdentityGate from '../identity/IdentityGate';
+import { RollStreamProvider } from '../play/RollStream';
 import { useInventoryLedger } from './useInventoryLedger';
 import CharacterSheetTabs from './sheet/CharacterSheetTabs';
 import { CharacterHeader, OwnerActions } from './CharacterHeader';
@@ -475,7 +476,9 @@ function View({
     );
   };
 
+  // Every roll and cast of a character playing in a campaign goes to its dice stream
   return playable ? (
+    <RollStreamProvider campaignId={requestLink?.campaignId ?? null} identity={identity} characterName={name} labels={dictionary.rollStream}>
     <PlaySession
       keyVersion={record.keyVersion}
       writable={!record.rekeyRequired}
@@ -492,6 +495,7 @@ function View({
     >
       {body}
     </PlaySession>
+    </RollStreamProvider>
   ) : (
     body(null)
   );

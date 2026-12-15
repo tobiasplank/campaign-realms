@@ -42,6 +42,7 @@ const SHARED_WORDS = new Set(
    navigation int cha charisma religion neutral illusion expertise option name srd version initiative material ritual text monster mod bonus maximum normal
    npc npcs alternative finesse aberration verbal deep forest ancient gold midnight realm amethyst sanctum cinzel eb garamond inter png jpeg webp max
    mb h fa optional reserve in ring original trivial temp bank info codex person planet region register quest browser kg
+   chat encounter streams
    english deutsch`
     .split(/\s+/)
     .filter(Boolean),

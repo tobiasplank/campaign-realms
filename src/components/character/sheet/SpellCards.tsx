@@ -7,7 +7,7 @@
  * changes. Spell attacks are rolled on casting; damage or healing follow.
  * The "i" opens the details with the spell's sources.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
 import SplitButton from '../../base/SplitButton';
@@ -25,6 +25,9 @@ import { InfoMarker } from './InfoDot';
 import SearchAlias from './SearchAlias';
 import { searchId } from './searchContext';
 import { formatMeasure } from '../../../lib/ui/units';
+import { castAnnouncement } from '../../../lib/campaign/rollStream';
+import { showRollToast } from '../../../lib/ui/toast';
+import { useRollStream } from '../../play/RollStream';
 
 type Labels = TranslationDictionary['characters']['spellbook'];
 
@@ -100,9 +103,11 @@ export interface SpellCardProps {
   /** Marked by the player as a favorite */
   favorite?: boolean;
   onFavorite?: (favorite: boolean) => void;
+  /** More actions beside the cast buttons (Mending: Repair) */
+  extraActions?: ReactNode;
 }
 
-export function SpellCard({ entry, content, labels, dictionary, locale, characterLevel, stats, abilityModifier, options, free, itemName, optionLabel, roller, onCast, onDetails, preparedFor, onUnprepare, onPrepare, prepareBlocked, favorite = false, onFavorite }: SpellCardProps) {
+export function SpellCard({ entry, content, labels, dictionary, locale, characterLevel, stats, abilityModifier, options, free, itemName, optionLabel, roller, onCast, onDetails, preparedFor, onUnprepare, onPrepare, prepareBlocked, favorite = false, onFavorite, extraActions }: SpellCardProps) {
   const t = dictionary.characters.spellbook;
   const play = dictionary.characters.play;
   const rolls = dictionary.characters.rolls;
@@ -110,6 +115,8 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
   const facts = factsOf(content, entry.ref);
   // The last cast: its level decides the dice; a spell attack rolled on casting decides a critical
   const [cast, setCast] = useState<{ level: number; attack?: { total: number; critical: boolean } } | null>(null);
+  // In a campaign every cast shows in the dice stream, also cantrips without dice
+  const stream = useRollStream();
   if (!spell) return null;
   const data = spell.data;
   const name = labels.entry('spell', entry.ref);
@@ -136,8 +143,15 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
   };
   const doCast = (option: CastOption) => {
     if (!onCast?.(option)) return;
+    stream?.(castAnnouncement(name, option.level));
     if (facts.attack) rollAttack(option.level);
     else setCast({ level: option.level });
+  };
+  const castCantrip = () => {
+    stream?.(castAnnouncement(name, 0));
+    showRollToast(formatMessage(t.card.castDone, { spell: name }));
+    if (facts.attack) rollAttack(0);
+    else setCast({ level: 0 });
   };
   const rollEffect = () => {
     if (!roller) return;
@@ -154,7 +168,9 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
   const dice = shown.damage.length > 0 ? shown.damage.map((damage) => localDice(damage.dice, rolls)).join(' + ') : shown.heal ? localDice(shown.heal.dice, rolls) : null;
   const critical = cast?.attack?.critical ?? false;
   const castable = entry.level > 0 && options !== null && !entry.bookOnly;
-  const cantripRoll = entry.level === 0 && roller;
+  // DM roles asking a player to roll don't cast for them
+  const cantripCast = entry.level === 0 && !!roller && !roller.asks;
+  const cantripRoll = entry.level === 0 && !!roller;
 
   // Arrow menu: every way to cast with what its level changes
   const menu: ActionMenuItem[] = (options ?? []).map((option, index) => {
@@ -239,7 +255,7 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
         </div>
       </dl>
       {notes.length > 0 && <p className="text-2xs text-fg-muted">{notes.join(' · ')}</p>}
-      {(castable || cantripRoll) && (
+      {(castable || cantripRoll || extraActions) && (
         <div className="realm-cover__keep flex flex-wrap items-center gap-2">
           {castable &&
             (options.length > 0 ? (
@@ -255,11 +271,17 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
             ) : (
               <span className="text-2xs text-fg-muted">{t.card.noCast}</span>
             ))}
-          {cantripRoll && facts.attack && stats && (
+          {cantripCast && (
+            <Button size="sm" variant="secondary" icon="wand" onClick={castCantrip}>
+              {facts.attack && stats ? formatMessage(t.card.castAttack, { bonus: labels.modifier(stats.attackBonus) }) : t.card.cast}
+            </Button>
+          )}
+          {cantripRoll && !cantripCast && facts.attack && stats && (
             <Button size="sm" variant="secondary" icon="dices" onClick={() => rollAttack(0)}>
               {formatMessage(t.card.rollAttack, { bonus: labels.modifier(stats.attackBonus) })}
             </Button>
           )}
+          {extraActions}
           {roller && dice && (entry.level === 0 ? !facts.attack || cast !== null : cast !== null) && (
             <Button size="sm" variant={critical ? 'primary' : 'secondary'} icon={shown.heal && shown.damage.length === 0 ? 'heart' : 'swords'} onClick={rollEffect}>
               {formatMessage(shown.damage.length > 0 ? (critical ? t.card.rollCritical : t.card.rollDamage) : t.card.rollHealing, { dice })}

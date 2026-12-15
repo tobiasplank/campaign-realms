@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diceFormula, parseRollMessage, rollTotal, ROLL_MESSAGE_VERSION } from '../rollStream';
+import { castAnnouncement, diceFormula, parseRollMessage, rollTotal, ROLL_MESSAGE_VERSION, sheetRollAnnouncement } from '../rollStream';
 
 const roll = { v: ROLL_MESSAGE_VERSION, characterName: 'Mira', occasion: { kind: 'hit-points', level: 3 }, formula: '1d8', groups: [[6]] };
 
@@ -23,5 +23,50 @@ describe('parseRollMessage', () => {
     expect(parseRollMessage({ ...roll, groups: [[0]] })).toBeNull();
     expect(parseRollMessage({ ...roll, groups: [Array(41).fill(1)] })).toBeNull();
     expect(parseRollMessage(null)).toBeNull();
+  });
+});
+
+describe('sheet rolls and casts (plan 20261215_plan_play_streams_and_casting.md)', () => {
+  const sheet = { v: ROLL_MESSAGE_VERSION, characterName: 'Bram', occasion: { kind: 'sheet', roll: 'attack', label: 'Warhammer' }, formula: '1d20+5', groups: [[14, 3]], modifier: 5, total: 19, mode: 'advantage' };
+  const cast = { v: ROLL_MESSAGE_VERSION, characterName: 'Bram', occasion: { kind: 'cast', spell: 'Mending', level: 0 }, formula: '', groups: [] };
+
+  it('accepts sheet rolls with their total, mode and natural result', () => {
+    expect(parseRollMessage(sheet)).toEqual(sheet);
+    expect(parseRollMessage({ ...sheet, natural: 'critical' })).not.toBeNull();
+    expect(parseRollMessage({ ...sheet, formula: '1d20-1', modifier: -1, total: 13 })).not.toBeNull();
+    // A fixed amount (unarmed strike) has no dice
+    expect(parseRollMessage({ ...sheet, formula: '3', groups: [[]], modifier: 3, total: 3, mode: undefined })).not.toBeNull();
+    expect(rollTotal(sheet)).toBe(19);
+  });
+
+  it('rejects sheet rolls without a total, with unknown kinds or extra keys', () => {
+    expect(parseRollMessage({ ...sheet, total: undefined })).toBeNull();
+    expect(parseRollMessage({ ...sheet, occasion: { kind: 'sheet', roll: 'fireball', label: 'x' } })).toBeNull();
+    expect(parseRollMessage({ ...sheet, occasion: { kind: 'sheet', roll: 'attack', label: ' ' } })).toBeNull();
+    expect(parseRollMessage({ ...sheet, occasion: { ...sheet.occasion, extra: 1 } })).toBeNull();
+    expect(parseRollMessage({ ...sheet, mode: 'normal' })).toBeNull();
+    expect(parseRollMessage({ ...sheet, total: 1e9 })).toBeNull();
+    // Wizard occasions never carry sheet fields
+    expect(parseRollMessage({ ...roll, total: 6 })).toBeNull();
+  });
+
+  it('accepts casts without dice, with an optional repair', () => {
+    expect(parseRollMessage(cast)).toEqual(cast);
+    const repair = { ...cast, occasion: { ...cast.occasion, repair: { character: 'Mira', item: 'Rope' } } };
+    expect(parseRollMessage(repair)).toEqual(repair);
+  });
+
+  it('rejects casts with dice or wrong levels', () => {
+    expect(parseRollMessage({ ...cast, formula: '1d4', groups: [[2]] })).toBeNull();
+    expect(parseRollMessage({ ...cast, occasion: { ...cast.occasion, level: 10 } })).toBeNull();
+    expect(parseRollMessage({ ...cast, occasion: { ...cast.occasion, repair: { character: 'Mira' } } })).toBeNull();
+    // A roll (not a cast) still needs dice
+    expect(parseRollMessage({ ...roll, groups: [] })).toBeNull();
+  });
+
+  it('builds announcements from sheet entries and casts', () => {
+    const entry = { id: 'x', at: 0, kind: 'save' as const, source: 'Bram', label: 'Wisdom save', formula: '1d20+2', mode: 'normal' as const, dice: [12], modifier: 2, total: 14 };
+    expect(sheetRollAnnouncement(entry)).toEqual({ occasion: { kind: 'sheet', roll: 'save', label: 'Wisdom save' }, formula: '1d20+2', dice: [12], modifier: 2, total: 14 });
+    expect(castAnnouncement('Light', 0)).toEqual({ occasion: { kind: 'cast', spell: 'Light', level: 0 }, formula: '', dice: [] });
   });
 });

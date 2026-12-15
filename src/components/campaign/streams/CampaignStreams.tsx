@@ -1,0 +1,108 @@
+/**
+ * Stream board of the campaign dashboard (plan
+ * 20261215_plan_play_streams_and_casting.md, phase P5): chat, dice stream
+ * and the running encounter side by side, every card the same height with
+ * its own scrolling, newest first. "See all" opens the cockpit sidebar with
+ * the matching filter, where members also write.
+ */
+import type { ReactNode } from 'react';
+import Icon, { type IconName } from '../../base/Icon';
+import { getTranslations, type Locale } from '../../../i18n';
+import { formatMessage } from '../../../lib/ui/format';
+import { useCampaignStreams } from '../cockpit/useCampaignStreams';
+import { openCockpit, type CockpitTab } from '../../../lib/ui/cockpit';
+import { rollLine } from './rollLine';
+
+interface CampaignStreamsProps {
+  lang: Locale;
+  userId: string;
+  campaignId: string;
+  /** Encounters module on: the encounter card */
+  encounters: boolean;
+}
+
+function StreamCard({ title, icon, tab, seeAll, seeAllLabel, empty, children }: { title: string; icon: IconName; tab: CockpitTab; seeAll: string; seeAllLabel: string; empty: string | null; children: ReactNode }) {
+  const id = `stream-${tab}`;
+  return (
+    <section className="realm-stream-card flex h-80 min-w-0 flex-col rounded-xl border border-line bg-surface" aria-labelledby={id}>
+      <header className="flex items-center justify-between gap-2 border-b border-line-subtle px-4 py-2.5">
+        <h3 id={id} className="flex min-w-0 items-center gap-2 font-serif text-sm font-bold text-heading">
+          <Icon name={icon} className="shrink-0 text-accent" />
+          <span className="truncate">{title}</span>
+        </h3>
+        <button type="button" className="realm-details-link shrink-0" aria-label={seeAllLabel} onClick={() => openCockpit(tab)}>
+          {seeAll}
+        </button>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2.5">{empty ? <p className="text-2xs text-fg-muted">{empty}</p> : <ol className="space-y-2">{children}</ol>}</div>
+    </section>
+  );
+}
+
+export default function CampaignStreams({ lang, userId, campaignId, encounters }: CampaignStreamsProps) {
+  const dictionary = getTranslations(lang);
+  const t = dictionary.campaignStreams;
+  const c = dictionary.cockpitChat;
+  const rollT = dictionary.rollStream;
+  const { identity, chat, rolls, encounterLines, failed } = useCampaignStreams(campaignId, userId, encounters, dictionary);
+  const time = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' });
+
+  if (!identity) return null;
+  const loading = !failed && (chat === null || rolls === null);
+  const state = (list: readonly unknown[] | null, empty: string) => (failed ? c.loadFailed : list && list.length === 0 ? empty : null);
+  const seeAll = (stream: string) => formatMessage(t.seeAllLabel, { stream });
+  const stamp = (at: string) => (
+    <time className="shrink-0 text-2xs text-fg-faint" dateTime={at}>
+      {time.format(new Date(at))}
+    </time>
+  );
+
+  return (
+    <section className="@container mb-6 space-y-3" aria-label={t.heading}>
+      {loading ? (
+        <Icon name="loader" className="animate-spin text-accent" />
+      ) : (
+        <div className={`grid grid-cols-1 gap-4 @3xl:grid-cols-2 ${encounters ? '@6xl:grid-cols-3' : ''}`}>
+          <StreamCard title={t.chat} icon="message-square" tab="chat" seeAll={t.seeAll} seeAllLabel={seeAll(t.chat)} empty={state(chat, c.emptyChat)}>
+            {[...(chat ?? [])].reverse().map((entry) => (
+              <li key={entry.id} className="space-y-0.5">
+                <p className="flex items-baseline justify-between gap-2 text-2xs">
+                  <span className="truncate font-semibold text-fg-secondary">{entry.senderName || c.someone}</span>
+                  {stamp(entry.createdAt)}
+                </p>
+                <p className="whitespace-pre-wrap break-words text-xs text-fg">{entry.text}</p>
+              </li>
+            ))}
+          </StreamCard>
+          <StreamCard title={t.rolls} icon="dices" tab="roll" seeAll={t.seeAll} seeAllLabel={seeAll(t.rolls)} empty={state(rolls, c.emptyRolls)}>
+            {(rolls ?? []).map((roll) => {
+              const line = rollLine(roll, dictionary);
+              return (
+                <li key={roll.id} className="space-y-0.5">
+                  <p className="flex items-baseline justify-between gap-2 text-2xs">
+                    <span className="truncate font-semibold text-fg-secondary">{formatMessage(rollT.byline, { player: roll.senderName || c.someone, character: roll.characterName || rollT.unnamedCharacter })}</span>
+                    {stamp(roll.createdAt)}
+                  </p>
+                  <p className="flex items-baseline justify-between gap-2 text-xs">
+                    <span className="min-w-0 text-fg-muted">{line.detail ? `${line.title} · ${line.detail}` : line.title}</span>
+                    {line.result !== null && <span className="shrink-0 font-semibold text-gold">{line.result}</span>}
+                  </p>
+                </li>
+              );
+            })}
+          </StreamCard>
+          {encounters && (
+            <StreamCard title={t.encounter} icon="swords" tab="encounter" seeAll={t.seeAll} seeAllLabel={seeAll(t.encounter)} empty={state(encounterLines, c.emptyEncounter)}>
+              {[...encounterLines].reverse().map((line) => (
+                <li key={line.seq} className="flex items-baseline justify-between gap-2 text-xs">
+                  <span className="min-w-0 break-words text-fg-secondary">{line.text}</span>
+                  {stamp(line.createdAt)}
+                </li>
+              ))}
+            </StreamCard>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
