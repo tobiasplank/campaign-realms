@@ -1,0 +1,57 @@
+/**
+ * Initiative track (plan 20261215_plan_encounter_gui.md, G6): every
+ * combatant in turn order as a picture across the top of a running fight.
+ * The acting combatant is large, the next one marked, defeated ones greyed
+ * out (CombatantAvatar); conditions and concentration show as small marks
+ * with their names for screen readers and on hover. Choosing an entry shows
+ * its row in the order list.
+ */
+import Icon from '../base/Icon';
+import CombatantAvatar from './CombatantAvatar';
+import type { TranslationDictionary } from '../../i18n/en';
+import { formatMessage } from '../../lib/ui/format';
+import type { Combatant, EncounterState } from '../../lib/encounters/state';
+import type { PortraitRef } from '../../lib/rules/srd521/parse';
+
+interface InitiativeTrackProps {
+  dictionary: TranslationDictionary;
+  lang: string;
+  state: EncounterState;
+  next: string | null;
+  portraits: ReadonlyMap<string, PortraitRef>;
+  onSelect: (item: Combatant) => void;
+}
+
+export default function InitiativeTrack({ dictionary, lang, state, next, portraits, onSelect }: InitiativeTrackProps) {
+  const t = dictionary.encounters.run;
+  const names = dictionary.contentWizard.vocabulary.conditions;
+  const list = new Intl.ListFormat(lang, { type: 'conjunction' });
+  return (
+    <ol className="realm-initiative-track" aria-label={t.track.label}>
+      {state.combatants.map((item) => {
+        const active = item.pid === state.turn;
+        const conditions = item.conditions.length > 0 ? formatMessage(t.track.conditions, { list: list.format(item.conditions.map((condition) => names[condition])) }) : null;
+        const notes = [active ? t.actingNow : next === item.pid ? t.upNext : null, item.health === 'defeated' ? t.health.defeated : null, conditions, item.concentrating ? t.track.concentrating : null].filter((note): note is string => note !== null);
+        return (
+          <li key={item.pid} className="realm-initiative-track__entry" aria-current={active ? 'true' : undefined} data-next={!active && next === item.pid ? 'true' : undefined}>
+            <button type="button" className="realm-initiative-track__button" title={[item.name, ...notes].join(' · ')} onClick={() => onSelect(item)}>
+              <CombatantAvatar combatant={item} portraits={portraits} size={active ? 'lg' : 'md'} />
+              <span className="realm-initiative-track__name">{item.name}</span>
+              <span className="sr-only">{notes.join(', ')}</span>
+              <span className="realm-initiative-track__marks" aria-hidden="true">
+                <span className="font-mono font-bold text-gold">{item.initiative ?? '–'}</span>
+                {item.conditions.length > 0 && (
+                  <span className="inline-flex items-center gap-0.5 text-warning">
+                    <Icon name="shield-alert" />
+                    {item.conditions.length > 1 && item.conditions.length}
+                  </span>
+                )}
+                {item.concentrating && <Icon name="brain" className="text-accent" />}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

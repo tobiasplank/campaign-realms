@@ -20,7 +20,11 @@ import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { appendEvents, endEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { applyHpChange, attackOutcome, healthOf, HEALTH_STATES, manualInitiative, outcomeAmount, rollD6, rollInitiative, saveOutcome, type AttackOption, type AttackOutcome, type CombatantImage, type EncounterResult, type HealthState, type HpChange } from '../../lib/encounters/events';
-import { AttackLog, AttackPanel, ResultChips } from './EncounterAttacks';
+import { AttackLog, AttackPanel, ResultChips, type ReactionPreset } from './EncounterAttacks';
+import ReactionPrompt from './ReactionPrompt';
+import InitiativeTrack from './InitiativeTrack';
+import { scrollBehavior } from '../../lib/ui/motion';
+import { lastRecordSeq, reactionTriggers } from '../../lib/encounters/reactions';
 import ActionResult from './ActionResult';
 import { formatMeasure } from '../../lib/ui/units';
 import type { OwnPlay } from './CharacterLink';
@@ -39,6 +43,8 @@ import type { ChaseValues, PursuitQuarry, PursuitSettings } from '../../lib/enco
 
 interface EncounterRunProps {
   dictionary: TranslationDictionary;
+  /** Page language, for lists in running text */
+  lang: string;
   campaignId: string;
   userId: string;
   isDm: boolean;
@@ -55,6 +61,8 @@ interface EncounterRunProps {
   pcArmor: ReadonlyMap<string, number>;
   /** Walking Speed of player characters from their sheets, in feet (G2) */
   pcSpeed: ReadonlyMap<string, number>;
+  /** Seconds players have to answer a reaction prompt, 0 for none (module options, G5) */
+  reactionSeconds: number;
   /** Save bonuses of player characters from their sheets (phase P6d, E5) */
   pcSaves: ReadonlyMap<string, Record<Ability, number>>;
   /** Spells of player characters from their sheets (phase E5) */
@@ -85,7 +93,7 @@ function storedMod(characterId: string): number {
   }
 }
 
-export default function EncounterRun({ dictionary, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, pcSaves, pcSpells, pcChase, ownPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot }: EncounterRunProps) {
+export default function EncounterRun({ dictionary, lang, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, reactionSeconds, pcSaves, pcSpells, pcChase, ownPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot }: EncounterRunProps) {
   const t = dictionary.encounters.run;
   const sides = dictionary.encounters.sides;
   const state = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
@@ -103,6 +111,13 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
   const [pursuing, setPursuing] = useState<PursuitQuarry | null>(null);
   /** Players: the action panel opened outside their turn for a reaction (G2) */
   const [reacting, setReacting] = useState(false);
+  /** Players: what a reaction prompt chose for the panel (G5) */
+  const [reactionPreset, setReactionPreset] = useState<ReactionPreset | undefined>(undefined);
+  /** Players: reaction prompts answered or dismissed, and when each one first showed */
+  const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
+  const reactionsSince = useRef(lastRecordSeq(state));
+  const promptSeen = useRef(new Map<string, number>());
+  const [now, setNow] = useState(() => Date.now());
 
   const mine = (item: Combatant) => !!item.characterId && loaded.authority.owners.get(item.characterId) === userId;
   const current = state.turn ? state.combatants.find((item) => item.pid === state.turn) : undefined;
@@ -118,7 +133,34 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
   }, [state.combatants.length]);
 
   // A reaction ends with the turn it was taken in
-  useEffect(() => setReacting(false), [state.turn]);
+  useEffect(() => {
+    setReacting(false);
+    setReactionPreset(undefined);
+  }, [state.turn]);
+
+  // Reaction prompts (G5): attacks and saves against own characters since the reader came
+  const triggers = isDm || reactionSeconds === 0 ? [] : reactionTriggers(state, mine, reactionsSince.current);
+  const triggerKeys = triggers.map((item) => item.key).join(' ');
+  useEffect(() => {
+    const at = Date.now();
+    for (const key of triggerKeys.split(' ')) if (key && !promptSeen.current.has(key)) promptSeen.current.set(key, at);
+    setNow(at);
+  }, [triggerKeys]);
+  const prompts = triggers.flatMap((item) => {
+    const seen = promptSeen.current.get(item.key);
+    const left = seen === undefined ? reactionSeconds : Math.ceil((seen + reactionSeconds * 1000 - now) / 1000);
+    return answered.has(item.key) || left <= 0 ? [] : [{ trigger: item, left }];
+  });
+  const prompting = prompts.length > 0;
+  useEffect(() => {
+    if (!prompting) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [prompting]);
+  const answer = (key: string) => setAnswered((before) => new Set([...before, key]));
+  /** Reaction spells of a character (casting time "Reaction") */
+  const reactionSpells = (item: Combatant | undefined): string[] =>
+    item?.characterId ? (pcSpells.get(item.characterId) ?? []).filter((spell) => spell.at(spell.entry.level).cost === 'reaction').map((spell) => spell.name) : [];
 
   /** Appends events; resolves to whether they were stored */
   const send = async (label: string, events: OutgoingEvent[]): Promise<boolean> => {
@@ -344,6 +386,8 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
   const showDecided = decided !== null && decided !== dismissed && !state.pursuit;
   /** Corrections show when DM roles open them (in the lobby too: ties, values, the order list) */
   const correcting = isDm && corrections;
+  /** DM roles see combatants, the turn and the log side by side where there is room (G6) */
+  const columns = isDm && !lobby && !chasing;
   const ownInFight = state.combatants.filter((item) => item.kind === 'pc' && mine(item));
 
   /** Results of this turn against a combatant */
@@ -690,6 +734,30 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
         <EncounterLobby dictionary={dictionary} state={state} isDm={isDm} mine={mine} portraits={portraits} busy={busy} onReady={readyOwn} onRollMissing={rollMissing} onStart={advance} />
       )}
 
+      {!lobby && !chasing && state.combatants.length > 1 && (
+        <InitiativeTrack
+          dictionary={dictionary}
+          lang={lang}
+          state={state}
+          next={next?.pid ?? null}
+          portraits={portraits}
+          onSelect={(item) => document.getElementById(`combatant-${item.pid}`)?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })}
+        />
+      )}
+
+      {/* DM roles on wide screens (G6): combatants, the turn and the log side by side */}
+      <div className="@container">
+      <div
+        className={
+          !columns
+            ? 'space-y-4'
+            : state.attacks.length > 0
+              ? 'grid gap-4 @5xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)_minmax(0,20rem)] @5xl:items-start'
+              : 'grid gap-4 @5xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] @5xl:items-start'
+        }
+      >
+      <div className="min-w-0 space-y-4 empty:hidden">
+
       {!lobby && !chasing && current && !state.ended && (
         <section className="space-y-2" aria-labelledby="now-acting">
           <h3 id="now-acting" className={`font-semibold uppercase tracking-wider text-accent ${myTurn ? 'font-serif text-lg' : 'text-2xs'}`}>
@@ -729,15 +797,45 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
         </section>
       )}
 
+      {!lobby &&
+        !chasing &&
+        prompts.map(({ trigger, left }) => (
+          <ReactionPrompt
+            key={trigger.key}
+            dictionary={dictionary}
+            trigger={trigger}
+            targetName={nameOf(trigger.target)}
+            actorName={nameOf(trigger.actor)}
+            spells={reactionSpells(state.combatants.find((item) => item.pid === trigger.target))}
+            secondsLeft={left}
+            onChoose={(spell) => {
+              answer(trigger.key);
+              setReactionPreset({ key: trigger.key, actor: trigger.target, ...(spell ? { spell, target: trigger.actor } : {}) });
+              setReacting(true);
+            }}
+            onDismiss={() => answer(trigger.key)}
+          />
+        ))}
       {!isDm && !myTurn && !state.ended && !lobby && !chasing && ownInFight.length > 0 && state.combatants.length > 1 && (
         <div>
-          <Button size="sm" variant="secondary" icon="zap" aria-expanded={reacting} onClick={() => setReacting((open) => !open)}>
+          <Button
+            size="sm"
+            variant="secondary"
+            icon="zap"
+            aria-expanded={reacting}
+            onClick={() => {
+              setReactionPreset(undefined);
+              setReacting((open) => !open);
+            }}
+          >
             {reacting ? t.reactionClose : t.reaction}
           </Button>
         </div>
       )}
       {!state.ended && !lobby && !chasing && state.combatants.length > 1 && (isDm || myTurn || reacting) && (
         <AttackPanel
+          key={reacting ? (reactionPreset?.key ?? 'reaction') : 'panel'}
+          preset={reacting ? reactionPreset : undefined}
           dictionary={dictionary}
           state={state}
           isDm={isDm}
@@ -750,8 +848,12 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
           onSend={(events) => send('attack', events)}
         />
       )}
-      {!lobby && <AttackLog dictionary={dictionary} state={state} isDm={isDm} busy={busy !== null} onResolve={(record, outcome) => void resolve(record, outcome)} />}
+      </div>
+      <div className="min-w-0 empty:hidden @5xl:order-last">
+        {!lobby && <AttackLog dictionary={dictionary} state={state} isDm={isDm} busy={busy !== null} open={columns} onResolve={(record, outcome) => void resolve(record, outcome)} />}
+      </div>
 
+      <div className="min-w-0 empty:hidden @5xl:order-first">
       {lobby && !correcting ? null : state.combatants.length === 0 ? (
         <p className="text-sm text-fg-muted">{t.empty}</p>
       ) : (
@@ -761,6 +863,7 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
             return (
               <li
                 key={item.pid}
+                id={`combatant-${item.pid}`}
                 aria-current={active ? 'true' : undefined}
                 className={`flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 ${active ? 'border-line-accent bg-surface-hover' : 'border-line-subtle bg-surface'}`}
               >
@@ -770,6 +873,9 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
           })}
         </ol>
       )}
+      </div>
+      </div>
+      </div>
     </section>
   );
 }

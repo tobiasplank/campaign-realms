@@ -4867,8 +4867,98 @@ textarea.realm-input {
   opacity: 0.75;
 }
 
-/* Encounter action cards (G2): as large as the sheet's tiles, a symbol
-   tile beside the name and values; the chosen action is framed and pressed */
+/* Initiative track (G6): the turn order as pictures across a running fight;
+   the acting combatant large and framed, the next one marked */
+.realm-initiative-track {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding: 0.25rem 0.25rem 0.5rem;
+  scrollbar-width: thin;
+}
+
+.realm-initiative-track__entry {
+  flex-shrink: 0;
+}
+
+.realm-initiative-track__button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  width: 4.75rem;
+  padding: 0.375rem 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  cursor: pointer;
+  transition: background-color 150ms, border-color 150ms;
+}
+
+.realm-initiative-track__button:hover {
+  background-color: var(--realm-bg-card-hover);
+}
+
+.realm-initiative-track__button:focus-visible {
+  outline: none;
+  box-shadow: var(--realm-focus-ring);
+}
+
+.realm-initiative-track__entry[aria-current='true'] .realm-initiative-track__button {
+  width: 7rem;
+  border-color: var(--realm-border-accent-strong);
+  background-color: var(--realm-bg-card-hover);
+}
+
+.realm-initiative-track__entry[data-next='true'] .realm-initiative-track__button {
+  border-color: var(--realm-border-subtle);
+  border-style: dashed;
+}
+
+.realm-initiative-track__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--realm-text-primary);
+}
+
+.realm-initiative-track__marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+}
+
+/* Reaction prompt (G5): an own character is attacked and may react in time */
+.realm-reaction-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--realm-border-gold);
+  border-left-width: 4px;
+  border-radius: 0.75rem;
+  background-color: var(--realm-navbar-bg);
+  backdrop-filter: var(--realm-navbar-backdrop);
+  box-shadow: var(--realm-navbar-shadow);
+  animation: realm-drawer-up 200ms ease-out;
+  /* Time is short: the prompt stays in view above the phone island while the page scrolls */
+  position: sticky;
+  z-index: 30;
+  bottom: calc(0.75rem + var(--realm-bottom-inset));
+}
+
+.realm-reaction-prompt__time {
+  flex-shrink: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--realm-text-gold);
+}
+
 /* What the acting combatant used this turn (G5): Action, Bonus Action, Reaction */
 .realm-economy-chip {
   display: inline-flex;
@@ -4891,6 +4981,8 @@ textarea.realm-input {
   text-decoration: line-through;
 }
 
+/* Encounter action cards (G2): as large as the sheet's tiles, a symbol
+   tile beside the name and values; the chosen action is framed and pressed */
 .realm-action-card {
   display: flex;
   align-items: center;

@@ -9,7 +9,7 @@
  * override or take back any result. Players never see a monster's armor
  * class or save values: they only learn the outcome.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import TargetPicker from './TargetPicker';
 import type { PortraitRef } from '../../lib/rules/srd521/parse';
 import Button from '../base/Button';
@@ -54,9 +54,19 @@ interface ActionPanelProps {
   busy: boolean;
   /** Sends the events; resolves to whether they were stored */
   onSend: (events: OutgoingEvent[]) => Promise<boolean>;
+  /** A reaction prompt's choice (G5): who reacts, with which spell, against whom; read once when the panel mounts */
+  preset?: ReactionPreset;
 }
 
-export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcSpells, ownPlay, portraits, busy, onSend }: ActionPanelProps) {
+/** What a reaction prompt opens the panel with */
+export interface ReactionPreset {
+  key: string;
+  actor: string;
+  spell?: string;
+  target?: string;
+}
+
+export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcSpells, ownPlay, portraits, busy, onSend, preset }: ActionPanelProps) {
   const t = dictionary.encounters.attack;
   const economy = t.economy;
   const play = dictionary.characters.play;
@@ -64,7 +74,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const abilities = dictionary.rules.abilities;
   const actors = state.combatants.filter(canAttackWith);
   const preferred = actors.find((item) => item.pid === state.turn) ?? actors[0];
-  const [actorPid, setActorPid] = useState(preferred?.pid ?? '');
+  const [actorPid, setActorPid] = useState(preset && actors.some((item) => item.pid === preset.actor) ? preset.actor : (preferred?.pid ?? ''));
+  const presetRef = useRef(preset);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [chosenTargets, setChosenTargets] = useState<string[] | null>(null);
   const [mode, setMode] = useState<AttackMode>('normal');
@@ -90,9 +101,19 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const spells = useMemo(() => (actor?.characterId && ownState ? (pcSpells.get(actor.characterId) ?? []) : []), [actor, ownState, pcSpells]);
 
   useEffect(() => {
-    setChoice(options.length > 0 ? { from: 'option', index: 0 } : spells.length > 0 ? { from: 'spell', index: 0 } : { from: 'custom' });
     setQueue(null);
+    // A reaction prompt chose the spell and its target
+    const wanted = presetRef.current;
+    const spellIndex = wanted?.actor === actorPid && wanted.spell !== undefined ? spells.findIndex((item) => item.name === wanted.spell) : -1;
+    if (wanted?.actor === actorPid) presetRef.current = undefined;
+    if (spellIndex >= 0) {
+      setChoice({ from: 'spell', index: spellIndex });
+      setChosenTargets(wanted?.target ? [wanted.target] : null);
+      return;
+    }
+    setChoice(options.length > 0 ? { from: 'option', index: 0 } : spells.length > 0 ? { from: 'spell', index: 0 } : { from: 'custom' });
     setChosenTargets(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when the actor or its lists change in size; a slot spent on a cast keeps the choice
   }, [actorPid, options.length, spells.length]);
 
   if (actors.length === 0 || !actor || !choice) return null;
@@ -200,7 +221,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   };
 
   return (
-    <div className="space-y-3 rounded-lg border border-line-subtle bg-surface-sunken p-3" role="group" aria-label={t.title}>
+    <div className="@container space-y-3 rounded-lg border border-line-subtle bg-surface-sunken p-3" role="group" aria-label={t.title}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <p className="text-sm font-semibold text-fg">{t.title}</p>
@@ -224,7 +245,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
 
       <div className="space-y-2">
         {options.length > 0 && (
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" role="group" aria-label={t.actions}>
+          <div className="grid gap-2 @md:grid-cols-2 @3xl:grid-cols-3" role="group" aria-label={t.actions}>
             {options.map((item, index) =>
               actionCard(`o${index}`, iconOf(item), item.name, spent(item) ? t.spentUse : summary(item), !queue && choice.from === 'option' && choice.index === index, () => pick({ from: 'option', index }), spent(item)),
             )}
@@ -237,7 +258,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
           </div>
         )}
         {spells.length > 0 && (
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" role="group" aria-label={t.spells}>
+          <div className="grid gap-2 @md:grid-cols-2 @3xl:grid-cols-3" role="group" aria-label={t.spells}>
             {spells.map((item, index) => {
               const none = item.entry.level > 0 && ownState !== undefined && castOptions(item.entry, ownState.state, ownState.limits).length === 0;
               const label = item.entry.level === 0 ? item.name : formatMessage(t.spellLevel, { name: item.name, level: item.entry.level });
@@ -402,16 +423,18 @@ interface AttackLogProps {
   busy: boolean;
   /** DM roles: sets or replaces an outcome */
   onResolve: (record: AttackRecord, outcome: AttackOutcome) => void;
+  /** Starts open (the DM's log column, G6) */
+  open?: boolean;
 }
 
 /** The recent actions, collapsed by default */
-export function AttackLog({ dictionary, state, isDm, busy, onResolve }: AttackLogProps) {
+export function AttackLog({ dictionary, state, isDm, busy, onResolve, open = false }: AttackLogProps) {
   const t = dictionary.encounters.attack;
   const recent = state.attacks.slice(-LOG_SIZE).reverse();
   if (recent.length === 0) return null;
   const name = (pid: string) => state.combatants.find((item) => item.pid === pid)?.name ?? dictionary.cockpitChat.encounter.someone;
   return (
-    <details className="group rounded-lg border border-line-subtle bg-surface">
+    <details className="group rounded-lg border border-line-subtle bg-surface" open={open}>
       <summary className="cursor-pointer px-3 py-2 text-2xs font-semibold uppercase tracking-wider text-fg-muted">{formatMessage(t.logCount, { count: state.attacks.length })}</summary>
       <ol className="space-y-1.5 px-3 pb-3">
         {recent.map((record) => (

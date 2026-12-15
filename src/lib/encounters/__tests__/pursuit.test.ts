@@ -140,8 +140,15 @@ describe('trinkets and module options', () => {
   });
 
   it('reads the default loot mode', () => {
-    expect(parseEncounterSettings({ encounters: { lootMode: 'semi' } })).toEqual({ lootMode: 'semi' });
-    expect(parseEncounterSettings({ encounters: { lootMode: 'lots' } })).toEqual({ lootMode: 'auto' });
-    expect(parseEncounterSettings(null)).toEqual({ lootMode: 'auto' });
+    expect(parseEncounterSettings({ encounters: { lootMode: 'semi' } })).toEqual({ lootMode: 'semi', reactionSeconds: 15 });
+    expect(parseEncounterSettings({ encounters: { lootMode: 'lots' } })).toEqual({ lootMode: 'auto', reactionSeconds: 15 });
+    expect(parseEncounterSettings(null)).toEqual({ lootMode: 'auto', reactionSeconds: 15 });
+  });
+
+  it('reads the reaction time, 15 seconds unless set to one of the choices (G5)', () => {
+    expect(parseEncounterSettings({ encounters: { lootMode: 'auto', reactionSeconds: 30 } })).toEqual({ lootMode: 'auto', reactionSeconds: 30 });
+    expect(parseEncounterSettings({ encounters: { reactionSeconds: 0 } })).toEqual({ lootMode: 'auto', reactionSeconds: 0 });
+    expect(parseEncounterSettings({ encounters: { reactionSeconds: 17 } }).reactionSeconds).toBe(15);
+    expect(parseEncounterSettings({ encounters: { reactionSeconds: '30' } }).reactionSeconds).toBe(15);
   });
 });

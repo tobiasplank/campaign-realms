@@ -29,19 +29,19 @@ const [{ records: allRecords }, own, sources, moduleRow] = await Promise.all([
   loadWizardContent(page.supabase, locale),
   page.supabase.from('campaigns').select('module_settings').eq('id', campaign.id).maybeSingle(),
 ]);
-const { lootMode } = parseEncounterSettings(moduleRow.data?.module_settings);
+const { lootMode, reactionSeconds } = parseEncounterSettings(moduleRow.data?.module_settings);
 // Drafts (sheets still in the wizard) never take part; missing DM approval doesn't matter
 const records = allRecords.filter((record) => record.status === 'complete');
 const ownRecords = own.filter((record) => record.campaignId === campaign.id && record.status === 'complete');
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('encounters.pageTitle')} current="encounters">
+<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('encounters.pageTitle')} current="encounters" width={isDm ? 'wide' : 'default'}>
   <div class="space-y-6">
     <header class="space-y-2">
       <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
       <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('encounters.title')}</h1>
       <p class="max-w-3xl text-sm text-fg-secondary">{t(isDm ? 'encounters.intro' : 'encounters.introPlayer')}</p>
     </header>
-    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} records={records} ownRecords={ownRecords} sources={sources} xpUsed={xpUsed} lootMode={lootMode} />
+    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} records={records} ownRecords={ownRecords} sources={sources} xpUsed={xpUsed} lootMode={lootMode} reactionSeconds={reactionSeconds} />
   </div>
 </CampaignAreaLayout>

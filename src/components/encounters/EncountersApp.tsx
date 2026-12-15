@@ -44,7 +44,7 @@ import {
 import { appendEvents, EventCheckError, launchEncounter, loadRunningEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { buildLaunch, rewardPlan } from '../../lib/encounters/launch';
 import { computeReward } from '../../lib/encounters/reward';
-import { saveEncounterSettings } from '../../lib/encounters/settings';
+import { saveEncounterSettings, type EncounterModuleSettings, type ReactionSeconds } from '../../lib/encounters/settings';
 import { DEFAULT_PURSUIT, sheetChase, type ChaseValues } from '../../lib/encounters/pursuit';
 import type { LootMode } from '../../lib/encounters/prepared';
 import { loadOpponentFacts } from '../../lib/encounters/opponents';
@@ -80,6 +80,8 @@ interface EncountersAppProps {
   xpUsed: boolean;
   /** The campaign's loot mode for new encounters (module options) */
   lootMode: LootMode;
+  /** Seconds players have to answer a reaction prompt, 0 for none (module options, G5) */
+  reactionSeconds: ReactionSeconds;
 }
 
 const PREPARED_TABLES = ['campaign_content'] as const;
@@ -238,17 +240,18 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const combat = useSheetCombat(sheets, dictionary, props.lang);
   const [ownPlay, reportPlay] = useOwnPlay();
-  const [lootDefault, setLootDefault] = useState<LootMode>(props.lootMode);
-  const changeLootDefault = async (mode: LootMode) => {
-    const before = lootDefault;
-    setLootDefault(mode);
+  const [moduleSettings, setModuleSettings] = useState<EncounterModuleSettings>({ lootMode: props.lootMode, reactionSeconds: props.reactionSeconds });
+  const lootDefault = moduleSettings.lootMode;
+  const changeSettings = async (change: Partial<EncounterModuleSettings>) => {
+    const before = moduleSettings;
+    const next = { ...moduleSettings, ...change };
+    setModuleSettings(next);
     try {
-      const saved = await saveEncounterSettings(props.campaignId, { lootMode: mode });
-      setLootDefault(saved.lootMode);
+      setModuleSettings(await saveEncounterSettings(props.campaignId, next));
       showToast(t.settings.saved);
     } catch (err) {
       console.error('[encounters] Saving the options failed:', err);
-      setLootDefault(before);
+      setModuleSettings(before);
       showToast(t.settings.failed, 'danger');
     }
   };
@@ -584,6 +587,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       <>
       <OwnCharacterLinks props={props} identity={identity} dictionary={dictionary} sheets={sheets} loaded={live} onPlay={reportPlay} />
       <EncounterRun
+      lang={props.lang}
         dictionary={dictionary}
         campaignId={props.campaignId}
         userId={props.userId}
@@ -593,6 +597,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         pcAttacks={combat.attacks}
         pcArmor={combat.armor}
       pcSpeed={combat.speed}
+      reactionSeconds={moduleSettings.reactionSeconds}
         pcSaves={combat.saves}
         pcSpells={combat.spells}
         pcChase={combat.chase}
@@ -659,7 +664,9 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       starting={starting}
       busy={busy}
       lootMode={lootDefault}
-      onLootMode={(mode) => void changeLootDefault(mode)}
+      onLootMode={(mode) => void changeSettings({ lootMode: mode })}
+      reactionSeconds={moduleSettings.reactionSeconds}
+      onReactionSeconds={(seconds) => void changeSettings({ reactionSeconds: seconds })}
       onQuick={() => setEditing({ quick: true })}
       onQuickPursuit={() => setEditing({ quick: true, pursuit: true })}
       onNew={() => setEditing({ id: null })}
@@ -693,6 +700,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
     <>
     <OwnCharacterLinks props={props} identity={identity} dictionary={dictionary} sheets={sheets} loaded={running.loaded} onPlay={reportPlay} />
     <EncounterRun
+      lang={props.lang}
       dictionary={dictionary}
       campaignId={props.campaignId}
       userId={props.userId}
@@ -702,6 +710,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
       pcAttacks={combat.attacks}
       pcArmor={combat.armor}
       pcSpeed={combat.speed}
+      reactionSeconds={props.reactionSeconds}
       pcSaves={combat.saves}
       pcSpells={combat.spells}
       pcChase={combat.chase}

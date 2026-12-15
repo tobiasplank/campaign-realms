@@ -1,0 +1,48 @@
+/**
+ * Reaction prompts (plan 20261215_plan_encounter_gui.md, G5): when a reader's
+ * own character is attacked or has to save, its player is asked whether it
+ * reacts. The prompt lasts the campaign's reaction time (module options);
+ * without an answer the character doesn't react. Nothing is stored: the
+ * prompt is a reading of the derived state.
+ */
+import type { Combatant, EncounterState } from './state';
+
+/** An attack or save action against one of the reader's characters */
+export interface ReactionTrigger {
+  /** `<seq>:<target>`, stable for one prompt */
+  key: string;
+  seq: number;
+  /** The reader's character that may react */
+  target: string;
+  /** Who attacked or forced the save */
+  actor: string;
+  /** The action's name */
+  name: string;
+  kind: 'attack' | 'save';
+}
+
+/**
+ * The newest attack or save action per own character that came after `since`
+ * (the last record when the reader opened the fight, so a reload asks
+ * nothing again), from someone else, while the character still has its
+ * Reaction and stands in the fight.
+ */
+export function reactionTriggers(state: EncounterState, own: (item: Combatant) => boolean, since: number): ReactionTrigger[] {
+  if (state.ended) return [];
+  const byPid = new Map(state.combatants.map((item) => [item.pid, item]));
+  const newest = new Map<string, ReactionTrigger>();
+  for (const record of state.attacks) {
+    if (record.seq <= since || record.outcome === 'void' || (record.kind !== 'attack' && record.kind !== 'save')) continue;
+    const target = byPid.get(record.target);
+    const actor = byPid.get(record.pid);
+    if (!target || !actor || !own(target) || own(actor)) continue;
+    if (target.health === 'defeated' || target.gaveUp || target.spent.includes('reaction')) continue;
+    const previous = newest.get(target.pid);
+    if (previous && previous.seq >= record.seq) continue;
+    newest.set(target.pid, { key: `${record.seq}:${target.pid}`, seq: record.seq, target: target.pid, actor: actor.pid, name: record.name, kind: record.kind });
+  }
+  return [...newest.values()].sort((a, b) => a.seq - b.seq);
+}
+
+/** The last record the reader has seen, the start for `reactionTriggers` */
+export const lastRecordSeq = (state: EncounterState): number => state.attacks.reduce((max, record) => Math.max(max, record.seq), 0);
