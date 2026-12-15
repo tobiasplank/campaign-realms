@@ -396,6 +396,34 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   const nameOf = (pid: string) => state.combatants.find((item) => item.pid === pid)?.name ?? dictionary.cockpitChat.encounter.someone;
   /** Players: one of their characters is on turn (G2) */
   const myTurn = !isDm && !!current && mine(current) && !chasing && !lobby;
+  /** Phones: "End turn" waits at the bottom of the screen instead of the header (G8) */
+  const turnBar = !lobby && !chasing && !state.ended && !!state.turn && !!next && (isDm || myTurn);
+  /** Players outside their turn: their own characters at a glance (G8) */
+  const conditionNames = dictionary.contentWizard.vocabulary.conditions;
+  const andList = new Intl.ListFormat(lang, { type: 'conjunction' });
+  const ownCard = (item: Combatant) => {
+    const armor = item.characterId ? pcArmor.get(item.characterId) : undefined;
+    const values = [
+      item.pc ? `${formatMessage(t.hpValue, { hp: item.pc.hp, hpMax: item.pc.hpMax })}${item.pc.temp > 0 ? ` ${formatMessage(t.hpTemp, { temp: item.pc.temp })}` : ''}` : null,
+      armor === undefined ? null : formatMessage(t.acValue, { ac: armor }),
+      item.pc?.dead ? t.dead : item.pc?.dying ? t.dying : null,
+      item.gaveUp ? t.gaveUp : null,
+    ].filter((value): value is string => value !== null);
+    return (
+      <li key={item.pid} className="flex items-center gap-3 rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2">
+        <CombatantAvatar combatant={item} portraits={portraits} size="md" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-fg">{item.name}</p>
+          <p className="text-xs text-fg-secondary">{values.join(' · ')}</p>
+          {(item.conditions.length > 0 || item.concentrating) && (
+            <p className="text-xs text-warning">
+              {andList.format([...item.conditions.map((condition) => conditionNames[condition]), ...(item.concentrating ? [dictionary.encounters.run.track.concentrating] : [])])}
+            </p>
+          )}
+        </div>
+      </li>
+    );
+  };
   /** What the acting combatant did this turn, for everyone to follow */
   const turnLines = current ? state.attacks.filter((record) => record.pid === current.pid && record.seq > state.turnSeq) : [];
   const abilities = dictionary.rules.abilities;
@@ -628,7 +656,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
         {isDm ? (
           <div className="flex flex-wrap gap-2">
             {!chasing && !lobby && (
-              <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={!next || busy !== null} onClick={advance}>
+              <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={!next || busy !== null} onClick={advance} className={turnBar ? 'realm-turn-bar-twin' : undefined}>
                 {state.turn ? t.endTurn : t.startFight}
               </Button>
             )}
@@ -655,7 +683,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
         ) : (
           <div className="flex flex-wrap items-center gap-2">
             {current && mine(current) && next && !chasing && (
-              <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={busy !== null} onClick={advance}>
+              <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={busy !== null} onClick={advance} className={turnBar ? 'realm-turn-bar-twin' : undefined}>
                 {t.endMyTurn}
               </Button>
             )}
@@ -781,6 +809,12 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
           />
         ))}
 
+      {!isDm && !myTurn && !lobby && !chasing && !state.ended && ownInFight.length > 0 && (
+        <ul className="grid gap-2 sm:grid-cols-2" aria-label={t.ownCharacters}>
+          {ownInFight.map(ownCard)}
+        </ul>
+      )}
+
       {/* DM roles on wide screens (G6): combatants, the turn and the log side by side */}
       <div className="@container">
       <div
@@ -892,6 +926,14 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
       </div>
       </div>
       </div>
+
+      {turnBar && (
+        <div className="realm-turn-bar">
+          <Button variant="primary" size="lg" icon="chevron-right" fullWidth busy={busy === 'turn'} disabled={busy !== null} onClick={advance}>
+            {isDm ? t.endTurn : t.endMyTurn}
+          </Button>
+        </div>
+      )}
     </section>
   );
 }

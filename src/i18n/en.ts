@@ -4797,6 +4797,8 @@ export const en = {
       hpFor: "Hit points of {name}",
       hpValue: "HP {hp}/{hpMax}",
       hpTemp: "+{temp} temp.",
+      acValue: "AC {ac}",
+      ownCharacters: "Your characters",
       hpUnknown: "HP unknown",
       tempHp: "Temporary",
       setMaxHp: "Set max HP",

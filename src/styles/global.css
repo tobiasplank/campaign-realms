@@ -4867,6 +4867,25 @@ textarea.realm-input {
   opacity: 0.75;
 }
 
+/* "End turn" at the bottom of a running fight on phones (G8); the header keeps it elsewhere */
+.realm-turn-bar {
+  display: none;
+}
+
+@media (max-width: 39.99rem) {
+  .realm-turn-bar {
+    position: sticky;
+    z-index: 30;
+    bottom: 0.75rem;
+    display: block;
+  }
+
+  /* The header's copy of the button; beats the button's own display */
+  .realm-btn.realm-turn-bar-twin {
+    display: none;
+  }
+}
+
 /* Initiative track (G6): the turn order as pictures across a running fight;
    the acting combatant large and framed, the next one marked */
 .realm-initiative-track {
@@ -4946,11 +4965,12 @@ textarea.realm-input {
   backdrop-filter: var(--realm-navbar-backdrop);
   box-shadow: var(--realm-navbar-shadow);
   animation: realm-drawer-up 200ms ease-out;
-  /* Time is short: the prompt stays in view (below the top, above the phone island) while the page scrolls */
+  /* Time is short: the prompt stays in view while the page scrolls (the scroll area's
+     bottom padding already keeps it above the phone island) */
   position: sticky;
   z-index: 30;
   top: 0.75rem;
-  bottom: calc(0.75rem + var(--realm-bottom-inset));
+  bottom: 0.75rem;
 }
 
 .realm-reaction-prompt__time {

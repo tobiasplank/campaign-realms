@@ -4799,6 +4799,8 @@ export const de: TranslationDictionary = {
       hpFor: "Trefferpunkte von {name}",
       hpValue: "TP {hp}/{hpMax}",
       hpTemp: "+{temp} temp.",
+      acValue: "RK {ac}",
+      ownCharacters: "Deine Charaktere",
       hpUnknown: "TP unbekannt",
       tempHp: "Temporär",
       setMaxHp: "Max. TP setzen",
