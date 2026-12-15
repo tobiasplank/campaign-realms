@@ -5011,6 +5011,8 @@ export const de: TranslationDictionary = {
     repairSpellBroken: "{spell} flickt nur kleine Kerben und Risse; ein zerbrochener Gegenstand braucht Werkzeug.",
     mending: {
       repair: "Reparieren",
+      repairWith: "Reparieren: {option}",
+      repairMenu: "Mit {spell} anders reparieren",
       title: "Reparieren mit {spell}",
       characterStep: "Wessen Gegenstand besserst du aus?",
       thisCharacter: "Dieser Charakter",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyPlayState, type PlayLimits } from '../state';
-import { castWithSlot, slotOptions } from '../spellSlots';
+import { castWithSlot, slotChoices, slotOptions } from '../spellSlots';
 
 const limits = (slots: number[], pact: PlayLimits['pact'] = null): PlayLimits => ({
   maxHp: 20,
@@ -79,5 +79,22 @@ describe('castWithSlot', () => {
   it('never spends more slots than the level has', () => {
     const state = { ...emptyPlayState(), spentSlots: [1] };
     expect(castWithSlot(state, limits([1]), { kind: 'slot', level: 1, left: 1 }).spentSlots[0]).toBe(1);
+  });
+});
+
+describe('slotChoices', () => {
+  it('keeps spent slot levels with none left, so the sheet greys them out', () => {
+    const state = { ...emptyPlayState(), spentSlots: [4, 3, 0, 0, 0, 0, 0, 0, 0] };
+    expect(slotChoices(state, limits([4, 3, 2]), 1)).toEqual([
+      { kind: 'slot', level: 1, left: 0 },
+      { kind: 'slot', level: 2, left: 0 },
+      { kind: 'slot', level: 3, left: 2 },
+    ]);
+    expect(slotOptions(state, limits([4, 3, 2]), 1)).toEqual([{ kind: 'slot', level: 3, left: 2 }]);
+  });
+
+  it('lists no levels the character has no slots of', () => {
+    expect(slotChoices(emptyPlayState(), limits([2, 0, 1]), 1).map((option) => option.level)).toEqual([1, 3]);
+    expect(slotChoices({ ...emptyPlayState(), spentPact: 2 }, limits([], { count: 2, level: 2 }), 1)).toEqual([{ kind: 'pact', level: 2, left: 0 }]);
   });
 });

@@ -5009,6 +5009,8 @@ export const en = {
     repairSpellBroken: "{spell} fixes only small nicks and tears; a broken item needs tools.",
     mending: {
       repair: "Repair",
+      repairWith: "Repair: {option}",
+      repairMenu: "Repair with {spell} another way",
       title: "Repair with {spell}",
       characterStep: "Whose item do you mend?",
       thisCharacter: "This character",

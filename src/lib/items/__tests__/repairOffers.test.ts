@@ -41,6 +41,11 @@ describe('parsers', () => {
   it('accept offers and answers of this version', () => {
     expect(parseRepairOfferBody(offer)).toEqual(offer);
     expect(parseRepairOfferBody(leveled)).toEqual(leveled);
+    // The chosen way to cast travels along; offers from before it carry none and still parse
+    const chosen = { ...leveled, cast: { kind: 'slot', level: 3 } };
+    expect(parseRepairOfferBody(chosen)).toEqual(chosen);
+    expect(parseRepairOfferBody({ ...leveled, cast: { kind: 'slot', level: 3, left: 2 } })).toBeNull();
+    expect(parseRepairOfferBody({ ...leveled, cast: null })).toBeNull();
     expect(parseRepairAnswerBody(accepted)).toEqual(accepted);
     expect(parseRepairAnswerBody(declined)).toEqual(declined);
   });
@@ -61,6 +66,11 @@ describe('parsers', () => {
     expect(parseRepairAnswerBody({ ...accepted, line: undefined })).toBeNull();
     expect(parseRepairAnswerBody({ ...accepted, line: { ref: 'srd:item:mace', condition: 'worn', extra: 1 } })).toBeNull();
     expect(parseRepairAnswerBody({ ...accepted, accepted: 'yes' })).toBeNull();
+  });
+
+  it('keep the chosen way in the body', () => {
+    expect(repairOfferBody({ spell: 'srd:spell:mending', level: 1, from: caster, caster: 'Lia', target: 'Bram', cast: { kind: 'slot', level: 2 } }, now).cast).toEqual({ kind: 'slot', level: 2 });
+    expect('cast' in offer).toBe(false);
   });
 
   it('clip long names', () => {

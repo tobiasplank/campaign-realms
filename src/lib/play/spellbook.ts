@@ -8,10 +8,11 @@
 import type { CharacterSheet } from '../rules/srd521/types.ts';
 import type { RulesContent } from '../rules/srd521/content.ts';
 import { setSpentUses, type CharacterPlayState, type PlayLimits } from './state.ts';
-import { castWithSlot, slotOptions, type SlotOption } from './spellSlots.ts';
+import { castWithSlot, slotChoices, type SlotOption } from './spellSlots.ts';
 import type { Equipped } from './equipment.ts';
 import { itemUse } from '../items/use.ts';
 import { itemChargesKey } from './itemCharges.ts';
+import { hasOnly, isInt, isObject, isText } from '../validate.ts';
 
 export { itemChargesKey };
 
@@ -160,28 +161,72 @@ export type CastOption =
   | { kind: 'item'; key: string; item: string; cost: number; left: number; level: number }
   | { kind: 'at-will'; item: string; level: number };
 
+/** A way to cast and whether it can be used now (spent slots stay listed, greyed out) */
+export interface CastChoice {
+  option: CastOption;
+  usable: boolean;
+}
+
 /**
- * Ways to cast a spell: at will first, then free casts and spell slots
- * (lowest first), then item charges. Spells only in the spellbook get none.
+ * Every way to cast a spell, used up ones included, so the caster chooses
+ * the level himself instead of the sheet casting a higher one silently: at
+ * will first, then free casts and spell slots (lowest first), then item
+ * charges. Spells only in the spellbook get none.
  */
-export function castOptions(entry: SpellbookEntry, state: CharacterPlayState, limits: PlayLimits): CastOption[] {
+export function castChoices(entry: SpellbookEntry, state: CharacterPlayState, limits: PlayLimits): CastChoice[] {
   if (entry.level < 1 || entry.bookOnly) return [];
-  const options: CastOption[] = [];
-  for (const source of entry.sources) if (source.item?.atWill) options.push({ kind: 'at-will', item: source.ref, level: source.item.level });
+  const choices: CastChoice[] = [];
+  for (const source of entry.sources) if (source.item?.atWill) choices.push({ option: { kind: 'at-will', item: source.ref, level: source.item.level }, usable: true });
   const viaSlots = entry.sources.some((source) => source.kind !== 'item');
-  if (viaSlots) options.push(...slotOptions(state, limits, entry.level, entry.ref));
-  else {
-    // Item-only spells may still have a free cast from the sheet
-    options.push(...slotOptions(state, limits, entry.level, entry.ref).filter((option) => option.kind === 'free'));
-  }
+  // Item-only spells may still have a free cast from the sheet
+  const slots = slotChoices(state, limits, entry.level, entry.ref).filter((option) => viaSlots || option.kind === 'free');
+  choices.push(...slots.map((option) => ({ option, usable: option.left > 0 })));
   for (const source of entry.sources) {
     if (!source.item || source.item.atWill || source.item.charges <= 0) continue;
     const resource = limits.uses.find((use) => use.key === source.key);
     if (!resource) continue;
-    const left = resource.max - (state.spentUses[source.key] ?? 0);
-    if (left >= source.item.charges) options.push({ kind: 'item', key: source.key, item: source.ref, cost: source.item.charges, left, level: source.item.level });
+    const left = Math.max(0, resource.max - (state.spentUses[source.key] ?? 0));
+    choices.push({ option: { kind: 'item', key: source.key, item: source.ref, cost: source.item.charges, left, level: source.item.level }, usable: left >= source.item.charges });
   }
-  return options;
+  return choices;
+}
+
+/** Ways to cast a spell that can be used now (order of `castChoices`) */
+export function castOptions(entry: SpellbookEntry, state: CharacterPlayState, limits: PlayLimits): CastOption[] {
+  return castChoices(entry, state, limits).flatMap((choice) => (choice.usable ? [choice.option] : []));
+}
+
+/** A chosen way to cast, kept apart from its uses left (a repair offer carries it until the answer comes) */
+export interface CastWay {
+  kind: CastOption['kind'];
+  level: number;
+  /** Counter of a free cast or of item charges, or the item cast at will */
+  ref?: string;
+}
+
+export const CAST_KINDS = ['slot', 'pact', 'free', 'item', 'at-will'] as const satisfies readonly CastOption['kind'][];
+const CAST_REF_MAX = 200;
+
+/** Strict parser of a stored way to cast (only known keys, kinds and levels) */
+export function parseCastWay(value: unknown): CastWay | null {
+  if (!isObject(value) || !hasOnly(value, ['kind', 'level', 'ref'])) return null;
+  const kind = CAST_KINDS.find((entry) => entry === value.kind);
+  if (!kind || !isInt(value.level, 0, 9)) return null;
+  if (value.ref !== undefined && !isText(value.ref, CAST_REF_MAX)) return null;
+  return { kind, level: value.level, ...(typeof value.ref === 'string' ? { ref: value.ref } : {}) };
+}
+
+export function castWayOf(option: CastOption): CastWay {
+  const ref = option.kind === 'free' || option.kind === 'item' ? option.key : option.kind === 'at-will' ? option.item : undefined;
+  return { kind: option.kind, level: option.level, ...(ref ? { ref } : {}) };
+}
+
+/** The usable option of exactly this way, never another level */
+export function optionFor(options: readonly CastOption[], way: CastWay): CastOption | null {
+  return options.find((option) => {
+    const own = castWayOf(option);
+    return own.kind === way.kind && own.level === way.level && own.ref === way.ref;
+  }) ?? null;
 }
 
 /** The state after casting with an option (at will spends nothing) */

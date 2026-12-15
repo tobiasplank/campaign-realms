@@ -3,7 +3,7 @@ import { createRulesContent } from '../../rules/srd521/content';
 import { loadSrdSources, makeBuild, ref } from '../../rules/srd521/__tests__/fixtures';
 import { deriveCharacterSheet } from '../../rules/srd521/derive';
 import { emptyPlayState, playLimits, parsePlayState } from '../state';
-import { castOptions, castWith, castingStats, distinctStats, itemChargesKey, itemSpellGrants, spellbookEntries } from '../spellbook';
+import { castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemChargesKey, itemSpellGrants, optionFor, parseCastWay, spellbookEntries } from '../spellbook';
 
 const staff = {
   kind: 'item' as const,
@@ -44,5 +44,42 @@ describe('spellbook model', () => {
     const after = castWith(emptyPlayState(), limits, options[0]);
     expect(after.spentUses[itemChargesKey(staff.ref)]).toBe(3);
     expect(parsePlayState(after)).toEqual(after);
+  });
+
+  it('keeps used up ways in the choices, greyed out, so the caster picks the level', () => {
+    const limits = playLimits(sheet, content);
+    const missile = spellbookEntries(sheet, content).find((entry) => entry.ref === ref('spell', 'magic-missile'))!;
+    // Level 3 Wizard: 4 level 1 slots and 2 level 2 slots; all level 1 slots spent
+    const state = { ...emptyPlayState(), spentSlots: [4, 0, 0, 0, 0, 0, 0, 0, 0] };
+    expect(castChoices(missile, state, limits)).toEqual([
+      { option: { kind: 'slot', level: 1, left: 0 }, usable: false },
+      { option: { kind: 'slot', level: 2, left: 2 }, usable: true },
+    ]);
+    expect(castOptions(missile, state, limits)).toEqual([{ kind: 'slot', level: 2, left: 2 }]);
+    // Spells only in the spellbook have no way at all
+    const armor = spellbookEntries(sheet, content).find((entry) => entry.ref === ref('spell', 'mage-armor'))!;
+    expect(castChoices(armor, emptyPlayState(), limits)).toEqual([]);
+  });
+
+  it('finds exactly the chosen way, never a higher level in its place', () => {
+    const limits = playLimits(sheet, content);
+    const missile = spellbookEntries(sheet, content).find((entry) => entry.ref === ref('spell', 'magic-missile'))!;
+    const level1 = castWayOf({ kind: 'slot', level: 1, left: 4 });
+    expect(level1).toEqual({ kind: 'slot', level: 1 });
+    expect(optionFor(castOptions(missile, emptyPlayState(), limits), level1)).toEqual({ kind: 'slot', level: 1, left: 4 });
+    const spent = { ...emptyPlayState(), spentSlots: [4, 0, 0, 0, 0, 0, 0, 0, 0] };
+    expect(optionFor(castOptions(missile, spent, limits), level1)).toBeNull();
+    expect(castWayOf({ kind: 'item', key: 'item:staff', item: staff.ref, cost: 3, left: 10, level: 3 })).toEqual({ kind: 'item', level: 3, ref: 'item:staff' });
+    expect(castWayOf({ kind: 'at-will', item: staff.ref, level: 0 })).toEqual({ kind: 'at-will', level: 0, ref: staff.ref });
+  });
+
+  it('parses stored ways strictly', () => {
+    expect(parseCastWay({ kind: 'slot', level: 2 })).toEqual({ kind: 'slot', level: 2 });
+    expect(parseCastWay({ kind: 'free', level: 1, ref: 'free:hunters-mark' })).toEqual({ kind: 'free', level: 1, ref: 'free:hunters-mark' });
+    expect(parseCastWay({ kind: 'slot', level: 2, left: 1 })).toBeNull();
+    expect(parseCastWay({ kind: 'scroll', level: 2 })).toBeNull();
+    expect(parseCastWay({ kind: 'slot', level: 10 })).toBeNull();
+    expect(parseCastWay({ kind: 'item', level: 3, ref: '' })).toBeNull();
+    expect(parseCastWay('slot')).toBeNull();
   });
 });

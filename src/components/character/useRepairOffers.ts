@@ -34,6 +34,7 @@ import {
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
+import type { CastWay } from '../../lib/play/spellbook';
 import type { RulesLabels } from './labels';
 import type { ItemCare } from './useItemCare';
 import { useRollStream, useStreamCharacterName } from '../play/RollStream';
@@ -83,11 +84,11 @@ export const useRepairOffersContext = () => useContext(RepairOffersContext);
 const OFFER_TABLES = ['character_repair_offers'] as const;
 
 /** Offers a repair to another character of the campaign, sealed with the campaign key; nothing is spent yet */
-export async function offerRepair(link: RepairLink, target: { id: string; name: string }, spell: string, level: number, caster: string): Promise<void> {
+export async function offerRepair(link: RepairLink, target: { id: string; name: string }, spell: string, level: number, caster: string, cast?: CastWay): Promise<void> {
   const keys = await ensureCampaignKeys(link.campaignId, link.identity);
   const campaignKey = keys.keys.campaign;
   if (!campaignKey) throw new Error('campaign key missing');
-  const body = repairOfferBody({ spell, level, from: link.characterId, caster, target: target.name });
+  const body = repairOfferBody({ spell, level, from: link.characterId, caster, target: target.name, ...(cast ? { cast } : {}) });
   await sendRepairOffer(campaignKey.key, campaignKey.version, link.campaignId, target.id, body);
 }
 
@@ -110,7 +111,8 @@ export function useRepairOffers({
   labels: RulesLabels;
   dictionary: TranslationDictionary;
   /** Spends the first way to cast a spell of this character; false when none is left */
-  spend: (spell: string) => boolean;
+  /** Spends exactly the chosen way to cast (offers from before the choice existed: the first one); false when it is used up */
+  spend: (spell: string, way?: CastWay) => boolean;
 }): RepairOffers {
   const t = dictionary.itemConditions.mending;
   const active = enabled && link !== null && care !== null;
@@ -204,7 +206,7 @@ export function useRepairOffers({
             );
             stale.push(stored.id);
           } else if (step === 'spend' && once(stored.id, 'spend')) {
-            const spent = spendSpell(body.spell);
+            const spent = spendSpell(body.spell, body.cast);
             await releaseRepairOffer(link.campaignId, stored.id, spent ? 'go' : 'no_slot');
             showToast(formatMessage(spent ? text.castSpent : text.noSlot, { character: body.target, item: answer?.item ?? '', spell: spellName }), spent ? 'success' : 'warning');
           } else if (step === 'expired') {

@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ItemCareContext, useItemCare } from '../character/useItemCare';
 import { RepairOffersContext, useRepairLink, useRepairOffers } from '../character/useRepairOffers';
-import { castOptions, castWith, itemSpellGrants, spellbookEntries } from '../../lib/play/spellbook';
+import { castOptions, castWith, itemSpellGrants, optionFor, spellbookEntries, type CastWay } from '../../lib/play/spellbook';
 import { RepairOfferDialog } from '../character/sheet/RepairSpellDialog';
 import Alert from '../base/Alert';
 import CharacterSheetTabs from '../character/sheet/CharacterSheetTabs';
@@ -252,13 +252,15 @@ export function PlayableSheet({
   const latestPlay = useRef(play);
   latestPlay.current = play;
   const spendSpell = useCallback(
-    (spell: string): boolean => {
+    (spell: string, way?: CastWay): boolean => {
       const current = latestPlay.current;
       const grants = itemSpellGrants(sheet.carried ?? sheet.equipment.items, current.state.equipped, content);
       const entry = spellbookEntries(sheet, content, grants).find((candidate) => candidate.ref === spell);
       if (!entry) return false;
       if (entry.level === 0) return true;
-      const option = castOptions(entry, current.state, limits)[0];
+      // The way the caster chose, never a higher level in its place
+      const options = castOptions(entry, current.state, limits);
+      const option = way ? optionFor(options, way) : options[0];
       if (!option) return false;
       current.update(castWith(current.state, limits, option));
       return true;
