@@ -175,7 +175,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     const kindOf = actionKind(item);
     if (kindOf === 'save') return 'shield-alert';
     if (kindOf === 'effect') return item.heal ? 'heart' : item.damage ? 'zap' : 'sparkles';
-    return 'slot-weapon';
+    return item.ranged ? 'ranged-weapon' : 'slot-weapon';
   };
   /** A large action card like the sheet's tiles: symbol, name and its values */
   const actionCard = (key: string, icon: IconName, label: string, detail: string | null, pressed: boolean, onClick: () => void, disabled = false) => (

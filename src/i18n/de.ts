@@ -4659,6 +4659,7 @@ export const de: TranslationDictionary = {
       applyEffect: "Anwenden",
       undo: "Rückgängig",
       logCount: "Aktionsprotokoll ({count})",
+      card: { title: "{actor} setzt {action} gegen {target} ein", critical: "Kritischer Treffer", dropped: "(verworfen)", damage: "{amount} Schaden" },
       lineAction: "{actor} setzt {action} gegen {target} ein: {result}.",
       result: {
         hit: "Treffer {amount}",

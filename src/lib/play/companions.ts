@@ -116,6 +116,8 @@ export { abilityModifier } from '../rules/srd521/abilities';
 
 export interface CreatureAttack {
   toHit: number;
+  /** Only a ranged attack roll ("Melee or Ranged" counts as melee) */
+  ranged?: true;
   /** Damage dice of every damage part, joined (`1d8+3+2d6`) */
   damage: string | null;
 }
@@ -150,7 +152,9 @@ export function creatureAttack(text: string): CreatureAttack | null {
       end = (match.index ?? 0) + match[0].length;
     }
   }
-  return { toHit, damage: parts.length > 0 ? parts.join('+') : null };
+  const head = plain.slice(0, attack.index + attack[0].length);
+  const ranged = /(?:Ranged Attack Roll|Fernkampfangriffswurf)/i.test(head) && !/(?:Melee or Ranged|Nah- oder Fernkampf)/i.test(head);
+  return { toHit, damage: parts.length > 0 ? parts.join('+') : null, ...(ranged ? { ranged: true as const } : {}) };
 }
 
 /** Maximum hit points of a stat block */

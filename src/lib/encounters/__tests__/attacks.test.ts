@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attackOutcome, parsePublicEvent, type DmEvent, type EncounterEvent, type PublicEvent } from '../events';
+import { attackOutcome, parseAttackOption, parsePublicEvent, type DmEvent, type EncounterEvent, type PublicEvent } from '../events';
 import { deriveState } from '../state';
 
 const DM = 'dm-user';
@@ -87,5 +87,21 @@ describe('attacks (phase P6c)', () => {
     const state = deriveState(list, authority);
     expect(state.attacks).toHaveLength(1);
     expect(state.attacks[0].outcome).toBe('pending');
+  });
+});
+
+describe('action cards and results (G4)', () => {
+  it('reads the optional ranged mark only on attacks', () => {
+    expect(parseAttackOption({ name: 'Shortbow', toHit: 4, damage: '1d6+2', ranged: true })).toEqual({ name: 'Shortbow', toHit: 4, damage: '1d6+2', ranged: true });
+    expect(parseAttackOption({ name: 'Scimitar', toHit: 4, damage: '1d6+2' })).toEqual({ name: 'Scimitar', toHit: 4, damage: '1d6+2' });
+    expect(parseAttackOption({ name: 'Shortbow', toHit: 4, damage: '1d6+2', ranged: false })).toBeNull();
+    expect(parseAttackOption({ name: 'Breath', toHit: 0, damage: '2d6', save: { ability: 'dex', dc: 12, half: true }, ranged: true })).toBeNull();
+  });
+
+  it('keeps the d20s and the roll mode of an attack for its result card', () => {
+    const list = opening();
+    list.push(ev({ ...swing('bram', 'b1', 15, [5]), mode: 'advantage', dice: [6, 15] } as PublicEvent, PLAYER));
+    const record = deriveState(list, authority).attacks[0];
+    expect(record).toMatchObject({ dice: [6, 15], mode: 'advantage', natural: 15, total: 19 });
   });
 });

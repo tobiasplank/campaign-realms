@@ -84,7 +84,7 @@ export function statBlockActions(data: Record<string, unknown>, locale: string):
       const text = entry.text.en ?? localize(entry.text, locale);
       const attack = creatureAttack(text);
       if (attack) {
-        if (attack.toHit >= -10 && attack.toHit <= 30) options.push({ name, toHit: attack.toHit, damage: attack.damage });
+        if (attack.toHit >= -10 && attack.toHit <= 30) options.push({ name, toHit: attack.toHit, damage: attack.damage, ...(attack.ranged ? { ranged: true as const } : {}) });
         continue;
       }
       const save = creatureSave(text);

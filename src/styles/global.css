@@ -2017,6 +2017,12 @@
   text-align: left;
 }
 
+/* Stat tiles in a grid that sets their width (the encounter turn card, G2) */
+.realm-stat-tile--fit {
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+}
+
 .realm-stat-tile--action {
   border-color: var(--realm-border-accent);
   cursor: pointer;
@@ -4738,6 +4744,66 @@ textarea.realm-input {
   background: var(--btn-primary-bg);
   border-color: var(--btn-primary-border);
   color: var(--btn-primary-color);
+}
+
+/* Action results (G4): one card per roll; d20s as dice, the dropped one
+   struck through, the verdict with an icon and text */
+.realm-action-result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.75rem;
+  background: var(--realm-bg-sunken);
+}
+
+.realm-die {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding: 0 0.375rem;
+  border: 1px solid var(--realm-border-control);
+  border-radius: 0.5rem;
+  background: var(--realm-bg-card);
+  color: var(--realm-text-primary);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.realm-die[data-dropped='true'] {
+  color: var(--realm-text-faint);
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.realm-die[data-crit='true'] {
+  border-color: var(--realm-border-gold);
+  color: var(--realm-text-gold);
+}
+
+.realm-action-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--realm-text-secondary);
+}
+
+.realm-action-verdict[data-tone='hit'] {
+  border-color: var(--realm-status-danger-border);
+  color: var(--realm-status-danger-text);
+}
+
+.realm-action-verdict[data-tone='critical'] {
+  border-color: var(--realm-border-gold);
+  color: var(--realm-text-gold);
 }
 
 /* Target cards: picture, name and state; the chosen one is framed and pressed */

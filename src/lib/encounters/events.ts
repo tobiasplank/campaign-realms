@@ -217,6 +217,8 @@ export interface AttackOption {
   heal?: string;
   /** The action starts concentration */
   concentration?: true;
+  /** A ranged attack (G4; only the symbol of the action card) */
+  ranged?: true;
 }
 
 export const ATTACK_OPTIONS_MAX = 16;
@@ -514,7 +516,7 @@ function parseInitEntry(value: unknown): InitEntry | null {
 }
 
 export function parseAttackOption(value: unknown): AttackOption | null {
-  if (!isObject(value) || !only(value, ['name', 'toHit', 'damage', 'save', 'condition', 'effect', 'heal', 'concentration']) || !isText(value.name, ATTACK_NAME_MAX) || !isInt(value.toHit, -10, 30)) return null;
+  if (!isObject(value) || !only(value, ['name', 'toHit', 'damage', 'save', 'condition', 'effect', 'heal', 'concentration', 'ranged']) || !isText(value.name, ATTACK_NAME_MAX) || !isInt(value.toHit, -10, 30)) return null;
   if (value.damage !== null && (typeof value.damage !== 'string' || !parseDamage(value.damage))) return null;
   let save: AttackOption['save'];
   if (value.save !== undefined) {
@@ -526,6 +528,7 @@ export function parseAttackOption(value: unknown): AttackOption | null {
   if (value.effect !== undefined && (value.effect !== true || save)) return null;
   if (value.heal !== undefined && (value.effect !== true || typeof value.heal !== 'string' || !parseDamage(value.heal))) return null;
   if (value.concentration !== undefined && value.concentration !== true) return null;
+  if (value.ranged !== undefined && (value.ranged !== true || save || value.effect !== undefined)) return null;
   return {
     name: value.name,
     toHit: value.toHit,
@@ -535,6 +538,7 @@ export function parseAttackOption(value: unknown): AttackOption | null {
     ...(value.effect ? { effect: true as const } : {}),
     ...(value.heal !== undefined ? { heal: value.heal as string } : {}),
     ...(value.concentration ? { concentration: true as const } : {}),
+    ...(value.ranged ? { ranged: true as const } : {}),
   };
 }
 

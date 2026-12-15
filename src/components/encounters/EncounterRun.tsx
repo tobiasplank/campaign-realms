@@ -20,7 +20,8 @@ import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { appendEvents, endEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { applyHpChange, attackOutcome, healthOf, HEALTH_STATES, manualInitiative, outcomeAmount, rollD6, rollInitiative, saveOutcome, type AttackOption, type AttackOutcome, type CombatantImage, type EncounterResult, type HealthState, type HpChange } from '../../lib/encounters/events';
-import { AttackLog, AttackPanel, ResultChips, resultText } from './EncounterAttacks';
+import { AttackLog, AttackPanel, ResultChips } from './EncounterAttacks';
+import ActionResult from './ActionResult';
 import { formatMeasure } from '../../lib/ui/units';
 import type { OwnPlay } from './CharacterLink';
 import type { SpellAction } from '../../lib/encounters/actions';
@@ -374,11 +375,11 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
 
   /** Players on their turn: the sheet's key values as tiles (G2) */
   const turnStats = (item: Combatant, characterId: string) => {
-    const sheet = dictionary.characters.sheet;
+    const sheet = dictionary.statBlock;
     const armor = pcArmor.get(characterId);
     const speed = pcSpeed.get(characterId);
     const tiles: [string, string, string | null][] = [
-      [dictionary.characters.play.hitPoints, item.pc ? `${item.pc.hp} / ${item.pc.hpMax}` : '–', item.pc && item.pc.temp > 0 ? formatMessage(t.hpTemp, { temp: item.pc.temp }) : null],
+      [sheet.hitPoints, item.pc ? `${item.pc.hp}/${item.pc.hpMax}` : '–', item.pc && item.pc.temp > 0 ? formatMessage(t.hpTemp, { temp: item.pc.temp }) : null],
       [sheet.armorClass, armor === undefined ? '–' : String(armor), null],
       [sheet.speed, speed === undefined ? '–' : formatMeasure(speed, 'foot'), null],
       [sheet.initiative, item.initiative === null ? '–' : String(item.initiative), null],
@@ -386,9 +387,9 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
     return (
       <dl className="grid basis-full grid-cols-2 gap-2 sm:grid-cols-4" aria-label={formatMessage(t.turnStats, { name: item.name })}>
         {tiles.map(([label, value, extra]) => (
-          <div key={label} className="realm-stat-tile">
-            <dt className="block whitespace-nowrap text-2xs text-fg-muted">{label}</dt>
-            <dd className="block font-mono text-2xl font-bold leading-tight text-fg">{value}</dd>
+          <div key={label} className="realm-stat-tile realm-stat-tile--fit">
+            <dt className="block truncate text-2xs text-fg-muted">{label}</dt>
+            <dd className="block whitespace-nowrap font-mono text-xl font-bold leading-tight text-fg sm:text-2xl">{value}</dd>
             {extra && <dd className="text-2xs text-accent">{extra}</dd>}
           </div>
         ))}
@@ -699,11 +700,9 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
             {myTurn && current.characterId && turnStats(current, current.characterId)}
           </div>
           {turnLines.length > 0 && (
-            <ul className="space-y-1 rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2" aria-label={t.thisTurn} aria-live="polite">
+            <ul className="grid gap-2 sm:grid-cols-2" aria-label={t.thisTurn} aria-live="polite">
               {turnLines.map((record) => (
-                <li key={`${record.seq}:${record.target}`} className="text-sm text-fg-secondary">
-                  {formatMessage(dictionary.encounters.attack.lineAction, { actor: nameOf(record.pid), action: record.name, target: nameOf(record.target), result: resultText(record, dictionary) })}
-                </li>
+                <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} nameOf={nameOf} />
               ))}
             </ul>
           )}

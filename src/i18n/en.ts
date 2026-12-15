@@ -4657,6 +4657,7 @@ export const en = {
       applyEffect: "Apply",
       undo: "Undo",
       logCount: "Action log ({count})",
+      card: { title: "{actor} uses {action} on {target}", critical: "Critical hit", dropped: "(dropped)", damage: "{amount} damage" },
       lineAction: "{actor} uses {action} on {target}: {result}.",
       result: {
         hit: "Hit {amount}",

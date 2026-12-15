@@ -16,7 +16,7 @@ import { campOf, type EncounterSide, type Slide } from './prepared';
 import { exhaustedSpeed, HIDE_FROM_LEAD, LEAD_MAX, leadChange, speedBonus, strainDc, type ChaseValues, type PursuitMove, type PursuitQuarry } from './pursuit';
 import type { ToggleCondition } from '../play/conditions';
 import type { Ability } from '../srd/schema';
-import { applyHpChange, attackTotal, concentrationDc, damageTotal, isCritical, naturalOf, rolledTotal, type AttackOption, type AttackOutcome, type CombatantImage, type CombatantKind, type DmEvent, type EncounterEvent, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type ResourceEntry, type Revealed, type RewardPlan, type EncounterResult } from './events';
+import { applyHpChange, attackTotal, concentrationDc, damageTotal, isCritical, naturalOf, rolledTotal, type AttackMode, type AttackOption, type AttackOutcome, type CombatantImage, type CombatantKind, type DmEvent, type EncounterEvent, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type ResourceEntry, type Revealed, type RewardPlan, type EncounterResult } from './events';
 
 export interface Combatant {
   pid: string;
@@ -126,6 +126,9 @@ export interface AttackRecord {
   condition?: ToggleCondition;
   /** A spell's slot level */
   level?: number;
+  /** Attacks: the d20s and how they were rolled, for the result card (G4) */
+  dice?: number[];
+  mode?: AttackMode;
 }
 
 /** A change to a player character's hit points the owner's browser books (phase P6b, P6c) */
@@ -413,6 +416,8 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
           outcome: 'pending',
           applied: 0,
           kind: 'attack',
+          dice: event.dice,
+          mode: event.mode,
           ...(event.level ? { level: event.level } : {}),
         });
         if (event.conc) startConcentration(event.pid);

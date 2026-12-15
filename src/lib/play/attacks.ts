@@ -35,6 +35,8 @@ export interface WeaponAttack {
   damagePercent: number;
   /** The weapon is broken and can't attack */
   unusable: boolean;
+  /** A ranged weapon (encounter action cards show a bow, G4) */
+  ranged?: true;
 }
 
 export const UNARMED_STRIKE = 'unarmed';
@@ -69,6 +71,7 @@ export function weaponAttacks(sheet: CharacterSheet, content: RulesContent): Wea
       ...(stage ? { condition: stage.id } : {}),
       damagePercent: stage && penalty ? 100 - stage.weapon : 100,
       unusable: weaponUnusable(stage, penalty),
+      ...(weapon.range === 'ranged' ? { ranged: true as const } : {}),
     });
   }
   const martialArts = sheet.counters['martial-arts'];
