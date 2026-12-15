@@ -129,16 +129,18 @@ function useSheetCombat(sheets: ReadonlyMap<string, DerivedSheet>, dictionary: T
     const attacks = new Map<string, AttackOption[]>();
     const spells = new Map<string, SpellAction[]>();
     const armor = new Map<string, number>();
+    const speed = new Map<string, number>();
     const saves = new Map<string, Record<Ability, number>>();
     const chase = new Map<string, ChaseValues>();
     for (const [id, { sheet, content }] of sheets) {
       chase.set(id, sheetChase(sheet));
       armor.set(id, sheet.armorClass.value);
+      speed.set(id, sheet.speed);
       saves.set(id, sheetSaves(sheet));
       attacks.set(id, sheetAttackOptions(sheet, content, lang, dictionary.characters.play.unarmedStrike));
       spells.set(id, sheetSpellActions(sheet, content, lang));
     }
-    return { attacks, spells, armor, saves, chase };
+    return { attacks, spells, armor, speed, saves, chase };
   }, [sheets, dictionary, lang]);
 }
 
@@ -590,6 +592,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         initiativeMods={initiativeMods}
         pcAttacks={combat.attacks}
         pcArmor={combat.armor}
+      pcSpeed={combat.speed}
         pcSaves={combat.saves}
         pcSpells={combat.spells}
         pcChase={combat.chase}
@@ -698,6 +701,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
       initiativeMods={initiativeMods}
       pcAttacks={combat.attacks}
       pcArmor={combat.armor}
+      pcSpeed={combat.speed}
       pcSaves={combat.saves}
       pcSpells={combat.spells}
       pcChase={combat.chase}

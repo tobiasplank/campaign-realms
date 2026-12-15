@@ -20,7 +20,8 @@ import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { appendEvents, endEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { applyHpChange, attackOutcome, healthOf, HEALTH_STATES, manualInitiative, outcomeAmount, rollD6, rollInitiative, saveOutcome, type AttackOption, type AttackOutcome, type CombatantImage, type EncounterResult, type HealthState, type HpChange } from '../../lib/encounters/events';
-import { AttackLog, AttackPanel, ResultChips } from './EncounterAttacks';
+import { AttackLog, AttackPanel, ResultChips, resultText } from './EncounterAttacks';
+import { formatMeasure } from '../../lib/ui/units';
 import type { OwnPlay } from './CharacterLink';
 import type { SpellAction } from '../../lib/encounters/actions';
 import type { Ability } from '../../lib/srd/schema';
@@ -51,6 +52,8 @@ interface EncounterRunProps {
   pcAttacks: ReadonlyMap<string, AttackOption[]>;
   /** DM roles: armor class of player characters from their sheets */
   pcArmor: ReadonlyMap<string, number>;
+  /** Walking Speed of player characters from their sheets, in feet (G2) */
+  pcSpeed: ReadonlyMap<string, number>;
   /** Save bonuses of player characters from their sheets (phase P6d, E5) */
   pcSaves: ReadonlyMap<string, Record<Ability, number>>;
   /** Spells of player characters from their sheets (phase E5) */
@@ -81,7 +84,7 @@ function storedMod(characterId: string): number {
   }
 }
 
-export default function EncounterRun({ dictionary, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSaves, pcSpells, pcChase, ownPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot }: EncounterRunProps) {
+export default function EncounterRun({ dictionary, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, pcSaves, pcSpells, pcChase, ownPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot }: EncounterRunProps) {
   const t = dictionary.encounters.run;
   const sides = dictionary.encounters.sides;
   const state = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
@@ -97,6 +100,8 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
   const [dismissed, setDismissed] = useState<EncounterResult | null>(null);
   /** DM roles: the pursuit start form, with who flees */
   const [pursuing, setPursuing] = useState<PursuitQuarry | null>(null);
+  /** Players: the action panel opened outside their turn for a reaction (G2) */
+  const [reacting, setReacting] = useState(false);
 
   const mine = (item: Combatant) => !!item.characterId && loaded.authority.owners.get(item.characterId) === userId;
   const current = state.turn ? state.combatants.find((item) => item.pid === state.turn) : undefined;
@@ -110,6 +115,9 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
     setMods((previous) => ({ ...initial, ...previous }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stored modifiers are read when combatants join; later edits stay
   }, [state.combatants.length]);
+
+  // A reaction ends with the turn it was taken in
+  useEffect(() => setReacting(false), [state.turn]);
 
   /** Appends events; resolves to whether they were stored */
   const send = async (label: string, events: OutgoingEvent[]): Promise<boolean> => {
@@ -219,6 +227,26 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when attacks change; the resolving set stops repeats
   }, [isDm, busy, state.attacks, pcArmor]);
 
+  // DM roles bring the players' health description in line after damage or
+  // healing that took effect at once (effects of DM roles and players, G3)
+  const synced = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!isDm || busy !== null) return;
+    const key = (record: AttackRecord) => `${record.seq}:${record.target}`;
+    const effects = state.attacks.filter((record) => record.kind === 'effect' && record.outcome === 'hit' && record.applied > 0);
+    if (synced.current === null) {
+      synced.current = new Set(effects.map(key));
+      return;
+    }
+    const record = effects.find((item) => !synced.current!.has(key(item)));
+    if (!record) return;
+    synced.current.add(key(record));
+    const target = state.combatants.find((item) => item.pid === record.target);
+    const events = target?.hp ? followHp(target, target.hp) : [];
+    if (events.length > 0) void send(`health:${record.target}`, events);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when attacks change; the synced set stops repeats
+  }, [isDm, busy, state.attacks]);
+
   /** Constitution save to keep concentration */
   const concentrationSave = (item: Combatant, dc: number) => {
     const mod = item.characterId ? (pcSaves.get(item.characterId)?.con ?? 0) : (item.conSave ?? 0);
@@ -320,6 +348,10 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
   /** Results of this turn against a combatant */
   const results = (item: Combatant) => state.attacks.filter((record) => record.target === item.pid && record.seq > state.turnSeq);
   const nameOf = (pid: string) => state.combatants.find((item) => item.pid === pid)?.name ?? dictionary.cockpitChat.encounter.someone;
+  /** Players: one of their characters is on turn (G2) */
+  const myTurn = !isDm && !!current && mine(current) && !chasing && !lobby;
+  /** What the acting combatant did this turn, for everyone to follow */
+  const turnLines = current ? state.attacks.filter((record) => record.pid === current.pid && record.seq > state.turnSeq) : [];
   const abilities = dictionary.rules.abilities;
   const savesHere = owedSaves.filter((record) => {
     const target = state.combatants.find((item) => item.pid === record.target);
@@ -338,6 +370,30 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
       return;
     }
     await send(`look:${item.pid}`, [{ scope: 'all', event: { t: 'look', pid: item.pid, image } }]);
+  };
+
+  /** Players on their turn: the sheet's key values as tiles (G2) */
+  const turnStats = (item: Combatant, characterId: string) => {
+    const sheet = dictionary.characters.sheet;
+    const armor = pcArmor.get(characterId);
+    const speed = pcSpeed.get(characterId);
+    const tiles: [string, string, string | null][] = [
+      [dictionary.characters.play.hitPoints, item.pc ? `${item.pc.hp} / ${item.pc.hpMax}` : '–', item.pc && item.pc.temp > 0 ? formatMessage(t.hpTemp, { temp: item.pc.temp }) : null],
+      [sheet.armorClass, armor === undefined ? '–' : String(armor), null],
+      [sheet.speed, speed === undefined ? '–' : formatMeasure(speed, 'foot'), null],
+      [sheet.initiative, item.initiative === null ? '–' : String(item.initiative), null],
+    ];
+    return (
+      <dl className="grid basis-full grid-cols-2 gap-2 sm:grid-cols-4" aria-label={formatMessage(t.turnStats, { name: item.name })}>
+        {tiles.map(([label, value, extra]) => (
+          <div key={label} className="realm-stat-tile">
+            <dt className="block whitespace-nowrap text-2xs text-fg-muted">{label}</dt>
+            <dd className="block font-mono text-2xl font-bold leading-tight text-fg">{value}</dd>
+            {extra && <dd className="text-2xs text-accent">{extra}</dd>}
+          </div>
+        ))}
+      </dl>
+    );
   };
 
   /** `featured`: the "Now acting" card, with a larger picture */
@@ -635,10 +691,22 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
 
       {!lobby && !chasing && current && !state.ended && (
         <section className="space-y-2" aria-labelledby="now-acting">
-          <h3 id="now-acting" className="text-2xs font-semibold uppercase tracking-wider text-accent">
-            {t.nowActing}
+          <h3 id="now-acting" className={`font-semibold uppercase tracking-wider text-accent ${myTurn ? 'font-serif text-lg' : 'text-2xs'}`}>
+            {myTurn ? t.yourTurn : t.nowActing}
           </h3>
-          <div className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-line-accent bg-surface-hover px-3 py-3">{row(current, false, true)}</div>
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-line-accent bg-surface-hover px-3 py-3">
+            {row(current, false, true)}
+            {myTurn && current.characterId && turnStats(current, current.characterId)}
+          </div>
+          {turnLines.length > 0 && (
+            <ul className="space-y-1 rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2" aria-label={t.thisTurn} aria-live="polite">
+              {turnLines.map((record) => (
+                <li key={`${record.seq}:${record.target}`} className="text-sm text-fg-secondary">
+                  {formatMessage(dictionary.encounters.attack.lineAction, { actor: nameOf(record.pid), action: record.name, target: nameOf(record.target), result: resultText(record, dictionary) })}
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
 
@@ -662,7 +730,14 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
         </section>
       )}
 
-      {!state.ended && !lobby && !chasing && state.combatants.length > 1 && (
+      {!isDm && !myTurn && !state.ended && !lobby && !chasing && ownInFight.length > 0 && state.combatants.length > 1 && (
+        <div>
+          <Button size="sm" variant="secondary" icon="zap" aria-expanded={reacting} onClick={() => setReacting((open) => !open)}>
+            {reacting ? t.reactionClose : t.reaction}
+          </Button>
+        </div>
+      )}
+      {!state.ended && !lobby && !chasing && state.combatants.length > 1 && (isDm || myTurn || reacting) && (
         <AttackPanel
           dictionary={dictionary}
           state={state}

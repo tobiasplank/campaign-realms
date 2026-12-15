@@ -466,12 +466,15 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
           };
           state.attacks.push(record);
           // Healing and automatic damage take effect right away when a DM role
-          // sent it, the author acts for the target, or a player heals a player
-          // character; damage on others and healing of monsters and NPCs wait
-          // for a DM role to resolve it (audit WP-05, F-A5-7)
+          // sent it, the author acts for the target, a player heals a player
+          // character, or a player damages a monster or NPC (plan
+          // 20261215_plan_encounter_gui.md, G3: DM roles undo or correct it).
+          // Damage on other players' characters and healing of monsters and
+          // NPCs wait for a DM role to resolve it (audit WP-05, F-A5-7)
           const character = find(target)?.characterId;
           const owned = !!character && authority.owners.get(character) === entry.authorId;
-          if ((event.heal || event.damage) && (isDm || owned || (!!event.heal && !!character))) settle(record, 'hit', amount, entry.seq);
+          const onCreature = !character && !!event.damage && !event.heal;
+          if ((event.heal || event.damage) && (isDm || owned || (!!event.heal && !!character) || onCreature)) settle(record, 'hit', amount, entry.seq);
         }
         if (event.conc) startConcentration(event.pid);
         break;
