@@ -14,7 +14,8 @@ import { spellAt, spellFacts } from '../rules/srd521/spellFacts';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { localize, type LocalizedText } from '../srd/content';
 import { ABILITIES, type Ability } from '../srd/schema';
-import { actionKind, ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, MULTIATTACK_MAX, parseDamage, type AttackEvent, type AttackMode, type AttackOption, type RolledDice } from './events';
+import { actionKind, ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, MULTIATTACK_MAX, parseDamage, type AttackEvent, type AttackMode, type AttackOption, type ExtraCost, type PublicEvent, type RolledDice } from './events';
+import type { AttackRecord } from './state';
 import type { OutgoingEvent } from './client';
 import { cryptoRng, rollD20, rollFormula, type Rng } from '../play/dice';
 
@@ -73,22 +74,26 @@ export function creatureSave(text: string): Omit<AttackOption, 'name'> | null {
 /** Name without "(Recharge 5-6)", "(1/Day)" or a form note, for matching */
 const baseName = (name: string) => name.replace(/\s*\([^)]*\)\s*/g, ' ').trim().toLowerCase();
 
-/** Actions of a stat block: attack rolls and save actions among its actions and bonus actions */
+/** What the entries of a stat block section use of the turn (G5) */
+const SECTION_COSTS: Record<string, ExtraCost | undefined> = { actions: undefined, bonusActions: 'bonus', reactions: 'reaction' };
+
+/** Actions of a stat block: attack rolls and save actions among its actions, bonus actions and reactions */
 export function statBlockActions(data: Record<string, unknown>, locale: string): AttackOption[] {
   const sections = data.sections as Sections | undefined;
   const options: AttackOption[] = [];
-  for (const key of ['actions', 'bonusActions']) {
+  for (const [key, cost] of Object.entries(SECTION_COSTS)) {
+    const extra = cost ? { cost } : {};
     for (const entry of sections?.[key]?.entries ?? []) {
       const name = clip(localize(entry.name, locale), ATTACK_NAME_MAX);
       if (!name) continue;
       const text = entry.text.en ?? localize(entry.text, locale);
       const attack = creatureAttack(text);
       if (attack) {
-        if (attack.toHit >= -10 && attack.toHit <= 30) options.push({ name, toHit: attack.toHit, damage: attack.damage });
+        if (attack.toHit >= -10 && attack.toHit <= 30) options.push({ name, toHit: attack.toHit, damage: attack.damage, ...(attack.ranged ? { ranged: true as const } : {}), ...extra });
         continue;
       }
       const save = creatureSave(text);
-      if (save) options.push({ name, ...save });
+      if (save) options.push({ name, ...save, ...extra });
     }
   }
   return options.slice(0, ATTACK_OPTIONS_MAX);
@@ -148,6 +153,12 @@ export interface SpellAction {
   at: (castLevel: number) => AttackOption;
 }
 
+/** What casting a spell uses of the turn, from its English casting time (G5); undefined: an action or longer */
+export function castingCost(text: string | undefined): ExtraCost | undefined {
+  const value = (text ?? '').trim().toLowerCase();
+  return value.startsWith('bonus action') ? 'bonus' : value.startsWith('reaction') ? 'reaction' : undefined;
+}
+
 const HALF_DAMAGE = /half as much damage|Success:\*{0,2}\s*Half damage/i;
 
 /** The action a spell is at a slot level */
@@ -193,7 +204,9 @@ export function sheetSpellActions(sheet: CharacterSheet, content: RulesContent, 
       const text = spell.description?.en ?? Object.values(spell.description ?? {})[0];
       const name = localize(spell.name, locale);
       const concentration = spell.data.concentration === true;
-      return [{ entry, name, concentration, at: (castLevel) => spellAction(text, entry.level, castLevel, sheet.level, own, sheet.proficiencyBonus, name, concentration) }];
+      const cost = castingCost(spell.data.castingTime?.en);
+      const at = (castLevel: number) => spellAction(text, entry.level, castLevel, sheet.level, own, sheet.proficiencyBonus, name, concentration);
+      return [{ entry, name, concentration, at: cost ? (castLevel) => ({ ...at(castLevel), cost }) : at }];
     })
     .sort((a, b) => a.entry.level - b.entry.level || a.name.localeCompare(b.name, locale));
 }
@@ -213,27 +226,35 @@ function rolled(formula: string, critical = false, rng: Rng = cryptoRng): Rolled
 /** A natural 20 on the attack roll is a Critical Hit: the damage dice are rolled twice (SRD 5.2.1) */
 export const isCriticalHit = (natural: number): boolean => natural === 20;
 
-/** Rolls an attack and its damage (dice doubled on a Critical Hit) */
-export function rollAttack(attacker: string, target: string, option: AttackOption, mode: AttackMode, extra: { level?: number; conc?: true } = {}, rng: Rng = cryptoRng): AttackEvent {
+/**
+ * Rolls an attack and its damage (dice doubled on a Critical Hit). `later`:
+ * the damage waits for the hit and is rolled as its own step (G4, player
+ * characters), with `damageRoll`.
+ */
+export function rollAttack(attacker: string, target: string, option: AttackOption, mode: AttackMode, extra: { level?: number; conc?: true; cost?: ExtraCost } = {}, rng: Rng = cryptoRng, later = false): AttackEvent {
   const d20 = rollD20(option.toHit, mode, rng);
-  return {
-    t: 'attack',
-    pid: attacker,
-    target,
-    name: option.name,
-    mode,
-    dice: d20.rolls,
-    mod: option.toHit,
-    damage: option.damage ? rolled(option.damage, isCriticalHit(d20.natural), rng) : null,
-    ...extra,
-  };
+  const base = { t: 'attack' as const, pid: attacker, target, name: option.name, mode, dice: d20.rolls, mod: option.toHit };
+  if (later && option.damage) return { ...base, damage: null, later: option.damage, ...extra };
+  return { ...base, damage: option.damage ? rolled(option.damage, isCriticalHit(d20.natural), rng) : null, ...extra };
 }
 
-/** The events of one action against its targets: an attack roll per target, one save action or one effect */
-export function actionEvents(actor: string, option: AttackOption, targets: readonly string[], mode: AttackMode, level?: number, rng: Rng = cryptoRng): OutgoingEvent[] {
-  const extra = { ...(level ? { level } : {}), ...(option.concentration ? { conc: true as const } : {}) };
+/** The damage of an attack that hit, rolled as its own step (G4); null when nothing is left to roll */
+export function damageRoll(record: Pick<AttackRecord, 'seq' | 'target' | 'later' | 'critical'>, rng: Rng = cryptoRng): PublicEvent | null {
+  if (!record.later) return null;
+  const damage = rolled(record.later, record.critical, rng);
+  return damage ? { t: 'dmg', attack: record.seq, target: record.target, damage } : null;
+}
+
+/**
+ * The events of one action against its targets: an attack roll per target,
+ * one save action or one effect. `cost`: what the action uses of the turn
+ * when it differs from the option's (an action taken as a Reaction, G5).
+ */
+export function actionEvents(actor: string, option: AttackOption, targets: readonly string[], mode: AttackMode, level?: number, rng: Rng = cryptoRng, cost: ExtraCost | undefined = option.cost, later = false): OutgoingEvent[] {
+  const spent = cost ? { cost } : {};
+  const extra = { ...(level ? { level } : {}), ...(option.concentration ? { conc: true as const } : {}), ...spent };
   const kind = actionKind(option);
-  if (kind === 'attack') return targets.map((target, index) => ({ scope: 'all' as const, event: rollAttack(actor, target, option, mode, index === 0 ? extra : { ...(level ? { level } : {}) }, rng) }));
+  if (kind === 'attack') return targets.map((target, index) => ({ scope: 'all' as const, event: rollAttack(actor, target, option, mode, index === 0 ? extra : { ...(level ? { level } : {}), ...spent }, rng, later) }));
   if (kind === 'save' && option.save) {
     return [
       {

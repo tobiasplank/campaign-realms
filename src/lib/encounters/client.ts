@@ -17,6 +17,11 @@ export interface RunningEncounter {
   startedBy: string | null;
 }
 
+/** The encounter that ended last, shown on the end screen (plan G7) */
+export interface EndedEncounter extends RunningEncounter {
+  endedAt: string;
+}
+
 export interface EncounterEnvelope {
   seq: number;
   authorId: string | null;
@@ -29,6 +34,8 @@ export interface EncounterEnvelope {
 
 export interface LoadedEncounter {
   encounter: RunningEncounter | null;
+  /** Without a running encounter: the one that ended last; `events` are its events */
+  ended: EndedEncounter | null;
   events: EncounterEvent[];
   authority: Authority;
   /** Events the reader holds no key for or that don't parse */
@@ -56,6 +63,7 @@ const parseEnvelope: Parser<EncounterEnvelope> = obj({ seq: int, authorId: nulla
 
 const parseLoaded = looseObject({
   encounter: nullable(obj({ id: str, startedAt: str, startedBy: nullable(str) })),
+  ended: nullable(obj({ id: str, startedAt: str, startedBy: nullable(str), endedAt: str })),
   events: arr(parseEnvelope),
   dmIds: arr(str),
   owners: record(str),
@@ -64,7 +72,7 @@ const parseLoaded = looseObject({
 export async function loadRunningEncounter(campaignId: string, identity: Identity): Promise<LoadedEncounter> {
   const body = await request(campaignId, undefined, parseLoaded);
   const authority: Authority = { dmIds: new Set(body.dmIds), owners: new Map(Object.entries(body.owners)) };
-  if (!body.encounter) return { encounter: null, events: [], authority, unreadable: 0 };
+  if (!body.encounter && !body.ended) return { encounter: null, ended: null, events: [], authority, unreadable: 0 };
   const keys = await ensureCampaignKeys(campaignId, identity);
   const events: EncounterEvent[] = [];
   let unreadable = 0;
@@ -82,7 +90,7 @@ export async function loadRunningEncounter(campaignId: string, identity: Identit
       unreadable++;
     }
   }
-  return { encounter: body.encounter, events, authority, unreadable };
+  return { encounter: body.encounter, ended: body.encounter ? null : body.ended, events, authority, unreadable };
 }
 
 export type OutgoingEvent = { scope: 'all'; event: PublicEvent } | { scope: 'gm'; event: DmEvent };

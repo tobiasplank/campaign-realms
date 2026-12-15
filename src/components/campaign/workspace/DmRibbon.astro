@@ -1,7 +1,8 @@
 ---
 /**
- * Workspace ribbon: navigation between the campaign areas and modules; an
- * overlay strip below 640px ([TYPE-3]).
+ * Workspace ribbon: navigation between the campaign areas and modules; a
+ * floating island at the bottom below 640px whose menu button opens the same
+ * entries as a list with their names ([TYPE-3]).
  */
 import { CAMPAIGN_MODULE_ICONS, DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import Icon from '../../base/Icon.astro';
@@ -65,6 +66,20 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
 <nav id="dm-workspace-ribbon" class="realm-ribbon realm-navbar" data-collapsed="false" aria-label={tr('title')}>
   <div class="flex flex-col gap-1 p-2">
     <button
+      id="dm-ribbon-menu"
+      type="button"
+      class="realm-ribbon__item realm-ribbon__menu"
+      title={tr('menuOpen')}
+      aria-label={tr('menuOpen')}
+      aria-expanded="false"
+      data-label-open={tr('menuOpen')}
+      data-label-close={tr('menuClose')}
+    >
+      <Icon name="menu" size="1.25rem" class="realm-ribbon__menu-open" />
+      <Icon name="close" size="1.25rem" class="realm-ribbon__menu-close" />
+      <span class="realm-ribbon__label">{tr('menuClose')}</span>
+    </button>
+    <button
       id="dm-ribbon-toggle"
       type="button"
       class="realm-ribbon__item realm-ribbon__toggle mb-1"
@@ -93,6 +108,7 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
 
   {(settingsHref || contentHref || playersHref || logsHref) && (
     <div class="p-2 border-t border-line-subtle flex flex-col gap-1">
+      <div class="realm-ribbon__group-divider realm-ribbon__menu-divider" aria-hidden="true" />
       {playersHref && (
         <RibbonItem
           id="ribbon-players"
@@ -114,20 +130,42 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
 
 <script>
   // Width and labels follow data-collapsed (see .realm-ribbon in global.css).
-  // On phones the ribbon is a narrow strip that opens as an overlay (data-mobile-open);
-  // that state is never stored, so the desktop choice stays as it was.
+  // On phones the ribbon is the bottom island and the toggle is hidden; its menu
+  // button opens the entries as a list with names (data-menu-open, never stored).
   const STORAGE_KEY = 'realm_dm_ribbon_collapsed';
   const ribbon = document.getElementById('dm-workspace-ribbon');
   const toggleBtn = document.getElementById('dm-ribbon-toggle');
-  const phone = window.matchMedia('(max-width: 39.99rem)');
+  const menuBtn = document.getElementById('dm-ribbon-menu');
+
+  if (ribbon && menuBtn) {
+    const setMenuOpen = (open: boolean) => {
+      if (open) ribbon.dataset.menuOpen = 'true';
+      else delete ribbon.dataset.menuOpen;
+      const label = (open ? menuBtn.dataset.labelClose : menuBtn.dataset.labelOpen) ?? '';
+      menuBtn.title = label;
+      menuBtn.setAttribute('aria-label', label);
+      menuBtn.setAttribute('aria-expanded', String(open));
+    };
+    menuBtn.addEventListener('click', () => setMenuOpen(ribbon.dataset.menuOpen !== 'true'));
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || ribbon.dataset.menuOpen !== 'true') return;
+      setMenuOpen(false);
+      menuBtn.focus();
+    });
+    document.addEventListener('pointerdown', (event) => {
+      if (ribbon.dataset.menuOpen !== 'true' || !(event.target instanceof Node) || ribbon.contains(event.target)) return;
+      setMenuOpen(false);
+    });
+    window.matchMedia('(max-width: 39.99rem)').addEventListener('change', () => setMenuOpen(false));
+  }
 
   if (ribbon && toggleBtn) {
-    const collapsed = () => (phone.matches ? ribbon.dataset.mobileOpen !== 'true' : ribbon.dataset.collapsed === 'true');
     const syncLabel = () => {
-      const label = (collapsed() ? toggleBtn.dataset.labelExpand : toggleBtn.dataset.labelCollapse) ?? '';
+      const collapsed = ribbon.dataset.collapsed === 'true';
+      const label = (collapsed ? toggleBtn.dataset.labelExpand : toggleBtn.dataset.labelCollapse) ?? '';
       toggleBtn.title = label;
       toggleBtn.setAttribute('aria-label', label);
-      toggleBtn.setAttribute('aria-expanded', String(!collapsed()));
+      toggleBtn.setAttribute('aria-expanded', String(!collapsed));
     };
     const setCollapsed = (value: boolean, persist = true) => {
       ribbon.dataset.collapsed = String(value);
@@ -139,26 +177,8 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
         // Storage unavailable (private mode): the ribbon just doesn't remember its state
       }
     };
-    const setMobileOpen = (open: boolean) => {
-      if (open) ribbon.dataset.mobileOpen = 'true';
-      else delete ribbon.dataset.mobileOpen;
-      syncLabel();
-    };
 
-    toggleBtn.addEventListener('click', () => {
-      if (phone.matches) setMobileOpen(ribbon.dataset.mobileOpen !== 'true');
-      else setCollapsed(ribbon.dataset.collapsed !== 'true');
-    });
-    // The overlay closes on Escape and on a tap beside it
-    document.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape' || ribbon.dataset.mobileOpen !== 'true') return;
-      setMobileOpen(false);
-      toggleBtn.focus();
-    });
-    document.addEventListener('pointerdown', (event) => {
-      if (ribbon.dataset.mobileOpen === 'true' && event.target instanceof Node && !ribbon.contains(event.target)) setMobileOpen(false);
-    });
-    phone.addEventListener('change', () => setMobileOpen(false));
+    toggleBtn.addEventListener('click', () => setCollapsed(ribbon.dataset.collapsed !== 'true'));
     try {
       if (localStorage.getItem(STORAGE_KEY) === 'true') setCollapsed(true, false);
     } catch {

@@ -12,11 +12,12 @@
  * listed combatants; others (joined or rolled later) are placed by their
  * initiative among them. Combatants without initiative come last.
  */
+import type { Difficulty } from './difficulty';
 import { campOf, type EncounterSide, type Slide } from './prepared';
 import { exhaustedSpeed, HIDE_FROM_LEAD, LEAD_MAX, leadChange, speedBonus, strainDc, type ChaseValues, type PursuitMove, type PursuitQuarry } from './pursuit';
 import type { ToggleCondition } from '../play/conditions';
 import type { Ability } from '../srd/schema';
-import { applyHpChange, attackTotal, concentrationDc, damageTotal, isCritical, naturalOf, rolledTotal, type AttackOption, type AttackOutcome, type CombatantKind, type DmEvent, type EncounterEvent, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type ResourceEntry, type Revealed, type RewardPlan, type EncounterResult } from './events';
+import { applyHpChange, outcomeAmount, parseDamage, attackTotal, concentrationDc, damageTotal, isCritical, naturalOf, rolledTotal, type ActionCost, type AttackMode, type AttackOption, type AttackOutcome, type CombatantImage, type CombatantKind, type DmEvent, type EncounterEvent, type ExtraCost, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type RolledDice, type ResourceEntry, type Revealed, type RewardPlan, type EncounterResult } from './events';
 
 export interface Combatant {
   pid: string;
@@ -63,6 +64,16 @@ export interface Combatant {
   joined: number;
   /** DM roles only: what the combatant brings to a pursuit (phase E6) */
   chase: ChaseValues | null;
+  /** Public picture of monsters and NPCs (G1); player characters use their card */
+  image: CombatantImage | null;
+  /**
+   * What the combatant used since its turn started (G5): the action and Bonus
+   * Action of the turn, the Reaction until its next turn. Shown, not enforced:
+   * features such as Action Surge grant more.
+   */
+  spent: ActionCost[];
+  /** Hidden from players until its first turn (G7); DM roles know name and picture from the stats */
+  hidden: boolean;
 }
 
 /** A move in a pursuit round (phase E6) */
@@ -124,6 +135,13 @@ export interface AttackRecord {
   condition?: ToggleCondition;
   /** A spell's slot level */
   level?: number;
+  /** Attacks: the d20s and how they were rolled, for the result card (G4) */
+  dice?: number[];
+  mode?: AttackMode;
+  /** Attacks of player characters: the damage formula still to roll after the hit (G4) */
+  later?: string;
+  /** The damage came with its own roll after the hit */
+  rolledLater?: true;
 }
 
 /** A change to a player character's hit points the owner's browser books (phase P6b, P6c) */
@@ -157,9 +175,11 @@ export interface EncounterState {
   ended: boolean;
   /** How the fight ended, when the DM chose it */
   result: EncounterResult | null;
+  /** Experience Points the ending DM's browser counted (end screen, plan G7) */
+  xp: number | null;
   notes: string | null;
   /** Lobby text for everyone (phase E3) */
-  brief: { description?: string; place?: string } | null;
+  brief: { description?: string; place?: string; difficulty?: Difficulty } | null;
   /** Presentation for everyone (phase E3) */
   slides: Slide[];
   /** DM roles only: planned loot and XP (phase E2) */
@@ -184,7 +204,7 @@ export interface Authority {
 /** Conditions that end concentration (they include Incapacitated) */
 const INCAPACITATING = new Set<ToggleCondition>(['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious']);
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], pcEffects: [], npcEffects: [], pursuit: null });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], pcEffects: [], npcEffects: [], pursuit: null });
 
 const byInitiative = (a: Combatant, b: Combatant): number => {
   if (a.initiative === null || b.initiative === null) return a.initiative === null ? (b.initiative === null ? a.joined - b.joined : 1) : -1;
@@ -247,7 +267,9 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if (event.t === 'attack' && (!find(event.pid) || !find(event.target))) continue;
     if ((event.t === 'saveact' || event.t === 'effect') && !find(event.pid)) continue;
     if (event.t === 'save' && !owedSave(event.act, event.pid)) continue;
+    if (event.t === 'dmg' && !damageOwed(event.attack, event.target, event.damage)) continue;
     state.accepted.push(entry.seq);
+    if (event.t === 'attack' || event.t === 'saveact' || event.t === 'effect') spend(event.pid, event.cost);
     switch (event.t) {
       case 'start':
         state.title = event.title;
@@ -292,10 +314,27 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
             concChecks: [],
             joined: joined++,
             chase: null,
+            image: item.image ?? null,
+            spent: [],
+            hidden: item.hidden === true,
           });
         }
         reorder();
         break;
+      case 'unveil': {
+        const item = find(event.pid);
+        if (item?.hidden) {
+          item.hidden = false;
+          item.name = event.name;
+          item.image = event.image ?? null;
+        }
+        break;
+      }
+      case 'look': {
+        const item = find(event.pid);
+        if (item && !item.characterId) item.image = event.image;
+        break;
+      }
       case 'leave':
         if (state.turn === event.pid) {
           // The turn passes on before the combatant leaves
@@ -405,10 +444,22 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
           outcome: 'pending',
           applied: 0,
           kind: 'attack',
+          dice: event.dice,
+          mode: event.mode,
           ...(event.level ? { level: event.level } : {}),
+          ...(event.later ? { later: event.later } : {}),
         });
         if (event.conc) startConcentration(event.pid);
         break;
+      case 'dmg': {
+        const record = recordOf(event.attack, event.target)!;
+        record.damage = rolledTotal(event.damage);
+        record.later = undefined;
+        record.rolledLater = true;
+        // Once the hit stands, the damage counts at once; a pending attack takes it when it is resolved
+        if (record.outcome === 'hit' || record.outcome === 'half') settle(record, record.outcome, outcomeAmount(record.outcome, record.damage), entry.seq);
+        break;
+      }
       case 'saveact':
         for (const target of event.targets) {
           if (!find(target)) continue;
@@ -458,12 +509,15 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
           };
           state.attacks.push(record);
           // Healing and automatic damage take effect right away when a DM role
-          // sent it, the author acts for the target, or a player heals a player
-          // character; damage on others and healing of monsters and NPCs wait
-          // for a DM role to resolve it (audit WP-05, F-A5-7)
+          // sent it, the author acts for the target, a player heals a player
+          // character, or a player damages a monster or NPC (plan
+          // 20261215_plan_encounter_gui.md, G3: DM roles undo or correct it).
+          // Damage on other players' characters and healing of monsters and
+          // NPCs wait for a DM role to resolve it (audit WP-05, F-A5-7)
           const character = find(target)?.characterId;
           const owned = !!character && authority.owners.get(character) === entry.authorId;
-          if ((event.heal || event.damage) && (isDm || owned || (!!event.heal && !!character))) settle(record, 'hit', amount, entry.seq);
+          const onCreature = !character && !!event.damage && !event.heal;
+          if ((event.heal || event.damage) && (isDm || owned || (!!event.heal && !!character) || onCreature)) settle(record, 'hit', amount, entry.seq);
         }
         if (event.conc) startConcentration(event.pid);
         break;
@@ -533,6 +587,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       case 'end':
         state.ended = true;
         state.result = event.result ?? null;
+        state.xp = event.xp ?? null;
         break;
     }
   }
@@ -583,6 +638,9 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       if (entry.npcId && item.kind === 'npc') item.npcId = entry.npcId;
       if (entry.source && item.kind === 'monster') item.source = entry.source;
       if (entry.chase) item.chase = entry.chase;
+      // Only hidden opponents take name and picture from the DM-only stats
+      if (item.hidden && entry.name) item.name = entry.name;
+      if (item.hidden && entry.image) item.image = entry.image;
       if (entry.resources) item.resources = entry.resources.map((resource) => ({ ...resource, spent: resource.spent ?? 0, due: false }));
       if (!item.hp && entry.hpMax !== null && item.kind !== 'pc') item.hp = { hp: entry.hp ?? entry.hpMax, hpMax: entry.hpMax, temp: entry.temp ?? 0 };
       if (item.initiative === null) item.initMod = entry.initMod;
@@ -593,6 +651,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
   function startTurn(pid: string, seq: number) {
     const item = find(pid);
     if (!item) return;
+    item.spent = [];
     for (const resource of item.resources) {
       if (resource.reset === 'turn' && resource.spent > 0) {
         resource.spent = 0;
@@ -600,6 +659,14 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       }
       resource.due = resource.reset === 'recharge' && resource.spent > 0;
     }
+  }
+
+  /** An action without a cost is the action of the own turn, or a Reaction outside it */
+  function spend(pid: string, cost: ExtraCost | undefined) {
+    const item = find(pid);
+    if (!item) return;
+    const used: ActionCost = cost ?? (state.turn === pid ? 'action' : 'reaction');
+    if (!item.spent.includes(used)) item.spent.push(used);
   }
 
   function spentChanged(item: Combatant, resource: TrackedResource, seq: number) {
@@ -610,13 +677,14 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
   /** Sets an outcome and applies the change in hit points against what was applied before */
   function settle(record: AttackRecord, outcome: AttackOutcome, amount: number, seq: number) {
     const first = record.outcome === 'pending';
+    const before = record.applied;
     // Healing counts the other way round
     const delta = (amount - record.applied) * (record.heals ? -1 : 1);
     record.outcome = outcome;
     record.applied = amount;
     const target = find(record.target);
     if (!target || delta === 0) return;
-    const critical = delta > 0 && first && record.critical;
+    const critical = delta > 0 && (first || before === 0) && record.critical;
     if (target.kind === 'pc') {
       target.pendingHp++;
       state.pcEffects.push({ seq, pid: target.pid, change: delta > 0 ? 'damage' : 'heal', amount: Math.abs(delta), critical });
@@ -629,6 +697,15 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
 
   function recordOf(seq: number, target: string | undefined): AttackRecord | undefined {
     return state.attacks.find((item) => item.seq === seq && (target === undefined || item.target === target));
+  }
+
+  /** An attack whose damage is still to roll, with dice that fit its formula and a Critical Hit */
+  function damageOwed(seq: number, target: string, damage: RolledDice): boolean {
+    const record = state.attacks.find((item) => item.seq === seq && item.target === target && item.kind === 'attack');
+    if (!record?.later || record.outcome === 'miss' || record.outcome === 'none' || damage.formula !== record.later) return false;
+    const parsed = parseDamage(record.later);
+    const count = parsed ? parsed.terms.reduce((sum, term) => sum + term.count, 0) * (record.critical ? 2 : 1) : -1;
+    return damage.dice.length === count;
   }
 
   /** A save the target still owes */
@@ -671,6 +748,11 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if (authorId === null) return false;
     if (event.t === 'attack' || event.t === 'saveact' || event.t === 'effect' || event.t === 'save') {
       const item = find(event.pid);
+      return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
+    }
+    if (event.t === 'dmg') {
+      const record = recordOf(event.attack, event.target);
+      const item = record ? find(record.pid) : undefined;
       return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
     }
     if (event.t === 'init') {

@@ -15,6 +15,7 @@ import { WorldBreadcrumb } from '../world/WorldPicker';
 import type { TranslationDictionary } from '../../i18n/en';
 import { descendantIds, parseWorldRef, type WorldGraph } from '../../lib/world';
 import { campCounts, campOf, LOOT_MODES, type LootMode, type PreparedParticipant } from '../../lib/encounters/prepared';
+import { REACTION_SECONDS, type ReactionSeconds } from '../../lib/encounters/settings';
 import SegmentedControl from '../base/SegmentedControl';
 import type { OpenEncounter } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
@@ -37,6 +38,9 @@ interface EncounterListProps {
   /** The campaign's loot mode for new encounters */
   lootMode: LootMode;
   onLootMode: (mode: LootMode) => void;
+  /** Seconds players have to answer a reaction prompt (G5) */
+  reactionSeconds: ReactionSeconds;
+  onReactionSeconds: (seconds: ReactionSeconds) => void;
   onQuick: () => void;
   onQuickPursuit: () => void;
   onNew: () => void;
@@ -246,10 +250,21 @@ export default function EncounterList(props: EncounterListProps) {
         </ul>
       )}
       <details className="rounded-lg border border-line-subtle bg-surface px-4 py-3">
-        <summary className="cursor-pointer text-sm font-semibold text-fg">{t.settings.lootMode}</summary>
+        <summary className="cursor-pointer text-sm font-semibold text-fg">{t.settings.title}</summary>
         <div className="mt-3 space-y-2">
+          <p className="text-sm font-semibold text-fg">{t.settings.lootMode}</p>
           <SegmentedControl options={LOOT_MODES.map((value) => ({ value, label: t.loot.modes[value] }))} value={props.lootMode} onChange={props.onLootMode} label={t.settings.lootMode} />
           <p className="text-xs text-fg-muted">{t.settings.lootModeHint}</p>
+        </div>
+        <div className="mt-4 space-y-2">
+          <p className="text-sm font-semibold text-fg">{t.settings.reactionSeconds}</p>
+          <SegmentedControl
+            options={REACTION_SECONDS.map((value) => ({ value, label: value === 0 ? t.settings.reactionOff : formatMessage(t.settings.seconds, { count: value }) }))}
+            value={props.reactionSeconds}
+            onChange={props.onReactionSeconds}
+            label={t.settings.reactionSeconds}
+          />
+          <p className="text-xs text-fg-muted">{t.settings.reactionHint}</p>
         </div>
       </details>
     </div>

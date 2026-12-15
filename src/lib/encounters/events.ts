@@ -10,6 +10,10 @@ import { parseDice, type DiceFormula } from '../play/dice';
 import { TOGGLE_CONDITIONS, type ToggleCondition } from '../play/conditions';
 import { ABILITIES, type Ability } from '../srd/schema';
 import { isObject } from '../validate';
+import { parseImageCrop, type ImageCrop } from '../images/crop';
+import { isSrdImagePath } from '../srd/overrides';
+import { parsePortraitRef, type PortraitRef } from '../rules/srd521/parse';
+import { DIFFICULTIES, type Difficulty } from './difficulty';
 
 export const EVENT_VERSION = 1;
 export const COMBATANT_NAME_MAX = 80;
@@ -37,7 +41,22 @@ export interface JoinedCombatant {
   characterId?: string;
   /** Surprised: initiative is rolled with disadvantage (SRD 5.2.1) */
   surprised?: boolean;
+  /** The picture every member sees (plan 20261215_plan_encounter_gui.md, G1); player characters use their card instead */
+  image?: CombatantImage;
+  /**
+   * Hidden until its first turn (G7, a switch of the prepared encounter):
+   * joins without name and picture, which travel in its DM-only stats entry
+   * until `unveil` shows them
+   */
+  hidden?: true;
 }
+
+/**
+ * A combatant's picture: an SRD image (path in the `srd-images` bucket with
+ * the avatar crop) or an encrypted portrait (NPCs), whose key travels inside
+ * the campaign-encrypted event
+ */
+export type CombatantImage = { srd: string; crop?: ImageCrop } | { portrait: PortraitRef };
 
 export interface Revealed {
   ac: number;
@@ -49,11 +68,14 @@ export interface Revealed {
 export type PublicEvent =
   | { t: 'start'; title: string }
   /** What the players read in the lobby (phase E3): the description and where it happens */
-  | { t: 'brief'; description?: string; place?: string }
+  /** `difficulty`: the band the starting DM's browser computed (G7 lobby header) */
+  | { t: 'brief'; description?: string; place?: string; difficulty?: Difficulty }
   /** The presentation the players page through in the lobby (phase E3) */
   | { t: 'story'; slides: Slide[] }
   | { t: 'join'; combatants: JoinedCombatant[] }
   | { t: 'leave'; pid: string }
+  /** DM roles set or hide a combatant's picture (G1); null hides it */
+  | { t: 'look'; pid: string; image: CombatantImage | null }
   /** `dice`: the d20s rolled (two with advantage or disadvantage); `value` = kept die + `mod` */
   | { t: 'init'; pid: string; value: number; dice: number[]; mod: number }
   /** Several initiatives at once (DM roles: monsters at the start, "roll the missing") */
@@ -63,6 +85,8 @@ export type PublicEvent =
   | { t: 'health'; pid: string; state: HealthState }
   | ({ t: 'reveal'; pid: string } & Revealed)
   | { t: 'hide'; pid: string }
+  /** DM roles show a hidden opponent with its name and picture (G7), at the latest when its first turn starts */
+  | { t: 'unveil'; pid: string; name: string; image?: CombatantImage }
   /** DM roles change a player character's hit points; the owner's browser books it into the sheet (phase P6b) */
   | { t: 'pchp'; pid: string; change: PcHpChange; amount: number; critical?: true }
   /** The owner's browser reports the character's hit points after a change */
@@ -80,6 +104,8 @@ export type PublicEvent =
    * action or an effect (`target`); `override` replaces an earlier outcome
    */
   | { t: 'resolve'; attack: number; target?: string; outcome: AttackOutcome; amount: number; override?: true }
+  /** The damage of an attack rolled after its hit (G4); dice doubled on a Critical Hit */
+  | { t: 'dmg'; attack: number; target: string; damage: RolledDice }
   /** A condition on or off (phase P6d); for player characters it is booked into the sheet */
   | { t: 'cond'; pid: string; condition: ToggleCondition; on: boolean }
   /** Concentration starts or ends */
@@ -99,7 +125,8 @@ export type PublicEvent =
   /** DM roles leave the pursuit: back to the fight */
   | { t: 'chaseoff' }
   /** `result`: how the fight ended, when the DM chose it (phase E4) */
-  | { t: 'end'; result?: EncounterResult };
+  /** `xp`: Experience Points of the defeated opponents, computed by the ending DM's browser for the end screen (plan G7) */
+  | { t: 'end'; result?: EncounterResult; xp?: number };
 
 export interface MoveEvent {
   t: 'move';
@@ -124,6 +151,16 @@ export const ROLL_MODES = ['normal', 'advantage', 'disadvantage'] as const;
 export type AttackMode = (typeof ROLL_MODES)[number];
 export const ATTACK_NAME_MAX = 80;
 
+/**
+ * What an action uses of the turn (G5, SRD 5.2.1 "Actions", "Bonus Actions",
+ * "Reactions"). Events carry only the two that differ from the default: an
+ * action on the own turn, a reaction outside it.
+ */
+export const ACTION_COSTS = ['action', 'bonus', 'reaction'] as const;
+export type ActionCost = (typeof ACTION_COSTS)[number];
+export type ExtraCost = Exclude<ActionCost, 'action'>;
+const isExtraCost = (value: unknown): value is ExtraCost => value === 'bonus' || value === 'reaction';
+
 export interface AttackEvent {
   t: 'attack';
   /** Attacker */
@@ -136,10 +173,17 @@ export interface AttackEvent {
   mod: number;
   /** Damage roll; dice doubled on a natural 20 */
   damage: RolledDice | null;
+  /**
+   * Damage rolled as its own step once the attack hit (G4, player
+   * characters): the formula, with `damage` null; a `dmg` event follows
+   */
+  later?: string;
   /** A spell: the slot level it was cast with */
   level?: number;
   /** The action starts concentration */
   conc?: true;
+  /** A Bonus Action or a Reaction (G5) */
+  cost?: ExtraCost;
 }
 
 /** A rolled formula: its dice in order and the modifier */
@@ -163,6 +207,7 @@ export interface SaveActionEvent {
   condition?: ToggleCondition;
   level?: number;
   conc?: true;
+  cost?: ExtraCost;
 }
 
 export interface EffectEvent {
@@ -174,6 +219,7 @@ export interface EffectEvent {
   damage?: RolledDice;
   level?: number;
   conc?: true;
+  cost?: ExtraCost;
 }
 
 export const ACTION_TARGETS_MAX = 20;
@@ -203,6 +249,10 @@ export interface AttackOption {
   heal?: string;
   /** The action starts concentration */
   concentration?: true;
+  /** A ranged attack (G4; only the symbol of the action card) */
+  ranged?: true;
+  /** A Bonus Action or a Reaction instead of an action (G5) */
+  cost?: ExtraCost;
 }
 
 export const ATTACK_OPTIONS_MAX = 16;
@@ -327,6 +377,9 @@ export interface StatsEntry {
   source?: string;
   /** What the combatant brings to a pursuit (phase E6) */
   chase?: ChaseValues;
+  /** Hidden opponents (G7): the name and picture players get with `unveil` */
+  name?: string;
+  image?: CombatantImage;
 }
 
 /** Legendary Actions and Legendary Resistance; other keys name a limited stat block entry */
@@ -454,20 +507,40 @@ const isPid = (value: unknown): value is string => typeof value === 'string' && 
 const isCondition = (value: unknown): value is ToggleCondition => (TOGGLE_CONDITIONS as readonly unknown[]).includes(value);
 const only = (record: Unknown, keys: readonly string[]): boolean => Object.keys(record).every((key) => keys.includes(key));
 
+/** Strict parser of a combatant's picture; null when malformed */
+export function parseCombatantImage(value: unknown): CombatantImage | null {
+  if (!isObject(value)) return null;
+  if ('srd' in value) {
+    if (!only(value, ['srd', 'crop']) || !isSrdImagePath(value.srd)) return null;
+    const crop = value.crop === undefined ? null : parseImageCrop(value.crop);
+    if (value.crop !== undefined && !crop) return null;
+    return { srd: value.srd, ...(crop ? { crop } : {}) };
+  }
+  if (!only(value, ['portrait'])) return null;
+  const portrait = parsePortraitRef(value.portrait);
+  return portrait ? { portrait } : null;
+}
+
 function parseCombatant(value: unknown): JoinedCombatant | null {
-  if (!isObject(value) || !only(value, ['pid', 'name', 'side', 'kind', 'characterId', 'surprised'])) return null;
-  const { pid, name, side, kind, characterId, surprised } = value;
-  if (!isPid(pid) || !isText(name, COMBATANT_NAME_MAX)) return null;
+  if (!isObject(value) || !only(value, ['pid', 'name', 'side', 'kind', 'characterId', 'surprised', 'image', 'hidden'])) return null;
+  const { pid, name, side, kind, characterId, surprised, hidden } = value;
+  if (hidden !== undefined && (hidden !== true || kind === 'pc' || name !== '' || value.image !== undefined)) return null;
+  if (!isPid(pid) || (!hidden && !isText(name, COMBATANT_NAME_MAX))) return null;
   if (!(ENCOUNTER_SIDES as readonly unknown[]).includes(side) || !(COMBATANT_KINDS as readonly unknown[]).includes(kind)) return null;
   if (characterId !== undefined && (kind !== 'pc' || typeof characterId !== 'string' || !UUID.test(characterId))) return null;
   if (surprised !== undefined && surprised !== true) return null;
+  // Player characters carry no picture: their card's portrait shows
+  const image = value.image === undefined ? null : kind === 'pc' ? null : parseCombatantImage(value.image);
+  if (value.image !== undefined && !image) return null;
   return {
     pid,
-    name,
+    name: name as string,
     side: side as EncounterSide,
     kind: kind as CombatantKind,
     ...(characterId !== undefined ? { characterId: characterId as string } : {}),
     ...(surprised ? { surprised: true } : {}),
+    ...(image ? { image } : {}),
+    ...(hidden ? { hidden: true as const } : {}),
   };
 }
 
@@ -482,7 +555,7 @@ function parseInitEntry(value: unknown): InitEntry | null {
 }
 
 export function parseAttackOption(value: unknown): AttackOption | null {
-  if (!isObject(value) || !only(value, ['name', 'toHit', 'damage', 'save', 'condition', 'effect', 'heal', 'concentration']) || !isText(value.name, ATTACK_NAME_MAX) || !isInt(value.toHit, -10, 30)) return null;
+  if (!isObject(value) || !only(value, ['name', 'toHit', 'damage', 'save', 'condition', 'effect', 'heal', 'concentration', 'ranged', 'cost']) || !isText(value.name, ATTACK_NAME_MAX) || !isInt(value.toHit, -10, 30)) return null;
   if (value.damage !== null && (typeof value.damage !== 'string' || !parseDamage(value.damage))) return null;
   let save: AttackOption['save'];
   if (value.save !== undefined) {
@@ -494,6 +567,8 @@ export function parseAttackOption(value: unknown): AttackOption | null {
   if (value.effect !== undefined && (value.effect !== true || save)) return null;
   if (value.heal !== undefined && (value.effect !== true || typeof value.heal !== 'string' || !parseDamage(value.heal))) return null;
   if (value.concentration !== undefined && value.concentration !== true) return null;
+  if (value.ranged !== undefined && (value.ranged !== true || save || value.effect !== undefined)) return null;
+  if (value.cost !== undefined && !isExtraCost(value.cost)) return null;
   return {
     name: value.name,
     toHit: value.toHit,
@@ -503,6 +578,8 @@ export function parseAttackOption(value: unknown): AttackOption | null {
     ...(value.effect ? { effect: true as const } : {}),
     ...(value.heal !== undefined ? { heal: value.heal as string } : {}),
     ...(value.concentration ? { concentration: true as const } : {}),
+    ...(value.ranged ? { ranged: true as const } : {}),
+    ...(isExtraCost(value.cost) ? { cost: value.cost } : {}),
   };
 }
 
@@ -525,7 +602,10 @@ function parseResourceEntry(value: unknown): ResourceEntry | null {
 }
 
 function parseStatsEntry(value: unknown): StatsEntry | null {
-  if (!isObject(value) || !only(value, ['pid', 'ac', 'hpMax', 'initMod', 'attacks', 'conSave', 'saves', 'multi', 'hp', 'temp', 'npcId', 'resources', 'source', 'chase']) || !isPid(value.pid) || !isInt(value.initMod, -10, 30)) return null;
+  if (!isObject(value) || !only(value, ['pid', 'ac', 'hpMax', 'initMod', 'attacks', 'conSave', 'saves', 'multi', 'hp', 'temp', 'npcId', 'resources', 'source', 'chase', 'name', 'image']) || !isPid(value.pid) || !isInt(value.initMod, -10, 30)) return null;
+  if (value.name !== undefined && !isText(value.name, COMBATANT_NAME_MAX)) return null;
+  const image = value.image === undefined ? null : parseCombatantImage(value.image);
+  if (value.image !== undefined && !image) return null;
   if (value.saves !== undefined && (!isObject(value.saves) || !Object.entries(value.saves).every(([key, bonus]) => isAbility(key) && isInt(bonus, -10, 30)))) return null;
   if (value.multi !== undefined && (!Array.isArray(value.multi) || value.multi.length === 0 || value.multi.length > MULTIATTACK_MAX || !value.multi.every((name) => isText(name, ATTACK_NAME_MAX)))) return null;
   if (value.source !== undefined && (typeof value.source !== 'string' || !STATS_SOURCE.test(value.source))) return null;
@@ -565,6 +645,8 @@ function parseStatsEntry(value: unknown): StatsEntry | null {
     ...(resources ? { resources } : {}),
     ...(value.source !== undefined ? { source: value.source as string } : {}),
     ...(value.chase !== undefined ? { chase: value.chase as ChaseValues } : {}),
+    ...(value.name !== undefined ? { name: value.name as string } : {}),
+    ...(image ? { image } : {}),
   };
 }
 
@@ -638,7 +720,12 @@ function parseRolled(value: unknown, factor = 1): RolledDice | null {
 
 const isLevel = (value: unknown) => value === undefined || isInt(value, 1, 9);
 const isConc = (value: unknown) => value === undefined || value === true;
-const extras = (value: Unknown): { level?: number; conc?: true } => ({ ...(value.level !== undefined ? { level: value.level as number } : {}), ...(value.conc ? { conc: true as const } : {}) });
+const isCost = (value: unknown) => value === undefined || isExtraCost(value);
+const extras = (value: Unknown): { level?: number; conc?: true; cost?: ExtraCost } => ({
+  ...(value.level !== undefined ? { level: value.level as number } : {}),
+  ...(value.conc ? { conc: true as const } : {}),
+  ...(isExtraCost(value.cost) ? { cost: value.cost } : {}),
+});
 
 function parseTargets(value: unknown, max = ACTION_TARGETS_MAX): string[] | null {
   if (!Array.isArray(value) || value.length > max || !value.every(isPid)) return null;
@@ -646,24 +733,25 @@ function parseTargets(value: unknown, max = ACTION_TARGETS_MAX): string[] | null
 }
 
 function parseAttack(value: Unknown): AttackEvent | null {
-  if (!only(value, ['t', 'pid', 'target', 'name', 'mode', 'dice', 'mod', 'damage', 'level', 'conc'])) return null;
-  const { pid, target, name, mode, dice, mod, damage } = value;
+  if (!only(value, ['t', 'pid', 'target', 'name', 'mode', 'dice', 'mod', 'damage', 'later', 'level', 'conc', 'cost'])) return null;
+  const { pid, target, name, mode, dice, mod, damage, later } = value;
   if (!isPid(pid) || !isPid(target) || !isText(name, ATTACK_NAME_MAX) || !(ROLL_MODES as readonly unknown[]).includes(mode) || !isInt(mod, -10, 30)) return null;
-  if (!isLevel(value.level) || !isConc(value.conc)) return null;
+  if (!isLevel(value.level) || !isConc(value.conc) || !isCost(value.cost)) return null;
   const count = mode === 'normal' ? 1 : 2;
   if (!Array.isArray(dice) || dice.length !== count || !dice.every((die) => isInt(die, 1, 20))) return null;
   const attackMode = mode as AttackMode;
   const base = { t: 'attack' as const, pid, target, name, mode: attackMode, dice: dice as number[], mod, ...extras(value) };
+  if (later !== undefined) return damage === null && typeof later === 'string' && later.length <= 40 && parseDamage(later) ? { ...base, damage: null, later } : null;
   if (damage === null) return { ...base, damage: null };
   const rolled = parseRolled(damage, naturalOf(attackMode, dice as number[]) === 20 ? 2 : 1);
   return rolled ? { ...base, damage: rolled } : null;
 }
 
 function parseSaveAction(value: Unknown): SaveActionEvent | null {
-  if (!only(value, ['t', 'pid', 'targets', 'name', 'ability', 'dc', 'half', 'damage', 'condition', 'level', 'conc'])) return null;
+  if (!only(value, ['t', 'pid', 'targets', 'name', 'ability', 'dc', 'half', 'damage', 'condition', 'level', 'conc', 'cost'])) return null;
   const targets = parseTargets(value.targets);
   if (!isPid(value.pid) || !targets || targets.length === 0 || !isText(value.name, ATTACK_NAME_MAX) || !isAbility(value.ability) || !isInt(value.dc, 1, 40) || typeof value.half !== 'boolean') return null;
-  if (!isLevel(value.level) || !isConc(value.conc) || (value.condition !== undefined && !isCondition(value.condition))) return null;
+  if (!isLevel(value.level) || !isConc(value.conc) || !isCost(value.cost) || (value.condition !== undefined && !isCondition(value.condition))) return null;
   const damage = value.damage === null ? null : parseRolled(value.damage);
   if (value.damage !== null && !damage) return null;
   return {
@@ -681,9 +769,9 @@ function parseSaveAction(value: Unknown): SaveActionEvent | null {
 }
 
 function parseEffect(value: Unknown): EffectEvent | null {
-  if (!only(value, ['t', 'pid', 'targets', 'name', 'heal', 'damage', 'level', 'conc'])) return null;
+  if (!only(value, ['t', 'pid', 'targets', 'name', 'heal', 'damage', 'level', 'conc', 'cost'])) return null;
   const targets = parseTargets(value.targets);
-  if (!isPid(value.pid) || !targets || !isText(value.name, ATTACK_NAME_MAX) || !isLevel(value.level) || !isConc(value.conc)) return null;
+  if (!isPid(value.pid) || !targets || !isText(value.name, ATTACK_NAME_MAX) || !isLevel(value.level) || !isConc(value.conc) || !isCost(value.cost)) return null;
   const heal = value.heal === undefined ? undefined : parseRolled(value.heal);
   const damage = value.damage === undefined ? undefined : parseRolled(value.damage);
   if (heal === null || damage === null || (heal && damage)) return null;
@@ -698,10 +786,16 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
     case 'start':
       return only(value, ['t', 'title']) && isText(value.title, TITLE_MAX) ? { t: 'start', title: value.title } : null;
     case 'brief': {
-      if (!only(value, ['t', 'description', 'place'])) return null;
+      if (!only(value, ['t', 'description', 'place', 'difficulty'])) return null;
       if (value.description !== undefined && !isText(value.description, ENCOUNTER_DESCRIPTION_MAX)) return null;
       if (value.place !== undefined && !isText(value.place, PLACE_MAX)) return null;
-      return { t: 'brief', ...(value.description !== undefined ? { description: value.description as string } : {}), ...(value.place !== undefined ? { place: value.place as string } : {}) };
+      if (value.difficulty !== undefined && !(DIFFICULTIES as readonly unknown[]).includes(value.difficulty)) return null;
+      return {
+        t: 'brief',
+        ...(value.description !== undefined ? { description: value.description as string } : {}),
+        ...(value.place !== undefined ? { place: value.place as string } : {}),
+        ...(value.difficulty !== undefined ? { difficulty: value.difficulty as Difficulty } : {}),
+      };
     }
     case 'story': {
       const slides = only(value, ['t', 'slides']) ? parseSlides(value.slides) : null;
@@ -717,6 +811,18 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
     case 'leave':
     case 'hide':
       return only(value, ['t', 'pid']) && isPid(value.pid) ? { t: value.t, pid: value.pid } : null;
+    case 'unveil': {
+      if (!only(value, ['t', 'pid', 'name', 'image']) || !isPid(value.pid) || !isText(value.name, COMBATANT_NAME_MAX)) return null;
+      if (value.image === undefined) return { t: 'unveil', pid: value.pid, name: value.name };
+      const image = parseCombatantImage(value.image);
+      return image ? { t: 'unveil', pid: value.pid, name: value.name, image } : null;
+    }
+    case 'look': {
+      if (!only(value, ['t', 'pid', 'image']) || !isPid(value.pid)) return null;
+      if (value.image === null) return { t: 'look', pid: value.pid, image: null };
+      const image = parseCombatantImage(value.image);
+      return image ? { t: 'look', pid: value.pid, image } : null;
+    }
     case 'init': {
       if (!only(value, ['t', 'pid', 'value', 'dice', 'mod'])) return null;
       const entry = parseInitEntry({ pid: value.pid, value: value.value, dice: value.dice, mod: value.mod });
@@ -795,6 +901,12 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       if (value.target !== undefined && !isPid(value.target)) return null;
       if (!isInt(value.amount, 0, HP_MAX) || (value.override !== undefined && value.override !== true)) return null;
       return { t: 'resolve', attack: value.attack, ...(value.target !== undefined ? { target: value.target as string } : {}), outcome: value.outcome as AttackOutcome, amount: value.amount, ...(value.override ? { override: true as const } : {}) };
+    case 'dmg': {
+      if (!only(value, ['t', 'attack', 'target', 'damage']) || !isInt(value.attack, 1, 1_000_000) || !isPid(value.target)) return null;
+      // One set of dice, or two on a Critical Hit; the state checks which one the attack allows
+      const damage = parseRolled(value.damage) ?? parseRolled(value.damage, 2);
+      return damage ? { t: 'dmg', attack: value.attack, target: value.target, damage } : null;
+    }
     case 'chase':
       return only(value, ['t', 'quarry', 'lead', 'strainFrom']) && (PURSUIT_QUARRIES as readonly unknown[]).includes(value.quarry) && isLead(value.lead) && isStrainFrom(value.strainFrom)
         ? { t: 'chase', quarry: value.quarry as PursuitQuarry, lead: value.lead, strainFrom: value.strainFrom }
@@ -809,9 +921,10 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
     case 'giveup':
       return only(value, ['t', 'pid', 'on']) && isPid(value.pid) && typeof value.on === 'boolean' ? { t: 'giveup', pid: value.pid, on: value.on } : null;
     case 'end':
-      if (!only(value, ['t', 'result'])) return null;
-      if (value.result === undefined) return { t: 'end' };
-      return (ENCOUNTER_RESULTS as readonly unknown[]).includes(value.result) ? { t: 'end', result: value.result as EncounterResult } : null;
+      if (!only(value, ['t', 'result', 'xp'])) return null;
+      if (value.result !== undefined && !(ENCOUNTER_RESULTS as readonly unknown[]).includes(value.result)) return null;
+      if (value.xp !== undefined && !isInt(value.xp, 0, XP_MAX)) return null;
+      return { t: 'end', ...(value.result !== undefined ? { result: value.result as EncounterResult } : {}), ...(value.xp !== undefined ? { xp: value.xp } : {}) };
     default:
       return null;
   }

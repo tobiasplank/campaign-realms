@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attackOutcome, parsePublicEvent, type DmEvent, type EncounterEvent, type PublicEvent } from '../events';
+import { attackOutcome, parseAttackOption, parsePublicEvent, type DmEvent, type EncounterEvent, type PublicEvent } from '../events';
 import { deriveState } from '../state';
 
 const DM = 'dm-user';
@@ -87,5 +87,63 @@ describe('attacks (phase P6c)', () => {
     const state = deriveState(list, authority);
     expect(state.attacks).toHaveLength(1);
     expect(state.attacks[0].outcome).toBe('pending');
+  });
+});
+
+describe('action cards and results (G4)', () => {
+  it('reads the optional ranged mark only on attacks', () => {
+    expect(parseAttackOption({ name: 'Shortbow', toHit: 4, damage: '1d6+2', ranged: true })).toEqual({ name: 'Shortbow', toHit: 4, damage: '1d6+2', ranged: true });
+    expect(parseAttackOption({ name: 'Scimitar', toHit: 4, damage: '1d6+2' })).toEqual({ name: 'Scimitar', toHit: 4, damage: '1d6+2' });
+    expect(parseAttackOption({ name: 'Shortbow', toHit: 4, damage: '1d6+2', ranged: false })).toBeNull();
+    expect(parseAttackOption({ name: 'Breath', toHit: 0, damage: '2d6', save: { ability: 'dex', dc: 12, half: true }, ranged: true })).toBeNull();
+  });
+
+  it('keeps the d20s and the roll mode of an attack for its result card', () => {
+    const list = opening();
+    list.push(ev({ ...swing('bram', 'b1', 15, [5]), mode: 'advantage', dice: [6, 15] } as PublicEvent, PLAYER));
+    const record = deriveState(list, authority).attacks[0];
+    expect(record).toMatchObject({ dice: [6, 15], mode: 'advantage', natural: 15, total: 19 });
+  });
+});
+
+describe('action economy (G5)', () => {
+  it('reads the optional cost of options and action events', () => {
+    expect(parseAttackOption({ name: 'Quick Bite', toHit: 4, damage: '1d4', cost: 'bonus' })).toEqual({ name: 'Quick Bite', toHit: 4, damage: '1d4', cost: 'bonus' });
+    expect(parseAttackOption({ name: 'Scimitar', toHit: 4, damage: '1d6', cost: 'action' })).toBeNull();
+    expect(parsePublicEvent({ ...swing('bram', 'b1', 15, [5]), cost: 'reaction' })).toMatchObject({ cost: 'reaction' });
+    expect(parsePublicEvent({ ...swing('bram', 'b1', 15, [5]), cost: 'action' })).toBeNull();
+    expect(parsePublicEvent({ ...swing('bram', 'b1', 15, [5]), cost: 'free' })).toBeNull();
+    expect(parsePublicEvent({ t: 'effect', pid: 'bram', targets: [], name: 'Shield', cost: 'reaction' })).toMatchObject({ cost: 'reaction' });
+    expect(parsePublicEvent({ t: 'saveact', pid: 'b1', targets: ['bram'], name: 'Gaze', ability: 'con', dc: 12, half: false, damage: null, cost: 'bonus' })).toMatchObject({ cost: 'bonus' });
+  });
+
+  it('marks the action of the turn, Bonus Actions and Reactions outside the turn as spent', () => {
+    const list = opening();
+    list.push(ev({ t: 'inits', rolls: [{ pid: 'bram', value: 15, dice: [11], mod: 4 }, { pid: 'b1', value: 10, dice: [9], mod: 1 }] }));
+    list.push(ev({ t: 'turn', pid: 'bram', round: 1 }));
+    list.push(ev(swing('bram', 'b1', 15, [5]), PLAYER));
+    list.push(ev({ ...swing('bram', 'b1', 12, [3]), cost: 'bonus' } as PublicEvent, PLAYER));
+    const first = deriveState(list, authority);
+    expect(first.combatants.find((item) => item.pid === 'bram')?.spent).toEqual(['action', 'bonus']);
+    expect(first.combatants.find((item) => item.pid === 'b1')?.spent).toEqual([]);
+    // The bandit answers outside its turn: a Reaction
+    list.push(ev({ ...swing('b1', 'bram', 14, [4], '1d6+2') }));
+    list.push(ev({ t: 'turn', pid: 'b1', round: 1 }));
+    const second = deriveState(list, authority);
+    // Its own turn gives the bandit its Reaction back; Bram keeps what he used until his turn
+    expect(second.combatants.find((item) => item.pid === 'b1')?.spent).toEqual([]);
+    expect(second.combatants.find((item) => item.pid === 'bram')?.spent).toEqual(['action', 'bonus']);
+    list.push(ev({ ...swing('bram', 'b1', 13, [2]) }, PLAYER));
+    expect(deriveState(list, authority).combatants.find((item) => item.pid === 'bram')?.spent).toEqual(['action', 'bonus', 'reaction']);
+    list.push(ev({ t: 'turn', pid: 'bram', round: 2 }));
+    expect(deriveState(list, authority).combatants.find((item) => item.pid === 'bram')?.spent).toEqual([]);
+  });
+
+  it('ignores the cost of events that do not count', () => {
+    const list = opening();
+    list.push(ev({ t: 'turn', pid: 'bram', round: 1 }));
+    // A player can't act for the bandit
+    list.push(ev({ ...swing('b1', 'bram', 14, [4], '1d6+2') }, PLAYER));
+    expect(deriveState(list, authority).combatants.find((item) => item.pid === 'b1')?.spent).toEqual([]);
   });
 });

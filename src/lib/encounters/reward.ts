@@ -103,18 +103,27 @@ export interface Reward {
   trinket?: number;
 }
 
+/**
+ * Experience Points of a won fight: the plan's total when the DM fixed one,
+ * else each defeated opponent's group XP or its own (end screen and
+ * distribution, plan G7).
+ */
+export function rewardXp(input: Pick<RewardInput, 'defeated' | 'plan' | 'facts'>): number {
+  if (input.plan?.xp !== undefined) return input.plan.xp;
+  const groupOf = new Map((input.plan?.groups ?? []).flatMap((group) => group.pids.map((pid) => [pid, group] as const)));
+  return input.defeated.reduce((sum, combatant) => sum + (groupOf.get(combatant.pid)?.xp ?? (combatant.source ? input.facts(combatant.source)?.xp : undefined) ?? 0), 0);
+}
+
 export function computeReward(input: RewardInput): Reward {
   const { plan, stages, random } = input;
   const groupOf = new Map((plan?.groups ?? []).flatMap((group) => group.pids.map((pid) => [pid, group] as const)));
   const items: LootItem[] = [];
   const coins: Record<string, number> = { ...(plan?.coins ?? {}) };
-  let xp = 0;
   const generatorInput: DefeatedOpponent[] = [];
 
   for (const combatant of input.defeated) {
     const group = groupOf.get(combatant.pid);
     const facts = combatant.source ? input.facts(combatant.source) : null;
-    xp += group?.xp ?? facts?.xp ?? 0;
     if (facts) generatorInput.push(facts);
     for (const line of group?.loot ?? facts?.gear ?? []) {
       const armor = input.isArmor(line.ref);
@@ -138,5 +147,5 @@ export function computeReward(input: RewardInput): Reward {
     items.push(...generated.items);
     trinket = rollTrinket(random);
   }
-  return { xp: plan?.xp ?? xp, items: mergeLoot(items), coins, ...(trinket ? { trinket } : {}) };
+  return { xp: rewardXp(input), items: mergeLoot(items), coins, ...(trinket ? { trinket } : {}) };
 }

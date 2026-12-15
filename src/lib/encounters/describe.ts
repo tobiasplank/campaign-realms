@@ -5,7 +5,7 @@
  */
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../ui/format';
-import type { EncounterEvent, PublicEvent } from './events';
+import { rolledTotal, type EncounterEvent, type PublicEvent } from './events';
 import { deriveState, type Authority } from './state';
 
 export interface EventLine {
@@ -29,11 +29,19 @@ export function describeEncounter(
   const recordOf = (seq: number, target?: string) => derived.attacks.find((record) => record.seq === seq && (target === undefined || record.target === target));
   const names = new Map<string, string>();
   for (const entry of events) if (entry.scope === 'all' && entry.event.t === 'join') for (const item of entry.event.combatants) names.set(item.pid, item.name);
-  const name = (pid: string) => names.get(pid) ?? t.someone;
+  const name = (pid: string) => names.get(pid) || t.someone;
+  // Opponents hidden until their first turn (G7) stay out of the lines until they are unveiled
+  const concealed = new Set<string>();
   const lines: EventLine[] = [];
   for (const entry of [...events].sort((a, b) => a.seq - b.seq)) {
     if (entry.scope !== 'all' || !accepted.has(entry.seq)) continue;
-    const text = line(entry.event as PublicEvent, entry.seq);
+    const event = entry.event as PublicEvent;
+    if (event.t === 'join') for (const item of event.combatants) if (item.hidden) concealed.add(item.pid);
+    if (event.t === 'unveil') {
+      concealed.delete(event.pid);
+      names.set(event.pid, event.name);
+    }
+    const text = 'pid' in event && concealed.has(event.pid) ? null : line(event, entry.seq);
     if (text) lines.push({ seq: entry.seq, createdAt: entry.createdAt, text });
   }
   return lines;
@@ -42,14 +50,20 @@ export function describeEncounter(
     switch (event.t) {
       case 'start':
         return formatMessage(t.start, { title: event.title });
-      case 'join':
-        return formatMessage(t.join, { names: event.combatants.map((item) => item.name).join(', ') });
+      case 'join': {
+        const shown = event.combatants.filter((item) => !item.hidden);
+        return shown.length > 0 ? formatMessage(t.join, { names: shown.map((item) => item.name).join(', ') }) : null;
+      }
+      case 'unveil':
+        return formatMessage(t.unveil, { name: event.name });
       case 'leave':
         return formatMessage(t.leave, { name: name(event.pid) });
       case 'init':
         return formatMessage(t.init, { name: name(event.pid), value: event.value });
-      case 'inits':
-        return formatMessage(t.inits, { list: event.rolls.map((roll) => `${name(roll.pid)} ${roll.value}`).join(', ') });
+      case 'inits': {
+        const shown = event.rolls.filter((roll) => !concealed.has(roll.pid));
+        return shown.length > 0 ? formatMessage(t.inits, { list: shown.map((roll) => `${name(roll.pid)} ${roll.value}`).join(', ') }) : null;
+      }
       case 'order':
         return t.order;
       case 'turn':
@@ -83,6 +97,10 @@ export function describeEncounter(
         return event.outcome === 'miss' || event.outcome === 'none'
           ? formatMessage(t.resolvedNoDamage, { attacker: name(record.pid), target: name(record.target), outcome })
           : formatMessage(t.resolved, { attacker: name(record.pid), target: name(record.target), outcome, amount: event.amount });
+      }
+      case 'dmg': {
+        const record = recordOf(event.attack, event.target);
+        return record ? formatMessage(t.damageRolled, { attacker: name(record.pid), target: name(record.target), amount: rolledTotal(event.damage) }) : null;
       }
       case 'cond':
         return formatMessage(event.on ? t.conditionOn : t.conditionOff, { name: name(event.pid), condition: conditions[event.condition] ?? event.condition });

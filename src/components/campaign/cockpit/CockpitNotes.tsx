@@ -197,7 +197,7 @@ export default function CockpitNotes({ userId, campaignId, lang, journalHref, la
   const target = state.entry?.payload.title || (state.sessionId ? labels.sessionTarget : labels.dayTarget);
 
   return (
-    <div className="flex flex-1 flex-col gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
       <p className="text-2xs text-fg-muted">
         {formatMessage(labels.target, { title: target })}
         {journalHref && (
@@ -210,13 +210,13 @@ export default function CockpitNotes({ userId, campaignId, lang, journalHref, la
         )}
       </p>
       {bullets.length > 0 ? (
-        <ul ref={list} className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-line-subtle bg-surface-sunken p-2.5 text-xs leading-relaxed text-fg-secondary">
+        <ul ref={list} className="max-h-48 max-sm:max-h-none max-sm:min-h-0 max-sm:flex-1 space-y-1 overflow-y-auto rounded-lg border border-line-subtle bg-surface-sunken p-2.5 text-xs leading-relaxed text-fg-secondary">
           <NoteBullets bullets={bullets} campaignId={campaignId} identity={identity} lang={lang} />
         </ul>
       ) : (
         <p className="text-2xs text-fg-faint">{labels.empty}</p>
       )}
-      <form className="flex items-end gap-2" onSubmit={(event) => void send(event)}>
+      <form className="mt-auto flex items-end gap-2" onSubmit={(event) => void send(event)}>
         <textarea
           rows={2}
           value={draft}

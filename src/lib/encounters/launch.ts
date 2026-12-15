@@ -8,7 +8,7 @@
  */
 import { clip, recordOf } from '../validate';
 import { loadStatBlock } from '../companions/creatures';
-import { newPid, REWARD_GROUPS_MAX, REWARD_LINES_MAX, rollInitiative, type InitEntry, type JoinedCombatant, type RewardPlan, type StatsEntry } from './events';
+import { newPid, REWARD_GROUPS_MAX, REWARD_LINES_MAX, rollInitiative, type CombatantImage, type InitEntry, type JoinedCombatant, type RewardPlan, type StatsEntry } from './events';
 import { DEFAULT_LOOT_MODE, type LootMode, type EncounterPayload, type EncounterSide, type PreparedParticipant } from './prepared';
 import { attackOptionsOf, resourcesOf, sourceKey, type CombatStats } from './sources';
 import { savesOf } from './actions';
@@ -32,6 +32,8 @@ export interface LaunchContext {
   characterInitMods?: ReadonlyMap<string, number>;
   /** Language of attack names */
   locale?: string;
+  /** Pictures of monsters and NPCs by `source:ref` (G1); unknown NPCs have none */
+  images?: ReadonlyMap<string, CombatantImage>;
   /** Loads an SRD stat block's values (injectable for tests) */
   srdStats?: (slug: string, locale: string) => Promise<CombatStats | null>;
 }
@@ -101,6 +103,7 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
         : participant.source === 'creature'
           ? (ctx.creatureStats.get(participant.ref) ?? null)
           : (ctx.npcStats?.get(participant.ref) ?? null);
+    const image = ctx.images?.get(sourceKey(participant.source, participant.ref));
     const group = { key: participant.key, pids: [] as string[] };
     launch.groups.push(group);
     for (let index = 1; index <= participant.count; index++) {
@@ -112,6 +115,7 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
         side: participant.side,
         kind: participant.source === 'npc' ? 'npc' : 'monster',
         ...(surprised ? { surprised: true } : {}),
+        ...(image ? { image } : {}),
       });
       const initMod = stats?.initMod ?? 0;
       launch.stats.push({

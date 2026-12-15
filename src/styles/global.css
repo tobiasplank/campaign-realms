@@ -1564,7 +1564,7 @@
   position: fixed;
   z-index: 60;
   right: 1rem;
-  bottom: 1rem;
+  bottom: calc(1rem + var(--realm-bottom-inset));
   left: 1rem;
   display: flex;
   flex-direction: column;
@@ -1672,13 +1672,17 @@
   transition: color 150ms, background-color 150ms, border-color 150ms;
 }
 
-/* Two columns of equal options, for narrow places such as the session cockpit */
-.realm-segmented--grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* Options in one row that fills the width (longer labels take more room), for narrow
+   places such as the session cockpit */
+.realm-segmented--fill {
+  display: flex;
+  flex-wrap: nowrap;
 }
 
-.realm-segmented--grid .realm-segmented__option {
+.realm-segmented--fill .realm-segmented__option {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
   padding: 0.25rem 0.5rem;
   font-size: 0.8125rem;
 }
@@ -1958,6 +1962,21 @@
   border-bottom-color: var(--btn-primary-border);
 }
 
+/* Tabs that share the width (encounter action steps, G2): on phones the symbol stands over a short label */
+.realm-tabs--fill .realm-tab {
+  flex: 1 1 0;
+  justify-content: center;
+}
+
+@media (max-width: 639.98px) {
+  .realm-tabs--fill .realm-tab {
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.5rem 0.25rem;
+    font-size: 0.8125rem;
+  }
+}
+
 .realm-tab--pill {
   padding: 0.625rem 1rem;
   font-size: 0.875rem;
@@ -2015,6 +2034,12 @@
   border: 1px solid var(--realm-border-subtle);
   background: var(--realm-bg-sunken);
   text-align: left;
+}
+
+/* Stat tiles in a grid that sets their width (the encounter turn card, G2) */
+.realm-stat-tile--fit {
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
 }
 
 .realm-stat-tile--action {
@@ -2461,86 +2486,260 @@ button.realm-save-pill:hover {
   transform: rotate(180deg);
 }
 
-/* Phones (below 640px): ribbon and session sidebar stay narrow strips in the flow and
-   open as overlays over the page (data-mobile-open, set by their scripts), so the page
-   keeps its width. The desktop choice (data-collapsed) is left alone. */
+/* Phone-only parts: menu button of the island, its group divider, the cockpit
+   button and the cockpit's chat/notes switch */
+.realm-ribbon__menu,
+.realm-ribbon__menu-divider,
+.realm-cockpit-fab,
+.realm-cockpit-views {
+  display: none;
+}
+
+/* Phones (below 640px): the ribbon is a floating island at the bottom whose menu
+   button (far left) opens every entry with its name (data-menu-open); the session
+   sidebar slides up as a panel from the hexagonal cockpit button beside the island
+   (data-mobile-open) and shows the chat or the notes (data-view). Neither is stored. Both leave the flow, so the page has the
+   whole width; --realm-bottom-inset keeps content, toasts and the dice tray above the
+   island. The desktop choice (data-collapsed) is left alone. */
 @media (max-width: 39.99rem) {
+  .realm-workspace {
+    --realm-bottom-inset: 4.75rem;
+  }
+
   .realm-ribbon,
   .realm-ribbon[data-collapsed="true"] {
-    width: 3.5rem;
+    position: fixed;
+    z-index: 40;
+    left: 0.75rem;
+    right: 5.25rem;
+    bottom: 0.75rem;
+    width: auto;
+    height: 3.5rem;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 1px solid var(--realm-navbar-border);
+    border-radius: 1.25rem;
+    box-shadow: var(--realm-navbar-shadow);
+    scrollbar-width: none;
+  }
+
+  .realm-ribbon > div {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+    padding: 0 0.25rem;
+    border-top-width: 0;
+  }
+
+  .realm-ribbon > div + div {
+    border-left: 1px solid var(--realm-border-subtle);
   }
 
   .realm-ribbon__item {
-    padding: 0 0.75rem;
+    justify-content: center;
+    width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
   }
 
-  .realm-ribbon:not([data-mobile-open="true"]) .realm-ribbon__label {
+  .realm-ribbon__toggle,
+  .realm-ribbon__label {
     display: none;
   }
 
-  .realm-ribbon:not([data-mobile-open="true"]) .realm-ribbon__badge {
+  .realm-ribbon__group-divider {
+    width: 1px;
+    height: 1.5rem;
+    margin: 0 0.25rem;
+  }
+
+  .realm-ribbon__badge {
     position: absolute;
     top: 0.125rem;
     right: 0.125rem;
     margin-left: 0;
   }
 
-  .realm-ribbon:not([data-mobile-open="true"]) .realm-ribbon__toggle-icon {
-    transform: rotate(180deg);
+  .realm-ribbon__menu {
+    display: flex;
+    color: var(--realm-text-primary);
   }
 
-  .realm-ribbon[data-mobile-open="true"] {
-    z-index: 40;
-    width: 14.5rem;
-    margin-right: -11rem;
-    box-shadow: var(--realm-navbar-shadow);
+  .realm-ribbon__menu-close {
+    display: none;
   }
 
-  .realm-ribbon[data-mobile-open="true"] .realm-ribbon__label {
-    display: revert-layer;
+  /* Open menu: the island grows upward into a list of every entry with its name;
+     the menu button stays at the bottom left, where the thumb opened it */
+  .realm-ribbon[data-menu-open="true"] {
+    height: auto;
+    max-height: calc(100dvh - 6rem);
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+    padding: 0.5rem;
+    overflow-x: hidden;
+    overflow-y: auto;
+    animation: realm-drawer-up 200ms ease-out;
   }
 
-  .realm-ribbon[data-mobile-open="true"] .realm-ribbon__badge {
+  .realm-ribbon[data-menu-open="true"] > div {
+    display: contents;
+  }
+
+  .realm-ribbon[data-menu-open="true"] .realm-ribbon__item {
+    justify-content: flex-start;
+    width: 100%;
+    flex-shrink: 0;
+    padding: 0 0.875rem;
+  }
+
+  .realm-ribbon[data-menu-open="true"] .realm-ribbon__label {
+    display: inline;
+  }
+
+  .realm-ribbon[data-menu-open="true"] .realm-ribbon__toggle {
+    display: none;
+  }
+
+  .realm-ribbon[data-menu-open="true"] .realm-ribbon__menu {
+    order: 1;
+  }
+
+  .realm-ribbon[data-menu-open="true"] .realm-ribbon__menu-open {
+    display: none;
+  }
+
+  .realm-ribbon[data-menu-open="true"] .realm-ribbon__menu-close {
+    display: inline;
+  }
+
+  .realm-ribbon[data-menu-open="true"] .realm-ribbon__group-divider {
+    display: block;
+    flex-shrink: 0;
+    width: auto;
+    height: 1px;
+    margin: 0.25rem 0.5rem;
+  }
+
+  .realm-ribbon[data-menu-open="true"] .realm-ribbon__badge {
     position: static;
     margin-left: auto;
   }
 
-  .realm-ribbon[data-mobile-open="true"] .realm-ribbon__toggle-icon {
-    transform: none;
-  }
-
   .realm-sidebar,
   .realm-sidebar[data-collapsed="true"] {
-    width: 3rem;
-  }
-
-  .realm-sidebar:not([data-mobile-open="true"]) .realm-sidebar__content {
+    position: fixed;
+    z-index: 40;
+    top: 4.25rem;
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 5.25rem;
     display: none;
-  }
-
-  .realm-sidebar:not([data-mobile-open="true"]) .realm-sidebar__toggle-icon {
-    transform: rotate(180deg);
+    width: auto;
+    height: auto;
+    border: 1px solid var(--realm-navbar-border);
+    border-radius: 1.25rem;
+    box-shadow: var(--realm-navbar-shadow);
+    overflow: hidden;
   }
 
   .realm-sidebar[data-mobile-open="true"] {
-    --realm-sidebar-open: min(20rem, calc(100vw - 3.5rem));
-    z-index: 40;
-    width: var(--realm-sidebar-open);
-    margin-left: calc(3rem - var(--realm-sidebar-open));
-    box-shadow: var(--realm-navbar-shadow);
+    display: flex;
+    animation: realm-drawer-up 200ms ease-out;
+  }
+
+  /* One view at a time: the chat (with the session plan for DM roles) or the notes */
+  .realm-sidebar [data-cockpit-view] {
+    display: none;
+  }
+
+  .realm-sidebar[data-view="chat"] [data-cockpit-view="chat"],
+  .realm-sidebar[data-view="notes"] [data-cockpit-view="notes"] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .realm-sidebar[data-mobile-open="true"] .realm-cockpit-views {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex-shrink: 0;
+    margin: 0.5rem;
+  }
+
+  .realm-cockpit-views .realm-segmented__option {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
   }
 
   .realm-sidebar[data-mobile-open="true"] .realm-sidebar__content {
     display: revert-layer;
   }
 
-  .realm-sidebar[data-mobile-open="true"] .realm-sidebar__toggle-icon {
+  .realm-sidebar__toggle-icon,
+  .realm-sidebar[data-collapsed="true"] .realm-sidebar__toggle-icon {
     transform: none;
   }
 
-  .realm-sidebar__head {
-    padding-inline: 0.5rem;
+  /* Hexagon: the outer shape is the frame (focus ring when focused), ::before the face */
+  .realm-cockpit-fab {
+    --realm-hexagon-clip: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    position: fixed;
+    z-index: 41;
+    right: 0.75rem;
+    bottom: 0.5rem;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.5rem;
+    height: 4rem;
+    border: none;
+    background: var(--btn-primary-border);
+    color: var(--btn-primary-color);
+    clip-path: var(--realm-hexagon-clip);
+    font-size: 1.5rem;
+    cursor: pointer;
   }
+
+  .realm-cockpit-fab::before {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    background: var(--btn-primary-bg);
+    clip-path: var(--realm-hexagon-clip);
+    transition: background 150ms;
+  }
+
+  .realm-cockpit-fab[aria-expanded="true"]::before,
+  .realm-cockpit-fab:hover::before {
+    background: var(--btn-primary-bg-hover);
+  }
+
+  .realm-cockpit-fab:focus-visible {
+    outline: none;
+    background: var(--realm-border-accent-strong);
+  }
+
+  .realm-cockpit-fab:focus-visible::before {
+    inset: 4px;
+  }
+}
+
+/* Space the floating phone controls take at the bottom (0 outside campaign pages) */
+.realm-workspace-main {
+  padding-bottom: var(--realm-bottom-inset);
+}
+
+.realm-roll-log-anchor {
+  bottom: calc(1.25rem + var(--realm-bottom-inset));
 }
 
 .chat-msg[hidden] {
@@ -2678,6 +2877,15 @@ button.realm-save-pill:hover {
   font-size: 0.9375rem;
 }
 
+.realm-btn--lg {
+  min-height: 3.5rem;
+  max-width: 100%;
+  padding: 0.5rem 1.25rem;
+  font-size: 1.125rem;
+  white-space: normal;
+  text-align: center;
+}
+
 .realm-btn--primary {
   background: var(--btn-primary-bg);
   border-color: var(--btn-primary-border);
@@ -2702,6 +2910,69 @@ button.realm-save-pill:hover {
   background: var(--realm-bg-card-hover);
   border-color: var(--realm-border-accent);
   color: var(--realm-text-primary);
+}
+
+/* Octagon shape: the outer clip draws the border colour, the face is an
+   inner clip one pixel smaller behind the content. Clips cut off box-shadow
+   rings, so focus shows as a thick accent border (as in Button.astro). */
+.realm-btn--octagon {
+  --realm-btn-octagon-clip: polygon(12px 0%, calc(100% - 12px) 0%, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0% calc(100% - 12px), 0% 12px);
+  position: relative;
+  isolation: isolate;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  clip-path: var(--realm-btn-octagon-clip);
+}
+
+.realm-btn--octagon::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  clip-path: var(--realm-btn-octagon-clip);
+  transition: background 150ms;
+}
+
+.realm-btn--octagon.realm-btn--primary,
+.realm-btn--octagon.realm-btn--primary:hover:not(:disabled) {
+  background: var(--btn-primary-border);
+  box-shadow: none;
+}
+
+.realm-btn--octagon.realm-btn--primary::before {
+  background: var(--btn-primary-bg);
+}
+
+.realm-btn--octagon.realm-btn--primary:hover:not(:disabled)::before {
+  background: var(--btn-primary-bg-hover);
+}
+
+/* Secondary octagons carry a strong 2px frame so they read on any surface */
+.realm-btn--octagon.realm-btn--secondary,
+.realm-btn--octagon.realm-btn--secondary:hover:not(:disabled) {
+  background: var(--realm-border-accent-strong);
+  color: var(--realm-text-primary);
+}
+
+.realm-btn--octagon.realm-btn--secondary::before {
+  inset: 2px;
+  background: var(--realm-bg-card);
+}
+
+.realm-btn--octagon.realm-btn--secondary:hover:not(:disabled)::before {
+  background: var(--realm-bg-card-hover);
+}
+
+.realm-btn--octagon:focus-visible,
+.realm-btn--octagon:focus-visible:hover:not(:disabled) {
+  background: var(--realm-border-accent-strong);
+  box-shadow: none;
+}
+
+.realm-btn--octagon:focus-visible::before,
+.realm-btn--octagon.realm-btn--secondary:focus-visible::before {
+  inset: 4px;
 }
 
 /* Floating action button (FloatingActionButton.tsx): a border ring drawn
@@ -4517,6 +4788,8 @@ textarea.realm-input {
    opponents and the neutral rest. The tokens follow the theme's accent and
    status colors, so light mode needs no values of its own. */
 :root {
+  /* Room the floating phone navigation takes at the bottom (campaign pages raise it) */
+  --realm-bottom-inset: 0px;
   --realm-side-friend: var(--realm-border-accent);
   --realm-side-foe: var(--realm-status-danger-border);
   --realm-side-neutral: var(--realm-border-default);
@@ -4535,6 +4808,385 @@ textarea.realm-input {
 
 .realm-camp[data-camp='foe'] {
   border-left-color: var(--realm-side-foe);
+}
+
+/* Encounter pictures (plan 20261215_plan_encounter_gui.md, G1): the frame
+   carries the side's colour, defeated combatants are greyed out. The side
+   is also named in text beside the picture ([A11Y-3]). */
+.realm-combatant-avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  border-radius: 0.375rem;
+  box-shadow: 0 0 0 2px var(--realm-side-neutral);
+}
+
+.realm-combatant-avatar[data-camp='friend'] {
+  box-shadow: 0 0 0 2px var(--realm-side-friend);
+}
+
+.realm-combatant-avatar[data-camp='foe'] {
+  box-shadow: 0 0 0 2px var(--realm-side-foe);
+}
+
+.realm-combatant-avatar[data-defeated='true'] {
+  filter: grayscale(1) brightness(0.6);
+}
+
+/* Encounter lobby (G7): the sides face each other around a large "VS" */
+.realm-lobby-versus {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: stretch;
+}
+
+@media (min-width: 768px) {
+  .realm-lobby-versus {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+}
+
+.realm-lobby-vs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.5rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  color: var(--realm-text-gold);
+}
+
+@media (min-width: 768px) {
+  .realm-lobby-vs {
+    font-size: 3.5rem;
+    padding: 0 0.5rem;
+  }
+}
+
+/* Lobby header (G7): the opponents' faces overlap like a hand of cards; each keeps its side-coloured ring */
+.realm-lobby-hero__faces > li + li {
+  margin-left: -0.75rem;
+}
+
+/* End screen of an encounter (G7): a seal for the result beside the heading */
+.realm-encounter-summary__seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  flex-shrink: 0;
+  font-size: 1.5rem;
+  border-radius: 9999px;
+  border: 2px solid var(--realm-border-gold);
+  background: var(--realm-bg-sunken);
+  color: var(--realm-text-gold);
+}
+
+.realm-encounter-summary[data-result='defeat'] .realm-encounter-summary__seal {
+  border-color: var(--realm-status-warning-border);
+  color: var(--realm-status-warning-text);
+}
+
+/* The side's name over its column: a line in the side's colour, no card */
+.realm-lobby-side {
+  border-bottom: 2px solid var(--realm-side-neutral);
+}
+
+.realm-lobby-side[data-camp='friend'] {
+  border-bottom-color: var(--realm-side-friend);
+}
+
+.realm-lobby-side[data-camp='foe'] {
+  border-bottom-color: var(--realm-side-foe);
+}
+
+.realm-lobby-fighter[data-waiting='true'] .realm-combatant-avatar {
+  opacity: 0.75;
+}
+
+/* "End turn" at the bottom of a running fight on phones (G8); the header keeps it elsewhere */
+.realm-turn-bar {
+  display: none;
+}
+
+@media (max-width: 39.99rem) {
+  .realm-turn-bar {
+    position: sticky;
+    z-index: 30;
+    bottom: 0.75rem;
+    display: block;
+  }
+
+  /* The header's copy of the button; beats the button's own display */
+  .realm-btn.realm-turn-bar-twin {
+    display: none;
+  }
+}
+
+/* Initiative track (G6): the turn order as pictures across a running fight;
+   the acting combatant large and framed, the next one marked */
+.realm-initiative-track {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding: 0.25rem 0.25rem 0.5rem;
+  scrollbar-width: thin;
+}
+
+.realm-initiative-track__entry {
+  flex-shrink: 0;
+}
+
+.realm-initiative-track__button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  width: 4.75rem;
+  padding: 0.375rem 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  cursor: pointer;
+  transition: background-color 150ms, border-color 150ms;
+}
+
+.realm-initiative-track__button:hover {
+  background-color: var(--realm-bg-card-hover);
+}
+
+.realm-initiative-track__button:focus-visible {
+  outline: none;
+  box-shadow: var(--realm-focus-ring);
+}
+
+.realm-initiative-track__entry[aria-current='true'] .realm-initiative-track__button {
+  width: 7rem;
+  border-color: var(--realm-border-accent-strong);
+  background-color: var(--realm-bg-card-hover);
+}
+
+.realm-initiative-track__entry[data-next='true'] .realm-initiative-track__button {
+  border-color: var(--realm-border-subtle);
+  border-style: dashed;
+}
+
+.realm-initiative-track__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--realm-text-primary);
+}
+
+.realm-initiative-track__marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+}
+
+/* Reaction prompt (G5): an own character is attacked and may react in time */
+.realm-reaction-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--realm-border-gold);
+  border-left-width: 4px;
+  border-radius: 0.75rem;
+  background-color: var(--realm-navbar-bg);
+  backdrop-filter: var(--realm-navbar-backdrop);
+  box-shadow: var(--realm-navbar-shadow);
+  animation: realm-drawer-up 200ms ease-out;
+  /* Time is short: the prompt stays in view while the page scrolls (the scroll area's
+     bottom padding already keeps it above the phone island) */
+  position: sticky;
+  z-index: 30;
+  top: 0.75rem;
+  bottom: 0.75rem;
+}
+
+.realm-reaction-prompt__time {
+  flex-shrink: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--realm-text-gold);
+}
+
+/* What the acting combatant used this turn (G5): Action, Bonus Action, Reaction */
+.realm-economy-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.75rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--realm-border-accent-strong);
+  border-radius: 9999px;
+  background-color: var(--realm-bg-card);
+  color: var(--realm-text-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.realm-economy-chip[data-used="true"] {
+  border-color: var(--realm-border-subtle);
+  background-color: transparent;
+  color: var(--realm-text-muted);
+  text-decoration: line-through;
+}
+
+/* Encounter action cards (G2): as large as the sheet's tiles, a symbol
+   tile beside the name and values; the chosen action is framed and pressed */
+.realm-action-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 4rem;
+  padding: 0.625rem 0.875rem 0.625rem 0.625rem;
+  border: 1px solid var(--realm-border-control);
+  border-radius: 0.75rem;
+  background: var(--realm-bg-sunken);
+  color: var(--realm-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background 150ms, border-color 150ms, box-shadow 150ms;
+}
+
+.realm-action-card:hover:not(:disabled) {
+  background: var(--realm-bg-card-hover);
+  border-color: var(--realm-border-accent-strong);
+}
+
+.realm-action-card:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--realm-bg-canvas), 0 0 0 4px var(--realm-border-accent-strong);
+}
+
+.realm-action-card[aria-pressed='true'] {
+  border-color: var(--realm-border-accent-strong);
+  background: var(--realm-bg-card-hover);
+  box-shadow: 0 0 0 2px var(--realm-border-accent-strong);
+}
+
+.realm-action-card:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.realm-action-card__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--realm-border-accent);
+  border-radius: 0.625rem;
+  background: var(--realm-bg-card);
+  color: var(--realm-text-accent);
+  font-size: 1.5rem;
+}
+
+.realm-action-card[aria-pressed='true'] .realm-action-card__icon {
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-border);
+  color: var(--btn-primary-color);
+}
+
+/* Action results (G4): one card per roll; d20s as dice, the dropped one
+   struck through, the verdict with an icon and text */
+.realm-action-result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.75rem;
+  background: var(--realm-bg-sunken);
+}
+
+.realm-die {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding: 0 0.375rem;
+  border: 1px solid var(--realm-border-control);
+  border-radius: 0.5rem;
+  background: var(--realm-bg-card);
+  color: var(--realm-text-primary);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.realm-die[data-dropped='true'] {
+  color: var(--realm-text-faint);
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.realm-die[data-crit='true'] {
+  border-color: var(--realm-border-gold);
+  color: var(--realm-text-gold);
+}
+
+.realm-action-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--realm-text-secondary);
+}
+
+.realm-action-verdict[data-tone='hit'] {
+  border-color: var(--realm-status-danger-border);
+  color: var(--realm-status-danger-text);
+}
+
+.realm-action-verdict[data-tone='critical'] {
+  border-color: var(--realm-border-gold);
+  color: var(--realm-text-gold);
+}
+
+/* Target cards: picture, name and state; the chosen one is framed and pressed */
+.realm-target-card {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  padding: 0.5rem 0.75rem 0.5rem 0.5rem;
+  border: 1px solid var(--realm-border-control);
+  border-radius: 0.75rem;
+  background: var(--realm-bg-sunken);
+  color: var(--realm-text-primary);
+  text-align: left;
+}
+
+.realm-target-card:hover {
+  background: var(--realm-bg-card-hover);
+}
+
+.realm-target-card[aria-pressed='true'] {
+  border-color: var(--realm-border-accent-strong);
+  box-shadow: 0 0 0 2px var(--realm-border-accent-strong);
+}
+
+.realm-target-card[data-defeated='true'] {
+  opacity: 0.7;
 }
 
 /* Inventory tab: coins and equipment as two separate panels */

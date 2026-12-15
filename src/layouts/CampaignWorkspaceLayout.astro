@@ -95,7 +95,7 @@ if (campaign.id) {
   lang={locale}
   units={units}
   htmlClass="h-full overflow-hidden"
-  bodyClass="h-full w-full overflow-hidden flex flex-col font-sans select-none bg-canvas text-heading"
+  bodyClass="realm-workspace h-full w-full overflow-hidden flex flex-col font-sans select-none bg-canvas text-heading"
 >
     <!-- Top Statusbar -->
     <header class="realm-navbar h-14 shrink-0 flex items-center justify-between gap-2 px-3 sm:px-4 z-30">
@@ -161,7 +161,7 @@ if (campaign.id) {
       <DmRibbon modules={modules} overviewHref={overviewHref} current={current} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} codexHref={codexHref} encountersHref={encountersHref} journalHref={journalHref} worldHref={worldHref} planningHref={planningHref} questsHref={questsHref} shopsHref={shopsHref} />
 
       <!-- Center Main Workspace / Stage -->
-      <main class="flex-1 overflow-auto relative flex flex-col bg-surface-sunken">
+      <main class="realm-workspace-main flex-1 overflow-auto relative flex flex-col bg-surface-sunken">
         <slot />
       </main>
 

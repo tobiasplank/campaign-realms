@@ -34,7 +34,7 @@ export function sheetAttackOptions(sheet: CharacterSheet, content: RulesContent,
     .map((attack): AttackOption => {
       const item = attack.ref === UNARMED_STRIKE ? null : content.get('item', attack.ref);
       const name = clip(item ? localize(item.name, locale) : unarmedName, ATTACK_NAME_MAX);
-      return { name, toHit: attack.attackBonus, damage: attack.damage === '0' ? null : attack.damage };
+      return { name, toHit: attack.attackBonus, damage: attack.damage === '0' ? null : attack.damage, ...(attack.ranged ? { ranged: true as const } : {}) };
     })
     .slice(0, ATTACK_OPTIONS_MAX);
 }

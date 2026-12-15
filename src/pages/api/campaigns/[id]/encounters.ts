@@ -5,7 +5,9 @@
  *
  * GET   the running encounter (or null), its events the caller may read
  *       (RLS: DM-scope events for DM roles only) and who may do what:
- *       DM role ids and the owners of the campaign's player characters
+ *       DM role ids and the owners of the campaign's player characters.
+ *       Without a running one, the encounter that ended last (within
+ *       ENDED_SHOWN_HOURS) and its events, for the end screen (plan G7)
  * POST  { action: 'start' }                        DM roles: start one
  *       { action: 'end', encounterId }             DM roles: end it
  *       { action: 'append', encounterId, scope, keyVersion, iv, ciphertext }
@@ -16,13 +18,16 @@ import { objectWith } from '../../../../lib/validate';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { isCampaignDm } from '../../../../lib/rbac';
-import type { EncounterEnvelope, RunningEncounter } from '../../../../lib/encounters/client';
+import type { EncounterEnvelope, EndedEncounter, RunningEncounter } from '../../../../lib/encounters/client';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 /** Encounters the log names at most */
 const TITLES_MAX = 200;
+
+/** How long the end screen of the last encounter stays available */
+const ENDED_SHOWN_HOURS = 12;
 
 export const GET: APIRoute = async (context) => {
   const request = await contentRequest(context);
@@ -62,12 +67,32 @@ export const GET: APIRoute = async (context) => {
   }
   if (!members || members.length === 0) return contentError('notFound', 404, locale);
 
+  let ended: EndedEncounter | null = null;
+  if (!encounter) {
+    const since = new Date(Date.now() - ENDED_SHOWN_HOURS * 3_600_000).toISOString();
+    const { data: last, error: endedError } = await supabase
+      .from('campaign_encounters')
+      .select('id, started_at, started_by, ended_at')
+      .eq('campaign_id', campaignId)
+      .eq('status', 'ended')
+      .gte('ended_at', since)
+      .order('ended_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (endedError) {
+      console.error('[encounters] Loading the last encounter failed:', endedError.code);
+      return contentError('loadFailed', 500, locale);
+    }
+    if (last?.ended_at) ended = { id: last.id, startedAt: last.started_at, startedBy: last.started_by, endedAt: last.ended_at };
+  }
+
   let events: EncounterEnvelope[] = [];
-  if (encounter) {
+  const shown = encounter?.id ?? ended?.id;
+  if (shown) {
     const { data, error: eventsError } = await supabase
       .from('campaign_encounter_events')
       .select('seq, author_id, scope, key_version, iv, ciphertext, created_at')
-      .eq('encounter_id', encounter.id)
+      .eq('encounter_id', shown)
       .order('seq');
     if (eventsError) {
       console.error('[encounters] Loading events failed:', eventsError.code);
@@ -84,6 +109,7 @@ export const GET: APIRoute = async (context) => {
   return json({
     success: true,
     encounter: running,
+    ended,
     events,
     dmIds: members.filter((member) => {
       const role = toCampaignRole(member.role);

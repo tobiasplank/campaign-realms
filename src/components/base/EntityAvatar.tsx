@@ -11,12 +11,14 @@ import Icon from './Icon';
 import type { IconName } from './Icon';
 import { cropFrameStyle, type ImageCrop } from '../../lib/images/crop';
 
-export type EntityAvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+/** `md-lg` is `md` on phones and `lg` from 640px on */
+export type EntityAvatarSize = 'xs' | 'sm' | 'md' | 'md-lg' | 'lg' | 'xl';
 
 const SIZES: Record<EntityAvatarSize, string> = {
   xs: 'h-6 w-6 text-2xs',
   sm: 'h-8 w-8 text-xs',
   md: 'h-12 w-12 text-base',
+  'md-lg': 'h-12 w-12 text-base sm:h-24 sm:w-24 sm:text-3xl',
   lg: 'h-24 w-24 text-3xl',
   xl: 'h-40 w-40 text-5xl',
 };

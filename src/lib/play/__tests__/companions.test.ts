@@ -92,7 +92,10 @@ describe('attacks from stat block texts', () => {
     expect(creatureAttack('*Ranged Attack Roll:* +4, range 80/320 ft. *Hit:* 5 (1d6 + 2) Piercing damage plus 7 (2d6) Poison damage.')).toEqual({
       toHit: 4,
       damage: '1d6+2+2d6',
+      ranged: true,
     });
+    // Melee or Ranged attacks (Javelin) count as melee
+    expect(creatureAttack('*Melee or Ranged Attack Roll:* +9, reach 5 ft. or range 150 ft. *Hit:* 27 (4d10 + 5) Force damage.')).toEqual({ toHit: 9, damage: '4d10+5' });
     expect(creatureAttack('*Melee Attack Roll:* −1, reach 5 ft. *Hit:* 1 (1d4 − 1) Bludgeoning damage.')).toEqual({ toHit: -1, damage: '1d4-1' });
   });
 
@@ -109,6 +112,7 @@ describe('attacks from stat block texts', () => {
     expect(creatureAttack('*Fernkampfangriffswurf:* +4, Reichweite 24/96 m. *Treffer:* 5 (1W6+2) Stichschaden plus 2 (1W4) Giftschaden.')).toEqual({
       toHit: 4,
       damage: '1d6+2+1d4',
+      ranged: true,
     });
     expect(creatureAttack('*Nahkampfangriffswurf:* +5, Reichweite 1,5 m. *Treffer:* 7 (1W8 + 3) Wuchtschaden oder 8 (1W10 + 3) Wuchtschaden, wenn zweihändig geführt.')).toEqual({
       toHit: 5,

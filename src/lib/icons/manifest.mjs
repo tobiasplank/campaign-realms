@@ -128,6 +128,7 @@ export const ICON_MANIFEST = {
   'log-out': 'lucide:log-out',
   loader: 'lucide:loader-circle',
   image: 'lucide:image',
+  'image-off': 'lucide:image-off',
   zap: 'lucide:zap',
   sparkles: 'lucide:sparkles',
   sparkle: 'lucide:sparkle',
@@ -173,6 +174,7 @@ export const ICON_MANIFEST = {
   'slot-gloves': 'lucide:hand',
   'slot-bracers': 'lucide:watch',
   'slot-weapon': 'lucide:sword',
+  'ranged-weapon': 'lucide:bow-arrow',
   // Codex text editor and views (phase P3)
   bold: 'lucide:bold',
   italic: 'lucide:italic',
