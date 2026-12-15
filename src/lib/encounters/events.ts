@@ -138,6 +138,16 @@ export const ROLL_MODES = ['normal', 'advantage', 'disadvantage'] as const;
 export type AttackMode = (typeof ROLL_MODES)[number];
 export const ATTACK_NAME_MAX = 80;
 
+/**
+ * What an action uses of the turn (G5, SRD 5.2.1 "Actions", "Bonus Actions",
+ * "Reactions"). Events carry only the two that differ from the default: an
+ * action on the own turn, a reaction outside it.
+ */
+export const ACTION_COSTS = ['action', 'bonus', 'reaction'] as const;
+export type ActionCost = (typeof ACTION_COSTS)[number];
+export type ExtraCost = Exclude<ActionCost, 'action'>;
+const isExtraCost = (value: unknown): value is ExtraCost => value === 'bonus' || value === 'reaction';
+
 export interface AttackEvent {
   t: 'attack';
   /** Attacker */
@@ -154,6 +164,8 @@ export interface AttackEvent {
   level?: number;
   /** The action starts concentration */
   conc?: true;
+  /** A Bonus Action or a Reaction (G5) */
+  cost?: ExtraCost;
 }
 
 /** A rolled formula: its dice in order and the modifier */
@@ -177,6 +189,7 @@ export interface SaveActionEvent {
   condition?: ToggleCondition;
   level?: number;
   conc?: true;
+  cost?: ExtraCost;
 }
 
 export interface EffectEvent {
@@ -188,6 +201,7 @@ export interface EffectEvent {
   damage?: RolledDice;
   level?: number;
   conc?: true;
+  cost?: ExtraCost;
 }
 
 export const ACTION_TARGETS_MAX = 20;
@@ -219,6 +233,8 @@ export interface AttackOption {
   concentration?: true;
   /** A ranged attack (G4; only the symbol of the action card) */
   ranged?: true;
+  /** A Bonus Action or a Reaction instead of an action (G5) */
+  cost?: ExtraCost;
 }
 
 export const ATTACK_OPTIONS_MAX = 16;
@@ -516,7 +532,7 @@ function parseInitEntry(value: unknown): InitEntry | null {
 }
 
 export function parseAttackOption(value: unknown): AttackOption | null {
-  if (!isObject(value) || !only(value, ['name', 'toHit', 'damage', 'save', 'condition', 'effect', 'heal', 'concentration', 'ranged']) || !isText(value.name, ATTACK_NAME_MAX) || !isInt(value.toHit, -10, 30)) return null;
+  if (!isObject(value) || !only(value, ['name', 'toHit', 'damage', 'save', 'condition', 'effect', 'heal', 'concentration', 'ranged', 'cost']) || !isText(value.name, ATTACK_NAME_MAX) || !isInt(value.toHit, -10, 30)) return null;
   if (value.damage !== null && (typeof value.damage !== 'string' || !parseDamage(value.damage))) return null;
   let save: AttackOption['save'];
   if (value.save !== undefined) {
@@ -529,6 +545,7 @@ export function parseAttackOption(value: unknown): AttackOption | null {
   if (value.heal !== undefined && (value.effect !== true || typeof value.heal !== 'string' || !parseDamage(value.heal))) return null;
   if (value.concentration !== undefined && value.concentration !== true) return null;
   if (value.ranged !== undefined && (value.ranged !== true || save || value.effect !== undefined)) return null;
+  if (value.cost !== undefined && !isExtraCost(value.cost)) return null;
   return {
     name: value.name,
     toHit: value.toHit,
@@ -539,6 +556,7 @@ export function parseAttackOption(value: unknown): AttackOption | null {
     ...(value.heal !== undefined ? { heal: value.heal as string } : {}),
     ...(value.concentration ? { concentration: true as const } : {}),
     ...(value.ranged ? { ranged: true as const } : {}),
+    ...(isExtraCost(value.cost) ? { cost: value.cost } : {}),
   };
 }
 
@@ -674,7 +692,12 @@ function parseRolled(value: unknown, factor = 1): RolledDice | null {
 
 const isLevel = (value: unknown) => value === undefined || isInt(value, 1, 9);
 const isConc = (value: unknown) => value === undefined || value === true;
-const extras = (value: Unknown): { level?: number; conc?: true } => ({ ...(value.level !== undefined ? { level: value.level as number } : {}), ...(value.conc ? { conc: true as const } : {}) });
+const isCost = (value: unknown) => value === undefined || isExtraCost(value);
+const extras = (value: Unknown): { level?: number; conc?: true; cost?: ExtraCost } => ({
+  ...(value.level !== undefined ? { level: value.level as number } : {}),
+  ...(value.conc ? { conc: true as const } : {}),
+  ...(isExtraCost(value.cost) ? { cost: value.cost } : {}),
+});
 
 function parseTargets(value: unknown, max = ACTION_TARGETS_MAX): string[] | null {
   if (!Array.isArray(value) || value.length > max || !value.every(isPid)) return null;
@@ -682,10 +705,10 @@ function parseTargets(value: unknown, max = ACTION_TARGETS_MAX): string[] | null
 }
 
 function parseAttack(value: Unknown): AttackEvent | null {
-  if (!only(value, ['t', 'pid', 'target', 'name', 'mode', 'dice', 'mod', 'damage', 'level', 'conc'])) return null;
+  if (!only(value, ['t', 'pid', 'target', 'name', 'mode', 'dice', 'mod', 'damage', 'level', 'conc', 'cost'])) return null;
   const { pid, target, name, mode, dice, mod, damage } = value;
   if (!isPid(pid) || !isPid(target) || !isText(name, ATTACK_NAME_MAX) || !(ROLL_MODES as readonly unknown[]).includes(mode) || !isInt(mod, -10, 30)) return null;
-  if (!isLevel(value.level) || !isConc(value.conc)) return null;
+  if (!isLevel(value.level) || !isConc(value.conc) || !isCost(value.cost)) return null;
   const count = mode === 'normal' ? 1 : 2;
   if (!Array.isArray(dice) || dice.length !== count || !dice.every((die) => isInt(die, 1, 20))) return null;
   const attackMode = mode as AttackMode;
@@ -696,10 +719,10 @@ function parseAttack(value: Unknown): AttackEvent | null {
 }
 
 function parseSaveAction(value: Unknown): SaveActionEvent | null {
-  if (!only(value, ['t', 'pid', 'targets', 'name', 'ability', 'dc', 'half', 'damage', 'condition', 'level', 'conc'])) return null;
+  if (!only(value, ['t', 'pid', 'targets', 'name', 'ability', 'dc', 'half', 'damage', 'condition', 'level', 'conc', 'cost'])) return null;
   const targets = parseTargets(value.targets);
   if (!isPid(value.pid) || !targets || targets.length === 0 || !isText(value.name, ATTACK_NAME_MAX) || !isAbility(value.ability) || !isInt(value.dc, 1, 40) || typeof value.half !== 'boolean') return null;
-  if (!isLevel(value.level) || !isConc(value.conc) || (value.condition !== undefined && !isCondition(value.condition))) return null;
+  if (!isLevel(value.level) || !isConc(value.conc) || !isCost(value.cost) || (value.condition !== undefined && !isCondition(value.condition))) return null;
   const damage = value.damage === null ? null : parseRolled(value.damage);
   if (value.damage !== null && !damage) return null;
   return {
@@ -717,9 +740,9 @@ function parseSaveAction(value: Unknown): SaveActionEvent | null {
 }
 
 function parseEffect(value: Unknown): EffectEvent | null {
-  if (!only(value, ['t', 'pid', 'targets', 'name', 'heal', 'damage', 'level', 'conc'])) return null;
+  if (!only(value, ['t', 'pid', 'targets', 'name', 'heal', 'damage', 'level', 'conc', 'cost'])) return null;
   const targets = parseTargets(value.targets);
-  if (!isPid(value.pid) || !targets || !isText(value.name, ATTACK_NAME_MAX) || !isLevel(value.level) || !isConc(value.conc)) return null;
+  if (!isPid(value.pid) || !targets || !isText(value.name, ATTACK_NAME_MAX) || !isLevel(value.level) || !isConc(value.conc) || !isCost(value.cost)) return null;
   const heal = value.heal === undefined ? undefined : parseRolled(value.heal);
   const damage = value.damage === undefined ? undefined : parseRolled(value.damage);
   if (heal === null || damage === null || (heal && damage)) return null;

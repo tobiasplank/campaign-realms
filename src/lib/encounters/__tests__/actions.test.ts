@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import monsters from '../../../data/srd/5.2.1/monsters.json';
-import { creatureSave, multiattackOf, savesOf, spellAction, statBlockActions } from '../actions';
+import { castingCost, creatureSave, multiattackOf, savesOf, spellAction, statBlockActions } from '../actions';
 
 type Monster = { slug: string; data: Record<string, unknown> };
 const all = monsters as unknown as Monster[];
@@ -50,5 +50,20 @@ describe('spell actions', () => {
     expect(cure).toMatchObject({ effect: true, heal: '2d8+4' });
     const bless = spellAction('You bless up to three creatures within range.', 1, 1, 5, stats, 2, 'Bless', true);
     expect(bless).toMatchObject({ effect: true, damage: null, concentration: true });
+  });
+});
+
+describe('action costs (G5)', () => {
+  it('marks stat block bonus actions and reactions', () => {
+    expect(statBlockActions(bySlug('bugbear-stalker'), 'en').find((item) => item.name === 'Quick Grapple')).toMatchObject({ cost: 'bonus' });
+    expect(statBlockActions(bySlug('bugbear-stalker'), 'en').filter((item) => !item.cost).length).toBeGreaterThan(0);
+  });
+
+  it('reads the cost of a spell from its casting time', () => {
+    expect(castingCost('Bonus Action')).toBe('bonus');
+    expect(castingCost('Reaction, which you take when you are hit by an attack roll')).toBe('reaction');
+    expect(castingCost('Action')).toBeUndefined();
+    expect(castingCost('1 minute')).toBeUndefined();
+    expect(castingCost(undefined)).toBeUndefined();
   });
 });

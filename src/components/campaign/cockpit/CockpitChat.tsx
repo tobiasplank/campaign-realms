@@ -96,7 +96,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2.5">
-      <SegmentedControl options={tabs} value={tab} onChange={setTab} label={t.tabsLabel} className="realm-segmented--grid" />
+      <SegmentedControl options={tabs} value={tab} onChange={setTab} label={t.tabsLabel} className="realm-segmented--fill" />
 
       <div className="min-h-0 flex-1 overflow-hidden">
         {!identity && <p className="text-2xs text-fg-muted">{t.locked}</p>}

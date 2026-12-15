@@ -1212,6 +1212,9 @@ export const de: TranslationDictionary = {
       title: "Sitzungs-Cockpit",
       collapse: "Cockpit einklappen",
       expand: "Cockpit ausklappen",
+      views: "Cockpit-Ansicht",
+      viewChat: "Chat & Würfe",
+      viewNotes: "Notizen",
       tabs: {
         rolls: "Nur Würfel",
       },
@@ -1319,6 +1322,8 @@ export const de: TranslationDictionary = {
     },
     ribbon: {
       title: "Navigation",
+      menuOpen: "Menü öffnen",
+      menuClose: "Menü schließen",
       overview: "Übersicht",
       collapse: "Navigation einklappen",
       expand: "Navigation ausklappen",
@@ -4624,6 +4629,14 @@ export const de: TranslationDictionary = {
     attack: {
       title: "Aktionen",
       spentUse: "Verbraucht",
+      economy: {
+        label: "Was {name} in diesem Zug genutzt hat",
+        action: "Aktion",
+        bonus: "Bonusaktion",
+        reaction: "Reaktion",
+        used: "{cost}: genutzt",
+        free: "{cost}: verfügbar",
+      },
       attacker: "Angreifer",
       attack: "Angriff",
       target: "Ziel",
@@ -4806,7 +4819,7 @@ export const de: TranslationDictionary = {
   },
   cockpitChat: {
     tabsLabel: "Im Cockpit zeigen",
-    tabs: { all: "Alle Nachrichten", chat: "Nur Chat", rolls: "Nur Würfe", encounter: "Nur Encounter" },
+    tabs: { all: "Alle", chat: "Chat", rolls: "Würfe", encounter: "Begegnung" },
     streamLabel: "Nachrichten der Kampagne",
     placeholder: "An alle in der Kampagne schreiben",
     send: "Senden",

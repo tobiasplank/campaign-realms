@@ -66,7 +66,7 @@ export default function RollLogButton({ userId, lang, dictionary: given }: RollL
   };
 
   return (
-    <div className="fixed bottom-5 left-5 z-40 flex flex-col items-start gap-3 print:hidden">
+    <div className="realm-roll-log-anchor fixed left-5 z-40 flex flex-col items-start gap-3 print:hidden">
       {open && (
         <section
           id={panelId}

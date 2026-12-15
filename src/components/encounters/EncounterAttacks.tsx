@@ -23,7 +23,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { castOptions, castWith, type CastOption } from '../../lib/play/spellbook';
 import { actionEvents, type SpellAction } from '../../lib/encounters/actions';
 import type { OutgoingEvent } from '../../lib/encounters/client';
-import { actionKind, parseDamage, type AttackMode, type AttackOption, type AttackOutcome } from '../../lib/encounters/events';
+import { ACTION_COSTS, actionKind, parseDamage, type AttackMode, type AttackOption, type AttackOutcome } from '../../lib/encounters/events';
 import type { AttackRecord, Combatant, EncounterState } from '../../lib/encounters/state';
 import type { OwnPlay } from './CharacterLink';
 
@@ -58,6 +58,7 @@ interface ActionPanelProps {
 
 export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcSpells, ownPlay, portraits, busy, onSend }: ActionPanelProps) {
   const t = dictionary.encounters.attack;
+  const economy = t.economy;
   const play = dictionary.characters.play;
   const card = dictionary.characters.spellbook.card;
   const abilities = dictionary.rules.abilities;
@@ -130,7 +131,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const opponents = pool.filter((item) => opposes(actor, item));
 
   const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
-  const summary = (item: AttackOption): string => {
+  const summary = (item: AttackOption): string => (item.cost ? `${economy[item.cost]} · ${values(item)}` : values(item));
+  const values = (item: AttackOption): string => {
     const kindOf = actionKind(item);
     if (kindOf === 'attack') return item.damage ? `${signed(item.toHit)} · ${item.damage}` : signed(item.toHit);
     if (kindOf === 'save' && item.save) {
@@ -149,7 +151,9 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const act = async () => {
     if (!option || (needsTargets && targets.length === 0)) return;
     const limited = resourceOf(option);
-    const events = actionEvents(actor.pid, option, needsTargets ? targets : [], kind === 'attack' ? mode : 'normal', spell && castLevel > 0 ? castLevel : undefined);
+    // Outside the own turn an action is a Reaction (G5)
+    const cost = option.cost ?? (actor.pid === state.turn ? undefined : 'reaction');
+    const events = actionEvents(actor.pid, option, needsTargets ? targets : [], kind === 'attack' ? mode : 'normal', spell && castLevel > 0 ? castLevel : undefined, undefined, cost);
     // A limited stat block action (Recharge, X/Day) spends its use with it
     if (limited) events.push({ scope: 'gm', event: { t: 'use', pid: actor.pid, key: limited.key, delta: 1 } });
     const stored = await onSend(events);
@@ -198,7 +202,21 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   return (
     <div className="space-y-3 rounded-lg border border-line-subtle bg-surface-sunken p-3" role="group" aria-label={t.title}>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="text-sm font-semibold text-fg">{t.title}</p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <p className="text-sm font-semibold text-fg">{t.title}</p>
+          <ul className="flex flex-wrap gap-1.5" aria-label={formatMessage(economy.label, { name: actor.name })}>
+            {ACTION_COSTS.map((cost) => {
+              const used = actor.spent.includes(cost);
+              return (
+                <li key={cost} className="realm-economy-chip" data-used={used ? 'true' : undefined}>
+                  <Icon name={used ? 'check' : 'circle'} />
+                  <span className="sr-only">{formatMessage(used ? economy.used : economy.free, { cost: economy[cost] })}</span>
+                  <span aria-hidden="true">{economy[cost]}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
         {actors.length > 1 && (
           <SelectField label={t.attacker} value={actorPid} options={actors.map((item) => ({ value: item.pid, label: item.name }))} onChange={setActorPid} className="w-56" />
         )}

@@ -16,7 +16,7 @@ import { campOf, type EncounterSide, type Slide } from './prepared';
 import { exhaustedSpeed, HIDE_FROM_LEAD, LEAD_MAX, leadChange, speedBonus, strainDc, type ChaseValues, type PursuitMove, type PursuitQuarry } from './pursuit';
 import type { ToggleCondition } from '../play/conditions';
 import type { Ability } from '../srd/schema';
-import { applyHpChange, attackTotal, concentrationDc, damageTotal, isCritical, naturalOf, rolledTotal, type AttackMode, type AttackOption, type AttackOutcome, type CombatantImage, type CombatantKind, type DmEvent, type EncounterEvent, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type ResourceEntry, type Revealed, type RewardPlan, type EncounterResult } from './events';
+import { applyHpChange, attackTotal, concentrationDc, damageTotal, isCritical, naturalOf, rolledTotal, type ActionCost, type AttackMode, type AttackOption, type AttackOutcome, type CombatantImage, type CombatantKind, type DmEvent, type EncounterEvent, type ExtraCost, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type ResourceEntry, type Revealed, type RewardPlan, type EncounterResult } from './events';
 
 export interface Combatant {
   pid: string;
@@ -65,6 +65,12 @@ export interface Combatant {
   chase: ChaseValues | null;
   /** Public picture of monsters and NPCs (G1); player characters use their card */
   image: CombatantImage | null;
+  /**
+   * What the combatant used since its turn started (G5): the action and Bonus
+   * Action of the turn, the Reaction until its next turn. Shown, not enforced:
+   * features such as Action Surge grant more.
+   */
+  spent: ActionCost[];
 }
 
 /** A move in a pursuit round (phase E6) */
@@ -253,6 +259,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if ((event.t === 'saveact' || event.t === 'effect') && !find(event.pid)) continue;
     if (event.t === 'save' && !owedSave(event.act, event.pid)) continue;
     state.accepted.push(entry.seq);
+    if (event.t === 'attack' || event.t === 'saveact' || event.t === 'effect') spend(event.pid, event.cost);
     switch (event.t) {
       case 'start':
         state.title = event.title;
@@ -298,6 +305,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
             joined: joined++,
             chase: null,
             image: item.image ?? null,
+            spent: [],
           });
         }
         reorder();
@@ -609,6 +617,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
   function startTurn(pid: string, seq: number) {
     const item = find(pid);
     if (!item) return;
+    item.spent = [];
     for (const resource of item.resources) {
       if (resource.reset === 'turn' && resource.spent > 0) {
         resource.spent = 0;
@@ -616,6 +625,14 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       }
       resource.due = resource.reset === 'recharge' && resource.spent > 0;
     }
+  }
+
+  /** An action without a cost is the action of the own turn, or a Reaction outside it */
+  function spend(pid: string, cost: ExtraCost | undefined) {
+    const item = find(pid);
+    if (!item) return;
+    const used: ActionCost = cost ?? (state.turn === pid ? 'action' : 'reaction');
+    if (!item.spent.includes(used)) item.spent.push(used);
   }
 
   function spentChanged(item: Combatant, resource: TrackedResource, seq: number) {

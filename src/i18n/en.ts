@@ -1210,6 +1210,9 @@ export const en = {
       title: "Session cockpit",
       collapse: "Collapse cockpit",
       expand: "Expand cockpit",
+      views: "Cockpit view",
+      viewChat: "Chat & rolls",
+      viewNotes: "Notes",
       tabs: {
         rolls: "Rolls only",
       },
@@ -1317,6 +1320,8 @@ export const en = {
     },
     ribbon: {
       title: "Navigation",
+      menuOpen: "Open menu",
+      menuClose: "Close menu",
       overview: "Overview",
       collapse: "Collapse navigation",
       expand: "Expand navigation",
@@ -4622,6 +4627,14 @@ export const en = {
     attack: {
       title: "Actions",
       spentUse: "Used up",
+      economy: {
+        label: "What {name} used this turn",
+        action: "Action",
+        bonus: "Bonus Action",
+        reaction: "Reaction",
+        used: "{cost}: used",
+        free: "{cost}: available",
+      },
       attacker: "Attacker",
       attack: "Attack",
       target: "Target",
@@ -4804,7 +4817,7 @@ export const en = {
   },
   cockpitChat: {
     tabsLabel: "Show in the cockpit",
-    tabs: { all: "All messages", chat: "Chat only", rolls: "Rolls only", encounter: "Encounter only" },
+    tabs: { all: "All", chat: "Chat", rolls: "Rolls", encounter: "Encounter" },
     streamLabel: "Messages of the campaign",
     placeholder: "Write to everyone in the campaign",
     send: "Send",
