@@ -7,6 +7,7 @@
 import type { LocalizedText } from '../srd/content';
 import { parseContentData, type MonsterData } from '../srd/schema';
 import { fetchSrdEntry, fetchSrdMonsters } from '../srd/client';
+import type { SrdImage } from '../srd/overrides';
 
 export interface MonsterIndexEntry {
   slug: string;
@@ -23,6 +24,8 @@ export interface CreatureStatBlock {
   data: MonsterData;
   /** A platform admin changed the entry (audit WP-07) */
   modified?: true;
+  /** The entry's picture (phase I1), for encounter pictures */
+  image?: SrdImage;
 }
 
 let index: Promise<MonsterIndexEntry[]> | null = null;
@@ -43,7 +46,7 @@ export function loadStatBlock(slug: string): Promise<CreatureStatBlock | null> {
     block = fetchSrdEntry('monster', slug)
       .then((entry) => {
         const data = parseContentData('monster', entry.data);
-        return data ? { slug: entry.slug, name: entry.name, data, ...(entry.modified ? { modified: true as const } : {}) } : null;
+        return data ? { slug: entry.slug, name: entry.name, data, ...(entry.modified ? { modified: true as const } : {}), ...(entry.image ? { image: entry.image } : {}) } : null;
       })
       .catch((err) => {
         console.error('[companions] Loading a stat block failed:', err);

@@ -16,7 +16,7 @@ import { campOf, type EncounterSide, type Slide } from './prepared';
 import { exhaustedSpeed, HIDE_FROM_LEAD, LEAD_MAX, leadChange, speedBonus, strainDc, type ChaseValues, type PursuitMove, type PursuitQuarry } from './pursuit';
 import type { ToggleCondition } from '../play/conditions';
 import type { Ability } from '../srd/schema';
-import { applyHpChange, attackTotal, concentrationDc, damageTotal, isCritical, naturalOf, rolledTotal, type AttackOption, type AttackOutcome, type CombatantKind, type DmEvent, type EncounterEvent, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type ResourceEntry, type Revealed, type RewardPlan, type EncounterResult } from './events';
+import { applyHpChange, attackTotal, concentrationDc, damageTotal, isCritical, naturalOf, rolledTotal, type AttackOption, type AttackOutcome, type CombatantImage, type CombatantKind, type DmEvent, type EncounterEvent, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type ResourceEntry, type Revealed, type RewardPlan, type EncounterResult } from './events';
 
 export interface Combatant {
   pid: string;
@@ -63,6 +63,8 @@ export interface Combatant {
   joined: number;
   /** DM roles only: what the combatant brings to a pursuit (phase E6) */
   chase: ChaseValues | null;
+  /** Public picture of monsters and NPCs (G1); player characters use their card */
+  image: CombatantImage | null;
 }
 
 /** A move in a pursuit round (phase E6) */
@@ -292,10 +294,16 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
             concChecks: [],
             joined: joined++,
             chase: null,
+            image: item.image ?? null,
           });
         }
         reorder();
         break;
+      case 'look': {
+        const item = find(event.pid);
+        if (item && !item.characterId) item.image = event.image;
+        break;
+      }
       case 'leave':
         if (state.turn === event.pid) {
           // The turn passes on before the combatant leaves

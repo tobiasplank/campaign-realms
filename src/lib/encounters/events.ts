@@ -10,6 +10,9 @@ import { parseDice, type DiceFormula } from '../play/dice';
 import { TOGGLE_CONDITIONS, type ToggleCondition } from '../play/conditions';
 import { ABILITIES, type Ability } from '../srd/schema';
 import { isObject } from '../validate';
+import { parseImageCrop, type ImageCrop } from '../images/crop';
+import { isSrdImagePath } from '../srd/overrides';
+import { parsePortraitRef, type PortraitRef } from '../rules/srd521/parse';
 
 export const EVENT_VERSION = 1;
 export const COMBATANT_NAME_MAX = 80;
@@ -37,7 +40,16 @@ export interface JoinedCombatant {
   characterId?: string;
   /** Surprised: initiative is rolled with disadvantage (SRD 5.2.1) */
   surprised?: boolean;
+  /** The picture every member sees (plan 20261215_plan_encounter_gui.md, G1); player characters use their card instead */
+  image?: CombatantImage;
 }
+
+/**
+ * A combatant's picture: an SRD image (path in the `srd-images` bucket with
+ * the avatar crop) or an encrypted portrait (NPCs), whose key travels inside
+ * the campaign-encrypted event
+ */
+export type CombatantImage = { srd: string; crop?: ImageCrop } | { portrait: PortraitRef };
 
 export interface Revealed {
   ac: number;
@@ -54,6 +66,8 @@ export type PublicEvent =
   | { t: 'story'; slides: Slide[] }
   | { t: 'join'; combatants: JoinedCombatant[] }
   | { t: 'leave'; pid: string }
+  /** DM roles set or hide a combatant's picture (G1); null hides it */
+  | { t: 'look'; pid: string; image: CombatantImage | null }
   /** `dice`: the d20s rolled (two with advantage or disadvantage); `value` = kept die + `mod` */
   | { t: 'init'; pid: string; value: number; dice: number[]; mod: number }
   /** Several initiatives at once (DM roles: monsters at the start, "roll the missing") */
@@ -454,13 +468,30 @@ const isPid = (value: unknown): value is string => typeof value === 'string' && 
 const isCondition = (value: unknown): value is ToggleCondition => (TOGGLE_CONDITIONS as readonly unknown[]).includes(value);
 const only = (record: Unknown, keys: readonly string[]): boolean => Object.keys(record).every((key) => keys.includes(key));
 
+/** Strict parser of a combatant's picture; null when malformed */
+export function parseCombatantImage(value: unknown): CombatantImage | null {
+  if (!isObject(value)) return null;
+  if ('srd' in value) {
+    if (!only(value, ['srd', 'crop']) || !isSrdImagePath(value.srd)) return null;
+    const crop = value.crop === undefined ? null : parseImageCrop(value.crop);
+    if (value.crop !== undefined && !crop) return null;
+    return { srd: value.srd, ...(crop ? { crop } : {}) };
+  }
+  if (!only(value, ['portrait'])) return null;
+  const portrait = parsePortraitRef(value.portrait);
+  return portrait ? { portrait } : null;
+}
+
 function parseCombatant(value: unknown): JoinedCombatant | null {
-  if (!isObject(value) || !only(value, ['pid', 'name', 'side', 'kind', 'characterId', 'surprised'])) return null;
+  if (!isObject(value) || !only(value, ['pid', 'name', 'side', 'kind', 'characterId', 'surprised', 'image'])) return null;
   const { pid, name, side, kind, characterId, surprised } = value;
   if (!isPid(pid) || !isText(name, COMBATANT_NAME_MAX)) return null;
   if (!(ENCOUNTER_SIDES as readonly unknown[]).includes(side) || !(COMBATANT_KINDS as readonly unknown[]).includes(kind)) return null;
   if (characterId !== undefined && (kind !== 'pc' || typeof characterId !== 'string' || !UUID.test(characterId))) return null;
   if (surprised !== undefined && surprised !== true) return null;
+  // Player characters carry no picture: their card's portrait shows
+  const image = value.image === undefined ? null : kind === 'pc' ? null : parseCombatantImage(value.image);
+  if (value.image !== undefined && !image) return null;
   return {
     pid,
     name,
@@ -468,6 +499,7 @@ function parseCombatant(value: unknown): JoinedCombatant | null {
     kind: kind as CombatantKind,
     ...(characterId !== undefined ? { characterId: characterId as string } : {}),
     ...(surprised ? { surprised: true } : {}),
+    ...(image ? { image } : {}),
   };
 }
 
@@ -717,6 +749,12 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
     case 'leave':
     case 'hide':
       return only(value, ['t', 'pid']) && isPid(value.pid) ? { t: value.t, pid: value.pid } : null;
+    case 'look': {
+      if (!only(value, ['t', 'pid', 'image']) || !isPid(value.pid)) return null;
+      if (value.image === null) return { t: 'look', pid: value.pid, image: null };
+      const image = parseCombatantImage(value.image);
+      return image ? { t: 'look', pid: value.pid, image } : null;
+    }
     case 'init': {
       if (!only(value, ['t', 'pid', 'value', 'dice', 'mod'])) return null;
       const entry = parseInitEntry({ pid: value.pid, value: value.value, dice: value.dice, mod: value.mod });

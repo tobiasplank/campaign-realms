@@ -348,6 +348,18 @@ const PORTRAIT_PATH = /^[a-z0-9-]+(\/[a-z0-9-]+)*\.bin$/;
 /** 32 bytes in base64 */
 const AES_KEY = /^[A-Za-z0-9+/]{43}=$/;
 
+/** An encrypted portrait reference (card sections, encounter pictures); null when malformed */
+export function parsePortraitRef(p: unknown): PortraitRef | null {
+  if (!isObject(p) || !hasKeys(p, ['path', 'key', 'crop', 'cropTall'], ['path', 'key'])) return null;
+  const validPath = typeof p.path === 'string' && p.path.length <= LIMITS.portraitPath && PORTRAIT_PATH.test(p.path);
+  if (!validPath || typeof p.key !== 'string' || !AES_KEY.test(p.key)) return null;
+  const crop = p.crop === undefined ? null : parseImageCrop(p.crop);
+  if (p.crop !== undefined && !crop) return null;
+  const cropTall = p.cropTall === undefined ? null : parseImageCrop(p.cropTall);
+  if (p.cropTall !== undefined && !cropTall) return null;
+  return { path: p.path as string, key: p.key, ...(crop ? { crop } : {}), ...(cropTall ? { cropTall } : {}) };
+}
+
 export function parseCharacterCard(value: unknown): CharacterCardSection | null {
   if (!isObject(value) || !hasKeys(value, ['version', 'name', 'portrait', 'classLabel', 'speciesLabel', 'level'])) return null;
   if (value.version !== SECTION_VERSION || !isInt(value.level, MIN_LEVEL, MAX_LEVEL)) return null;
@@ -355,15 +367,8 @@ export function parseCharacterCard(value: unknown): CharacterCardSection | null 
   if (!isText(value.classLabel, LIMITS.label) || !isText(value.speciesLabel, LIMITS.label)) return null;
   let portrait: CharacterCardSection['portrait'] = null;
   if (value.portrait !== null) {
-    const p = value.portrait;
-    if (!isObject(p) || !hasKeys(p, ['path', 'key', 'crop', 'cropTall'], ['path', 'key'])) return null;
-    const validPath = typeof p.path === 'string' && p.path.length <= LIMITS.portraitPath && PORTRAIT_PATH.test(p.path);
-    if (!validPath || typeof p.key !== 'string' || !AES_KEY.test(p.key)) return null;
-    const crop = p.crop === undefined ? null : parseImageCrop(p.crop);
-    if (p.crop !== undefined && !crop) return null;
-    const cropTall = p.cropTall === undefined ? null : parseImageCrop(p.cropTall);
-    if (p.cropTall !== undefined && !cropTall) return null;
-    portrait = { path: p.path as string, key: p.key, ...(crop ? { crop } : {}), ...(cropTall ? { cropTall } : {}) };
+    portrait = parsePortraitRef(value.portrait);
+    if (!portrait) return null;
   }
   return {
     version: SECTION_VERSION,

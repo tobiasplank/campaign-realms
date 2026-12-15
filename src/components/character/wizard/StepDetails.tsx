@@ -2,7 +2,7 @@
  * Alignment and details (name, encrypted portrait, profile with physical
  * characteristics, lifestyle and faith, story, notes).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
@@ -13,7 +13,8 @@ import TextField from '../../base/TextField';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import { formatMessage } from '../../../lib/ui/format';
 import { CHARACTER_AVATAR_PRESET, compressImageToWebP } from '../../../lib/images/compressor';
-import { deletePortrait, loadPortraitUrl, uploadPortrait, CharacterApiError } from '../../../lib/characters/client';
+import { deletePortrait, uploadPortrait, CharacterApiError } from '../../../lib/characters/client';
+import { usePortraitUrl } from '../usePortraitUrl';
 import { ALIGNMENTS } from '../../../lib/rules/srd521/types';
 import { LIFESTYLES, LIMITS, PROFILE_FIELDS, STORY_FIELDS, type CharacterProfile, type Lifestyle, type PortraitRef } from '../../../lib/rules/srd521/parse';
 import { cropStyle } from '../../../lib/images/crop';
@@ -41,29 +42,6 @@ export function StepAlignment({ data, update, dictionary, t }: StepProps) {
       </div>
     </div>
   );
-}
-
-/** Object URL of a decrypted portrait, released on change; a new crop does not reload it */
-function usePortraitUrl(portrait: PortraitRef | null): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    let active = true;
-    let created: string | null = null;
-    setUrl(null);
-    if (portrait) {
-      void loadPortraitUrl(portrait).then((result) => {
-        created = result;
-        if (active) setUrl(result);
-        else if (result) URL.revokeObjectURL(result);
-      });
-    }
-    return () => {
-      active = false;
-      if (created) URL.revokeObjectURL(created);
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the stored portrait changes, not with every new object
-  }, [portrait?.path, portrait?.key]);
-  return url;
 }
 
 /** Shows a decrypted portrait in its chosen square (phase F8) */

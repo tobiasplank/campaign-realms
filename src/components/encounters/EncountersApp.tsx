@@ -19,7 +19,10 @@ import { sheetSaves, sheetSpellActions, type SpellAction } from '../../lib/encou
 import type { Ability } from '../../lib/srd/schema';
 import CharacterLink, { type OwnPlay } from './CharacterLink';
 import { loadNpcCombatStats, sheetAttackOptions } from '../../lib/encounters/npcCombat';
-import type { AttackOption } from '../../lib/encounters/events';
+import type { AttackOption, CombatantImage } from '../../lib/encounters/events';
+import { loadCombatantImages, loadNpcPortraits, srdCombatantImage } from '../../lib/encounters/images';
+import { useCharacterPortraits } from './useCharacterPortraits';
+import { loadStatBlock } from '../../lib/companions/creatures';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
@@ -46,7 +49,7 @@ import { DEFAULT_PURSUIT, sheetChase, type ChaseValues } from '../../lib/encount
 import type { LootMode } from '../../lib/encounters/prepared';
 import { loadOpponentFacts } from '../../lib/encounters/opponents';
 import type { MonsterData } from '../../lib/srd/schema';
-import { deriveState, type EncounterState } from '../../lib/encounters/state';
+import { deriveState, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import { storeLootPrefill } from '../../lib/items/loot';
 import { fetchCampaignContent, openCampaignContent } from '../../lib/campaignContent/client';
 import { usePartyData } from '../campaign/workspace/CampaignParties';
@@ -211,6 +214,19 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const [busy, setBusy] = useState(false);
   const [run, setRun] = useState(0);
   const parties = usePartyData(props.campaignId, identity, props.lang);
+  const portraits = useCharacterPortraits(props.records, keys);
+  /** The picture of a monster or NPC again, after a DM role hid it (G1) */
+  const pictureFor = useCallback(
+    async (item: Combatant): Promise<CombatantImage | null> => {
+      if (item.npcId && keys) {
+        const portrait = (await loadNpcPortraits(props.campaignId, keys, identity)).get(item.npcId);
+        return portrait ? { portrait } : null;
+      }
+      if (item.source?.startsWith('srd:')) return srdCombatantImage((await loadStatBlock(item.source.slice(4)))?.image);
+      return null;
+    },
+    [keys, props.campaignId, identity],
+  );
   const { graph, reload: reloadGraph } = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const running = useRunningEncounter(props.campaignId, identity);
   // Items and stages for the loot step and for the loot of a won fight
@@ -416,8 +432,21 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     });
   };
 
-  const launchContext = (surprised: Surprise, npcStats: ReadonlyMap<string, CombatStats>) => ({
+  /** Pictures of monsters and NPCs for the join events (G1); a failure starts the fight without them */
+  const imagesFor = async (participants: readonly PreparedParticipant[]): Promise<Map<string, CombatantImage>> => {
+    if (!keys) return new Map();
+    return loadCombatantImages(participants, {
+      srdImage: (slug) => loadStatBlock(slug).then((block) => block?.image ?? null),
+      npcPortraits: () => loadNpcPortraits(props.campaignId, keys, identity),
+    }).catch((err: unknown) => {
+      console.error('[encounters] Loading pictures failed:', err);
+      return new Map<string, CombatantImage>();
+    });
+  };
+
+  const launchContext = (surprised: Surprise, npcStats: ReadonlyMap<string, CombatStats>, images: ReadonlyMap<string, CombatantImage>) => ({
     npcStats,
+    images,
     names,
     creatureStats: new Map((sources?.creatures ?? []).flatMap((option): [string, CombatStats][] => (option.stats ? [[option.ref, option.stats]] : []))),
     partyMembers: new Map(
@@ -438,7 +467,8 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     if (!keys) return;
     setBusy(true);
     try {
-      const launch = await buildLaunch(payload.participants, launchContext(surprised, await npcStatsFor(payload.participants)));
+      const [npcStats, images] = await Promise.all([npcStatsFor(payload.participants), imagesFor(payload.participants)]);
+      const launch = await buildLaunch(payload.participants, launchContext(surprised, npcStats, images));
       // All events are ready and checked before the encounter exists, so a failure leaves no empty one behind
       const events: OutgoingEvent[] = [{ scope: 'all', event: { t: 'start', title: payload.name } }];
       for (const combatants of joinChunks(launch.combatants)) events.push({ scope: 'all', event: { t: 'join', combatants } });
@@ -484,7 +514,8 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     const present = new Set(state.combatants.flatMap((item) => (item.characterId ? [item.characterId] : [])));
     const participant: PreparedParticipant = { key: participantKey(), source: option.source, ref: option.ref, count: 1, side: option.source === 'pc' || option.source === 'party' ? 'players' : 'enemies', ...(label ? { label } : {}) };
     try {
-      const launch = await buildLaunch([participant], launchContext('none', await npcStatsFor([participant])), present);
+      const [npcStats, images] = await Promise.all([npcStatsFor([participant]), imagesFor([participant])]);
+      const launch = await buildLaunch([participant], launchContext('none', npcStats, images), present);
       if (launch.combatants.length === 0) {
         showToast(t.alreadyIn);
         return;
@@ -563,6 +594,8 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         pcSpells={combat.spells}
         pcChase={combat.chase}
         ownPlay={ownPlay}
+        portraits={portraits}
+        pictureFor={pictureFor}
         loaded={live}
         onChanged={running.reload}
         onLoot={prepareLoot}
@@ -648,6 +681,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const combat = useSheetCombat(sheets, dictionary, props.lang);
   const [ownPlay, reportPlay] = useOwnPlay();
+  const portraits = useCharacterPortraits(props.records, keys);
 
   if (running.failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!running.loaded || !keys) return <Icon name="loader" className="animate-spin text-accent" />;
@@ -668,6 +702,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
       pcSpells={combat.spells}
       pcChase={combat.chase}
       ownPlay={ownPlay}
+      portraits={portraits}
       loaded={{ ...running.loaded, encounter: running.loaded.encounter }}
       onChanged={running.reload}
     />

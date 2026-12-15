@@ -7,7 +7,9 @@ import Icon, { type IconName } from './Icon';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
+  /** Octagon: the fantasy shape of Button.astro for prominent calls to action */
+  shape?: 'default' | 'octagon';
   icon?: IconName;
   /** Shows a spinner and disables the button. */
   busy?: boolean;
@@ -18,6 +20,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export default function Button({
   variant = 'secondary',
   size = 'md',
+  shape = 'default',
   icon,
   busy = false,
   fullWidth = false,
@@ -27,7 +30,7 @@ export default function Button({
   children,
   ...rest
 }: ButtonProps) {
-  const classes = ['realm-btn', `realm-btn--${variant}`, `realm-btn--${size}`, fullWidth && 'w-full', className]
+  const classes = ['realm-btn', `realm-btn--${variant}`, `realm-btn--${size}`, shape === 'octagon' && 'realm-btn--octagon', fullWidth && 'w-full', className]
     .filter(Boolean)
     .join(' ');
 

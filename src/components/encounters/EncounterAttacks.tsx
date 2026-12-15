@@ -10,7 +10,10 @@
  * class or save values: they only learn the outcome.
  */
 import { useEffect, useMemo, useState } from 'react';
+import TargetPicker from './TargetPicker';
+import type { PortraitRef } from '../../lib/rules/srd521/parse';
 import Button from '../base/Button';
+import Icon, { type IconName } from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
@@ -46,12 +49,14 @@ interface ActionPanelProps {
   pcSpells: ReadonlyMap<string, SpellAction[]>;
   /** Play states of the reader's own characters (spell slots) */
   ownPlay: ReadonlyMap<string, OwnPlay>;
+  /** Card portraits of player characters (G1) */
+  portraits: ReadonlyMap<string, PortraitRef>;
   busy: boolean;
   /** Sends the events; resolves to whether they were stored */
   onSend: (events: OutgoingEvent[]) => Promise<boolean>;
 }
 
-export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcSpells, ownPlay, busy, onSend }: ActionPanelProps) {
+export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcSpells, ownPlay, portraits, busy, onSend }: ActionPanelProps) {
   const t = dictionary.encounters.attack;
   const play = dictionary.characters.play;
   const card = dictionary.characters.spellbook.card;
@@ -165,6 +170,25 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       {label}
     </button>
   );
+  /** The symbol of an action: weapon attack, save, healing, other effect */
+  const iconOf = (item: AttackOption): IconName => {
+    const kindOf = actionKind(item);
+    if (kindOf === 'save') return 'shield-alert';
+    if (kindOf === 'effect') return item.heal ? 'heart' : item.damage ? 'zap' : 'sparkles';
+    return 'slot-weapon';
+  };
+  /** A large action card like the sheet's tiles: symbol, name and its values */
+  const actionCard = (key: string, icon: IconName, label: string, detail: string | null, pressed: boolean, onClick: () => void, disabled = false) => (
+    <button key={key} type="button" className="realm-action-card" aria-pressed={pressed} disabled={disabled || !!queue} onClick={onClick}>
+      <span className="realm-action-card__icon">
+        <Icon name={icon} />
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="break-words font-serif text-base font-semibold text-heading">{label}</span>
+        {detail && <span className="text-xs text-fg-secondary">{detail}</span>}
+      </span>
+    </button>
+  );
   const pick = (next: Choice) => {
     setChoice(next);
     setChosenTargets(null);
@@ -182,31 +206,24 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
 
       <div className="space-y-2">
         {options.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t.actions}>
-            {options.map((item, index) => chip(`o${index}`, item.name, !queue && choice.from === 'option' && choice.index === index, () => pick({ from: 'option', index }), spent(item), spent(item) ? t.spentUse : summary(item)))}
-            {actor.multi.length > 1 && (
-              <Button
-                size="sm"
-                variant="secondary"
-                icon="swords"
-                disabled={busy || !!queue}
-                onClick={() => {
-                  // Each step attacks one target; it stays for the next step
-                  setChosenTargets(targets.length > 0 ? [targets[0]] : null);
-                  setQueue({ steps: actor.multi, step: 0 });
-                }}
-              >
-                {formatMessage(t.multiattack, { count: actor.multi.length })}
-              </Button>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" role="group" aria-label={t.actions}>
+            {options.map((item, index) =>
+              actionCard(`o${index}`, iconOf(item), item.name, spent(item) ? t.spentUse : summary(item), !queue && choice.from === 'option' && choice.index === index, () => pick({ from: 'option', index }), spent(item)),
             )}
+            {actor.multi.length > 1 &&
+              actionCard('multi', 'swords', formatMessage(t.multiattack, { count: actor.multi.length }), actor.multi.join(', '), !!queue, () => {
+                // Each step attacks one target; it stays for the next step
+                setChosenTargets(targets.length > 0 ? [targets[0]] : null);
+                setQueue({ steps: actor.multi, step: 0 });
+              }, busy)}
           </div>
         )}
         {spells.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t.spells}>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" role="group" aria-label={t.spells}>
             {spells.map((item, index) => {
               const none = item.entry.level > 0 && ownState !== undefined && castOptions(item.entry, ownState.state, ownState.limits).length === 0;
               const label = item.entry.level === 0 ? item.name : formatMessage(t.spellLevel, { name: item.name, level: item.entry.level });
-              return chip(`s${index}`, label, !queue && choice.from === 'spell' && choice.index === index, () => pick({ from: 'spell', index }), none, none ? t.noSlots : undefined);
+              return actionCard(`s${index}`, 'wand', label, none ? t.noSlots : summary(item.at(item.entry.level)), !queue && choice.from === 'spell' && choice.index === index, () => pick({ from: 'spell', index }), none);
             })}
           </div>
         )}
@@ -229,7 +246,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
         </div>
       )}
 
-      {option && <p className="text-xs text-fg-secondary">{summary(option)}</p>}
+      {option && (queue || choice.from === 'custom') && <p className="text-xs text-fg-secondary">{summary(option)}</p>}
 
       {choice.from === 'custom' && !queue && (
         <div className="grid items-end gap-3 sm:grid-cols-3">
@@ -258,13 +275,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
               </Button>
             )}
           </div>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.targets}>
-            {pool.map((item) => (
-              <button key={item.pid} type="button" className="realm-filter-chip" data-camp={item.side === 'enemies' ? 'foe' : item.side === 'neutral' ? 'neutral' : 'friend'} aria-pressed={targets.includes(item.pid)} onClick={() => toggleTarget(item.pid)}>
-                {item.name}
-              </button>
-            ))}
-          </div>
+          <TargetPicker dictionary={dictionary} pool={pool} chosen={targets} isDm={isDm} portraits={portraits} label={t.targets} onToggle={toggleTarget} />
         </div>
       )}
 

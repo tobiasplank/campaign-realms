@@ -128,6 +128,7 @@ export const ICON_MANIFEST = {
   'log-out': 'lucide:log-out',
   loader: 'lucide:loader-circle',
   image: 'lucide:image',
+  'image-off': 'lucide:image-off',
   zap: 'lucide:zap',
   sparkles: 'lucide:sparkles',
   sparkle: 'lucide:sparkle',

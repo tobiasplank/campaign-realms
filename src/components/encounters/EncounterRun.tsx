@@ -19,12 +19,14 @@ import EncounterLobby from './EncounterLobby';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { appendEvents, endEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
-import { applyHpChange, attackOutcome, healthOf, HEALTH_STATES, manualInitiative, outcomeAmount, rollD6, rollInitiative, saveOutcome, type AttackOption, type AttackOutcome, type EncounterResult, type HealthState, type HpChange } from '../../lib/encounters/events';
+import { applyHpChange, attackOutcome, healthOf, HEALTH_STATES, manualInitiative, outcomeAmount, rollD6, rollInitiative, saveOutcome, type AttackOption, type AttackOutcome, type CombatantImage, type EncounterResult, type HealthState, type HpChange } from '../../lib/encounters/events';
 import { AttackLog, AttackPanel, ResultChips } from './EncounterAttacks';
 import type { OwnPlay } from './CharacterLink';
 import type { SpellAction } from '../../lib/encounters/actions';
 import type { Ability } from '../../lib/srd/schema';
 import CombatantStatus from './CombatantStatus';
+import CombatantAvatar from './CombatantAvatar';
+import type { PortraitRef } from '../../lib/rules/srd521/parse';
 import CombatantResources, { resourceName } from './CombatantResources';
 import { rollD20 } from '../../lib/play/dice';
 import HpControl from './HpControl';
@@ -57,6 +59,10 @@ interface EncounterRunProps {
   pcChase: ReadonlyMap<string, ChaseValues>;
   /** Play states of the reader's own characters: spells spend their slots */
   ownPlay: ReadonlyMap<string, OwnPlay>;
+  /** Card portraits of player characters (G1) */
+  portraits: ReadonlyMap<string, PortraitRef>;
+  /** DM roles: finds the picture of a monster or NPC again after it was hidden (G1) */
+  pictureFor?: (item: Combatant) => Promise<CombatantImage | null>;
   /** DM roles: the panel that adds participants */
   addPanel?: ReactNode;
 }
@@ -75,7 +81,7 @@ function storedMod(characterId: string): number {
   }
 }
 
-export default function EncounterRun({ dictionary, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSaves, pcSpells, pcChase, ownPlay, loaded, onChanged, addPanel, onLoot }: EncounterRunProps) {
+export default function EncounterRun({ dictionary, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSaves, pcSpells, pcChase, ownPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot }: EncounterRunProps) {
   const t = dictionary.encounters.run;
   const sides = dictionary.encounters.sides;
   const state = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
@@ -125,7 +131,8 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
   const rollMissing = () =>
     missing.length > 0 &&
     void send('missing', [{ scope: 'all', event: { t: 'inits', rolls: missing.map((item) => ({ pid: item.pid, ...rollInitiative(sheetMod(item) ?? item.initMod, item.surprised) })) } }]);
-  const rollOwn = (item: Combatant) => {
+  /** The initiative event of an own character, with the sheet's or the remembered modifier */
+  const ownRoll = (item: Combatant): OutgoingEvent => {
     const fromSheet = sheetMod(item);
     const mod = fromSheet ?? mods[item.pid] ?? 0;
     if (fromSheet === undefined) try {
@@ -133,7 +140,13 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
     } catch {
       // Private mode: the modifier is not remembered
     }
-    void send(`roll:${item.pid}`, [{ scope: 'all', event: { t: 'init', pid: item.pid, ...rollInitiative(mod, item.surprised) } }]);
+    return { scope: 'all', event: { t: 'init', pid: item.pid, ...rollInitiative(mod, item.surprised) } };
+  };
+  const rollOwn = (item: Combatant) => void send(`roll:${item.pid}`, [ownRoll(item)]);
+  /** Lobby "Ready": rolls every own character still missing an initiative */
+  const readyOwn = () => {
+    const waiting = missing.filter(mine);
+    if (waiting.length > 0) void send('ready', waiting.map(ownRoll));
   };
   const setValue = (item: Combatant) => {
     setEditing(null);
@@ -300,8 +313,8 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
   const ranked = state.combatants.filter((item) => item.initiative !== null);
   const decided = isDm ? decidedResult(state) : null;
   const showDecided = decided !== null && decided !== dismissed && !state.pursuit;
-  /** Corrections show in the lobby (ties, values) and when DM roles open them */
-  const correcting = isDm && (corrections || lobby);
+  /** Corrections show when DM roles open them (in the lobby too: ties, values, the order list) */
+  const correcting = isDm && corrections;
   const ownInFight = state.combatants.filter((item) => item.kind === 'pc' && mine(item));
 
   /** Results of this turn against a combatant */
@@ -313,7 +326,22 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
     return target?.kind === 'pc' && (isDm || mine(target));
   });
 
-  const row = (item: Combatant, compact: boolean) => {
+  /** DM roles hide a picture from the players or show it again (G1) */
+  const togglePicture = async (item: Combatant) => {
+    if (item.image) {
+      await send(`look:${item.pid}`, [{ scope: 'all', event: { t: 'look', pid: item.pid, image: null } }]);
+      return;
+    }
+    const image = pictureFor ? await pictureFor(item) : null;
+    if (!image) {
+      showToast(t.noPicture);
+      return;
+    }
+    await send(`look:${item.pid}`, [{ scope: 'all', event: { t: 'look', pid: item.pid, image } }]);
+  };
+
+  /** `featured`: the "Now acting" card, with a larger picture */
+  const row = (item: Combatant, compact: boolean, featured = false) => {
     const active = item.pid === state.turn;
     const own = mine(item);
     const rankIndex = ranked.findIndex((other) => other.pid === item.pid);
@@ -323,6 +351,7 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
         <span className="w-10 shrink-0 text-center font-mono text-lg font-bold text-gold" title={item.dice.length > 0 ? formatMessage(t.diceTitle, { dice: item.dice.join(', '), mod: item.initMod }) : undefined}>
           {item.initiative ?? '–'}
         </span>
+        <CombatantAvatar combatant={item} portraits={portraits} size={featured ? 'lg' : 'md'} />
         <div className="min-w-32 flex-1">
           <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
             {active && <Icon name="chevron-right" className="text-accent" />}
@@ -343,7 +372,7 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
         </div>
 
         {results(item).length > 0 && (
-          <div className="basis-full pl-13">
+          <div className="basis-full sm:pl-13">
             <ResultChips dictionary={dictionary} records={results(item)} isDm={isDm} busy={busy !== null} name={nameOf} onResolve={(record, outcome) => void resolve(record, outcome)} />
           </div>
         )}
@@ -399,6 +428,11 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
                 {item.revealed ? t.hideValues : t.revealValues}
               </Button>
             )}
+            {correcting && isMonster && (item.image || pictureFor) && (
+              <Button size="sm" variant="ghost" icon={item.image ? 'image-off' : 'image'} busy={busy === `look:${item.pid}`} disabled={busy !== null} onClick={() => void togglePicture(item)}>
+                {item.image ? t.hidePicture : t.showPicture}
+              </Button>
+            )}
             {correcting &&
               (editing === item.pid ? (
                 <>
@@ -434,7 +468,7 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
         )}
 
         {!compact && (
-          <div className="basis-full pl-13 empty:hidden">
+          <div className="basis-full sm:pl-13 empty:hidden">
             <CombatantStatus
               item={item}
               dictionary={dictionary}
@@ -451,7 +485,7 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
         )}
 
         {!compact && isDm && (
-          <div className="basis-full pl-13">
+          <div className="basis-full sm:pl-13">
             {isMonster ? (
               <div className="flex flex-col gap-2">
                 <HpControl name={item.name} hp={item.hp} busy={busy !== null} dictionary={dictionary} full={correcting} onChange={(change, amount) => changeHp(item, change, amount)} />
@@ -490,7 +524,7 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
         </div>
         {isDm ? (
           <div className="flex flex-wrap gap-2">
-            {!chasing && (
+            {!chasing && !lobby && (
               <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={!next || busy !== null} onClick={advance}>
                 {state.turn ? t.endTurn : t.startFight}
               </Button>
@@ -500,16 +534,9 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
                 {dictionary.encounters.pursuit.startButton}
               </Button>
             )}
-            {lobby && missing.length > 0 && (
-              <Button icon="dices" busy={busy === 'missing'} disabled={busy !== null} onClick={rollMissing}>
-                {formatMessage(t.rollMissing, { count: missing.length })}
-              </Button>
-            )}
-            {!lobby && (
-              <Button variant="ghost" icon="wrench" aria-pressed={corrections} onClick={() => setCorrections((open) => !open)}>
-                {corrections ? t.correctionsDone : t.corrections}
-              </Button>
-            )}
+            <Button variant="ghost" icon="wrench" aria-pressed={corrections} onClick={() => setCorrections((open) => !open)}>
+              {corrections ? t.correctionsDone : t.corrections}
+            </Button>
             <Button variant="ghost" icon="plus" onClick={() => setAdding((open) => !open)}>
               {t.addParticipants}
             </Button>
@@ -602,14 +629,16 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
         </p>
       )}
 
-      {lobby && <EncounterLobby dictionary={dictionary} state={state} isDm={isDm} mine={mine} busy={busy !== null} onRoll={rollOwn} />}
+      {lobby && (
+        <EncounterLobby dictionary={dictionary} state={state} isDm={isDm} mine={mine} portraits={portraits} busy={busy} onReady={readyOwn} onRollMissing={rollMissing} onStart={advance} />
+      )}
 
       {!lobby && !chasing && current && !state.ended && (
         <section className="space-y-2" aria-labelledby="now-acting">
           <h3 id="now-acting" className="text-2xs font-semibold uppercase tracking-wider text-accent">
             {t.nowActing}
           </h3>
-          <div className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-line-accent bg-surface-hover px-3 py-3">{row(current, false)}</div>
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-line-accent bg-surface-hover px-3 py-3">{row(current, false, true)}</div>
         </section>
       )}
 
@@ -642,13 +671,14 @@ export default function EncounterRun({ dictionary, campaignId, userId, isDm, key
           pcAttacks={pcAttacks}
           pcSpells={pcSpells}
           ownPlay={ownPlay}
+          portraits={portraits}
           busy={busy !== null}
           onSend={(events) => send('attack', events)}
         />
       )}
       {!lobby && <AttackLog dictionary={dictionary} state={state} isDm={isDm} busy={busy !== null} onResolve={(record, outcome) => void resolve(record, outcome)} />}
 
-      {state.combatants.length === 0 ? (
+      {lobby && !correcting ? null : state.combatants.length === 0 ? (
         <p className="text-sm text-fg-muted">{t.empty}</p>
       ) : (
         <ol className="space-y-1.5" aria-label={t.order}>

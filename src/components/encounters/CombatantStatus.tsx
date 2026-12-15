@@ -70,7 +70,7 @@ export default function CombatantStatus({ item, dictionary, editable, rolls, bus
 
       {editable && (
         <>
-          <div className="w-44">
+          <div className="w-full sm:w-44">
             <SelectField<string>
               label={t.addCondition}
               value={adding}
