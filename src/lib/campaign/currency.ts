@@ -306,11 +306,6 @@ export function splitPurse(total: Purse, recipients: number, book: CurrencyBook)
   return { share, remainder };
 }
 
-/** A value in one currency's smallest units expressed in another's (rounded down) */
-export function convertValue(value: number, from: Currency, to: Currency): number {
-  return Math.floor((value * from.rate.copper * to.rate.units) / (from.rate.units * to.rate.copper));
-}
-
 /** Whether a change only swaps coins within one currency without changing its value (players' own exchanges) */
 export function isEvenExchange(change: Purse, book: CurrencyBook): boolean {
   const currencies = new Set<string>();

@@ -1,3 +1,7 @@
+/**
+ * English dictionary, the typed source of every user-facing text
+ * (`TranslationDictionary`, [I18N-1]).
+ */
 export const en = {
   nav: {
     brand: "CampaignRealms",
@@ -731,6 +735,7 @@ export const en = {
       subtext: "Global administrators can still access the platform via the administrative gateway.",
       retryButton: "Check status (refresh)",
       adminLoginLink: "Administrator sign in",
+      statusLine: "Status: maintenance mode active",
     },
     limitsSection: {
       heading: "Limits & quotas",

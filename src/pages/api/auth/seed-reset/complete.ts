@@ -65,7 +65,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   }
 
   if (totp) {
-    const passed = /-/.test(code) || code.length >= 8 ? await useMfaRecoveryCode(service, userId, code) : await verifyTotp(locals.supabase, totp.id, code);
+    const passed = /-/.test(code) || code.length >= 8 ? await redeemMfaRecoveryCode(service, userId, code) : await verifyTotp(locals.supabase, totp.id, code);
     if (!passed) {
       await locals.supabase.auth.signOut({ scope: 'local' });
       return json({ error: 'mfaInvalid' }, 403);
@@ -93,7 +93,7 @@ async function verifyTotp(supabase: App.Locals['supabase'], factorId: string, co
 }
 
 /** Same effect as at the login: the code is used up and MFA is reset */
-async function useMfaRecoveryCode(service: NonNullable<ReturnType<typeof createSupabaseServiceClient>>, userId: string, code: string): Promise<boolean> {
+async function redeemMfaRecoveryCode(service: NonNullable<ReturnType<typeof createSupabaseServiceClient>>, userId: string, code: string): Promise<boolean> {
   const { data: match } = await service
     .from('user_recovery_codes')
     .update({ is_used: true, used_at: new Date().toISOString() })

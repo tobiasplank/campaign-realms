@@ -4,7 +4,7 @@ import { createRulesContent } from '../../rules/srd521/content';
 import { resolveBuild } from '../../rules/srd521/choices';
 import { emptyRulesetManifest, type EntryPayload, type RulesetManifest } from '../payload';
 import type { OpenEntry } from '../resolve';
-import { characterContentSources, contentDependencies, lockForCharacters, ruleApplies, unlockForCharacters } from '../characterContent';
+import { characterContentSources, contentDependencies, ruleApplies, unlockForCharacters } from '../characterContent';
 
 const sources = loadSrdSources();
 const srdData = (kind: string, slug: string) => sources.find((source) => source.kind === kind && source.slug === slug)!.data as Record<string, unknown>;
@@ -113,6 +113,5 @@ describe('unlocking', () => {
     const start = manifest({ characterOptions: { [FEAT]: { scope: { parties: [], characters: [CHARACTER] } } } });
     const next = unlockForCharacters(start, [SUBCLASS, FEAT]);
     expect(next.characterOptions).toEqual({ [FEAT]: { scope: { parties: [], characters: [CHARACTER] } }, [SUBCLASS]: { scope: 'all' } });
-    expect(Object.keys(lockForCharacters(next, FEAT).characterOptions)).toEqual([SUBCLASS]);
   });
 });

@@ -1,3 +1,7 @@
+/**
+ * POST /api/characters/<id>/approve: a DM role approves the signed snapshot of
+ * a character.
+ */
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../lib/http';
 import { HYBRID_SIGNATURE_BYTES } from '../../../../lib/crypto/signing';

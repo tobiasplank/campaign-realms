@@ -475,7 +475,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
     }
     params.delete('created');
     window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params.toString()}`);
-    // Runs once after loading
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once after loading
   }, []);
 
   const setItem = (problem: Problem, change: BuildChange | null, comment: string) => {
@@ -644,7 +644,7 @@ function Loader({ identity, dictionary, props }: { identity: Identity; dictionar
     return () => {
       active = false;
     };
-    // The page decides the character; reload to see a new state
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the page decides the character; reload to see a new state
   }, [identity]);
 
   if (load.kind === 'loading') {

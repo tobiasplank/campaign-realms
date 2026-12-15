@@ -1,3 +1,7 @@
+/**
+ * POST /api/campaigns/create: creates a campaign with its owner row (service
+ * role, [DB-6]) and assigns an uploaded cover.
+ */
 import type { APIRoute } from 'astro';
 import { CAMPAIGN_IMAGE_USES, cropsToJson, parseImageCrops } from '../../../lib/images/crop';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';

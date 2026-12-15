@@ -771,9 +771,6 @@ export const entryPayload = (lineageId: string, name: string, description: strin
 export const WIZARD_KINDS = ['commoner', 'creature', 'spell', 'item', 'class', 'subclass', 'species', 'background', 'feat'] as const;
 export type WizardKind = (typeof WIZARD_KINDS)[number];
 
-/** Kinds a DM can use for player characters (plan section 7.9) */
-export const OPTION_WIZARD_KINDS = ['class', 'subclass', 'species', 'background', 'feat'] as const satisfies readonly WizardKind[];
-
 /** SRD kind of a wizard kind's templates and variants (creatures start from monsters); null for commoners */
 export const templateKindOf = (kind: WizardKind): Exclude<WizardKind, 'commoner' | 'creature'> | 'monster' | null =>
   kind === 'commoner' ? null : kind === 'creature' ? 'monster' : kind;

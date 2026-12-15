@@ -358,8 +358,6 @@ export interface FeatureSpell {
   restSwap?: string;
 }
 
-export type GrantType = Grant['type'];
-
 /** Choose `count` entries from `from` */
 export interface Choice<T extends string> {
   count: number;

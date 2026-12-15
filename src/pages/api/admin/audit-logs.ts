@@ -1,3 +1,7 @@
+/**
+ * GET /api/admin/audit-logs: the admin audit log with actor names, for
+ * platform admins.
+ */
 import type { APIRoute } from 'astro';
 import { errorCode } from '../../../lib/api/errors';
 import { adminRequest } from '../../../lib/auth/admin';

@@ -135,8 +135,6 @@ export const openEntries = <T extends Sorted<PlanEntryPayload>>(entries: readonl
 // Sections and links
 // ---------------------------------------------------------------------------
 
-export const planRef = (entryId: string, headingId: string | null = null): string => `plan:${entryId}${headingId ? `#${headingId}` : ''}`;
-
 export interface Backlink {
   entryId: string;
   title: string;

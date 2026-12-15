@@ -56,23 +56,6 @@ export interface ContentRevisionRecord {
   savedAt: string;
 }
 
-export interface ContentRow {
-  id: string;
-  campaign_id: string;
-  kind: string;
-  visibility: string;
-  key_version: number;
-  revision: number;
-  iv: string;
-  ciphertext: string;
-  signature: string;
-  author_id: string | null;
-  creator_id: string | null;
-  rekey_required: boolean;
-  created_at: string;
-  updated_at: string;
-}
-
 export interface ContentGrantRow {
   id: string;
   content_id: string;

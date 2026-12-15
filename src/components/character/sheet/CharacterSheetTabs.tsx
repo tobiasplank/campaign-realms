@@ -103,8 +103,9 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
   const t = dictionary.characters.sheet;
   const s = dictionary.characters.search;
   // Spells of the character that summon a creature (only playable characters summon)
+  const playable = play !== undefined;
   const summonSpells = useMemo(() => {
-    if (!play) return [];
+    if (!playable) return [];
     const refs = sheetSpellRefs(sheet);
     const found = new Map<SummonSpell, string>();
     for (const ref of refs) {
@@ -112,8 +113,9 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
       if (spell && !found.has(spell)) found.set(spell, labels.entry('spell', ref));
     }
     return [...found].map(([spell, name]) => ({ spell, name }));
-  }, [play !== undefined, sheet, labels]);
-  const summons = play?.state.summons ?? [];
+  }, [playable, sheet, labels]);
+  const storedSummons = play?.state.summons;
+  const summons = useMemo(() => storedSummons ?? [], [storedSummons]);
   const [summonRequest, setSummonRequest] = useState<{ spell: SummonSpell; id: number } | null>(null);
   const hasCompanions = companions.length > 0 || companionEdit !== undefined || companionAction !== undefined || summonSpells.length > 0 || summons.length > 0;
   // Magic items that cast spells open the spellbook for characters without spellcasting too

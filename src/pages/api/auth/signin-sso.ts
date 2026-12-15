@@ -1,3 +1,7 @@
+/**
+ * GET /api/auth/signin-sso: starts the OAuth sign-in of an enabled provider
+ * and returns to a safe redirect target ([SEC-7]).
+ */
 import type { APIRoute } from 'astro';
 import { safeRedirectPath } from '../../../lib/http';
 import { enabledSsoProviders, isSsoProvider } from '../../../lib/auth/providers';

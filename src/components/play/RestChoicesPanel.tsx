@@ -44,7 +44,7 @@ export default function RestChoicesPanel({ rest, build, state, onChange, onClose
   const swaps = useMemo(() => restSwapSlots(resolved, content, rest), [resolved, content, rest]);
   // Picks when the panel opened: the changes of this rest count against them
   const [start] = useState(() => new Map(swaps.map((swap) => [swap.slot.id, swap.picks])));
-  const basePicks = useMemo(() => new Map(restSwapSlots(base, content, rest).map((swap) => [swap.slot.id, swap.picks])), [base, content]);
+  const basePicks = useMemo(() => new Map(restSwapSlots(base, content, rest).map((swap) => [swap.slot.id, swap.picks])), [base, content, rest]);
 
   // A slot with a pick removed and no replacement yet stays a draft here: stored, the build would fill it up again
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string[]>>(new Map());

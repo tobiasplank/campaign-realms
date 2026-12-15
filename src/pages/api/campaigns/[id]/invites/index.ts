@@ -1,3 +1,7 @@
+/**
+ * GET/POST /api/campaigns/<id>/invites: lists and creates expiring, optionally
+ * use-limited invites ([DB-6]).
+ */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../../../lib/supabase';
 import { json, readJsonOrNull } from '../../../../../lib/http';

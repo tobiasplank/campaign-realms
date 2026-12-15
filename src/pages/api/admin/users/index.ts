@@ -1,3 +1,7 @@
+/**
+ * GET /api/admin/users: searchable user list (at most 100) with flags, for
+ * platform admins.
+ */
 import type { APIRoute } from 'astro';
 import { errorCode } from '../../../../lib/api/errors';
 import { adminRequest } from '../../../../lib/auth/admin';

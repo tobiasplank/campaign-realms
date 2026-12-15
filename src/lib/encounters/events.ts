@@ -434,11 +434,6 @@ export function healthOf(hp: number, hpMax: number): HealthState {
 
 export type EventScope = 'all' | 'gm';
 
-export interface EventEnvelopeBody {
-  v: typeof EVENT_VERSION;
-  event: PublicEvent | DmEvent;
-}
-
 /** A decrypted event with what the server says about it */
 export interface EncounterEvent {
   seq: number;

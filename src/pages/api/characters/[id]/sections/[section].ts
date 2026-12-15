@@ -1,3 +1,7 @@
+/**
+ * PUT /api/characters/<id>/sections/<section>: saves one sealed section with
+ * revision check, grants and the campaign log entry.
+ */
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../../lib/http';
 import { parseSectionEnvelope } from '../../../../../lib/crypto/characterSections';

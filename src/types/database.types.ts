@@ -1,3 +1,7 @@
+/**
+ * Domain types over the generated Supabase schema: narrowed text columns
+ * (roles, kinds, visibilities) with their `to*` helpers ([CODE-3]).
+ */
 import type { Json } from './supabase.generated';
 import type { CampaignImageUse, ImageCrops } from '../lib/images/crop';
 import type { CampaignCharacterRules } from '../lib/campaign/rules';
@@ -107,27 +111,6 @@ export const toCampaignContentKind = (value: unknown): CampaignContentKind | nul
 export const toCampaignContentVisibility = (value: unknown): CampaignContentVisibility | null =>
   (CAMPAIGN_CONTENT_VISIBILITIES as readonly unknown[]).includes(value) ? (value as CampaignContentVisibility) : null;
 
-export interface CampaignMessage {
-  id: string;
-  campaign_id: string;
-  sender_id: string;
-  encrypted_content: string;
-  iv: string;
-  message_type: CampaignMessageType;
-  created_at: string;
-}
-
-export interface CampaignSecret {
-  id: string;
-  campaign_id: string;
-  creator_id: string;
-  title: string;
-  encrypted_content: string;
-  iv: string;
-  created_at: string;
-  updated_at: string;
-}
-
 /** Type alias (not interface) so it stays assignable to the jsonb Json type. */
 export type CampaignModules = {
   battlemaps: boolean;
@@ -146,14 +129,6 @@ export type CampaignModules = {
   shops: boolean;
 };
 
-
-export interface CampaignMember {
-  id: string;
-  campaign_id: string;
-  user_id: string;
-  role: CampaignRole;
-  joined_at: string;
-}
 
 export interface Campaign {
   id: string;
@@ -219,17 +194,6 @@ export interface SystemSettings {
   maintenance_message?: string | null;
   updated_at: string;
   updated_by?: string | null;
-}
-
-export interface AdminAuditLog {
-  id: string;
-  admin_id: string;
-  action: string;
-  target_type: 'user' | 'campaign' | 'system';
-  target_id?: string | null;
-  metadata: Json;
-  ip_address?: string | null;
-  created_at: string;
 }
 
 /**

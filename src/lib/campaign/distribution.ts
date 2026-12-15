@@ -12,7 +12,7 @@
  * make no change, such as electrum); the rest of each currency stays with
  * the giver. Items know each, equal and individual.
  */
-import { addPurses, activeCoins, currencyOf, largestCoins, purseValue, splitCoinKey, splitPurse, type CurrencyBook, type Purse } from './currency';
+import { addPurses, currencyOf, largestCoins, purseValue, splitCoinKey, splitPurse, type CurrencyBook, type Purse } from './currency';
 
 export const SPLIT_MODES = ['each', 'equal', 'percent', 'individual'] as const;
 export type SplitMode = (typeof SPLIT_MODES)[number];
@@ -125,13 +125,4 @@ export function shareItem(
   individual: Readonly<Record<string, number | null>> = {},
 ): AmountShares {
   return shareAmount(quantity, ids, mode, {}, individual);
-}
-
-/** Whether a purse holds coins of currencies the book knows, all active */
-export function coinsKnown(purse: Purse, book: CurrencyBook): boolean {
-  return Object.keys(purse).every((key) => {
-    const parts = splitCoinKey(key);
-    const currency = parts ? currencyOf(book, parts.currencyId) : undefined;
-    return !!currency && activeCoins(currency).some((coin) => coin.id === parts?.coinId);
-  });
 }

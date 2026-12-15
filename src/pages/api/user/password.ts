@@ -1,3 +1,7 @@
+/**
+ * POST /api/user/password: changes the password after checking the current one
+ * on the anon client, keeping the session and its aal2 ([SEC-3]).
+ */
 import type { APIRoute } from 'astro';
 import {
   createSupabaseServerClient,

@@ -1,3 +1,7 @@
+/**
+ * GET /api/admin/campaigns: campaign list with owners, member counts and
+ * storage use, for platform admins (plaintext metadata only, [SEC-1]).
+ */
 import type { APIRoute } from 'astro';
 import { escapeLike } from '../../../../lib/validate';
 import { errorCode } from '../../../../lib/api/errors';

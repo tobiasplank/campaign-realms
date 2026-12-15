@@ -79,7 +79,7 @@ export default function EncounterList(props: EncounterListProps) {
     if (sort === 'name') return list.sort(byName);
     if (sort === 'played') return list.sort((a, b) => (b.payload.playedAt ?? '').localeCompare(a.payload.playedAt ?? '') || byName(a, b));
     return list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts are fixed for the page
   }, [prepared, query, place, status, tag, sort, graph, nameOf]);
 
   const filtered = query.trim() !== '' || place !== '' || status !== 'all' || tag !== '';

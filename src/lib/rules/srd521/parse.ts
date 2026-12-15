@@ -67,6 +67,7 @@ function hasKeys(value: Unknown, allowed: readonly string[], required: readonly 
 /** Text without control characters except line breaks and tabs (when `multiline`) */
 function isText(value: unknown, max: number, multiline = false): value is string {
   if (typeof value !== 'string' || value.length > max) return false;
+  // eslint-disable-next-line no-control-regex -- rejects control characters on purpose
   const control = multiline ? /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/ : /[\u0000-\u001f\u007f]/;
   return !control.test(value);
 }

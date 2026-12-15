@@ -243,16 +243,16 @@ describe('parseSectionEnvelope', () => {
   });
 
   it.each([
-    ['extra field', (e: any) => ({ ...e, owner: 'x' })],
-    ['missing field', ({ sig, ...e }: any) => e],
-    ['version 2', (e: any) => ({ ...e, v: 2 })],
-    ['revision 0', (e: any) => ({ ...e, revision: 0 })],
-    ['revision as string', (e: any) => ({ ...e, revision: '1' })],
-    ['short IV', (e: any) => ({ ...e, iv: bytesToBase64(new Uint8Array(8)) })],
-    ['ciphertext off tier', (e: any) => ({ ...e, ct: bytesToBase64(new Uint8Array(1000)) })],
-    ['ciphertext above 256 KiB', (e: any) => ({ ...e, ct: bytesToBase64(new Uint8Array(1024 * 1024)) })],
-    ['short signature', (e: any) => ({ ...e, sig: bytesToBase64(new Uint8Array(64)) })],
-    ['non-base64 signature', (e: any) => ({ ...e, sig: '!'.repeat(e.sig.length) })],
+    ['extra field', (e: SectionEnvelope) => ({ ...e, owner: 'x' })],
+    ['missing field', ({ sig: _sig, ...e }: SectionEnvelope) => e],
+    ['version 2', (e: SectionEnvelope) => ({ ...e, v: 2 })],
+    ['revision 0', (e: SectionEnvelope) => ({ ...e, revision: 0 })],
+    ['revision as string', (e: SectionEnvelope) => ({ ...e, revision: '1' })],
+    ['short IV', (e: SectionEnvelope) => ({ ...e, iv: bytesToBase64(new Uint8Array(8)) })],
+    ['ciphertext off tier', (e: SectionEnvelope) => ({ ...e, ct: bytesToBase64(new Uint8Array(1000)) })],
+    ['ciphertext above 256 KiB', (e: SectionEnvelope) => ({ ...e, ct: bytesToBase64(new Uint8Array(1024 * 1024)) })],
+    ['short signature', (e: SectionEnvelope) => ({ ...e, sig: bytesToBase64(new Uint8Array(64)) })],
+    ['non-base64 signature', (e: SectionEnvelope) => ({ ...e, sig: '!'.repeat(e.sig.length) })],
     ['array', () => []],
     ['null', () => null],
   ])('rejects %s', (_, mutate) => {

@@ -544,7 +544,7 @@ function NodeForm(props: {
     // A linked article the reader can't open (or without the codex) keeps its value
     if (wikiId && !options.some((option) => option.value === wikiId)) options.unshift({ value: wikiId, label: t.wikiHidden });
     return [{ value: '', label: t.wikiNone }, ...options];
-  }, [props.wiki, graph, wikiId, previous?.id, t.wikiHidden, t.wikiNone]);
+  }, [props.wiki, props.lang, graph, wikiId, previous?.id, t.wikiHidden, t.wikiNone]);
 
   const submit = async () => {
     if (!title.trim()) return setError(labels.titleRequired);

@@ -50,7 +50,6 @@ export const SRD_TABLE_BY_KIND = {
   monster: 'monsters',
 } as const satisfies Record<ContentKind, string>;
 export type SrdContentTable = (typeof SRD_TABLE_BY_KIND)[ContentKind];
-export const SRD_CONTENT_TABLES = Object.values(SRD_TABLE_BY_KIND) as SrdContentTable[];
 
 export const SPELL_SCHOOLS = [
   'abjuration',
@@ -207,11 +206,6 @@ export function parseSrdEntry(row: unknown): SrdEntry | null {
 
 export interface SrdSubclass extends SrdEntry {
   classId: string;
-}
-
-export function parseSrdSubclass(row: Tables<'subclasses'>): SrdSubclass | null {
-  const entry = parseSrdEntry(row);
-  return entry && { ...entry, classId: row.class_id };
 }
 
 export interface SrdFeat extends SrdEntry {

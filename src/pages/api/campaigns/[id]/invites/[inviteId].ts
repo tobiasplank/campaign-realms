@@ -1,3 +1,6 @@
+/**
+ * DELETE /api/campaigns/<id>/invites/<inviteId>: revokes an invite ([DB-6]).
+ */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../../../lib/supabase';
 import { json } from '../../../../../lib/http';

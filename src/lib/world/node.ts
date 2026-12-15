@@ -1,4 +1,3 @@
-import { UUID } from '../validate';
 /**
  * Entries of the world register (phase W0): the encrypted payload of
  * campaign content of kind 'world' and its strict parser.
@@ -8,6 +7,7 @@ import { UUID } from '../validate';
  * person lives in a city); `wikiId` optionally links the node's article in
  * the codex.
  */
+import { UUID } from '../validate';
 
 export const WORLD_NODE_VERSION = 1;
 

@@ -1,3 +1,7 @@
+/**
+ * GET/POST /api/admin/settings: platform settings (maintenance, registration,
+ * kill switches) for platform admins, logged in the audit log.
+ */
 import type { APIRoute } from 'astro';
 import { adminRequest } from '../../../lib/auth/admin';
 import { getSystemSettings, invalidateSettingsCache } from '../../../lib/settings';
@@ -102,7 +106,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       JSON.stringify({ success: true, settings: updated }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err) {
+  } catch {
     return new Response(
       JSON.stringify({ success: false, error: 'serverError', message: locals.t('api.serverError') }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }

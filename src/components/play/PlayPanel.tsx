@@ -188,6 +188,7 @@ export function HitPointPill({
     edit.onChange(next, base);
   };
   return (
+    // eslint-disable-next-line jsx-a11y/label-has-associated-control -- the label wraps the input and names it with the text span
     <label className={ring} style={ringStyle(loss, shade)}>
       <span className="realm-hp-ring__face flex flex-col justify-center px-4 min-w-28">
         <span className="block text-2xs text-fg-muted">{label}</span>

@@ -1,4 +1,8 @@
 ---
+/**
+ * Registration form with optional registration invite; the page script posts
+ * to /api/auth/register.
+ */
 import Form from '../base/Form.astro';
 import Input from '../base/Input.astro';
 import Alert from '../base/Alert.astro';
@@ -187,7 +191,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
           return;
         }
         window.location.href = data.text('redirect') || redirect || '/dashboard';
-      } catch (err) {
+      } catch {
         showError('serverError');
         setLoading(false);
       }

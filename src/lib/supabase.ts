@@ -1,3 +1,8 @@
+/**
+ * Supabase clients: the cookie session client per request (`@supabase/ssr`),
+ * the anon client for password checks and the service role client for
+ * server-only writes after a route's own checks ([SEC-3], [SEC-4]).
+ */
 import { createServerClient, parseCookieHeader, type CookieOptions } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import type { AstroCookies } from 'astro';
@@ -66,7 +71,7 @@ export function createSupabaseServerClient(context: { cookies: AstroCookies; req
           } catch (err) {
             // Late auth events (after streaming began) cannot set cookies anymore;
             // the next request refreshes the session again.
-            console.warn('[supabase] Could not persist auth cookie after response start:', name, err);
+            console.warn('[supabase] Could not persist an auth cookie after the response started:', err instanceof Error ? err.name : 'unknown');
           }
         });
       },

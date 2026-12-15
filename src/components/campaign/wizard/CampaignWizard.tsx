@@ -227,8 +227,7 @@ export default function CampaignWizard({
     }
 
     return list;
-    // Only the set of active modules changes the step list.
-  }, [data.modules, mode, canDelete, campaignId, publicId, initial.title, t, dictionary.imageUpload, dictionary.roles, storage, transferCandidates, lang, userId]);
+  }, [mode, canDelete, campaignId, publicId, initial.title, t, dictionary.imageUpload, dictionary.roles, storage, transferCandidates, lang, userId]);
 
   const handleSubmit = async () => {
     setIsSubmitting(true);

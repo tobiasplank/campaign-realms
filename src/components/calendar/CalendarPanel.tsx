@@ -6,7 +6,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
-import Icon from '../base/Icon';
 import NumberField from '../base/NumberField';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
@@ -133,7 +132,7 @@ export default function CalendarPanel(props: CalendarPanelProps) {
 function MonthView(props: { calendar: CalendarPayload; labels: Labels; onPick?: (date: GameDate) => void }) {
   const { calendar, labels: t } = props;
   const [shown, setShown] = useState({ year: calendar.current.year, month: calendar.current.month });
-  // Follow the current date when the DM moves it to another month
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- follow the current date when the DM moves it to another month
   useEffect(() => setShown({ year: calendar.current.year, month: calendar.current.month }), [calendar.current.year, calendar.current.month]);
   const month = Math.min(shown.month, calendar.months.length - 1);
   const grid = useMemo(() => monthGrid(calendar, shown.year, month), [calendar, shown.year, month]);

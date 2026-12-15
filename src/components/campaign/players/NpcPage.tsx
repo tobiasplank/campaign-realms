@@ -166,7 +166,7 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts are fixed for the page; reload only for another NPC, role or signal
   }, [campaignId, identity, props.npcPublicId, isDm, run]);
 
   const backHref = `${campaignPlayersPath(props.campaignPublicId)}?tab=npcs`;

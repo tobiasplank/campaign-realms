@@ -1,8 +1,8 @@
 // GENERATED FILE - do not edit by hand.
-// Source: Supabase project schema (public). Regenerate after every migration
-// with the Supabase MCP tool generate_typescript_types or
-// `supabase gen types typescript --project-id <project-ref> --schema public`.
-// Domain types (roles, modules, ...) live in ./database.types.ts.
+// Source: the local Supabase schema (public), rendered by postgres-meta.
+// Regenerate after every migration with `pnpm db:types` (scripts/gen-types.sh),
+// never from the production database. Domain types (roles, modules, ...)
+// live in ./database.types.ts.
 
 export type Json =
   | string

@@ -151,9 +151,6 @@ export function betterStage(stages: readonly ConditionStage[], id: string | unde
   return index > 0 && index - 1 >= Math.max(0, capIndex) ? stages[index - 1] : null;
 }
 
-/** The best stage ("excellent"), for new goods from a shop */
-export const bestStage = (stages: readonly ConditionStage[]): ConditionStage | null => stages[0] ?? null;
-
 /** Display name: own name, or the dictionary's name of a standard stage */
 export function stageName(stage: ConditionStage, names: Record<StandardStageId, string>): string {
   return stage.name ?? (isStandardStage(stage.id) ? names[stage.id] : stage.id);
@@ -168,12 +165,6 @@ export function armorContribution(contribution: number, stage: ConditionStage | 
   if (!stage || contribution <= 0) return contribution;
   if (stage.unusable) return 0;
   return Math.floor((contribution * (100 - stage.armor)) / 100);
-}
-
-/** Rolled damage after the weapon penalty (rounded down, at least 1) */
-export function weaponDamage(total: number, stage: ConditionStage | null, weaponPenalty: boolean): number {
-  if (!stage || !weaponPenalty || stage.weapon === 0 || total <= 0) return total;
-  return Math.max(1, Math.floor((total * (100 - stage.weapon)) / 100));
 }
 
 /** The weapon can't be used at this stage */

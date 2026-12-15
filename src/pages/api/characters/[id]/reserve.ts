@@ -1,3 +1,7 @@
+/**
+ * POST /api/characters/<id>/reserve: parks a character in a campaign's reserve
+ * or takes it out.
+ */
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../lib/http';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';

@@ -35,8 +35,6 @@ export function wikiCode(id: string): string {
   return code;
 }
 
-export const isWikiCode = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-hjkmnp-tv-z]{10}$/.test(value);
-
 export interface WikiGraph {
   items: WikiItem[];
   byId: Map<string, WikiItem>;

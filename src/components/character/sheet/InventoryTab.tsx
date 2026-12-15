@@ -323,7 +323,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       showToast(e.removeFailed, 'danger');
     }
   };
-  const useItem = async (line: WornItem) => {
+  const consumeItem = async (line: WornItem) => {
     const name = labels.entry('item', line.ref);
     const verb = consumeOf(itemOf(line.ref))?.verb ?? 'apply';
     const restore = equipment?.snapshot();
@@ -567,7 +567,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             dictionary={dictionary}
             dragging={dragging}
             onDragEnd={() => setDragging(null)}
-            onPortrait={(dropped) => (dropped ? void useItem(dropped) : setUsingOpen(true))}
+            onPortrait={(dropped) => (dropped ? void consumeItem(dropped) : setUsingOpen(true))}
             onRefuel={(slot, fuel) => void refuelSlot(slot, fuel)}
             onDetails={(slot, line) => setDetailRef(line.ref, line.condition, slot)}
             choosing={choosing}
@@ -702,7 +702,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           labelOf={labelWithCondition}
           canUse={ledger !== null}
           dictionary={dictionary}
-          onUse={(line) => void useItem(line)}
+          onUse={(line) => void consumeItem(line)}
           onClose={() => setUsingOpen(false)}
         />
       )}

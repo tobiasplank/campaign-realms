@@ -4,7 +4,7 @@
  * others involved, objectives (visible or hidden, with partial rewards),
  * advance, reward, deadline and DM notes.
  */
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useState, type SubmitEvent, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
@@ -152,7 +152,7 @@ export default function QuestEditor(props: QuestEditorProps) {
   const itemOptions = useMemo(() => [{ value: '', label: f.pickItem }, ...context.items.map((item) => ({ value: item.ref, label: item.label }))], [context.items, f.pickItem]);
   const stageOptions = useMemo(() => [{ value: '', label: f.noCondition }, ...context.stages.map((stage) => ({ value: stage.id, label: stageName(stage, dictionary.itemConditions.stages) }))], [context.stages, dictionary, f.noCondition]);
 
-  const submit = (event: FormEvent) => {
+  const submit = (event: SubmitEvent) => {
     event.preventDefault();
     const cleanTitle = title.trim();
     if (!cleanTitle) {

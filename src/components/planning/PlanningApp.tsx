@@ -142,7 +142,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
   useRealtime(props.campaignId, LIVE_TABLES, () => void reload(), { throttleMs: 1000 });
 
   const folders = useMemo(() => sortFolders(load?.folders ?? []), [load]);
-  const allEntries = load?.entries ?? [];
+  const allEntries = useMemo(() => load?.entries ?? [], [load]);
   const links = useMemo(() => backlinks(allEntries), [allEntries]);
   const folder = folders.find((item) => item.id === folderId) ?? folders[0] ?? null;
   const entries = useMemo(() => (folder ? sortEntries(allEntries.filter((entry) => entry.payload.folderId === folder.id)) : []), [allEntries, folder]);

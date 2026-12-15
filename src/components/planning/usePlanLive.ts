@@ -54,6 +54,7 @@ interface Options {
 }
 
 export function usePlanLive({ campaignId, entryId, keys, user }: Options): PlanLive {
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- another entry needs a new document
   const doc = useMemo(() => new Y.Doc(), [entryId]);
   const awareness = useMemo(() => new Awareness(doc), [doc]);
   const [status, setStatus] = useState<LiveStatus>('connecting');

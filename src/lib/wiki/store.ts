@@ -126,7 +126,7 @@ export async function loadWiki(campaignId: string, keys: CampaignKeys, identity:
 // ---------------------------------------------------------------------------
 
 /** Characters, party memberships and the trusted public keys of their players */
-export interface WikiRecipients extends UnlockRecipientsResponse {}
+export type WikiRecipients = UnlockRecipientsResponse;
 
 export async function fetchWikiRecipients(campaignId: string, identity: Identity): Promise<WikiRecipients> {
   const response = await fetchUnlockRecipients(campaignId);

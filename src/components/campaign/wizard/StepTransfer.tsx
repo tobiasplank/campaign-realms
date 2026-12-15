@@ -1,3 +1,7 @@
+/**
+ * Campaign wizard step (settings mode): transfer ownership to a co-owner or
+ * DM.
+ */
 import { useState } from 'react';
 import Alert from '../../base/Alert';
 import ConfirmButton from '../../base/ConfirmButton';

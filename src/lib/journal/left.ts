@@ -8,7 +8,7 @@ import type { Identity } from '../crypto/identity';
 import type { LeftJournalSummary } from '../../pages/api/journal/left';
 import { openPrivateEntries, privateJournalRowWire, type OpenPrivateEntry } from './store';
 import { fetchWire, type ErrorFactory } from '../api/client';
-import { arr, int, looseObject, obj, raw, str, type Parser } from '../api/wire';
+import { arr, looseObject, raw, type Parser } from '../api/wire';
 import type { ExportDocument, ExportEntry } from './export';
 
 export type { LeftJournalSummary };
@@ -54,13 +54,7 @@ const leftError: ErrorFactory = (status) => new Error(`left journal request fail
 
 const request = <T>(url: string, init: RequestInit | undefined, parser: Parser<T>): Promise<T> => fetchWire(url, init, parser, leftError);
 
-const summaryWire: Parser<LeftJournalSummary> = obj({ campaignId: str, title: str, leftAt: str, entries: int });
-
 const leftUrl = (campaignId?: string) => (campaignId ? `/api/journal/left?campaign=${encodeURIComponent(campaignId)}` : '/api/journal/left');
-
-export async function fetchLeftJournals(): Promise<LeftJournalSummary[]> {
-  return (await request(leftUrl(), undefined, looseObject({ journals: arr(summaryWire) }))).journals;
-}
 
 export async function openLeftJournal(campaignId: string, identity: Identity): Promise<{ entries: OpenPrivateEntry[]; unreadable: number }> {
   const body = await request(leftUrl(campaignId), undefined, looseObject({ entries: arr(privateJournalRowWire) }));

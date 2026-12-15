@@ -1,3 +1,7 @@
+/**
+ * GET/POST /api/campaigns/<id>/npcs: the campaign's NPCs (ciphertext and
+ * metadata) and creating one (DM roles).
+ */
 import type { APIRoute } from 'astro';
 import { json } from '../../../../../lib/http';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../../lib/characters/server';

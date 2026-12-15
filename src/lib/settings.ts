@@ -1,3 +1,8 @@
+/**
+ * Platform settings (`system_settings`: maintenance, registration, kill
+ * switches, limits) with a short in-process cache. Reads fail open to the
+ * defaults so a settings outage never locks everyone out.
+ */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, SystemSettings } from '../types/database.types';
 import { createSupabaseServiceClient } from './supabase';

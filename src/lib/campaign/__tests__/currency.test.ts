@@ -3,7 +3,6 @@ import {
   STANDARD_VALUES,
   addPurses,
   purseDelta,
-  convertValue,
   defaultCurrencyBook,
   exchangeCoins,
   isEvenExchange,
@@ -85,8 +84,6 @@ describe('coins', () => {
 
   it('converts between currencies exactly and recognizes even exchanges', () => {
     // 1 crown = 12 leaves = 300 copper = 3 GP
-    expect(convertValue(12, crowns, srd)).toBe(300);
-    expect(convertValue(300, srd, crowns)).toBe(12);
     expect(isEvenExchange({ 'srd:sp': -10, 'srd:gp': 1 }, book)).toBe(true);
     expect(isEvenExchange({ 'srd:sp': -9, 'srd:gp': 1 }, book)).toBe(false);
     expect(isEvenExchange({ 'srd:gp': -3, 'crowns:crown': 1 }, both)).toBe(false);

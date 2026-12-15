@@ -1,3 +1,8 @@
+/**
+ * GET/PATCH/DELETE /api/campaigns/<id>/settings: campaign title, description,
+ * languages, cover, modules and rules for owners and co-owners; deletion by
+ * the owner.
+ */
 import type { APIRoute } from 'astro';
 import { CAMPAIGN_IMAGE_USES, cropsToJson, parseImageCrops } from '../../../../lib/images/crop';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';

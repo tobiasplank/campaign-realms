@@ -1,3 +1,7 @@
+/**
+ * Campaign wizard step (settings mode): delete the campaign after confirmation
+ * (owner only).
+ */
 import { useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';

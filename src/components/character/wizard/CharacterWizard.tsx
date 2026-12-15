@@ -252,6 +252,7 @@ function Editor({
   const noteCampaign = () => {
     if (campaign && stored.current && chosenParties) rememberDraftCampaign(stored.current.id, { campaign: campaign.publicId, parties: chosenParties });
   };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the campaign is fixed for the wizard; only a new party choice is remembered
   useEffect(noteCampaign, [chosenParties]);
 
   /** Writes every changed section of the latest draft */
@@ -313,6 +314,7 @@ function Editor({
     } finally {
       lastSaveAt.current = Date.now();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- noteCampaign reads only the campaign and the parties, which the list covers
   }, [content, identity, labels, dictionary, assignedRules, campaign, campaignId, reserve]);
 
   const runSave = useCallback(() => {
@@ -581,6 +583,7 @@ function Loader({
     const t = rest.dictionary.premade;
     if (premade) showToast(formatMessage(t.wizardNotice, { name: localize(premade.name, rest.lang) }), 'info', 8000);
     else if (premadeMissing) showToast(t.wizardUnavailable, 'warning', 8000);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the notice shows once per page load
   }, []);
   useEffect(() => {
     if (!record || record.rekeyRequired) return;
@@ -592,7 +595,7 @@ function Loader({
           : { kind: 'failed' },
       ),
     );
-    // The content is fixed while the wizard is open
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the content is fixed while the wizard is open
   }, [record, identity]);
 
   // Edits must not be saved with keys the former campaign still holds.

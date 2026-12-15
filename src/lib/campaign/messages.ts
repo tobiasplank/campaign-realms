@@ -28,10 +28,8 @@ export type LogRetention = MessageRetention;
 export const DEFAULT_MESSAGE_RETENTION: MessageRetention = { mode: 'days', days: 30, sessions: 3 };
 export const DEFAULT_LOG_RETENTION: LogRetention = { mode: 'days', days: 90, sessions: 10 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 const isIntInRange = (value: unknown, min: number, max: number): value is number =>
-  Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+  typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 
 /** Validates untrusted input (API bodies); null when invalid */
 export function parseMessageRetention(value: unknown): MessageRetention | null {
@@ -42,21 +40,3 @@ export function parseMessageRetention(value: unknown): MessageRetention | null {
   if (!isIntInRange(sessions, MESSAGE_RETENTION_SESSIONS_MIN, MESSAGE_RETENTION_SESSIONS_MAX)) return null;
   return { mode, days, sessions };
 }
-
-/**
- * Oldest creation time a campaign keeps, same rule as
- * private.message_retention_cutoff: the number of days, the start of the
- * N-th most recent session (everything while there are fewer) or no limit.
- */
-export function messageRetentionCutoff(
-  retention: MessageRetention,
-  sessionStarts: readonly Date[],
-  now: Date = new Date(),
-): Date {
-  if (retention.mode === 'unlimited') return new Date(-8.64e15);
-  if (retention.mode === 'days') return new Date(now.getTime() - retention.days * DAY_MS);
-  const newestFirst = sessionStarts.map((date) => date.getTime()).sort((a, b) => b - a);
-  return new Date(newestFirst[retention.sessions - 1] ?? -8.64e15);
-}
-
-export const isMessageExpired = (createdAt: Date, cutoff: Date): boolean => createdAt.getTime() < cutoff.getTime();

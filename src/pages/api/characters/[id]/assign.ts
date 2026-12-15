@@ -1,3 +1,6 @@
+/**
+ * POST /api/characters/<id>/assign: brings an own character into a campaign.
+ */
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../lib/http';
 import { base64ByteLength, toCharacterSection } from '../../../../lib/characters/wire';

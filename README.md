@@ -61,18 +61,19 @@ The `.env*.example` files are templates without values. Real `.env` files are ne
 | `pnpm build` | Build the production server to `./dist/` |
 | `pnpm preview` | Preview the production build locally |
 | `pnpm astro …` | Run Astro CLI commands such as `astro check` |
+| `pnpm check` | Type and template check (0 errors, 0 warnings, 0 hints) |
+| `pnpm test` | Run the Vitest suite |
 | `pnpm dlx supabase start` / `stop` | Start or stop the local Supabase stack |
 | `pnpm dlx supabase migration new <name>` | Create a new migration file |
 | `pnpm dlx supabase migration up` | Apply pending migrations to the local database |
 | `pnpm dlx supabase db diff` | Show schema drift between migrations and the local database |
-| `node scripts/verify-asset-pipeline.mjs` | Check the asset / WebP pipeline |
 
 ## Project structure
 
 ```text
 /
 ├── public/                  Static files (favicons)
-├── scripts/                 Verification scripts and the Node compat shim
+├── scripts/                 SRD build and seed scripts, icon build and the Node compat shim
 ├── src/
 │   ├── components/
 │   │   ├── base/            Shared UI primitives (Button, Card, Input, Form, …)

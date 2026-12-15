@@ -1,3 +1,7 @@
+/**
+ * Campaign wizard step (settings mode): storage use of the campaign against
+ * its quota.
+ */
 import MeterRow from '../../base/MeterRow';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import { formatMessage } from '../../../lib/ui/format';

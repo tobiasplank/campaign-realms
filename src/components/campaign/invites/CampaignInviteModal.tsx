@@ -72,7 +72,7 @@ export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) 
   const [expiresInDays, setExpiresInDays] = useState<ExpiryDays>(DEFAULT_INVITE_EXPIRY_DAYS);
   const [maxUses, setMaxUses] = useState<MaxUses>(null);
 
-  const errorFor = (code: string | undefined, fallback: string) => (code === 'forbidden' ? t.forbidden : fallback);
+  const errorFor = useCallback((code: string | undefined, fallback: string) => (code === 'forbidden' ? t.forbidden : fallback), [t.forbidden]);
 
   const loadInvites = useCallback(async () => {
     setLoading(true);
@@ -86,7 +86,7 @@ export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) 
     } finally {
       setLoading(false);
     }
-  }, [apiBase]);
+  }, [apiBase, errorFor, t.loadError]);
 
   useEffect(() => {
     const open = () => setIsOpen(true);

@@ -397,7 +397,3 @@ function rewrapInventoryOnce(keys: CampaignKeys, identity: Identity): void {
 export function cachedCampaignKeys(campaignId: string): CampaignKeys | null {
   return cache.get(campaignId) ?? null;
 }
-
-export function forgetCampaignKeys(): void {
-  cache.clear();
-}

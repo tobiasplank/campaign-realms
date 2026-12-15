@@ -1,3 +1,7 @@
+/**
+ * POST /api/admin/plan-limits: storage and ownership limits per user and
+ * campaign, for platform admins.
+ */
 import type { APIRoute } from 'astro';
 import { adminRequest } from '../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../lib/audit';

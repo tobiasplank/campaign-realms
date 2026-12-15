@@ -40,11 +40,14 @@ const isObject = (value: unknown): value is Unknown => typeof value === 'object'
 export function parseTextFragment(value: unknown): TextFragmentPayload | null {
   if (!isObject(value) || value.v !== FRAGMENT_VERSION || !Object.keys(value).every((key) => ['v', 'entryId', 'audience', 'text', 'held', 'also'].includes(key))) return null;
   if (value.held !== undefined && value.held !== true) return null;
-  const also = value.also === undefined ? [] : value.also;
-  if (!Array.isArray(also) || also.length > 8 || !also.every((id) => typeof id === 'string' && UUID.test(id))) return null;
-  if (typeof value.entryId !== 'string' || !UUID.test(value.entryId) || !isAudienceKey(value.audience)) return null;
-  if (typeof value.text !== 'string' || value.text.length > FRAGMENT_LIMITS.text) return null;
-  return { v: FRAGMENT_VERSION, entryId: value.entryId.toLowerCase(), audience: value.audience as string, text: value.text, ...(value.held ? { held: true as const } : {}), ...(also.length > 0 ? { also: (also as string[]).map((id) => id.toLowerCase()) } : {}) };
+  const rawAlso = value.also === undefined ? [] : value.also;
+  if (!Array.isArray(rawAlso) || rawAlso.length > 8) return null;
+  const also = rawAlso.filter((id): id is string => typeof id === 'string' && UUID.test(id));
+  if (also.length !== rawAlso.length) return null;
+  const { entryId, audience, text } = value;
+  if (typeof entryId !== 'string' || !UUID.test(entryId) || !isAudienceKey(audience)) return null;
+  if (typeof text !== 'string' || text.length > FRAGMENT_LIMITS.text) return null;
+  return { v: FRAGMENT_VERSION, entryId: entryId.toLowerCase(), audience, text, ...(value.held ? { held: true as const } : {}), ...(also.length > 0 ? { also: also.map((id) => id.toLowerCase()) } : {}) };
 }
 
 /** Parses a `veils` map of a text payload; undefined when invalid */

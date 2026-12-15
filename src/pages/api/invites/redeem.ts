@@ -1,3 +1,7 @@
+/**
+ * POST /api/invites/redeem: joins a campaign with an invite code
+ * (redeem_campaign_invite, [DB-6]).
+ */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../lib/supabase';
 import { json, readJsonOrNull } from '../../../lib/http';

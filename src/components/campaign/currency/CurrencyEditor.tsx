@@ -38,7 +38,7 @@ import { ContentRequestError } from '../../../lib/campaignContent/client';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import CoinIcon from './CoinIcon';
-import { coinAbbr, coinName, currencyName, smallestCoin } from './labels';
+import { coinAbbr, coinName, smallestCoin } from './labels';
 
 interface CurrencyEditorProps {
   campaignId: string;

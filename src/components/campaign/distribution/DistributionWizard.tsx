@@ -362,8 +362,7 @@ function Loader(props: Inner) {
     return () => {
       active = false;
     };
-    // The context is set once; reloading storages on every change would loop
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the context is set once; reloading storages on every change would loop
   }, [isDm, parties.ready, parties.parties, campaignId, context?.keys]);
 
   if (!isDm && !leaderPartyId) return <Alert tone="warning">{t.notAllowed}</Alert>;
@@ -517,8 +516,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       short,
       storageShort,
     };
-    // `before` reads context, which is stable for the wizard's life
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `before` reads context, which is stable for the wizard's life
   }, [data, book, direction, characters.join(), npcs.join(), storages.join()]);
 
   const remainderText = (remainder: Record<string, number>) =>

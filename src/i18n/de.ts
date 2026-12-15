@@ -1,3 +1,7 @@
+/**
+ * German dictionary: same keys as en.ts, "du" address and the German SRD
+ * 5.2.1 terms ([I18N-2], [I18N-3], [I18N-5]).
+ */
 import type { TranslationDictionary } from "./en";
 
 export const de: TranslationDictionary = {
@@ -733,6 +737,7 @@ export const de: TranslationDictionary = {
       subtext: "Administratoren können sich weiterhin über das administrative Kontrollzentrum anmelden.",
       retryButton: "Status prüfen (Neu laden)",
       adminLoginLink: "Admin-Anmeldung",
+      statusLine: "Status: Wartungsmodus aktiv",
     },
     limitsSection: {
       heading: "Limits & Kontingente",
@@ -1890,7 +1895,7 @@ export const de: TranslationDictionary = {
       spell: "Zauber",
       item: "Gegenstände",
       monster: "Monster",
-      commoner: "Commoners",
+      commoner: "Gemeine",
     },
     kindTags: {
       class: "Klasse",
@@ -1901,7 +1906,7 @@ export const de: TranslationDictionary = {
       spell: "Zauber",
       item: "Gegenstand",
       monster: "Monster",
-      commoner: "Commoner",
+      commoner: "Gemeiner",
     },
     visibility: { party: "Gruppe", gm: "Nur SL", selected: "Ausgewählte Spieler" },
     challengeRating: "HG {cr}",
@@ -1964,8 +1969,8 @@ export const de: TranslationDictionary = {
   },
   contentWizard: {
     titles: {
-      new: { class: "Neue Klasse", subclass: "Neue Unterklasse", species: "Neue Spezies", background: "Neuer Hintergrund", feat: "Neues Talent", commoner: "Neuer Commoner", creature: "Neue Kreatur", spell: "Neuer Zauber", item: "Neuer Gegenstand" },
-      edit: { class: "Klasse bearbeiten", subclass: "Unterklasse bearbeiten", species: "Spezies bearbeiten", background: "Hintergrund bearbeiten", feat: "Talent bearbeiten", commoner: "Commoner bearbeiten", creature: "Kreatur bearbeiten", spell: "Zauber bearbeiten", item: "Gegenstand bearbeiten" },
+      new: { class: "Neue Klasse", subclass: "Neue Unterklasse", species: "Neue Spezies", background: "Neuer Hintergrund", feat: "Neues Talent", commoner: "Neuer Gemeiner", creature: "Neue Kreatur", spell: "Neuer Zauber", item: "Neuer Gegenstand" },
+      edit: { class: "Klasse bearbeiten", subclass: "Unterklasse bearbeiten", species: "Spezies bearbeiten", background: "Hintergrund bearbeiten", feat: "Talent bearbeiten", commoner: "Gemeinen bearbeiten", creature: "Kreatur bearbeiten", spell: "Zauber bearbeiten", item: "Gegenstand bearbeiten" },
     },
     subtitle: "Geschrieben auf {language}. Namen und Texte sind Ende-zu-Ende verschlüsselt.",
     languages: { en: "Englisch", de: "Deutsch" },
@@ -2323,17 +2328,17 @@ export const de: TranslationDictionary = {
       rangeInvalid: "Die maximale Reichweite darf nicht kürzer sein als die normale.",
     },
     commoner: {
-      intro: "Ein Commoner ist eine wiederverwendbare Vorlage mit zwei Teilen. Die Gruppe sieht nur den ersten, und erst wenn du ihn aufdeckst.",
+      intro: "Ein Gemeiner ist eine wiederverwendbare Vorlage mit zwei Teilen. Die Gruppe sieht nur den ersten, und erst wenn du ihn aufdeckst.",
       role: "Rolle oder Titel",
       roleHint: "Zum Beispiel „Wirtin der Goldenen Gans“",
       appearance: "Aussehen",
       publicDescription: "Was die Gruppe weiß",
       revealed: "Für die Gruppe aufgedeckt",
-      revealedHint: "Aus: Nur SL-Rollen sehen den Commoner. An: Alle Mitglieder sehen diesen Teil, nie den SL-Teil.",
+      revealedHint: "Aus: Nur SL-Rollen sehen den Gemeinen. An: Alle Mitglieder sehen diesen Teil, nie den SL-Teil.",
       motives: "Motive",
       secrets: "Geheimnisse",
       gmNotes: "SL-Notizen",
-      statBlockIntro: "Gib dem Commoner Kampfwerte: einen Werteblock, zum Beispiel aus einer SRD-Vorlage wie Wache, Adliger oder Magier, oder Klassenstufen wie bei einem Spielercharakter.",
+      statBlockIntro: "Gib dem Gemeinen Kampfwerte: einen Werteblock, zum Beispiel aus einer SRD-Vorlage wie Wache, Adliger oder Magier, oder Klassenstufen wie bei einem Spielercharakter.",
       blankStatBlock: "Leerer Werteblock",
       fromTemplate: "Aus einer SRD-Vorlage",
       removeStatBlock: "Werteblock entfernen",
@@ -2344,7 +2349,7 @@ export const de: TranslationDictionary = {
       rulesLoading: "Regelinhalte werden geladen...",
       rulesFailed: "Die Regelinhalte konnten nicht geladen werden. Versuche es später erneut.",
       sheetStep: "Charakterbogen",
-      sheetText: "Die Werte des Commoners aus Klasse, Spezies, Hintergrund und Attributen. Offene Punkte verhindern das Speichern nicht.",
+      sheetText: "Die Werte des Gemeinen aus Klasse, Spezies, Hintergrund und Attributen. Offene Punkte verhindern das Speichern nicht.",
     },
     preview: { title: "Vorschau", empty: "Gib einen Namen ein, um die Vorschau zu sehen." },
     vocabulary: {
@@ -3595,7 +3600,7 @@ export const de: TranslationDictionary = {
     showAll: "Alle anzeigen",
     stranger: "Unbekannt",
     strangerPortrait: "Eine Gestalt im Schatten",
-    intro: "Einmalige Nichtspielercharaktere dieser Kampagne: Händler, Herrscher, Gefährten und Rivalen. Wiederverwendbare Vorlagen wie eine Torwache sind Commoner im Kampagneninhalt.",
+    intro: "Einmalige Nichtspielercharaktere dieser Kampagne: Händler, Herrscher, Gefährten und Rivalen. Wiederverwendbare Vorlagen wie eine Torwache sind Gemeine im Kampagneninhalt.",
     introPlayer: "Nichtspielercharaktere, die du kennst oder spielst.",
     empty: "Noch keine NPCs.",
     emptyPlayer: "Du kennst noch keine NPCs.",
@@ -3668,10 +3673,10 @@ export const de: TranslationDictionary = {
     inventoryEmpty: "Der NPC trägt noch nichts bei sich.",
     equip: "Ausrüstung ändern",
     open: "Öffnen",
-    template: "Aus einem Commoner erstellen",
+    template: "Aus einem Gemeinen erstellen",
     templateHint: "Übernimmt Name, Rolle und Aussehen. Danach ist der NPC unabhängig.",
-    templateStatBlock: "Werteblock des Commoners übernehmen",
-    templateBuild: "Klassenstufen des Commoners übernehmen",
+    templateStatBlock: "Werteblock des Gemeinen übernehmen",
+    templateBuild: "Klassenstufen des Gemeinen übernehmen",
     templateCombatHint: "Der NPC bekommt eine eigenständige Kopie als Kampfblatt; du kannst sie auf der NPC-Seite ändern.",
     noTemplate: "Keine Vorlage",
     statBlock: {
@@ -3682,7 +3687,7 @@ export const de: TranslationDictionary = {
       saved: "Der Werteblock wurde gespeichert.",
       create: "Werteblock anlegen",
       edit: "Werteblock bearbeiten",
-      none: "Noch kein Werteblock. Beginne leer oder kopiere einen aus dem SRD, deinen Kreaturen, Commonern oder anderen NPCs.",
+      none: "Noch kein Werteblock. Beginne leer oder kopiere einen aus dem SRD, deinen Kreaturen, Gemeinen oder anderen NPCs.",
       baseStep: "Grundlage",
       baseIntro: "Durchsuche die Werteblöcke, die du kopieren kannst, oder beginne mit einem leeren. Die Kopie ist eigenständig: Spätere Änderungen am Original erreichen den NPC nicht.",
       name: "Name des Werteblocks",
@@ -3697,7 +3702,7 @@ export const de: TranslationDictionary = {
       loadFailed: "Der Werteblock konnte nicht geladen werden. Bitte versuche es erneut.",
       pickFirst: "Wähle einen Werteblock oder beginne leer.",
       cr: "HG {cr}",
-      sources: { new: "Leerer Werteblock", srd: "SRD", creature: "Kreatur", commoner: "Commoner", npc: "NPC" },
+      sources: { new: "Leerer Werteblock", srd: "SRD", creature: "Kreatur", commoner: "Gemeiner", npc: "NPC" },
       summaryStep: "Zusammenfassung",
       summaryIntro: "Prüfe den Werteblock. Name, Geschichte und Porträt bleiben im Profil des NPC.",
       replacesBuild: "Der NPC hat ein Blatt mit Klassenstufen. Der Werteblock ersetzt es beim Speichern, Trefferpunkte und andere Spielwerte beginnen neu.",

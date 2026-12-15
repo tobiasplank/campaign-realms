@@ -1,3 +1,7 @@
+/**
+ * POST /api/auth/login: password sign-in by email or user name on the cookie
+ * session; answers dictionary codes the login page translates.
+ */
 import type { APIRoute } from 'astro';
 import { createSupabaseServiceClient } from '../../../lib/supabase';
 import { getSystemSettings } from '../../../lib/settings';

@@ -402,7 +402,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       ...srdOf('spell').filter((entry) => !excluded.has(srdKey('spell', entry.slug))).map((entry) => ({ value: entry.slug, label: name(entry) })),
       ...library.entries.filter((entry) => entry.kind === 'spell' && !parseContentRef(entry.payload.lineageId)).map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload) })),
     ].sort((a, b) => a.label.localeCompare(b.label, lang)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- labels only depend on the language; srdOf follows props.srd
     [props.srd, library, excluded, lang],
   );
 
@@ -413,7 +413,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         .filter((entry) => entry.kind === 'class' && !parseContentRef(entry.payload.lineageId))
         .map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload) })),
     ],
-    // eslint-free: labels only depend on the language
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- labels only depend on the language
     [srdClasses, library, excluded, lang],
   );
   const subclassClass = useEntryData(library, 'class', kind === 'subclass' ? data.subclass.classRef || null : null);
@@ -428,6 +428,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         .filter((entry) => entry.kind === 'feat' && !parseContentRef(entry.payload.lineageId) && parseContentData('feat', entry.payload.data)?.category === 'origin')
         .map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload), variants: null })),
     ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- labels only depend on the language; srdOf follows props.srd
     [props.srd, library, excluded, lang],
   );
   const backgroundFeat = useEntryData(library, 'feat', kind === 'background' ? data.background.feat || null : null);
@@ -962,7 +963,7 @@ function Loader({ props, identity }: { props: ContentWizardProps; identity: Iden
     return () => {
       active = false;
     };
-    // The page props never change; the identity is fixed once unlocked
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the page props never change; the identity is fixed once unlocked
   }, [identity]);
 
   if (state.kind === 'loading') {

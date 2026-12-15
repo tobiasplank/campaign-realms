@@ -1,3 +1,7 @@
+/**
+ * Admin audit log: `logAdminAction` writes one row of `admin_audit_logs`
+ * per admin action (service role), with the client IP for abuse checks.
+ */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '../types/database.types';
 import { createSupabaseServiceClient } from './supabase';

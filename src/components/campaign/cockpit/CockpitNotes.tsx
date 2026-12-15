@@ -14,7 +14,7 @@
  * Character names need the roster, which the cockpit does not hold; they show
  * as unknown here and resolve in the journal.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { getTranslations, type Locale } from '../../../i18n';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
@@ -174,7 +174,7 @@ export default function CockpitNotes({ userId, campaignId, lang, journalHref, la
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [bullets]);
 
-  const send = async (event?: FormEvent) => {
+  const send = async (event?: SubmitEvent) => {
     event?.preventDefault();
     const note = draft.trim();
     if (!identity || !note || sending) return;

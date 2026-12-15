@@ -35,7 +35,7 @@ export function useAdvancementFlags(
 
   // Only what decides the flags; the caller rebuilds its list on every render
   const key = characters.map((character) => `${character.id}:${character.ownerId}:${character.level ?? ''}`).join('|');
-  const candidates = useMemo(() => characters, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const candidates = useMemo(() => characters, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- keyed by what decides the flags; the caller rebuilds its list on every render
 
   useEffect(() => {
     if (!enabled || !identity || !rules) {
@@ -60,7 +60,7 @@ export function useAdvancementFlags(
     return () => {
       active = false;
     };
-  }, [enabled, campaignId, identity, rules?.advancement, rules?.playerAdvancement, candidates, run]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [enabled, campaignId, identity, rules?.advancement, rules?.playerAdvancement, candidates, run]); // eslint-disable-line react-hooks/exhaustive-deps -- only the two advancement flags of the rules are read
 
   return enabled ? flags : NONE;
 }

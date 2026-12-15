@@ -1,3 +1,7 @@
+/**
+ * Campaign wizard step: character rules (ability score methods, levels,
+ * approval, advancement).
+ */
 import Checkbox from '../../base/Checkbox';
 import SegmentedControl from '../../base/SegmentedControl';
 import Toggle from '../../base/Toggle';

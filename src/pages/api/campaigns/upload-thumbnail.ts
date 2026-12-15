@@ -1,3 +1,7 @@
+/**
+ * POST /api/campaigns/upload-thumbnail: stores a campaign cover through the
+ * media quota ([SEC-9]).
+ */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { json, readFormBody } from '../../../lib/http';

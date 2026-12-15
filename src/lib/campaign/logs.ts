@@ -116,11 +116,6 @@ export const isLogSort = (value: unknown): value is LogSort => includes(LOG_SORT
 const RANK: Record<LogSeverity, number> = { info: 1, warning: 2, error: 3 };
 export const severityRank = (severity: LogSeverity): number => RANK[severity];
 
-/** The lowest severity an event can have (mirrors private.log_severity_floor) */
-export function severityFloor(event: LogEvent): LogSeverity {
-  return event === 'character.sheet_changed' || event === 'character.submitted' || event === 'advancement.requested' ? 'warning' : 'info';
-}
-
 /** Whether an entry of `severity` notifies someone with `level` */
 export const notifies = (severity: LogSeverity, level: LogNotifyLevel): boolean => level !== 'none' && RANK[severity] >= RANK[level];
 

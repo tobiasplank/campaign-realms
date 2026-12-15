@@ -1,3 +1,7 @@
+/**
+ * POST /api/admin/campaigns/suspend: suspends a campaign with a reason, logged
+ * in the audit log.
+ */
 import type { APIRoute } from 'astro';
 import { adminRequest } from '../../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../../lib/audit';
@@ -76,7 +80,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       JSON.stringify({ success: true, message: locals.t('api.admin.suspended') }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err) {
+  } catch {
     return new Response(
       JSON.stringify({ success: false, error: 'serverError', message: locals.t('api.serverError') }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }

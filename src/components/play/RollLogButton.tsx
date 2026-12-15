@@ -5,7 +5,7 @@
  * this device only (src/lib/play/rollLog.ts), so it works with and without
  * a campaign.
  */
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import Button from '../base/Button';
 import FloatingActionButton from '../base/FloatingActionButton';
 import Icon from '../base/Icon';
@@ -13,7 +13,8 @@ import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import { DIE_SIZES, type DieSize } from '../../lib/play/dice';
 import { addTrayDie, trayCounts } from '../../lib/play/diceTray';
-import { clearRollLog, restoreRollLog, useRollLog } from '../../lib/play/rollLog';
+import { clearRollLog, restoreRollLog } from '../../lib/play/rollLog';
+import { useRollLog } from './useRollLog';
 import { formatMessage } from '../../lib/ui/format';
 import { showUndoToast } from '../../lib/ui/toast';
 import { localDice, rollDetail, useRoller } from './useRoller';
@@ -57,7 +58,7 @@ export default function RollLogButton({ userId, lang, dictionary: given }: RollL
   };
 
   /** Rolls only here; the tray keeps the formula for another roll */
-  const rollFree = (event: FormEvent) => {
+  const rollFree = (event: SubmitEvent) => {
     event.preventDefault();
     const text = formula.trim();
     const entry = roller.formula('dice', formatMessage(t.freeRoll, { dice: localDice(text.toLowerCase().replaceAll('w', 'd'), t) }), text);

@@ -8,7 +8,7 @@
  * public keys only.
  */
 import { cryptoMemoryStore } from './memoryStore';
-import { clearIdentitySession, restoreIdentitySession, saveIdentitySession } from './identitySession';
+import { restoreIdentitySession, saveIdentitySession } from './identitySession';
 import {
   createNewIdentityVault,
   ensureSigningKeys,
@@ -243,9 +243,4 @@ export async function adoptRecoveredKeys(userId: string, privateKeys: HybridPriv
   cryptoMemoryStore.setIdentity(userId, privateKeys, publicKeys);
   await saveIdentitySession(userId, privateKeys, publicKeys);
   return true;
-}
-
-export async function lockIdentity(): Promise<void> {
-  cryptoMemoryStore.lock();
-  await clearIdentitySession();
 }

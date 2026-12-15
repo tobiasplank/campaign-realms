@@ -1,3 +1,7 @@
+/**
+ * POST /api/campaigns/<id>/owner: transfers ownership to a co-owner or DM, who
+ * already holds the DM key.
+ */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
 import { json, readJsonBody } from '../../../../lib/http';

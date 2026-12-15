@@ -18,7 +18,7 @@ import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import { castOptions, castWith, type CastOption } from '../../lib/play/spellbook';
-import { actionEvents, rollAttack, type SpellAction } from '../../lib/encounters/actions';
+import { actionEvents, type SpellAction } from '../../lib/encounters/actions';
 import type { OutgoingEvent } from '../../lib/encounters/client';
 import { actionKind, parseDamage, type AttackMode, type AttackOption, type AttackOutcome } from '../../lib/encounters/events';
 import type { AttackRecord, Combatant, EncounterState } from '../../lib/encounters/state';
@@ -74,7 +74,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   }, [preferred, actors, actorPid]);
   useEffect(() => {
     if (state.turn && actors.some((item) => item.pid === state.turn)) setActorPid(state.turn);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- follow the turn only; a manual choice stays until the next turn
   }, [state.turn]);
 
   const actor = state.combatants.find((item) => item.pid === actorPid);

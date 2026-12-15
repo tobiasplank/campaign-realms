@@ -1,0 +1,92 @@
+/**
+ * Dictionary checks (audit fix plan WP-22, F-A10-11; replaces the planned
+ * dictionary script): English and German have the same keys and placeholders,
+ * German never keeps an English text by accident ([I18N-2]) and server code
+ * never translates without the request's locale ([I18N-4]).
+ */
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { de } from '../de';
+import { en } from '../en';
+
+type Leaf = { path: string; en: string; de: unknown };
+
+function leaves(english: unknown, german: unknown, path = '', out: Leaf[] = []): Leaf[] {
+  if (typeof english === 'string') {
+    out.push({ path, en: english, de: german });
+    return out;
+  }
+  if (english && typeof english === 'object') {
+    const other = german && typeof german === 'object' ? (german as Record<string, unknown>) : {};
+    for (const [key, value] of Object.entries(english)) leaves(value, other[key], path ? `${path}.${key}` : key, out);
+  }
+  return out;
+}
+
+function keysOf(value: unknown, path = '', out: string[] = []): string[] {
+  if (value && typeof value === 'object') for (const [key, child] of Object.entries(value)) keysOf(child, path ? `${path}.${key}` : key, out);
+  else out.push(path);
+  return out;
+}
+
+const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
+
+/**
+ * Words German shares with English (SRD terms the German SRD keeps, loan
+ * words, names, units and abbreviations); a text made only of these, or one
+ * without lower-case letters (code formats), may be the same in both languages.
+ */
+const SHARED_WORDS = new Set(
+  `campaignrealms dashboard details problem feedback system google github online audits status administrator banner avatar timer minute journal quests
+   navigation int cha charisma religion neutral illusion expertise option name srd version initiative material ritual text monster mod bonus maximum normal
+   npc npcs alternative finesse aberration verbal deep forest ancient gold midnight realm amethyst sanctum cinzel eb garamond inter png jpeg webp max
+   mb h fa optional reserve in ring original trivial temp bank info codex person planet region register quest`
+    .split(/\s+/)
+    .filter(Boolean),
+);
+
+const sharedText = (text: string) =>
+  !/[a-z]/.test(text) ||
+  text
+    .replace(/\{\w+\}/g, ' ')
+    .toLowerCase()
+    .split(/[^a-zäöüß]+/)
+    .filter((word) => word.length > 0)
+    .every((word) => SHARED_WORDS.has(word) || /^[a-z]$/.test(word));
+
+describe('dictionaries', () => {
+  const all = leaves(en, de);
+
+  it('have the same keys', () => {
+    expect(keysOf(de).sort()).toEqual(keysOf(en).sort());
+  });
+
+  it('use the same placeholders in both languages', () => {
+    const mismatched = all.filter((leaf) => typeof leaf.de !== 'string' || placeholders(leaf.de).join() !== placeholders(leaf.en).join());
+    expect(mismatched.map((leaf) => leaf.path)).toEqual([]);
+  });
+
+  it('keep no English text in German', () => {
+    const same = all.filter((leaf) => leaf.de === leaf.en && !sharedText(leaf.en));
+    expect(same.map((leaf) => `${leaf.path} = ${leaf.en}`)).toEqual([]);
+  });
+});
+
+function sourceFiles(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (name === '__tests__' || name === 'i18n') continue;
+    if (statSync(path).isDirectory()) sourceFiles(path, out);
+    else if (/\.(ts|tsx|astro)$/.test(name)) out.push(path);
+  }
+  return out;
+}
+
+describe('server translations', () => {
+  it('always name the locale', () => {
+    // translate(locale, key, params): a key in the first place means the locale was left out
+    const missing = sourceFiles('src').filter((path) => /\btranslate\(\s*['"`][a-zA-Z]+\./.test(readFileSync(path, 'utf8')));
+    expect(missing).toEqual([]);
+  });
+});

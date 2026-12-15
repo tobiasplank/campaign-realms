@@ -1,3 +1,8 @@
+/**
+ * Localization core ([I18N-4]): locale resolution per request, the typed
+ * dictionaries and `translate` / `translator`, which throw on unknown keys
+ * in development and tests.
+ */
 import { en, type TranslationDictionary } from "./en";
 import { de } from "./de";
 

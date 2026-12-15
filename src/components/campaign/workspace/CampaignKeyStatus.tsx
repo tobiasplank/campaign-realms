@@ -80,6 +80,7 @@ function Runner({ campaignId, campaignPublicId, identity, labels }: { campaignId
     return () => {
       active = false;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the toast texts are fixed for the page
   }, [campaignId, identity, run]);
 
   if (failed) return <Alert tone="danger">{labels.failed}</Alert>;

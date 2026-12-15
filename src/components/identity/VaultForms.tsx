@@ -3,7 +3,7 @@
  * page), the vault onboarding after registration (/onboarding/vault) and the
  * unlock step after login (/login/unlock).
  */
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type SubmitEvent, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
@@ -74,7 +74,7 @@ export function VaultCreateForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = async (event: FormEvent) => {
+  const handleSubmit = async (event: SubmitEvent) => {
     event.preventDefault();
     const invalid = validateNewPassword(labels, password, confirm);
     if (invalid) {
@@ -214,7 +214,7 @@ export function VaultUnlockForm({
     setError(null);
   };
 
-  const handleUnlock = async (event: FormEvent) => {
+  const handleUnlock = async (event: SubmitEvent) => {
     event.preventDefault();
     setBusy(true);
     setError(null);
@@ -228,7 +228,7 @@ export function VaultUnlockForm({
     }
   };
 
-  const handleRecover = async (event: FormEvent) => {
+  const handleRecover = async (event: SubmitEvent) => {
     event.preventDefault();
     const invalid = validateNewPassword(labels, newPassword, confirm);
     if (invalid) {

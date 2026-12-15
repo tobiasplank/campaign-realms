@@ -1,4 +1,10 @@
-import { defineMiddleware } from 'astro:middleware';
+/**
+ * Request middleware: binds locale and translator, the Supabase clients and
+ * the user to `locals`, then guards pages and API routes (bans, maintenance,
+ * second factor via mfaGate, admin, vault onboarding) and adds the security
+ * headers to every answer (audit fix plan WP-06, WP-11, WP-22).
+ */
+import { defineMiddleware, sequence } from 'astro:middleware';
 import { createSupabaseServerClient, createSupabaseServiceClient } from './lib/supabase';
 import { readProfileFlags } from './lib/auth/profileFlags';
 import { hasMfaFactor, mfaGate, readSessionAssurance, MFA_CHALLENGE_PATH, MFA_SETUP_PATH } from './lib/auth/mfaGate';
@@ -7,11 +13,12 @@ import { resolveLocale, translator } from './i18n';
 import { json, safeRedirectPath } from './lib/http';
 import { needsVaultOnboarding, VAULT_ONBOARDING_PATH, VAULT_UNLOCK_PATH } from './lib/auth/vaultOnboarding';
 import { PASSWORD_RESET_PATH } from './lib/auth/passwordReset';
+import { withSecurityHeaders } from './lib/securityHeaders';
 
 const PROTECTED_ROUTES = ['/dashboard', '/campaigns', '/characters', '/profile', '/settings', '/admin', '/onboarding', VAULT_UNLOCK_PATH, PASSWORD_RESET_PATH];
 const AUTH_ROUTES = ['/login', '/register'];
 
-export const onRequest = defineMiddleware(async (context, next) => {
+const guard = defineMiddleware(async (context, next) => {
   const { pathname, search } = context.url;
 
   // Resolve user / request locale
@@ -93,7 +100,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
         hasIdentity,
       };
     }
-  } catch (err) {
+  } catch {
     user = null;
   }
 
@@ -289,3 +296,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   return next();
 });
+
+/** Security headers on every answer, redirects and errors of the guard included (SEC-11) */
+const headers = defineMiddleware(async (_context, next) => withSecurityHeaders(await next(), import.meta.env.DEV));
+
+export const onRequest = sequence(headers, guard);

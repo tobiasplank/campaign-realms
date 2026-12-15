@@ -1,3 +1,7 @@
+/**
+ * POST /api/user/profile: changes the user's public name and avatar (the only
+ * profile columns users may write, [DB-1]).
+ */
 import type { APIRoute } from 'astro';
 import { createSupabaseAnonClient, createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { json, readJsonOrNull } from '../../../lib/http';

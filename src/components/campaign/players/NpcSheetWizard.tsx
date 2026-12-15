@@ -142,8 +142,7 @@ function Editor(props: NpcSheetWizardProps & { identity: Identity; dictionary: T
       references: loaded.sheet?.value.references ?? {},
       ...(loaded.sheet?.value.companions ? { companions: loaded.sheet.value.companions } : {}),
     }),
-    // The draft starts once from what was loaded
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the draft starts once from what was loaded
     [],
   );
   const [data, setData] = useState<CharacterDraft>(initial);

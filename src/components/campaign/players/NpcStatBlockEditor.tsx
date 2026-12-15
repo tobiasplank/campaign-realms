@@ -241,8 +241,7 @@ function Editor(props: NpcStatBlockEditorProps & { identity: Identity; dictionar
     if (!sheet) return { name: '', source: 'new', basedOn: null, form: null, original: null };
     const form = creatureFromMonster(sheet.statBlock, lang, refs.names);
     return { name: localize(sheet.name, lang), source: sheet.source, basedOn: null, form, original: { name: sheet.name, data: sheet.statBlock, form: JSON.stringify(form) } };
-    // The draft starts once from what was loaded
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the draft starts once from what was loaded
   }, []);
   const [data, setData] = useState<Draft>(initial);
   const [submitting, setSubmitting] = useState(false);

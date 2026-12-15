@@ -1,3 +1,7 @@
+/**
+ * POST/DELETE /api/campaigns/<id>/npcs/<npcId>: saves an NPC's sealed sections
+ * and grants, or deletes the NPC (DM roles).
+ */
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../../lib/http';
 import { parseSectionEnvelope } from '../../../../../lib/crypto/characterSections';

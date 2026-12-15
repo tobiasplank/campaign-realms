@@ -1,3 +1,6 @@
+/**
+ * POST /api/auth/logout: ends the cookie session.
+ */
 import type { APIRoute } from 'astro';
 import { errorCode } from '../../../lib/api/errors';
 

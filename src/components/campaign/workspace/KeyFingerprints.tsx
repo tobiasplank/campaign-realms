@@ -69,6 +69,7 @@ export default function KeyFingerprints({ lang, userId, campaignId }: KeyFingerp
     return () => {
       active = false;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the language is fixed for the page
   }, [campaignId, userId, run]);
 
   // Own keys come from the unlocked vault, never from the server's list.

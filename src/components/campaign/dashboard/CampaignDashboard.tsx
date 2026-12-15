@@ -45,7 +45,7 @@ import { usePartyData } from '../workspace/CampaignParties';
 import { loadWiki } from '../../../lib/wiki/store';
 import { fetchWikiReads, markWikiRead, newWikiEntries } from '../../../lib/wiki/reads';
 import { wikiTitlesOf } from '../../../lib/wiki/titles';
-import { useEncounterTitles } from '../../../lib/encounters/titles';
+import { useEncounterTitles } from '../../encounters/useEncounterTitles';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { fetchWire, type ErrorFactory } from '../../../lib/api/client';
 import { arr, looseObject, nullable, obj, raw, str, type Parser } from '../../../lib/api/wire';

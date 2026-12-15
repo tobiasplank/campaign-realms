@@ -1,3 +1,7 @@
+/**
+ * POST /api/auth/register: creates an account when registration is open or a
+ * registration invite is valid; answers dictionary codes.
+ */
 import type { APIRoute } from 'astro';
 import { escapeLike } from '../../../lib/validate';
 import { createSupabaseServiceClient } from '../../../lib/supabase';

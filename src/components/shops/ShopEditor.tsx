@@ -5,7 +5,7 @@
  * copper. Campaign items in the stock keep their name, category and price
  * as stocked, so customers who can't open the item see the same price.
  */
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useState, type SubmitEvent, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
@@ -140,7 +140,7 @@ export default function ShopEditor(props: ShopEditorProps) {
     return [{ value: '', label: f.pickWho }, ...list.map((entry) => ({ value: entry.id, label: entry.name }))];
   };
 
-  const submit = (event: FormEvent) => {
+  const submit = (event: SubmitEvent) => {
     event.preventDefault();
     const cleanName = name.trim();
     if (!cleanName) {

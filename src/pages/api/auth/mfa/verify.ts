@@ -1,3 +1,7 @@
+/**
+ * POST /api/auth/mfa/verify: confirms a new TOTP factor and stores the digests
+ * of fresh recovery codes.
+ */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
@@ -42,7 +46,7 @@ export const POST: APIRoute = async (context) => {
     const trimmedCode = code.trim();
 
     // 1. Verify TOTP code with Supabase Auth MFA
-    const { data: verifyData, error: verifyError } = await supabase.auth.mfa.challengeAndVerify({
+    const { error: verifyError } = await supabase.auth.mfa.challengeAndVerify({
       factorId,
       code: trimmedCode,
     });

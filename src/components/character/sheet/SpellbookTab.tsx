@@ -263,7 +263,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
       return [...(favored.length > 0 ? [['favorites', favored] as const] : []), ...levels];
     };
     return { ready: byLevel(list.filter((entry) => !entry.bookOnly)), learned: byLevel(list.filter((entry) => entry.bookOnly)) };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts are fixed for the page
   }, [shownEntries, filter, content, name, lang, visible, play?.state, play?.limits, favorites]);
   const levels = useMemo(() => [...new Set(shownEntries.map((entry) => entry.level))].sort((a, b) => a - b), [shownEntries]);
 

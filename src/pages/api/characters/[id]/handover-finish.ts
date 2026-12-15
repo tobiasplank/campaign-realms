@@ -1,3 +1,7 @@
+/**
+ * POST /api/characters/<id>/handover-finish: the new owner re-encrypts a
+ * handed-over character in its campaign.
+ */
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../lib/http';
 import { CHARACTER_SECTIONS } from '../../../../lib/crypto/characterSections';

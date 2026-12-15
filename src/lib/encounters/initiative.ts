@@ -43,11 +43,6 @@ export interface DerivedSheet {
   content: RulesContent;
 }
 
-/** Initiative modifier by character id; characters that can't be read are left out */
-export async function loadInitiativeModifiers(input: InitiativeInput): Promise<Map<string, number>> {
-  return new Map([...(await loadCharacterSheets(input))].map(([id, derived]) => [id, derived.sheet.initiative]));
-}
-
 /** Derived sheets by character id; characters that can't be read are left out */
 export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<string, DerivedSheet>> {
   const builds = new Map<string, CharacterBuild>();

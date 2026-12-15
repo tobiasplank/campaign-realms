@@ -56,7 +56,7 @@ export default function SessionTimer({ lang, campaignId, isDm, initial }: Sessio
       window.clearInterval(interval);
       window.clearTimeout(atEnd);
     };
-  }, [state?.durationMs, state?.overdue, session?.plannedEndAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [state?.durationMs, state?.overdue, session?.plannedEndAt]); // eslint-disable-line react-hooks/exhaustive-deps -- the timer restarts only when its schedule changes
 
   useEffect(() => {
     if (!isDm || !state?.overdue || !session?.plannedEndAt || toasted.current === session.plannedEndAt) return;
@@ -76,7 +76,7 @@ export default function SessionTimer({ lang, campaignId, isDm, initial }: Sessio
       '--realm-session-delay': `${-Math.max(elapsed, 0)}ms`,
       '--realm-session-minutes': String(Math.max(Math.round(state.durationMs / 60000), 1)),
     } as CSSProperties;
-  }, [session?.startedAt, session?.plannedEndAt, state?.durationMs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [session?.startedAt, session?.plannedEndAt, state?.durationMs]); // eslint-disable-line react-hooks/exhaustive-deps -- the animation follows only the schedule
 
   if (!session?.plannedEndAt || !state) return null;
 

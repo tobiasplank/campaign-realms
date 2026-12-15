@@ -110,7 +110,7 @@ export default function PartyStorage(props: PartyStorageProps) {
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts are fixed for the page; reload only for another party, role or signal
   }, [campaignId, identity, partyId, isDm, run]);
 
   const act = async (key: string, work: () => Promise<unknown>, done: string) => {

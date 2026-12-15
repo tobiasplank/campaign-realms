@@ -12,6 +12,7 @@
 import type { CampaignCharacterRules } from '../campaign/rules';
 import { CHARACTER_SECTIONS, parseSectionEnvelope, type CharacterSectionName, type SectionEnvelope } from '../crypto/characterSections';
 import { signingKeysWire } from '../crypto/keysWire';
+import { hasOnly, isObject } from '../validate';
 import { arr, bool, int, narrowed, nullable, obj, oneOf, record, str, WireError, type Parser } from '../api/wire';
 
 /** Request bodies of section writes (plan section 6.6): 256 KiB ciphertext in base64 plus signature and key */
@@ -219,8 +220,8 @@ export interface SealedSectionInput {
 export function parseSealedSections(value: unknown): SealedSectionInput[] | null {
   if (!Array.isArray(value) || value.length === 0 || value.length > CHARACTER_SECTIONS.length) return null;
   const sealed: SealedSectionInput[] = [];
-  for (const entry of value as unknown[]) {
-    const item = (entry ?? {}) as Record<string, unknown>;
+  for (const item of value) {
+    if (!isObject(item) || !hasOnly(item, ['section', 'envelope'])) return null;
     const section = toCharacterSection(item.section);
     const envelope = parseSectionEnvelope(item.envelope);
     if (!section || !envelope || sealed.some((other) => other.section === section)) return null;

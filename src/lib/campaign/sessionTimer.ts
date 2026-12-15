@@ -8,9 +8,6 @@
 export const MAX_SESSION_MS = 24 * 60 * 60 * 1000;
 /** Steps for extending a running session, in minutes */
 export const SESSION_EXTEND_STEPS = [15, 30] as const;
-/** Share of time left below which the bar turns amber, and red */
-export const SESSION_BAR_MID = 0.5;
-export const SESSION_BAR_END = 0.15;
 
 export interface RunningSession {
   id: string;

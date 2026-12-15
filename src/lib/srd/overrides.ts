@@ -157,8 +157,6 @@ export function overriddenFacts<T extends { level?: number; school?: string; cha
   return result;
 }
 
-/** Overrides by `<kind>:<slug>` */
-export type OverrideMap = ReadonlyMap<string, SrdOverride>;
 export const overrideKey = (kind: ContentKind, slug: string) => `${kind}:${slug}`;
 
 /** WebP (RIFF....WEBP) or JPEG (FF D8 FF) by content, never by the declared type */

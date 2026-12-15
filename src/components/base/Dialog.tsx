@@ -30,6 +30,7 @@ export default function Dialog({ open, title, description, onClose, closeLabel, 
   }, [open]);
 
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- a click on the backdrop closes; the native dialog closes with Escape
     <dialog
       ref={ref}
       className={`realm-dialog ${size === 'lg' ? 'realm-dialog--lg' : ''}`}

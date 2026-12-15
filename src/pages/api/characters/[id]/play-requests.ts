@@ -1,3 +1,7 @@
+/**
+ * GET/POST/DELETE /api/characters/<id>/play-requests: sealed play requests
+ * from DM roles to the owner's browser ([DOM-TRADES-AND-WORN-ITEMS]).
+ */
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../lib/http';
 import { base64ByteLength, base64ToBytea, byteaToBase64 } from '../../../../lib/characters/wire';

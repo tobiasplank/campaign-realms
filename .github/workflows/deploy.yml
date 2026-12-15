@@ -41,8 +41,10 @@ jobs:
       - name: Install, check and test
         run: |
           pnpm install --frozen-lockfile
-          pnpm exec astro check
-          pnpm exec vitest run
+          pnpm check
+          pnpm lint
+          pnpm test
+          pnpm srd:check
 
       # No Supabase values at build time: the server reads them from the
       # .env on the container at runtime.

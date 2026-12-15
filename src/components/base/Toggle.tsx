@@ -46,6 +46,7 @@ export default function Toggle({
         </label>
       )}
 
+      {/* eslint-disable-next-line jsx-a11y/label-has-associated-control -- the switch input inside carries the label or aria-label */}
       <label
         htmlFor={id}
         className={`toggle-control relative inline-flex items-center cursor-pointer shrink-0 toggle--${size} toggle--${variant} toggle--shape-rounded`}

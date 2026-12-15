@@ -154,11 +154,6 @@ function installActivityTracking(): void {
   window.addEventListener('keydown', onActivity, { passive: true });
 }
 
-/** Listens for unlocks and locks in other tabs; call once per page with a signed-in user */
-export function watchIdentitySession(): void {
-  ensureChannel();
-}
-
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------

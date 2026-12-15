@@ -1,3 +1,7 @@
+/**
+ * POST /api/auth/mfa/enroll: starts enrolling a TOTP factor (QR code and
+ * secret for the authenticator app).
+ */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { hasMfaFactor, readSessionAssurance } from '../../../../lib/auth/mfaGate';

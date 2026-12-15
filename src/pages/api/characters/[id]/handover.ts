@@ -1,3 +1,7 @@
+/**
+ * POST /api/characters/<id>/handover: a DM role hands a created character to a
+ * member with keys wrapped in the DM's browser.
+ */
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../lib/http';
 import { base64ByteLength, toCharacterSection } from '../../../../lib/characters/wire';

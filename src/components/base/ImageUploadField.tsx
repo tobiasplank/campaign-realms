@@ -151,6 +151,7 @@ export default function ImageUploadField({
             {value.stats && (
               <span className="absolute bottom-2 left-2 px-2.5 py-1 rounded text-2xs font-semibold flex items-center gap-1.5 bg-surface border border-line-accent text-accent">
                 <Icon name="zap" />
+                {/* eslint-disable-next-line no-restricted-syntax -- a format name, the same in every language */}
                 <span>WebP</span>
                 <span aria-hidden="true">·</span>
                 <span>{formatBytes(value.stats.compressedSize, document.documentElement.lang)}</span>

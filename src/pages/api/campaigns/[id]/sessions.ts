@@ -1,3 +1,7 @@
+/**
+ * GET/POST /api/campaigns/<id>/sessions: the running game session and its
+ * planning folder; DM roles start, extend and end sessions.
+ */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
 import { json, readJsonOrNull } from '../../../../lib/http';

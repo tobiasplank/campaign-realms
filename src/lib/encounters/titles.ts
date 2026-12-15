@@ -3,7 +3,6 @@
  * title is inside each encounter's encrypted start event and is read in
  * the browser with the campaign key.
  */
-import { useEffect, useState } from 'react';
 import { ensureCampaignKeys } from '../campaign/keys';
 import { decryptCampaignMessage } from '../crypto/campaignCrypto';
 import type { Identity } from '../crypto/identity';
@@ -34,20 +33,3 @@ export async function loadEncounterTitles(campaignId: string, identity: Identity
   );
   return titles;
 }
-
-/** Encounter titles, opened once a log entry names an encounter */
-export function useEncounterTitles(campaignId: string, identity: Identity, needed: boolean): ReadonlyMap<string, string> {
-  const [titles, setTitles] = useState<ReadonlyMap<string, string> | null>(null);
-  useEffect(() => {
-    if (!needed || titles !== null) return;
-    loadEncounterTitles(campaignId, identity)
-      .then(setTitles)
-      .catch((err) => {
-        console.warn('[logs] Opening encounter titles failed:', err);
-        setTitles(new Map());
-      });
-  }, [needed, titles, campaignId, identity]);
-  return titles ?? EMPTY;
-}
-
-const EMPTY: ReadonlyMap<string, string> = new Map();

@@ -6,6 +6,7 @@
 import type { APIContext, AstroGlobal } from 'astro';
 import { resolveLocale, type Locale, translate } from '../../i18n';
 import { json } from '../http';
+import { logApiError } from '../api/errors';
 import { createSupabaseServerClient } from '../supabase';
 import { limitErrorResponse } from '../storage/media';
 import { isPublicId } from '../campaign/invites';
@@ -83,7 +84,7 @@ export function characterWriteError(
   if (error.code === '42501') return errorResponse('forbidden', 403, locale);
   if (error.code === '23505') return errorResponse('revisionConflict', 409, locale);
   if (error.code === '23514' || error.code === '23503' || error.code === '22P02') return errorResponse('invalidRequest', 400, locale);
-  console.error('[characters] Write failed:', error.code, error.message);
+  logApiError('characters', 'Write failed', error);
   return errorResponse('saveFailed', 500, locale);
 }
 

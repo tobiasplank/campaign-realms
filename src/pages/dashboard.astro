@@ -1,4 +1,8 @@
 ---
+/**
+ * Dashboard: the user's campaigns and characters (ciphertext; the cards
+ * decrypt in the browser) and private journals kept after leaving.
+ */
 import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../lib/images/crop';
 import Layout from '../layouts/Layout.astro';
 import Card from '../components/base/Card.astro';
@@ -15,6 +19,7 @@ import type { CampaignRole } from '../types/database.types';
 import { toCampaignRole } from '../lib/campaign/roles';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../lib/supabase';
 import { toAssetProxyUrl } from '../lib/assets';
+import { logApiError } from '../lib/api/errors';
 import { resolveLocale } from '../i18n';
 import CharacterCards, { type CampaignLink } from '../components/character/CharacterCards';
 import { loadOwnCharacters } from '../lib/characters/server';
@@ -71,7 +76,7 @@ try {
     }
   }
 } catch (e) {
-  console.error('Error fetching campaigns for dashboard:', e);
+  logApiError('dashboard', 'Loading the campaigns failed', e);
 }
 
 // Characters: only ciphertext and metadata here; the cards decrypt in the browser.

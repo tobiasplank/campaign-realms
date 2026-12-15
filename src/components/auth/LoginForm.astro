@@ -1,4 +1,8 @@
 ---
+/**
+ * Sign-in form (password or user name) with SSO buttons; the page script posts
+ * to /api/auth/login and translates its answer codes.
+ */
 import Form from '../base/Form.astro';
 import Input from '../base/Input.astro';
 import Link from '../base/Link.astro';
@@ -147,7 +151,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
         }
 
         window.location.href = data.text('redirect') || redirect || '/dashboard';
-      } catch (err) {
+      } catch {
         showError('serverError');
         setLoading(false);
       }

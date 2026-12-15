@@ -1,3 +1,7 @@
+/**
+ * POST /api/characters/<id>/shares: grants section keys to other members or
+ * the DM key.
+ */
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../lib/http';
 import { base64ByteLength, base64ToBytea, OPTIONAL_SHARES, PLAY_STATE_SHARE } from '../../../../lib/characters/wire';

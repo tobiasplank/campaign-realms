@@ -691,7 +691,7 @@ function QuestDetails(props: DetailsProps) {
         return fragment ? formatMessage(dictionary.secretPassages.onlyFor, { audience: audienceLabel(fragment.payload.audience, names, { dmOnly: dictionary.codex.audience.dmOnly, unknown }) }) : undefined;
       },
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts are fixed for the page
     [quest.fragments, payload.veils, dictionary, props.partyNames, props.characterNames],
   );
   const rewardLines = (reward: QuestReward) => {

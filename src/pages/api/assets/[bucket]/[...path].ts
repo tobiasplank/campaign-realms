@@ -1,3 +1,7 @@
+/**
+ * GET/DELETE /api/assets/<bucket>/<path>: serves or deletes a stored file
+ * after can_read_media / can_delete_media ([SEC-9]).
+ */
 export const prerender = false;
 
 import type { APIRoute } from 'astro';

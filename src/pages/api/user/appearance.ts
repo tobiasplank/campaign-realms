@@ -1,3 +1,7 @@
+/**
+ * GET/POST /api/user/appearance: the appearance settings (theme, color mode,
+ * fonts, motion) in cookies and, for signed-in users, the account metadata.
+ */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../lib/supabase';
 import {

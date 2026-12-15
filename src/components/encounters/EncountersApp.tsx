@@ -323,7 +323,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     else {
       setEditing({ quick: true, extra: { key: participantKey(), source: fight.source, ref: fight.ref, count: 1, side: 'enemies', ...(fight.label ? { label: fight.label } : {}) } });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a fight link opens once, when its sources are ready
   }, [fight, sources, keys, running.loaded]);
 
   useEffect(() => {

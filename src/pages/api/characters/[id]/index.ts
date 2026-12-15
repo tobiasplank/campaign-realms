@@ -1,3 +1,7 @@
+/**
+ * PATCH/DELETE /api/characters/<id>: changes a character's status or deletes
+ * it with its portrait.
+ */
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../lib/http';
 import { createSupabaseServiceClient } from '../../../../lib/supabase';

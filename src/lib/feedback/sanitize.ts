@@ -76,6 +76,7 @@ export function scrubQuotes(value: string): string {
   for (const pattern of PAIRED) text = text.replace(pattern, hold);
   for (const pattern of SINGLE_QUOTED) text = text.replace(pattern, hold);
   text = text.replace(UNPAIRED, '<text>');
+  // eslint-disable-next-line no-control-regex -- strips control characters on purpose
   return text.replace(/\u0001(\d+)\u0002/g, (_, index: string) => kept[Number(index)] ?? '');
 }
 
@@ -83,6 +84,7 @@ export function scrubQuotes(value: string): string {
 const CODE_SEGMENT = /^(?=.*\d)(?=.*[a-z])[a-z0-9_-]{6,}$/i;
 
 export function scrubText(value: string, max: number, quotes = true): string {
+  // eslint-disable-next-line no-control-regex -- strips control characters on purpose
   let text = value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
   if (quotes) text = scrubQuotes(text);
   for (const [pattern, replacement] of RULES) text = text.replace(pattern, replacement);

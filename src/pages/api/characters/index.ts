@@ -1,3 +1,7 @@
+/**
+ * GET/POST /api/characters: the user's own characters, and creating a
+ * character or a reserve character for a campaign.
+ */
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../lib/http';
 import { characterRequest, characterWriteError, errorResponse, loadOwnCharacters, UUID } from '../../../lib/characters/server';

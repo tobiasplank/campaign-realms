@@ -1,16 +1,11 @@
 ---
+/**
+ * Base primitive ([ARCH-3]): semantic heading h1 to h6 with sizes,
+ * gold/amber/muted variants and optional reveal animation.
+ */
 import type { HTMLAttributes } from 'astro/types';
 
-const headingOptions = {
-  h1: 'h1',
-  h2: 'h2',
-  h3: 'h3',
-  h4: 'h4',
-  h5: 'h5',
-  h6: 'h6',
-} as const;
-
-type HeadingTag = keyof typeof headingOptions;
+type HeadingTag = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
 
 interface Props extends HTMLAttributes<'h1'> {
   tagName?: HeadingTag;

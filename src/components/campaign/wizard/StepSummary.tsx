@@ -1,3 +1,6 @@
+/**
+ * Campaign wizard step: summary of all choices before saving.
+ */
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import CampaignPreviewCard from './CampaignPreviewCard';
 import { formatMessage } from '../../../lib/ui/format';

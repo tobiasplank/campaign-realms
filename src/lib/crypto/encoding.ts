@@ -34,15 +34,6 @@ export function bytesToHex(bytes: Uint8Array): string {
     .join('');
 }
 
-export function hexToBytes(hex: string): Uint8Array {
-  const clean = hex.replace(/[^0-9a-fA-F]/g, '');
-  const bytes = new Uint8Array(clean.length / 2);
-  for (let i = 0; i < bytes.length; i++) {
-    bytes[i] = parseInt(clean.substring(i * 2, i * 2 + 2), 16);
-  }
-  return bytes;
-}
-
 export function utf8ToBytes(str: string): Uint8Array {
   return new TextEncoder().encode(str);
 }

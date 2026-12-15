@@ -34,7 +34,7 @@ import { parseShop, parseShopSecret, type ShopPayload, type ShopSecretPayload } 
 import { parseJournalComment, parseJournalEntry, type JournalCommentPayload, type JournalEntryPayload } from '../journal/entry';
 import { parseAdvancementLedger, type AdvancementLedger } from '../campaign/advancements';
 import { parseCurrencyBook, type CurrencyBook } from '../campaign/currency';
-import { CONTENT_KINDS, parseContentRef, parseLocalizedText, SRD_RULESET, type ContentKind, type LocalizedText } from '../srd/content';
+import { parseContentRef, parseLocalizedText, SRD_RULESET, type ContentKind, type LocalizedText } from '../srd/content';
 import { validateContentData, validateCommonerData } from '../srd/schema';
 import { parseCharacterBuild } from '../rules/srd521/parse';
 import type { Json } from '../../types/supabase.generated';
@@ -391,9 +391,3 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
 
 export const isCharacterOptionKind = (kind: CampaignContentKind): kind is CharacterOptionKind =>
   (CHARACTER_OPTION_KINDS as readonly string[]).includes(kind);
-
-/** SRD kind that a campaign kind overrides (creatures override monsters) */
-export function srdKindOf(kind: CampaignContentKind): ContentKind | null {
-  if (kind === 'creature') return 'monster';
-  return (CONTENT_KINDS as readonly string[]).includes(kind) ? (kind as ContentKind) : null;
-}

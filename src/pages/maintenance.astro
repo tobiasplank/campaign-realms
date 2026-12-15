@@ -1,4 +1,8 @@
 ---
+/**
+ * Maintenance page shown while the platform is in maintenance mode (admins can
+ * still sign in).
+ */
 import Layout from '../layouts/Layout.astro';
 import Card from '../components/base/Card.astro';
 import Heading from '../components/base/Heading.astro';
@@ -71,7 +75,7 @@ const maintenanceMessage = settings.maintenance_message;
       </Card>
 
       <p class="text-xs text-fg-faint font-mono">
-        Status: Maintenance Mode Active • CampaignRealms Security Gate
+        {t('admin.maintenance.statusLine')}
       </p>
     </div>
   </div>

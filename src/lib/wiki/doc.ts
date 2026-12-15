@@ -1,4 +1,3 @@
-import { UUID } from '../validate';
 /**
  * Text of a wiki entry (phase P3): a structured document in the shape of the
  * TipTap / ProseMirror JSON, never HTML. The parser keeps a fixed set of
@@ -11,6 +10,7 @@ import { UUID } from '../validate';
  * fragments (secrets.ts) and leave a `veil` / `veilBlock` placeholder when
  * the DM chose to show a veil.
  */
+import { UUID } from '../validate';
 
 export const WIKI_DOC_LIMITS = { nodes: 20_000, depth: 24, text: 200_000, href: 2_000 } as const;
 

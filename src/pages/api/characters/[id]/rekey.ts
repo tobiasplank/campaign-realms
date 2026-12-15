@@ -1,3 +1,7 @@
+/**
+ * POST /api/characters/<id>/rekey: replaces all sections with a new key
+ * version sealed in the browser.
+ */
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../lib/http';
 import { CHARACTER_SECTIONS } from '../../../../lib/crypto/characterSections';

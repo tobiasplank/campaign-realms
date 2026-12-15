@@ -157,7 +157,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
     return () => {
       active = false;
     };
-    // `props` only changes with the page
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `props` only changes with the page
   }, [records, identity, dictionary]);
 
   const requests = parties.memberships.filter((row) => row.status === 'requested').length;
@@ -302,7 +302,7 @@ function useTab(available: readonly PlayerTab[]): [PlayerTab, (tab: PlayerTab) =
     const requested = FORMER_TABS[param] ?? param;
     const match = PLAYER_TABS.find((candidate) => candidate === requested);
     if (match && available.includes(match)) setTab(match);
-    // Read once on load
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- read once on load
   }, []);
   const change = (next: PlayerTab) => {
     setTab(next);

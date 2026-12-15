@@ -5,7 +5,7 @@
  * (phase P5d); they also appear in "All messages". Members write in
  * "All messages" and "Chat only". Everything is decrypted in the browser.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import Icon from '../../base/Icon';
 import SegmentedControl from '../../base/SegmentedControl';
 import { getTranslations, type Locale } from '../../../i18n';
@@ -95,7 +95,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
 
   const encounterLines = useMemo(
     () => (encounter?.encounter ? describeEncounter(encounter.events, encounter.authority, t.encounter, dictionary.encounters.run.health, dictionary.encounters.attack.outcomes, dictionary.contentWizard.vocabulary.conditions, dictionary.rules.abilities) : []),
-    [encounter, t.encounter, dictionary.encounters.run.health, dictionary.encounters.attack.outcomes, dictionary.contentWizard.vocabulary.conditions],
+    [encounter, t.encounter, dictionary.encounters.run.health, dictionary.encounters.attack.outcomes, dictionary.contentWizard.vocabulary.conditions, dictionary.rules.abilities],
   );
 
   // Oldest first, like a chat
@@ -123,7 +123,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
   const canWrite = tab === 'all' || tab === 'chat';
   const time = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' });
 
-  const send = async (event: FormEvent) => {
+  const send = async (event: SubmitEvent) => {
     event.preventDefault();
     if (!identity || sending || !draft.trim()) return;
     setSending(true);

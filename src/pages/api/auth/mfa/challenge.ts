@@ -1,3 +1,7 @@
+/**
+ * POST /api/auth/mfa/challenge: raises the session to aal2 with a TOTP code or
+ * a one-time recovery code.
+ */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
@@ -120,7 +124,7 @@ export const POST: APIRoute = async (context) => {
 
       const verifiedFactor = factorsData.totp.find((f) => f.status === 'verified') || factorsData.totp[0];
 
-      const { data: verifyData, error: verifyError } = await supabase.auth.mfa.challengeAndVerify({
+      const { error: verifyError } = await supabase.auth.mfa.challengeAndVerify({
         factorId: verifiedFactor.id,
         code: trimmedCode,
       });

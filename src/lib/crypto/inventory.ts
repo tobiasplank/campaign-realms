@@ -53,19 +53,6 @@ export function wrapInventoryKeyFor(
   return sealKeyHybrid(key, keyAad(ctx, recipient, dmKeyVersion), publicKeys);
 }
 
-export async function wrapInventoryKey(
-  key: Uint8Array,
-  ctx: InventoryContext,
-  dmKeyVersion: number,
-  dmPublicKeys: HybridPublicKeys,
-  ownerPublicKeys: HybridPublicKeys,
-): Promise<{ dmWrappedKey: string; ownerWrappedKey: string }> {
-  return {
-    dmWrappedKey: await wrapInventoryKeyFor(key, ctx, 'dm', dmKeyVersion, dmPublicKeys),
-    ownerWrappedKey: await wrapInventoryKeyFor(key, ctx, 'owner', dmKeyVersion, ownerPublicKeys),
-  };
-}
-
 export function unwrapInventoryKey(
   wrapped: string,
   ctx: InventoryContext,

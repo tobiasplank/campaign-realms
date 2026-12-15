@@ -103,7 +103,7 @@ export default function CatalogDetail({ group, dictionary, locale, identity, sou
     return () => {
       active = false;
     };
-    // Reload when a version changes
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when a version changes
   }, [group.lineageId, group.members.map((member) => `${member.contentId}@${member.revision}`).join(','), sources, identity]);
 
   // Version history: DM roles of the campaign, where the version is readable

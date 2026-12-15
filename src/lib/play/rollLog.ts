@@ -1,9 +1,9 @@
 /**
  * The latest dice rolls of the signed-in user, kept on this device only
  * (localStorage, one list per user). It works without a campaign; nothing is
- * sent to the server. Components subscribe through `useRollLog`.
+ * sent to the server. Components subscribe through `useRollLog`
+ * (src/components/play/useRollLog.ts).
  */
-import { useSyncExternalStore } from 'react';
 import type { RollMode } from './dice';
 
 export const ROLL_LOG_LIMIT = 50;
@@ -53,19 +53,20 @@ const isEntry = (value: unknown): value is RollEntry => {
 };
 
 const cache = new Map<string, { raw: string | null; entries: RollEntry[] }>();
-const EMPTY: RollEntry[] = [];
+/** The list while nothing is stored (stable, so React sees no change) */
+export const EMPTY_ROLL_LOG: RollEntry[] = [];
 
 export function readRollLog(userId: string): RollEntry[] {
-  if (typeof localStorage === 'undefined') return EMPTY;
+  if (typeof localStorage === 'undefined') return EMPTY_ROLL_LOG;
   const raw = localStorage.getItem(storageKey(userId));
   const cached = cache.get(userId);
   if (cached && cached.raw === raw) return cached.entries;
-  let entries: RollEntry[] = EMPTY;
+  let entries: RollEntry[] = EMPTY_ROLL_LOG;
   try {
     const parsed: unknown = raw ? JSON.parse(raw) : [];
-    entries = Array.isArray(parsed) ? parsed.filter(isEntry).slice(0, ROLL_LOG_LIMIT) : EMPTY;
+    entries = Array.isArray(parsed) ? parsed.filter(isEntry).slice(0, ROLL_LOG_LIMIT) : EMPTY_ROLL_LOG;
   } catch {
-    entries = EMPTY;
+    entries = EMPTY_ROLL_LOG;
   }
   cache.set(userId, { raw, entries });
   return entries;
@@ -101,7 +102,8 @@ export function restoreRollLog(userId: string, cleared: readonly RollEntry[]): v
   write(userId, [...current, ...cleared.filter((entry) => !known.has(entry.id))]);
 }
 
-function subscribe(callback: () => void): () => void {
+/** Calls `callback` whenever a roll log changes, in this tab or another */
+export function subscribeRollLog(callback: () => void): () => void {
   const onStorage = (event: StorageEvent) => {
     if (event.key?.startsWith('realm-roll-log:')) callback();
   };
@@ -111,8 +113,4 @@ function subscribe(callback: () => void): () => void {
     window.removeEventListener(EVENT, callback);
     window.removeEventListener('storage', onStorage);
   };
-}
-
-export function useRollLog(userId: string): RollEntry[] {
-  return useSyncExternalStore(subscribe, () => readRollLog(userId), () => EMPTY);
 }

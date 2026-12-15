@@ -23,6 +23,7 @@ export interface Companion {
 export const COMPANION_LIMITS = { count: 10, name: 80 } as const;
 
 const ID = /^[a-z0-9]{1,24}$/;
+// eslint-disable-next-line no-control-regex -- rejects control characters on purpose
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
 export const isCompanionId = (value: unknown): value is string => typeof value === 'string' && ID.test(value);
@@ -45,7 +46,8 @@ export function creatureSlug(creature: string): string | null {
 export const isCompanionName = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0 && value.length <= COMPANION_LIMITS.name && !CONTROL.test(value);
 
-export const newCompanionId = (): string => Math.random().toString(36).slice(2, 12) || 'companion';
+/** A new companion id; `random` is injected in tests ([TEST-5]) */
+export const newCompanionId = (random: () => number = Math.random): string => random().toString(36).slice(2, 12) || 'companion';
 
 /** Strict parser of the companion list in the decrypted sheet; null when malformed */
 export function parseCompanions(value: unknown): Companion[] | null {
@@ -71,14 +73,4 @@ export function addCompanion(list: readonly Companion[], creature: string, name:
     return [...list];
   }
   return [...list, { id, creature, name: trimmed }];
-}
-
-export function renameCompanion(list: readonly Companion[], id: string, name: string): Companion[] {
-  const trimmed = name.trim();
-  if (!isCompanionName(trimmed)) return [...list];
-  return list.map((entry) => (entry.id === id ? { ...entry, name: trimmed } : entry));
-}
-
-export function removeCompanion(list: readonly Companion[], id: string): Companion[] {
-  return list.filter((entry) => entry.id !== id);
 }

@@ -15,7 +15,7 @@ import { contentError, contentRequest } from '../../../../lib/campaignContent/se
 import { loadCampaignAttention } from '../../../../lib/campaign/players';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { isCampaignDm } from '../../../../lib/rbac';
-import { isUuid } from '../../../../lib/realtime/signal';
+import { isUuid } from '../../../../lib/validate';
 import { errorCode } from '../../../../lib/api/errors';
 import { limitErrorResponse } from '../../../../lib/storage/media';
 

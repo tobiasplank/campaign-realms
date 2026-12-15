@@ -1,3 +1,7 @@
+/**
+ * POST /api/characters/<id>/reshare: re-wraps section keys for the current
+ * campaign keys.
+ */
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../lib/http';
 import { CHARACTER_SECTIONS } from '../../../../lib/crypto/characterSections';

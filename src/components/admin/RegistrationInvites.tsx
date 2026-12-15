@@ -2,7 +2,7 @@
  * Admin console: registration links for the closed alpha. Create, copy and
  * revoke links; see who registered through which link.
  */
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
@@ -99,7 +99,7 @@ export default function RegistrationInvites({ labels, locale, registrationOpen }
 
   const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
 
-  const handleCreate = async (event: FormEvent) => {
+  const handleCreate = async (event: SubmitEvent) => {
     event.preventDefault();
     setBusy(true);
     setError(null);

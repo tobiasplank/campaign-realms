@@ -80,7 +80,7 @@ function LevelsField({ label, hint, levels, onChange, error }: { label: string; 
   const [invalid, setInvalid] = useState(false);
   useEffect(() => {
     if (JSON.stringify(parseLevels(text)) !== JSON.stringify(levels)) setText(levels.join(', '));
-    // Only outside changes matter; the typed text is compared, not tracked
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only outside changes matter; the typed text is compared, not tracked
   }, [levels]);
   return (
     <TextField

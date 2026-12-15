@@ -14,23 +14,18 @@ import {
   addCompanion,
   creatureSlug,
   parseCompanions,
-  removeCompanion,
-  renameCompanion,
 } from '../../rules/srd521/companions';
 
 const limits: PlayLimits = { maxHp: 10, conModifier: 0, slots: [], pact: null, hitDice: [], uses: [], freeCasts: [] };
 const HORSE = 'srd:monster:riding-horse';
 
 describe('companion list', () => {
-  it('adds, renames and removes companions of SRD stat blocks only', () => {
-    let list = addCompanion([], HORSE, '  Storm  ', 'abc');
+  it('adds companions of SRD stat blocks only', () => {
+    const list = addCompanion([], HORSE, '  Storm  ', 'abc');
     expect(list).toEqual([{ id: 'abc', creature: HORSE, name: 'Storm' }]);
     expect(addCompanion(list, 'srd:spell:fire-bolt', 'Spark')).toHaveLength(1);
     expect(addCompanion(list, HORSE, '   ')).toHaveLength(1);
     expect(addCompanion(list, HORSE, 'Again', 'abc')).toHaveLength(1);
-    list = renameCompanion(list, 'abc', 'Thunder');
-    expect(list[0].name).toBe('Thunder');
-    expect(removeCompanion(list, 'abc')).toEqual([]);
     expect(creatureSlug(HORSE)).toBe('riding-horse');
   });
 

@@ -14,14 +14,12 @@ import { saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
-import { parseAudience } from '../wiki/audience';
 import { isObject } from '../validate';
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { arr, looseObject, nullable, obj, raw, str, type Parser } from '../api/wire';
 import { loadFragments, saveFragments, deleteFragments, type FragmentDraft, type OpenFragment } from '../textFragments';
 import {
   DEFAULT_QUEST_SETTINGS,
-  OPEN_QUEST_STATUSES,
   isReleased,
   questCategoryOf,
   questKindOf,
@@ -277,22 +275,12 @@ export function questBoard(quests: readonly OpenQuest[], worldId: string, inside
   return quests.filter((quest) => quest.payload.status === 'offered' && quest.payload.origin.worldId !== null && (quest.payload.origin.worldId === worldId || inside.has(quest.payload.origin.worldId)));
 }
 
-/** Whether a character works on a quest, directly or through one of its parties */
-export function questOf(quest: QuestPayload, characterId: string, partiesOf: (characterId: string) => readonly string[]): boolean {
-  return quest.contractors.characters.includes(characterId) || partiesOf(characterId).some((party) => quest.contractors.parties.includes(party));
-}
-
 /** Characters who receive the reward: direct contractors and active members of contractor parties */
 export function rewardCharacters(quest: QuestPayload, memberships: readonly { partyId: string; characterId: string; status: string }[]): string[] {
   const result = new Set(quest.contractors.characters);
   for (const row of memberships) if (row.status === 'active' && quest.contractors.parties.includes(row.partyId)) result.add(row.characterId);
   return [...result];
 }
-
-export const isOpenQuest = (quest: QuestPayload): boolean => OPEN_QUEST_STATUSES.includes(quest.status);
-
-/** Audience of a quest as parties and characters (empty for DM only) */
-export const questAudience = (quest: QuestPayload) => parseAudience(quest.audience ?? 'gm');
 
 /** Titles of the quests the reader can open (campaign log) */
 export async function loadQuestTitles(campaignId: string, identity: Identity): Promise<Map<string, string>> {

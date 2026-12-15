@@ -87,10 +87,6 @@ export async function uploadCoinImage(campaignId: string, file: Blob): Promise<{
   return { path: body.path, key: bytesToBase64(key) };
 }
 
-export async function deleteCoinImage(path: string): Promise<void> {
-  await fetch(`/api/assets/${IMAGE_BUCKET}/${path}`, { method: 'DELETE' }).catch(() => undefined);
-}
-
 const imageCache = new Map<string, Promise<string | null>>();
 
 /** Downloads and decrypts a coin image once per page; an object URL or null */

@@ -1,3 +1,6 @@
+/**
+ * Campaign wizard step: retention of chat and roll messages.
+ */
 import SegmentedControl from '../../base/SegmentedControl';
 import Alert from '../../base/Alert';
 import type { MessageRetention } from '../../../lib/campaign/messages';

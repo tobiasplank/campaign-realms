@@ -12,6 +12,7 @@ import type { createSupabaseServerClient } from '../supabase';
 import type { ContentSource } from '../rules/srd521/content';
 import { isSlug, parseRows, parseSrdEntry, parseSrdLocalizedText, SRD_RULESET, type ContentKind, type LocalizedText, type SrdEntry } from './content';
 import { isObject } from '../validate';
+import { logApiError } from '../api/errors';
 import type { SrdIndexEntry, SrdLibraryKind } from '../campaignContent/resolve';
 import { applySrdOverride, mergeLocalizedText, overrideChangesEntry, overriddenFacts, overrideKey, parseSrdOverride, type SrdOverride } from './overrides';
 
@@ -24,7 +25,7 @@ export async function loadSrdOverrides(supabase: ServerClient, kinds?: readonly 
   const { data, error } = await query;
   const overrides = new Map<string, SrdOverride>();
   if (error) {
-    console.error('[srd] Loading the overrides failed:', error.code, error.message);
+    logApiError('srd', 'Loading the overrides failed', error);
     return overrides;
   }
   for (const row of data ?? []) {
@@ -157,7 +158,7 @@ export async function loadSrdIndex(supabase: ServerClient, locale: string, kinds
     tables.map(async ([kind, table, extra]) => {
       const { data, error } = await supabase.from(table).select(`slug, name${extra}`).eq('ruleset', SRD_RULESET).order('slug');
       if (error) {
-        console.error(`[srd] Loading the ${table} index failed:`, error.message);
+        logApiError('srd', `Loading the ${table} index failed`, error);
         return [];
       }
       return indexRows(data).flatMap((row): SrdIndexEntry[] => {
@@ -189,7 +190,7 @@ export async function loadSrdLanguageNames(supabase: ServerClient, locale: strin
   const languages = locale === 'en' ? ['en'] : [locale, 'en'];
   const [{ data, error }, overrides] = await Promise.all([supabase.from('languages').select('slug, name').eq('ruleset', SRD_RULESET).order('slug'), loadSrdOverrides(supabase, ['language'])]);
   if (error) {
-    console.error('[srd] Loading the language names failed:', error.message);
+    logApiError('srd', 'Loading the language names failed', error);
     return [];
   }
   return indexRows(data).flatMap((row): SrdName[] => {

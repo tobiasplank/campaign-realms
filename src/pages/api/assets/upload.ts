@@ -1,3 +1,7 @@
+/**
+ * POST /api/assets/upload: stores an image after reserving its quota in
+ * media_objects ([SEC-9]).
+ */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { json, readFormBody } from '../../../lib/http';
