@@ -206,6 +206,9 @@ export const en = {
       updated: "Appearance saved.",
       failed: "The appearance could not be saved.",
     },
+    language: {
+      failed: "The language could not be saved.",
+    },
   },
   auth: {
     login: {
@@ -415,7 +418,7 @@ export const en = {
     },
     tabs: {
       account: "Account & security",
-      appearance: "Appearance & themes",
+      appearance: "Appearance & language",
       vault: "Key vault & recovery",
     },
     account: {
@@ -536,15 +539,21 @@ export const en = {
       renewSeedDone: "New recovery seed saved. The old one no longer works.",
     },
     appearance: {
-      title: "Appearance & themes",
+      title: "Appearance & language",
       subtitle: "Choose your preferred realm aesthetic, customize atmospheric glow effects, and optimize reading comfort.",
       themesHeading: "Color themes",
       themesDescription: "High-fantasy palettes fully governed by centralized CSS design tokens. Choose your campaign's visual atmosphere.",
       colorModeHeading: "Color mode",
-      colorModeDescription: "Dark parchment by night, light parchment by day, or follow your device.",
+      colorModeDescription: "Dark parchment by night, light parchment by day, or follow your device. Your choice applies on every device you sign in on.",
       colorModeDark: "Dark",
       colorModeLight: "Light",
       colorModeSystem: "System",
+      languageHeading: "Language",
+      languageDescription: "Follow your browser's language or choose one. Your choice applies on every device you sign in on.",
+      languageSystem: "Browser",
+      languageEnglish: "English",
+      languageGerman: "Deutsch",
+      languageFailed: "The language could not be saved.",
       themeDeepForest: "Deep Forest",
       themeDeepForestTag: "Classic",
       themeDeepForestDesc: "Natural pine, forest moss & antique gold. The signature high-fantasy woodland adventurer style.",

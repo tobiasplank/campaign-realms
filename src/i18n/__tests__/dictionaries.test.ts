@@ -34,14 +34,15 @@ const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((mat
 
 /**
  * Words German shares with English (SRD terms the German SRD keeps, loan
- * words, names, units and abbreviations); a text made only of these, or one
+ * words, names, language names in their own language, units and abbreviations); a text made only of these, or one
  * without lower-case letters (code formats), may be the same in both languages.
  */
 const SHARED_WORDS = new Set(
   `campaignrealms dashboard details problem feedback system google github online audits status administrator banner avatar timer minute journal quests
    navigation int cha charisma religion neutral illusion expertise option name srd version initiative material ritual text monster mod bonus maximum normal
    npc npcs alternative finesse aberration verbal deep forest ancient gold midnight realm amethyst sanctum cinzel eb garamond inter png jpeg webp max
-   mb h fa optional reserve in ring original trivial temp bank info codex person planet region register quest`
+   mb h fa optional reserve in ring original trivial temp bank info codex person planet region register quest browser
+   english deutsch`
     .split(/\s+/)
     .filter(Boolean),
 );

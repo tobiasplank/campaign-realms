@@ -42,9 +42,13 @@ export interface AppearanceSettings {
 
 export type AppearanceKey = keyof AppearanceSettings;
 
+/**
+ * Defaults for a new visitor: the color mode follows the device; the server
+ * and devices that report no preference get dark (`resolvedMode`).
+ */
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
   theme: 'deep-forest',
-  colorMode: 'dark',
+  colorMode: 'system',
   ambientGlow: 'rich',
   headingFont: 'serif',
   bodyFont: 'system',
@@ -125,11 +129,15 @@ export function normalizeAppearance(input: unknown): AppearanceSettings {
   return pickSettings([isObject(input) ? input : {}]);
 }
 
-/** Reads the stored appearance of a user (Supabase user_metadata). */
-function readUserAppearance(user: unknown): Partial<Record<AppearanceKey, unknown>> {
-  const metadata = isObject(user) ? user.user_metadata : null;
-  if (!isObject(metadata)) return {};
-  return { theme: metadata.theme, ...(isObject(metadata.appearance) ? metadata.appearance : {}) };
+/** The valid settings of untrusted input, without defaults (a stored profile may hold only some) */
+export function partialAppearance(input: unknown): Partial<AppearanceSettings> {
+  if (!isObject(input)) return {};
+  const result: Partial<Record<AppearanceKey, unknown>> = {};
+  for (const key of Object.keys(DEFAULT_APPEARANCE) as AppearanceKey[]) {
+    const value = parseValue(key, input[key]);
+    if (value !== undefined) result[key] = value;
+  }
+  return result as Partial<AppearanceSettings>;
 }
 
 function readCookies(cookies: AstroCookies): Partial<Record<AppearanceKey, unknown>> {
@@ -142,10 +150,12 @@ function readCookies(cookies: AstroCookies): Partial<Record<AppearanceKey, unkno
 
 /**
  * Resolves the active appearance for a request.
- * Precedence: cookie (latest choice on this device) > user profile > default.
+ * Precedence: the account's stored choice (the same on every device) >
+ * cookie (latest choice on this device, for visitors and settings the
+ * account never stored) > default.
  */
-export function resolveAppearance(cookies: AstroCookies, user?: unknown): AppearanceSettings {
-  return pickSettings([readCookies(cookies), readUserAppearance(user)]);
+export function resolveAppearance(cookies: AstroCookies, stored: Partial<AppearanceSettings> = {}): AppearanceSettings {
+  return pickSettings([stored, readCookies(cookies)]);
 }
 
 /**

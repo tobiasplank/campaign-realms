@@ -80,7 +80,7 @@ const locale = Astro.locals.locale || resolveLocale(Astro);
 const campaignData = toCampaign(campaign);
 // Advancement rules for the "Advancement" marker on character cards
 const characterRules = parseCharacterRules(campaign.character_rules);
-const user = Astro.locals.user || currentUser;
+const user = Astro.locals.user;
 const canManage = canManageCampaign(userRole);
 const isDm = isCampaignDm(userRole);
 

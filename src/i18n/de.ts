@@ -208,6 +208,9 @@ export const de: TranslationDictionary = {
       updated: "Darstellung gespeichert.",
       failed: "Die Darstellung konnte nicht gespeichert werden.",
     },
+    language: {
+      failed: "Die Sprache konnte nicht gespeichert werden.",
+    },
   },
   auth: {
     login: {
@@ -417,7 +420,7 @@ export const de: TranslationDictionary = {
     },
     tabs: {
       account: "Konto & Sicherheit",
-      appearance: "Erscheinungsbild & Themes",
+      appearance: "Erscheinungsbild & Sprache",
       vault: "Schlüsseltresor & Recovery",
     },
     account: {
@@ -538,15 +541,21 @@ export const de: TranslationDictionary = {
       renewSeedDone: "Neuer Wiederherstellungs-Seed gespeichert. Der alte gilt nicht mehr.",
     },
     appearance: {
-      title: "Erscheinungsbild & Themes",
+      title: "Erscheinungsbild & Sprache",
       subtitle: "Wähle deine bevorzugte Reichs-Ästhetik, passe atmosphärische Effekte an und optimiere die Lesbarkeit.",
       themesHeading: "Farb-Themes",
       themesDescription: "Vollständig über CSS-Token gesteuerte Fantasy-Farbpaletten. Wähle das Farbschema für dein Abenteuer.",
       colorModeHeading: "Farbmodus",
-      colorModeDescription: "Dunkel bei Nacht, hell bei Tag, oder wie dein Gerät eingestellt ist.",
+      colorModeDescription: "Dunkel bei Nacht, hell bei Tag, oder wie dein Gerät eingestellt ist. Deine Wahl gilt auf jedem Gerät, auf dem du angemeldet bist.",
       colorModeDark: "Dunkel",
       colorModeLight: "Hell",
       colorModeSystem: "System",
+      languageHeading: "Sprache",
+      languageDescription: "Folge der Sprache deines Browsers oder wähle eine fest. Deine Wahl gilt auf jedem Gerät, auf dem du angemeldet bist.",
+      languageSystem: "Browser",
+      languageEnglish: "English",
+      languageGerman: "Deutsch",
+      languageFailed: "Die Sprache konnte nicht gespeichert werden.",
       themeDeepForest: "Deep Forest",
       themeDeepForestTag: "Klassiker",
       themeDeepForestDesc: "Natürliches Kieferngrün, Moos & Antikgold. Das klassische High-Fantasy-Waldläufer-Design.",
