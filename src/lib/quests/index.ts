@@ -2,8 +2,9 @@
  * Loading and saving quests (phase Q). A quest is campaign content of kind
  * 'quest' for all members, DM roles or an audience of parties and
  * characters; its hidden objectives and DM notes are a 'quest_secret' row
- * (DM key). Audiences follow party changes through `reconcileQuests`, run
- * by the campaign workspace's reconciler next to the wiki's.
+ * (DM key). Audiences follow party changes through `reconcileQuestAudiences`
+ * (`reconcileQuests` for loaded quests), which `AudienceAutomat` runs on the
+ * campaign pages of DM roles next to the wiki's.
  */
 import type { Identity } from '../crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
@@ -262,7 +263,7 @@ export async function reconcileQuests(campaignId: string, quests: readonly OpenQ
   return stored;
 }
 
-/** The whole run for the workspace reconciler; skips the decryption when no quest can have an audience */
+/** The whole run for `AudienceAutomat`; skips the decryption when no quest can have an audience */
 export async function reconcileQuestAudiences(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
   const records = await fetchCampaignContent(campaignId, ['quest']);
   if (!records.some((record) => record.visibility === 'selected' || record.rekeyRequired)) return 0;

@@ -5,7 +5,8 @@
  * - A shop is campaign content of kind 'shop' for all members, DM roles
  *   (hidden) or an audience of parties and characters; its cash, notes and
  *   journal are a 'shop_secret' row (DM key). Audiences follow party changes
- *   through `reconcileShopAudiences` (workspace reconciler).
+ *   through `reconcileShopAudiences`, which `AudienceAutomat` runs on the
+ *   campaign pages of DM roles.
  * - Customers send a pending ledger entry of kind 'shop' with their order.
  *   Every open DM browser runs `processShopRequests`: it prices the order
  *   with the current shop, books it (stock, cash, journal) or declines it.

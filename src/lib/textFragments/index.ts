@@ -1,8 +1,8 @@
 /**
  * Loading and saving secret passages (rows of kind 'text_fragment', see
  * fragment.ts). Each passage is its own row for its audience; audiences
- * follow party changes through `reconcileFragments` in the workspace
- * reconciler.
+ * follow party changes through `reconcileFragmentAudiences`, which
+ * `AudienceAutomat` runs on the campaign pages of DM roles.
  */
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
