@@ -393,6 +393,15 @@ function rewrapInventoryOnce(keys: CampaignKeys, identity: Identity): void {
     });
 }
 
+/**
+ * Forgets every opened campaign key. A browser tab loses them when the page
+ * unloads; a long-running process (the local MCP server) calls this on
+ * sign-out and when idle.
+ */
+export function forgetCampaignKeys(): void {
+  cache.clear();
+}
+
 /** Keys opened earlier in this tab, if any */
 export function cachedCampaignKeys(campaignId: string): CampaignKeys | null {
   return cache.get(campaignId) ?? null;

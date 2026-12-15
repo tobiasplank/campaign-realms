@@ -115,7 +115,7 @@ const hasOnlyKeys = (value: PlainObject, keys: readonly string[]): boolean => Ob
 
 const itemSchema = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object', properties, required, additionalProperties: false });
 
-export function importTools({ session }: ToolContext): Tool[] {
+export function importTools({ session, budget }: ToolContext): Tool[] {
   return [
     {
       name: 'import_apply',
@@ -135,6 +135,8 @@ export function importTools({ session }: ToolContext): Tool[] {
         required: ['campaign'],
         additionalProperties: false,
       },
+      // Takes one write per item itself, once the plan passed every check
+      writes: () => 0,
       async call(input) {
         only(input, ['campaign', 'world', 'journal', 'planning', 'quests', 'codex']);
         const publicId = campaignArg(input);
@@ -168,6 +170,11 @@ export function importTools({ session }: ToolContext): Tool[] {
         for (const { section, items } of sections) items.forEach((raw, at) => check(`${section}[${at}]`, raw, ITEM_KEYS[section], parsers[section]));
         if (problems.length) return fail(`Nothing was written. Fix these items:\n${problems.map((problem) => `- ${problem}`).join('\n')}`);
 
+        try {
+          budget.take(world.length + sections.reduce((sum, { items }) => sum + items.length, 0));
+        } catch (err) {
+          return fail(`Nothing was written. ${explain(err)}`);
+        }
         const report: string[] = [];
         const failed: string[] = [];
         try {

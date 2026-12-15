@@ -26,6 +26,8 @@ export interface Tool {
   inputSchema: JsonSchema;
   /** Changes nothing (read only) */
   readOnly?: boolean;
+  /** Writes a call makes, for the write budget; default 1 for tools that write */
+  writes?(input: Record<string, unknown>): number;
   call(input: Record<string, unknown>): Promise<ToolResult>;
 }
 

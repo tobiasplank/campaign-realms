@@ -4,6 +4,7 @@
  * missing. Messages name codes and next steps only, never content.
  */
 import type { ConnectLink } from '../connectPage';
+import type { WriteBudget } from '../limits';
 import { SessionError, type OpenCampaign, type Session } from '../session';
 import { isCampaignDm } from '../../../src/lib/rbac';
 
@@ -11,6 +12,8 @@ export interface ToolContext {
   session: Session;
   /** Origin of the campaign server, for links the user opens */
   origin: string;
+  /** Writes left this hour; tools that write more than once take it themselves */
+  budget: WriteBudget;
   connect(): Promise<ConnectLink>;
 }
 
@@ -23,6 +26,7 @@ const MESSAGES: Record<SessionError['code'], string> = {
   'no-vault': 'This account has no key vault yet; the user must set it up once in the web app.',
   server: 'The campaign server did not answer as expected. Try again later.',
   'not-member': 'No campaign with this id among the user\'s campaigns. Use list_campaigns.',
+  idle: 'The session was signed out after an hour without use, so the keys left memory. Call the "connect" tool and show the user the link.',
   'not-ready': 'The assistant is not active in this campaign: it is switched off or not every member agreed yet. The owner switches it on in the campaign settings; every member agrees on the campaign dashboard.',
 };
 

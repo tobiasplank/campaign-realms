@@ -7,7 +7,8 @@
  */
 import { openConnectPage, type ConnectLink } from './connectPage';
 import { GUIDE, INSTRUCTIONS } from './guide';
-import { serve, type ServerDefinition } from './protocol';
+import { serve, type ServerDefinition, type Tool } from './protocol';
+import { framed, serverUrl, WriteBudget } from './limits';
 import { installRuntime } from './runtime';
 import { Session } from './session';
 import { coreTools } from './tools/core';
@@ -26,13 +27,15 @@ console.info = toStderr;
 console.warn = toStderr;
 console.debug = toStderr;
 
-const base = new URL(process.env.REALM_URL ?? 'https://campaign-realms.eu');
+const base = serverUrl(process.env.REALM_URL ?? 'https://campaign-realms.eu');
 const session = new Session(installRuntime(base));
 
 let link: ConnectLink | null = null;
+const budget = new WriteBudget();
 const context: ToolContext = {
   session,
   origin: base.origin,
+  budget,
   async connect() {
     link?.close();
     link = await openConnectPage(session);
@@ -40,7 +43,33 @@ const context: ToolContext = {
   },
 };
 
-const tools = [...coreTools(context), ...worldTools(context), ...journalTools(context), ...planningTools(context), ...questTools(context), ...codexTools(context), ...characterTools(context), ...importTools(context)];
+/** Read tools whose answers hold text members wrote */
+const CONTENT_READS = /^(world|journal|plan|quest|codex)_(list|read)$/;
+
+/** Read results that hold members' text are framed as data; tools that write take from the budget before they run; `writes` returning 0 means the tool takes itself (import) */
+const guarded = (tool: Tool): Tool =>
+  tool.readOnly
+    ? CONTENT_READS.test(tool.name)
+      ? {
+          ...tool,
+          async call(input) {
+            const result = await tool.call(input);
+            return result.isError ? result : { ...result, text: framed(result.text) };
+          },
+        }
+      : tool
+    : {
+        ...tool,
+        async call(input) {
+          budget.take(tool.writes ? tool.writes(input) : 1);
+          return tool.call(input);
+        },
+      };
+
+// Keys leave memory after an hour without tool calls, also when no call comes
+setInterval(() => session.expireIdle(), 60_000).unref();
+
+const tools = [...coreTools(context), ...worldTools(context), ...journalTools(context), ...planningTools(context), ...questTools(context), ...codexTools(context), ...characterTools(context), ...importTools(context)].map(guarded);
 
 const server: ServerDefinition = {
   name: 'campaign-realms',

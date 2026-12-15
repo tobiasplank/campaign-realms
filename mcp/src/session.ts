@@ -9,16 +9,19 @@
 import { fetchWire } from '../../src/lib/api/client';
 import { arr, bool, looseObject, narrowed, obj, str, type Parser } from '../../src/lib/api/wire';
 import { fetchAssistantStatus, type AssistantStatus } from '../../src/lib/campaign/assistant';
-import { ensureCampaignKeys, type CampaignKeys } from '../../src/lib/campaign/keys';
+import { ensureCampaignKeys, forgetCampaignKeys, type CampaignKeys } from '../../src/lib/campaign/keys';
+import { cryptoMemoryStore } from '../../src/lib/crypto/memoryStore';
+import { clearIdentitySession } from '../../src/lib/crypto/identitySession';
 import { toCampaignRole } from '../../src/lib/campaign/roles';
 import { loadIdentityState, unlockIdentity, type Identity } from '../../src/lib/crypto/identity';
 import type { CampaignModules, CampaignRole } from '../../src/types/database.types';
 import type { Runtime } from './runtime';
+import { IDLE_MS } from './limits';
 
 export type SessionPhase = 'signed-out' | 'second-factor' | 'locked' | 'ready';
 
 export class SessionError extends Error {
-  readonly code: 'credentials' | 'second-factor' | 'vault' | 'no-vault' | 'server' | 'signed-out' | 'locked' | 'not-member' | 'not-ready';
+  readonly code: 'credentials' | 'second-factor' | 'vault' | 'no-vault' | 'server' | 'signed-out' | 'locked' | 'not-member' | 'not-ready' | 'idle';
 
   constructor(code: SessionError['code']) {
     super(`Session: ${code}`);
@@ -56,14 +59,26 @@ export class Session {
   private userId: string | null = null;
   private identity: Identity | null = null;
   private readonly opened = new Map<string, OpenCampaign>();
+  private lastUse = 0;
 
-  constructor(private readonly runtime: Runtime) {}
+  constructor(
+    private readonly runtime: Runtime,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  /** Signs out after IDLE_MS without use, so the keys leave memory; true when it did */
+  expireIdle(): boolean {
+    if (this.phase === 'signed-out' || this.now() - this.lastUse <= IDLE_MS) return false;
+    this.signOut();
+    return true;
+  }
 
   async signIn(identifier: string, password: string): Promise<SessionPhase> {
     this.signOut();
     const body = await fetchWire('/api/auth/login', { method: 'POST', body: JSON.stringify({ identifier, password }) }, loginWire, toError('credentials'));
     if (!body.user) throw new SessionError('credentials');
     this.userId = body.user.id;
+    this.lastUse = this.now();
     this.phase = body.mfaRequired ? 'second-factor' : 'locked';
     return this.phase;
   }
@@ -91,11 +106,17 @@ export class Session {
       }
     }
     this.phase = 'ready';
+    this.lastUse = this.now();
     return this.phase;
   }
 
   signOut(): void {
     this.runtime.jar.clear();
+    // The shared domain code keeps opened keys in module memory; a browser
+    // drops them with the page, this process must drop them itself
+    forgetCampaignKeys();
+    cryptoMemoryStore.lock();
+    void clearIdentitySession(false);
     this.userId = null;
     this.identity = null;
     this.opened.clear();
@@ -103,6 +124,8 @@ export class Session {
   }
 
   private ready(): Identity {
+    if (this.expireIdle()) throw new SessionError('idle');
+    this.lastUse = this.now();
     if (this.phase === 'signed-out' || this.phase === 'second-factor') throw new SessionError('signed-out');
     if (!this.identity) throw new SessionError('locked');
     return this.identity;
@@ -127,7 +150,10 @@ export class Session {
    */
   async open(publicId: string): Promise<OpenCampaign> {
     const identity = this.ready();
-    const summary = (await this.campaigns()).find((campaign) => campaign.publicId === publicId.toLowerCase());
+    const campaigns = await this.campaigns();
+    const summary = campaigns.find((campaign) => campaign.publicId === publicId.toLowerCase());
+    // Keys of campaigns the member left are dropped at once
+    for (const id of this.opened.keys()) if (!campaigns.some((campaign) => campaign.id === id)) this.opened.delete(id);
     if (!summary) throw new SessionError('not-member');
     const status = await fetchAssistantStatus(summary.id);
     if (!status.ready) {
