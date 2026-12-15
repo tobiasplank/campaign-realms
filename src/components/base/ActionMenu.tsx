@@ -90,7 +90,7 @@ export default function ActionMenu({ label, items, align = 'right', busy = false
     `realm-action-menu__item ${item.tone === 'danger' ? 'realm-action-menu__item--danger' : ''} ${item.disabled ? 'opacity-50 cursor-not-allowed' : ''}`;
 
   return (
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- arrow keys and Escape for the menu items, which are real buttons
+    // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- arrow keys and Escape for the menu items, which are real buttons
     <div ref={root} className="relative inline-flex" onKeyDown={onKeyDown}>
       <button
         type="button"

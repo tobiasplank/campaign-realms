@@ -62,7 +62,7 @@ export function readRollLog(userId: string): RollEntry[] {
   const raw = localStorage.getItem(storageKey(userId));
   const cached = cache.get(userId);
   if (cached && cached.raw === raw) return cached.entries;
-  let entries: RollEntry[] = EMPTY_ROLL_LOG;
+  let entries: RollEntry[];
   try {
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     entries = Array.isArray(parsed) ? parsed.filter(isEntry).slice(0, ROLL_LOG_LIMIT) : EMPTY_ROLL_LOG;

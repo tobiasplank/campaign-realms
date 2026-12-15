@@ -34,7 +34,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     .maybeSingle();
   if (!claimed) return json({ error: 'seedResetExpired' }, 400);
 
-  let proofHash = '';
+  let proofHash: string;
   try {
     proofHash = sha256Hex(base64ToBytes(proof));
   } catch {

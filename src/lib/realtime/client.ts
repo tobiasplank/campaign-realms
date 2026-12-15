@@ -36,7 +36,7 @@ function open(key: string, campaignId: string | null): Connection {
     connection.wasOpen = true;
   });
   source.addEventListener('change', (event) => {
-    let signal: ChangeSignal | null = null;
+    let signal: ChangeSignal | null;
     try {
       signal = parseChangeSignal(JSON.parse((event as MessageEvent<string>).data));
     } catch {

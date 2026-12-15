@@ -166,7 +166,7 @@ export async function syncCatalog(campaigns: readonly CatalogCampaign[], identit
   await Promise.all(
     campaigns.map(async (campaign) => {
       let keys: CampaignKeys | null = null;
-      let records: ContentRecord[] = [];
+      let records: ContentRecord[];
       try {
         keys = await ensureCampaignKeys(campaign.id, identity);
         records = await fetchCampaignContent(campaign.id);

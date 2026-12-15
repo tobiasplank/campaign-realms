@@ -46,7 +46,7 @@ export function storeHandoff(target: string, value: string, maxLength: number, n
 export function takeHandoff(target: string, maxLength: number, now = Date.now(), store = sessionStore()): string | null {
   const key = keyOf(target);
   if (!store || !key) return null;
-  let raw: string | null = null;
+  let raw: string | null;
   try {
     raw = store.getItem(key);
     store.removeItem(key);

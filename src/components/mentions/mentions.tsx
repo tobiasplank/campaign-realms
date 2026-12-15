@@ -383,7 +383,7 @@ export function MentionPicker(props: PickerProps) {
       ) : (
         <ul ref={list} id={props.listId} role="listbox" aria-label={labels.pickerTitle} className="max-h-64 space-y-0.5 overflow-y-auto">
           {props.options.map((target, index) => (
-            // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the editor drives the options with arrow keys and Enter (aria-activedescendant)
+            // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events -- the editor drives the options with arrow keys and Enter (aria-activedescendant)
             <li
               key={target.ref}
               id={`${props.listId}-${index}`}
