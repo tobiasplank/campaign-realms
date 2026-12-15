@@ -4766,7 +4766,7 @@ export const de: TranslationDictionary = {
       correctionsDone: "Korrekturen schließen",
       giveUp: "Aufgeben",
       giveUpNamed: "Mit {name} aufgeben",
-      confirmGiveUp: "Wirklich aufgeben?",
+      moreActions: "Weitere Aktionen",
       rejoin: "Weiterkämpfen",
       rejoinNamed: "Mit {name} weiterkämpfen",
       gaveUp: "Aufgegeben",

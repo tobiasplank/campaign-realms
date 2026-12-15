@@ -22,6 +22,7 @@ import { appendEvents, endEncounter, type LoadedEncounter, type OutgoingEvent } 
 import { applyHpChange, attackOutcome, healthOf, HEALTH_STATES, manualInitiative, outcomeAmount, rollD6, rollInitiative, saveOutcome, type AttackOption, type AttackOutcome, type CombatantImage, type EncounterResult, type HealthState, type HpChange } from '../../lib/encounters/events';
 import { AttackLog, AttackPanel, ResultChips, type ReactionPreset } from './EncounterAttacks';
 import ReactionPrompt from './ReactionPrompt';
+import ActionMenu from '../base/ActionMenu';
 import InitiativeTrack from './InitiativeTrack';
 import { scrollBehavior } from '../../lib/ui/motion';
 import { lastRecordSeq, reactionTriggers } from '../../lib/encounters/reactions';
@@ -441,8 +442,8 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
     );
   };
 
-  /** `featured`: the "Now acting" card, with a larger picture */
-  const row = (item: Combatant, compact: boolean, featured = false) => {
+  /** `featured`: the "Now acting" card, with a larger picture; `stats`: the player's values on its turn, shown before conditions (G8) */
+  const row = (item: Combatant, compact: boolean, featured = false, stats: ReactNode = null) => {
     const active = item.pid === state.turn;
     const own = mine(item);
     const rankIndex = ranked.findIndex((other) => other.pid === item.pid);
@@ -471,6 +472,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
             {isDm && isMonster && item.hp && ` · ${formatMessage(t.hpValue, { hp: item.hp.hp, hpMax: item.hp.hpMax })}`}
           </p>
         </div>
+        {stats}
 
         {results(item).length > 0 && (
           <div className="basis-full sm:pl-13">
@@ -651,7 +653,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
             </ConfirmButton>
           </div>
         ) : (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {current && mine(current) && next && !chasing && (
               <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={busy !== null} onClick={advance}>
                 {t.endMyTurn}
@@ -659,17 +661,30 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
             )}
             {!lobby &&
               !chasing &&
-              ownInFight.map((item) =>
-                item.gaveUp ? (
+              ownInFight
+                .filter((item) => item.gaveUp)
+                .map((item) => (
                   <Button key={item.pid} variant="secondary" icon="swords" disabled={busy !== null} onClick={() => void send(`giveup:${item.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: item.pid, on: false } }])}>
                     {ownInFight.length > 1 ? formatMessage(t.rejoinNamed, { name: item.name }) : t.rejoin}
                   </Button>
-                ) : (
-                  <ConfirmButton key={item.pid} variant="ghost" icon="flag" confirmLabel={t.confirmGiveUp} onConfirm={async () => { await send(`giveup:${item.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: item.pid, on: true } }]); }}>
-                    {ownInFight.length > 1 ? formatMessage(t.giveUpNamed, { name: item.name }) : t.giveUp}
-                  </ConfirmButton>
-                ),
-              )}
+                ))}
+            {/* Giving up sits in a menu (G8); the rejoin button above takes it back */}
+            {!lobby && !chasing && ownInFight.some((item) => !item.gaveUp) && (
+              <ActionMenu
+                label={t.moreActions}
+                busy={busy !== null && busy.startsWith('giveup:')}
+                items={ownInFight
+                  .filter((item) => !item.gaveUp)
+                  .map((item) => ({
+                    id: `giveup:${item.pid}`,
+                    label: ownInFight.length > 1 ? formatMessage(t.giveUpNamed, { name: item.name }) : t.giveUp,
+                    icon: 'flag' as const,
+                    tone: 'danger' as const,
+                    disabled: busy !== null,
+                    onSelect: () => void send(`giveup:${item.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: item.pid, on: true } }]),
+                  }))}
+              />
+            )}
           </div>
         )}
       </div>
@@ -745,6 +760,27 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
         />
       )}
 
+      {/* Reaction prompts sit right under the track, where a player looks first (G8) */}
+      {!lobby &&
+        !chasing &&
+        prompts.map(({ trigger, left }) => (
+          <ReactionPrompt
+            key={trigger.key}
+            dictionary={dictionary}
+            trigger={trigger}
+            targetName={nameOf(trigger.target)}
+            actorName={nameOf(trigger.actor)}
+            spells={reactionSpells(state.combatants.find((item) => item.pid === trigger.target))}
+            secondsLeft={left}
+            onChoose={(spell) => {
+              answer(trigger.key);
+              setReactionPreset({ key: trigger.key, actor: trigger.target, ...(spell ? { spell, target: trigger.actor } : {}) });
+              setReacting(true);
+            }}
+            onDismiss={() => answer(trigger.key)}
+          />
+        ))}
+
       {/* DM roles on wide screens (G6): combatants, the turn and the log side by side */}
       <div className="@container">
       <div
@@ -764,8 +800,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
             {myTurn ? t.yourTurn : t.nowActing}
           </h3>
           <div className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-line-accent bg-surface-hover px-3 py-3">
-            {row(current, false, true)}
-            {myTurn && current.characterId && turnStats(current, current.characterId)}
+            {row(current, false, true, myTurn && current.characterId ? turnStats(current, current.characterId) : null)}
           </div>
           {turnLines.length > 0 && (
             <ul className="grid gap-2 sm:grid-cols-2" aria-label={t.thisTurn} aria-live="polite">
@@ -797,25 +832,6 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
         </section>
       )}
 
-      {!lobby &&
-        !chasing &&
-        prompts.map(({ trigger, left }) => (
-          <ReactionPrompt
-            key={trigger.key}
-            dictionary={dictionary}
-            trigger={trigger}
-            targetName={nameOf(trigger.target)}
-            actorName={nameOf(trigger.actor)}
-            spells={reactionSpells(state.combatants.find((item) => item.pid === trigger.target))}
-            secondsLeft={left}
-            onChoose={(spell) => {
-              answer(trigger.key);
-              setReactionPreset({ key: trigger.key, actor: trigger.target, ...(spell ? { spell, target: trigger.actor } : {}) });
-              setReacting(true);
-            }}
-            onDismiss={() => answer(trigger.key)}
-          />
-        ))}
       {!isDm && !myTurn && !state.ended && !lobby && !chasing && ownInFight.length > 0 && state.combatants.length > 1 && (
         <div>
           <Button

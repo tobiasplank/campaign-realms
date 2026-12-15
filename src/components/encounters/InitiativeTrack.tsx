@@ -4,12 +4,15 @@
  * The acting combatant is large, the next one marked, defeated ones greyed
  * out (CombatantAvatar); conditions and concentration show as small marks
  * with their names for screen readers and on hover. Choosing an entry shows
- * its row in the order list.
+ * its row in the order list. On narrow screens the track scrolls the acting
+ * combatant into its middle when the turn changes.
  */
+import { useEffect, useRef } from 'react';
 import Icon from '../base/Icon';
 import CombatantAvatar from './CombatantAvatar';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
+import { scrollBehavior } from '../../lib/ui/motion';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
 import type { PortraitRef } from '../../lib/rules/srd521/parse';
 
@@ -26,8 +29,15 @@ export default function InitiativeTrack({ dictionary, lang, state, next, portrai
   const t = dictionary.encounters.run;
   const names = dictionary.contentWizard.vocabulary.conditions;
   const list = new Intl.ListFormat(lang, { type: 'conjunction' });
+  const track = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const root = track.current;
+    const entry = root?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!root || !entry) return;
+    root.scrollTo({ left: entry.offsetLeft - (root.clientWidth - entry.offsetWidth) / 2, behavior: scrollBehavior() });
+  }, [state.turn]);
   return (
-    <ol className="realm-initiative-track" aria-label={t.track.label}>
+    <ol ref={track} className="realm-initiative-track" aria-label={t.track.label}>
       {state.combatants.map((item) => {
         const active = item.pid === state.turn;
         const conditions = item.conditions.length > 0 ? formatMessage(t.track.conditions, { list: list.format(item.conditions.map((condition) => names[condition])) }) : null;

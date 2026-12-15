@@ -4870,6 +4870,7 @@ textarea.realm-input {
 /* Initiative track (G6): the turn order as pictures across a running fight;
    the acting combatant large and framed, the next one marked */
 .realm-initiative-track {
+  position: relative;
   display: flex;
   align-items: flex-end;
   gap: 0.5rem;
@@ -4945,9 +4946,10 @@ textarea.realm-input {
   backdrop-filter: var(--realm-navbar-backdrop);
   box-shadow: var(--realm-navbar-shadow);
   animation: realm-drawer-up 200ms ease-out;
-  /* Time is short: the prompt stays in view above the phone island while the page scrolls */
+  /* Time is short: the prompt stays in view (below the top, above the phone island) while the page scrolls */
   position: sticky;
   z-index: 30;
+  top: 0.75rem;
   bottom: calc(0.75rem + var(--realm-bottom-inset));
 }
 

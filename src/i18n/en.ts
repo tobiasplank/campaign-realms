@@ -4764,7 +4764,7 @@ export const en = {
       correctionsDone: "Close corrections",
       giveUp: "Give up",
       giveUpNamed: "Give up with {name}",
-      confirmGiveUp: "Really give up?",
+      moreActions: "More actions",
       rejoin: "Fight on",
       rejoinNamed: "Fight on with {name}",
       gaveUp: "Gave up",
