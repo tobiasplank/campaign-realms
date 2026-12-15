@@ -8,7 +8,9 @@
 import type { Tool } from '../protocol';
 import { CAMPAIGN_PROPERTY, campaignArg, choice, flag, only, optionalId, text } from '../input';
 import { loadWorldNodes, matchesKind, saveWorldNode, type WorldKind, type WorldNode } from '../../../src/lib/world';
-import { WORLD_LIMITS, WORLD_TYPES } from '../../../src/lib/world/node';
+import { WORLD_LIMITS, WORLD_TYPES, type WorldType } from '../../../src/lib/world/node';
+import type { PlainObject } from '../../../src/lib/validate';
+import type { OpenCampaign } from '../session';
 import { explain, requireDm, type ToolContext } from './context';
 
 const KINDS: readonly WorldKind[] = ['any', 'place', 'group', 'person'];
@@ -36,6 +38,53 @@ export function describeNodes(nodes: readonly WorldNode[]): string {
       return `- ${node.id}: "${node.payload.title}" (${node.payload.type}, ${node.visibility})${where}${summary}`;
     })
     .join('\n');
+}
+
+export const WORLD_ARG_KEYS = ['title', 'type', 'parentId', 'summary', 'visibility', 'allowDuplicate'] as const;
+
+export const WORLD_PROPERTIES = {
+  title: { type: 'string', maxLength: WORLD_LIMITS.title },
+  type: { type: 'string', enum: [...WORLD_TYPES] },
+  parentId: { type: 'string', description: 'Id of the node it lies in or belongs to (from world_list or world_create).' },
+  summary: { type: 'string', maxLength: WORLD_LIMITS.summary, description: 'Short description, plain text.' },
+  visibility: { type: 'string', enum: ['gm', 'party'], description: 'gm: DM roles only (unknown to the players); party: every member. Default gm.' },
+  allowDuplicate: { type: 'boolean' },
+} as const;
+
+export interface WorldArgs {
+  title: string;
+  type: WorldType;
+  parentId: string | null;
+  summary: string;
+  visibility: 'gm' | 'party';
+  allowDuplicate: boolean;
+}
+
+/** The arguments of a new node; the caller has rejected unknown keys */
+export function parseWorldArgs(input: PlainObject): WorldArgs {
+  return {
+    title: text(input, 'title', WORLD_LIMITS.title),
+    type: choice(input, 'type', WORLD_TYPES),
+    parentId: optionalId(input, 'parentId'),
+    summary: text(input, 'summary', WORLD_LIMITS.summary, false),
+    visibility: choice(input, 'visibility', ['gm', 'party'] as const, 'gm'),
+    allowDuplicate: flag(input, 'allowDuplicate'),
+  };
+}
+
+/**
+ * Creates a node unless one of the same name and kind exists (DM roles have
+ * been checked). A new node is added to `nodes`, so later calls see it.
+ */
+export async function createWorldEntry(open: OpenCampaign, nodes: WorldNode[], args: WorldArgs): Promise<{ node: WorldNode; created: boolean }> {
+  if (args.parentId && !nodes.some((node) => node.id === args.parentId)) throw new Error('The parent id is not in the world register. Use world_list.');
+  const existing = args.allowDuplicate ? null : findDuplicate(nodes, args.title, args.type);
+  if (existing) return { node: existing, created: false };
+  const { title, type, parentId, summary, visibility } = args;
+  const id = await saveWorldNode({ campaignId: open.summary.id, title, type, parentId, summary, visibility }, null, open.keys, open.identity);
+  const node: WorldNode = { id, visibility, updatedAt: new Date().toISOString(), payload: { v: 1, title, type, parentId, summary, wikiId: null } };
+  nodes.push(node);
+  return { node, created: true };
 }
 
 export function worldTools({ session }: ToolContext): Tool[] {
@@ -75,38 +124,18 @@ export function worldTools({ session }: ToolContext): Tool[] {
       name: 'world_create',
       title: 'Create world register entry',
       description: `Creates a place, organization or person in the world register (DM roles). Returns the id to use in @[world:<id>] mentions. If an entry of the same name and kind exists, returns that one instead, unless allowDuplicate is true. Create parents first. Types: ${WORLD_TYPES.join(', ')}.`,
-      inputSchema: {
-        type: 'object',
-        properties: {
-          ...CAMPAIGN_PROPERTY,
-          title: { type: 'string', maxLength: WORLD_LIMITS.title },
-          type: { type: 'string', enum: [...WORLD_TYPES] },
-          parentId: { type: 'string', description: 'Id of the node it lies in or belongs to (from world_list or world_create).' },
-          summary: { type: 'string', maxLength: WORLD_LIMITS.summary, description: 'Short description, plain text.' },
-          visibility: { type: 'string', enum: ['gm', 'party'], description: 'gm: DM roles only (unknown to the players); party: every member. Default gm.' },
-          allowDuplicate: { type: 'boolean' },
-        },
-        required: ['campaign', 'title', 'type'],
-        additionalProperties: false,
-      },
+      inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, ...WORLD_PROPERTIES }, required: ['campaign', 'title', 'type'], additionalProperties: false },
       async call(input) {
-        only(input, ['campaign', 'title', 'type', 'parentId', 'summary', 'visibility', 'allowDuplicate']);
+        only(input, ['campaign', ...WORLD_ARG_KEYS]);
         const publicId = campaignArg(input);
-        const title = text(input, 'title', WORLD_LIMITS.title);
-        const type = choice(input, 'type', WORLD_TYPES);
-        const parentId = optionalId(input, 'parentId');
-        const summary = text(input, 'summary', WORLD_LIMITS.summary, false);
-        const visibility = choice(input, 'visibility', ['gm', 'party'] as const, 'gm');
-        const allowDuplicate = flag(input, 'allowDuplicate');
+        const args = parseWorldArgs(input);
         try {
           const open = await session.open(publicId);
           requireDm(open);
           const nodes = await loadWorldNodes(open.summary.id, open.keys, open.identity);
-          if (parentId && !nodes.some((node) => node.id === parentId)) return { text: 'The parent id is not in the world register. Use world_list.', isError: true };
-          const existing = allowDuplicate ? null : findDuplicate(nodes, title, type);
-          if (existing) return { text: `Already exists: ${existing.id} "${existing.payload.title}" (${existing.payload.type}). Use this id.`, structured: { id: existing.id, created: false } };
-          const id = await saveWorldNode({ campaignId: open.summary.id, title, type, parentId, summary, visibility }, null, open.keys, open.identity);
-          return { text: `Created ${id} "${title}" (${type}, ${visibility}). Mention it as @[world:${id}].`, structured: { id, created: true } };
+          const { node, created } = await createWorldEntry(open, nodes, args);
+          if (!created) return { text: `Already exists: ${node.id} "${node.payload.title}" (${node.payload.type}). Use this id.`, structured: { id: node.id, created: false } };
+          return { text: `Created ${node.id} "${node.payload.title}" (${node.payload.type}, ${node.visibility}). Mention it as @[world:${node.id}].`, structured: { id: node.id, created: true } };
         } catch (err) {
           return { text: explain(err), isError: true };
         }

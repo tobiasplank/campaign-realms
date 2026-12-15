@@ -45,7 +45,7 @@ Journal and quest texts mention world nodes as \`@[world:<id>]\` tokens (the id 
 1. Read the whole document first and make a plan: which parts are quests, which are journal entries (party or private), which are DM notes (planning), which are lore (codex), and which places, organizations and persons appear.
 2. Show the plan to the user and ask about anything unclear, above all what players may read (\`party\`) and what stays with the DM (\`gm\`). When unsure, keep it for the DM.
 3. Call world_list and reuse existing nodes; create missing places parent first (region, then city, then building), then persons and organizations.
-4. Write the texts with \`@[world:<id>]\` mentions, keep the user's wording, and do not invent content that is not in the document.
+4. After the user confirmed the plan, write it with import_apply in one call: world items with short keys (parents named by key), texts with \`@[world:<key>]\` mentions. Keep the user's wording and do not invent content that is not in the document. For single additions later, use the single tools.
 5. Report what was created where.
 
 ## Limits

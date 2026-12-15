@@ -6,7 +6,9 @@
  * and saved through `savePlanEntry` like the planning page does.
  */
 import type { Tool, ToolResult } from '../protocol';
-import { CAMPAIGN_PROPERTY, campaignArg, choice, only, optionalId, text } from '../input';
+import { CAMPAIGN_PROPERTY, campaignArg, choice, InputError, only, optionalId, text } from '../input';
+import type { PlainObject } from '../../../src/lib/validate';
+import type { OpenCampaign } from '../session';
 import { isPlanDate, parsePlanEntry, parsePlanFolder, PLAN_ENTRY_TYPES, PLAN_LIMITS, type PlanEntryPayload, type PlanFolderPayload } from '../../../src/lib/planning/entry';
 import { PLAN_DOC_LIMITS } from '../../../src/lib/planning/doc';
 import { loadPlanning, savePlanEntry, savePlanFolder, type OpenPlanFolder } from '../../../src/lib/planning/store';
@@ -17,6 +19,74 @@ const fail = (message: string): ToolResult => ({ text: message, isError: true })
 
 /** Next sort value after the existing ones */
 export const nextSort = (sorts: readonly number[]): number => (sorts.length ? Math.max(...sorts) + 1 : 0);
+
+export const PLAN_ARG_KEYS = ['folderId', 'folderTitle', 'plannedDate', 'type', 'title', 'text', 'placeId'] as const;
+
+export const PLAN_PROPERTIES = {
+  folderId: { type: 'string' },
+  folderTitle: { type: 'string', maxLength: PLAN_LIMITS.title },
+  plannedDate: { type: 'string', description: 'YYYY-MM-DD, only with folderTitle for a new session folder.' },
+  type: { type: 'string', enum: [...PLAN_ENTRY_TYPES] },
+  title: { type: 'string', maxLength: PLAN_LIMITS.title },
+  text: { type: 'string', description: 'Markdown.' },
+  placeId: { type: 'string', description: 'World register node the entry is about.' },
+} as const;
+
+export interface PlanArgs {
+  folderId: string | null;
+  folderTitle: string;
+  plannedDate: string;
+  type: PlanEntryPayload['type'];
+  title: string;
+  markdown: string;
+  placeId: string | null;
+}
+
+export function parsePlanArgs(input: PlainObject): PlanArgs {
+  const args: PlanArgs = {
+    folderId: optionalId(input, 'folderId'),
+    folderTitle: text(input, 'folderTitle', PLAN_LIMITS.title, false),
+    plannedDate: text(input, 'plannedDate', 10, false),
+    type: choice(input, 'type', PLAN_ENTRY_TYPES),
+    title: text(input, 'title', PLAN_LIMITS.title),
+    markdown: text(input, 'text', PLAN_DOC_LIMITS.text),
+    placeId: optionalId(input, 'placeId'),
+  };
+  if (!args.folderId && !args.folderTitle) throw new InputError('Give folderId or folderTitle.');
+  if (args.plannedDate && !isPlanDate(args.plannedDate)) throw new InputError('plannedDate must be YYYY-MM-DD.');
+  return args;
+}
+
+/** Saves a new entry, creating its folder by title when missing (DM roles and module checked) */
+export async function writePlanEntry(open: OpenCampaign, args: PlanArgs): Promise<{ id: string; folderId: string; folderTitle: string }> {
+  const { folders, entries } = await loadPlanning(open.summary.id, open.keys, open.identity);
+  let folder: OpenPlanFolder | undefined = args.folderId
+    ? folders.find((item) => item.id === args.folderId)
+    : folders.find((item) => item.payload.title.toLowerCase() === args.folderTitle.toLowerCase());
+  if (args.folderId && !folder) throw new Error('No planning folder with this id. Use plan_list.');
+  if (!folder) {
+    const payload = parsePlanFolder({ v: 1, title: args.folderTitle, plannedDate: args.plannedDate || null, sort: nextSort(folders.map((item) => item.payload.sort)) } satisfies PlanFolderPayload);
+    if (!payload) throw new Error('The folder does not fit the planning format.');
+    folder = await savePlanFolder(open.summary.id, payload, null, open.keys, open.identity);
+  }
+  const target = folder;
+  const draft: PlanEntryPayload = {
+    v: 1,
+    folderId: target.id,
+    sort: nextSort(entries.filter((entry) => entry.payload.folderId === target.id).map((entry) => entry.payload.sort)),
+    type: args.type,
+    title: args.title,
+    doc: markdownToDoc(args.markdown),
+    done: [],
+    played: false,
+    encounterId: null,
+    placeId: args.placeId,
+  };
+  const payload = parsePlanEntry(draft);
+  if (!payload) throw new Error('The entry does not fit the planning format (too long or unsupported formatting).');
+  const saved = await savePlanEntry(open.summary.id, payload, null, open.keys, open.identity);
+  return { id: saved.id, folderId: target.id, folderTitle: target.payload.title };
+}
 
 export function planningTools({ session }: ToolContext): Tool[] {
   return [
@@ -75,61 +145,17 @@ export function planningTools({ session }: ToolContext): Tool[] {
       name: 'plan_write',
       title: 'Write a planning entry',
       description: `DM roles: creates a planning entry (only DM roles ever read it) in a folder. Give folderId of an existing folder, or folderTitle to use or create a folder of that name (with plannedDate YYYY-MM-DD for a session, without for a collection such as "Ideas"). Types: ${PLAN_ENTRY_TYPES.join(', ')}. text is Markdown (headings, lists, bold, italic, links).`,
-      inputSchema: {
-        type: 'object',
-        properties: {
-          ...CAMPAIGN_PROPERTY,
-          folderId: { type: 'string' },
-          folderTitle: { type: 'string', maxLength: PLAN_LIMITS.title },
-          plannedDate: { type: 'string', description: 'YYYY-MM-DD, only with folderTitle for a new session folder.' },
-          type: { type: 'string', enum: [...PLAN_ENTRY_TYPES] },
-          title: { type: 'string', maxLength: PLAN_LIMITS.title },
-          text: { type: 'string', description: 'Markdown.' },
-          placeId: { type: 'string', description: 'World register node the entry is about.' },
-        },
-        required: ['campaign', 'type', 'title', 'text'],
-        additionalProperties: false,
-      },
+      inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, ...PLAN_PROPERTIES }, required: ['campaign', 'type', 'title', 'text'], additionalProperties: false },
       async call(input) {
-        only(input, ['campaign', 'folderId', 'folderTitle', 'plannedDate', 'type', 'title', 'text', 'placeId']);
+        only(input, ['campaign', ...PLAN_ARG_KEYS]);
         const publicId = campaignArg(input);
-        const folderId = optionalId(input, 'folderId');
-        const folderTitle = text(input, 'folderTitle', PLAN_LIMITS.title, false);
-        const plannedDate = text(input, 'plannedDate', 10, false);
-        const type = choice(input, 'type', PLAN_ENTRY_TYPES);
-        const title = text(input, 'title', PLAN_LIMITS.title);
-        const markdown = text(input, 'text', PLAN_DOC_LIMITS.text);
-        const placeId = optionalId(input, 'placeId');
-        if (!folderId && !folderTitle) return fail('Give folderId or folderTitle.');
-        if (plannedDate && !isPlanDate(plannedDate)) return fail('plannedDate must be YYYY-MM-DD.');
+        const args = parsePlanArgs(input);
         try {
           const open = await session.open(publicId);
           requireDm(open);
           requireModule(open, 'planning');
-          const { folders, entries } = await loadPlanning(open.summary.id, open.keys, open.identity);
-          let folder: OpenPlanFolder | undefined = folderId ? folders.find((item) => item.id === folderId) : folders.find((item) => item.payload.title.toLowerCase() === folderTitle.toLowerCase());
-          if (folderId && !folder) return fail('No planning folder with this id. Use plan_list.');
-          if (!folder) {
-            const payload = parsePlanFolder({ v: 1, title: folderTitle, plannedDate: plannedDate || null, sort: nextSort(folders.map((item) => item.payload.sort)) } satisfies PlanFolderPayload);
-            if (!payload) return fail('The folder does not fit the planning format.');
-            folder = await savePlanFolder(open.summary.id, payload, null, open.keys, open.identity);
-          }
-          const draft: PlanEntryPayload = {
-            v: 1,
-            folderId: folder.id,
-            sort: nextSort(entries.filter((entry) => entry.payload.folderId === folder.id).map((entry) => entry.payload.sort)),
-            type,
-            title,
-            doc: markdownToDoc(markdown),
-            done: [],
-            played: false,
-            encounterId: null,
-            placeId,
-          };
-          const payload = parsePlanEntry(draft);
-          if (!payload) return fail('The entry does not fit the planning format (too long or unsupported formatting).');
-          const saved = await savePlanEntry(open.summary.id, payload, null, open.keys, open.identity);
-          return { text: `Saved planning entry ${saved.id} in folder "${folder.payload.title}".`, structured: { id: saved.id, folderId: folder.id } };
+          const saved = await writePlanEntry(open, args);
+          return { text: `Saved planning entry ${saved.id} in folder "${saved.folderTitle}".`, structured: { id: saved.id, folderId: saved.folderId } };
         } catch (err) {
           return fail(explain(err));
         }

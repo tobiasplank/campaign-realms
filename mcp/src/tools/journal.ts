@@ -10,6 +10,7 @@ import { CAMPAIGN_PROPERTY, campaignArg, choice, only, optionalId, text } from '
 import { JOURNAL_LIMITS, parseJournalEntry, parseJournalPrivate, type JournalEntryPayload, type JournalPrivatePayload } from '../../../src/lib/journal/entry';
 import { fetchJournalState, loadPartyJournal, openPrivateEntries, savePartyEntry, savePrivateEntry, type OpenJournalEntry, type OpenPrivateEntry } from '../../../src/lib/journal/store';
 import type { OpenCampaign } from '../session';
+import type { PlainObject } from '../../../src/lib/validate';
 import { explain, requireModule, type ToolContext } from './context';
 
 export interface JournalItem {
@@ -43,6 +44,48 @@ export function appended(current: string, addition: string, max: number = JOURNA
 }
 
 const fail = (message: string): ToolResult => ({ text: message, isError: true });
+
+export const JOURNAL_ARG_KEYS = ['scope', 'title', 'text', 'inGameDate', 'placeId'] as const;
+
+export const JOURNAL_PROPERTIES = {
+  scope: { type: 'string', enum: ['party', 'private'] },
+  title: { type: 'string', maxLength: JOURNAL_LIMITS.title },
+  text: { type: 'string', maxLength: JOURNAL_LIMITS.text },
+  inGameDate: { type: 'string', maxLength: JOURNAL_LIMITS.inGameDate, description: 'In-game date or time as free text (party entries).' },
+  placeId: { type: 'string', description: 'World register node where it happened (party entries).' },
+} as const;
+
+export interface JournalArgs {
+  scope: 'party' | 'private';
+  title: string;
+  text: string;
+  inGameDate: string;
+  placeId: string | null;
+}
+
+export function parseJournalArgs(input: PlainObject): JournalArgs {
+  return {
+    scope: choice(input, 'scope', ['party', 'private'] as const),
+    title: text(input, 'title', JOURNAL_LIMITS.title),
+    text: text(input, 'text', JOURNAL_LIMITS.text),
+    inGameDate: text(input, 'inGameDate', JOURNAL_LIMITS.inGameDate, false),
+    placeId: optionalId(input, 'placeId'),
+  };
+}
+
+/** Saves a new party or private entry (journal module checked); returns its id */
+export async function writeJournalEntry(open: OpenCampaign, args: JournalArgs): Promise<string> {
+  const { scope, title, text: body, inGameDate, placeId } = args;
+  if (scope === 'private') {
+    const payload = parseJournalPrivate({ v: 1, title, text: body, sessionId: null } satisfies JournalPrivatePayload);
+    if (!payload) throw new Error('The entry does not fit the journal format.');
+    return (await savePrivateEntry(open.summary.id, payload, null, open.identity)).id;
+  }
+  const draft: JournalEntryPayload = { v: 1, type: 'entry', title, text: body, author: { kind: 'player' }, sessionId: null, inGameDate, assignedUserId: null, assignedCharacterId: null, ...(placeId ? { placeId } : {}) };
+  const payload = parseJournalEntry(draft);
+  if (!payload) throw new Error('The entry does not fit the journal format.');
+  return (await savePartyEntry(open.summary.id, payload, null, open.keys, open.identity)).id;
+}
 
 export function journalTools({ session }: ToolContext): Tool[] {
   return [
@@ -95,41 +138,16 @@ export function journalTools({ session }: ToolContext): Tool[] {
       title: 'Write a journal entry',
       description:
         'Creates a journal entry. scope "party": every member reads it (diaries, summaries, letters the party found). scope "private": only the user reads it (personal notes, a character\'s private diary). Plain text with paragraphs; mention world register nodes as @[world:<id>]. placeId optionally names where it happened.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          ...CAMPAIGN_PROPERTY,
-          scope: { type: 'string', enum: ['party', 'private'] },
-          title: { type: 'string', maxLength: JOURNAL_LIMITS.title },
-          text: { type: 'string', maxLength: JOURNAL_LIMITS.text },
-          inGameDate: { type: 'string', maxLength: JOURNAL_LIMITS.inGameDate, description: 'In-game date or time as free text (party entries).' },
-          placeId: { type: 'string', description: 'World register node where it happened (party entries).' },
-        },
-        required: ['campaign', 'scope', 'title', 'text'],
-        additionalProperties: false,
-      },
+      inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, ...JOURNAL_PROPERTIES }, required: ['campaign', 'scope', 'title', 'text'], additionalProperties: false },
       async call(input) {
-        only(input, ['campaign', 'scope', 'title', 'text', 'inGameDate', 'placeId']);
+        only(input, ['campaign', ...JOURNAL_ARG_KEYS]);
         const publicId = campaignArg(input);
-        const scope = choice(input, 'scope', ['party', 'private'] as const);
-        const title = text(input, 'title', JOURNAL_LIMITS.title);
-        const body = text(input, 'text', JOURNAL_LIMITS.text);
-        const inGameDate = text(input, 'inGameDate', JOURNAL_LIMITS.inGameDate, false);
-        const placeId = optionalId(input, 'placeId');
+        const args = parseJournalArgs(input);
         try {
           const open = await session.open(publicId);
           requireModule(open, 'journal');
-          if (scope === 'private') {
-            const payload = parseJournalPrivate({ v: 1, title, text: body, sessionId: null } satisfies JournalPrivatePayload);
-            if (!payload) return fail('The entry does not fit the journal format.');
-            const saved = await savePrivateEntry(open.summary.id, payload, null, open.identity);
-            return { text: `Saved private entry ${saved.id}.`, structured: { id: saved.id, scope } };
-          }
-          const draft: JournalEntryPayload = { v: 1, type: 'entry', title, text: body, author: { kind: 'player' }, sessionId: null, inGameDate, assignedUserId: null, assignedCharacterId: null, ...(placeId ? { placeId } : {}) };
-          const payload = parseJournalEntry(draft);
-          if (!payload) return fail('The entry does not fit the journal format.');
-          const handle = await savePartyEntry(open.summary.id, payload, null, open.keys, open.identity);
-          return { text: `Saved party entry ${handle.id}.`, structured: { id: handle.id, scope } };
+          const id = await writeJournalEntry(open, args);
+          return { text: `Saved ${args.scope} entry ${id}.`, structured: { id, scope: args.scope } };
         } catch (err) {
           return fail(explain(err));
         }

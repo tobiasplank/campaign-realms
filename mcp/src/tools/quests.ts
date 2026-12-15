@@ -6,7 +6,9 @@
  * players unseen. Saving goes through the quests' own `saveQuest`.
  */
 import type { Tool, ToolResult } from '../protocol';
-import { CAMPAIGN_PROPERTY, campaignArg, choice, count, only, optionalId, text, textList } from '../input';
+import { CAMPAIGN_PROPERTY, campaignArg, choice, count, InputError, only, optionalId, text, textList } from '../input';
+import { isUuid, type PlainObject } from '../../../src/lib/validate';
+import type { OpenCampaign } from '../session';
 import { emptyReward, parseQuest, QUEST_LIMITS, type QuestInvolved, type QuestObjective, type QuestPayload } from '../../../src/lib/quests/quest';
 import { fetchQuestRecipients, loadQuests, saveQuest, type OpenQuest } from '../../../src/lib/quests';
 import { loadWorldNodes, type WorldNode } from '../../../src/lib/world';
@@ -50,8 +52,97 @@ export function involvedOf(ids: readonly string[], nodes: readonly WorldNode[], 
 
 function worldIds(list: readonly string[], key: string): string[] {
   const ids = list.map((value) => value.toLowerCase());
-  if (!ids.every((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))) throw new Error(`"${key}" must list ids from world_list or world_create.`);
+  if (!ids.every((id) => isUuid(id))) throw new InputError(`"${key}" must list ids from world_list or world_create.`);
   return [...new Set(ids)];
+}
+
+export const QUEST_ARG_KEYS = ['title', 'summary', 'text', 'originId', 'originText', 'involvedIds', 'rivalIds', 'objectives', 'hiddenObjectives', 'rewardXp', 'rewardText', 'kind', 'category', 'dmNotes'] as const;
+
+export const QUEST_PROPERTIES = {
+  title: { type: 'string', maxLength: QUEST_LIMITS.title },
+  summary: { type: 'string', maxLength: QUEST_LIMITS.summary, description: 'One or two sentences the players see in the list.' },
+  text: { type: 'string', maxLength: QUEST_LIMITS.text, description: 'The quest as the players learn it; plain text with paragraphs and @[world:<id>] mentions.' },
+  originId: { type: 'string', description: 'World node (person, organization, place) that gives the quest.' },
+  originText: { type: 'string', maxLength: QUEST_LIMITS.originText, description: 'Who gives the quest when it is no world node.' },
+  involvedIds: { type: 'array', items: { type: 'string' }, maxItems: QUEST_LIMITS.involved, description: 'Further world nodes involved (supporters).' },
+  rivalIds: { type: 'array', items: { type: 'string' }, maxItems: QUEST_LIMITS.involved, description: 'World nodes working against the party.' },
+  objectives: { type: 'array', items: { type: 'string', maxLength: QUEST_LIMITS.objective }, maxItems: QUEST_LIMITS.objectives },
+  hiddenObjectives: { type: 'array', items: { type: 'string', maxLength: QUEST_LIMITS.objective }, maxItems: QUEST_LIMITS.objectives, description: 'Objectives only DM roles see.' },
+  rewardXp: { type: 'integer', minimum: 0, maximum: QUEST_LIMITS.xp },
+  rewardText: { type: 'string', maxLength: QUEST_LIMITS.rewardText, description: 'Reward in words (coins, items, favours); a DM sets exact coins and items in the app.' },
+  kind: { type: 'string', enum: ['party', 'single'], description: 'party: for an adventuring party (default); single: for one character.' },
+  category: { type: 'string', enum: ['main', 'side'], description: 'Main or side quest (default main).' },
+  dmNotes: { type: 'string', maxLength: QUEST_LIMITS.notes, description: 'Secrets, background and plans only DM roles read.' },
+} as const;
+
+export interface QuestArgs {
+  title: string;
+  summary: string;
+  text: string;
+  originId: string | null;
+  originText: string;
+  supporters: string[];
+  rivals: string[];
+  objectives: string[];
+  hidden: string[];
+  xp: number;
+  rewardText: string;
+  kind: 'party' | 'single';
+  category: 'main' | 'side';
+  notes: string;
+}
+
+export function parseQuestArgs(input: PlainObject): QuestArgs {
+  const args: QuestArgs = {
+    title: text(input, 'title', QUEST_LIMITS.title),
+    summary: text(input, 'summary', QUEST_LIMITS.summary, false),
+    text: text(input, 'text', QUEST_LIMITS.text, false),
+    originId: optionalId(input, 'originId'),
+    originText: text(input, 'originText', QUEST_LIMITS.originText, false),
+    supporters: worldIds(textList(input, 'involvedIds', QUEST_LIMITS.involved, 36), 'involvedIds'),
+    rivals: worldIds(textList(input, 'rivalIds', QUEST_LIMITS.involved, 36), 'rivalIds'),
+    objectives: textList(input, 'objectives', QUEST_LIMITS.objectives, QUEST_LIMITS.objective),
+    hidden: textList(input, 'hiddenObjectives', QUEST_LIMITS.objectives, QUEST_LIMITS.objective),
+    xp: count(input, 'rewardXp', QUEST_LIMITS.xp),
+    rewardText: text(input, 'rewardText', QUEST_LIMITS.rewardText, false),
+    kind: choice(input, 'kind', ['party', 'single'] as const, 'party'),
+    category: choice(input, 'category', ['main', 'side'] as const, 'main'),
+    notes: text(input, 'dmNotes', QUEST_LIMITS.notes, false),
+  };
+  if (args.supporters.length + args.rivals.length > QUEST_LIMITS.involved) throw new InputError(`At most ${QUEST_LIMITS.involved} involved entries.`);
+  return args;
+}
+
+/** Saves a new quest draft (DM roles and module checked); world ids must be in `nodes` */
+export async function createQuestDraft(open: OpenCampaign, nodes: readonly WorldNode[], args: QuestArgs): Promise<string> {
+  if (args.originId && !nodes.some((node) => node.id === args.originId)) throw new Error('originId is not in the world register. Use world_list or world_create.');
+  const helping = involvedOf(args.supporters, nodes, 'support');
+  const against = involvedOf(args.rivals, nodes, 'rival');
+  if (!helping || !against) throw new Error('An involved id is not in the world register. Use world_list or world_create.');
+  const draft: QuestPayload = {
+    v: 1,
+    title: args.title,
+    summary: args.summary,
+    text: args.text,
+    status: 'draft',
+    origin: { worldId: args.originId, text: args.originId ? '' : args.originText },
+    contractors: { parties: [], characters: [] },
+    involved: [...helping, ...against],
+    objectives: objectivesOf(args.objectives),
+    reward: { ...emptyReward(), xp: args.xp, text: args.rewardText },
+    deadline: null,
+    kind: args.kind,
+    category: args.category,
+  };
+  const payload = parseQuest(draft);
+  if (!payload) throw new Error('The quest does not fit the quest format.');
+  const recipients = await fetchQuestRecipients(open.summary.id, open.identity);
+  return saveQuest(
+    { campaignId: open.summary.id, id: uuidV7(), payload, visibility: 'party', notes: args.notes, hiddenObjectives: objectivesOf(args.hidden), previous: null },
+    recipients,
+    open.keys,
+    open.identity,
+  );
 }
 
 export function questTools({ session }: ToolContext): Tool[] {
@@ -109,81 +200,18 @@ export function questTools({ session }: ToolContext): Tool[] {
       title: 'Create a quest draft',
       description:
         'Creates a quest as a draft (DM roles). Drafts stay DM-only until a DM releases them in the app, so put what the players may learn into summary, text and objectives, and secrets into dmNotes and hiddenObjectives. Mention world register nodes in the text as @[world:<id>]; create missing places, organizations and persons with world_create first. originId names who gave the quest; involvedIds lists further nodes involved.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          ...CAMPAIGN_PROPERTY,
-          title: { type: 'string', maxLength: QUEST_LIMITS.title },
-          summary: { type: 'string', maxLength: QUEST_LIMITS.summary, description: 'One or two sentences the players see in the list.' },
-          text: { type: 'string', maxLength: QUEST_LIMITS.text, description: 'The quest as the players learn it; plain text with paragraphs and @[world:<id>] mentions.' },
-          originId: { type: 'string', description: 'World node (person, organization, place) that gives the quest.' },
-          originText: { type: 'string', maxLength: QUEST_LIMITS.originText, description: 'Who gives the quest when it is no world node.' },
-          involvedIds: { type: 'array', items: { type: 'string' }, maxItems: QUEST_LIMITS.involved, description: 'Further world nodes involved (supporters).' },
-          rivalIds: { type: 'array', items: { type: 'string' }, maxItems: QUEST_LIMITS.involved, description: 'World nodes working against the party.' },
-          objectives: { type: 'array', items: { type: 'string', maxLength: QUEST_LIMITS.objective }, maxItems: QUEST_LIMITS.objectives },
-          hiddenObjectives: { type: 'array', items: { type: 'string', maxLength: QUEST_LIMITS.objective }, maxItems: QUEST_LIMITS.objectives, description: 'Objectives only DM roles see.' },
-          rewardXp: { type: 'integer', minimum: 0, maximum: QUEST_LIMITS.xp },
-          rewardText: { type: 'string', maxLength: QUEST_LIMITS.rewardText, description: 'Reward in words (coins, items, favours); a DM sets exact coins and items in the app.' },
-          kind: { type: 'string', enum: ['party', 'single'], description: 'party: for an adventuring party (default); single: for one character.' },
-          category: { type: 'string', enum: ['main', 'side'], description: 'Main or side quest (default main).' },
-          dmNotes: { type: 'string', maxLength: QUEST_LIMITS.notes, description: 'Secrets, background and plans only DM roles read.' },
-        },
-        required: ['campaign', 'title'],
-        additionalProperties: false,
-      },
+      inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, ...QUEST_PROPERTIES }, required: ['campaign', 'title'], additionalProperties: false },
       async call(input) {
-        only(input, ['campaign', 'title', 'summary', 'text', 'originId', 'originText', 'involvedIds', 'rivalIds', 'objectives', 'hiddenObjectives', 'rewardXp', 'rewardText', 'kind', 'category', 'dmNotes']);
+        only(input, ['campaign', ...QUEST_ARG_KEYS]);
         const publicId = campaignArg(input);
-        const title = text(input, 'title', QUEST_LIMITS.title);
-        const summary = text(input, 'summary', QUEST_LIMITS.summary, false);
-        const body = text(input, 'text', QUEST_LIMITS.text, false);
-        const originId = optionalId(input, 'originId');
-        const originText = text(input, 'originText', QUEST_LIMITS.originText, false);
-        const supporters = worldIds(textList(input, 'involvedIds', QUEST_LIMITS.involved, 36), 'involvedIds');
-        const rivals = worldIds(textList(input, 'rivalIds', QUEST_LIMITS.involved, 36), 'rivalIds');
-        const objectives = textList(input, 'objectives', QUEST_LIMITS.objectives, QUEST_LIMITS.objective);
-        const hidden = textList(input, 'hiddenObjectives', QUEST_LIMITS.objectives, QUEST_LIMITS.objective);
-        const xp = count(input, 'rewardXp', QUEST_LIMITS.xp);
-        const rewardText = text(input, 'rewardText', QUEST_LIMITS.rewardText, false);
-        const kind = choice(input, 'kind', ['party', 'single'] as const, 'party');
-        const category = choice(input, 'category', ['main', 'side'] as const, 'main');
-        const notes = text(input, 'dmNotes', QUEST_LIMITS.notes, false);
-        if (supporters.length + rivals.length > QUEST_LIMITS.involved) return fail(`At most ${QUEST_LIMITS.involved} involved entries.`);
+        const args = parseQuestArgs(input);
         try {
           const open = await session.open(publicId);
           requireDm(open);
           requireModule(open, 'quests');
           const nodes = await loadWorldNodes(open.summary.id, open.keys, open.identity);
-          if (originId && !nodes.some((node) => node.id === originId)) return fail('originId is not in the world register. Use world_list or world_create.');
-          const helping = involvedOf(supporters, nodes, 'support');
-          const against = involvedOf(rivals, nodes, 'rival');
-          if (!helping || !against) return fail('An involved id is not in the world register. Use world_list or world_create.');
-          const involved = [...helping, ...against];
-          const draft: QuestPayload = {
-            v: 1,
-            title,
-            summary,
-            text: body,
-            status: 'draft',
-            origin: { worldId: originId, text: originId ? '' : originText },
-            contractors: { parties: [], characters: [] },
-            involved,
-            objectives: objectivesOf(objectives),
-            reward: { ...emptyReward(), xp, text: rewardText },
-            deadline: null,
-            kind,
-            category,
-          };
-          const payload = parseQuest(draft);
-          if (!payload) return fail('The quest does not fit the quest format.');
-          const recipients = await fetchQuestRecipients(open.summary.id, open.identity);
-          const id = await saveQuest(
-            { campaignId: open.summary.id, id: uuidV7(), payload, visibility: 'party', notes, hiddenObjectives: objectivesOf(hidden), previous: null },
-            recipients,
-            open.keys,
-            open.identity,
-          );
-          return { text: `Created quest draft ${id} "${title}". A DM releases it to the players in the app.`, structured: { id, status: 'draft' } };
+          const id = await createQuestDraft(open, nodes, args);
+          return { text: `Created quest draft ${id} "${args.title}". A DM releases it to the players in the app.`, structured: { id, status: 'draft' } };
         } catch (err) {
           return fail(explain(err));
         }

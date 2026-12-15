@@ -13,6 +13,7 @@ import { Session } from './session';
 import { coreTools } from './tools/core';
 import { characterTools } from './tools/characters';
 import { codexTools } from './tools/codex';
+import { importTools } from './tools/importPlan';
 import { journalTools } from './tools/journal';
 import { planningTools } from './tools/planning';
 import { questTools } from './tools/quests';
@@ -39,7 +40,7 @@ const context: ToolContext = {
   },
 };
 
-const tools = [...coreTools(context), ...worldTools(context), ...journalTools(context), ...planningTools(context), ...questTools(context), ...codexTools(context), ...characterTools(context)];
+const tools = [...coreTools(context), ...worldTools(context), ...journalTools(context), ...planningTools(context), ...questTools(context), ...codexTools(context), ...characterTools(context), ...importTools(context)];
 
 const server: ServerDefinition = {
   name: 'campaign-realms',
@@ -59,7 +60,7 @@ const server: ServerDefinition = {
         { name: 'document', description: 'Path or name of the document to read', required: true },
       ],
       render: (args) =>
-        `Move the document "${args.document}" into the campaign ${args.campaign}. Read realm://guide first, then read the whole document and show me a plan of what goes into which module (with party or gm visibility) and which places, organizations and persons you will create or reuse. Wait for my confirmation before writing anything.`,
+        `Move the document "${args.document}" into the campaign ${args.campaign}. Read realm://guide first, then read the whole document and show me a plan of what goes into which module (with party or gm visibility) and which places, organizations and persons you will create or reuse. Wait for my confirmation before writing anything; then write the confirmed plan with import_apply.`,
     },
   ],
 };
