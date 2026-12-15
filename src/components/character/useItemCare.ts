@@ -4,7 +4,8 @@
  *   three times) and hits taken for the worn armor and shield; when a line
  *   reaches its durability one item moves a stage down;
  * - repairs with a fitting tool (ability check against a DC, material cost)
- *   or Mending, once per item and method until the campaign's rest.
+ *   or a repair spell (Mending, campaign spells with a repair power), once
+ *   per item and method until the campaign's rest.
  * Counters and attempts live in the play state; stage changes are owner
  * entries of the inventory ledger (requests for DM roles while conditions
  * change only by hand).
@@ -15,7 +16,7 @@ import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../lib/rules/srd521/types';
 import { durabilityOf, wearPoints } from '../../lib/rules/srd521/durability';
 import { activeStages, repairRules, stageName, stageOf, worseStage, type ConditionStage } from '../../lib/items/conditions';
-import { lineDurability, mendingBlocked, repairOptions, stageShift, type LineDurability, type RepairOption } from '../../lib/items/care';
+import { cantripRepairSpells, lineDurability, repairOptions, spellBlocked, stageShift, type LineDurability, type RepairOption, type RepairSpell } from '../../lib/items/care';
 import { toolOutcome } from '../../lib/rules/srd521/repair';
 import { applyInventoryChanges, copperToCoins, type ItemChange } from '../../lib/campaign/inventory';
 import type { HeldMaterial } from '../../lib/items/materials';
@@ -32,16 +33,18 @@ export interface ItemCare {
   stages: readonly ConditionStage[];
   /** An attack roll with a weapon line; `fumble` for a natural 1 */
   weaponUsed: (ref: string, condition: string | undefined, fumble: boolean) => void;
-  /** Repairs a carried line offers */
-  optionsFor: (ref: string, condition: string) => RepairOption[];
-  /** Why Mending can't repair a line right now; null when it can */
-  mendingBlocked: (condition: string) => ReturnType<typeof mendingBlocked>;
+  /** Repairs a carried line offers; with `spell` the spell options of that spell only (a cast from the spellbook or by another character) */
+  optionsFor: (ref: string, condition: string, spell?: RepairSpell) => RepairOption[];
+  /** Why no repair spell (or `spell`) can repair a line right now; null when one can */
+  spellBlocked: (condition: string, spell?: RepairSpell) => ReturnType<typeof spellBlocked>;
   /** Tries a repair; resolves once stored */
   repair: (ref: string, condition: string, option: RepairOption) => Promise<void>;
   /** Repairs wait for a DM role (conditions change only by hand) */
   byRequest: boolean;
   /** Uses left before the line loses its next stage, of how many per stage; null when it doesn't wear or wear is set by hand */
   durability: (ref: string, condition: string | undefined) => LineDurability | null;
+  /** Repair cantrips the character knows (offered on item cards) */
+  spells: readonly RepairSpell[];
   /** Carried rules item lines with their stage (Mending's item choice) */
   lines: readonly { ref: string; condition: string; quantity: number }[];
 }
@@ -123,10 +126,28 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
       return repairs ? [{ ref: line.ref, ...(line.condition ? { condition: line.condition } : {}), held: line.quantity, repairs }] : [];
     });
   }, [ledger, rules.materials, sheet.equipment, settings, content]);
+  // Repair cantrips the character knows (Mending, campaign cantrips with a repair power)
+  const ownSpells = useMemo(() => cantripRepairSpells(sheet, (ref) => content.get('spell', ref)?.data ?? null), [sheet, content]);
   const optionsFor = useCallback(
-    (ref: string, condition: string): RepairOption[] => {
+    (ref: string, condition: string, spell?: RepairSpell): RepairOption[] => {
       const item = content.get('item', ref);
       if (!item || stages.length === 0) return [];
+      if (spell) {
+        return repairOptions({
+          ref,
+          data: item.data,
+          condition,
+          stages,
+          rules: { ...rules, tools: false },
+          sheet,
+          toolAbility: () => null,
+          tried,
+          lineKey: wearKey(ref, condition),
+          perStage: durabilityOf(ref, item.data) ?? 0,
+          ...(automatic ? { wear: latest.current.wear?.[wearKey(ref, stageOf(stages, condition)?.id ?? condition)] ?? 0 } : {}),
+          spells: [spell],
+        });
+      }
       const options = repairOptions({
         ref,
         data: item.data,
@@ -141,11 +162,12 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
         // Small nicks count only with automatic wear
         ...(automatic ? { wear: latest.current.wear?.[wearKey(ref, stageOf(stages, condition)?.id ?? condition)] ?? 0 } : {}),
         ...(rules.materials ? { materials: heldMaterials } : {}),
+        spells: ownSpells,
       });
       // A check asked of the owner never comes back here: DM roles get the repairs without one
       return roller?.asks ? options.filter((option) => option.dc === undefined) : options;
     },
-    [content, stages, rules, sheet, tried, automatic, heldMaterials, roller],
+    [content, stages, rules, sheet, tried, automatic, heldMaterials, roller, ownSpells],
   );
 
   const repair = useCallback(
@@ -156,7 +178,8 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
       const mark = () => {
         if (rules.rest !== 'free') update(addRepair(latest.current, `${option.method}:${lineKey}`, rules.rest));
       };
-      const mode = automatic ? 'repair' : 'request';
+      // Above the default stage only a Dungeon Master's decision moves an item
+      const mode = automatic && !option.aboveDefault ? 'repair' : 'request';
       // Small nicks: the stage stays, the uses worn off in it come back
       const mendNicks = () => {
         update(clearWear(latest.current, wearKey(ref, condition)));
@@ -169,7 +192,7 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
           return;
         }
         await ledger.changeCondition(stageShift(ref, condition, option.target.id), {}, mode, '');
-        showToast(formatMessage(automatic ? t.repaired : t.repairRequested, { item: name, stage: nameOf(option.target) }));
+        showToast(formatMessage(mode === 'repair' ? t.repaired : t.repairRequested, { item: name, stage: nameOf(option.target) }));
         return;
       }
       if (option.material?.missing) {
@@ -225,5 +248,6 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
   };
 
   if (!ledger || stages.length === 0) return null;
-  return { stages, weaponUsed, optionsFor, mendingBlocked: (condition: string) => mendingBlocked({ stages, rules, sheet, condition }), repair, byRequest: !automatic, durability, lines };
+  const blocked = (condition: string, spell?: RepairSpell) => spellBlocked({ stages, rules, condition, spells: spell ? [spell] : ownSpells });
+  return { stages, weaponUsed, optionsFor, spellBlocked: blocked, spells: ownSpells, repair, byRequest: !automatic, durability, lines };
 }

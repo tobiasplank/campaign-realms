@@ -5,6 +5,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ItemCareContext, useItemCare } from '../character/useItemCare';
+import { useRepairLink, useRepairOffers } from '../character/useRepairOffers';
+import { RepairOfferDialog } from '../character/sheet/RepairSpellDialog';
 import Alert from '../base/Alert';
 import CharacterSheetTabs from '../character/sheet/CharacterSheetTabs';
 import CoreStats from '../character/sheet/CoreStats';
@@ -245,8 +247,11 @@ export function PlayableSheet({
   const speed = speedWithConditions(sheet.speed, conditions.active, conditions.exhaustion);
   const itemName = useCallback((ref: string) => labels.entry('item', ref), [labels]);
   const care = useItemCare({ sheet, content, ledger: inventory, state: play.state, update: play.update, roller, dictionary, itemName, countsWear });
+  // Repairs other characters offer (phase R): only the owner's browser answers them
+  const repairOffers = useRepairOffers(useRepairLink(), content, countsWear && care !== null);
   return (
     <ItemCareContext.Provider value={care}>
+      {care && <RepairOfferDialog offer={repairOffers.offers[0] ?? null} care={care} labels={labels} dictionary={dictionary} onAnswer={repairOffers.answer} />}
       {opened.stateDamaged && <Alert tone="warning">{t.stateDamaged}</Alert>}
       {play.failed && <Alert tone="danger">{t.saveFailed}</Alert>}
       {/* Hit points as wide as their content, the conditions take the rest of the row */}

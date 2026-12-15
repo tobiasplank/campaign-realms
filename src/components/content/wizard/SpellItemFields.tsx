@@ -7,6 +7,7 @@ import NumberField from '../../base/NumberField';
 import SegmentedControl from '../../base/SegmentedControl';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
+import Tag from '../../base/Tag';
 import Toggle from '../../base/Toggle';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
@@ -16,7 +17,9 @@ import {
   DAMAGE_TYPES,
   ITEM_RARITIES,
   SPELL_COMPONENTS,
+  SPELL_REPAIR_STAGES_MAX,
   SPELL_SCHOOLS,
+  type SpellRepair,
   WEAPON_MASTERIES,
   WEAPON_PROPERTIES,
   type WeaponProperty,
@@ -73,7 +76,7 @@ export function SpellBasicsFields({ form, onChange, dictionary, classes }: Spell
   );
 }
 
-export function SpellMechanicsFields({ form, onChange, dictionary }: SpellFieldsProps) {
+export function SpellMechanicsFields({ form, onChange, dictionary, itemConditions }: SpellFieldsProps & { itemConditions: boolean }) {
   const t = dictionary.contentWizard.spell;
   const toggleComponent = (component: (typeof SPELL_COMPONENTS)[number], on: boolean) =>
     onChange({ components: on ? [...form.components, component] : form.components.filter((other) => other !== component) });
@@ -99,7 +102,34 @@ export function SpellMechanicsFields({ form, onChange, dictionary }: SpellFields
       {form.components.includes('M') && (
         <TextField label={t.material} value={form.material} onChange={(material) => onChange({ material })} hint={t.materialHint} required maxLength={400} />
       )}
+      {itemConditions && <SpellRepairFields form={form} onChange={onChange} dictionary={dictionary} />}
     </div>
+  );
+}
+
+/** Repair power of a campaign spell; only while the campaign plays with item conditions (house rule) */
+function SpellRepairFields({ form, onChange, dictionary }: SpellFieldsProps) {
+  const t = dictionary.contentWizard.spell.repair;
+  const repair = form.repair;
+  const set = (patch: Partial<SpellRepair>) => repair && onChange({ repair: { ...repair, ...patch } });
+  return (
+    <fieldset className="space-y-3 border-t border-line-subtle pt-4">
+      <legend className="sr-only">{t.title}</legend>
+      <div className="flex flex-wrap items-center gap-2">
+        <Toggle checked={repair !== null} onChange={(on) => onChange({ repair: on ? { stages: 1, aboveDefault: false, broken: false } : null })} label={t.title} />
+        <Tag variant="gold">{dictionary.ui.houseRule}</Tag>
+      </div>
+      <p className="text-2xs text-fg-faint">{t.hint}</p>
+      {repair && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <NumberField label={t.stages} value={repair.stages} min={1} max={SPELL_REPAIR_STAGES_MAX} onChange={(stages) => stages !== null && set({ stages })} />
+          <div className="space-y-2">
+            <Checkbox checked={repair.aboveDefault} onChange={(aboveDefault) => set({ aboveDefault })} label={t.aboveDefault} />
+            <Checkbox checked={repair.broken} onChange={(broken) => set({ broken })} label={t.broken} />
+          </div>
+        </div>
+      )}
+    </fieldset>
   );
 }
 

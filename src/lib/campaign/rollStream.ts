@@ -31,8 +31,8 @@ export type RollOccasion =
   | { kind: 'hit-points'; level: number }
   /** A roll on the playable sheet; `label` is the roller's own text (skill, weapon, spell) */
   | { kind: 'sheet'; roll: RollKind; label: string }
-  /** A spell cast (no dice); `level` 0 for cantrips; `repair` when Mending mended an item */
-  | { kind: 'cast'; spell: string; level: number; repair?: { character: string; item: string } };
+  /** A spell cast (no dice); `level` 0 for cantrips; `repair` when a repair spell mended an item (`caster` when another character cast it) */
+  | { kind: 'cast'; spell: string; level: number; repair?: CastRepair };
 
 /** What the player's client sends (without names: those are added on sending) */
 export interface RollAnnouncement {
@@ -104,9 +104,17 @@ const isSpellLevel = (value: unknown): value is number => Number.isInteger(value
 /** Sheet totals and modifiers stay in a range any roll reaches */
 const isAmount = (value: unknown): value is number => Number.isInteger(value) && Math.abs(value as number) <= 10000;
 
-function parseRepair(value: unknown): { character: string; item: string } | null {
-  if (!isObject(value) || !hasOnly(value, ['character', 'item'])) return null;
-  return isText(value.character) && isText(value.item) ? { character: value.character, item: value.item } : null;
+export interface CastRepair {
+  character: string;
+  item: string;
+  /** The casting character, when it isn't the one the entry speaks for */
+  caster?: string;
+}
+
+function parseRepair(value: unknown): CastRepair | null {
+  if (!isObject(value) || !hasOnly(value, ['character', 'item', 'caster'])) return null;
+  if (!isText(value.character) || !isText(value.item) || (value.caster !== undefined && !isText(value.caster))) return null;
+  return { character: value.character, item: value.item, ...(value.caster !== undefined ? { caster: value.caster } : {}) };
 }
 
 function parseOccasion(value: unknown): RollOccasion | null {
@@ -175,8 +183,15 @@ export function sheetRollAnnouncement(entry: RollEntry): RollAnnouncement {
 }
 
 /** The stream announcement of a cast spell (no dice) */
-export const castAnnouncement = (spell: string, level: number, repair?: { character: string; item: string }): RollAnnouncement => ({
-  occasion: { kind: 'cast', spell: spell.slice(0, MAX_TEXT), level, ...(repair ? { repair: { character: repair.character.slice(0, MAX_TEXT), item: repair.item.slice(0, MAX_TEXT) } } : {}) },
+export const castAnnouncement = (spell: string, level: number, repair?: CastRepair): RollAnnouncement => ({
+  occasion: {
+    kind: 'cast',
+    spell: spell.slice(0, MAX_TEXT),
+    level,
+    ...(repair
+      ? { repair: { character: repair.character.slice(0, MAX_TEXT), item: repair.item.slice(0, MAX_TEXT), ...(repair.caster ? { caster: repair.caster.slice(0, MAX_TEXT) } : {}) } }
+      : {}),
+  },
   formula: '',
   dice: [],
 });

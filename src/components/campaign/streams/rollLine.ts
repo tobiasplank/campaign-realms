@@ -17,7 +17,10 @@ export function occasionText(roll: StreamRoll, t: TranslationDictionary['rollStr
     case 'sheet':
       return occasion.label;
     case 'cast':
-      if (occasion.repair) return formatMessage(t.occasions.repair, { spell: occasion.spell, item: occasion.repair.item, character: occasion.repair.character });
+      if (occasion.repair) {
+        const { item, character, caster } = occasion.repair;
+        return formatMessage(caster ? t.occasions.repairBy : t.occasions.repair, { spell: occasion.spell, item, character, caster: caster ?? '' });
+      }
       return formatMessage(occasion.level === 0 ? t.occasions.castCantrip : t.occasions.cast, { spell: occasion.spell, level: occasion.level });
     default:
       return formatMessage(t.occasions[occasion.kind], { level: occasion.level });

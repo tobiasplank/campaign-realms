@@ -31,6 +31,7 @@ import {
   type SpeedMode,
   type SpellComponent,
   type SpellData,
+  type SpellRepair,
   type SpellSchool,
   type WeaponCategory,
   type WeaponMastery,
@@ -391,6 +392,8 @@ export interface SpellForm {
   material: string;
   concentration: boolean;
   duration: string;
+  /** Repair power (house rule item conditions); null for spells that don't repair */
+  repair: SpellRepair | null;
 }
 
 export const blankSpell = (): SpellForm => ({
@@ -404,6 +407,7 @@ export const blankSpell = (): SpellForm => ({
   material: '',
   concentration: false,
   duration: '',
+  repair: null,
 });
 
 export const spellFromData = (data: SpellData, lang: string): SpellForm => ({
@@ -417,6 +421,7 @@ export const spellFromData = (data: SpellData, lang: string): SpellForm => ({
   material: textIn(data.material, lang),
   concentration: data.concentration,
   duration: textIn(data.duration, lang),
+  repair: data.repair ? { ...data.repair } : null,
 });
 
 export function spellToData(form: SpellForm, lang: string): SpellData {
@@ -432,6 +437,7 @@ export function spellToData(form: SpellForm, lang: string): SpellData {
     ...(components.includes('M') ? { material: wrap(form.material, lang) } : {}),
     concentration: form.concentration,
     duration: wrap(form.duration, lang),
+    ...(form.repair ? { repair: { ...form.repair } } : {}),
   };
 }
 

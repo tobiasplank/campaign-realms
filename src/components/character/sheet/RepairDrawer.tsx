@@ -1,6 +1,7 @@
 /**
  * Repairs of one carried item line (phase L3): the ways the character can
- * repair it (fitting tool, Mending), with check, DC, cost and target stage.
+ * repair it (fitting tool, repair cantrips such as Mending), with check,
+ * DC, cost and target stage.
  */
 import Icon from '../../base/Icon';
 import { useState } from 'react';
@@ -15,17 +16,20 @@ import { formatMessage } from '../../../lib/ui/format';
 import type { ItemCare } from '../useItemCare';
 import type { RulesLabels } from '../labels';
 
+const optionKey = (option: RepairOption): string => `${option.method}:${option.spell ?? ''}`;
+
 interface RepairDrawerProps {
   line: { ref: string; condition: string } | null;
   care: ItemCare;
   onClose: () => void;
   labels: RulesLabels;
   dictionary: TranslationDictionary;
+  locale: string;
   stageLabel: (id: string) => string;
   costLabel: (copper: number) => string;
 }
 
-export default function RepairDrawer({ line, care, onClose, labels, dictionary, stageLabel, costLabel }: RepairDrawerProps) {
+export default function RepairDrawer({ line, care, onClose, labels, dictionary, locale, stageLabel, costLabel }: RepairDrawerProps) {
   const t = dictionary.itemConditions;
   const [busy, setBusy] = useState<string | null>(null);
   const options = line ? care.optionsFor(line.ref, line.condition) : [];
@@ -33,7 +37,7 @@ export default function RepairDrawer({ line, care, onClose, labels, dictionary, 
 
   const run = async (option: RepairOption) => {
     if (!line) return;
-    setBusy(option.method);
+    setBusy(optionKey(option));
     try {
       await care.repair(line.ref, line.condition, option);
       onClose();
@@ -51,14 +55,15 @@ export default function RepairDrawer({ line, care, onClose, labels, dictionary, 
       material: material.missing ? formatMessage(t.materialGradeKind, { grade: t.materialGrades[material.grade], material: t.materialKinds[material.material] }) : labels.entry('item', material.ref),
     });
 
-  // Mending missing from the options gets a reason (not known, off, or already as good as it mends)
-  const blocked = line ? care.mendingBlocked(line.condition) : null;
+  // Repair spells missing from the options get a reason (none known, off, or the item is broken)
+  const blocked = line ? care.spellBlocked(line.condition) : null;
+  const spellNames = new Intl.ListFormat(locale, { type: 'disjunction' }).format(care.spells.map((spell) => labels.entry('spell', spell.ref)));
   const mendingNote = blocked
     ? blocked.reason === 'off'
       ? t.repairSpellOff
       : blocked.reason === 'unknown'
         ? t.repairSpellUnknown
-        : t.repairSpellBroken
+        : formatMessage(t.repairSpellBroken, { spell: spellNames })
     : null;
 
   return (
@@ -75,9 +80,9 @@ export default function RepairDrawer({ line, care, onClose, labels, dictionary, 
         ) : (
           <ul className="space-y-3">
             {options.map((option) => (
-              <li key={option.method} className="space-y-2 rounded-lg border border-line-subtle bg-surface p-3">
+              <li key={optionKey(option)} className="space-y-2 rounded-lg border border-line-subtle bg-surface p-3">
                 <p className="font-semibold text-fg">
-                  {option.method === 'tool' && option.tool ? formatMessage(t.repairTool, { tool: labels.entry('item', option.tool) }) : t.repairSpell}
+                  {option.method === 'tool' && option.tool ? formatMessage(t.repairTool, { tool: labels.entry('item', option.tool) }) : formatMessage(t.repairSpell, { spell: option.spell ? labels.entry('spell', option.spell) : '' })}
                   {option.touchUp && <span className="font-normal text-fg-muted"> · {t.repairNicks}</span>}
                 </p>
                 <p className="text-xs text-fg-secondary">
@@ -97,14 +102,14 @@ export default function RepairDrawer({ line, care, onClose, labels, dictionary, 
                       })
                     : option.touchUp
                       ? t.repairNicksSpellHint
-                      : formatMessage(t.repairSpellHint, { stage: stageLabel(option.target.id) })}
+                      : formatMessage(option.aboveDefault ? t.repairSpellDecided : t.repairSpellHint, { stage: stageLabel(option.target.id) })}
                 </p>
                 <p className="text-xs text-fg-muted">{formatMessage(option.touchUp ? t.repairNicksTarget : t.repairTarget, { stage: stageLabel(option.target.id) })}</p>
                 {option.material?.missing && <p className="text-xs text-warning">{t.repairMaterialMissing}</p>}
                 {option.tried ? (
                   <p className="text-xs text-warning">{t.repairTried}</p>
                 ) : (
-                  <Button size="sm" variant="secondary" icon="wrench" busy={busy === option.method} disabled={busy !== null || !!option.material?.missing} onClick={() => void run(option)}>
+                  <Button size="sm" variant="secondary" icon="wrench" busy={busy === optionKey(option)} disabled={busy !== null || !!option.material?.missing} onClick={() => void run(option)}>
                     {t.repair}
                   </Button>
                 )}

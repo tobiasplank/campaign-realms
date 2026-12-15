@@ -817,6 +817,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           onClose={closeRepair}
           labels={labels}
           dictionary={dictionary}
+          locale={lang}
           stageLabel={(id) => conditionName(id) ?? id}
           costLabel={(copper) => formatPurse(copperToCoins(copper, book), book, dictionary.currencies, lang)}
         />

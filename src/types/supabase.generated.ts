@@ -1696,6 +1696,53 @@ export type Database = {
           },
         ]
       }
+      character_repair_offers: {
+        Row: {
+          campaign_id: string
+          character_id: string
+          ciphertext: string
+          created_at: string
+          id: string
+          iv: string
+          key_version: number
+          sender_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          character_id: string
+          ciphertext: string
+          created_at?: string
+          id?: string
+          iv: string
+          key_version: number
+          sender_id?: string
+        }
+        Update: {
+          campaign_id?: string
+          character_id?: string
+          ciphertext?: string
+          created_at?: string
+          id?: string
+          iv?: string
+          key_version?: number
+          sender_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_repair_offers_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_repair_offers_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       character_sections: {
         Row: {
           character_id: string

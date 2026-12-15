@@ -54,6 +54,10 @@ describe('sheet rolls and casts (plan 20261215_plan_play_streams_and_casting.md)
     expect(parseRollMessage(cast)).toEqual(cast);
     const repair = { ...cast, occasion: { ...cast.occasion, repair: { character: 'Mira', item: 'Rope' } } };
     expect(parseRollMessage(repair)).toEqual(repair);
+    // Cast by another character (repair offers, phase R)
+    const offered = { ...cast, occasion: { ...cast.occasion, repair: { character: 'Mira', item: 'Rope', caster: 'Lia' } } };
+    expect(parseRollMessage(offered)).toEqual(offered);
+    expect(parseRollMessage({ ...cast, occasion: { ...cast.occasion, repair: { character: 'Mira', item: 'Rope', caster: '' } } })).toBeNull();
   });
 
   it('rejects casts with dice or wrong levels', () => {

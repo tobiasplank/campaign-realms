@@ -59,6 +59,8 @@ import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
+import { loadConditionSettings } from '../../../lib/items/conditionStore';
+import { activeStages } from '../../../lib/items/conditions';
 import type { Identity } from '../../../lib/crypto/identity';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { localize, parseContentRef, type ContentKind } from '../../../lib/srd/content';
@@ -131,6 +133,8 @@ interface Session {
   initial: ContentDraft;
   /** Step to open after returning from another wizard (phase F7) */
   resumeStep?: string;
+  /** The campaign plays with item conditions (house rule): spells may carry a repair power */
+  itemConditions: boolean;
 }
 
 const KIND_ICONS: Record<WizardKind, IconName> = {
@@ -195,7 +199,12 @@ function withCreatedGear(stash: StashedDraft<ContentDraft>, ref: string | null, 
 
 async function openStored(props: ContentWizardProps, identity: Identity): Promise<LoadState> {
   const keys = await ensureCampaignKeys(props.campaignId, identity);
-  const library = await loadCampaignLibrary(props.campaignId, keys, identity);
+  const [library, itemConditions] = await Promise.all([
+    loadCampaignLibrary(props.campaignId, keys, identity),
+    loadConditionSettings(props.campaignId, keys, identity)
+      .then((loaded) => activeStages(loaded.settings).length > 0)
+      .catch(() => false),
+  ]);
   const namesIn = (lang: string) => statBlockChoices(props.srd, props.srdLanguages, library, lang).names;
 
   if (props.mode.type === 'new') {
@@ -213,7 +222,7 @@ async function openStored(props: ContentWizardProps, identity: Identity): Promis
         console.error('[content] Loading the template failed:', err);
       }
     }
-    return { kind: 'ready', session: { kind, lang: props.lang, keys, library, stored: null, initial } };
+    return { kind: 'ready', session: { kind, lang: props.lang, keys, library, itemConditions, stored: null, initial } };
   }
 
   const id = getEditTarget(props.campaignId);
@@ -242,7 +251,7 @@ async function openStored(props: ContentWizardProps, identity: Identity): Promis
     };
     return {
       kind: 'ready',
-      session: { kind, lang, keys, library, stored: { lineageId: profile.payload.lineageId, main: profile.handle, gm: gm?.handle ?? null }, initial },
+      session: { kind, lang, keys, library, itemConditions, stored: { lineageId: profile.payload.lineageId, main: profile.handle, gm: gm?.handle ?? null }, initial },
     };
   }
 
@@ -253,7 +262,7 @@ async function openStored(props: ContentWizardProps, identity: Identity): Promis
     description: textOf(row.payload.description, lang),
     visibility: row.visibility,
   };
-  return { kind: 'ready', session: { kind, lang, keys, library, stored: { lineageId: row.payload.lineageId, main: row.handle, gm: null }, initial } };
+  return { kind: 'ready', session: { kind, lang, keys, library, itemConditions, stored: { lineageId: row.payload.lineageId, main: row.handle, gm: null }, initial } };
 }
 
 // ---------------------------------------------------------------------------
@@ -721,7 +730,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         <SpellBasicsFields form={data.spell} onChange={setSpell} dictionary={dictionary} classes={classChoices} />,
         (draft) => spellProblem(draft.spell, 'basics', dictionary),
       ),
-      step('mechanics', t.steps.mechanics, <SpellMechanicsFields form={data.spell} onChange={setSpell} dictionary={dictionary} />, (draft) =>
+      step('mechanics', t.steps.mechanics, <SpellMechanicsFields form={data.spell} onChange={setSpell} dictionary={dictionary} itemConditions={session.itemConditions} />, (draft) =>
         spellProblem(draft.spell, 'mechanics', dictionary),
       ),
     );

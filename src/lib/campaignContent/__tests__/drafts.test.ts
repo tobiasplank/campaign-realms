@@ -170,6 +170,13 @@ describe('spell and item forms', () => {
     }
   });
 
+  it('keeps the repair power of campaign spells', () => {
+    const { data } = spells[0];
+    const single = { ...only(data, 'en'), repair: { stages: 2, aboveDefault: true, broken: false } };
+    expect(spellToData(spellFromData(single, 'en'), 'en')).toEqual(single);
+    expect(spellToData({ ...spellFromData(single, 'en'), repair: null }, 'en')).not.toHaveProperty('repair');
+  });
+
   it('round-trips every SRD item, keeping the fields the wizard does not edit', () => {
     for (const { slug, data } of items) {
       const single = only(data, 'en');

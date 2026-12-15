@@ -126,7 +126,7 @@ export default function SrdMechanicsFields({ kind, draft, onChange, lang, dictio
             <SpellBasicsFields form={draft.spell} onChange={set('spell')} dictionary={dictionary} classes={classChoices} />
           </Section>
           <Section title={t.steps.mechanics}>
-            <SpellMechanicsFields form={draft.spell} onChange={set('spell')} dictionary={dictionary} />
+            <SpellMechanicsFields form={draft.spell} onChange={set('spell')} dictionary={dictionary} itemConditions={false} />
           </Section>
         </div>
       );

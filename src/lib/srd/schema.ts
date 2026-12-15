@@ -26,7 +26,7 @@ import {
   type FeatCategory,
   type LocalizedText,
 } from './content.ts';
-import { isObject } from '../validate.ts';
+import { hasOnly, isObject } from '../validate.ts';
 
 // ---------------------------------------------------------------------------
 // Shared vocabularies
@@ -728,7 +728,26 @@ export interface SpellData {
   material?: LocalizedText;
   concentration: boolean;
   duration: LocalizedText;
+  /**
+   * Repair power of a campaign spell (house rule item conditions, plan
+   * 20261215_plan_play_streams_and_casting.md, phase R); SRD spells have
+   * none (Mending's power is fixed in src/lib/items/care.ts)
+   */
+  repair?: SpellRepair;
 }
+
+/** How far a spell repairs an item */
+export interface SpellRepair {
+  /** Stages one cast moves the item up */
+  stages: number;
+  /** May raise items above the campaign's default stage (always a Dungeon Master's decision) */
+  aboveDefault: boolean;
+  /** Repairs unusable (broken) items too */
+  broken: boolean;
+}
+
+/** Most stages one spell may repair */
+export const SPELL_REPAIR_STAGES_MAX = 5;
 
 export interface SubclassData {
   /** Slug of the class this subclass belongs to */
@@ -1401,6 +1420,14 @@ function checkSpell(c: Checker, d: Unknown) {
   const material = Array.isArray(d.components) && d.components.includes('M');
   if (material) c.text('material', d.material);
   else if (d.material !== undefined) c.fail('material', 'only with the M component');
+  if (d.repair !== undefined) {
+    c.object('repair', d.repair, (r) => {
+      if (!hasOnly(r, ['stages', 'aboveDefault', 'broken'])) c.fail('repair', 'unknown keys');
+      c.int('repair.stages', r.stages, 1, SPELL_REPAIR_STAGES_MAX);
+      if (typeof r.aboveDefault !== 'boolean') c.fail('repair.aboveDefault', 'not a boolean');
+      if (typeof r.broken !== 'boolean') c.fail('repair.broken', 'not a boolean');
+    });
+  }
 }
 
 function checkItem(c: Checker, d: Unknown) {
