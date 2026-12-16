@@ -36,6 +36,7 @@ import { changeRoster, EMPTY_ROSTER, fetchRoster, isCharacterInactive, isPartyIn
 import { showToast } from '../../../lib/ui/toast';
 import { PartyAssign, PartyFilter, usePartyData, type PartyData } from './CampaignParties';
 import { AdvancementMarker } from '../players/CharacterOverview';
+import HandoverDialog, { changeReserve } from '../../character/HandoverDialog';
 import { useAdvancementFlags } from '../players/useAdvancementFlags';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 
@@ -54,6 +55,8 @@ interface CampaignCharactersProps {
   others: CampaignCharacterRecord[];
   /** Advancement rules, for the "Advancement" marker */
   advancement: Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>;
+  /** Reloads the lists after a change made here (handover, reserve) */
+  onChanged?: () => void;
 }
 
 interface Row {
@@ -64,7 +67,10 @@ interface Row {
   /** null for the member's own characters */
   ownerName: string | null;
   ownerId: string;
+  /** The member's own playable character (not one parked in reserve) */
   mine: boolean;
+  /** Parked in reserve by its owner (a DM role) for a later player */
+  reserve: boolean;
 }
 
 /** Only completed characters are in play; drafts stay on the owner's dashboard */
@@ -74,7 +80,8 @@ async function openRows(props: CampaignCharactersProps, identity: Identity): Pro
       .filter((record) => record.status === 'complete')
       .map(async (record): Promise<Row> => {
         const card = await openOwnSection(record.id, 'card', record.sections.card, identity);
-        return { id: record.id, publicId: record.publicId, href: characterPath(record.publicId), card: card.ok ? card.value : null, ownerName: null, ownerId: props.userId, mine: true };
+        const reserve = record.reserveCampaignId === props.campaignId;
+        return { id: record.id, publicId: record.publicId, href: characterPath(record.publicId), card: card.ok ? card.value : null, ownerName: null, ownerId: props.userId, mine: !reserve, reserve };
       }),
   );
 
@@ -91,11 +98,13 @@ async function openRows(props: CampaignCharactersProps, identity: Identity): Pro
         ownerName: record.owner.name,
         ownerId: record.owner.id,
         mine: false,
+        reserve: record.reserve === true,
       };
     }),
   );
-  // Own characters first
-  return [...own, ...rows];
+  // Own characters first, characters in reserve last
+  const all = [...own, ...rows];
+  return [...all.filter((row) => !row.reserve), ...all.filter((row) => row.reserve)];
 }
 
 /** Inactive parties come from the roster settings; reloaded with the party data */
@@ -141,7 +150,7 @@ function CharacterCard({
     const party = parties.parties.find((entry) => entry.id === id);
     return party ? parties.nameOf(party.name) : dictionary.parties.unknownParty;
   };
-  const details = [card?.classLabel, card ? formatMessage(dictionary.characters.card.level, { level: card.level }) : null, row.mine ? dictionary.characters.review.you : ownerName].filter(Boolean).join(' · ');
+  const details = [card?.classLabel, card ? formatMessage(dictionary.characters.card.level, { level: card.level }) : null, row.reserve ? dictionary.characters.handover.reserveTag : row.mine ? dictionary.characters.review.you : ownerName].filter(Boolean).join(' · ');
   return (
     <li className="realm-character-card" data-mine={row.mine ? 'true' : undefined}>
       <PortraitImage portrait={card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-12 h-12 shrink-0" />
@@ -180,6 +189,8 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
   const [failed, setFailed] = useState(false);
   const [rosterRun, setRosterRun] = useState(0);
   const [assigning, setAssigning] = useState<string | null>(null);
+  const [handingOver, setHandingOver] = useState<string | null>(null);
+  const changed = () => props.onChanged?.();
 
   useEffect(() => {
     let active = true;
@@ -230,11 +241,19 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
   /** DM roles: the actions of the players page, without the party-specific ones */
   const menuFor = (row: Row): ActionMenuItem[] | null => {
     if (!props.isDm) return null;
-    const items: ActionMenuItem[] = [{ id: 'open', label: row.mine ? r.openSheet : r.viewCharacter, icon: 'eye', href: row.href }];
-    if (!row.mine) items.push({ id: 'propose', label: r.propose, icon: 'pencil', href: characterReviewPath(props.campaignPublicId, row.publicId) });
+    // Own characters in reserve are still the DM role's own (sheet, no review)
+    const own = row.ownerId === props.userId;
+    const items: ActionMenuItem[] = [{ id: 'open', label: own ? r.openSheet : r.viewCharacter, icon: 'eye', href: row.href }];
+    if (!own) items.push({ id: 'propose', label: r.propose, icon: 'pencil', href: characterReviewPath(props.campaignPublicId, row.publicId) });
     if (parties.ready) items.push({ id: 'assign', label: r.manageParties, icon: 'flag', onSelect: () => setAssigning(row.id) });
     items.push({ id: 'inactive', label: r.setInactive, icon: 'circle-pause', onSelect: () => void setInactive(row) });
-    if (!row.mine) items.push({ id: 'remove', label: r.removeFromCampaign, icon: 'log-out', tone: 'danger', href: campaignCharacterPath(props.campaignPublicId, row.publicId) });
+    // DM roles hand their own characters to players or park them in reserve
+    if (own) {
+      const h = dictionary.characters.handover;
+      items.push({ id: 'handover', label: h.menuHandOver, icon: 'user-check', onSelect: () => setHandingOver(row.id) });
+      items.push({ id: 'reserve', label: row.reserve ? h.menuUnreserve : h.menuReserve, icon: 'reserve', onSelect: () => void changeReserve(row.id, props.campaignId, !row.reserve, h, changed) });
+    }
+    if (!own) items.push({ id: 'remove', label: r.removeFromCampaign, icon: 'log-out', tone: 'danger', href: campaignCharacterPath(props.campaignPublicId, row.publicId) });
     return items;
   };
 
@@ -260,6 +279,7 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
           ))}
         </ul>
       )}
+      <HandoverDialog characterId={handingOver} onClose={() => setHandingOver(null)} identity={identity} campaignId={props.campaignId} onDone={changed} dictionary={dictionary} />
       {assigned && (
         <div className="space-y-2 rounded-lg border border-line-subtle bg-surface-sunken p-3">
           <div className="flex items-center justify-between gap-2">
@@ -372,5 +392,5 @@ export default function CampaignCharacters(props: CampaignCharactersProps) {
   useRealtime(props.campaignId, LIST_TABLES, () => void reload(), { throttleMs: 1500 });
   useEffect(() => onCampaignKeysChanged(props.campaignId, () => setLists((current) => ({ ...current }))), [props.campaignId]);
 
-  return <CampaignCharactersView {...props} {...lists} />;
+  return <CampaignCharactersView {...props} {...lists} onChanged={() => void reload()} />;
 }

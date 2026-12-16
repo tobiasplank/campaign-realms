@@ -44,6 +44,7 @@ export const ICON_MANIFEST = {
   dices: 'lucide:dices',
   bed: 'lucide:bed',
   hourglass: 'lucide:hourglass',
+  reserve: 'lucide:archive',
   calculator: 'lucide:calculator',
   'list-ordered': 'lucide:list-ordered',
   'list-checks': 'lucide:list-checks',

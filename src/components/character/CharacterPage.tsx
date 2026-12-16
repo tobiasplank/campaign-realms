@@ -19,7 +19,6 @@ import { CharacterHeader, OwnerActions } from './CharacterHeader';
 import CoreStats from './sheet/CoreStats';
 import { PortraitImage } from './wizard/StepDetails';
 import RekeyNotice from './RekeyNotice';
-import HandoverDialog from './HandoverDialog';
 import { CampaignApproval } from './CampaignSharing';
 import { createRulesLabels } from './labels';
 import { getTranslations, type Locale } from '../../i18n';
@@ -29,7 +28,6 @@ import type { Identity } from '../../lib/crypto/identity';
 import { PLAY_STATE_SHARE, type ApprovalRecord, type CharacterRecord } from '../../lib/characters/wire';
 import { shareSection } from '../../lib/characters/sharing';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
-import { campaignPath } from '../../lib/campaign/invites';
 import { characterConformPath, characterEditPath, characterLevelUpPath, characterPath, characterCheckpointsPath } from '../../lib/characters/paths';
 import { earnedLevel, levelUpAvailable, xpForLevel } from '../../lib/rules/srd521/advancement';
 import XpBar from '../play/XpBar';
@@ -154,9 +152,6 @@ function View({
 
   // Outside its campaign a character levels up freely
   const inCampaign = campaign !== null && record.campaignId === campaign.id;
-  // DM roles hand their own characters of the campaign to players or park them in reserve
-  const canHandOver = inCampaign && campaign?.ownerIsDm === true && !record.rekeyRequired && record.status === 'complete';
-  const [handingOver, setHandingOver] = useState(false);
   const advancementRules = useMemo(
     () => (inCampaign && campaign ? { advancement: campaign.advancement, playerAdvancement: campaign.playerAdvancement } : { advancement: 'free' as const, playerAdvancement: 'none' as const }),
     [inCampaign, campaign],
@@ -372,7 +367,6 @@ function View({
             checkpointsHref={characterCheckpointsPath(record.publicId)}
             onDuplicate={() => void duplicate()}
             onDelete={remove}
-            onHandOver={canHandOver ? () => setHandingOver(true) : undefined}
             busy={busy}
             damaged={opened.damaged}
           />
@@ -412,17 +406,6 @@ function View({
         </Alert>
       )}
       <RekeyNotice record={liveRecord} identity={identity} labels={t.campaign} handoverLabels={t.handover} />
-      {canHandOver && campaign && (
-        <HandoverDialog
-          open={handingOver}
-          onClose={() => setHandingOver(false)}
-          record={liveRecord}
-          identity={identity}
-          campaignId={campaign.id}
-          afterHandoverHref={`${campaignPath(campaign.publicId)}/players`}
-          dictionary={dictionary}
-        />
-      )}
       {record.campaignId && !record.rekeyRequired && (
         <ProposalPanel
           characterId={record.id}

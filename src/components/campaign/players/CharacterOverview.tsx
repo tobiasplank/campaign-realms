@@ -6,6 +6,9 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import Icon from '../../base/Icon';
 import Tag from '../../base/Tag';
+import ActionMenu from '../../base/ActionMenu';
+import HandoverDialog, { changeReserve } from '../../character/HandoverDialog';
+import type { Identity } from '../../../lib/crypto/identity';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Problem } from '../../../lib/rules/srd521/problems';
@@ -26,6 +29,10 @@ export interface OverviewCharacter {
   ownerId: string;
   ownerName: string;
   portrait: PortraitRef | null;
+  /** Parked in reserve by its owner (a DM role) for a later player */
+  reserve?: true;
+  /** Complete and not waiting for re-encryption: its owner may hand it over or park it */
+  handOverable?: true;
   /** DM roles only */
   status?: ApprovalStatus;
   /** DM roles only; null when the sheet can't be opened */
@@ -46,6 +53,10 @@ interface Props {
   partySection?: ReactNode;
   /** "New character" link; null when the member can't bring one (guests) */
   newCharacterHref: string | null;
+  userId: string;
+  identity: Identity;
+  /** Reloads the list after a handover or a reserve change */
+  onChanged: () => void;
   dictionary: TranslationDictionary;
 }
 
@@ -59,10 +70,15 @@ export function AdvancementMarker({ label }: { label: string }) {
   );
 }
 
-export default function CharacterOverview({ characters: all, without, isDm, campaignId, campaignPublicId, parties, advancing, partySection, newCharacterHref, dictionary }: Props) {
+export default function CharacterOverview({ characters: all, without, isDm, campaignId, campaignPublicId, parties, advancing, partySection, newCharacterHref, userId, identity, onChanged, dictionary }: Props) {
   // With a party section the list below it holds the characters in no party
   const inParty = new Set(parties.memberships.map((membership) => membership.characterId));
-  const characters = partySection ? all.filter((character) => !inParty.has(character.id)) : all;
+  const unparted = partySection ? all.filter((character) => !inParty.has(character.id)) : all;
+  // Characters in reserve form their own group below
+  const characters = unparted.filter((character) => !character.reserve);
+  const reserved = unparted.filter((character) => character.reserve);
+  const [handingOver, setHandingOver] = useState<string | null>(null);
+  const h = dictionary.characters.handover;
   const t = dictionary.players;
   const [view, setView] = useOverviewView('realm.players.characters.view');
   const [open, setOpen] = useState<string | null>(null);
@@ -91,9 +107,33 @@ export default function CharacterOverview({ characters: all, without, isDm, camp
           <Icon name="eye" />
           {isDm ? t.review : dictionary.characters.card.open}
         </a>
+        {isDm && character.ownerId === userId && character.handOverable && (
+          <ActionMenu
+            label={formatMessage(dictionary.roster.characterActions, { character: nameOf(character) })}
+            items={[
+              { id: 'handover', label: h.menuHandOver, icon: 'user-check', onSelect: () => setHandingOver(character.id) },
+              {
+                id: 'reserve',
+                label: character.reserve ? h.menuUnreserve : h.menuReserve,
+                icon: 'reserve',
+                onSelect: () => void changeReserve(character.id, campaignId, !character.reserve, h, onChanged),
+              },
+            ]}
+          />
+        )}
       </div>
     );
   };
+
+  const owner = (character: OverviewCharacter) =>
+    character.reserve ? (
+      <span className="inline-flex items-center gap-1.5 text-gold">
+        <Icon name="reserve" />
+        {h.reserveTag}
+      </span>
+    ) : (
+      character.ownerName || t.unnamedMember
+    );
 
   const status = (character: OverviewCharacter) => {
     if (!isDm) return null;
@@ -128,28 +168,8 @@ export default function CharacterOverview({ characters: all, without, isDm, camp
     );
   };
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-fg-muted">{t.charactersIntro}</p>
-        <div className="flex flex-wrap items-center gap-3">
-          <ViewToggle value={view} onChange={setView} labels={t.view} />
-          {newCharacterHref && (
-            <a className="realm-btn realm-btn--primary realm-btn--md" href={newCharacterHref}>
-              <Icon name="plus" />
-              {dictionary.characters.review.create}
-            </a>
-          )}
-        </div>
-      </div>
-
-      {partySection}
-
-      {partySection && characters.length > 0 && <h2 className="font-serif text-lg font-bold text-heading">{dictionary.roster.withoutParty}</h2>}
-
-      {all.length === 0 ? (
-        <p className="text-sm text-fg-muted">{t.noCharacters}</p>
-      ) : characters.length === 0 ? null : view === 'table' ? (
+  const listOf = (characters: OverviewCharacter[]) =>
+    view === 'table' ? (
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
           <table className="w-full text-sm">
             <thead>
@@ -174,7 +194,7 @@ export default function CharacterOverview({ characters: all, without, isDm, camp
                         {advancing.has(character.id) && <AdvancementMarker label={t.advancement} />}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-fg-secondary">{character.ownerName || t.unnamedMember}</td>
+                    <td className="px-4 py-3 text-fg-secondary">{owner(character)}</td>
                     <td className="px-4 py-3 text-fg-secondary whitespace-nowrap">{classLevel(character)}</td>
                     <td className="px-4 py-3">
                       <PartyLine characterId={character.id} data={parties} labels={dictionary.parties} />
@@ -207,8 +227,8 @@ export default function CharacterOverview({ characters: all, without, isDm, camp
                   </p>
                   <p className="truncate text-xs text-fg-muted">{classLevel(character)}</p>
                   <p className="flex items-center gap-1.5 text-xs text-fg-secondary">
-                    <Icon name="user" className="text-fg-faint" />
-                    <span className="truncate">{character.ownerName || t.unnamedMember}</span>
+                    {!character.reserve && <Icon name="user" className="text-fg-faint" />}
+                    <span className="truncate">{owner(character)}</span>
                   </p>
                   <PartyLine characterId={character.id} data={parties} labels={dictionary.parties} />
                   {status(character) && <div className="pt-1">{status(character)}</div>}
@@ -219,6 +239,42 @@ export default function CharacterOverview({ characters: all, without, isDm, camp
             </li>
           ))}
         </ul>
+    );
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-fg-muted">{t.charactersIntro}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <ViewToggle value={view} onChange={setView} labels={t.view} />
+          {newCharacterHref && (
+            <a className="realm-btn realm-btn--primary realm-btn--md" href={newCharacterHref}>
+              <Icon name="plus" />
+              {dictionary.characters.review.create}
+            </a>
+          )}
+        </div>
+      </div>
+
+      {partySection}
+
+      {partySection && characters.length > 0 && <h2 className="font-serif text-lg font-bold text-heading">{dictionary.roster.withoutParty}</h2>}
+
+      {all.length === 0 ? (
+        <p className="text-sm text-fg-muted">{t.noCharacters}</p>
+      ) : characters.length === 0 ? null : (
+        listOf(characters)
+      )}
+
+      {reserved.length > 0 && (
+        <section className="space-y-3" aria-labelledby="players-reserve">
+          <h2 id="players-reserve" className="flex items-center gap-2 font-serif text-lg font-bold text-heading">
+            <Icon name="reserve" className="text-gold" />
+            {h.reserveGroup}
+          </h2>
+          <p className="text-xs text-fg-muted">{h.reserveGroupHint}</p>
+          {listOf(reserved)}
+        </section>
       )}
 
       {isDm && without.length > 0 && (
@@ -235,6 +291,7 @@ export default function CharacterOverview({ characters: all, without, isDm, camp
           </ul>
         </section>
       )}
+      <HandoverDialog characterId={handingOver} onClose={() => setHandingOver(null)} identity={identity} campaignId={campaignId} onDone={onChanged} dictionary={dictionary} />
     </div>
   );
 }
