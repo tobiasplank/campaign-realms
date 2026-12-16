@@ -2491,6 +2491,8 @@ export const en = {
       expired: "This link is no longer valid. Ask the assistant for a new one.",
     },
     title: "Assistant for this campaign",
+    tag: "AI",
+    tagHint: "Created or extended with the assistant (Claude)",
     requested: "The assistant is switched on for this campaign. Members can use it once everyone has agreed.",
     read: "Read and decide",
     agree: "Agree",

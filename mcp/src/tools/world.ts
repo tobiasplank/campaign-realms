@@ -81,8 +81,8 @@ export async function createWorldEntry(open: OpenCampaign, nodes: WorldNode[], a
   const existing = args.allowDuplicate ? null : findDuplicate(nodes, args.title, args.type);
   if (existing) return { node: existing, created: false };
   const { title, type, parentId, summary, visibility } = args;
-  const id = await saveWorldNode({ campaignId: open.summary.id, title, type, parentId, summary, visibility }, null, open.keys, open.identity);
-  const node: WorldNode = { id, visibility, updatedAt: new Date().toISOString(), payload: { v: 1, title, type, parentId, summary, wikiId: null } };
+  const id = await saveWorldNode({ campaignId: open.summary.id, title, type, parentId, summary, visibility, ai: true }, null, open.keys, open.identity);
+  const node: WorldNode = { id, visibility, updatedAt: new Date().toISOString(), payload: { v: 1, title, type, parentId, summary, wikiId: null, ai: true } };
   nodes.push(node);
   return { node, created: true };
 }

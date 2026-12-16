@@ -5,6 +5,7 @@
  */
 import { HEADING_ID, parsePlanDoc, planHeadings, planLinks, type PlanDoc } from './doc';
 import { isObject, UUID } from '../validate';
+import { readAiMark } from '../campaignContent/aiMark';
 
 export const PLAN_VERSION = 1;
 export const PLAN_LIMITS = { title: 200, done: 500 } as const;
@@ -35,6 +36,8 @@ export interface PlanEntryPayload {
   encounterId: string | null;
   /** World register node (`world` content) */
   placeId: string | null;
+  /** Created through the assistant (`aiMark.ts`) */
+  ai?: true;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -58,7 +61,7 @@ export function parsePlanFolder(value: unknown): PlanFolderPayload | null {
 }
 
 export function parsePlanEntry(value: unknown): PlanEntryPayload | null {
-  if (!isObject(value) || value.v !== PLAN_VERSION || !hasOnly(value, ['v', 'folderId', 'sort', 'type', 'title', 'doc', 'done', 'played', 'encounterId', 'placeId'])) return null;
+  if (!isObject(value) || value.v !== PLAN_VERSION || !hasOnly(value, ['v', 'folderId', 'sort', 'type', 'title', 'doc', 'done', 'played', 'encounterId', 'placeId', 'ai'])) return null;
   const title = cleanTitle(value.title);
   const folderId = optionalId(value.folderId);
   const encounterId = optionalId(value.encounterId);
@@ -67,8 +70,9 @@ export function parsePlanEntry(value: unknown): PlanEntryPayload | null {
   if (!(PLAN_ENTRY_TYPES as readonly unknown[]).includes(value.type)) return null;
   if (!Array.isArray(value.done) || value.done.length > PLAN_LIMITS.done || !value.done.every((id) => typeof id === 'string' && HEADING_ID.test(id))) return null;
   const doc = parsePlanDoc(value.doc);
-  if (!doc) return null;
-  return { v: PLAN_VERSION, folderId, sort: value.sort, type: value.type as PlanEntryType, title, doc, done: [...new Set(value.done as string[])], played: value.played, encounterId, placeId };
+  const mark = readAiMark(value.ai);
+  if (!doc || !mark) return null;
+  return { v: PLAN_VERSION, folderId, sort: value.sort, type: value.type as PlanEntryType, title, doc, done: [...new Set(value.done as string[])], played: value.played, encounterId, placeId, ...mark };
 }
 
 // ---------------------------------------------------------------------------

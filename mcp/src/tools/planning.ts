@@ -81,6 +81,7 @@ export async function writePlanEntry(open: OpenCampaign, args: PlanArgs): Promis
     played: false,
     encounterId: null,
     placeId: args.placeId,
+    ai: true,
   };
   const payload = parsePlanEntry(draft);
   if (!payload) throw new Error('The entry does not fit the planning format (too long or unsupported formatting).');
@@ -177,7 +178,7 @@ export function planningTools({ session }: ToolContext): Tool[] {
           requireModule(open, 'planning');
           const entry = (await loadPlanning(open.summary.id, open.keys, open.identity)).entries.find((item) => item.id === id);
           if (!entry) return fail('No planning entry with this id.');
-          const payload = parsePlanEntry({ ...entry.payload, doc: appendMarkdown(entry.payload.doc, markdown) });
+          const payload = parsePlanEntry({ ...entry.payload, doc: appendMarkdown(entry.payload.doc, markdown), ai: true });
           if (!payload) return fail('The entry would get too long or the formatting is not supported.');
           await savePlanEntry(open.summary.id, payload, entry, open.keys, open.identity);
           return { text: `Extended planning entry ${entry.id}.`, structured: { id: entry.id } };

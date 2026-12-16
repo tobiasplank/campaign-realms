@@ -58,6 +58,8 @@ describe('wiki payloads', () => {
     const value = payload('Eastbrook', { locatedIn: ID(1), relations: [{ id: ID(3), kind: 'hostile' }] }, { type: 'city', status: 'custom', statusLabel: 'Besieged', aliases: ['The Brook'] });
     expect(parseWikiPayload(JSON.parse(JSON.stringify(value)))).toEqual(value);
     expect(parseContentPayload('wiki', value).ok).toBe(true);
+    expect(parseWikiPayload({ ...value, ai: true })?.ai).toBe(true);
+    expect(parseWikiPayload({ ...value, ai: 'true' })).toBeNull();
   });
 
   it('rejects missing labels and unknown fields', () => {

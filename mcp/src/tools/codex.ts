@@ -74,7 +74,7 @@ export async function writeCodexArticle(open: OpenCampaign, nodes: WorldNode[], 
   if (node?.payload.wikiId) throw new Error(`The world node is already linked to codex article ${node.payload.wikiId}; extend that one with codex_append.`);
   const wiki = await loadWiki(open.summary.id, open.keys, open.identity);
   const id = uuidV7();
-  const payload = cleanWikiPayload({ ...newWikiPayload(id, args.title), type: args.type, ...(args.summary ? { summary: args.summary } : {}), doc: args.doc }, id);
+  const payload = cleanWikiPayload({ ...newWikiPayload(id, args.title), type: args.type, ...(args.summary ? { summary: args.summary } : {}), doc: args.doc, ai: true }, id);
   const recipients = await fetchWikiRecipients(open.summary.id, open.identity);
   await saveWikiEntry({ campaignId: open.summary.id, payload, visibility: args.visibility, previous: null, id, reserved: wiki.fragmentIds }, recipients, open.keys, open.identity);
   if (node) {
@@ -175,7 +175,7 @@ export function codexTools({ session }: ToolContext): Tool[] {
           if (!doc) return fail('The article would get too long or the formatting is not supported.');
           const recipients = await fetchWikiRecipients(open.summary.id, open.identity);
           const visibility = item.visibility === 'party' || item.visibility === 'selected' ? item.visibility : 'gm';
-          await saveWikiEntry({ campaignId: open.summary.id, payload: { ...item.payload, doc }, visibility, previous: item, id: item.id, reserved: wiki.fragmentIds }, recipients, open.keys, open.identity);
+          await saveWikiEntry({ campaignId: open.summary.id, payload: { ...item.payload, doc, ai: true }, visibility, previous: item, id: item.id, reserved: wiki.fragmentIds }, recipients, open.keys, open.identity);
           return { text: `Extended codex article ${item.id}.`, structured: { id: item.id } };
         } catch (err) {
           return fail(explain(err));

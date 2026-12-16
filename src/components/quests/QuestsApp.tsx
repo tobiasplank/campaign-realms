@@ -16,6 +16,7 @@ import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
+import AiTag from '../campaign/assistant/AiTag';
 import IdentityGate from '../identity/IdentityGate';
 import { WorldLink } from '../world/WorldPicker';
 import { useWorldGraph } from '../world/useWorldGraph';
@@ -619,7 +620,7 @@ interface DetailsProps {
   quest: OpenQuest;
   t: Labels;
   dictionary: Dictionary;
-  lang: string;
+  lang: Locale;
   isDm: boolean;
   context: QuestContext;
   graph: ReturnType<typeof useWorldGraph>['graph'];
@@ -710,7 +711,10 @@ function QuestDetails(props: DetailsProps) {
     <article className="space-y-5 rounded-lg border border-line-subtle bg-surface p-5">
       <header className="space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <h2 className="font-serif text-xl font-bold text-heading">{payload.title}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-serif text-xl font-bold text-heading">{payload.title}</h2>
+            <AiTag lang={props.lang} marked={payload.ai} />
+          </div>
           {isDm && (
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" size="sm" icon="pencil" onClick={props.onEdit} disabled={props.busy}>

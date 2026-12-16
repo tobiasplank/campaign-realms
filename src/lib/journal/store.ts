@@ -10,6 +10,7 @@ import { uuidV7 } from '../crypto/campaignContent';
 import { localStorageRevisionStore } from '../crypto/revisionGuard';
 import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
+import { keepAiMark } from '../campaignContent/aiMark';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { JournalSessionRow, PrivateJournalRow } from '../../pages/api/campaigns/[id]/journal';
 import { fetchWire, type ErrorFactory } from '../api/client';
@@ -131,7 +132,7 @@ export async function loadPartyJournal(campaignId: string, keys: CampaignKeys, i
 /** Stores a new party entry or a new version of an open one */
 export function savePartyEntry(campaignId: string, payload: JournalEntryPayload, previous: OpenJournalEntry | null, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
   return saveWithRetry(() =>
-    saveCampaignContent({ campaignId, id: previous?.id ?? uuidV7(), kind: 'journal', visibility: 'party', payload, previous: previous?.handle }, keys, identity),
+    saveCampaignContent({ campaignId, id: previous?.id ?? uuidV7(), kind: 'journal', visibility: 'party', payload: keepAiMark(payload, previous?.payload), previous: previous?.handle }, keys, identity),
   );
 }
 
@@ -206,6 +207,7 @@ async function openPrivateRow(key: CryptoKey, campaignId: string, row: PrivateJo
 export async function savePrivateEntry(campaignId: string, payload: JournalPrivatePayload, previous: OpenPrivateEntry | null, identity: Identity): Promise<{ id: string; revision: number }> {
   // The journal editor doesn't know the quick-notes marker; keep it
   if (previous?.payload.quick && payload.quick === undefined) payload = { ...payload, quick: previous.payload.quick };
+  payload = keepAiMark(payload, previous?.payload);
   if (!parseJournalPrivate(payload)) throw new JournalError(400, 'invalid');
   const id = previous?.id ?? uuidV7();
   const revision = (previous?.revision ?? 0) + 1;

@@ -7,6 +7,7 @@ import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
+import { keepAiMark } from '../campaignContent/aiMark';
 import { uuidV7 } from '../crypto/campaignContent';
 import { ensureHeadingIds } from './doc';
 import type { PlanEntryPayload, PlanFolderPayload } from './entry';
@@ -62,7 +63,7 @@ export const savePlanFolder = (campaignId: string, payload: PlanFolderPayload, p
 
 /** Stores an entry; headings get their stable ids here at the latest */
 export const savePlanEntry = (campaignId: string, payload: PlanEntryPayload, previous: OpenPlanEntry | null, keys: CampaignKeys, identity: Identity, newId?: string) =>
-  save(campaignId, 'plan_entry', { ...payload, doc: ensureHeadingIds(payload.doc) }, previous, keys, identity, newId);
+  save(campaignId, 'plan_entry', keepAiMark({ ...payload, doc: ensureHeadingIds(payload.doc) }, previous?.payload), previous, keys, identity, newId);
 
 export async function deletePlanItem(campaignId: string, id: string): Promise<void> {
   await deleteCampaignContent(campaignId, id);

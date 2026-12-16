@@ -16,6 +16,7 @@ import type { CampaignContentVisibility } from '../../types/database.types';
 import { uuidV7 } from '../crypto/campaignContent';
 import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
+import { keepAiMark } from '../campaignContent/aiMark';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { WorldSecretPayload } from './secret';
 import { WORLD_GROUP_TYPES, WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_PLACE_TYPES, WORLD_TYPES, type WorldNodePayload, type WorldType } from './node';
@@ -187,6 +188,8 @@ export interface WorldNodeInput {
   wikiId?: string | null;
   /** 'party' for every member, 'gm' for DM roles only */
   visibility: 'party' | 'gm';
+  /** Created through the assistant; a stored mark stays on later saves */
+  ai?: true;
 }
 
 /** Creates a node, or stores a new version of `previous` (DM roles). Returns its id. */
@@ -196,7 +199,7 @@ export async function saveWorldNode(input: WorldNodeInput, previous: WorldNode |
   if (!title || title.length > WORLD_LIMITS.title || summary.length > WORLD_LIMITS.summary) throw new WorldNodeError('invalid');
   const id = previous?.id ?? input.id ?? uuidV7();
   const parentId = input.parentId && input.parentId !== id ? input.parentId : null;
-  const payload: WorldNodePayload = { v: 1, title, type: input.type, parentId, summary, wikiId: input.wikiId ?? null };
+  const payload = keepAiMark<WorldNodePayload>({ v: 1, title, type: input.type, parentId, summary, wikiId: input.wikiId ?? null, ...(input.ai ? { ai: input.ai } : {}) }, previous?.payload);
   await saveWithRetry(() =>
     saveCampaignContent(
       { campaignId: input.campaignId, kind: 'world', visibility: input.visibility, payload, ...(previous?.handle ? { previous: previous.handle, rekey: previous.record?.rekeyRequired === true } : { id }) },

@@ -2493,6 +2493,8 @@ export const de: TranslationDictionary = {
       expired: "Dieser Link gilt nicht mehr. Bitte den Assistenten um einen neuen.",
     },
     title: "Assistent für diese Kampagne",
+    tag: "KI",
+    tagHint: "Mit dem Assistenten (Claude) erstellt oder ergänzt",
     requested: "Der Assistent ist für diese Kampagne eingeschaltet. Mitglieder können ihn nutzen, sobald alle zugestimmt haben.",
     read: "Lesen und entscheiden",
     agree: "Zustimmen",

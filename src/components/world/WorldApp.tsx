@@ -14,6 +14,7 @@ import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Tabs, { tabPanelProps } from '../base/Tabs';
 import Tag from '../base/Tag';
+import AiTag from '../campaign/assistant/AiTag';
 import TextField from '../base/TextField';
 import IdentityGate from '../identity/IdentityGate';
 import CalendarPanel from '../calendar/CalendarPanel';
@@ -310,6 +311,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
               node={node}
               graph={graph}
               dictionary={dictionary}
+              lang={props.lang}
               isDm={props.isDm}
               links={links}
               encountersHref={props.encountersHref ?? null}
@@ -350,6 +352,7 @@ function NodeDetails(props: {
   node: WorldNode;
   graph: WorldGraph;
   dictionary: Dictionary;
+  lang: Locale;
   isDm: boolean;
   links: PersonLinkData | null;
   encountersHref: string | null;
@@ -377,6 +380,7 @@ function NodeDetails(props: {
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-serif text-xl font-bold text-heading">{node.payload.title}</h2>
           {node.visibility !== 'party' && <Tag variant="gold">{t.gmOnly}</Tag>}
+          <AiTag lang={props.lang} marked={node.payload.ai} />
         </div>
         <p className="text-xs text-fg-secondary">
           {dictionary.codex.types[node.payload.type]}

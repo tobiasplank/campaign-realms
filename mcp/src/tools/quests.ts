@@ -133,6 +133,7 @@ export async function createQuestDraft(open: OpenCampaign, nodes: readonly World
     deadline: null,
     kind: args.kind,
     category: args.category,
+    ai: true,
   };
   const payload = parseQuest(draft);
   if (!payload) throw new Error('The quest does not fit the quest format.');

@@ -14,6 +14,7 @@ import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Tabs, { tabPanelProps } from '../base/Tabs';
 import Tag from '../base/Tag';
+import AiTag from '../campaign/assistant/AiTag';
 import TextField from '../base/TextField';
 import IdentityGate from '../identity/IdentityGate';
 import WorldPicker, { WorldLink } from '../world/WorldPicker';
@@ -459,6 +460,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                             {sessionLabel(entry.payload.sessionId) && <span>{sessionLabel(entry.payload.sessionId)}</span>}
                             {entry.payload.inGameDate && <span>{formatMessage(t.entry.inGame, { date: entry.payload.inGameDate })}</span>}
                             {entry.payload.placeId && <WorldLink graph={world.graph} id={entry.payload.placeId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} />}
+                            <AiTag lang={props.lang} marked={entry.payload.ai} />
                           </p>
                           {assignedName(entry) && <Tag variant="gold">{formatMessage(t.entry.assignedTo, { name: assignedName(entry) ?? '' })}</Tag>}
                         </header>
@@ -529,6 +531,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                           <p className="flex flex-wrap gap-x-3 gap-y-1 text-2xs text-fg-muted">
                             <span>{dateFormat.format(new Date(entry.createdAt))}</span>
                             {sessionLabel(entry.payload.sessionId) && <span>{sessionLabel(entry.payload.sessionId)}</span>}
+                            <AiTag lang={props.lang} marked={entry.payload.ai} />
                           </p>
                         </header>
                         {entry.payload.text && <MentionText text={entry.payload.text} className="text-sm text-fg-secondary" />}

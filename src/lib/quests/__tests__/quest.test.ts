@@ -24,6 +24,8 @@ const quest = (change: Partial<QuestPayload> = {}): QuestPayload => ({
 describe('parseQuest', () => {
   it('accepts a full quest and round-trips', () => {
     expect(parseQuest(quest())).toEqual(quest());
+    expect(parseQuest({ ...quest(), ai: true })).toEqual({ ...quest(), ai: true });
+    expect(parseQuest({ ...quest(), ai: false })).toBeNull();
     expect(parseQuest(JSON.parse(JSON.stringify(quest({ audience: `p:${B}` }))))).toEqual(quest({ audience: `p:${B}` }));
   });
 

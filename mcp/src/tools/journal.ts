@@ -77,11 +77,11 @@ export function parseJournalArgs(input: PlainObject): JournalArgs {
 export async function writeJournalEntry(open: OpenCampaign, args: JournalArgs): Promise<string> {
   const { scope, title, text: body, inGameDate, placeId } = args;
   if (scope === 'private') {
-    const payload = parseJournalPrivate({ v: 1, title, text: body, sessionId: null } satisfies JournalPrivatePayload);
+    const payload = parseJournalPrivate({ v: 1, title, text: body, sessionId: null, ai: true } satisfies JournalPrivatePayload);
     if (!payload) throw new Error('The entry does not fit the journal format.');
     return (await savePrivateEntry(open.summary.id, payload, null, open.identity)).id;
   }
-  const draft: JournalEntryPayload = { v: 1, type: 'entry', title, text: body, author: { kind: 'player' }, sessionId: null, inGameDate, assignedUserId: null, assignedCharacterId: null, ...(placeId ? { placeId } : {}) };
+  const draft: JournalEntryPayload = { v: 1, type: 'entry', title, text: body, author: { kind: 'player' }, sessionId: null, inGameDate, assignedUserId: null, assignedCharacterId: null, ...(placeId ? { placeId } : {}), ai: true };
   const payload = parseJournalEntry(draft);
   if (!payload) throw new Error('The entry does not fit the journal format.');
   return (await savePartyEntry(open.summary.id, payload, null, open.keys, open.identity)).id;
@@ -176,14 +176,14 @@ export function journalTools({ session }: ToolContext): Tool[] {
           if (shared) {
             const next = appended(shared.payload.text, addition);
             if (next === null) return fail(`The entry would exceed ${JOURNAL_LIMITS.text} characters; write a new entry instead.`);
-            await savePartyEntry(open.summary.id, { ...shared.payload, text: next }, shared, open.keys, open.identity);
+            await savePartyEntry(open.summary.id, { ...shared.payload, text: next, ai: true }, shared, open.keys, open.identity);
             return { text: `Extended party entry ${shared.id}.`, structured: { id: shared.id } };
           }
           const mine = own.find((entry) => entry.id === id);
           if (!mine) return fail('No journal entry with this id that the user can read.');
           const next = appended(mine.payload.text, addition);
           if (next === null) return fail(`The entry would exceed ${JOURNAL_LIMITS.text} characters; write a new entry instead.`);
-          await savePrivateEntry(open.summary.id, { ...mine.payload, text: next }, mine, open.identity);
+          await savePrivateEntry(open.summary.id, { ...mine.payload, text: next, ai: true }, mine, open.identity);
           return { text: `Extended private entry ${mine.id}.`, structured: { id: mine.id } };
         } catch (err) {
           return fail(explain(err));
