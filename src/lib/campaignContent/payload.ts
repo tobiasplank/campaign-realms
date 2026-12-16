@@ -38,7 +38,7 @@ import { parseContentRef, parseLocalizedText, SRD_RULESET, type ContentKind, typ
 import { validateContentData, validateCommonerData } from '../srd/schema';
 import { parseCharacterBuild } from '../rules/srd521/parse';
 import type { Json } from '../../types/supabase.generated';
-import { CHARACTER_OPTION_KINDS, type CampaignContentKind, type CharacterOptionKind } from '../../types/database.types';
+import type { CampaignContentKind } from '../../types/database.types';
 import { isObject } from '../validate';
 
 export const PAYLOAD_VERSION = 1;
@@ -387,6 +387,3 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
   }
   return { ok: false, problems: [`${kind}: not supported yet`] };
 }
-
-export const isCharacterOptionKind = (kind: CampaignContentKind): kind is CharacterOptionKind =>
-  (CHARACTER_OPTION_KINDS as readonly string[]).includes(kind);
