@@ -5010,6 +5010,10 @@ export const de: TranslationDictionary = {
     },
     attack: {
       title: "Aktionen",
+      offHandName: "{weapon}, Zweitwaffe",
+      featureAttackName: "{weapon} ({feature})",
+      featureUse: "Verbraucht eine Anwendung",
+      featureUsesLeft: "Noch {left} Anwendungen",
       opportunityName: "Gelegenheitsangriff: {weapon}",
       standardActions: "Standardaktionen",
       reactionModeHint: "Nicht dein Zug: deine Reaktionen. Eine vorbereitete Aktion verbraucht ebenfalls deine Reaktion.",

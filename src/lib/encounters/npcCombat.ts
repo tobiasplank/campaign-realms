@@ -8,6 +8,7 @@
  * key; NPCs without combat values or whose sheet can't be read are left out.
  */
 import { clip, recordOf } from '../validate';
+import { formatMessage } from '../ui/format';
 import { sheetChase } from './pursuit';
 import type { CampaignKeys } from '../campaign/keys';
 import { commonerContentSources } from '../campaignContent/characterContent';
@@ -27,14 +28,20 @@ import { ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, type AttackOption } from './events
 import { attackOptionsOf, combatStatsOf, resourcesOf, type CombatStats } from './sources';
 import { sheetSaves } from './actions';
 
-/** Weapon attacks of a derived sheet as encounter attack options */
-export function sheetAttackOptions(sheet: CharacterSheet, content: RulesContent, locale: string, unarmedName: string): AttackOption[] {
+/**
+ * Weapon attacks of a derived sheet as encounter attack options; with
+ * `offHandName` ("{weapon}, off hand") Light weapons also give the extra
+ * attack as a Bonus Action (S2)
+ */
+export function sheetAttackOptions(sheet: CharacterSheet, content: RulesContent, locale: string, unarmedName: string, offHandName?: string): AttackOption[] {
   return weaponAttacks(sheet, content)
     .filter((attack) => !attack.unusable)
-    .map((attack): AttackOption => {
+    .flatMap((attack): AttackOption[] => {
       const item = attack.ref === UNARMED_STRIKE ? null : content.get('item', attack.ref);
-      const name = clip(item ? localize(item.name, locale) : unarmedName, ATTACK_NAME_MAX);
-      return { name, toHit: attack.attackBonus, damage: attack.damage === '0' ? null : attack.damage, ...(attack.ranged ? { ranged: true as const } : {}), ...(attack.mastery ? { mastery: attack.mastery } : {}) };
+      const weapon = item ? localize(item.name, locale) : unarmedName;
+      const main: AttackOption = { name: clip(weapon, ATTACK_NAME_MAX), toHit: attack.attackBonus, damage: attack.damage === '0' ? null : attack.damage, ...(attack.ranged ? { ranged: true as const } : {}), ...(attack.mastery ? { mastery: attack.mastery } : {}) };
+      if (!offHandName || !attack.offHand) return [main];
+      return [main, { ...main, name: clip(formatMessage(offHandName, { weapon }), ATTACK_NAME_MAX), damage: attack.offHand === '0' ? null : attack.offHand, cost: 'bonus' }];
     })
     .slice(0, ATTACK_OPTIONS_MAX);
 }

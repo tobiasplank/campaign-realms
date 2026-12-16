@@ -17,6 +17,8 @@ import type { CampaignCharacterRecord, CharacterRecord } from '../../lib/charact
 import type { ContentSource } from '../../lib/rules/srd521/content';
 import { loadCharacterSheets, type DerivedSheet } from '../../lib/encounters/initiative';
 import { sheetSaves, sheetSpellActions, type SpellAction } from '../../lib/encounters/actions';
+import { sheetFeatureActions, type FeatureAction } from '../../lib/encounters/features';
+import { itemSpellGrants } from '../../lib/play/spellbook';
 import type { Ability } from '../../lib/srd/schema';
 import CharacterLink, { type OwnPlay, type PlayBlock } from './CharacterLink';
 import { loadNpcCombatStats, sheetAttackOptions } from '../../lib/encounters/npcCombat';
@@ -141,10 +143,21 @@ function useCharacterSheets(props: EncountersAppProps, identity: Identity, keys:
 }
 
 /** Weapon attacks, spells, saves and armor class from the derived sheets (phase P6c, E5) */
-function useSheetCombat(sheets: ReadonlyMap<string, DerivedSheet>, dictionary: TranslationDictionary, lang: string) {
-  return useMemo(() => {
+function useSheetCombat(sheets: ReadonlyMap<string, DerivedSheet>, dictionary: TranslationDictionary, lang: string, ownPlay: ReadonlyMap<string, OwnPlay>) {
+  // Item spells count what the owner wears (S2); only the reader's own characters have a play state here
+  const equippedKey = [...ownPlay].map(([id, play]) => `${id}:${JSON.stringify(play.state.equipped ?? {})}`).join('|');
+  const spells = useMemo(() => {
+    const result = new Map<string, SpellAction[]>();
+    for (const [id, { sheet, content }] of sheets) {
+      const grants = itemSpellGrants(sheet.carried ?? sheet.equipment.items, ownPlay.get(id)?.state.equipped, content);
+      result.set(id, sheetSpellActions(sheet, content, lang, grants));
+    }
+    return result;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed when worn items change, not on every play state save
+  }, [sheets, lang, equippedKey]);
+  const rest = useMemo(() => {
     const attacks = new Map<string, AttackOption[]>();
-    const spells = new Map<string, SpellAction[]>();
+    const features = new Map<string, FeatureAction[]>();
     const armor = new Map<string, number>();
     const speed = new Map<string, number>();
     const saves = new Map<string, Record<Ability, number>>();
@@ -154,11 +167,12 @@ function useSheetCombat(sheets: ReadonlyMap<string, DerivedSheet>, dictionary: T
       armor.set(id, sheet.armorClass.value);
       speed.set(id, sheet.speed);
       saves.set(id, sheetSaves(sheet));
-      attacks.set(id, sheetAttackOptions(sheet, content, lang, dictionary.characters.play.unarmedStrike));
-      spells.set(id, sheetSpellActions(sheet, content, lang));
+      attacks.set(id, sheetAttackOptions(sheet, content, lang, dictionary.characters.play.unarmedStrike, dictionary.encounters.attack.offHandName));
+      features.set(id, sheetFeatureActions(sheet, content, lang, { unarmed: dictionary.characters.play.unarmedStrike, featureAttack: dictionary.encounters.attack.featureAttackName }));
     }
-    return { attacks, spells, armor, speed, saves, chase };
+    return { attacks, features, armor, speed, saves, chase };
   }, [sheets, dictionary, lang]);
+  return useMemo(() => ({ ...rest, spells }), [rest, spells]);
 }
 
 /** Play states of the reader's own characters in the encounter, reported by their links */
@@ -295,8 +309,8 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   useNpcBooking({ campaignId: props.campaignId, identity, keys, loaded: running.loaded, sources: props.sources, enabled: true });
   const sheets = useCharacterSheets(props, identity, keys);
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
-  const combat = useSheetCombat(sheets, dictionary, props.lang);
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
+  const combat = useSheetCombat(sheets, dictionary, props.lang, ownPlay);
   const [moduleSettings, setModuleSettings] = useState<EncounterModuleSettings>({ lootMode: props.lootMode, reactionSeconds: props.reactionSeconds, history: props.history });
   const lootDefault = moduleSettings.lootMode;
   const changeSettings = async (change: Partial<EncounterModuleSettings>) => {
@@ -734,6 +748,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       reactionSeconds={moduleSettings.reactionSeconds}
         pcSaves={combat.saves}
         pcSpells={combat.spells}
+        pcFeatures={combat.features}
         pcChase={combat.chase}
         ownPlay={ownPlay}
         blockedPlay={blockedPlay}
@@ -838,8 +853,8 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
   }, [props.campaignId, identity]);
   const sheets = useCharacterSheets(props, identity, keys);
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
-  const combat = useSheetCombat(sheets, dictionary, props.lang);
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
+  const combat = useSheetCombat(sheets, dictionary, props.lang, ownPlay);
   const portraits = useCharacterPortraits(props.records, keys);
   // The end screen of the encounter that ended last (G7)
   const finished = running.loaded?.encounter ? null : (running.loaded?.ended ?? null);
@@ -882,6 +897,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
       reactionSeconds={props.reactionSeconds}
       pcSaves={combat.saves}
       pcSpells={combat.spells}
+      pcFeatures={combat.features}
       pcChase={combat.chase}
       ownPlay={ownPlay}
       blockedPlay={blockedPlay}

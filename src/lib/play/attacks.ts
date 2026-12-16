@@ -22,6 +22,7 @@
 import type { RulesContent } from '../rules/srd521/content';
 import type { CharacterSheet } from '../rules/srd521/types';
 import type { DamageType, WeaponMastery } from '../srd/schema';
+import { srdRef } from '../srd/content';
 import { formatModifier, parseDice } from './dice';
 import { stageOf, weaponUnusable } from '../items/conditions';
 
@@ -45,6 +46,12 @@ export interface WeaponAttack {
   ranged?: true;
   /** The weapon's mastery property, when the character may use it */
   mastery?: WeaponMastery;
+  /**
+   * Light weapons while the character carries two of them (S2): the damage of
+   * the extra attack as a Bonus Action, without a positive ability modifier
+   * unless the character has Two-Weapon Fighting (SRD 5.2.1 "Light")
+   */
+  offHand?: string;
 }
 
 /** Attacks per Attack action by the feature that grants them */
@@ -67,7 +74,10 @@ export function weaponAttacks(sheet: CharacterSheet, content: RulesContent): Wea
   const seen = new Set<string>();
   const stages = sheet.itemConditions?.stages ?? [];
   const penalty = sheet.itemConditions?.weaponPenalty ?? false;
-  for (const entry of sheet.carried ?? sheet.equipment.items) {
+  const entries = sheet.carried ?? sheet.equipment.items;
+  const lightCount = entries.reduce((sum, entry) => sum + (content.get('item', entry.item)?.data.weapon?.properties.includes('light') ? entry.quantity : 0), 0);
+  const twoWeapons = sheet.feats.includes(srdRef('feat', 'two-weapon-fighting'));
+  for (const entry of entries) {
     const item = content.get('item', entry.item);
     const weapon = item?.data.weapon;
     const stage = stages.length > 0 ? stageOf(stages, entry.condition) : null;
@@ -89,6 +99,7 @@ export function weaponAttacks(sheet: CharacterSheet, content: RulesContent): Wea
       unusable: weaponUnusable(stage, penalty),
       ...(weapon.range === 'ranged' ? { ranged: true as const } : {}),
       ...(weapon.mastery && sheet.weaponMasteries.includes(item.ref) ? { mastery: weapon.mastery } : {}),
+      ...(lightCount >= 2 && weapon.properties.includes('light') ? { offHand: damageFormula(weapon.damage.dice, twoWeapons ? modifier : Math.min(0, modifier)) } : {}),
     });
   }
   const martialArts = sheet.counters['martial-arts'];

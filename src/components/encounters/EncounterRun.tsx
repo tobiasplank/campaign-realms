@@ -35,6 +35,7 @@ import { TurnNoteEditor, TurnNoteReminder } from './TurnNote';
 import { formatMeasure } from '../../lib/ui/units';
 import type { OwnPlay, PlayBlock } from './CharacterLink';
 import { damageRoll, type SpellAction } from '../../lib/encounters/actions';
+import type { FeatureAction } from '../../lib/encounters/features';
 import type { Ability } from '../../lib/srd/schema';
 import CombatantStatus from './CombatantStatus';
 import CombatantAvatar from './CombatantAvatar';
@@ -82,6 +83,8 @@ interface EncounterRunProps {
   pcSaves: ReadonlyMap<string, Record<Ability, number>>;
   /** Spells of player characters from their sheets (phase E5) */
   pcSpells: ReadonlyMap<string, SpellAction[]>;
+  /** Class features with a Bonus Action or Reaction, by character id (S2) */
+  pcFeatures: ReadonlyMap<string, FeatureAction[]>;
   /** Pursuit values of the reader's own characters (phase E6) */
   pcChase: ReadonlyMap<string, ChaseValues>;
   /** Play states of the reader's own characters: spells spend their slots */
@@ -110,7 +113,7 @@ function storedMod(characterId: string): number {
   }
 }
 
-export default function EncounterRun({ dictionary, lang, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, pcSheets, reactionSeconds, pcSaves, pcSpells, pcChase, ownPlay, blockedPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot, countXp }: EncounterRunProps) {
+export default function EncounterRun({ dictionary, lang, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, pcSheets, reactionSeconds, pcSaves, pcSpells, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot, countXp }: EncounterRunProps) {
   const t = dictionary.encounters.run;
   const sides = dictionary.encounters.sides;
   const full = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
@@ -1015,6 +1018,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
           pcAttacks={pcAttacks}
           pcAttackCount={attackCounts}
           pcSpells={pcSpells}
+          pcFeatures={pcFeatures}
           ownPlay={ownPlay}
           blockedPlay={blockedPlay}
           portraits={portraits}

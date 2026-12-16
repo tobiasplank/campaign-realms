@@ -5008,6 +5008,10 @@ export const en = {
     },
     attack: {
       title: "Actions",
+      offHandName: "{weapon}, second weapon",
+      featureAttackName: "{weapon} ({feature})",
+      featureUse: "Spends a use",
+      featureUsesLeft: "{left} uses left",
       opportunityName: "Opportunity Attack: {weapon}",
       standardActions: "Standard actions",
       reactionModeHint: "Not your turn: your Reactions. A readied action also uses your Reaction.",

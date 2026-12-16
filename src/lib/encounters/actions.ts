@@ -8,7 +8,7 @@
 import { clip } from '../validate';
 import { creatureAttack } from '../play/companions';
 import { TOGGLE_CONDITIONS, type ToggleCondition } from '../play/conditions';
-import { castingStats, spellbookEntries, type CastingStats, type SpellbookEntry } from '../play/spellbook';
+import { castingStats, spellbookEntries, type CastingStats, type ItemSpellGrant, type SpellbookEntry } from '../play/spellbook';
 import type { RulesContent } from '../rules/srd521/content';
 import { spellAt, spellFacts } from '../rules/srd521/spellFacts';
 import type { CharacterSheet } from '../rules/srd521/types';
@@ -151,6 +151,8 @@ export interface SpellAction {
   concentration: boolean;
   /** The action at a slot level (cantrips: the character level counts) */
   at: (castLevel: number) => AttackOption;
+  /** Names of the items the spell is cast from (S2), by item reference */
+  itemNames: ReadonlyMap<string, string>;
 }
 
 /** What casting a spell uses of the turn, from its English casting time (G5); undefined: an action or longer */
@@ -199,13 +201,13 @@ export function spellAction(
 }
 
 /**
- * Castable spells of a sheet (class, feat and species spells; spells only in
- * a Wizard's spellbook are left out). Item spells need the carried items
- * and are cast on the sheet.
+ * Castable spells of a sheet (class, feat and species spells, and spells of
+ * the items in `grants`, S2; spells only in a Wizard's spellbook are left
+ * out). Item charges are cast like on the sheet (`castOptions`).
  */
-export function sheetSpellActions(sheet: CharacterSheet, content: RulesContent, locale: string): SpellAction[] {
+export function sheetSpellActions(sheet: CharacterSheet, content: RulesContent, locale: string, grants: readonly ItemSpellGrant[] = []): SpellAction[] {
   const stats = castingStats(sheet);
-  return spellbookEntries(sheet, content)
+  return spellbookEntries(sheet, content, grants)
     .filter((entry) => !entry.bookOnly)
     .flatMap((entry): SpellAction[] => {
       const spell = content.get('spell', entry.ref);
@@ -216,7 +218,8 @@ export function sheetSpellActions(sheet: CharacterSheet, content: RulesContent, 
       const concentration = spell.data.concentration === true;
       const cost = castingCost(spell.data.castingTime?.en);
       const at = (castLevel: number) => spellAction(text, entry.level, castLevel, sheet.level, own, sheet.proficiencyBonus, name, concentration, spell.data.facts);
-      return [{ entry, name, concentration, at: cost ? (castLevel) => ({ ...at(castLevel), cost }) : at }];
+      const itemNames = new Map(entry.sources.flatMap((source) => (source.kind === 'item' ? [[source.ref, localize(content.get('item', source.ref)?.name ?? {}, locale)] as const] : [])));
+      return [{ entry, name, concentration, itemNames, at: cost ? (castLevel) => ({ ...at(castLevel), cost }) : at }];
     })
     .sort((a, b) => a.entry.level - b.entry.level || a.name.localeCompare(b.name, locale));
 }
