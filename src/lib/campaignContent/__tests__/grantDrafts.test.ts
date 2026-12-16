@@ -1,0 +1,47 @@
+/** Editing homebrew grants in the content wizard (plan 20261215_plan_homebrew_mechanics_and_reserve.md, M3) */
+import { describe, expect, it } from 'vitest';
+import { blankGrant, EDITABLE_GRANTS, grantProblem, isEditableGrant, usesKey } from '../grantDrafts';
+import { validateContentData, type Grant } from '../../srd/schema';
+
+const feat = (grants: Grant[]) => ({ repeatable: false, benefits: [{ key: 'gift', level: 1, name: { en: 'Test feat A' }, description: { en: 'Test.' }, grants }] });
+
+describe('grant drafts', () => {
+  it('offers only the grants the editor knows', () => {
+    expect(isEditableGrant({ type: 'drawback', text: { en: 'x' } })).toBe(true);
+    expect(isEditableGrant({ type: 'jack-of-all-trades' })).toBe(false);
+  });
+
+  it('makes unique uses keys from names', () => {
+    const grants: Grant[] = [{ type: 'uses', key: 'test-gift', name: { en: 'Test gift' }, amount: 1, recharge: 'long' }];
+    expect(usesKey(grants, 'Test gift')).toBe('test-gift-2');
+    expect(usesKey(grants, 'Test gift', 'test-gift')).toBe('test-gift');
+    expect(usesKey([], '')).toBe('uses');
+  });
+
+  it('starts every type with a blank that needs only the DM words or picks', () => {
+    for (const type of EDITABLE_GRANTS) {
+      const grant = blankGrant(type, [], 'en');
+      const problem = grantProblem([grant], 'en');
+      if (type === 'uses') expect(problem).toBe('usesName');
+      else if (type === 'drawback') expect(problem).toBe('drawbackText');
+      else if (type === 'save-proficiency' || type === 'resistance') expect(problem).toBe('emptyList');
+      else expect(problem).toBeNull();
+    }
+  });
+
+  it('accepts what it lets through in the content parser', () => {
+    const grants: Grant[] = [
+      { type: 'uses', key: 'test-gift', name: { en: 'Test gift' }, amount: 'proficiency', recharge: 'long' },
+      { type: 'temp-hit-points', amount: { ability: 'con' }, use: 'test-gift' },
+      { type: 'roll-mode', mode: 'advantage', on: 'save', against: ['charmed'], at: { from: 3 } },
+    ];
+    expect(grantProblem(grants, 'en')).toBeNull();
+    expect(validateContentData('feat', feat(grants))).toEqual([]);
+  });
+
+  it('finds temporary hit points whose uses are gone and reversed level ranges', () => {
+    expect(grantProblem([{ type: 'temp-hit-points', amount: 2, use: 'gone' }], 'en')).toBe('useMissing');
+    expect(validateContentData('feat', feat([{ type: 'temp-hit-points', amount: 2, use: 'gone' }])).length).toBeGreaterThan(0);
+    expect(grantProblem([{ type: 'drawback', text: { en: 'x' }, at: { from: 6, to: 2 } }], 'en')).toBe('scope');
+  });
+});

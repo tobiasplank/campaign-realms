@@ -330,5 +330,7 @@ export interface SheetTraits {
   rollModes: TraitRollMode[];
   senses: Partial<Record<Exclude<Sense, 'darkvision'>, number>>;
   restTempHp: { short: number; long: number };
+  /** Temporary hit points by spending one use (play state key of the use) */
+  useTempHp: { use: string; amount: number }[];
   drawbacks: LocalizedText[];
 }

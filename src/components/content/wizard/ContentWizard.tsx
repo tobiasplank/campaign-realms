@@ -42,6 +42,7 @@ import {
   ClassSpellcastingFields,
   FeatFields,
   FeatureListFields,
+  featureGrantProblem,
   featureProblem,
   SpeciesFields,
   speciesProblem,
@@ -790,8 +791,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       step(
         'traits',
         t.steps.traits,
-        <FeatureListFields features={data.species.traits} onChange={(traits) => setSpecies({ traits })} levelMode={{ type: 'single' }} dictionary={dictionary} />,
-        (draft) => featureProblem(draft.species.traits, dictionary),
+        <FeatureListFields features={data.species.traits} onChange={(traits) => setSpecies({ traits })} levelMode={{ type: 'single' }} grantLang={lang} dictionary={dictionary} />,
+        (draft) => featureProblem(draft.species.traits, dictionary) ?? featureGrantProblem(draft.species.traits, lang, dictionary),
       ),
     );
   }
@@ -813,8 +814,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       step(
         'benefits',
         t.steps.benefits,
-        <FeatureListFields features={data.feat.benefits} onChange={(benefits) => setFeat({ benefits })} levelMode={{ type: 'none' }} dictionary={dictionary} />,
-        (draft) => featureProblem(draft.feat.benefits, dictionary),
+        <FeatureListFields features={data.feat.benefits} onChange={(benefits) => setFeat({ benefits })} levelMode={{ type: 'none' }} grantLang={lang} dictionary={dictionary} />,
+        (draft) => featureProblem(draft.feat.benefits, dictionary) ?? featureGrantProblem(draft.feat.benefits, lang, dictionary),
       ),
     );
   }

@@ -52,6 +52,8 @@ export interface TraitEffects {
   darkvision: number;
   /** Temporary hit points after a Long Rest (`long`) or after any rest (`short`); the largest counts */
   restTempHp: { short: number; long: number };
+  /** Temporary hit points the character gains by spending one use (key of `uses`) */
+  useTempHp: { use: string; amount: number }[];
   drawbacks: LocalizedText[];
   saveProficiencies: Ability[];
 }
@@ -63,7 +65,7 @@ export const OTHER_SENSES = ['blindsight', 'tremorsense', 'truesight'] as const;
 export const grantUseKey = (ref: string, key: string) => `grant:${refKey(ref)}.${key}`;
 
 export function traitEffects(resolved: ResolvedBuild, context: AmountContext): TraitEffects {
-  const effects: TraitEffects = { uses: [], rollModes: [], senses: {}, darkvision: 0, restTempHp: { short: 0, long: 0 }, drawbacks: [], saveProficiencies: [] };
+  const effects: TraitEffects = { uses: [], rollModes: [], senses: {}, darkvision: 0, restTempHp: { short: 0, long: 0 }, useTempHp: [], drawbacks: [], saveProficiencies: [] };
   const saves = new Set<Ability>();
   for (const { grant, ref } of resolved.grants) {
     switch (grant.type) {
@@ -87,7 +89,8 @@ export function traitEffects(resolved: ResolvedBuild, context: AmountContext): T
         else effects.senses[grant.sense] = Math.max(effects.senses[grant.sense] ?? 0, grant.range);
         break;
       case 'temp-hit-points':
-        effects.restTempHp[grant.rest] = Math.max(effects.restTempHp[grant.rest], amountOf(grant.amount, context));
+        if (grant.rest) effects.restTempHp[grant.rest] = Math.max(effects.restTempHp[grant.rest], amountOf(grant.amount, context));
+        else if (grant.use) effects.useTempHp.push({ use: grantUseKey(ref, grant.use), amount: amountOf(grant.amount, context) });
         break;
       case 'drawback':
         effects.drawbacks.push(grant.text);

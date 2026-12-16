@@ -1,0 +1,84 @@
+/**
+ * Editing homebrew grants in the content wizard (plan
+ * 20261215_plan_homebrew_mechanics_and_reserve.md, B, phase M3): which grant
+ * types the editor offers, blank grants to start from and the problems that
+ * keep a list from being saved. Other grants of a template stay as they are.
+ */
+import { slugify } from './optionDrafts';
+import type { LocalizedText } from '../srd/content';
+import type { Grant } from '../srd/schema';
+
+/** Grant types the editor offers, in the order of the "Add mechanic" menu */
+export const EDITABLE_GRANTS = ['uses', 'roll-mode', 'save-proficiency', 'sense', 'resistance', 'hit-points', 'temp-hit-points', 'drawback'] as const;
+export type EditableGrantType = (typeof EDITABLE_GRANTS)[number];
+export type EditableGrant = Extract<Grant, { type: EditableGrantType }>;
+
+export const isEditableGrant = (grant: Grant): grant is EditableGrant => (EDITABLE_GRANTS as readonly string[]).includes(grant.type);
+
+/** A text in the form's language, keeping the other languages */
+export const withText = (text: LocalizedText | undefined, lang: string, value: string): LocalizedText => ({ ...(text ?? {}), [lang]: value });
+
+/** A uses key not taken in the list, from the counter's name */
+export function usesKey(grants: readonly Grant[], name: string, own?: string): string {
+  const taken = new Set(grants.flatMap((grant) => (grant.type === 'uses' && grant.key !== own ? [grant.key] : [])));
+  const base = slugify(name) || 'uses';
+  let key = base;
+  for (let n = 2; taken.has(key); n += 1) key = `${base}-${n}`;
+  return key;
+}
+
+/** A new grant of a type, with neutral values the DM then changes */
+export function blankGrant(type: EditableGrantType, grants: readonly Grant[], lang: string): EditableGrant {
+  switch (type) {
+    case 'uses':
+      return { type, key: usesKey(grants, ''), name: { [lang]: '' }, amount: 1, recharge: 'long' };
+    case 'roll-mode':
+      return { type, mode: 'advantage', on: 'check' };
+    case 'save-proficiency':
+      return { type, abilities: [] };
+    case 'sense':
+      return { type, sense: 'darkvision', range: 60 };
+    case 'resistance':
+      return { type, damageTypes: [] };
+    case 'hit-points':
+      return { type, amount: 1 };
+    case 'temp-hit-points':
+      return { type, amount: 1, rest: 'long' };
+    case 'drawback':
+      return { type, text: { [lang]: '' } };
+  }
+}
+
+export type GrantProblem = 'usesName' | 'drawbackText' | 'emptyList' | 'scope' | 'useMissing';
+
+/** The first problem of an edited grant list, or null; `lang` is the form's language */
+export function grantProblem(grants: readonly Grant[], lang: string): GrantProblem | null {
+  const uses = grants.flatMap((grant) => (grant.type === 'uses' ? [grant.key] : []));
+  for (const grant of grants) {
+    if (grant.type !== 'choice' && grant.at && (grant.at.from ?? 1) > (grant.at.to ?? 20)) return 'scope';
+    switch (grant.type) {
+      case 'uses':
+        if (!grant.name[lang]?.trim()) return 'usesName';
+        break;
+      case 'drawback':
+        if (!grant.text[lang]?.trim()) return 'drawbackText';
+        break;
+      case 'roll-mode':
+        if (grant.on === 'skill' && !grant.skills?.length) return 'emptyList';
+        if (grant.on === 'save' && !grant.abilities?.length && !grant.against?.length) return 'emptyList';
+        break;
+      case 'save-proficiency':
+        if (grant.abilities.length === 0) return 'emptyList';
+        break;
+      case 'resistance':
+        if (grant.damageTypes.length === 0) return 'emptyList';
+        break;
+      case 'temp-hit-points':
+        if (grant.use !== undefined && !uses.includes(grant.use)) return 'useMissing';
+        break;
+      default:
+        break;
+    }
+  }
+  return null;
+}

@@ -164,6 +164,8 @@ export interface PlayLimits {
   freeCasts: FreeCast[];
   /** Temporary hit points homebrew traits give after a Long Rest (`long`) or any rest (`short`) */
   restTempHp?: { short: number; long: number };
+  /** Temporary hit points homebrew traits give for one use (key of `uses`) */
+  useTempHp?: { use: string; amount: number }[];
 }
 
 export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLimits {
@@ -196,6 +198,7 @@ export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLi
     uses,
     freeCasts: sheet.freeCasts ?? [],
     ...(sheet.traits && sheet.traits.restTempHp.short + sheet.traits.restTempHp.long > 0 ? { restTempHp: sheet.traits.restTempHp } : {}),
+    ...(sheet.traits && sheet.traits.useTempHp.length > 0 ? { useTempHp: sheet.traits.useTempHp } : {}),
   };
 }
 
@@ -356,6 +359,19 @@ export function spendHitDice(
   const healed = rolls.reduce((sum, rolled) => sum + Math.max(1, rolled + limits.conModifier), 0);
   const spentHitDiceByDie = { ...state.spentHitDice, [String(die)]: spent + rolls.length };
   return { state: heal({ ...state, spentHitDice: spentHitDiceByDie }, limits, healed), healed };
+}
+
+/**
+ * Spends one use of a homebrew trait for its temporary hit points. Null when
+ * no use is left, the character already has as many temporary hit points or
+ * more (they don't stack), the trait gives none for this use or the
+ * character is dead.
+ */
+export function spendUseForTempHp(state: CharacterPlayState, limits: PlayLimits, key: string): CharacterPlayState | null {
+  const use = limits.uses.find((entry) => entry.key === key);
+  const gain = limits.useTempHp?.find((entry) => entry.use === key)?.amount ?? 0;
+  if (!use || gain <= state.tempHp || spentUses(state, key) >= use.max || isDead(state)) return null;
+  return setTempHp(setSpentUses(state, limits, key, spentUses(state, key) + 1), gain);
 }
 
 /** Short rest: Pact Magic slots, `short` uses all, `short-one` uses one back */

@@ -11,7 +11,7 @@ import { inScope } from '../choices.ts';
 import { fighterBuild, loadSrdSources, ref } from './fixtures.ts';
 import type { Grant } from '../../../srd/schema.ts';
 import { validateContentData } from '../../../srd/schema.ts';
-import { emptyPlayState, longRest, playLimits, shortRest } from '../../../play/state.ts';
+import { emptyPlayState, longRest, playLimits, shortRest, spendUseForTempHp } from '../../../play/state.ts';
 import { combinedMode, rollAdjustment } from '../../../play/conditions.ts';
 
 const name = { en: 'Test feat A' };
@@ -161,5 +161,24 @@ describe('roll modes', () => {
     expect(combinedMode('normal', adjustment)).toBe('advantage');
     const poisoned = rollAdjustment([{ condition: 'poisoned', from: null }], 0, 'skill', 'dex', [stealth], 'stealth');
     expect(combinedMode('normal', poisoned)).toBe('normal');
+  });
+});
+
+describe('temporary hit points on use', () => {
+  it('spend one use and keep the higher temporary hit points', () => {
+    const content = contentWith([
+      { type: 'uses', key: 'gift', name, amount: 2, recharge: 'long' },
+      { type: 'temp-hit-points', amount: 6, use: 'gift' },
+    ]);
+    const limits = playLimits(deriveCharacterSheet(fighterBuild(), content), content);
+    const key = grantUseKey(ref('feat', 'alert'), 'gift');
+    const once = spendUseForTempHp(emptyPlayState(), limits, key);
+    expect(once?.tempHp).toBe(6);
+    expect(once?.spentUses[key]).toBe(1);
+    expect(spendUseForTempHp({ ...emptyPlayState(), tempHp: 6, tempMax: 6 }, limits, key)).toBeNull();
+    expect(spendUseForTempHp({ ...emptyPlayState(), tempHp: 9, tempMax: 9 }, limits, key)).toBeNull();
+    expect(spendUseForTempHp({ ...emptyPlayState(), tempHp: 2, tempMax: 5 }, limits, key)?.tempHp).toBe(6);
+    const spent = { ...emptyPlayState(), spentUses: { [key]: 2 } };
+    expect(spendUseForTempHp(spent, limits, key)).toBeNull();
   });
 });

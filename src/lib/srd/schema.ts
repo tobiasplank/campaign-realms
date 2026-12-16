@@ -362,8 +362,12 @@ type FixedGrant = (
     }
   | { type: 'save-proficiency'; abilities: readonly Ability[] }
   | { type: 'sense'; sense: Sense; range: number }
-  /** Temporary hit points the character gains after a rest */
-  | { type: 'temp-hit-points'; amount: Amount; rest: (typeof TEMP_HP_RESTS)[number] }
+  /**
+   * Temporary hit points the character gains after a rest (`rest`) or by
+   * spending one use of a `uses` grant of the same list (`use`, its key);
+   * exactly one of the two
+   */
+  | { type: 'temp-hit-points'; amount: Amount; rest?: (typeof TEMP_HP_RESTS)[number]; use?: string }
   /** A drawback that has no mechanic of its own, shown as a marked line on the sheet */
   | { type: 'drawback'; text: LocalizedText }
 ) & { at?: LevelScope };
@@ -1023,6 +1027,12 @@ class Checker {
     if (Array.isArray(value)) {
       const keys = value.filter((g) => isObject(g) && g.type === 'choice').map((g) => (g as Unknown).key);
       if (new Set(keys).size !== keys.length) this.fail(path, 'duplicate choice keys');
+      // Uses are spent by key: keys are unique, and what spends one names a counter of the same list
+      const uses = value.filter((g) => isObject(g) && g.type === 'uses').map((g) => (g as Unknown).key);
+      if (new Set(uses).size !== uses.length) this.fail(path, 'duplicate uses keys');
+      value.forEach((g, index) => {
+        if (isObject(g) && g.type === 'temp-hit-points' && g.use !== undefined && !uses.includes(g.use)) this.fail(`${path}[${index}].use`, 'no uses grant with this key');
+      });
     }
   }
 
@@ -1146,9 +1156,11 @@ class Checker {
         if (isInt(g.range, 5, 300) && g.range % 5 !== 0) this.fail(`${p}.range`, 'not a multiple of 5 feet');
         return;
       case 'temp-hit-points':
-        this.keys(p, g, ['amount', 'rest']);
+        this.keys(p, g, ['amount', 'rest', 'use']);
         this.amount(`${p}.amount`, g.amount);
-        this.oneOf(`${p}.rest`, TEMP_HP_RESTS, g.rest);
+        if ((g.rest === undefined) === (g.use === undefined)) return this.fail(p, 'needs rest or use');
+        if (g.rest !== undefined) this.oneOf(`${p}.rest`, TEMP_HP_RESTS, g.rest);
+        else this.slug(`${p}.use`, g.use);
         return;
       case 'drawback':
         this.keys(p, g, ['text']);
