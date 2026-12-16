@@ -374,6 +374,14 @@ type FixedGrant = (
   | { type: 'save-dc'; name: LocalizedText; ability: Ability }
   /** Extra damage the character may add (a smite, a sneak strike): dice, type, when it applies, once per turn or not */
   | { type: 'extra-damage'; name: LocalizedText; dice: string; damageType: DamageType; when?: LocalizedText; oncePerTurn?: boolean }
+  /**
+   * Coins, items or experience points the character receives (plan
+   * 20261215_plan_homebrew_mechanics_and_reserve.md, A4, phase M6): once at
+   * the first level of `at` (default level 1), or with `each` at every level
+   * of it. Never applied by the engine: the owner's browser books what is
+   * owed (`owedGifts`) and a DM browser confirms it against the build.
+   */
+  | { type: 'gift'; key: string; name: LocalizedText; each?: boolean; coins?: Readonly<Record<string, number>>; items?: readonly { ref: string; quantity: number }[]; xp?: number }
   /** Extra spell slots of a level, regained on a Long Rest like the class slots */
   | { type: 'spell-slots'; level: number; count: number }
 ) & { at?: LevelScope };
@@ -991,6 +999,11 @@ const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T
 /** `1d6`, `2d6`, `d6` (a die without count, e.g. Bardic Inspiration) or a flat `1` */
 const DICE = /^([1-9][0-9]?)?d(4|6|8|10|12|20)$|^1$/;
 
+/** Limits of a gift grant: coins per kind, items per line, lines, experience points */
+export const GIFT_LIMITS = { coins: 100_000, quantity: 100, lines: 10, xp: 400_000 } as const;
+/** `<currency id>:<coin id>`, as in the campaign's currency book */
+const COIN_KEY = /^[a-z0-9-]{1,40}:[a-z0-9-]{1,40}$/;
+
 /** Dice of an extra damage grant: `2d6`, `d8` (no flat number) */
 export const isDamageDice = (value: unknown): value is string => typeof value === 'string' && value !== '1' && DICE.test(value);
 
@@ -1076,6 +1089,9 @@ class Checker {
       // Uses are spent by key: keys are unique, and what spends one names a counter of the same list
       const uses = value.filter((g) => isObject(g) && g.type === 'uses').map((g) => (g as Unknown).key);
       if (new Set(uses).size !== uses.length) this.fail(path, 'duplicate uses keys');
+      // Gifts are booked by key and level
+      const gifts = value.filter((g) => isObject(g) && g.type === 'gift').map((g) => (g as Unknown).key);
+      if (new Set(gifts).size !== gifts.length) this.fail(path, 'duplicate gift keys');
       value.forEach((g, index) => {
         if (isObject(g) && g.type === 'temp-hit-points' && g.use !== undefined && !uses.includes(g.use)) this.fail(`${path}[${index}].use`, 'no uses grant with this key');
       });
@@ -1220,6 +1236,32 @@ class Checker {
         this.optionalText(`${p}.when`, g.when);
         if (g.oncePerTurn !== undefined && typeof g.oncePerTurn !== 'boolean') this.fail(`${p}.oncePerTurn`, 'not a boolean');
         return;
+      case 'gift': {
+        this.keys(p, g, ['key', 'name', 'each', 'coins', 'items', 'xp']);
+        this.slug(`${p}.key`, g.key);
+        this.text(`${p}.name`, g.name);
+        if (g.each !== undefined && typeof g.each !== 'boolean') this.fail(`${p}.each`, 'not a boolean');
+        if (g.coins === undefined && g.items === undefined && g.xp === undefined) this.fail(p, 'gives nothing');
+        if (g.coins !== undefined) {
+          const coins = isObject(g.coins) ? Object.entries(g.coins) : [];
+          if (coins.length === 0 || coins.length > GIFT_LIMITS.lines) this.fail(`${p}.coins`, 'not a coin list');
+          for (const [key, count] of coins) {
+            if (!COIN_KEY.test(key)) this.fail(`${p}.coins`, 'not a coin key');
+            this.int(`${p}.coins.${key}`, count, 1, GIFT_LIMITS.coins);
+          }
+        }
+        if (g.items !== undefined) {
+          this.array(`${p}.items`, g.items, (ip, item) =>
+            this.object(ip, item, (line) => {
+              if (!hasOnly(line, ['ref', 'quantity'])) this.fail(ip, 'unknown keys');
+              this.ref(`${ip}.ref`, line.ref);
+              this.int(`${ip}.quantity`, line.quantity, 1, GIFT_LIMITS.quantity);
+            }), { min: 1 });
+          if (Array.isArray(g.items) && g.items.length > GIFT_LIMITS.lines) this.fail(`${p}.items`, 'too many lines');
+        }
+        if (g.xp !== undefined) this.int(`${p}.xp`, g.xp, 1, GIFT_LIMITS.xp);
+        return;
+      }
       case 'spell-slots':
         this.keys(p, g, ['level', 'count']);
         this.int(`${p}.level`, g.level, 1, 9);

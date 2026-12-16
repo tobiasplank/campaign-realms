@@ -10,7 +10,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
-import { negateLine, tradePartner, tradeSides, type CountedChange, type InventoryChange, type ItemChange, type TransferLine } from '../../lib/campaign/inventory';
+import { negateLine, tradePartner, tradeSides, type CountedChange, type GiftBooking, type InventoryChange, type ItemChange, type TransferLine } from '../../lib/campaign/inventory';
+import type { OwedGift } from '../../lib/rules/srd521/gifts';
 import { cancelTrade, confirmTrade, EMPTY_LINE, fetchTrades, openTrade, otherSide, partnerOf, reviseTrade, sideOf, tableOf } from '../../lib/campaign/trades';
 import type { StoredTrade, TradeSide } from '../../lib/campaign/tradeWire';
 import {
@@ -22,6 +23,7 @@ import {
   recordCharacterTrade,
   recordOwnExchange,
   recordOwnUse,
+  recordOwnGift,
   recordInventoryChanges,
   undoOwnEntry,
   recordPartyTransfer,
@@ -87,6 +89,10 @@ export interface InventoryLedgerView {
   /** Moves own items to another condition stage (wear, repair) at once or as a request */
   changeCondition: (items: ItemChange[], coins: Purse, mode: ConditionChangeMode, reason: string) => Promise<void>;
   withdrawRepair: (distributionId: string) => Promise<void>;
+  /** Gift entries of the character (phase M6); empty for reader 'dm' */
+  gifts: GiftBooking[];
+  /** The owner books a gift the approved build owes; it waits for a DM browser's check */
+  bookGift: (gift: OwedGift) => Promise<void>;
   /** DM roles: one DM entry (coins and items, negative counts take away) that counts at once; null for others */
   dmChange: ((coins: Purse, items: ItemChange[], reason: string) => Promise<void>) | null;
 }
@@ -144,7 +150,7 @@ export function useInventoryLedger(
   reader: 'owner' | 'dm' = 'owner',
   dmRole = reader === 'dm',
 ): InventoryLedgerView | null {
-  const [state, setState] = useState<Omit<InventoryLedgerView, 'actor' | 'exchange' | 'deposit' | 'offer' | 'decideTrade' | 'changeCondition' | 'withdrawRepair' | 'negotiate' | 'reviseOffer' | 'confirmTrade' | 'cancelTrade' | 'use' | 'undo' | 'dmChange'> | null>(null);
+  const [state, setState] = useState<Omit<InventoryLedgerView, 'actor' | 'exchange' | 'deposit' | 'offer' | 'decideTrade' | 'changeCondition' | 'withdrawRepair' | 'negotiate' | 'reviseOffer' | 'confirmTrade' | 'cancelTrade' | 'use' | 'undo' | 'dmChange' | 'bookGift'> | null>(null);
   const [run, setRun] = useState(0);
   useRealtime(campaignId, LIVE_TABLES, () => setRun((count) => count + 1), { enabled: campaignId !== null, throttleMs: 1200 });
 
@@ -227,9 +233,14 @@ export function useInventoryLedger(
       const waitingCount = trades.filter((trade) => !trade.outgoing).length + negotiations.filter((item) => item.waitingForMe).length;
       if (reader === 'dm') {
         // DM roles change the holdings with their own entries; trades and gifts stay with the owner
-        return { changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests: [], parties: [], partners: [], trades: [], reserved: [], negotiations: [], waitingCount: 0 };
+        return { changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests: [], parties: [], partners: [], trades: [], reserved: [], negotiations: [], waitingCount: 0, gifts: [] };
       }
-      return { changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests, parties: ownParties, partners, trades, reserved, negotiations, waitingCount };
+      const gifts: GiftBooking[] = entries.flatMap(({ entry, change }) =>
+        entry.characterId === characterId && change.kind === 'gift' && change.gift
+          ? [{ ...change.gift, line: { coins: change.coins, items: change.items }, declined: entry.status === 'declined' || entry.checkState === 'declined' }]
+          : [],
+      );
+      return { changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests, parties: ownParties, partners, trades, reserved, negotiations, waitingCount, gifts };
     })()
       .then((next) => active && setState(next))
       .catch((err) => console.warn('[inventory] Loading the ledger failed:', err));
@@ -331,6 +342,23 @@ export function useInventoryLedger(
     [campaignId, characterId, identity, reader, recordAsDm],
   );
 
+  const bookGift = useCallback(
+    async (gift: OwedGift) => {
+      if (!campaignId || reader === 'dm') return;
+      const keys = await ensureCampaignKeys(campaignId, identity);
+      await recordOwnGift(campaignId, keys, identity, {
+        id: uuidV7(),
+        characterId,
+        coins: { ...gift.coins },
+        items: gift.items.map((item) => ({ ...item })),
+        reason: '',
+        gift: { key: gift.key, level: gift.level },
+      });
+      setRun((count) => count + 1);
+    },
+    [campaignId, characterId, identity, reader],
+  );
+
   const undo = useCallback(
     async (entryId: string) => {
       if (!campaignId) return;
@@ -384,7 +412,7 @@ export function useInventoryLedger(
     [campaignId],
   );
 
-  return state ? { ...state, actor: reader, exchange, deposit, offer, decideTrade, changeCondition, withdrawRepair, negotiate, reviseOffer, confirmTrade: confirm, cancelTrade: cancel, use, undo, dmChange: dmRole ? recordAsDm : null } : null;
+  return state ? { ...state, actor: reader, exchange, deposit, offer, decideTrade, changeCondition, withdrawRepair, negotiate, reviseOffer, confirmTrade: confirm, cancelTrade: cancel, use, undo, bookGift, dmChange: dmRole ? recordAsDm : null } : null;
 }
 
 /**

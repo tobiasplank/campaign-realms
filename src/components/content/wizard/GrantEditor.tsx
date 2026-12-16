@@ -3,8 +3,9 @@
  * 20261215_plan_homebrew_mechanics_and_reserve.md, B, phase M3): limited
  * uses, Advantage or Disadvantage, saving throw proficiencies, senses,
  * resistances, hit points, temporary hit points and drawbacks, each with an
- * optional level range. Grants of other types (from a template) are kept
- * unchanged and only counted.
+ * optional level range; gifts of coins, items and XP (phase M6) where the
+ * campaign's coins and items are known (`gifts`). Grants of other types
+ * (from a template) are kept unchanged and only counted.
  */
 import { useState } from 'react';
 import Button from '../../base/Button';
@@ -19,6 +20,7 @@ import {
   CONDITIONS,
   COUNTER_RECHARGES,
   DAMAGE_TYPES,
+  GIFT_LIMITS,
   ROLL_MODE_KINDS,
   ROLL_TARGETS,
   SENSES,
@@ -33,6 +35,12 @@ import {
 import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
 import CheckboxGroup from './CheckboxGroup';
+import { Combo, type GearChoices } from './GearFields';
+
+/** What a gift can hold: the campaign's coins (`<currencyId>:<coinId>`) and items */
+export interface GiftChoices extends GearChoices {
+  coins: readonly { key: string; label: string }[];
+}
 
 type Labels = TranslationDictionary['contentWizard']['grants'];
 
@@ -42,6 +50,8 @@ interface GrantEditorProps {
   /** Language of the form's texts */
   lang: string;
   dictionary: TranslationDictionary;
+  /** Offers gifts; without it (no campaign) they are kept but not offered */
+  gifts?: GiftChoices;
 }
 
 const AMOUNT_KINDS = ['fixed', 'proficiency', 'perLevel', 'ability'] as const;
@@ -94,18 +104,101 @@ function ScopeFields({ at, onChange, labels }: { at: LevelScope | undefined; onC
   );
 }
 
+type GiftGrant = Extract<Grant, { type: 'gift' }>;
+
+/** Name, coins, items and XP of a gift, and whether it comes at every level */
+function GiftFields({ grant, onChange, lang, dictionary, choices }: { grant: GiftGrant; onChange: (grant: GiftGrant) => void; lang: string; dictionary: TranslationDictionary; choices: GiftChoices }) {
+  const t = dictionary.contentWizard.grants;
+  const items = grant.items ?? [];
+  const setCoin = (key: string, count: number | null) => {
+    const { [key]: _old, ...rest } = grant.coins ?? {};
+    const coins = count ? { ...rest, [key]: count } : rest;
+    const { coins: _coins, ...without } = grant;
+    onChange(Object.keys(coins).length > 0 ? { ...without, coins } : without);
+  };
+  const setItems = (next: { ref: string; quantity: number }[]) => {
+    const { items: _items, ...without } = grant;
+    onChange(next.length > 0 ? { ...without, items: next } : without);
+  };
+  return (
+    <div className="space-y-4">
+      <p className="text-2xs text-fg-faint">{t.giftHint}</p>
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
+        <TextField label={t.giftName} value={grant.name[lang] ?? ''} maxLength={120} onChange={(name) => onChange({ ...grant, name: withText(grant.name, lang, name) })} />
+        <NumberField
+          label={t.giftXp}
+          value={grant.xp ?? null}
+          min={1}
+          max={GIFT_LIMITS.xp}
+          optional
+          onChange={(xp) => {
+            const { xp: _xp, ...without } = grant;
+            onChange(xp ? { ...without, xp } : without);
+          }}
+        />
+      </div>
+      {choices.coins.length > 0 && (
+        <fieldset className="space-y-2">
+          <legend className="text-xs font-medium text-fg">{t.giftCoins}</legend>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {choices.coins.map((coin) => (
+              <NumberField key={coin.key} label={coin.label} value={grant.coins?.[coin.key] ?? null} min={1} max={GIFT_LIMITS.coins} optional onChange={(count) => setCoin(coin.key, count)} />
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <fieldset className="space-y-2">
+        <legend className="text-xs font-medium text-fg">{t.giftItems}</legend>
+        {items.map((item, index) => (
+          <div key={index} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem] sm:items-start">
+            <Combo
+              label={t.giftItem}
+              options={choices.items}
+              value={item.ref ? [item.ref] : []}
+              onChange={(values) => setItems(items.map((line, at) => (at === index ? { ...line, ref: values[0] ?? '' } : line)))}
+              max={1}
+              choices={choices}
+              dictionary={dictionary}
+            />
+            <div className="space-y-1">
+              <NumberField
+                label={t.giftQuantity}
+                value={item.quantity}
+                min={1}
+                max={GIFT_LIMITS.quantity}
+                onChange={(quantity) => quantity !== null && setItems(items.map((line, at) => (at === index ? { ...line, quantity } : line)))}
+              />
+              <Button type="button" variant="ghost" size="sm" onClick={() => setItems(items.filter((_, at) => at !== index))}>
+                {t.giftRemoveItem}
+              </Button>
+            </div>
+          </div>
+        ))}
+        {items.length < GIFT_LIMITS.lines && (
+          <Button type="button" variant="secondary" size="sm" icon="plus" onClick={() => setItems([...items, { ref: '', quantity: 1 }])}>
+            {t.giftAddItem}
+          </Button>
+        )}
+      </fieldset>
+      <Checkbox checked={grant.each === true} label={t.giftEach} onChange={(each) => onChange({ ...grant, each })} />
+    </div>
+  );
+}
+
 function GrantFields({
   grant,
   all,
   onChange,
   lang,
   dictionary,
+  gifts,
 }: {
   grant: EditableGrant;
   all: readonly Grant[];
   onChange: (grant: EditableGrant) => void;
   lang: string;
   dictionary: TranslationDictionary;
+  gifts?: GiftChoices;
 }) {
   const t = dictionary.contentWizard.grants;
   const abilities = ABILITIES.map((value) => ({ value, label: dictionary.rules.abilities[value] }));
@@ -274,15 +367,20 @@ function GrantFields({
           />
         </div>
       );
+    case 'gift':
+      return gifts ? <GiftFields grant={grant} onChange={onChange} lang={lang} dictionary={dictionary} choices={gifts} /> : null;
     case 'drawback':
       return <TextField label={t.drawbackText} value={grant.text[lang] ?? ''} rows={3} maxLength={2000} onChange={(text) => onChange({ ...grant, text: withText(grant.text, lang, text) })} />;
   }
 }
 
-export default function GrantEditor({ grants, onChange, lang, dictionary }: GrantEditorProps) {
+export default function GrantEditor({ grants, onChange, lang, dictionary, gifts }: GrantEditorProps) {
   const t = dictionary.contentWizard.grants;
   const [adding, setAdding] = useState<EditableGrantType>('uses');
-  const kept = grants.filter((grant) => !isEditableGrant(grant)).length;
+  // Without the campaign's coins and items, gifts stay as they are
+  const editable = (grant: Grant): grant is EditableGrant => isEditableGrant(grant) && (grant.type !== 'gift' || gifts !== undefined);
+  const offered = EDITABLE_GRANTS.filter((type) => type !== 'gift' || gifts !== undefined);
+  const kept = grants.filter((grant) => !editable(grant)).length;
   const set = (index: number, next: Grant) => onChange(grants.map((grant, at) => (at === index ? next : grant)));
   const remove = (index: number) => {
     const removed = grants[index];
@@ -300,7 +398,7 @@ export default function GrantEditor({ grants, onChange, lang, dictionary }: Gran
       {kept > 0 && <p className="text-2xs text-fg-muted">{formatMessage(t.kept, { count: kept })}</p>}
       <ol className="space-y-3">
         {grants.map((grant, index) =>
-          isEditableGrant(grant) ? (
+          editable(grant) ? (
             <li key={index} className="space-y-3 rounded-lg border border-line-subtle bg-surface p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-semibold text-fg">{t.types[grant.type]}</p>
@@ -308,7 +406,7 @@ export default function GrantEditor({ grants, onChange, lang, dictionary }: Gran
                   {t.remove}
                 </Button>
               </div>
-              <GrantFields grant={grant} all={grants} onChange={(next) => set(index, next)} lang={lang} dictionary={dictionary} />
+              <GrantFields grant={grant} all={grants} onChange={(next) => set(index, next)} lang={lang} dictionary={dictionary} gifts={gifts} />
               <ScopeFields at={grant.at} onChange={(at) => set(index, { ...grant, at } as EditableGrant)} labels={t} />
             </li>
           ) : null,
@@ -316,7 +414,7 @@ export default function GrantEditor({ grants, onChange, lang, dictionary }: Gran
       </ol>
       {/* A native select: a menu would be cut off by the wizard's scrolling panel */}
       <div className="flex flex-wrap items-end gap-2">
-        <SelectField<EditableGrantType> label={t.type} value={adding} options={EDITABLE_GRANTS.map((type) => ({ value: type, label: t.types[type] }))} onChange={setAdding} />
+        <SelectField<EditableGrantType> label={t.type} value={adding} options={offered.map((type) => ({ value: type, label: t.types[type] }))} onChange={setAdding} />
         <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => onChange([...grants, blankGrant(adding, grants, lang)])}>
           {t.add}
         </Button>

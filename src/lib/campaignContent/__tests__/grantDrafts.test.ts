@@ -1,6 +1,6 @@
 /** Editing homebrew grants in the content wizard (plan 20261215_plan_homebrew_mechanics_and_reserve.md, M3) */
 import { describe, expect, it } from 'vitest';
-import { blankGrant, EDITABLE_GRANTS, grantProblem, isEditableGrant, traitChoiceProblem, usesKey } from '../grantDrafts';
+import { blankGrant, EDITABLE_GRANTS, giftKey, grantProblem, isEditableGrant, traitChoiceProblem, usesKey } from '../grantDrafts';
 import { blankSpeciesOption } from '../optionDrafts';
 import { validateContentData, type Grant } from '../../srd/schema';
 
@@ -27,6 +27,7 @@ describe('grant drafts', () => {
       else if (type === 'drawback') expect(problem).toBe('drawbackText');
       else if (type === 'save-dc') expect(problem).toBe('saveDcName');
       else if (type === 'extra-damage') expect(problem).toBe('damageName');
+      else if (type === 'gift') expect(problem).toBe('giftName');
       else if (type === 'save-proficiency' || type === 'resistance') expect(problem).toBe('emptyList');
       else expect(problem).toBeNull();
     }
@@ -46,6 +47,19 @@ describe('grant drafts', () => {
     expect(grantProblem([{ type: 'temp-hit-points', amount: 2, use: 'gone' }], 'en')).toBe('useMissing');
     expect(validateContentData('feat', feat([{ type: 'temp-hit-points', amount: 2, use: 'gone' }])).length).toBeGreaterThan(0);
     expect(grantProblem([{ type: 'drawback', text: { en: 'x' }, at: { from: 6, to: 2 } }], 'en')).toBe('scope');
+  });
+
+  it('gives gifts keys that never follow the name and needs something in them', () => {
+    const first = blankGrant('gift', [], 'en');
+    expect(first).toMatchObject({ type: 'gift', key: 'gift' });
+    expect(giftKey([first])).toBe('gift-2');
+    const named = { ...first, name: { en: 'Test purse' } } as Grant;
+    expect(grantProblem([named], 'en')).toBe('giftEmpty');
+    expect(grantProblem([{ ...named, items: [{ ref: '', quantity: 1 }] } as Grant], 'en')).toBe('giftItem');
+    // An invented gift: coins, an SRD item and XP at every level from 2
+    const full = { ...named, coins: { 'srd:gp': 10 }, items: [{ ref: 'rope', quantity: 1 }], xp: 50, each: true, at: { from: 2 } } as Grant;
+    expect(grantProblem([full], 'en')).toBeNull();
+    expect(validateContentData('feat', feat([full]))).toEqual([]);
   });
 
   it('checks trait options', () => {

@@ -33,7 +33,7 @@ import {
 import { gearProblemText, ToolProficiencyFields, type GearChoices } from './GearFields';
 import { compareLabels } from '../../../lib/ui/collate';
 import CheckboxGroup from './CheckboxGroup';
-import GrantEditor from './GrantEditor';
+import GrantEditor, { type GiftChoices } from './GrantEditor';
 import { grantProblem, traitChoiceProblem } from '../../../lib/campaignContent/grantDrafts';
 import TraitChoiceFields from './TraitChoiceFields';
 
@@ -87,10 +87,12 @@ interface FeatureListProps {
   grantLang?: string;
   /** Species traits: each trait may offer options to choose from (plan M4) */
   traitOptions?: boolean;
+  /** The campaign's coins and items, for gifts (plan M6) */
+  gifts?: GiftChoices;
   dictionary: TranslationDictionary;
 }
 
-export function FeatureListFields({ features, onChange, levelMode, grantLang, traitOptions, dictionary }: FeatureListProps) {
+export function FeatureListFields({ features, onChange, levelMode, grantLang, traitOptions, gifts, dictionary }: FeatureListProps) {
   const t = dictionary.contentWizard.features;
   const set = (index: number, patch: Partial<FeatureForm>) => onChange(features.map((feature, at) => (at === index ? { ...feature, ...patch } : feature)));
   const move = (index: number, by: number) => {
@@ -131,10 +133,11 @@ export function FeatureListFields({ features, onChange, levelMode, grantLang, tr
                 onChange={(grants) => set(index, { grants: grants.length > 0 ? grants : undefined })}
                 lang={grantLang}
                 dictionary={dictionary}
+                gifts={gifts}
               />
             )}
             {grantLang && traitOptions && (
-              <TraitChoiceFields choice={feature.choice} onChange={(choice) => set(index, { choice })} lang={grantLang} dictionary={dictionary} />
+              <TraitChoiceFields choice={feature.choice} onChange={(choice) => set(index, { choice })} lang={grantLang} dictionary={dictionary} gifts={gifts} />
             )}
             {!grantLang && feature.grants && feature.grants.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">

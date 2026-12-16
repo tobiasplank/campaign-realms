@@ -11,7 +11,7 @@ import TextField from '../../base/TextField';
 import Toggle from '../../base/Toggle';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { blankSpeciesOption, MIN_TRAIT_OPTIONS, type SpeciesOptionForm, type TraitChoiceForm } from '../../../lib/campaignContent/optionDrafts';
-import GrantEditor from './GrantEditor';
+import GrantEditor, { type GiftChoices } from './GrantEditor';
 
 /** Most options a trait offers */
 const MAX_TRAIT_OPTIONS = 12;
@@ -21,9 +21,10 @@ interface TraitChoiceFieldsProps {
   onChange: (choice: TraitChoiceForm | undefined) => void;
   lang: string;
   dictionary: TranslationDictionary;
+  gifts?: GiftChoices;
 }
 
-export default function TraitChoiceFields({ choice, onChange, lang, dictionary }: TraitChoiceFieldsProps) {
+export default function TraitChoiceFields({ choice, onChange, lang, dictionary, gifts }: TraitChoiceFieldsProps) {
   const t = dictionary.contentWizard.traitOptions;
   const options = choice?.options ?? [];
   const setOption = (index: number, patch: Partial<SpeciesOptionForm>) =>
@@ -49,7 +50,7 @@ export default function TraitChoiceFields({ choice, onChange, lang, dictionary }
                     <span className="text-2xs text-fg-muted">{t.kept}</span>
                   </div>
                 )}
-                <GrantEditor grants={option.grants} onChange={(grants) => setOption(index, { grants })} lang={lang} dictionary={dictionary} />
+                <GrantEditor grants={option.grants} onChange={(grants) => setOption(index, { grants })} lang={lang} dictionary={dictionary} gifts={gifts} />
                 <Button
                   type="button"
                   size="sm"

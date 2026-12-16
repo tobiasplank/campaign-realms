@@ -10,6 +10,10 @@
  * match. Givers whose starting equipment can't be derived here (NPCs,
  * unreadable sheets) wait for a DM role's word, unless a DM role wrote or
  * accepted the transfer for them.
+ *
+ * Gifts of homebrew grants (phase M6) wait the same way: they are confirmed
+ * only when the character's approved build owes exactly that gift for that
+ * level and no earlier booking of it counts.
  */
 import type { Identity } from '../crypto/identity';
 import { fetchCampaignRecords } from '../characters/client';
@@ -18,11 +22,12 @@ import { loadConditionSettings } from '../items/conditionStore';
 import { activeStages, defaultStage, type ConditionSettings } from '../items/conditions';
 import { fetchMemberKeys } from './memberKeys';
 import { isCampaignDm } from '../rbac';
-import { holdingsCover, type Holdings } from './inventory';
+import { holdingsCover, sameLine, type Holdings } from './inventory';
+import type { OwedGift } from '../rules/srd521/gifts';
 import { defaultCurrencyBook, type CurrencyBook } from './currency';
 import { loadCurrencyBook } from './currencyStore';
 import { checkTransfer, entryValid, fetchInventory, fetchWaitingTransfers, holdingsOf, openInventory, type OpenedEntry } from './inventoryStore';
-import { loadStartingEquipment, type StartingEquipment } from './startingEquipment';
+import { loadCharacterBases, type CharacterBase } from './startingEquipment';
 import type { CampaignKeys } from './keys';
 
 /** One waiting transfer: its entries (one per holder) */
@@ -51,7 +56,7 @@ export function waitingTransfers(entries: readonly OpenedEntry[]): WaitingTransf
 export const giversOf = (transfer: WaitingTransfer): OpenedEntry[] =>
   transfer.entries.filter(({ entry, change }) => entry.characterId && (Object.values(change.coins).some((count) => count < 0) || change.items.some((item) => item.quantity < 0)));
 
-/** Whether the transfer has the sides its kind needs: a deposit one storage and one character side, a trade two characters */
+/** Whether the transfer has the sides its kind needs: a deposit one storage and one character side, a trade two characters, a gift one character */
 function complete(transfer: WaitingTransfer): boolean {
   const kinds = new Set(transfer.entries.map(({ change }) => change.kind));
   if (kinds.size !== 1) return false;
@@ -59,6 +64,7 @@ function complete(transfer: WaitingTransfer): boolean {
   const characters = transfer.entries.filter(({ entry }) => entry.characterId).length;
   if (kinds.has('deposit')) return parties === 1 && characters === 1;
   if (kinds.has('trade')) return parties === 0 && characters === 2;
+  if (kinds.has('gift')) return parties === 0 && characters === 1;
   return false;
 }
 
@@ -71,6 +77,22 @@ export interface VerdictContext {
   holdings: (characterId: string) => Holdings | null;
   /** Whether a user has a DM role in the campaign */
   isDm: (userId: string) => boolean;
+  /** Gifts a character's approved build owes; null when they can't be derived here */
+  gifts: (characterId: string) => readonly OwedGift[] | null;
+}
+
+/**
+ * A booked gift: the build owes exactly these coins and items for that
+ * level (`entryValid` already declines later bookings of the same gift);
+ * 'unchecked' while the owed gifts can't be derived (sheet not approved)
+ */
+function judgeGift(transfer: WaitingTransfer, context: VerdictContext): TransferVerdict {
+  const { entry, change } = transfer.entries[0];
+  const owed = entry.characterId ? context.gifts(entry.characterId) : null;
+  if (!owed) return 'unchecked';
+  const gift = change.gift && owed.find((candidate) => candidate.key === change.gift!.key && candidate.level === change.gift!.level);
+  if (!gift) return 'decline';
+  return sameLine(change, { coins: { ...gift.coins }, items: gift.items.map((item) => ({ ...item })) }) ? 'confirm' : 'decline';
 }
 
 /**
@@ -80,6 +102,7 @@ export interface VerdictContext {
  */
 export function judgeTransfer(transfer: WaitingTransfer, context: VerdictContext): TransferVerdict {
   if (!complete(transfer) || !transfer.entries.every((opened) => entryValid(opened, context.all, context.book, context.conditions))) return 'decline';
+  if (transfer.entries[0].change.kind === 'gift') return judgeGift(transfer, context);
   const fallback = defaultStage(activeStages(context.conditions))?.id ?? null;
   let unchecked = false;
   for (const giver of giversOf(transfer)) {
@@ -137,12 +160,19 @@ export async function processTransferChecks(campaignId: string, keys: CampaignKe
       return null;
     }),
   ]);
-  const giverIds = [...new Set(transfers.flatMap((transfer) => giversOf(transfer).map((opened) => opened.entry.characterId!)))];
+  // Givers need their holdings, receivers of gifts their owed gifts and earlier bookings
+  const giverIds = [
+    ...new Set(
+      transfers.flatMap((transfer) =>
+        transfer.entries[0].change.kind === 'gift' ? transfer.entries.map((opened) => opened.entry.characterId!) : giversOf(transfer).map((opened) => opened.entry.characterId!),
+      ),
+    ),
+  ];
   const givers = records.filter((record) => giverIds.includes(record.id));
   const [bases, ledger] = await Promise.all([
-    (sources ? loadStartingEquipment(campaignId, givers, keys, identity, sources) : Promise.resolve(new Map<string, StartingEquipment>())).catch((err: unknown) => {
+    (sources ? loadCharacterBases(campaignId, givers, keys, identity, sources) : Promise.resolve(new Map<string, CharacterBase>())).catch((err: unknown) => {
       console.error('[inventory] Deriving the starting equipment failed:', err);
-      return new Map<string, StartingEquipment>();
+      return new Map<string, CharacterBase>();
     }),
     giverIds.length > 0 ? fetchInventory(campaignId, giverIds).then((response) => openInventory(campaignId, response, { kind: 'dm', keys })) : Promise.resolve({ entries: [] }),
   ]);
@@ -159,8 +189,9 @@ export async function processTransferChecks(campaignId: string, keys: CampaignKe
       isDm: (userId) => dms.has(userId),
       holdings: (characterId) => {
         const base = bases.get(characterId);
-        return base ? holdingsOf(entries(), characterId, book, base, conditions) : null;
+        return base ? holdingsOf(entries(), characterId, book, base.equipment, conditions) : null;
       },
+      gifts: (characterId) => bases.get(characterId)?.gifts ?? null,
     };
     const verdict = judgeTransfer(transfer, context);
     if (verdict === 'unchecked') {

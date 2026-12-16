@@ -59,6 +59,13 @@ import { classSlotPrefix, initialClassLevel, multiclassesOf, subclassFeaturePref
 import type { CharacterBuild, ChoiceSlot, ContentEntry, DerivedFeature } from './types.ts';
 
 /** A fixed grant that applies to the character */
+/** A gift grant of the build with its booking key (`<slot prefix>.<gift key>`, unique per character) */
+export interface ActiveGift {
+  grant: Extract<Grant, { type: 'gift' }>;
+  ref: string;
+  key: string;
+}
+
 export interface ActiveGrant {
   grant: Grant;
   /** Reference of the class, species, background or feat */
@@ -121,6 +128,8 @@ export interface ResolvedBuild {
   picks: Map<string, string[]>;
   grants: ActiveGrant[];
   feats: ActiveFeat[];
+  /** Gift grants at any level (the engine never applies them; see gifts.ts) */
+  gifts: ActiveGift[];
   classOptions: ActiveClassOption[];
   features: DerivedFeature[];
   /** Chosen starting equipment options */
@@ -171,6 +180,7 @@ class Resolver {
   readonly picks = new Map<string, string[]>();
   readonly grants: ActiveGrant[] = [];
   readonly feats: ActiveFeat[] = [];
+  readonly gifts: ActiveGift[] = [];
   private readonly build: CharacterBuild;
   private readonly content: RulesContent;
   private readonly counters: Readonly<Record<string, number | string>>;
@@ -216,6 +226,11 @@ class Resolver {
   grantList(grants: readonly Grant[] | undefined, prefix: string, ctx: GrantContext, depth: number): void {
     if (!grants || depth > MAX_DEPTH) return;
     for (const grant of grants) {
+      // Gifts count for every level they name, also below or above the current one
+      if (grant.type === 'gift') {
+        this.gifts.push({ grant, ref: ctx.ref, key: `${prefix}.${grant.key}` });
+        continue;
+      }
       if (grant.type !== 'choice') {
         // Homebrew grants limited to character levels (plan 20261215_plan_homebrew_mechanics_and_reserve.md, A1)
         if (!inScope(grant.at, this.build.level)) continue;
@@ -509,6 +524,7 @@ export function resolveBuild(stored: CharacterBuild, content: RulesContent): Res
     picks: resolver.picks,
     grants: resolver.grants,
     feats: resolver.feats,
+    gifts: resolver.gifts,
     classOptions,
     features,
     equipment,

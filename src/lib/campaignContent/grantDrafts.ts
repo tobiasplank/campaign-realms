@@ -9,7 +9,7 @@ import type { LocalizedText } from '../srd/content';
 import { isDamageDice, type Grant } from '../srd/schema';
 
 /** Grant types the editor offers, in the order of the "Add mechanic" menu */
-export const EDITABLE_GRANTS = ['uses', 'roll-mode', 'save-proficiency', 'sense', 'resistance', 'hit-points', 'temp-hit-points', 'save-dc', 'extra-damage', 'spell-slots', 'drawback'] as const;
+export const EDITABLE_GRANTS = ['uses', 'roll-mode', 'save-proficiency', 'sense', 'resistance', 'hit-points', 'temp-hit-points', 'save-dc', 'extra-damage', 'spell-slots', 'gift', 'drawback'] as const;
 export type EditableGrantType = (typeof EDITABLE_GRANTS)[number];
 export type EditableGrant = Extract<Grant, { type: EditableGrantType }>;
 
@@ -24,6 +24,17 @@ export function usesKey(grants: readonly Grant[], name: string, own?: string): s
   const base = slugify(name) || 'uses';
   let key = base;
   for (let n = 2; taken.has(key); n += 1) key = `${base}-${n}`;
+  return key;
+}
+
+/**
+ * A gift key not taken in the list. It never follows the name: bookings of
+ * the gift name the key (phase M6), so a renamed gift isn't owed again.
+ */
+export function giftKey(grants: readonly Grant[]): string {
+  const taken = new Set(grants.flatMap((grant) => (grant.type === 'gift' ? [grant.key] : [])));
+  let key = 'gift';
+  for (let n = 2; taken.has(key); n += 1) key = `gift-${n}`;
   return key;
 }
 
@@ -50,12 +61,14 @@ export function blankGrant(type: EditableGrantType, grants: readonly Grant[], la
       return { type, name: { [lang]: '' }, dice: '1d6', damageType: 'radiant', oncePerTurn: true };
     case 'spell-slots':
       return { type, level: 1, count: 1 };
+    case 'gift':
+      return { type, key: giftKey(grants), name: { [lang]: '' } };
     case 'drawback':
       return { type, text: { [lang]: '' } };
   }
 }
 
-export type GrantProblem = 'usesName' | 'saveDcName' | 'damageName' | 'dice' | 'drawbackText' | 'emptyList' | 'scope' | 'useMissing';
+export type GrantProblem = 'usesName' | 'saveDcName' | 'damageName' | 'dice' | 'drawbackText' | 'emptyList' | 'scope' | 'useMissing' | 'giftName' | 'giftEmpty' | 'giftItem';
 
 /** The first problem of an edited grant list, or null; `lang` is the form's language */
 export function grantProblem(grants: readonly Grant[], lang: string): GrantProblem | null {
@@ -88,6 +101,11 @@ export function grantProblem(grants: readonly Grant[], lang: string): GrantProbl
         break;
       case 'temp-hit-points':
         if (grant.use !== undefined && !uses.includes(grant.use)) return 'useMissing';
+        break;
+      case 'gift':
+        if (!grant.name[lang]?.trim()) return 'giftName';
+        if (grant.items?.some((item) => !item.ref)) return 'giftItem';
+        if (!grant.xp && !grant.items?.length && !Object.keys(grant.coins ?? {}).length) return 'giftEmpty';
         break;
       default:
         break;

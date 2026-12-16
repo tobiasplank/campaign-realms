@@ -54,6 +54,7 @@ import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content
 import CampaignRulesGate from './CampaignRulesGate';
 import ProposalPanel from './ProposalPanel';
 import { useCampaignSheet } from './useCampaignSheet';
+import { useGiftBooking } from './useGiftBooking';
 import { queueToast, showToast } from '../../lib/ui/toast';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { CharacterSheetSection } from '../../lib/rules/srd521/parse';
@@ -159,6 +160,21 @@ function View({
   // Gold and items DM roles gave or took in the campaign (inventory ledger)
   const inventory = useInventoryLedger(inCampaign && !record.rekeyRequired ? record.campaignId : null, record.id, identity, lang, 'owner', campaign?.ownerIsDm === true);
   const sheet = useCampaignSheet(opened?.sheet?.build ?? null, content, inventory);
+  // Gifts of homebrew grants the approved build owes go into the ledger (phase M6)
+  const giftTarget = useMemo(
+    () => (inCampaign && campaign ? { characterId: record.id, campaignId: campaign.id, ruleset: record.ruleset, ownerId: identity.userId, approvals } : null),
+    [inCampaign, campaign, record.id, record.ruleset, identity.userId, approvals],
+  );
+  useGiftBooking({
+    inventory,
+    build: opened?.sheet?.build ?? null,
+    content,
+    sheetPlaintext: opened?.sheetPlaintext ?? null,
+    target: giftTarget,
+    ownerIsDm: campaign?.ownerIsDm === true,
+    lang,
+    texts: t.gifts,
+  });
   const advancementState = useAdvancement({
     campaignId: inCampaign && record.status === 'complete' && !record.rekeyRequired ? record.campaignId : null,
     characterId: record.id,

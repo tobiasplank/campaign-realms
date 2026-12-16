@@ -71,8 +71,11 @@ export type ItemChange = ({ ref: string; quantity: number } | { name: string; qu
  *   the lines of each item add up to zero
  * - shop: the owner buys or sells in a shop (phase H); always a request that
  *   a DM browser checks against the shop and books
+ * - use: the owner uses up consumables
+ * - gift: the owner books coins and items a homebrew grant of the build gives
+ *   (phase M6); waits until a DM browser checked it against the approved build
  */
-export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader', 'trade', 'condition', 'shop', 'use'] as const;
+export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader', 'trade', 'condition', 'shop', 'use', 'gift'] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
 /** Coins and items of one side of a transfer */
@@ -100,6 +103,8 @@ interface ChangeBody {
   offers?: Record<string, TransferLine>;
   /** Shop requests: the shop and the order (kind 'shop' only) */
   shop?: ShopTradeRef;
+  /** Gifts of a grant: its booking key and the level it is owed for (kind 'gift' only) */
+  gift?: GiftRef;
   /** Copper value of a version 1 entry (read only, never written) */
   legacyCopper?: number;
 }
@@ -146,7 +151,21 @@ export function parseItem(value: unknown): ItemChange | null {
 const itemKey = (item: HeldItem | ItemChange) => `${'ref' in item ? `ref:${item.ref}` : `name:${item.name.toLocaleLowerCase()}`}${item.condition ? `|${item.condition}` : ''}`;
 
 const V1_KEYS = ['v', 'id', 'characterId', 'coins', 'items', 'reason'];
-const V2_KEYS = ['v', 'id', 'characterId', 'partyId', 'coins', 'items', 'reason', 'kind', 'transfer', 'offers', 'shop'];
+const V2_KEYS = ['v', 'id', 'characterId', 'partyId', 'coins', 'items', 'reason', 'kind', 'transfer', 'offers', 'shop', 'gift'];
+
+/** A booked gift: `giftId` of `src/lib/rules/srd521/gifts.ts` without the level */
+export interface GiftRef {
+  key: string;
+  level: number;
+}
+
+const GIFT_KEY = /^[a-z0-9:@._-]{1,300}$/i;
+
+export function parseGiftRef(value: unknown): GiftRef | null {
+  if (!isObject(value) || !hasOnly(value, ['key', 'level'])) return null;
+  const { key, level } = value;
+  return typeof key === 'string' && GIFT_KEY.test(key) && isInt(level, 1, 20) ? { key, level } : null;
+}
 /** Characters in one transfer (a leader hands out to at most this many) */
 const MAX_TRANSFER = 100;
 
@@ -217,6 +236,12 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
     if (!parsed) return null;
     shop = parsed;
   }
+  let gift: GiftRef | undefined;
+  if (value.gift !== undefined || kind === 'gift') {
+    const parsed = kind === 'gift' && !transfer && 'characterId' in holder ? parseGiftRef(value.gift) : null;
+    if (!parsed) return null;
+    gift = parsed;
+  }
   return {
     v: INVENTORY_VERSION,
     id,
@@ -228,6 +253,7 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
     ...(transfer ? { transfer } : {}),
     ...(offers ? { offers } : {}),
     ...(shop ? { shop } : {}),
+    ...(gift ? { gift } : {}),
   };
 }
 
@@ -296,6 +322,27 @@ function tradeBalanced(change: InventoryChange): boolean {
   return ids.every((id) => {
     const other = ids.find((candidate) => candidate !== id)!;
     return sameLine(transfer[id], sumLines([offers[other], negateLine(offers[id])]));
+  });
+}
+
+/** A gift entry of a character as its owner sees it (phase M6) */
+export interface GiftBooking extends GiftRef {
+  line: TransferLine;
+  /** A DM browser declined it; it counts for nobody */
+  declined: boolean;
+}
+
+/**
+ * Owed gifts the owner's browser still books: with coins or items, no
+ * booking that counts or waits, and none declined with the same lines (a
+ * declined booking is booked again only when the build owes something else).
+ */
+export function giftsToBook<T extends GiftRef & { coins: Readonly<Purse>; items: readonly { ref: string; quantity: number }[] }>(owed: readonly T[], booked: readonly GiftBooking[]): T[] {
+  return owed.filter((gift) => {
+    const line: TransferLine = { coins: { ...gift.coins }, items: gift.items.map((item) => ({ ...item })) };
+    if (isEmptyLine(line)) return false;
+    const same = booked.filter((booking) => booking.key === gift.key && booking.level === gift.level);
+    return !same.some((booking) => !booking.declined || sameLine(booking.line, line));
   });
 }
 
@@ -406,6 +453,9 @@ export function changeAllowed(change: InventoryChange, author: ChangeAuthor, boo
     case 'shop':
       // Always pending until a DM role books it after checking it against the shop
       return author === 'owner' && !party && change.shop !== undefined && !change.transfer;
+    case 'gift':
+      // Only gains; a DM browser checks them against the approved build before they count
+      return author === 'owner' && !party && change.gift !== undefined && !change.transfer && onlyGains(change);
     default:
       return false;
   }
