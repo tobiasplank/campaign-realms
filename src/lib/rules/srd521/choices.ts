@@ -43,6 +43,7 @@ import type { LocalizedText } from '../../srd/content.ts';
 import {
   ABILITIES,
   SKILLS,
+  type BackgroundFeatChoice,
   type ClassData,
   type ClassLevel,
   type ClassOption,
@@ -154,8 +155,15 @@ export function standardLanguageRefs(content: RulesContent): string[] {
     .map((language) => language.ref);
 }
 
-function resolveList(content: RulesContent, kind: 'item' | 'language', values: readonly string[]): string[] {
+function resolveList(content: RulesContent, kind: 'item' | 'language' | 'feat', values: readonly string[]): string[] {
   return values.map((value) => content.resolve(kind, value)).filter((ref): ref is string => ref !== null);
+}
+
+/** Feats a background's feat choice offers: the listed ones the character may use, then every feat of the category */
+export function backgroundFeatOptions(content: RulesContent, choice: BackgroundFeatChoice): string[] {
+  const listed = resolveList(content, 'feat', choice.feats ?? []).filter((ref) => content.get('feat', ref) !== null);
+  const category = choice.category ? content.list('feat').filter((feat) => feat.category === choice.category).map((feat) => feat.ref) : [];
+  return [...new Set([...listed, ...category])];
 }
 
 class Resolver {
@@ -426,9 +434,13 @@ export function resolveBuild(stored: CharacterBuild, content: RulesContent): Res
     const toolPicks = resolver.tools('background', data.tools.choices);
     const option = resolver.equipment('background', data.startingEquipment, toolPicks[0]);
     if (option) equipment.push({ source: 'background', option });
-    const featRef = content.resolve('feat', data.feat.feat);
+    const featRef = data.feat ? content.resolve('feat', data.feat.feat) : null;
     if (featRef) {
-      resolver.feat(featRef, data.feat.variant ?? null, 'background', `background.feat.${refKey(featRef)}`, 'background', 1);
+      resolver.feat(featRef, data.feat?.variant ?? null, 'background', `background.feat.${refKey(featRef)}`, 'background', 1);
+    }
+    if (data.featChoice) {
+      const [pick] = resolver.slot({ id: 'background.feat', kind: 'feat', count: 1, options: backgroundFeatOptions(content, data.featChoice), source: 'background', label: background.name });
+      if (pick) resolver.feat(pick, null, 'background', `background.feat.${refKey(pick)}`, 'background', 1);
     }
   }
 

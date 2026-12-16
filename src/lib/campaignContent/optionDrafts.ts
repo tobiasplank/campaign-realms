@@ -514,8 +514,12 @@ export function speciesToData(form: SpeciesForm, lang: string): SpeciesData {
 export interface BackgroundForm {
   abilityScores: Ability[];
   /** Slug of an SRD origin feat or reference of a campaign feat */
+  /** A fixed feat, or a choice among listed feats and every feat of a category */
+  featMode: 'fixed' | 'choice';
   feat: string;
   featVariant: string | null;
+  choiceFeats: string[];
+  choiceCategory: FeatCategory | null;
   skills: Skill[];
   tools: ToolsForm;
   equipment: EquipmentOptionForm[];
@@ -523,8 +527,11 @@ export interface BackgroundForm {
 
 export const blankBackground = (): BackgroundForm => ({
   abilityScores: ['str', 'dex', 'con'],
+  featMode: 'fixed',
   feat: 'alert',
   featVariant: null,
+  choiceFeats: [],
+  choiceCategory: null,
   skills: [],
   tools: blankTools(),
   equipment: goldOption(50),
@@ -532,8 +539,11 @@ export const blankBackground = (): BackgroundForm => ({
 
 export const backgroundFromData = (data: BackgroundData): BackgroundForm => ({
   abilityScores: [...data.abilityScores],
-  feat: data.feat.feat,
-  featVariant: data.feat.variant ?? null,
+  featMode: data.featChoice ? 'choice' : 'fixed',
+  feat: data.feat?.feat ?? 'alert',
+  featVariant: data.feat?.variant ?? null,
+  choiceFeats: [...(data.featChoice?.feats ?? [])],
+  choiceCategory: data.featChoice?.category ?? null,
   skills: [...data.skills],
   tools: toolsFromData(data.tools),
   equipment: equipmentFromData(data.startingEquipment),
@@ -541,7 +551,9 @@ export const backgroundFromData = (data: BackgroundData): BackgroundForm => ({
 
 export const backgroundToData = (form: BackgroundForm): BackgroundData => ({
   abilityScores: [...form.abilityScores],
-  feat: { feat: form.feat, ...(form.featVariant ? { variant: form.featVariant } : {}) },
+  ...(form.featMode === 'choice'
+    ? { featChoice: { ...(form.choiceFeats.length > 0 ? { feats: [...form.choiceFeats] } : {}), ...(form.choiceCategory ? { category: form.choiceCategory } : {}) } }
+    : { feat: { feat: form.feat, ...(form.featVariant ? { variant: form.featVariant } : {}) } }),
   skills: [...form.skills],
   tools: toolsToData(form.tools),
   startingEquipment: equipmentToData(form.equipment, form.tools),

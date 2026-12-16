@@ -429,18 +429,20 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const subclassClass = useEntryData(library, 'class', kind === 'subclass' ? data.subclass.classRef || null : null);
   const subclassLevels = subclassClass ? subclassClass.subclassFeatureLevels : null;
 
-  const featChoices: FeatChoice[] = useMemo(
+  // Every feat of the campaign; fixed background feats are origin feats, a feat choice may list any
+  const allFeats: (FeatChoice & { origin: boolean })[] = useMemo(
     () => [
       ...srdOf('feat')
-        .filter((entry) => entry.facts.category === 'origin' && !excluded.has(srdKey('feat', entry.slug)))
-        .map((entry) => ({ value: entry.slug, label: name(entry), variants: null })),
+        .filter((entry) => !excluded.has(srdKey('feat', entry.slug)))
+        .map((entry) => ({ value: entry.slug, label: name(entry), variants: null, origin: entry.facts.category === 'origin' })),
       ...library.entries
-        .filter((entry) => entry.kind === 'feat' && !parseContentRef(entry.payload.lineageId) && parseContentData('feat', entry.payload.data)?.category === 'origin')
-        .map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload), variants: null })),
+        .filter((entry) => entry.kind === 'feat' && !parseContentRef(entry.payload.lineageId))
+        .map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload), variants: null, origin: parseContentData('feat', entry.payload.data)?.category === 'origin' })),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- labels only depend on the language; srdOf follows props.srd
     [props.srd, library, excluded, lang],
   );
+  const featChoices = useMemo(() => allFeats.filter((feat) => feat.origin), [allFeats]);
   const backgroundFeat = useEntryData(library, 'feat', kind === 'background' ? data.background.feat || null : null);
   const featsWithVariants: FeatChoice[] = featChoices.map((choice) =>
     choice.value === data.background.feat && backgroundFeat?.variants
@@ -800,7 +802,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   if (kind === 'background') {
     const setBackground = setForm('background');
     steps.push(
-      basicsStep(<BackgroundFields form={data.background} onChange={setBackground} dictionary={dictionary} feats={featsWithVariants} />, (draft) =>
+      basicsStep(<BackgroundFields form={data.background} onChange={setBackground} dictionary={dictionary} feats={featsWithVariants} choiceFeats={allFeats} />, (draft) =>
         backgroundProblem(draft.background, dictionary, featsWithVariants),
       ),
       step('equipment', t.steps.toolsEquipment, equipmentFields(data.background, setBackground, true), (draft) => equipmentProblem(draft.background)),

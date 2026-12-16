@@ -11,7 +11,7 @@ import { refKey, type RulesContent } from '../../lib/rules/srd521/content';
 import type { ResolvedBuild } from '../../lib/rules/srd521/choices';
 import type { ChoiceSlot, Issue } from '../../lib/rules/srd521/types';
 import { formerLineage, type CharacterReferences } from '../../lib/rules/srd521/references';
-import type { EquipmentOption } from '../../lib/srd/schema';
+import type { BackgroundData, EquipmentOption } from '../../lib/srd/schema';
 
 export interface RulesLabels {
   text: (value: LocalizedText | undefined) => string;
@@ -30,6 +30,8 @@ export interface RulesLabels {
   classes: (classes: readonly { ref: string; level: number }[]) => string;
   modifier: (value: number) => string;
   gp: (copper: number) => string;
+  /** The feat a background gives: "Origin feat: Alert", or the choice it offers ("Feat of your choice: Alert, Lucky or any General feat") */
+  backgroundFeat: (data: BackgroundData) => string;
 }
 
 const lookup = (table: Record<string, string>, key: string): string => table[key] ?? key;
@@ -164,5 +166,14 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
       classes.length === 1 ? entry('class', classes[0].ref) : classes.map((cls) => `${entry('class', cls.ref)} ${cls.level}`).join(' / '),
     modifier: (value) => (value >= 0 ? `+${value}` : `${value}`),
     gp,
+    backgroundFeat: (data) => {
+      const origin = dictionary.characterWizard.originStep;
+      if (data.feat) return formatMessage(origin.feat, { feat: entry('feat', content.resolve('feat', data.feat.feat)) });
+      const listed = (data.featChoice?.feats ?? []).map((feat) => content.resolve('feat', feat)).filter((ref): ref is string => ref !== null);
+      const names = listed.map((ref) => entry('feat', ref));
+      const category = data.featChoice?.category;
+      const all = category ? [...names, origin.anyFeat[category]] : names;
+      return formatMessage(origin.featChoice, { feats: new Intl.ListFormat(locale, { type: 'disjunction' }).format(all) });
+    },
   };
 }

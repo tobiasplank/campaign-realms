@@ -51,7 +51,10 @@ export default function PersonaTab({ build, content, story, notes, labels, dicti
   const backgroundFacts = background
     ? [
         formatMessage(origin.abilities, { abilities: background.data.abilityScores.map(labels.abilityShort).join(', ') }),
-        formatMessage(origin.feat, { feat: labels.entry('feat', content.resolve('feat', background.data.feat.feat)) }),
+        // A feat choice shows the feat the character took
+        build?.choices['background.feat']?.[0]
+          ? formatMessage(origin.feat, { feat: labels.entry('feat', build.choices['background.feat'][0]) })
+          : labels.backgroundFeat(background.data),
         formatMessage(origin.skills, { skills: background.data.skills.map(labels.skill).join(', ') }),
       ]
     : [];

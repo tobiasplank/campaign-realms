@@ -201,7 +201,7 @@ export default function SrdMechanicsFields({ kind, draft, onChange, lang, dictio
       return (
         <div className="space-y-4">
           <Section title={t.steps.basics}>
-            <BackgroundFields form={draft.background} onChange={set('background')} dictionary={dictionary} feats={featChoices} />
+            <BackgroundFields form={draft.background} onChange={set('background')} dictionary={dictionary} feats={featChoices} choice={false} />
           </Section>
           <Section title={t.steps.toolsEquipment}>
             <div className="space-y-6">

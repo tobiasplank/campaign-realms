@@ -95,6 +95,13 @@ describe('blank option forms', () => {
     expect(validateContentData('subclass', subclassToData({ ...blankSubclass(), classRef: 'campaign:0193a1b2-0000-7000-8000-0000000000c1@2', features: [{ ...named, levels: [3] }] }, 'de'), ['de'])).toEqual([]);
     expect(validateContentData('species', speciesToData({ ...blankSpecies(), height: 'etwa 1,5 m', traits: [named] }, 'de'), ['de'])).toEqual([]);
     expect(validateContentData('background', backgroundToData({ ...blankBackground(), skills: ['stealth', 'insight'] }), ['de'])).toEqual([]);
+    // A feat choice replaces the fixed feat and keeps its lists
+    const choice = backgroundToData({ ...blankBackground(), skills: ['stealth'], featMode: 'choice', choiceFeats: ['alert', 'magic-initiate'], choiceCategory: 'general' });
+    expect(choice.feat).toBeUndefined();
+    expect(choice.featChoice).toEqual({ feats: ['alert', 'magic-initiate'], category: 'general' });
+    expect(validateContentData('background', choice, ['de'])).toEqual([]);
+    expect(backgroundToData(backgroundFromData(choice))).toEqual(choice);
+    expect(backgroundToData({ ...backgroundFromData(choice), featMode: 'fixed' }).featChoice).toBeUndefined();
     expect(validateContentData('feat', featToData({ ...blankFeat(), benefits: [named] }, 'de'), ['de'])).toEqual([]);
   });
 

@@ -628,9 +628,20 @@ export interface SpeciesData {
   spellcastingAbilities?: readonly Ability[];
 }
 
+/**
+ * A background's feat choice (plan 20261215_plan_homebrew_mechanics_and_reserve.md, C):
+ * the listed feats and, with a category, every feat of it
+ */
+export interface BackgroundFeatChoice {
+  feats?: readonly string[];
+  category?: FeatCategory;
+}
+
 export interface BackgroundData {
   abilityScores: readonly Ability[];
-  feat: { feat: string; variant?: string };
+  /** A fixed feat; campaign backgrounds may offer a choice instead (exactly one of the two) */
+  feat?: { feat: string; variant?: string };
+  featChoice?: BackgroundFeatChoice;
   skills: readonly Skill[];
   tools: ToolProficiencies;
   startingEquipment: readonly EquipmentOption[];
@@ -1489,10 +1500,24 @@ function checkSpecies(c: Checker, d: Unknown) {
 
 function checkBackground(c: Checker, d: Unknown) {
   c.listOf('abilityScores', ABILITIES, d.abilityScores, { min: 3 });
-  c.object('feat', d.feat, (f) => {
-    c.ref('feat.feat', f.feat);
-    if (f.variant !== undefined) c.slug('feat.variant', f.variant);
-  });
+  if ((d.feat === undefined) === (d.featChoice === undefined)) c.fail('feat', 'needs a fixed feat or a feat choice');
+  if (d.feat !== undefined) {
+    c.object('feat', d.feat, (f) => {
+      c.ref('feat.feat', f.feat);
+      if (f.variant !== undefined) c.slug('feat.variant', f.variant);
+    });
+  }
+  if (d.featChoice !== undefined) {
+    c.object('featChoice', d.featChoice, (f) => {
+      if (Object.keys(f).some((key) => key !== 'feats' && key !== 'category')) c.fail('featChoice', 'unknown key');
+      if (f.feats === undefined && f.category === undefined) c.fail('featChoice', 'needs feats or a category');
+      if (f.feats !== undefined) {
+        c.array('featChoice.feats', f.feats, (path, ref) => c.ref(path, ref), { min: 1 });
+        if (Array.isArray(f.feats) && new Set(f.feats).size !== f.feats.length) c.fail('featChoice.feats', 'duplicate entries');
+      }
+      if (f.category !== undefined) c.oneOf('featChoice.category', FEAT_CATEGORIES, f.category);
+    });
+  }
   c.listOf('skills', SKILLS, d.skills, { min: 1 });
   c.tools('tools', d.tools);
   c.equipment('startingEquipment', d.startingEquipment);
@@ -1852,6 +1877,7 @@ export function referencedSlugs(kind: ContentKind, data: unknown): [ContentKind,
     tools(data.tools);
   }
   if (kind === 'background' && isObject(data.feat)) refs.push(['feat', String(data.feat.feat)]);
+  if (kind === 'background' && isObject(data.featChoice) && Array.isArray(data.featChoice.feats)) for (const feat of data.featChoice.feats) refs.push(['feat', String(feat)]);
   if (kind === 'species' && isObject(data.options)) {
     for (const list of Object.values(data.options)) {
       if (!Array.isArray(list)) continue;

@@ -13,6 +13,7 @@
  * characters (its key goes to the players of those characters). DM-only
  * content never counts, or the review would differ from the wizard.
  */
+import { isObject } from '../validate';
 import { parseContentRef, type ContentKind } from '../srd/content';
 import type { ContentSource, RulesContent } from '../rules/srd521/content';
 import type { CharacterBuild, ContentEntry } from '../rules/srd521/types';
@@ -108,14 +109,15 @@ export function characterContentSources(
 
 /**
  * Campaign content an entry needs to be usable: the class of a subclass, the
- * origin feat of a background, the campaign items among the tools and the
+ * origin feat or the listed feats of a background, the campaign items among the tools and the
  * starting equipment of classes and backgrounds
  */
 export function contentDependencies(row: Pick<OpenEntry, 'kind' | 'payload'>): string[] {
   const data = row.payload.data;
   const refs: unknown[] = [];
   if (row.kind === 'subclass') refs.push(data.class);
-  if (row.kind === 'background' && typeof data.feat === 'object' && data.feat !== null) refs.push((data.feat as { feat?: unknown }).feat);
+  if (row.kind === 'background' && isObject(data.feat)) refs.push(data.feat.feat);
+  if (row.kind === 'background' && isObject(data.featChoice) && Array.isArray(data.featChoice.feats)) refs.push(...data.featChoice.feats);
   if (row.kind === 'class' || row.kind === 'background') {
     const tools = data.tools;
     if (typeof tools === 'object' && tools !== null && 'fixed' in tools && Array.isArray(tools.fixed)) refs.push(...tools.fixed);

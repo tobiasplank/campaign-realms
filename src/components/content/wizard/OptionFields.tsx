@@ -407,9 +407,21 @@ export interface FeatChoice {
   variants: readonly { key: string; label: string }[] | null;
 }
 
-export function BackgroundFields({ form, onChange, dictionary, feats }: FieldsProps<BackgroundForm> & { feats: readonly FeatChoice[] }) {
+export function BackgroundFields({ form, onChange, dictionary, feats, choiceFeats, choice = true }: FieldsProps<BackgroundForm> & {
+  feats: readonly FeatChoice[];
+  /** Every feat a choice may list (any category) */
+  choiceFeats?: readonly FeatChoice[];
+  /** SRD backgrounds keep a fixed feat */
+  choice?: boolean;
+}) {
   const t = dictionary.contentWizard.background;
-  const feat = feats.find((choice) => choice.value === form.feat);
+  const feat = feats.find((entry) => entry.value === form.feat);
+  // Listed feats the lists no longer offer (removed from the campaign) stay visible so they can be taken off
+  const offered = choiceFeats ?? feats;
+  const listable = [
+    ...[...offered].sort((a, b) => compareLabels(a.label, b.label)),
+    ...form.choiceFeats.filter((ref) => !offered.some((entry) => entry.value === ref)).map((ref) => ({ value: ref, label: t.unavailableFeat })),
+  ];
   return (
     <div className="space-y-5">
       <CheckboxGroup<Ability>
@@ -419,22 +431,45 @@ export function BackgroundFields({ form, onChange, dictionary, feats }: FieldsPr
         options={abilityOptions(dictionary)}
         onChange={(abilityScores) => onChange({ abilityScores })}
       />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField
-          label={t.feat}
-          value={form.feat}
-          options={feats.some((choice) => choice.value === form.feat) ? feats : [{ value: form.feat, label: form.feat }, ...feats]}
-          onChange={(value) => onChange({ feat: value, featVariant: null })}
+      {choice && (
+        <SegmentedControl<BackgroundForm['featMode']>
+          label={t.featMode}
+          value={form.featMode}
+          options={[
+            { value: 'fixed', label: t.featModes.fixed },
+            { value: 'choice', label: t.featModes.choice },
+          ]}
+          onChange={(featMode) => onChange({ featMode })}
         />
-        {feat?.variants && feat.variants.length > 0 && (
+      )}
+      {form.featMode === 'fixed' || !choice ? (
+        <div className="grid gap-4 sm:grid-cols-2">
           <SelectField
-            label={t.featVariant}
-            value={form.featVariant ?? ''}
-            options={[{ value: '', label: '' }, ...feat.variants.map((variant) => ({ value: variant.key, label: variant.label }))]}
-            onChange={(value) => onChange({ featVariant: value || null })}
+            label={t.feat}
+            value={form.feat}
+            options={feats.some((entry) => entry.value === form.feat) ? feats : [{ value: form.feat, label: form.feat }, ...feats]}
+            onChange={(value) => onChange({ feat: value, featVariant: null })}
           />
-        )}
-      </div>
+          {feat?.variants && feat.variants.length > 0 && (
+            <SelectField
+              label={t.featVariant}
+              value={form.featVariant ?? ''}
+              options={[{ value: '', label: '' }, ...feat.variants.map((variant) => ({ value: variant.key, label: variant.label }))]}
+              onChange={(value) => onChange({ featVariant: value || null })}
+            />
+          )}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <CheckboxGroup legend={t.choiceFeats} hint={t.choiceFeatsHint} values={form.choiceFeats} options={listable} onChange={(choiceFeats) => onChange({ choiceFeats })} />
+          <SelectField
+            label={t.choiceCategory}
+            value={form.choiceCategory ?? ''}
+            options={[{ value: '', label: t.noCategory }, ...FEAT_CATEGORIES.map((category) => ({ value: category, label: dictionary.contentWizard.feat.categories[category] }))]}
+            onChange={(value) => onChange({ choiceCategory: FEAT_CATEGORIES.find((category) => category === value) ?? null })}
+          />
+        </div>
+      )}
       <CheckboxGroup legend={t.skills} values={form.skills} options={skillOptions(dictionary)} onChange={(skills) => onChange({ skills })} />
     </div>
   );
@@ -444,7 +479,8 @@ export function backgroundProblem(form: BackgroundForm, dictionary: TranslationD
   const t = dictionary.contentWizard.background;
   if (form.abilityScores.length !== 3) return t.abilityScoresInvalid;
   if (form.skills.length === 0) return t.skillsRequired;
-  const feat = feats.find((choice) => choice.value === form.feat);
+  if (form.featMode === 'choice') return form.choiceFeats.length === 0 && !form.choiceCategory ? t.choiceEmpty : null;
+  const feat = feats.find((entry) => entry.value === form.feat);
   if (feat?.variants && feat.variants.length > 0 && !feat.variants.some((variant) => variant.key === form.featVariant)) return t.featVariantRequired;
   return null;
 }

@@ -100,6 +100,8 @@ describe('unlocking', () => {
     expect(contentDependencies({ kind: 'subclass', payload: payload('x', { class: `campaign:${SUBCLASS}@3` }) })).toEqual([SUBCLASS]);
     expect(contentDependencies({ kind: 'subclass', payload: payload('x', { class: 'fighter' }) })).toEqual([]);
     expect(contentDependencies({ kind: 'background', payload: payload('x', { feat: { feat: `campaign:${FEAT}@1` } }) })).toEqual([FEAT]);
+    // A feat choice unlocks every listed campaign feat
+    expect(contentDependencies({ kind: 'background', payload: payload('x', { featChoice: { feats: ['alert', `campaign:${FEAT}@1`], category: 'general' } }) })).toEqual([FEAT]);
     const gear = {
       feat: { feat: 'alert' },
       tools: { fixed: ['thieves-tools', `campaign:${HIDDEN}@2`], choices: [] },
