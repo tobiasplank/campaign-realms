@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { deriveCharacterSheet } from '../../rules/srd521/derive';
 import { srd } from '../../rules/srd521/__tests__/fixtures';
 import { parsePremade, type PremadeRow } from '../../premade/premade';
-import { UNARMED_STRIKE, weaponAttacks } from '../attacks';
+import { attacksPerAction, UNARMED_STRIKE, weaponAttacks } from '../attacks';
 import { localDice, parseDice, rollD20, rollFormula, type Rng } from '../dice';
 import {
   applyDamage,
@@ -250,6 +250,29 @@ describe('limits and attacks from SRD characters', () => {
     const greataxe = attacks.find((attack) => attack.ref.endsWith('greataxe'));
     expect(greataxe).toMatchObject({ attackBonus: str + sheet.proficiencyBonus, damage: `1d12+${str}`, damageType: 'slashing', proficient: true });
     expect(attacks.at(-1)).toMatchObject({ ref: UNARMED_STRIKE, damage: String(1 + str) });
+  });
+
+  it('marks the mastery only of weapons the character chose for Weapon Mastery', () => {
+    const sheet = sheetOf('goliath-barbarian');
+    const attacks = weaponAttacks(sheet, srd);
+    for (const attack of attacks) {
+      const weapon = attack.ref === UNARMED_STRIKE ? undefined : srd.get('item', attack.ref)?.data.weapon;
+      expect(attack.mastery).toBe(sheet.weaponMasteries.includes(attack.ref) ? weapon?.mastery : undefined);
+    }
+    expect(attacks.some((attack) => attack.mastery)).toBe(true);
+    const without = weaponAttacks({ ...sheet, weaponMasteries: [] }, srd);
+    expect(without.every((attack) => attack.mastery === undefined)).toBe(true);
+  });
+
+  it('counts the attacks of the Attack action from Extra Attack (SRD 5.2.1)', () => {
+    const feature = (key: string, source: 'class' | 'subclass' | 'species' | 'feat' = 'class') => ({ source, ref: 'srd:fighter', key, level: 5 });
+    expect(attacksPerAction(sheetOf('human-fighter'))).toBe(1);
+    expect(attacksPerAction({ features: [feature('extra-attack')] })).toBe(2);
+    expect(attacksPerAction({ features: [feature('extra-attack'), feature('two-extra-attacks')] })).toBe(3);
+    expect(attacksPerAction({ features: [feature('extra-attack'), feature('two-extra-attacks'), feature('three-extra-attacks')] })).toBe(4);
+    // A Fighter 5 / Paladin 5 still attacks twice: Extra Attack doesn't add up
+    expect(attacksPerAction({ features: [feature('extra-attack'), { ...feature('extra-attack'), ref: 'srd:paladin' }] })).toBe(2);
+    expect(attacksPerAction({ features: [feature('extra-attack', 'feat')] })).toBe(1);
   });
 });
 

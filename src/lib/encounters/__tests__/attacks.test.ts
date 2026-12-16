@@ -98,6 +98,14 @@ describe('action cards and results (G4)', () => {
     expect(parseAttackOption({ name: 'Breath', toHit: 0, damage: '2d6', save: { ability: 'dex', dc: 12, half: true }, ranged: true })).toBeNull();
   });
 
+  it('reads the optional weapon mastery only on attacks and only known ones', () => {
+    expect(parseAttackOption({ name: 'Greataxe', toHit: 5, damage: '1d12+3', mastery: 'cleave' })).toEqual({ name: 'Greataxe', toHit: 5, damage: '1d12+3', mastery: 'cleave' });
+    expect(parseAttackOption({ name: 'Greataxe', toHit: 5, damage: '1d12+3', mastery: 'smash' })).toBeNull();
+    expect(parseAttackOption({ name: 'Greataxe', toHit: 5, damage: '1d12+3', mastery: 1 })).toBeNull();
+    expect(parseAttackOption({ name: 'Breath', toHit: 0, damage: '2d6', save: { ability: 'dex', dc: 12, half: true }, mastery: 'push' })).toBeNull();
+    expect(parseAttackOption({ name: 'Bless', toHit: 0, damage: null, effect: true, mastery: 'push' })).toBeNull();
+  });
+
   it('keeps the d20s and the roll mode of an attack for its result card', () => {
     const list = opening();
     list.push(ev({ ...swing('bram', 'b1', 15, [5]), mode: 'advantage', dice: [6, 15] } as PublicEvent, PLAYER));

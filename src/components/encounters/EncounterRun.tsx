@@ -30,6 +30,7 @@ import { playerView, unveilEvent } from '../../lib/encounters/conceal';
 import ActionResult from './ActionResult';
 import TurnSheetParts from './TurnSheetParts';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
+import { attacksPerAction } from '../../lib/play/attacks';
 import { formatMeasure } from '../../lib/ui/units';
 import type { OwnPlay } from './CharacterLink';
 import { damageRoll, type SpellAction } from '../../lib/encounters/actions';
@@ -107,6 +108,8 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   const full = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
   /** Players don't see opponents hidden until their first turn (G7); turns still follow the full order */
   const state = useMemo(() => (isDm ? full : playerView(full)), [full, isDm]);
+  /** Attacks per Attack action of the characters whose sheets the reader holds (Extra Attack, G4) */
+  const attackCounts = useMemo(() => new Map([...pcSheets].map(([id, derived]) => [id, attacksPerAction(derived.sheet)])), [pcSheets]);
   const next = nextTurn(full);
   const [busy, setBusy] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -945,6 +948,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
           isDm={isDm}
           canAttackWith={(item) => isDm || mine(item)}
           pcAttacks={pcAttacks}
+          pcAttackCount={attackCounts}
           pcSpells={pcSpells}
           ownPlay={ownPlay}
           portraits={portraits}
