@@ -130,9 +130,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   const [dismissed, setDismissed] = useState<EncounterResult | null>(null);
   /** DM roles: the pursuit start form, with who flees */
   const [pursuing, setPursuing] = useState<PursuitQuarry | null>(null);
-  /** Players: the action panel opened outside their turn for a reaction (G2) */
-  const [reacting, setReacting] = useState(false);
-  /** Players: what a reaction prompt chose for the panel (G5) */
+  /** Players: what a reaction prompt chose for the panel (G5); outside their turn the panel shows their Reactions (S2) */
   const [reactionPreset, setReactionPreset] = useState<ReactionPreset | undefined>(undefined);
   /** Players: reaction prompts answered or dismissed, and when each one first showed */
   const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
@@ -159,7 +157,6 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
 
   // A reaction ends with the turn it was taken in
   useEffect(() => {
-    setReacting(false);
     setReactionPreset(undefined);
   }, [state.turn]);
 
@@ -479,9 +476,9 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-fg">{item.name}</p>
           <p className="text-xs text-fg-secondary">{values.join(' · ')}</p>
-          {(item.conditions.length > 0 || item.concentrating) && (
+          {(item.conditions.length > 0 || item.concentrating || item.dodging) && (
             <p className="text-xs text-warning">
-              {andList.format([...item.conditions.map((condition) => conditionNames[condition]), ...(item.concentrating ? [dictionary.encounters.run.track.concentrating] : [])])}
+              {andList.format([...item.conditions.map((condition) => conditionNames[condition]), ...(item.concentrating ? [dictionary.encounters.run.track.concentrating] : []), ...(item.dodging ? [dictionary.encounters.run.track.dodging] : [])])}
             </p>
           )}
           {item.characterId && ownPlay.has(item.characterId) && !item.pc?.dead && <TurnNoteEditor dictionary={dictionary} play={ownPlay.get(item.characterId)!} />}
@@ -744,7 +741,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
         const active = item.pid === state.turn;
         const hp = item.pc ? { hp: item.pc.hp, hpMax: item.pc.hpMax } : isDm && item.hp ? item.hp : null;
         const health = item.pc ? (item.pc.dead ? t.dead : item.pc.dying ? t.dying : null) : isDm ? null : t.health[item.health];
-        const marks = [...item.conditions.map((condition) => conditionNames[condition]), ...(item.concentrating ? [dictionary.encounters.run.track.concentrating] : [])];
+        const marks = [...item.conditions.map((condition) => conditionNames[condition]), ...(item.concentrating ? [dictionary.encounters.run.track.concentrating] : []), ...(item.dodging ? [dictionary.encounters.run.track.dodging] : [])];
         return (
           <li key={item.pid} id={`combatant-${item.pid}`} className={`flex flex-wrap items-center rounded-lg border ${active ? 'border-line-accent bg-surface-hover' : 'border-line-subtle bg-surface'}`}>
             {picked && <Checkbox className="pl-2" checked={picked.has(item.pid)} onChange={(on) => togglePick(item.pid, on)} label={formatMessage(dictionary.encounters.stage.pick, { name: item.name })} hideLabel />}
@@ -940,7 +937,6 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
             onChoose={(spell) => {
               answer(trigger.key);
               setReactionPreset({ key: trigger.key, actor: trigger.target, ...(spell ? { spell, target: trigger.actor } : {}) });
-              setReacting(true);
             }}
             onDismiss={() => answer(trigger.key)}
           />
@@ -1007,26 +1003,11 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
         />
       )}
 
-      {!isDm && !myTurn && !state.ended && !lobby && !chasing && ownInFight.length > 0 && state.combatants.length > 1 && (
-        <div>
-          <Button
-            size="sm"
-            variant="secondary"
-            icon="zap"
-            aria-expanded={reacting}
-            onClick={() => {
-              setReactionPreset(undefined);
-              setReacting((open) => !open);
-            }}
-          >
-            {reacting ? t.reactionClose : t.reaction}
-          </Button>
-        </div>
-      )}
-      {!state.ended && !lobby && !chasing && state.combatants.length > 1 && (isDm || myTurn || reacting) && (
+      {!state.ended && !lobby && !chasing && state.combatants.length > 1 && (isDm || myTurn || ownInFight.length > 0) && (
         <AttackPanel
-          key={reacting ? (reactionPreset?.key ?? 'reaction') : 'panel'}
-          preset={reacting ? reactionPreset : undefined}
+          key={reactionPreset?.key ?? (myTurn || isDm ? 'panel' : 'reaction')}
+          preset={reactionPreset}
+          reactionMode={!isDm && !myTurn}
           dictionary={dictionary}
           state={state}
           isDm={isDm}
@@ -1087,10 +1068,10 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
       <EncounterStage
         combatants={{ title: t.order, icon: 'users', content: sideRows }}
         log={{
-          title: formatMessage(dictionary.encounters.attack.logCount, { count: state.attacks.length }),
+          title: formatMessage(dictionary.encounters.attack.logCount, { count: state.attacks.length + state.acts.length }),
           icon: 'scroll-text',
           content:
-            state.attacks.length > 0 ? (
+            state.attacks.length + state.acts.length > 0 ? (
               <AttackLog dictionary={dictionary} state={state} isDm={isDm} busy={busy !== null} framed={false} onResolve={(record, outcome) => void resolve(record, outcome)} />
             ) : (
               <p className="text-xs text-fg-muted">{dictionary.encounters.stage.noActions}</p>

@@ -10,6 +10,7 @@
 import { clip, isInt, isObject } from '../validate';
 import { ABILITIES, type Ability } from '../srd/schema';
 import {
+  ACTION_COSTS,
   ATTACK_NAME_MAX,
   ATTACK_OUTCOMES,
   COMBATANT_KINDS,
@@ -27,7 +28,8 @@ import {
   type HealthState,
 } from './events';
 import { ENCOUNTER_SIDES, XP_MAX, type EncounterSide } from './prepared';
-import { emptyState, type AttackRecord, type Combatant, type EncounterState } from './state';
+import { emptyState, type ActRecord, type AttackRecord, type Combatant, type EncounterState } from './state';
+import { isActAction } from '../play/standardActions';
 
 /** Lines a report keeps: the latest ones, so a long fight stays within its size tier */
 export const REPORT_LINES_MAX = 300;
@@ -76,6 +78,8 @@ export interface EncounterReport {
   escaped?: true;
   fighters: ReportFighter[];
   lines: ReportLine[];
+  /** Standard actions (S2); reports written before have none */
+  acts?: ActRecord[];
 }
 
 /** The report of an ended fight from the players' view of its state (`playerView`) */
@@ -114,6 +118,7 @@ export function buildReport(state: EncounterState): EncounterReport {
     ...(state.pursuit?.quarry === 'opponents' && state.pursuit.outcome === 'escaped' ? { escaped: true as const } : {}),
     fighters,
     lines,
+    ...(state.acts.length > 0 ? { acts: state.acts.slice(-REPORT_LINES_MAX).map((record) => ({ ...record })) } : {}),
   };
 }
 
@@ -152,10 +157,18 @@ function parseLine(value: unknown): ReportLine | null {
   return { seq, pid, target, name, kind, natural, total, critical, outcome, applied, ...(heals ? { heals } : {}), ...(saved ? { save: saved } : {}) };
 }
 
+function parseAct(value: unknown): ActRecord | null {
+  if (!isObject(value) || !only(value, ['seq', 'pid', 'action', 'target', 'cost'])) return null;
+  const { seq, pid, action, target, cost } = value;
+  if (!isInt(seq, 1, SEQ_MAX) || !isPid(pid) || !isActAction(action) || !oneOf(ACTION_COSTS, cost)) return null;
+  if (target !== undefined && !isPid(target)) return null;
+  return { seq, pid, action, ...(target !== undefined ? { target } : {}), cost };
+}
+
 /** Strict parser of a stored report; null on anything unexpected */
 export function parseEncounterReport(value: unknown): EncounterReport | null {
-  if (!isObject(value) || !only(value, ['v', 'title', 'result', 'rounds', 'xp', 'escaped', 'fighters', 'lines'])) return null;
-  const { v, title, result, rounds, xp, escaped, fighters, lines } = value;
+  if (!isObject(value) || !only(value, ['v', 'title', 'result', 'rounds', 'xp', 'escaped', 'fighters', 'lines', 'acts'])) return null;
+  const { v, title, result, rounds, xp, escaped, fighters, lines, acts } = value;
   if (v !== 1 || typeof title !== 'string' || title.length > TITLE_MAX) return null;
   if (!(result === null || oneOf(ENCOUNTER_RESULTS, result)) || !isInt(rounds, 0, ROUNDS_MAX) || !(xp === null || isInt(xp, 0, XP_MAX))) return null;
   if (escaped !== undefined && escaped !== true) return null;
@@ -163,7 +176,20 @@ export function parseEncounterReport(value: unknown): EncounterReport | null {
   const parsedFighters = fighters.map(parseFighter);
   const parsedLines = lines.map(parseLine);
   if (parsedFighters.some((item) => item === null) || parsedLines.some((item) => item === null)) return null;
-  return { v, title, result, rounds, xp, ...(escaped ? { escaped } : {}), fighters: parsedFighters as ReportFighter[], lines: parsedLines as ReportLine[] };
+  if (acts !== undefined && (!Array.isArray(acts) || acts.length > REPORT_LINES_MAX)) return null;
+  const parsedActs = acts?.map(parseAct);
+  if (parsedActs?.some((item) => item === null)) return null;
+  return {
+    v,
+    title,
+    result,
+    rounds,
+    xp,
+    ...(escaped ? { escaped } : {}),
+    fighters: parsedFighters as ReportFighter[],
+    lines: parsedLines as ReportLine[],
+    ...(parsedActs ? { acts: parsedActs as ActRecord[] } : {}),
+  };
 }
 
 /** A read-only state from a report, so the end screen and the log render it as they render a fight */
@@ -200,6 +226,7 @@ export function reportState(report: EncounterReport): EncounterState {
       chase: null,
       image: fighter.image ?? null,
       spent: [],
+      dodging: false,
       hidden: false,
     }),
   );
@@ -229,6 +256,7 @@ export function reportState(report: EncounterReport): EncounterState {
     xp: report.xp,
     combatants,
     attacks,
+    acts: report.acts ?? [],
     pursuit: report.escaped
       ? { quarry: 'opponents', lead: 0, strainFrom: 0, round: 0, moves: [], last: [], obstacle: null, outcome: 'escaped', exhaustion: {}, history: [] }
       : null,

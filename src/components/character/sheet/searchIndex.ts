@@ -21,7 +21,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { profileFact, profileFactKeys } from './profileFacts';
 import { featureName, type RulesLabels } from '../labels';
 import { searchId, type ModuleId, type TrainingKind } from './searchContext';
-import { STANDARD_ACTIONS } from './standardActions';
+import { STANDARD_ACTIONS } from '../../../lib/play/standardActions';
 
 export interface LocaleLabels {
   locale: Locale;

@@ -61,9 +61,9 @@ export default function FightHistory({ dictionary, lang, history, failed, portra
             <EncounterSummary dictionary={dictionary} lang={lang} state={state} endedAt={fight.endedAt} portraits={portraits} onClose={() => setOpen(null)} past />
             <section className="space-y-2 rounded-xl border border-line-subtle bg-surface p-4" aria-labelledby="fight-log">
               <h2 id="fight-log" className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">
-                {formatMessage(dictionary.encounters.attack.logCount, { count: state.attacks.length })}
+                {formatMessage(dictionary.encounters.attack.logCount, { count: state.attacks.length + state.acts.length })}
               </h2>
-              {state.attacks.length > 0 ? (
+              {state.attacks.length + state.acts.length > 0 ? (
                 <AttackLog dictionary={dictionary} state={state} isDm={false} busy={false} framed={false} onResolve={() => undefined} />
               ) : (
                 <p className="text-xs text-fg-muted">{dictionary.encounters.stage.noActions}</p>

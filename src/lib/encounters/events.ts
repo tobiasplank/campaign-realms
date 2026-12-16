@@ -14,6 +14,7 @@ import { parseImageCrop, type ImageCrop } from '../images/crop';
 import { isSrdImagePath } from '../srd/overrides';
 import { parsePortraitRef, type PortraitRef } from '../rules/srd521/parse';
 import { DIFFICULTIES, type Difficulty } from './difficulty';
+import { ACT_TARGETED, isActAction, type ActAction } from '../play/standardActions';
 
 export const EVENT_VERSION = 1;
 export const COMBATANT_NAME_MAX = 80;
@@ -123,6 +124,8 @@ export type PublicEvent =
   | { t: 'deathsave'; pid: string; die: number }
   /** A player character gives up the fight, or rejoins it (phase E4) */
   | { t: 'giveup'; pid: string; on: boolean }
+  /** A standard action other than Attack and Magic (S2); Dodge lasts until the actor's next turn */
+  | ActEvent
   /** DM roles start a pursuit (phase E6, house rule): who flees, the lead and the first strain round */
   | { t: 'chase'; quarry: PursuitQuarry; lead: number; strainFrom: number }
   /** A combatant's move in a pursuit round, with the strain save when it is due */
@@ -143,6 +146,16 @@ export interface RerollEvent {
   pid: string;
   die: number;
   keep: (typeof REROLL_KEEPS_IN_EVENTS)[number];
+}
+
+export interface ActEvent {
+  t: 'act';
+  pid: string;
+  action: ActAction;
+  /** Help: the creature helped */
+  target?: string;
+  /** Taken as a Bonus Action (Cunning Action, Nimble Escape) */
+  cost?: 'bonus';
 }
 
 export interface MoveEvent {
@@ -803,6 +816,13 @@ function parseEffect(value: Unknown): EffectEvent | null {
   return { t: 'effect', pid: value.pid, targets, name: value.name, ...(heal ? { heal } : {}), ...(damage ? { damage } : {}), ...extras(value) };
 }
 
+function parseAct(value: Unknown): ActEvent | null {
+  if (!only(value, ['t', 'pid', 'action', 'target', 'cost']) || !isPid(value.pid) || !isActAction(value.action)) return null;
+  if (value.target !== undefined && (!isPid(value.target) || !ACT_TARGETED.includes(value.action))) return null;
+  if (value.cost !== undefined && value.cost !== 'bonus') return null;
+  return { t: 'act', pid: value.pid, action: value.action, ...(value.target !== undefined ? { target: value.target as string } : {}), ...(value.cost ? { cost: 'bonus' as const } : {}) };
+}
+
 export function parsePublicEvent(value: unknown): PublicEvent | null {
   if (!isObject(value)) return null;
   switch (value.t) {
@@ -914,6 +934,8 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       return parseSaveAction(value);
     case 'effect':
       return parseEffect(value);
+    case 'act':
+      return parseAct(value);
     case 'save': {
       if (!only(value, ['t', 'act', 'pid', 'mode', 'dice', 'mod']) || !isInt(value.act, 1, 1_000_000) || !isPid(value.pid) || !(ROLL_MODES as readonly unknown[]).includes(value.mode) || !isInt(value.mod, -10, 30)) return null;
       const count = value.mode === 'normal' ? 1 : 2;

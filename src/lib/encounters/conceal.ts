@@ -42,5 +42,6 @@ export function unveilEvent(state: EncounterState, pid: string): PublicEvent | n
 /** What players see: hidden opponents are left out (their turn is unveiled before it shows) */
 export function playerView(state: EncounterState): EncounterState {
   if (!state.combatants.some((item) => item.hidden)) return state;
-  return { ...state, combatants: state.combatants.filter((item) => !item.hidden) };
+  const hidden = new Set(state.combatants.filter((item) => item.hidden).map((item) => item.pid));
+  return { ...state, combatants: state.combatants.filter((item) => !item.hidden), acts: state.acts.filter((record) => !hidden.has(record.pid)) };
 }

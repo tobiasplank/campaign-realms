@@ -22,7 +22,7 @@ import WeaponCards from './WeaponCards';
 import { featureDescription, type RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
-import { STANDARD_ACTIONS, type StandardAction } from './standardActions';
+import { STANDARD_ACTIONS, type StandardAction } from '../../../lib/play/standardActions';
 import { compareLabels } from '../../../lib/ui/collate';
 
 interface ActionsTabProps {
@@ -33,7 +33,7 @@ interface ActionsTabProps {
   roller?: Roller;
   /** Play state for class uses (complete characters only) */
   play?: { state: CharacterPlayState; limits: PlayLimits; onChange: (next: CharacterPlayState) => void };
-  /** False in an encounter's turn view (G2): the encounter's action cards attack there, the rest of the tab stays the sheet's */
+  /** False in an encounter's turn view (G2, S2): the encounter's panel attacks and takes the standard actions there, the rest of the tab stays the sheet's */
   attacks?: boolean;
 }
 
@@ -111,7 +111,7 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
         </section>
       )}
 
-      {actions.length > 0 && (
+      {attacks && actions.length > 0 && (
       <section>
         <h3 className="font-serif font-bold text-heading">{t.standardActions}</h3>
         <p className="text-2xs text-fg-muted mb-2">{t.standardActionsHint}</p>

@@ -16,6 +16,7 @@ import type { Difficulty } from './difficulty';
 import { campOf, type EncounterSide, type Slide } from './prepared';
 import { exhaustedSpeed, HIDE_FROM_LEAD, LEAD_MAX, leadChange, speedBonus, strainDc, type ChaseValues, type PursuitMove, type PursuitQuarry } from './pursuit';
 import type { ToggleCondition } from '../play/conditions';
+import type { ActAction } from '../play/standardActions';
 import type { Ability } from '../srd/schema';
 import { applyHpChange, outcomeAmount, parseDamage, attackTotal, concentrationDc, damageTotal, isCritical, naturalOf, rolledTotal, type ActionCost, type AttackMode, type AttackOption, type AttackOutcome, type CombatantImage, type CombatantKind, type DmEvent, type EncounterEvent, type ExtraCost, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type RolledDice, type ResourceEntry, type Revealed, type RewardPlan, type EncounterResult } from './events';
 
@@ -72,6 +73,8 @@ export interface Combatant {
    * features such as Action Surge grant more.
    */
   spent: ActionCost[];
+  /** Took the Dodge action; lasts until its next turn starts (S2) */
+  dodging: boolean;
   /** Hidden from players until its first turn (G7); DM roles know name and picture from the stats */
   hidden: boolean;
 }
@@ -153,6 +156,15 @@ export interface RerollRecord {
   keep: 'new' | 'old';
 }
 
+/** A standard action a combatant took (S2) */
+export interface ActRecord {
+  seq: number;
+  pid: string;
+  action: ActAction;
+  target?: string;
+  cost: ActionCost;
+}
+
 /** A change to a player character's hit points the owner's browser books (phase P6b, P6c) */
 export type PcEffect =
   | { seq: number; pid: string; change: 'damage' | 'heal' | 'temp'; amount: number; critical: boolean }
@@ -198,6 +210,8 @@ export interface EncounterState {
   /** Numbers of the events that took effect, in order */
   accepted: number[];
   attacks: AttackRecord[];
+  /** Standard actions other than Attack and Magic (S2) */
+  acts: ActRecord[];
   pcEffects: PcEffect[];
   /** DM roles only: changes to NPCs (their id is in the DM-only stats) */
   npcEffects: NpcEffect[];
@@ -215,7 +229,7 @@ export interface Authority {
 /** Conditions that end concentration (they include Incapacitated) */
 const INCAPACITATING = new Set<ToggleCondition>(['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious']);
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], pcEffects: [], npcEffects: [], pursuit: null });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], pcEffects: [], npcEffects: [], pursuit: null });
 
 const byInitiative = (a: Combatant, b: Combatant): number => {
   if (a.initiative === null || b.initiative === null) return a.initiative === null ? (b.initiative === null ? a.joined - b.joined : 1) : -1;
@@ -277,11 +291,12 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if (event.t === 'resolve' && !resolvable(event.attack, event.target, event.override === true)) continue;
     if (event.t === 'attack' && (!find(event.pid) || !find(event.target))) continue;
     if ((event.t === 'saveact' || event.t === 'effect') && !find(event.pid)) continue;
+    if (event.t === 'act' && (!find(event.pid) || (event.target !== undefined && !find(event.target)))) continue;
     if (event.t === 'save' && !owedSave(event.act, event.pid)) continue;
     if (event.t === 'dmg' && !damageOwed(event.attack, event.target, event.damage)) continue;
     if (event.t === 'reroll' && !rerollOpen(event.attack, event.target, event.pid)) continue;
     state.accepted.push(entry.seq);
-    if (event.t === 'attack' || event.t === 'saveact' || event.t === 'effect') spend(event.pid, event.cost);
+    if (event.t === 'attack' || event.t === 'saveact' || event.t === 'effect' || event.t === 'act') spend(event.pid, event.cost);
     switch (event.t) {
       case 'start':
         state.title = event.title;
@@ -329,6 +344,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
             image: item.image ?? null,
             spent: [],
             hidden: item.hidden === true,
+            dodging: false,
           });
         }
         reorder();
@@ -467,6 +483,12 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         });
         if (event.conc) startConcentration(event.pid);
         break;
+      case 'act': {
+        const item = find(event.pid)!;
+        state.acts.push({ seq: entry.seq, pid: event.pid, action: event.action, ...(event.target ? { target: event.target } : {}), cost: event.cost ?? (state.turn === event.pid ? 'action' : 'reaction') });
+        if (event.action === 'dodge') item.dodging = true;
+        break;
+      }
       case 'dmg': {
         const record = recordOf(event.attack, event.target)!;
         record.damage = rolledTotal(event.damage);
@@ -685,6 +707,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     const item = find(pid);
     if (!item) return;
     item.spent = [];
+    item.dodging = false;
     for (const resource of item.resources) {
       if (resource.reset === 'turn' && resource.spent > 0) {
         resource.spent = 0;
@@ -791,7 +814,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
 
   function playerMayApply(event: PublicEvent, authorId: string | null): boolean {
     if (authorId === null) return false;
-    if (event.t === 'attack' || event.t === 'saveact' || event.t === 'effect' || event.t === 'save') {
+    if (event.t === 'attack' || event.t === 'saveact' || event.t === 'effect' || event.t === 'save' || event.t === 'act') {
       const item = find(event.pid);
       return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
     }

@@ -1,9 +1,9 @@
 /**
  * The character sheet's Actions tab in an encounter's turn view (plan
- * 20261215_plan_encounter_gui.md, G2): limited uses with their rings and
- * the standard actions with their rules, exactly as on the sheet
- * (`ActionsTab` without its weapon cards; the encounter's action cards
- * attack). Spending a use changes the same play state as the sheet.
+ * 20261215_plan_encounter_gui.md, G2): limited uses with their rings, as on
+ * the sheet (`ActionsTab` without its weapon cards and standard actions; the
+ * encounter's panel attacks and takes those, S2). Spending a use changes the
+ * same play state as the sheet.
  */
 import { useMemo } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';

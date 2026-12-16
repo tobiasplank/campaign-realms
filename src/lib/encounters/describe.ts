@@ -22,6 +22,7 @@ export function describeEncounter(
   outcomes: Record<string, string>,
   conditions: Record<string, string> = {},
   abilities: Record<string, string> = {},
+  actions: Record<string, { name: string }> = {},
 ): EventLine[] {
   const derived = deriveState(events, authority);
   const accepted = new Set(derived.accepted);
@@ -88,6 +89,10 @@ export function describeEncounter(
       }
       case 'effect':
         return event.targets.length > 0 ? formatMessage(t.effect, { actor: name(event.pid), action: event.name, targets: event.targets.map(name).join(', ') }) : formatMessage(t.effectAlone, { actor: name(event.pid), action: event.name });
+      case 'act': {
+        const action = actions[event.action]?.name ?? event.action;
+        return event.target ? formatMessage(t.actHelp, { name: name(event.pid), action, target: name(event.target) }) : formatMessage(t.act, { name: name(event.pid), action });
+      }
       case 'giveup':
         return formatMessage(event.on ? t.gaveUp : t.fightsOn, { name: name(event.pid) });
       case 'resolve': {
