@@ -13,6 +13,7 @@ import type { AlertTone } from './alert';
 export interface ToastDetail {
   message: string;
   tone: AlertTone;
+  /** 0 keeps the toast until it is closed or its action runs */
   durationMs: number;
   /** Takes the action back (button "Undo"); only for live toasts, never queued */
   undo?: () => void | Promise<void>;
@@ -60,6 +61,12 @@ export function showUndoToast(message: string, undo: () => void | Promise<void>,
 export function showActionToast(message: string, action: { label: string; run: () => void }, tone: AlertTone = 'success'): void {
   if (typeof window === 'undefined' || !message) return;
   window.dispatchEvent(new CustomEvent<ToastDetail>(TOAST_EVENT, { detail: { ...detailFor(message, tone, UNDO_DURATION), action } }));
+}
+
+/** A toast that stays until it is closed or its action runs, e.g. "Reload" after a deploy (S0b) */
+export function showLastingToast(message: string, action: { label: string; run: () => void }, tone: AlertTone = 'info'): void {
+  if (typeof window === 'undefined' || !message) return;
+  window.dispatchEvent(new CustomEvent<ToastDetail>(TOAST_EVENT, { detail: { ...detailFor(message, tone, 0), action } }));
 }
 
 /** Shows the toast on the next page load (e.g. after a redirect). */
@@ -159,20 +166,25 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
       });
     }
 
-    // Hovering or focusing pauses the timer so the text can be read.
-    let timer = window.setTimeout(() => remove(toast), durationMs);
-    const pause = () => window.clearTimeout(timer);
-    const resume = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => remove(toast), 1500);
-    };
-    toast.addEventListener('mouseenter', pause);
-    toast.addEventListener('focusin', pause);
-    toast.addEventListener('mouseleave', resume);
-    toast.addEventListener('focusout', resume);
+    if (durationMs > 0) {
+      // Hovering or focusing pauses the timer so the text can be read.
+      let timer = window.setTimeout(() => remove(toast), durationMs);
+      const pause = () => window.clearTimeout(timer);
+      const resume = () => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => remove(toast), 1500);
+      };
+      toast.addEventListener('mouseenter', pause);
+      toast.addEventListener('focusin', pause);
+      toast.addEventListener('mouseleave', resume);
+      toast.addEventListener('focusout', resume);
+    } else {
+      toast.dataset.lasting = 'true';
+    }
 
     root.append(toast);
-    const visible = [...root.children].filter((child) => !(child as HTMLElement).dataset.leaving);
+    // Lasting toasts wait for their reader; only short-lived ones make room.
+    const visible = [...root.children].filter((child) => !(child as HTMLElement).dataset.leaving && !(child as HTMLElement).dataset.lasting);
     for (const extra of visible.slice(0, Math.max(0, visible.length - MAX_VISIBLE))) remove(extra as HTMLElement);
   };
 

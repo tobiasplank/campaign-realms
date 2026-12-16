@@ -130,6 +130,8 @@ export const de: TranslationDictionary = {
     undoFailed: "Das ließ sich nicht rückgängig machen.",
     region: "Benachrichtigungen",
     dismiss: "Schließen",
+    newBuild: "Eine neue Version von CampaignRealms ist da. Lade die Seite neu, sobald es passt, damit alle am Tisch mit derselben Version spielen.",
+    reload: "Neu laden",
   },
   roles: {
     owner: "Eigentümer",

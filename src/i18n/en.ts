@@ -128,6 +128,8 @@ export const en = {
     undoFailed: "That could not be undone.",
     region: "Notifications",
     dismiss: "Dismiss",
+    newBuild: "A new version of CampaignRealms is available. Reload when it suits you, so everyone at the table plays the same version.",
+    reload: "Reload",
   },
   roles: {
     owner: "Owner",
