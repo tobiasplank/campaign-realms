@@ -88,7 +88,7 @@ export type PublicEvent =
   /** DM roles show a hidden opponent with its name and picture (G7), at the latest when its first turn starts */
   | { t: 'unveil'; pid: string; name: string; image?: CombatantImage }
   /** DM roles change a player character's hit points; the owner's browser books it into the sheet (phase P6b) */
-  | { t: 'pchp'; pid: string; change: PcHpChange; amount: number; critical?: true }
+  | { t: 'pchp'; pid: string; change: PcHpChange; amount: number; critical?: true; lower?: true }
   /** The owner's browser reports the character's hit points after a change */
   | ({ t: 'pcstate'; pid: string } & PcHitPoints)
   /** An attack roll with its damage roll (phase P6c); DM roles resolve it against the target's AC */
@@ -354,7 +354,8 @@ export const rolledTotal = (rolled: RolledDice | null | undefined) => (rolled ? 
 /** Outcome of a target's part of a save action: a success halves or prevents, a failure takes it all */
 export const saveOutcome = (total: number, dc: number, half: boolean, damage: number): AttackOutcome => (total >= dc ? (half && damage > 0 ? 'half' : 'none') : 'hit');
 
-export const PC_HP_CHANGES = ['damage', 'heal', 'temp'] as const;
+/** 'revive' corrects a death that should not have happened: `amount` hit points, `lower` lowers Exhaustion 6 to 5 (S0, B1) */
+export const PC_HP_CHANGES = ['damage', 'heal', 'temp', 'revive'] as const;
 export type PcHpChange = (typeof PC_HP_CHANGES)[number];
 
 /** Hit points of a player character as its sheet has them */
@@ -870,9 +871,10 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
         ? { t: 'reveal', pid: value.pid, ac: value.ac as number, hp: value.hp as number, hpMax: value.hpMax as number }
         : null;
     case 'pchp':
-      if (!only(value, ['t', 'pid', 'change', 'amount', 'critical']) || !isPid(value.pid) || !(PC_HP_CHANGES as readonly unknown[]).includes(value.change)) return null;
+      if (!only(value, ['t', 'pid', 'change', 'amount', 'critical', 'lower']) || !isPid(value.pid) || !(PC_HP_CHANGES as readonly unknown[]).includes(value.change)) return null;
       if (!isInt(value.amount, value.change === 'temp' ? 0 : 1, HP_MAX) || (value.critical !== undefined && (value.critical !== true || value.change !== 'damage'))) return null;
-      return { t: 'pchp', pid: value.pid, change: value.change as PcHpChange, amount: value.amount, ...(value.critical ? { critical: true as const } : {}) };
+      if (value.lower !== undefined && (value.lower !== true || value.change !== 'revive')) return null;
+      return { t: 'pchp', pid: value.pid, change: value.change as PcHpChange, amount: value.amount, ...(value.critical ? { critical: true as const } : {}), ...(value.lower ? { lower: true as const } : {}) };
     case 'pcstate': {
       if (!only(value, ['t', 'pid', 'hp', 'hpMax', 'temp', 'dying', 'dead', 'conditions', 'deathSaves']) || !isPid(value.pid)) return null;
       if (!isInt(value.hpMax, 1, HP_MAX) || !isInt(value.hp, 0, value.hpMax as number) || !isInt(value.temp, 0, HP_MAX) || typeof value.dying !== 'boolean' || typeof value.dead !== 'boolean') return null;

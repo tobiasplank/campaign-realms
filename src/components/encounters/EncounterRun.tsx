@@ -693,6 +693,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
                 dictionary={dictionary}
                 full={correcting}
                 onChange={(change, amount) => changePcHp(item, change, amount)}
+                onRevive={(hp, lower) => void send(`hp:${item.pid}`, [{ scope: 'all', event: { t: 'pchp', pid: item.pid, change: 'revive', amount: hp, ...(lower ? { lower: true as const } : {}) } }])}
               />
             )}
           </div>

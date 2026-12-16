@@ -156,6 +156,8 @@ export interface RerollRecord {
 /** A change to a player character's hit points the owner's browser books (phase P6b, P6c) */
 export type PcEffect =
   | { seq: number; pid: string; change: 'damage' | 'heal' | 'temp'; amount: number; critical: boolean }
+  /** A DM role corrects a death (S0, B1): hit points afterwards, Exhaustion 6 lowered on request */
+  | { seq: number; pid: string; change: 'revive'; amount: number; lower: boolean }
   | { seq: number; pid: string; change: 'condition'; condition: ToggleCondition; on: boolean }
   | { seq: number; pid: string; change: 'deathsave'; die: number }
   /** One more Exhaustion level (failed strain save in a pursuit) */
@@ -163,7 +165,7 @@ export type PcEffect =
 
 /** A change to an NPC's hit points or conditions a DM role's browser books into the NPC's play state */
 export type NpcEffect =
-  | Exclude<PcEffect, { change: 'deathsave' }>
+  | Exclude<PcEffect, { change: 'deathsave' | 'revive' }>
   /** Spent uses of a limited ability, as they are now */
   | { seq: number; pid: string; change: 'spent'; key: string; spent: number };
 
@@ -400,7 +402,11 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         const item = find(event.pid);
         if (item?.kind === 'pc') {
           item.pendingHp++;
-          state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: event.change, amount: event.amount, critical: event.critical === true });
+          state.pcEffects.push(
+            event.change === 'revive'
+              ? { seq: entry.seq, pid: item.pid, change: 'revive', amount: event.amount, lower: event.lower === true }
+              : { seq: entry.seq, pid: item.pid, change: event.change, amount: event.amount, critical: event.critical === true },
+          );
           if (event.change === 'damage') damaged(item, event.amount);
         }
         break;

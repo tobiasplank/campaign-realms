@@ -59,6 +59,8 @@ export interface PlaySessionValue {
   limits: PlayLimits;
   roller: Roller;
   conditions: RollConditions;
+  /** No Dungeon Master above the reader here (DM roles, NPC pages, characters outside a campaign): it may correct a death (S0, B1) */
+  correctsDeath: boolean;
 }
 
 /**
@@ -216,7 +218,7 @@ export function PlaySession({
   }, [build, content]);
   return (
     <>
-      {children({ play, sheet: playSheet, restSwaps, limits, roller, conditions })}
+      {children({ play, sheet: playSheet, restSwaps, limits, roller, conditions, correctsDeath: !requestLink })}
       {requestLink && <RollAskDialog asks={requests.asks} roller={ownRoller} onDone={requests.dismiss} onHeal={(amount) => update(heal(state, limits, amount))} dictionary={dictionary} />}
     </>
   );
@@ -310,6 +312,7 @@ export function PlayableSheet({
         className="max-w-full xl:shrink-0"
         onLongRest={restSwaps.long ? () => openRest('long') : undefined}
         onShortRest={restSwaps.short ? () => openRest('short') : undefined}
+        correctsDeath={session.correctsDeath}
         stats={<CoreStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} speed={speed} />}
       />
       <ConditionsBar

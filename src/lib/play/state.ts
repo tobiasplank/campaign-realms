@@ -282,6 +282,22 @@ export function heal(state: CharacterPlayState, limits: PlayLimits, amount: numb
 }
 
 /**
+ * Corrects a death that should not have happened (plan
+ * 20261215_plan_session_one_feedback.md, S0, B1): by the rules a dead
+ * character regains no hit points, so healing leaves it dead; this DM
+ * correction clears the death saves and sets the hit points (at least 1).
+ * Exhaustion 6 is lowered to 5 only on request (`lowerExhaustion`).
+ */
+export function correctDeath(state: CharacterPlayState, limits: PlayLimits, hp: number, lowerExhaustion = false): CharacterPlayState {
+  const value = clamp(Math.round(hp), 1, limits.maxHp);
+  const next = { ...state, damage: limits.maxHp - value, deathSaves: { successes: 0, failures: 0 } };
+  return lowerExhaustion && (state.exhaustion ?? 0) >= EXHAUSTION_MAX ? setExhaustion(next, EXHAUSTION_MAX - 1) : next;
+}
+
+/** Death by Exhaustion 6 (the death saves alone don't explain it) */
+export const deadOfExhaustion = (state: CharacterPlayState) => (state.exhaustion ?? 0) >= EXHAUSTION_MAX;
+
+/**
  * Sets the current hit points directly (editing the pill). Above 0 a dying
  * character is no longer dying, so the death saves reset; at 0 it is dying.
  */

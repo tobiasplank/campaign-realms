@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { DmEvent, EncounterEvent, PublicEvent } from '../events';
+import { parsePublicEvent, type DmEvent, type EncounterEvent, type PublicEvent } from '../events';
 import { bookEncounterChanges, pcHitPoints } from '../pcSync';
 import { deriveState } from '../state';
-import { emptyPlayState, parsePlayState, type PlayLimits } from '../../play/state';
+import { applyDamage, applyDeathSave, currentHp, emptyPlayState, isDead, parsePlayState, setExhaustion, type PlayLimits } from '../../play/state';
 
 const DM = 'dm-user';
 const PLAYER = 'player-user';
@@ -69,5 +69,51 @@ describe('booking encounter changes into the play state', () => {
     expect(booked.state.conditions).toEqual(['prone']);
     expect(booked.state.deathSaves).toEqual({ successes: 0, failures: 1 });
     expect(pcHitPoints(booked.state, limits)).toMatchObject({ hp: 0, dying: true });
+  });
+});
+
+describe('correcting a death in the fight (S0, B1)', () => {
+  const dead = () => {
+    let state = applyDamage(emptyPlayState(), limits, 11);
+    for (let i = 0; i < 3; i++) state = applyDeathSave(state, limits, 5);
+    return state;
+  };
+  const fight = (...more: EncounterEvent[]): EncounterEvent[] => {
+    seq = 0;
+    return [ev({ t: 'start', title: 'Ambush' }), ev({ t: 'join', combatants: [{ pid: 'bram', name: 'Bram', side: 'players', kind: 'pc', characterId: BRAM }] }), ...more];
+  };
+
+  it('parses the correction and rejects its options on other changes', () => {
+    expect(parsePublicEvent({ t: 'pchp', pid: 'bram', change: 'revive', amount: 4, lower: true })).toEqual({ t: 'pchp', pid: 'bram', change: 'revive', amount: 4, lower: true });
+    expect(parsePublicEvent({ t: 'pchp', pid: 'bram', change: 'revive', amount: 0 })).toBeNull();
+    expect(parsePublicEvent({ t: 'pchp', pid: 'bram', change: 'heal', amount: 4, lower: true })).toBeNull();
+    expect(parsePublicEvent({ t: 'pchp', pid: 'bram', change: 'revive', amount: 4, lower: false })).toBeNull();
+  });
+
+  it('brings a dead character back where healing does nothing', () => {
+    const list = fight();
+    list.push(ev({ t: 'pchp', pid: 'bram', change: 'heal', amount: 5 }));
+    const healed = bookEncounterChanges(dead(), limits, ENCOUNTER, list, authority, BRAM);
+    expect(isDead(healed.state)).toBe(true);
+    list.push(ev({ t: 'pchp', pid: 'bram', change: 'revive', amount: 4 }));
+    const back = bookEncounterChanges(healed.state, limits, ENCOUNTER, list, authority, BRAM);
+    expect(isDead(back.state)).toBe(false);
+    expect(currentHp(back.state, limits)).toBe(4);
+    expect(pcHitPoints(back.state, limits).deathSaves).toEqual({ successes: 0, failures: 0 });
+  });
+
+  it('lowers Exhaustion 6 only when asked', () => {
+    const exhausted = setExhaustion(emptyPlayState(), 6);
+    const kept = bookEncounterChanges(exhausted, limits, ENCOUNTER, fight(ev({ t: 'pchp', pid: 'bram', change: 'revive', amount: 11 })), authority, BRAM);
+    expect(isDead(kept.state)).toBe(true);
+    const lowered = bookEncounterChanges(exhausted, limits, ENCOUNTER, fight(ev({ t: 'pchp', pid: 'bram', change: 'revive', amount: 11, lower: true })), authority, BRAM);
+    expect(lowered.state.exhaustion).toBe(5);
+    expect(isDead(lowered.state)).toBe(false);
+  });
+
+  it('ignores a correction a player sends', () => {
+    const forged = bookEncounterChanges(dead(), limits, ENCOUNTER, fight(ev({ t: 'pchp', pid: 'bram', change: 'revive', amount: 11 }, PLAYER)), authority, BRAM);
+    expect(isDead(forged.state)).toBe(true);
+    expect(forged.booked).toBe(0);
   });
 });

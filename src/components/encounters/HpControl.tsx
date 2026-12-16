@@ -5,6 +5,9 @@
  */
 import { useRef, useState } from 'react';
 import Button from '../base/Button';
+import Checkbox from '../base/Checkbox';
+import Dialog from '../base/Dialog';
+import NumberStepper from '../base/NumberStepper';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import type { HitPoints, HpChange } from '../../lib/encounters/events';
@@ -20,12 +23,18 @@ interface HpControlProps {
   onChange: (change: HpChange, amount: number) => void;
   /** Temporary hit points and the maximum too (corrections); otherwise only damage and healing */
   full?: boolean;
+  /** DM roles: corrects the death of a player character (S0, B1) */
+  onRevive?: (hp: number, lowerExhaustion: boolean) => void;
 }
 
-export default function HpControl({ name, hp, pc, busy, dictionary, onChange, full = true }: HpControlProps) {
+export default function HpControl({ name, hp, pc, busy, dictionary, onChange, full = true, onRevive }: HpControlProps) {
   const t = dictionary.encounters.run;
   const play = dictionary.characters.play;
   const [amount, setAmount] = useState('');
+  const [reviving, setReviving] = useState(false);
+  const [reviveHp, setReviveHp] = useState(1);
+  const [lower, setLower] = useState(false);
+  const death = play.correctDeath;
   const input = useRef<HTMLInputElement>(null);
   const value = Number.parseInt(amount, 10);
   const valid = Number.isInteger(value) && value > 0;
@@ -44,6 +53,35 @@ export default function HpControl({ name, hp, pc, busy, dictionary, onChange, fu
         {pc?.dying && !pc.dead && <span className="ml-1 text-warning">{t.dying}</span>}
       </span>
       {pc && pc.pending > 0 && <span className="text-2xs text-fg-muted">{formatMessage(t.pendingHp, { count: pc.pending })}</span>}
+      {pc?.dead && onRevive && (
+        <>
+          <Button size="sm" variant="secondary" icon="heart-pulse" disabled={busy} onClick={() => { setReviveHp(1); setLower(false); setReviving(true); }}>
+            {death.action}
+          </Button>
+          <Dialog
+            open={reviving}
+            title={death.title}
+            description={death.text}
+            onClose={() => setReviving(false)}
+            closeLabel={dictionary.ui.close}
+            footer={
+              <>
+                <Button variant="ghost" size="sm" onClick={() => setReviving(false)}>
+                  {dictionary.ui.cancel}
+                </Button>
+                <Button variant="primary" size="sm" icon="heart-pulse" disabled={busy} onClick={() => { onRevive(reviveHp, lower); setReviving(false); }}>
+                  {death.confirm}
+                </Button>
+              </>
+            }
+          >
+            <div className="space-y-4">
+              <NumberStepper label={death.hp} decreaseLabel={play.hpDown} increaseLabel={play.hpUp} value={reviveHp} min={1} max={hp?.hpMax ?? 1} onChange={setReviveHp} typeable />
+              <Checkbox checked={lower} onChange={setLower} label={death.lowerExhaustion} description={death.lowerExhaustionEncounter} />
+            </div>
+          </Dialog>
+        </>
+      )}
       <div className="w-28">
         <AmountField value={amount} onChange={setAmount} onEnter={() => apply(hp || pc ? 'damage' : 'max')} inputRef={input} t={play} />
       </div>

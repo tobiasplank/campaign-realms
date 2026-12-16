@@ -8,7 +8,9 @@ import { localDice, parseDice, rollD20, rollFormula, type Rng } from '../dice';
 import {
   applyDamage,
   applyDeathSave,
+  correctDeath,
   currentHp,
+  deadOfExhaustion,
   emptyPlayState,
   heal,
   isDead,
@@ -19,6 +21,7 @@ import {
   withoutOwnXp,
   playLimits,
   setCurrentHp,
+  setExhaustion,
   setSpentSlots,
   setSpentUses,
   setTempHp,
@@ -280,5 +283,49 @@ describe('dice notation in the reader\'s language', () => {
   it('writes the language\'s die letter', () => {
     expect(localDice('2d6+1d4+3', { dieSymbol: 'W' })).toBe('2W6+1W4+3');
     expect(localDice('d20', { dieSymbol: 'd' })).toBe('d20');
+  });
+});
+
+describe('correcting a death (S0, B1)', () => {
+  const dead = () => {
+    let state = applyDamage(emptyPlayState(), limits, 20);
+    for (let i = 0; i < 3; i++) state = applyDeathSave(state, limits, 5);
+    return state;
+  };
+
+  it('keeps the dead dead under healing and hit point edits, as the SRD says', () => {
+    const state = dead();
+    expect(isDead(state)).toBe(true);
+    expect(heal(state, limits, 10)).toBe(state);
+    expect(setCurrentHp(state, limits, 10)).toBe(state);
+  });
+
+  it('brings the character back with the chosen hit points and clear death saves', () => {
+    const state = correctDeath(dead(), limits, 7);
+    expect(isDead(state)).toBe(false);
+    expect(isDying(state, limits)).toBe(false);
+    expect(currentHp(state, limits)).toBe(7);
+    expect(state.deathSaves).toEqual({ successes: 0, failures: 0 });
+  });
+
+  it('sets at least 1 and at most the maximum', () => {
+    expect(currentHp(correctDeath(dead(), limits, 0), limits)).toBe(1);
+    expect(currentHp(correctDeath(dead(), limits, 99), limits)).toBe(20);
+  });
+
+  it('lowers Exhaustion 6 only on request', () => {
+    const exhausted = setExhaustion(emptyPlayState(), 6);
+    expect(deadOfExhaustion(exhausted)).toBe(true);
+    expect(isDead(correctDeath(exhausted, limits, 20))).toBe(true);
+    const back = correctDeath(exhausted, limits, 20, true);
+    expect(back.exhaustion).toBe(5);
+    expect(isDead(back)).toBe(false);
+  });
+
+  it('keeps everything else, such as spent slots and conditions', () => {
+    const state = { ...dead(), spentSlots: [1, 0, 0, 0, 0, 0, 0, 0, 0], conditions: ['prone' as const] };
+    const back = correctDeath(state, limits, 5);
+    expect(back.spentSlots).toEqual(state.spentSlots);
+    expect(back.conditions).toEqual(['prone']);
   });
 });

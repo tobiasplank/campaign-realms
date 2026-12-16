@@ -4,7 +4,7 @@
  * the decrypted events; the play state remembers the last booked event, so
  * each change counts once even with several tabs or a later visit.
  */
-import { applyDamage, applyDeathSave, currentHp, heal, isDead, isDying, setCondition, setExhaustion, setTempHp, type CharacterPlayState, type PlayLimits } from '../play/state';
+import { applyDamage, applyDeathSave, correctDeath, currentHp, heal, isDead, isDying, setCondition, setExhaustion, setTempHp, type CharacterPlayState, type PlayLimits } from '../play/state';
 import type { EncounterEvent, PcHitPoints } from './events';
 import { deriveState, type Authority } from './state';
 
@@ -36,6 +36,9 @@ export function bookEncounterChanges(
         break;
       case 'heal':
         next = heal(next, limits, effect.amount);
+        break;
+      case 'revive':
+        next = correctDeath(next, limits, effect.amount, effect.lower);
         break;
       case 'temp':
         next = setTempHp(next, effect.amount);

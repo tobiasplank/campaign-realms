@@ -14,6 +14,7 @@ import SegmentRing from './SegmentRing';
 import { useCallback, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
+import CorrectDeath from './CorrectDeath';
 import Icon from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
 import SegmentedControl from '../base/SegmentedControl';
@@ -66,6 +67,8 @@ interface PlayPanelProps {
   onLongRest?: () => void;
   /** Called after a short rest (Memorize Spell) */
   onShortRest?: () => void;
+  /** The reader may correct a death (no Dungeon Master above them; S0, B1) */
+  correctsDeath?: boolean;
 }
 
 const PIP_LIMIT = 10;
@@ -481,7 +484,7 @@ function ShortRestPanel({
   );
 }
 
-export default function PlayPanel({ state, limits, onChange, roller, dictionary, stats, className, onLongRest, onShortRest }: PlayPanelProps) {
+export default function PlayPanel({ state, limits, onChange, roller, dictionary, stats, className, onLongRest, onShortRest, correctsDeath = false }: PlayPanelProps) {
   const t = dictionary.characters.play;
   const [amount, setAmount] = useState('');
   const [critical, setCritical] = useState(false);
@@ -592,6 +595,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
           {stats && <div className="flex flex-wrap items-stretch gap-2">{stats}</div>}
         </div>
         {dying && !dead && <Toggle checked={critical} onChange={setCritical} label={t.critical} size="sm" />}
+        {dead && <CorrectDeath state={state} limits={limits} onChange={onChange} corrects={correctsDeath} dictionary={dictionary} />}
       </div>
 
       {dying && (
