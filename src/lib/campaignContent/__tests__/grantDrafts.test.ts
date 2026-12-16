@@ -26,6 +26,7 @@ describe('grant drafts', () => {
       if (type === 'uses') expect(problem).toBe('usesName');
       else if (type === 'drawback') expect(problem).toBe('drawbackText');
       else if (type === 'save-dc') expect(problem).toBe('saveDcName');
+      else if (type === 'extra-damage') expect(problem).toBe('damageName');
       else if (type === 'save-proficiency' || type === 'resistance') expect(problem).toBe('emptyList');
       else expect(problem).toBeNull();
     }
@@ -55,5 +56,12 @@ describe('grant drafts', () => {
     expect(traitChoiceProblem({ options: [option('A'), option(' ')], rest: false }, 'en')).toBe('optionNames');
     const unnamed = { ...option('B'), grants: [blankGrant('save-dc', [], 'en')] };
     expect(traitChoiceProblem({ options: [option('A'), unnamed], rest: true }, 'en')).toBe('saveDcName');
+  });
+
+  it('checks the dice of extra damage', () => {
+    const damage: Grant = { type: 'extra-damage', name: { en: 'Test smite' }, dice: '1d6', damageType: 'radiant' };
+    expect(grantProblem([damage], 'en')).toBeNull();
+    expect(grantProblem([{ ...damage, dice: '1' }], 'en')).toBe('dice');
+    expect(grantProblem([{ ...damage, dice: '2w6' }], 'en')).toBe('dice');
   });
 });

@@ -372,6 +372,10 @@ type FixedGrant = (
   | { type: 'drawback'; text: LocalizedText }
   /** A save DC of the entry's features: 8 + Proficiency Bonus + the ability's modifier, shown under its name */
   | { type: 'save-dc'; name: LocalizedText; ability: Ability }
+  /** Extra damage the character may add (a smite, a sneak strike): dice, type, when it applies, once per turn or not */
+  | { type: 'extra-damage'; name: LocalizedText; dice: string; damageType: DamageType; when?: LocalizedText; oncePerTurn?: boolean }
+  /** Extra spell slots of a level, regained on a Long Rest like the class slots */
+  | { type: 'spell-slots'; level: number; count: number }
 ) & { at?: LevelScope };
 
 /**
@@ -965,6 +969,9 @@ const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T
 /** `1d6`, `2d6`, `d6` (a die without count, e.g. Bardic Inspiration) or a flat `1` */
 const DICE = /^([1-9][0-9]?)?d(4|6|8|10|12|20)$|^1$/;
 
+/** Dice of an extra damage grant: `2d6`, `d8` (no flat number) */
+export const isDamageDice = (value: unknown): value is string => typeof value === 'string' && value !== '1' && DICE.test(value);
+
 class Checker {
   readonly problems: Problems = [];
   private readonly languages: readonly string[];
@@ -1182,6 +1189,19 @@ class Checker {
       case 'drawback':
         this.keys(p, g, ['text']);
         this.text(`${p}.text`, g.text);
+        return;
+      case 'extra-damage':
+        this.keys(p, g, ['name', 'dice', 'damageType', 'when', 'oncePerTurn']);
+        this.text(`${p}.name`, g.name);
+        if (!isDamageDice(g.dice)) this.fail(`${p}.dice`, 'not dice');
+        this.oneOf(`${p}.damageType`, DAMAGE_TYPES, g.damageType);
+        this.optionalText(`${p}.when`, g.when);
+        if (g.oncePerTurn !== undefined && typeof g.oncePerTurn !== 'boolean') this.fail(`${p}.oncePerTurn`, 'not a boolean');
+        return;
+      case 'spell-slots':
+        this.keys(p, g, ['level', 'count']);
+        this.int(`${p}.level`, g.level, 1, 9);
+        this.int(`${p}.count`, g.count, 1, 4);
         return;
       case 'save-dc':
         this.keys(p, g, ['name', 'ability']);

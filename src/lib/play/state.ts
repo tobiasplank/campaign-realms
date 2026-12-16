@@ -170,7 +170,8 @@ export interface PlayLimits {
 
 export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLimits {
   const casting = sheet.spellcastingClasses;
-  const slots = casting.find((info) => info.spellSlots.length > 0)?.spellSlots ?? [];
+  // Extra slots of homebrew grants are part of the casting classes' slots; without such a class they stand alone
+  const slots = casting.find((info) => info.spellSlots.length > 0)?.spellSlots ?? sheet.traits?.spellSlots ?? [];
   const uses: PlayResource[] = [];
   for (const cls of sheet.classes) {
     for (const counter of content.get('class', cls.ref)?.data.counters ?? []) {

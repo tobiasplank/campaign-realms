@@ -10,11 +10,14 @@ import { abilityModifier } from './abilities.ts';
 import { alwaysPreparedSpells, maxSpellLevel, type ResolvedBuild } from './choices.ts';
 import type { RulesContent } from './content.ts';
 import { classFeatureCantrips, classFeatureSpells } from './featureSpells.ts';
+import { withExtraSlots } from './grantEffects.ts';
 import { sharedSpellSlots } from './multiclass.ts';
 import type { AbilityScores, SpellcastingInfo } from './types.ts';
 
-export function spellcastingClasses(resolved: ResolvedBuild, content: RulesContent, scores: AbilityScores, bonus: number): SpellcastingInfo[] {
-  const slots = sharedSpellSlots(resolved.classes.map((cls) => ({ data: cls.entry.data, level: cls.level, row: cls.row })));
+/** `extraSlots`: spell slots of homebrew grants, added to the shared slots */
+export function spellcastingClasses(resolved: ResolvedBuild, content: RulesContent, scores: AbilityScores, bonus: number, extraSlots: readonly number[] = []): SpellcastingInfo[] {
+  const shared = sharedSpellSlots(resolved.classes.map((cls) => ({ data: cls.entry.data, level: cls.level, row: cls.row })));
+  const slots = extraSlots.length > 0 ? withExtraSlots(shared, extraSlots) : shared;
   const result: SpellcastingInfo[] = [];
   let first = true;
   for (const cls of resolved.classes) {

@@ -5,6 +5,7 @@
  * rules summary in the detail drawer.
  */
 import { useCallback, useState } from 'react';
+import Button from '../../base/Button';
 import DetailDrawer from '../../base/DetailDrawer';
 import RulesText from '../../base/RulesText';
 import { formatMessage } from '../../../lib/ui/format';
@@ -16,7 +17,7 @@ import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { setEquipped, spentUses, type CharacterPlayState, type PlayLimits, type PlayResource } from '../../../lib/play/state';
 import { assumedEquipped, wornFromLines } from '../../../lib/play/equipment';
 import { ClassResources, rechargeLabel } from '../../play/PlayPanel';
-import type { Roller } from '../../play/useRoller';
+import { localDice, type Roller } from '../../play/useRoller';
 import WeaponCards from './WeaponCards';
 import type { RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
@@ -80,6 +81,33 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
             note={(key) => <SearchAlias id={searchId.use(key)} />}
             onDetails={(use) => setDetail({ kind: 'use', use })}
           />
+        </section>
+      )}
+
+      {(sheet.traits?.extraDamage ?? []).length > 0 && shows('attacks') && (
+        <section>
+          <h3 className={heading}>{t.extraDamage}</h3>
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {(sheet.traits?.extraDamage ?? []).map((damage, index) => {
+              const name = labels.text(damage.name);
+              const type = dictionary.contentWizard.vocabulary.damageTypes[damage.damageType];
+              return (
+                <li key={`${name}.${index}`} className="realm-tile flex flex-wrap items-center gap-3 p-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-fg">{name}</p>
+                    <p className="text-xs text-fg-secondary">{formatMessage(t.extraDamageDice, { dice: localDice(damage.dice, dictionary.characters.rolls), type })}</p>
+                    {damage.when && <p className="text-2xs text-fg-muted">{labels.text(damage.when)}</p>}
+                    {damage.oncePerTurn && <p className="text-2xs text-fg-muted">{t.extraDamageOnce}</p>}
+                  </div>
+                  {roller && (
+                    <Button type="button" size="sm" variant="secondary" icon="dices" onClick={() => roller.formula('damage', formatMessage(dictionary.characters.play.damageLabel, { weapon: name }), damage.dice)}>
+                      {t.extraDamageRoll}
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </section>
       )}
 

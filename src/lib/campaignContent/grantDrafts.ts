@@ -6,10 +6,10 @@
  */
 import { MIN_TRAIT_OPTIONS, slugify, type TraitChoiceForm } from './optionDrafts';
 import type { LocalizedText } from '../srd/content';
-import type { Grant } from '../srd/schema';
+import { isDamageDice, type Grant } from '../srd/schema';
 
 /** Grant types the editor offers, in the order of the "Add mechanic" menu */
-export const EDITABLE_GRANTS = ['uses', 'roll-mode', 'save-proficiency', 'sense', 'resistance', 'hit-points', 'temp-hit-points', 'save-dc', 'drawback'] as const;
+export const EDITABLE_GRANTS = ['uses', 'roll-mode', 'save-proficiency', 'sense', 'resistance', 'hit-points', 'temp-hit-points', 'save-dc', 'extra-damage', 'spell-slots', 'drawback'] as const;
 export type EditableGrantType = (typeof EDITABLE_GRANTS)[number];
 export type EditableGrant = Extract<Grant, { type: EditableGrantType }>;
 
@@ -46,12 +46,16 @@ export function blankGrant(type: EditableGrantType, grants: readonly Grant[], la
       return { type, amount: 1, rest: 'long' };
     case 'save-dc':
       return { type, name: { [lang]: '' }, ability: 'cha' };
+    case 'extra-damage':
+      return { type, name: { [lang]: '' }, dice: '1d6', damageType: 'radiant', oncePerTurn: true };
+    case 'spell-slots':
+      return { type, level: 1, count: 1 };
     case 'drawback':
       return { type, text: { [lang]: '' } };
   }
 }
 
-export type GrantProblem = 'usesName' | 'saveDcName' | 'drawbackText' | 'emptyList' | 'scope' | 'useMissing';
+export type GrantProblem = 'usesName' | 'saveDcName' | 'damageName' | 'dice' | 'drawbackText' | 'emptyList' | 'scope' | 'useMissing';
 
 /** The first problem of an edited grant list, or null; `lang` is the form's language */
 export function grantProblem(grants: readonly Grant[], lang: string): GrantProblem | null {
@@ -67,6 +71,10 @@ export function grantProblem(grants: readonly Grant[], lang: string): GrantProbl
         break;
       case 'save-dc':
         if (!grant.name[lang]?.trim()) return 'saveDcName';
+        break;
+      case 'extra-damage':
+        if (!grant.name[lang]?.trim()) return 'damageName';
+        if (!isDamageDice(grant.dice)) return 'dice';
         break;
       case 'roll-mode':
         if (grant.on === 'skill' && !grant.skills?.length) return 'emptyList';

@@ -8,6 +8,7 @@
  */
 import { useState } from 'react';
 import Button from '../../base/Button';
+import Checkbox from '../../base/Checkbox';
 import NumberField from '../../base/NumberField';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
@@ -25,6 +26,7 @@ import {
   TEMP_HP_RESTS,
   type Ability,
   type Amount,
+  type DamageType,
   type Grant,
   type LevelScope,
 } from '../../../lib/srd/schema';
@@ -227,6 +229,39 @@ function GrantFields({
         </div>
       );
     }
+    case 'extra-damage':
+      return (
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem_minmax(0,1fr)]">
+            <TextField label={t.damageName} value={grant.name[lang] ?? ''} maxLength={120} onChange={(name) => onChange({ ...grant, name: withText(grant.name, lang, name) })} />
+            <TextField label={t.dice} hint={t.diceHint} value={grant.dice} maxLength={6} onChange={(dice) => onChange({ ...grant, dice: dice.trim().toLowerCase() })} />
+            <SelectField<DamageType>
+              label={t.damageType}
+              value={grant.damageType}
+              options={DAMAGE_TYPES.map((value) => ({ value, label: dictionary.contentWizard.vocabulary.damageTypes[value] }))}
+              onChange={(damageType) => onChange({ ...grant, damageType })}
+            />
+          </div>
+          <TextField
+            label={t.damageWhen}
+            hint={t.damageWhenHint}
+            value={grant.when?.[lang] ?? ''}
+            maxLength={500}
+            onChange={(when) => {
+              const { when: _old, ...rest } = grant;
+              onChange(when.trim() ? { ...rest, when: withText(grant.when, lang, when) } : rest);
+            }}
+          />
+          <Checkbox checked={grant.oncePerTurn === true} label={t.oncePerTurn} onChange={(once) => onChange({ ...grant, oncePerTurn: once })} />
+        </div>
+      );
+    case 'spell-slots':
+      return (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <NumberField label={t.slotLevel} value={grant.level} min={1} max={9} onChange={(level) => level !== null && onChange({ ...grant, level })} />
+          <NumberField label={t.slotCount} hint={t.slotHint} value={grant.count} min={1} max={4} onChange={(count) => count !== null && onChange({ ...grant, count })} />
+        </div>
+      );
     case 'save-dc':
       return (
         <div className="grid gap-4 sm:grid-cols-2">

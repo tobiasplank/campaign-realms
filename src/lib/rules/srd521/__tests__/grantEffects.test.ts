@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRulesContent } from '../content.ts';
 import { deriveCharacterSheet } from '../derive.ts';
-import { amountOf, grantUseKey, rollModeApplies } from '../grantEffects.ts';
+import { amountOf, grantUseKey, rollModeApplies, withExtraSlots } from '../grantEffects.ts';
 import { inScope } from '../choices.ts';
 import { fighterBuild, loadSrdSources, ref } from './fixtures.ts';
 import type { Grant } from '../../../srd/schema.ts';
@@ -180,5 +180,34 @@ describe('temporary hit points on use', () => {
     expect(spendUseForTempHp({ ...emptyPlayState(), tempHp: 2, tempMax: 5 }, limits, key)?.tempHp).toBe(6);
     const spent = { ...emptyPlayState(), spentUses: { [key]: 2 } };
     expect(spendUseForTempHp(spent, limits, key)).toBeNull();
+  });
+});
+
+describe('extra damage and spell slots (M5)', () => {
+  const smite = { type: 'extra-damage' as const, name: { en: 'Test smite' }, dice: '2d6', damageType: 'radiant' as const, oncePerTurn: true };
+
+  it('parses both grants and rejects bad values', () => {
+    const check = (grants: unknown[]) => validateContentData('feat', { repeatable: false, benefits: [{ key: 'gift', level: 1, name, description: name, grants }] });
+    expect(check([smite, { type: 'spell-slots', level: 2, count: 1, at: { from: 3 } }])).toEqual([]);
+    expect(check([{ ...smite, dice: '1' }])).not.toEqual([]);
+    expect(check([{ ...smite, dice: '2d7' }])).not.toEqual([]);
+    expect(check([{ ...smite, damageType: 'holy' }])).not.toEqual([]);
+    expect(check([{ ...smite, bonus: 3 }])).not.toEqual([]);
+    expect(check([{ type: 'spell-slots', level: 10, count: 1 }])).not.toEqual([]);
+    expect(check([{ type: 'spell-slots', level: 1, count: 0 }])).not.toEqual([]);
+  });
+
+  it('lists extra damage and gives extra slots to characters without slots of their own', () => {
+    const sheet = sheetWith([smite, { type: 'spell-slots', level: 2, count: 1 }, { type: 'spell-slots', level: 2, count: 1 }]);
+    expect(sheet.traits?.extraDamage).toEqual([{ name: smite.name, dice: '2d6', damageType: 'radiant', oncePerTurn: true }]);
+    expect(sheet.traits?.spellSlots).toEqual([0, 2]);
+    // The Fighter has no Spellcasting: the slots stand alone in the play limits
+    expect(playLimits(sheet, contentWith([])).slots.slice(0, 3)).toEqual([0, 2, 0]);
+    expect(sheetWith([{ type: 'spell-slots', level: 2, count: 1, at: { from: 5 } }]).traits?.spellSlots ?? []).toEqual([]);
+  });
+
+  it('adds extra slots to the class slots', () => {
+    expect(withExtraSlots([4, 3, 2], [0, 1])).toEqual([4, 4, 2]);
+    expect(withExtraSlots([2], [0, 0, 1])).toEqual([2, 0, 1]);
   });
 });

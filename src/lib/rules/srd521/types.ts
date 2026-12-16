@@ -8,7 +8,7 @@
  */
 import type { WornArmor } from '../../play/equipment.ts';
 import type { ContentKind, LocalizedText } from '../../srd/content.ts';
-import type { Ability, ChoiceKind, ContentDataByKind, Sense, Size, Skill, SpeedMode } from '../../srd/schema.ts';
+import type { Ability, ChoiceKind, DamageType, ContentDataByKind, Sense, Size, Skill, SpeedMode } from '../../srd/schema.ts';
 import type { GrantUse, TraitRollMode } from './grantEffects.ts';
 import type { ConditionStage } from '../../items/conditions.ts';
 
@@ -337,4 +337,8 @@ export interface SheetTraits {
   drawbacks: LocalizedText[];
   /** Save DCs of homebrew features (optional: sheets stored before M4 lack it) */
   saveDcs?: { name: LocalizedText; ability: Ability; dc: number }[];
+  /** Extra spell slots of homebrew grants by level (index 0 = level 1); in the casting classes' slots too */
+  spellSlots?: number[];
+  /** Extra damage of homebrew grants, rolled on its own in the Actions tab */
+  extraDamage?: { name: LocalizedText; dice: string; damageType: DamageType; when?: LocalizedText; oncePerTurn?: boolean }[];
 }
