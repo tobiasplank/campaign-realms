@@ -19,6 +19,7 @@ import { descendantIds, parseWorldRef, type WorldGraph } from '../../lib/world';
 import { campCounts, campOf, LOOT_MODES, type LootMode, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { HISTORY_KEEP, REACTION_SECONDS, type HistoryKeep, type ReactionSeconds } from '../../lib/encounters/settings';
 import SegmentedControl from '../base/SegmentedControl';
+import Toggle from '../base/Toggle';
 import type { OpenEncounter } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
 import type { Surprise } from './EncounterWizard';
@@ -47,6 +48,9 @@ interface EncounterListProps {
   onReactionSeconds: (seconds: ReactionSeconds) => void;
   history: HistoryKeep;
   onHistory: (keep: HistoryKeep) => void;
+  /** Hidden DM rolls in a fight (S3); without `onHiddenRolls` (DM roles other than owners) read only */
+  hiddenRolls: boolean;
+  onHiddenRolls?: (on: boolean) => void;
   onQuick: () => void;
   onQuickPursuit: () => void;
   onNew: () => void;
@@ -284,6 +288,9 @@ export default function EncounterList(props: EncounterListProps) {
             label={t.settings.history}
           />
           <p className="text-xs text-fg-muted">{t.settings.historyHint}</p>
+        </div>
+        <div className="mt-4">
+          <Toggle checked={props.hiddenRolls} onChange={(on) => props.onHiddenRolls?.(on)} disabled={!props.onHiddenRolls} label={t.settings.hiddenRolls} description={t.settings.hiddenRollsHint} />
         </div>
       </details>
     </div>

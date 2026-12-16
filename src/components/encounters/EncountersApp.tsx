@@ -96,6 +96,10 @@ interface EncountersAppProps {
   reactionSeconds: ReactionSeconds;
   /** Reports of ended fights the campaign keeps (module options, S1b) */
   history: HistoryKeep;
+  /** DM roles may roll hidden in a fight (module options, S3) */
+  hiddenRolls: boolean;
+  /** Owners and co-owners: they alone switch hidden rolls */
+  canManage: boolean;
 }
 
 const PREPARED_TABLES = ['campaign_content'] as const;
@@ -311,7 +315,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
   const combat = useSheetCombat(sheets, dictionary, props.lang, ownPlay);
-  const [moduleSettings, setModuleSettings] = useState<EncounterModuleSettings>({ lootMode: props.lootMode, reactionSeconds: props.reactionSeconds, history: props.history });
+  const [moduleSettings, setModuleSettings] = useState<EncounterModuleSettings>({ lootMode: props.lootMode, reactionSeconds: props.reactionSeconds, history: props.history, hiddenRolls: props.hiddenRolls });
   const lootDefault = moduleSettings.lootMode;
   const changeSettings = async (change: Partial<EncounterModuleSettings>) => {
     const before = moduleSettings;
@@ -746,6 +750,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       pcSpeed={combat.speed}
       pcSheets={sheets}
       reactionSeconds={moduleSettings.reactionSeconds}
+      hiddenRolls={moduleSettings.hiddenRolls}
         pcSaves={combat.saves}
         pcSpells={combat.spells}
         pcFeatures={combat.features}
@@ -830,6 +835,8 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       onReactionSeconds={(seconds) => void changeSettings({ reactionSeconds: seconds })}
       history={moduleSettings.history}
       onHistory={(keep) => void changeSettings({ history: keep })}
+      hiddenRolls={moduleSettings.hiddenRolls}
+      onHiddenRolls={props.canManage ? (on) => void changeSettings({ hiddenRolls: on }) : undefined}
       onQuick={() => setEditing({ quick: true })}
       onQuickPursuit={() => setEditing({ quick: true, pursuit: true })}
       onNew={() => setEditing({ id: null })}
@@ -895,6 +902,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
       pcSpeed={combat.speed}
       pcSheets={sheets}
       reactionSeconds={props.reactionSeconds}
+      hiddenRolls={props.hiddenRolls}
       pcSaves={combat.saves}
       pcSpells={combat.spells}
       pcFeatures={combat.features}

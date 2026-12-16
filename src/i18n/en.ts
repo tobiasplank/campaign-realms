@@ -4776,6 +4776,8 @@ export const en = {
       historyNone: "None",
       historyLast: "Last {count}",
       historyHint: "How many ended fights stay in the history with their result and log. Older ones are deleted; a smaller number deletes at once.",
+      hiddenRolls: "Hidden rolls of the Dungeon Master",
+      hiddenRollsHint: "Dungeon Masters may roll in secret in a fight; players see that this is on. Only owners and co-owners change this.",
       saved: "Encounter options saved.",
       failed: "The encounter options could not be saved.",
       errors: {
@@ -5168,6 +5170,7 @@ export const en = {
       round: "Round {round}",
       notStarted: "Waiting for the first turn",
       turnOf: "{name}'s turn",
+      hiddenRollsOn: "The Dungeon Master may roll in secret in this fight.",
       unreadable: "{count} events can't be read with your keys.",
       endTurn: "End turn",
       nowActing: "Now acting",

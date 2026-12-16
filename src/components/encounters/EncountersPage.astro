@@ -10,7 +10,7 @@ import CampaignAreaLayout from '../../layouts/CampaignAreaLayout.astro';
 import EncountersApp from './EncountersApp';
 import type { MemberPage } from '../../lib/campaignContent/pages';
 import { campaignPath } from '../../lib/campaign/invites';
-import { isCampaignDm } from '../../lib/rbac';
+import { canManageCampaign, isCampaignDm } from '../../lib/rbac';
 import { loadCampaignPlayers, loadOwnCharacters } from '../../lib/characters/server';
 import { loadWizardContent } from '../../lib/srd/load';
 import { parseEncounterSettings } from '../../lib/encounters/settings';
@@ -32,7 +32,7 @@ const [{ records: allRecords }, own, sources, moduleRow] = await Promise.all([
   loadWizardContent(page.supabase, locale),
   page.supabase.from('campaigns').select('module_settings').eq('id', campaign.id).maybeSingle(),
 ]);
-const { lootMode, reactionSeconds, history } = parseEncounterSettings(moduleRow.data?.module_settings);
+const { lootMode, reactionSeconds, history, hiddenRolls } = parseEncounterSettings(moduleRow.data?.module_settings);
 // Drafts (sheets still in the wizard) never take part; missing DM approval doesn't matter
 const records = allRecords.filter((record) => record.status === 'complete');
 const ownRecords = own.filter((record) => record.campaignId === campaign.id && record.status === 'complete');
@@ -70,6 +70,6 @@ const titleKey = fight ? 'encounters.stage.pageTitle' : historyView ? 'encounter
         </header>
       )
     }
-    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignBase={campaignBase} view={view} isDm={isDm} records={records} ownRecords={ownRecords} sources={sources} xpUsed={xpUsed} lootMode={lootMode} reactionSeconds={reactionSeconds} history={history} />
+    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignBase={campaignBase} view={view} isDm={isDm} records={records} ownRecords={ownRecords} sources={sources} xpUsed={xpUsed} lootMode={lootMode} reactionSeconds={reactionSeconds} history={history} hiddenRolls={hiddenRolls} canManage={canManageCampaign(role)} />
   </div>
 </CampaignAreaLayout>

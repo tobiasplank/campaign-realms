@@ -140,14 +140,14 @@ describe('trinkets and module options', () => {
   });
 
   it('reads the default loot mode', () => {
-    expect(parseEncounterSettings({ encounters: { lootMode: 'semi' } })).toEqual({ lootMode: 'semi', reactionSeconds: 15, history: 'all' });
-    expect(parseEncounterSettings({ encounters: { lootMode: 'lots' } })).toEqual({ lootMode: 'auto', reactionSeconds: 15, history: 'all' });
-    expect(parseEncounterSettings(null)).toEqual({ lootMode: 'auto', reactionSeconds: 15, history: 'all' });
+    expect(parseEncounterSettings({ encounters: { lootMode: 'semi' } })).toEqual({ lootMode: 'semi', reactionSeconds: 15, history: 'all', hiddenRolls: false });
+    expect(parseEncounterSettings({ encounters: { lootMode: 'lots' } })).toEqual({ lootMode: 'auto', reactionSeconds: 15, history: 'all', hiddenRolls: false });
+    expect(parseEncounterSettings(null)).toEqual({ lootMode: 'auto', reactionSeconds: 15, history: 'all', hiddenRolls: false });
   });
 
   it('reads the reaction time, 15 seconds unless set to one of the choices (G5)', () => {
-    expect(parseEncounterSettings({ encounters: { lootMode: 'auto', reactionSeconds: 30 } })).toEqual({ lootMode: 'auto', reactionSeconds: 30, history: 'all' });
-    expect(parseEncounterSettings({ encounters: { reactionSeconds: 0 } })).toEqual({ lootMode: 'auto', reactionSeconds: 0, history: 'all' });
+    expect(parseEncounterSettings({ encounters: { lootMode: 'auto', reactionSeconds: 30 } })).toEqual({ lootMode: 'auto', reactionSeconds: 30, history: 'all', hiddenRolls: false });
+    expect(parseEncounterSettings({ encounters: { reactionSeconds: 0 } })).toEqual({ lootMode: 'auto', reactionSeconds: 0, history: 'all', hiddenRolls: false });
     expect(parseEncounterSettings({ encounters: { reactionSeconds: 17 } }).reactionSeconds).toBe(15);
     expect(parseEncounterSettings({ encounters: { reactionSeconds: '30' } }).reactionSeconds).toBe(15);
   });
@@ -157,5 +157,11 @@ describe('trinkets and module options', () => {
     expect(parseEncounterSettings({ encounters: { history: 0 } }).history).toBe(0);
     expect(parseEncounterSettings({ encounters: { history: 7 } }).history).toBe('all');
     expect(parseEncounterSettings({ encounters: { history: '25' } }).history).toBe('all');
+  });
+
+  it('keeps hidden DM rolls off unless switched on (S3)', () => {
+    expect(parseEncounterSettings({ encounters: { hiddenRolls: true } }).hiddenRolls).toBe(true);
+    expect(parseEncounterSettings({ encounters: { hiddenRolls: 'true' } }).hiddenRolls).toBe(false);
+    expect(parseEncounterSettings({ encounters: {} }).hiddenRolls).toBe(false);
   });
 });

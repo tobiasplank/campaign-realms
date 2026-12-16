@@ -85,6 +85,8 @@ interface EncounterRunProps {
   pcSheets: ReadonlyMap<string, DerivedSheet>;
   /** Seconds players have to answer a reaction prompt, 0 for none (module options, G5) */
   reactionSeconds: number;
+  /** DM roles may roll hidden (module option, S3); players are told while it is on */
+  hiddenRolls: boolean;
   /** Save bonuses of player characters from their sheets (phase P6d, E5) */
   pcSaves: ReadonlyMap<string, Record<Ability, number>>;
   /** Spells of player characters from their sheets (phase E5) */
@@ -119,7 +121,7 @@ function storedMod(characterId: string): number {
   }
 }
 
-export default function EncounterRun({ dictionary, lang, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, pcSheets, reactionSeconds, pcSaves, pcSpells, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot, countXp }: EncounterRunProps) {
+export default function EncounterRun({ dictionary, lang, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, pcSheets, reactionSeconds, hiddenRolls, pcSaves, pcSpells, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot, countXp }: EncounterRunProps) {
   const t = dictionary.encounters.run;
   const sides = dictionary.encounters.sides;
   const full = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
@@ -820,6 +822,12 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
             {current && !chasing && ` · ${formatMessage(t.turnOf, { name: current.name })}`}
           </p>
           {loaded.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.unreadable, { count: loaded.unreadable })}</p>}
+          {hiddenRolls && (
+            <p className="flex items-center gap-1 text-2xs text-fg-muted">
+              <Icon name="eye-off" />
+              {t.hiddenRollsOn}
+            </p>
+          )}
         </div>
         {isDm ? (
           <div className="flex flex-wrap gap-2">
@@ -1109,7 +1117,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
       userId={userId}
       lang={lang}
       dictionary={dictionary}
-      hiddenRolls={isDm}
+      hiddenRolls={isDm && hiddenRolls}
       onRoll={(entry, hidden) => {
         const event = trayRollEvent(entry, hidden ? undefined : rollActor);
         if (!event) {

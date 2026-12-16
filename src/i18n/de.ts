@@ -4778,6 +4778,8 @@ export const de: TranslationDictionary = {
       historyNone: "Keine",
       historyLast: "Letzte {count}",
       historyHint: "Wie viele beendete Kämpfe mit Ergebnis und Log im Verlauf bleiben. Ältere werden gelöscht; eine kleinere Zahl löscht sofort.",
+      hiddenRolls: "Verdeckte Würfe der Spielleitung",
+      hiddenRollsHint: "Die Spielleitung darf im Kampf verdeckt würfeln; Spieler sehen, dass das eingeschaltet ist. Nur Besitzer und Co-Besitzer ändern das.",
       saved: "Begegnungsoptionen gespeichert.",
       failed: "Die Begegnungsoptionen konnten nicht gespeichert werden.",
       errors: {
@@ -5170,6 +5172,7 @@ export const de: TranslationDictionary = {
       round: "Runde {round}",
       notStarted: "Wartet auf den ersten Zug",
       turnOf: "{name} ist am Zug",
+      hiddenRollsOn: "Die Spielleitung darf in diesem Kampf verdeckt würfeln.",
       unreadable: "{count} Ereignisse lassen sich mit deinen Schlüsseln nicht lesen.",
       endTurn: "Zug beenden",
       nowActing: "Jetzt am Zug",
