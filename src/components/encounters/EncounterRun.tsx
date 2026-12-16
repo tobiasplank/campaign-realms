@@ -34,7 +34,7 @@ import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { attacksPerAction } from '../../lib/play/attacks';
 import { TurnNoteEditor, TurnNoteReminder } from './TurnNote';
 import { formatMeasure } from '../../lib/ui/units';
-import type { OwnPlay } from './CharacterLink';
+import type { OwnPlay, PlayBlock } from './CharacterLink';
 import { damageRoll, type SpellAction } from '../../lib/encounters/actions';
 import type { Ability } from '../../lib/srd/schema';
 import CombatantStatus from './CombatantStatus';
@@ -82,6 +82,8 @@ interface EncounterRunProps {
   pcChase: ReadonlyMap<string, ChaseValues>;
   /** Play states of the reader's own characters: spells spend their slots */
   ownPlay: ReadonlyMap<string, OwnPlay>;
+  /** Own characters whose play state can't be written here, with the reason (S0, B4) */
+  blockedPlay: ReadonlyMap<string, PlayBlock>;
   /** Card portraits of player characters (G1) */
   portraits: ReadonlyMap<string, PortraitRef>;
   /** DM roles: finds the picture of a monster or NPC again after it was hidden (G1) */
@@ -104,7 +106,7 @@ function storedMod(characterId: string): number {
   }
 }
 
-export default function EncounterRun({ dictionary, lang, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, pcSheets, reactionSeconds, pcSaves, pcSpells, pcChase, ownPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot, countXp }: EncounterRunProps) {
+export default function EncounterRun({ dictionary, lang, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, pcSheets, reactionSeconds, pcSaves, pcSpells, pcChase, ownPlay, blockedPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot, countXp }: EncounterRunProps) {
   const t = dictionary.encounters.run;
   const sides = dictionary.encounters.sides;
   const full = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
@@ -969,6 +971,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
           pcAttackCount={attackCounts}
           pcSpells={pcSpells}
           ownPlay={ownPlay}
+          blockedPlay={blockedPlay}
           portraits={portraits}
           busy={busy !== null}
           onSend={(events) => send('attack', events)}

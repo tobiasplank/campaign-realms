@@ -14,7 +14,9 @@ import Tabs, { tabPanelProps, type TabItem } from '../base/Tabs';
 import ActionResult from './ActionResult';
 import { resultText } from './resultText';
 import TargetPicker from './TargetPicker';
+import { actionTargets, lastTargetOf } from '../../lib/encounters/targets';
 import type { PortraitRef } from '../../lib/rules/srd521/parse';
+import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon, { type IconName } from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
@@ -29,7 +31,7 @@ import type { OutgoingEvent } from '../../lib/encounters/client';
 import { ACTION_COSTS, actionKind, parseDamage, type AttackMode, type AttackOption, type AttackOutcome } from '../../lib/encounters/events';
 import type { AttackRecord, Combatant, EncounterState } from '../../lib/encounters/state';
 import { ENCOUNTER_SIDES, type EncounterSide } from '../../lib/encounters/prepared';
-import type { OwnPlay } from './CharacterLink';
+import type { OwnPlay, PlayBlock } from './CharacterLink';
 
 const LOG_SIZE = 12;
 
@@ -58,6 +60,8 @@ interface ActionPanelProps {
   pcSpells: ReadonlyMap<string, SpellAction[]>;
   /** Play states of the reader's own characters (spell slots) */
   ownPlay: ReadonlyMap<string, OwnPlay>;
+  /** Own characters whose play state can't be written here, with the reason (S0, B4) */
+  blockedPlay: ReadonlyMap<string, PlayBlock>;
   /** Card portraits of player characters (G1) */
   portraits: ReadonlyMap<string, PortraitRef>;
   busy: boolean;
@@ -80,7 +84,7 @@ export interface ReactionPreset {
   target?: string;
 }
 
-export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, ownPlay, portraits, busy, onSend, preset, sheetParts }: ActionPanelProps) {
+export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, ownPlay, blockedPlay, portraits, busy, onSend, preset, sheetParts }: ActionPanelProps) {
   const t = dictionary.encounters.attack;
   const economy = t.economy;
   const play = dictionary.characters.play;
@@ -114,8 +118,9 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const actor = state.combatants.find((item) => item.pid === actorPid);
   const options = useMemo(() => (actor ? (actor.characterId ? (pcAttacks.get(actor.characterId) ?? []) : actor.attacks) : []), [actor, pcAttacks]);
   const ownState = actor?.characterId ? ownPlay.get(actor.characterId) : undefined;
-  // Spells are cast by the owner, whose browser spends the slot
-  const spells = useMemo(() => (actor?.characterId && ownState ? (pcSpells.get(actor.characterId) ?? []) : []), [actor, ownState, pcSpells]);
+  // Spells always show; levelled ones are cast by the owner, whose browser spends the slot (S0, B4)
+  const spells = useMemo(() => (actor?.characterId ? (pcSpells.get(actor.characterId) ?? []) : []), [actor, pcSpells]);
+  const blocked = actor?.characterId && !ownState ? (blockedPlay.get(actor.characterId) ?? 'owner') : null;
 
   useEffect(() => {
     setQueue(null);
@@ -153,7 +158,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     : choice.from === 'option'
       ? (options[choice.index] ?? null)
       : choice.from === 'spell'
-        ? spell && (spell.entry.level === 0 || cast)
+        ? spell && (spell.entry.level === 0 || (cast && ownState))
           ? spell.at(castLevel)
           : null
         : customValid
@@ -163,14 +168,12 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const heals = !!option?.heal;
   const needsTargets = kind !== 'effect' || heals || !!option?.damage;
 
-  // Default targets: one opponent; healing goes to the actor
+  // No target is chosen for the actor: every target is picked on purpose (S0, B3)
   const others = state.combatants.filter((item) => item.pid !== actor.pid);
   const pool = heals ? state.combatants : kind === 'effect' && !option?.damage ? state.combatants : others;
-  const fallback = heals ? [actor.pid] : (() => {
-    const foe = others.find((item) => opposes(actor, item) && item.health !== 'defeated') ?? others[0];
-    return foe ? [foe.pid] : [];
-  })();
-  const targets = (chosenTargets ?? fallback).filter((pid) => pool.some((item) => item.pid === pid));
+  const poolPids = pool.map((item) => item.pid);
+  const targets = actionTargets(chosenTargets, poolPids);
+  const lastTarget = lastTargetOf(state, actor.pid, poolPids);
   const toggleTarget = (pid: string) => setChosenTargets(targets.includes(pid) ? targets.filter((other) => other !== pid) : [...targets, pid]);
   const opponents = pool.filter((item) => opposes(actor, item));
 
@@ -349,13 +352,15 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       {sheetParts}
       </div>
 
-      <div {...tabPanelProps(prefix, 'spells', shown === 'spells')}>
+      <div {...tabPanelProps(prefix, 'spells', shown === 'spells')} className="space-y-3">
+        {blocked && spells.some((item) => item.entry.level > 0) && <Alert tone="warning">{t.castBlocked[blocked]}</Alert>}
         {spells.length > 0 && (
           <div className="grid gap-2 @md:grid-cols-2 @3xl:grid-cols-3" role="group" aria-label={t.spells}>
             {spells.map((item, index) => {
-              const none = item.entry.level > 0 && ownState !== undefined && castOptions(item.entry, ownState.state, ownState.limits).length === 0;
+              const locked = item.entry.level > 0 && !ownState;
+              const none = item.entry.level > 0 && !!ownState && castOptions(item.entry, ownState.state, ownState.limits).length === 0;
               const label = item.entry.level === 0 ? item.name : formatMessage(t.spellLevel, { name: item.name, level: item.entry.level });
-              return actionCard(`s${index}`, 'wand', label, none ? t.noSlots : summary(item.at(item.entry.level)), !queue && choice.from === 'spell' && choice.index === index, () => pick({ from: 'spell', index }), none);
+              return actionCard(`s${index}`, 'wand', label, locked ? t.castBlocked.short : none ? t.noSlots : summary(item.at(item.entry.level)), !queue && choice.from === 'spell' && choice.index === index, () => pick({ from: 'spell', index }), locked || none);
             })}
           </div>
         )}
@@ -404,6 +409,11 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
                 {t.allOpponents}
               </Button>
             )}
+            {lastTarget && !targets.includes(lastTarget) && (
+              <Button size="sm" variant="ghost" icon="history" onClick={() => setChosenTargets([...targets, lastTarget])}>
+                {formatMessage(t.lastTarget, { name: nameOf(lastTarget) })}
+              </Button>
+            )}
             {targets.length > 0 && (
               <Button size="sm" variant="ghost" onClick={() => setChosenTargets([])}>
                 {t.clearTargets}
@@ -427,6 +437,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
             label={t.mode}
           />
         )}
+        {needsTargets && targets.length === 0 && <span className="text-xs text-fg-muted">{t.chooseTarget}</span>}
         <Button variant="primary" icon={heals ? 'heart' : spell ? 'wand' : 'swords'} disabled={!option || (needsTargets && targets.length === 0) || busy || (!!option && spent(option))} onClick={() => void act()}>
           {kind === 'attack' ? (targets.length > 1 ? formatMessage(t.rollEach, { count: targets.length }) : t.roll) : spell ? t.cast : t.use}
         </Button>

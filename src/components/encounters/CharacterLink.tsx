@@ -21,8 +21,11 @@ interface CharacterLinkProps {
   identity: Identity;
   dictionary: TranslationDictionary;
   /** Reports the play state, so spells in the encounter spend slots like on the sheet (phase E5) */
-  onPlay?: (characterId: string, play: OwnPlay | null) => void;
+  onPlay?: (characterId: string, play: OwnPlay | null, blocked?: PlayBlock) => void;
 }
+
+/** Why a linked character's play state can't be written here (S0, B4): its section is damaged or waits for re-encryption */
+export type PlayBlock = 'damaged' | 'rekey';
 
 /** A linked character's play state and how to change it */
 export interface OwnPlay {
@@ -79,8 +82,8 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
   const { state, update } = play;
   useEffect(() => {
     if (!onPlay) return;
-    onPlay(record.id, writable ? { state, limits, update } : null);
-  }, [onPlay, record.id, writable, state, limits, update]);
+    onPlay(record.id, writable ? { state, limits, update } : null, writable ? undefined : opened.damaged ? 'damaged' : 'rekey');
+  }, [onPlay, record.id, writable, opened.damaged, state, limits, update]);
   useEffect(() => () => onPlay?.(record.id, null), [onPlay, record.id]);
   return null;
 }

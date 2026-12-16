@@ -17,7 +17,7 @@ import type { ContentSource } from '../../lib/rules/srd521/content';
 import { loadCharacterSheets, type DerivedSheet } from '../../lib/encounters/initiative';
 import { sheetSaves, sheetSpellActions, type SpellAction } from '../../lib/encounters/actions';
 import type { Ability } from '../../lib/srd/schema';
-import CharacterLink, { type OwnPlay } from './CharacterLink';
+import CharacterLink, { type OwnPlay, type PlayBlock } from './CharacterLink';
 import { loadNpcCombatStats, sheetAttackOptions } from '../../lib/encounters/npcCombat';
 import type { AttackOption, CombatantImage } from '../../lib/encounters/events';
 import { loadCombatantImages, loadNpcPortraits, srdCombatantImage } from '../../lib/encounters/images';
@@ -152,7 +152,9 @@ function useSheetCombat(sheets: ReadonlyMap<string, DerivedSheet>, dictionary: T
 /** Play states of the reader's own characters in the encounter, reported by their links */
 function useOwnPlay() {
   const [plays, setPlays] = useState<ReadonlyMap<string, OwnPlay>>(new Map());
-  const report = useCallback((characterId: string, play: OwnPlay | null) => {
+  // Own characters whose play state can't be written here, with the reason (S0, B4)
+  const [blocked, setBlocked] = useState<ReadonlyMap<string, PlayBlock>>(new Map());
+  const report = useCallback((characterId: string, play: OwnPlay | null, reason?: PlayBlock) => {
     setPlays((previous) => {
       if (!play && !previous.has(characterId)) return previous;
       const next = new Map(previous);
@@ -160,12 +162,19 @@ function useOwnPlay() {
       else next.delete(characterId);
       return next;
     });
+    setBlocked((previous) => {
+      if (previous.get(characterId) === reason) return previous;
+      const next = new Map(previous);
+      if (reason) next.set(characterId, reason);
+      else next.delete(characterId);
+      return next;
+    });
   }, []);
-  return [plays, report] as const;
+  return [plays, report, blocked] as const;
 }
 
 /** Links the reader's own characters in the running encounter to their play state */
-function OwnCharacterLinks({ props, identity, dictionary, sheets, loaded, onPlay }: { props: EncountersAppProps; identity: Identity; dictionary: TranslationDictionary; sheets: ReadonlyMap<string, DerivedSheet>; loaded: LoadedEncounter | null; onPlay: (characterId: string, play: OwnPlay | null) => void }) {
+function OwnCharacterLinks({ props, identity, dictionary, sheets, loaded, onPlay }: { props: EncountersAppProps; identity: Identity; dictionary: TranslationDictionary; sheets: ReadonlyMap<string, DerivedSheet>; loaded: LoadedEncounter | null; onPlay: (characterId: string, play: OwnPlay | null, blocked?: PlayBlock) => void }) {
   const present = useMemo(
     () => (loaded?.encounter ? new Set(deriveState(loaded.events, loaded.authority).combatants.flatMap((item) => (item.characterId ? [item.characterId] : []))) : new Set<string>()),
     [loaded],
@@ -242,7 +251,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const sheets = useCharacterSheets(props, identity, keys);
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const combat = useSheetCombat(sheets, dictionary, props.lang);
-  const [ownPlay, reportPlay] = useOwnPlay();
+  const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
   const [moduleSettings, setModuleSettings] = useState<EncounterModuleSettings>({ lootMode: props.lootMode, reactionSeconds: props.reactionSeconds });
   const lootDefault = moduleSettings.lootMode;
   const changeSettings = async (change: Partial<EncounterModuleSettings>) => {
@@ -660,6 +669,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         pcSpells={combat.spells}
         pcChase={combat.chase}
         ownPlay={ownPlay}
+        blockedPlay={blockedPlay}
         portraits={portraits}
         pictureFor={pictureFor}
         loaded={live}
@@ -767,7 +777,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
   const sheets = useCharacterSheets(props, identity, keys);
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const combat = useSheetCombat(sheets, dictionary, props.lang);
-  const [ownPlay, reportPlay] = useOwnPlay();
+  const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
   const portraits = useCharacterPortraits(props.records, keys);
   // The end screen of the encounter that ended last (G7)
   const finished = running.loaded?.encounter ? null : (running.loaded?.ended ?? null);
@@ -806,6 +816,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
       pcSpells={combat.spells}
       pcChase={combat.chase}
       ownPlay={ownPlay}
+      blockedPlay={blockedPlay}
       portraits={portraits}
       loaded={{ ...running.loaded, encounter: running.loaded.encounter }}
       onChanged={running.reload}
