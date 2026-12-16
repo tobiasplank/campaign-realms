@@ -578,6 +578,8 @@ export interface BackgroundForm {
   skills: Skill[];
   tools: ToolsForm;
   equipment: EquipmentOptionForm[];
+  /** Homebrew mechanics (grant editor) */
+  grants: Grant[];
 }
 
 export const blankBackground = (): BackgroundForm => ({
@@ -590,6 +592,7 @@ export const blankBackground = (): BackgroundForm => ({
   skills: [],
   tools: blankTools(),
   equipment: goldOption(50),
+  grants: [],
 });
 
 export const backgroundFromData = (data: BackgroundData): BackgroundForm => ({
@@ -602,6 +605,7 @@ export const backgroundFromData = (data: BackgroundData): BackgroundForm => ({
   skills: [...data.skills],
   tools: toolsFromData(data.tools),
   equipment: equipmentFromData(data.startingEquipment),
+  grants: [...(data.grants ?? [])],
 });
 
 export const backgroundToData = (form: BackgroundForm): BackgroundData => ({
@@ -612,6 +616,7 @@ export const backgroundToData = (form: BackgroundForm): BackgroundData => ({
   skills: [...form.skills],
   tools: toolsToData(form.tools),
   startingEquipment: equipmentToData(form.equipment, form.tools),
+  ...(form.grants.length > 0 ? { grants: [...form.grants] } : {}),
 });
 
 // ---------------------------------------------------------------------------

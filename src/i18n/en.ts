@@ -2024,6 +2024,7 @@ export const en = {
       benefits: "Benefits",
       equipment: "Equipment",
       toolsEquipment: "Tools & equipment",
+      grants: "Mechanics",
     },
     required: "{field} is required.",
     fields: {

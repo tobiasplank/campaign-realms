@@ -2026,6 +2026,7 @@ export const de: TranslationDictionary = {
       benefits: "Vorteile",
       equipment: "Ausrüstung",
       toolsEquipment: "Werkzeuge & Ausrüstung",
+      grants: "Mechaniken",
     },
     required: "{field} fehlt.",
     fields: {

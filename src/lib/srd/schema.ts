@@ -676,6 +676,8 @@ export interface BackgroundData {
   skills: readonly Skill[];
   tools: ToolProficiencies;
   startingEquipment: readonly EquipmentOption[];
+  /** Homebrew mechanics of campaign backgrounds (plan 20261215_plan_homebrew_mechanics_and_reserve.md, M3 open point) */
+  grants?: readonly Grant[];
 }
 
 export interface FeatData {
@@ -1690,6 +1692,7 @@ function checkBackground(c: Checker, d: Unknown) {
   c.listOf('skills', SKILLS, d.skills, { min: 1 });
   c.tools('tools', d.tools);
   c.equipment('startingEquipment', d.startingEquipment);
+  if (d.grants !== undefined) c.grants('grants', d.grants);
 }
 
 function checkFeat(c: Checker, d: Unknown) {

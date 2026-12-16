@@ -102,6 +102,11 @@ describe('blank option forms', () => {
     expect(validateContentData('background', choice, ['de'])).toEqual([]);
     expect(backgroundToData(backgroundFromData(choice))).toEqual(choice);
     expect(backgroundToData({ ...backgroundFromData(choice), featMode: 'fixed' }).featChoice).toBeUndefined();
+    // Mechanics of a background keep through the form; an empty list leaves no key
+    const withGrants = backgroundToData({ ...blankBackground(), skills: ['stealth'], grants: [{ type: 'drawback', text: { de: 'Test-Nachteil' } }] });
+    expect(validateContentData('background', withGrants, ['de'])).toEqual([]);
+    expect(backgroundToData(backgroundFromData(withGrants))).toEqual(withGrants);
+    expect('grants' in backgroundToData(blankBackground())).toBe(false);
     expect(validateContentData('feat', featToData({ ...blankFeat(), benefits: [named] }, 'de'), ['de'])).toEqual([]);
   });
 

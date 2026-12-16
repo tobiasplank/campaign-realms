@@ -15,6 +15,7 @@
  * - Nothing is saved before the last step; payloads are checked with the
  *   strict parser first.
  */
+import { grantProblem } from '../../../lib/campaignContent/grantDrafts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
@@ -53,7 +54,7 @@ import {
 } from './OptionFields';
 import TemplatePicker, { fetchSrdTemplate, type SrdTemplate } from './TemplatePicker';
 import { gearChoices, gearProblemText, StartingEquipmentFields, ToolProficiencyFields } from './GearFields';
-import type { GiftChoices } from './GrantEditor';
+import GrantEditor, { type GiftChoices } from './GrantEditor';
 import { blankDraft, draftData, isStashedDraftData, textOf, withData, type ContentDraft } from './draft';
 import { clearEditTarget, getEditTarget, setEditTarget, stashDraft, takeStashedDraft, type StashedDraft } from './handoff';
 import { statBlockChoices } from './statBlockRefs';
@@ -833,6 +834,10 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         backgroundProblem(draft.background, dictionary, featsWithVariants),
       ),
       step('equipment', t.steps.toolsEquipment, equipmentFields(data.background, setBackground, true), (draft) => equipmentProblem(draft.background)),
+      step('grants', t.steps.grants, <GrantEditor grants={data.background.grants} onChange={(grants) => setBackground({ grants })} lang={lang} dictionary={dictionary} gifts={gifts} />, (draft) => {
+        const problem = grantProblem(draft.background.grants, lang);
+        return problem ? dictionary.contentWizard.grants.problems[problem] : null;
+      }),
     );
   }
 

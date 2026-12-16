@@ -457,6 +457,7 @@ export function resolveBuild(stored: CharacterBuild, content: RulesContent): Res
       const [pick] = resolver.slot({ id: 'background.feat', kind: 'feat', count: 1, options: backgroundFeatOptions(content, data.featChoice), source: 'background', label: background.name });
       if (pick) resolver.feat(pick, null, 'background', `background.feat.${refKey(pick)}`, 'background', 1);
     }
+    resolver.grantList(data.grants, 'background.grants', { ref: background.ref, source: 'background', label: background.name }, 0);
   }
 
   for (const cls of classes) resolveClass(resolver, content, cls, features, equipment, classOptions);
