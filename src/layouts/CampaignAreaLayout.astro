@@ -17,8 +17,8 @@ interface Props {
   /** Name of the area for the browser tab */
   title: string;
   current?: RibbonArea;
-  /** 'wide' for tables and editors; 'default' for reading width */
-  width?: 'default' | 'wide';
+  /** 'wide' for tables and editors; 'default' for reading width; 'stage' for the running fight (full width, little padding) */
+  width?: 'default' | 'wide' | 'stage';
 }
 
 const { campaign, userRole, locale, title, current, width = 'default' } = Astro.props;
@@ -27,7 +27,7 @@ const { campaign, userRole, locale, title, current, width = 'default' } = Astro.
 <CampaignWorkspaceLayout campaign={campaign} userRole={userRole} locale={locale} current={current} pageTitle={title} sidebarCollapsed>
   <!-- relative: absolutely positioned content (hidden inputs, popovers) stays in this scroll area -->
   <div class="relative h-full w-full overflow-y-auto select-text">
-    <div class:list={['mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8', width === 'wide' ? 'max-w-7xl' : 'max-w-5xl']}>
+    <div class:list={['mx-auto w-full', width === 'stage' ? 'px-3 py-3 sm:px-4 sm:py-4' : 'px-4 sm:px-6 lg:px-8 py-6 sm:py-8', width === 'wide' ? 'max-w-7xl' : width === 'stage' ? 'max-w-none' : 'max-w-5xl']}>
       <slot />
     </div>
   </div>

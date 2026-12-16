@@ -1,7 +1,8 @@
 /**
- * Encounters page (phase P5): DM roles prepare encounters (P5c), start a
+ * Encounters pages (phase P5): DM roles prepare encounters (P5c), start a
  * prepared or a quick one and run it (P5d); players follow the running one
- * and roll their own initiative. Prepared encounters are DM-only campaign
+ * and roll their own initiative. The running fight lives on its own page
+ * (`view` 'fight', plan session one feedback S1); the list page points there. Prepared encounters are DM-only campaign
  * content; running encounters are encrypted events. Everything is
  * decrypted in the browser.
  */
@@ -26,7 +27,7 @@ import { loadStatBlock } from '../../lib/companions/creatures';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
-import { showToast } from '../../lib/ui/toast';
+import { queueToast, showToast } from '../../lib/ui/toast';
 import { campOf, PARTICIPANT_LABEL_MAX, participantKey, type EncounterPayload, type EncounterSide, type ParticipantSource, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { fightParam, parseFightParam } from '../../lib/world/secret';
 import { fightLabelTarget, takeHandoff } from '../../lib/ui/handoff';
@@ -73,6 +74,10 @@ interface EncountersAppProps {
   lang: Locale;
   userId: string;
   campaignId: string;
+  /** `/campaigns/<public_id>`, for the fight, list and distribution pages */
+  campaignBase: string;
+  /** 'list': prepared encounters and the end screen; 'fight': the running fight (S1) */
+  view: 'list' | 'fight';
   isDm: boolean;
   records: CampaignCharacterRecord[];
   /** The reader's own characters in this campaign */
@@ -94,6 +99,9 @@ const RUNNING_TABLES = ['campaign_encounters', 'campaign_encounter_events', 'cam
 type Editing = { id: string | null } | { quick: true; extra?: PreparedParticipant; pursuit?: true } | null;
 
 const ENCOUNTER_PARAM = 'encounter';
+
+const fightHref = (base: string) => `${base}/fight`;
+const listHref = (base: string) => `${base}/encounters`;
 
 function editingFromUrl(): Editing {
   if (typeof window === 'undefined') return null;
@@ -213,6 +221,39 @@ function useRunningEncounter(campaignId: string, identity: Identity) {
   const reload = useCallback(() => setRun((count) => count + 1), []);
   useRealtime(campaignId, RUNNING_TABLES, reload, { throttleMs: 250 });
   return { loaded, failed, reload };
+}
+
+/** List page while a fight runs: the way to it (S1) */
+function RunningBanner({ t, title, href }: { t: TranslationDictionary['encounters']; title: string; href: string }) {
+  return (
+    <section className="flex flex-wrap items-center gap-3 rounded-xl border border-line-accent bg-surface-hover px-4 py-3" aria-labelledby="fight-running">
+      <Icon name="swords" className="text-accent" />
+      <div className="min-w-0 flex-1">
+        <p id="fight-running" className="text-sm font-semibold text-fg">
+          {formatMessage(t.stage.running, { title: title || t.run.untitled })}
+        </p>
+        <p className="text-xs text-fg-secondary">{t.stage.runningHint}</p>
+      </div>
+      <a className="realm-btn realm-btn--primary realm-btn--md" href={href}>
+        <Icon name="chevron-right" />
+        {t.stage.join}
+      </a>
+    </section>
+  );
+}
+
+/** Fight page without a running fight: back to the list (S1) */
+function NoFight({ t, href }: { t: TranslationDictionary['encounters']; href: string | null }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <p className="text-sm text-fg-muted">{t.stage.noneRunning}</p>
+      {href && (
+        <a className="realm-btn realm-btn--secondary realm-btn--sm" href={href}>
+          {t.stage.toList}
+        </a>
+      )}
+    </div>
+  );
 }
 
 function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & { identity: Identity; dictionary: TranslationDictionary }) {
@@ -338,9 +379,9 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         ...(!lost && reward.trinket ? { trinkets: [reward.trinket] } : {}),
         ...(result ? { result } : {}),
       });
-      window.location.assign(window.location.pathname.replace(/\/encounters\/?$/, '/players/distribute') + '?loot=1');
+      window.location.assign(`${props.campaignBase}/players/distribute?loot=1`);
     },
-    [keys, props.campaignId, lootContext, defeatedFacts],
+    [keys, props.campaignId, props.campaignBase, lootContext, defeatedFacts],
   );
 
   // `?start=<id>` (from the planning module) opens the start form of a prepared encounter once
@@ -370,7 +411,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       showToast(t.fightMissing, 'warning');
       return;
     }
-    if (running.loaded.encounter) void addToRunning(option, fight.label || undefined);
+    if (running.loaded.encounter) void addToRunning(option, fight.label || undefined, true);
     else {
       setEditing({ quick: true, extra: { key: participantKey(), source: fight.source, ref: fight.ref, count: 1, side: 'enemies', ...(fight.label ? { label: fight.label } : {}) } });
     }
@@ -426,7 +467,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       }),
     [parties.memberships, characterNames],
   );
-  const campaignBase = typeof window === 'undefined' ? '' : window.location.pathname.replace(/\/encounters\/?$/, '');
+  const campaignBase = props.campaignBase;
   const details = useCallback(
     (option: Pick<SourceOption, 'source' | 'ref' | 'name'>) => (
       <ParticipantDetails
@@ -541,17 +582,16 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       // A prepared pursuit starts right away (phase E6)
       if (payload.pursuit) events.push({ scope: 'all', event: { t: 'chase', ...payload.pursuit } });
       await launchEncounter(props.campaignId, keys, events);
-      showToast(t.started);
-      setEditing(null);
+      queueToast(t.started);
       setStarting(null);
-      running.reload();
       // The list sorts and filters by when a prepared encounter was last played
       const stored = preparedId ? prepared?.find((item) => item.id === preparedId) : undefined;
       if (stored) {
-        void savePreparedEncounter(props.campaignId, { ...stored.payload, playedAt: new Date().toISOString() }, stored, keys, identity)
-          .then(reload)
-          .catch((err) => console.error('[encounters] Marking the encounter as played failed:', err));
+        await savePreparedEncounter(props.campaignId, { ...stored.payload, playedAt: new Date().toISOString() }, stored, keys, identity).catch((err: unknown) =>
+          console.error('[encounters] Marking the encounter as played failed:', err),
+        );
       }
+      window.location.assign(fightHref(props.campaignBase));
     } catch (err) {
       console.error('[encounters] Starting failed:', err);
       showToast(err instanceof EventCheckError ? eventProblemText(err) : t.startFailed, 'danger');
@@ -562,7 +602,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   };
 
   /** Adds participants to the running encounter (monsters roll at once) */
-  const addToRunning = async (option: SourceOption, label?: string) => {
+  const addToRunning = async (option: SourceOption, label?: string, fromLink = false) => {
     const encounter = running.loaded?.encounter;
     if (!keys || !encounter || !running.loaded) return;
     const state = deriveState(running.loaded.events, running.loaded.authority);
@@ -584,6 +624,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       await appendEvents(props.campaignId, encounter.id, keys, events, state.combatants.length);
       showToast(formatMessage(t.joined, { name: label || option.name }));
       running.reload();
+      if (props.view === 'list' && fromLink) window.location.assign(fightHref(props.campaignBase));
     } catch (err) {
       console.error('[encounters] Adding failed:', err);
       showToast(err instanceof EventCheckError ? eventProblemText(err) : t.run.sendFailed, 'danger');
@@ -643,7 +684,28 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   if (!prepared || !sources || !keys || !running.loaded) return <Icon name="loader" className="animate-spin text-accent" />;
 
   const live = running.loaded.encounter ? { ...running.loaded, encounter: running.loaded.encounter } : null;
-  if (live) {
+  const summary = finished && finishedState && !endMarks.closed && (
+    <EncounterSummary
+      dictionary={dictionary}
+      lang={props.lang}
+      state={finishedState}
+      endedAt={finished.endedAt}
+      portraits={portraits}
+      onClose={() => endMarks.add('closed')}
+      onDistribute={() => distribute(finishedState)}
+      distributed={endMarks.distributed}
+      busy={distributing}
+    />
+  );
+  if (props.view === 'fight' && !live)
+    return (
+      <div className="space-y-6">
+        {summary}
+        <NoFight t={t} href={listHref(props.campaignBase)} />
+      </div>
+    );
+  const banner = live && props.view === 'list' ? <RunningBanner t={t} title={deriveState(live.events, live.authority).title} href={fightHref(props.campaignBase)} /> : null;
+  if (live && props.view === 'fight') {
     const state = deriveState(live.events, live.authority);
     // Characters and NPCs are single persons: once in the encounter, they can't be added again
     const taken = new Set(
@@ -702,6 +764,8 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         ? (prepared.find((item) => item.id === editing.id)?.payload ?? null)
         : null;
     return (
+      <div className="space-y-6">
+      {banner}
       <EncounterWizard
         key={quick ? (editing.pursuit ? 'quick-pursuit' : 'quick') : (editing.id ?? 'new')}
         dictionary={dictionary}
@@ -722,24 +786,14 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         cancelHref={window.location.pathname}
         onSubmit={(payload, surprised) => void (quick ? start(payload, surprised) : save(payload))}
       />
+      </div>
     );
   }
 
   return (
     <div className="space-y-8">
-    {finished && finishedState && !endMarks.closed && (
-      <EncounterSummary
-        dictionary={dictionary}
-        lang={props.lang}
-        state={finishedState}
-        endedAt={finished.endedAt}
-        portraits={portraits}
-        onClose={() => endMarks.add('closed')}
-        onDistribute={() => distribute(finishedState)}
-        distributed={endMarks.distributed}
-        busy={distributing}
-      />
-    )}
+    {banner}
+    {summary}
     <EncounterList
       dictionary={dictionary}
       lang={props.lang}
@@ -749,6 +803,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       partyMembers={partyMembers}
       starting={starting}
       busy={busy}
+      fightRunning={live !== null}
       lootMode={lootDefault}
       onLootMode={(mode) => void changeSettings({ lootMode: mode })}
       reactionSeconds={moduleSettings.reactionSeconds}
@@ -785,15 +840,21 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
   // Opponents still hidden when the fight ended stay unknown to players
   const finishedState = useMemo(() => (finished && running.loaded ? playerView(deriveState(running.loaded.events, running.loaded.authority)) : null), [finished, running.loaded]);
 
+  // Players have nothing else on the list page: a running fight takes them to its page (S1)
+  const toFight = props.view === 'list' && !!running.loaded?.encounter;
+  useEffect(() => {
+    if (toFight) window.location.replace(fightHref(props.campaignBase));
+  }, [toFight, props.campaignBase]);
+
   if (running.failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
-  if (!running.loaded || !keys) return <Icon name="loader" className="animate-spin text-accent" />;
+  if (!running.loaded || !keys || toFight) return <Icon name="loader" className="animate-spin text-accent" />;
   if (!running.loaded.encounter)
     return (
       <div className="space-y-4">
         {finished && finishedState && !endMarks.closed && (
           <EncounterSummary dictionary={dictionary} lang={props.lang} state={finishedState} endedAt={finished.endedAt} portraits={portraits} onClose={() => endMarks.add('closed')} />
         )}
-        <p className="text-sm text-fg-muted">{t.playerWaiting}</p>
+        {props.view === 'fight' ? <NoFight t={t} href={null} /> : <p className="text-sm text-fg-muted">{t.playerWaiting}</p>}
       </div>
     );
   return (

@@ -37,6 +37,8 @@ interface EncounterListProps {
   /** Encounter whose start form is open */
   starting: string | null;
   busy: boolean;
+  /** A fight runs: nothing else starts until it ended (S1) */
+  fightRunning: boolean;
   /** The campaign's loot mode for new encounters */
   lootMode: LootMode;
   onLootMode: (mode: LootMode) => void;
@@ -115,10 +117,10 @@ export default function EncounterList(props: EncounterListProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-serif text-xl font-bold text-heading">{t.prepared}</h2>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" icon="zap" onClick={props.onQuick}>
+          <Button variant="secondary" size="sm" icon="zap" disabled={props.fightRunning} onClick={props.onQuick}>
             {t.quickEncounter}
           </Button>
-          <Button variant="secondary" size="sm" icon="footprints" onClick={props.onQuickPursuit}>
+          <Button variant="secondary" size="sm" icon="footprints" disabled={props.fightRunning} onClick={props.onQuickPursuit}>
             {t.quickPursuit}
           </Button>
           <Button variant="primary" size="sm" icon="plus" onClick={props.onNew}>
@@ -244,7 +246,7 @@ export default function EncounterList(props: EncounterListProps) {
                 {props.starting === item.id && (
                   <div className="flex flex-wrap items-end gap-3 border-t border-line-subtle pt-3">
                     <SelectField<Surprise> label={t.surprise} value={surprise} options={surpriseOptions} onChange={setSurprise} hint={t.surpriseHint} className="max-w-xs" />
-                    <Button variant="primary" icon="swords" busy={props.busy} onClick={() => props.onStart(item, surprise)}>
+                    <Button variant="primary" icon="swords" busy={props.busy} disabled={props.fightRunning} onClick={() => props.onStart(item, surprise)}>
                       {t.startNow}
                     </Button>
                   </div>

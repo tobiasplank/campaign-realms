@@ -1,47 +1,19 @@
 ---
 /**
  * Encounters (plan 20261211_plan_campaign_dashboard_modules.md section 5,
- * phase P5): DM roles prepare and run encounters, players follow the
- * running one. Only available when the encounters module is on.
+ * phase P5): DM roles prepare and start encounters; the running fight has its
+ * own page (`fight.astro`, plan session one feedback S1). Only available when
+ * the encounters module is on.
  */
-import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
-import EncountersApp from '../../../components/encounters/EncountersApp';
+import EncountersPage from '../../../components/encounters/EncountersPage.astro';
 import { memberPage } from '../../../lib/campaignContent/pages';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
-import { isCampaignDm } from '../../../lib/rbac';
-import { loadCampaignPlayers, loadOwnCharacters } from '../../../lib/characters/server';
-import { loadWizardContent } from '../../../lib/srd/load';
-import { parseEncounterSettings } from '../../../lib/encounters/settings';
-const { t } = Astro.locals;
 
 const page = await memberPage(Astro);
 if (page instanceof Response) return page;
-const { campaign, locale, publicId, role } = page;
 const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
-if (!modules.encounters) return Astro.redirect(campaignPath(publicId));
-const isDm = isCampaignDm(role);
-const xpUsed = page.workspace.character_rules?.advancement === 'xp';
-// The sheets give initiative modifiers; the play states take hit point changes (P6b)
-const [{ records: allRecords }, own, sources, moduleRow] = await Promise.all([
-  loadCampaignPlayers(page.supabase, campaign.id),
-  loadOwnCharacters(page.supabase, page.userId, { sections: ['sheet', 'state'] }),
-  loadWizardContent(page.supabase, locale),
-  page.supabase.from('campaigns').select('module_settings').eq('id', campaign.id).maybeSingle(),
-]);
-const { lootMode, reactionSeconds } = parseEncounterSettings(moduleRow.data?.module_settings);
-// Drafts (sheets still in the wizard) never take part; missing DM approval doesn't matter
-const records = allRecords.filter((record) => record.status === 'complete');
-const ownRecords = own.filter((record) => record.campaignId === campaign.id && record.status === 'complete');
+if (!modules.encounters) return Astro.redirect(campaignPath(page.publicId));
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('encounters.pageTitle')} current="encounters" width={isDm ? 'wide' : 'default'}>
-  <div class="space-y-6">
-    <header class="space-y-2">
-      <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
-      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('encounters.title')}</h1>
-      <p class="max-w-3xl text-sm text-fg-secondary">{t(isDm ? 'encounters.intro' : 'encounters.introPlayer')}</p>
-    </header>
-    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} records={records} ownRecords={ownRecords} sources={sources} xpUsed={xpUsed} lootMode={lootMode} reactionSeconds={reactionSeconds} />
-  </div>
-</CampaignAreaLayout>
+<EncountersPage page={page} view="list" />
