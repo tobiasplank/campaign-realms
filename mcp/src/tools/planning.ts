@@ -186,8 +186,16 @@ export function planningTools({ session }: ToolContext): Tool[] {
           const added = markdownToDoc(markdown).content.length;
           const dm = open.keys.keys.dm;
           if (!dm) return fail('The DM key of this campaign is not available on this device.');
-          const live = await appendWhileLive({ campaignId: open.summary.id, entryId: entry.id, dm, blocks: payload.doc.content.slice(payload.doc.content.length - added) });
-          await savePlanEntry(open.summary.id, payload, entry, open.keys, open.identity);
+          const live = await appendWhileLive({
+            campaignId: open.summary.id,
+            entryId: entry.id,
+            dm,
+            stored: entry.payload.doc,
+            blocks: payload.doc.content.slice(payload.doc.content.length - added),
+            store: async () => {
+              await savePlanEntry(open.summary.id, payload, entry, open.keys, open.identity);
+            },
+          });
           return {
             text: live === 'appended' ? `Extended planning entry ${entry.id}; the editors who have it open see the addition now.` : `Extended planning entry ${entry.id}.`,
             structured: { id: entry.id, live: live === 'appended' },

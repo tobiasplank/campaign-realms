@@ -15,7 +15,7 @@ describe('MCP runtime (plan MCP server, M1)', () => {
     expect(mayRequest('GET', at(`/api/campaigns/${ID}/inventory`))).toBe(true);
     expect(mayRequest('post', at('/api/auth/login'))).toBe(true);
     expect(mayRequest('POST', at('/api/auth/mfa/challenge'))).toBe(true);
-    expect(mayRequest('PUT', at(`/api/campaigns/${ID}/content/${OTHER}`))).toBe(true);
+    expect(mayRequest('PUT', at(`/api/campaigns/${ID}/content/${OTHER}`), JSON.stringify({ kind: 'plan_entry', visibility: 'gm' }))).toBe(true);
     expect(mayRequest('PUT', at(`/api/campaigns/${ID}/journal?x=1`))).toBe(true);
     expect(mayRequest('POST', at(`/api/campaigns/${ID}/planning-live`))).toBe(true);
     expect(mayRequest('POST', at('/api/characters'))).toBe(true);
@@ -49,6 +49,16 @@ describe('MCP runtime (plan MCP server, M1)', () => {
     for (const [method, path] of appOnly) expect(mayRequest(method, at(path)), `${method} ${path}`).toBe(false);
   });
 
+  it('stores campaign content only of the assistant\'s kinds', () => {
+    const put = (body: unknown) => mayRequest('PUT', at(`/api/campaigns/${ID}/content/${OTHER}`), body);
+    for (const kind of ['world', 'journal', 'plan_folder', 'plan_entry', 'quest', 'quest_secret', 'quest_veil', 'text_fragment', 'wiki', 'calendar', 'encounter']) expect(put(JSON.stringify({ kind })), kind).toBe(true);
+    for (const kind of ['shop', 'shop_secret', 'ruleset', 'class', 'item', 'party', 'item_conditions', 'world_secret', 'quest_settings']) expect(put(JSON.stringify({ kind })), kind).toBe(false);
+    expect(put(undefined)).toBe(false);
+    expect(put('not json')).toBe(false);
+    expect(put(JSON.stringify({ kind: 1 }))).toBe(false);
+    expect(put(new Blob(['{"kind":"world"}']))).toBe(false);
+  });
+
   it('answers refused writes itself, without a request to the server', async () => {
     const native = vi.fn(async () => new Response('{}'));
     installRuntime(at('/'), native);
@@ -56,7 +66,8 @@ describe('MCP runtime (plan MCP server, M1)', () => {
     expect(refused.status).toBe(403);
     expect(await refused.json()).toEqual({ success: false, error: APP_ONLY });
     expect(native).not.toHaveBeenCalled();
-    await fetch(`/api/campaigns/${ID}/content/${OTHER}`, { method: 'PUT', body: '{}' });
+    await fetch(`/api/campaigns/${ID}/content/${OTHER}`, { method: 'PUT', body: JSON.stringify({ kind: 'journal' }) });
+    await fetch(`/api/campaigns/${ID}/content/${OTHER}`, { method: 'PUT', body: JSON.stringify({ kind: 'shop' }) });
     await fetch(new Request(at(`/api/characters/${OTHER}`), { method: 'DELETE' }));
     expect(native).toHaveBeenCalledTimes(1);
   });

@@ -9,6 +9,7 @@
  * Writes outside the assistant's own (`ASSISTANT_WRITES`, decision D6) never
  * leave the device.
  */
+import { isObject } from '../../src/lib/validate';
 
 /** Cookie jar of one session: name to value, in memory only */
 export class CookieJar {
@@ -81,7 +82,7 @@ const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
 /**
  * The only writes the assistant may send (decision D6): signing in, campaign
- * content, private journal entries, the planning live channel, a new
+ * content of the assistant's kinds, private journal entries, the planning live channel, a new
  * character draft and its sections. Everything else stays an action of the
  * member in the app: releasing quests and setting their status, approvals,
  * confirming loot, trades and shop decisions, keys, invites, members,
@@ -89,21 +90,46 @@ const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
  * admin. A tool that would need one of them is refused here, before the
  * request leaves the device, whatever the domain code underneath does.
  */
+const CONTENT_PUT = new RegExp(`^/api/campaigns/${ID}/content/${ID}$`);
+
+/**
+ * Kinds of campaign content the assistant stores (the `kind` of a content
+ * PUT is plaintext): world register, journal, planning, quests (with their
+ * DM part, the outsiders' veil and secret passages that `saveQuest` writes
+ * along), codex, calendar and prepared encounters. Shops, item conditions,
+ * rules content and its manifest, parties and everything else stay in the
+ * app, even where the member's rights would allow them.
+ */
+export const ASSISTANT_CONTENT_KINDS: ReadonlySet<string> = new Set(['world', 'journal', 'plan_folder', 'plan_entry', 'quest', 'quest_secret', 'quest_veil', 'text_fragment', 'wiki', 'calendar', 'encounter']);
+
 export const ASSISTANT_WRITES: readonly { method: string; path: RegExp }[] = [
   { method: 'POST', path: /^\/api\/auth\/login$/ },
   { method: 'POST', path: /^\/api\/auth\/mfa\/challenge$/ },
-  { method: 'PUT', path: new RegExp(`^/api/campaigns/${ID}/content/${ID}$`) },
+  { method: 'PUT', path: CONTENT_PUT },
   { method: 'PUT', path: new RegExp(`^/api/campaigns/${ID}/journal$`) },
   { method: 'POST', path: new RegExp(`^/api/campaigns/${ID}/planning-live$`) },
   { method: 'POST', path: /^\/api\/characters$/ },
   { method: 'PUT', path: new RegExp(`^/api/characters/${ID}/sections/[a-z_]+$`) },
 ];
 
-/** Reads always pass; a write only when it is one of the assistant's own */
-export function mayRequest(method: string, url: URL): boolean {
+/** The `kind` of a content PUT body; anything unreadable counts as none */
+function contentKind(body: unknown): string | null {
+  if (typeof body !== 'string') return null;
+  try {
+    const value: unknown = JSON.parse(body);
+    return isObject(value) && typeof value.kind === 'string' ? value.kind : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Reads always pass; a write only when it is one of the assistant's own, content only of its kinds */
+export function mayRequest(method: string, url: URL, body?: unknown): boolean {
   const verb = method.toUpperCase();
   if (verb === 'GET' || verb === 'HEAD') return true;
-  return ASSISTANT_WRITES.some((allowed) => allowed.method === verb && allowed.path.test(url.pathname));
+  if (!ASSISTANT_WRITES.some((allowed) => allowed.method === verb && allowed.path.test(url.pathname))) return false;
+  if (verb === 'PUT' && CONTENT_PUT.test(url.pathname)) return ASSISTANT_CONTENT_KINDS.has(contentKind(body) ?? '');
+  return true;
 }
 
 export const APP_ONLY = 'This action is only possible in the CampaignRealms app; the assistant does not do it. Ask the user to do it there.';
@@ -128,7 +154,7 @@ export function installRuntime(base: URL, nativeFetch: typeof fetch = globalThis
   const wrapped: typeof fetch = async (input, init) => {
     const url = resolveTarget(input, base);
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
-    if (!mayRequest(method, url)) return Response.json({ success: false, error: APP_ONLY }, { status: 403 });
+    if (!mayRequest(method, url, init?.body)) return Response.json({ success: false, error: APP_ONLY }, { status: 403 });
     const headers = new Headers(input instanceof Request ? input.headers : undefined);
     new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
     if (jar.size > 0) headers.set('cookie', jar.header());
