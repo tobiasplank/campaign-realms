@@ -2,17 +2,19 @@
  * Read tools for the other parts of a campaign (plan
  * 20261215_plan_claude_mcp_server.md, M2): members and characters (for
  * `@[character:<id>]` mentions and journal entries about them), the
- * in-game calendar (dates for journal entries), shops and, for DM roles,
- * the prepared encounters. Everything is read through the loaders the
+ * in-game calendar (dates for journal entries; DM roles move its date as
+ * the calendar panel does), shops and, for DM roles, the prepared
+ * encounters. Everything is read through the loaders the
  * pages use, so the member sees exactly what the app shows them.
  */
 import type { Tool, ToolResult } from '../protocol';
-import { CAMPAIGN_PROPERTY, campaignArg, choice, only, text } from '../input';
+import { CAMPAIGN_PROPERTY, campaignArg, choice, InputError, objectArg, only, text } from '../input';
+import type { PlainObject } from '../../../src/lib/validate';
 import { loadTranslations, type Locale } from '../../../src/i18n';
 import { fetchCampaignPlayers } from '../../../src/lib/characters/client';
 import { openCharacterCards, type CardSummary } from '../../../src/lib/campaign/characterCards';
-import { loadCalendar } from '../../../src/lib/calendar/store';
-import { formatGameDate, type CalendarPayload } from '../../../src/lib/calendar';
+import { loadCalendar, saveCalendar } from '../../../src/lib/calendar/store';
+import { addDays, addMonths, CALENDAR_LIMITS, formatGameDate, isValidDate, type CalendarPayload, type GameDate } from '../../../src/lib/calendar';
 import { loadShops, type OpenShop } from '../../../src/lib/shops';
 import { loadPreparedEncounters, type OpenEncounter } from '../../../src/lib/encounters/sources';
 import { loadWorldNodes, type WorldNode } from '../../../src/lib/world';
@@ -42,6 +44,27 @@ export function calendarText(calendar: CalendarPayload, formats: Parameters<type
   const months = calendar.months.map((month, index) => `${index + 1}. ${month.name} (${month.days} days)`).join(', ');
   const weekdays = calendar.weekdays.length ? calendar.weekdays.join(', ') : 'none';
   return `Current in-game date: ${formatGameDate(calendar, calendar.current, formats)}\nMonths: ${months}\nWeekdays: ${weekdays}`;
+}
+
+const STEP_MAX = 36_500;
+
+const wholeNumber = (input: PlainObject, key: string, min: number, max: number): number => {
+  const value = input[key];
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) throw new InputError(`"${key}" must be a whole number from ${min} to ${max}.`);
+  return value;
+};
+
+/** The new date: `days` or `months` from the current one, or a `date` with month counted from 1 */
+export function movedDate(calendar: CalendarPayload, input: PlainObject): GameDate {
+  const given = ['days', 'months', 'date'].filter((key) => input[key] !== undefined);
+  if (given.length !== 1) throw new InputError('Give exactly one of "days", "months" or "date".');
+  if (input.days !== undefined) return addDays(calendar, calendar.current, wholeNumber(input, 'days', -STEP_MAX, STEP_MAX));
+  if (input.months !== undefined) return addMonths(calendar, calendar.current, wholeNumber(input, 'months', -1200, 1200));
+  const date = objectArg(input, 'date');
+  only(date, ['year', 'month', 'day']);
+  const wanted = { year: wholeNumber(date, 'year', 1, CALENDAR_LIMITS.year), month: wholeNumber(date, 'month', 1, calendar.months.length) - 1, day: wholeNumber(date, 'day', 1, CALENDAR_LIMITS.daysPerMonth) };
+  if (!isValidDate(calendar, wanted)) throw new InputError(`"${calendar.months[wanted.month]?.name ?? 'This month'}" has ${calendar.months[wanted.month]?.days ?? 0} days.`);
+  return wanted;
 }
 
 const nodeTitle = (nodes: readonly WorldNode[], id: string | null): string | null => (id ? (nodes.find((node) => node.id === id)?.payload.title ?? null) : null);
@@ -114,6 +137,40 @@ export function overviewTools({ session }: ToolContext): Tool[] {
           const calendar = await loadCalendar(open.summary.id, open.keys, open.identity);
           if (!calendar) return { text: 'This campaign has no in-game calendar yet; DM roles set it up on the world page.' };
           return { text: calendarText(calendar.payload, (await loadTranslations(lang)).calendar.formats), structured: { current: calendar.payload.current } };
+        } catch (err) {
+          return fail(explain(err));
+        }
+      },
+    },
+    {
+      name: 'calendar_advance',
+      title: 'Move the in-game date',
+      description: 'DM roles: moves the campaign\'s current in-game date as the calendar panel does: by days or months (negative goes back), or to a date (month counted from 1). Every member sees the new date.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          ...CAMPAIGN_PROPERTY,
+          days: { type: 'integer', minimum: -STEP_MAX, maximum: STEP_MAX },
+          months: { type: 'integer', minimum: -1200, maximum: 1200 },
+          date: { type: 'object', properties: { year: { type: 'integer' }, month: { type: 'integer', minimum: 1 }, day: { type: 'integer', minimum: 1 } }, required: ['year', 'month', 'day'], additionalProperties: false },
+          ...LANGUAGE,
+        },
+        required: ['campaign'],
+        additionalProperties: false,
+      },
+      async call(input) {
+        only(input, ['campaign', 'days', 'months', 'date', 'language']);
+        const publicId = campaignArg(input);
+        const lang: Locale = choice(input, 'language', ['en', 'de'] as const, 'en');
+        try {
+          const open = await session.open(publicId);
+          requireDm(open);
+          const calendar = await loadCalendar(open.summary.id, open.keys, open.identity);
+          if (!calendar) return fail('This campaign has no in-game calendar yet; DM roles set it up on the world page.');
+          const current = movedDate(calendar.payload, input);
+          const formats = (await loadTranslations(lang)).calendar.formats;
+          await saveCalendar(open.summary.id, { ...calendar.payload, current }, calendar, open.keys, open.identity);
+          return { text: `The in-game date moved from ${formatGameDate(calendar.payload, calendar.payload.current, formats)} to ${formatGameDate(calendar.payload, current, formats)}.`, structured: { current } };
         } catch (err) {
           return fail(explain(err));
         }

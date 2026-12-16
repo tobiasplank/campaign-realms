@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { calendarText, rosterLines } from '../tools/overview';
+import { calendarText, movedDate, rosterLines } from '../tools/overview';
+import { InputError } from '../input';
 import type { CalendarPayload } from '../../../src/lib/calendar';
 
 describe('campaign overview reads (plan MCP server, M2)', () => {
@@ -16,5 +17,25 @@ describe('campaign overview reads (plan MCP server, M2)', () => {
     expect(text).toContain('Current in-game date: 4 Thaw 12 AR');
     expect(text).toContain('1. Frost (30 days), 2. Thaw (30 days)');
     expect(text).toContain('Weekdays: none');
+  });
+});
+
+describe('calendar_advance (plan MCP server, calendar)', () => {
+  const calendar: CalendarPayload = { v: 1, months: [{ name: 'Frost', days: 30 }, { name: 'Thaw', days: 28 }], weekdays: [], yearLabel: '', firstWeekday: 0, current: { year: 3, month: 0, day: 29 } };
+
+  it('moves by days or months, or to a date with the month counted from 1', () => {
+    expect(movedDate(calendar, { days: 3 })).toEqual({ year: 3, month: 1, day: 2 });
+    expect(movedDate(calendar, { days: -29 })).toEqual({ year: 2, month: 1, day: 28 });
+    expect(movedDate(calendar, { months: 1 })).toEqual({ year: 3, month: 1, day: 28 });
+    expect(movedDate(calendar, { date: { year: 4, month: 2, day: 28 } })).toEqual({ year: 4, month: 1, day: 28 });
+  });
+
+  it('rejects two steps at once, bad numbers and days the month lacks', () => {
+    expect(() => movedDate(calendar, {})).toThrow(InputError);
+    expect(() => movedDate(calendar, { days: 1, months: 1 })).toThrow(InputError);
+    expect(() => movedDate(calendar, { days: 1.5 })).toThrow(InputError);
+    expect(() => movedDate(calendar, { date: { year: 4, month: 2, day: 29 } })).toThrow(InputError);
+    expect(() => movedDate(calendar, { date: { year: 4, month: 3, day: 1 } })).toThrow(InputError);
+    expect(() => movedDate(calendar, { date: { year: 4, month: 1, day: 1, hour: 2 } })).toThrow(InputError);
   });
 });

@@ -37,7 +37,7 @@ export const GUIDE = `# CampaignRealms for the assistant
 - Planning: plan_list, plan_read, plan_write (Markdown; a folder by id or by title, created when missing), plan_append.
 - Quests: quest_list, quest_read, quest_create (always a draft; public part in summary, text and objectives, secrets in dmNotes and hiddenObjectives).
 - Codex: codex_list, codex_read, codex_write (Markdown, optionally linked to a world node), codex_append.
-- Campaign overview: campaign_roster (members, characters as @[character:<id>]), calendar_get (in-game date for journal entries), shop_list, encounter_list (DM roles).
+- Campaign overview: campaign_roster (members, characters as @[character:<id>]), calendar_get (in-game date for journal entries), calendar_advance (DM roles: move the date by days or months or set it, e.g. after a session report says how much time passed), shop_list, encounter_list (DM roles).
 - Encounters (DM roles): encounter_prepare (name, the description players read, DM notes, place, tags and opponents from the SRD or the campaign's creatures; only stored, the DM sets loot and difficulty and runs it in the app). Only SRD monsters or the user's own creatures, never monsters from other books.
 - Chat and rolls: chat_read (latest messages and rolls in time order, optionally since a date). Use it to summarize a session into a journal entry or session report; the assistant never posts in the chat or rolls for the member.
 - Running fight: encounter_state (round, whose turn, health and conditions, latest events; DM roles also see hit points, Armor Class and hidden opponents). Use it to summarize the fight or to advise the member on their turn; the member acts in the app.
