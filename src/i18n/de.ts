@@ -2517,7 +2517,7 @@ export const de: TranslationDictionary = {
       nodeMac: "Installiere Node.js 22 oder neuer, zum Beispiel mit Homebrew, und prüfe die Version.",
       fetchStep: "Lade das Programm in einen Ordner deines Benutzers und prüfe es gegen die veröffentlichte Prüfsumme (der letzte Befehl antwortet mit „OK“):",
       addStep: "Füge es Claude Code für alle deine Ordner hinzu:",
-      checkStep: "Prüfe, ob Claude Code es sieht, starte dann Claude Code und bitte es, sich mit CampaignRealms zu verbinden:",
+      checkStep: "Prüfe, ob Claude Code es sieht, starte dann Claude Code und bitte es, sich mit CampaignRealms zu verbinden. Steht in der Liste „Not checked (folder not trusted)“, starte claude einmal in diesem Ordner, bestätige, dass du ihm vertraust, und prüfe erneut:",
       codeHeading: "Windows und andere Clients",
       codeNeeds: "Braucht Node.js 22 oder neuer (nodejs.org).",
       codeDownload: "Programm herunterladen",

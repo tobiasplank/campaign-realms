@@ -2515,7 +2515,7 @@ export const en = {
       nodeMac: "Install Node.js 22 or newer, for example with Homebrew, and check its version.",
       fetchStep: "Download the program into a folder of your user and check it against the published sum (the last command answers \"OK\"):",
       addStep: "Add it to Claude Code for all your folders:",
-      checkStep: "Check that Claude Code sees it, then start Claude Code and ask it to connect to CampaignRealms:",
+      checkStep: "Check that Claude Code sees it, then start Claude Code and ask it to connect to CampaignRealms. If the list says \"Not checked (folder not trusted)\", start claude once in that folder, confirm that you trust it and check again:",
       codeHeading: "Windows and other clients",
       codeNeeds: "Needs Node.js 22 or newer (nodejs.org).",
       codeDownload: "Download the program",
