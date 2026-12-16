@@ -1,6 +1,6 @@
 /**
- * Entry of the local MCP server for Claude (plan
- * 20261215_plan_claude_mcp_server.md, M1). Started by the Claude client as
+ * Entry of the local MCP server for any MCP client the member chooses (plan
+ * 20261215_plan_claude_mcp_server.md, M1). Started by that client as
  * `node mcp/dist/realm-mcp.mjs` with REALM_URL pointing at the campaign
  * server. stdout carries the protocol only, so every console output of the
  * domain code goes to stderr.

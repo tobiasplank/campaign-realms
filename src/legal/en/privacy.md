@@ -78,13 +78,13 @@ We delete feedback and bug reports once they have been handled.
 
 <span id="assistant"></span>
 
-### Assistant (Claude)
+### Assistant (own AI agents)
 
-The owner of a campaign can switch on an assistant for it. Members can then use Claude, an AI assistant by Anthropic PBC, for the campaign, for example to extend notes, create character sheets or move existing documents into the campaign. The assistant is a program that runs on the device of the member who uses it.
+The owner of a campaign can switch on an assistant for it. Members can then connect an AI agent of their own choice to the campaign, for example Claude by Anthropic or another agent that speaks the Model Context Protocol (MCP). It helps with writing, for example to summarize, word, extend notes, create character sheets or move existing documents into the campaign. The connection is a program that runs on the device of the member who uses it. CampaignRealms offers no AI service of its own, has no contract with AI providers and transfers no data to them itself.
 
-When a member uses it, the program reads the campaign content this member can also read in the app, decrypts it on their device and sends the parts a request needs to Anthropic, which produces the answer. This can include content other members wrote, such as party journal entries or comments. Our servers see no plaintext in the process; roles and visibility of the campaign apply unchanged.
+When a member uses it, the program reads the campaign content this member can also read in the app, decrypts it on their device and sends the parts a request needs to the AI service this member chose, which produces the answer. This can include content other members wrote, such as party journal entries or comments. Our servers see no plaintext in the process; roles and visibility of the campaign apply unchanged.
 
-Because of this, the assistant works for a campaign only after every member has agreed. We store who agreed to which version of the text and when, and show it to the members of the campaign. The legal basis is your consent (Art. 6(1)(a) GDPR). You can withdraw it at any time on the campaign dashboard; from then on the assistant stops for the whole campaign. Withdrawing does not affect requests made before. The data is sent on behalf of the member who uses the assistant; Anthropic processes it under its own terms and privacy policy (https://www.anthropic.com/legal/privacy). We store agreements as long as the member belongs to the campaign and the assistant is switched on.
+Because of this, the assistant works for a campaign only after every member has agreed. We store who agreed to which version of the text and when, and show it to the members of the campaign. The legal basis is your consent (Art. 6(1)(a) GDPR). You can withdraw it at any time on the campaign dashboard; from then on the assistant stops for the whole campaign. Withdrawing does not affect requests made before. The member who uses the assistant chooses the AI service and sends the data on their own behalf; the service processes it under its own terms and privacy policy. We store agreements as long as the member belongs to the campaign and the assistant is switched on.
 
 ### Cookies and local storage
 

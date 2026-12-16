@@ -96,9 +96,6 @@ function ConsentText({ labels }: { labels: Labels }) {
         <a href="/privacy#assistant" className="text-accent underline" target="_blank" rel="noopener">
           {labels.dialog.privacy}
         </a>
-        <a href="https://www.anthropic.com/legal/privacy" className="text-accent underline" target="_blank" rel="noopener noreferrer">
-          {labels.dialog.anthropicPrivacy}
-        </a>
       </p>
     </div>
   );

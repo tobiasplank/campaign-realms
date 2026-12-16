@@ -8,7 +8,7 @@ import type { Locale } from '../../i18n';
 export type LegalDocument = 'imprint' | 'privacy';
 
 /** Date of the last change of the texts, shown on the pages */
-export const LEGAL_UPDATED = '2026-12-15';
+export const LEGAL_UPDATED = '2026-12-16';
 
 interface MarkdownModule {
   Content: AstroComponentFactory;

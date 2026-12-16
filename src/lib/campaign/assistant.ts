@@ -1,5 +1,5 @@
 /**
- * Assistant consent (MCP server for Claude, plan
+ * Assistant consent (local MCP server for the member's own AI agent, plan
  * 20261215_plan_claude_mcp_server.md, phase M0): owners and co-owners switch
  * it on per campaign (`campaigns.module_settings.assistant`), every member
  * agrees on their own (`campaign_assistant_consents`). The assistant serves
