@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { activeConditions, combinedMode, rollAdjustment, speedWithConditions } from '../conditions';
-import { emptyPlayState, isDead, longRest, parsePlayState, setCondition, setExhaustion, setPlayNotes, type PlayLimits } from '../state';
+import { emptyPlayState, isDead, longRest, parsePlayState, setCondition, setExhaustion, setPlayNotes, setTurnNote, TURN_NOTE_MAX, type PlayLimits } from '../state';
 
 const limits: PlayLimits = { maxHp: 10, conModifier: 0, slots: [], pact: null, hitDice: [{ die: 8, count: 1 }], uses: [], freeCasts: [] };
 const names = (list: ReturnType<typeof activeConditions>) => list.map((entry) => `${entry.condition}:${entry.from ?? '-'}`);
@@ -86,5 +86,17 @@ describe('play state with conditions', () => {
     expect(parsePlayState({ ...stored, exhaustion: 7 })).toBeNull();
     expect(parsePlayState({ ...stored, exhaustion: 0 })).toBeNull();
     expect(parsePlayState({ ...stored, notes: 5 })).toBeNull();
+  });
+
+  it('keeps a note for the next turn, clears it and reads older states without it', () => {
+    const planned = setTurnNote(emptyPlayState(), '  Shove the goblin off the bridge  ');
+    expect(planned.turnNote).toBe('Shove the goblin off the bridge');
+    expect(parsePlayState(JSON.parse(JSON.stringify(planned)))).toEqual(planned);
+    expect('turnNote' in setTurnNote(planned, '   ')).toBe(false);
+    expect(setTurnNote(emptyPlayState(), 'x'.repeat(TURN_NOTE_MAX + 50)).turnNote).toHaveLength(TURN_NOTE_MAX);
+    expect(parsePlayState(JSON.parse(JSON.stringify(emptyPlayState())))).toEqual(emptyPlayState());
+    expect(parsePlayState({ ...planned, turnNote: '' })).toBeNull();
+    expect(parsePlayState({ ...planned, turnNote: 'x'.repeat(TURN_NOTE_MAX + 1) })).toBeNull();
+    expect(parsePlayState({ ...planned, turnNote: 3 })).toBeNull();
   });
 });

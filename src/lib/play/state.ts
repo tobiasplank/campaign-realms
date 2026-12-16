@@ -23,7 +23,7 @@ import { parseEquipped, stowFuel, type Equipped } from './equipment';
 import { parsePacks, type Packs } from './packs';
 import { parseLiquids, parseSustenance, type Sustenance } from './sustenance';
 import { addSummon, parseSummons, renameSummon, SUMMON_LIMITS, type Summon, type SummonSpell } from './summons';
-import { isObject } from '../validate';
+import { clip, isObject } from '../validate';
 
 export const PLAY_STATE_VERSION = 1;
 export const SPELL_LEVELS = 9;
@@ -62,6 +62,8 @@ export interface CharacterPlayState {
   exhaustion?: number;
   /** The player's own notes during play: no DM approval, only the owner reads them; absent when empty */
   notes?: string;
+  /** A note for the character's next turn in a fight ("plan ahead"); shown when the turn starts, absent when empty */
+  turnNote?: string;
   /** Play state per companion id (companions in the sheet and summons); absent when every one is untouched */
   companions?: Record<string, CompanionPlay>;
   /** Creatures the character's spells summoned (Find Familiar, Animate Dead); absent when none */
@@ -114,6 +116,8 @@ export const WEAR_LIMITS = { lines: 200, uses: 10_000 } as const;
 
 /** Longest play notes, as long as the notes of the sheet */
 export const PLAY_NOTES_MAX = 20_000;
+/** Longest note for the next turn */
+export const TURN_NOTE_MAX = 500;
 
 /**
  * The play state without the player's own XP: in a campaign only the DM's
@@ -395,7 +399,7 @@ const exhaustionField = (level: number) => (level > 0 ? { exhaustion: Math.min(l
 /** Drops optional fields that are undefined, so the stored JSON stays minimal */
 function compact(state: CharacterPlayState): CharacterPlayState {
   const result = { ...state };
-  for (const key of ['conditions', 'exhaustion', 'notes', 'xp', 'companions', 'summons', 'restChoices', 'favoriteSpells'] as const) if (result[key] === undefined) delete result[key];
+  for (const key of ['conditions', 'exhaustion', 'notes', 'turnNote', 'xp', 'companions', 'summons', 'restChoices', 'favoriteSpells'] as const) if (result[key] === undefined) delete result[key];
   return result;
 }
 
@@ -507,6 +511,12 @@ export function setPlayNotes(state: CharacterPlayState, notes: string): Characte
   return compact({ ...state, notes: value.trim() ? value : undefined });
 }
 
+/** Sets or clears the note for the next turn (plan homebrew mechanics, H) */
+export function setTurnNote(state: CharacterPlayState, note: string): CharacterPlayState {
+  const value = clip(note, TURN_NOTE_MAX);
+  return compact({ ...state, turnNote: value ? value : undefined });
+}
+
 // ---------------------------------------------------------------------------
 // Parser for the decrypted section
 // ---------------------------------------------------------------------------
@@ -518,7 +528,7 @@ const COUNT_KEY = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|item:[a-z0-9:@._-]{1,200})$/i;
  * `tempMax` came later; states stored before it are still read. `trackers`
  * (the player's own counters) were removed; stored ones are dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'encounter', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'encounter', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel'];
 /** Highest Experience Point total a play state keeps */
 export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
@@ -568,6 +578,8 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
   }
   if (exhaustion !== undefined && (!isCount(exhaustion, EXHAUSTION_MAX) || exhaustion === 0)) return null;
   if (notes !== undefined && (typeof notes !== 'string' || notes.length > PLAY_NOTES_MAX)) return null;
+  const turnNote = value.turnNote;
+  if (turnNote !== undefined && (typeof turnNote !== 'string' || turnNote.trim() === '' || turnNote.length > TURN_NOTE_MAX)) return null;
   let companions: Record<string, CompanionPlay> | undefined;
   if (value.companions !== undefined) {
     const entries = isObject(value.companions) ? Object.entries(value.companions) : null;
@@ -639,6 +651,7 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(conditions !== undefined ? { conditions: TOGGLE_CONDITIONS.filter((condition) => (conditions as unknown[]).includes(condition)) } : {}),
     ...(exhaustion !== undefined ? { exhaustion: exhaustion as number } : {}),
     ...(notes !== undefined ? { notes: notes as string } : {}),
+    ...(typeof turnNote === 'string' ? { turnNote } : {}),
     ...(companions ? { companions } : {}),
     ...(summons ? { summons } : {}),
     ...(restChoices ? { restChoices } : {}),
