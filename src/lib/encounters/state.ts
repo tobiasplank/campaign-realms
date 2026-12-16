@@ -147,6 +147,19 @@ export interface AttackRecord {
   rolledLater?: true;
   /** Homebrew re-rolls of the counting d20 (M9): whose trait, the d20 before and after, and which one counts */
   rerolls?: RerollRecord[];
+  /** A ranged attack (S3: the log's symbol) */
+  ranged?: true;
+  /** One more target of the attack before it, in the same action (S3) */
+  more?: true;
+  /** A DM role changed a decided result (S3): what it was before the first correction */
+  original?: { outcome: AttackOutcome; applied: number };
+}
+
+/** The start of a turn (S3: the log groups by round and turn) */
+export interface TurnMark {
+  seq: number;
+  pid: string;
+  round: number;
 }
 
 export interface RerollRecord {
@@ -212,6 +225,8 @@ export interface EncounterState {
   attacks: AttackRecord[];
   /** Standard actions other than Attack and Magic (S2) */
   acts: ActRecord[];
+  /** Every turn's start, in order (S3) */
+  turns: TurnMark[];
   pcEffects: PcEffect[];
   /** DM roles only: changes to NPCs (their id is in the DM-only stats) */
   npcEffects: NpcEffect[];
@@ -229,7 +244,7 @@ export interface Authority {
 /** Conditions that end concentration (they include Incapacitated) */
 const INCAPACITATING = new Set<ToggleCondition>(['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious']);
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], pcEffects: [], npcEffects: [], pursuit: null });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], turns: [], pcEffects: [], npcEffects: [], pursuit: null });
 
 const byInitiative = (a: Combatant, b: Combatant): number => {
   if (a.initiative === null || b.initiative === null) return a.initiative === null ? (b.initiative === null ? a.joined - b.joined : 1) : -1;
@@ -480,6 +495,8 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
           mode: event.mode,
           ...(event.level ? { level: event.level } : {}),
           ...(event.later ? { later: event.later } : {}),
+          ...(event.ranged ? { ranged: true as const } : {}),
+          ...(event.more ? { more: true as const } : {}),
         });
         if (event.conc) startConcentration(event.pid);
         break;
@@ -579,6 +596,8 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       }
       case 'resolve': {
         const record = recordOf(event.attack, event.target)!;
+        // A decided result that changes is a correction; the log shows both
+        if (record.outcome !== 'pending' && !record.original && (record.outcome !== event.outcome || record.applied !== event.amount)) record.original = { outcome: record.outcome, applied: record.applied };
         settle(record, event.outcome, event.amount, entry.seq);
         break;
       }
@@ -706,6 +725,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
   function startTurn(pid: string, seq: number) {
     const item = find(pid);
     if (!item) return;
+    state.turns.push({ seq, pid, round: state.round });
     item.spent = [];
     item.dodging = false;
     for (const resource of item.resources) {

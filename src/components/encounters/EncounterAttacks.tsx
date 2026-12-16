@@ -14,6 +14,7 @@ import Tabs, { tabPanelProps, type TabItem } from '../base/Tabs';
 import ActionResult from './ActionResult';
 import { resultText } from './resultText';
 import TargetPicker from './TargetPicker';
+import { ACT_ICONS } from './logSymbols';
 import { actionTargets, lastTargetOf } from '../../lib/encounters/targets';
 import type { PortraitRef } from '../../lib/rules/srd521/parse';
 import Alert from '../base/Alert';
@@ -32,16 +33,10 @@ import { actionEvents, damageRoll, type SpellAction } from '../../lib/encounters
 import type { OutgoingEvent } from '../../lib/encounters/client';
 import { ACTION_COSTS, actionKind, parseDamage, type ActionCost, type AttackMode, type AttackOption, type AttackOutcome } from '../../lib/encounters/events';
 import type { AttackRecord, Combatant, EncounterState } from '../../lib/encounters/state';
-import { ENCOUNTER_SIDES, type EncounterSide } from '../../lib/encounters/prepared';
 import { ACT_ACTIONS, ACT_TARGETED, type ActAction } from '../../lib/play/standardActions';
 import { clip } from '../../lib/validate';
 import { ATTACK_NAME_MAX } from '../../lib/encounters/events';
 import type { OwnPlay, PlayBlock } from './CharacterLink';
-
-const LOG_SIZE = 12;
-
-/** Filters of the action log (G6): everything, one side's actions, or what still waits */
-type LogFilter = 'all' | 'open' | EncounterSide;
 
 /** Opposing sides: the players' side against the enemies; neutral against everyone */
 const opposes = (actor: Combatant, other: Combatant) =>
@@ -51,20 +46,6 @@ const opposes = (actor: Combatant, other: Combatant) =>
 
 /** `reaction`: a melee attack taken as an Opportunity Attack (S2); `act`: a standard action that names a creature (Help) */
 type Choice = { from: 'option'; index: number; reaction?: true } | { from: 'spell'; index: number } | { from: 'feature'; index: number } | { from: 'custom' } | { from: 'act'; action: ActAction };
-
-/** Symbols of the standard actions in the panel */
-const ACT_ICONS: Record<ActAction, IconName> = {
-  dash: 'footprints',
-  disengage: 'log-out',
-  dodge: 'shield',
-  help: 'handshake',
-  hide: 'eye-off',
-  influence: 'message-square',
-  ready: 'hourglass',
-  search: 'search',
-  study: 'book-open',
-  utilize: 'wrench',
-};
 
 /** What an option uses of the turn when taken on the own turn */
 const costOf = (item: AttackOption): ActionCost => item.cost ?? 'action';
@@ -698,120 +679,4 @@ export function ResultChips({ dictionary, records, isDm, busy, name, onResolve }
       })}
     </ul>
   );
-}
-
-interface AttackLogProps {
-  dictionary: TranslationDictionary;
-  state: EncounterState;
-  isDm: boolean;
-  busy: boolean;
-  /** DM roles: sets or replaces an outcome */
-  onResolve: (record: AttackRecord, outcome: AttackOutcome) => void;
-  /** false: the plain list for the stage's log panel, which has its own heading (S1); otherwise collapsed in a box */
-  framed?: boolean;
-}
-
-/** The recent actions */
-export function AttackLog({ dictionary, state, isDm, busy, onResolve, framed = true }: AttackLogProps) {
-  const t = dictionary.encounters.attack;
-  const [filter, setFilter] = useState<LogFilter>('all');
-  if (state.attacks.length === 0 && state.acts.length === 0) return null;
-  const actions = dictionary.characters.sheet.actions;
-  const sideOf = (pid: string) => state.combatants.find((item) => item.pid === pid)?.side;
-  // Only the sides that acted, and "Open" only while something waits
-  const sides = ENCOUNTER_SIDES.filter((side) => [...state.attacks, ...state.acts].some((record) => sideOf(record.pid) === side));
-  const waiting = state.attacks.some((record) => record.outcome === 'pending');
-  const shown: LogFilter = filter === 'open' ? (waiting ? 'open' : 'all') : filter === 'all' || sides.includes(filter) ? filter : 'all';
-  const matches = (record: AttackRecord) => shown === 'all' || (shown === 'open' ? record.outcome === 'pending' : sideOf(record.pid) === shown);
-  // Attacks and standard actions in the order they happened (S2)
-  const recent = [
-    ...state.attacks.filter(matches).map((record) => ({ seq: record.seq, record })),
-    ...(shown === 'open' ? [] : state.acts.filter((record) => shown === 'all' || sideOf(record.pid) === shown).map((record) => ({ seq: record.seq, act: record }))),
-  ]
-    .sort((a, b) => a.seq - b.seq)
-    .slice(-LOG_SIZE)
-    .reverse();
-  const name = (pid: string) => state.combatants.find((item) => item.pid === pid)?.name ?? dictionary.cockpitChat.encounter.someone;
-  const filterChip = (value: LogFilter, label: string) => (
-    <button key={value} type="button" className="realm-filter-chip" aria-pressed={shown === value} onClick={() => setFilter(value)}>
-      {label}
-    </button>
-  );
-  const pad = framed ? 'px-3 ' : '';
-  const body = (
-    <>
-      {(sides.length > 1 || waiting) && (
-        <div className={`flex flex-wrap gap-1.5 ${pad}pb-2`} role="group" aria-label={t.logFilter}>
-          {filterChip('all', t.logAll)}
-          {sides.length > 1 && sides.map((side) => filterChip(side, dictionary.encounters.sides[side]))}
-          {waiting && filterChip('open', t.logOpen)}
-        </div>
-      )}
-      <ol className={`space-y-1.5 ${pad}pb-3`}>
-        {recent.map((line) => {
-          if ('act' in line)
-            return (
-            <li key={`act:${line.seq}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-line-subtle bg-surface px-3 py-1.5 text-xs">
-              <Icon name={ACT_ICONS[line.act.action]} className="text-fg-muted" />
-              <span className="min-w-0 flex-1 text-fg-secondary">
-                {line.act.target
-                  ? formatMessage(t.actLineTarget, { name: name(line.act.pid), action: actions[line.act.action].name, target: name(line.act.target) })
-                  : formatMessage(t.actLine, { name: name(line.act.pid), action: actions[line.act.action].name })}
-              </span>
-            </li>
-            );
-          const { record } = line;
-          return (
-          <li key={`${record.seq}:${record.target}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-line-subtle bg-surface px-3 py-1.5 text-xs">
-            <span className="min-w-0 flex-1 text-fg-secondary">{attackLine(record, name, dictionary)}</span>
-            {isDm && record.kind === 'attack' && (
-              <span className="flex flex-wrap gap-1">
-                {(['hit', 'miss', 'half', 'none', 'void'] as const).map((outcome) => (
-                  <Button
-                    key={outcome}
-                    size="sm"
-                    variant={record.outcome === outcome ? 'primary' : 'ghost'}
-                    aria-pressed={outcome === 'void' ? undefined : record.outcome === outcome}
-                    disabled={busy || record.outcome === outcome || (outcome === 'half' && record.damage === 0)}
-                    onClick={() => onResolve(record, outcome)}
-                  >
-                    {outcome === 'void' ? t.undo : t.outcomes[outcome]}
-                  </Button>
-                ))}
-              </span>
-            )}
-            {isDm && record.kind === 'effect' && record.outcome === 'pending' && (
-              <span className="flex flex-wrap gap-1">
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => onResolve(record, 'hit')}>
-                  {t.applyEffect}
-                </Button>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => onResolve(record, 'none')}>
-                  {t.outcomes.none}
-                </Button>
-              </span>
-            )}
-          </li>
-          );
-        })}
-      </ol>
-    </>
-  );
-  if (!framed) return body;
-  return (
-    <details className="group rounded-lg border border-line-subtle bg-surface">
-      <summary className="cursor-pointer px-3 py-2 text-2xs font-semibold uppercase tracking-wider text-fg-muted">{formatMessage(t.logCount, { count: state.attacks.length + state.acts.length })}</summary>
-      {body}
-    </details>
-  );
-}
-
-/** One line per action, for the log */
-export function attackLine(record: AttackRecord, name: (pid: string) => string, dictionary: TranslationDictionary): string {
-  const t = dictionary.encounters.attack;
-  if (record.kind !== 'attack') return formatMessage(t.lineAction, { actor: name(record.pid), target: name(record.target), action: record.name, result: resultText(record, dictionary) });
-  const head = formatMessage(record.critical ? t.lineCritical : t.line, { attacker: name(record.pid), target: name(record.target), attack: record.name, total: record.total });
-  if (record.outcome === 'pending') return formatMessage(t.lineWith, { line: head, result: t.pending });
-  if (record.outcome === 'void') return formatMessage(t.lineWith, { line: head, result: t.result.void });
-  const result = record.outcome === 'miss' || record.outcome === 'none' ? t.outcomes[record.outcome] : formatMessage(t.withDamage, { outcome: t.outcomes[record.outcome], amount: record.applied });
-  return formatMessage(t.lineWith, { line: head, result });
 }

@@ -214,6 +214,10 @@ export interface AttackEvent {
   conc?: true;
   /** A Bonus Action or a Reaction (G5) */
   cost?: ExtraCost;
+  /** A ranged attack (S3: the log's symbol) */
+  ranged?: true;
+  /** One more target of the attack event before it: the log shows both as one action (S3) */
+  more?: true;
 }
 
 /** A rolled formula: its dice in order and the modifier */
@@ -769,14 +773,15 @@ function parseTargets(value: unknown, max = ACTION_TARGETS_MAX): string[] | null
 }
 
 function parseAttack(value: Unknown): AttackEvent | null {
-  if (!only(value, ['t', 'pid', 'target', 'name', 'mode', 'dice', 'mod', 'damage', 'later', 'level', 'conc', 'cost'])) return null;
+  if (!only(value, ['t', 'pid', 'target', 'name', 'mode', 'dice', 'mod', 'damage', 'later', 'level', 'conc', 'cost', 'ranged', 'more'])) return null;
   const { pid, target, name, mode, dice, mod, damage, later } = value;
+  if ((value.ranged !== undefined && value.ranged !== true) || (value.more !== undefined && value.more !== true)) return null;
   if (!isPid(pid) || !isPid(target) || !isText(name, ATTACK_NAME_MAX) || !(ROLL_MODES as readonly unknown[]).includes(mode) || !isInt(mod, -10, 30)) return null;
   if (!isLevel(value.level) || !isConc(value.conc) || !isCost(value.cost)) return null;
   const count = mode === 'normal' ? 1 : 2;
   if (!Array.isArray(dice) || dice.length !== count || !dice.every((die) => isInt(die, 1, 20))) return null;
   const attackMode = mode as AttackMode;
-  const base = { t: 'attack' as const, pid, target, name, mode: attackMode, dice: dice as number[], mod, ...extras(value) };
+  const base = { t: 'attack' as const, pid, target, name, mode: attackMode, dice: dice as number[], mod, ...extras(value), ...(value.ranged ? { ranged: true as const } : {}), ...(value.more ? { more: true as const } : {}) };
   if (later !== undefined) return damage === null && typeof later === 'string' && later.length <= 40 && parseDamage(later) ? { ...base, damage: null, later } : null;
   if (damage === null) return { ...base, damage: null };
   const rolled = parseRolled(damage, naturalOf(attackMode, dice as number[]) === 20 ? 2 : 1);

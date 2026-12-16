@@ -20,7 +20,8 @@ import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { appendEvents, endEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { applyHpChange, attackOutcome, healthOf, HEALTH_STATES, manualInitiative, outcomeAmount, rollD6, rollInitiative, saveOutcome, type AttackOption, type AttackOutcome, type CombatantImage, type EncounterResult, type HealthState, type HpChange } from '../../lib/encounters/events';
-import { AttackLog, AttackPanel, ResultChips, type ReactionPreset } from './EncounterAttacks';
+import { AttackPanel, ResultChips, type ReactionPreset } from './EncounterAttacks';
+import FightLog, { logCount } from './FightLog';
 import ReactionPrompt from './ReactionPrompt';
 import ActionMenu from '../base/ActionMenu';
 import InitiativeTrack from './InitiativeTrack';
@@ -478,6 +479,10 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   /** The running fight is a stage: combatants and the log beside the turn (S1); the lobby and pursuits keep one column */
   const stage = !lobby && !chasing;
   const ownInFight = state.combatants.filter((item) => item.kind === 'pc' && mine(item));
+  // The log beside the turn (and under a pursuit); "Mine" are DM-run creatures for DM roles
+  const fightLog = (
+    <FightLog dictionary={dictionary} state={state} isDm={isDm} busy={busy !== null} portraits={portraits} mine={(item) => (isDm ? !item.characterId : mine(item))} onResolve={(record, outcome) => void resolve(record, outcome)} />
+  );
 
   /** Results of this turn against a combatant */
   const results = (item: Combatant) => state.attacks.filter((record) => record.target === item.pid && record.seq > state.turnSeq);
@@ -1057,7 +1062,12 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
       )}
       </div>
 
-      {chasing && <AttackLog dictionary={dictionary} state={state} isDm={isDm} busy={busy !== null} onResolve={(record, outcome) => void resolve(record, outcome)} />}
+      {chasing && logCount(state) > 0 && (
+        <details className="rounded-lg border border-line-subtle bg-surface">
+          <summary className="cursor-pointer px-3 py-2 text-2xs font-semibold uppercase tracking-wider text-fg-muted">{formatMessage(dictionary.encounters.attack.logCount, { count: logCount(state) })}</summary>
+          <div className="px-3 pb-3">{fightLog}</div>
+        </details>
+      )}
 
       {/* The lobby and pursuits keep the list in the card; the running fight shows it beside the turn */}
       {stage || (lobby && !correcting) ? null : state.combatants.length === 0 ? (
@@ -1096,11 +1106,11 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
       <EncounterStage
         combatants={{ title: t.order, icon: 'users', content: sideRows }}
         log={{
-          title: formatMessage(dictionary.encounters.attack.logCount, { count: state.attacks.length + state.acts.length }),
+          title: formatMessage(dictionary.encounters.attack.logCount, { count: logCount(state) }),
           icon: 'scroll-text',
           content:
-            state.attacks.length + state.acts.length > 0 ? (
-              <AttackLog dictionary={dictionary} state={state} isDm={isDm} busy={busy !== null} framed={false} onResolve={(record, outcome) => void resolve(record, outcome)} />
+            logCount(state) > 0 ? (
+              fightLog
             ) : (
               <p className="text-xs text-fg-muted">{dictionary.encounters.stage.noActions}</p>
             ),

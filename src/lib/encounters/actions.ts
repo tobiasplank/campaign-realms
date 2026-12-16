@@ -244,9 +244,9 @@ export const isCriticalHit = (natural: number): boolean => natural === 20;
  * the damage waits for the hit and is rolled as its own step (G4, player
  * characters), with `damageRoll`.
  */
-export function rollAttack(attacker: string, target: string, option: AttackOption, mode: AttackMode, extra: { level?: number; conc?: true; cost?: ExtraCost } = {}, rng: Rng = cryptoRng, later = false): AttackEvent {
+export function rollAttack(attacker: string, target: string, option: AttackOption, mode: AttackMode, extra: { level?: number; conc?: true; cost?: ExtraCost; more?: true } = {}, rng: Rng = cryptoRng, later = false): AttackEvent {
   const d20 = rollD20(option.toHit, mode, rng);
-  const base = { t: 'attack' as const, pid: attacker, target, name: option.name, mode, dice: d20.rolls, mod: option.toHit };
+  const base = { t: 'attack' as const, pid: attacker, target, name: option.name, mode, dice: d20.rolls, mod: option.toHit, ...(option.ranged ? { ranged: true as const } : {}) };
   if (later && option.damage) return { ...base, damage: null, later: option.damage, ...extra };
   return { ...base, damage: option.damage ? rolled(option.damage, isCriticalHit(d20.natural), rng) : null, ...extra };
 }
@@ -267,7 +267,7 @@ export function actionEvents(actor: string, option: AttackOption, targets: reado
   const spent = cost ? { cost } : {};
   const extra = { ...(level ? { level } : {}), ...(option.concentration ? { conc: true as const } : {}), ...spent };
   const kind = actionKind(option);
-  if (kind === 'attack') return targets.map((target, index) => ({ scope: 'all' as const, event: rollAttack(actor, target, option, mode, index === 0 ? extra : { ...(level ? { level } : {}), ...spent }, rng, later) }));
+  if (kind === 'attack') return targets.map((target, index) => ({ scope: 'all' as const, event: rollAttack(actor, target, option, mode, index === 0 ? extra : { ...(level ? { level } : {}), ...spent, more: true }, rng, later) }));
   if (kind === 'save' && option.save) {
     return [
       {
