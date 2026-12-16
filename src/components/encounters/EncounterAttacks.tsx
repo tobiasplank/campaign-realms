@@ -103,11 +103,13 @@ interface ActionPanelProps {
 /** The panel's tabs (G2): pick an action or a spell, then the target, then read the rolls */
 type PanelTab = 'actions' | 'spells' | 'target' | 'rolls';
 
-/** What a reaction prompt opens the panel with */
+/** What a reaction prompt or the character's sheet (S2) opens the panel with */
 export interface ReactionPreset {
   key: string;
   actor: string;
   spell?: string;
+  /** Name of a weapon's attack option (the sheet's weapon cards) */
+  attack?: string;
   target?: string;
 }
 
@@ -162,6 +164,14 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     if (spellIndex >= 0) {
       setChoice({ from: 'spell', index: spellIndex });
       setChosenTargets(wanted?.target ? [wanted.target] : null);
+      setTab('target');
+      return;
+    }
+    // The sheet chose a weapon: its attack opens on the target tab
+    const attackIndex = wanted?.actor === actorPid && wanted.attack !== undefined ? options.findIndex((item) => item.name === wanted.attack && item.cost === undefined) : -1;
+    if (attackIndex >= 0) {
+      setChoice({ from: 'option', index: attackIndex, ...(reactionMode && !options[attackIndex]?.ranged ? { reaction: true as const } : {}) });
+      setChosenTargets(null);
       setTab('target');
       return;
     }

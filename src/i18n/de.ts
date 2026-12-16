@@ -3671,6 +3671,8 @@ export const de: TranslationDictionary = {
       noAmmo: "Keine {ammo} mehr.",
       ammoLeft: "{ammo}: noch {count}",
       rollAttack: "Angriff würfeln {bonus}",
+      inFight: "Im Kampf: Ziel wählen",
+      inFightHint: "Deine Figur ist im laufenden Kampf: Angriffe und Zauber werden dort gewürfelt, damit die Runde sie im Kampfprotokoll sieht.",
       rollDamage: "Schaden würfeln {dice}",
       rollCritical: "Kritischen Schaden würfeln {dice}",
       rolledAttack: "Angriffswurf: {total}",

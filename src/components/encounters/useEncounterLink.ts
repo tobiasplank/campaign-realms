@@ -4,8 +4,11 @@
  * character's hit points are booked into the play state once, and the
  * character's hit points are reported back to the encounter whenever they
  * differ from the last report (also after changes on the sheet itself).
+ * Every page of the character watches the encounter and says whether the
+ * character fights (S2: the sheet's cards then act through the fight); only
+ * the page that stores books and reports.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import { appendEvents, loadRunningEncounter, type LoadedEncounter } from '../../lib/encounters/client';
@@ -30,17 +33,19 @@ export interface EncounterLinkInput {
   state: CharacterPlayState;
   update: (next: CharacterPlayState) => void;
   limits: PlayLimits;
-  /** False while the play state can't be written */
+  /** False while the play state can't be written here (or another page of the character stores it) */
   enabled: boolean;
   /** Toast after booking */
   bookedText: string;
 }
 
-export function useEncounterLink({ link, state, update, limits, enabled: writable, bookedText }: EncounterLinkInput) {
+/** Whether the character fights in the running encounter */
+export function useEncounterLink({ link, state, update, limits, enabled: writable, bookedText }: EncounterLinkInput): boolean {
   const campaignId = link?.campaignId ?? null;
   const characterId = link?.characterId ?? '';
   const identity = link?.identity ?? null;
-  const enabled = writable && link !== null;
+  const watching = link !== null;
+  const enabled = writable && watching;
   const [loaded, setLoaded] = useState<LoadedEncounter | null>(null);
   const [run, setRun] = useState(0);
   const reporting = useRef(false);
@@ -48,10 +53,10 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
   latest.current = state;
 
   const reload = useCallback(() => setRun((count) => count + 1), []);
-  useRealtime(campaignId, LINK_TABLES, reload, { enabled, throttleMs: 500 });
+  useRealtime(campaignId, LINK_TABLES, reload, { enabled: watching, throttleMs: 500 });
 
   useEffect(() => {
-    if (!enabled || !campaignId || !identity) return;
+    if (!watching || !campaignId || !identity) return;
     let active = true;
     loadRunningEncounter(campaignId, identity)
       .then((result) => active && setLoaded(result))
@@ -59,7 +64,10 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
     return () => {
       active = false;
     };
-  }, [campaignId, identity, enabled, run]);
+  }, [campaignId, identity, watching, run]);
+
+  const derived = useMemo(() => (loaded?.encounter ? deriveState(loaded.events, loaded.authority) : null), [loaded]);
+  const fighting = !!derived && !derived.ended && derived.combatants.some((item) => item.characterId === characterId);
 
   // Book what DM roles changed
   useEffect(() => {
@@ -73,9 +81,8 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
 
   // Report the hit points when they differ from the encounter's last report
   useEffect(() => {
-    if (!enabled || !loaded?.encounter || !campaignId || !identity) return;
+    if (!enabled || !loaded?.encounter || !derived || !campaignId || !identity) return;
     const encounter = loaded.encounter;
-    const derived = deriveState(loaded.events, loaded.authority);
     if (derived.ended) return;
     const own = derived.combatants.filter((item) => item.characterId === characterId);
     const snapshot = pcHitPoints(state, limits);
@@ -96,5 +103,7 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
         });
     }, REPORT_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [state, loaded, limits, characterId, enabled, campaignId, identity, reload]);
+  }, [state, loaded, derived, limits, characterId, enabled, campaignId, identity, reload]);
+
+  return fighting;
 }

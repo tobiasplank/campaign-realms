@@ -48,6 +48,9 @@ import Alert from '../base/Alert';
 import DetailDrawer from '../base/DetailDrawer';
 import ProgressBar from '../base/ProgressBar';
 import EncounterStage from './EncounterStage';
+import { parseSheetAct, SHEET_ACT_MAX, sheetActTarget } from '../../lib/encounters/sheetAct';
+import { sheetWeaponName } from '../../lib/encounters/npcCombat';
+import { takeHandoff } from '../../lib/ui/handoff';
 import GroupHp from './GroupHp';
 import Checkbox from '../base/Checkbox';
 import { PursuitPanel, PursuitStart } from './EncounterPursuit';
@@ -162,6 +165,27 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   useEffect(() => {
     setReactionPreset(undefined);
   }, [state.turn]);
+
+  // The character's sheet chose a weapon or spell for the fight (S2): the panel opens with it
+  const sheetReady = state.combatants.filter((item) => item.kind === 'pc' && mine(item) && !!item.characterId && pcSheets.has(item.characterId) && pcSpells.has(item.characterId) && (ownPlay.has(item.characterId) || blockedPlay.has(item.characterId)));
+  const sheetReadyKey = sheetReady.map((item) => item.pid).join(' ');
+  useEffect(() => {
+    for (const item of sheetReady) {
+      const characterId = item.characterId!;
+      const act = parseSheetAct(takeHandoff(sheetActTarget(characterId), SHEET_ACT_MAX));
+      if (!act) continue;
+      const key = `sheet:${act.kind}:${act.ref}:${Date.now()}`;
+      if (act.kind === 'attack') {
+        const derived = pcSheets.get(characterId)!;
+        setReactionPreset({ key, actor: item.pid, attack: sheetWeaponName(act.ref, derived.content, lang, dictionary.characters.play.unarmedStrike) });
+      } else {
+        const spell = pcSpells.get(characterId)?.find((entry) => entry.entry.ref === act.ref);
+        if (spell) setReactionPreset({ key, actor: item.pid, spell: spell.name });
+      }
+      return;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the handoff is taken once, when the reader's characters and their sheets are there
+  }, [sheetReadyKey]);
 
   // Reaction prompts (G5): attacks and saves against own characters since the reader came
   const triggers = isDm || reactionSeconds === 0 ? [] : reactionTriggers(state, mine, reactionsSince.current);

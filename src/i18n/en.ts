@@ -3669,6 +3669,8 @@ export const en = {
       noAmmo: "No {ammo} left.",
       ammoLeft: "{ammo}: {count} left",
       rollAttack: "Roll attack {bonus}",
+      inFight: "In the fight: choose a target",
+      inFightHint: "Your character is in the running fight: attacks and spells are rolled there, so the table sees them in the fight log.",
       rollDamage: "Roll damage {dice}",
       rollCritical: "Roll critical damage {dice}",
       rolledAttack: "Attack roll: {total}",

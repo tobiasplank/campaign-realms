@@ -35,6 +35,9 @@ import RestChoicesPanel from './RestChoicesPanel';
 import ConditionsBar from './ConditionsBar';
 import { usePlayState, type PlayStateStore, type PlayStateWriter } from './usePlayState';
 import { useEncounterLink, type EncounterLinkTarget } from '../encounters/useEncounterLink';
+import { SheetFightContext, type SheetFight } from './SheetFight';
+import { encodeSheetAct, SHEET_ACT_MAX, sheetActTarget } from '../../lib/encounters/sheetAct';
+import { storeHandoff } from '../../lib/ui/handoff';
 import { useRoller, type Roller, type RollConditions, type SheetRerolls } from './useRoller';
 import { useOwnerPlayRequests, type PlayRequestLink } from './usePlayRequests';
 import RollAskDialog from './RollAskDialog';
@@ -84,8 +87,11 @@ export function PlaySession({
   external,
   lang,
   channel,
+  fightHref = null,
   children,
 }: {
+  /** The campaign's fight page: while the character fights, its cards act there (S2) */
+  fightHref?: string | null;
   /** The owner's page: shares the play state with the browser's other pages of the character (`character:<id>`, S2) */
   channel?: string;
   /** The page's language (names of re-roll traits) */
@@ -128,7 +134,20 @@ export function PlaySession({
   });
   const { state, update, leader } = play;
   // Automatic bookings run on the one page that stores (S2)
-  useEncounterLink({ link: encounterLink, state, update, limits, enabled: !opened.stateDamaged && writable && leader, bookedText: dictionary.encounters.run.booked });
+  const fighting = useEncounterLink({ link: encounterLink, state, update, limits, enabled: !opened.stateDamaged && writable && leader, bookedText: dictionary.encounters.run.booked });
+  const characterId = encounterLink?.characterId ?? null;
+  const fight = useMemo<SheetFight | null>(
+    () =>
+      fighting && fightHref && characterId
+        ? {
+            act: (act) => {
+              storeHandoff(sheetActTarget(characterId), encodeSheetAct(act), SHEET_ACT_MAX);
+              window.location.assign(fightHref);
+            },
+          }
+        : null,
+    [fighting, fightHref, characterId],
+  );
   const zeroHp = isDying(state, limits);
   const conditions = useMemo(
     () => ({
@@ -222,10 +241,10 @@ export function PlaySession({
     return { short: resolved ? restSwapSlots(resolved, content, 'short').length > 0 : false, long: resolved ? restSwapSlots(resolved, content, 'long').length > 0 : false };
   }, [build, content]);
   return (
-    <>
+    <SheetFightContext.Provider value={fight}>
       {children({ play, sheet: playSheet, restSwaps, limits, roller, conditions, correctsDeath: !requestLink })}
       {requestLink && <RollAskDialog asks={requests.asks} roller={ownRoller} onDone={requests.dismiss} onHeal={(amount) => update(heal(state, limits, amount))} dictionary={dictionary} />}
-    </>
+    </SheetFightContext.Provider>
   );
 }
 

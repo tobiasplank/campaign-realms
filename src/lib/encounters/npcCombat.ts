@@ -28,6 +28,12 @@ import { ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, type AttackOption } from './events
 import { attackOptionsOf, combatStatsOf, resourcesOf, type CombatStats } from './sources';
 import { sheetSaves } from './actions';
 
+/** Name of a sheet weapon's attack option (S2: the sheet's cards find their option by it) */
+export function sheetWeaponName(ref: string, content: RulesContent, locale: string, unarmedName: string): string {
+  const item = ref === UNARMED_STRIKE ? null : content.get('item', ref);
+  return clip(item ? localize(item.name, locale) : unarmedName, ATTACK_NAME_MAX);
+}
+
 /**
  * Weapon attacks of a derived sheet as encounter attack options; with
  * `offHandName` ("{weapon}, off hand") Light weapons also give the extra
@@ -39,7 +45,7 @@ export function sheetAttackOptions(sheet: CharacterSheet, content: RulesContent,
     .flatMap((attack): AttackOption[] => {
       const item = attack.ref === UNARMED_STRIKE ? null : content.get('item', attack.ref);
       const weapon = item ? localize(item.name, locale) : unarmedName;
-      const main: AttackOption = { name: clip(weapon, ATTACK_NAME_MAX), toHit: attack.attackBonus, damage: attack.damage === '0' ? null : attack.damage, ...(attack.ranged ? { ranged: true as const } : {}), ...(attack.mastery ? { mastery: attack.mastery } : {}) };
+      const main: AttackOption = { name: sheetWeaponName(attack.ref, content, locale, unarmedName), toHit: attack.attackBonus, damage: attack.damage === '0' ? null : attack.damage, ...(attack.ranged ? { ranged: true as const } : {}), ...(attack.mastery ? { mastery: attack.mastery } : {}) };
       if (!offHandName || !attack.offHand) return [main];
       return [main, { ...main, name: clip(formatMessage(offHandName, { weapon }), ATTACK_NAME_MAX), damage: attack.offHand === '0' ? null : attack.offHand, cost: 'bonus' }];
     })
