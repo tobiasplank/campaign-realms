@@ -10,10 +10,11 @@ import { CAMPAIGN_PROPERTY, campaignArg, choice, InputError, only, optionalId, t
 import type { PlainObject } from '../../../src/lib/validate';
 import type { OpenCampaign } from '../session';
 import { isPlanDate, parsePlanEntry, parsePlanFolder, PLAN_ENTRY_TYPES, PLAN_LIMITS, type PlanEntryPayload, type PlanFolderPayload } from '../../../src/lib/planning/entry';
-import { PLAN_DOC_LIMITS } from '../../../src/lib/planning/doc';
+import { ensureHeadingIds, PLAN_DOC_LIMITS } from '../../../src/lib/planning/doc';
 import { loadPlanning, savePlanEntry, savePlanFolder, type OpenPlanFolder } from '../../../src/lib/planning/store';
 import { appendMarkdown, docToMarkdown, markdownToDoc } from '../../../src/lib/textImport/markdown';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
+import { appendWhileLive, LiveBusyError, LiveUnavailableError } from '../planLive';
 
 const fail = (message: string): ToolResult => ({ text: message, isError: true });
 
@@ -165,7 +166,7 @@ export function planningTools({ session }: ToolContext): Tool[] {
     {
       name: 'plan_append',
       title: 'Extend a planning entry',
-      description: 'DM roles: appends Markdown to the end of a planning entry. Use it to extend the DM\'s notes without rewriting them. Planning entries are co-edited live in the browser: ask the user to close this entry in the planning page first, or an open editor may save over the addition.',
+      description: 'DM roles: appends Markdown to the end of a planning entry. Use it to extend the DM\'s notes without rewriting them. When the entry is open in a browser, the addition appears there at once and the next save there keeps it.',
       inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, id: { type: 'string' }, text: { type: 'string', description: 'Markdown.' } }, required: ['campaign', 'id', 'text'], additionalProperties: false },
       async call(input) {
         only(input, ['campaign', 'id', 'text']);
@@ -178,11 +179,22 @@ export function planningTools({ session }: ToolContext): Tool[] {
           requireModule(open, 'planning');
           const entry = (await loadPlanning(open.summary.id, open.keys, open.identity)).entries.find((item) => item.id === id);
           if (!entry) return fail('No planning entry with this id.');
-          const payload = parsePlanEntry({ ...entry.payload, doc: appendMarkdown(entry.payload.doc, markdown), ai: true });
-          if (!payload) return fail('The entry would get too long or the formatting is not supported.');
+          const parsed = parsePlanEntry({ ...entry.payload, doc: appendMarkdown(entry.payload.doc, markdown), ai: true });
+          if (!parsed) return fail('The entry would get too long or the formatting is not supported.');
+          // Heading ids are fixed before the live write, so the open editors and the stored entry get the same ones
+          const payload = { ...parsed, doc: ensureHeadingIds(parsed.doc) };
+          const added = markdownToDoc(markdown).content.length;
+          const dm = open.keys.keys.dm;
+          if (!dm) return fail('The DM key of this campaign is not available on this device.');
+          const live = await appendWhileLive({ campaignId: open.summary.id, entryId: entry.id, dm, blocks: payload.doc.content.slice(payload.doc.content.length - added) });
           await savePlanEntry(open.summary.id, payload, entry, open.keys, open.identity);
-          return { text: `Extended planning entry ${entry.id}.`, structured: { id: entry.id } };
+          return {
+            text: live === 'appended' ? `Extended planning entry ${entry.id}; the editors who have it open see the addition now.` : `Extended planning entry ${entry.id}.`,
+            structured: { id: entry.id, live: live === 'appended' },
+          };
         } catch (err) {
+          if (err instanceof LiveBusyError) return fail('This entry is open in a browser right now and its text could not be shared. Nothing was saved; ask the user to save or close the entry there, then try again.');
+          if (err instanceof LiveUnavailableError) return fail('Could not check whether this entry is open in a browser, so nothing was saved (an open editor could save over the addition). Try again in a moment.');
           return fail(explain(err));
         }
       },

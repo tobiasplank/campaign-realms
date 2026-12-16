@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { WindowLimiter, collabColorIndex, deriveLiveKey, openLive, parseLivePacket, parseRelayedPacket, sealLive } from '../live';
-import { seedDoc } from '../../../components/planning/PlanTextEditor';
+import { appendBlocks, seedDoc } from '../liveText';
 import type { PlanDoc } from '../doc';
 
 const CAMPAIGN = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
@@ -49,11 +49,31 @@ describe('planning live packets (R)', () => {
     const initial: PlanDoc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Start text.' }] }] } as PlanDoc;
     const a = new Y.Doc();
     const b = new Y.Doc();
-    seedDoc(a, initial, '');
-    seedDoc(b, initial, '');
+    seedDoc(a, initial);
+    seedDoc(b, initial);
     Y.applyUpdate(a, Y.encodeStateAsUpdate(b));
     Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
     expect(a.getXmlFragment('default').toString()).toBe(b.getXmlFragment('default').toString());
     expect(a.getXmlFragment('default').toString().match(/Start text\./g)).toHaveLength(1);
+  });
+
+  it('appends the assistant\'s blocks to a shared text, also while an editor types', () => {
+    const initial: PlanDoc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Start text.' }] }] } as PlanDoc;
+    const editor = new Y.Doc();
+    seedDoc(editor, initial);
+    const assistant = new Y.Doc();
+    Y.applyUpdate(assistant, Y.encodeStateAsUpdate(editor));
+    // The editor types while the assistant's update is on its way
+    editor.getXmlFragment('default').insert(1, [new Y.XmlElement('paragraph')]);
+    const update = appendBlocks(assistant, [
+      { type: 'heading', attrs: { level: 2, id: 'abcd1234' }, content: [{ type: 'text', text: 'Mill' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: 'Hanna waits.' }] },
+    ] as PlanDoc['content']);
+    Y.applyUpdate(editor, update);
+    const text = editor.getXmlFragment('default').toString();
+    expect(text.indexOf('Start text.')).toBeLessThan(text.indexOf('Mill'));
+    expect(text).toContain('Hanna waits.');
+    expect(text).toContain('abcd1234');
+    expect(editor.getXmlFragment('default').length).toBe(4);
   });
 });
