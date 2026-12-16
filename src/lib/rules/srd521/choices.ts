@@ -49,6 +49,7 @@ import {
   type ClassOptionList,
   type EquipmentOption,
   type Grant,
+  type LevelScope,
   type ItemGroup,
   type SpeciesOption,
 } from '../../srd/schema.ts';
@@ -124,6 +125,9 @@ export interface ResolvedBuild {
   /** Chosen starting equipment options */
   equipment: { source: 'class' | 'background'; option: EquipmentOption }[];
 }
+
+/** Whether a grant's level scope includes the character level; no scope: always */
+export const inScope = (at: LevelScope | undefined, level: number): boolean => !at || ((at.from ?? 1) <= level && level <= (at.to ?? 20));
 
 /** Maximum nesting of picked options and feats; the content schema allows depth 3 */
 const MAX_DEPTH = 4;
@@ -205,6 +209,8 @@ class Resolver {
     if (!grants || depth > MAX_DEPTH) return;
     for (const grant of grants) {
       if (grant.type !== 'choice') {
+        // Homebrew grants limited to character levels (plan 20261215_plan_homebrew_mechanics_and_reserve.md, A1)
+        if (!inScope(grant.at, this.build.level)) continue;
         this.grants.push({ grant, ref: ctx.ref, ...(ctx.level !== undefined ? { level: ctx.level } : {}) });
         continue;
       }

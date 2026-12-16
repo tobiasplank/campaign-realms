@@ -162,6 +162,8 @@ export interface PlayLimits {
   uses: PlayResource[];
   /** Casts without a spell slot (from the sheet); own resources are in `uses` too */
   freeCasts: FreeCast[];
+  /** Temporary hit points homebrew traits give after a Long Rest (`long`) or any rest (`short`) */
+  restTempHp?: { short: number; long: number };
 }
 
 export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLimits {
@@ -181,6 +183,8 @@ export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLi
     const spell = content.get('spell', cast.spell);
     if (spell) uses.push({ key: cast.key, name: spell.name, max: cast.max, recharge: 'long' });
   }
+  // Limited uses of homebrew feats, backgrounds and species
+  for (const use of sheet.traits?.uses ?? []) if (!uses.some((entry) => entry.key === use.key)) uses.push(use);
   // Charges of carried magic items (Staff, Wand), regained on rests like counters
   uses.push(...itemChargeResources(sheet.carried ?? sheet.equipment.items, content).filter((resource) => !uses.some((use) => use.key === resource.key)));
   return {
@@ -191,6 +195,7 @@ export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLi
     hitDice: sheet.hitPoints.dice,
     uses,
     freeCasts: sheet.freeCasts ?? [],
+    ...(sheet.traits && sheet.traits.restTempHp.short + sheet.traits.restTempHp.long > 0 ? { restTempHp: sheet.traits.restTempHp } : {}),
   };
 }
 
@@ -361,16 +366,21 @@ export function shortRest(state: CharacterPlayState, limits: PlayLimits): Charac
     const left = use.recharge === 'short' ? 0 : use.recharge === 'short-one' ? Math.max(0, spent - 1) : spent;
     if (left > 0) uses[use.key] = left;
   }
-  return repairsAfter({ ...state, spentPact: 0, spentUses: uses }, 'short');
+  const rested = repairsAfter({ ...state, spentPact: 0, spentUses: uses }, 'short');
+  // Temporary hit points don't stack: the trait's amount counts when it is higher
+  const gain = limits.restTempHp?.short ?? 0;
+  return gain > rested.tempHp && !isDead(state) ? setTempHp(rested, gain) : rested;
 }
 
 /**
  * Long rest: all hit points, all spent hit dice, all slots and uses.
- * Temporary hit points end. A dead character doesn't rest.
+ * Temporary hit points end, unless a homebrew trait gives some after the
+ * rest. A dead character doesn't rest.
  */
 export function longRest(state: CharacterPlayState, limits: PlayLimits): CharacterPlayState {
   if (isDead(state)) return state;
-  return compact({
+  const gain = Math.max(limits.restTempHp?.long ?? 0, limits.restTempHp?.short ?? 0);
+  const rested = compact({
     ...repairsAfter(state, 'long'),
     damage: 0,
     tempHp: 0,
@@ -384,6 +394,7 @@ export function longRest(state: CharacterPlayState, limits: PlayLimits): Charact
     ...exhaustionField((state.exhaustion ?? 0) - 1),
     companions: companionsField(Object.fromEntries(Object.entries(state.companions ?? {}).map(([id, play]) => [id, restCompanion(play)]))),
   });
+  return gain > 0 ? setTempHp(rested, gain) : rested;
 }
 
 // ---------------------------------------------------------------------------
@@ -513,7 +524,7 @@ export function setPlayNotes(state: CharacterPlayState, notes: string): Characte
 
 const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
 // Class counters and own resources (`favored-enemy`), and item charges (`item:<item reference>`)
-const COUNT_KEY = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|item:[a-z0-9:@._-]{1,200})$/i;
+const COUNT_KEY = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|(?:item|grant):[a-z0-9:@._-]{1,200})$/i;
 /**
  * `tempMax` came later; states stored before it are still read. `trackers`
  * (the player's own counters) were removed; stored ones are dropped.

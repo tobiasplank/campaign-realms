@@ -119,8 +119,12 @@ export function PlaySession({
   useEncounterLink({ link: encounterLink, state, update, limits, enabled: !opened.stateDamaged && writable, bookedText: dictionary.encounters.run.booked });
   const zeroHp = isDying(state, limits);
   const conditions = useMemo(
-    () => ({ active: activeConditions(state.conditions ?? [], state.exhaustion ?? 0, zeroHp), exhaustion: state.exhaustion ?? 0 }),
-    [state.conditions, state.exhaustion, zeroHp],
+    () => ({
+      active: activeConditions(state.conditions ?? [], state.exhaustion ?? 0, zeroHp),
+      exhaustion: state.exhaustion ?? 0,
+      ...(sheet.traits ? { rollModes: sheet.traits.rollModes } : {}),
+    }),
+    [state.conditions, state.exhaustion, zeroHp, sheet.traits],
   );
   const ownRoller = useRoller(userId, name, dictionary, conditions);
   // DM roles never roll for a player: each roll goes to the player as a request

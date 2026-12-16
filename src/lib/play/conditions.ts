@@ -9,7 +9,8 @@
  * targets other than the grappler, checks that need sight or hearing) stay
  * in the rules text the player reads.
  */
-import type { Ability, Condition } from '../srd/schema';
+import type { Ability, Condition, Skill } from '../srd/schema';
+import { rollModeApplies, type TraitRollMode } from '../rules/srd521/grantEffects';
 import { CONDITIONS } from '../srd/schema';
 import type { RollMode } from './dice';
 import type { RollKind } from './rollLog';
@@ -73,6 +74,9 @@ export interface RollAdjustment {
   disadvantage: Condition[];
   /** The roll fails without rolling */
   autoFail: Condition[];
+  /** Advantage or Disadvantage from homebrew traits (roll-mode grants) */
+  traitAdvantage?: true;
+  traitDisadvantage?: true;
 }
 
 const D20_TESTS: readonly RollKind[] = ['check', 'skill', 'save', 'initiative', 'attack', 'spell-attack', 'death-save'];
@@ -80,8 +84,15 @@ const ATTACKS: readonly RollKind[] = ['attack', 'spell-attack'];
 /** Initiative is a Dexterity check */
 const CHECKS: readonly RollKind[] = ['check', 'skill', 'initiative'];
 
-/** What the character's conditions do to one of their own rolls */
-export function rollAdjustment(active: readonly ActiveCondition[], exhaustion: number, kind: RollKind, ability?: Ability): RollAdjustment {
+/** What the character's conditions and traits do to one of their own rolls; `skill` names the skill of a skill check */
+export function rollAdjustment(
+  active: readonly ActiveCondition[],
+  exhaustion: number,
+  kind: RollKind,
+  ability?: Ability,
+  traits: readonly TraitRollMode[] = [],
+  skill?: Skill,
+): RollAdjustment {
   const has = (condition: Condition) => active.some((entry) => entry.condition === condition);
   const pick = (conditions: readonly Condition[]) => conditions.filter(has);
   const adjustment: RollAdjustment = { modifier: 0, advantage: [], disadvantage: [], autoFail: [] };
@@ -98,6 +109,11 @@ export function rollAdjustment(active: readonly ActiveCondition[], exhaustion: n
   }
   if (kind === 'save' && (ability === 'str' || ability === 'dex')) adjustment.autoFail = pick(['paralyzed', 'petrified', 'stunned', 'unconscious']);
   if (kind === 'save' && ability === 'dex') adjustment.disadvantage = pick(['restrained']);
+  if (kind !== 'death-save') {
+    const applying = traits.filter((trait) => rollModeApplies(trait, kind, ability, skill));
+    if (applying.some((trait) => trait.mode === 'advantage')) adjustment.traitAdvantage = true;
+    if (applying.some((trait) => trait.mode === 'disadvantage')) adjustment.traitDisadvantage = true;
+  }
   return adjustment;
 }
 
@@ -107,8 +123,8 @@ export function rollAdjustment(active: readonly ActiveCondition[], exhaustion: n
  * count once (SRD 5.2.1, "Advantage" and "Disadvantage").
  */
 export function combinedMode(chosen: RollMode, adjustment: RollAdjustment): RollMode {
-  const advantage = chosen === 'advantage' || adjustment.advantage.length > 0;
-  const disadvantage = chosen === 'disadvantage' || adjustment.disadvantage.length > 0;
+  const advantage = chosen === 'advantage' || adjustment.advantage.length > 0 || adjustment.traitAdvantage === true;
+  const disadvantage = chosen === 'disadvantage' || adjustment.disadvantage.length > 0 || adjustment.traitDisadvantage === true;
   if (advantage === disadvantage) return 'normal';
   return advantage ? 'advantage' : 'disadvantage';
 }

@@ -50,7 +50,8 @@ export function collectProficiencies(resolved: ResolvedBuild, content: RulesCont
   for (const value of picksOfKind(resolved, ['tool', 'skill-or-tool'])) if (!skills.has(value)) tools.add(value);
   for (const value of picksOfKind(resolved, ['language'])) languages.add(value);
   return {
-    savingThrows: new Set(resolved.classEntry?.data.savingThrows ?? []),
+    // Homebrew traits may add saving throw proficiencies (save-proficiency grants)
+    savingThrows: new Set([...(resolved.classEntry?.data.savingThrows ?? []), ...resolved.grants.flatMap(({ grant }) => (grant.type === 'save-proficiency' ? grant.abilities : []))]),
     skills,
     expertise: new Set(picksOfKind(resolved, ['expertise'])),
     armor,

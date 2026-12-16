@@ -276,11 +276,36 @@ export interface GrantOption {
 }
 
 /**
- * Mechanical building blocks of features, traits and feats. Fixed grants
- * apply directly; `choice` grants become choices the player makes in the
- * character wizard.
+ * A number a grant gives (plan 20261215_plan_homebrew_mechanics_and_reserve.md,
+ * A2): fixed, the Proficiency Bonus, a multiple of the character level or an
+ * ability modifier (at least `minimum`, default 1)
  */
-export type Grant =
+export type Amount = number | 'proficiency' | { perLevel: number } | { ability: Ability; minimum?: number };
+
+/** Character levels a grant applies at (A1); both ends included */
+export interface LevelScope {
+  from?: number;
+  to?: number;
+}
+
+/** Senses with a range in feet (Darkvision also has the species field) */
+export const SENSES = ['darkvision', 'blindsight', 'tremorsense', 'truesight'] as const;
+export type Sense = (typeof SENSES)[number];
+
+/** What a `roll-mode` grant changes: all ability checks, checks of skills, saves (of abilities or against conditions), attack rolls, Initiative */
+export const ROLL_TARGETS = ['check', 'skill', 'save', 'attack', 'initiative'] as const;
+export type RollTarget = (typeof ROLL_TARGETS)[number];
+export const ROLL_MODE_KINDS = ['advantage', 'disadvantage'] as const;
+export type RollModeKind = (typeof ROLL_MODE_KINDS)[number];
+
+/** Rests that give temporary hit points: `long` after a Long Rest, `short` after any rest */
+export const TEMP_HP_RESTS = ['short', 'long'] as const;
+
+/**
+ * Grants without a choice; `at` limits them to character levels (homebrew
+ * feats that give something from a level on). SRD content never sets it.
+ */
+type FixedGrant = (
   | {
       type: 'proficiency';
       skills?: readonly Skill[];
@@ -289,32 +314,13 @@ export type Grant =
       weapons?: readonly WeaponCategory[];
       languages?: readonly string[];
     }
-  | {
-      type: 'choice';
-      key: string;
-      choose: ChoiceKind;
-      count: number;
-      /** Count comes from a class counter (Weapon Mastery column) */
-      countFromCounter?: string;
-      from?: readonly string[];
-      featCategory?: FeatCategory;
-      spellList?: string;
-      spellListFromVariant?: boolean;
-      spellLevel?: number;
-      /** Spell choices: the picked spells are always prepared and cast this often per Long Rest without a spell slot (Magic Initiate) */
-      freeCasts?: number;
-      /** weapon-mastery: only melee weapons, only proficient weapons */
-      weaponRange?: 'melee' | 'ranged';
-      proficientOnly?: boolean;
-      options?: readonly GrantOption[];
-      /** ability-increase: points one ability may receive and the score limit */
-      perAbility?: number;
-      maximum?: number;
-    }
   /** Base AC 10 + Dex + the listed abilities while not wearing armor */
   | { type: 'unarmored-defense'; abilities: readonly Ability[]; allowShield: boolean }
-  /** Extra hit points per character level (Dwarven Toughness) */
-  | { type: 'hit-points'; perLevel: number }
+  /**
+   * Extra hit points: `perLevel` per character level (Dwarven Toughness),
+   * or an `amount` (homebrew); exactly one of the two
+   */
+  | { type: 'hit-points'; perLevel?: number; amount?: Amount }
   /** Add the Proficiency Bonus to Initiative (Alert) */
   | { type: 'initiative-proficiency' }
   | { type: 'resistance'; damageTypes: readonly DamageType[] }
@@ -342,7 +348,56 @@ export type Grant =
    * Companion, Dragon Companion, a species cantrip), with spell slots or the
    * free casts
    */
-  | { type: 'cast-spells'; spells: readonly FeatureSpell[] };
+  | { type: 'cast-spells'; spells: readonly FeatureSpell[] }
+  /** A counter of uses the entry's features spend, regained on rests like class counters */
+  | { type: 'uses'; key: string; name: LocalizedText; amount: Amount; recharge: CounterRecharge }
+  /** Advantage or Disadvantage on rolls; `skills` for skill checks, `abilities` or `against` (conditions) for saves */
+  | {
+      type: 'roll-mode';
+      mode: RollModeKind;
+      on: RollTarget;
+      skills?: readonly Skill[];
+      abilities?: readonly Ability[];
+      against?: readonly Condition[];
+    }
+  | { type: 'save-proficiency'; abilities: readonly Ability[] }
+  | { type: 'sense'; sense: Sense; range: number }
+  /** Temporary hit points the character gains after a rest */
+  | { type: 'temp-hit-points'; amount: Amount; rest: (typeof TEMP_HP_RESTS)[number] }
+  /** A drawback that has no mechanic of its own, shown as a marked line on the sheet */
+  | { type: 'drawback'; text: LocalizedText }
+) & { at?: LevelScope };
+
+/**
+ * Mechanical building blocks of features, traits and feats. Fixed grants
+ * apply directly; `choice` grants become choices the player makes in the
+ * character wizard.
+ */
+export type Grant = FixedGrant | ChoiceGrant;
+
+/** A choice the player makes in the character wizard */
+export interface ChoiceGrant {
+  type: 'choice';
+  key: string;
+  choose: ChoiceKind;
+  count: number;
+  /** Count comes from a class counter (Weapon Mastery column) */
+  countFromCounter?: string;
+  from?: readonly string[];
+  featCategory?: FeatCategory;
+  spellList?: string;
+  spellListFromVariant?: boolean;
+  spellLevel?: number;
+  /** Spell choices: the picked spells are always prepared and cast this often per Long Rest without a spell slot (Magic Initiate) */
+  freeCasts?: number;
+  /** weapon-mastery: only melee weapons, only proficient weapons */
+  weaponRange?: 'melee' | 'ranged';
+  proficientOnly?: boolean;
+  options?: readonly GrantOption[];
+  /** ability-increase: points one ability may receive and the score limit */
+  perAbility?: number;
+  maximum?: number;
+}
 
 /**
  * Casts without a spell slot per Long Rest: a number, the Proficiency Bonus,
@@ -971,7 +1026,34 @@ class Checker {
     }
   }
 
+  /** Rejects keys a grant type doesn't know (`at` is allowed on every grant but choices) */
+  private keys(p: string, g: Unknown, known: readonly string[]) {
+    for (const key of Object.keys(g)) if (key !== 'type' && !known.includes(key) && !(key === 'at' && g.type !== 'choice')) this.fail(`${p}.${key}`, 'unknown key');
+  }
+
+  amount(path: string, value: unknown) {
+    if (value === 'proficiency' || isInt(value, 1, 100)) return;
+    if (isObject(value) && Object.keys(value).length === 1 && value.perLevel !== undefined) return this.int(`${path}.perLevel`, value.perLevel, 1, 10);
+    if (isObject(value) && value.ability !== undefined) {
+      this.oneOf(`${path}.ability`, ABILITIES, value.ability);
+      if (value.minimum !== undefined) this.int(`${path}.minimum`, value.minimum, 0, 10);
+      if (Object.keys(value).some((key) => key !== 'ability' && key !== 'minimum')) this.fail(path, 'unknown key');
+      return;
+    }
+    this.fail(path, 'not an amount');
+  }
+
+  levelScope(path: string, value: unknown) {
+    if (value === undefined) return;
+    if (!isObject(value) || Object.keys(value).length === 0 || Object.keys(value).some((key) => key !== 'from' && key !== 'to')) return this.fail(path, 'not a level scope');
+    if (value.from !== undefined) this.int(`${path}.from`, value.from, 1, 20);
+    if (value.to !== undefined) this.int(`${path}.to`, value.to, 1, 20);
+    if (isInt(value.from, 1, 20) && isInt(value.to, 1, 20) && value.from > value.to) this.fail(path, 'from after to');
+  }
+
   private grant(p: string, g: Unknown, depth: number) {
+    if (g.type !== 'choice') this.levelScope(`${p}.at`, g.at);
+    else if (g.at !== undefined) this.fail(`${p}.at`, 'choices have no level scope');
     switch (g.type) {
       case 'proficiency':
         if (g.skills !== undefined) this.listOf(`${p}.skills`, SKILLS, g.skills, { min: 1 });
@@ -1030,7 +1112,47 @@ class Checker {
         if (typeof g.allowShield !== 'boolean') this.fail(`${p}.allowShield`, 'not a boolean');
         return;
       case 'hit-points':
-        this.int(`${p}.perLevel`, g.perLevel, 1, 10);
+        if ((g.perLevel === undefined) === (g.amount === undefined)) return this.fail(p, 'needs perLevel or amount');
+        if (g.perLevel !== undefined) this.int(`${p}.perLevel`, g.perLevel, 1, 10);
+        else this.amount(`${p}.amount`, g.amount);
+        return;
+      case 'uses':
+        this.keys(p, g, ['key', 'name', 'amount', 'recharge']);
+        this.slug(`${p}.key`, g.key);
+        this.text(`${p}.name`, g.name);
+        this.amount(`${p}.amount`, g.amount);
+        this.oneOf(`${p}.recharge`, COUNTER_RECHARGES, g.recharge);
+        return;
+      case 'roll-mode':
+        this.keys(p, g, ['mode', 'on', 'skills', 'abilities', 'against']);
+        this.oneOf(`${p}.mode`, ROLL_MODE_KINDS, g.mode);
+        this.oneOf(`${p}.on`, ROLL_TARGETS, g.on);
+        if (g.on === 'skill') this.listOf(`${p}.skills`, SKILLS, g.skills, { min: 1 });
+        else if (g.skills !== undefined) this.fail(`${p}.skills`, 'only for skill checks');
+        if (g.on === 'save') {
+          if (g.abilities !== undefined) this.listOf(`${p}.abilities`, ABILITIES, g.abilities, { min: 1 });
+          if (g.against !== undefined) this.listOf(`${p}.against`, CONDITIONS, g.against, { min: 1 });
+          if ((g.abilities === undefined) === (g.against === undefined)) this.fail(p, 'saves need abilities or conditions');
+        } else if (g.abilities !== undefined || g.against !== undefined) this.fail(`${p}.abilities`, 'only for saves');
+        return;
+      case 'save-proficiency':
+        this.keys(p, g, ['abilities']);
+        this.listOf(`${p}.abilities`, ABILITIES, g.abilities, { min: 1 });
+        return;
+      case 'sense':
+        this.keys(p, g, ['sense', 'range']);
+        this.oneOf(`${p}.sense`, SENSES, g.sense);
+        this.int(`${p}.range`, g.range, 5, 300);
+        if (isInt(g.range, 5, 300) && g.range % 5 !== 0) this.fail(`${p}.range`, 'not a multiple of 5 feet');
+        return;
+      case 'temp-hit-points':
+        this.keys(p, g, ['amount', 'rest']);
+        this.amount(`${p}.amount`, g.amount);
+        this.oneOf(`${p}.rest`, TEMP_HP_RESTS, g.rest);
+        return;
+      case 'drawback':
+        this.keys(p, g, ['text']);
+        this.text(`${p}.text`, g.text);
         return;
       case 'resistance':
         this.listOf(`${p}.damageTypes`, DAMAGE_TYPES, g.damageTypes, { min: 1 });

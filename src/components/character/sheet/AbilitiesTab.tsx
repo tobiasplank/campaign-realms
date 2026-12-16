@@ -20,6 +20,7 @@ import type { RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
 import { formatMeasure } from '../../../lib/ui/units';
+import { OTHER_SENSES, type TraitRollMode } from '../../../lib/rules/srd521/grantEffects';
 
 export type SkillOrder = 'alpha' | 'ability';
 
@@ -123,7 +124,7 @@ function SkillRow({ skill, sheet, labels, dictionary, roller, showAbility, onDet
     <li className="realm-info-host realm-info-host--left realm-info-host--tight">
       {info}
       {roller ? (
-        <Rollable roller={roller} kind="skill" ability={value.ability} label={labels.skill(skill)} modifier={value.bonus} rollLabel={play.roll} className={`w-full flex justify-between gap-2 px-1.5 py-0.5 ${tone}`}>
+        <Rollable roller={roller} kind="skill" ability={value.ability} skill={skill} label={labels.skill(skill)} modifier={value.bonus} rollLabel={play.roll} className={`w-full flex justify-between gap-2 px-1.5 py-0.5 ${tone}`}>
           {inner}
         </Rollable>
       ) : (
@@ -212,6 +213,36 @@ function Fact({ id, term, value }: { id: string; term: string; value: string }) 
   );
 }
 
+/** Where homebrew traits give Advantage or Disadvantage, one phrase per trait ("on Stealth checks") */
+function rollModePhrases(modes: readonly TraitRollMode[], mode: TraitRollMode['mode'], labels: RulesLabels, dictionary: TranslationDictionary, lang: string): string[] {
+  const t = dictionary.characters.sheet.rollOn;
+  const conditions = dictionary.contentWizard.vocabulary.conditions;
+  const list = new Intl.ListFormat(lang, { type: 'conjunction' });
+  return modes
+    .filter((entry) => entry.mode === mode)
+    .map((entry) => {
+      if (entry.on === 'skill') return formatMessage(t.skill, { skills: list.format((entry.skills ?? []).map(labels.skill)) });
+      if (entry.on === 'save' && entry.against) return formatMessage(t.saveAgainst, { conditions: list.format(entry.against.map((condition) => conditions[condition])) });
+      if (entry.on === 'save') return formatMessage(t.save, { abilities: list.format((entry.abilities ?? []).map(labels.ability)) });
+      return t[entry.on];
+    });
+}
+
+/** A term with its lines (traits of the defenses and weaknesses boxes) */
+function TraitLines({ term, lines }: { term: string; lines: readonly string[] }) {
+  if (lines.length === 0) return null;
+  return (
+    <div>
+      <dt className="text-fg-muted">{term}</dt>
+      {lines.map((line, index) => (
+        <dd key={`${index}-${line}`} className="text-fg">
+          {line}
+        </dd>
+      ))}
+    </div>
+  );
+}
+
 export default function AbilitiesTab(props: AbilitiesTabProps) {
   const { sheet, labels, dictionary, roller } = props;
   const t = dictionary.characters.sheet;
@@ -219,6 +250,10 @@ export default function AbilitiesTab(props: AbilitiesTabProps) {
   const feet = (value: number) => formatMeasure(value, 'foot');
   const shows = useSearchModule();
   const facts = (['senses', 'defenses', 'weaknesses'] as const).filter(shows);
+  const traits = sheet.traits;
+  const advantages = traits ? rollModePhrases(traits.rollModes, 'advantage', labels, dictionary, props.lang) : [];
+  const disadvantages = traits ? rollModePhrases(traits.rollModes, 'disadvantage', labels, dictionary, props.lang) : [];
+  const drawbacks = (traits?.drawbacks ?? []).map((text) => labels.text(text));
   const [detail, setDetail] = useState<Detail | null>(null);
   const close = useCallback(() => setDetail(null), []);
   return (
@@ -246,14 +281,19 @@ export default function AbilitiesTab(props: AbilitiesTabProps) {
           <Fact id={searchId.sense('insight')} term={t.passiveInsight} value={String(sheet.passiveInsight)} />
           <Fact id={searchId.sense('investigation')} term={t.passiveInvestigation} value={String(sheet.passiveInvestigation)} />
           {sheet.darkvision > 0 && <Fact id={searchId.sense('darkvision')} term={t.darkvision} value={feet(sheet.darkvision)} />}
+          {OTHER_SENSES.map((sense) => {
+            const range = traits?.senses[sense];
+            return range ? <Fact key={sense} id={searchId.sense(sense)} term={t[sense]} value={feet(range)} /> : null;
+          })}
         </Facts>}
         {shows('defenses') && <Facts title={t.defenses} icon="shield" onOpen={() => setDetail({ kind: 'defenses' })}>
+          <TraitLines term={t.traitAdvantage} lines={advantages} />
           {sheet.resistances.length > 0 ? (
             <div>
               <dt className="text-fg-muted">{t.resistances}</dt>
               <dd className="text-fg">{sheet.resistances.map((type) => damageTypes[type as keyof typeof damageTypes] ?? type).join(', ')}</dd>
             </div>
-          ) : (
+          ) : advantages.length > 0 ? null : (
             <div>
               <dt className="sr-only">{t.resistances}</dt>
               <dd className="text-fg-faint">{t.noDefenses}</dd>
@@ -262,10 +302,14 @@ export default function AbilitiesTab(props: AbilitiesTabProps) {
         </Facts>}
         {/* No SRD rule gives player characters damage vulnerabilities; the field stays for the reader */}
         {shows('weaknesses') && <Facts title={t.weaknesses} icon="warning" onOpen={() => setDetail({ kind: 'weaknesses' })}>
-          <div>
-            <dt className="sr-only">{t.vulnerabilities}</dt>
-            <dd className="text-fg-faint">{t.noWeaknesses}</dd>
-          </div>
+          <TraitLines term={t.traitDisadvantage} lines={disadvantages} />
+          <TraitLines term={t.drawbacks} lines={drawbacks} />
+          {disadvantages.length + drawbacks.length === 0 && (
+            <div>
+              <dt className="sr-only">{t.vulnerabilities}</dt>
+              <dd className="text-fg-faint">{t.noWeaknesses}</dd>
+            </div>
+          )}
         </Facts>}
       </div>
       )}

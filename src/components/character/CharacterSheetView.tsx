@@ -9,7 +9,7 @@ import SrdNotice from '../content/SrdNotice';
 import type { ReactNode } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import { hasSpells } from '../../lib/rules/srd521/featureSpells';
-import { ABILITIES, SKILLS, type Ability } from '../../lib/srd/schema';
+import { ABILITIES, SKILLS, type Ability, type Skill } from '../../lib/srd/schema';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterSheet, DerivedFeature } from '../../lib/rules/srd521/types';
 import { formatMessage } from '../../lib/ui/format';
@@ -40,6 +40,7 @@ export function Rollable({
   className,
   children,
   ability,
+  skill,
 }: {
   roller?: Roller;
   kind: RollKind;
@@ -48,6 +49,8 @@ export function Rollable({
   rollLabel: string;
   /** Ability of a check or save, for conditions that affect some abilities */
   ability?: Ability;
+  /** Skill of a skill check, for traits that give Advantage on it */
+  skill?: Skill;
   className?: string;
   children: ReactNode;
 }) {
@@ -57,7 +60,7 @@ export function Rollable({
       type="button"
       className={`realm-rollable text-left ${className ?? ''}`}
       aria-label={formatMessage(rollLabel, { label })}
-      onClick={() => roller.d20(kind, label, modifier, ability)}
+      onClick={() => roller.d20(kind, label, modifier, ability, skill)}
     >
       {children}
     </button>

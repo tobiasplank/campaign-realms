@@ -16,7 +16,8 @@ import { useCallback, useMemo, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import { combinedMode, rollAdjustment, type ActiveCondition, type RollAdjustment } from '../../lib/play/conditions';
 import { cryptoRng, parseDice, rollD20, rollFormula, type RollMode } from '../../lib/play/dice';
-import type { Ability, Condition } from '../../lib/srd/schema';
+import type { Ability, Condition, Skill } from '../../lib/srd/schema';
+import type { TraitRollMode } from '../../lib/rules/srd521/grantEffects';
 import { pushRoll, type RollEntry, type RollKind } from '../../lib/play/rollLog';
 import type { RollFollowUp } from '../../lib/play/requests';
 import { formatMessage } from '../../lib/ui/format';
@@ -48,7 +49,8 @@ export interface Roller {
   mode: RollMode;
   setMode: (mode: RollMode) => void;
   /** Null when the roll fails automatically (a condition) and nothing is rolled */
-  d20: (kind: RollKind, label: string, modifier: number, ability?: Ability) => RollEntry | null;
+  /** `skill`: the skill of a skill check (homebrew traits may give Advantage on it) */
+  d20: (kind: RollKind, label: string, modifier: number, ability?: Ability, skill?: Skill) => RollEntry | null;
   /** Rolls dice or a fixed amount (`3` for an unarmed strike); null for an invalid formula */
   /** `percent`: share of the total that counts (worn weapons, phase L); rounded down, at least 1 */
   /** `then`: what the owner's browser does with the result when the roll is asked of them (`heal`: heals by the total) */
@@ -65,6 +67,8 @@ export interface Roller {
 export interface RollConditions {
   active: readonly ActiveCondition[];
   exhaustion: number;
+  /** Advantage and Disadvantage from homebrew traits (the sheet's `traits.rollModes`) */
+  rollModes?: readonly TraitRollMode[];
 }
 
 export function useRoller(userId: string, source: string, dictionary: TranslationDictionary, conditions?: RollConditions): Roller {
@@ -76,11 +80,11 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
   const stream = useRollStream();
 
   const d20 = useCallback(
-    (kind: RollKind, label: string, base: number, ability?: Ability) => {
+    (kind: RollKind, label: string, base: number, ability?: Ability, skill?: Skill) => {
       const adjustment: RollAdjustment = conditions
-        ? rollAdjustment(conditions.active, conditions.exhaustion, kind, ability)
+        ? rollAdjustment(conditions.active, conditions.exhaustion, kind, ability, conditions.rollModes, skill)
         : { modifier: 0, advantage: [], disadvantage: [], autoFail: [] };
-      const names = (list: Condition[]) => list.map((condition) => conditionNames[condition]).join(', ');
+      const names = (list: Condition[], trait?: true) => [...list.map((condition) => conditionNames[condition]), ...(trait ? [play.traitReason] : [])].join(', ');
       if (adjustment.autoFail.length > 0) {
         showRollToast(formatMessage(texts.autoFail, { label, reasons: names(adjustment.autoFail) }), 'warning');
         setMode('normal');
@@ -89,8 +93,8 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
       const rollMode = combinedMode(mode, adjustment);
       const modifier = base + adjustment.modifier;
       const note = [
-        adjustment.advantage.length > 0 ? formatMessage(play.advantageFrom, { reasons: names(adjustment.advantage) }) : null,
-        adjustment.disadvantage.length > 0 ? formatMessage(play.disadvantageFrom, { reasons: names(adjustment.disadvantage) }) : null,
+        adjustment.advantage.length > 0 || adjustment.traitAdvantage ? formatMessage(play.advantageFrom, { reasons: names(adjustment.advantage, adjustment.traitAdvantage) }) : null,
+        adjustment.disadvantage.length > 0 || adjustment.traitDisadvantage ? formatMessage(play.disadvantageFrom, { reasons: names(adjustment.disadvantage, adjustment.traitDisadvantage) }) : null,
         adjustment.modifier !== 0 ? formatMessage(texts.exhaustionNote, { value: adjustment.modifier }) : null,
       ]
         .filter(Boolean)

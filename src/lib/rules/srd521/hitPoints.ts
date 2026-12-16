@@ -13,6 +13,7 @@
 import type { CharacterBuild, Issue } from './types.ts';
 import type { ResolvedBuild } from './choices.ts';
 import { levelOrderOf } from './levelOrder.ts';
+import { amountOf, type AmountContext } from './grantEffects.ts';
 
 export const averageHitDie = (hitDie: number): number => hitDie / 2 + 1;
 
@@ -42,7 +43,8 @@ export function levelHitPoints(die: number, roll: number | 'fixed', conModifier:
   return Math.max(1, (roll === 'fixed' ? averageHitDie(die) : roll) + conModifier);
 }
 
-export function maxHitPoints(resolved: ResolvedBuild, conModifier: number): number {
+/** `context`: what homebrew hit point amounts depend on (grantEffects.ts) */
+export function maxHitPoints(resolved: ResolvedBuild, conModifier: number, context: AmountContext): number {
   const hitDie = resolved.classEntry?.data.hitDie;
   if (!hitDie) return 0;
   const { level, hitPoints } = resolved.build;
@@ -52,7 +54,10 @@ export function maxHitPoints(resolved: ResolvedBuild, conModifier: number): numb
     const value = roll !== undefined && Number.isInteger(roll) && roll >= 1 && roll <= die ? roll : averageHitDie(die);
     total += levelHitPoints(die, value, conModifier);
   });
-  for (const { grant } of resolved.grants) if (grant.type === 'hit-points') total += grant.perLevel * level;
+  for (const { grant } of resolved.grants) {
+    if (grant.type !== 'hit-points') continue;
+    total += grant.perLevel !== undefined ? grant.perLevel * level : grant.amount !== undefined ? amountOf(grant.amount, context) : 0;
+  }
   return total;
 }
 

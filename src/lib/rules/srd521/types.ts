@@ -8,7 +8,8 @@
  */
 import type { WornArmor } from '../../play/equipment.ts';
 import type { ContentKind, LocalizedText } from '../../srd/content.ts';
-import type { Ability, ChoiceKind, ContentDataByKind, Size, Skill, SpeedMode } from '../../srd/schema.ts';
+import type { Ability, ChoiceKind, ContentDataByKind, Sense, Size, Skill, SpeedMode } from '../../srd/schema.ts';
+import type { GrantUse, TraitRollMode } from './grantEffects.ts';
 import type { ConditionStage } from '../../items/conditions.ts';
 
 export const BUILD_VERSION = 1;
@@ -319,4 +320,15 @@ export interface CharacterSheet {
   worn?: WornArmor;
   /** Item conditions in force for this sheet (phase L house rule) */
   itemConditions?: SheetConditions;
+  /** What homebrew traits add (grantEffects.ts); absent when they add nothing */
+  traits?: SheetTraits;
+}
+
+/** Effects of homebrew grants on the sheet (plan 20261215_plan_homebrew_mechanics_and_reserve.md, A) */
+export interface SheetTraits {
+  uses: GrantUse[];
+  rollModes: TraitRollMode[];
+  senses: Partial<Record<Exclude<Sense, 'darkvision'>, number>>;
+  restTempHp: { short: number; long: number };
+  drawbacks: LocalizedText[];
 }
