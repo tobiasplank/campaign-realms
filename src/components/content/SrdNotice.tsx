@@ -7,6 +7,7 @@
  */
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
+import type { MonsterEdition } from '../../lib/srd/schema';
 
 /** Where the full attribution statement lives (heading id in src/legal/<locale>/imprint.md) */
 export const SRD_LICENSE_HREF = '/imprint#srd-license';
@@ -20,14 +21,16 @@ interface SrdNoticeProps {
   /** SRD text copied into campaign content (an encyclopedia entry, an NPC stat block) that may have been changed */
   taken?: boolean;
   credit?: string;
+  /** SRD 5.1 creatures (S6): names that edition; the German text is our own translation */
+  edition?: MonsterEdition;
   className?: string;
 }
 
-export default function SrdNotice({ dictionary, modified, variant, taken, credit, className = '' }: SrdNoticeProps) {
+export default function SrdNotice({ dictionary, modified, variant, taken, credit, edition, className = '' }: SrdNoticeProps) {
   const t = dictionary.srdEntry;
   return (
     <p className={`text-2xs text-fg-faint ${className}`}>
-      {taken ? t.taken : t.notice}
+      {edition === '5.1' ? (taken ? t.taken51 : t.notice51) : taken ? t.taken : t.notice}
       {modified && ` ${t.modified}`}
       {variant && ` ${t.variant}`}
       {credit && ` ${formatMessage(t.imageCredit, { credit })}`}{' '}

@@ -114,7 +114,7 @@ export default function ParticipantBoard({ dictionary, options, participants, on
                 <button type="button" className="realm-cover__open min-w-0 flex-1 text-left" onClick={() => setOpen(option)} aria-label={formatMessage(w.showDetails, { name: option.name })}>
                   <span className="block truncate text-sm font-semibold text-fg">{option.name}</span>
                   <span className="block truncate text-2xs text-fg-muted">
-                    {t.sourceNames[option.source]}
+                    {option.edition === '5.1' ? dictionary.srdEntry.edition51 : t.sourceNames[option.source]}
                     {option.detail && ` · ${formatMessage(t.challengeValue, { cr: option.detail })}`}
                   </span>
                 </button>

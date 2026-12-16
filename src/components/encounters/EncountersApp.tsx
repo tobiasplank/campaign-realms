@@ -766,7 +766,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
           return prepareLoot(state, result);
         }}
         countXp={countXp}
-        addPanel={<ParticipantPicker t={t} ui={dictionary.ui} options={options} taken={taken} onAdd={(option) => void addToRunning(option)} />}
+        addPanel={<ParticipantPicker t={t} ui={dictionary.ui} editionLabel={dictionary.srdEntry.edition51} options={options} taken={taken} onAdd={(option) => void addToRunning(option)} />}
       />
       </>
     );

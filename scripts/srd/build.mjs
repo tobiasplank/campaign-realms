@@ -12,7 +12,9 @@
  * so the PDFs are only needed to rebuild them.
  *
  * Every description is taken verbatim from the PDFs (only line breaks,
- * hyphenation and emphasis are normalized). The build fails if a heading or
+ * hyphenation and emphasis are normalized). Exception: the few SRD 5.1
+ * creatures in sources/monsters51.mjs (English from the SRD 5.1, German our
+ * own translation; `edition: '5.1'`). The build fails if a heading or
  * run-in paragraph cannot be found in either language.
  */
 import { execFileSync } from 'node:child_process';
@@ -36,6 +38,7 @@ import { HEADING_FIXES, SPELL_MATCHES, SPELL_TABLES } from './sources/spells.mjs
 import { FEATURE_TABLES, SPELL_ALIASES } from './sources/featuretables.mjs';
 import { parseSpellTables, spellTableMarkdown } from './lib/spelltable.mjs';
 import { parseTable, tableMarkdown } from './lib/tables.mjs';
+import { MONSTERS_51 } from './sources/monsters51.mjs';
 import { crValue, DETAIL_KEYS, matchEntries, matchMonsters, parseMonsters, parseSpeed, parseTypeLine, passivePerception, SECTION_KEYS } from './lib/monsters.mjs';
 
 /** @typedef {'en'|'de'} Lang */
@@ -607,7 +610,7 @@ function buildSpells() {
 function buildMonsters() {
   const ABILITY_KEYS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
   const pairs = matchMonsters(parseMonsters('en'), parseMonsters('de'), {});
-  return pairs
+  const parsed = pairs
     .map(({ en, de }) => {
       const context = `monster ${en.name}`;
       /** @type {Record<string, unknown>} */
@@ -651,8 +654,9 @@ function buildMonsters() {
         sections,
       };
       return { slug: slugify(en.name), challenge_rating: crValue(en.cr), name: t(en.name, de.name), description: empty(), data };
-    })
-    .sort((a, b) => a.slug.localeCompare(b.slug));
+    });
+  // SRD 5.1 creatures without a 5.2.1 counterpart (S6), from their own source
+  return [...parsed, ...MONSTERS_51].sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
 // ---------------------------------------------------------------------------

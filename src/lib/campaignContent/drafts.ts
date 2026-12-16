@@ -24,6 +24,7 @@ import {
   type ItemSlot,
   type ConsumeVerb,
   type MonsterData,
+  type MonsterEdition,
   type MonsterDetail,
   type MonsterSection,
   type CommonerGmData,
@@ -170,6 +171,8 @@ export interface CreatureForm {
   xpLair: number | null;
   proficiencyBonus: number;
   sections: Record<MonsterSection, { intro: string; entries: EntryForm[] }>;
+  /** Kept from an SRD 5.1 stat block, so the copy still names its edition (S6); not editable */
+  edition: MonsterEdition | null;
 }
 
 /**
@@ -236,6 +239,7 @@ export function blankCreature(lang: string): CreatureForm {
     ...challengeDefaults(0),
     xpLair: null,
     sections: emptySections(),
+    edition: null,
   };
   return syncCreature(form, lang, NO_STAT_BLOCK_NAMES);
 }
@@ -312,6 +316,7 @@ export function creatureFromMonster(data: MonsterData, lang: string, names: Stat
     xpLair: data.xpLair ?? null,
     proficiencyBonus: data.proficiencyBonus,
     sections,
+    edition: data.edition ?? null,
   };
   // A printed line that says more than its values ("Charmed (with Mind Blank)") stays as written
   for (const detail of GENERATED_DETAILS) {
@@ -376,6 +381,7 @@ export function creatureToMonster(form: CreatureForm, lang: string): MonsterData
     ...(form.xpLair !== null ? { xpLair: form.xpLair } : {}),
     proficiencyBonus: form.proficiencyBonus,
     sections,
+    ...(form.edition !== null ? { edition: form.edition } : {}),
   };
 }
 

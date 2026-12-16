@@ -55,7 +55,7 @@ function conditionIn(text: string): ToggleCondition | undefined {
 /** A save action of a stat block ("Dexterity Saving Throw: DC 13 ... Failure: ... Success: Half damage."); attacks with a rider stay attacks */
 export function creatureSave(text: string): Omit<AttackOption, 'name'> | null {
   const clean = plain(text);
-  if (/Attack Roll:/i.test(clean)) return null;
+  if (/(?:Attack Roll|(?:Weapon|Spell) Attack):/i.test(clean)) return null;
   const save = /\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw:\s*DC (\d{1,2})\b/.exec(clean);
   if (!save) return null;
   const failureAt = clean.search(/\bFailure:/);

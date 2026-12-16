@@ -127,13 +127,14 @@ const MINUS = /−/g;
 /**
  * The attack roll and damage of a stat block action, read from its rules
  * text in English ("*Melee Attack Roll:* +5, reach 5 ft. *Hit:* 7 (1d8 + 3)
- * Bludgeoning damage.") or German ("*Nahkampfangriffswurf:* +5, Reichweite
- * 1,5 m. *Treffer:* 6 (1W6+3) Hiebschaden."). Null when the action is not an
- * attack roll.
+ * Bludgeoning damage."; SRD 5.1 creatures: "*Melee Weapon Attack:* +5 to hit,
+ * reach 5 ft., one target. *Hit:* 9 (1d12 + 3) slashing damage.") or German
+ * ("*Nahkampfangriffswurf:* +5, Reichweite 1,5 m. *Treffer:* 6 (1W6+3)
+ * Hiebschaden."). Null when the action is not an attack roll.
  */
 export function creatureAttack(text: string): CreatureAttack | null {
   const plain = text.replace(MINUS, '-').replaceAll('*', '');
-  const attack = /(?:Attack Roll|angriffswurf):\s*([+-])\s*(\d{1,2})\b/i.exec(plain);
+  const attack = /(?:Attack Roll|(?:Weapon|Spell) Attack|angriffswurf):\s*([+-])\s*(\d{1,2})\b/i.exec(plain);
   if (!attack) return null;
   const toHit = Number(attack[2]) * (attack[1] === '-' ? -1 : 1);
   const after = plain.slice(attack.index).search(/\b(?:Hit|Treffer):/);
@@ -153,7 +154,7 @@ export function creatureAttack(text: string): CreatureAttack | null {
     }
   }
   const head = plain.slice(0, attack.index + attack[0].length);
-  const ranged = /(?:Ranged Attack Roll|Fernkampfangriffswurf)/i.test(head) && !/(?:Melee or Ranged|Nah- oder Fernkampf)/i.test(head);
+  const ranged = /(?:Ranged (?:Attack Roll|Weapon Attack|Spell Attack)|Fernkampfangriffswurf)/i.test(head) && !/(?:Melee or Ranged|Nah- oder Fernkampf)/i.test(head);
   return { toHit, damage: parts.length > 0 ? parts.join('+') : null, ...(ranged ? { ranged: true as const } : {}) };
 }
 

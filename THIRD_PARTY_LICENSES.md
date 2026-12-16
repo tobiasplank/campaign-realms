@@ -5,7 +5,7 @@
 All fonts and icons are bundled with the application and served from our own
 origin. No font or icon is loaded from an external service at runtime.
 
-Rules content is limited to the System Reference Document 5.2.1 (CC-BY-4.0).
+Rules content is limited to the System Reference Document 5.2.1 and, for a few creatures, 5.1 (CC-BY-4.0).
 CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by Wizards of the Coast.
 
 ## Fonts
@@ -76,3 +76,19 @@ Namensnennung (deutsche Ausgabe):
 Changes: the texts were extracted from the PDF editions, line breaks, hyphenation and emphasis were
 normalized, and the rules were split into structured data (names, mechanics, feature texts). The wording
 of the texts is unchanged.
+
+### System Reference Document 5.1
+
+- Author: Wizards of the Coast LLC (https://www.dndbeyond.com/srd)
+- License: Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/)
+- Used in: a few creatures without an SRD 5.2.1 counterpart (`scripts/srd/sources/monsters51.mjs`, slugs `srd51-*`)
+
+Attribution:
+
+> This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of
+> the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The
+> SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at
+> https://creativecommons.org/licenses/by/4.0/legalcode.
+
+Changes: the English texts are laid out like the SRD 5.2.1 entries (run-in labels, capitalized detail
+lines); the German texts are our own translation of the English SRD 5.1, not taken from a German edition.

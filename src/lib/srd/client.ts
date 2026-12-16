@@ -11,6 +11,7 @@ import { SRD_LIBRARY_KINDS, type SrdIndexEntry } from '../campaignContent/resolv
 import type { MonsterIndexEntry } from '../companions/creatures';
 import { CONTENT_KINDS, isSrdData, parseLocalizedText, type ContentKind, type LocalizedText, type SrdData } from './content';
 import { parseSrdImage, type SrdImage } from './overrides';
+import { MONSTER_EDITIONS } from './schema';
 
 /** An SRD entry as `/api/srd/<kind>/<slug>` sends it (texts and data cut to the reader's languages) */
 export interface SrdEntryResponse {
@@ -41,7 +42,7 @@ const indexEntryWire: Parser<SrdIndexEntry> = obj(
 
 const monsterWire: Parser<MonsterIndexEntry> = obj(
   { slug: str, name: localizedWire, challengeRating: num, creatureType: nullable(str) },
-  { modified: trueWire },
+  { modified: trueWire, edition: oneOf(MONSTER_EDITIONS) },
 );
 
 export const srdEntryWire: Parser<SrdEntryResponse> = obj(

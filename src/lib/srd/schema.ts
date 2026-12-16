@@ -914,7 +914,13 @@ export interface MonsterDefenses {
 /** Lists of a stat block's languages and gear */
 export const MAX_MONSTER_REFS = 40;
 
+/** SRD editions a stat block can come from besides 5.2.1 (S6: a few 5.1 creatures) */
+export const MONSTER_EDITIONS = ['5.1'] as const;
+export type MonsterEdition = (typeof MONSTER_EDITIONS)[number];
+
 export interface MonsterData {
+  /** Set only on SRD 5.1 creatures (slug `srd51-*`); absent means SRD 5.2.1 or campaign content */
+  edition?: MonsterEdition;
   /** One size, or two for "Medium or Small" */
   sizes: readonly Size[];
   creatureType: CreatureType;
@@ -1875,6 +1881,7 @@ const HIT_DICE = /^([1-9][0-9]?)d(4|6|8|10|12|20)([+-][1-9][0-9]{0,2})?$/;
 const MAX_MONSTER_ENTRIES = 40;
 
 function checkMonster(c: Checker, d: Unknown) {
+  if (d.edition !== undefined) c.oneOf('edition', MONSTER_EDITIONS, d.edition);
   c.listOf('sizes', SIZES, d.sizes, { min: 1 });
   if (Array.isArray(d.sizes) && d.sizes.length > 2) c.fail('sizes', 'at most two sizes');
   c.oneOf('creatureType', CREATURE_TYPES, d.creatureType);

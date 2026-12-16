@@ -107,6 +107,20 @@ describe('attacks from stat block texts', () => {
     expect(creatureAttack('*Melee Attack Roll:* +3, reach 5 ft. *Hit:* The target has the Prone condition.')).toEqual({ toHit: 3, damage: null });
   });
 
+  it('reads the SRD 5.1 wording', () => {
+    expect(creatureAttack('*Melee Weapon Attack:* +5 to hit, reach 5 ft., one target. *Hit:* 9 (1d12 + 3) slashing damage.')).toEqual({ toHit: 5, damage: '1d12+3' });
+    expect(creatureAttack('*Ranged Weapon Attack:* +4 to hit, range 30/120 ft., one creature. *Hit:* 4 (1d4 + 2) piercing damage, and the target must succeed on a DC 12 Constitution saving throw or be poisoned for 1 minute.')).toEqual({
+      toHit: 4,
+      damage: '1d4+2',
+      ranged: true,
+    });
+    expect(creatureAttack('*Melee or Ranged Weapon Attack:* +4 to hit, reach 5 ft. or range 30/120 ft., one target. *Hit:* 5 (1d6 + 2) piercing damage, or 9 (2d6 + 2) piercing damage while enlarged.')).toEqual({
+      toHit: 4,
+      damage: '1d6+2',
+    });
+    expect(creatureAttack('Ranged Spell Attack: +5 to hit, range 120 ft., one target. Hit: 10 (3d6) fire damage.')).toEqual({ toHit: 5, damage: '3d6', ranged: true });
+  });
+
   it('reads German stat blocks', () => {
     expect(creatureAttack('*Nahkampfangriffswurf:* +5, Reichweite 1,5 m. *Treffer:* 6 (1W6+3) Hiebschaden.')).toEqual({ toHit: 5, damage: '1d6+3' });
     expect(creatureAttack('*Fernkampfangriffswurf:* +4, Reichweite 24/96 m. *Treffer:* 5 (1W6+2) Stichschaden plus 2 (1W4) Giftschaden.')).toEqual({

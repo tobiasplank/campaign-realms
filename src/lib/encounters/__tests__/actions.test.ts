@@ -19,6 +19,22 @@ describe('stat block actions', () => {
     expect(creatureSave('*Melee Attack Roll:* +5, reach 5 ft. *Hit:* 12 (2d8 + 3) Piercing damage. *Constitution Saving Throw:* DC 12.')).toBeNull();
   });
 
+  it('reads the attacks of SRD 5.1 creatures', () => {
+    expect(statBlockActions(bySlug('srd51-orc'), 'en')).toEqual([
+      { name: 'Greataxe', toHit: 5, damage: '1d12+3' },
+      { name: 'Javelin', toHit: 5, damage: '1d6+3' },
+    ]);
+    // Ranged weapon attack with a saving throw rider stays an attack
+    expect(statBlockActions(bySlug('srd51-drow'), 'de')).toEqual([
+      { name: 'Kurzschwert', toHit: 4, damage: '1d6+2' },
+      { name: 'Handarmbrust', toHit: 4, damage: '1d6+2', ranged: true },
+    ]);
+    // "or 11 (2d8 + 2) piercing damage while enlarged" is an alternative
+    expect(statBlockActions(bySlug('srd51-duergar'), 'en').map((item) => item.damage)).toEqual(['1d8+2', '1d6+2']);
+    expect(statBlockActions(bySlug('srd51-lizardfolk'), 'en')).toHaveLength(4);
+    expect(bySlug('srd51-orc').edition).toBe('5.1');
+  });
+
   it('reads Multiattack in order', () => {
     const options = statBlockActions(bySlug('ettercap'), 'en');
     expect(multiattackOf(bySlug('ettercap'), options, 'en')).toEqual(['Bite', 'Claw']);

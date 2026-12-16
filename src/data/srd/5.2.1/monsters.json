@@ -35882,6 +35882,732 @@
     }
   },
   {
+    "slug": "srd51-deep-gnome",
+    "challenge_rating": 0.5,
+    "name": {
+      "en": "Deep Gnome (Svirfneblin)",
+      "de": "Tiefengnom (Svirfneblin)"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "edition": "5.1",
+      "sizes": [
+        "small"
+      ],
+      "creatureType": "humanoid",
+      "alignment": "neutral-good",
+      "typeLine": {
+        "en": "Small Humanoid (Gnome), Neutral Good",
+        "de": "Kleiner Humanoide (Gnom), neutral gut"
+      },
+      "armorClass": 15,
+      "initiative": 2,
+      "hitPoints": {
+        "average": 16,
+        "formula": "3d6+6"
+      },
+      "speed": {
+        "walk": 20
+      },
+      "speedText": {
+        "en": "20 ft.",
+        "de": "6 m"
+      },
+      "abilities": {
+        "str": {
+          "score": 15,
+          "save": 2
+        },
+        "dex": {
+          "score": 14,
+          "save": 2
+        },
+        "con": {
+          "score": 14,
+          "save": 2
+        },
+        "int": {
+          "score": 12,
+          "save": 1
+        },
+        "wis": {
+          "score": 10,
+          "save": 0
+        },
+        "cha": {
+          "score": 9,
+          "save": -1
+        }
+      },
+      "details": {
+        "skills": {
+          "en": "Investigation +3, Perception +2, Stealth +4",
+          "de": "Heimlichkeit +4, Nachforschungen +3, Wahrnehmung +2"
+        },
+        "gear": {
+          "en": "Chain Shirt, War Pick",
+          "de": "Kettenhemd, Kriegspicke"
+        },
+        "senses": {
+          "en": "Darkvision 120 ft.; Passive Perception 12",
+          "de": "Dunkelsicht 36 m; Passive Wahrnehmung 12"
+        },
+        "languages": {
+          "en": "Gnomish, Terran, Undercommon",
+          "de": "Gnomisch, Terral, Gemeinsprache der Unterreiche"
+        }
+      },
+      "passivePerception": 12,
+      "challengeRating": 0.5,
+      "xp": 100,
+      "proficiencyBonus": 2,
+      "sections": {
+        "traits": {
+          "entries": [
+            {
+              "name": {
+                "en": "Stone Camouflage",
+                "de": "Steintarnung"
+              },
+              "text": {
+                "en": "The gnome has advantage on Dexterity (Stealth) checks made to hide in rocky terrain.",
+                "de": "Der Gnom ist bei Geschicklichkeitswürfen (Heimlichkeit), um sich in felsigem Gelände zu verstecken, im Vorteil."
+              }
+            },
+            {
+              "name": {
+                "en": "Gnome Cunning",
+                "de": "Gnomische Gerissenheit"
+              },
+              "text": {
+                "en": "The gnome has advantage on Intelligence, Wisdom, and Charisma saving throws against magic.",
+                "de": "Der Gnom ist bei Intelligenz-, Weisheits- und Charismarettungswürfen gegen Magie im Vorteil."
+              }
+            },
+            {
+              "name": {
+                "en": "Innate Spellcasting",
+                "de": "Angeborenes Zauberwirken"
+              },
+              "text": {
+                "en": "The gnome’s innate spellcasting ability is Intelligence (spell save DC 11). It can innately cast the following spells, requiring no material components:\n\n**At Will:** *Nondetection* (self only)\n\n**1/Day Each:** *Blindness/Deafness*, *Blur*, *Disguise Self*",
+                "de": "Das Attribut für das angeborene Zauberwirken des Gnoms ist Intelligenz (Zauberrettungswurf-SG 11). Er kann die folgenden Zauber angeboren wirken, ohne Materialkomponenten zu benötigen:\n\n**Beliebig oft:** *Unauffindbarkeit* (nur auf sich selbst)\n\n**Je 1-mal täglich:** *Blindheit/Taubheit*, *Selbstverkleidung*, *Verschwimmen*"
+              }
+            }
+          ]
+        },
+        "actions": {
+          "entries": [
+            {
+              "name": {
+                "en": "War Pick",
+                "de": "Kriegspicke"
+              },
+              "text": {
+                "en": "*Melee Weapon Attack:* +4 to hit, reach 5 ft., one target. *Hit:* 6 (1d8 + 2) piercing damage.",
+                "de": "*Nahkampfangriffswurf:* +4, Reichweite 1,5 m, ein Ziel. *Treffer:* 6 (1W8+2) Stichschaden."
+              }
+            },
+            {
+              "name": {
+                "en": "Poisoned Dart",
+                "de": "Giftpfeil"
+              },
+              "text": {
+                "en": "*Ranged Weapon Attack:* +4 to hit, range 30/120 ft., one creature. *Hit:* 4 (1d4 + 2) piercing damage, and the target must succeed on a DC 12 Constitution saving throw or be poisoned for 1 minute. The target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success.",
+                "de": "*Fernkampfangriffswurf:* +4, Reichweite 9/36 m, eine Kreatur. *Treffer:* 4 (1W4+2) Stichschaden, und das Ziel muss einen Konstitutionsrettungswurf gegen SG 12 bestehen, sonst ist es eine Minute lang vergiftet. Das Ziel kann den Rettungswurf am Ende jedes seiner Züge wiederholen und den Effekt bei einem Erfolg für sich beenden."
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "slug": "srd51-drow",
+    "challenge_rating": 0.25,
+    "name": {
+      "en": "Drow",
+      "de": "Drow"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "edition": "5.1",
+      "sizes": [
+        "medium"
+      ],
+      "creatureType": "humanoid",
+      "alignment": "neutral-evil",
+      "typeLine": {
+        "en": "Medium Humanoid (Elf), Neutral Evil",
+        "de": "Mittelgroßer Humanoide (Elf), neutral böse"
+      },
+      "armorClass": 15,
+      "initiative": 2,
+      "hitPoints": {
+        "average": 13,
+        "formula": "3d8"
+      },
+      "speed": {
+        "walk": 30
+      },
+      "speedText": {
+        "en": "30 ft.",
+        "de": "9 m"
+      },
+      "abilities": {
+        "str": {
+          "score": 10,
+          "save": 0
+        },
+        "dex": {
+          "score": 14,
+          "save": 2
+        },
+        "con": {
+          "score": 10,
+          "save": 0
+        },
+        "int": {
+          "score": 11,
+          "save": 0
+        },
+        "wis": {
+          "score": 11,
+          "save": 0
+        },
+        "cha": {
+          "score": 12,
+          "save": 1
+        }
+      },
+      "details": {
+        "skills": {
+          "en": "Perception +2, Stealth +4",
+          "de": "Heimlichkeit +4, Wahrnehmung +2"
+        },
+        "gear": {
+          "en": "Chain Shirt, Hand Crossbow, Shortsword",
+          "de": "Handarmbrust, Kettenhemd, Kurzschwert"
+        },
+        "senses": {
+          "en": "Darkvision 120 ft.; Passive Perception 12",
+          "de": "Dunkelsicht 36 m; Passive Wahrnehmung 12"
+        },
+        "languages": {
+          "en": "Elvish, Undercommon",
+          "de": "Elfisch, Gemeinsprache der Unterreiche"
+        }
+      },
+      "passivePerception": 12,
+      "challengeRating": 0.25,
+      "xp": 50,
+      "proficiencyBonus": 2,
+      "sections": {
+        "traits": {
+          "entries": [
+            {
+              "name": {
+                "en": "Fey Ancestry",
+                "de": "Feenblut"
+              },
+              "text": {
+                "en": "The drow has advantage on saving throws against being charmed, and magic can’t put the drow to sleep.",
+                "de": "Der Drow ist bei Rettungswürfen, um nicht bezaubert zu werden, im Vorteil, und Magie kann ihn nicht in Schlaf versetzen."
+              }
+            },
+            {
+              "name": {
+                "en": "Innate Spellcasting",
+                "de": "Angeborenes Zauberwirken"
+              },
+              "text": {
+                "en": "The drow’s spellcasting ability is Charisma (spell save DC 11). It can innately cast the following spells, requiring no material components:\n\n**At Will:** *Dancing Lights*\n\n**1/Day Each:** *Darkness*, *Faerie Fire*",
+                "de": "Das Attribut zum Zauberwirken des Drow ist Charisma (Zauberrettungswurf-SG 11). Er kann die folgenden Zauber angeboren wirken, ohne Materialkomponenten zu benötigen:\n\n**Beliebig oft:** *Tanzende Lichter*\n\n**Je 1-mal täglich:** *Dunkelheit*, *Feenfeuer*"
+              }
+            },
+            {
+              "name": {
+                "en": "Sunlight Sensitivity",
+                "de": "Empfindlich gegenüber Sonnenlicht"
+              },
+              "text": {
+                "en": "While in sunlight, the drow has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight.",
+                "de": "Im Sonnenlicht ist der Drow bei Angriffswürfen sowie bei Weisheitswürfen (Wahrnehmung), die auf Sicht beruhen, im Nachteil."
+              }
+            }
+          ]
+        },
+        "actions": {
+          "entries": [
+            {
+              "name": {
+                "en": "Shortsword",
+                "de": "Kurzschwert"
+              },
+              "text": {
+                "en": "*Melee Weapon Attack:* +4 to hit, reach 5 ft., one target. *Hit:* 5 (1d6 + 2) piercing damage.",
+                "de": "*Nahkampfangriffswurf:* +4, Reichweite 1,5 m, ein Ziel. *Treffer:* 5 (1W6+2) Stichschaden."
+              }
+            },
+            {
+              "name": {
+                "en": "Hand Crossbow",
+                "de": "Handarmbrust"
+              },
+              "text": {
+                "en": "*Ranged Weapon Attack:* +4 to hit, range 30/120 ft., one target. *Hit:* 5 (1d6 + 2) piercing damage, and the target must succeed on a DC 13 Constitution saving throw or be poisoned for 1 hour. If the saving throw fails by 5 or more, the target is also unconscious while poisoned in this way. The target wakes up if it takes damage or if another creature takes an action to shake it awake.",
+                "de": "*Fernkampfangriffswurf:* +4, Reichweite 9/36 m, ein Ziel. *Treffer:* 5 (1W6+2) Stichschaden, und das Ziel muss einen Konstitutionsrettungswurf gegen SG 13 bestehen, sonst ist es eine Stunde lang vergiftet. Scheitert der Rettungswurf um 5 oder mehr, ist das Ziel außerdem bewusstlos, solange es auf diese Weise vergiftet ist. Das Ziel wacht auf, wenn es Schaden erleidet oder wenn eine andere Kreatur eine Aktion nutzt, um es wachzurütteln."
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "slug": "srd51-duergar",
+    "challenge_rating": 1,
+    "name": {
+      "en": "Duergar",
+      "de": "Duergar"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "edition": "5.1",
+      "sizes": [
+        "medium"
+      ],
+      "creatureType": "humanoid",
+      "alignment": "lawful-evil",
+      "typeLine": {
+        "en": "Medium Humanoid (Dwarf), Lawful Evil",
+        "de": "Mittelgroßer Humanoide (Zwerg), rechtschaffen böse"
+      },
+      "armorClass": 16,
+      "initiative": 0,
+      "hitPoints": {
+        "average": 26,
+        "formula": "4d8+8"
+      },
+      "speed": {
+        "walk": 25
+      },
+      "speedText": {
+        "en": "25 ft.",
+        "de": "7,5 m"
+      },
+      "abilities": {
+        "str": {
+          "score": 14,
+          "save": 2
+        },
+        "dex": {
+          "score": 11,
+          "save": 0
+        },
+        "con": {
+          "score": 14,
+          "save": 2
+        },
+        "int": {
+          "score": 11,
+          "save": 0
+        },
+        "wis": {
+          "score": 10,
+          "save": 0
+        },
+        "cha": {
+          "score": 9,
+          "save": -1
+        }
+      },
+      "details": {
+        "resistances": {
+          "en": "Poison",
+          "de": "Gift"
+        },
+        "gear": {
+          "en": "Javelin, Scale Mail, Shield, War Pick",
+          "de": "Kriegspicke, Schild, Schuppenpanzer, Wurfspeer"
+        },
+        "senses": {
+          "en": "Darkvision 120 ft.; Passive Perception 10",
+          "de": "Dunkelsicht 36 m; Passive Wahrnehmung 10"
+        },
+        "languages": {
+          "en": "Dwarvish, Undercommon",
+          "de": "Zwergisch, Gemeinsprache der Unterreiche"
+        }
+      },
+      "passivePerception": 10,
+      "challengeRating": 1,
+      "xp": 200,
+      "proficiencyBonus": 2,
+      "sections": {
+        "traits": {
+          "entries": [
+            {
+              "name": {
+                "en": "Duergar Resilience",
+                "de": "Duergar-Widerstandskraft"
+              },
+              "text": {
+                "en": "The duergar has advantage on saving throws against poison, spells, and illusions, as well as to resist being charmed or paralyzed.",
+                "de": "Der Duergar ist bei Rettungswürfen gegen Gift, Zauber und Illusionen sowie bei Rettungswürfen, um nicht bezaubert oder gelähmt zu werden, im Vorteil."
+              }
+            },
+            {
+              "name": {
+                "en": "Sunlight Sensitivity",
+                "de": "Empfindlich gegenüber Sonnenlicht"
+              },
+              "text": {
+                "en": "While in sunlight, the duergar has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight.",
+                "de": "Im Sonnenlicht ist der Duergar bei Angriffswürfen sowie bei Weisheitswürfen (Wahrnehmung), die auf Sicht beruhen, im Nachteil."
+              }
+            }
+          ]
+        },
+        "actions": {
+          "entries": [
+            {
+              "name": {
+                "en": "Enlarge (Recharges after a Short or Long Rest)",
+                "de": "Vergrößern (Aufladung nach einer kurzen oder langen Rast)"
+              },
+              "text": {
+                "en": "For 1 minute, the duergar magically increases in size, along with anything it is wearing or carrying. While enlarged, the duergar is Large, doubles its damage dice on Strength-based weapon attacks (included in the attacks), and makes Strength checks and Strength saving throws with advantage. If the duergar lacks the room to become Large, it attains the maximum size possible in the space available.",
+                "de": "Eine Minute lang wird der Duergar auf magische Weise größer, zusammen mit allem, was er trägt oder mitführt. Solange er vergrößert ist, ist er groß, verdoppelt die Schadenswürfel seiner auf Stärke beruhenden Waffenangriffe (in den Angriffen berücksichtigt) und ist bei Stärkewürfen und Stärkerettungswürfen im Vorteil. Fehlt ihm der Platz, um groß zu werden, erreicht er die größte Größe, die der verfügbare Raum zulässt."
+              }
+            },
+            {
+              "name": {
+                "en": "War Pick",
+                "de": "Kriegspicke"
+              },
+              "text": {
+                "en": "*Melee Weapon Attack:* +4 to hit, reach 5 ft., one target. *Hit:* 6 (1d8 + 2) piercing damage, or 11 (2d8 + 2) piercing damage while enlarged.",
+                "de": "*Nahkampfangriffswurf:* +4, Reichweite 1,5 m, ein Ziel. *Treffer:* 6 (1W8+2) Stichschaden oder, solange er vergrößert ist, 11 (2W8+2) Stichschaden."
+              }
+            },
+            {
+              "name": {
+                "en": "Javelin",
+                "de": "Wurfspeer"
+              },
+              "text": {
+                "en": "*Melee or Ranged Weapon Attack:* +4 to hit, reach 5 ft. or range 30/120 ft., one target. *Hit:* 5 (1d6 + 2) piercing damage, or 9 (2d6 + 2) piercing damage while enlarged.",
+                "de": "*Nah- oder Fernkampfangriffswurf:* +4, Reichweite 1,5 m oder Reichweite 9/36 m, ein Ziel. *Treffer:* 5 (1W6+2) Stichschaden oder, solange er vergrößert ist, 9 (2W6+2) Stichschaden."
+              }
+            },
+            {
+              "name": {
+                "en": "Invisibility (Recharges after a Short or Long Rest)",
+                "de": "Unsichtbarkeit (Aufladung nach einer kurzen oder langen Rast)"
+              },
+              "text": {
+                "en": "The duergar magically turns invisible until it attacks, casts a spell, or uses its Enlarge, or until its concentration is broken, up to 1 hour (as if concentrating on a spell). Any equipment the duergar wears or carries is invisible with it.",
+                "de": "Der Duergar wird auf magische Weise unsichtbar, bis er angreift, einen Zauber wirkt oder Vergrößern einsetzt oder bis seine Konzentration unterbrochen wird, höchstens eine Stunde lang (als würde er sich auf einen Zauber konzentrieren). Alle Ausrüstung, die er trägt oder mitführt, ist mit ihm unsichtbar."
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "slug": "srd51-lizardfolk",
+    "challenge_rating": 0.5,
+    "name": {
+      "en": "Lizardfolk",
+      "de": "Echsenmensch"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "edition": "5.1",
+      "sizes": [
+        "medium"
+      ],
+      "creatureType": "humanoid",
+      "alignment": "neutral",
+      "typeLine": {
+        "en": "Medium Humanoid (Lizardfolk), Neutral",
+        "de": "Mittelgroßer Humanoide (Echsenmensch), neutral"
+      },
+      "armorClass": 15,
+      "initiative": 0,
+      "hitPoints": {
+        "average": 22,
+        "formula": "4d8+4"
+      },
+      "speed": {
+        "walk": 30,
+        "swim": 30
+      },
+      "speedText": {
+        "en": "30 ft., Swim 30 ft.",
+        "de": "9 m, Schwimmen 9 m"
+      },
+      "abilities": {
+        "str": {
+          "score": 15,
+          "save": 2
+        },
+        "dex": {
+          "score": 10,
+          "save": 0
+        },
+        "con": {
+          "score": 13,
+          "save": 1
+        },
+        "int": {
+          "score": 7,
+          "save": -2
+        },
+        "wis": {
+          "score": 12,
+          "save": 1
+        },
+        "cha": {
+          "score": 7,
+          "save": -2
+        }
+      },
+      "details": {
+        "skills": {
+          "en": "Perception +3, Stealth +4, Survival +5",
+          "de": "Heimlichkeit +4, Überlebenskunst +5, Wahrnehmung +3"
+        },
+        "gear": {
+          "en": "Javelin, Shield",
+          "de": "Schild, Wurfspeer"
+        },
+        "senses": {
+          "en": "Passive Perception 13",
+          "de": "Passive Wahrnehmung 13"
+        },
+        "languages": {
+          "en": "Draconic",
+          "de": "Drakonisch"
+        }
+      },
+      "passivePerception": 13,
+      "challengeRating": 0.5,
+      "xp": 100,
+      "proficiencyBonus": 2,
+      "sections": {
+        "traits": {
+          "entries": [
+            {
+              "name": {
+                "en": "Hold Breath",
+                "de": "Atem anhalten"
+              },
+              "text": {
+                "en": "The lizardfolk can hold its breath for 15 minutes.",
+                "de": "Der Echsenmensch kann 15 Minuten lang den Atem anhalten."
+              }
+            }
+          ]
+        },
+        "actions": {
+          "entries": [
+            {
+              "name": {
+                "en": "Multiattack",
+                "de": "Mehrfachangriff"
+              },
+              "text": {
+                "en": "The lizardfolk makes two melee attacks, each one with a different weapon.",
+                "de": "Der Echsenmensch führt zwei Nahkampfangriffe aus, jeden mit einer anderen Waffe."
+              }
+            },
+            {
+              "name": {
+                "en": "Bite",
+                "de": "Biss"
+              },
+              "text": {
+                "en": "*Melee Weapon Attack:* +4 to hit, reach 5 ft., one target. *Hit:* 5 (1d6 + 2) piercing damage.",
+                "de": "*Nahkampfangriffswurf:* +4, Reichweite 1,5 m, ein Ziel. *Treffer:* 5 (1W6+2) Stichschaden."
+              }
+            },
+            {
+              "name": {
+                "en": "Heavy Club",
+                "de": "Schwerer Knüppel"
+              },
+              "text": {
+                "en": "*Melee Weapon Attack:* +4 to hit, reach 5 ft., one target. *Hit:* 5 (1d6 + 2) bludgeoning damage.",
+                "de": "*Nahkampfangriffswurf:* +4, Reichweite 1,5 m, ein Ziel. *Treffer:* 5 (1W6+2) Wuchtschaden."
+              }
+            },
+            {
+              "name": {
+                "en": "Javelin",
+                "de": "Wurfspeer"
+              },
+              "text": {
+                "en": "*Melee or Ranged Weapon Attack:* +4 to hit, reach 5 ft. or range 30/120 ft., one target. *Hit:* 5 (1d6 + 2) piercing damage.",
+                "de": "*Nah- oder Fernkampfangriffswurf:* +4, Reichweite 1,5 m oder Reichweite 9/36 m, ein Ziel. *Treffer:* 5 (1W6+2) Stichschaden."
+              }
+            },
+            {
+              "name": {
+                "en": "Spiked Shield",
+                "de": "Stachelschild"
+              },
+              "text": {
+                "en": "*Melee Weapon Attack:* +4 to hit, reach 5 ft., one target. *Hit:* 5 (1d6 + 2) piercing damage.",
+                "de": "*Nahkampfangriffswurf:* +4, Reichweite 1,5 m, ein Ziel. *Treffer:* 5 (1W6+2) Stichschaden."
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "slug": "srd51-orc",
+    "challenge_rating": 0.5,
+    "name": {
+      "en": "Orc",
+      "de": "Ork"
+    },
+    "description": {
+      "en": "",
+      "de": ""
+    },
+    "data": {
+      "edition": "5.1",
+      "sizes": [
+        "medium"
+      ],
+      "creatureType": "humanoid",
+      "alignment": "chaotic-evil",
+      "typeLine": {
+        "en": "Medium Humanoid (Orc), Chaotic Evil",
+        "de": "Mittelgroßer Humanoide (Ork), chaotisch böse"
+      },
+      "armorClass": 13,
+      "initiative": 1,
+      "hitPoints": {
+        "average": 15,
+        "formula": "2d8+6"
+      },
+      "speed": {
+        "walk": 30
+      },
+      "speedText": {
+        "en": "30 ft.",
+        "de": "9 m"
+      },
+      "abilities": {
+        "str": {
+          "score": 16,
+          "save": 3
+        },
+        "dex": {
+          "score": 12,
+          "save": 1
+        },
+        "con": {
+          "score": 16,
+          "save": 3
+        },
+        "int": {
+          "score": 7,
+          "save": -2
+        },
+        "wis": {
+          "score": 11,
+          "save": 0
+        },
+        "cha": {
+          "score": 10,
+          "save": 0
+        }
+      },
+      "details": {
+        "skills": {
+          "en": "Intimidation +2",
+          "de": "Einschüchtern +2"
+        },
+        "gear": {
+          "en": "Greataxe, Hide Armor, Javelin",
+          "de": "Fellrüstung, Wurfspeer, Zweihandaxt"
+        },
+        "senses": {
+          "en": "Darkvision 60 ft.; Passive Perception 10",
+          "de": "Dunkelsicht 18 m; Passive Wahrnehmung 10"
+        },
+        "languages": {
+          "en": "Common, Orc",
+          "de": "Gemeinsprache, Orkisch"
+        }
+      },
+      "passivePerception": 10,
+      "challengeRating": 0.5,
+      "xp": 100,
+      "proficiencyBonus": 2,
+      "sections": {
+        "actions": {
+          "entries": [
+            {
+              "name": {
+                "en": "Greataxe",
+                "de": "Zweihandaxt"
+              },
+              "text": {
+                "en": "*Melee Weapon Attack:* +5 to hit, reach 5 ft., one target. *Hit:* 9 (1d12 + 3) slashing damage.",
+                "de": "*Nahkampfangriffswurf:* +5, Reichweite 1,5 m, ein Ziel. *Treffer:* 9 (1W12+3) Hiebschaden."
+              }
+            },
+            {
+              "name": {
+                "en": "Javelin",
+                "de": "Wurfspeer"
+              },
+              "text": {
+                "en": "*Melee or Ranged Weapon Attack:* +5 to hit, reach 5 ft. or range 30/120 ft., one target. *Hit:* 6 (1d6 + 3) piercing damage.",
+                "de": "*Nah- oder Fernkampfangriffswurf:* +5, Reichweite 1,5 m oder Reichweite 9/36 m, ein Ziel. *Treffer:* 6 (1W6+3) Stichschaden."
+              }
+            }
+          ]
+        },
+        "bonusActions": {
+          "entries": [
+            {
+              "name": {
+                "en": "Aggressive",
+                "de": "Aggressiv"
+              },
+              "text": {
+                "en": "The orc can move up to its speed toward a hostile creature that it can see.",
+                "de": "Der Ork kann sich bis zu seiner Bewegungsrate auf eine feindselige Kreatur zubewegen, die er sehen kann."
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
     "slug": "steam-mephit",
     "challenge_rating": 0.25,
     "name": {
