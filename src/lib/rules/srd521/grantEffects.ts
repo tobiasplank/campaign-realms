@@ -56,6 +56,14 @@ export interface TraitEffects {
   useTempHp: { use: string; amount: number }[];
   drawbacks: LocalizedText[];
   saveProficiencies: Ability[];
+  /** Save DCs of homebrew features: 8 + Proficiency Bonus + the ability's modifier */
+  saveDcs: TraitSaveDc[];
+}
+
+export interface TraitSaveDc {
+  name: LocalizedText;
+  ability: Ability;
+  dc: number;
 }
 
 /** Senses beside Darkvision, in the order the sheet lists them */
@@ -65,7 +73,7 @@ export const OTHER_SENSES = ['blindsight', 'tremorsense', 'truesight'] as const;
 export const grantUseKey = (ref: string, key: string) => `grant:${refKey(ref)}.${key}`;
 
 export function traitEffects(resolved: ResolvedBuild, context: AmountContext): TraitEffects {
-  const effects: TraitEffects = { uses: [], rollModes: [], senses: {}, darkvision: 0, restTempHp: { short: 0, long: 0 }, useTempHp: [], drawbacks: [], saveProficiencies: [] };
+  const effects: TraitEffects = { uses: [], rollModes: [], senses: {}, darkvision: 0, restTempHp: { short: 0, long: 0 }, useTempHp: [], drawbacks: [], saveProficiencies: [], saveDcs: [] };
   const saves = new Set<Ability>();
   for (const { grant, ref } of resolved.grants) {
     switch (grant.type) {
@@ -97,6 +105,9 @@ export function traitEffects(resolved: ResolvedBuild, context: AmountContext): T
         break;
       case 'save-proficiency':
         for (const ability of grant.abilities) saves.add(ability);
+        break;
+      case 'save-dc':
+        effects.saveDcs.push({ name: grant.name, ability: grant.ability, dc: 8 + context.proficiencyBonus + abilityModifier(context.scores[grant.ability]) });
         break;
       default:
         break;

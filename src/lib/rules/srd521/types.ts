@@ -182,6 +182,8 @@ export interface DerivedFeature {
   ref: string;
   key: string;
   level: number;
+  /** Species traits with options: key of the picked option */
+  option?: string;
 }
 
 export interface SpellcastingInfo {
@@ -333,4 +335,6 @@ export interface SheetTraits {
   /** Temporary hit points by spending one use (play state key of the use) */
   useTempHp: { use: string; amount: number }[];
   drawbacks: LocalizedText[];
+  /** Save DCs of homebrew features (optional: sheets stored before M4 lack it) */
+  saveDcs?: { name: LocalizedText; ability: Ability; dc: number }[];
 }

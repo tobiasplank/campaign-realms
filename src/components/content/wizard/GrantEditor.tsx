@@ -227,6 +227,18 @@ function GrantFields({
         </div>
       );
     }
+    case 'save-dc':
+      return (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField label={t.saveDcName} hint={t.saveDcHint} value={grant.name[lang] ?? ''} maxLength={120} onChange={(name) => onChange({ ...grant, name: withText(grant.name, lang, name) })} />
+          <SelectField<Ability>
+            label={t.saveDcAbility}
+            value={grant.ability}
+            options={ABILITIES.map((value) => ({ value, label: dictionary.rules.abilities[value] }))}
+            onChange={(ability) => onChange({ ...grant, ability })}
+          />
+        </div>
+      );
     case 'drawback':
       return <TextField label={t.drawbackText} value={grant.text[lang] ?? ''} rows={3} maxLength={2000} onChange={(text) => onChange({ ...grant, text: withText(grant.text, lang, text) })} />;
   }

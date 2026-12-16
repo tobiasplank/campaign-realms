@@ -269,6 +269,16 @@ export default function AbilitiesTab(props: AbilitiesTabProps) {
         <section>
           <h3 className={heading}>{t.savingThrows}</h3>
           <SavingThrows sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} onDetail={setDetail} />
+          {(traits?.saveDcs ?? []).length > 0 && (
+            <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs">
+              {(traits?.saveDcs ?? []).map((entry) => (
+                <div key={`${labels.text(entry.name)}.${entry.ability}`} className="flex gap-2">
+                  <dt className="text-fg-muted">{formatMessage(t.traitSaveDc, { name: labels.text(entry.name) })}</dt>
+                  <dd className="text-fg font-semibold">{formatMessage(t.traitSaveDcValue, { dc: entry.dc, ability: labels.ability(entry.ability) })}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </section>
       )}
 

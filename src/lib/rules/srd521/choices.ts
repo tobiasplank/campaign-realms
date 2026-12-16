@@ -464,7 +464,10 @@ export function resolveBuild(stored: CharacterBuild, content: RulesContent): Res
         ...(label ? { label } : {}),
       });
       const picked = options.find((option) => option.key === key);
-      if (picked) speciesOptions.push(picked);
+      if (picked) {
+        speciesOptions.push(picked);
+        resolver.grantList(picked.grants, `species.option.${trait}.${picked.key}`, { ref: species.ref, source: 'species', label: picked.name }, 1);
+      }
     }
     if (data.spellcastingAbilities && data.spellcastingAbilities.length > 0) {
       resolver.slot({
@@ -478,7 +481,8 @@ export function resolveBuild(stored: CharacterBuild, content: RulesContent): Res
     }
     for (const trait of data.traits) {
       if (trait.level > build.level) continue;
-      features.push({ source: 'species', ref: species.ref, key: trait.key, level: trait.level });
+      const option = resolver.picks.get(`species.option.${trait.key}`)?.[0];
+      features.push({ source: 'species', ref: species.ref, key: trait.key, level: trait.level, ...(option ? { option } : {}) });
       resolver.grantList(trait.grants, `species.trait.${trait.key}`, { ref: species.ref, source: 'species', label: trait.name }, 1);
     }
   }

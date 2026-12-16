@@ -793,7 +793,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       step(
         'traits',
         t.steps.traits,
-        <FeatureListFields features={data.species.traits} onChange={(traits) => setSpecies({ traits })} levelMode={{ type: 'single' }} grantLang={lang} dictionary={dictionary} />,
+        <FeatureListFields features={data.species.traits} onChange={(traits) => setSpecies({ traits })} levelMode={{ type: 'single' }} grantLang={lang} traitOptions dictionary={dictionary} />,
         (draft) => featureProblem(draft.species.traits, dictionary) ?? featureGrantProblem(draft.species.traits, lang, dictionary),
       ),
     );

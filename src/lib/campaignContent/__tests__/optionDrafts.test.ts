@@ -20,6 +20,7 @@ import {
   PACT_SLOTS,
   parseLevels,
   slugify,
+  blankSpeciesOption,
   speciesFromData,
   speciesToData,
   subclassFromData,
@@ -103,6 +104,23 @@ describe('blank option forms', () => {
     expect(backgroundToData(backgroundFromData(choice))).toEqual(choice);
     expect(backgroundToData({ ...backgroundFromData(choice), featMode: 'fixed' }).featChoice).toBeUndefined();
     expect(validateContentData('feat', featToData({ ...blankFeat(), benefits: [named] }, 'de'), ['de'])).toEqual([]);
+  });
+
+  it('stores trait options with mechanics and the Long Rest change', () => {
+    const named = { key: '', levels: [1], name: 'Testlaune', text: 'Testtext.' };
+    const option = (name: string) => ({ ...blankSpeciesOption(), name, text: `${name} text`, grants: [{ type: 'save-dc' as const, name: { de: 'Test DC' }, ability: 'cha' as const }] });
+    const trait = { ...named, choice: { options: [option('Test spring'), option('Test winter'), blankSpeciesOption()], rest: true } };
+    const data = speciesToData({ ...blankSpecies(), height: 'etwa 1,5 m', traits: [trait] }, 'de');
+    const key = data.traits[0].key;
+    // Blank options are left out, new options get keys from their names
+    expect(data.options?.[key]?.map((entry) => entry.key)).toEqual(['test-spring', 'test-winter']);
+    expect(data.restOptions).toEqual([key]);
+    expect(validateContentData('species', data, ['de'])).toEqual([]);
+    expect(speciesToData(speciesFromData(data, 'de'), 'de')).toEqual(data);
+    // A choice with fewer than two named options stores nothing
+    const single = speciesToData({ ...blankSpecies(), height: 'x', traits: [{ ...trait, choice: { options: [option('Test spring')], rest: true } }] }, 'de');
+    expect(single.options).toBeUndefined();
+    expect(single.restOptions).toBeUndefined();
   });
 
   it('drops species options and class option lists whose trait or feature was removed', () => {

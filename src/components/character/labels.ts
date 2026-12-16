@@ -32,6 +32,8 @@ export interface RulesLabels {
   gp: (copper: number) => string;
   /** The feat a background gives: "Origin feat: Alert", or the choice it offers ("Feat of your choice: Alert, Lucky or any General feat") */
   backgroundFeat: (data: BackgroundData) => string;
+  /** A species trait with its picked option: "Draconic Ancestry: Gold" */
+  traitOption: (trait: string, option: string) => string;
 }
 
 const lookup = (table: Record<string, string>, key: string): string => table[key] ?? key;
@@ -175,5 +177,6 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
       const all = category ? [...names, origin.anyFeat[category]] : names;
       return formatMessage(origin.featChoice, { feats: new Intl.ListFormat(locale, { type: 'disjunction' }).format(all) });
     },
+    traitOption: (trait, option) => formatMessage(choices.traitOption, { trait, option }),
   };
 }

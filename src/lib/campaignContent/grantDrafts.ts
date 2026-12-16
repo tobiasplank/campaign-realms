@@ -4,12 +4,12 @@
  * types the editor offers, blank grants to start from and the problems that
  * keep a list from being saved. Other grants of a template stay as they are.
  */
-import { slugify } from './optionDrafts';
+import { MIN_TRAIT_OPTIONS, slugify, type TraitChoiceForm } from './optionDrafts';
 import type { LocalizedText } from '../srd/content';
 import type { Grant } from '../srd/schema';
 
 /** Grant types the editor offers, in the order of the "Add mechanic" menu */
-export const EDITABLE_GRANTS = ['uses', 'roll-mode', 'save-proficiency', 'sense', 'resistance', 'hit-points', 'temp-hit-points', 'drawback'] as const;
+export const EDITABLE_GRANTS = ['uses', 'roll-mode', 'save-proficiency', 'sense', 'resistance', 'hit-points', 'temp-hit-points', 'save-dc', 'drawback'] as const;
 export type EditableGrantType = (typeof EDITABLE_GRANTS)[number];
 export type EditableGrant = Extract<Grant, { type: EditableGrantType }>;
 
@@ -44,12 +44,14 @@ export function blankGrant(type: EditableGrantType, grants: readonly Grant[], la
       return { type, amount: 1 };
     case 'temp-hit-points':
       return { type, amount: 1, rest: 'long' };
+    case 'save-dc':
+      return { type, name: { [lang]: '' }, ability: 'cha' };
     case 'drawback':
       return { type, text: { [lang]: '' } };
   }
 }
 
-export type GrantProblem = 'usesName' | 'drawbackText' | 'emptyList' | 'scope' | 'useMissing';
+export type GrantProblem = 'usesName' | 'saveDcName' | 'drawbackText' | 'emptyList' | 'scope' | 'useMissing';
 
 /** The first problem of an edited grant list, or null; `lang` is the form's language */
 export function grantProblem(grants: readonly Grant[], lang: string): GrantProblem | null {
@@ -62,6 +64,9 @@ export function grantProblem(grants: readonly Grant[], lang: string): GrantProbl
         break;
       case 'drawback':
         if (!grant.text[lang]?.trim()) return 'drawbackText';
+        break;
+      case 'save-dc':
+        if (!grant.name[lang]?.trim()) return 'saveDcName';
         break;
       case 'roll-mode':
         if (grant.on === 'skill' && !grant.skills?.length) return 'emptyList';
@@ -79,6 +84,17 @@ export function grantProblem(grants: readonly Grant[], lang: string): GrantProbl
       default:
         break;
     }
+  }
+  return null;
+}
+
+/** The first problem of a species trait's options: each needs a name, and their mechanics must be complete */
+export function traitChoiceProblem(choice: TraitChoiceForm | undefined, lang: string): GrantProblem | 'optionNames' | null {
+  if (!choice) return null;
+  if (choice.options.length < MIN_TRAIT_OPTIONS || choice.options.some((option) => !option.name.trim())) return 'optionNames';
+  for (const option of choice.options) {
+    const problem = grantProblem(option.grants, lang);
+    if (problem) return problem;
   }
   return null;
 }

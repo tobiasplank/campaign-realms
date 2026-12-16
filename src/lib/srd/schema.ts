@@ -370,6 +370,8 @@ type FixedGrant = (
   | { type: 'temp-hit-points'; amount: Amount; rest?: (typeof TEMP_HP_RESTS)[number]; use?: string }
   /** A drawback that has no mechanic of its own, shown as a marked line on the sheet */
   | { type: 'drawback'; text: LocalizedText }
+  /** A save DC of the entry's features: 8 + Proficiency Bonus + the ability's modifier, shown under its name */
+  | { type: 'save-dc'; name: LocalizedText; ability: Ability }
 ) & { at?: LevelScope };
 
 /**
@@ -612,6 +614,8 @@ export interface SpeciesOption {
   speed?: number;
   /** Spells by character level: `{ level: 1, spell: 'dancing-lights' }` */
   spells?: readonly FeatureSpell[];
+  /** Homebrew mechanics of the option (plan 20261215_plan_homebrew_mechanics_and_reserve.md, D) */
+  grants?: readonly Grant[];
 }
 
 export interface SpeciesData {
@@ -624,6 +628,8 @@ export interface SpeciesData {
   traits: readonly Feature[];
   /** Trait key -> options to choose from */
   options?: Readonly<Record<string, readonly SpeciesOption[]>>;
+  /** Traits whose option the character may change after a Long Rest (keys of `options`) */
+  restOptions?: readonly string[];
   /** Spellcasting ability can be chosen from these for trait spells */
   spellcastingAbilities?: readonly Ability[];
 }
@@ -1177,6 +1183,11 @@ class Checker {
         this.keys(p, g, ['text']);
         this.text(`${p}.text`, g.text);
         return;
+      case 'save-dc':
+        this.keys(p, g, ['name', 'ability']);
+        this.text(`${p}.name`, g.name);
+        this.oneOf(`${p}.ability`, ABILITIES, g.ability);
+        return;
       case 'resistance':
         this.listOf(`${p}.damageTypes`, DAMAGE_TYPES, g.damageTypes, { min: 1 });
         return;
@@ -1488,6 +1499,7 @@ function checkSpecies(c: Checker, d: Unknown) {
               if (option.spells !== undefined) {
                 c.array(`${p}.spells`, option.spells, (sp, s) => c.featureSpell(sp, s));
               }
+              if (option.grants !== undefined) c.grants(`${p}.grants`, option.grants);
             }),
           { min: 2 },
         );
@@ -1496,6 +1508,13 @@ function checkSpecies(c: Checker, d: Unknown) {
     });
   }
   if (d.spellcastingAbilities !== undefined) c.listOf('spellcastingAbilities', ABILITIES, d.spellcastingAbilities, { min: 1 });
+  if (d.restOptions !== undefined) {
+    const optionKeys = isObject(d.options) ? Object.keys(d.options) : [];
+    c.array('restOptions', d.restOptions, (p, trait) => {
+      if (typeof trait !== 'string' || !optionKeys.includes(trait)) c.fail(p, 'not a trait with options');
+    }, { min: 1 });
+    if (Array.isArray(d.restOptions) && new Set(d.restOptions).size !== d.restOptions.length) c.fail('restOptions', 'duplicate entries');
+  }
 }
 
 function checkBackground(c: Checker, d: Unknown) {

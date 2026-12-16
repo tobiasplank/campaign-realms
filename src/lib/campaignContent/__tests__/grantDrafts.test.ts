@@ -1,6 +1,7 @@
 /** Editing homebrew grants in the content wizard (plan 20261215_plan_homebrew_mechanics_and_reserve.md, M3) */
 import { describe, expect, it } from 'vitest';
-import { blankGrant, EDITABLE_GRANTS, grantProblem, isEditableGrant, usesKey } from '../grantDrafts';
+import { blankGrant, EDITABLE_GRANTS, grantProblem, isEditableGrant, traitChoiceProblem, usesKey } from '../grantDrafts';
+import { blankSpeciesOption } from '../optionDrafts';
 import { validateContentData, type Grant } from '../../srd/schema';
 
 const feat = (grants: Grant[]) => ({ repeatable: false, benefits: [{ key: 'gift', level: 1, name: { en: 'Test feat A' }, description: { en: 'Test.' }, grants }] });
@@ -24,6 +25,7 @@ describe('grant drafts', () => {
       const problem = grantProblem([grant], 'en');
       if (type === 'uses') expect(problem).toBe('usesName');
       else if (type === 'drawback') expect(problem).toBe('drawbackText');
+      else if (type === 'save-dc') expect(problem).toBe('saveDcName');
       else if (type === 'save-proficiency' || type === 'resistance') expect(problem).toBe('emptyList');
       else expect(problem).toBeNull();
     }
@@ -43,5 +45,15 @@ describe('grant drafts', () => {
     expect(grantProblem([{ type: 'temp-hit-points', amount: 2, use: 'gone' }], 'en')).toBe('useMissing');
     expect(validateContentData('feat', feat([{ type: 'temp-hit-points', amount: 2, use: 'gone' }])).length).toBeGreaterThan(0);
     expect(grantProblem([{ type: 'drawback', text: { en: 'x' }, at: { from: 6, to: 2 } }], 'en')).toBe('scope');
+  });
+
+  it('checks trait options', () => {
+    const option = (name: string) => ({ ...blankSpeciesOption(), name });
+    expect(traitChoiceProblem(undefined, 'en')).toBeNull();
+    expect(traitChoiceProblem({ options: [option('A'), option('B')], rest: false }, 'en')).toBeNull();
+    expect(traitChoiceProblem({ options: [option('A')], rest: false }, 'en')).toBe('optionNames');
+    expect(traitChoiceProblem({ options: [option('A'), option(' ')], rest: false }, 'en')).toBe('optionNames');
+    const unnamed = { ...option('B'), grants: [blankGrant('save-dc', [], 'en')] };
+    expect(traitChoiceProblem({ options: [option('A'), unnamed], rest: true }, 'en')).toBe('saveDcName');
   });
 });

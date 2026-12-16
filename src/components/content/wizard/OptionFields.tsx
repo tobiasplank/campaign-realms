@@ -34,7 +34,8 @@ import { gearProblemText, ToolProficiencyFields, type GearChoices } from './Gear
 import { compareLabels } from '../../../lib/ui/collate';
 import CheckboxGroup from './CheckboxGroup';
 import GrantEditor from './GrantEditor';
-import { grantProblem } from '../../../lib/campaignContent/grantDrafts';
+import { grantProblem, traitChoiceProblem } from '../../../lib/campaignContent/grantDrafts';
+import TraitChoiceFields from './TraitChoiceFields';
 
 interface FieldsProps<T> {
   form: T;
@@ -84,10 +85,12 @@ interface FeatureListProps {
   levelMode: LevelMode;
   /** Language of the form: shows the mechanics editor (homebrew feats and species, plan M3) */
   grantLang?: string;
+  /** Species traits: each trait may offer options to choose from (plan M4) */
+  traitOptions?: boolean;
   dictionary: TranslationDictionary;
 }
 
-export function FeatureListFields({ features, onChange, levelMode, grantLang, dictionary }: FeatureListProps) {
+export function FeatureListFields({ features, onChange, levelMode, grantLang, traitOptions, dictionary }: FeatureListProps) {
   const t = dictionary.contentWizard.features;
   const set = (index: number, patch: Partial<FeatureForm>) => onChange(features.map((feature, at) => (at === index ? { ...feature, ...patch } : feature)));
   const move = (index: number, by: number) => {
@@ -130,6 +133,9 @@ export function FeatureListFields({ features, onChange, levelMode, grantLang, di
                 dictionary={dictionary}
               />
             )}
+            {grantLang && traitOptions && (
+              <TraitChoiceFields choice={feature.choice} onChange={(choice) => set(index, { choice })} lang={grantLang} dictionary={dictionary} />
+            )}
             {!grantLang && feature.grants && feature.grants.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
                 <Tag variant="gold">{t.mechanics}</Tag>
@@ -162,6 +168,9 @@ export function featureGrantProblem(features: readonly FeatureForm[], lang: stri
   for (const feature of features) {
     const problem = grantProblem(feature.grants ?? [], lang);
     if (problem) return dictionary.contentWizard.grants.problems[problem];
+    const options = traitChoiceProblem(feature.choice, lang);
+    if (options === 'optionNames') return dictionary.contentWizard.traitOptions.names;
+    if (options) return dictionary.contentWizard.grants.problems[options];
   }
   return null;
 }
@@ -385,7 +394,6 @@ export function SpeciesFields({ form, onChange, dictionary }: FieldsProps<Specie
         <NumberField label={t.darkvision} value={form.darkvision} min={0} max={300} optional onChange={(darkvision) => onChange({ darkvision })} />
       </div>
       <CheckboxGroup legend={t.sizes} values={form.sizes} options={SIZES.map((value) => ({ value, label: dictionary.rules.sizes[value] }))} onChange={(sizes) => onChange({ sizes })} />
-      {form.kept.options && <Alert tone="info">{t.keptOptions}</Alert>}
     </div>
   );
 }
