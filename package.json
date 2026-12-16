@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "NODE_OPTIONS='--require ./scripts/node-compat.cjs' astro dev",
-    "build": "NODE_OPTIONS='--require ./scripts/node-compat.cjs' astro build",
+    "build": "NODE_OPTIONS='--require ./scripts/node-compat.cjs' astro build && pnpm mcp:build && node scripts/pack-assistant.mjs",
     "preview": "NODE_OPTIONS='--require ./scripts/node-compat.cjs' astro preview",
     "astro": "NODE_OPTIONS='--require ./scripts/node-compat.cjs' astro",
     "icons": "node scripts/generate-icons.mjs",
@@ -19,7 +19,8 @@
     "check": "astro check --minimumFailingSeverity hint",
     "lint": "eslint . --max-warnings 0 --report-unused-disable-directives-severity error",
     "test": "vitest run",
-    "mcp:build": "vite build -c mcp/vite.config.ts"
+    "mcp:build": "vite build -c mcp/vite.config.ts",
+    "assistant:pack": "pnpm mcp:build && node scripts/pack-assistant.mjs"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.13",

@@ -123,6 +123,11 @@ export default function AssistantConsent({ lang, userId, campaignId, members }: 
         </h2>
         <p className="text-sm text-fg-secondary">{agreed ? labels.agreed : labels.requested}</p>
         {agreed && <p className="text-xs text-fg-muted">{others.length > 0 ? formatMessage(labels.waiting, { names: namesOf(others, members, labels, lang) }) : labels.ready}</p>}
+        {agreed && (
+          <a href="/assistant" className="inline-block text-xs font-medium text-accent hover:underline">
+            {labels.setupLink}
+          </a>
+        )}
       </div>
       {agreed ? (
         <Button variant="secondary" size="sm" disabled={busy} busy={saving} onClick={() => void act('withdraw', labels.withdrawn)}>
@@ -198,6 +203,9 @@ export function AssistantSettings({ lang, userId, campaignId, members }: Assista
             })}
           </ul>
           <p className="text-xs text-fg-muted">{status.ready ? labels.ready : formatMessage(labels.waiting, { names: namesOf(status.missing, members, labels, lang) })}</p>
+          <a href="/assistant" className="inline-block text-xs font-medium text-accent hover:underline">
+            {labels.setupLink}
+          </a>
           {status.missing.includes(userId) && <AssistantConsent lang={lang} userId={userId} campaignId={campaignId} members={members} />}
         </div>
       )}

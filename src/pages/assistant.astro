@@ -1,0 +1,150 @@
+---
+/**
+ * Setup of the local assistant (MCP server, plan
+ * documentation/20261215_plan_claude_mcp_server.md, D4): downloads from our
+ * own origin (built by scripts/pack-assistant.mjs into /assistant/), the
+ * steps for Claude Desktop, Claude Code and other MCP clients, checksums
+ * and removal. Commands name REALM_URL only when this server is not the
+ * one the program uses by default.
+ */
+import WizardLayout from '../layouts/WizardLayout.astro';
+import Icon from '../components/base/Icon.astro';
+import Link from '../components/base/Link.astro';
+import Card from '../components/base/Card.astro';
+const { t } = Astro.locals;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/login?redirect=' + encodeURIComponent(Astro.url.pathname));
+
+/** The address the program connects to without REALM_URL (mcp/src/main.ts) */
+const DEFAULT_SERVER = 'https://campaign-realms.eu';
+const origin = Astro.url.origin;
+const other = origin !== DEFAULT_SERVER;
+const path = t('assistant.setup.path');
+const env = other ? ` -e REALM_URL=${origin}` : '';
+const addCommand = `claude mcp add campaign-realms --scope user${env} -- node ${path}`;
+/** Linux and macOS: the program in the user's data folder, checked against the published sums */
+const folder = '~/.local/share/campaign-realms';
+const fetchCommands = (check: string) =>
+  [`mkdir -p ${folder} && cd ${folder}`, `curl -fLO ${origin}/assistant/campaign-realms-assistant.mjs`, `curl -fsL ${origin}/assistant/SHA256SUMS | grep 'assistant.mjs$' | ${check} -c -`].join('\n');
+const addUnix = `claude mcp add campaign-realms --scope user${env} -- node ${folder}/campaign-realms-assistant.mjs`;
+const checkUnix = 'claude mcp list\nclaude';
+const nodeLinux = 'sudo dnf install nodejs   # Fedora\nsudo apt install nodejs   # Debian, Ubuntu\nnode --version';
+const nodeMac = 'brew install node\nnode --version';
+const unix = [
+  { id: 'linux', heading: t('assistant.setup.linuxHeading'), intro: t('assistant.setup.linuxIntro'), nodeText: t('assistant.setup.nodeLinux'), node: nodeLinux, fetch: fetchCommands('sha256sum') },
+  { id: 'mac', heading: t('assistant.setup.macHeading'), intro: null, nodeText: t('assistant.setup.nodeMac'), node: nodeMac, fetch: fetchCommands('shasum -a 256') },
+];
+const config = JSON.stringify({ mcpServers: { 'campaign-realms': { command: 'node', args: [path], ...(other ? { env: { REALM_URL: origin } } : {}) } } }, null, 2);
+const removeCommand = 'claude mcp remove campaign-realms --scope user';
+const verifyCommands = 'sha256sum campaign-realms-assistant.mjs\nshasum -a 256 campaign-realms-assistant.mcpb';
+const code = 'block overflow-x-auto whitespace-pre rounded-md border border-line-subtle bg-surface-sunken p-3 font-mono text-xs text-fg';
+const heading = 'font-serif text-lg font-semibold text-heading';
+---
+
+<WizardLayout title={`${t('assistant.setup.pageTitle')} | ${t('nav.brand')}`}>
+  <div class="max-w-3xl space-y-6">
+    <a href="/dashboard" class="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-accent">
+      <Icon name="arrow-left" />
+      {t('assistant.setup.back')}
+    </a>
+    <header class="space-y-2">
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('assistant.setup.heading')}</h1>
+      <p class="text-sm text-fg-secondary">{t('assistant.setup.intro')}</p>
+    </header>
+
+    <Card as="section" padding="md" aria-labelledby="setup-before">
+      <h2 id="setup-before" class={heading}>{t('assistant.setup.beforeHeading')}</h2>
+      <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-fg-secondary">
+        <li>{t('assistant.setup.beforeCampaign')}</li>
+        <li>{t('assistant.setup.beforeClient')}</li>
+      </ul>
+    </Card>
+
+    <Card as="section" padding="md" aria-labelledby="setup-desktop">
+      <div class="space-y-3">
+        <h2 id="setup-desktop" class={heading}>{t('assistant.setup.desktopHeading')}</h2>
+        <Link href="/assistant/campaign-realms-assistant.mcpb" download variant="primary" size="sm">
+          <Icon name="download" />
+          {t('assistant.setup.desktopDownload')}
+        </Link>
+        <p class="text-sm text-fg-secondary">{t('assistant.setup.desktopOpen')}</p>
+        <p class="text-xs text-fg-muted">{t('assistant.setup.desktopFixed')}</p>
+      </div>
+    </Card>
+
+    {
+      unix.map((system) => (
+        <Card as="section" padding="md" aria-labelledby={`setup-${system.id}`}>
+          <div class="space-y-3">
+            <h2 id={`setup-${system.id}`} class={heading}>{system.heading}</h2>
+            {system.intro && <p class="text-sm text-fg-secondary">{system.intro}</p>}
+            <ol class="list-decimal space-y-3 pl-5 text-sm text-fg-secondary">
+              <li class="space-y-2">
+                <p>{system.nodeText}</p>
+                <code class={code}>{system.node}</code>
+              </li>
+              <li class="space-y-2">
+                <p>{t('assistant.setup.fetchStep')}</p>
+                <code class={code}>{system.fetch}</code>
+              </li>
+              <li class="space-y-2">
+                <p>{t('assistant.setup.addStep')}</p>
+                <code class={code}>{addUnix}</code>
+              </li>
+              <li class="space-y-2">
+                <p>{t('assistant.setup.checkStep')}</p>
+                <code class={code}>{checkUnix}</code>
+              </li>
+            </ol>
+          </div>
+        </Card>
+      ))
+    }
+
+    <Card as="section" padding="md" aria-labelledby="setup-code">
+      <div class="space-y-3">
+        <h2 id="setup-code" class={heading}>{t('assistant.setup.codeHeading')}</h2>
+        <p class="text-sm text-fg-secondary">{t('assistant.setup.codeNeeds')}</p>
+        <Link href="/assistant/campaign-realms-assistant.mjs" download variant="secondary" size="sm">
+          <Icon name="download" />
+          {t('assistant.setup.codeDownload')}
+        </Link>
+        <p class="text-sm text-fg-secondary">{t('assistant.setup.codeSave')}</p>
+        <code class={code}>{addCommand}</code>
+        <p class="text-sm text-fg-secondary">{t('assistant.setup.otherClients')}</p>
+        <code class={code}>{config}</code>
+      </div>
+    </Card>
+
+    <Card as="section" padding="md" aria-labelledby="setup-connect">
+      <h2 id="setup-connect" class={heading}>{t('assistant.setup.connectHeading')}</h2>
+      <p class="mt-2 text-sm text-fg-secondary">{t('assistant.setup.connect')}</p>
+    </Card>
+
+    <Card as="section" padding="md" aria-labelledby="setup-verify">
+      <div class="space-y-3">
+        <h2 id="setup-verify" class={heading}>{t('assistant.setup.verifyHeading')}</h2>
+        <p class="text-sm text-fg-secondary">{t('assistant.setup.verifyText')}</p>
+        <code class={code}>{verifyCommands}</code>
+        <a href="/assistant/SHA256SUMS" class="inline-flex items-center gap-2 text-sm text-accent hover:underline">
+          <Icon name="shield-check" />
+          {t('assistant.setup.verifyLink')}
+        </a>
+      </div>
+    </Card>
+
+    <Card as="section" padding="md" aria-labelledby="setup-end">
+      <div class="space-y-3">
+        <h2 id="setup-end" class={heading}>{t('assistant.setup.endHeading')}</h2>
+        <p class="text-sm text-fg-secondary">{t('assistant.setup.endText')}</p>
+        <code class={code}>{removeCommand}</code>
+      </div>
+    </Card>
+
+    <a href="/privacy#assistant" class="inline-flex items-center gap-2 text-sm text-accent hover:underline">
+      <Icon name="shield" />
+      {t('assistant.setup.privacy')}
+    </a>
+  </div>
+</WizardLayout>
