@@ -26,7 +26,7 @@ import { sheetContextOf } from '../../lib/items/carried';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import type { RestKind } from '../../lib/srd/schema';
-import { emptyPlayState, heal, isDead, isDying, keepCompanions, normalizePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { emptyPlayState, heal, isDead, isDying, keepCompanions, normalizePlayState, parsePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { localize } from '../../lib/srd/content';
 import { rerollChoices, spendReroll } from '../../lib/play/rerolls';
 import { activeConditions, speedWithConditions } from '../../lib/play/conditions';
@@ -83,8 +83,11 @@ export function PlaySession({
   askRoll,
   external,
   lang,
+  channel,
   children,
 }: {
+  /** The owner's page: shares the play state with the browser's other pages of the character (`character:<id>`, S2) */
+  channel?: string;
   /** The page's language (names of re-roll traits) */
   lang: Locale;
   /** The owner in a campaign: applies what DM roles changed and shows the rolls they ask for */
@@ -121,9 +124,11 @@ export function PlaySession({
     // A damaged section can't be replaced (its key grant stays); a pending rekey changes the key version
     enabled: !opened.stateDamaged && writable,
     store,
+    ...(channel ? { channel, parse: parsePlayState } : {}),
   });
-  const { state, update } = play;
-  useEncounterLink({ link: encounterLink, state, update, limits, enabled: !opened.stateDamaged && writable, bookedText: dictionary.encounters.run.booked });
+  const { state, update, leader } = play;
+  // Automatic bookings run on the one page that stores (S2)
+  useEncounterLink({ link: encounterLink, state, update, limits, enabled: !opened.stateDamaged && writable && leader, bookedText: dictionary.encounters.run.booked });
   const zeroHp = isDying(state, limits);
   const conditions = useMemo(
     () => ({
@@ -183,16 +188,16 @@ export function PlaySession({
     stateKey,
     state,
     update,
-    enabled: !opened.stateDamaged && writable,
+    enabled: !opened.stateDamaged && writable && leader,
     changedText: dictionary.characters.play.requests.changed,
   });
   // In a campaign the play state is stored right away, so DM roles can see the sheet at the table
   const stored = useRef(false);
   useEffect(() => {
-    if (stored.current || !requestLink || opened.state || opened.stateDamaged || !writable) return;
+    if (stored.current || !requestLink || opened.state || opened.stateDamaged || !writable || !leader) return;
     stored.current = true;
     update(state);
-  }, [requestLink, opened.state, opened.stateDamaged, writable, update, state]);
+  }, [requestLink, opened.state, opened.stateDamaged, writable, leader, update, state]);
   useEffect(() => {
     if (external) update(external);
   }, [external, update]);

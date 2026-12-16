@@ -499,6 +499,7 @@ function View({
       dropOwnXp={inCampaign}
       encounterLink={inCampaign && record.campaignId ? { campaignId: record.campaignId, characterId: record.id, identity } : null}
       requestLink={requestLink}
+      channel={`character:${record.id}`}
     >
       {body}
     </PlaySession>

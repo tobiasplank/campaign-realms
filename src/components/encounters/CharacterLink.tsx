@@ -10,7 +10,7 @@ import { openOwnSection, storeSection, type SectionHandle } from '../../lib/char
 import type { CharacterRecord } from '../../lib/characters/wire';
 import type { Identity } from '../../lib/crypto/identity';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
-import { emptyPlayState, normalizePlayState, playLimits, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { emptyPlayState, normalizePlayState, parsePlayState, playLimits, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { usePlayState, type PlayStateWriter } from '../play/usePlayState';
 import { useEncounterLink } from './useEncounterLink';
 
@@ -70,13 +70,16 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
     limits,
     enabled: writable,
     store,
+    channel: `character:${record.id}`,
+    parse: parsePlayState,
   });
+  // Only the page that stores this character books the fight (S2: one writer per browser)
   useEncounterLink({
     link: { campaignId, characterId: record.id, identity },
     state: play.state,
     update: play.update,
     limits,
-    enabled: writable,
+    enabled: writable && play.leader,
     bookedText: dictionary.encounters.run.booked,
   });
   const { state, update } = play;
