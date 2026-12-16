@@ -22,6 +22,7 @@ import { planningTools } from './tools/planning';
 import { questTools } from './tools/quests';
 import { worldTools } from './tools/world';
 import { encounterTools } from './tools/encounter';
+import { srdTools } from './tools/srd';
 import { explain, type ToolContext } from './tools/context';
 
 const toStderr = (...parts: unknown[]) => process.stderr.write(`${parts.map(String).join(' ')}\n`);
@@ -81,7 +82,7 @@ const guarded = (tool: Tool): Tool =>
 // Keys leave memory after an hour without tool calls, also when no call comes
 setInterval(() => session.expireIdle(), 60_000).unref();
 
-const tools = [...coreTools(context), ...worldTools(context), ...journalTools(context), ...planningTools(context), ...questTools(context), ...codexTools(context), ...characterTools(context), ...sheetTools(context), ...importTools(context), ...overviewTools(context), ...encounterTools(context)].map(guarded).map(noticed);
+const tools = [...coreTools(context), ...worldTools(context), ...journalTools(context), ...planningTools(context), ...questTools(context), ...codexTools(context), ...characterTools(context), ...sheetTools(context), ...importTools(context), ...overviewTools(context), ...encounterTools(context), ...srdTools(context)].map(guarded).map(noticed);
 
 const server: ServerDefinition = {
   name: 'campaign-realms',

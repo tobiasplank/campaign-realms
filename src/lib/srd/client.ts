@@ -49,10 +49,15 @@ export const srdEntryWire: Parser<SrdEntryResponse> = obj(
   { modified: trueWire, image: narrowed(parseSrdImage) },
 );
 
-/** Names and list facts of SRD entries; `withSpecies` adds species (encyclopedia originals) */
-export async function fetchSrdNames(withSpecies = false): Promise<SrdIndexEntry[]> {
+/**
+ * Names and list facts of SRD entries; `withSpecies` adds species
+ * (encyclopedia originals); `language` asks for names in that language where
+ * the account chose none (the assistant has no browser language)
+ */
+export async function fetchSrdNames(withSpecies = false, language?: string): Promise<SrdIndexEntry[]> {
   const url = withSpecies ? '/api/srd/names?species=1' : '/api/srd/names';
-  return (await fetchWire(url, undefined, looseObject({ entries: arr(indexEntryWire) }), srdError)).entries;
+  const init = language ? { headers: { 'Accept-Language': language } } : undefined;
+  return (await fetchWire(url, init, looseObject({ entries: arr(indexEntryWire) }), srdError)).entries;
 }
 
 /** The monster index of the companion and encounter pickers */

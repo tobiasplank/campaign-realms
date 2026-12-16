@@ -25,10 +25,18 @@ const sourceWire: Parser<ContentSource> = obj(
 /** Loaded once per page; the SRD only changes with a new seed */
 let cachedSources: Promise<ContentSource[]> | null = null;
 
+/**
+ * One fetch of the sources; `language` asks for the names in that language
+ * where the account chose none (the assistant has no browser language, plan
+ * 20261215_plan_claude_mcp_server.md)
+ */
+export async function fetchWizardSources(language?: string): Promise<ContentSource[]> {
+  const init = language ? { headers: { 'Accept-Language': language } } : undefined;
+  return (await fetchWire('/api/srd/wizard', init, looseObject({ sources: arr(sourceWire) }), (status) => new Error(`HTTP ${status}`))).sources;
+}
+
 export function loadWizardSources(): Promise<ContentSource[]> {
-  cachedSources ??= fetchWire('/api/srd/wizard', undefined, looseObject({ sources: arr(sourceWire) }), (status) => new Error(`HTTP ${status}`))
-    .then((body) => body.sources)
-    .catch((err: unknown) => {
+  cachedSources ??= fetchWizardSources().catch((err: unknown) => {
       cachedSources = null;
       throw err;
     });
