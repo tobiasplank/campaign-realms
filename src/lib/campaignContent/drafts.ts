@@ -12,6 +12,7 @@ import {
   MONSTER_DETAILS,
   MONSTER_SECTIONS,
   SPEED_MODES,
+  SPELL_DICE,
   type Ability,
   type Alignment,
   type ArmorTraining,
@@ -31,6 +32,7 @@ import {
   type SpeedMode,
   type SpellComponent,
   type SpellData,
+  type SpellFactsData,
   type SpellRepair,
   type SpellSchool,
   type WeaponCategory,
@@ -394,6 +396,54 @@ export interface SpellForm {
   duration: string;
   /** Repair power (house rule item conditions); null for spells that don't repair */
   repair: SpellRepair | null;
+  /** Numbers of the spell card; null: read from the English rules text */
+  facts: SpellFactsForm | null;
+}
+
+/** Stored spell facts while editing: dice stay text until they are valid */
+export interface SpellFactsForm {
+  roll: 'none' | 'melee' | 'ranged' | 'save';
+  saveAbility: Ability;
+  half: boolean;
+  damage: { dice: string; type: DamageType }[];
+  heal: { dice: string; modifier: boolean } | null;
+  conditions: Condition[];
+  /** Empty: no change with higher slots */
+  higherDice: string;
+  higherTarget: 'damage' | 'healing';
+}
+
+export const blankSpellFacts = (): SpellFactsForm => ({ roll: 'save', saveAbility: 'dex', half: true, damage: [{ dice: '', type: 'fire' }], heal: null, conditions: [], higherDice: '', higherTarget: 'damage' });
+
+export const spellFactsFromData = (facts: SpellFactsData): SpellFactsForm => ({
+  roll: facts.attack ?? (facts.save ? 'save' : 'none'),
+  saveAbility: facts.save?.ability ?? 'dex',
+  half: facts.save?.half ?? false,
+  damage: (facts.damage ?? []).map((part) => ({ ...part })),
+  heal: facts.heal ? { ...facts.heal } : null,
+  conditions: [...(facts.conditions ?? [])],
+  higherDice: facts.higher?.dice ?? '',
+  higherTarget: facts.higher?.target ?? 'damage',
+});
+
+/** Stored facts; damage rows without dice are left out */
+export function spellFactsToData(form: SpellFactsForm): SpellFactsData {
+  const damage = form.damage.filter((part) => part.dice.trim()).map((part) => ({ dice: part.dice.trim(), type: part.type }));
+  return {
+    ...(form.roll === 'melee' || form.roll === 'ranged' ? { attack: form.roll } : {}),
+    ...(form.roll === 'save' ? { save: { ability: form.saveAbility, half: form.half } } : {}),
+    ...(damage.length > 0 ? { damage } : {}),
+    ...(form.heal ? { heal: { dice: form.heal.dice.trim(), modifier: form.heal.modifier } } : {}),
+    ...(form.conditions.length > 0 ? { conditions: [...form.conditions] } : {}),
+    ...(form.higherDice.trim() ? { higher: { dice: form.higherDice.trim(), target: form.higherTarget } } : {}),
+  };
+}
+
+/** Why stored facts can't be saved: dice like 2d6, at least one number */
+export function spellFactsProblem(form: SpellFactsForm): 'dice' | 'empty' | null {
+  const dice = [...form.damage.map((part) => part.dice.trim()).filter(Boolean), ...(form.heal ? [form.heal.dice.trim()] : []), ...(form.higherDice.trim() ? [form.higherDice.trim()] : [])];
+  if (dice.some((value) => !SPELL_DICE.test(value))) return 'dice';
+  return Object.keys(spellFactsToData(form)).length === 0 ? 'empty' : null;
 }
 
 export const blankSpell = (): SpellForm => ({
@@ -408,6 +458,7 @@ export const blankSpell = (): SpellForm => ({
   concentration: false,
   duration: '',
   repair: null,
+  facts: null,
 });
 
 export const spellFromData = (data: SpellData, lang: string): SpellForm => ({
@@ -422,6 +473,7 @@ export const spellFromData = (data: SpellData, lang: string): SpellForm => ({
   concentration: data.concentration,
   duration: textIn(data.duration, lang),
   repair: data.repair ? { ...data.repair } : null,
+  facts: data.facts ? spellFactsFromData(data.facts) : null,
 });
 
 export function spellToData(form: SpellForm, lang: string): SpellData {
@@ -438,6 +490,7 @@ export function spellToData(form: SpellForm, lang: string): SpellData {
     concentration: form.concentration,
     duration: wrap(form.duration, lang),
     ...(form.repair ? { repair: { ...form.repair } } : {}),
+    ...(form.facts ? { facts: spellFactsToData(form.facts) } : {}),
   };
 }
 

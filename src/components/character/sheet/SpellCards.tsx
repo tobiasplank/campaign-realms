@@ -31,13 +31,14 @@ import { useRollStream } from '../../play/RollStream';
 
 type Labels = TranslationDictionary['characters']['spellbook'];
 
-/** Facts of a spell from its English text (cached per reference) */
+/** Facts of a spell from its stored facts or its English text (cached per reference, which names the revision) */
 const factsCache = new Map<string, SpellFacts>();
 export function factsOf(content: RulesContent, ref: string): SpellFacts {
   const cached = factsCache.get(ref);
   if (cached) return cached;
-  const description = content.get('spell', ref)?.description;
-  const facts = spellFacts(description?.en ?? Object.values(description ?? {})[0]);
+  const spell = content.get('spell', ref);
+  const description = spell?.description;
+  const facts = spellFacts(description?.en ?? Object.values(description ?? {})[0], spell?.data.facts);
   factsCache.set(ref, facts);
   return facts;
 }

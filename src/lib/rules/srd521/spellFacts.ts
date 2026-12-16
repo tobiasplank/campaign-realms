@@ -3,9 +3,10 @@
  * (SRD 5.2.1 prints them in fixed phrases): spell attack or saving throw,
  * damage, healing, area, conditions, and how a higher spell slot or the
  * character level (cantrips) changes them. Campaign spells written in the
- * same phrases get the same facts; anything not found stays rules text.
+ * same phrases get the same facts; campaign spells may store their facts
+ * instead (`SpellData.facts`); anything not found stays rules text.
  */
-import { CONDITIONS, DAMAGE_TYPES, type Ability, type Condition, type DamageType } from '../../srd/schema.ts';
+import { CONDITIONS, DAMAGE_TYPES, type Ability, type Condition, type DamageType, type SpellFactsData } from '../../srd/schema.ts';
 
 export const AREA_SHAPES = ['sphere', 'cone', 'cube', 'line', 'cylinder', 'emanation'] as const;
 export type AreaShape = (typeof AREA_SHAPES)[number];
@@ -42,6 +43,8 @@ export interface SpellFacts {
   conditions: Condition[];
   upcast?: UpcastRule;
   cantrip?: CantripScaling;
+  /** Half damage on a successful save, when the spell's stored facts say so (otherwise read from the text) */
+  half?: boolean;
 }
 
 const ABILITY_NAMES: Record<string, Ability> = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
@@ -83,8 +86,25 @@ function parseCantrip(text: string): CantripScaling | undefined {
   return undefined;
 }
 
-/** The facts of a spell from its English rules text */
-export function spellFacts(text: string | undefined): SpellFacts {
+/**
+ * The facts of a spell: the stored facts of a campaign spell when it has
+ * them (the area and cantrip growth still come from the text), otherwise
+ * read from its English rules text
+ */
+export function spellFacts(text: string | undefined, stored?: SpellFactsData): SpellFacts {
+  if (stored) {
+    const parsed = spellFacts(text);
+    return {
+      ...(stored.attack ? { attack: stored.attack } : {}),
+      ...(stored.save ? { save: stored.save.ability, half: stored.save.half } : {}),
+      damage: (stored.damage ?? []).map((part) => ({ dice: part.dice, type: part.type })),
+      ...(stored.heal ? { heal: { ...stored.heal } } : {}),
+      ...(parsed.area ? { area: parsed.area } : {}),
+      conditions: [...(stored.conditions ?? [])],
+      ...(stored.higher ? { upcast: { kind: 'dice', dice: stored.higher.dice, target: stored.higher.target } } : {}),
+      ...(parsed.cantrip ? { cantrip: parsed.cantrip } : {}),
+    };
+  }
   const facts: SpellFacts = { damage: [], conditions: [] };
   if (!text) return facts;
   // The text before the upgrade paragraphs holds the base values

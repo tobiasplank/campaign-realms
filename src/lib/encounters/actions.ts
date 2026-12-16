@@ -13,7 +13,7 @@ import type { RulesContent } from '../rules/srd521/content';
 import { spellAt, spellFacts } from '../rules/srd521/spellFacts';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { localize, type LocalizedText } from '../srd/content';
-import { ABILITIES, type Ability } from '../srd/schema';
+import { ABILITIES, type Ability, type SpellFactsData } from '../srd/schema';
 import { actionKind, ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, MULTIATTACK_MAX, parseDamage, type AttackEvent, type AttackMode, type AttackOption, type ExtraCost, type PublicEvent, type RolledDice } from './events';
 import type { AttackRecord } from './state';
 import type { OutgoingEvent } from './client';
@@ -162,8 +162,18 @@ export function castingCost(text: string | undefined): ExtraCost | undefined {
 const HALF_DAMAGE = /half as much damage|Success:\*{0,2}\s*Half damage/i;
 
 /** The action a spell is at a slot level */
-export function spellAction(text: string | undefined, level: number, castLevel: number, characterLevel: number, stats: CastingStats | null, proficiency: number, name: string, concentration: boolean): AttackOption {
-  const facts = spellFacts(text);
+export function spellAction(
+  text: string | undefined,
+  level: number,
+  castLevel: number,
+  characterLevel: number,
+  stats: CastingStats | null,
+  proficiency: number,
+  name: string,
+  concentration: boolean,
+  stored?: SpellFactsData,
+): AttackOption {
+  const facts = spellFacts(text, stored);
   const at = spellAt(facts, level, castLevel, characterLevel);
   const damage = at.damage.length > 0 ? at.damage.map((entry) => entry.dice.replace(/\s+/g, '')).join('+') : null;
   const valid = damage && parseDamage(damage) ? damage : null;
@@ -175,7 +185,7 @@ export function spellAction(text: string | undefined, level: number, castLevel: 
       ...base,
       toHit: 0,
       damage: valid,
-      save: { ability: facts.save, dc: Math.max(1, Math.min(40, stats?.saveDc ?? 10)), half: valid !== null && HALF_DAMAGE.test(text ?? '') },
+      save: { ability: facts.save, dc: Math.max(1, Math.min(40, stats?.saveDc ?? 10)), half: valid !== null && (facts.half ?? HALF_DAMAGE.test(text ?? '')) },
       ...(condition ? { condition } : {}),
     };
   }
@@ -205,7 +215,7 @@ export function sheetSpellActions(sheet: CharacterSheet, content: RulesContent, 
       const name = localize(spell.name, locale);
       const concentration = spell.data.concentration === true;
       const cost = castingCost(spell.data.castingTime?.en);
-      const at = (castLevel: number) => spellAction(text, entry.level, castLevel, sheet.level, own, sheet.proficiencyBonus, name, concentration);
+      const at = (castLevel: number) => spellAction(text, entry.level, castLevel, sheet.level, own, sheet.proficiencyBonus, name, concentration, spell.data.facts);
       return [{ entry, name, concentration, at: cost ? (castLevel) => ({ ...at(castLevel), cost }) : at }];
     })
     .sort((a, b) => a.entry.level - b.entry.level || a.name.localeCompare(b.name, locale));

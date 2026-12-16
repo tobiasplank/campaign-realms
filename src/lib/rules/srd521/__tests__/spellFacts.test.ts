@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { srd, ref } from './fixtures';
 import { addDice, spellAt, spellFacts } from '../spellFacts';
+import { spellAction } from '../../../encounters/actions';
+import { validateContentData } from '../../../srd/schema';
 
 const facts = (slug: string) => spellFacts(srd.get('spell', ref('spell', slug))?.description.en);
 
@@ -33,5 +35,37 @@ describe('spell facts from the rules text', () => {
     expect(addDice('3d6', '1d6', 2)).toBe('5d6');
     expect(addDice('1d4 + 1', '1d4', 1)).toBe('2d4 + 1');
     expect(addDice('3d6', '1d8', 2)).toBe('3d6 + 2d8');
+  });
+});
+
+describe('stored facts of campaign spells (M5)', () => {
+  // "Test frost" is invented; its text is German on purpose, the facts don't need it
+  const text = 'Eine Kugel aus Testfrost mit 10 Fuß Radius.';
+  const stored = { save: { ability: 'con' as const, half: true }, damage: [{ dice: '4d6', type: 'cold' as const }], conditions: ['restrained' as const], higher: { dice: '1d6', target: 'damage' as const } };
+
+  it('prefers the stored facts over the text', () => {
+    const facts = spellFacts(text, stored);
+    expect(facts).toMatchObject({ save: 'con', half: true, damage: [{ dice: '4d6', type: 'cold' }], conditions: ['restrained'], upcast: { kind: 'dice', dice: '1d6', target: 'damage' } });
+    expect(spellFacts(text).damage).toEqual([]);
+    expect(spellAt(facts, 2, 4, 5).damage).toEqual([{ dice: '6d6', type: 'cold' }]);
+    // The encounter action takes the save and half damage from the stored facts
+    const stats = { key: 'class', kind: 'class' as const, ref: 'srd:class:wizard', saveDc: 13, attackBonus: 5, modifier: 3 };
+    const action = spellAction(text, 2, 2, 5, stats, 2, 'Test frost', false, stored);
+    expect(action.save).toMatchObject({ ability: 'con', dc: 13, half: true });
+    expect(action.damage).toBe('4d6');
+  });
+
+  it('parses stored facts strictly', () => {
+    const spell = { level: 2, school: 'evocation', classes: ['wizard'], castingTime: { en: 'Action' }, ritual: false, range: { en: '60 feet' }, components: ['V'], concentration: false, duration: { en: 'Instantaneous' } };
+    const check = (facts: unknown) => validateContentData('spell', { ...spell, facts }, ['en']);
+    expect(check(stored)).toEqual([]);
+    expect(check({ attack: 'ranged', heal: { dice: '2d8', modifier: true } })).toEqual([]);
+    expect(check({})).not.toEqual([]);
+    expect(check({ damage: [{ dice: 'd6', type: 'cold' }] })).not.toEqual([]);
+    expect(check({ damage: [{ dice: '2d6', type: 'cold' }, { dice: '2d6', type: 'fire' }, { dice: '1d6', type: 'acid' }] })).not.toEqual([]);
+    expect(check({ save: { ability: 'con' } })).not.toEqual([]);
+    expect(check({ attack: 'touch' })).not.toEqual([]);
+    expect(check({ higher: { dice: '1d6', target: 'range' } })).not.toEqual([]);
+    expect(check({ ...stored, area: 20 })).not.toEqual([]);
   });
 });

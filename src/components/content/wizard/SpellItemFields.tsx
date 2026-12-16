@@ -25,11 +25,12 @@ import {
   type WeaponProperty,
 } from '../../../lib/srd/schema';
 import { AMMUNITION_SLUGS, averageOfDice, ITEM_FORM_KINDS, ITEM_USE_KINDS,
-  ITEM_LIGHT_FUELS, type ItemForm, type SpellForm } from '../../../lib/campaignContent/drafts';
+  ITEM_LIGHT_FUELS, spellFactsProblem, type ItemForm, type SpellForm } from '../../../lib/campaignContent/drafts';
 import { CONSUME_VERBS, COUNTER_RECHARGES, ITEM_SLOTS, MATERIAL_GRADES, type ItemSlot } from '../../../lib/srd/schema';
 import ComboboxField, { type ComboboxOption } from '../../base/ComboboxField';
 import { MATERIAL_POINTS } from '../../../lib/items/materials';
 import type { ClassChoice } from './OptionFields';
+import SpellFactsFields from './SpellFactsFields';
 import { REPAIR_MATERIALS } from '../../../lib/rules/srd521/repair';
 
 const SPELL_LEVELS = Array.from({ length: 10 }, (_, level) => level);
@@ -102,6 +103,7 @@ export function SpellMechanicsFields({ form, onChange, dictionary, itemCondition
       {form.components.includes('M') && (
         <TextField label={t.material} value={form.material} onChange={(material) => onChange({ material })} hint={t.materialHint} required maxLength={400} />
       )}
+      <SpellFactsFields facts={form.facts} onChange={(facts) => onChange({ facts })} dictionary={dictionary} />
       {itemConditions && <SpellRepairFields form={form} onChange={onChange} dictionary={dictionary} />}
     </div>
   );
@@ -142,6 +144,8 @@ export function spellProblem(form: SpellForm, step: 'basics' | 'mechanics', dict
   if (!form.duration.trim()) return required(t.duration);
   if (form.components.length === 0) return t.componentsRequired;
   if (form.components.includes('M') && !form.material.trim()) return required(t.material);
+  const facts = form.facts ? spellFactsProblem(form.facts) : null;
+  if (facts) return t.facts.problems[facts];
   return null;
 }
 

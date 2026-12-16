@@ -814,6 +814,28 @@ export interface SpellData {
    * none (Mending's power is fixed in src/lib/items/care.ts)
    */
   repair?: SpellRepair;
+  /**
+   * Numbers of a campaign spell's card (plan 20261215_plan_homebrew_mechanics_and_reserve.md,
+   * E): preferred over the facts read from the English rules text, so spells
+   * written in other languages get numbers too
+   */
+  facts?: SpellFactsData;
+}
+
+/** Dice of stored spell facts: `2d6` (count required) */
+export const SPELL_DICE = /^[1-9][0-9]?d(4|6|8|10|12|20)$/;
+
+export interface SpellFactsData {
+  attack?: 'melee' | 'ranged';
+  /** `half`: half damage on a successful save */
+  save?: { ability: Ability; half: boolean };
+  /** One or two damage parts */
+  damage?: readonly { dice: string; type: DamageType }[];
+  /** Healing dice, plus the spellcasting ability modifier */
+  heal?: { dice: string; modifier: boolean };
+  conditions?: readonly Condition[];
+  /** More dice per spell slot level above the spell's level */
+  higher?: { dice: string; target: 'damage' | 'healing' };
 }
 
 /** How far a spell repairs an item */
@@ -1250,6 +1272,47 @@ class Checker {
     });
   }
 
+  spellFacts(path: string, value: unknown) {
+    this.object(path, value, (f) => {
+      if (!hasOnly(f, ['attack', 'save', 'damage', 'heal', 'conditions', 'higher']) || Object.keys(f).length === 0) this.fail(path, 'unknown or no keys');
+      if (f.attack !== undefined) this.oneOf(`${path}.attack`, ['melee', 'ranged'] as const, f.attack);
+      if (f.save !== undefined) {
+        this.object(`${path}.save`, f.save, (save) => {
+          if (!hasOnly(save, ['ability', 'half'])) this.fail(`${path}.save`, 'unknown keys');
+          this.oneOf(`${path}.save.ability`, ABILITIES, save.ability);
+          if (typeof save.half !== 'boolean') this.fail(`${path}.save.half`, 'not a boolean');
+        });
+      }
+      const dice = (p: string, v: unknown) => {
+        if (typeof v !== 'string' || !SPELL_DICE.test(v)) this.fail(p, 'not dice');
+      };
+      if (f.damage !== undefined) {
+        this.array(`${path}.damage`, f.damage, (p, part) =>
+          this.object(p, part, (entry) => {
+            if (!hasOnly(entry, ['dice', 'type'])) this.fail(p, 'unknown keys');
+            dice(`${p}.dice`, entry.dice);
+            this.oneOf(`${p}.type`, DAMAGE_TYPES, entry.type);
+          }), { min: 1 });
+        if (Array.isArray(f.damage) && f.damage.length > 2) this.fail(`${path}.damage`, 'more than two parts');
+      }
+      if (f.heal !== undefined) {
+        this.object(`${path}.heal`, f.heal, (heal) => {
+          if (!hasOnly(heal, ['dice', 'modifier'])) this.fail(`${path}.heal`, 'unknown keys');
+          dice(`${path}.heal.dice`, heal.dice);
+          if (typeof heal.modifier !== 'boolean') this.fail(`${path}.heal.modifier`, 'not a boolean');
+        });
+      }
+      if (f.conditions !== undefined) this.listOf(`${path}.conditions`, CONDITIONS, f.conditions, { min: 1 });
+      if (f.higher !== undefined) {
+        this.object(`${path}.higher`, f.higher, (higher) => {
+          if (!hasOnly(higher, ['dice', 'target'])) this.fail(`${path}.higher`, 'unknown keys');
+          dice(`${path}.higher.dice`, higher.dice);
+          this.oneOf(`${path}.higher.target`, ['damage', 'healing'] as const, higher.target);
+        });
+      }
+    });
+  }
+
   restSwaps(path: string, value: unknown) {
     if (value === undefined) return;
     this.array(path, value, (p, rule) =>
@@ -1618,6 +1681,7 @@ function checkSpell(c: Checker, d: Unknown) {
   const material = Array.isArray(d.components) && d.components.includes('M');
   if (material) c.text('material', d.material);
   else if (d.material !== undefined) c.fail('material', 'only with the M component');
+  if (d.facts !== undefined) c.spellFacts('facts', d.facts);
   if (d.repair !== undefined) {
     c.object('repair', d.repair, (r) => {
       if (!hasOnly(r, ['stages', 'aboveDefault', 'broken'])) c.fail('repair', 'unknown keys');

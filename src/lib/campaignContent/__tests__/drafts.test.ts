@@ -18,6 +18,8 @@ import {
   commonerGmData,
   commonerProfileData,
   speedLine,
+  blankSpellFacts,
+  spellFactsProblem,
   spellFromData,
   spellToData,
   syncCreature,
@@ -168,6 +170,18 @@ describe('spell and item forms', () => {
       const single = only(data, 'de');
       expect(spellToData(spellFromData(single, 'de'), 'de'), slug).toEqual(single);
     }
+  });
+
+  it('stores the numbers of campaign spells', () => {
+    const { data } = spells[0];
+    const form = { ...spellFromData(only(data, 'de'), 'de'), facts: { ...blankSpellFacts(), damage: [{ dice: '3d6', type: 'fire' as const }, { dice: '', type: 'cold' as const }], higherDice: '1d6' } };
+    const stored = spellToData(form, 'de');
+    expect(stored.facts).toEqual({ save: { ability: 'dex', half: true }, damage: [{ dice: '3d6', type: 'fire' }], higher: { dice: '1d6', target: 'damage' } });
+    expect(validateContentData('spell', stored, ['de'])).toEqual([]);
+    expect(spellToData(spellFromData(stored, 'de'), 'de')).toEqual(stored);
+    expect(spellFactsProblem(form.facts)).toBeNull();
+    expect(spellFactsProblem({ ...form.facts, higherDice: '1w6' })).toBe('dice');
+    expect(spellFactsProblem({ ...blankSpellFacts(), roll: 'none', damage: [] })).toBe('empty');
   });
 
   it('keeps the repair power of campaign spells', () => {
