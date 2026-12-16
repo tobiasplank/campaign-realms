@@ -38,6 +38,7 @@ export const GUIDE = `# CampaignRealms for the assistant
 - Quests: quest_list, quest_read, quest_create (always a draft; public part in summary, text and objectives, secrets in dmNotes and hiddenObjectives).
 - Codex: codex_list, codex_read, codex_write (Markdown, optionally linked to a world node), codex_append.
 - Campaign overview: campaign_roster (members, characters as @[character:<id>]), calendar_get (in-game date for journal entries), shop_list, encounter_list (DM roles).
+- Running fight: encounter_state (round, whose turn, health and conditions, latest events; DM roles also see hit points, Armor Class and hidden opponents). Use it to summarize the fight or to advise the member on their turn; the member acts in the app.
 - Character sheets: character_list (own characters), character_read (values as the character page shows them; DM roles also read the characters shared with them in a campaign, with the campaign and the id from campaign_roster), character_notes_append (play notes of a finished own character, or a story field; never the sheet itself).
 - Characters: character_options, character_create (a draft of the member's own from SRD class, species and background with scores and story; show the member the returned link to finish the open choices in the wizard and bring it into a campaign).
 
