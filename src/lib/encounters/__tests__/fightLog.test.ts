@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { parsePublicEvent, type DmEvent, type EncounterEvent, type PublicEvent } from '../events';
-import { actionEvents } from '../actions';
+import { parseDmEvent, parsePublicEvent, type DmEvent, type EncounterEvent, type PublicEvent } from '../events';
+import { actionEvents, trayRollEvent } from '../actions';
+import { playerView } from '../conceal';
 import { fightLog, logActions } from '../fightLog';
 import { deriveState } from '../state';
 
@@ -9,7 +10,7 @@ const PLAYER = 'player-user';
 const BRAM = '01a24f67-bae7-77a8-bb61-c224b3b185b8';
 const authority = { dmIds: new Set([DM]), owners: new Map([[BRAM, PLAYER]]) };
 let seq = 0;
-const ev = (event: PublicEvent | DmEvent, authorId = DM): EncounterEvent => ({ seq: ++seq, authorId, scope: 'all', createdAt: '2026-12-16T10:00:00Z', event });
+const ev = (event: PublicEvent | DmEvent, authorId = DM, scope: 'all' | 'gm' = 'all'): EncounterEvent => ({ seq: ++seq, authorId, scope, createdAt: '2026-12-16T10:00:00Z', event });
 const fixed = () => 0.5;
 
 const fight = (): EncounterEvent[] => {
@@ -97,5 +98,58 @@ describe('the fight log (S3)', () => {
     state = deriveState(list, authority);
     list.push(ev({ t: 'resolve', attack: state.attacks[1].seq, target: 'bram', outcome: 'hit', amount: 5 }));
     expect(deriveState(list, authority).attacks[1].original).toBeUndefined();
+  });
+});
+
+describe('free rolls in the fight (S3)', () => {
+  const roll = { formula: '2d6+1', dice: [3, 5], mod: 1 };
+
+  it('parses roll events strictly in both scopes', () => {
+    expect(parsePublicEvent({ t: 'roll', label: 'Free roll', roll, pid: 'bram' })).toEqual({ t: 'roll', label: 'Free roll', roll, pid: 'bram' });
+    expect(parseDmEvent({ t: 'roll', label: 'Free roll', roll })).toEqual({ t: 'roll', label: 'Free roll', roll });
+    expect(parsePublicEvent({ t: 'roll', label: 'Free roll', roll: { ...roll, dice: [3, 7] } })).toBeNull();
+    expect(parsePublicEvent({ t: 'roll', label: 'Free roll', roll: { ...roll, mod: 2 } })).toBeNull();
+    expect(parsePublicEvent({ t: 'roll', label: '', roll })).toBeNull();
+    expect(parsePublicEvent({ t: 'roll', label: 'Free roll', roll, hidden: true })).toBeNull();
+  });
+
+  it('turns a dice tray entry into an event and refuses what readers would reject', () => {
+    expect(trayRollEvent({ label: ' Free roll: 2d6+1 ', formula: '2d6+1', dice: [3, 5], modifier: 1 }, 'bram')).toEqual({ t: 'roll', label: 'Free roll: 2d6+1', roll, pid: 'bram' });
+    expect(trayRollEvent({ label: 'Free roll', formula: '2d6+1 ×50%', dice: [3, 5], modifier: 1 })).toBeNull();
+    expect(trayRollEvent({ label: 'Free roll', formula: '2d6', dice: [3], modifier: 0 })).toBeNull();
+  });
+
+  it('records public rolls of players for own characters only, and hidden rolls of DM roles only', () => {
+    const list = fight();
+    list.push(ev({ t: 'roll', label: 'Bram rolls', roll, pid: 'bram' }, PLAYER));
+    list.push(ev({ t: 'roll', label: 'Bandit rolls', roll, pid: 'b1' }, PLAYER));
+    list.push(ev({ t: 'roll', label: 'Anyone', roll }, PLAYER));
+    list.push(ev({ t: 'roll', label: 'Secret', roll }, DM, 'gm'));
+    list.push(ev({ t: 'roll', label: 'Forged secret', roll }, PLAYER, 'gm'));
+    const state = deriveState(list, authority);
+    expect(state.rolls.map((item) => [item.label, item.total, item.hidden, item.byDm])).toEqual([
+      ['Bram rolls', 9, false, false],
+      ['Anyone', 9, false, false],
+      ['Secret', 9, true, true],
+    ]);
+    const all = fightLog(state, 'all', reader, 20).flatMap((group) => group.actions.map((action) => [action.kind, action.name]));
+    expect(all).toEqual([
+      ['roll', 'Secret'],
+      ['roll', 'Anyone'],
+      ['roll', 'Bram rolls'],
+    ]);
+    expect(fightLog(state, 'hidden', reader, 20).flatMap((group) => group.actions.map((action) => action.name))).toEqual(['Secret']);
+    expect(fightLog(state, 'mine', reader, 20).flatMap((group) => group.actions.map((action) => action.name))).toEqual(['Bram rolls']);
+  });
+
+  it('keeps rolls of hidden opponents out of the players view', () => {
+    seq = 0;
+    const list = [
+      ev({ t: 'start', title: 'Ambush' }),
+      ev({ t: 'join', combatants: [{ pid: 'w1', name: 'Wolf', side: 'enemies', kind: 'monster', hidden: true }] }),
+      ev({ t: 'roll', label: 'Wolf rolls', roll, pid: 'w1' }),
+      ev({ t: 'roll', label: 'Table roll', roll }),
+    ];
+    expect(playerView(deriveState(list, authority)).rolls.map((item) => item.label)).toEqual(['Table roll']);
   });
 });

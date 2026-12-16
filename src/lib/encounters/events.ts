@@ -126,6 +126,8 @@ export type PublicEvent =
   | { t: 'giveup'; pid: string; on: boolean }
   /** A standard action other than Attack and Magic (S2); Dodge lasts until the actor's next turn */
   | ActEvent
+  /** A free roll from the dice tray in the fight (S3); in `gm` scope a DM role's hidden roll */
+  | RollEvent
   /** DM roles start a pursuit (phase E6, house rule): who flees, the lead and the first strain round */
   | { t: 'chase'; quarry: PursuitQuarry; lead: number; strainFrom: number }
   /** A combatant's move in a pursuit round, with the strain save when it is due */
@@ -147,6 +149,17 @@ export interface RerollEvent {
   die: number;
   keep: (typeof REROLL_KEEPS_IN_EVENTS)[number];
 }
+
+/** A free roll from the dice tray (S3): what was rolled, by whom if a combatant rolled it */
+export interface RollEvent {
+  t: 'roll';
+  label: string;
+  roll: RolledDice;
+  pid?: string;
+}
+
+/** Longest label of a free roll */
+export const ROLL_LABEL_MAX = 80;
 
 export interface ActEvent {
   t: 'act';
@@ -486,7 +499,9 @@ export type DmEvent =
   /** A use of a limited ability spent (+1) or given back (-1) */
   | { t: 'use'; pid: string; key: string; delta: 1 | -1 }
   /** The d6 for a Recharge ability at the start of the creature's turn */
-  | { t: 'recharge'; pid: string; key: string; die: number };
+  | { t: 'recharge'; pid: string; key: string; die: number }
+  /** A hidden roll from the dice tray (S3) */
+  | RollEvent;
 
 /** Hit points DM roles track for a monster or NPC */
 export interface HitPoints {
@@ -821,6 +836,15 @@ function parseEffect(value: Unknown): EffectEvent | null {
   return { t: 'effect', pid: value.pid, targets, name: value.name, ...(heal ? { heal } : {}), ...(damage ? { damage } : {}), ...extras(value) };
 }
 
+function parseRoll(value: Unknown): RollEvent | null {
+  if (!only(value, ['t', 'label', 'roll', 'pid']) || !isText(value.label, ROLL_LABEL_MAX) || (value.pid !== undefined && !isPid(value.pid))) return null;
+  const roll = parseRolled(value.roll);
+  return roll ? { t: 'roll', label: value.label, roll, ...(value.pid !== undefined ? { pid: value.pid as string } : {}) } : null;
+}
+
+/** A rolled formula as events carry it, checked as readers check it; null when it doesn't fit */
+export const parseRolledDice = (value: unknown): RolledDice | null => parseRolled(value);
+
 function parseAct(value: Unknown): ActEvent | null {
   if (!only(value, ['t', 'pid', 'action', 'target', 'cost']) || !isPid(value.pid) || !isActAction(value.action)) return null;
   if (value.target !== undefined && (!isPid(value.target) || !ACT_TARGETED.includes(value.action))) return null;
@@ -941,6 +965,8 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       return parseEffect(value);
     case 'act':
       return parseAct(value);
+    case 'roll':
+      return parseRoll(value);
     case 'save': {
       if (!only(value, ['t', 'act', 'pid', 'mode', 'dice', 'mod']) || !isInt(value.act, 1, 1_000_000) || !isPid(value.pid) || !(ROLL_MODES as readonly unknown[]).includes(value.mode) || !isInt(value.mod, -10, 30)) return null;
       const count = value.mode === 'normal' ? 1 : 2;
@@ -1007,6 +1033,7 @@ export function parseDmEvent(value: unknown): DmEvent | null {
       ? { t: 'recharge', pid: value.pid, key: value.key, die: value.die }
       : null;
   }
+  if (value.t === 'roll') return parseRoll(value);
   if (value.t === 'hp') {
     if (!only(value, ['t', 'pid', 'change', 'amount']) || !isPid(value.pid) || !(HP_CHANGES as readonly unknown[]).includes(value.change)) return null;
     const min = value.change === 'max' ? 1 : value.change === 'temp' ? 0 : 1;

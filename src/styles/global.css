@@ -2754,6 +2754,30 @@ button.realm-save-pill:hover {
 
 .realm-roll-log-anchor {
   bottom: calc(1.25rem + var(--realm-bottom-inset));
+  transition: left 250ms;
+}
+
+/* Campaign pages (S3): the dice hexagon sits at the bottom left beside the
+   ribbon's foot and follows its width; on phones see the rules below */
+.realm-workspace:has(.realm-ribbon) .realm-roll-log-anchor {
+  left: calc(14.5rem + 1.25rem);
+}
+
+.realm-workspace:has(.realm-ribbon[data-collapsed="true"]) .realm-roll-log-anchor {
+  left: calc(4rem + 1.25rem);
+}
+
+/* Phones: the hexagon sits left of the floating ribbon island, which moves right */
+@media (max-width: 39.99rem) {
+  .realm-workspace:has(.realm-ribbon) .realm-roll-log-anchor,
+  .realm-workspace:has(.realm-ribbon[data-collapsed="true"]) .realm-roll-log-anchor {
+    left: 0.75rem;
+    bottom: 0.5rem;
+  }
+
+  .realm-workspace:has(.realm-roll-log-anchor) .realm-ribbon {
+    left: 4.75rem;
+  }
 }
 
 .chat-msg[hidden] {

@@ -42,7 +42,7 @@ export function describeEncounter(
       concealed.delete(event.pid);
       names.set(event.pid, event.name);
     }
-    const text = 'pid' in event && concealed.has(event.pid) ? null : line(event, entry.seq);
+    const text = 'pid' in event && event.pid !== undefined && concealed.has(event.pid) ? null : line(event, entry.seq);
     if (text) lines.push({ seq: entry.seq, createdAt: entry.createdAt, text });
   }
   return lines;
@@ -92,6 +92,12 @@ export function describeEncounter(
       case 'act': {
         const action = actions[event.action]?.name ?? event.action;
         return event.target ? formatMessage(t.actHelp, { name: name(event.pid), action, target: name(event.target) }) : formatMessage(t.act, { name: name(event.pid), action });
+      }
+      case 'roll': {
+        const record = derived.rolls.find((item) => item.seq === seq);
+        const values = { label: event.label, total: rolledTotal(event.roll) };
+        if (event.pid !== undefined) return formatMessage(t.roll, { name: name(event.pid), ...values });
+        return formatMessage(record?.byDm ? t.rollDm : t.rollSomeone, values);
       }
       case 'giveup':
         return formatMessage(event.on ? t.gaveUp : t.fightsOn, { name: name(event.pid) });

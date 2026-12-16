@@ -155,6 +155,20 @@ export interface AttackRecord {
   original?: { outcome: AttackOutcome; applied: number };
 }
 
+/** A free roll from the dice tray (S3) */
+export interface RollRecord {
+  seq: number;
+  /** The combatant who rolled, when one did */
+  pid?: string;
+  label: string;
+  roll: RolledDice;
+  total: number;
+  /** A DM role's hidden roll (`gm` scope) */
+  hidden: boolean;
+  /** Rolled by a DM role */
+  byDm: boolean;
+}
+
 /** The start of a turn (S3: the log groups by round and turn) */
 export interface TurnMark {
   seq: number;
@@ -227,6 +241,8 @@ export interface EncounterState {
   acts: ActRecord[];
   /** Every turn's start, in order (S3) */
   turns: TurnMark[];
+  /** Free rolls from the dice tray, hidden ones for DM roles only (S3) */
+  rolls: RollRecord[];
   pcEffects: PcEffect[];
   /** DM roles only: changes to NPCs (their id is in the DM-only stats) */
   npcEffects: NpcEffect[];
@@ -244,7 +260,7 @@ export interface Authority {
 /** Conditions that end concentration (they include Incapacitated) */
 const INCAPACITATING = new Set<ToggleCondition>(['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious']);
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], turns: [], pcEffects: [], npcEffects: [], pursuit: null });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], turns: [], rolls: [], pcEffects: [], npcEffects: [], pursuit: null });
 
 const byInitiative = (a: Combatant, b: Combatant): number => {
   if (a.initiative === null || b.initiative === null) return a.initiative === null ? (b.initiative === null ? a.joined - b.joined : 1) : -1;
@@ -307,6 +323,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if (event.t === 'attack' && (!find(event.pid) || !find(event.target))) continue;
     if ((event.t === 'saveact' || event.t === 'effect') && !find(event.pid)) continue;
     if (event.t === 'act' && (!find(event.pid) || (event.target !== undefined && !find(event.target)))) continue;
+    if (event.t === 'roll' && event.pid !== undefined && !find(event.pid)) continue;
     if (event.t === 'save' && !owedSave(event.act, event.pid)) continue;
     if (event.t === 'dmg' && !damageOwed(event.attack, event.target, event.damage)) continue;
     if (event.t === 'reroll' && !rerollOpen(event.attack, event.target, event.pid)) continue;
@@ -506,6 +523,9 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         if (event.action === 'dodge') item.dodging = true;
         break;
       }
+      case 'roll':
+        state.rolls.push(rollRecord(event, entry.seq, false, isDm));
+        break;
       case 'dmg': {
         const record = recordOf(event.attack, event.target)!;
         record.damage = rolledTotal(event.damage);
@@ -691,6 +711,10 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       if (resource.spent !== before) spentChanged(item, resource, seq);
       return;
     }
+    if (event.t === 'roll') {
+      if (event.pid === undefined || find(event.pid)) state.rolls.push(rollRecord(event, seq, true, true));
+      return;
+    }
     if (event.t === 'hp') {
       const item = find(event.pid);
       if (item && item.kind !== 'pc') {
@@ -847,6 +871,12 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       const item = find(event.pid);
       return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
     }
+    if (event.t === 'roll') {
+      // A player rolls as nobody or as an own character
+      if (event.pid === undefined) return true;
+      const item = find(event.pid);
+      return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
+    }
     if (event.t === 'init') {
       const item = find(event.pid);
       return !!item?.characterId && authority.owners.get(item.characterId) === authorId && item.initiative === null;
@@ -953,4 +983,8 @@ export function closePursuitRound(state: EncounterState): { lead: number; hidden
   const hidden = pursuit.lead >= HIDE_FROM_LEAD && pursuit.moves.some((move) => move.move === 'hide' && sideOf(move.pid) === 'quarry' && move.total >= perception);
   const lead = Math.max(0, Math.min(LEAD_MAX, pursuit.lead + leadChange(quarryRun - pursuerRun)));
   return { lead, hidden };
+}
+
+function rollRecord(event: { label: string; roll: RolledDice; pid?: string }, seq: number, hidden: boolean, byDm: boolean): RollRecord {
+  return { seq, ...(event.pid !== undefined ? { pid: event.pid } : {}), label: event.label, roll: event.roll, total: rolledTotal(event.roll), hidden, byDm };
 }

@@ -3,23 +3,26 @@
  * 20261215_plan_session_one_feedback.md, S3): the records of one action
  * against several targets become one entry (one save action or effect event,
  * or attack events marked `more`), entries are grouped by round and the turn
- * they happened in, newest first, and filtered for the reader.
+ * they happened in, newest first, and filtered for the reader. Free rolls
+ * from the dice tray are entries of their own; hidden ones only DM roles see.
  */
 import type { ActAction } from '../play/standardActions';
-import type { ActRecord, AttackRecord, EncounterState } from './state';
+import type { ActRecord, AttackRecord, EncounterState, RollRecord } from './state';
 
 /** The symbol of an action in the log */
-export type LogSymbol = 'melee' | 'ranged' | 'spell' | 'heal' | 'effect' | 'save' | 'condition' | ActAction;
+export type LogSymbol = 'melee' | 'ranged' | 'spell' | 'heal' | 'effect' | 'save' | 'condition' | 'roll' | ActAction;
 
 export interface LogAction {
   seq: number;
+  /** Empty for a free roll without a combatant */
   pid: string;
   name: string;
-  kind: AttackRecord['kind'] | 'act';
+  kind: AttackRecord['kind'] | 'act' | 'roll';
   symbol: LogSymbol;
   /** One per target; empty for standard actions */
   records: AttackRecord[];
   act?: ActRecord;
+  roll?: RollRecord;
 }
 
 export interface LogTurn {
@@ -32,7 +35,7 @@ export interface LogTurn {
   actions: LogAction[];
 }
 
-export const LOG_FILTERS = ['all', 'mine', 'hp', 'open'] as const;
+export const LOG_FILTERS = ['all', 'mine', 'hp', 'open', 'hidden'] as const;
 export type LogFilter = (typeof LOG_FILTERS)[number];
 
 function symbolOf(record: AttackRecord): LogSymbol {
@@ -43,7 +46,7 @@ function symbolOf(record: AttackRecord): LogSymbol {
 }
 
 /** The actions of the fight in the order they happened */
-export function logActions(state: Pick<EncounterState, 'attacks' | 'acts'>): LogAction[] {
+export function logActions(state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls'>): LogAction[] {
   const actions: LogAction[] = [];
   for (const record of [...state.attacks].sort((a, b) => a.seq - b.seq)) {
     const last = actions.at(-1);
@@ -52,6 +55,7 @@ export function logActions(state: Pick<EncounterState, 'attacks' | 'acts'>): Log
     else actions.push({ seq: record.seq, pid: record.pid, name: record.name, kind: record.kind, symbol: symbolOf(record), records: [record] });
   }
   for (const act of state.acts) actions.push({ seq: act.seq, pid: act.pid, name: act.action, kind: 'act', symbol: act.action, records: [], act });
+  for (const roll of state.rolls) actions.push({ seq: roll.seq, pid: roll.pid ?? '', name: roll.label, kind: 'roll', symbol: 'roll', records: [], roll });
   return actions.sort((a, b) => a.seq - b.seq);
 }
 
@@ -66,11 +70,13 @@ export function logMatches(action: LogAction, filter: LogFilter, reader: LogRead
     case 'all':
       return true;
     case 'mine':
-      return reader.mine(action.pid) || action.records.some((record) => reader.mine(record.target)) || (!!action.act?.target && reader.mine(action.act.target));
+      return (action.pid !== '' && reader.mine(action.pid)) || action.records.some((record) => reader.mine(record.target)) || (!!action.act?.target && reader.mine(action.act.target));
     case 'hp':
       return action.records.some((record) => record.applied > 0);
     case 'open':
       return action.records.some((record) => record.outcome === 'pending');
+    case 'hidden':
+      return action.roll?.hidden === true;
   }
 }
 
@@ -79,7 +85,7 @@ export function logMatches(action: LogAction, filter: LogFilter, reader: LogRead
  * happened in (newest turn first). Actions before the first turn form a group
  * without a turn.
  */
-export function fightLog(state: Pick<EncounterState, 'attacks' | 'acts' | 'turns'>, filter: LogFilter, reader: LogReader, limit: number): LogTurn[] {
+export function fightLog(state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls' | 'turns'>, filter: LogFilter, reader: LogReader, limit: number): LogTurn[] {
   const shown = logActions(state)
     .filter((action) => logMatches(action, filter, reader))
     .slice(-limit);

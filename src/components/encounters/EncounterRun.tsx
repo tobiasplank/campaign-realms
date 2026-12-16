@@ -14,6 +14,7 @@ import NumberStepper from '../base/NumberStepper';
 import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
 import type { TranslationDictionary } from '../../i18n/en';
+import type { Locale } from '../../i18n';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import EncounterLobby from './EncounterLobby';
 import { formatMessage } from '../../lib/ui/format';
@@ -35,7 +36,7 @@ import { attacksPerAction } from '../../lib/play/attacks';
 import { TurnNoteEditor, TurnNoteReminder } from './TurnNote';
 import { formatMeasure } from '../../lib/ui/units';
 import type { OwnPlay, PlayBlock } from './CharacterLink';
-import { damageRoll, type SpellAction } from '../../lib/encounters/actions';
+import { damageRoll, trayRollEvent, type SpellAction } from '../../lib/encounters/actions';
 import type { FeatureAction } from '../../lib/encounters/features';
 import type { Ability } from '../../lib/srd/schema';
 import CombatantStatus from './CombatantStatus';
@@ -52,6 +53,7 @@ import EncounterStage from './EncounterStage';
 import { parseSheetAct, SHEET_ACT_MAX, sheetActTarget } from '../../lib/encounters/sheetAct';
 import { sheetWeaponName } from '../../lib/encounters/npcCombat';
 import { takeHandoff } from '../../lib/ui/handoff';
+import RollLogButton from '../play/RollLogButton';
 import GroupHp from './GroupHp';
 import Checkbox from '../base/Checkbox';
 import { PursuitPanel, PursuitStart } from './EncounterPursuit';
@@ -60,7 +62,7 @@ import type { ChaseValues, PursuitQuarry, PursuitSettings } from '../../lib/enco
 interface EncounterRunProps {
   dictionary: TranslationDictionary;
   /** Page language, for lists in running text */
-  lang: string;
+  lang: Locale;
   campaignId: string;
   userId: string;
   isDm: boolean;
@@ -1100,9 +1102,35 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
     </section>
   );
 
-  if (!stage) return card;
+  // The dice tray (S3): free rolls go to the fight as well, a player's as the own character
+  const rollActor = isDm ? undefined : current && mine(current) ? current.pid : ownInFight[0]?.pid;
+  const tray = !state.ended && (
+    <RollLogButton
+      userId={userId}
+      lang={lang}
+      dictionary={dictionary}
+      hiddenRolls={isDm}
+      onRoll={(entry, hidden) => {
+        const event = trayRollEvent(entry, hidden ? undefined : rollActor);
+        if (!event) {
+          showToast(dictionary.characters.rolls.notSent, 'warning');
+          return;
+        }
+        void send('roll', [hidden ? { scope: 'gm', event } : { scope: 'all', event }]);
+      }}
+    />
+  );
+
+  if (!stage)
+    return (
+      <>
+        {card}
+        {tray}
+      </>
+    );
   return (
     <>
+      {tray}
       <EncounterStage
         combatants={{ title: t.order, icon: 'users', content: sideRows }}
         log={{

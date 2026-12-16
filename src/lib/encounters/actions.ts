@@ -14,10 +14,11 @@ import { spellAt, spellFacts } from '../rules/srd521/spellFacts';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { localize, type LocalizedText } from '../srd/content';
 import { ABILITIES, type Ability, type SpellFactsData } from '../srd/schema';
-import { actionKind, ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, MULTIATTACK_MAX, parseDamage, type AttackEvent, type AttackMode, type AttackOption, type ExtraCost, type PublicEvent, type RolledDice } from './events';
+import { actionKind, ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, MULTIATTACK_MAX, parseDamage, parseRolledDice, ROLL_LABEL_MAX, type AttackEvent, type RollEvent, type AttackMode, type AttackOption, type ExtraCost, type PublicEvent, type RolledDice } from './events';
 import type { AttackRecord } from './state';
 import type { OutgoingEvent } from './client';
 import { cryptoRng, rollD20, rollFormula, type Rng } from '../play/dice';
+import type { RollEntry } from '../play/rollLog';
 
 const MINUS = /[−–]/g;
 const ABILITY_NAMES: Record<string, Ability> = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
@@ -290,4 +291,15 @@ export function actionEvents(actor: string, option: AttackOption, targets: reado
   const heal = option.heal ? rolled(option.heal, false, rng) : null;
   const damage = !heal && option.damage ? rolled(option.damage, false, rng) : null;
   return [{ scope: 'all', event: { t: 'effect', pid: actor, targets: heal || damage ? [...targets] : [], name: option.name, ...(heal ? { heal } : {}), ...(damage ? { damage } : {}), ...extra } }];
+}
+
+/**
+ * A free roll of the device's dice tray as the fight's roll event (S3), with
+ * the same dice the device log keeps; null when it doesn't fit an event (a
+ * scaled roll, a formula the encounter can't read)
+ */
+export function trayRollEvent(entry: Pick<RollEntry, 'label' | 'formula' | 'dice' | 'modifier'>, pid?: string): RollEvent | null {
+  const roll = parseRolledDice({ formula: entry.formula, dice: entry.dice, mod: entry.modifier });
+  const label = clip(entry.label, ROLL_LABEL_MAX);
+  return roll && label ? { t: 'roll', label, roll, ...(pid !== undefined ? { pid } : {}) } : null;
 }

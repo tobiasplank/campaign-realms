@@ -38,7 +38,7 @@ interface FightLogProps {
 }
 
 /** Number of actions in the log, for its heading */
-export const logCount = (state: Pick<EncounterState, 'attacks' | 'acts'>) => logActions(state).length;
+export const logCount = (state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls'>) => logActions(state).length;
 
 export default function FightLog({ dictionary, state, isDm, busy, onResolve, mine, portraits = NO_PORTRAITS }: FightLogProps) {
   const t = dictionary.encounters.attack;
@@ -46,13 +46,16 @@ export default function FightLog({ dictionary, state, isDm, busy, onResolve, min
   const [filter, setFilter] = useState<LogFilter>('all');
   const byPid = useMemo(() => new Map(state.combatants.map((item) => [item.pid, item])), [state.combatants]);
   const waiting = state.attacks.some((record) => record.outcome === 'pending');
-  const filters = LOG_FILTERS.filter((value) => (value === 'mine' ? !!mine : value === 'open' ? waiting : true));
+  const hiddenRolls = isDm && state.rolls.some((roll) => roll.hidden);
+  const filters = LOG_FILTERS.filter((value) => (value === 'mine' ? !!mine : value === 'open' ? waiting : value === 'hidden' ? hiddenRolls : true));
   const shown: LogFilter = filters.includes(filter) ? filter : 'all';
   const reader = useMemo(() => ({ mine: (pid: string) => { const item = byPid.get(pid); return !!item && !!mine?.(item); } }), [byPid, mine]);
   const turns = useMemo(() => fightLog(state, shown, reader, LOG_SIZE), [state, shown, reader]);
   if (logCount(state) === 0) return null;
 
   const name = (pid: string) => byPid.get(pid)?.name ?? dictionary.cockpitChat.encounter.someone;
+  /** Who acted: a free roll without a combatant was a DM role's or someone's */
+  const actorName = (action: LogAction) => (action.pid ? name(action.pid) : action.roll?.byDm ? texts.dm : dictionary.cockpitChat.encounter.someone);
   const avatar = (pid: string) => {
     const item = byPid.get(pid);
     return item ? <CombatantAvatar combatant={item} portraits={portraits} size="xs" className="shrink-0" /> : null;
@@ -84,8 +87,8 @@ export default function FightLog({ dictionary, state, isDm, busy, onResolve, min
                 return (
                   <li key={`${action.kind}:${action.seq}`} className="space-y-1 rounded-lg border border-line-subtle bg-surface px-3 py-2 text-xs">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {avatar(action.pid)}
-                      <span className="font-semibold text-fg">{name(action.pid)}</span>
+                      {action.pid && avatar(action.pid)}
+                      <span className="font-semibold text-fg">{actorName(action)}</span>
                       <Icon name={LOG_ICONS[action.symbol]} className="text-accent" label={action.act ? undefined : texts.symbols[action.symbol as keyof typeof texts.symbols]} />
                       <span className="text-fg-secondary">{actionName(action)}</span>
                       {targets.length > 0 && (
@@ -100,6 +103,17 @@ export default function FightLog({ dictionary, state, isDm, busy, onResolve, min
                         </>
                       )}
                     </div>
+                    {action.roll && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <RolledDiceView dice={action.roll.roll.dice} mod={action.roll.roll.mod} total={action.roll.total} />
+                        {action.roll.hidden && (
+                          <span className="inline-flex items-center gap-1 text-2xs text-fg-muted">
+                            <Icon name="eye-off" />
+                            {texts.hiddenRoll}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     {action.records.map((record) => (
                       <RecordLine key={record.target} record={record} target={byPid.get(record.target)} named={action.records.length > 1} nameOf={name} dictionary={dictionary} isDm={isDm} busy={busy} onResolve={onResolve} />
                     ))}
@@ -203,6 +217,21 @@ function AttackDice({ record, dictionary }: { record: AttackRecord; dictionary: 
       ))}
       <span className="text-fg-muted">{mod >= 0 ? `+ ${mod}` : `- ${Math.abs(mod)}`}</span>
       <span className="font-bold text-fg">= {record.total}</span>
+    </span>
+  );
+}
+
+/** The dice of a free roll, its modifier and the total */
+function RolledDiceView({ dice, mod, total }: { dice: readonly number[]; mod: number; total: number }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1 font-mono">
+      {dice.map((die, index) => (
+        <span key={index} className="realm-die realm-die--small">
+          {die}
+        </span>
+      ))}
+      {mod !== 0 && <span className="text-fg-muted">{mod > 0 ? `+ ${mod}` : `- ${Math.abs(mod)}`}</span>}
+      <span className="font-bold text-fg">= {total}</span>
     </span>
   );
 }

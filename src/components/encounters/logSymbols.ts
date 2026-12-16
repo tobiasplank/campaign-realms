@@ -28,4 +28,5 @@ export const LOG_ICONS: Record<LogSymbol, IconName> = {
   effect: 'sparkles',
   save: 'shield-check',
   condition: 'shield-alert',
+  roll: 'dices',
 };

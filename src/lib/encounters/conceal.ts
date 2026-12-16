@@ -43,5 +43,5 @@ export function unveilEvent(state: EncounterState, pid: string): PublicEvent | n
 export function playerView(state: EncounterState): EncounterState {
   if (!state.combatants.some((item) => item.hidden)) return state;
   const hidden = new Set(state.combatants.filter((item) => item.hidden).map((item) => item.pid));
-  return { ...state, combatants: state.combatants.filter((item) => !item.hidden), acts: state.acts.filter((record) => !hidden.has(record.pid)) };
+  return { ...state, combatants: state.combatants.filter((item) => !item.hidden), acts: state.acts.filter((record) => !hidden.has(record.pid)), rolls: state.rolls.filter((record) => record.pid === undefined || !hidden.has(record.pid)) };
 }
