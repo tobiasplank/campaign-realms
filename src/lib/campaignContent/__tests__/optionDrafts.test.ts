@@ -25,8 +25,7 @@ import {
   speciesToData,
   subclassFromData,
   subclassToData,
-  withKeys,
-} from '../optionDrafts';
+  withKeys, blankLanguage, languageFromData, languageToData } from '../optionDrafts';
 
 const load = <T,>(table: string): { slug: string; category?: FeatCategory; name: LocalizedText; data: T }[] =>
   JSON.parse(readFileSync(new URL(`../../../data/srd/5.2.1/${table}.json`, import.meta.url), 'utf8'));
@@ -208,5 +207,19 @@ describe('rest swap rules', () => {
   it('refuse a second rule for the same slot and rest', () => {
     expect(validateContentData('class', { ...wizard, restSwaps: [{ slot: 'spells' }, { slot: 'spells', count: 1 }] }, ['en']).join()).toMatch(/same slot and rest/);
     expect(validateContentData('class', { ...wizard, restSwaps: [{ slot: 'spells' }, { slot: 'spells', rest: 'short' }] }, ['en'])).toEqual([]);
+  });
+});
+
+describe('language drafts (plan M7)', () => {
+  it('keeps texts in other languages, the 1d12 range and drops blank dialects', () => {
+    // An invented language
+    const data = { rarity: 'rare' as const, roll: [3, 4] as const, dialects: [{ en: 'Reef', de: 'Riff' }], script: { en: 'Shell notches', de: 'Muschelkerben' } };
+    const form = languageFromData(data, 'de');
+    expect(form).toMatchObject({ rarity: 'rare', dialects: ['Riff'], script: 'Muschelkerben' });
+    const back = languageToData({ ...form, dialects: ['Riffland', ' '], script: 'Kerben' }, 'de');
+    expect(back).toEqual({ rarity: 'rare', roll: [3, 4], dialects: [{ en: 'Reef', de: 'Riffland' }], script: { en: 'Shell notches', de: 'Kerben' } });
+    expect(validateContentData('language', back)).toEqual([]);
+    expect(languageToData(blankLanguage(), 'en')).toEqual({ rarity: 'standard' });
+    expect(validateContentData('language', { rarity: 'standard', speakers: 'x' }).length).toBeGreaterThan(0);
   });
 });

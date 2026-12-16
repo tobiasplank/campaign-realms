@@ -42,6 +42,7 @@ import {
   ClassSpellcastingFields,
   FeatFields,
   FeatureListFields,
+  LanguageFields,
   featureGrantProblem,
   featureProblem,
   SpeciesFields,
@@ -154,6 +155,7 @@ const KIND_ICONS: Record<WizardKind, IconName> = {
   species: 'trees',
   background: 'scroll-text',
   feat: 'sparkles',
+  language: 'languages',
 };
 
 /** Draft from an SRD template: name, description and the kind's form */
@@ -358,7 +360,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   };
   /** Changes one kind's form */
   const setForm =
-    <K extends 'creature' | 'commoner' | 'spell' | 'item' | 'class' | 'subclass' | 'species' | 'background' | 'feat'>(key: K) =>
+    <K extends 'creature' | 'commoner' | 'spell' | 'item' | 'class' | 'subclass' | 'species' | 'background' | 'feat' | 'language'>(key: K) =>
     (patch: Partial<ContentDraft[K]>) => {
       setNotice(null);
       setData((current) => ({ ...current, [key]: { ...current[key], ...patch } }));
@@ -845,6 +847,11 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         (draft) => featureProblem(draft.feat.benefits, dictionary) ?? featureGrantProblem(draft.feat.benefits, lang, dictionary),
       ),
     );
+  }
+
+  if (kind === 'language') {
+    const setLanguage = setForm('language');
+    steps.push(basicsStep(<LanguageFields form={data.language} onChange={setLanguage} dictionary={dictionary} />));
   }
 
   // -------------------------------------------------------------------------

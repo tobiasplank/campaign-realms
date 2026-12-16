@@ -29,12 +29,15 @@ import {
   blankBackground,
   blankClass,
   blankFeat,
+  blankLanguage,
   blankSpecies,
   blankSubclass,
   classFromData,
   classToData,
   featFromData,
   featToData,
+  languageFromData,
+  languageToData,
   speciesFromData,
   speciesToData,
   subclassFromData,
@@ -42,6 +45,7 @@ import {
   type BackgroundForm,
   type ClassForm,
   type FeatForm,
+  type LanguageForm,
   type SpeciesForm,
   type SubclassForm,
 } from '../../../lib/campaignContent/optionDrafts';
@@ -63,6 +67,7 @@ export interface ContentDraft {
   species: SpeciesForm;
   background: BackgroundForm;
   feat: FeatForm;
+  language: LanguageForm;
 }
 
 export const textOf = (value: LocalizedText | undefined, lang: string): string => (value ? localize(value, lang, ['en']) : '');
@@ -84,6 +89,7 @@ export function blankDraft(kind: WizardKind, lang: string): ContentDraft {
     species: blankSpecies(),
     background: blankBackground(),
     feat: blankFeat(),
+    language: blankLanguage(),
   };
 }
 
@@ -134,6 +140,8 @@ export function withData(draft: ContentDraft, kind: WizardKind, data: Record<str
         const featCategory: FeatCategory = feat.category ?? toFeatCategory(category) ?? 'general';
         return { ...draft, feat: featFromData(feat, featCategory, lang) };
       });
+    case 'language':
+      return form('language', (value) => ({ ...draft, language: languageFromData(value, lang) }));
     default:
       return draft;
   }
@@ -158,5 +166,7 @@ export function draftData(kind: Exclude<WizardKind, 'commoner'>, draft: ContentD
       return backgroundToData(draft.background);
     case 'feat':
       return featToData(draft.feat, lang);
+    case 'language':
+      return languageToData(draft.language, lang);
   }
 }

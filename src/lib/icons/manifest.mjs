@@ -65,6 +65,7 @@ export const ICON_MANIFEST = {
   'moon-star': 'lucide:moon-star',
   'user-check': 'lucide:user-check',
   'message-square': 'lucide:message-square',
+  languages: 'lucide:languages',
   check: 'lucide:check',
   'check-circle': 'lucide:circle-check',
   plus: 'lucide:plus',

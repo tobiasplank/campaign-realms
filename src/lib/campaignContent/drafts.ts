@@ -828,7 +828,7 @@ export const entryPayload = (lineageId: string, name: string, description: strin
 });
 
 /** Content kinds with a wizard (phases 10.4 and 10.5) */
-export const WIZARD_KINDS = ['commoner', 'creature', 'spell', 'item', 'class', 'subclass', 'species', 'background', 'feat'] as const;
+export const WIZARD_KINDS = ['commoner', 'creature', 'spell', 'item', 'class', 'subclass', 'species', 'background', 'feat', 'language'] as const;
 export type WizardKind = (typeof WIZARD_KINDS)[number];
 
 /** SRD kind of a wizard kind's templates and variants (creatures start from monsters); null for commoners */

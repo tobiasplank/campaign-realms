@@ -22,14 +22,14 @@ import type { CharacterOptionRule, RulesetManifest } from './payload';
 import { srdKey, type OpenEntry } from './resolve';
 
 /** Campaign content kinds characters can use */
-export const CHARACTER_OPTION_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item'] as const satisfies readonly (ContentKind &
+export const CHARACTER_OPTION_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'language'] as const satisfies readonly (ContentKind &
   CampaignContentKind)[];
 export type CharacterOptionKind = (typeof CHARACTER_OPTION_KINDS)[number];
 
 export const isCharacterOptionKind = (kind: string): kind is CharacterOptionKind => (CHARACTER_OPTION_KINDS as readonly string[]).includes(kind);
 
 /** SRD kinds a campaign can remove from character building */
-const REMOVABLE_KINDS: ReadonlySet<string> = new Set(['class', 'subclass', 'species', 'background', 'feat', 'spell']);
+const REMOVABLE_KINDS: ReadonlySet<string> = new Set(['class', 'subclass', 'species', 'background', 'feat', 'spell', 'language']);
 
 /** Whom an unlock applies to */
 export interface CharacterScope {

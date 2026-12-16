@@ -52,7 +52,7 @@ const MAX_MANIFEST_ENTRIES = 5000;
 const MAX_SCOPE_ENTRIES = 200;
 
 /** Kinds whose entries share the SRD data schema */
-export const ENTRY_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'creature', 'commoner'] as const satisfies readonly CampaignContentKind[];
+export const ENTRY_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'language', 'creature', 'commoner'] as const satisfies readonly CampaignContentKind[];
 export type EntryKind = (typeof ENTRY_KINDS)[number];
 
 /** SRD schema of an entry kind's `data` (creatures are stat blocks like SRD monsters); null for commoners */

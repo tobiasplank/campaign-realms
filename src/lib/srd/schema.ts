@@ -684,6 +684,8 @@ export interface LanguageData {
   roll?: readonly [number, number];
   /** Dialects that understand each other (Primordial) */
   dialects?: readonly LocalizedText[];
+  /** How it is written (campaign languages, plan M7) */
+  script?: LocalizedText;
 }
 
 /** Paper doll slots of the inventory tab (src/lib/play/equipment.ts) */
@@ -1696,6 +1698,7 @@ function checkFeat(c: Checker, d: Unknown) {
 }
 
 function checkLanguage(c: Checker, d: Unknown) {
+  if (!hasOnly(d, ['rarity', 'roll', 'dialects', 'script'])) c.fail('', 'unknown keys');
   c.oneOf('rarity', ['standard', 'rare'], d.rarity);
   if (d.roll !== undefined) {
     if (!Array.isArray(d.roll) || d.roll.length !== 2 || !isInt(d.roll[0], 1, 12) || !isInt(d.roll[1], d.roll[0], 12)) {
@@ -1703,6 +1706,7 @@ function checkLanguage(c: Checker, d: Unknown) {
     }
   }
   if (d.dialects !== undefined) c.array('dialects', d.dialects, (p, t) => c.text(p, t), { min: 1 });
+  if (d.script !== undefined) c.text('script', d.script);
 }
 
 function checkSpell(c: Checker, d: Unknown) {

@@ -108,6 +108,9 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
   const description = text(content.description);
   const named = namedTexts(content.data);
   const magic = entry.kind === 'item' ? parseContentData('item', content.data)?.magic : undefined;
+  // Campaign and SRD languages: kind, script and dialects (plan M7)
+  const language = entry.kind === 'language' ? parseContentData('language', content.data) : null;
+  const languageTexts = dictionary.contentWizard.language;
   const vocabulary = dictionary.contentWizard.vocabulary;
   return (
     <div className="space-y-3">
@@ -121,7 +124,27 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
             .join(', ')}
         </p>
       )}
-      {description ? <RulesText text={description} /> : named.length === 0 && <p className="text-xs text-fg-muted">{t.noDescription}</p>}
+      {language && (
+        <dl className="space-y-1 text-xs">
+          <div className="flex flex-wrap gap-x-2">
+            <dt className="font-semibold text-fg-secondary">{languageTexts.rarity}</dt>
+            <dd className="text-fg">{languageTexts.rarities[language.rarity]}</dd>
+          </div>
+          {language.script && (
+            <div className="flex flex-wrap gap-x-2">
+              <dt className="font-semibold text-fg-secondary">{languageTexts.scriptName}</dt>
+              <dd className="text-fg">{text(language.script)}</dd>
+            </div>
+          )}
+          {language.dialects && (
+            <div className="flex flex-wrap gap-x-2">
+              <dt className="font-semibold text-fg-secondary">{languageTexts.dialects}</dt>
+              <dd className="text-fg">{new Intl.ListFormat(locale, { type: 'conjunction' }).format(language.dialects.map(text))}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+      {description ? <RulesText text={description} /> : named.length === 0 && !language && <p className="text-xs text-fg-muted">{t.noDescription}</p>}
       {named.map((item, index) => (
         <RulesText key={index} text={`**${text(item.name)}.** ${text(item.description)}`} />
       ))}

@@ -26,6 +26,7 @@ import {
   type Feature,
   type Grant,
   type ItemGroup,
+  type LanguageData,
   type Size,
   type Skill,
   type SpeciesData,
@@ -34,7 +35,7 @@ import {
   type ToolProficiencies,
   type WeaponCategory,
 } from '../srd/schema';
-import type { FeatCategory } from '../srd/content';
+import { localize, type FeatCategory } from '../srd/content';
 import { textIn, wrap } from './drafts';
 
 // ---------------------------------------------------------------------------
@@ -667,5 +668,47 @@ export function featToData(form: FeatForm, lang: string): FeatData {
     benefits: featuresToData(form.benefits, lang),
     ...(form.kept.grants ? { grants: form.kept.grants } : {}),
     ...(form.kept.levelUpSwaps ? { levelUpSwaps: form.kept.levelUpSwaps } : {}),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Languages (plan 20261215_plan_homebrew_mechanics_and_reserve.md, phase M7)
+// ---------------------------------------------------------------------------
+
+/** Most dialects a language lists */
+export const MAX_DIALECTS = 12;
+
+export interface LanguageForm {
+  rarity: LanguageData['rarity'];
+  /** Dialects in the form's language, one per entry */
+  dialects: string[];
+  /** How it is written; empty: no script given */
+  script: string;
+  /** Data the form doesn't edit (the 1d12 range of SRD templates, texts in other languages) */
+  kept: Pick<LanguageData, 'roll' | 'dialects' | 'script'>;
+}
+
+export const blankLanguage = (): LanguageForm => ({ rarity: 'standard', dialects: [], script: '', kept: {} });
+
+export const languageFromData = (data: LanguageData, lang: string): LanguageForm => ({
+  rarity: data.rarity,
+  dialects: (data.dialects ?? []).map((dialect) => localize(dialect, lang, ['en'])),
+  script: data.script ? localize(data.script, lang, ['en']) : '',
+  kept: { ...(data.roll ? { roll: data.roll } : {}), ...(data.dialects ? { dialects: data.dialects } : {}), ...(data.script ? { script: data.script } : {}) },
+});
+
+export function languageToData(form: LanguageForm, lang: string): LanguageData {
+  // Dialects keep their other languages by position, as long as the list keeps its order
+  const dialects = form.dialects
+    .map((name) => name.trim())
+    .filter((name) => name.length > 0)
+    .slice(0, MAX_DIALECTS)
+    .map((name, index) => ({ ...(form.kept.dialects?.[index] ?? {}), [lang]: name }));
+  const script = form.script.trim();
+  return {
+    rarity: form.rarity,
+    ...(form.kept.roll ? { roll: form.kept.roll } : {}),
+    ...(dialects.length > 0 ? { dialects } : {}),
+    ...(script ? { script: { ...(form.kept.script ?? {}), [lang]: script } } : {}),
   };
 }

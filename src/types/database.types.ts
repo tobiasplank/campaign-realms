@@ -86,6 +86,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'quest_settings',
   /** DM-only links of a world person to an NPC sheet and a stat block (questions 7 and 17) */
   'world_secret',
+  /** A language of the campaign's world, a character option (plan M7) */
+  'language',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

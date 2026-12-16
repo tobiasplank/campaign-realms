@@ -21,11 +21,13 @@ import {
   gearProblem,
   HIT_DICE,
   incompleteFeature,
+  MAX_DIALECTS,
   parseLevels,
   type BackgroundForm,
   type ClassForm,
   type FeatForm,
   type FeatureForm,
+  type LanguageForm,
   type SpeciesForm,
   type SubclassForm,
   type SlotTable,
@@ -519,6 +521,51 @@ export function FeatFields({ form, onChange, dictionary }: FieldsProps<FeatForm>
         <NumberField label={t.prerequisiteScore} value={form.prerequisiteScore} min={1} max={30} optional onChange={(prerequisiteScore) => onChange({ prerequisiteScore })} />
       )}
       {(form.kept.grants || form.kept.variants) && <Alert tone="info">{t.keptMechanics}</Alert>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Languages (plan M7)
+// ---------------------------------------------------------------------------
+
+export function LanguageFields({ form, onChange, dictionary }: FieldsProps<LanguageForm>) {
+  const t = dictionary.contentWizard.language;
+  const setDialect = (index: number, name: string) => onChange({ dialects: form.dialects.map((dialect, at) => (at === index ? name : dialect)) });
+  return (
+    <div className="space-y-5">
+      <SelectField
+        label={t.rarity}
+        value={form.rarity}
+        options={(['standard', 'rare'] as const).map((value) => ({ value, label: t.rarities[value] }))}
+        onChange={(rarity) => onChange({ rarity })}
+        hint={t.rarityHint}
+      />
+      <TextField label={t.script} hint={t.scriptHint} value={form.script} maxLength={500} onChange={(script) => onChange({ script })} />
+      <fieldset className="space-y-3">
+        <legend className="text-sm font-medium text-fg">{t.dialects}</legend>
+        <p className="text-2xs text-fg-faint">{t.dialectsHint}</p>
+        {form.dialects.map((dialect, index) => (
+          <div key={index} className="flex flex-wrap items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <TextField label={formatMessage(t.dialect, { number: index + 1 })} value={dialect} maxLength={120} onChange={(name) => setDialect(index, name)} />
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              icon="trash"
+              aria-label={formatMessage(t.removeDialect, { number: index + 1 })}
+              onClick={() => onChange({ dialects: form.dialects.filter((_, at) => at !== index) })}
+            />
+          </div>
+        ))}
+        {form.dialects.length < MAX_DIALECTS && (
+          <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => onChange({ dialects: [...form.dialects, ''] })}>
+            {t.addDialect}
+          </Button>
+        )}
+      </fieldset>
     </div>
   );
 }
