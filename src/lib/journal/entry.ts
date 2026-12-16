@@ -15,6 +15,7 @@
 import type { Json } from '../../types/database.types';
 import { parseVeilHints, type VeilHints } from '../textFragments/fragment';
 import { isObject, UUID } from '../validate';
+import { readAiMark } from '../campaignContent/aiMark';
 
 export const JOURNAL_LIMITS = { title: 200, text: 20000, comment: 2000, inGameDate: 100 } as const;
 
@@ -42,6 +43,8 @@ export interface JournalEntryPayload {
   placeId?: string | null;
   /** Hints of veiled secret passages by fragment id (phase J3, src/lib/textFragments) */
   veils?: VeilHints;
+  /** Created through the assistant (`aiMark.ts`) */
+  ai?: true;
 }
 
 export interface JournalCommentPayload {
@@ -60,6 +63,8 @@ export interface JournalPrivatePayload {
    * running session, `day:<YYYY-MM-DD>` for the notes of a day outside one
    */
   quick?: string;
+  /** Created through the assistant (`aiMark.ts`) */
+  ai?: true;
 }
 
 export const QUICK_NOTE_MAX = 1000;
@@ -111,7 +116,7 @@ export function parseJournalAuthor(value: unknown): JournalAuthor | null {
 
 export function parseJournalEntry(value: unknown): JournalEntryPayload | null {
   if (!isObject(value) || value.v !== 1) return null;
-  if (!hasOnly(value, ['v', 'type', 'title', 'text', 'author', 'sessionId', 'inGameDate', 'assignedUserId', 'assignedCharacterId', 'placeId', 'veils'])) return null;
+  if (!hasOnly(value, ['v', 'type', 'title', 'text', 'author', 'sessionId', 'inGameDate', 'assignedUserId', 'assignedCharacterId', 'placeId', 'veils', 'ai'])) return null;
   if (value.type !== 'entry' && value.type !== 'session') return null;
   const veils = value.veils === undefined ? undefined : parseVeilHints(value.veils);
   if (value.veils !== undefined && !veils) return null;
@@ -123,13 +128,14 @@ export function parseJournalEntry(value: unknown): JournalEntryPayload | null {
   const assignedUserId = optionalId(value.assignedUserId);
   const assignedCharacterId = optionalId(value.assignedCharacterId);
   const placeId = value.placeId === undefined ? null : optionalId(value.placeId);
-  if (placeId === undefined) return null;
+  const mark = readAiMark(value.ai);
+  if (placeId === undefined || !mark) return null;
   if (title === null || text === null || inGameDate === null || !author) return null;
   if (sessionId === undefined || assignedUserId === undefined || assignedCharacterId === undefined) return null;
   // A session report belongs to a session; an entry needs some content
   if (value.type === 'session' && !sessionId) return null;
   if (value.type === 'entry' && !text && !title) return null;
-  return { v: 1, type: value.type, title, text, author, sessionId, inGameDate, assignedUserId, assignedCharacterId, ...(placeId ? { placeId } : {}), ...(veils && Object.keys(veils).length > 0 ? { veils } : {}) };
+  return { v: 1, type: value.type, title, text, author, sessionId, inGameDate, assignedUserId, assignedCharacterId, ...(placeId ? { placeId } : {}), ...(veils && Object.keys(veils).length > 0 ? { veils } : {}), ...mark };
 }
 
 export function parseJournalComment(value: unknown): JournalCommentPayload | null {
@@ -141,14 +147,15 @@ export function parseJournalComment(value: unknown): JournalCommentPayload | nul
 }
 
 export function parseJournalPrivate(value: unknown): JournalPrivatePayload | null {
-  if (!isObject(value) || value.v !== 1 || !hasOnly(value, ['v', 'title', 'text', 'sessionId', 'quick'])) return null;
+  if (!isObject(value) || value.v !== 1 || !hasOnly(value, ['v', 'title', 'text', 'sessionId', 'quick', 'ai'])) return null;
   if (value.quick !== undefined && (typeof value.quick !== 'string' || !QUICK_KEY.test(value.quick))) return null;
   const title = boundedText(value.title, JOURNAL_LIMITS.title, false);
   const text = boundedText(value.text, JOURNAL_LIMITS.text, false);
   const sessionId = optionalId(value.sessionId);
-  if (title === null || text === null || sessionId === undefined) return null;
+  const mark = readAiMark(value.ai);
+  if (title === null || text === null || sessionId === undefined || !mark) return null;
   if (!title && !text) return null;
-  return { v: 1, title, text, sessionId, ...(typeof value.quick === 'string' ? { quick: value.quick } : {}) };
+  return { v: 1, title, text, sessionId, ...(typeof value.quick === 'string' ? { quick: value.quick } : {}), ...mark };
 }
 
 /** The member's cockpit notes: one private row of kind 'notes' per campaign */

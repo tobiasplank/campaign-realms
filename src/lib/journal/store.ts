@@ -10,6 +10,7 @@ import { uuidV7 } from '../crypto/campaignContent';
 import { localStorageRevisionStore } from '../crypto/revisionGuard';
 import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
+import { keepAiMark, type AiMarked } from '../campaignContent/aiMark';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { JournalSessionRow, PrivateJournalRow } from '../../pages/api/campaigns/[id]/journal';
 import { fetchWire, type ErrorFactory } from '../api/client';
@@ -131,7 +132,7 @@ export async function loadPartyJournal(campaignId: string, keys: CampaignKeys, i
 /** Stores a new party entry or a new version of an open one */
 export function savePartyEntry(campaignId: string, payload: JournalEntryPayload, previous: OpenJournalEntry | null, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
   return saveWithRetry(() =>
-    saveCampaignContent({ campaignId, id: previous?.id ?? uuidV7(), kind: 'journal', visibility: 'party', payload, previous: previous?.handle }, keys, identity),
+    saveCampaignContent({ campaignId, id: previous?.id ?? uuidV7(), kind: 'journal', visibility: 'party', payload: keepAiMark(payload, previous?.payload), previous: previous?.handle }, keys, identity),
   );
 }
 
@@ -206,6 +207,7 @@ async function openPrivateRow(key: CryptoKey, campaignId: string, row: PrivateJo
 export async function savePrivateEntry(campaignId: string, payload: JournalPrivatePayload, previous: OpenPrivateEntry | null, identity: Identity): Promise<{ id: string; revision: number }> {
   // The journal editor doesn't know the quick-notes marker; keep it
   if (previous?.payload.quick && payload.quick === undefined) payload = { ...payload, quick: previous.payload.quick };
+  payload = keepAiMark(payload, previous?.payload);
   if (!parseJournalPrivate(payload)) throw new JournalError(400, 'invalid');
   const id = previous?.id ?? uuidV7();
   const revision = (previous?.revision ?? 0) + 1;
@@ -275,7 +277,8 @@ export async function loadQuickNotes(campaignId: string, identity: Identity, tit
 }
 
 /** Adds one note as a bullet to the current quick-notes entry (created on the first note) */
-export async function addQuickNote(campaignId: string, note: string, identity: Identity, titles: QuickNotesTitles): Promise<QuickNotesState> {
+/** `mark` carries the assistant's AI mark when it adds the note (plan 20261215_plan_claude_mcp_server.md, D5) */
+export async function addQuickNote(campaignId: string, note: string, identity: Identity, titles: QuickNotesTitles, mark: AiMarked = {}): Promise<QuickNotesState> {
   if (!note.trim()) throw new JournalError(400, 'invalid');
   for (let attempt = 0; ; attempt++) {
     const now = new Date();
@@ -285,8 +288,8 @@ export async function addQuickNote(campaignId: string, note: string, identity: I
     if (text.length > JOURNAL_LIMITS.text) throw new JournalError(413, 'full');
     const session = state.sessionId ? journal.sessions.find((entry) => entry.id === state.sessionId) : undefined;
     const payload: JournalPrivatePayload = previous
-      ? { ...previous.payload, text }
-      : { v: 1, title: session ? titles.session(session.startedAt) : titles.day(now), text, sessionId: state.sessionId, quick: state.key };
+      ? { ...previous.payload, text, ...mark }
+      : { v: 1, title: session ? titles.session(session.startedAt) : titles.day(now), text, sessionId: state.sessionId, quick: state.key, ...mark };
     try {
       const saved = await savePrivateEntry(campaignId, payload, previous, identity);
       const at = new Date().toISOString();

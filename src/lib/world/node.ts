@@ -8,6 +8,7 @@
  * the codex.
  */
 import { isObject, UUID } from '../validate';
+import { readAiMark } from '../campaignContent/aiMark';
 
 export const WORLD_NODE_VERSION = 1;
 
@@ -28,9 +29,11 @@ export interface WorldNodePayload {
   summary: string;
   /** Linked wiki entry (campaign_content of kind 'wiki'), optional */
   wikiId: string | null;
+  /** Created through the assistant (`aiMark.ts`) */
+  ai?: true;
 }
 
-const KEYS = ['v', 'title', 'type', 'parentId', 'summary', 'wikiId'];
+const KEYS = ['v', 'title', 'type', 'parentId', 'summary', 'wikiId', 'ai'];
 
 const optionalId = (value: unknown): string | null | undefined => (value === null ? null : typeof value === 'string' && UUID.test(value) ? value.toLowerCase() : undefined);
 
@@ -43,6 +46,7 @@ export function parseWorldNode(value: unknown): WorldNodePayload | null {
   if (!(WORLD_TYPES as readonly unknown[]).includes(value.type)) return null;
   const parentId = optionalId(value.parentId);
   const wikiId = optionalId(value.wikiId);
-  if (parentId === undefined || wikiId === undefined) return null;
-  return { v: WORLD_NODE_VERSION, title, type: value.type as WorldType, parentId, summary, wikiId };
+  const mark = readAiMark(value.ai);
+  if (parentId === undefined || wikiId === undefined || !mark) return null;
+  return { v: WORLD_NODE_VERSION, title, type: value.type as WorldType, parentId, summary, wikiId, ...mark };
 }

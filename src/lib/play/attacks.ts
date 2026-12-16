@@ -11,11 +11,17 @@
  *   Martial Arts the die of the counter and the better of Strength or
  *   Dexterity apply.
  *
+ * - Weapon Mastery: the weapon's mastery property applies only when the
+ *   character chose that kind of weapon (`weaponMasteries`).
+ * - Extra Attack: attacks per Attack action from the class features Extra
+ *   Attack (two), Two Extra Attacks (three) and Three Extra Attacks (four);
+ *   they don't add up across classes.
+ *
  * Fighting styles, magic bonuses and feats are not included.
  */
 import type { RulesContent } from '../rules/srd521/content';
 import type { CharacterSheet } from '../rules/srd521/types';
-import type { DamageType } from '../srd/schema';
+import type { DamageType, WeaponMastery } from '../srd/schema';
 import { formatModifier, parseDice } from './dice';
 import { stageOf, weaponUnusable } from '../items/conditions';
 
@@ -37,6 +43,16 @@ export interface WeaponAttack {
   unusable: boolean;
   /** A ranged weapon (encounter action cards show a bow, G4) */
   ranged?: true;
+  /** The weapon's mastery property, when the character may use it */
+  mastery?: WeaponMastery;
+}
+
+/** Attacks per Attack action by the feature that grants them */
+const EXTRA_ATTACKS: Readonly<Record<string, number>> = { 'extra-attack': 2, 'two-extra-attacks': 3, 'three-extra-attacks': 4 };
+
+/** How many attacks the Attack action makes (SRD 5.2.1 Extra Attack); one without such a feature */
+export function attacksPerAction(sheet: Pick<CharacterSheet, 'features'>): number {
+  return sheet.features.reduce((most, feature) => (feature.source === 'class' || feature.source === 'subclass' ? Math.max(most, EXTRA_ATTACKS[feature.key] ?? 1) : most), 1);
 }
 
 export const UNARMED_STRIKE = 'unarmed';
@@ -72,6 +88,7 @@ export function weaponAttacks(sheet: CharacterSheet, content: RulesContent): Wea
       damagePercent: stage && penalty ? 100 - stage.weapon : 100,
       unusable: weaponUnusable(stage, penalty),
       ...(weapon.range === 'ranged' ? { ranged: true as const } : {}),
+      ...(weapon.mastery && sheet.weaponMasteries.includes(item.ref) ? { mastery: weapon.mastery } : {}),
     });
   }
   const martialArts = sheet.counters['martial-arts'];

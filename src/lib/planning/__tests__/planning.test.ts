@@ -43,6 +43,8 @@ describe('plan payloads', () => {
     expect(parsePlanFolder({ v: 1, title: 'Ideas', plannedDate: null, sort: 1 })).not.toBeNull();
     expect(parsePlanFolder({ v: 1, title: 'X', plannedDate: '2026-02-30', sort: 0 })).toBeNull();
     expect(parsePlanEntry(entry(1).payload)).toEqual(entry(1).payload);
+    expect(parsePlanEntry({ ...entry(1).payload, ai: true })?.ai).toBe(true);
+    expect(parsePlanEntry({ ...entry(1).payload, ai: 'yes' })).toBeNull();
     expect(parsePlanEntry({ ...entry(1).payload, type: 'boss' })).toBeNull();
     expect(parsePlanEntry({ ...entry(1).payload, done: ['nope'] })).toBeNull();
     expect(parseContentPayload('plan_entry', entry(1).payload).ok).toBe(true);

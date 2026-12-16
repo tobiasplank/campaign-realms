@@ -18,10 +18,12 @@
  *
  * Phase E3 adds the presentation: slides of an encrypted image (uploaded
  * like wiki images) and an optional text; a slide without text is a comic
- * panel.
+ * panel. Encounters the assistant prepared carry its mark `ai` (plan
+ * 20261215_plan_claude_mcp_server.md, D5).
  */
 import { isLead, isStrainFrom, PURSUIT_QUARRIES, type PursuitQuarry, type PursuitSettings } from './pursuit';
 import { isObject } from '../validate';
+import { readAiMark, type AiMarked } from '../campaignContent/aiMark';
 
 export const ENCOUNTER_PAYLOAD_VERSION = 1;
 export const ENCOUNTER_NAME_MAX = 120;
@@ -94,7 +96,7 @@ export interface PreparedParticipant {
   xp?: number;
 }
 
-export interface EncounterPayload {
+export interface EncounterPayload extends AiMarked {
   v: typeof ENCOUNTER_PAYLOAD_VERSION;
   name: string;
   /** Shown to the players (lobby) */
@@ -259,7 +261,7 @@ export function parseEncounterPayload(value: unknown): EncounterPayload | null {
   // Encounters saved before the overhaul kept their DM notes in `notes`
   if ('notes' in record && 'dmNotes' in record) return null;
   const { notes, ...current } = record;
-  const { v, name, description, dmNotes = notes, location, tags, slides, participants, loot, lootMode, xp, playedAt, pursuit, hideOpponents, ...rest } = current;
+  const { v, name, description, dmNotes = notes, location, tags, slides, participants, loot, lootMode, xp, playedAt, pursuit, hideOpponents, ai, ...rest } = current;
   if (Object.keys(rest).length > 0 || v !== ENCOUNTER_PAYLOAD_VERSION) return null;
   if (!isText(name, ENCOUNTER_NAME_MAX)) return null;
   if (description !== undefined && !isText(description, ENCOUNTER_DESCRIPTION_MAX)) return null;
@@ -279,6 +281,8 @@ export function parseEncounterPayload(value: unknown): EncounterPayload | null {
   const parsedPursuit = pursuit === undefined ? undefined : parsePursuit(pursuit);
   if (parsedPursuit === null) return null;
   if (hideOpponents !== undefined && hideOpponents !== true) return null;
+  const mark = readAiMark(ai);
+  if (!mark) return null;
   return {
     v: ENCOUNTER_PAYLOAD_VERSION,
     name,
@@ -294,6 +298,7 @@ export function parseEncounterPayload(value: unknown): EncounterPayload | null {
     ...(playedAt !== undefined ? { playedAt: playedAt as string } : {}),
     ...(parsedPursuit ? { pursuit: parsedPursuit } : {}),
     ...(hideOpponents ? { hideOpponents: true as const } : {}),
+    ...mark,
   };
 }
 

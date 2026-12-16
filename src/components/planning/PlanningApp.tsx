@@ -15,6 +15,7 @@ import Icon, { type IconName } from '../base/Icon';
 import SearchField from '../base/SearchField';
 import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
+import AiTag from '../campaign/assistant/AiTag';
 import TextField from '../base/TextField';
 import IdentityGate from '../identity/IdentityGate';
 import WorldPicker, { WorldLink } from '../world/WorldPicker';
@@ -476,6 +477,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
                         <Icon name={ENTRY_ICONS[entry.payload.type]} className="text-gold" />
                         <span className={`truncate font-serif text-lg font-semibold ${entry.payload.played ? 'text-fg-muted' : 'text-heading'}`}>{entry.payload.title}</span>
                         <span className="shrink-0 text-2xs text-fg-muted">{t.types[entry.payload.type]}</span>
+                        <AiTag lang={props.lang} marked={entry.payload.ai} />
                         {state.total > 0 && <span className="shrink-0 text-2xs text-fg-faint">{formatMessage(t.progress, { done: state.done, total: state.total })}</span>}
                       </button>
                       <div className="flex flex-wrap items-center gap-1">

@@ -13,6 +13,7 @@
 import { cleanVeilHint, emptyWikiDoc, isAudienceKey, parseWikiDoc, type WikiDoc, type WikiVeil } from './doc';
 import { parseWikiImage, WIKI_IMAGE_LIMITS, type WikiImage } from './images';
 import { isObject, UUID } from '../validate';
+import { readAiMark } from '../campaignContent/aiMark';
 
 export const WIKI_PAYLOAD_VERSION = 1;
 
@@ -154,13 +155,15 @@ export interface WikiPayload {
   gallery?: WikiGallerySlot[];
   /** Encyclopedia entries: the original shown live (phase E) */
   source?: WikiOriginRef;
+  /** Created through the assistant (`aiMark.ts`) */
+  ai?: true;
 }
 
 const isId = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
 const isLabel = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= max && value === value.trim();
 const includes = <T extends string>(list: readonly T[], value: unknown): value is T => (list as readonly unknown[]).includes(value);
 
-const PAYLOAD_KEYS = ['v', 'lineageId', 'title', 'type', 'typeLabel', 'status', 'statusLabel', 'rank', 'summary', 'aliases', 'links', 'doc', 'audience', 'gallery', 'source'];
+const PAYLOAD_KEYS = ['v', 'lineageId', 'title', 'type', 'typeLabel', 'status', 'statusLabel', 'rank', 'summary', 'aliases', 'links', 'doc', 'audience', 'gallery', 'source', 'ai'];
 
 export function newWikiPayload(lineageId: string, title = ''): WikiPayload {
   return { v: WIKI_PAYLOAD_VERSION, lineageId, title, type: 'lore', links: {}, doc: emptyWikiDoc() };
@@ -269,7 +272,9 @@ export function parseWikiPayload(value: unknown): WikiPayload | null {
     if (!source) return null;
     payload.source = source;
   }
-  return payload;
+  const mark = readAiMark(value.ai);
+  if (!mark) return null;
+  return { ...payload, ...mark };
 }
 
 /**
@@ -327,6 +332,7 @@ export function cleanWikiPayload(payload: WikiPayload, selfId: string): WikiPayl
   }
   if (relations.length > 0) result.links.relations = relations.slice(0, WIKI_LIMITS.relations);
   if (payload.audience && payload.audience !== 'gm') result.audience = payload.audience;
+  if (payload.ai) result.ai = true;
   const gallery = (payload.gallery ?? []).slice(0, WIKI_IMAGE_LIMITS.gallery).map((slot) => {
     if (slot.kind !== 'image') return slot;
     const alt = slot.image.alt?.trim().slice(0, WIKI_IMAGE_LIMITS.alt);

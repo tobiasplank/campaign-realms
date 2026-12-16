@@ -8,7 +8,7 @@ import { isChase, isLead, isStrainFrom, type ChaseValues, LEAD_MAX, PURSUIT_MOVE
 import { ENCOUNTER_DESCRIPTION_MAX, ENCOUNTER_SIDES, LOOT_MODES, parseCoins, parseLootLines, parseSlides, XP_MAX, type EncounterSide, type LootLine, type LootMode, type Slide } from './prepared';
 import { parseDice, type DiceFormula } from '../play/dice';
 import { TOGGLE_CONDITIONS, type ToggleCondition } from '../play/conditions';
-import { ABILITIES, type Ability } from '../srd/schema';
+import { ABILITIES, WEAPON_MASTERIES, type Ability, type WeaponMastery } from '../srd/schema';
 import { isObject } from '../validate';
 import { parseImageCrop, type ImageCrop } from '../images/crop';
 import { isSrdImagePath } from '../srd/overrides';
@@ -270,6 +270,8 @@ export interface AttackOption {
   ranged?: true;
   /** A Bonus Action or a Reaction instead of an action (G5) */
   cost?: ExtraCost;
+  /** Weapon attacks of characters who may use the weapon's mastery (G4; a hint, nothing is applied) */
+  mastery?: WeaponMastery;
 }
 
 export const ATTACK_OPTIONS_MAX = 16;
@@ -572,7 +574,7 @@ function parseInitEntry(value: unknown): InitEntry | null {
 }
 
 export function parseAttackOption(value: unknown): AttackOption | null {
-  if (!isObject(value) || !only(value, ['name', 'toHit', 'damage', 'save', 'condition', 'effect', 'heal', 'concentration', 'ranged', 'cost']) || !isText(value.name, ATTACK_NAME_MAX) || !isInt(value.toHit, -10, 30)) return null;
+  if (!isObject(value) || !only(value, ['name', 'toHit', 'damage', 'save', 'condition', 'effect', 'heal', 'concentration', 'ranged', 'cost', 'mastery']) || !isText(value.name, ATTACK_NAME_MAX) || !isInt(value.toHit, -10, 30)) return null;
   if (value.damage !== null && (typeof value.damage !== 'string' || !parseDamage(value.damage))) return null;
   let save: AttackOption['save'];
   if (value.save !== undefined) {
@@ -586,6 +588,8 @@ export function parseAttackOption(value: unknown): AttackOption | null {
   if (value.concentration !== undefined && value.concentration !== true) return null;
   if (value.ranged !== undefined && (value.ranged !== true || save || value.effect !== undefined)) return null;
   if (value.cost !== undefined && !isExtraCost(value.cost)) return null;
+  const mastery = WEAPON_MASTERIES.find((item) => item === value.mastery);
+  if (value.mastery !== undefined && (!mastery || save || value.effect !== undefined)) return null;
   return {
     name: value.name,
     toHit: value.toHit,
@@ -597,6 +601,7 @@ export function parseAttackOption(value: unknown): AttackOption | null {
     ...(value.concentration ? { concentration: true as const } : {}),
     ...(value.ranged ? { ranged: true as const } : {}),
     ...(isExtraCost(value.cost) ? { cost: value.cost } : {}),
+    ...(mastery ? { mastery } : {}),
   };
 }
 

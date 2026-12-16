@@ -11,11 +11,11 @@ import type { TranslationDictionary } from '../../i18n/en';
 import { hasSpells } from '../../lib/rules/srd521/featureSpells';
 import { ABILITIES, SKILLS, type Ability, type Skill } from '../../lib/srd/schema';
 import type { RulesContent } from '../../lib/rules/srd521/content';
-import type { CharacterSheet, DerivedFeature } from '../../lib/rules/srd521/types';
+import type { CharacterSheet } from '../../lib/rules/srd521/types';
 import { formatMessage } from '../../lib/ui/format';
 import type { RollKind } from '../../lib/play/rollLog';
 import type { Roller } from '../play/useRoller';
-import type { RulesLabels } from './labels';
+import { featureName, type RulesLabels } from './labels';
 import SearchAlias from './sheet/SearchAlias';
 import InfoDot from './sheet/InfoDot';
 import { searchId, useSearchFilter } from './sheet/searchContext';
@@ -65,40 +65,6 @@ export function Rollable({
       {children}
     </button>
   );
-}
-
-/** The picked option of a species trait */
-function speciesOptionOf(feature: DerivedFeature, content: RulesContent) {
-  if (!feature.option) return undefined;
-  return content.get('species', feature.ref)?.data.options?.[feature.key]?.find((option) => option.key === feature.option);
-}
-
-export function featureName(feature: DerivedFeature, content: RulesContent, labels: RulesLabels): string {
-  if (feature.source === 'class') {
-    return labels.text(content.get('class', feature.ref)?.data.features.find((item) => item.key === feature.key)?.name) || feature.key;
-  }
-  if (feature.source === 'subclass') {
-    return labels.text(content.get('subclass', feature.ref)?.data.features.find((item) => item.key === feature.key)?.name) || feature.key;
-  }
-  if (feature.source === 'species') {
-    const name = labels.text(content.get('species', feature.ref)?.data.traits.find((item) => item.key === feature.key)?.name) || feature.key;
-    const option = speciesOptionOf(feature, content);
-    return option ? labels.traitOption(name, labels.text(option.name)) : name;
-  }
-  return labels.text(content.get('feat', feature.ref)?.data.benefits.find((item) => item.key === feature.key)?.name) || feature.key;
-}
-
-/** Rules text of a derived feature */
-export function featureDescription(feature: DerivedFeature, content: RulesContent, labels: RulesLabels): string {
-  if (feature.source === 'class') return labels.text(content.get('class', feature.ref)?.data.features.find((item) => item.key === feature.key)?.description);
-  if (feature.source === 'subclass') return labels.text(content.get('subclass', feature.ref)?.data.features.find((item) => item.key === feature.key)?.description);
-  if (feature.source === 'species') {
-    const text = labels.text(content.get('species', feature.ref)?.data.traits.find((item) => item.key === feature.key)?.description);
-    // The picked option's own text follows the trait's
-    const option = labels.text(speciesOptionOf(feature, content)?.description);
-    return option ? `${text}\n\n${option}` : text;
-  }
-  return labels.text(content.get('feat', feature.ref)?.data.benefits.find((item) => item.key === feature.key)?.description);
 }
 
 export function CombatStats({ sheet, labels, dictionary }: Omit<SheetProps, 'content' | 'roller'>) {

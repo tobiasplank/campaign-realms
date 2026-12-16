@@ -18,9 +18,8 @@ import { UNARMED_STRIKE, weaponAttacks } from '../../../lib/play/attacks';
 import type { PlayLimits } from '../../../lib/play/state';
 import { searchTerm, type SearchEntry, type SearchIndex, type SearchModule, type SearchTerm } from '../../../lib/sheetSearch/search';
 import { formatMessage } from '../../../lib/ui/format';
-import { featureName } from '../CharacterSheetView';
 import { profileFact, profileFactKeys } from './profileFacts';
-import type { RulesLabels } from '../labels';
+import { featureName, type RulesLabels } from '../labels';
 import { searchId, type ModuleId, type TrainingKind } from './searchContext';
 import { STANDARD_ACTIONS } from './standardActions';
 

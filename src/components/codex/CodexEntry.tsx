@@ -13,6 +13,7 @@ import { ancestors, type WikiGraph, type WikiItem } from '../../lib/wiki/graph';
 import { EntryLink } from './CodexHome';
 import WikiDocView from './WikiDocView';
 import { getTranslations, type Locale } from '../../i18n';
+import AiTag from '../campaign/assistant/AiTag';
 import SrdNotice from '../content/SrdNotice';
 import { WikiOriginBlock, type OriginContext } from './WikiOrigin';
 import WikiGallery from './WikiGallery';
@@ -134,6 +135,7 @@ export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openH
           ) : (
             item.visibility === 'gm' && <Tag variant="gold">{t.gmOnly}</Tag>
           )}
+          <AiTag lang={lang} marked={payload.ai} />
           <span className="text-2xs">{formatMessage(t.entry.updated, { date: updated })}</span>
         </p>
         {payload.summary && <p className="max-w-3xl text-base text-fg-secondary">{payload.summary}</p>}

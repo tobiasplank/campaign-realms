@@ -14,6 +14,7 @@ import { fetchNpcs, openNpcSection } from '../npcs/client';
 import { loadMonsterIndex } from '../companions/creatures';
 import { localize } from '../srd/content';
 import { saveWithRetry } from '../campaignContent/library';
+import { keepAiMark } from '../campaignContent/aiMark';
 import type { EncounterPayload, ParticipantSource } from './prepared';
 import { multiattackOf, savesOf, statBlockActions } from './actions';
 import { monsterChase, type ChaseValues } from './pursuit';
@@ -216,8 +217,10 @@ export async function loadPreparedEncounters(campaignId: string, keys: CampaignK
   return opened.filter((item): item is OpenEncounter => item !== null).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-export function savePreparedEncounter(campaignId: string, payload: EncounterPayload, previous: ContentHandle | null, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
-  return saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'encounter', visibility: 'gm', payload, previous: previous ?? undefined }, keys, identity));
+/** `previous` is the stored encounter; its assistant mark stays on edits (D5) */
+export function savePreparedEncounter(campaignId: string, payload: EncounterPayload, previous: Pick<OpenEncounter, 'handle' | 'payload'> | null, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
+  const marked = keepAiMark(payload, previous?.payload);
+  return saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'encounter', visibility: 'gm', payload: marked, previous: previous?.handle }, keys, identity));
 }
 
 export const deletePreparedEncounter = (campaignId: string, id: string): Promise<void> => deleteCampaignContent(campaignId, id);

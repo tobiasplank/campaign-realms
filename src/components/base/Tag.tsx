@@ -18,12 +18,15 @@ const VARIANTS: Record<TagVariant, string> = {
 interface TagProps {
   variant?: TagVariant;
   className?: string;
+  /** Hover text; screen readers need the same text inside the tag */
+  title?: string;
   children: ReactNode;
 }
 
-export default function Tag({ variant = 'neutral', className, children }: TagProps) {
+export default function Tag({ variant = 'neutral', className, title, children }: TagProps) {
   return (
     <span
+      title={title}
       className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-2xs font-semibold leading-tight ${VARIANTS[variant]} ${className ?? ''}`}
     >
       {children}

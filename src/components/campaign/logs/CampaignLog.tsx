@@ -26,6 +26,7 @@ import {
   LOG_SORTS,
   loadLogPage,
   logFilterParams,
+  logText,
   LOG_PAGE_SIZE,
   setLogNotifyLevel,
   type LogEntry,
@@ -191,16 +192,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
   const filtered = filter.severities.length > 0 || filter.categories.length > 0 || filter.player !== null;
   const time = new Intl.DateTimeFormat(props.lang, { dateStyle: 'medium', timeStyle: 'short' });
 
-  const text = (entry: LogEntry) =>
-    formatMessage(t.events[entry.event], {
-      actor: (entry.actorId && people[entry.actorId]) || t.someone,
-      member: (entry.subjectUserId && people[entry.subjectUserId]) || t.someone,
-      character: (entry.characterId && names.get(entry.characterId)) || entry.details?.character || t.unknownCharacter,
-      entry: (entry.contentId && titles?.get(entry.contentId)) || t.unknownEntry,
-      quest: (entry.contentId && questTitles?.get(entry.contentId)) || t.unknownQuest,
-      shop: (entry.contentId && shopNames?.get(entry.contentId)) || t.unknownShop,
-      encounter: (entry.encounterId && encounterTitles.get(entry.encounterId)) || t.unknownEncounter,
-    });
+  const text = (entry: LogEntry) => logText(entry, t, { people, characters: names, wikiTitles: titles, questTitles, shopNames, encounterTitles });
 
   return (
     <div className="space-y-6">

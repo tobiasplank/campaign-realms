@@ -1899,6 +1899,14 @@
   overflow: hidden;
 }
 
+/* The open dialog is a column, so the panel fills its bounded height and the
+   panel's scroll area scrolls; a percentage max-height on the panel itself
+   would resolve against the dialog's auto height and never bound it (phones) */
+.realm-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
 .realm-dialog::backdrop {
   background-color: var(--realm-overlay-backdrop);
   backdrop-filter: blur(6px);
@@ -1906,8 +1914,14 @@
 
 .realm-dialog__panel {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  max-height: inherit;
+  min-height: 0;
+}
+
+.realm-dialog__panel > .overflow-y-auto {
+  min-height: 0;
+  overscroll-behavior: contain;
 }
 
 .realm-dialog--sm {

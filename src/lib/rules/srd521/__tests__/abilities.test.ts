@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ABILITIES } from '../../../srd/schema.ts';
-import { abilityModifier, pointBuyCost, rolledScore, STANDARD_ARRAY } from '../abilities.ts';
+import { abilityMethodFor, abilityModifier, pointBuyCost, rolledScore, STANDARD_ARRAY } from '../abilities.ts';
 import { validateCharacterBuild } from '../validate.ts';
 import type { AbilityScores, CharacterBuild, Issue } from '../types.ts';
 import { makeBuild, ref, srd } from './fixtures.ts';
@@ -115,5 +115,20 @@ describe('ability scores', () => {
       const manipulated = { method: 'point-buy' as const, base: scores([19, 8, 8, 8, 8, 8]) };
       expect(check({ str: 2, dex: 1 }, manipulated)).toEqual(['abilities.above-maximum']);
     });
+  });
+});
+
+describe('abilityMethodFor', () => {
+  const scores = (str: number, dex: number, con: number, int: number, wis: number, cha: number): AbilityScores => ({ str, dex, con, int, wis, cha });
+  it('names the standard array in any order', () => {
+    expect(abilityMethodFor(scores(8, 10, 12, 13, 14, 15))).toBe('standard-array');
+  });
+  it('names a point buy within the 27 points', () => {
+    expect(abilityMethodFor(scores(15, 15, 15, 8, 8, 8))).toBe('point-buy');
+    expect(abilityMethodFor(scores(13, 13, 13, 12, 12, 12))).toBe('point-buy');
+  });
+  it('falls back to manual entry', () => {
+    expect(abilityMethodFor(scores(18, 16, 14, 10, 10, 8))).toBe('manual');
+    expect(abilityMethodFor(scores(15, 15, 15, 15, 8, 8))).toBe('manual');
   });
 });
