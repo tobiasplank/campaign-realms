@@ -2,7 +2,9 @@
  * Journal tools (plan 20261215_plan_claude_mcp_server.md, focus of
  * 2026-12-15: extend notes, create own notes, move diaries in): list and
  * read party and private entries, write new ones, append to existing ones
- * and add quick notes as the cockpit does (`addQuickNote`). Saving goes
+ * add quick notes as the cockpit does (`addQuickNote`), list the played
+ * sessions and write a session's report (DM roles, one per session, as the
+ * journal's "Add report" does). Saving goes
  * through the journal's own store (`savePartyEntry`, `savePrivateEntry`);
  * texts keep `@[world:<id>]` mentions as they are.
  */
@@ -14,7 +16,8 @@ import { loadTranslations, type Locale } from '../../../src/i18n';
 import { formatMessage } from '../../../src/lib/ui/format';
 import type { OpenCampaign } from '../session';
 import type { PlainObject } from '../../../src/lib/validate';
-import { explain, requireModule, type ToolContext } from './context';
+import { explain, requireDm, requireModule, type ToolContext } from './context';
+import type { JournalSessionRow } from '../../../src/pages/api/campaigns/[id]/journal';
 
 export interface JournalItem {
   id: string;
@@ -75,7 +78,12 @@ export interface JournalArgs {
   text: string;
   inGameDate: string;
   placeId: string | null;
+  /** A played session (session_list); only journal_write takes it, imports don't */
+  sessionId: string | null;
 }
+
+/** journal_write takes a session as well; import items don't, since their plan is checked before anything is written */
+const JOURNAL_WRITE_KEYS = [...JOURNAL_ARG_KEYS, 'sessionId'] as const;
 
 export function parseJournalArgs(input: PlainObject): JournalArgs {
   return {
@@ -84,21 +92,46 @@ export function parseJournalArgs(input: PlainObject): JournalArgs {
     text: text(input, 'text', JOURNAL_LIMITS.text),
     inGameDate: text(input, 'inGameDate', JOURNAL_LIMITS.inGameDate, false),
     placeId: optionalId(input, 'placeId'),
+    sessionId: optionalId(input, 'sessionId'),
   };
 }
 
 /** Saves a new party or private entry (journal module checked); returns its id */
 export async function writeJournalEntry(open: OpenCampaign, args: JournalArgs): Promise<string> {
-  const { scope, title, text: body, inGameDate, placeId } = args;
+  const { scope, title, text: body, inGameDate, placeId, sessionId } = args;
+  if (sessionId && !(await fetchJournalState(open.summary.id)).sessions.some((played) => played.id === sessionId)) throw new Error('sessionId is not a session of this campaign. Use session_list.');
   if (scope === 'private') {
-    const payload = parseJournalPrivate({ v: 1, title, text: body, sessionId: null, ai: true } satisfies JournalPrivatePayload);
+    const payload = parseJournalPrivate({ v: 1, title, text: body, sessionId, ai: true } satisfies JournalPrivatePayload);
     if (!payload) throw new Error('The entry does not fit the journal format.');
     return (await savePrivateEntry(open.summary.id, payload, null, open.identity)).id;
   }
-  const draft: JournalEntryPayload = { v: 1, type: 'entry', title, text: body, author: { kind: 'player' }, sessionId: null, inGameDate, assignedUserId: null, assignedCharacterId: null, ...(placeId ? { placeId } : {}), ai: true };
+  const draft: JournalEntryPayload = { v: 1, type: 'entry', title, text: body, author: { kind: 'player' }, sessionId, inGameDate, assignedUserId: null, assignedCharacterId: null, ...(placeId ? { placeId } : {}), ai: true };
   const payload = parseJournalEntry(draft);
   if (!payload) throw new Error('The entry does not fit the journal format.');
   return (await savePartyEntry(open.summary.id, payload, null, open.keys, open.identity)).id;
+}
+
+/** Played sessions, newest first, with the report each one has */
+export function sessionLines(sessions: readonly JournalSessionRow[], party: readonly OpenJournalEntry[]): string {
+  const time = (value: string) => value.slice(0, 16).replace('T', ' ');
+  const lines = [...sessions]
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+    .map((played) => {
+      const report = party.find((entry) => entry.payload.type === 'session' && entry.payload.sessionId === played.id);
+      const entries = party.filter((entry) => entry.payload.type === 'entry' && entry.payload.sessionId === played.id).length;
+      return `- ${played.id} ${time(played.startedAt)} to ${played.endedAt ? time(played.endedAt) : 'running'} (UTC), ${report ? `report ${report.id}` : 'no report yet'}, ${entries} journal entries`;
+    });
+  return lines.length ? lines.join('\n') : 'No sessions were played yet.';
+}
+
+/** A new report, or the stored one extended; null when the text would pass the limit */
+export function reportPayload(previous: JournalEntryPayload | null, sessionId: string, args: { title: string; text: string; inGameDate: string }): JournalEntryPayload | null {
+  if (previous) {
+    const next = appended(previous.text, args.text);
+    if (next === null) return null;
+    return { ...previous, text: next, ...(args.title && !previous.title ? { title: args.title } : {}), ...(args.inGameDate && !previous.inGameDate ? { inGameDate: args.inGameDate } : {}), ai: true };
+  }
+  return parseJournalEntry({ v: 1, type: 'session', title: args.title, text: args.text, author: { kind: 'player' }, sessionId, inGameDate: args.inGameDate, assignedUserId: null, assignedCharacterId: null, ai: true });
 }
 
 export function journalTools({ session }: ToolContext): Tool[] {
@@ -152,9 +185,9 @@ export function journalTools({ session }: ToolContext): Tool[] {
       title: 'Write a journal entry',
       description:
         'Creates a journal entry. scope "party": every member reads it (diaries, summaries, letters the party found). scope "private": only the user reads it (personal notes, a character\'s private diary). Plain text with paragraphs; mention world register nodes as @[world:<id>]. placeId optionally names where it happened.',
-      inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, ...JOURNAL_PROPERTIES }, required: ['campaign', 'scope', 'title', 'text'], additionalProperties: false },
+      inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, ...JOURNAL_PROPERTIES, sessionId: { type: 'string', description: 'A played session from session_list the entry belongs to.' } }, required: ['campaign', 'scope', 'title', 'text'], additionalProperties: false },
       async call(input) {
-        only(input, ['campaign', ...JOURNAL_ARG_KEYS]);
+        only(input, ['campaign', ...JOURNAL_WRITE_KEYS]);
         const publicId = campaignArg(input);
         const args = parseJournalArgs(input);
         try {
@@ -226,6 +259,56 @@ export function journalTools({ session }: ToolContext): Tool[] {
           if (next === null) return fail(`The entry would exceed ${JOURNAL_LIMITS.text} characters; write a new entry instead.`);
           await savePrivateEntry(open.summary.id, { ...mine.payload, text: next, ai: true }, mine, open.identity);
           return { text: `Extended private entry ${mine.id}.`, structured: { id: mine.id } };
+        } catch (err) {
+          return fail(explain(err));
+        }
+      },
+    },
+    {
+      name: 'session_list',
+      title: 'List played sessions',
+      description: 'Lists the campaign\'s played sessions (newest first) with start and end, whether a session report exists and how many journal entries belong to each. Use the id with journal_write (sessionId) or session_report_write.',
+      inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY }, required: ['campaign'], additionalProperties: false },
+      readOnly: true,
+      async call(input) {
+        only(input, ['campaign']);
+        const publicId = campaignArg(input);
+        try {
+          const open = await session.open(publicId);
+          requireModule(open, 'journal');
+          const [party, state] = await Promise.all([loadPartyJournal(open.summary.id, open.keys, open.identity), fetchJournalState(open.summary.id)]);
+          return { text: sessionLines(state.sessions, party.entries), structured: { sessions: state.sessions } };
+        } catch (err) {
+          return fail(explain(err));
+        }
+      },
+    },
+    {
+      name: 'session_report_write',
+      title: 'Write a session report',
+      description: 'DM roles: writes the report of a played session (every member reads it in the journal under that session). When the session has a report already, the text is appended to it. Summarize from chat_read, the journal and the user\'s notes; mention world nodes as @[world:<id>] and characters as @[character:<id>]. Keep DM secrets out: players read it.',
+      inputSchema: {
+        type: 'object',
+        properties: { ...CAMPAIGN_PROPERTY, sessionId: { type: 'string', description: 'From session_list.' }, title: { type: 'string', maxLength: JOURNAL_LIMITS.title, description: 'Optional; the journal shows the session date.' }, text: { type: 'string', maxLength: JOURNAL_LIMITS.text }, inGameDate: JOURNAL_PROPERTIES.inGameDate },
+        required: ['campaign', 'sessionId', 'text'],
+        additionalProperties: false,
+      },
+      async call(input) {
+        only(input, ['campaign', 'sessionId', 'title', 'text', 'inGameDate']);
+        const publicId = campaignArg(input);
+        const sessionId = optionalId(input, 'sessionId');
+        const args = { title: text(input, 'title', JOURNAL_LIMITS.title, false), text: text(input, 'text', JOURNAL_LIMITS.text), inGameDate: text(input, 'inGameDate', JOURNAL_LIMITS.inGameDate, false) };
+        try {
+          const open = await session.open(publicId);
+          requireDm(open);
+          requireModule(open, 'journal');
+          const [party, state] = await Promise.all([loadPartyJournal(open.summary.id, open.keys, open.identity), fetchJournalState(open.summary.id)]);
+          if (!sessionId || !state.sessions.some((played) => played.id === sessionId)) return fail('sessionId is not a session of this campaign. Use session_list.');
+          const stored = party.entries.find((entry) => entry.payload.type === 'session' && entry.payload.sessionId === sessionId) ?? null;
+          const payload = reportPayload(stored?.payload ?? null, sessionId, args);
+          if (!payload) return fail(stored ? `The report would exceed ${JOURNAL_LIMITS.text} characters; write a journal entry for this session instead.` : 'The report does not fit the journal format.');
+          const saved = await savePartyEntry(open.summary.id, payload, stored, open.keys, open.identity);
+          return { text: `${stored ? 'Extended' : 'Wrote'} the report ${saved.id} of session ${sessionId}.`, structured: { id: saved.id } };
         } catch (err) {
           return fail(explain(err));
         }

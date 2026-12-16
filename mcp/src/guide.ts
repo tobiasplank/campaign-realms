@@ -33,7 +33,7 @@ export const GUIDE = `# CampaignRealms for the assistant
 
 ## Tools per module
 - World register: world_list, world_create.
-- Journal: journal_list, journal_read, journal_write (scope party or private), journal_append (extends an entry; prefer it over rewriting), quick_note (one short note as a bullet in the member's private notes of the running session or of today, as the cockpit does).
+- Journal: journal_list, journal_read, journal_write (scope party or private), journal_append (extends an entry; prefer it over rewriting), quick_note (one short note as a bullet in the member's private notes of the running session or of today, as the cockpit does). session_list (played sessions with their report), session_report_write (DM roles: the report of a session, extended when one exists; players read it). journal_write takes a sessionId to file an entry under a session.
 - Planning: plan_list, plan_read, plan_write (Markdown; a folder by id or by title, created when missing), plan_append.
 - Quests: quest_list, quest_read, quest_create (always a draft; public part in summary, text and objectives, secrets in dmNotes and hiddenObjectives).
 - Codex: codex_list, codex_read, codex_write (Markdown, optionally linked to a world node), codex_append.

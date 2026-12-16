@@ -590,7 +590,10 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                       form
                     ) : report ? (
                       <div className="space-y-2 border-l-2 border-line-gold pl-3">
-                        <p className="text-2xs font-semibold uppercase tracking-wider text-gold">{t.entry.sessionReport}</p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-2xs font-semibold uppercase tracking-wider text-gold">{t.entry.sessionReport}</p>
+                          <AiTag lang={props.lang} marked={report.payload.ai} />
+                        </div>
                         {report.payload.inGameDate && <p className="text-2xs text-fg-muted">{formatMessage(t.entry.inGame, { date: report.payload.inGameDate })}</p>}
                         {report.payload.text && (
                           <VeilProvider value={veilScopeOf(report)}>
