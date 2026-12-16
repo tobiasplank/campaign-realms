@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { resolveBuild } from '../../rules/srd521/choices';
+import { validateResolved } from '../../rules/srd521/validate';
+import { fighterBuild, makeBuild, ref, srd } from '../../rules/srd521/__tests__/fixtures';
+import type { CharacterBuild } from '../../rules/srd521/types';
+import { firstOpen, issueTarget, slotAnchorId, wizardChecklist } from '../wizardChecklist';
+
+const checklistOf = (build: CharacterBuild, name = 'Bram') => {
+  const resolved = resolveBuild(build, srd);
+  const issues = validateResolved(resolved, srd, {});
+  return { resolved, issues, items: wizardChecklist(resolved, issues, name) };
+};
+const stateOf = (items: ReturnType<typeof wizardChecklist>, id: string) => items.find((item) => item.id === id)?.state;
+
+describe('the character wizard checklist (S5)', () => {
+  it('marks every task of a finished build done', () => {
+    const { items, issues } = checklistOf(fighterBuild());
+    expect(issues.filter((issue) => issue.severity !== 'warning')).toEqual([]);
+    expect(items.filter((item) => item.state === 'open')).toEqual([]);
+    expect(items.map((item) => item.id)).toEqual(expect.arrayContaining(['class', 'background', 'species', 'method', 'increases', 'name', 'slot:class.skills', 'slot:languages']));
+    expect(firstOpen(items)).toBeNull();
+  });
+
+  it('lists an empty build in step order, opening with the class', () => {
+    const { items } = checklistOf(makeBuild(), '');
+    expect(items[0]).toMatchObject({ id: 'class', state: 'open', step: 'class' });
+    expect(stateOf(items, 'background')).toBe('open');
+    expect(stateOf(items, 'species')).toBe('open');
+    expect(stateOf(items, 'method')).toBe('open');
+    // Without a background its increases are still to do
+    expect(stateOf(items, 'increases')).toBe('open');
+    expect(stateOf(items, 'name')).toBe('open');
+    const steps = items.map((item) => item.step);
+    expect(steps.indexOf('abilities')).toBeGreaterThan(steps.indexOf('origin'));
+    expect(steps.at(-1)).toBe('details');
+  });
+
+  it('marks open background increases and points at their card', () => {
+    const build = { ...fighterBuild(), backgroundBonus: {} };
+    const { items, issues, resolved } = checklistOf(build);
+    expect(items.find((item) => item.id === 'increases')).toMatchObject({ state: 'open', step: 'abilities', selector: '#background-increases' });
+    expect(stateOf(items, 'method')).toBe('done');
+    const increase = issues.find((issue) => issue.code.startsWith('background-bonus.'));
+    expect(increase && issueTarget(increase, resolved)).toEqual({ step: 'abilities', selector: '#background-increases' });
+    expect(firstOpen(items)?.id).toBe('increases');
+  });
+
+  it('marks an open choice slot at its step with its anchor', () => {
+    const build = fighterBuild();
+    const { 'class.skills': _skills, ...choices } = build.choices;
+    const { items } = checklistOf({ ...build, choices });
+    expect(items.find((item) => item.id === 'slot:class.skills')).toMatchObject({ state: 'open', step: 'class-options', selector: `#${slotAnchorId('class.skills')}` });
+    // The engine's open point for that slot is part of the task, not a second entry
+    expect(items.filter((item) => item.task.kind === 'issue' && item.task.issue.path.startsWith('class.skills'))).toEqual([]);
+  });
+
+  it('puts species and language slots at their own steps', () => {
+    const build = fighterBuild();
+    const { languages: _languages, 'species.size': _size, ...choices } = build.choices;
+    const { items } = checklistOf({ ...build, choices });
+    expect(items.find((item) => item.id === 'slot:languages')).toMatchObject({ step: 'languages', state: 'open' });
+    expect(items.find((item) => item.id === 'slot:species.size')).toMatchObject({ step: 'species', state: 'open' });
+    expect(firstOpen(items)?.id).toBe('slot:species.size');
+  });
+
+  it('keeps a missing species as a task even without a class', () => {
+    const { items } = checklistOf(makeBuild({ background: ref('background', 'soldier') }));
+    expect(stateOf(items, 'background')).toBe('done');
+    expect(stateOf(items, 'species')).toBe('open');
+  });
+});

@@ -19,15 +19,13 @@ import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import { formatMessage } from '../../../lib/ui/format';
 import Alert from '../../base/Alert';
 import SelectField from '../../base/SelectField';
-import { slotAnchorId } from '../../../lib/ui/focusTarget';
+import { isClassOptionSlot, isClassSpellSlot, slotAnchorId } from '../../../lib/characters/wizardChecklist';
 import { pruneChoices } from '../../../lib/rules/srd521/choices';
 import { averageHitDie, laterLevelDice } from '../../../lib/rules/srd521/hitPoints';
 import {
   classPrefixOf,
   classSlotPrefix,
   initialClassLevel,
-  isClassSpellSlotId,
-  isSubclassSlotId,
   subclassFeaturePrefix,
   subclassSlotId,
 } from '../../../lib/rules/srd521/multiclass';
@@ -39,10 +37,6 @@ import { useRollStream } from '../../play/RollStream';
 import { diceFormula } from '../../../lib/campaign/rollStream';
 import { formatMeasure } from '../../../lib/ui/units';
 
-/** Slots with their own wizard steps; the class options step shows the rest */
-export const isSubclassSlot = (slot: ChoiceSlot) => isSubclassSlotId(slot.id);
-export const isClassSpellSlot = (slot: ChoiceSlot) => isClassSpellSlotId(slot.id);
-export const isClassOptionSlot = (slot: ChoiceSlot) => slot.source === 'class' && !isSubclassSlot(slot) && !isClassSpellSlot(slot);
 
 /** A fair roll of one die (crypto random) */
 export const rollDie = (sides: number) => {

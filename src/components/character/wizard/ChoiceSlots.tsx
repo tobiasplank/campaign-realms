@@ -25,7 +25,7 @@ import type { ClassOption } from '../../../lib/srd/schema';
 import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
 import SpellPicker from './SpellPicker';
 import { blockingSource, takenOptions } from '../../../lib/rules/srd521/sources';
-import { slotAnchorId } from '../../../lib/ui/focusTarget';
+import { isSlotOpen, slotAnchorId } from '../../../lib/characters/wizardChecklist';
 import type { StepProps } from './types';
 
 interface ChoiceSlotsProps extends StepProps {
@@ -33,12 +33,6 @@ interface ChoiceSlotsProps extends StepProps {
   /** Picks per slot id made at an earlier level: shown as chosen, can't be removed (level up) */
   kept?: ReadonlyMap<string, ReadonlySet<string>>;
 }
-
-export const isSlotOpen = (slot: ChoiceSlot, picks: Map<string, string[]>): boolean => {
-  if (slot.options === null) return false;
-  const available = slot.options.reduce((sum, value) => sum + maxPicksOf(slot, value), 0);
-  return (picks.get(slot.id)?.length ?? 0) < Math.min(slot.count, available);
-};
 
 /** The class option behind a value of a `<class prefix>.options.<list>` slot (first or further class) */
 export function classOption(resolved: ResolvedBuild, slot: ChoiceSlot, value: string): ClassOption | undefined {

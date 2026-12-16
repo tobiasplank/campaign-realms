@@ -4302,6 +4302,13 @@ export const en = {
     },
   },
   characterWizard: {
+    checklist: {
+      title: "Checklist",
+      stillOpen: "Still open: {count}",
+      allDone: "Everything is chosen",
+      states: { done: "done", open: "open", warning: "check" },
+      tasks: { class: "Class", background: "Background", species: "Species", method: "Ability score method", increases: "Background increases", name: "Name" },
+    },
     createTitle: "Create Character",
     editTitle: "Edit Character",
     subtitle: "SRD 5.2.1",
@@ -4484,6 +4491,8 @@ export const en = {
       plusOne: "+1",
       final: "Final",
       noBackground: "Choose a background first to apply its increases.",
+      open: "Open",
+      increased: "+{value} from the background",
     },
     search: {
       label: "Search this step",

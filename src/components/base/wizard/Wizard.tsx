@@ -49,6 +49,8 @@ interface WizardProps<TData> {
   notice?: WizardNotice | null;
   /** Preview column (wide screens only) */
   aside?: ReactNode;
+  /** Heading of the side column; the preview's by default */
+  asideTitle?: string;
   /** Shown at the bottom of the navigation when there are no footer steps */
   navFooterNote?: ReactNode;
   /**
@@ -63,6 +65,10 @@ interface WizardProps<TData> {
   saveAnytime?: boolean;
   /** Search field above every step that filters the step's options (WizardSearch.tsx) */
   search?: WizardSearchLabels;
+  /** Above every step's content, e.g. a checklist button on narrow screens */
+  contentTop?: ReactNode;
+  /** Submitting found an invalid step: the caller may point at the open field (the wizard already opened the step) */
+  onIncomplete?: () => void;
 }
 
 export default function Wizard<TData>({
@@ -81,10 +87,13 @@ export default function Wizard<TData>({
   isDirty,
   notice,
   aside,
+  asideTitle,
   navFooterNote,
   requestedStep,
   saveAnytime = false,
   search,
+  contentTop,
+  onIncomplete,
 }: WizardProps<TData>) {
   const wizard = useWizard(steps, data);
   const step = wizard.currentStep;
@@ -147,6 +156,7 @@ export default function Wizard<TData>({
 
   const handleSubmit = () => {
     if (wizard.validateAll()) onSubmit();
+    else onIncomplete?.();
   };
 
   if (!step) return null;
@@ -208,6 +218,7 @@ export default function Wizard<TData>({
               </Alert>
             )}
           </div>
+          {contentTop}
           {search ? (
             <>
               <WizardSearchField value={query} onChange={setQuery} labels={search} />
@@ -219,10 +230,10 @@ export default function Wizard<TData>({
         </div>
 
         {showAside && (
-          <aside className="realm-wizard__aside" aria-label={labels.previewTitle}>
+          <aside className="realm-wizard__aside" aria-label={asideTitle ?? labels.previewTitle}>
             <div className="realm-wizard__aside-inner">
               <span className="block text-2xs font-bold uppercase tracking-wider text-fg-muted mb-3">
-                {labels.previewTitle}
+                {asideTitle ?? labels.previewTitle}
               </span>
               {aside}
             </div>

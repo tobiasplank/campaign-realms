@@ -4304,6 +4304,13 @@ export const de: TranslationDictionary = {
     },
   },
   characterWizard: {
+    checklist: {
+      title: "Checkliste",
+      stillOpen: "Noch offen: {count}",
+      allDone: "Alles ist gewählt",
+      states: { done: "erledigt", open: "offen", warning: "prüfen" },
+      tasks: { class: "Klasse", background: "Hintergrund", species: "Spezies", method: "Methode für Attributswerte", increases: "Erhöhungen durch den Hintergrund", name: "Name" },
+    },
     createTitle: "Charakter erstellen",
     editTitle: "Charakter bearbeiten",
     subtitle: "SRD 5.2.1",
@@ -4486,6 +4493,8 @@ export const de: TranslationDictionary = {
       plusOne: "+1",
       final: "Endwert",
       noBackground: "Wähle zuerst einen Hintergrund, um seine Erhöhungen anzuwenden.",
+      open: "Offen",
+      increased: "+{value} durch den Hintergrund",
     },
     search: {
       label: "In diesem Schritt suchen",

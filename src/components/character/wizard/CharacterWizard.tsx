@@ -57,6 +57,8 @@ import { collectReferences, relinkFormerRefs } from '../../../lib/rules/srd521/r
 import CampaignRulesGate from '../CampaignRulesGate';
 import StepParty, { type WizardParties } from './StepParty';
 import { BuildIssues, stepLabelsOf, useBuildSteps } from './buildSteps';
+import { ChecklistButton, ChecklistPanel, openTask } from './WizardChecklist';
+import { firstOpen } from '../../../lib/characters/wizardChecklist';
 import { RollStreamProvider } from '../../play/RollStream';
 import { usePartyData } from '../../campaign/workspace/CampaignParties';
 import { joinParty, partiesOf } from '../../../lib/campaign/parties';
@@ -349,10 +351,12 @@ function Editor({
   };
 
   // Reopen the step named in the address once (after a share changed)
-  const [requestedStep] = useState(() => {
+  const [requestedStep, setRequestedStep] = useState(() => {
     const key = new URLSearchParams(window.location.search).get(STEP_PARAM);
     return key ? { key, nonce: 1 } : null;
   });
+  // The checklist opens steps from outside the step content (S5)
+  const jump = useCallback((key: string) => setRequestedStep((previous) => ({ key, nonce: (previous?.nonce ?? 1) + 1 })), []);
 
   const steps: WizardStep<CharacterDraft>[] = [
     ...(parties && parties.data.parties.length > 0
@@ -392,6 +396,7 @@ function Editor({
   ];
 
   const stepLabels = stepLabelsOf(steps);
+  const checklistProps = { items: build.checklist, stepLabels, labels, dictionary, goTo: jump };
 
   function renderSummary(goTo: (key: string) => void) {
     return (
@@ -463,7 +468,7 @@ function Editor({
       ? formatMessage(t.autosave.failed, { error: saveState.message })
       : t.autosave[shownKind === 'idle' && dirty ? 'pending' : shownKind];
 
-  const aside = resolved.classEntry ? (
+  const preview = resolved.classEntry ? (
     <div className="space-y-4">
       <div>
         <span className="block font-serif font-bold text-heading truncate">{data.name || dictionary.characters.card.unnamed}</span>
@@ -478,6 +483,16 @@ function Editor({
     </div>
   ) : (
     <p className="text-xs text-fg-muted">{t.preview.empty}</p>
+  );
+  // The checklist beside the card, the preview below it (S5)
+  const aside = (
+    <div className="space-y-6">
+      <ChecklistPanel {...checklistProps} />
+      <div className="border-t border-line-subtle pt-4">
+        <span className="mb-3 block text-2xs font-bold uppercase tracking-wider text-fg-muted">{dictionary.wizard.previewTitle}</span>
+        {preview}
+      </div>
+    </div>
   );
 
   return (
@@ -501,6 +516,16 @@ function Editor({
       isDirty={dirty && !submitting}
       notice={notice}
       aside={aside}
+      asideTitle={t.checklist.title}
+      contentTop={
+        <div className="mb-4 xl:hidden">
+          <ChecklistButton {...checklistProps} />
+        </div>
+      }
+      onIncomplete={() => {
+        const first = firstOpen(build.checklist);
+        if (first) openTask(first, jump);
+      }}
       navFooterNote={
         <>
         {campaign?.dm && (

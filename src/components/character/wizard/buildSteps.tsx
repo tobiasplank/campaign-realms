@@ -14,7 +14,8 @@ import Icon from '../../base/Icon';
 import type { WizardStep, WizardStepContext } from '../../base/wizard/types';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
-import { focusTarget, slotAnchorId } from '../../../lib/ui/focusTarget';
+import { focusTarget } from '../../../lib/ui/focusTarget';
+import { isClassOptionSlot, isClassSpellSlot, isSlotOpen, isSubclassSlot, issueTarget as targetOf, wizardChecklist, type ChecklistItem } from '../../../lib/characters/wizardChecklist';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { deriveFromResolved } from '../../../lib/rules/srd521/derive';
@@ -22,9 +23,6 @@ import { MAX_LEVEL, validateResolved, type RulesOptions } from '../../../lib/rul
 import type { CharacterSheet, ChoiceSlot, Issue } from '../../../lib/rules/srd521/types';
 import type { RulesLabels } from '../labels';
 import {
-  isClassOptionSlot,
-  isClassSpellSlot,
-  isSubclassSlot,
   StepBackground,
   StepClass,
   StepClassOptions,
@@ -35,7 +33,6 @@ import {
 } from './StepContent';
 import StepAbilities from './StepAbilities';
 import { StepAlignment } from './StepDetails';
-import { isSlotOpen } from './ChoiceSlots';
 import type { CharacterDraft, StepProps } from './types';
 
 export interface BuildStepsOptions {
@@ -51,6 +48,9 @@ export interface BuildStepsOptions {
   keyPrefix?: string;
 }
 
+/** A checklist item whose step carries the wizard's key prefix */
+export type WizardTask = Omit<ChecklistItem, 'step'> & { step: string };
+
 export interface BuildSteps {
   resolved: ResolvedBuild;
   sheet: CharacterSheet;
@@ -61,6 +61,8 @@ export interface BuildSteps {
   alignmentStep: WizardStep<CharacterDraft>;
   /** Step (with prefix) and element where an issue is fixed (feedback 3.4) */
   issueTarget: (issue: Issue) => { step: string; selector: string | null };
+  /** Every task of the build with its state (S5); `step` with prefix */
+  checklist: WizardTask[];
 }
 
 export function useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, levelLocked = false, keyPrefix = '' }: BuildStepsOptions): BuildSteps {
@@ -150,41 +152,24 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
       issues.some((issue) => issue.severity !== 'warning' && (issue.code.startsWith('abilities.') || issue.code.startsWith('background-bonus.')))
         ? t.validation.abilitiesRequired
         : null,
-    render: () => <StepAbilities {...stepProps} methods={rulesOptions.abilityMethods} />,
+    render: () => (
+      <StepAbilities
+        {...stepProps}
+        methods={rulesOptions.abilityMethods}
+        open={{ method: checklist.some((item) => item.id === 'method' && item.state === 'open'), increases: checklist.some((item) => item.id === 'increases' && item.state === 'open') }}
+      />
+    ),
   };
 
   const alignmentStep: WizardStep<CharacterDraft> = { key: key('alignment'), label: t.steps.alignment, render: () => <StepAlignment {...stepProps} /> };
 
   const issueTarget = (issue: Issue): { step: string; selector: string | null } => {
-    const path = issue.path ?? '';
-    // The slot the path belongs to: exact id or the longest prefix.
-    const slot = resolved.slots
-      .filter((candidate) => path === candidate.id || path.startsWith(`${candidate.id}.`))
-      .sort((a, b) => b.id.length - a.id.length)[0];
-    if (slot) {
-      const step = isSubclassSlot(slot)
-        ? 'subclass'
-        : isClassSpellSlot(slot)
-          ? 'spells'
-          : isClassOptionSlot(slot)
-            ? 'class-options'
-            : slot.source === 'background'
-              ? 'origin'
-              : slot.source === 'species'
-                ? 'species'
-                : slot.source === 'languages'
-                  ? 'languages'
-                  : 'class';
-      return { step: key(step), selector: `#${slotAnchorId(slot.id)}` };
-    }
-    if (path.startsWith('abilities') || path.startsWith('backgroundBonus') || issue.code.startsWith('background-bonus.')) return { step: key('abilities'), selector: null };
-    if (path === 'background') return { step: key('origin'), selector: null };
-    if (path === 'species') return { step: key('species'), selector: null };
-    if (path.startsWith('multiclass')) return { step: key('class'), selector: '#multiclass' };
-    return { step: key('class'), selector: null };
+    const target = targetOf(issue, resolved);
+    return { step: key(target.step), selector: target.selector };
   };
+  const checklist = useMemo(() => wizardChecklist(resolved, issues, data.name).map((item) => ({ ...item, step: `${keyPrefix}${item.step}` })), [resolved, issues, data.name, keyPrefix]);
 
-  return { resolved, sheet, issues, classStep, originStep, abilitiesStep, alignmentStep, issueTarget };
+  return { resolved, sheet, issues, classStep, originStep, abilitiesStep, alignmentStep, issueTarget, checklist };
 }
 
 /** Open points and warnings with a jump to the step that fixes them */
