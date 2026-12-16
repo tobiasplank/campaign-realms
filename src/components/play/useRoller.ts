@@ -21,7 +21,9 @@ import type { TraitRollMode } from '../../lib/rules/srd521/grantEffects';
 import { pushRoll, type RollEntry, type RollKind } from '../../lib/play/rollLog';
 import type { RollFollowUp } from '../../lib/play/requests';
 import { formatMessage } from '../../lib/ui/format';
-import { showRollToast } from '../../lib/ui/toast';
+import { showActionToast, showRollToast } from '../../lib/ui/toast';
+import { keptDie, rerollRollOf, type RerollChoice } from '../../lib/play/rerolls';
+import type { RerollRoll } from '../../lib/srd/schema';
 import { sheetRollAnnouncement } from '../../lib/campaign/rollStream';
 import { useRollStream } from './RollStream';
 
@@ -39,10 +41,25 @@ export function rollDetail(entry: RollEntry, labels: RollLabels): string {
 /** A formula in the reader's notation (`2W6+3` in German) */
 export const localDice = (formula: string, labels: RollLabels) => formula.replace(/(\d*)d(\d+)/g, `$1${labels.dieSymbol}$2`);
 
-export function announce(entry: RollEntry, labels: RollLabels, note?: string): void {
+export function announce(entry: RollEntry, labels: RollLabels, note?: string, action?: { label: string; run: () => void }): void {
   const natural = entry.natural === 'critical' ? ` · ${labels.critical}` : entry.natural === 'fumble' ? ` · ${labels.fumble}` : '';
   const message = `${formatMessage(labels.result, { label: entry.label, total: entry.total })} (${rollDetail(entry, labels)})${natural}${note ? ` · ${note}` : ''}`;
-  showRollToast(message, entry.natural === 'fumble' ? 'warning' : 'success');
+  const tone = entry.natural === 'fumble' ? 'warning' : 'success';
+  if (action) showActionToast(message, action, tone);
+  else showRollToast(message, tone);
+}
+
+/**
+ * Homebrew re-rolls of the character's own d20 rolls (M9): the toast of a
+ * fitting roll offers the first trait with uses left. On the sheet a
+ * `choose` trait keeps the better die, the pick a player makes for an own roll.
+ */
+export interface SheetRerolls {
+  choices: (roll: RerollRoll) => RerollChoice[];
+  /** Spends the trait's use; false when none is left */
+  spend: (choice: RerollChoice) => boolean;
+  /** The trait's name in the reader's language */
+  name: (choice: RerollChoice) => string;
 }
 
 export interface Roller {
@@ -71,7 +88,7 @@ export interface RollConditions {
   rollModes?: readonly TraitRollMode[];
 }
 
-export function useRoller(userId: string, source: string, dictionary: TranslationDictionary, conditions?: RollConditions): Roller {
+export function useRoller(userId: string, source: string, dictionary: TranslationDictionary, conditions?: RollConditions, rerolls?: SheetRerolls): Roller {
   const labels = dictionary.characters.rolls;
   const play = dictionary.characters.play;
   const texts = dictionary.characters.conditions;
@@ -111,12 +128,39 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
         total: result.total,
         ...(result.natural === 20 ? { natural: 'critical' as const } : result.natural === 1 ? { natural: 'fumble' as const } : {}),
       });
-      announce(entry, labels, note || undefined);
+      const roll = rerollRollOf(kind);
+      const choice = roll && rerolls ? rerolls.choices(roll)[0] : undefined;
+      const reroll =
+        choice && rerolls
+          ? {
+              label: formatMessage(labels.reroll, { trait: rerolls.name(choice), left: choice.left }),
+              run: () => {
+                if (!rerolls.spend(choice)) return;
+                const die = cryptoRng(20);
+                const old = result.natural;
+                const kept = keptDie(choice.trait.keep === 'choose' ? 'better' : choice.trait.keep, 'own', old, die) === 'new' ? die : old;
+                const again = pushRoll(userId, {
+                  kind,
+                  source,
+                  label: formatMessage(labels.rerolled, { label }),
+                  formula: entry.formula,
+                  mode: 'normal',
+                  dice: [kept],
+                  modifier,
+                  total: kept + modifier,
+                  ...(kept === 20 ? { natural: 'critical' as const } : kept === 1 ? { natural: 'fumble' as const } : {}),
+                });
+                announce(again, labels, formatMessage(labels.rerollNote, { old, die, kept }));
+                stream?.(sheetRollAnnouncement(again));
+              },
+            }
+          : undefined;
+      announce(entry, labels, note || undefined, reroll);
       stream?.(sheetRollAnnouncement(entry));
       setMode('normal');
       return entry;
     },
-    [mode, userId, source, labels, conditions, conditionNames, texts, play, stream],
+    [mode, userId, source, labels, conditions, conditionNames, texts, play, stream, rerolls],
   );
 
   const formula = useCallback(
@@ -144,11 +188,37 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
       } else {
         return null;
       }
-      announce(entry, labels);
+      // A damage roll may be re-rolled whole by a homebrew trait (M9); the higher total counts unless the trait keeps the new one
+      const choice = kind === 'damage' && parsed && rerolls ? rerolls.choices('damage')[0] : undefined;
+      const reroll =
+        choice && parsed && rerolls
+          ? {
+              label: formatMessage(labels.reroll, { trait: rerolls.name(choice), left: choice.left }),
+              run: () => {
+                if (!rerolls.spend(choice)) return;
+                const fresh = rollFormula(parsed, cryptoRng, options.critical ?? false);
+                const total = scaled(fresh.total);
+                const kept = keptDie(choice.trait.keep === 'choose' ? 'better' : choice.trait.keep, 'own', entry.total, total) === 'new' ? total : entry.total;
+                const again = pushRoll(userId, {
+                  kind,
+                  source,
+                  label: formatMessage(labels.rerolled, { label }),
+                  formula: entry.formula,
+                  mode: 'normal',
+                  dice: kept === total ? fresh.dice.map((die) => die.value) : entry.dice,
+                  modifier: entry.modifier,
+                  total: kept,
+                });
+                announce(again, labels, formatMessage(labels.rerollDamageNote, { old: entry.total, total, kept }));
+                stream?.(sheetRollAnnouncement(again));
+              },
+            }
+          : undefined;
+      announce(entry, labels, undefined, reroll);
       stream?.(sheetRollAnnouncement(entry));
       return entry;
     },
-    [userId, source, labels, stream],
+    [userId, source, labels, stream, rerolls],
   );
 
   return useMemo(() => ({ mode, setMode, d20, formula }), [mode, d20, formula]);

@@ -9,7 +9,7 @@ import type { LocalizedText } from '../srd/content';
 import { isDamageDice, type Grant } from '../srd/schema';
 
 /** Grant types the editor offers, in the order of the "Add mechanic" menu */
-export const EDITABLE_GRANTS = ['uses', 'roll-mode', 'save-proficiency', 'sense', 'resistance', 'hit-points', 'temp-hit-points', 'save-dc', 'extra-damage', 'spell-slots', 'gift', 'drawback'] as const;
+export const EDITABLE_GRANTS = ['uses', 'roll-mode', 'save-proficiency', 'sense', 'resistance', 'hit-points', 'temp-hit-points', 'save-dc', 'extra-damage', 'spell-slots', 'reroll', 'gift', 'drawback'] as const;
 export type EditableGrantType = (typeof EDITABLE_GRANTS)[number];
 export type EditableGrant = Extract<Grant, { type: EditableGrantType }>;
 
@@ -63,12 +63,15 @@ export function blankGrant(type: EditableGrantType, grants: readonly Grant[], la
       return { type, level: 1, count: 1 };
     case 'gift':
       return { type, key: giftKey(grants), name: { [lang]: '' } };
+    case 'reroll':
+      // Spends uses of the same list; the first counter until the DM picks another
+      return { type, name: { [lang]: '' }, rolls: ['attack', 'check', 'save'], whose: 'own', use: grants.find((grant) => grant.type === 'uses')?.key ?? '', keep: 'new' };
     case 'drawback':
       return { type, text: { [lang]: '' } };
   }
 }
 
-export type GrantProblem = 'usesName' | 'saveDcName' | 'damageName' | 'dice' | 'drawbackText' | 'emptyList' | 'scope' | 'useMissing' | 'giftName' | 'giftEmpty' | 'giftItem';
+export type GrantProblem = 'usesName' | 'saveDcName' | 'damageName' | 'dice' | 'drawbackText' | 'emptyList' | 'scope' | 'useMissing' | 'giftName' | 'giftEmpty' | 'giftItem' | 'rerollName';
 
 /** The first problem of an edited grant list, or null; `lang` is the form's language */
 export function grantProblem(grants: readonly Grant[], lang: string): GrantProblem | null {
@@ -101,6 +104,11 @@ export function grantProblem(grants: readonly Grant[], lang: string): GrantProbl
         break;
       case 'temp-hit-points':
         if (grant.use !== undefined && !uses.includes(grant.use)) return 'useMissing';
+        break;
+      case 'reroll':
+        if (!grant.name[lang]?.trim()) return 'rerollName';
+        if (grant.rolls.length === 0) return 'emptyList';
+        if (!uses.includes(grant.use)) return 'useMissing';
         break;
       case 'gift':
         if (!grant.name[lang]?.trim()) return 'giftName';

@@ -142,6 +142,15 @@ export interface AttackRecord {
   later?: string;
   /** The damage came with its own roll after the hit */
   rolledLater?: true;
+  /** Homebrew re-rolls of the counting d20 (M9): whose trait, the d20 before and after, and which one counts */
+  rerolls?: RerollRecord[];
+}
+
+export interface RerollRecord {
+  pid: string;
+  old: number;
+  die: number;
+  keep: 'new' | 'old';
 }
 
 /** A change to a player character's hit points the owner's browser books (phase P6b, P6c) */
@@ -268,6 +277,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if ((event.t === 'saveact' || event.t === 'effect') && !find(event.pid)) continue;
     if (event.t === 'save' && !owedSave(event.act, event.pid)) continue;
     if (event.t === 'dmg' && !damageOwed(event.attack, event.target, event.damage)) continue;
+    if (event.t === 'reroll' && !rerollOpen(event.attack, event.target, event.pid)) continue;
     state.accepted.push(entry.seq);
     if (event.t === 'attack' || event.t === 'saveact' || event.t === 'effect') spend(event.pid, event.cost);
     switch (event.t) {
@@ -458,6 +468,23 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         record.rolledLater = true;
         // Once the hit stands, the damage counts at once; a pending attack takes it when it is resolved
         if (record.outcome === 'hit' || record.outcome === 'half') settle(record, record.outcome, outcomeAmount(record.outcome, record.damage), entry.seq);
+        break;
+      }
+      case 'reroll': {
+        const record = recordOf(event.attack, event.target)!;
+        if (record.kind === 'save') {
+          const save = record.save!;
+          const old = save.natural!;
+          (record.rerolls ??= []).push({ pid: event.pid, old, die: event.die, keep: event.keep });
+          if (event.keep === 'new') record.save = { ...save, natural: event.die, total: save.total! - old + event.die };
+        } else {
+          (record.rerolls ??= []).push({ pid: event.pid, old: record.natural, die: event.die, keep: event.keep });
+          if (event.keep === 'new') {
+            record.total += event.die - record.natural;
+            record.natural = event.die;
+            record.critical = event.die === 20;
+          }
+        }
         break;
       }
       case 'saveact':
@@ -708,6 +735,18 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     return damage.dice.length === count;
   }
 
+  /**
+   * A re-roll may change a d20 that waits for its outcome: the attacker's or
+   * the target's on an attack, the saver's on a rolled save; once per
+   * combatant and roll (M9)
+   */
+  function rerollOpen(seq: number, target: string, pid: string): boolean {
+    const record = state.attacks.find((item) => item.seq === seq && item.target === target && item.kind !== 'effect');
+    if (!record || record.outcome !== 'pending' || record.rerolls?.some((entry) => entry.pid === pid)) return false;
+    if (record.kind === 'save') return pid === record.target && record.save?.natural !== null && record.save?.natural !== undefined;
+    return pid === record.pid || pid === record.target;
+  }
+
   /** A save the target still owes */
   function owedSave(seq: number, target: string): boolean {
     const record = state.attacks.find((item) => item.seq === seq && item.target === target && item.kind === 'save');
@@ -753,6 +792,10 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if (event.t === 'dmg') {
       const record = recordOf(event.attack, event.target);
       const item = record ? find(record.pid) : undefined;
+      return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
+    }
+    if (event.t === 'reroll') {
+      const item = find(event.pid);
       return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
     }
     if (event.t === 'init') {

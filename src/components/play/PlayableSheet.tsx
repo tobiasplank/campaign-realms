@@ -27,13 +27,15 @@ import { resolveBuild } from '../../lib/rules/srd521/choices';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import type { RestKind } from '../../lib/srd/schema';
 import { emptyPlayState, heal, isDead, isDying, keepCompanions, normalizePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { localize } from '../../lib/srd/content';
+import { rerollChoices, spendReroll } from '../../lib/play/rerolls';
 import { activeConditions, speedWithConditions } from '../../lib/play/conditions';
 import PlayPanel, { RollModeSwitch } from './PlayPanel';
 import RestChoicesPanel from './RestChoicesPanel';
 import ConditionsBar from './ConditionsBar';
 import { usePlayState, type PlayStateStore, type PlayStateWriter } from './usePlayState';
 import { useEncounterLink, type EncounterLinkTarget } from '../encounters/useEncounterLink';
-import { useRoller, type Roller, type RollConditions } from './useRoller';
+import { useRoller, type Roller, type RollConditions, type SheetRerolls } from './useRoller';
 import { useOwnerPlayRequests, type PlayRequestLink } from './usePlayRequests';
 import RollAskDialog from './RollAskDialog';
 import type { RollAsk } from '../../lib/play/requests';
@@ -78,8 +80,11 @@ export function PlaySession({
   requestLink = null,
   askRoll,
   external,
+  lang,
   children,
 }: {
+  /** The page's language (names of re-roll traits) */
+  lang: Locale;
   /** The owner in a campaign: applies what DM roles changed and shows the rolls they ask for */
   requestLink?: PlayRequestLink | null;
   /** DM roles at a player's sheet: rolls become requests to the player instead of being rolled */
@@ -126,7 +131,23 @@ export function PlaySession({
     }),
     [state.conditions, state.exhaustion, zeroHp, sheet.traits],
   );
-  const ownRoller = useRoller(userId, name, dictionary, conditions);
+  // Re-rolls spend from the play state as it is when the toast's button is pressed (M9)
+  const latest = useRef({ state, update });
+  latest.current = { state, update };
+  const rerolls = useMemo<SheetRerolls | undefined>(() => {
+    const traits = sheet.traits?.rerolls ?? [];
+    if (traits.length === 0 || opened.stateDamaged || !writable) return undefined;
+    return {
+      choices: (roll) => rerollChoices(traits, latest.current.state, limits, roll, 'own'),
+      spend: (choice) => {
+        const next = spendReroll(latest.current.state, limits, choice.trait);
+        if (next) latest.current.update(next);
+        return !!next;
+      },
+      name: (choice) => localize(choice.trait.name, lang, ['en']),
+    };
+  }, [sheet.traits, limits, lang, opened.stateDamaged, writable]);
+  const ownRoller = useRoller(userId, name, dictionary, conditions, rerolls);
   // DM roles never roll for a player: each roll goes to the player as a request
   const roller = useMemo<Roller>(
     () =>

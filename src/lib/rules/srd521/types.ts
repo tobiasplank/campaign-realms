@@ -8,7 +8,7 @@
  */
 import type { WornArmor } from '../../play/equipment.ts';
 import type { ContentKind, LocalizedText } from '../../srd/content.ts';
-import type { Ability, ChoiceKind, DamageType, ContentDataByKind, Sense, Size, Skill, SpeedMode } from '../../srd/schema.ts';
+import type { Ability, ChoiceKind, DamageType, ContentDataByKind, RerollRoll, Sense, Size, Skill, SpeedMode } from '../../srd/schema.ts';
 import type { GrantUse, TraitRollMode } from './grantEffects.ts';
 import type { ConditionStage } from '../../items/conditions.ts';
 
@@ -341,4 +341,6 @@ export interface SheetTraits {
   spellSlots?: number[];
   /** Extra damage of homebrew grants, rolled on its own in the Actions tab */
   extraDamage?: { name: LocalizedText; dice: string; damageType: DamageType; when?: LocalizedText; oncePerTurn?: boolean }[];
+  /** Re-rolls of homebrew grants (plan M9), each spending one use */
+  rerolls?: { name: LocalizedText; rolls: readonly RerollRoll[]; whose: 'own' | 'against'; use: string; keep: 'new' | 'better' | 'choose' }[];
 }

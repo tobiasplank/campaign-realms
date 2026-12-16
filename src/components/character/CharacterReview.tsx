@@ -584,6 +584,7 @@ function Review({
 
   return stateOpened && derived ? (
     <PlaySession
+      lang={lang}
       keyVersion={stateOpened.handle.keyVersion}
       writable
       store={dmStore}

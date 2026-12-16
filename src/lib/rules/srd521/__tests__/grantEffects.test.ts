@@ -211,3 +211,27 @@ describe('extra damage and spell slots (M5)', () => {
     expect(withExtraSlots([2], [0, 0, 1])).toEqual([2, 0, 1]);
   });
 });
+
+describe('re-rolls (M9)', () => {
+  // "Test feat B": 2 re-rolls per Long Rest, invented
+  const counter = { type: 'uses' as const, key: 'luck', name: { en: 'Test luck' }, amount: 2, recharge: 'long' as const };
+  const reroll = { type: 'reroll' as const, name: { en: 'Test re-roll' }, rolls: ['attack', 'check', 'save'] as const, whose: 'own' as const, use: 'luck', keep: 'choose' as const };
+  const check = (grants: unknown[]) => validateContentData('feat', { repeatable: false, benefits: [{ key: 'gift', level: 1, name, description: name, grants }] });
+
+  it('parses re-rolls that spend uses of the same list and rejects the rest', () => {
+    expect(check([counter, reroll])).toEqual([]);
+    expect(check([counter, { ...reroll, whose: 'against', rolls: ['attack'] }])).toEqual([]);
+    expect(check([reroll])).not.toEqual([]);
+    expect(check([counter, { ...reroll, whose: 'against' }])).not.toEqual([]);
+    expect(check([counter, { ...reroll, rolls: [] }])).not.toEqual([]);
+    expect(check([counter, { ...reroll, keep: 'worse' }])).not.toEqual([]);
+    expect(check([counter, { ...reroll, extra: 1 }])).not.toEqual([]);
+  });
+
+  it('lists the re-roll with the play state key of its uses', () => {
+    const sheet = sheetWith([counter, reroll]);
+    const key = sheet.traits?.uses[0]?.key;
+    expect(sheet.traits?.uses[0]).toMatchObject({ max: 2, recharge: 'long' });
+    expect(sheet.traits?.rerolls).toEqual([{ name: reroll.name, rolls: reroll.rolls, whose: 'own', use: key, keep: 'choose' }]);
+  });
+});

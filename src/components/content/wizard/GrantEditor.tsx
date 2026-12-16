@@ -21,6 +21,9 @@ import {
   COUNTER_RECHARGES,
   DAMAGE_TYPES,
   GIFT_LIMITS,
+  REROLL_KEEPS,
+  REROLL_ROLLS,
+  REROLL_WHOSE,
   ROLL_MODE_KINDS,
   ROLL_TARGETS,
   SENSES,
@@ -367,6 +370,41 @@ function GrantFields({
           />
         </div>
       );
+    case 'reroll': {
+      const uses = all.flatMap((entry) => (entry.type === 'uses' ? [entry] : []));
+      return (
+        <div className="space-y-4">
+          <p className="text-2xs text-fg-faint">{t.rerollHint}</p>
+          <TextField label={t.rerollName} value={grant.name[lang] ?? ''} maxLength={120} onChange={(name) => onChange({ ...grant, name: withText(grant.name, lang, name) })} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <SelectField
+              label={t.rerollWhose}
+              value={grant.whose}
+              options={REROLL_WHOSE.map((value) => ({ value, label: t.rerollWhoses[value] }))}
+              // Rolls against the character are attacks only
+              onChange={(whose) => onChange({ ...grant, whose, ...(whose === 'against' ? { rolls: ['attack' as const] } : {}) })}
+            />
+            <SelectField label={t.rerollKeep} value={grant.keep} options={REROLL_KEEPS.map((value) => ({ value, label: t.rerollKeeps[value] }))} onChange={(keep) => onChange({ ...grant, keep })} />
+          </div>
+          {grant.whose === 'own' && (
+            <CheckboxGroup
+              legend={t.rerollRolls}
+              values={grant.rolls}
+              options={REROLL_ROLLS.map((value) => ({ value, label: t.rerollRollKinds[value] }))}
+              onChange={(rolls) => onChange({ ...grant, rolls })}
+            />
+          )}
+          {uses.length > 0 && (
+            <SelectField
+              label={t.rerollUse}
+              value={uses.some((entry) => entry.key === grant.use) ? grant.use : ''}
+              options={[...(uses.some((entry) => entry.key === grant.use) ? [] : [{ value: '', label: t.rerollUse }]), ...uses.map((entry) => ({ value: entry.key, label: entry.name[lang] || entry.key }))]}
+              onChange={(use) => onChange({ ...grant, use })}
+            />
+          )}
+        </div>
+      );
+    }
     case 'gift':
       return gifts ? <GiftFields grant={grant} onChange={onChange} lang={lang} dictionary={dictionary} choices={gifts} /> : null;
     case 'drawback':
@@ -381,7 +419,18 @@ export default function GrantEditor({ grants, onChange, lang, dictionary, gifts 
   const editable = (grant: Grant): grant is EditableGrant => isEditableGrant(grant) && (grant.type !== 'gift' || gifts !== undefined);
   const offered = EDITABLE_GRANTS.filter((type) => type !== 'gift' || gifts !== undefined);
   const kept = grants.filter((grant) => !editable(grant)).length;
-  const set = (index: number, next: Grant) => onChange(grants.map((grant, at) => (at === index ? next : grant)));
+  const set = (index: number, next: Grant) => {
+    const before = grants[index];
+    // A counter whose key follows its new name keeps what spends it
+    const renamed = before.type === 'uses' && next.type === 'uses' && before.key !== next.key ? { from: before.key, to: next.key } : null;
+    onChange(
+      grants.map((grant, at) => {
+        if (at === index) return next;
+        if (renamed && (grant.type === 'temp-hit-points' || grant.type === 'reroll') && grant.use === renamed.from) return { ...grant, use: renamed.to };
+        return grant;
+      }),
+    );
+  };
   const remove = (index: number) => {
     const removed = grants[index];
     // Temporary hit points that spent the removed uses go back to a Long Rest

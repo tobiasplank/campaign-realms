@@ -486,6 +486,7 @@ function View({
     <RollStreamProvider campaignId={requestLink?.campaignId ?? null} identity={identity} characterName={name} labels={dictionary.rollStream}>
     <RepairLinkContext.Provider value={repairLink}>
     <PlaySession
+      lang={lang}
       keyVersion={record.keyVersion}
       writable={!record.rekeyRequired}
       store={storeState}

@@ -300,6 +300,13 @@ export type RollModeKind = (typeof ROLL_MODE_KINDS)[number];
 
 /** Rests that give temporary hit points: `long` after a Long Rest, `short` after any rest */
 export const TEMP_HP_RESTS = ['short', 'long'] as const;
+/** Rolls a re-roll grant covers (plan M9) */
+export const REROLL_ROLLS = ['attack', 'check', 'save', 'damage'] as const;
+export type RerollRoll = (typeof REROLL_ROLLS)[number];
+/** Whose roll: the character's own, or one made against it (an attack on it) */
+export const REROLL_WHOSE = ['own', 'against'] as const;
+/** Which result stands: the new one, the better one, or the roller's choice */
+export const REROLL_KEEPS = ['new', 'better', 'choose'] as const;
 
 /**
  * Grants without a choice; `at` limits them to character levels (homebrew
@@ -384,6 +391,12 @@ type FixedGrant = (
   | { type: 'gift'; key: string; name: LocalizedText; each?: boolean; coins?: Readonly<Record<string, number>>; items?: readonly { ref: string; quantity: number }[]; xp?: number }
   /** Extra spell slots of a level, regained on a Long Rest like the class slots */
   | { type: 'spell-slots'; level: number; count: number }
+  /**
+   * Re-rolls of a homebrew feature (plan M9): by spending one use of a
+   * `uses` grant of the same list (`use`, its key), the character re-rolls
+   * one of its own rolls, or makes a creature re-roll an attack against it
+   */
+  | { type: 'reroll'; name: LocalizedText; rolls: readonly RerollRoll[]; whose: (typeof REROLL_WHOSE)[number]; use: string; keep: (typeof REROLL_KEEPS)[number] }
 ) & { at?: LevelScope };
 
 /**
@@ -1095,7 +1108,7 @@ class Checker {
       const gifts = value.filter((g) => isObject(g) && g.type === 'gift').map((g) => (g as Unknown).key);
       if (new Set(gifts).size !== gifts.length) this.fail(path, 'duplicate gift keys');
       value.forEach((g, index) => {
-        if (isObject(g) && g.type === 'temp-hit-points' && g.use !== undefined && !uses.includes(g.use)) this.fail(`${path}[${index}].use`, 'no uses grant with this key');
+        if (isObject(g) && (g.type === 'temp-hit-points' || g.type === 'reroll') && g.use !== undefined && !uses.includes(g.use)) this.fail(`${path}[${index}].use`, 'no uses grant with this key');
       });
     }
   }
@@ -1225,6 +1238,16 @@ class Checker {
         if ((g.rest === undefined) === (g.use === undefined)) return this.fail(p, 'needs rest or use');
         if (g.rest !== undefined) this.oneOf(`${p}.rest`, TEMP_HP_RESTS, g.rest);
         else this.slug(`${p}.use`, g.use);
+        return;
+      case 'reroll':
+        this.keys(p, g, ['name', 'rolls', 'whose', 'use', 'keep']);
+        this.text(`${p}.name`, g.name);
+        this.listOf(`${p}.rolls`, REROLL_ROLLS, g.rolls, { min: 1 });
+        this.oneOf(`${p}.whose`, REROLL_WHOSE, g.whose);
+        this.oneOf(`${p}.keep`, REROLL_KEEPS, g.keep);
+        this.slug(`${p}.use`, g.use);
+        // Others' rolls against the character: attacks only
+        if (g.whose === 'against' && Array.isArray(g.rolls) && g.rolls.some((roll) => roll !== 'attack')) this.fail(`${p}.rolls`, 'rolls against the character are attacks');
         return;
       case 'drawback':
         this.keys(p, g, ['text']);

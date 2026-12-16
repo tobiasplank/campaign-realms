@@ -102,6 +102,10 @@ export function describeEncounter(
         const record = recordOf(event.attack, event.target);
         return record ? formatMessage(t.damageRolled, { attacker: name(record.pid), target: name(record.target), amount: rolledTotal(event.damage) }) : null;
       }
+      case 'reroll': {
+        const entry = recordOf(event.attack, event.target)?.rerolls?.find((item) => item.pid === event.pid);
+        return entry ? formatMessage(t.reroll, { name: name(event.pid), old: entry.old, die: entry.die, kept: entry.keep === 'new' ? entry.die : entry.old }) : null;
+      }
       case 'cond':
         return formatMessage(event.on ? t.conditionOn : t.conditionOff, { name: name(event.pid), condition: conditions[event.condition] ?? event.condition });
       case 'conc':

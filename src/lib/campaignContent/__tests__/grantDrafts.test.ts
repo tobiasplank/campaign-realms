@@ -28,6 +28,7 @@ describe('grant drafts', () => {
       else if (type === 'save-dc') expect(problem).toBe('saveDcName');
       else if (type === 'extra-damage') expect(problem).toBe('damageName');
       else if (type === 'gift') expect(problem).toBe('giftName');
+      else if (type === 'reroll') expect(problem).toBe('rerollName');
       else if (type === 'save-proficiency' || type === 'resistance') expect(problem).toBe('emptyList');
       else expect(problem).toBeNull();
     }
@@ -47,6 +48,15 @@ describe('grant drafts', () => {
     expect(grantProblem([{ type: 'temp-hit-points', amount: 2, use: 'gone' }], 'en')).toBe('useMissing');
     expect(validateContentData('feat', feat([{ type: 'temp-hit-points', amount: 2, use: 'gone' }])).length).toBeGreaterThan(0);
     expect(grantProblem([{ type: 'drawback', text: { en: 'x' }, at: { from: 6, to: 2 } }], 'en')).toBe('scope');
+  });
+
+  it('lets re-rolls spend uses of the same list', () => {
+    const uses: Grant = { type: 'uses', key: 'test-luck', name: { en: 'Test luck' }, amount: 2, recharge: 'long' };
+    const reroll = { ...blankGrant('reroll', [uses], 'en'), name: { en: 'Test re-roll' } } as Grant;
+    expect(reroll).toMatchObject({ use: 'test-luck', whose: 'own' });
+    expect(grantProblem([uses, reroll], 'en')).toBeNull();
+    expect(grantProblem([reroll], 'en')).toBe('useMissing');
+    expect(validateContentData('feat', feat([uses, reroll]))).toEqual([]);
   });
 
   it('gives gifts keys that never follow the name and needs something in them', () => {

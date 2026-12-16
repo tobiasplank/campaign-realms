@@ -5,7 +5,7 @@
  * temporary hit points after rests and drawbacks. The SRD content uses none
  * of them; campaign feats, backgrounds and species do.
  */
-import { ABILITIES, type Ability, type Amount, type Condition, type CounterRecharge, type DamageType, type RollModeKind, type RollTarget, type Sense, type Skill } from '../../srd/schema.ts';
+import { ABILITIES, type Ability, type Amount, type Condition, type CounterRecharge, type DamageType, type RerollRoll, type RollModeKind, type RollTarget, type Sense, type Skill } from '../../srd/schema.ts';
 import type { LocalizedText } from '../../srd/content.ts';
 import { abilityModifier } from './abilities.ts';
 import type { ResolvedBuild } from './choices.ts';
@@ -61,6 +61,16 @@ export interface TraitEffects {
   /** Extra spell slots by level (index 0 = level 1); empty without any */
   spellSlots: number[];
   extraDamage: TraitExtraDamage[];
+  rerolls: TraitReroll[];
+}
+
+/** A re-roll the character may use: spends one use (play state key `use`) */
+export interface TraitReroll {
+  name: LocalizedText;
+  rolls: readonly RerollRoll[];
+  whose: 'own' | 'against';
+  use: string;
+  keep: 'new' | 'better' | 'choose';
 }
 
 export interface TraitExtraDamage {
@@ -89,7 +99,7 @@ export const OTHER_SENSES = ['blindsight', 'tremorsense', 'truesight'] as const;
 export const grantUseKey = (ref: string, key: string) => `grant:${refKey(ref)}.${key}`;
 
 export function traitEffects(resolved: ResolvedBuild, context: AmountContext): TraitEffects {
-  const effects: TraitEffects = { uses: [], rollModes: [], senses: {}, darkvision: 0, restTempHp: { short: 0, long: 0 }, useTempHp: [], drawbacks: [], saveProficiencies: [], saveDcs: [], spellSlots: [], extraDamage: [] };
+  const effects: TraitEffects = { uses: [], rollModes: [], senses: {}, darkvision: 0, restTempHp: { short: 0, long: 0 }, useTempHp: [], drawbacks: [], saveProficiencies: [], saveDcs: [], spellSlots: [], extraDamage: [], rerolls: [] };
   const saves = new Set<Ability>();
   for (const { grant, ref } of resolved.grants) {
     switch (grant.type) {
@@ -127,6 +137,9 @@ export function traitEffects(resolved: ResolvedBuild, context: AmountContext): T
         effects.extraDamage.push(damage);
         break;
       }
+      case 'reroll':
+        effects.rerolls.push({ name: grant.name, rolls: grant.rolls, whose: grant.whose, use: grantUseKey(ref, grant.use), keep: grant.keep });
+        break;
       case 'spell-slots':
         while (effects.spellSlots.length < grant.level) effects.spellSlots.push(0);
         effects.spellSlots[grant.level - 1] += grant.count;

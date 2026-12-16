@@ -16,7 +16,7 @@ import { traitEffects, type TraitEffects } from './grantEffects.ts';
 
 /** Whether homebrew traits add anything the sheet shows beyond the common fields */
 const hasTraits = (traits: TraitEffects) =>
-  traits.uses.length + traits.rollModes.length + traits.drawbacks.length + traits.useTempHp.length + traits.saveDcs.length + traits.spellSlots.length + traits.extraDamage.length + Object.keys(traits.senses).length > 0 || traits.restTempHp.short + traits.restTempHp.long > 0;
+  traits.uses.length + traits.rollModes.length + traits.drawbacks.length + traits.useTempHp.length + traits.saveDcs.length + traits.spellSlots.length + traits.extraDamage.length + traits.rerolls.length + Object.keys(traits.senses).length > 0 || traits.restTempHp.short + traits.restTempHp.long > 0;
 import type { AbilityScores, CharacterBuild, CharacterSheet, InventoryEntry, SheetConditions, Speeds } from './types.ts';
 
 /** What a campaign adds to a sheet: the carried items and the item conditions in force */
@@ -126,6 +126,6 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
     ...(context.carried ? { carried: [...context.carried] } : {}),
     ...(context.worn ? { worn: context.worn } : {}),
     ...(conditions ? { itemConditions: conditions } : {}),
-    ...(hasTraits(traits) ? { traits: { uses: traits.uses, rollModes: traits.rollModes, senses: traits.senses, restTempHp: traits.restTempHp, useTempHp: traits.useTempHp, drawbacks: traits.drawbacks, saveDcs: traits.saveDcs, spellSlots: traits.spellSlots, extraDamage: traits.extraDamage } } : {}),
+    ...(hasTraits(traits) ? { traits: { uses: traits.uses, rollModes: traits.rollModes, senses: traits.senses, restTempHp: traits.restTempHp, useTempHp: traits.useTempHp, drawbacks: traits.drawbacks, saveDcs: traits.saveDcs, spellSlots: traits.spellSlots, extraDamage: traits.extraDamage, rerolls: traits.rerolls } } : {}),
   };
 }

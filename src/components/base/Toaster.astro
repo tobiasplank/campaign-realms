@@ -21,6 +21,7 @@ const notices = Object.fromEntries(Object.keys(NOTICES).map((key) => [key, t(`au
       <span class="realm-alert__icon" data-alert-icon="info"><Icon name="info" /></span>
       <span class="realm-alert__message" data-alert-message></span>
       <button type="button" class="realm-toast__action" data-toast-undo hidden></button>
+      <button type="button" class="realm-toast__action" data-toast-action hidden></button>
       <button type="button" class="realm-toast__action" data-toast-report hidden></button>
       <button type="button" class="realm-toast__close" data-toast-close aria-label={t('toast.dismiss')}>
         <Icon name="close" />
