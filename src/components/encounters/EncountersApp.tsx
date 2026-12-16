@@ -539,7 +539,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       // The list sorts and filters by when a prepared encounter was last played
       const stored = preparedId ? prepared?.find((item) => item.id === preparedId) : undefined;
       if (stored) {
-        void savePreparedEncounter(props.campaignId, { ...stored.payload, playedAt: new Date().toISOString() }, stored.handle, keys, identity)
+        void savePreparedEncounter(props.campaignId, { ...stored.payload, playedAt: new Date().toISOString() }, stored, keys, identity)
           .then(reload)
           .catch((err) => console.error('[encounters] Marking the encounter as played failed:', err));
       }
@@ -586,7 +586,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     setBusy(true);
     try {
       const stored = editing.id ? prepared?.find((item) => item.id === editing.id) : undefined;
-      await savePreparedEncounter(props.campaignId, payload, stored?.handle ?? null, keys, identity);
+      await savePreparedEncounter(props.campaignId, payload, stored ?? null, keys, identity);
       // Images of removed slides leave the storage once the encounter no longer needs them
       const kept = new Set((payload.slides ?? []).map((slide) => slide.image.path));
       for (const slide of stored?.payload.slides ?? []) if (!kept.has(slide.image.path)) void deleteWikiImage(slide.image.path);

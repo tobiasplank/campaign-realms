@@ -29,7 +29,7 @@ export const GUIDE = `# CampaignRealms for the assistant
 - **Quests** (module quests, DM roles write): tasks with status (draft, offered, active, completed, failed, abandoned), who gave them (a world node), objectives, rewards and DM notes (hidden). New quests are drafts that only DM roles see until they are released.
 - **Encyclopedia / codex** (module codex): longer articles about lore, history, deities, peoples, items. Places and persons get a register entry; a long description of one can be a codex article linked to it.
 - **Characters**: player characters belong to their player; a member creates their own. DM roles can create characters for players and NPCs.
-- **Encounters, shops, calendar**: fights, merchants and the in-game calendar; only change them when the user asks.
+- **Encounters, shops, calendar**: fights, merchants and the in-game calendar. The assistant may prepare an encounter when the user asks, never act in one.
 
 ## Tools per module
 - World register: world_list, world_create.
@@ -38,6 +38,7 @@ export const GUIDE = `# CampaignRealms for the assistant
 - Quests: quest_list, quest_read, quest_create (always a draft; public part in summary, text and objectives, secrets in dmNotes and hiddenObjectives).
 - Codex: codex_list, codex_read, codex_write (Markdown, optionally linked to a world node), codex_append.
 - Campaign overview: campaign_roster (members, characters as @[character:<id>]), calendar_get (in-game date for journal entries), shop_list, encounter_list (DM roles).
+- Encounters (DM roles): encounter_prepare (name, the description players read, DM notes, place, tags and opponents from the SRD or the campaign's creatures; only stored, the DM sets loot and difficulty and runs it in the app). Only SRD monsters or the user's own creatures, never monsters from other books.
 - Running fight: encounter_state (round, whose turn, health and conditions, latest events; DM roles also see hit points, Armor Class and hidden opponents). Use it to summarize the fight or to advise the member on their turn; the member acts in the app.
 - Character sheets: character_list (own characters), character_read (values as the character page shows them; DM roles also read the characters shared with them in a campaign, with the campaign and the id from campaign_roster), character_notes_append (play notes of a finished own character, or a story field; never the sheet itself).
 - Characters: character_options, character_create (a draft of the member's own from SRD class, species and background with scores and story; show the member the returned link to finish the open choices in the wizard and bring it into a campaign).
