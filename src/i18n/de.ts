@@ -5300,8 +5300,7 @@ export const de: TranslationDictionary = {
       pendingHp: "Wartet auf das Gerät der spielenden Person: {count} Änderung(en) noch nicht im Bogen",
       youreNext: {
         text: "Du bist als Nächstes dran: {name}.",
-        signal: "Ton und Vibration, wenn du als Nächstes dran bist",
-        signalHint: "Nur auf diesem Gerät; standardmäßig aus.",
+        signal: "Ton und Vibration, wenn du als Nächstes dran bist (nur auf diesem Gerät)",
       },
       setHp: "Trefferpunkte setzen",
       pcChanges: {

@@ -80,7 +80,7 @@ export default function RollLogButton({ userId, lang, dictionary: given, onRoll,
         <section
           id={panelId}
           aria-label={t.heading}
-          className="w-[min(24rem,calc(100vw-2.5rem))] max-h-[min(36rem,calc(100vh-8rem))] flex flex-col rounded-xl border border-line bg-surface realm-popover"
+          className="w-[min(24rem,calc(100vw-2.5rem))] max-h-[min(36rem,calc(100dvh-8rem))] flex flex-col rounded-xl border border-line bg-surface realm-popover"
         >
           <header className="flex items-center justify-between gap-2 px-4 py-3 border-b border-line-subtle">
             <h2 className="font-serif font-bold text-heading">{t.heading}</h2>

@@ -5,7 +5,7 @@
  * off by default (localStorage, never campaign data).
  */
 import { useEffect, useRef, useState } from 'react';
-import Toggle from '../base/Toggle';
+import Button from '../base/Button';
 import type { TranslationDictionary } from '../../i18n/en';
 import { upNext, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
@@ -76,5 +76,6 @@ export function UpNextSignalToggle({ dictionary }: { dictionary: TranslationDict
     }
     if (next) playTone();
   };
-  return <Toggle checked={on} onChange={change} label={t.signal} description={t.signalHint} size="sm" />;
+  // A compact switch beside the notice: the fight's header has little room on phones (S8)
+  return <Button variant="ghost" size="sm" icon={on ? 'bell' : 'bell-off'} aria-pressed={on} aria-label={t.signal} title={t.signal} onClick={() => change(!on)} />;
 }

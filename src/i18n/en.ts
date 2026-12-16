@@ -5298,8 +5298,7 @@ export const en = {
       pendingHp: "Waiting for the player's device: {count} change(s) not yet on the sheet",
       youreNext: {
         text: "You're next: {name}.",
-        signal: "Sound and vibration when you're next",
-        signalHint: "This device only; off by default.",
+        signal: "Sound and vibration when you're next (this device only)",
       },
       setHp: "Set hit points",
       pcChanges: {

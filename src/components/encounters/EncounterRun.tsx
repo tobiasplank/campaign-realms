@@ -840,15 +840,12 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
               {t.hiddenRollsOn}
             </p>
           )}
-          <p className="text-sm font-semibold text-accent" aria-live="polite">
-            {upNextText && (
-              <span className="inline-flex items-center gap-1.5">
-                <Icon name="bell" />
-                {upNextText}
-              </span>
-            )}
-          </p>
-          {fightsHere && <UpNextSignalToggle dictionary={dictionary} />}
+          <div className="flex flex-wrap items-center gap-2">
+            {fightsHere && <UpNextSignalToggle dictionary={dictionary} />}
+            <p className="text-sm font-semibold text-accent" aria-live="polite">
+              {upNextText}
+            </p>
+          </div>
         </div>
         {isDm ? (
           <div className="flex flex-wrap gap-2">
