@@ -112,15 +112,21 @@ export const ASSISTANT_WRITES: readonly { method: string; path: RegExp }[] = [
   { method: 'PUT', path: new RegExp(`^/api/characters/${ID}/sections/[a-z_]+$`) },
 ];
 
-/** The `kind` of a content PUT body; anything unreadable counts as none */
-function contentKind(body: unknown): string | null {
+/** A JSON object body; anything unreadable counts as none */
+function bodyObject(body: unknown): Record<string, unknown> | null {
   if (typeof body !== 'string') return null;
   try {
     const value: unknown = JSON.parse(body);
-    return isObject(value) && typeof value.kind === 'string' ? value.kind : null;
+    return isObject(value) ? value : null;
   } catch {
     return null;
   }
+}
+
+/** The `kind` of a content PUT body */
+function contentKind(body: unknown): string | null {
+  const value = bodyObject(body)?.kind;
+  return typeof value === 'string' ? value : null;
 }
 
 /** Reads always pass; a write only when it is one of the assistant's own, content only of its kinds */
@@ -129,6 +135,11 @@ export function mayRequest(method: string, url: URL, body?: unknown): boolean {
   if (verb === 'GET' || verb === 'HEAD') return true;
   if (!ASSISTANT_WRITES.some((allowed) => allowed.method === verb && allowed.path.test(url.pathname))) return false;
   if (verb === 'PUT' && CONTENT_PUT.test(url.pathname)) return ASSISTANT_CONTENT_KINDS.has(contentKind(body) ?? '');
+  // New characters are drafts of the member's own: never parked in a campaign's reserve (handing over stays in the app)
+  if (verb === 'POST' && url.pathname === '/api/characters') {
+    const value = bodyObject(body);
+    return value !== null && Object.keys(value).length === 0;
+  }
   return true;
 }
 
