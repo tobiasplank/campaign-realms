@@ -2,8 +2,9 @@
 /**
  * The encounters area for both of its pages (plan session one feedback, S1):
  * `/encounters` with the prepared list, the wizard and the end screen, and
- * `/fight` with the running fight on the stage layout. Both read the same
- * data and render the same island, so a fight has one code path.
+ * `/fight` with the running fight on the stage layout, and
+ * `/encounters/history` with the ended fights (S1b). All read the same data
+ * and render the same island, so a fight has one code path.
  */
 import CampaignAreaLayout from '../../layouts/CampaignAreaLayout.astro';
 import EncountersApp from './EncountersApp';
@@ -16,7 +17,7 @@ import { parseEncounterSettings } from '../../lib/encounters/settings';
 
 interface Props {
   page: MemberPage;
-  view: 'list' | 'fight';
+  view: 'list' | 'fight' | 'history';
 }
 
 const { page, view } = Astro.props;
@@ -31,15 +32,17 @@ const [{ records: allRecords }, own, sources, moduleRow] = await Promise.all([
   loadWizardContent(page.supabase, locale),
   page.supabase.from('campaigns').select('module_settings').eq('id', campaign.id).maybeSingle(),
 ]);
-const { lootMode, reactionSeconds } = parseEncounterSettings(moduleRow.data?.module_settings);
+const { lootMode, reactionSeconds, history } = parseEncounterSettings(moduleRow.data?.module_settings);
 // Drafts (sheets still in the wizard) never take part; missing DM approval doesn't matter
 const records = allRecords.filter((record) => record.status === 'complete');
 const ownRecords = own.filter((record) => record.campaignId === campaign.id && record.status === 'complete');
 const campaignBase = campaignPath(publicId);
 const fight = view === 'fight';
+const historyView = view === 'history';
+const titleKey = fight ? 'encounters.stage.pageTitle' : historyView ? 'encounters.history.pageTitle' : 'encounters.pageTitle';
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t(fight ? 'encounters.stage.pageTitle' : 'encounters.pageTitle')} current="encounters" width={fight ? 'stage' : isDm ? 'wide' : 'default'}>
+<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t(titleKey)} current="encounters" width={fight ? 'stage' : isDm ? 'wide' : 'default'}>
   <div class:list={[fight ? 'space-y-3' : 'space-y-6']}>
     {
       fight ? (
@@ -55,11 +58,18 @@ const fight = view === 'fight';
       ) : (
         <header class="space-y-2">
           <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
-          <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('encounters.title')}</h1>
-          <p class="max-w-3xl text-sm text-fg-secondary">{t(isDm ? 'encounters.intro' : 'encounters.introPlayer')}</p>
+          <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t(historyView ? 'encounters.history.title' : 'encounters.title')}</h1>
+          <p class="max-w-3xl text-sm text-fg-secondary">{t(historyView ? 'encounters.history.intro' : isDm ? 'encounters.intro' : 'encounters.introPlayer')}</p>
+          {
+            !historyView && (
+              <a href={`${campaignBase}/encounters/history`} class="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
+                {t('encounters.history.link')}
+              </a>
+            )
+          }
         </header>
       )
     }
-    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignBase={campaignBase} view={view} isDm={isDm} records={records} ownRecords={ownRecords} sources={sources} xpUsed={xpUsed} lootMode={lootMode} reactionSeconds={reactionSeconds} />
+    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignBase={campaignBase} view={view} isDm={isDm} records={records} ownRecords={ownRecords} sources={sources} xpUsed={xpUsed} lootMode={lootMode} reactionSeconds={reactionSeconds} history={history} />
   </div>
 </CampaignAreaLayout>

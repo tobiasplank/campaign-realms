@@ -140,15 +140,22 @@ describe('trinkets and module options', () => {
   });
 
   it('reads the default loot mode', () => {
-    expect(parseEncounterSettings({ encounters: { lootMode: 'semi' } })).toEqual({ lootMode: 'semi', reactionSeconds: 15 });
-    expect(parseEncounterSettings({ encounters: { lootMode: 'lots' } })).toEqual({ lootMode: 'auto', reactionSeconds: 15 });
-    expect(parseEncounterSettings(null)).toEqual({ lootMode: 'auto', reactionSeconds: 15 });
+    expect(parseEncounterSettings({ encounters: { lootMode: 'semi' } })).toEqual({ lootMode: 'semi', reactionSeconds: 15, history: 'all' });
+    expect(parseEncounterSettings({ encounters: { lootMode: 'lots' } })).toEqual({ lootMode: 'auto', reactionSeconds: 15, history: 'all' });
+    expect(parseEncounterSettings(null)).toEqual({ lootMode: 'auto', reactionSeconds: 15, history: 'all' });
   });
 
   it('reads the reaction time, 15 seconds unless set to one of the choices (G5)', () => {
-    expect(parseEncounterSettings({ encounters: { lootMode: 'auto', reactionSeconds: 30 } })).toEqual({ lootMode: 'auto', reactionSeconds: 30 });
-    expect(parseEncounterSettings({ encounters: { reactionSeconds: 0 } })).toEqual({ lootMode: 'auto', reactionSeconds: 0 });
+    expect(parseEncounterSettings({ encounters: { lootMode: 'auto', reactionSeconds: 30 } })).toEqual({ lootMode: 'auto', reactionSeconds: 30, history: 'all' });
+    expect(parseEncounterSettings({ encounters: { reactionSeconds: 0 } })).toEqual({ lootMode: 'auto', reactionSeconds: 0, history: 'all' });
     expect(parseEncounterSettings({ encounters: { reactionSeconds: 17 } }).reactionSeconds).toBe(15);
     expect(parseEncounterSettings({ encounters: { reactionSeconds: '30' } }).reactionSeconds).toBe(15);
+  });
+
+  it('reads how many fight reports stay, all unless set to one of the choices (S1b)', () => {
+    expect(parseEncounterSettings({ encounters: { history: 25 } }).history).toBe(25);
+    expect(parseEncounterSettings({ encounters: { history: 0 } }).history).toBe(0);
+    expect(parseEncounterSettings({ encounters: { history: 7 } }).history).toBe('all');
+    expect(parseEncounterSettings({ encounters: { history: '25' } }).history).toBe('all');
   });
 });

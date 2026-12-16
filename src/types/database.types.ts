@@ -88,6 +88,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'world_secret',
   /** A language of the campaign's world, a character option (plan M7) */
   'language',
+  /** What every member may read about an ended fight; id = the encounter's id (plan session one feedback, S1b) */
+  'encounter_report',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

@@ -17,7 +17,7 @@ import type { Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import { descendantIds, parseWorldRef, type WorldGraph } from '../../lib/world';
 import { campCounts, campOf, LOOT_MODES, type LootMode, type PreparedParticipant } from '../../lib/encounters/prepared';
-import { REACTION_SECONDS, type ReactionSeconds } from '../../lib/encounters/settings';
+import { HISTORY_KEEP, REACTION_SECONDS, type HistoryKeep, type ReactionSeconds } from '../../lib/encounters/settings';
 import SegmentedControl from '../base/SegmentedControl';
 import type { OpenEncounter } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
@@ -45,6 +45,8 @@ interface EncounterListProps {
   /** Seconds players have to answer a reaction prompt (G5) */
   reactionSeconds: ReactionSeconds;
   onReactionSeconds: (seconds: ReactionSeconds) => void;
+  history: HistoryKeep;
+  onHistory: (keep: HistoryKeep) => void;
   onQuick: () => void;
   onQuickPursuit: () => void;
   onNew: () => void;
@@ -272,6 +274,16 @@ export default function EncounterList(props: EncounterListProps) {
             label={t.settings.reactionSeconds}
           />
           <p className="text-xs text-fg-muted">{t.settings.reactionHint}</p>
+        </div>
+        <div className="mt-4 space-y-2">
+          <p className="text-sm font-semibold text-fg">{t.settings.history}</p>
+          <SegmentedControl
+            options={HISTORY_KEEP.map((value) => ({ value, label: value === 'all' ? t.settings.historyAll : value === 0 ? t.settings.historyNone : formatMessage(t.settings.historyLast, { count: value }) }))}
+            value={props.history}
+            onChange={props.onHistory}
+            label={t.settings.history}
+          />
+          <p className="text-xs text-fg-muted">{t.settings.historyHint}</p>
         </div>
       </details>
     </div>

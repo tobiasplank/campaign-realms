@@ -47,7 +47,7 @@ import { buildLaunch, rewardPlan } from '../../lib/encounters/launch';
 import { computeReward, factsKey, opponentGroups, opponentsXp, rewardXp } from '../../lib/encounters/reward';
 import { difficultyOf, partyBudget, type Difficulty } from '../../lib/encounters/difficulty';
 import { concealOpponents, playerView } from '../../lib/encounters/conceal';
-import { saveEncounterSettings, type EncounterModuleSettings, type ReactionSeconds } from '../../lib/encounters/settings';
+import { saveEncounterSettings, type EncounterModuleSettings, type HistoryKeep, type ReactionSeconds } from '../../lib/encounters/settings';
 import { DEFAULT_PURSUIT, sheetChase, type ChaseValues } from '../../lib/encounters/pursuit';
 import type { LootMode } from '../../lib/encounters/prepared';
 import { loadOpponentFacts } from '../../lib/encounters/opponents';
@@ -69,6 +69,8 @@ import EncounterRun from './EncounterRun';
 import EncounterSummary, { addEndMark, useEndMarks } from './EncounterSummary';
 import ParticipantPicker from './ParticipantPicker';
 import { useNpcBooking } from './useNpcBooking';
+import FightHistory from './FightHistory';
+import { useFightHistory, useReportWriter } from './useFightReports';
 
 interface EncountersAppProps {
   lang: Locale;
@@ -76,8 +78,8 @@ interface EncountersAppProps {
   campaignId: string;
   /** `/campaigns/<public_id>`, for the fight, list and distribution pages */
   campaignBase: string;
-  /** 'list': prepared encounters and the end screen; 'fight': the running fight (S1) */
-  view: 'list' | 'fight';
+  /** 'list': prepared encounters and the end screen; 'fight': the running fight (S1); 'history': ended fights (S1b) */
+  view: 'list' | 'fight' | 'history';
   isDm: boolean;
   records: CampaignCharacterRecord[];
   /** The reader's own characters in this campaign */
@@ -90,6 +92,8 @@ interface EncountersAppProps {
   lootMode: LootMode;
   /** Seconds players have to answer a reaction prompt, 0 for none (module options, G5) */
   reactionSeconds: ReactionSeconds;
+  /** Reports of ended fights the campaign keeps (module options, S1b) */
+  history: HistoryKeep;
 }
 
 const PREPARED_TABLES = ['campaign_content'] as const;
@@ -293,7 +297,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const combat = useSheetCombat(sheets, dictionary, props.lang);
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
-  const [moduleSettings, setModuleSettings] = useState<EncounterModuleSettings>({ lootMode: props.lootMode, reactionSeconds: props.reactionSeconds });
+  const [moduleSettings, setModuleSettings] = useState<EncounterModuleSettings>({ lootMode: props.lootMode, reactionSeconds: props.reactionSeconds, history: props.history });
   const lootDefault = moduleSettings.lootMode;
   const changeSettings = async (change: Partial<EncounterModuleSettings>) => {
     const before = moduleSettings;
@@ -668,6 +672,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const finished = running.loaded?.encounter ? null : (running.loaded?.ended ?? null);
   const endMarks = useEndMarks(finished?.id ?? null);
   const finishedState = useMemo(() => (finished && running.loaded ? deriveState(running.loaded.events, running.loaded.authority) : null), [finished, running.loaded]);
+  useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, moduleSettings.history !== 0);
   const [distributing, setDistributing] = useState(false);
   const distribute = (state: EncounterState) => {
     if (finished) endMarks.add('distributed');
@@ -808,6 +813,8 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       onLootMode={(mode) => void changeSettings({ lootMode: mode })}
       reactionSeconds={moduleSettings.reactionSeconds}
       onReactionSeconds={(seconds) => void changeSettings({ reactionSeconds: seconds })}
+      history={moduleSettings.history}
+      onHistory={(keep) => void changeSettings({ history: keep })}
       onQuick={() => setEditing({ quick: true })}
       onQuickPursuit={() => setEditing({ quick: true, pursuit: true })}
       onNew={() => setEditing({ id: null })}
@@ -886,11 +893,36 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
   );
 }
 
+/** Ended fights for every member; DM browsers fill in missing reports (S1b) */
+function HistoryEncounters({ identity, dictionary, ...props }: EncountersAppProps & { identity: Identity; dictionary: TranslationDictionary }) {
+  const [keys, setKeys] = useState<CampaignKeys | null>(null);
+  const [keysFailed, setKeysFailed] = useState(false);
+  useEffect(() => {
+    void ensureCampaignKeys(props.campaignId, identity)
+      .then(setKeys)
+      .catch((err) => {
+        console.error('[encounters] Opening the keys failed:', err);
+        setKeysFailed(true);
+      });
+  }, [props.campaignId, identity]);
+  const portraits = useCharacterPortraits(props.records, keys);
+  const { history, failed } = useFightHistory(props.campaignId, keys, identity, props.isDm && props.history !== 0);
+  return <FightHistory dictionary={dictionary} lang={props.lang} history={history} failed={failed || keysFailed} portraits={portraits} listHref={listHref(props.campaignBase)} />;
+}
+
 export default function EncountersApp(props: EncountersAppProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
-      {(identity) => (props.isDm ? <DmEncounters {...props} identity={identity} dictionary={dictionary} /> : <PlayerEncounters {...props} identity={identity} dictionary={dictionary} />)}
+      {(identity) =>
+        props.view === 'history' ? (
+          <HistoryEncounters {...props} identity={identity} dictionary={dictionary} />
+        ) : props.isDm ? (
+          <DmEncounters {...props} identity={identity} dictionary={dictionary} />
+        ) : (
+          <PlayerEncounters {...props} identity={identity} dictionary={dictionary} />
+        )
+      }
     </IdentityGate>
   );
 }
