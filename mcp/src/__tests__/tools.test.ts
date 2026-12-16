@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appended } from '../tools/journal';
+import { appended, quickTitles } from '../tools/journal';
 import { nextSort } from '../tools/planning';
 import { involvedOf } from '../tools/quests';
 import { textList, count, InputError } from '../input';
@@ -33,5 +33,13 @@ describe('assistant writing tools (plan MCP server, M2)', () => {
     expect(count({ xp: 50 }, 'xp', 100)).toBe(50);
     expect(() => count({ xp: 1.5 }, 'xp', 100)).toThrow(InputError);
     expect(() => count({ xp: -1 }, 'xp', 100)).toThrow(InputError);
+  });
+
+  it('titles new quick note entries as the cockpit does, in the member\'s language', async () => {
+    const de = await quickTitles('de');
+    expect(de.day(new Date('2026-12-16T10:00:00Z'))).toBe('Notizen, 16. Dez. 2026');
+    expect(de.session('2026-12-16T18:00:00Z')).toContain('16. Dez. 2026');
+    const en = await quickTitles('en');
+    expect(en.day(new Date('2026-12-16T10:00:00Z'))).toBe('Notes, Dec 16, 2026');
   });
 });

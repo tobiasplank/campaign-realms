@@ -1,14 +1,17 @@
 /**
  * Journal tools (plan 20261215_plan_claude_mcp_server.md, focus of
  * 2026-12-15: extend notes, create own notes, move diaries in): list and
- * read party and private entries, write new ones and append to existing
- * ones. Saving goes through the journal's own store (`savePartyEntry`,
- * `savePrivateEntry`); texts keep `@[world:<id>]` mentions as they are.
+ * read party and private entries, write new ones, append to existing ones
+ * and add quick notes as the cockpit does (`addQuickNote`). Saving goes
+ * through the journal's own store (`savePartyEntry`, `savePrivateEntry`);
+ * texts keep `@[world:<id>]` mentions as they are.
  */
 import type { Tool, ToolResult } from '../protocol';
 import { CAMPAIGN_PROPERTY, campaignArg, choice, only, optionalId, text } from '../input';
-import { JOURNAL_LIMITS, parseJournalEntry, parseJournalPrivate, type JournalEntryPayload, type JournalPrivatePayload } from '../../../src/lib/journal/entry';
-import { fetchJournalState, loadPartyJournal, openPrivateEntries, savePartyEntry, savePrivateEntry, type OpenJournalEntry, type OpenPrivateEntry } from '../../../src/lib/journal/store';
+import { JOURNAL_LIMITS, QUICK_NOTE_MAX, parseJournalEntry, parseJournalPrivate, type JournalEntryPayload, type JournalPrivatePayload } from '../../../src/lib/journal/entry';
+import { addQuickNote, fetchJournalState, JournalError, loadPartyJournal, openPrivateEntries, savePartyEntry, savePrivateEntry, type OpenJournalEntry, type OpenPrivateEntry, type QuickNotesTitles } from '../../../src/lib/journal/store';
+import { loadTranslations, type Locale } from '../../../src/i18n';
+import { formatMessage } from '../../../src/lib/ui/format';
 import type { OpenCampaign } from '../session';
 import type { PlainObject } from '../../../src/lib/validate';
 import { explain, requireModule, type ToolContext } from './context';
@@ -44,6 +47,17 @@ export function appended(current: string, addition: string, max: number = JOURNA
 }
 
 const fail = (message: string): ToolResult => ({ text: message, isError: true });
+
+/** Titles of new quick note entries as the cockpit writes them, in the member's language */
+export async function quickTitles(lang: Locale): Promise<QuickNotesTitles> {
+  const words = (await loadTranslations(lang)).dmWorkspace.sidebar;
+  const date = (value: Date) => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric' }).format(value);
+  return {
+    session: (startedAt) => formatMessage(words.notesSessionTitle, { date: date(new Date(startedAt)) }),
+    day: (now) => formatMessage(words.notesDayTitle, { date: date(now) }),
+    earlier: words.notesEarlierTitle,
+  };
+}
 
 export const JOURNAL_ARG_KEYS = ['scope', 'title', 'text', 'inGameDate', 'placeId'] as const;
 
@@ -149,6 +163,33 @@ export function journalTools({ session }: ToolContext): Tool[] {
           const id = await writeJournalEntry(open, args);
           return { text: `Saved ${args.scope} entry ${id}.`, structured: { id, scope: args.scope } };
         } catch (err) {
+          return fail(explain(err));
+        }
+      },
+    },
+    {
+      name: 'quick_note',
+      title: 'Add a quick note',
+      description: 'Adds a short note as a bullet point to the member\'s private quick notes, like the notes box in the session cockpit: the entry of the running session, otherwise the one of today (created when missing). Only the member reads it. For longer texts use journal_write.',
+      inputSchema: {
+        type: 'object',
+        properties: { ...CAMPAIGN_PROPERTY, text: { type: 'string', maxLength: QUICK_NOTE_MAX, description: 'One note; line breaks become spaces. Mentions as @[world:<id>] or @[character:<id>].' }, language: { type: 'string', enum: ['en', 'de'], description: 'Language of the member, for the title of a new entry. Default en.' } },
+        required: ['campaign', 'text'],
+        additionalProperties: false,
+      },
+      async call(input) {
+        only(input, ['campaign', 'text', 'language']);
+        const publicId = campaignArg(input);
+        const note = text(input, 'text', QUICK_NOTE_MAX);
+        const lang: Locale = choice(input, 'language', ['en', 'de'] as const, 'en');
+        try {
+          const open = await session.open(publicId);
+          requireModule(open, 'journal');
+          const state = await addQuickNote(open.summary.id, note, open.identity, await quickTitles(lang), { ai: true });
+          const entry = state.entry;
+          return { text: `Added the note to the private entry ${entry?.id ?? ''} "${entry?.payload.title ?? ''}".`, structured: { id: entry?.id ?? null } };
+        } catch (err) {
+          if (err instanceof JournalError && err.status === 413) return fail('Today\'s quick notes are full. Write a new private entry with journal_write instead.');
           return fail(explain(err));
         }
       },

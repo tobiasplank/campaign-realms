@@ -33,7 +33,7 @@ export const GUIDE = `# CampaignRealms for the assistant
 
 ## Tools per module
 - World register: world_list, world_create.
-- Journal: journal_list, journal_read, journal_write (scope party or private), journal_append (extends an entry; prefer it over rewriting).
+- Journal: journal_list, journal_read, journal_write (scope party or private), journal_append (extends an entry; prefer it over rewriting), quick_note (one short note as a bullet in the member's private notes of the running session or of today, as the cockpit does).
 - Planning: plan_list, plan_read, plan_write (Markdown; a folder by id or by title, created when missing), plan_append.
 - Quests: quest_list, quest_read, quest_create (always a draft; public part in summary, text and objectives, secrets in dmNotes and hiddenObjectives).
 - Codex: codex_list, codex_read, codex_write (Markdown, optionally linked to a world node), codex_append.
@@ -57,7 +57,7 @@ These actions are decisions of a member in the app and never tools; the server r
 - releasing a quest to the players and changing a quest's status (Quests), completing it and paying rewards;
 - approving or rejecting characters and their changes, bringing a character into a campaign, handing it over (character page);
 - confirming loot distributions, deciding shop trades, gifts and trades (Inventory, Shops);
-- starting or ending sessions and encounters, actions in a fight;
+- starting or ending sessions; everything in encounters (starting, ending, turns, attacks, rolls, reactions): the assistant never acts in a fight;
 - inviting, removing or promoting members, parties, campaign settings, modules, switching the assistant on or agreeing to it;
 - deleting anything; account, password and admin settings.
 
