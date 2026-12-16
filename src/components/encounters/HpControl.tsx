@@ -1,12 +1,15 @@
 /**
  * Hit points of a monster or NPC in a running encounter (phase P6a), for DM
  * roles: shows the tracked values and applies damage, healing, temporary
- * hit points or a maximum (for NPCs without values).
+ * hit points or a maximum (for NPCs without values). Player characters'
+ * hit points can also be set (S4); the values count at once and say while
+ * the player's device hasn't booked them.
  */
 import { useRef, useState } from 'react';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
 import Dialog from '../base/Dialog';
+import Icon from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
@@ -25,9 +28,11 @@ interface HpControlProps {
   full?: boolean;
   /** DM roles: corrects the death of a player character (S0, B1) */
   onRevive?: (hp: number, lowerExhaustion: boolean) => void;
+  /** DM roles: sets a player character's hit points (S4) */
+  onSet?: (hp: number) => void;
 }
 
-export default function HpControl({ name, hp, pc, busy, dictionary, onChange, full = true, onRevive }: HpControlProps) {
+export default function HpControl({ name, hp, pc, busy, dictionary, onChange, full = true, onRevive, onSet }: HpControlProps) {
   const t = dictionary.encounters.run;
   const play = dictionary.characters.play;
   const [amount, setAmount] = useState('');
@@ -38,6 +43,7 @@ export default function HpControl({ name, hp, pc, busy, dictionary, onChange, fu
   const input = useRef<HTMLInputElement>(null);
   const value = Number.parseInt(amount, 10);
   const valid = Number.isInteger(value) && value > 0;
+  const settable = Number.isInteger(value) && value >= 0 && (!hp || value <= hp.hpMax);
   const apply = (change: HpChange) => {
     if (!valid) return;
     onChange(change, value);
@@ -52,7 +58,12 @@ export default function HpControl({ name, hp, pc, busy, dictionary, onChange, fu
         {pc?.dead && <span className="ml-1 text-danger">{t.dead}</span>}
         {pc?.dying && !pc.dead && <span className="ml-1 text-warning">{t.dying}</span>}
       </span>
-      {pc && pc.pending > 0 && <span className="text-2xs text-fg-muted">{formatMessage(t.pendingHp, { count: pc.pending })}</span>}
+      {pc && pc.pending > 0 && (
+        <span className="inline-flex items-center gap-1 text-2xs text-warning">
+          <Icon name="hourglass" />
+          {formatMessage(t.pendingHp, { count: pc.pending })}
+        </span>
+      )}
       {pc?.dead && onRevive && (
         <>
           <Button size="sm" variant="secondary" icon="heart-pulse" disabled={busy} onClick={() => { setReviveHp(1); setLower(false); setReviving(true); }}>
@@ -96,6 +107,20 @@ export default function HpControl({ name, hp, pc, busy, dictionary, onChange, fu
           {full && (
             <Button size="sm" variant="ghost" icon="shield" disabled={!valid || busy} onClick={() => apply('temp')}>
               {t.tempHp}
+            </Button>
+          )}
+          {pc && onSet && (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon="pencil"
+              disabled={!settable || busy}
+              onClick={() => {
+                onSet(value);
+                setAmount('');
+              }}
+            >
+              {t.setHp}
             </Button>
           )}
           {full && !pc && (

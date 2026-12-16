@@ -73,10 +73,8 @@ describe('attacks (phase P6c)', () => {
     list.push(ev({ t: 'resolve', attack, outcome: 'hit', amount: 7 }));
     list.push(ev({ t: 'resolve', attack, outcome: 'none', amount: 0, override: true }));
     const state = deriveState(list, authority);
-    expect(state.pcEffects.map(({ seq: _seq, pid: _pid, ...rest }) => rest)).toEqual([
-      { change: 'damage', amount: 7, critical: true },
-      { change: 'heal', amount: 7, critical: false },
-    ]);
+    // One effect at the attack's place whose amount follows the correction (S4)
+    expect(state.pcEffects.map(({ pid: _pid, ...rest }) => rest)).toEqual([{ seq: attack, change: 'damage', amount: 0, critical: true, rev: attack + 2, attack: true }]);
   });
 
   it('lets players attack only with their own characters and never resolve', () => {

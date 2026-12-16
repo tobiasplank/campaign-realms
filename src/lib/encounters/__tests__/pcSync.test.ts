@@ -32,7 +32,7 @@ describe('booking encounter changes into the play state', () => {
     const first = bookEncounterChanges(emptyPlayState(), limits, ENCOUNTER, list, authority, BRAM);
     expect(first.booked).toBe(2);
     expect(pcHitPoints(first.state, limits)).toEqual({ hp: 7, hpMax: 11, temp: 0, dying: false, dead: false, conditions: [], deathSaves: { successes: 0, failures: 0 } });
-    expect(first.state.encounter).toEqual({ id: ENCOUNTER, seq: 4 });
+    expect(first.state.encounter).toMatchObject({ id: ENCOUNTER, seq: 4, track: { from: 0, own: [] } });
     expect(parsePlayState(first.state)).toEqual(first.state);
 
     const again = bookEncounterChanges(first.state, limits, ENCOUNTER, list, authority, BRAM);

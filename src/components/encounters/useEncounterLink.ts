@@ -1,7 +1,8 @@
 /**
  * Links a character's play state to the campaign's running encounter
  * (phase P6b), in the owner's browser: changes DM roles make to the
- * character's hit points are booked into the play state once, and the
+ * character's hit points are booked into the play state (derived again from
+ * the fight's track on every change, S4), and the
  * character's hit points are reported back to the encounter whenever they
  * differ from the last report (also after changes on the sheet itself).
  * Every page of the character watches the encounter and says whether the
@@ -12,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import { appendEvents, loadRunningEncounter, type LoadedEncounter } from '../../lib/encounters/client';
-import { bookEncounterChanges, pcHitPoints, sameHitPoints } from '../../lib/encounters/pcSync';
+import { bookEncounterChanges, bookedThrough, pcHitPoints, sameHitPoints } from '../../lib/encounters/pcSync';
 import { deriveState } from '../../lib/encounters/state';
 import type { CharacterPlayState, PlayLimits } from '../../lib/play/state';
 import { useRealtime } from '../../lib/realtime/useRealtime';
@@ -86,16 +87,18 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
     if (derived.ended) return;
     const own = derived.combatants.filter((item) => item.characterId === characterId);
     const snapshot = pcHitPoints(state, limits);
-    const stale = own.filter((item) => !sameHitPoints(item.pc, snapshot) || item.pendingHp > 0);
+    const stale = own.filter((item) => !sameHitPoints(item.pc, snapshot) || item.pendingHp > 0 || item.setPending !== null);
     if (stale.length === 0) return;
     // Open changes are booked first; the report follows the booked state
     const unbooked = bookEncounterChanges(state, limits, encounter.id, loaded.events, loaded.authority, characterId).booked > 0;
     if (unbooked) return;
+    // The report says what it booked, so a DM role's set it hasn't booked yet keeps showing (S4)
+    const applied = bookedThrough(state, encounter.id);
     const timer = window.setTimeout(() => {
       if (reporting.current) return;
       reporting.current = true;
       void ensureCampaignKeys(campaignId, identity)
-        .then((keys) => appendEvents(campaignId, encounter.id, keys, stale.map((item) => ({ scope: 'all' as const, event: { t: 'pcstate' as const, pid: item.pid, ...snapshot } }))))
+        .then((keys) => appendEvents(campaignId, encounter.id, keys, stale.map((item) => ({ scope: 'all' as const, event: { t: 'pcstate' as const, pid: item.pid, applied, ...snapshot } }))))
         .then(reload)
         .catch((err) => console.error('[encounters] Reporting hit points failed:', err))
         .finally(() => {

@@ -77,6 +77,12 @@ export function describeEncounter(
         return formatMessage(t.hide, { name: name(event.pid) });
       case 'pchp':
         return formatMessage(event.change === 'damage' ? t.pcDamage : event.change === 'heal' ? t.pcHeal : event.change === 'revive' ? t.pcRevive : t.pcTemp, { name: name(event.pid), amount: event.amount });
+      case 'pcset':
+        return formatMessage(t.pcSet, { name: name(event.pid), amount: event.hp });
+      case 'pcundo': {
+        const effect = derived.pcEffects.find((item) => item.seq === event.event && !item.attack);
+        return effect ? formatMessage(t.pcUndo, { name: name(effect.pid) }) : null;
+      }
       case 'attack': {
         const record = attacks.get(seq);
         return record ? formatMessage(record.critical ? t.attackCritical : t.attack, { attacker: name(event.pid), target: name(event.target), attack: event.name, total: record.total }) : null;

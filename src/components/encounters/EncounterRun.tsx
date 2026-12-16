@@ -44,7 +44,9 @@ import CombatantAvatar from './CombatantAvatar';
 import type { PortraitRef } from '../../lib/rules/srd521/parse';
 import CombatantResources, { resourceName } from './CombatantResources';
 import { rollD20 } from '../../lib/play/dice';
+import ConcentrationBack from './ConcentrationBack';
 import HpControl from './HpControl';
+import PcChanges from './PcChanges';
 import { decidedResult, deriveState, nextTurn, pursuitExhaustion, type AttackRecord, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import Alert from '../base/Alert';
 import DetailDrawer from '../base/DetailDrawer';
@@ -469,7 +471,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
     const play = item.characterId ? ownPlay.get(item.characterId) : undefined;
     if (item.kind !== 'pc' || !play) return item.kind === 'pc' ? (state.pursuit?.exhaustion[item.pid] ?? 0) : pursuitExhaustion(state, item);
     const booked = play.state.encounter?.id === loaded.encounter.id ? play.state.encounter.seq : 0;
-    const pending = state.pcEffects.filter((effect) => effect.pid === item.pid && effect.change === 'exhaustion' && effect.seq > booked).length;
+    const pending = state.pcEffects.filter((effect) => effect.pid === item.pid && effect.change === 'exhaustion' && effect.rev > booked).length;
     return (play.state.exhaustion ?? 0) + pending;
   };
   const startPursuit = (settings: PursuitSettings) =>
@@ -737,16 +739,22 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
                 <CombatantResources item={item} dictionary={dictionary} busy={busy !== null} onUse={(key, delta) => void send(`use:${item.pid}`, [{ scope: 'gm', event: { t: 'use', pid: item.pid, key, delta } }])} />
               </div>
             ) : (
-              <HpControl
-                name={item.name}
-                hp={item.pc ? { hp: item.pc.hp, hpMax: item.pc.hpMax, temp: item.pc.temp } : null}
-                pc={{ pending: item.pendingHp, dying: item.pc?.dying ?? false, dead: item.pc?.dead ?? false }}
-                busy={busy !== null}
-                dictionary={dictionary}
-                full={correcting}
-                onChange={(change, amount) => changePcHp(item, change, amount)}
-                onRevive={(hp, lower) => void send(`hp:${item.pid}`, [{ scope: 'all', event: { t: 'pchp', pid: item.pid, change: 'revive', amount: hp, ...(lower ? { lower: true as const } : {}) } }])}
-              />
+              <div className="flex flex-col gap-2">
+                <HpControl
+                  name={item.name}
+                  hp={item.pc ? { hp: item.pc.hp, hpMax: item.pc.hpMax, temp: item.pc.temp } : null}
+                  pc={{ pending: item.pendingHp, dying: item.pc?.dying ?? false, dead: item.pc?.dead ?? false }}
+                  busy={busy !== null}
+                  dictionary={dictionary}
+                  full={correcting}
+                  onChange={(change, amount) => changePcHp(item, change, amount)}
+                  onRevive={(hp, lower) => void send(`hp:${item.pid}`, [{ scope: 'all', event: { t: 'pchp', pid: item.pid, change: 'revive', amount: hp, ...(lower ? { lower: true as const } : {}) } }])}
+                  onSet={(hp) => void send(`hp:${item.pid}`, [{ scope: 'all', event: { t: 'pcset', pid: item.pid, hp } }])}
+                />
+                {(correcting || item.pc?.dying || item.pc?.dead) && (
+                  <PcChanges pid={item.pid} effects={state.pcEffects} busy={busy !== null} dictionary={dictionary} onTakeBack={(event) => void send(`undo:${item.pid}`, [{ scope: 'all', event: { t: 'pcundo', event } }])} />
+                )}
+              </div>
             )}
           </div>
         )}
@@ -892,6 +900,15 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
           </div>
         )}
       </div>
+
+      {isDm && (
+        <ConcentrationBack
+          state={state}
+          busy={busy !== null}
+          dictionary={dictionary}
+          onCondition={(pid, condition, on) => void send(`cond:${pid}`, [{ scope: 'all', event: { t: 'cond', pid, condition, on } }])}
+        />
+      )}
 
       {showDecided && (
         <Alert tone={decided === 'victory' ? 'success' : 'warning'}>

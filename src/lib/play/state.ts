@@ -23,12 +23,20 @@ import { parseEquipped, stowFuel, type Equipped } from './equipment';
 import { parsePacks, type Packs } from './packs';
 import { parseLiquids, parseSustenance, type Sustenance } from './sustenance';
 import { addSummon, parseSummons, renameSummon, SUMMON_LIMITS, type Summon, type SummonSpell } from './summons';
-import { clip, isObject } from '../validate';
+import { clip, hasOnly, isObject } from '../validate';
+import { parseEncounterTrack, type EncounterTrack } from './encounterTrack';
 
 export const PLAY_STATE_VERSION = 1;
 export const SPELL_LEVELS = 9;
 
 export const PLAY_LIMITS = { hitPoints: 9999 } as const;
+
+/** The running encounter booked into a play state: last event and, from S4 on, the hit point track */
+export interface EncounterMarker {
+  id: string;
+  seq: number;
+  track?: EncounterTrack;
+}
 
 export interface CharacterPlayState {
   version: typeof PLAY_STATE_VERSION;
@@ -80,7 +88,7 @@ export interface CharacterPlayState {
    * The last event of a running encounter booked into this state (phase
    * P6b), so each change by a DM counts once. Absent outside encounters.
    */
-  encounter?: { id: string; seq: number };
+  encounter?: EncounterMarker;
   /**
    * Automatic wear of the item condition house rule (phase L2): uses counted
    * since the item line last lost a stage, by line key (`<ref>|<stage>`).
@@ -292,6 +300,25 @@ export function correctDeath(state: CharacterPlayState, limits: PlayLimits, hp: 
   const value = clamp(Math.round(hp), 1, limits.maxHp);
   const next = { ...state, damage: limits.maxHp - value, deathSaves: { successes: 0, failures: 0 } };
   return lowerExhaustion && (state.exhaustion ?? 0) >= EXHAUSTION_MAX ? setExhaustion(next, EXHAUSTION_MAX - 1) : next;
+}
+
+/**
+ * Hit points a DM role sets in a fight (S4): absolute values that win over
+ * the owner's. Above 0 hit points the death saves reset unless given, so a
+ * character dead of three failures lives again; Exhaustion 6 is lowered to 5
+ * only on request (`lower`). Temporary hit points change only when given.
+ */
+export function setHitPointsByDm(
+  state: CharacterPlayState,
+  limits: PlayLimits,
+  set: { hp: number; temp?: number; deathSaves?: { successes: number; failures: number }; lower?: boolean },
+): CharacterPlayState {
+  const hp = clamp(set.hp, 0, limits.maxHp);
+  let next: CharacterPlayState = { ...state, damage: limits.maxHp - hp };
+  if (set.temp !== undefined) next = setTempHp(next, set.temp);
+  if (set.deathSaves) next = setDeathSaves(next, set.deathSaves.successes, set.deathSaves.failures);
+  else if (hp > 0) next = resetDeathSaves(next);
+  return set.lower && (state.exhaustion ?? 0) >= EXHAUSTION_MAX ? setExhaustion(next, EXHAUSTION_MAX - 1) : next;
 }
 
 /** Death by Exhaustion 6 (the death saves alone don't explain it) */
@@ -768,8 +795,13 @@ function repairsAfter(state: CharacterPlayState, rest: 'short' | 'long'): Charac
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** The last booked encounter event (`encounter` of play states), or null when malformed */
-export function parseEncounterMarker(value: unknown): { id: string; seq: number } | null {
-  if (!isObject(value) || !hasExactKeys(value, ['id', 'seq']) || typeof value.id !== 'string' || !UUID_PATTERN.test(value.id) || !isCount(value.seq, 1_000_000)) return null;
-  return { id: value.id, seq: value.seq as number };
+/**
+ * The last booked encounter event (`encounter` of play states) and, from S4
+ * on, the hit point track of the fight; null when malformed
+ */
+export function parseEncounterMarker(value: unknown): EncounterMarker | null {
+  if (!isObject(value) || !hasOnly(value, ['id', 'seq', 'track']) || typeof value.id !== 'string' || !UUID_PATTERN.test(value.id) || !isCount(value.seq, 1_000_000)) return null;
+  if (value.track === undefined) return { id: value.id, seq: value.seq as number };
+  const track = parseEncounterTrack(value.track);
+  return track ? { id: value.id, seq: value.seq as number, track } : null;
 }

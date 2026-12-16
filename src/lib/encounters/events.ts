@@ -90,8 +90,19 @@ export type PublicEvent =
   | { t: 'unveil'; pid: string; name: string; image?: CombatantImage }
   /** DM roles change a player character's hit points; the owner's browser books it into the sheet (phase P6b) */
   | { t: 'pchp'; pid: string; change: PcHpChange; amount: number; critical?: true; lower?: true }
-  /** The owner's browser reports the character's hit points after a change */
-  | ({ t: 'pcstate'; pid: string } & PcHitPoints)
+  /**
+   * DM roles set a player character's hit points (S4): absolute values that
+   * win over what the owner's browser reported before booking them; `lower`
+   * lowers Exhaustion 6 to 5
+   */
+  | PcSetEvent
+  /** DM roles take back a change of theirs (`pchp`, `pcset`) or a death save roll (S4): the track is derived as if it never happened */
+  | { t: 'pcundo'; event: number }
+  /**
+   * The owner's browser reports the character's hit points after a change;
+   * `applied`: the last encounter event booked into them (S4, absent in older reports)
+   */
+  | ({ t: 'pcstate'; pid: string; applied?: number } & PcHitPoints)
   /** An attack roll with its damage roll (phase P6c); DM roles resolve it against the target's AC */
   | AttackEvent
   /** A save action (phase E5): damage rolled once, every target saves */
@@ -388,6 +399,18 @@ export const saveOutcome = (total: number, dc: number, half: boolean, damage: nu
 export const PC_HP_CHANGES = ['damage', 'heal', 'temp', 'revive'] as const;
 export type PcHpChange = (typeof PC_HP_CHANGES)[number];
 
+export interface PcSetEvent {
+  t: 'pcset';
+  pid: string;
+  hp: number;
+  temp?: number;
+  deathSaves?: { successes: number; failures: number };
+  lower?: true;
+}
+
+/** Highest event number an event may name (`pcundo`, `applied`) */
+const SEQ_MAX = 1_000_000;
+
 /** Hit points of a player character as its sheet has them */
 export interface PcHitPoints {
   hp: number;
@@ -558,6 +581,8 @@ const isText = (value: unknown, max: number): value is string => typeof value ==
 export const isPid = (value: unknown): value is string => typeof value === 'string' && PID.test(value);
 const isCondition = (value: unknown): value is ToggleCondition => (TOGGLE_CONDITIONS as readonly unknown[]).includes(value);
 const only = (record: Unknown, keys: readonly string[]): boolean => Object.keys(record).every((key) => keys.includes(key));
+const parseDeathSaves = (value: unknown): { successes: number; failures: number } | null =>
+  isObject(value) && only(value, ['successes', 'failures']) && isInt(value.successes, 0, 3) && isInt(value.failures, 0, 3) ? { successes: value.successes, failures: value.failures } : null;
 
 /** Strict parser of a combatant's picture; null when malformed */
 export function parseCombatantImage(value: unknown): CombatantImage | null {
@@ -924,22 +949,34 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       if (!isInt(value.amount, value.change === 'temp' ? 0 : 1, HP_MAX) || (value.critical !== undefined && (value.critical !== true || value.change !== 'damage'))) return null;
       if (value.lower !== undefined && (value.lower !== true || value.change !== 'revive')) return null;
       return { t: 'pchp', pid: value.pid, change: value.change as PcHpChange, amount: value.amount, ...(value.critical ? { critical: true as const } : {}), ...(value.lower ? { lower: true as const } : {}) };
+    case 'pcset': {
+      if (!only(value, ['t', 'pid', 'hp', 'temp', 'deathSaves', 'lower']) || !isPid(value.pid) || !isInt(value.hp, 0, HP_MAX)) return null;
+      if ((value.temp !== undefined && !isInt(value.temp, 0, HP_MAX)) || (value.lower !== undefined && value.lower !== true)) return null;
+      const saves = value.deathSaves === undefined ? undefined : parseDeathSaves(value.deathSaves);
+      if (saves === null) return null;
+      return { t: 'pcset', pid: value.pid, hp: value.hp, ...(value.temp !== undefined ? { temp: value.temp as number } : {}), ...(saves ? { deathSaves: saves } : {}), ...(value.lower ? { lower: true as const } : {}) };
+    }
+    case 'pcundo':
+      return only(value, ['t', 'event']) && isInt(value.event, 1, SEQ_MAX) ? { t: 'pcundo', event: value.event } : null;
     case 'pcstate': {
-      if (!only(value, ['t', 'pid', 'hp', 'hpMax', 'temp', 'dying', 'dead', 'conditions', 'deathSaves']) || !isPid(value.pid)) return null;
+      if (!only(value, ['t', 'pid', 'hp', 'hpMax', 'temp', 'dying', 'dead', 'conditions', 'deathSaves', 'applied']) || !isPid(value.pid)) return null;
+      if (value.applied !== undefined && !isInt(value.applied, 0, SEQ_MAX)) return null;
       if (!isInt(value.hpMax, 1, HP_MAX) || !isInt(value.hp, 0, value.hpMax as number) || !isInt(value.temp, 0, HP_MAX) || typeof value.dying !== 'boolean' || typeof value.dead !== 'boolean') return null;
       const { conditions, deathSaves } = value;
       if (!Array.isArray(conditions) || !conditions.every(isCondition) || new Set(conditions).size !== conditions.length) return null;
-      if (!isObject(deathSaves) || !only(deathSaves, ['successes', 'failures']) || !isInt(deathSaves.successes, 0, 3) || !isInt(deathSaves.failures, 0, 3)) return null;
+      const saves = parseDeathSaves(deathSaves);
+      if (!saves) return null;
       return {
         t: 'pcstate',
         pid: value.pid,
+        ...(value.applied !== undefined ? { applied: value.applied as number } : {}),
         hp: value.hp as number,
         hpMax: value.hpMax as number,
         temp: value.temp as number,
         dying: value.dying,
         dead: value.dead,
         conditions: conditions as ToggleCondition[],
-        deathSaves: { successes: deathSaves.successes, failures: deathSaves.failures },
+        deathSaves: saves,
       };
     }
     case 'cond':

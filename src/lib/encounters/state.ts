@@ -41,6 +41,8 @@ export interface Combatant {
   pc: PcHitPoints | null;
   /** Player characters: changes by DM roles the owner's browser hasn't confirmed yet */
   pendingHp: number;
+  /** Player characters: event of a DM role's `pcset` the owner's browser hasn't booked yet (S4); its values show in `pc` meanwhile */
+  setPending: number | null;
   /** DM roles only: attacks from the stat block (phase P6c) */
   attacks: AttackOption[];
   /** DM roles only: Constitution save bonus from the stat block (phase P6d) */
@@ -57,6 +59,12 @@ export interface Combatant {
   resources: TrackedResource[];
   conditions: ToggleCondition[];
   concentrating: boolean;
+  /**
+   * Concentration came back because the damage that ended it was taken back
+   * (S4): `at` the taking back, `since` the end; DM roles check the spell's
+   * effects changed between them
+   */
+  concBack: { at: number; since: number } | null;
   /** Player characters: gave up the fight (phase E4) */
   gaveUp: boolean;
   /** DCs of Constitution saves the combatant still owes after damage */
@@ -192,21 +200,52 @@ export interface ActRecord {
   cost: ActionCost;
 }
 
-/** A change to a player character's hit points the owner's browser books (phase P6b, P6c) */
-export type PcEffect =
+/** A change to hit points or conditions, of player characters and NPCs alike */
+type HpEffect =
   | { seq: number; pid: string; change: 'damage' | 'heal' | 'temp'; amount: number; critical: boolean }
-  /** A DM role corrects a death (S0, B1): hit points afterwards, Exhaustion 6 lowered on request */
-  | { seq: number; pid: string; change: 'revive'; amount: number; lower: boolean }
   | { seq: number; pid: string; change: 'condition'; condition: ToggleCondition; on: boolean }
-  | { seq: number; pid: string; change: 'deathsave'; die: number }
   /** One more Exhaustion level (failed strain save in a pursuit) */
   | { seq: number; pid: string; change: 'exhaustion' };
 
+/**
+ * A change to a player character the owner's browser books (phase P6b,
+ * P6c, S4). The owner's browser derives the hit points from all of them in
+ * order (`pcTrack`), so a change can be corrected later: an attack's damage
+ * or healing is one effect per target at the attack's position whose amount
+ * follows every correction; `rev` is the last event that changed it,
+ * `voided` takes it back (`pcundo`).
+ */
+export type PcEffect = (
+  | HpEffect
+  /** A DM role corrects a death (S0, B1): hit points afterwards, Exhaustion 6 lowered on request */
+  | { seq: number; pid: string; change: 'revive'; amount: number; lower: boolean }
+  | { seq: number; pid: string; change: 'deathsave'; die: number }
+  /** Hit points a DM role set (S4) */
+  | { seq: number; pid: string; change: 'set'; hp: number; temp?: number; deathSaves?: { successes: number; failures: number }; lower: boolean }
+) & {
+  rev: number;
+  voided?: true;
+  /** The effect of an attack, a save action or an effect: corrected through `resolve`, never `pcundo` */
+  attack?: true;
+};
+
 /** A change to an NPC's hit points or conditions a DM role's browser books into the NPC's play state */
 export type NpcEffect =
-  | Exclude<PcEffect, { change: 'deathsave' | 'revive' }>
+  | HpEffect
   /** Spent uses of a limited ability, as they are now */
   | { seq: number; pid: string; change: 'spent'; key: string; spent: number };
+
+/** Changes DM roles may take back with `pcundo`: their own hit point changes and death save rolls */
+export const undoablePcEffect = (effect: PcEffect): boolean =>
+  !effect.attack && !effect.voided && (effect.change === 'damage' || effect.change === 'heal' || effect.change === 'temp' || effect.change === 'revive' || effect.change === 'set' || effect.change === 'deathsave');
+
+/** A condition switched on a combatant, for the concentration notice (S4) */
+export interface ConditionMark {
+  seq: number;
+  pid: string;
+  condition: ToggleCondition;
+  on: boolean;
+}
 
 /** A limited ability in the encounter; `due` asks for the Recharge roll of this turn */
 export interface TrackedResource extends ResourceEntry {
@@ -244,6 +283,8 @@ export interface EncounterState {
   /** Free rolls from the dice tray, hidden ones for DM roles only (S3) */
   rolls: RollRecord[];
   pcEffects: PcEffect[];
+  /** Conditions switched on and off, in order (S4: the concentration notice offers to switch them back) */
+  conditionMarks: ConditionMark[];
   /** DM roles only: changes to NPCs (their id is in the DM-only stats) */
   npcEffects: NpcEffect[];
   /** A pursuit, while it runs and after its outcome until DM roles leave it (phase E6) */
@@ -260,7 +301,7 @@ export interface Authority {
 /** Conditions that end concentration (they include Incapacitated) */
 const INCAPACITATING = new Set<ToggleCondition>(['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious']);
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], turns: [], rolls: [], pcEffects: [], npcEffects: [], pursuit: null });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], turns: [], rolls: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null });
 
 const byInitiative = (a: Combatant, b: Combatant): number => {
   if (a.initiative === null || b.initiative === null) return a.initiative === null ? (b.initiative === null ? a.joined - b.joined : 1) : -1;
@@ -303,12 +344,20 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
   let fixed: string[] = [];
   let joined = 0;
   const find = (pid: string) => state.combatants.find((item) => item.pid === pid);
+  // The one effect of each attack on a player character, by `<attack>:<target>` (S4)
+  const attackEffects = new Map<string, PcEffect>();
+  // Concentration checks owed with the damage that asked for them, how concentration ended, the last damage taken (S4)
+  const checkSources = new Map<string, { dc: number; source: number }[]>();
+  const lost = new Map<string, { seq: number; source: number | null }>();
+  const lastHit = new Map<string, number>();
+  let current = 0;
   const reorder = () => {
     state.combatants = turnOrder(state.combatants, fixed);
   };
 
   for (const entry of [...events].sort((a, b) => a.seq - b.seq)) {
     if (state.ended) break;
+    current = entry.seq;
     const isDm = entry.authorId !== null && authority.dmIds.has(entry.authorId);
     if (entry.scope === 'gm') {
       if (isDm) {
@@ -327,6 +376,8 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if (event.t === 'save' && !owedSave(event.act, event.pid)) continue;
     if (event.t === 'dmg' && !damageOwed(event.attack, event.target, event.damage)) continue;
     if (event.t === 'reroll' && !rerollOpen(event.attack, event.target, event.pid)) continue;
+    if (event.t === 'pcundo' && !state.pcEffects.some((effect) => effect.seq === event.event && undoablePcEffect(effect))) continue;
+    if (event.t === 'pcset' && find(event.pid)?.kind !== 'pc') continue;
     state.accepted.push(entry.seq);
     if (event.t === 'attack' || event.t === 'saveact' || event.t === 'effect' || event.t === 'act') spend(event.pid, event.cost);
     switch (event.t) {
@@ -360,6 +411,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
             hp: null,
             pc: null,
             pendingHp: 0,
+            setPending: null,
             attacks: [],
             conSave: null,
             saves: {},
@@ -369,6 +421,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
             resources: [],
             conditions: [],
             concentrating: false,
+            concBack: null,
             gaveUp: false,
             concChecks: [],
             joined: joined++,
@@ -452,10 +505,45 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
           item.pendingHp++;
           state.pcEffects.push(
             event.change === 'revive'
-              ? { seq: entry.seq, pid: item.pid, change: 'revive', amount: event.amount, lower: event.lower === true }
-              : { seq: entry.seq, pid: item.pid, change: event.change, amount: event.amount, critical: event.critical === true },
+              ? { seq: entry.seq, pid: item.pid, change: 'revive', amount: event.amount, lower: event.lower === true, rev: entry.seq }
+              : { seq: entry.seq, pid: item.pid, change: event.change, amount: event.amount, critical: event.critical === true, rev: entry.seq },
           );
-          if (event.change === 'damage') damaged(item, event.amount);
+          if (event.change === 'damage') damaged(item, event.amount, entry.seq);
+        }
+        break;
+      }
+      case 'pcset': {
+        const item = find(event.pid)!;
+        item.pendingHp++;
+        item.setPending = entry.seq;
+        state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: 'set', hp: event.hp, ...(event.temp !== undefined ? { temp: event.temp } : {}), ...(event.deathSaves ? { deathSaves: event.deathSaves } : {}), lower: event.lower === true, rev: entry.seq });
+        // Everyone sees the DM's values at once; the owner's report wins again once it booked them
+        const before = item.pc;
+        const hpMax = Math.max(before?.hpMax ?? 1, event.hp, 1);
+        const deathSaves = event.deathSaves ?? (event.hp > 0 ? { successes: 0, failures: 0 } : (before?.deathSaves ?? { successes: 0, failures: 0 }));
+        const dead = event.hp === 0 && deathSaves.failures >= 3;
+        item.pc = {
+          hp: event.hp,
+          hpMax,
+          temp: event.temp ?? before?.temp ?? 0,
+          dying: event.hp === 0 && !dead && deathSaves.successes < 3,
+          dead,
+          conditions: before?.conditions ?? item.conditions,
+          deathSaves,
+        };
+        if (event.hp === 0) endConcentration(item, lastHit.get(item.pid) ?? null);
+        break;
+      }
+      case 'pcundo': {
+        for (const effect of state.pcEffects) {
+          if (effect.seq !== event.event || !undoablePcEffect(effect)) continue;
+          effect.voided = true;
+          effect.rev = entry.seq;
+          const item = find(effect.pid);
+          if (!item) continue;
+          item.pendingHp++;
+          if (effect.change === 'damage') retract(item, effect.seq);
+          if (effect.change === 'set' && item.setPending === effect.seq) item.setPending = null;
         }
         break;
       }
@@ -464,9 +552,10 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         if (!item) break;
         item.conditions = event.on ? [...new Set([...item.conditions, event.condition])] : item.conditions.filter((condition) => condition !== event.condition);
         if (event.on && INCAPACITATING.has(event.condition)) endConcentration(item);
+        state.conditionMarks.push({ seq: entry.seq, pid: item.pid, condition: event.condition, on: event.on });
         if (item.kind === 'pc') {
           item.pendingHp++;
-          state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: 'condition', condition: event.condition, on: event.on });
+          state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: 'condition', condition: event.condition, on: event.on, rev: entry.seq });
         } else if (item.kind === 'npc') {
           state.npcEffects.push({ seq: entry.seq, pid: item.pid, change: 'condition', condition: event.condition, on: event.on });
         }
@@ -475,8 +564,11 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       case 'conc': {
         const item = find(event.pid);
         if (!item) break;
-        if (event.on) item.concentrating = true;
-        else endConcentration(item);
+        if (event.on) {
+          item.concentrating = true;
+          item.concBack = null;
+          lost.delete(item.pid);
+        } else endConcentration(item);
         break;
       }
       case 'concsave': {
@@ -484,14 +576,17 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         if (!item) break;
         const index = item.concChecks.indexOf(event.dc);
         if (index >= 0) item.concChecks.splice(index, 1);
-        if (naturalOf(event.mode, event.dice) + event.mod < event.dc) endConcentration(item);
+        const sources = checkSources.get(item.pid) ?? [];
+        const owed = sources.findIndex((check) => check.dc === event.dc);
+        const source = owed >= 0 ? sources.splice(owed, 1)[0].source : null;
+        if (naturalOf(event.mode, event.dice) + event.mod < event.dc) endConcentration(item, source);
         break;
       }
       case 'deathsave': {
         const item = find(event.pid);
         if (item?.kind === 'pc') {
           item.pendingHp++;
-          state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: 'deathsave', die: event.die });
+          state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: 'deathsave', die: event.die, rev: entry.seq });
         }
         break;
       }
@@ -624,10 +719,14 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       case 'pcstate': {
         const item = find(event.pid);
         if (item?.kind === 'pc') {
+          // Reports from before the owner booked a DM role's set don't replace it (S4); older reports carry no `applied`
+          const applied = event.applied ?? entry.seq;
+          if (item.setPending !== null && (event.applied === undefined || event.applied < item.setPending)) break;
+          item.setPending = null;
           item.pc = { hp: event.hp, hpMax: event.hpMax, temp: event.temp, dying: event.dying, dead: event.dead, conditions: event.conditions, deathSaves: event.deathSaves };
-          item.pendingHp = 0;
+          item.pendingHp = state.pcEffects.filter((effect) => effect.pid === item.pid && effect.rev > applied).length;
           item.conditions = event.conditions;
-          if (event.dying || event.dead) endConcentration(item);
+          if (event.dying || event.dead) endConcentration(item, lastHit.get(item.pid) ?? null);
         }
         break;
       }
@@ -654,7 +753,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
           strain = { total, dc, failed: total < dc };
           if (strain.failed) {
             pursuit.exhaustion[item.pid] = (pursuit.exhaustion[item.pid] ?? 0) + 1;
-            if (item.kind === 'pc') state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: 'exhaustion' });
+            if (item.kind === 'pc') state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: 'exhaustion', rev: entry.seq });
             if (item.kind === 'npc') state.npcEffects.push({ seq: entry.seq, pid: item.pid, change: 'exhaustion' });
           }
         }
@@ -721,7 +820,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         item.hp = applyHpChange(item.hp, event.change, event.amount);
         // The maximum stays the NPC sheet's; only changes within it are booked
         if (item.kind === 'npc' && item.hp && event.change !== 'max') state.npcEffects.push({ seq, pid: item.pid, change: event.change, amount: event.amount, critical: false });
-        if (event.change === 'damage') damaged(item, event.amount);
+        if (event.change === 'damage') damaged(item, event.amount, seq);
       }
       return;
     }
@@ -786,13 +885,26 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if (!target || delta === 0) return;
     const critical = delta > 0 && (first || before === 0) && record.critical;
     if (target.kind === 'pc') {
+      // One effect per attack and target at the attack's place, whose amount follows every correction (S4)
       target.pendingHp++;
-      state.pcEffects.push({ seq, pid: target.pid, change: delta > 0 ? 'damage' : 'heal', amount: Math.abs(delta), critical });
+      const key = `${record.seq}:${target.pid}`;
+      const effect = attackEffects.get(key);
+      if (effect && (effect.change === 'damage' || effect.change === 'heal')) {
+        effect.amount = amount;
+        effect.critical = !record.heals && record.critical;
+        effect.rev = seq;
+      } else {
+        const created: PcEffect = { seq: record.seq, pid: target.pid, change: record.heals ? 'heal' : 'damage', amount, critical: !record.heals && record.critical, rev: seq, attack: true };
+        attackEffects.set(key, created);
+        state.pcEffects.push(created);
+      }
     } else if (target.hp) {
       target.hp = applyHpChange(target.hp, delta > 0 ? 'damage' : 'heal', Math.abs(delta));
       if (target.kind === 'npc') state.npcEffects.push({ seq, pid: target.pid, change: delta > 0 ? 'damage' : 'heal', amount: Math.abs(delta), critical });
     }
-    if (delta > 0) damaged(target, delta);
+    if (delta > 0) damaged(target, delta, record.seq);
+    // Damage taken back in full no longer counts for concentration (S4)
+    else if (!record.heals && amount === 0) retract(target, record.seq);
   }
 
   function recordOf(seq: number, target: string | undefined): AttackRecord | undefined {
@@ -832,20 +944,50 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if (!item) return;
     item.concentrating = true;
     item.concChecks = [];
+    item.concBack = null;
+    lost.delete(pid);
+    checkSources.delete(pid);
   }
 
-  function damaged(item: Combatant, amount: number) {
+  /** `source`: the attack or DM change that dealt the damage */
+  function damaged(item: Combatant, amount: number, source: number) {
+    lastHit.set(item.pid, source);
     if (!item.concentrating) return;
     if (item.hp && item.hp.hp === 0) {
-      endConcentration(item);
+      endConcentration(item, source);
       return;
     }
-    item.concChecks.push(concentrationDc(amount));
+    const dc = concentrationDc(amount);
+    item.concChecks.push(dc);
+    checkSources.set(item.pid, [...(checkSources.get(item.pid) ?? []), { dc, source }]);
   }
 
-  function endConcentration(item: Combatant) {
+  /** `source`: the damage that ended it, so taking that damage back brings concentration back */
+  function endConcentration(item: Combatant, source: number | null = null) {
+    if (item.concentrating) lost.set(item.pid, { seq: current, source });
     item.concentrating = false;
     item.concChecks = [];
+    item.concBack = null;
+    checkSources.delete(item.pid);
+  }
+
+  /**
+   * Damage taken back (S4): the concentration check it asked for is no
+   * longer owed, and concentration it ended comes back; DM roles then check
+   * the spell's effects (`concBack`)
+   */
+  function retract(item: Combatant, source: number) {
+    const sources = checkSources.get(item.pid) ?? [];
+    for (const check of sources.filter((entry) => entry.source === source)) {
+      const index = item.concChecks.indexOf(check.dc);
+      if (index >= 0) item.concChecks.splice(index, 1);
+    }
+    checkSources.set(item.pid, sources.filter((entry) => entry.source !== source));
+    const ended = lost.get(item.pid);
+    if (item.concentrating || !ended || ended.source !== source) return;
+    lost.delete(item.pid);
+    item.concentrating = true;
+    item.concBack = { at: current, since: ended.seq };
   }
 
   /** An attack resolves once; later outcomes must say they replace it */
