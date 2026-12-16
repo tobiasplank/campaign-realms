@@ -14,7 +14,8 @@ import NumberField from '../../base/NumberField';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
 import type { TranslationDictionary } from '../../../i18n/en';
-import { blankGrant, EDITABLE_GRANTS, isEditableGrant, usesKey, withText, type EditableGrant, type EditableGrantType } from '../../../lib/campaignContent/grantDrafts';
+import { blankGrant, EDITABLE_GRANTS, grantPreview, isEditableGrant, usesKey, withText, type EditableGrant, type EditableGrantType, type PreviewAmount } from '../../../lib/campaignContent/grantDrafts';
+import { localize } from '../../../lib/srd/content';
 import {
   ABILITIES,
   CONDITIONS,
@@ -62,6 +63,54 @@ type AmountKind = (typeof AMOUNT_KINDS)[number];
 
 const amountKind = (amount: Amount): AmountKind =>
   typeof amount === 'number' ? 'fixed' : amount === 'proficiency' ? 'proficiency' : 'perLevel' in amount ? 'perLevel' : 'ability';
+
+/**
+ * What the list gives at a chosen character level: amounts that grow with
+ * the level or the Proficiency Bonus, level ranges and gifts (M3 open point)
+ */
+function LevelPreview({ grants, lang, dictionary }: { grants: readonly Grant[]; lang: string; dictionary: TranslationDictionary }) {
+  const t = dictionary.contentWizard.grants;
+  const p = t.preview;
+  const [level, setLevel] = useState(1);
+  const entries = grantPreview(grants, level);
+  if (entries.length === 0) return null;
+  const nameOf = (grant: Grant) => ('name' in grant && grant.name && typeof grant.name === 'object' ? localize(grant.name, lang, ['en']) : '') || (isEditableGrant(grant) ? t.types[grant.type] : grant.type);
+  const amountText = (amount: PreviewAmount) =>
+    amount.ability
+      ? formatMessage(amount.value === 0 ? p.ability : p.abilityPlus, { value: amount.value, ability: dictionary.rules.abilities[amount.ability], minimum: amount.minimum ?? 1 })
+      : String(amount.value);
+  const detail = (entry: (typeof entries)[number]) => {
+    const { grant, amount } = entry;
+    if (grant.type === 'gift') return entry.giftNow ? p.giftNow : p.giftNot;
+    if (!amount) return p.applies;
+    const text = amountText(amount);
+    return formatMessage(grant.type === 'uses' ? p.uses : grant.type === 'hit-points' ? p.hitPoints : p.tempHitPoints, { amount: text });
+  };
+  const active = entries.filter((entry) => entry.active);
+  const inactive = entries.filter((entry) => !entry.active);
+  const list = new Intl.ListFormat(lang, { type: 'conjunction' });
+  return (
+    <section className="space-y-2 rounded-lg border border-line-subtle bg-surface p-3" aria-label={p.heading}>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <p className="text-xs font-semibold text-fg">{p.heading}</p>
+        <NumberField label={p.level} value={level} min={1} max={20} onChange={(value) => value !== null && setLevel(Math.min(20, Math.max(1, value)))} />
+      </div>
+      {active.length === 0 ? (
+        <p className="text-xs text-fg-muted">{p.empty}</p>
+      ) : (
+        <ul className="space-y-1 text-xs" aria-live="polite">
+          {active.map((entry) => (
+            <li key={entry.index} className="flex flex-wrap gap-x-2">
+              <span className="font-medium text-fg">{nameOf(entry.grant)}</span>
+              <span className="text-fg-secondary">{detail(entry)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {inactive.length > 0 && <p className="text-2xs text-fg-faint">{formatMessage(p.inactive, { list: list.format(inactive.map((entry) => nameOf(entry.grant))) })}</p>}
+    </section>
+  );
+}
 
 /** Fixed number, Proficiency Bonus, per character level or an ability modifier */
 function AmountField({ amount, onChange, labels, dictionary }: { amount: Amount; onChange: (amount: Amount) => void; labels: Labels; dictionary: TranslationDictionary }) {
@@ -461,6 +510,7 @@ export default function GrantEditor({ grants, onChange, lang, dictionary, gifts 
           ) : null,
         )}
       </ol>
+      <LevelPreview grants={grants} lang={lang} dictionary={dictionary} />
       {/* A native select: a menu would be cut off by the wizard's scrolling panel */}
       <div className="flex flex-wrap items-end gap-2">
         <SelectField<EditableGrantType> label={t.type} value={adding} options={offered.map((type) => ({ value: type, label: t.types[type] }))} onChange={setAdding} />

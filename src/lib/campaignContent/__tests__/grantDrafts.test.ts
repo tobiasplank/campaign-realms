@@ -1,6 +1,6 @@
 /** Editing homebrew grants in the content wizard (plan 20261215_plan_homebrew_mechanics_and_reserve.md, M3) */
 import { describe, expect, it } from 'vitest';
-import { blankGrant, EDITABLE_GRANTS, giftKey, grantProblem, isEditableGrant, traitChoiceProblem, usesKey } from '../grantDrafts';
+import { blankGrant, EDITABLE_GRANTS, giftKey, grantPreview, grantProblem, isEditableGrant, traitChoiceProblem, usesKey } from '../grantDrafts';
 import { blankSpeciesOption } from '../optionDrafts';
 import { validateContentData, type Grant } from '../../srd/schema';
 
@@ -87,5 +87,28 @@ describe('grant drafts', () => {
     expect(grantProblem([damage], 'en')).toBeNull();
     expect(grantProblem([{ ...damage, dice: '1' }], 'en')).toBe('dice');
     expect(grantProblem([{ ...damage, dice: '2w6' }], 'en')).toBe('dice');
+  });
+});
+
+describe('preview by level', () => {
+  // Invented "Test feat": uses by Proficiency Bonus, hit points per level from level 5, a gift at every level from 3
+  const grants: Grant[] = [
+    { type: 'uses', key: 'luck', name: { en: 'Test luck' }, amount: 'proficiency', recharge: 'long' },
+    { type: 'hit-points', perLevel: 2, at: { from: 5 } },
+    { type: 'temp-hit-points', amount: { ability: 'con', minimum: 2 }, rest: 'long' },
+    { type: 'gift', key: 'purse', name: { en: 'Test purse' }, each: true, xp: 10, at: { from: 3, to: 4 } },
+    { type: 'choice', key: 'pick', choose: 'skill', count: 1 },
+  ];
+
+  it('computes amounts and level ranges at the level', () => {
+    const at1 = grantPreview(grants, 1);
+    expect(at1.map((entry) => entry.active)).toEqual([true, false, true, false]);
+    expect(at1[0].amount).toEqual({ value: 2 });
+    expect(at1[2].amount).toEqual({ value: 0, ability: 'con', minimum: 2 });
+    const at9 = grantPreview(grants, 9);
+    expect(at9[0].amount).toEqual({ value: 4 });
+    expect(at9[1].amount).toEqual({ value: 18 });
+    expect(at9[3].active).toBe(false);
+    expect(grantPreview(grants, 4)[3]).toMatchObject({ active: true, giftNow: true });
   });
 });

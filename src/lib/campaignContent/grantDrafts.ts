@@ -6,7 +6,10 @@
  */
 import { MIN_TRAIT_OPTIONS, slugify, type TraitChoiceForm } from './optionDrafts';
 import type { LocalizedText } from '../srd/content';
-import { isDamageDice, type Grant } from '../srd/schema';
+import { inScope } from '../rules/srd521/choices';
+import { giftLevels } from '../rules/srd521/gifts';
+import { proficiencyBonus } from '../rules/srd521/proficiency';
+import { isDamageDice, type Ability, type Amount, type Grant } from '../srd/schema';
 
 /** Grant types the editor offers, in the order of the "Add mechanic" menu */
 export const EDITABLE_GRANTS = ['uses', 'roll-mode', 'save-proficiency', 'sense', 'resistance', 'hit-points', 'temp-hit-points', 'save-dc', 'extra-damage', 'spell-slots', 'reroll', 'gift', 'drawback'] as const;
@@ -131,4 +134,48 @@ export function traitChoiceProblem(choice: TraitChoiceForm | undefined, lang: st
     if (problem) return problem;
   }
   return null;
+}
+
+/**
+ * A number at a level: `value`, plus the modifier of `ability` (at least
+ * `minimum`) when the amount depends on the character's scores
+ */
+export interface PreviewAmount {
+  value: number;
+  ability?: Ability;
+  minimum?: number;
+}
+
+/** What one grant gives at a level (preview by level, M3 open point) */
+export interface GrantPreview {
+  /** Position in the list */
+  index: number;
+  grant: Grant;
+  /** The grant's level range includes the level */
+  active: boolean;
+  /** Uses, hit points, temporary hit points as they come out at the level */
+  amount?: PreviewAmount;
+  /** Gifts: the character receives this gift on reaching the level */
+  giftNow?: boolean;
+}
+
+function previewAmount(amount: Amount, level: number, base = 0): PreviewAmount {
+  if (typeof amount === 'number') return { value: base + amount };
+  if (amount === 'proficiency') return { value: base + proficiencyBonus(level) };
+  if ('perLevel' in amount) return { value: base + amount.perLevel * level };
+  return { value: base, ability: amount.ability, minimum: amount.minimum ?? 1 };
+}
+
+/** Every grant of a list at a character level (1 to 20), in list order; choices are left out */
+export function grantPreview(grants: readonly Grant[], level: number): GrantPreview[] {
+  return grants.flatMap((grant, index): GrantPreview[] => {
+    if (grant.type === 'choice') return [];
+    const active = inScope(grant.at, level);
+    const entry: GrantPreview = { index, grant, active };
+    if (!active) return [entry];
+    if (grant.type === 'uses' || grant.type === 'temp-hit-points') entry.amount = previewAmount(grant.amount, level);
+    if (grant.type === 'hit-points') entry.amount = grant.perLevel !== undefined ? { value: grant.perLevel * level } : grant.amount !== undefined ? previewAmount(grant.amount, level) : { value: 0 };
+    if (grant.type === 'gift') entry.giftNow = giftLevels(grant, level).includes(level);
+    return [entry];
+  });
 }
