@@ -21,7 +21,7 @@ import { IDLE_MS } from './limits';
 export type SessionPhase = 'signed-out' | 'second-factor' | 'locked' | 'ready';
 
 export class SessionError extends Error {
-  readonly code: 'credentials' | 'second-factor' | 'vault' | 'no-vault' | 'server' | 'signed-out' | 'locked' | 'not-member' | 'not-ready' | 'idle';
+  readonly code: 'credentials' | 'second-factor' | 'vault' | 'no-vault' | 'server' | 'signed-out' | 'locked' | 'not-member' | 'not-ready' | 'idle' | 'ended';
 
   constructor(code: SessionError['code']) {
     super(`Session: ${code}`);
@@ -61,10 +61,20 @@ export class Session {
   private readonly opened = new Map<string, OpenCampaign>();
   private lastUse = 0;
 
+  /** True after the server ended the session (password change, sign-out elsewhere, ban) */
+  ended = false;
+
   constructor(
     private readonly runtime: Runtime,
     private readonly now: () => number = Date.now,
-  ) {}
+  ) {
+    // An unlocked session the server no longer accepts forgets its keys at once
+    runtime.onUnauthorized = () => {
+      if (this.phase !== 'ready') return;
+      this.signOut();
+      this.ended = true;
+    };
+  }
 
   /** Signs out after IDLE_MS without use, so the keys leave memory; true when it did */
   expireIdle(): boolean {
@@ -75,6 +85,7 @@ export class Session {
 
   async signIn(identifier: string, password: string): Promise<SessionPhase> {
     this.signOut();
+    this.ended = false;
     const body = await fetchWire('/api/auth/login', { method: 'POST', body: JSON.stringify({ identifier, password }) }, loginWire, toError('credentials'));
     if (!body.user) throw new SessionError('credentials');
     this.userId = body.user.id;
@@ -125,6 +136,7 @@ export class Session {
 
   private ready(): Identity {
     if (this.expireIdle()) throw new SessionError('idle');
+    if (this.ended) throw new SessionError('ended');
     this.lastUse = this.now();
     if (this.phase === 'signed-out' || this.phase === 'second-factor') throw new SessionError('signed-out');
     if (!this.identity) throw new SessionError('locked');

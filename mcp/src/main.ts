@@ -10,7 +10,7 @@ import { GUIDE, INSTRUCTIONS } from './guide';
 import { serve, type ServerDefinition, type Tool } from './protocol';
 import { framed, serverUrl, WriteBudget } from './limits';
 import { installRuntime } from './runtime';
-import { Session } from './session';
+import { Session, SessionError } from './session';
 import { coreTools } from './tools/core';
 import { characterTools } from './tools/characters';
 import { codexTools } from './tools/codex';
@@ -20,7 +20,7 @@ import { journalTools } from './tools/journal';
 import { planningTools } from './tools/planning';
 import { questTools } from './tools/quests';
 import { worldTools } from './tools/world';
-import type { ToolContext } from './tools/context';
+import { explain, type ToolContext } from './tools/context';
 
 const toStderr = (...parts: unknown[]) => process.stderr.write(`${parts.map(String).join(' ')}\n`);
 console.log = toStderr;
@@ -48,6 +48,15 @@ const context: ToolContext = {
 const CONTENT_READS = /^((world|journal|plan|quest|codex|shop|encounter)_(list|read)|campaign_roster|calendar_get)$/;
 
 /** Read results that hold members' text are framed as data; tools that write take from the budget before they run; `writes` returning 0 means the tool takes itself (import) */
+/** A call that failed because the server ended the session says so, whatever the domain code reported */
+const noticed = (tool: Tool): Tool => ({
+  ...tool,
+  async call(input) {
+    const result = await tool.call(input);
+    return result.isError && session.ended ? { text: explain(new SessionError('ended')), isError: true } : result;
+  },
+});
+
 const guarded = (tool: Tool): Tool =>
   tool.readOnly
     ? CONTENT_READS.test(tool.name)
@@ -70,7 +79,7 @@ const guarded = (tool: Tool): Tool =>
 // Keys leave memory after an hour without tool calls, also when no call comes
 setInterval(() => session.expireIdle(), 60_000).unref();
 
-const tools = [...coreTools(context), ...worldTools(context), ...journalTools(context), ...planningTools(context), ...questTools(context), ...codexTools(context), ...characterTools(context), ...importTools(context), ...overviewTools(context)].map(guarded);
+const tools = [...coreTools(context), ...worldTools(context), ...journalTools(context), ...planningTools(context), ...questTools(context), ...codexTools(context), ...characterTools(context), ...importTools(context), ...overviewTools(context)].map(guarded).map(noticed);
 
 const server: ServerDefinition = {
   name: 'campaign-realms',

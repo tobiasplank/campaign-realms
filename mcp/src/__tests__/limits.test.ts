@@ -60,3 +60,32 @@ describe('idle sign-out', () => {
     }
   });
 });
+
+describe('session ended by the server', () => {
+  it('forgets everything on a 401 of an unlocked session and asks to reconnect', async () => {
+    const { installRuntime } = await import('../runtime');
+    const { Session, SessionError } = await import('../session');
+    const original = globalThis.fetch;
+    let status = 200;
+    const runtime = installRuntime(new URL('http://localhost:4321'), async () =>
+      new Response(JSON.stringify({ success: true, mfaRequired: false, user: { id: 'u1' } }), { status, headers: { 'content-type': 'application/json', 'set-cookie': 'sb=token; Path=/' } }),
+    );
+    try {
+      const session = new Session(runtime, () => 0);
+      await session.signIn('someone@example.test', 'secret');
+      // A 401 while not yet unlocked (wrong code, for example) changes nothing
+      status = 401;
+      await fetch('/api/anything');
+      expect(session.ended).toBe(false);
+      expect(runtime.jar.size).toBe(1);
+      session.phase = 'ready';
+      await fetch('/api/anything');
+      expect(session.ended).toBe(true);
+      expect(session.phase).toBe('signed-out');
+      expect(runtime.jar.size).toBe(0);
+      await expect(session.campaigns()).rejects.toEqual(new SessionError('ended'));
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+});

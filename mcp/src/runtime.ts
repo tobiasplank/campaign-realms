@@ -78,6 +78,8 @@ export function resolveTarget(input: string | URL | Request, base: URL): URL {
 export interface Runtime {
   base: URL;
   jar: CookieJar;
+  /** Called when the server answers 401 (the session was ended elsewhere) */
+  onUnauthorized: (() => void) | null;
 }
 
 /**
@@ -88,6 +90,7 @@ export interface Runtime {
  */
 export function installRuntime(base: URL, nativeFetch: typeof fetch = globalThis.fetch.bind(globalThis)): Runtime {
   const jar = new CookieJar();
+  const runtime: Runtime = { base, jar, onUnauthorized: null };
   const wrapped: typeof fetch = async (input, init) => {
     const url = resolveTarget(input, base);
     const headers = new Headers(input instanceof Request ? input.headers : undefined);
@@ -96,10 +99,11 @@ export function installRuntime(base: URL, nativeFetch: typeof fetch = globalThis
     headers.set('origin', base.origin);
     const response = await nativeFetch(url, { ...init, headers, redirect: 'manual' });
     jar.take(response.headers);
+    if (response.status === 401) runtime.onUnauthorized?.();
     return response;
   };
   globalThis.fetch = wrapped;
   Object.defineProperty(globalThis, 'localStorage', { value: new MemoryStorage(), configurable: true });
   Object.defineProperty(globalThis, 'sessionStorage', { value: new MemoryStorage(), configurable: true });
-  return { base, jar };
+  return runtime;
 }

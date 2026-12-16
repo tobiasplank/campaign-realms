@@ -26,6 +26,7 @@ const MESSAGES: Record<SessionError['code'], string> = {
   'no-vault': 'This account has no key vault yet; the user must set it up once in the web app.',
   server: 'The campaign server did not answer as expected. Try again later.',
   'not-member': 'No campaign with this id among the user\'s campaigns. Use list_campaigns.',
+  ended: 'The campaign server ended the session (for example after a password change or a sign-out on another device), so the keys left memory. Call the "connect" tool and show the user the link.',
   idle: 'The session was signed out after an hour without use, so the keys left memory. Call the "connect" tool and show the user the link.',
   'not-ready': 'The assistant is not active in this campaign: it is switched off or not every member agreed yet. The owner switches it on in the campaign settings; every member agrees on the campaign dashboard.',
 };
