@@ -1,7 +1,66 @@
-import { describe, expect, it } from 'vitest';
-import { CookieJar, MemoryStorage, resolveTarget } from '../runtime';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { APP_ONLY, CookieJar, installRuntime, MemoryStorage, mayRequest, resolveTarget } from '../runtime';
+
+const ID = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
+const OTHER = '01a240ba-49b1-7b35-aa51-8d1cce39a2ff';
+const at = (path: string) => new URL(path, 'http://localhost:4321');
 
 describe('MCP runtime (plan MCP server, M1)', () => {
+  const original = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = original;
+  });
+
+  it('lets reads and the assistant\'s own writes pass (D6)', () => {
+    expect(mayRequest('GET', at(`/api/campaigns/${ID}/inventory`))).toBe(true);
+    expect(mayRequest('post', at('/api/auth/login'))).toBe(true);
+    expect(mayRequest('POST', at('/api/auth/mfa/challenge'))).toBe(true);
+    expect(mayRequest('PUT', at(`/api/campaigns/${ID}/content/${OTHER}`))).toBe(true);
+    expect(mayRequest('PUT', at(`/api/campaigns/${ID}/journal?x=1`))).toBe(true);
+    expect(mayRequest('POST', at(`/api/campaigns/${ID}/planning-live`))).toBe(true);
+    expect(mayRequest('POST', at('/api/characters'))).toBe(true);
+    expect(mayRequest('PUT', at(`/api/characters/${OTHER}/sections/story`))).toBe(true);
+  });
+
+  it('refuses every write that stays in the app (D6)', () => {
+    const appOnly: [string, string][] = [
+      ['DELETE', `/api/campaigns/${ID}/content/${OTHER}`],
+      ['DELETE', `/api/campaigns/${ID}/journal`],
+      ['POST', `/api/campaigns/${ID}/quest-status`],
+      ['POST', `/api/campaigns/${ID}/inventory`],
+      ['POST', `/api/campaigns/${ID}/trades`],
+      ['POST', `/api/campaigns/${ID}/invites`],
+      ['POST', `/api/campaigns/${ID}/roster`],
+      ['POST', `/api/campaigns/${ID}/assistant`],
+      ['POST', `/api/campaigns/${ID}/keys`],
+      ['POST', `/api/campaigns/${ID}/sessions`],
+      ['POST', `/api/campaigns/${ID}/encounters`],
+      ['PATCH', `/api/campaigns/${ID}/settings`],
+      ['POST', `/api/characters/${OTHER}/approve`],
+      ['PATCH', `/api/characters/${OTHER}`],
+      ['DELETE', `/api/characters/${OTHER}`],
+      ['POST', '/api/campaigns/create'],
+      ['POST', '/api/invites/redeem'],
+      ['POST', '/api/user/password'],
+      ['POST', '/api/admin/users/ban'],
+      ['PUT', `/api/campaigns/${ID}/content/not-an-id`],
+      ['PUT', `/api/characters/${OTHER}/sections/../approve`],
+    ];
+    for (const [method, path] of appOnly) expect(mayRequest(method, at(path)), `${method} ${path}`).toBe(false);
+  });
+
+  it('answers refused writes itself, without a request to the server', async () => {
+    const native = vi.fn(async () => new Response('{}'));
+    installRuntime(at('/'), native);
+    const refused = await fetch(`/api/campaigns/${ID}/quest-status`, { method: 'POST', body: '{}' });
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({ success: false, error: APP_ONLY });
+    expect(native).not.toHaveBeenCalled();
+    await fetch(`/api/campaigns/${ID}/content/${OTHER}`, { method: 'PUT', body: '{}' });
+    await fetch(new Request(at(`/api/characters/${OTHER}`), { method: 'DELETE' }));
+    expect(native).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps, replaces and deletes cookies from Set-Cookie headers', () => {
     const jar = new CookieJar();
     const headers = new Headers();

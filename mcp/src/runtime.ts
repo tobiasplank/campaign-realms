@@ -6,6 +6,8 @@
  * same ground: a fetch that resolves paths against the campaign server,
  * sends and keeps the session cookies (in memory only) and the Origin
  * header, plus storages that live in memory. Nothing is written to disk.
+ * Writes outside the assistant's own (`ASSISTANT_WRITES`, decision D6) never
+ * leave the device.
  */
 
 /** Cookie jar of one session: name to value, in memory only */
@@ -75,6 +77,37 @@ export function resolveTarget(input: string | URL | Request, base: URL): URL {
   return url;
 }
 
+const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+
+/**
+ * The only writes the assistant may send (decision D6): signing in, campaign
+ * content, private journal entries, the planning live channel, a new
+ * character draft and its sections. Everything else stays an action of the
+ * member in the app: releasing quests and setting their status, approvals,
+ * confirming loot, trades and shop decisions, keys, invites, members,
+ * sessions and encounters, settings, consent, deleting anything, account and
+ * admin. A tool that would need one of them is refused here, before the
+ * request leaves the device, whatever the domain code underneath does.
+ */
+export const ASSISTANT_WRITES: readonly { method: string; path: RegExp }[] = [
+  { method: 'POST', path: /^\/api\/auth\/login$/ },
+  { method: 'POST', path: /^\/api\/auth\/mfa\/challenge$/ },
+  { method: 'PUT', path: new RegExp(`^/api/campaigns/${ID}/content/${ID}$`) },
+  { method: 'PUT', path: new RegExp(`^/api/campaigns/${ID}/journal$`) },
+  { method: 'POST', path: new RegExp(`^/api/campaigns/${ID}/planning-live$`) },
+  { method: 'POST', path: /^\/api\/characters$/ },
+  { method: 'PUT', path: new RegExp(`^/api/characters/${ID}/sections/[a-z_]+$`) },
+];
+
+/** Reads always pass; a write only when it is one of the assistant's own */
+export function mayRequest(method: string, url: URL): boolean {
+  const verb = method.toUpperCase();
+  if (verb === 'GET' || verb === 'HEAD') return true;
+  return ASSISTANT_WRITES.some((allowed) => allowed.method === verb && allowed.path.test(url.pathname));
+}
+
+export const APP_ONLY = 'This action is only possible in the CampaignRealms app; the assistant does not do it. Ask the user to do it there.';
+
 export interface Runtime {
   base: URL;
   jar: CookieJar;
@@ -85,7 +118,8 @@ export interface Runtime {
 /**
  * Replaces the global fetch and storages. Every request goes to `base` only,
  * with the jar's cookies and the Origin header Astro's CSRF check expects;
- * answers update the jar. Redirects are not followed, so cookies of every
+ * answers update the jar. Writes the assistant may not send are answered
+ * with 403 here. Redirects are not followed, so cookies of every
  * step are kept.
  */
 export function installRuntime(base: URL, nativeFetch: typeof fetch = globalThis.fetch.bind(globalThis)): Runtime {
@@ -93,6 +127,8 @@ export function installRuntime(base: URL, nativeFetch: typeof fetch = globalThis
   const runtime: Runtime = { base, jar, onUnauthorized: null };
   const wrapped: typeof fetch = async (input, init) => {
     const url = resolveTarget(input, base);
+    const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+    if (!mayRequest(method, url)) return Response.json({ success: false, error: APP_ONLY }, { status: 403 });
     const headers = new Headers(input instanceof Request ? input.headers : undefined);
     new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
     if (jar.size > 0) headers.set('cookie', jar.header());
