@@ -9,11 +9,14 @@
  * an entry from
  * `/api/srd/<kind>/<slug>` with the platform's overrides applied. The
  * routes need a signed-in member, so the tools ask for the session first.
- * Every entry carries the SRD notice of the app ([LEGAL-2]).
+ * Every entry carries the SRD notice of the app ([LEGAL-2]). `rules_lookup`
+ * gives the summaries of conditions and standard actions the character
+ * sheet shows (`characters.conditions.rules`, `characters.sheet.actions`).
  */
 import type { Tool, ToolResult } from '../protocol';
 import { choice, count, only, text } from '../input';
 import { loadTranslations, type Locale } from '../../../src/i18n';
+import type { TranslationDictionary } from '../../../src/i18n/en';
 import { fetchSrdEntry, fetchSrdNames } from '../../../src/lib/srd/client';
 import { SRD_LIBRARY_KINDS, type SrdLibraryKind } from '../../../src/lib/campaignContent/resolve';
 import { localize } from '../../../src/lib/srd/content';
@@ -63,6 +66,27 @@ export function factsText(facts: { level?: number; school?: string; challengeRat
 export function dataText(data: unknown): string {
   const json = JSON.stringify(data);
   return json.length > DATA_MAX ? `${json.slice(0, DATA_MAX)}... (cut)` : json;
+}
+
+export interface RuleEntry {
+  kind: 'condition' | 'action';
+  key: string;
+  name: string;
+  text: string;
+}
+
+/** Conditions and standard actions as the character sheet explains them */
+export function ruleEntries(dictionary: TranslationDictionary): RuleEntry[] {
+  const names: Record<string, string> = { ...dictionary.contentWizard.vocabulary.conditions, exhaustion: dictionary.characters.conditions.exhaustion };
+  const conditions = Object.entries(dictionary.characters.conditions.rules).map(([key, text]): RuleEntry => ({ kind: 'condition', key, name: names[key] ?? key, text }));
+  const actions = Object.entries(dictionary.characters.sheet.actions).map(([key, action]): RuleEntry => ({ kind: 'action', key, name: action.name, text: action.summary }));
+  return [...conditions, ...actions];
+}
+
+/** Entries whose key or name contains every word; empty query lists all */
+export function findRules(entries: readonly RuleEntry[], query: string): RuleEntry[] {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  return entries.filter((entry) => words.every((word) => fold(entry.key).includes(word) || fold(entry.name).includes(word)));
 }
 
 /** Names per language: the routes send the account's language (else the asked one) and English */
@@ -162,6 +186,30 @@ export function srdTools({ session }: ToolContext): Tool[] {
         } catch (err) {
           return fail(explain(err));
         }
+      },
+    },
+    {
+      name: 'rules_lookup',
+      title: 'Look up a condition or action',
+      description: 'Explains conditions (Prone, Grappled, Exhaustion, ...) and the standard actions (Dodge, Help, Ready, ...) as the character sheet does, in English or German. Without a query it lists all of them.',
+      inputSchema: {
+        type: 'object',
+        properties: { query: { type: 'string', description: 'Name in English or the member\'s language, e.g. "prone" or "Liegend".' }, language: { type: 'string', enum: ['en', 'de'], description: 'Default en.' } },
+        additionalProperties: false,
+      },
+      readOnly: true,
+      async call(input) {
+        only(input, ['query', 'language']);
+        const query = text(input, 'query', 80, false);
+        const lang: Locale = choice(input, 'language', ['en', 'de'] as const, 'en');
+        const [dictionary, english] = await Promise.all([loadTranslations(lang), loadTranslations('en')]);
+        const own = ruleEntries(dictionary);
+        // English names find the entry in any language
+        const keys = new Set([...findRules(own, query), ...findRules(ruleEntries(english), query)].map((entry) => `${entry.kind}:${entry.key}`));
+        const found = own.filter((entry) => keys.has(`${entry.kind}:${entry.key}`));
+        if (!found.length) return { text: 'No condition or standard action matches. For spells, items, monsters and class features use srd_search.' };
+        const lines = found.map((entry) => `- ${entry.kind} ${entry.name}: ${entry.text}`);
+        return { text: [...lines, '', dictionary.srdEntry.notice].join('\n'), structured: { results: found.map((entry) => ({ kind: entry.kind, key: entry.key })) } };
       },
     },
   ];

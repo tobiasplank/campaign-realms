@@ -27,3 +27,18 @@ describe('SRD lookups (plan MCP server, rules)', () => {
     expect(dataText({ text: 'x'.repeat(9000) })).toMatch(/\.\.\. \(cut\)$/);
   });
 });
+
+describe('rules_lookup (plan MCP server, rules)', () => {
+  it('explains conditions and standard actions as the sheet does, in both languages', async () => {
+    const { ruleEntries, findRules } = await import('../tools/srd');
+    const { en } = await import('../../../src/i18n/en');
+    const { de } = await import('../../../src/i18n/de');
+    const english = ruleEntries(en);
+    expect(findRules(english, 'prone')).toEqual([{ kind: 'condition', key: 'prone', name: 'Prone', text: en.characters.conditions.rules.prone }]);
+    expect(findRules(english, 'dodge').map((entry) => entry.key)).toEqual(['dodge']);
+    expect(findRules(english, 'exhaustion')[0]?.name).toBe('Exhaustion');
+    expect(findRules(ruleEntries(de), 'liegend').map((entry) => entry.key)).toEqual(['prone']);
+    expect(findRules(english, 'beholder')).toEqual([]);
+    expect(findRules(english, '').length).toBe(english.length);
+  });
+});
