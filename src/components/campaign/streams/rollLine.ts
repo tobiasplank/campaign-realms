@@ -6,7 +6,7 @@
 import type { TranslationDictionary } from '../../../i18n/en';
 import { rollTotal, type StreamRoll } from '../../../lib/campaign/rollStream';
 import { formatMessage } from '../../../lib/ui/format';
-import { localDice } from '../../play/useRoller';
+import { localDice } from '../../../lib/play/dice';
 
 /** What the entry is about: the wizard occasion, the sheet's label or the cast spell */
 export function occasionText(roll: StreamRoll, t: TranslationDictionary['rollStream']): string {

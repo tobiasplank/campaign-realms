@@ -26,7 +26,8 @@ import { UNARMED_STRIKE, weaponAttacks, type WeaponAttack } from '../../../lib/p
 import { equip, handednessOf, setGrip, unequip, type Equipped, type ItemLike } from '../../../lib/play/equipment';
 import { conditionLevel, stageName } from '../../../lib/items/conditions';
 import { formatMessage } from '../../../lib/ui/format';
-import { localDice, type Roller } from '../../play/useRoller';
+import type { Roller } from '../../play/useRoller';
+import { localDice } from '../../../lib/play/dice';
 import type { RulesLabels } from '../labels';
 import { useItemCareContext } from '../useItemCare';
 import ConditionRing from './ConditionRing';

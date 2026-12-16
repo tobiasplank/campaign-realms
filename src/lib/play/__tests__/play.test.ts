@@ -4,7 +4,7 @@ import { deriveCharacterSheet } from '../../rules/srd521/derive';
 import { srd } from '../../rules/srd521/__tests__/fixtures';
 import { parsePremade, type PremadeRow } from '../../premade/premade';
 import { UNARMED_STRIKE, weaponAttacks } from '../attacks';
-import { parseDice, rollD20, rollFormula, type Rng } from '../dice';
+import { localDice, parseDice, rollD20, rollFormula, type Rng } from '../dice';
 import {
   applyDamage,
   applyDeathSave,
@@ -250,5 +250,12 @@ describe('limits and attacks from SRD characters', () => {
     const greataxe = attacks.find((attack) => attack.ref.endsWith('greataxe'));
     expect(greataxe).toMatchObject({ attackBonus: str + sheet.proficiencyBonus, damage: `1d12+${str}`, damageType: 'slashing', proficient: true });
     expect(attacks.at(-1)).toMatchObject({ ref: UNARMED_STRIKE, damage: String(1 + str) });
+  });
+});
+
+describe('dice notation in the reader\'s language', () => {
+  it('writes the language\'s die letter', () => {
+    expect(localDice('2d6+1d4+3', { dieSymbol: 'W' })).toBe('2W6+1W4+3');
+    expect(localDice('d20', { dieSymbol: 'd' })).toBe('d20');
   });
 });

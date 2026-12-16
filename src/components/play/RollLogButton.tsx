@@ -11,13 +11,13 @@ import FloatingActionButton from '../base/FloatingActionButton';
 import Icon from '../base/Icon';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
-import { DIE_SIZES, type DieSize } from '../../lib/play/dice';
+import { DIE_SIZES, localDice, type DieSize } from '../../lib/play/dice';
 import { addTrayDie, trayCounts } from '../../lib/play/diceTray';
 import { clearRollLog, restoreRollLog } from '../../lib/play/rollLog';
 import { useRollLog } from './useRollLog';
 import { formatMessage } from '../../lib/ui/format';
 import { showUndoToast } from '../../lib/ui/toast';
-import { localDice, rollDetail, useRoller } from './useRoller';
+import { rollDetail, useRoller } from './useRoller';
 
 interface RollLogButtonProps {
   userId: string;

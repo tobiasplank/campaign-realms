@@ -6,6 +6,9 @@
 /** Returns an integer from 1 to `sides` */
 export type Rng = (sides: number) => number;
 
+/** A formula in the reader's notation (`2W6+3` in German); `dieSymbol` is the language's die letter */
+export const localDice = (formula: string, labels: { dieSymbol: string }): string => formula.replace(/(\d*)d(\d+)/g, `$1${labels.dieSymbol}$2`);
+
 export const DIE_SIZES = [4, 6, 8, 10, 12, 20, 100] as const;
 export type DieSize = (typeof DIE_SIZES)[number];
 
