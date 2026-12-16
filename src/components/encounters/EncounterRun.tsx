@@ -24,7 +24,6 @@ import { AttackLog, AttackPanel, ResultChips, type ReactionPreset } from './Enco
 import ReactionPrompt from './ReactionPrompt';
 import ActionMenu from '../base/ActionMenu';
 import InitiativeTrack from './InitiativeTrack';
-import { scrollBehavior } from '../../lib/ui/motion';
 import { lastRecordSeq, reactionTriggers } from '../../lib/encounters/reactions';
 import { playerView, unveilEvent } from '../../lib/encounters/conceal';
 import ActionResult from './ActionResult';
@@ -45,6 +44,11 @@ import { rollD20 } from '../../lib/play/dice';
 import HpControl from './HpControl';
 import { decidedResult, deriveState, nextTurn, pursuitExhaustion, type AttackRecord, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import Alert from '../base/Alert';
+import DetailDrawer from '../base/DetailDrawer';
+import ProgressBar from '../base/ProgressBar';
+import EncounterStage from './EncounterStage';
+import GroupHp from './GroupHp';
+import Checkbox from '../base/Checkbox';
 import { PursuitPanel, PursuitStart } from './EncounterPursuit';
 import type { ChaseValues, PursuitQuarry, PursuitSettings } from '../../lib/encounters/pursuit';
 
@@ -132,6 +136,10 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   const [reactionPreset, setReactionPreset] = useState<ReactionPreset | undefined>(undefined);
   /** Players: reaction prompts answered or dismissed, and when each one first showed */
   const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
+  /** Combatant whose full controls are open in the drawer (S1) */
+  const [detail, setDetail] = useState<string | null>(null);
+  /** DM roles: combatants chosen for damage or healing at once (S1 quick input) */
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   const reactionsSince = useRef(lastRecordSeq(state));
   const promptSeen = useRef(new Map<string, number>());
   const [now, setNow] = useState(() => Date.now());
@@ -370,6 +378,17 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   }, [isDm, busy, state.combatants]);
 
   /** Player characters: the owner's browser books the change into the sheet (P6b) */
+  /** Damage or healing for every chosen combatant in one go; combatants without tracked values are left out */
+  const changeGroupHp = (change: 'damage' | 'heal', amount: number) => {
+    const events = state.combatants
+      .filter((item) => picked?.has(item.pid))
+      .flatMap((item): OutgoingEvent[] => {
+        if (item.kind === 'pc') return [{ scope: 'all', event: { t: 'pchp', pid: item.pid, change, amount } }];
+        const next = applyHpChange(item.hp, change, amount);
+        return next ? [{ scope: 'gm', event: { t: 'hp', pid: item.pid, change, amount } }, ...followHp(item, next)] : [];
+      });
+    if (events.length > 0) void send('hp:group', events);
+  };
   const changePcHp = (item: Combatant, change: HpChange, amount: number) => {
     if (change === 'max') return;
     void send(`hp:${item.pid}`, [{ scope: 'all', event: { t: 'pchp', pid: item.pid, change, amount } }]);
@@ -432,8 +451,8 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   const showDecided = decided !== null && decided !== dismissed && !state.pursuit;
   /** Corrections show when DM roles open them (in the lobby too: ties, values, the order list) */
   const correcting = isDm && corrections;
-  /** DM roles see combatants, the turn and the log side by side where there is room (G6) */
-  const columns = isDm && !lobby && !chasing;
+  /** The running fight is a stage: combatants and the log beside the turn (S1); the lobby and pursuits keep one column */
+  const stage = !lobby && !chasing;
   const ownInFight = state.combatants.filter((item) => item.kind === 'pc' && mine(item));
 
   /** Results of this turn against a combatant */
@@ -702,8 +721,63 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
     );
   };
 
-  return (
-    <section className="space-y-4 rounded-xl border border-line-accent bg-surface p-5" aria-labelledby="running-encounter">
+  /** Combatants beside the turn as short rows; a row opens its full controls in the drawer (S1) */
+  const togglePick = (pid: string, on: boolean) =>
+    setPicked((previous) => {
+      const next = new Set(previous ?? []);
+      if (on) next.add(pid);
+      else next.delete(pid);
+      return next;
+    });
+  const sideRows = (
+    <div className="space-y-2">
+    {isDm && (
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button size="sm" variant="ghost" icon="list-checks" aria-pressed={picked !== null} onClick={() => setPicked((previous) => (previous ? null : new Set()))}>
+          {dictionary.encounters.stage.pickSeveral}
+        </Button>
+      </div>
+    )}
+    {isDm && picked && <GroupHp count={picked.size} busy={busy !== null} dictionary={dictionary} onApply={changeGroupHp} />}
+    <ol className="space-y-1.5" aria-label={t.order}>
+      {state.combatants.map((item) => {
+        const active = item.pid === state.turn;
+        const hp = item.pc ? { hp: item.pc.hp, hpMax: item.pc.hpMax } : isDm && item.hp ? item.hp : null;
+        const health = item.pc ? (item.pc.dead ? t.dead : item.pc.dying ? t.dying : null) : isDm ? null : t.health[item.health];
+        const marks = [...item.conditions.map((condition) => conditionNames[condition]), ...(item.concentrating ? [dictionary.encounters.run.track.concentrating] : [])];
+        return (
+          <li key={item.pid} id={`combatant-${item.pid}`} className={`flex flex-wrap items-center rounded-lg border ${active ? 'border-line-accent bg-surface-hover' : 'border-line-subtle bg-surface'}`}>
+            {picked && <Checkbox className="pl-2" checked={picked.has(item.pid)} onChange={(on) => togglePick(item.pid, on)} label={formatMessage(dictionary.encounters.stage.pick, { name: item.name })} hideLabel />}
+            <button type="button" className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left" aria-current={active ? 'true' : undefined} aria-haspopup="dialog" onClick={() => setDetail(item.pid)}>
+              <span className="w-7 shrink-0 text-center font-mono text-sm font-bold text-gold">{item.initiative ?? '–'}</span>
+              <CombatantAvatar combatant={item} portraits={portraits} size="sm" />
+              <span className="min-w-0 flex-1 space-y-0.5">
+                <span className="flex items-center gap-1 text-sm font-semibold text-fg">
+                  {active && <Icon name="chevron-right" className="text-accent" />}
+                  <span className="truncate">{item.name}</span>
+                  {isDm && item.hidden && <Icon name="eye-off" label={t.hiddenFromPlayers} className="text-fg-muted" />}
+                </span>
+                {hp && <ProgressBar value={hp.hp} max={hp.hpMax} label={formatMessage(t.hpValue, { hp: hp.hp, hpMax: hp.hpMax })} aside={`${hp.hp}/${hp.hpMax}`} />}
+                {(health || marks.length > 0 || item.gaveUp) && (
+                  <span className="block truncate text-2xs text-warning">{[health, item.gaveUp ? t.gaveUp : null, marks.length > 0 ? andList.format(marks) : null].filter(Boolean).join(' · ')}</span>
+                )}
+              </span>
+            </button>
+            {isDm && results(item).length > 0 && (
+              <div className="basis-full px-2 pb-2">
+                <ResultChips dictionary={dictionary} records={results(item)} isDm={isDm} busy={busy !== null} name={nameOf} onResolve={(record, outcome) => void resolve(record, outcome)} />
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+    </div>
+  );
+  const detailItem = detail ? state.combatants.find((item) => item.pid === detail) : undefined;
+
+  const card = (
+    <section className="space-y-4 rounded-xl border border-line-accent bg-surface p-3 sm:p-5" aria-labelledby="running-encounter">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h2 id="running-encounter" className="flex items-center gap-2 font-serif text-xl font-semibold text-heading">
@@ -847,7 +921,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
           state={state}
           next={next?.pid ?? null}
           portraits={portraits}
-          onSelect={(item) => document.getElementById(`combatant-${item.pid}`)?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })}
+          onSelect={(item) => setDetail(item.pid)}
         />
       )}
 
@@ -878,18 +952,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
         </ul>
       )}
 
-      {/* DM roles on wide screens (G6): combatants, the turn and the log side by side */}
-      <div className="@container">
-      <div
-        className={
-          !columns
-            ? 'space-y-4'
-            : state.attacks.length > 0
-              ? 'grid gap-4 @5xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)_minmax(0,20rem)] @5xl:items-start'
-              : 'grid gap-4 @5xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] @5xl:items-start'
-        }
-      >
-      <div className="min-w-0 space-y-4 empty:hidden">
+      <div className="space-y-4">
 
       {!lobby && !chasing && current && !state.ended && (
         <section className="space-y-2" aria-labelledby="now-acting">
@@ -984,12 +1047,11 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
         />
       )}
       </div>
-      <div className="min-w-0 empty:hidden @5xl:order-last">
-        {!lobby && <AttackLog dictionary={dictionary} state={state} isDm={isDm} busy={busy !== null} open={columns} onResolve={(record, outcome) => void resolve(record, outcome)} />}
-      </div>
 
-      <div className="min-w-0 empty:hidden @5xl:order-first">
-      {lobby && !correcting ? null : state.combatants.length === 0 ? (
+      {chasing && <AttackLog dictionary={dictionary} state={state} isDm={isDm} busy={busy !== null} onResolve={(record, outcome) => void resolve(record, outcome)} />}
+
+      {/* The lobby and pursuits keep the list in the card; the running fight shows it beside the turn */}
+      {stage || (lobby && !correcting) ? null : state.combatants.length === 0 ? (
         <p className="text-sm text-fg-muted">{t.empty}</p>
       ) : (
         <ol className="space-y-1.5" aria-label={t.order}>
@@ -1008,9 +1070,6 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
           })}
         </ol>
       )}
-      </div>
-      </div>
-      </div>
 
       {turnBar && (
         <div className="realm-turn-bar">
@@ -1020,5 +1079,30 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
         </div>
       )}
     </section>
+  );
+
+  if (!stage) return card;
+  return (
+    <>
+      <EncounterStage
+        combatants={{ title: t.order, icon: 'users', content: sideRows }}
+        log={{
+          title: formatMessage(dictionary.encounters.attack.logCount, { count: state.attacks.length }),
+          icon: 'scroll-text',
+          content:
+            state.attacks.length > 0 ? (
+              <AttackLog dictionary={dictionary} state={state} isDm={isDm} busy={busy !== null} framed={false} onResolve={(record, outcome) => void resolve(record, outcome)} />
+            ) : (
+              <p className="text-xs text-fg-muted">{dictionary.encounters.stage.noActions}</p>
+            ),
+        }}
+        labels={{ show: dictionary.encounters.stage.showPanel, hide: dictionary.encounters.stage.hidePanel, close: dictionary.ui.close }}
+      >
+        {card}
+      </EncounterStage>
+      <DetailDrawer open={!!detailItem} title={detailItem?.name ?? ''} subtitle={detailItem ? sides[detailItem.side] : undefined} onClose={() => setDetail(null)} closeLabel={dictionary.ui.close}>
+        {detailItem && <div className="flex flex-wrap items-center gap-3">{row(detailItem, false)}</div>}
+      </DetailDrawer>
+    </>
   );
 }

@@ -522,12 +522,12 @@ interface AttackLogProps {
   busy: boolean;
   /** DM roles: sets or replaces an outcome */
   onResolve: (record: AttackRecord, outcome: AttackOutcome) => void;
-  /** Starts open (the DM's log column, G6) */
-  open?: boolean;
+  /** false: the plain list for the stage's log panel, which has its own heading (S1); otherwise collapsed in a box */
+  framed?: boolean;
 }
 
-/** The recent actions, collapsed by default */
-export function AttackLog({ dictionary, state, isDm, busy, onResolve, open = false }: AttackLogProps) {
+/** The recent actions */
+export function AttackLog({ dictionary, state, isDm, busy, onResolve, framed = true }: AttackLogProps) {
   const t = dictionary.encounters.attack;
   const [filter, setFilter] = useState<LogFilter>('all');
   if (state.attacks.length === 0) return null;
@@ -544,17 +544,17 @@ export function AttackLog({ dictionary, state, isDm, busy, onResolve, open = fal
       {label}
     </button>
   );
-  return (
-    <details className="group rounded-lg border border-line-subtle bg-surface" open={open}>
-      <summary className="cursor-pointer px-3 py-2 text-2xs font-semibold uppercase tracking-wider text-fg-muted">{formatMessage(t.logCount, { count: state.attacks.length })}</summary>
+  const pad = framed ? 'px-3 ' : '';
+  const body = (
+    <>
       {(sides.length > 1 || waiting) && (
-        <div className="flex flex-wrap gap-1.5 px-3 pb-2" role="group" aria-label={t.logFilter}>
+        <div className={`flex flex-wrap gap-1.5 ${pad}pb-2`} role="group" aria-label={t.logFilter}>
           {filterChip('all', t.logAll)}
           {sides.length > 1 && sides.map((side) => filterChip(side, dictionary.encounters.sides[side]))}
           {waiting && filterChip('open', t.logOpen)}
         </div>
       )}
-      <ol className="space-y-1.5 px-3 pb-3">
+      <ol className={`space-y-1.5 ${pad}pb-3`}>
         {recent.map((record) => (
           <li key={`${record.seq}:${record.target}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-line-subtle bg-surface px-3 py-1.5 text-xs">
             <span className="min-w-0 flex-1 text-fg-secondary">{attackLine(record, name, dictionary)}</span>
@@ -587,6 +587,13 @@ export function AttackLog({ dictionary, state, isDm, busy, onResolve, open = fal
           </li>
         ))}
       </ol>
+    </>
+  );
+  if (!framed) return body;
+  return (
+    <details className="group rounded-lg border border-line-subtle bg-surface">
+      <summary className="cursor-pointer px-3 py-2 text-2xs font-semibold uppercase tracking-wider text-fg-muted">{formatMessage(t.logCount, { count: state.attacks.length })}</summary>
+      {body}
     </details>
   );
 }

@@ -4940,6 +4940,52 @@ textarea.realm-input {
   }
 }
 
+/* Stage of a running fight (S1): the turn in a middle of fixed width, the
+   combatants left and the log right in the free room; EncounterStage measures
+   the stage and only adds --wide when both fit (STAGE_WIDE_MIN) */
+.realm-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.realm-stage--wide {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1fr) minmax(0, 46rem) minmax(16rem, 1fr);
+  align-items: start;
+}
+
+.realm-stage__main {
+  min-width: 0;
+}
+
+.realm-stage__side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 24rem;
+  max-height: calc(100dvh - 7rem);
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.75rem;
+  background: var(--realm-bg-card);
+}
+
+/* Both panels lean against the middle, so the free room stays at the edges */
+.realm-stage__side[data-side='combatants'] {
+  justify-self: end;
+}
+
+.realm-stage__scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 /* Initiative track (G6): the turn order as pictures across a running fight;
    the acting combatant large and framed, the next one marked */
 .realm-initiative-track {
