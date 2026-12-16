@@ -11,11 +11,11 @@ import type { TranslationDictionary } from '../../i18n/en';
 import { hasSpells } from '../../lib/rules/srd521/featureSpells';
 import { ABILITIES, SKILLS, type Ability } from '../../lib/srd/schema';
 import type { RulesContent } from '../../lib/rules/srd521/content';
-import type { CharacterSheet, DerivedFeature } from '../../lib/rules/srd521/types';
+import type { CharacterSheet } from '../../lib/rules/srd521/types';
 import { formatMessage } from '../../lib/ui/format';
 import type { RollKind } from '../../lib/play/rollLog';
 import type { Roller } from '../play/useRoller';
-import type { RulesLabels } from './labels';
+import { featureName, type RulesLabels } from './labels';
 import SearchAlias from './sheet/SearchAlias';
 import InfoDot from './sheet/InfoDot';
 import { searchId, useSearchFilter } from './sheet/searchContext';
@@ -62,27 +62,6 @@ export function Rollable({
       {children}
     </button>
   );
-}
-
-export function featureName(feature: DerivedFeature, content: RulesContent, labels: RulesLabels): string {
-  if (feature.source === 'class') {
-    return labels.text(content.get('class', feature.ref)?.data.features.find((item) => item.key === feature.key)?.name) || feature.key;
-  }
-  if (feature.source === 'subclass') {
-    return labels.text(content.get('subclass', feature.ref)?.data.features.find((item) => item.key === feature.key)?.name) || feature.key;
-  }
-  if (feature.source === 'species') {
-    return labels.text(content.get('species', feature.ref)?.data.traits.find((item) => item.key === feature.key)?.name) || feature.key;
-  }
-  return labels.text(content.get('feat', feature.ref)?.data.benefits.find((item) => item.key === feature.key)?.name) || feature.key;
-}
-
-/** Rules text of a derived feature */
-export function featureDescription(feature: DerivedFeature, content: RulesContent, labels: RulesLabels): string {
-  if (feature.source === 'class') return labels.text(content.get('class', feature.ref)?.data.features.find((item) => item.key === feature.key)?.description);
-  if (feature.source === 'subclass') return labels.text(content.get('subclass', feature.ref)?.data.features.find((item) => item.key === feature.key)?.description);
-  if (feature.source === 'species') return labels.text(content.get('species', feature.ref)?.data.traits.find((item) => item.key === feature.key)?.description);
-  return labels.text(content.get('feat', feature.ref)?.data.benefits.find((item) => item.key === feature.key)?.description);
 }
 
 export function CombatStats({ sheet, labels, dictionary }: Omit<SheetProps, 'content' | 'roller'>) {

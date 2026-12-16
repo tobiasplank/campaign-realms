@@ -9,7 +9,7 @@ import { localize, parseContentRef, type ContentKind, type LocalizedText } from 
 import type { TakenSource } from '../../lib/rules/srd521/sources';
 import { refKey, type RulesContent } from '../../lib/rules/srd521/content';
 import type { ResolvedBuild } from '../../lib/rules/srd521/choices';
-import type { ChoiceSlot, Issue } from '../../lib/rules/srd521/types';
+import type { ChoiceSlot, DerivedFeature, Issue } from '../../lib/rules/srd521/types';
 import { formerLineage, type CharacterReferences } from '../../lib/rules/srd521/references';
 import type { EquipmentOption } from '../../lib/srd/schema';
 
@@ -165,4 +165,25 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
     modifier: (value) => (value >= 0 ? `+${value}` : `${value}`),
     gp,
   };
+}
+
+export function featureName(feature: DerivedFeature, content: RulesContent, labels: RulesLabels): string {
+  if (feature.source === 'class') {
+    return labels.text(content.get('class', feature.ref)?.data.features.find((item) => item.key === feature.key)?.name) || feature.key;
+  }
+  if (feature.source === 'subclass') {
+    return labels.text(content.get('subclass', feature.ref)?.data.features.find((item) => item.key === feature.key)?.name) || feature.key;
+  }
+  if (feature.source === 'species') {
+    return labels.text(content.get('species', feature.ref)?.data.traits.find((item) => item.key === feature.key)?.name) || feature.key;
+  }
+  return labels.text(content.get('feat', feature.ref)?.data.benefits.find((item) => item.key === feature.key)?.name) || feature.key;
+}
+
+/** Rules text of a derived feature */
+export function featureDescription(feature: DerivedFeature, content: RulesContent, labels: RulesLabels): string {
+  if (feature.source === 'class') return labels.text(content.get('class', feature.ref)?.data.features.find((item) => item.key === feature.key)?.description);
+  if (feature.source === 'subclass') return labels.text(content.get('subclass', feature.ref)?.data.features.find((item) => item.key === feature.key)?.description);
+  if (feature.source === 'species') return labels.text(content.get('species', feature.ref)?.data.traits.find((item) => item.key === feature.key)?.description);
+  return labels.text(content.get('feat', feature.ref)?.data.benefits.find((item) => item.key === feature.key)?.description);
 }
