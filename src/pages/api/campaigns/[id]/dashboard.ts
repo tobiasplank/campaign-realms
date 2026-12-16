@@ -3,7 +3,9 @@
  *
  * GET   open items of the "Needs you" zone as plaintext ids (RLS applies;
  *       DM roles get party requests, unapproved characters and answered
- *       proposals, players the proposals sent to their characters)
+ *       proposals, players the proposals sent to their characters); DM roles
+ *       also get every member's last heartbeat for the readiness overview (S7),
+ *       players their own completed characters still waiting for approval
  * POST  records that the member is online (dashboard and every campaign
  *       page) and returns the start of the "since your last visit" window
  *       (null on the first visit) plus the entries marked read after it
@@ -12,7 +14,7 @@
 import type { APIRoute } from 'astro';
 import { json, readJsonOrNull } from '../../../../lib/http';
 import { contentError, contentRequest } from '../../../../lib/campaignContent/server';
-import { loadCampaignAttention } from '../../../../lib/campaign/players';
+import { listUnapprovedCharacters, loadCampaignAttention } from '../../../../lib/campaign/players';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { isUuid } from '../../../../lib/validate';
@@ -34,9 +36,16 @@ export const GET: APIRoute = async (context) => {
   if (!campaign || (!member && campaign.owner_id !== userId)) return contentError('notFound', 404, locale);
   const role = campaign.owner_id === userId ? 'owner' : toCampaignRole(member?.role);
 
+  const isDm = isCampaignDm(role);
   try {
-    const attention = await loadCampaignAttention(supabase, campaignId, userId, isCampaignDm(role));
-    return json({ success: true, attention });
+    const [attention, visits, waiting] = await Promise.all([
+      loadCampaignAttention(supabase, campaignId, userId, isDm),
+      isDm ? supabase.from('campaign_member_visits').select('user_id, seen_at').eq('campaign_id', campaignId) : Promise.resolve({ data: [], error: null }),
+      isDm ? Promise.resolve([]) : listUnapprovedCharacters(supabase, campaignId, userId),
+    ]);
+    if (visits.error) throw visits.error;
+    const presence = (visits.data ?? []).map((row) => ({ userId: row.user_id, seenAt: row.seen_at }));
+    return json({ success: true, attention, presence, waiting });
   } catch (err) {
     console.error('[dashboard] Loading open items failed:', errorCode(err));
     return contentError('loadFailed', 500, locale);

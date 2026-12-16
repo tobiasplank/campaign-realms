@@ -14,6 +14,11 @@
  *   on, a row above them names the wiki entries that are new for the member
  *   (wiki/reads.ts).
  *
+ * - "Ready for the session" (S7, plan 20261215_plan_session_one_feedback.md):
+ *   DM roles see one line per player (character complete, approved, play
+ *   state shared, online) with the fix for every problem; players see their
+ *   own line. Computed by `sessionReadiness` (lib/campaign/readiness.ts).
+ *
  * Names are decrypted in the browser; the server sees ids only.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -26,11 +31,12 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
-import { campaignCharacterPath, characterPath } from '../../../lib/characters/paths';
+import { campaignCharacterPath, characterEditPath, characterPath } from '../../../lib/characters/paths';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import { attentionCount, campaignLogsPath, characterReviewPath, groupLogEntries, logGroupTarget, type LogGroup, type TargetContext } from '../../../lib/campaign/dashboard';
 import { DEFAULT_LOG_FILTER, loadLogPage, type LogEntry, type LogSeverity } from '../../../lib/campaign/logs';
-import type { CampaignAttention } from '../../../lib/campaign/players';
+import type { AttentionCharacter, CampaignAttention } from '../../../lib/campaign/players';
+import { sessionReadiness, type PlayerReadiness } from '../../../lib/campaign/readiness';
 import { acceptPartyRequest, leaveParty } from '../../../lib/campaign/parties';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
@@ -89,10 +95,26 @@ const attentionWire: Parser<CampaignAttention> = obj({
   proposals: arr(attentionCharacterWire),
 });
 
-async function fetchAttention(campaignId: string): Promise<CampaignAttention> {
-  const body = await fetchWire(dashboardUrl(campaignId), undefined, looseObject({ attention: attentionWire }), dashboardError('attention'), { requireSuccess: true });
-  return body.attention;
+interface DashboardState {
+  attention: CampaignAttention;
+  /** DM roles: last heartbeat per member */
+  presence: { userId: string; seenAt: string }[];
+  /** Players: own completed characters without an approval of the current sheet */
+  waiting: AttentionCharacter[];
 }
+
+const dashboardStateWire: Parser<DashboardState> = looseObject({
+  attention: attentionWire,
+  presence: arr(obj({ userId: str, seenAt: str })),
+  waiting: arr(attentionCharacterWire),
+});
+
+function fetchAttention(campaignId: string): Promise<DashboardState> {
+  return fetchWire(dashboardUrl(campaignId), undefined, dashboardStateWire, dashboardError('attention'), { requireSuccess: true });
+}
+
+/** Online markers move on without a reload */
+const READINESS_TICK_MS = 60 * 1000;
 
 /** Records the visit once per page load; the answer is the start of the window and the entries read after it */
 function markVisit(campaignId: string): Promise<{ since: string | null; readIds: string[] }> {
@@ -149,6 +171,102 @@ function AttentionRow({ icon, text, meta, href, linkLabel, children }: { icon: I
   );
 }
 
+interface ReadinessZoneProps {
+  dictionary: TranslationDictionary;
+  lines: PlayerReadiness[];
+  /** Players: their own line (the zone shows only that) */
+  own: PlayerReadiness | null;
+  members: CampaignPlayer[];
+  records: CampaignCharacterRecord[];
+  campaignPublicId: string;
+  characterName: (id: string) => string;
+  when: (iso: string) => string;
+}
+
+/** "Ready for the session" (S7): one line per player for DM roles, the own line for players */
+function ReadinessZone({ dictionary, lines, own, members, records, campaignPublicId, characterName, when }: ReadinessZoneProps) {
+  const t = dictionary.campaignDashboard.readiness;
+  const publicIdOf = (id: string) => records.find((record) => record.id === id)?.publicId ?? null;
+
+  if (own) {
+    const character = own.character;
+    const issue = character?.issues[0];
+    const publicId = character ? publicIdOf(character.id) : null;
+    const name = character ? characterName(character.id) : '';
+    const text = !character ? t.own.noCharacter : issue ? formatMessage(t.own[issue], { character: name }) : formatMessage(t.own.ready, { character: name });
+    const href = publicId && issue && issue !== 'approval' ? (issue === 'draft' ? characterEditPath(publicId) : characterPath(publicId)) : undefined;
+    return (
+      <Zone icon="swords" title={t.heading}>
+        <ul>
+          <AttentionRow icon={own.ready ? 'check' : 'hourglass'} text={text} href={href} linkLabel={t.open} />
+        </ul>
+      </Zone>
+    );
+  }
+
+  const nameOf = (id: string) => members.find((member) => member.id === id)?.name ?? dictionary.campaignLogs.someone;
+  const ready = lines.filter((line) => line.ready).length;
+  return (
+    <Zone icon="swords" title={t.heading} action={<span className="text-xs text-fg-muted">{formatMessage(t.count, { ready, total: lines.length })}</span>}>
+      <ul className="space-y-2">
+        {lines.map((line) => {
+          const character = line.character;
+          const publicId = character ? publicIdOf(character.id) : null;
+          return (
+            <li key={line.userId} className="rounded-lg border border-line-subtle bg-surface-sunken p-3 space-y-2">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <Icon name={line.ready ? 'check' : 'hourglass'} className={`shrink-0 ${line.ready ? 'text-success' : 'text-warning'}`} />
+                <p className="min-w-0 flex-1 text-sm text-fg">
+                  <span className="font-semibold">{nameOf(line.userId)}</span>
+                  {' · '}
+                  {character ? characterName(character.id) : t.noCharacter}
+                </p>
+                <span className={`inline-flex items-center gap-1 text-2xs ${line.online ? 'text-success' : 'text-fg-muted'}`}>
+                  <Icon name="circle" />
+                  {line.online ? t.online : line.lastSeen ? formatMessage(t.lastSeen, { time: when(line.lastSeen) }) : t.neverSeen}
+                </span>
+                {line.ready && <span className="text-2xs font-semibold text-success">{t.ready}</span>}
+              </div>
+              {!line.ready && (
+                <ul className="space-y-1 sm:pl-8">
+                  {!character && <ReadinessIssue text={t.noCharacter} fix={t.fix.noCharacter} />}
+                  {character?.issues.map((issue) => (
+                    <ReadinessIssue
+                      key={issue}
+                      text={formatMessage(t.issues[issue], { character: characterName(character.id) })}
+                      fix={t.fix[issue]}
+                      href={issue === 'approval' && publicId ? campaignCharacterPath(campaignPublicId, publicId) : undefined}
+                      linkLabel={t.review}
+                    />
+                  ))}
+                  {line.online === false && <ReadinessIssue text={t.offline} fix={t.fix.offline} />}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Zone>
+  );
+}
+
+function ReadinessIssue({ text, fix, href, linkLabel }: { text: string; fix: string; href?: string; linkLabel?: string }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="min-w-0 flex-1">
+        <p className="text-xs text-fg">{text}</p>
+        <p className="text-2xs text-fg-muted">{fix}</p>
+      </div>
+      {href && linkLabel && (
+        <a href={href} className="realm-btn realm-btn--ghost realm-btn--sm">
+          <Icon name="arrow-right" />
+          {linkLabel}
+        </a>
+      )}
+    </li>
+  );
+}
+
 function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProps & { identity: Identity; dictionary: TranslationDictionary }) {
   const t = dictionary.campaignDashboard;
   const logT = dictionary.campaignLogs;
@@ -156,6 +274,9 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
 
   const [cards, setCards] = useState<Map<string, CardSummary>>(new Map());
   const [attention, setAttention] = useState<CampaignAttention | null>(null);
+  const [presence, setPresence] = useState<Map<string, string> | null>(null);
+  const [waiting, setWaiting] = useState<AttentionCharacter[]>([]);
+  const [now, setNow] = useState(() => Date.now());
   const [attentionFailed, setAttentionFailed] = useState(false);
   const [since, setSince] = useState<string | null | undefined>(undefined);
   const [entries, setEntries] = useState<LogEntry[] | null>(null);
@@ -199,7 +320,9 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     fetchAttention(campaignId)
       .then((result) => {
         if (!active) return;
-        setAttention(result);
+        setAttention(result.attention);
+        setPresence(isDm ? new Map(result.presence.map((row) => [row.userId, row.seenAt])) : null);
+        setWaiting(result.waiting);
         setAttentionFailed(false);
       })
       .catch((err) => {
@@ -269,7 +392,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     if (!attention) return;
     let active = true;
     void (async () => {
-      const items = attention.unapproved;
+      const items = [...attention.unapproved, ...waiting];
       if (items.length === 0) return new Set<string>();
       const keys = await ensureCampaignKeys(campaignId, identity);
       const held = new Set<string>();
@@ -287,7 +410,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
         if (!active) return;
         setStillApproved(held);
         // The players badge counts the same server list; take these out there too
-        window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { id: 'ribbon-players', settled: held.size } }));
+        const settled = attention.unapproved.filter((item) => held.has(item.characterId)).length;
+        window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { id: 'ribbon-players', settled } }));
       })
       .catch((err) => {
         console.warn('[dashboard] Checking approvals failed:', err);
@@ -296,7 +420,19 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     return () => {
       active = false;
     };
-  }, [attention, campaignId, identity, records]);
+  }, [attention, waiting, campaignId, identity, records]);
+
+  // Heartbeats aren't broadcast: DM roles ask for them again while the dashboard stays open
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+      if (!isDm || document.visibilityState !== 'visible') return;
+      fetchAttention(campaignId)
+        .then((result) => setPresence(new Map(result.presence.map((row) => [row.userId, row.seenAt]))))
+        .catch((err) => console.warn('[dashboard] Refreshing who is online failed:', err));
+    }, READINESS_TICK_MS);
+    return () => window.clearInterval(timer);
+  }, [campaignId, isDm]);
 
   useRealtime(campaignId, ATTENTION_TABLES, () => setAttentionRun((count) => count + 1), { throttleMs: 1000 });
   useRealtime(campaignId, LOG_TABLES, () => setLogRun((count) => count + 1), { throttleMs: 1000 });
@@ -412,9 +548,24 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const shownTitles = wikiNews.slice(0, WIKI_TITLES_SHOWN).map((entry) => entry.title).join(', ');
   const wikiNewsTitles = wikiNews.length > WIKI_TITLES_SHOWN ? formatMessage(t.since.titlesMore, { titles: shownTitles, count: wikiNews.length - WIKI_TITLES_SHOWN }) : shownTitles;
 
+  // Waits for the approval check like the "Needs you" rows
+  const readiness: PlayerReadiness[] =
+    attention && stillApproved
+      ? sessionReadiness({
+          members: props.members,
+          records,
+          unapproved: new Set([...attention.unapproved, ...waiting].map((item) => item.characterId).filter((id) => !stillApproved.has(id))),
+          presence,
+          dmView: isDm,
+          now,
+        })
+      : [];
+  const ownLine = isDm ? null : (readiness.find((line) => line.userId === props.userId) ?? null);
+  const showReadiness = isDm ? readiness.length > 0 : ownLine !== null;
+
   const showAttention = attentionFailed || total > 0;
-  // Nothing open and nothing new: no block at all, so the spacing below the banner stays even
-  if (!showAttention && !showSince) return null;
+  // Nothing open, nothing new and nobody to get ready: no block at all, so the spacing below the banner stays even
+  if (!showAttention && !showSince && !showReadiness) return null;
 
   return (
     <div className="mb-6 grid gap-6">
@@ -496,6 +647,19 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
           </ul>
         )}
       </Zone>
+      )}
+
+      {showReadiness && (
+        <ReadinessZone
+          dictionary={dictionary}
+          lines={readiness}
+          own={ownLine}
+          members={props.members}
+          records={records}
+          campaignPublicId={campaignPublicId}
+          characterName={characterName}
+          when={when}
+        />
       )}
 
       {showSince && (

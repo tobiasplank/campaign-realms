@@ -338,6 +338,20 @@ export function nextTurn(state: EncounterState): { pid: string; round: number } 
   return { pid: next.pid, round: index + 1 < ready.length ? state.round : state.round + 1 };
 }
 
+/**
+ * The reader's combatant whose turn comes next while someone else acts
+ * ("You're next", S7); null before the fight, while it ended, in a pursuit
+ * or when the reader acts now or not next
+ */
+export function upNext(state: EncounterState, own: (item: Combatant) => boolean): Combatant | null {
+  if (state.ended || state.turn === null || state.pursuit) return null;
+  const current = state.combatants.find((item) => item.pid === state.turn);
+  if (!current || own(current)) return null;
+  const next = nextTurn(state);
+  const item = next ? state.combatants.find((candidate) => candidate.pid === next.pid) : undefined;
+  return item && own(item) && !item.gaveUp && !item.pc?.dead ? item : null;
+}
+
 /** Folds the events (sorted by seq) into the state */
 export function deriveState(events: readonly EncounterEvent[], authority: Authority): EncounterState {
   const state = emptyState();

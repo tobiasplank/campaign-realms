@@ -46,6 +46,7 @@ import CombatantResources, { resourceName } from './CombatantResources';
 import { rollD20 } from '../../lib/play/dice';
 import ConcentrationBack from './ConcentrationBack';
 import HpControl from './HpControl';
+import { UpNextSignalToggle, useUpNext } from './UpNext';
 import PcChanges from './PcChanges';
 import { decidedResult, deriveState, nextTurn, pursuitExhaustion, type AttackRecord, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import Alert from '../base/Alert';
@@ -495,6 +496,9 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   const nameOf = (pid: string) => state.combatants.find((item) => item.pid === pid)?.name ?? dictionary.cockpitChat.encounter.someone;
   /** Players: one of their characters is on turn (G2) */
   const myTurn = !isDm && !!current && mine(current) && !chasing && !lobby;
+  // "You're next" from the full order: an opponent hidden from players still takes its turn (S7)
+  const upNextText = useUpNext(full, (item) => !isDm && mine(item), dictionary);
+  const fightsHere = !isDm && state.combatants.some(mine);
   /** Phones: "End turn" waits at the bottom of the screen instead of the header (G8) */
   const turnBar = !lobby && !chasing && !state.ended && !!state.turn && !!next && (isDm || myTurn);
   /** Players outside their turn: their own characters at a glance (G8) */
@@ -836,6 +840,15 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
               {t.hiddenRollsOn}
             </p>
           )}
+          <p className="text-sm font-semibold text-accent" aria-live="polite">
+            {upNextText && (
+              <span className="inline-flex items-center gap-1.5">
+                <Icon name="bell" />
+                {upNextText}
+              </span>
+            )}
+          </p>
+          {fightsHere && <UpNextSignalToggle dictionary={dictionary} />}
         </div>
         {isDm ? (
           <div className="flex flex-wrap gap-2">
