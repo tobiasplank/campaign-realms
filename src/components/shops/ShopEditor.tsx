@@ -2,7 +2,7 @@
  * Shop editor (phase H, DM roles): name, location, merchant, visibility,
  * price factor, buyback, haggling, discounts and surcharges, stock, the
  * merchant's cash and DM notes, and the kind of shop with what it buys
- * (Q2, plan 20261217_plan_item_quality_and_shop_services). Prices are entered in gold and stored in
+ * (Q2, plan 20261217_plan_item_quality_and_shop_services) and its smith (Q3). Prices are entered in gold and stored in
  * copper. Campaign items in the stock keep their name, category and price
  * as stocked, so customers who can't open the item see the same price.
  */
@@ -21,9 +21,10 @@ import type { ShopContext } from './ShopsApp';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
-import { stageName } from '../../lib/items/conditions';
+import { defaultStage, stageName } from '../../lib/items/conditions';
+import Tag from '../base/Tag';
 import type { WorldGraph } from '../../lib/world';
-import { DEFAULT_BUYBACK, DEFAULT_HAGGLE_DC, DEFAULT_SHOP_FACTOR, SERVICE_CATEGORIES, SHOP_CATEGORIES, SHOP_LIMITS, SHOP_TYPES, withTypeServices, type ServiceCategory, type ShopServices, type ShopType, type AdjustmentTarget, type ShopCategory, type ShopPayload, type StockLine, type BaseStockLine, baseStockKey } from '../../lib/shops/shop';
+import { DEFAULT_BUYBACK, DEFAULT_HAGGLE_DC, DEFAULT_SHOP_FACTOR, DEFAULT_SMITH, REPAIRABLE_CATEGORIES, SERVICE_CATEGORIES, SMITH_MODES, type SmithMode, type SmithSettings, SHOP_CATEGORIES, SHOP_LIMITS, SHOP_TYPES, withTypeServices, type ServiceCategory, type ShopServices, type ShopType, type AdjustmentTarget, type ShopCategory, type ShopPayload, type StockLine, type BaseStockLine, baseStockKey } from '../../lib/shops/shop';
 import type { OpenShop, ShopVisibility } from '../../lib/shops';
 
 export interface ShopDraft {
@@ -108,11 +109,14 @@ export default function ShopEditor(props: ShopEditorProps) {
     setKind(next);
     setServices(next ? withTypeServices(next) : null);
   };
-  const toggleBuys = (category: ServiceCategory, on: boolean) =>
+  const toggleService = (list: 'buys' | 'repairs', category: ServiceCategory, on: boolean) =>
     setServices((current) => {
       const base = current ?? { buys: [...SERVICE_CATEGORIES], repairs: [] };
-      return { ...base, buys: SERVICE_CATEGORIES.filter((entry) => (entry === category ? on : base.buys.includes(entry))) };
+      return { ...base, [list]: SERVICE_CATEGORIES.filter((entry) => (entry === category ? on : base[list].includes(entry))) };
     });
+  // The smith (Q3): the best stage starts at the campaign's default stage
+  const [smith, setSmith] = useState<SmithSettings>(() => start?.smith ?? { ...DEFAULT_SMITH, best: defaultStage(context.stages)?.id ?? DEFAULT_SMITH.best });
+  const repairs = services?.repairs ?? [];
   const [dc, setDc] = useState<number | null>(start?.haggle.dc ?? DEFAULT_HAGGLE_DC);
   const secret = shop?.secret?.payload;
   const [adjustments, setAdjustments] = useState<AdjustmentRow[]>(() =>
@@ -210,6 +214,7 @@ export default function ShopEditor(props: ShopEditorProps) {
       stock: lines,
       ...(kind ? { type: kind } : {}),
       ...(services ? { services } : {}),
+      ...(repairs.length > 0 ? { smith } : {}),
       ...(visibility === 'selected' ? { audience } : {}),
     };
     setError(null);
@@ -238,11 +243,48 @@ export default function ShopEditor(props: ShopEditorProps) {
           <p className="text-2xs text-fg-muted">{f.buysHint}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {SERVICE_CATEGORIES.map((category) => (
-              <Checkbox key={category} label={t.services[category]} checked={(services?.buys ?? SERVICE_CATEGORIES).includes(category)} onChange={(on) => toggleBuys(category, on)} />
+              <Checkbox key={category} label={t.services[category]} checked={(services?.buys ?? SERVICE_CATEGORIES).includes(category)} onChange={(on) => toggleService('buys', category, on)} />
             ))}
           </div>
         </div>
       </Fieldset>
+
+      <fieldset className="space-y-3 rounded-lg border border-line-subtle bg-surface p-4">
+        <legend className="flex items-center gap-2 px-1 text-sm font-semibold text-heading">
+          {f.smith}
+          <Tag variant="gold">{dictionary.ui.houseRule}</Tag>
+        </legend>
+        {context.stages.length === 0 ? (
+          <p className="text-2xs text-fg-muted">{f.smithOff}</p>
+        ) : (
+          <>
+            <p className="text-2xs text-fg-muted">{f.smithHint}</p>
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-fg-secondary">{f.repairs}</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {REPAIRABLE_CATEGORIES.map((category) => (
+                  <Checkbox key={category} label={t.services[category]} checked={repairs.includes(category)} onChange={(on) => toggleService('repairs', category, on)} />
+                ))}
+              </div>
+            </div>
+            {repairs.length > 0 && (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <SelectField label={f.smithBest} value={smith.best} onChange={(best) => setSmith((current) => ({ ...current, best }))} options={context.stages.filter((stage) => !stage.unusable).map((stage) => ({ value: stage.id, label: stageName(stage, dictionary.itemConditions.stages) }))} />
+                  <NumberField label={f.smithPercent} value={smith.percent} onChange={(percent) => setSmith((current) => ({ ...current, percent: percent ?? 0 }))} min={SHOP_LIMITS.smithPercent.min} max={SHOP_LIMITS.smithPercent.max} hint={f.smithPercentHint} />
+                </div>
+                <SegmentedControl<SmithMode>
+                  label={f.smithMode}
+                  value={smith.mode}
+                  onChange={(mode) => setSmith((current) => ({ ...current, mode }))}
+                  options={SMITH_MODES.map((mode) => ({ value: mode, label: f.smithModes[mode] }))}
+                />
+                {smith.mode === 'rolled' && <NumberField label={f.smithBonus} value={smith.bonus} onChange={(bonus) => setSmith((current) => ({ ...current, bonus: bonus ?? 0 }))} min={SHOP_LIMITS.smithBonus.min} max={SHOP_LIMITS.smithBonus.max} />}
+              </>
+            )}
+          </>
+        )}
+      </fieldset>
 
       <Fieldset legend={f.visibility}>
         <SegmentedControl

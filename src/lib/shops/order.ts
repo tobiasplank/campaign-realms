@@ -12,14 +12,19 @@
  *        x (100 - customer adjustments) x (100 - haggle shift)
  * Base is the stock line's own price, else the item's price. Lines without
  * a condition stage count as the default stage, as they do in the inventory.
- * Merchants buy only the categories of their services (Q2). Customer
+ * Merchants buy only the categories of their services (Q2).
+ *
+ * Repairs (Q3) per piece: base x shop factor x (100 + item adjustments)
+ *   x (100 + customer adjustments) x (worn stages mended x smith percent
+ *   + worth the stages above the default add). The item goes to the smith
+ *   with the order and comes back at the stage the smith reaches. Customer
  * adjustments are discounts and surcharges for the character or one of its
  * parties: a surcharge makes buying dearer and selling cheaper.
  */
-import { stageOf, type ConditionStage } from '../items/conditions';
+import { defaultStage, stageOf, type ConditionStage } from '../items/conditions';
 import { itemUse } from '../items/use';
 import type { ItemData } from '../srd/schema';
-import { ITEM_REF, SHOP_LIMITS, baseStockKey, shopServices, type BaseStockLine, type DeclineReason, type ServiceCategory, type ShopCategory, type ShopPayload, type ShopSecretPayload, type StockLine, type TradeLine } from './shop';
+import { ITEM_REF, SHOP_LIMITS, baseStockKey, shopServices, type BaseStockLine, type DeclineReason, type RepairRecord, type ServiceCategory, type ShopCategory, type SmithSettings, type ShopPayload, type ShopSecretPayload, type StockLine, type TradeLine } from './shop';
 import { isObject, UUID } from '../validate';
 
 export interface Customer {
@@ -143,10 +148,76 @@ export function sellPrice(shop: ShopPayload, ref: string, condition: string | un
   return Math.floor(value);
 }
 
-/** What a customer asks for: purchases by stock line, sales by item and stage, haggling totals */
+// ---------------------------------------------------------------------------
+// Repairs and improvements (Q3)
+// ---------------------------------------------------------------------------
+
+/** Stages a smith can raise an item at `from` to, best first; empty when it repairs nothing of its kind */
+export function repairTargets(shop: Pick<ShopPayload, 'smith' | 'services'>, info: ItemInfo | null, stages: readonly ConditionStage[], from: string | undefined): ConditionStage[] {
+  const smith = shop.smith;
+  if (!smith || !shopServices(shop).repairs.includes(info?.service ?? 'gear')) return [];
+  const current = stageOf(stages, from);
+  const best = stages.findIndex((stage) => stage.id === smith.best);
+  if (!current || best < 0) return [];
+  const index = stages.indexOf(current);
+  return stages.slice(best, Math.max(best, index)).filter((stage) => !stage.unusable);
+}
+
+/** Price per piece to raise an item from `from` to `target`; null when the smith can't */
+export function repairPrice(shop: ShopPayload, ref: string, from: string | undefined, target: string, info: ItemInfo | null, customer: Customer, stages: readonly ConditionStage[]): number | null {
+  const goal = repairTargets(shop, info, stages, from).find((stage) => stage.id === target);
+  const current = stageOf(stages, from);
+  const fallback = defaultStage(stages);
+  const own = shop.stock.find((line) => line.ref === ref && line.price !== undefined);
+  const base = own?.price ?? info?.cost ?? null;
+  if (!goal || !current || !fallback || !shop.smith || base === null) return null;
+  if (base === 0) return 0;
+  const index = (stage: ConditionStage) => stages.indexOf(stage);
+  const mended = Math.max(0, index(current) - Math.max(index(goal), index(fallback)));
+  const added = index(goal) < index(fallback) ? Math.max(0, goal.value - Math.max(current.value, fallback.value)) : 0;
+  const percent = mended * shop.smith.percent + added;
+  const category = own?.category ?? info?.category ?? 'gear';
+  const value = base * factor(shop.factor) * factor(100 + itemAdjustment(shop, ref, category)) * factor(100 + customerAdjustment(shop, customer)) * factor(percent);
+  return Math.max(1, Math.round(value));
+}
+
+/** DC of the smith's check: 10 to mend up to the default stage, 5 more for every stage above it */
+export function repairDcFor(stages: readonly ConditionStage[], target: string): number {
+  const fallback = defaultStage(stages);
+  const index = stages.findIndex((stage) => stage.id === target);
+  const above = fallback && index >= 0 ? Math.max(0, stages.indexOf(fallback) - index) : 0;
+  return 10 + 5 * above;
+}
+
+/**
+ * Stage a rolled repair reaches: the target when the check meets the DC,
+ * one stage short when it misses by less than 5, two otherwise; never
+ * worse than the stage the item came in at.
+ */
+export function rolledRepair(stages: readonly ConditionStage[], from: string | undefined, target: string, smith: Pick<SmithSettings, 'bonus'>, d20: number): { to: string; roll: NonNullable<RepairRecord['roll']> } {
+  const dc = repairDcFor(stages, target);
+  const total = d20 + smith.bonus;
+  const short = total >= dc ? 0 : dc - total < 5 ? 1 : 2;
+  const current = stageOf(stages, from);
+  const goal = stages.findIndex((stage) => stage.id === target);
+  const start = current ? stages.indexOf(current) : goal;
+  const reached = Math.min(start, goal + short);
+  return { to: stages[Math.max(0, reached)]?.id ?? target, roll: { d20, total, dc } };
+}
+
+/** The stage a repair reaches when the smith's mode decides it without a DM role; null for mode dm */
+export function smithOutcome(stages: readonly ConditionStage[], line: Pick<RepairRecord, 'from' | 'target'>, smith: SmithSettings, d20: () => number): Pick<RepairRecord, 'to' | 'roll'> | null {
+  if (smith.mode === 'dm') return null;
+  if (smith.mode === 'fixed') return { to: line.target };
+  return rolledRepair(stages, line.from, line.target, smith, d20());
+}
+
+/** What a customer asks for: purchases by stock line, sales by item and stage, repairs, haggling totals */
 export interface ShopOrder {
   buy: { stockId: string; quantity: number }[];
   sell: { ref: string; condition?: string; quantity: number }[];
+  /** Items to raise to a stage (Q3) */
+  repair?: { ref: string; condition?: string; target: string; quantity: number }[];
   /** Haggling check totals by line key (`haggleKey`) */
   haggle: Record<string, number>;
 }
@@ -165,9 +236,10 @@ export interface ShopTradeRef {
 }
 
 export function parseShopOrder(value: unknown): ShopOrder | null {
-  if (!isObject(value) || !hasOnly(value, ['buy', 'sell', 'haggle'])) return null;
+  if (!isObject(value) || !hasOnly(value, ['buy', 'sell', 'repair', 'haggle'])) return null;
   const { buy, sell, haggle } = value;
-  if (!Array.isArray(buy) || !Array.isArray(sell) || buy.length + sell.length === 0 || buy.length + sell.length > SHOP_LIMITS.tradeLines || !isObject(haggle)) return null;
+  const repair = value.repair ?? [];
+  if (!Array.isArray(buy) || !Array.isArray(sell) || !Array.isArray(repair) || buy.length + sell.length + repair.length === 0 || buy.length + sell.length + repair.length > SHOP_LIMITS.tradeLines || !isObject(haggle)) return null;
   const parsedBuy: ShopOrder['buy'] = [];
   const stockIds = new Set<string>();
   for (const line of buy) {
@@ -187,6 +259,17 @@ export function parseShopOrder(value: unknown): ShopOrder | null {
     sold.add(key);
     parsedSell.push({ ref: line.ref, ...(line.condition !== undefined ? { condition: line.condition as string } : {}), quantity: line.quantity as number });
   }
+  const parsedRepair: NonNullable<ShopOrder['repair']> = [];
+  const repaired = new Set<string>();
+  for (const line of repair) {
+    if (!isObject(line) || !hasOnly(line, ['ref', 'condition', 'target', 'quantity']) || typeof line.ref !== 'string' || !ITEM_REF.test(line.ref) || !quantity(line.quantity)) return null;
+    if (line.condition !== undefined && (typeof line.condition !== 'string' || !STAGE_ID.test(line.condition))) return null;
+    if (typeof line.target !== 'string' || !STAGE_ID.test(line.target)) return null;
+    const key = `${line.ref}@${line.condition ?? ''}`;
+    if (repaired.has(key)) return null;
+    repaired.add(key);
+    parsedRepair.push({ ref: line.ref, ...(line.condition !== undefined ? { condition: line.condition } : {}), target: line.target, quantity: line.quantity as number });
+  }
   const parsedHaggle: Record<string, number> = {};
   for (const [key, total] of Object.entries(haggle)) {
     if (!Number.isInteger(total) || (total as number) < -10 || (total as number) > MAX_HAGGLE_TOTAL) return null;
@@ -194,7 +277,7 @@ export function parseShopOrder(value: unknown): ShopOrder | null {
     if (!known) return null;
     parsedHaggle[key] = total as number;
   }
-  return { buy: parsedBuy, sell: parsedSell, haggle: parsedHaggle };
+  return { buy: parsedBuy, sell: parsedSell, ...(parsedRepair.length > 0 ? { repair: parsedRepair } : {}), haggle: parsedHaggle };
 }
 
 export function parseShopTradeRef(value: unknown): ShopTradeRef | null {
@@ -206,6 +289,8 @@ export function parseShopTradeRef(value: unknown): ShopTradeRef | null {
 export interface PricedOrder {
   bought: TradeLine[];
   sold: TradeLine[];
+  /** Repairs, priced; `to` is filled in when the smith is done */
+  repaired: RepairRecord[];
   /** Copper the customer pays; negative when they get money */
   total: number;
   /** Why the order can't be booked; empty when it can */
@@ -255,15 +340,24 @@ export function priceOrder(
     }
     sold.push({ ref: line.ref, ...(line.condition ? { condition: line.condition } : {}), quantity: line.quantity, price });
   }
-  const total = bought.reduce((sum, line) => sum + lineTotal(line), 0) - sold.reduce((sum, line) => sum + lineTotal(line), 0);
-  return { bought, sold, total, problems: [...problems] };
+  const repaired: RepairRecord[] = [];
+  for (const line of order.repair ?? []) {
+    const price = repairPrice(shop, line.ref, line.condition, line.target, infoOf(line.ref), customer, stages);
+    if (price === null) {
+      problems.add('not-repairing');
+      continue;
+    }
+    repaired.push({ ref: line.ref, ...(line.condition ? { from: line.condition } : {}), target: line.target, quantity: line.quantity, price });
+  }
+  const total = bought.reduce((sum, line) => sum + lineTotal(line), 0) - sold.reduce((sum, line) => sum + lineTotal(line), 0) + repaired.reduce((sum, line) => sum + lineTotal(line), 0);
+  return { bought, sold, repaired, total, problems: [...problems] };
 }
 
 /** Price of a priced line: the piece price times the count */
 export const lineTotal = (line: { price: number; quantity: number }): number => line.price * line.quantity;
 
-/** Item lines of the ledger change for a priced order: purchases come in, sales go out */
-export function orderItems(priced: Pick<PricedOrder, 'bought' | 'sold'>): { ref: string; quantity: number; condition?: string }[] {
+/** Item lines of the ledger change for a priced order: purchases come in, sales and repairs go out */
+export function orderItems(priced: Pick<PricedOrder, 'bought' | 'sold'> & { repaired?: readonly RepairRecord[] }): { ref: string; quantity: number; condition?: string }[] {
   const lines = new Map<string, { ref: string; quantity: number; condition?: string }>();
   const add = (line: TradeLine, sign: 1 | -1) => {
     const key = `${line.ref}@${line.condition ?? ''}`;
@@ -272,6 +366,7 @@ export function orderItems(priced: Pick<PricedOrder, 'bought' | 'sold'>): { ref:
   };
   for (const line of priced.bought) add(line, 1);
   for (const line of priced.sold) add(line, -1);
+  for (const line of priced.repaired ?? []) add({ ref: line.ref, ...(line.from ? { condition: line.from } : {}), quantity: line.quantity, price: line.price }, -1);
   return [...lines.values()].filter((line) => line.quantity !== 0);
 }
 

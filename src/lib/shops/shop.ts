@@ -11,6 +11,9 @@
  * - Shop types (plan 20261217_plan_item_quality_and_shop_services, Q2):
  *   `type` and `services` say what the merchant buys and repairs; shops
  *   without them buy everything and repair nothing, as before.
+ * - The smith (Q3): shops that repair take items in, raise their condition
+ *   stage up to the smith's best stage and give them back; the outcome is
+ *   fixed, rolled or decided by a DM role, as `smith.mode` says.
  * - The secret row (always 'gm') holds the merchant's cash, DM notes and the
  *   shop journal: every booked, declined and undone trade.
  */
@@ -29,6 +32,8 @@ export type ShopCategory = (typeof SHOP_CATEGORIES)[number];
  */
 export const SERVICE_CATEGORIES = ['weapon', 'armor', 'tool', 'clothing', 'food', 'alchemy', 'magic', 'gear'] as const;
 export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
+/** Kinds of goods that can be repaired (food and potions can't) */
+export const REPAIRABLE_CATEGORIES: readonly ServiceCategory[] = SERVICE_CATEGORIES.filter((category) => category !== 'food' && category !== 'alchemy');
 
 export const SHOP_TYPES = ['general', 'smithy', 'weaponsmith', 'armorer', 'tailor', 'grocer', 'alchemist', 'magic'] as const;
 export type ShopType = (typeof SHOP_TYPES)[number];
@@ -72,7 +77,26 @@ export const SHOP_LIMITS = {
   buyback: { min: 0, max: 100 },
   adjustment: { min: -90, max: 300 },
   dc: { min: 1, max: 40 },
+  smithPercent: { min: 0, max: 200 },
+  smithBonus: { min: -5, max: 20 },
 } as const;
+
+export const SMITH_MODES = ['fixed', 'rolled', 'dm'] as const;
+export type SmithMode = (typeof SMITH_MODES)[number];
+
+/** The smith of a shop that repairs (Q3) */
+export interface SmithSettings {
+  /** The best condition stage the smith reaches */
+  best: string;
+  /** Fixed: the asked stage; rolled: a check against a DC per stage; dm: a DM role decides per order */
+  mode: SmithMode;
+  /** Price per worn stage mended, in percent of the item's price; stages above the default cost their added worth */
+  percent: number;
+  /** The smith's check bonus (rolled) */
+  bonus: number;
+}
+
+export const DEFAULT_SMITH: SmithSettings = { best: 'good', mode: 'fixed', percent: 10, bonus: 5 };
 
 export const DEFAULT_SHOP_FACTOR = 100;
 /** Merchants buy at half the price (decision of 12.12.) */
@@ -137,6 +161,8 @@ export interface ShopPayload {
   type?: ShopType;
   /** What the merchant buys and repairs (Q2); absent: buys everything, repairs nothing */
   services?: ShopServices;
+  /** The smith (Q3); without one the shop repairs nothing */
+  smith?: SmithSettings;
   /** Readers when the row is 'selected' (wiki audience key) */
   audience?: string;
 }
@@ -144,7 +170,7 @@ export interface ShopPayload {
 export const TRADE_STATUSES = ['booked', 'declined', 'undone'] as const;
 export type TradeStatus = (typeof TRADE_STATUSES)[number];
 
-export const DECLINE_REASONS = ['closed', 'unknown-line', 'out-of-stock', 'not-for-sale', 'not-buying', 'haggle', 'price', 'cash', 'invalid', 'not-held', 'dm-declined'] as const;
+export const DECLINE_REASONS = ['closed', 'unknown-line', 'out-of-stock', 'not-for-sale', 'not-buying', 'not-repairing', 'haggle', 'price', 'cash', 'invalid', 'not-held', 'dm-declined'] as const;
 export type DeclineReason = (typeof DECLINE_REASONS)[number];
 
 export interface TradeLine {
@@ -155,6 +181,22 @@ export interface TradeLine {
   price: number;
   /** The stock line a purchase came from */
   stockId?: string;
+}
+
+/** A repair in a trade: the item goes to the smith at `from` and comes back at `to` */
+export interface RepairRecord {
+  ref: string;
+  /** Stage the item came in at; absent: the default stage */
+  from?: string;
+  /** Stage the customer asked for */
+  target: string;
+  quantity: number;
+  /** Copper per piece after every factor */
+  price: number;
+  /** Stage it came back at; absent until decided */
+  to?: string;
+  /** The smith's check (rolled mode) */
+  roll?: { d20: number; total: number; dc: number };
 }
 
 /** One trade in the shop journal */
@@ -169,6 +211,11 @@ export interface ShopEvent {
   /** Copper the character paid; negative when it got money */
   total: number;
   reason?: DeclineReason;
+  /** Repairs (Q3) */
+  repaired?: RepairRecord[];
+  /** Id of the DM entry that gives repaired items back, and whether it was written */
+  returnId?: string;
+  returned?: boolean;
 }
 
 export interface ShopSecretPayload {
@@ -278,7 +325,7 @@ function parseStock(value: unknown): StockLine[] | null {
   return result;
 }
 
-const SHOP_KEYS = ['v', 'name', 'description', 'worldId', 'merchant', 'open', 'factor', 'buyback', 'adjustments', 'haggle', 'stock', 'type', 'services', 'audience'];
+const SHOP_KEYS = ['v', 'name', 'description', 'worldId', 'merchant', 'open', 'factor', 'buyback', 'adjustments', 'haggle', 'stock', 'type', 'services', 'smith', 'audience'];
 
 const isShopType = (value: unknown): value is ShopType => SHOP_TYPES.some((type) => type === value);
 const isServiceCategory = (value: unknown): value is ServiceCategory => SERVICE_CATEGORIES.some((category) => category === value);
@@ -298,7 +345,7 @@ function parseServices(value: unknown): ShopServices | null {
   if (!isObject(value) || !hasOnly(value, ['buys', 'repairs'])) return null;
   const buys = parseCategoryList(value.buys);
   const repairs = parseCategoryList(value.repairs);
-  return buys && repairs ? { buys, repairs } : null;
+  return buys && repairs && repairs.every((category) => REPAIRABLE_CATEGORIES.includes(category)) ? { buys, repairs } : null;
 }
 
 export function parseShop(value: unknown): ShopPayload | null {
@@ -321,7 +368,8 @@ export function parseShop(value: unknown): ShopPayload | null {
   if (value.audience !== undefined && !isAudienceKey(value.audience)) return null;
   if (value.type !== undefined && !isShopType(value.type)) return null;
   const services = value.services === undefined ? undefined : parseServices(value.services);
-  if (services === null) return null;
+  const smith = value.smith === undefined ? undefined : parseSmith(value.smith);
+  if (services === null || smith === null) return null;
   return {
     v: SHOP_VERSION,
     name,
@@ -336,6 +384,7 @@ export function parseShop(value: unknown): ShopPayload | null {
     stock,
     ...(value.type !== undefined ? { type: value.type } : {}),
     ...(services ? { services } : {}),
+    ...(smith ? { smith } : {}),
     ...(value.audience !== undefined ? { audience: value.audience as string } : {}),
   };
 }
@@ -355,8 +404,42 @@ export function parseTradeLines(value: unknown): TradeLine[] | null {
   return result;
 }
 
+export function parseRepairRecords(value: unknown): RepairRecord[] | null {
+  if (!Array.isArray(value) || value.length > SHOP_LIMITS.tradeLines) return null;
+  const result: RepairRecord[] = [];
+  for (const item of value) {
+    if (!isObject(item) || !hasOnly(item, ['ref', 'from', 'target', 'quantity', 'price', 'to', 'roll'])) return null;
+    const from = stage(item.from);
+    const target = stage(item.target);
+    const to = stage(item.to);
+    const quantity = int(item.quantity, 1, SHOP_LIMITS.quantity);
+    const price = int(item.price, 0, SHOP_LIMITS.price);
+    if (typeof item.ref !== 'string' || !ITEM_REF.test(item.ref) || from === null || !target || to === null || quantity === null || price === null) return null;
+    let roll: RepairRecord['roll'];
+    if (item.roll !== undefined) {
+      if (!isObject(item.roll) || !hasOnly(item.roll, ['d20', 'total', 'dc'])) return null;
+      const d20 = int(item.roll.d20, 1, 20);
+      const total = int(item.roll.total, -10, 60);
+      const dc = int(item.roll.dc, 1, 60);
+      if (d20 === null || total === null || dc === null) return null;
+      roll = { d20, total, dc };
+    }
+    result.push({ ref: item.ref, ...(from ? { from } : {}), target, quantity, price, ...(to ? { to } : {}), ...(roll ? { roll } : {}) });
+  }
+  return result;
+}
+
+function parseSmith(value: unknown): SmithSettings | null {
+  if (!isObject(value) || !hasOnly(value, ['best', 'mode', 'percent', 'bonus'])) return null;
+  const best = stage(value.best);
+  const percent = int(value.percent, SHOP_LIMITS.smithPercent.min, SHOP_LIMITS.smithPercent.max);
+  const bonus = int(value.bonus, SHOP_LIMITS.smithBonus.min, SHOP_LIMITS.smithBonus.max);
+  const mode = SMITH_MODES.find((entry) => entry === value.mode);
+  return best && mode && percent !== null && bonus !== null ? { best, mode, percent, bonus } : null;
+}
+
 function parseEvent(value: unknown): ShopEvent | null {
-  if (!isObject(value) || !hasOnly(value, ['id', 'at', 'characterId', 'status', 'bought', 'sold', 'total', 'reason'])) return null;
+  if (!isObject(value) || !hasOnly(value, ['id', 'at', 'characterId', 'status', 'bought', 'sold', 'total', 'reason', 'repaired', 'returnId', 'returned'])) return null;
   const id = uuid(value.id);
   const characterId = uuid(value.characterId);
   const bought = parseTradeLines(value.bought);
@@ -365,7 +448,22 @@ function parseEvent(value: unknown): ShopEvent | null {
   if (!id || !characterId || typeof value.at !== 'string' || !ISO.test(value.at) || !bought || !sold || total === null) return null;
   if (!(TRADE_STATUSES as readonly unknown[]).includes(value.status)) return null;
   if (value.reason !== undefined && !(DECLINE_REASONS as readonly unknown[]).includes(value.reason)) return null;
-  return { id, at: value.at, characterId, status: value.status as TradeStatus, bought, sold, total, ...(value.reason !== undefined ? { reason: value.reason as DeclineReason } : {}) };
+  const repaired = value.repaired === undefined ? undefined : parseRepairRecords(value.repaired);
+  const returnId = value.returnId === undefined ? undefined : uuid(value.returnId);
+  if (repaired === null || returnId === null || (value.returned !== undefined && typeof value.returned !== 'boolean')) return null;
+  return {
+    id,
+    at: value.at,
+    characterId,
+    status: value.status as TradeStatus,
+    bought,
+    sold,
+    total,
+    ...(value.reason !== undefined ? { reason: value.reason as DeclineReason } : {}),
+    ...(repaired && repaired.length > 0 ? { repaired } : {}),
+    ...(returnId ? { returnId } : {}),
+    ...(typeof value.returned === 'boolean' ? { returned: value.returned } : {}),
+  };
 }
 
 function parseAdjustmentNotes(value: unknown): Record<string, string> | null {
