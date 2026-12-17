@@ -41,3 +41,41 @@ describe('repair power of spells (plan 20261215_plan_play_streams_and_casting.md
     expect(parseContentData('spell', { ...spell, repair: 2 })).toBeNull();
   });
 });
+
+describe('magic item mechanics (plan 20261217_plan_srd_magic_items.md, M2)', () => {
+  const weapon = { category: 'simple', range: 'melee', damage: { dice: '1d4', type: 'piercing' }, properties: ['finesse', 'light'], mastery: 'nick' };
+  const magic = { rarity: 'rare', attunement: false };
+
+  it('accepts a base and bonuses', () => {
+    const blade = { weapon, base: 'dagger', bonus: { weapon: 2 }, magic };
+    expect(parseContentData('item', blade)).toEqual(blade);
+    const ring = { bonus: { armorClass: 1 }, use: { category: 'gear', slots: ['ringLeft', 'ringRight'] }, magic };
+    expect(parseContentData('item', ring)).toEqual(ring);
+  });
+
+  it('rejects bases without weapon or armor data and bonuses out of range or of the wrong kind', () => {
+    expect(parseContentData('item', { base: 'dagger', magic })).toBeNull();
+    expect(parseContentData('item', { weapon, base: 'Dagger!', magic })).toBeNull();
+    expect(parseContentData('item', { weapon, bonus: { weapon: 0 }, magic })).toBeNull();
+    expect(parseContentData('item', { weapon, bonus: { weapon: 6 }, magic })).toBeNull();
+    expect(parseContentData('item', { weapon, bonus: {}, magic })).toBeNull();
+    expect(parseContentData('item', { weapon, bonus: { weapon: 1, saves: 1 }, magic })).toBeNull();
+    expect(parseContentData('item', { bonus: { weapon: 1 }, magic })).toBeNull();
+  });
+
+  it('checks the sheet use of an item', () => {
+    const potion = { use: { category: 'consumable', consume: { verb: 'drink', heal: '4d4+4' } } };
+    expect(parseContentData('item', potion)).toEqual(potion);
+    const lantern = { use: { category: 'light', slots: ['mainHand', 'belt'], light: { hours: 6, fuel: 'srd:item:oil' } } };
+    expect(parseContentData('item', lantern)).toEqual(lantern);
+    expect(parseContentData('item', { use: { category: 'potion' } })).toBeNull();
+    expect(parseContentData('item', { use: { slots: ['tail'] } })).toBeNull();
+    expect(parseContentData('item', { use: { slots: ['belt', 'belt'] } })).toBeNull();
+    expect(parseContentData('item', { use: { consume: { verb: 'drink', heal: 'lots' } } })).toBeNull();
+    expect(parseContentData('item', { use: { consume: { verb: 'drink', extra: true } } })).toBeNull();
+    expect(parseContentData('item', { use: { light: { hours: 6, fuel: 'oil' } } })).toBeNull();
+    expect(parseContentData('item', { use: { container: { capacity: -1 } } })).toBeNull();
+    expect(parseContentData('item', { use: { nourish: {} } })).toBeNull();
+    expect(parseContentData('item', { use: { length: 30, color: 'red' } })).toBeNull();
+  });
+});

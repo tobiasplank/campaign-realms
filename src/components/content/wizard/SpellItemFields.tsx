@@ -183,6 +183,12 @@ export function ItemBasicsFields({ form, onChange, dictionary, spells = [] }: It
           {form.attunement && (
             <TextField label={t.attunementNote} value={form.attunementNote} onChange={(attunementNote) => onChange({ attunementNote })} hint={t.attunementNoteHint} maxLength={200} />
           )}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {form.itemKind === 'weapon' && (
+              <NumberField label={t.bonusWeapon} hint={t.bonusWeaponHint} value={form.bonusWeapon || null} min={1} max={5} optional onChange={(bonus) => onChange({ bonusWeapon: bonus ?? 0 })} />
+            )}
+            <NumberField label={t.bonusArmorClass} hint={t.bonusArmorClassHint} value={form.bonusArmorClass || null} min={1} max={5} optional onChange={(bonus) => onChange({ bonusArmorClass: bonus ?? 0 })} />
+          </div>
           <ItemSpellFields form={form} onChange={onChange} dictionary={dictionary} spells={spells} />
         </div>
       )}
@@ -302,9 +308,9 @@ function ItemUseFields({ form, onChange, dictionary }: ItemFieldsProps) {
         </div>
       )}
       {form.useKind === 'vessel' && <NumberField label={t.liquidCapacity} hint={t.liquidCapacityHint} value={form.useLiquidCapacity} min={0.25} max={1000} step={0.25} onChange={(value) => value !== null && onChange({ useLiquidCapacity: value })} />}
-      {(form.useKind === 'wear' || form.useKind === 'container' || form.useKind === 'light' || form.useKind === 'vessel') && (
+      {(form.useKind === 'wear' || form.useKind === 'container' || form.useKind === 'light' || form.useKind === 'vessel' || (form.useKind === 'consume' && form.useVerb === 'throw')) && (
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-fg">{form.useKind === 'wear' ? t.slots : form.useKind === 'light' ? t.lightSlots : t.containerSlots}</legend>
+          <legend className="text-sm font-medium text-fg">{form.useKind === 'wear' ? t.slots : form.useKind === 'light' ? t.lightSlots : form.useKind === 'consume' ? t.thrownSlots : t.containerSlots}</legend>
           <div className="grid gap-2 grid-cols-2 sm:grid-cols-3">
             {ITEM_SLOTS.map((slot) => (
               <Checkbox key={slot} checked={form.useSlots.includes(slot)} onChange={(on) => toggleSlot(slot, on)} label={slots[slot]} />

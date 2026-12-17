@@ -25,6 +25,22 @@ import { slugify, t } from './common.mjs';
  * @property {Rarity} rarity
  * @property {string} [gear]   slug of the gear item in "Equipment" that this variant is
  * @property {number} [value]  value in GP when it isn't the rarity's (Spell Scrolls)
+ * @property {Mechanics} [data] mechanics of this variant (a Shield +2's bonus, a potion's healing)
+ */
+/**
+ * Mechanics the build adds to an item's data (plan
+ * documentation/20261217_plan_srd_magic_items.md, M2): `base` is the slug of
+ * the mundane weapon or armor whose data the item copies (default: the one
+ * the type line names, when it names exactly one), `weapon` changes that
+ * copy (the Sun Blade deals Radiant damage), `bonus` and `use` as in
+ * ItemData; `spells` and `charges` as in ItemData.
+ * @typedef {object} Mechanics
+ * @property {string} [base]
+ * @property {Record<string, unknown>} [weapon]
+ * @property {{ weapon?: number, armorClass?: number }} [bonus]
+ * @property {Record<string, unknown>} [use]
+ * @property {unknown[]} [spells]
+ * @property {{ max: number, recharge: string }} [charges]
  */
 /**
  * @typedef {object} MagicItemSource
@@ -34,11 +50,23 @@ import { slugify, t } from './common.mjs';
  * @property {boolean} [consumable]   used up when used: half the value
  * @property {Record<'en'|'de', [string, string][]>} [fixes]  text repairs of the PDF extraction
  * @property {Partial<Record<'en'|'de', string>>} [typeWords]  item type where the PDF misprints it
+ * @property {Mechanics} [data]   mechanics of the item (and of all its variants)
  */
 
-/** Variants "+1, +2, or +3" with the rarities of the type line */
-const plus = (/** @type {string} */ en, /** @type {string} */ de, /** @type {[Rarity, Rarity, Rarity]} */ rarities) =>
-  rarities.map((rarity, i) => ({ slug: slugify(`${en} ${i + 1}`), name: t(`${en}, +${i + 1}`, `${de} +${i + 1}`), rarity }));
+/**
+ * Variants "+1, +2, or +3" with the rarities of the type line; `bonus` names
+ * what the +N adds to, for items whose base is fixed (the Shield)
+ */
+const plus = (/** @type {string} */ en, /** @type {string} */ de, /** @type {[Rarity, Rarity, Rarity]} */ rarities, /** @type {'weapon' | 'armorClass' | undefined} */ bonus = undefined) =>
+  rarities.map((rarity, i) => ({
+    slug: slugify(`${en} ${i + 1}`),
+    name: t(`${en}, +${i + 1}`, `${de} +${i + 1}`),
+    rarity,
+    ...(bonus ? { data: { bonus: { [bonus]: i + 1 } } } : {}),
+  }));
+
+/** Staffs that can be wielded as a magic Quarterstaff with this bonus */
+const quarterstaff = (/** @type {number} */ bonus) => ({ base: 'quarterstaff', bonus: { weapon: bonus } });
 
 /** Variants named "<item> (<kind>)" */
 const kinds = (/** @type {Text} */ item, /** @type {[string, string, Rarity][]} */ list) =>
@@ -116,7 +144,7 @@ export const MAGIC_ITEMS = [
   { en: 'Cloak of Displacement', de: 'Umhang der Verlagerung' },
   { en: 'Cloak of Elvenkind', de: 'Umhang der Elfen' },
   { en: 'Cloak of Invisibility', de: 'Umhang der Unsichtbarkeit' },
-  { en: 'Cloak of Protection', de: 'Umhang des Schutzes' },
+  { en: 'Cloak of Protection', de: 'Umhang des Schutzes', data: { bonus: { armorClass: 1 } } },
   { en: 'Cloak of the Bat', de: 'Umhang der Fledermaus' },
   { en: 'Cloak of the Manta Ray', de: 'Umhang des Mantarochens' },
   { en: 'Crystal Ball', de: 'Kristallkugel' },
@@ -125,7 +153,7 @@ export const MAGIC_ITEMS = [
   { en: 'Crystal Ball of True Seeing', de: 'Kristallkugel des Wahren Blicks' },
   { en: 'Cube of Force', de: 'Würfel der Kraft' },
   { en: 'Cubic Gate', de: 'Würfel der Ebenen' },
-  { en: 'Dagger of Venom', de: 'Dolch des Gifts' },
+  { en: 'Dagger of Venom', de: 'Dolch des Gifts', data: { bonus: { weapon: 1 } } },
   { en: 'Dancing Sword', de: 'Tanzendes Schwert' },
   { en: 'Decanter of Endless Water', de: 'Karaffe des Endlosen Wassers' },
   {
@@ -148,13 +176,13 @@ export const MAGIC_ITEMS = [
   { en: 'Demon Armor', de: 'Dämonenrüstung' },
   { en: 'Dimensional Shackles', de: 'Dimensionsfesseln' },
   { en: 'Dragon Orb', de: 'Kugel der Drachen', fixes: { en: [], de: [['RettungswurfSG 18', 'Rettungswurf-SG 18']] } },
-  { en: 'Dragon Scale Mail', de: 'Drachenschuppenpanzer' },
+  { en: 'Dragon Scale Mail', de: 'Drachenschuppenpanzer', data: { bonus: { armorClass: 1 } } },
   { en: 'Dragon Slayer', de: 'Drachentöter' },
   { en: 'Dust of Disappearance', de: 'Staub des Verschwindens', consumable: true },
   { en: 'Dust of Dryness', de: 'Staub der Trockenheit', consumable: true },
   { en: 'Dust of Sneezing and Choking', de: 'Staub des Niesens und Erstickens', consumable: true },
   { en: 'Dwarven Plate', de: 'Zwergische Ritterrüstung' },
-  { en: 'Dwarven Thrower', de: 'Zwergischer Wurfhammer' },
+  { en: 'Dwarven Thrower', de: 'Zwergischer Wurfhammer', data: { bonus: { weapon: 3 } } },
   { en: 'Efficient Quiver', de: 'Effizienter Köcher' },
   { en: 'Efreeti Bottle', de: 'Ifrit-Flasche' },
   { en: 'Elemental Gem', de: 'Elementarer Edelstein', consumable: true },
@@ -209,7 +237,7 @@ export const MAGIC_ITEMS = [
   { en: 'Gem of Brightness', de: 'Edelstein der Helligkeit' },
   { en: 'Gem of Seeing', de: 'Edelstein des Sehens' },
   { en: 'Giant Slayer', de: 'Riesentöter' },
-  { en: 'Glamoured Studded Leather', de: 'Verzaubertes Beschlagenes Leder' },
+  { en: 'Glamoured Studded Leather', de: 'Verzaubertes Beschlagenes Leder', data: { bonus: { armorClass: 1 } } },
   { en: 'Gloves of Missile Snaring', de: 'Handschuhe des Geschossfangens' },
   { en: 'Gloves of Swimming and Climbing', de: 'Handschuhe des Schwimmens und Kletterns' },
   { en: 'Gloves of Thievery', de: 'Handschuhe des Diebstahls' },
@@ -267,7 +295,7 @@ export const MAGIC_ITEMS = [
       ['Reserve', 'Reserve', 'rare'],
       ['Strength', 'Stärke', 'very-rare'],
       ['Sustenance', 'Ernährung', 'rare'],
-    ]),
+    ]).map((variant) => (variant.slug === 'ioun-stone-protection' ? { ...variant, data: { bonus: { armorClass: 1 } } } : variant)),
   },
   { en: 'Iron Bands', de: 'Eisenbänder' },
   { en: 'Iron Flask', de: 'Eiserne Flasche' },
@@ -275,7 +303,7 @@ export const MAGIC_ITEMS = [
   { en: 'Lantern of Revealing', de: 'Laterne der Enttarnung' },
   { en: 'Luck Blade', de: 'Glücksklinge' },
   { en: 'Mace of Disruption', de: 'Streitkolben des Zusammenbruchs' },
-  { en: 'Mace of Smiting', de: 'Streitkolben des Niederstreckens' },
+  { en: 'Mace of Smiting', de: 'Streitkolben des Niederstreckens', data: { bonus: { weapon: 1 } } },
   { en: 'Mace of Terror', de: 'Streitkolben des Terrors' },
   { en: 'Mantle of Spell Resistance', de: 'Mantel der Zauberresistenz' },
   { en: 'Manual of Bodily Health', de: 'Handbuch der Körperlichen Gesundheit' },
@@ -326,9 +354,9 @@ export const MAGIC_ITEMS = [
     consumable: true,
     variants: [
       { slug: 'potion-of-healing', name: t('Potion of Healing', 'Heiltrank'), rarity: 'common', gear: 'potion-of-healing' },
-      { slug: 'potion-of-healing-greater', name: t('Potion of Healing (greater)', 'Trank der Mächtigen Heilung'), rarity: 'uncommon' },
-      { slug: 'potion-of-healing-superior', name: t('Potion of Healing (superior)', 'Trank der Überlegenen Heilung'), rarity: 'rare' },
-      { slug: 'potion-of-healing-supreme', name: t('Potion of Healing (supreme)', 'Trank der Höchsten Heilung'), rarity: 'very-rare' },
+      { slug: 'potion-of-healing-greater', name: t('Potion of Healing (greater)', 'Trank der Mächtigen Heilung'), rarity: 'uncommon', data: { use: { category: 'consumable', consume: { verb: 'drink', heal: '4d4+4' } } } },
+      { slug: 'potion-of-healing-superior', name: t('Potion of Healing (superior)', 'Trank der Überlegenen Heilung'), rarity: 'rare', data: { use: { category: 'consumable', consume: { verb: 'drink', heal: '8d4+8' } } } },
+      { slug: 'potion-of-healing-supreme', name: t('Potion of Healing (supreme)', 'Trank der Höchsten Heilung'), rarity: 'very-rare', data: { use: { category: 'consumable', consume: { verb: 'drink', heal: '10d4+20' } } } },
     ],
   },
   { en: 'Potion of Heroism', de: 'Trank des Heldenmuts', consumable: true },
@@ -350,6 +378,7 @@ export const MAGIC_ITEMS = [
       ],
       de: [['(nur als Kampfstab und als**\n\n**Drei-Meter-Stange):**', '(nur als Kampfstab und als Drei-Meter-Stange):**']],
     },
+    data: { bonus: { weapon: 2 } },
   },
   { en: 'Ring of Animal Influence', de: 'Ring des Tierumgangs' },
   { en: 'Ring of Djinni Summoning', de: 'Ring der Dschinni-Beschwörung' },
@@ -360,7 +389,7 @@ export const MAGIC_ITEMS = [
   { en: 'Ring of Invisibility', de: 'Ring der Unsichtbarkeit' },
   { en: 'Ring of Jumping', de: 'Ring des Springens' },
   { en: 'Ring of Mind Shielding', de: 'Ring der Gedankenabschirmung' },
-  { en: 'Ring of Protection', de: 'Ring des Schutzes' },
+  { en: 'Ring of Protection', de: 'Ring des Schutzes', data: { bonus: { armorClass: 1 } } },
   { en: 'Ring of Regeneration', de: 'Ring der Regeneration' },
   { en: 'Ring of Resistance', de: 'Ring der Resistenz' },
   { en: 'Ring of Shooting Stars', de: 'Ring der Sternschnuppen' },
@@ -380,19 +409,20 @@ export const MAGIC_ITEMS = [
   { en: 'Robe of Useful Items', de: 'Robe der Nützlichen Dinge' },
   { en: 'Rod of Absorption', de: 'Zepter der Absorption' },
   { en: 'Rod of Alertness', de: 'Zepter der Wachsamkeit' },
-  { en: 'Rod of Lordly Might', de: 'Zepter der Herrschaftlichen Macht' },
+  // Its other forms (Battleaxe, Spear) stay text; the sheet attacks with the Mace form
+  { en: 'Rod of Lordly Might', de: 'Zepter der Herrschaftlichen Macht', data: { base: 'mace', bonus: { weapon: 3 } } },
   { en: 'Rod of Resurrection', de: 'Zepter der Auferstehung' },
   { en: 'Rod of Rulership', de: 'Zepter der Herrschaft' },
   { en: 'Rod of Security', de: 'Zepter der Sicherheit' },
   { en: 'Rope of Climbing', de: 'Seil des Kletterns' },
   { en: 'Rope of Entanglement', de: 'Fesselseil' },
   { en: 'Scarab of Protection', de: 'Skarabäus des Schutzes' },
-  { en: 'Scimitar of Speed', de: 'Krummsäbel der Geschwindigkeit' },
+  { en: 'Scimitar of Speed', de: 'Krummsäbel der Geschwindigkeit', data: { bonus: { weapon: 2 } } },
   { en: 'Sending Stones', de: 'Steine der Verständigung' },
   { en: 'Sentinel Shield', de: 'Wächterschild' },
-  { en: 'Shield, +1, +2, or +3', de: 'Schild +1, +2 oder +3', variants: plus('Shield', 'Schild', ['uncommon', 'rare', 'very-rare']) },
+  { en: 'Shield, +1, +2, or +3', de: 'Schild +1, +2 oder +3', variants: plus('Shield', 'Schild', ['uncommon', 'rare', 'very-rare'], 'armorClass') },
   { en: 'Shield of Missile Attraction', de: 'Schild der Geschossanziehung' },
-  { en: 'Shield of the Cavalier', de: 'Schild des Kavaliers' },
+  { en: 'Shield of the Cavalier', de: 'Schild des Kavaliers', data: { bonus: { armorClass: 2 } } },
   { en: 'Slippers of Spider Climbing', de: 'Schuhe des Spinnenkletterns' },
   { en: 'Sovereign Glue', de: 'Ewiger Leim' },
   { en: 'Spellguard Shield', de: 'Zauberabwehrschild' },
@@ -415,18 +445,32 @@ export const MAGIC_ITEMS = [
   { en: 'Staff of Fire', de: 'Stab des Feuers' },
   { en: 'Staff of Frost', de: 'Stab des Frosts' },
   { en: 'Staff of Healing', de: 'Stab der Heilung' },
-  { en: 'Staff of Power', de: 'Stab der Macht' },
-  { en: 'Staff of Striking', de: 'Stab des Schlagens' },
+  { en: 'Staff of Power', de: 'Stab der Macht', data: quarterstaff(2) },
+  { en: 'Staff of Striking', de: 'Stab des Schlagens', data: quarterstaff(3) },
   { en: 'Staff of Swarming Insects', de: 'Stab der Insektenschwärme' },
-  { en: 'Staff of the Magi', de: 'Stab der Magier' },
+  { en: 'Staff of the Magi', de: 'Stab der Magier', data: quarterstaff(2) },
   { en: 'Staff of the Python', de: 'Stab der Python' },
-  { en: 'Staff of the Woodlands', de: 'Stab der Waldlande' },
-  { en: 'Staff of Thunder and Lightning', de: 'Stab des Blitzes und Donners' },
+  { en: 'Staff of the Woodlands', de: 'Stab der Waldlande', data: quarterstaff(2) },
+  { en: 'Staff of Thunder and Lightning', de: 'Stab des Blitzes und Donners', data: quarterstaff(2) },
   // The German SRD prints "Zauberstab" (wand) in its type line
   { en: 'Staff of Withering', de: 'Stab der Verkümmerung', typeWords: { de: 'Stab' } },
   { en: 'Stone of Controlling Earth Elementals', de: 'Stein der Erdelementar-Herrschaft' },
   { en: 'Stone of Good Luck (Luckstone)', de: 'Stein des Glücks (Glücksstein)' },
-  { en: 'Sun Blade', de: 'Sonnenklinge' },
+  {
+    en: 'Sun Blade',
+    de: 'Sonnenklinge',
+    fixes: {
+      en: [
+        [
+          'If you are proficient with Longswords or *Sun Blade*. Shortswords, you are proficient with the You gain',
+          'If you are proficient with Longswords or Shortswords, you are proficient with the *Sun Blade*.\n\nYou gain',
+        ],
+      ],
+      de: [],
+    },
+    // A Longsword with the Finesse property that deals Radiant damage
+    data: { bonus: { weapon: 2 }, weapon: { damage: { dice: '1d8', type: 'radiant' }, properties: ['finesse', 'versatile'] } },
+  },
   { en: 'Sword of Life Stealing', de: 'Schwert des Lebensentzugs' },
   { en: 'Sword of Sharpness', de: 'Schwert der Schärfe' },
   { en: 'Sword of Wounding', de: 'Schwert der Verwundung' },

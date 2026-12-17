@@ -319,7 +319,8 @@ class Resolver {
         if (grant.from) return resolveList(content, 'item', grant.from);
         return content
           .list('item')
-          .filter((item) => item.data.weapon && (!grant.weaponRange || item.data.weapon.range === grant.weaponRange))
+          // Kinds of weapons only: a magic weapon counts through its base (plan 20261217_plan_srd_magic_items.md, M2)
+          .filter((item) => item.data.weapon && !item.data.base && (!grant.weaponRange || item.data.weapon.range === grant.weaponRange))
           .map((item) => item.ref);
       case 'option':
         return (grant.options ?? []).map((option) => option.key);

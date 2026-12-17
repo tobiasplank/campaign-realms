@@ -4264,6 +4264,9 @@
           "en": "Weapon (Any Ammunition)",
           "de": "Waffe (beliebiges Geschoss)"
         }
+      },
+      "use": {
+        "category": "ammunition"
       }
     }
   },
@@ -4288,6 +4291,9 @@
           "en": "Weapon (Any Ammunition)",
           "de": "Waffe (beliebiges Geschoss)"
         }
+      },
+      "use": {
+        "category": "ammunition"
       }
     }
   },
@@ -4312,6 +4318,9 @@
           "en": "Weapon (Any Ammunition)",
           "de": "Waffe (beliebiges Geschoss)"
         }
+      },
+      "use": {
+        "category": "ammunition"
       }
     }
   },
@@ -4336,6 +4345,9 @@
           "en": "Weapon (Any Ammunition)",
           "de": "Waffe (beliebiges Geschoss)"
         }
+      },
+      "use": {
+        "category": "ammunition"
       }
     }
   },
@@ -4360,6 +4372,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "neck"
+        ]
       }
     }
   },
@@ -4384,6 +4402,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "neck"
+        ]
       }
     }
   },
@@ -4408,6 +4432,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "neck"
+        ]
       }
     }
   },
@@ -4432,7 +4462,15 @@
           "en": "Armor (Shield)",
           "de": "Rüstung (Schild)"
         }
-      }
+      },
+      "armor": {
+        "training": "shield",
+        "baseArmorClass": 2,
+        "dexterity": "none",
+        "stealthDisadvantage": false
+      },
+      "base": "shield",
+      "weight": 6
     }
   },
   {
@@ -4552,7 +4590,16 @@
           "en": "Armor (Plate Armor)",
           "de": "Rüstung (Ritterrüstung)"
         }
-      }
+      },
+      "armor": {
+        "training": "heavy",
+        "baseArmorClass": 18,
+        "dexterity": "none",
+        "strength": 15,
+        "stealthDisadvantage": true
+      },
+      "base": "plate-armor",
+      "weight": 65
     }
   },
   {
@@ -4624,7 +4671,15 @@
           "en": "Armor (Shield)",
           "de": "Rüstung (Schild)"
         }
-      }
+      },
+      "armor": {
+        "training": "shield",
+        "baseArmorClass": 2,
+        "dexterity": "none",
+        "stealthDisadvantage": false
+      },
+      "base": "shield",
+      "weight": 6
     }
   },
   {
@@ -4696,6 +4751,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "container",
+        "container": {
+          "capacity": 500
+        }
       }
     }
   },
@@ -4744,6 +4805,16 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "throw"
+        },
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -4767,6 +4838,15 @@
         "type": {
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
+        }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "eat"
+        },
+        "nourish": {
+          "food": 1
         }
       }
     }
@@ -4792,6 +4872,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "belt"
+        ]
       }
     }
   },
@@ -4816,6 +4902,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "belt"
+        ]
       }
     }
   },
@@ -4840,6 +4932,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "belt"
+        ]
       }
     }
   },
@@ -4864,6 +4962,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "belt"
+        ]
       }
     }
   },
@@ -4888,6 +4992,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "belt"
+        ]
       }
     }
   },
@@ -4912,6 +5022,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "belt"
+        ]
       }
     }
   },
@@ -4960,6 +5076,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "feet"
+        ]
       }
     }
   },
@@ -4984,6 +5106,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "feet"
+        ]
       }
     }
   },
@@ -5008,6 +5136,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "feet"
+        ]
       }
     }
   },
@@ -5032,6 +5166,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "feet"
+        ]
       }
     }
   },
@@ -5056,6 +5196,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "feet"
+        ]
       }
     }
   },
@@ -5104,6 +5250,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "wrists"
+        ]
       }
     }
   },
@@ -5128,6 +5280,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "wrists"
+        ]
       }
     }
   },
@@ -5176,6 +5334,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "neck"
+        ]
       }
     }
   },
@@ -5248,6 +5412,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "cloak"
+        ]
       }
     }
   },
@@ -5344,6 +5514,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -5368,6 +5544,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "cloak"
+        ]
       }
     }
   },
@@ -5392,6 +5574,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "cloak"
+        ]
       }
     }
   },
@@ -5416,6 +5604,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "cloak"
+        ]
       }
     }
   },
@@ -5440,6 +5634,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "cloak"
+        ]
       }
     }
   },
@@ -5464,6 +5664,15 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "bonus": {
+        "armorClass": 1
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "cloak"
+        ]
       }
     }
   },
@@ -5488,6 +5697,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "cloak"
+        ]
       }
     }
   },
@@ -5512,6 +5727,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "cloak"
+        ]
       }
     }
   },
@@ -5680,6 +5901,29 @@
           "en": "Weapon (Dagger)",
           "de": "Waffe (Dolch)"
         }
+      },
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d4",
+          "type": "piercing"
+        },
+        "properties": [
+          "finesse",
+          "light",
+          "thrown"
+        ],
+        "mastery": "nick",
+        "distance": [
+          20,
+          60
+        ]
+      },
+      "base": "dagger",
+      "weight": 1,
+      "bonus": {
+        "weapon": 1
       }
     }
   },
@@ -5871,6 +6115,17 @@
           "en": "Armor (Scale Mail)",
           "de": "Rüstung (Schuppenpanzer)"
         }
+      },
+      "armor": {
+        "training": "medium",
+        "baseArmorClass": 14,
+        "dexterity": "max2",
+        "stealthDisadvantage": true
+      },
+      "base": "scale-mail",
+      "weight": 45,
+      "bonus": {
+        "armorClass": 1
       }
     }
   },
@@ -5919,6 +6174,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "scatter"
+        }
       }
     }
   },
@@ -5943,6 +6204,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "scatter"
+        }
       }
     }
   },
@@ -5966,6 +6233,12 @@
         "type": {
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
+        }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "scatter"
         }
       }
     }
@@ -6019,6 +6292,24 @@
           "en": "Weapon (Warhammer)",
           "de": "Waffe (Kriegshammer)"
         }
+      },
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d8",
+          "type": "bludgeoning"
+        },
+        "properties": [
+          "versatile"
+        ],
+        "mastery": "push",
+        "versatileDice": "1d10"
+      },
+      "base": "warhammer",
+      "weight": 5,
+      "bonus": {
+        "weapon": 3
       }
     }
   },
@@ -6114,6 +6405,12 @@
         "type": {
           "en": "Potion",
           "de": "Trank"
+        }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
         }
       }
     }
@@ -6211,6 +6508,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -6235,6 +6538,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -6259,6 +6568,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -6715,6 +7030,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "hands"
+        ]
       }
     }
   },
@@ -6811,6 +7132,17 @@
           "en": "Armor (Studded Leather Armor)",
           "de": "Rüstung (beschlagene Lederrüstung)"
         }
+      },
+      "armor": {
+        "training": "light",
+        "baseArmorClass": 12,
+        "dexterity": "full",
+        "stealthDisadvantage": false
+      },
+      "base": "studded-leather-armor",
+      "weight": 13,
+      "bonus": {
+        "armorClass": 1
       }
     }
   },
@@ -6835,6 +7167,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "hands"
+        ]
       }
     }
   },
@@ -6859,6 +7197,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "hands"
+        ]
       }
     }
   },
@@ -6883,6 +7227,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "hands"
+        ]
       }
     }
   },
@@ -6907,6 +7257,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -6955,6 +7311,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "container",
+        "container": {
+          "capacity": 120
+        }
       }
     }
   },
@@ -6979,6 +7341,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7007,6 +7375,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7031,6 +7405,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7055,6 +7435,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7079,6 +7465,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7103,6 +7495,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7127,6 +7525,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7347,6 +7751,13 @@
           "en": "Rod",
           "de": "Zepter"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -7395,6 +7806,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7419,6 +7836,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7443,6 +7866,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7467,6 +7896,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7491,6 +7926,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7515,6 +7956,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7539,6 +7986,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7563,6 +8016,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7587,6 +8046,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7611,6 +8076,15 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "bonus": {
+        "armorClass": 1
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7635,6 +8109,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7659,6 +8139,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7683,6 +8169,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7707,6 +8199,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "head"
+        ]
       }
     }
   },
@@ -7779,7 +8277,25 @@
           "en": "Weapon (Javelin)",
           "de": "Waffe (Wurfspeer)"
         }
-      }
+      },
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "piercing"
+        },
+        "properties": [
+          "thrown"
+        ],
+        "mastery": "slow",
+        "distance": [
+          30,
+          120
+        ]
+      },
+      "base": "javelin",
+      "weight": 2
     }
   },
   {
@@ -7802,6 +8318,18 @@
         "type": {
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
+        }
+      },
+      "use": {
+        "category": "light",
+        "slots": [
+          "mainHand",
+          "offHand",
+          "belt"
+        ],
+        "light": {
+          "hours": 6,
+          "fuel": "srd:item:oil"
         }
       }
     }
@@ -7851,7 +8379,19 @@
           "en": "Weapon (Mace)",
           "de": "Waffe (Streitkolben)"
         }
-      }
+      },
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "bludgeoning"
+        },
+        "properties": [],
+        "mastery": "sap"
+      },
+      "base": "mace",
+      "weight": 4
     }
   },
   {
@@ -7875,6 +8415,21 @@
           "en": "Weapon (Mace)",
           "de": "Waffe (Streitkolben)"
         }
+      },
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "bludgeoning"
+        },
+        "properties": [],
+        "mastery": "sap"
+      },
+      "base": "mace",
+      "weight": 4,
+      "bonus": {
+        "weapon": 1
       }
     }
   },
@@ -7899,7 +8454,19 @@
           "en": "Weapon (Mace)",
           "de": "Waffe (Streitkolben)"
         }
-      }
+      },
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "bludgeoning"
+        },
+        "properties": [],
+        "mastery": "sap"
+      },
+      "base": "mace",
+      "weight": 4
     }
   },
   {
@@ -7923,6 +8490,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "cloak"
+        ]
       }
     }
   },
@@ -8067,6 +8640,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "neck"
+        ]
       }
     }
   },
@@ -8163,6 +8742,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "neck"
+        ]
       }
     }
   },
@@ -8187,6 +8772,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "neck"
+        ]
       }
     }
   },
@@ -8215,6 +8806,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "neck"
+        ]
       }
     }
   },
@@ -8287,6 +8884,12 @@
           "en": "Potion",
           "de": "Trank"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "apply"
+        }
       }
     }
   },
@@ -8311,6 +8914,12 @@
           "en": "Potion",
           "de": "Trank"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "apply"
+        }
       }
     }
   },
@@ -8334,6 +8943,12 @@
         "type": {
           "en": "Potion",
           "de": "Trank"
+        }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "apply"
         }
       }
     }
@@ -8387,6 +9002,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "neck"
+        ]
       }
     }
   },
@@ -8411,6 +9032,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "neck"
+        ]
       }
     }
   },
@@ -8435,6 +9062,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "neck"
+        ]
       }
     }
   },
@@ -8458,6 +9091,12 @@
         "type": {
           "en": "Potion",
           "de": "Trank"
+        }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
         }
       }
     }
@@ -8579,6 +9218,12 @@
           "en": "Potion",
           "de": "Trank"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
+        }
       }
     }
   },
@@ -8602,6 +9247,12 @@
         "type": {
           "en": "Potion",
           "de": "Trank"
+        }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
         }
       }
     }
@@ -8627,6 +9278,12 @@
           "en": "Potion",
           "de": "Trank"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
+        }
       }
     }
   },
@@ -8650,6 +9307,12 @@
         "type": {
           "en": "Potion",
           "de": "Trank"
+        }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
         }
       }
     }
@@ -8675,6 +9338,12 @@
           "en": "Potion",
           "de": "Trank"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
+        }
       }
     }
   },
@@ -8698,6 +9367,12 @@
         "type": {
           "en": "Potion",
           "de": "Trank"
+        }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
         }
       }
     }
@@ -8723,6 +9398,12 @@
           "en": "Potion",
           "de": "Trank"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
+        }
       }
     }
   },
@@ -8746,6 +9427,12 @@
         "type": {
           "en": "Potion",
           "de": "Trank"
+        }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
         }
       }
     }
@@ -8771,6 +9458,12 @@
           "en": "Potion",
           "de": "Trank"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
+        }
       }
     }
   },
@@ -8794,6 +9487,12 @@
         "type": {
           "en": "Potion",
           "de": "Trank"
+        }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
         }
       }
     }
@@ -8819,6 +9518,12 @@
           "en": "Potion",
           "de": "Trank"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
+        }
       }
     }
   },
@@ -8842,6 +9547,12 @@
         "type": {
           "en": "Potion",
           "de": "Trank"
+        }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
         }
       }
     }
@@ -8867,6 +9578,13 @@
           "en": "Potion",
           "de": "Trank"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink",
+          "heal": "4d4+4"
+        }
       }
     }
   },
@@ -8890,6 +9608,13 @@
         "type": {
           "en": "Potion",
           "de": "Trank"
+        }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink",
+          "heal": "8d4+8"
         }
       }
     }
@@ -8915,6 +9640,13 @@
           "en": "Potion",
           "de": "Trank"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink",
+          "heal": "10d4+20"
+        }
       }
     }
   },
@@ -8938,6 +9670,12 @@
         "type": {
           "en": "Potion",
           "de": "Trank"
+        }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
         }
       }
     }
@@ -8963,6 +9701,12 @@
           "en": "Potion",
           "de": "Trank"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
+        }
       }
     }
   },
@@ -8986,6 +9730,12 @@
         "type": {
           "en": "Potion",
           "de": "Trank"
+        }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
         }
       }
     }
@@ -9011,6 +9761,12 @@
           "en": "Potion",
           "de": "Trank"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
+        }
       }
     }
   },
@@ -9034,6 +9790,12 @@
         "type": {
           "en": "Potion",
           "de": "Trank"
+        }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
         }
       }
     }
@@ -9059,6 +9821,12 @@
           "en": "Potion",
           "de": "Trank"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
+        }
       }
     }
   },
@@ -9082,6 +9850,12 @@
         "type": {
           "en": "Potion",
           "de": "Trank"
+        }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
         }
       }
     }
@@ -9107,6 +9881,12 @@
           "en": "Potion",
           "de": "Trank"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
+        }
       }
     }
   },
@@ -9130,6 +9910,12 @@
         "type": {
           "en": "Potion",
           "de": "Trank"
+        }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
         }
       }
     }
@@ -9155,6 +9941,12 @@
           "en": "Potion",
           "de": "Trank"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "drink"
+        }
       }
     }
   },
@@ -9179,6 +9971,24 @@
           "en": "Weapon (Quarterstaff)",
           "de": "Waffe (Kampfstab)"
         }
+      },
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "bludgeoning"
+        },
+        "properties": [
+          "versatile"
+        ],
+        "mastery": "topple",
+        "versatileDice": "1d8"
+      },
+      "base": "quarterstaff",
+      "weight": 4,
+      "bonus": {
+        "weapon": 2
       }
     }
   },
@@ -9203,6 +10013,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9227,6 +10044,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9251,6 +10075,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9275,6 +10106,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9299,6 +10137,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9323,6 +10168,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9347,6 +10199,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9371,6 +10230,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9395,6 +10261,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9419,6 +10292,16 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "bonus": {
+        "armorClass": 1
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9443,6 +10326,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9467,6 +10357,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9491,6 +10388,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9515,6 +10419,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9539,6 +10450,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9563,6 +10481,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9587,6 +10512,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9611,6 +10543,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9635,6 +10574,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9659,6 +10605,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9683,6 +10636,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9707,6 +10667,13 @@
           "en": "Ring",
           "de": "Ring"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "ringLeft",
+          "ringRight"
+        ]
       }
     }
   },
@@ -9731,6 +10698,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "cloak"
+        ]
       }
     }
   },
@@ -9755,6 +10728,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "cloak"
+        ]
       }
     }
   },
@@ -9779,6 +10758,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "cloak"
+        ]
       }
     }
   },
@@ -9807,6 +10792,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "cloak"
+        ]
       }
     }
   },
@@ -9831,6 +10822,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "cloak"
+        ]
       }
     }
   },
@@ -9855,6 +10852,13 @@
           "en": "Rod",
           "de": "Zepter"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -9879,6 +10883,13 @@
           "en": "Rod",
           "de": "Zepter"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -9903,6 +10914,21 @@
           "en": "Rod",
           "de": "Zepter"
         }
+      },
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "bludgeoning"
+        },
+        "properties": [],
+        "mastery": "sap"
+      },
+      "base": "mace",
+      "weight": 4,
+      "bonus": {
+        "weapon": 3
       }
     }
   },
@@ -9927,6 +10953,13 @@
           "en": "Rod",
           "de": "Zepter"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -9951,6 +10984,13 @@
           "en": "Rod",
           "de": "Zepter"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -9975,6 +11015,13 @@
           "en": "Rod",
           "de": "Zepter"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -10047,6 +11094,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "neck"
+        ]
       }
     }
   },
@@ -10071,6 +11124,24 @@
           "en": "Weapon (Scimitar)",
           "de": "Waffe (Krummsäbel)"
         }
+      },
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "slashing"
+        },
+        "properties": [
+          "finesse",
+          "light"
+        ],
+        "mastery": "nick"
+      },
+      "base": "scimitar",
+      "weight": 3,
+      "bonus": {
+        "weapon": 2
       }
     }
   },
@@ -10119,7 +11190,15 @@
           "en": "Armor (Shield)",
           "de": "Rüstung (Schild)"
         }
-      }
+      },
+      "armor": {
+        "training": "shield",
+        "baseArmorClass": 2,
+        "dexterity": "none",
+        "stealthDisadvantage": false
+      },
+      "base": "shield",
+      "weight": 6
     }
   },
   {
@@ -10143,6 +11222,17 @@
           "en": "Armor (Shield)",
           "de": "Rüstung (Schild)"
         }
+      },
+      "armor": {
+        "training": "shield",
+        "baseArmorClass": 2,
+        "dexterity": "none",
+        "stealthDisadvantage": false
+      },
+      "base": "shield",
+      "weight": 6,
+      "bonus": {
+        "armorClass": 1
       }
     }
   },
@@ -10167,6 +11257,17 @@
           "en": "Armor (Shield)",
           "de": "Rüstung (Schild)"
         }
+      },
+      "armor": {
+        "training": "shield",
+        "baseArmorClass": 2,
+        "dexterity": "none",
+        "stealthDisadvantage": false
+      },
+      "base": "shield",
+      "weight": 6,
+      "bonus": {
+        "armorClass": 2
       }
     }
   },
@@ -10191,6 +11292,17 @@
           "en": "Armor (Shield)",
           "de": "Rüstung (Schild)"
         }
+      },
+      "armor": {
+        "training": "shield",
+        "baseArmorClass": 2,
+        "dexterity": "none",
+        "stealthDisadvantage": false
+      },
+      "base": "shield",
+      "weight": 6,
+      "bonus": {
+        "armorClass": 3
       }
     }
   },
@@ -10215,7 +11327,15 @@
           "en": "Armor (Shield)",
           "de": "Rüstung (Schild)"
         }
-      }
+      },
+      "armor": {
+        "training": "shield",
+        "baseArmorClass": 2,
+        "dexterity": "none",
+        "stealthDisadvantage": false
+      },
+      "base": "shield",
+      "weight": 6
     }
   },
   {
@@ -10239,6 +11359,17 @@
           "en": "Armor (Shield)",
           "de": "Rüstung (Schild)"
         }
+      },
+      "armor": {
+        "training": "shield",
+        "baseArmorClass": 2,
+        "dexterity": "none",
+        "stealthDisadvantage": false
+      },
+      "base": "shield",
+      "weight": 6,
+      "bonus": {
+        "armorClass": 2
       }
     }
   },
@@ -10263,6 +11394,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "feet"
+        ]
       }
     }
   },
@@ -10311,7 +11448,15 @@
           "en": "Armor (Shield)",
           "de": "Rüstung (Schild)"
         }
-      }
+      },
+      "armor": {
+        "training": "shield",
+        "baseArmorClass": 2,
+        "dexterity": "none",
+        "stealthDisadvantage": false
+      },
+      "base": "shield",
+      "weight": 6
     }
   },
   {
@@ -10555,6 +11700,13 @@
           "en": "Staff",
           "de": "Stab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -10583,6 +11735,13 @@
           "en": "Staff",
           "de": "Stab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -10611,6 +11770,13 @@
           "en": "Staff",
           "de": "Stab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -10639,6 +11805,13 @@
           "en": "Staff",
           "de": "Stab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -10667,6 +11840,24 @@
           "en": "Staff",
           "de": "Stab"
         }
+      },
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "bludgeoning"
+        },
+        "properties": [
+          "versatile"
+        ],
+        "mastery": "topple",
+        "versatileDice": "1d8"
+      },
+      "base": "quarterstaff",
+      "weight": 4,
+      "bonus": {
+        "weapon": 2
       }
     }
   },
@@ -10691,6 +11882,24 @@
           "en": "Staff",
           "de": "Stab"
         }
+      },
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "bludgeoning"
+        },
+        "properties": [
+          "versatile"
+        ],
+        "mastery": "topple",
+        "versatileDice": "1d8"
+      },
+      "base": "quarterstaff",
+      "weight": 4,
+      "bonus": {
+        "weapon": 3
       }
     }
   },
@@ -10719,6 +11928,13 @@
           "en": "Staff",
           "de": "Stab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -10747,6 +11963,24 @@
           "en": "Staff",
           "de": "Stab"
         }
+      },
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "bludgeoning"
+        },
+        "properties": [
+          "versatile"
+        ],
+        "mastery": "topple",
+        "versatileDice": "1d8"
+      },
+      "base": "quarterstaff",
+      "weight": 4,
+      "bonus": {
+        "weapon": 2
       }
     }
   },
@@ -10771,6 +12005,13 @@
           "en": "Staff",
           "de": "Stab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -10799,6 +12040,24 @@
           "en": "Staff",
           "de": "Stab"
         }
+      },
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "bludgeoning"
+        },
+        "properties": [
+          "versatile"
+        ],
+        "mastery": "topple",
+        "versatileDice": "1d8"
+      },
+      "base": "quarterstaff",
+      "weight": 4,
+      "bonus": {
+        "weapon": 2
       }
     }
   },
@@ -10823,6 +12082,24 @@
           "en": "Staff",
           "de": "Stab"
         }
+      },
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d6",
+          "type": "bludgeoning"
+        },
+        "properties": [
+          "versatile"
+        ],
+        "mastery": "topple",
+        "versatileDice": "1d8"
+      },
+      "base": "quarterstaff",
+      "weight": 4,
+      "bonus": {
+        "weapon": 2
       }
     }
   },
@@ -10847,6 +12124,13 @@
           "en": "Staff",
           "de": "Stab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -10906,7 +12190,7 @@
       "de": "Sonnenklinge"
     },
     "description": {
-      "en": "This item appears to be a sword hilt.\n\n**Blade of Radiance.** While grasping the hilt, you can take a Bonus Action to cause a blade of pure radiance to spring into existence or make the blade disappear. While the blade exists, this magic weapon functions as a Longsword with the Finesse property. If you are proficient with Longswords or *Sun Blade*. Shortswords, you are proficient with the You gain a +2 bonus to attack rolls and damage rolls made with this weapon, which deals Radiant damage instead of Slashing damage. When you hit an Undead with it, that target takes an extra 1d8 Radiant damage.\n\n**Sunlight.** The sword’s luminous blade emits Bright Light in a 15-foot radius and Dim Light for an additional 15 feet. The light is sunlight. While the blade persists, you can take a Magic action to expand or reduce its radius of Bright Light and Dim Light by 5 feet each, to a maximum of 30 feet each or a minimum of 10 feet each.",
+      "en": "This item appears to be a sword hilt.\n\n**Blade of Radiance.** While grasping the hilt, you can take a Bonus Action to cause a blade of pure radiance to spring into existence or make the blade disappear. While the blade exists, this magic weapon functions as a Longsword with the Finesse property. If you are proficient with Longswords or Shortswords, you are proficient with the *Sun Blade*.\n\nYou gain a +2 bonus to attack rolls and damage rolls made with this weapon, which deals Radiant damage instead of Slashing damage. When you hit an Undead with it, that target takes an extra 1d8 Radiant damage.\n\n**Sunlight.** The sword’s luminous blade emits Bright Light in a 15-foot radius and Dim Light for an additional 15 feet. The light is sunlight. While the blade persists, you can take a Magic action to expand or reduce its radius of Bright Light and Dim Light by 5 feet each, to a maximum of 30 feet each or a minimum of 10 feet each.",
       "de": "Dieser Gegenstand sieht wie ein Schwertgriff aus.\n\n**Klinge des Gleißens:** Wenn du den Griff hältst, kannst du eine Bonusaktion ausführen, um eine Klinge aus purem Gleißen erscheinen oder wieder verschwinden zu lassen. Solange die Klinge existiert, funktioniert diese magische Waffe als Langschwert mit der Eigenschaft Finesse. Wenn du Übung im Umgang mit Lang- oder Kurzschwertern hast, so hast du auch Übung im Umgang mit der *Sonnenklinge*.\n\nDu erhältst einen Bonus von +2 auf Angriffs- und Schadenswürfe mit dieser Waffe, die gleißenden Schaden statt Hiebschaden bewirkt. Wenn du einen Untoten damit triffst, erleidet das Ziel zusätzlich 1W8 gleißenden Schaden.\n\n**Sonnenlicht:** Die leuchtende Schwertklinge spendet in einem Radius von 4,5 Metern helles Licht und in einem Radius von weiteren 4,5 Metern dämmriges Licht. Das Licht ist Sonnenlicht. Solange die Klinge existiert, kannst du eine magische Aktion ausführen, um den Radius des hellen Lichts und des dämmrigen Lichts um jeweils 1,5 Meter zu vergrößern (auf höchstens neun Meter) oder zu verkleinern (auf mindestens drei Meter)."
     },
     "data": {
@@ -10919,6 +12203,25 @@
           "en": "Weapon (Longsword)",
           "de": "Waffe (Langschwert)"
         }
+      },
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d8",
+          "type": "radiant"
+        },
+        "properties": [
+          "finesse",
+          "versatile"
+        ],
+        "mastery": "sap",
+        "versatileDice": "1d10"
+      },
+      "base": "longsword",
+      "weight": 3,
+      "bonus": {
+        "weapon": 2
       }
     }
   },
@@ -11091,7 +12394,21 @@
           "en": "Weapon (Greatclub)",
           "de": "Waffe (Zweihandknüppel)"
         }
-      }
+      },
+      "weapon": {
+        "category": "simple",
+        "range": "melee",
+        "damage": {
+          "dice": "1d8",
+          "type": "bludgeoning"
+        },
+        "properties": [
+          "two-handed"
+        ],
+        "mastery": "push"
+      },
+      "base": "greatclub",
+      "weight": 10
     }
   },
   {
@@ -11187,7 +12504,27 @@
           "en": "Weapon (Trident)",
           "de": "Waffe (Dreizack)"
         }
-      }
+      },
+      "weapon": {
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "dice": "1d8",
+          "type": "piercing"
+        },
+        "properties": [
+          "thrown",
+          "versatile"
+        ],
+        "mastery": "topple",
+        "distance": [
+          20,
+          60
+        ],
+        "versatileDice": "1d10"
+      },
+      "base": "trident",
+      "weight": 4
     }
   },
   {
@@ -11283,6 +12620,13 @@
           "en": "Wand",
           "de": "Zauberstab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -11307,6 +12651,13 @@
           "en": "Wand",
           "de": "Zauberstab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -11331,6 +12682,13 @@
           "en": "Wand",
           "de": "Zauberstab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -11359,6 +12717,13 @@
           "en": "Wand",
           "de": "Zauberstab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -11387,6 +12752,13 @@
           "en": "Wand",
           "de": "Zauberstab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -11411,6 +12783,13 @@
           "en": "Wand",
           "de": "Zauberstab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -11435,6 +12814,13 @@
           "en": "Wand",
           "de": "Zauberstab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -11463,6 +12849,13 @@
           "en": "Wand",
           "de": "Zauberstab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -11491,6 +12884,13 @@
           "en": "Wand",
           "de": "Zauberstab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -11515,6 +12915,13 @@
           "en": "Wand",
           "de": "Zauberstab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -11543,6 +12950,13 @@
           "en": "Wand",
           "de": "Zauberstab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -11571,6 +12985,13 @@
           "en": "Wand",
           "de": "Zauberstab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -11599,6 +13020,13 @@
           "en": "Wand",
           "de": "Zauberstab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -11627,6 +13055,13 @@
           "en": "Wand",
           "de": "Zauberstab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -11651,6 +13086,13 @@
           "en": "Wand",
           "de": "Zauberstab"
         }
+      },
+      "use": {
+        "category": "focus",
+        "slots": [
+          "mainHand",
+          "offHand"
+        ]
       }
     }
   },
@@ -11819,6 +13261,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "feet"
+        ]
       }
     }
   },
@@ -11843,6 +13291,12 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "gear",
+        "slots": [
+          "cloak"
+        ]
       }
     }
   },

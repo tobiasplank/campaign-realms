@@ -790,6 +790,18 @@ export interface ItemData {
     stealthDisadvantage: boolean;
   };
   tool?: { ability: Ability };
+  /**
+   * The mundane weapon or armor a magic item is (SRD slug or campaign
+   * reference): its `weapon` / `armor` data are copied into the item, and
+   * Weapon Mastery chosen for the base counts for the item (plan
+   * 20261217_plan_srd_magic_items.md, M2)
+   */
+  base?: string;
+  /**
+   * Magic bonus while held or worn: `weapon` to attack and damage rolls made
+   * with it, `armorClass` to the Armor Class of the worn armor or Shield
+   */
+  bonus?: { weapon?: number; armorClass?: number };
   /** Contents of packs */
   contents?: readonly { item: string; quantity: number }[];
   /** Ammunition: amount per purchase and storage item */
@@ -1785,6 +1797,54 @@ function checkSpell(c: Checker, d: Unknown) {
   }
 }
 
+/** Healing of a consumable: `2d4+2`, `10d4+20` */
+const HEAL_DICE = /^([1-9][0-9]?)d(4|6|8|10|12|20)([+-][1-9][0-9]{0,2})?$/;
+
+/** The sheet use of an item (`ItemUse`): known keys only, slots without repeats, sane amounts */
+function checkItemUse(c: Checker, value: unknown) {
+  c.object('use', value, (u) => {
+    if (!hasOnly(u, ['category', 'slots', 'consume', 'light', 'fuelFor', 'container', 'nourish', 'liquid', 'length'])) c.fail('use', 'unknown keys');
+    if (u.category !== undefined) c.oneOf('use.category', ITEM_USE_CATEGORIES, u.category);
+    if (u.slots !== undefined) c.listOf('use.slots', ITEM_SLOTS, u.slots, { min: 1 });
+    if (u.consume !== undefined) {
+      c.object('use.consume', u.consume, (k) => {
+        if (!hasOnly(k, ['verb', 'heal'])) c.fail('use.consume', 'unknown keys');
+        c.oneOf('use.consume.verb', CONSUME_VERBS, k.verb);
+        if (k.heal !== undefined && (typeof k.heal !== 'string' || !HEAL_DICE.test(k.heal))) c.fail('use.consume.heal', 'not dice');
+      });
+    }
+    if (u.light !== undefined) {
+      c.object('use.light', u.light, (l) => {
+        if (!hasOnly(l, ['hours', 'fuel'])) c.fail('use.light', 'unknown keys');
+        if (!isNumber(l.hours, 0.1, 10_000)) c.fail('use.light.hours', 'not hours');
+        if (l.fuel !== undefined && !parseContentRef(l.fuel)) c.fail('use.light.fuel', 'not an item reference');
+      });
+    }
+    if (u.fuelFor !== undefined) c.array('use.fuelFor', u.fuelFor, (p, e) => (parseContentRef(e) ? undefined : c.fail(p, 'not an item reference')), { min: 1 });
+    if (u.container !== undefined) {
+      c.object('use.container', u.container, (k) => {
+        if (!hasOnly(k, ['capacity'])) c.fail('use.container', 'unknown keys');
+        if (!isNumber(k.capacity, 0.1, 100_000)) c.fail('use.container.capacity', 'not a weight');
+      });
+    }
+    if (u.nourish !== undefined) {
+      c.object('use.nourish', u.nourish, (n) => {
+        if (!hasOnly(n, ['food', 'water']) || (n.food === undefined && n.water === undefined)) c.fail('use.nourish', 'unknown or no keys');
+        if (n.food !== undefined && !isNumber(n.food, 0.01, 100)) c.fail('use.nourish.food', 'not an amount');
+        if (n.water !== undefined && !isNumber(n.water, 0.01, 100)) c.fail('use.nourish.water', 'not an amount');
+      });
+    }
+    if (u.liquid !== undefined) {
+      c.object('use.liquid', u.liquid, (l) => {
+        if (!hasOnly(l, ['capacity', 'contains']) || (l.capacity === undefined && l.contains === undefined)) c.fail('use.liquid', 'unknown or no keys');
+        if (l.capacity !== undefined && !isNumber(l.capacity, 0.01, 100_000)) c.fail('use.liquid.capacity', 'not pints');
+        if (l.contains !== undefined && !isNumber(l.contains, 0.01, 100_000)) c.fail('use.liquid.contains', 'not pints');
+      });
+    }
+    if (u.length !== undefined && !isNumber(u.length, 0.1, 10_000)) c.fail('use.length', 'not a length');
+  });
+}
+
 function checkItem(c: Checker, d: Unknown) {
   if (d.edition !== undefined) c.oneOf('edition', SRD_EDITIONS, d.edition);
   if (d.cost !== undefined) c.int('cost', d.cost, 0, 100_000_000);
@@ -1827,6 +1887,21 @@ function checkItem(c: Checker, d: Unknown) {
     });
   }
   if (d.tool !== undefined) c.object('tool', d.tool, (t) => c.oneOf('tool.ability', ABILITIES, t.ability));
+  if (d.use !== undefined) checkItemUse(c, d.use);
+  if (d.base !== undefined) {
+    c.ref('base', d.base);
+    if (d.weapon === undefined && d.armor === undefined) c.fail('base', 'only with weapon or armor data');
+  }
+  if (d.bonus !== undefined) {
+    c.object('bonus', d.bonus, (b) => {
+      if (!hasOnly(b, ['weapon', 'armorClass']) || (b.weapon === undefined && b.armorClass === undefined)) c.fail('bonus', 'unknown or no keys');
+      if (b.weapon !== undefined) {
+        c.int('bonus.weapon', b.weapon, 1, 5);
+        if (d.weapon === undefined) c.fail('bonus.weapon', 'only with weapon data');
+      }
+      if (b.armorClass !== undefined) c.int('bonus.armorClass', b.armorClass, 1, 5);
+    });
+  }
   if (d.contents !== undefined) {
     c.array(
       'contents',

@@ -543,6 +543,9 @@ export interface ItemForm {
   /** SRD magic item category and type words, kept unchanged when a variant of an SRD item is edited */
   magicKind?: MagicItemKind;
   magicType?: LocalizedText;
+  /** Magic bonus (0: none): to attack and damage rolls of a magic weapon, to Armor Class while worn (plan 20261217_plan_srd_magic_items.md, M2) */
+  bonusWeapon: number;
+  bonusArmorClass: number;
   /** Edition of an SRD 5.1 item, kept so a variant still names it */
   edition?: SrdEdition;
   /** Item condition house rule (phase L): uses per stage (null: default by category), never wears, repair material */
@@ -559,6 +562,8 @@ export interface ItemForm {
   repairsPoints: number;
   /** How gear is used on the sheet (src/lib/items/use.ts): nothing (roleplay), used up, worn or held, or a container */
   useKind: ItemUseKind;
+  /** Card category of a stored use, kept where the use kind allows it (a wand worn in the hands is a focus, magic ammunition stays ammunition) */
+  useCategory?: ItemUseCategory;
   useVerb: ConsumeVerb;
   /** Healing dice when used up ("1d4"); empty for none */
   useHeal: string;
@@ -577,7 +582,7 @@ export interface ItemForm {
   useContains: number;
   useLength: number;
   /** Fields the wizard does not edit, kept from a template or the stored item */
-  kept: Pick<ItemData, 'groups' | 'tool' | 'contents' | 'bundle'>;
+  kept: Pick<ItemData, 'groups' | 'tool' | 'contents' | 'bundle' | 'base'>;
 }
 
 export const ITEM_USE_KINDS = ['none', 'consume', 'wear', 'light', 'vessel', 'container'] as const;
@@ -585,6 +590,9 @@ export const ITEM_USE_KINDS = ['none', 'consume', 'wear', 'light', 'vessel', 'co
 export const ITEM_LIGHT_FUELS = ['none', 'oil'] as const;
 const OIL_REF = 'srd:item:oil';
 export type ItemUseKind = (typeof ITEM_USE_KINDS)[number];
+type ItemUseCategory = NonNullable<ItemData['use']>['category'];
+/** Categories a worn item may keep, and the one an item without a use may keep */
+const WORN_CATEGORIES: readonly ItemUseCategory[] = ['gear', 'focus', 'clothing'];
 
 export const blankItem = (): ItemForm => ({
   itemKind: 'gear',
@@ -608,6 +616,8 @@ export const blankItem = (): ItemForm => ({
   rarity: 'uncommon',
   attunement: false,
   attunementNote: '',
+  bonusWeapon: 0,
+  bonusArmorClass: 0,
   durabilityUses: null,
   indestructible: false,
   material: 'auto',
@@ -643,6 +653,7 @@ export function itemFromData(data: ItemData, lang: string): ItemForm {
     ...(data.tool ? { tool: { ...data.tool } } : {}),
     ...(data.contents ? { contents: data.contents.map((entry) => ({ ...entry })) } : {}),
     ...(data.bundle ? { bundle: { ...data.bundle } } : {}),
+    ...(data.base ? { base: data.base } : {}),
   };
   if (data.weapon) {
     const w = data.weapon;
@@ -679,6 +690,7 @@ export function itemFromData(data: ItemData, lang: string): ItemForm {
   if (data.use) {
     const use = data.use;
     form.useKind = use.container ? 'container' : use.light ? 'light' : use.liquid?.capacity ? 'vessel' : use.consume ? 'consume' : use.slots?.length ? 'wear' : 'none';
+    if (use.category) form.useCategory = use.category;
     form.useVerb = use.consume?.verb ?? 'eat';
     form.useHeal = use.consume?.heal ?? '';
     form.useFood = use.nourish?.food ?? 0;
@@ -698,6 +710,8 @@ export function itemFromData(data: ItemData, lang: string): ItemForm {
     form.attunementNote = textIn(data.magic.attunementNote, lang);
     if (data.magic.kind) form.magicKind = data.magic.kind;
     if (data.magic.type) form.magicType = data.magic.type;
+    form.bonusWeapon = data.bonus?.weapon ?? 0;
+    form.bonusArmorClass = data.bonus?.armorClass ?? 0;
   }
   return form;
 }
@@ -736,6 +750,8 @@ export function itemToData(form: ItemForm, lang: string): ItemData {
   if (form.kept.tool) data.tool = form.kept.tool;
   if (form.kept.contents) data.contents = form.kept.contents;
   if (form.kept.bundle) data.bundle = form.kept.bundle;
+  // The mundane base stays only while the item is still a weapon or armor
+  if (form.kept.base && form.itemKind !== 'gear') data.base = form.kept.base;
   // Wear and repair only apply to weapons and armor
   if (form.itemKind !== 'gear' && (form.durabilityUses !== null || form.indestructible || form.material !== 'auto')) {
     data.durability = {
@@ -749,8 +765,16 @@ export function itemToData(form: ItemForm, lang: string): ItemData {
     const heal = form.useHeal.replace(/\s+/g, '');
     const nourish = { ...(form.useFood > 0 ? { food: form.useFood } : {}), ...(form.useWater > 0 ? { water: form.useWater } : {}) };
     if (form.useKind === 'consume')
-      data.use = { category: 'consumable', consume: { verb: form.useVerb, ...(heal ? { heal } : {}) }, ...(Object.keys(nourish).length > 0 ? { nourish } : {}) };
-    if (form.useKind === 'wear' && form.useSlots.length > 0) data.use = { category: 'gear', slots: [...form.useSlots] };
+      data.use = {
+        category: 'consumable',
+        consume: { verb: form.useVerb, ...(heal ? { heal } : {}) },
+        ...(Object.keys(nourish).length > 0 ? { nourish } : {}),
+        // Held before it is thrown (a Bead of Force)
+        ...(form.useVerb === 'throw' && form.useSlots.length > 0 ? { slots: [...form.useSlots] } : {}),
+      };
+    if (form.useKind === 'wear' && form.useSlots.length > 0)
+      data.use = { category: form.useCategory && WORN_CATEGORIES.includes(form.useCategory) ? form.useCategory : 'gear', slots: [...form.useSlots] };
+    if (form.useKind === 'none' && form.useCategory === 'ammunition') data.use = { category: 'ammunition' };
     if (form.useKind === 'container') data.use = { category: 'container', container: { capacity: form.useCapacity }, ...(form.useSlots.length > 0 ? { slots: [...form.useSlots] } : {}) };
     if (form.useKind === 'light')
       data.use = { category: 'light', slots: form.useSlots.length > 0 ? [...form.useSlots] : ['mainHand', 'offHand'], light: { hours: form.useLightHours, ...(form.useLightFuel === 'oil' ? { fuel: OIL_REF } : {}) } };
@@ -769,6 +793,9 @@ export function itemToData(form: ItemForm, lang: string): ItemData {
       ...(form.magicKind ? { kind: form.magicKind } : {}),
       ...(form.magicType ? { type: form.magicType } : {}),
     };
+    const weaponBonus = form.itemKind === 'weapon' && form.bonusWeapon > 0 ? { weapon: form.bonusWeapon } : {};
+    const armorBonus = form.bonusArmorClass > 0 ? { armorClass: form.bonusArmorClass } : {};
+    if (Object.keys(weaponBonus).length + Object.keys(armorBonus).length > 0) data.bonus = { ...weaponBonus, ...armorBonus };
     if (form.chargesMax !== null && form.chargesMax > 0) data.charges = { max: form.chargesMax, recharge: form.chargesRecharge };
     const spells = form.itemSpells.filter((entry) => entry.spell);
     if (spells.length > 0)

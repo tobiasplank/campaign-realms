@@ -17,7 +17,11 @@
  *   Attack (two), Two Extra Attacks (three) and Three Extra Attacks (four);
  *   they don't add up across classes.
  *
- * Fighting styles, magic bonuses and feats are not included.
+ * - Magic weapons: `bonus.weapon` adds to attack and damage rolls; Weapon
+ *   Mastery chosen for the base weapon (`base`, a Dagger for a Dagger of
+ *   Venom) counts for them (plan 20261217_plan_srd_magic_items.md, M2).
+ *
+ * Fighting styles and feats are not included.
  */
 import type { RulesContent } from '../rules/srd521/content';
 import type { CharacterSheet } from '../rules/srd521/types';
@@ -87,19 +91,22 @@ export function weaponAttacks(sheet: CharacterSheet, content: RulesContent): Wea
     const finesse = weapon.properties.includes('finesse');
     const modifier = finesse ? Math.max(str, dex) : weapon.range === 'ranged' ? dex : str;
     const isProficient = proficient.has(item.ref);
+    const magic = item.data.bonus?.weapon ?? 0;
+    const base = item.data.base ? content.resolve('item', item.data.base) : null;
+    const mastered = sheet.weaponMasteries.includes(item.ref) || (base !== null && sheet.weaponMasteries.includes(base));
     attacks.push({
       ref: item.ref,
-      attackBonus: modifier + (isProficient ? sheet.proficiencyBonus : 0),
-      damage: damageFormula(weapon.damage.dice, modifier),
-      versatile: weapon.versatileDice ? damageFormula(weapon.versatileDice, modifier) : null,
+      attackBonus: modifier + magic + (isProficient ? sheet.proficiencyBonus : 0),
+      damage: damageFormula(weapon.damage.dice, modifier + magic),
+      versatile: weapon.versatileDice ? damageFormula(weapon.versatileDice, modifier + magic) : null,
       damageType: weapon.damage.type,
       proficient: isProficient,
       ...(stage ? { condition: stage.id } : {}),
       damagePercent: stage && penalty ? 100 - stage.weapon : 100,
       unusable: weaponUnusable(stage, penalty),
       ...(weapon.range === 'ranged' ? { ranged: true as const } : {}),
-      ...(weapon.mastery && sheet.weaponMasteries.includes(item.ref) ? { mastery: weapon.mastery } : {}),
-      ...(lightCount >= 2 && weapon.properties.includes('light') ? { offHand: damageFormula(weapon.damage.dice, twoWeapons ? modifier : Math.min(0, modifier)) } : {}),
+      ...(weapon.mastery && mastered ? { mastery: weapon.mastery } : {}),
+      ...(lightCount >= 2 && weapon.properties.includes('light') ? { offHand: damageFormula(weapon.damage.dice, (twoWeapons ? modifier : Math.min(0, modifier)) + magic) } : {}),
     });
   }
   const martialArts = sheet.counters['martial-arts'];

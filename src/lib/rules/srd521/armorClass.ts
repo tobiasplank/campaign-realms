@@ -43,9 +43,13 @@ export function armorClass(
       ? lines.filter(({ entry, item }) => item.data.armor?.training === 'shield' && isWorn(worn.shield, entry.item, entry.condition))
       : lines.filter(({ item }) => item.data.armor?.training === 'shield' && armorTraining.has('shield'))
     ).sort((a, b) => armorContribution(SHIELD_BONUS, b.stage) - armorContribution(SHIELD_BONUS, a.stage))[0] ?? null;
-  const shieldBonus = shield ? armorContribution(SHIELD_BONUS, shield.stage) : 0;
+  // Magic bonuses (plan 20261217_plan_srd_magic_items.md, M2): a Shield +1 adds to its own share,
+  // armor +1 to the armor's value, worn items such as a Ring of Protection to every value
+  const magicOf = (ref: string) => content.get('item', ref)?.data.bonus?.armorClass ?? 0;
+  const shieldBonus = shield ? armorContribution(SHIELD_BONUS, shield.stage) + magicOf(shield.item.ref) : 0;
+  const wornBonus = (worn?.others ?? []).reduce((sum, ref) => sum + (content.get('item', ref)?.data.armor ? 0 : magicOf(ref)), 0);
 
-  let armorBonus = 0;
+  let armorBonus = wornBonus;
   const unarmored: { abilities: readonly Ability[]; allowShield: boolean }[] = [];
   for (const { grant } of resolved.grants) {
     if (grant.type === 'armor-class') armorBonus += grant.requiresArmor ? 0 : grant.bonus;
@@ -62,7 +66,7 @@ export function armorClass(
     const armorPart = armorStage ? { armorCondition: armorStage.id } : {};
     candidates.push({ value: value + armorBonus, armor: armorRef, shield: null, unarmoredDefense: ud, ...armorPart, ...(armorLoss > 0 ? { conditionLoss: armorLoss } : {}) });
     if (shield && allow) {
-      const loss = armorLoss + SHIELD_BONUS - shieldBonus;
+      const loss = armorLoss + SHIELD_BONUS - armorContribution(SHIELD_BONUS, shield.stage);
       candidates.push({
         value: value + armorBonus + shieldBonus,
         armor: armorRef,
@@ -85,7 +89,7 @@ export function armorClass(
     // The condition lowers the armor's share over 10 (plan section 13)
     const share = Math.max(0, armor.baseArmorClass - 10);
     const kept = armorContribution(share, stage);
-    withShield(10 + kept + dexPart + wornArmorBonus, true, item.ref, false, stage, share - kept);
+    withShield(10 + kept + dexPart + wornArmorBonus + magicOf(item.ref), true, item.ref, false, stage, share - kept);
   }
   // What is worn decides: its armor (or none) and a Shield only when one is in hand
   const allowed = worn
