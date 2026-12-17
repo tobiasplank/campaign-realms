@@ -17,13 +17,15 @@ const SHOWN = 30;
 interface ParticipantPickerProps {
   t: TranslationDictionary['encounters'];
   ui: TranslationDictionary['ui'];
+  /** "SRD 5.1" beside creatures of that edition */
+  editionLabel: string;
   options: Record<ParticipantSource, SourceOption[]>;
   /** `source:ref` of single participants already added */
   taken: ReadonlySet<string>;
   onAdd: (option: SourceOption) => void;
 }
 
-export default function ParticipantPicker({ t, ui, options, taken, onAdd }: ParticipantPickerProps) {
+export default function ParticipantPicker({ t, ui, editionLabel, options, taken, onAdd }: ParticipantPickerProps) {
   const [source, setSource] = useState<ParticipantSource>('srd');
   const [query, setQuery] = useState('');
   const matches = useMemo(() => {
@@ -52,6 +54,7 @@ export default function ParticipantPicker({ t, ui, options, taken, onAdd }: Part
               <span className="min-w-0 truncate text-sm text-fg">
                 {option.name}
                 {option.detail && <span className="ml-2 text-2xs text-fg-muted">{formatMessage(t.challengeValue, { cr: option.detail })}</span>}
+                {option.edition === '5.1' && <span className="ml-2 text-2xs text-fg-muted">{editionLabel}</span>}
               </span>
               <Button size="sm" variant="ghost" icon="plus" onClick={() => onAdd(option)}>
                 {t.add}

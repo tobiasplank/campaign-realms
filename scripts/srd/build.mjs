@@ -12,7 +12,11 @@
  * so the PDFs are only needed to rebuild them.
  *
  * Every description is taken verbatim from the PDFs (only line breaks,
- * hyphenation and emphasis are normalized). The build fails if a heading or
+ * hyphenation and emphasis are normalized; repairs of the extraction are
+ * listed in the sources). Exception: the SRD 5.1 creatures in
+ * sources/monsters51.mjs, species in sources/species51.mjs and magic items in
+ * sources/magicitems51.mjs (English from
+ * the SRD 5.1, German our own translation; `edition: '5.1'`). The build fails if a heading or
  * run-in paragraph cannot be found in either language.
  */
 import { execFileSync } from 'node:child_process';
@@ -24,8 +28,8 @@ import { CLASSES, featureKeyAt } from './sources/classes.mjs';
 import { SUBCLASSES } from './sources/subclasses.mjs';
 import { CLASS_OPTIONS, OPTION_GRANTS } from './sources/classoptions.mjs';
 import { parseClassTable } from './lib/classtable.mjs';
-import { readLines } from './lib/pdfxml.mjs';
-import { proficiencyBonus } from './sources/common.mjs';
+import { readLines, toMarkdown } from './lib/pdfxml.mjs';
+import { gp, proficiencyBonus } from './sources/common.mjs';
 import { itemSources } from './sources/items.mjs';
 import { BACKGROUNDS, FEATS, LANGUAGES } from './sources/origins.mjs';
 import { SPECIES } from './sources/species.mjs';
@@ -36,6 +40,12 @@ import { HEADING_FIXES, SPELL_MATCHES, SPELL_TABLES } from './sources/spells.mjs
 import { FEATURE_TABLES, SPELL_ALIASES } from './sources/featuretables.mjs';
 import { parseSpellTables, spellTableMarkdown } from './lib/spelltable.mjs';
 import { parseTable, tableMarkdown } from './lib/tables.mjs';
+import { MONSTERS_51 } from './sources/monsters51.mjs';
+import { SPECIES_51 } from './sources/species51.mjs';
+import { MAGIC_ITEMS_51 } from './sources/magicitems51.mjs';
+import { MAGIC_ITEMS } from './sources/magicitems.mjs';
+import { MAGIC_ITEM_TABLES } from './sources/magicitemtables.mjs';
+import { autoTableConfig, joinSplitTables, magicTableMarkdown, parseMagicItems, splitFooter } from './lib/magicitems.mjs';
 import { crValue, DETAIL_KEYS, matchEntries, matchMonsters, parseMonsters, parseSpeed, parseTypeLine, passivePerception, SECTION_KEYS } from './lib/monsters.mjs';
 
 /** @typedef {'en'|'de'} Lang */
@@ -435,6 +445,10 @@ function perLangSections(fn) {
 }
 
 function buildSpecies() {
+  return [...buildSpecies521(), ...SPECIES_51];
+}
+
+function buildSpecies521() {
   const lists = perLangSections((lang) =>
     section(lang, lang === 'en' ? 'Species Descriptions' : 'Beschreibungen der Spezies', {
       role: 'h4',
@@ -536,7 +550,7 @@ function toolDescription(blocks) {
 
 function buildItems() {
   const ranges = perLangSections((lang) => chapterRange('equipment', lang));
-  return itemSources().map((source) => {
+  const mundane = itemSources().map((source) => {
     const description = source.heading
       ? perLang((lang) => {
           const { blocks } = section(lang, /** @type {Text} */ (source.heading)[lang], {
@@ -549,6 +563,166 @@ function buildItems() {
       : empty();
     return { slug: source.slug, category: source.category, name: source.name, description, data: source.data };
   });
+  const magic = buildMagicItems(mundane);
+  return [...mundane, ...magic, ...MAGIC_ITEMS_51];
+}
+
+// ---------------------------------------------------------------------------
+// Magic items (plan documentation/20261217_plan_srd_magic_items.md, M1)
+// ---------------------------------------------------------------------------
+
+/** Values of "Magic Item Values by Rarity" in GP; Artifacts are priceless */
+const MAGIC_VALUES = { common: 100, uncommon: 400, rare: 4000, 'very-rare': 40000, legendary: 200000 };
+const MAGIC_RARITIES = { Common: 'common', Uncommon: 'uncommon', Rare: 'rare', 'Very Rare': 'very-rare', Legendary: 'legendary', Artifact: 'artifact' };
+const MAGIC_KINDS = { Armor: 'armor', Potion: 'potion', Ring: 'ring', Rod: 'rod', Scroll: 'scroll', Staff: 'staff', Wand: 'wand', Weapon: 'weapon', 'Wondrous Item': 'wondrous' };
+
+/**
+ * Tables of the magic item texts in one language, configured in
+ * sources/magicitemtables.mjs: per entry the Markdown of the table blocks
+ * that stay in place, and the tables moved to it from another entry.
+ * @param {Lang} lang
+ * @param {import('./lib/magicitems.mjs').ParsedMagicItem[]} items
+ */
+function magicItemTables(lang, items) {
+  const configs = MAGIC_ITEM_TABLES[lang];
+  /** @type {Map<string, Block>} */
+  const blocks = new Map();
+  for (const item of items) item.blocks.filter((block) => block.role === 'small').forEach((block, n) => blocks.set(`${item.name}#${n}`, block));
+  for (const key of Object.keys(configs)) if (!blocks.has(key)) throw new Error(`[${lang}] magic item table config for unknown block ${key}`);
+  const joined = new Set(Object.values(configs).flatMap((config) => config?.with ?? []));
+  for (const [key, config] of Object.entries(configs)) if ((config === null) !== joined.has(key)) throw new Error(`[${lang}] ${key}: null exactly for blocks joined to another table`);
+  /** @type {Map<Block, string>} */
+  const inline = new Map();
+  /** @type {Map<string, string[]>} */
+  const moved = new Map();
+  for (const [key, block] of blocks) {
+    const config = configs[key] === undefined ? { table: autoTableConfig(block) } : configs[key];
+    if (config === null) continue;
+    const table = config.table ?? autoTableConfig(block);
+    let lines = [...block.lines, ...(config.with ?? []).flatMap((other) => /** @type {Block} */ (blocks.get(other)).lines)];
+    /** @type {string[]} */
+    const parts = [];
+    let note = '';
+    if (config.footer) {
+      const split = splitFooter(lines, config.footer);
+      lines = split.lines;
+      note = toMarkdown(split.footer.map((line) => line.raw).join(' '));
+    }
+    parts.push(magicTableMarkdown(parseTable(lines, table, `[${lang}] ${key}`)));
+    if (note) parts.push(note);
+    const markdown = parts.join('\n\n');
+    if (config.to) {
+      if (!items.some((item) => item.name === config.to)) throw new Error(`[${lang}] ${key}: table moved to unknown ${config.to}`);
+      moved.set(config.to, [...(moved.get(config.to) ?? []), markdown]);
+    } else inline.set(block, markdown);
+  }
+  return { inline, moved };
+}
+
+/**
+ * @param {string} typeLine English type line
+ * @param {string} context
+ */
+/**
+ * The item type of a type line without rarity and attunement ("Armor (Scale
+ * Mail)"): everything before the first comma outside parentheses. Variants
+ * share their family's line, whose rarity part names every variant's.
+ * @param {string} typeLine
+ */
+function typeWords(typeLine) {
+  let depth = 0;
+  for (let index = 0; index < typeLine.length; index += 1) {
+    const char = typeLine[index];
+    if (char === '(') depth += 1;
+    else if (char === ')') depth -= 1;
+    else if (char === ',' && depth === 0) return typeLine.slice(0, index);
+  }
+  throw new Error(`no rarity after the item type in "${typeLine}"`);
+}
+
+/**
+ * @param {string} typeLine
+ * @param {string} context
+ */
+function magicTypeOf(typeLine, context) {
+  const kind = Object.entries(MAGIC_KINDS).find(([word]) => typeLine.startsWith(word))?.[1];
+  if (!kind) throw new Error(`${context}: unknown category in "${typeLine}"`);
+  const rarityText = /, ((?:Very )?[A-Z][a-z]+)(?: \(Requires|$)/.exec(typeLine)?.[1];
+  const rarity = rarityText ? /** @type {Record<string, string>} */ (MAGIC_RARITIES)[rarityText] : undefined;
+  const base = /^[A-Za-z ]+ \(([A-Z][A-Za-z ]+)\),/.exec(typeLine)?.[1];
+  return { kind, rarity, base, attunement: /Requires Attunement/.test(typeLine) };
+}
+
+/**
+ * @param {{ slug: string, name: Text, data: Record<string, unknown> }[]} mundane
+ */
+function buildMagicItems(mundane) {
+  const parsed = perLangSections((lang) => parseMagicItems(lang));
+  const byName = perLangSections((lang) => new Map(parsed[lang].map((item) => [item.name, item])));
+  const tables = perLangSections((lang) => magicItemTables(lang, parsed[lang]));
+  const mundaneByName = new Map(mundane.map((item) => [item.name.en, item]));
+  /** @type {{ slug: string, category: string, name: Text, description: Text, data: Record<string, unknown> }[]} */
+  const out = [];
+  for (const source of MAGIC_ITEMS) {
+    const entries = perLangSections((lang) => {
+      const entry = byName[lang].get(source[lang]);
+      if (!entry) throw new Error(`[${lang}] magic item heading not found: ${source[lang]}`);
+      return entry;
+    });
+    const context = `magic item ${source.en}`;
+    const type = magicTypeOf(entries.en.typeLine, context);
+    const description = perLang((lang) => {
+      const entry = entries[lang];
+      const { inline, moved } = tables[lang];
+      const lead = /** @type {Block} */ ({ role: 'body', markdown: entry.lead });
+      const chunks = [...paragraphs([lead, ...entry.blocks], (block) => inline.get(block) ?? null), ...(moved.get(entry.name) ?? [])];
+      let text = joinSplitTables(chunks.flatMap((chunk) => chunk.split('\n\n'))).join('\n\n');
+      for (const [from, to] of source.fixes?.[lang] ?? []) {
+        if (!text.includes(from)) throw new Error(`[${lang}] ${context}: fix doesn't apply: ${from}`);
+        text = text.replace(from, to);
+      }
+      return text;
+    });
+    const attunementNote = {
+      en: /Requires Attunement (by [^)]*)\)/.exec(entries.en.typeLine)?.[1],
+      de: /erfordert Einstimmung (durch [^)]*)\)/.exec(entries.de.typeLine)?.[1],
+    };
+    if (!attunementNote.en !== !attunementNote.de) throw new Error(`${context}: attunement note in one language only`);
+    const base = type.base ? mundaneByName.get(type.base) : undefined;
+    /** @type {{ slug: string, name: Text, rarity: string | undefined, gear?: string, value?: number }[]} */
+    const variants = source.variants ?? [{ slug: slugify(source.en), name: t(source.en, source.de), rarity: type.rarity }];
+    for (const variant of variants) {
+      if (!variant.rarity) throw new Error(`${context}: no rarity`);
+      const magic = {
+        rarity: variant.rarity,
+        attunement: type.attunement,
+        ...(attunementNote.en && attunementNote.de ? { attunementNote: t(attunementNote.en, attunementNote.de) } : {}),
+        kind: type.kind,
+        type: t(source.typeWords?.en ?? typeWords(entries.en.typeLine), source.typeWords?.de ?? typeWords(entries.de.typeLine)),
+      };
+      if (variant.gear) {
+        const gear = mundane.find((item) => item.slug === variant.gear);
+        if (!gear) throw new Error(`${context}: unknown gear ${variant.gear}`);
+        gear.data = { ...gear.data, magic };
+        continue;
+      }
+      const value = variant.value ?? (variant.rarity === 'artifact' ? null : /** @type {Record<string, number>} */ (MAGIC_VALUES)[variant.rarity] / (source.consumable ? 2 : 1));
+      const baseCost = typeof base?.data.cost === 'number' ? base.data.cost : 0;
+      out.push({
+        slug: variant.slug,
+        category: 'magic_item',
+        name: variant.name,
+        description,
+        data: { ...(value !== null ? { cost: gp(value) + baseCost } : {}), magic },
+      });
+    }
+  }
+  const slugs = new Set([...mundane.map((item) => item.slug)]);
+  for (const item of out) {
+    if (slugs.has(item.slug)) throw new Error(`magic item slug taken: ${item.slug}`);
+    slugs.add(item.slug);
+  }
+  return out;
 }
 
 function buildLanguages() {
@@ -607,7 +781,7 @@ function buildSpells() {
 function buildMonsters() {
   const ABILITY_KEYS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
   const pairs = matchMonsters(parseMonsters('en'), parseMonsters('de'), {});
-  return pairs
+  const parsed = pairs
     .map(({ en, de }) => {
       const context = `monster ${en.name}`;
       /** @type {Record<string, unknown>} */
@@ -651,8 +825,9 @@ function buildMonsters() {
         sections,
       };
       return { slug: slugify(en.name), challenge_rating: crValue(en.cr), name: t(en.name, de.name), description: empty(), data };
-    })
-    .sort((a, b) => a.slug.localeCompare(b.slug));
+    });
+  // SRD 5.1 creatures without a 5.2.1 counterpart (S6), from their own source
+  return [...parsed, ...MONSTERS_51].sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
 // ---------------------------------------------------------------------------

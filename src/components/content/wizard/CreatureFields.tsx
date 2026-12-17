@@ -60,7 +60,10 @@ const useSync = ({ form, onChange, lang, refs }: CreatureFieldsProps) => (patch:
 const signed = (value: number) => (value >= 0 ? `+${value}` : `−${Math.abs(value)}`);
 
 export function alignmentLabel(dictionary: TranslationDictionary, alignment: Alignment): string {
-  return alignment === 'unaligned' ? dictionary.contentWizard.vocabulary.unaligned : dictionary.rules.alignments[alignment];
+  if (alignment === 'unaligned') return dictionary.contentWizard.vocabulary.unaligned;
+  if (alignment === 'any') return dictionary.contentWizard.vocabulary.anyAlignment;
+  if (alignment === 'any-non-good') return dictionary.contentWizard.vocabulary.anyNonGoodAlignment;
+  return dictionary.rules.alignments[alignment];
 }
 
 /** Size, creature type, alignment and the printed type line */

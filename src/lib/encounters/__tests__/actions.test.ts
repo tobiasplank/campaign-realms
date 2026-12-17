@@ -19,6 +19,46 @@ describe('stat block actions', () => {
     expect(creatureSave('*Melee Attack Roll:* +5, reach 5 ft. *Hit:* 12 (2d8 + 3) Piercing damage. *Constitution Saving Throw:* DC 12.')).toBeNull();
   });
 
+  it('reads the attacks of SRD 5.1 creatures', () => {
+    expect(statBlockActions(bySlug('srd51-orc'), 'en')).toEqual([
+      { name: 'Greataxe', toHit: 5, damage: '1d12+3' },
+      { name: 'Javelin', toHit: 5, damage: '1d6+3' },
+    ]);
+    // Ranged weapon attack with a saving throw rider stays an attack
+    expect(statBlockActions(bySlug('srd51-drow'), 'de')).toEqual([
+      { name: 'Kurzschwert', toHit: 4, damage: '1d6+2' },
+      { name: 'Handarmbrust', toHit: 4, damage: '1d6+2', ranged: true },
+    ]);
+    // "or 11 (2d8 + 2) piercing damage while enlarged" is an alternative
+    expect(statBlockActions(bySlug('srd51-duergar'), 'en').map((item) => item.damage)).toEqual(['1d8+2', '1d6+2']);
+    expect(statBlockActions(bySlug('srd51-lizardfolk'), 'en')).toHaveLength(4);
+    expect(bySlug('srd51-orc').edition).toBe('5.1');
+  });
+
+  it('reads the save actions of SRD 5.1 creatures', () => {
+    const breath = statBlockActions(bySlug('srd51-half-red-dragon-veteran'), 'en').find((option) => option.name.startsWith('Fire Breath'));
+    expect(breath).toEqual({ name: 'Fire Breath (Recharge 5–6)', toHit: 0, damage: '7d6', save: { ability: 'dex', dc: 15, half: true } });
+    const roars = statBlockActions(bySlug('srd51-androsphinx'), 'en').filter((option) => option.name.endsWith('Roar'));
+    expect(roars).toEqual([
+      { name: 'First Roar', toHit: 0, damage: null, save: { ability: 'wis', dc: 18, half: false }, condition: 'frightened' },
+      { name: 'Second Roar', toHit: 0, damage: null, save: { ability: 'wis', dc: 18, half: false }, condition: 'frightened' },
+      { name: 'Third Roar', toHit: 0, damage: '8d10', save: { ability: 'con', dc: 18, half: true }, condition: 'prone' },
+    ]);
+    // Attacks with a save rider stay attacks; the shrieker's reaction is no action
+    const [bite] = statBlockActions(bySlug('srd51-poisonous-snake'), 'en');
+    expect(bite).toMatchObject({ name: 'Bite', toHit: 5 });
+    expect(bite.save).toBeUndefined();
+    expect(statBlockActions(bySlug('srd51-shrieker'), 'en')).toEqual([]);
+    expect(creatureSave('The target must succeed on a DC 15 Wisdom saving throw or be magically charmed for 1 day.', true)).toEqual({
+      toHit: 0,
+      damage: null,
+      save: { ability: 'wis', dc: 15, half: false },
+      condition: 'charmed',
+    });
+    // The 5.2.1 reading ignores the 5.1 wording
+    expect(creatureSave('The target must succeed on a DC 15 Wisdom saving throw or be charmed.')).toBeNull();
+  });
+
   it('reads Multiattack in order', () => {
     const options = statBlockActions(bySlug('ettercap'), 'en');
     expect(multiattackOf(bySlug('ettercap'), options, 'en')).toEqual(['Bite', 'Claw']);

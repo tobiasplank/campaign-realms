@@ -1075,5 +1075,157 @@
         ]
       }
     }
+  },
+  {
+    "slug": "srd51-half-elf",
+    "name": {
+      "en": "Half-Elf",
+      "de": "Halbelf"
+    },
+    "description": {
+      "en": "Your half-elf character has some qualities in common with elves and some that are unique to half-elves.\n\nUnder these rules (SRD 5.2.1) your background gives the ability score increases, and every character knows Common and two standard languages; the increases and languages of the SRD 5.1 don’t apply.",
+      "de": "Dein halbelfischer Charakter hat einige Eigenschaften mit Elfen gemeinsam und einige, die nur Halbelfen eigen sind.\n\nNach diesen Regeln (SRD 5.2.1) erhöht dein Hintergrund deine Attributswerte, und jeder Charakter beherrscht die Gemeinsprache und zwei Standardsprachen; die Erhöhungen und Sprachen des SRD 5.1 entfallen."
+    },
+    "data": {
+      "edition": "5.1",
+      "creatureType": "humanoid",
+      "sizes": [
+        "medium"
+      ],
+      "height": {
+        "en": "5 to 6 feet tall",
+        "de": "150–180 cm"
+      },
+      "speed": 30,
+      "darkvision": 60,
+      "traits": [
+        {
+          "key": "darkvision",
+          "level": 1,
+          "name": {
+            "en": "Darkvision",
+            "de": "Dunkelsicht"
+          },
+          "description": {
+            "en": "Thanks to your elf blood, you have superior vision in dark and dim conditions. You can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light. You can’t discern color in darkness, only shades of gray.",
+            "de": "Dank deines elfischen Bluts siehst du in Dunkelheit und dämmrigem Licht besser als andere. Im Abstand von bis zu 18 Metern siehst du dämmriges Licht, als wäre es helles Licht, und Dunkelheit, als wäre es dämmriges Licht. In der Dunkelheit kannst du keine Farben unterscheiden, nur Grautöne."
+          }
+        },
+        {
+          "key": "fey-ancestry",
+          "level": 1,
+          "name": {
+            "en": "Fey Ancestry",
+            "de": "Feenblut"
+          },
+          "description": {
+            "en": "You have advantage on saving throws against being charmed, and magic can’t put you to sleep.",
+            "de": "Du bist bei Rettungswürfen gegen den Zustand Bezaubert im Vorteil, und Magie kann dich nicht einschlafen lassen."
+          }
+        },
+        {
+          "key": "skill-versatility",
+          "level": 1,
+          "name": {
+            "en": "Skill Versatility",
+            "de": "Vielseitigkeit"
+          },
+          "description": {
+            "en": "You gain proficiency in two skills of your choice.",
+            "de": "Du bist in zwei Fertigkeiten deiner Wahl geübt."
+          },
+          "grants": [
+            {
+              "type": "choice",
+              "key": "skills",
+              "choose": "skill",
+              "count": 2
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "slug": "srd51-half-orc",
+    "name": {
+      "en": "Half-Orc",
+      "de": "Halbork"
+    },
+    "description": {
+      "en": "Your half-orc character has certain traits deriving from your orc ancestry.\n\nUnder these rules (SRD 5.2.1) your background gives the ability score increases, and every character knows Common and two standard languages; the increases and languages of the SRD 5.1 don’t apply.",
+      "de": "Dein halborkischer Charakter hat einige Merkmale, die von seinen orkischen Vorfahren stammen.\n\nNach diesen Regeln (SRD 5.2.1) erhöht dein Hintergrund deine Attributswerte, und jeder Charakter beherrscht die Gemeinsprache und zwei Standardsprachen; die Erhöhungen und Sprachen des SRD 5.1 entfallen."
+    },
+    "data": {
+      "edition": "5.1",
+      "creatureType": "humanoid",
+      "sizes": [
+        "medium"
+      ],
+      "height": {
+        "en": "5 to well over 6 feet tall",
+        "de": "150 bis deutlich über 180 cm"
+      },
+      "speed": 30,
+      "darkvision": 60,
+      "traits": [
+        {
+          "key": "darkvision",
+          "level": 1,
+          "name": {
+            "en": "Darkvision",
+            "de": "Dunkelsicht"
+          },
+          "description": {
+            "en": "Thanks to your orc blood, you have superior vision in dark and dim conditions. You can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light. You can’t discern color in darkness, only shades of gray.",
+            "de": "Dank deines orkischen Bluts siehst du in Dunkelheit und dämmrigem Licht besser als andere. Im Abstand von bis zu 18 Metern siehst du dämmriges Licht, als wäre es helles Licht, und Dunkelheit, als wäre es dämmriges Licht. In der Dunkelheit kannst du keine Farben unterscheiden, nur Grautöne."
+          }
+        },
+        {
+          "key": "menacing",
+          "level": 1,
+          "name": {
+            "en": "Menacing",
+            "de": "Bedrohlich"
+          },
+          "description": {
+            "en": "You gain proficiency in the Intimidation skill.",
+            "de": "Du bist in der Fertigkeit Einschüchtern geübt."
+          },
+          "grants": [
+            {
+              "type": "proficiency",
+              "skills": [
+                "intimidation"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "relentless-endurance",
+          "level": 1,
+          "name": {
+            "en": "Relentless Endurance",
+            "de": "Durchhaltevermögen"
+          },
+          "description": {
+            "en": "When you are reduced to 0 hit points but not killed outright, you can drop to 1 hit point instead. You can’t use this feature again until you finish a long rest.",
+            "de": "Wenn deine Trefferpunkte auf 0 sinken, du aber nicht direkt stirbst, kannst du stattdessen auf 1 Trefferpunkt fallen. Du kannst dieses Merkmal erst nach einer langen Rast erneut verwenden."
+          }
+        },
+        {
+          "key": "savage-attacks",
+          "level": 1,
+          "name": {
+            "en": "Savage Attacks",
+            "de": "Wilde Angriffe"
+          },
+          "description": {
+            "en": "When you score a critical hit with a melee weapon attack, you can roll one of the weapon’s damage dice one additional time and add it to the extra damage of the critical hit.",
+            "de": "Wenn du mit einem Nahkampfwaffenangriff einen kritischen Treffer erzielst, kannst du einen der Schadenswürfel der Waffe ein weiteres Mal würfeln und das Ergebnis zum zusätzlichen Schaden des kritischen Treffers addieren."
+          }
+        }
+      ]
+    }
   }
 ]

@@ -11,6 +11,7 @@ import { localize, type LocalizedText } from '../../lib/srd/content';
 import { ABILITIES, MONSTER_DETAILS, MONSTER_SECTIONS, type MonsterData } from '../../lib/srd/schema';
 import { formatMessage } from '../../lib/ui/format';
 import RulesText from '../base/RulesText';
+import Tag from '../base/Tag';
 
 interface StatBlockProps {
   name: LocalizedText;
@@ -54,6 +55,7 @@ export default function StatBlock({ name, data, locale, dictionary, className, s
     <article className={`@container rounded-xl border border-line bg-surface p-4 sm:p-5 space-y-4 ${className ?? ''}`}>
       <header className="space-y-1">
         <h3 className="font-serif text-xl font-semibold text-heading">{text(name)}</h3>
+        {data.edition === '5.1' && <Tag>{dictionary.srdEntry.edition51}</Tag>}
         <p className="text-xs italic text-fg-muted">{text(data.typeLine)}</p>
       </header>
 
@@ -139,7 +141,7 @@ export default function StatBlock({ name, data, locale, dictionary, className, s
           </section>
         );
       })}
-      {srd && <SrdNotice dictionary={dictionary} modified={srd.modified} />}
+      {srd && <SrdNotice dictionary={dictionary} modified={srd.modified} edition={data.edition} />}
     </article>
   );
 }

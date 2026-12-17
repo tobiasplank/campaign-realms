@@ -97,8 +97,14 @@ export function baseValueCp(opponents: readonly DefeatedOpponent[]): number {
   return Math.round(opponents.reduce((sum, item) => sum + Math.max(0, item.xp) * typeFactor(item.creatureType), 0) * VALUE_PER_XP_GP * 100);
 }
 
-/** Price of a pool item in copper pieces; null when it has none */
+/**
+ * Price of a pool item in copper pieces; null when it has none. A magic item's
+ * own price wins over its rarity value: the SRD magic items carry the value of
+ * their rarity, their base item and the Spell Scroll values in `cost`
+ * (plan 20261217_plan_srd_magic_items.md).
+ */
 export function itemValueCp(item: PoolItem): number | null {
+  if (item.rarity && item.rarity !== 'artifact' && item.cost && item.cost > 0) return item.cost;
   if (item.rarity) {
     const gp = RARITY_VALUES_GP[item.rarity];
     return Number.isFinite(gp) ? Math.round(gp * (item.consumable ? 0.5 : 1) * 100) : null;

@@ -38,6 +38,8 @@ describe('loot generator', () => {
     expect(itemValueCp({ ref: 'x', rarity: 'uncommon', consumable: false })).toBe(40000);
     expect(itemValueCp({ ref: 'x', rarity: 'uncommon', consumable: true })).toBe(20000);
     expect(itemValueCp({ ref: 'x', consumable: false })).toBeNull();
+    expect(itemValueCp({ ref: 'x', rarity: 'rare', cost: 1_500_000, consumable: true })).toBe(1_500_000);
+    expect(itemValueCp({ ref: 'x', rarity: 'artifact', cost: 100, consumable: false })).toBeNull();
   });
 
   it('buys a magic item only when the share reaches its value', () => {

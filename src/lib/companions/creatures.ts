@@ -5,7 +5,7 @@
  * before use, like rules content.
  */
 import type { LocalizedText } from '../srd/content';
-import { parseContentData, type MonsterData } from '../srd/schema';
+import { parseContentData, type MonsterData, type SrdEdition } from '../srd/schema';
 import { fetchSrdEntry, fetchSrdMonsters } from '../srd/client';
 import type { SrdImage } from '../srd/overrides';
 
@@ -16,6 +16,8 @@ export interface MonsterIndexEntry {
   creatureType: string | null;
   /** A platform admin changed the entry (audit WP-07) */
   modified?: true;
+  /** SRD 5.1 creatures (S6) */
+  edition?: SrdEdition;
 }
 
 export interface CreatureStatBlock {

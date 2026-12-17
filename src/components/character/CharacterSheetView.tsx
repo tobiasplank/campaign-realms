@@ -5,7 +5,7 @@
  * `CharacterSheetTabs`; this file also lends them `AbilityGrid`, `Rollable`
  * and the feature names.
  */
-import SrdNotice from '../content/SrdNotice';
+import { SheetSrdNotice } from '../content/SrdNotice';
 import type { ReactNode } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import { hasSpells } from '../../lib/rules/srd521/featureSpells';
@@ -395,7 +395,7 @@ export default function CharacterSheetView({ sheet, content, labels, dictionary 
           {sheet.equipment.coins > 0 && <li className="text-gold">{formatMessage(t.coins, { gp: sheet.equipment.coins / 100 })}</li>}
         </ul>
       </section>
-      <SrdNotice dictionary={dictionary} />
+      <SheetSrdNotice dictionary={dictionary} sheet={sheet} content={content} />
     </div>
   );
 }

@@ -52,10 +52,45 @@ function conditionIn(text: string): ToggleCondition | undefined {
   return undefined;
 }
 
-/** A save action of a stat block ("Dexterity Saving Throw: DC 13 ... Failure: ... Success: Half damage."); attacks with a rider stay attacks */
-export function creatureSave(text: string): Omit<AttackOption, 'name'> | null {
+/** The first condition an SRD 5.1 text gives ("or be poisoned", "is frightened", "knocked prone") */
+function legacyConditionIn(text: string): ToggleCondition | undefined {
+  if (/\bknocked prone\b/.test(text)) return 'prone';
+  for (const match of text.matchAll(/\b(?:be|is|are|becomes?)\s+(?:magically\s+)?(?:deafened and\s+)?([a-z]+)\b/g)) {
+    if ((TOGGLE_CONDITIONS as readonly string[]).includes(match[1])) return match[1] as ToggleCondition;
+  }
+  return undefined;
+}
+
+/**
+ * A save action in the SRD 5.1 wording (S6): "must make a DC 15 Dexterity
+ * saving throw, taking 24 (7d6) fire damage on a failed save, or half as much
+ * damage on a successful one", "must succeed on a DC 15 Wisdom saving throw
+ * or be charmed".
+ */
+function legacySave(clean: string): Omit<AttackOption, 'name'> | null {
+  const save = /\bDC (\d{1,2}) (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw\b/i.exec(clean);
+  if (!save) return null;
+  const rest = clean.slice(save.index + save[0].length);
+  const failure = rest.split(/\bon a successful (?:save|one)\b/i)[0];
+  const damage = damageDice(failure);
+  const condition = legacyConditionIn(failure);
+  return {
+    toHit: 0,
+    damage,
+    save: { ability: ABILITY_NAMES[save[2].toLowerCase()], dc: Number(save[1]), half: damage !== null && /\bhalf as much damage\b/i.test(rest) },
+    ...(condition ? { condition } : {}),
+  };
+}
+
+/**
+ * A save action of a stat block ("Dexterity Saving Throw: DC 13 ... Failure:
+ * ... Success: Half damage."; with `legacy`, also the SRD 5.1 wording);
+ * attacks with a rider stay attacks
+ */
+export function creatureSave(text: string, legacy = false): Omit<AttackOption, 'name'> | null {
   const clean = plain(text);
-  if (/Attack Roll:/i.test(clean)) return null;
+  if (/(?:Attack Roll|(?:Weapon|Spell) Attack):/i.test(clean)) return null;
+  if (legacy) return legacySave(clean);
   const save = /\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw:\s*DC (\d{1,2})\b/.exec(clean);
   if (!save) return null;
   const failureAt = clean.search(/\bFailure:/);
@@ -81,6 +116,7 @@ const SECTION_COSTS: Record<string, ExtraCost | undefined> = { actions: undefine
 /** Actions of a stat block: attack rolls and save actions among its actions, bonus actions and reactions */
 export function statBlockActions(data: Record<string, unknown>, locale: string): AttackOption[] {
   const sections = data.sections as Sections | undefined;
+  const legacy = data.edition === '5.1';
   const options: AttackOption[] = [];
   for (const [key, cost] of Object.entries(SECTION_COSTS)) {
     const extra = cost ? { cost } : {};
@@ -93,7 +129,7 @@ export function statBlockActions(data: Record<string, unknown>, locale: string):
         if (attack.toHit >= -10 && attack.toHit <= 30) options.push({ name, toHit: attack.toHit, damage: attack.damage, ...(attack.ranged ? { ranged: true as const } : {}), ...extra });
         continue;
       }
-      const save = creatureSave(text);
+      const save = creatureSave(text, legacy);
       if (save) options.push({ name, ...save, ...extra });
     }
   }

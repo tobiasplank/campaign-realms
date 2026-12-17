@@ -24,6 +24,7 @@ import {
   type ItemSlot,
   type ConsumeVerb,
   type MonsterData,
+  type SrdEdition,
   type MonsterDetail,
   type MonsterSection,
   type CommonerGmData,
@@ -53,7 +54,7 @@ import {
 import { parseCharacterBuild } from '../rules/srd521/parse';
 import type { CharacterBuild } from '../rules/srd521/types';
 import type { RepairMaterial } from '../rules/srd521/repair';
-import type { CounterRecharge, MaterialGrade } from '../srd/schema';
+import type { CounterRecharge, MagicItemKind, MaterialGrade } from '../srd/schema';
 import { recordOf } from '../validate';
 
 // ---------------------------------------------------------------------------
@@ -170,6 +171,8 @@ export interface CreatureForm {
   xpLair: number | null;
   proficiencyBonus: number;
   sections: Record<MonsterSection, { intro: string; entries: EntryForm[] }>;
+  /** Kept from an SRD 5.1 stat block, so the copy still names its edition (S6); not editable */
+  edition: SrdEdition | null;
 }
 
 /**
@@ -236,6 +239,7 @@ export function blankCreature(lang: string): CreatureForm {
     ...challengeDefaults(0),
     xpLair: null,
     sections: emptySections(),
+    edition: null,
   };
   return syncCreature(form, lang, NO_STAT_BLOCK_NAMES);
 }
@@ -312,6 +316,7 @@ export function creatureFromMonster(data: MonsterData, lang: string, names: Stat
     xpLair: data.xpLair ?? null,
     proficiencyBonus: data.proficiencyBonus,
     sections,
+    edition: data.edition ?? null,
   };
   // A printed line that says more than its values ("Charmed (with Mind Blank)") stays as written
   for (const detail of GENERATED_DETAILS) {
@@ -376,6 +381,7 @@ export function creatureToMonster(form: CreatureForm, lang: string): MonsterData
     ...(form.xpLair !== null ? { xpLair: form.xpLair } : {}),
     proficiencyBonus: form.proficiencyBonus,
     sections,
+    ...(form.edition !== null ? { edition: form.edition } : {}),
   };
 }
 
@@ -534,6 +540,11 @@ export interface ItemForm {
   rarity: ItemRarity;
   attunement: boolean;
   attunementNote: string;
+  /** SRD magic item category and type words, kept unchanged when a variant of an SRD item is edited */
+  magicKind?: MagicItemKind;
+  magicType?: LocalizedText;
+  /** Edition of an SRD 5.1 item, kept so a variant still names it */
+  edition?: SrdEdition;
   /** Item condition house rule (phase L): uses per stage (null: default by category), never wears, repair material */
   durabilityUses: number | null;
   indestructible: boolean;
@@ -626,6 +637,7 @@ export function itemFromData(data: ItemData, lang: string): ItemForm {
   form.itemKind = data.weapon ? 'weapon' : data.armor ? 'armor' : 'gear';
   form.costGp = data.cost !== undefined ? data.cost / 100 : null;
   form.weight = data.weight ?? null;
+  if (data.edition) form.edition = data.edition;
   form.kept = {
     ...(data.groups ? { groups: [...data.groups] } : {}),
     ...(data.tool ? { tool: { ...data.tool } } : {}),
@@ -684,12 +696,15 @@ export function itemFromData(data: ItemData, lang: string): ItemForm {
     form.rarity = data.magic.rarity;
     form.attunement = data.magic.attunement;
     form.attunementNote = textIn(data.magic.attunementNote, lang);
+    if (data.magic.kind) form.magicKind = data.magic.kind;
+    if (data.magic.type) form.magicType = data.magic.type;
   }
   return form;
 }
 
 export function itemToData(form: ItemForm, lang: string): ItemData {
   const data: { -readonly [K in keyof ItemData]: ItemData[K] } = {};
+  if (form.edition) data.edition = form.edition;
   if (form.costGp !== null) data.cost = Math.round(form.costGp * 100);
   if (form.weight !== null) data.weight = form.weight;
   if (form.kept.groups) data.groups = form.kept.groups;
@@ -747,7 +762,13 @@ export function itemToData(form: ItemForm, lang: string): ItemData {
   }
   if (form.magic) {
     const note = form.attunement ? optional(form.attunementNote, lang) : undefined;
-    data.magic = { rarity: form.rarity, attunement: form.attunement, ...(note ? { attunementNote: note } : {}) };
+    data.magic = {
+      rarity: form.rarity,
+      attunement: form.attunement,
+      ...(note ? { attunementNote: note } : {}),
+      ...(form.magicKind ? { kind: form.magicKind } : {}),
+      ...(form.magicType ? { type: form.magicType } : {}),
+    };
     if (form.chargesMax !== null && form.chargesMax > 0) data.charges = { max: form.chargesMax, recharge: form.chargesRecharge };
     const spells = form.itemSpells.filter((entry) => entry.spell);
     if (spells.length > 0)

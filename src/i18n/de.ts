@@ -1592,6 +1592,9 @@ export const de: TranslationDictionary = {
       loadFailed: "Der SRD-Eintrag konnte nicht geladen werden.",
     },
     notice: "Aus dem Systemreferenzdokument 5.2.1 von Wizards of the Coast LLC, lizenziert unter CC-BY-4.0.",
+    notice51: "Nach dem Systemreferenzdokument 5.1 von Wizards of the Coast LLC, lizenziert unter CC-BY-4.0; von CampaignRealms aus dem Englischen übersetzt.",
+    taken51: "Nach dem Systemreferenzdokument 5.1 von Wizards of the Coast LLC, lizenziert unter CC-BY-4.0, von CampaignRealms aus dem Englischen übersetzt; der Text kann in dieser Kampagne geändert worden sein.",
+    edition51: "SRD 5.1",
     modified: "Von CampaignRealms angepasst; die Änderungen sind nicht Teil des SRD.",
     variant: "In dieser Kampagne geändert; die Änderungen sind nicht Teil des SRD.",
     taken: "Nach dem Systemreferenzdokument 5.2.1 von Wizards of the Coast LLC, lizenziert unter CC-BY-4.0; der Text kann in dieser Kampagne geändert worden sein.",
@@ -2588,6 +2591,8 @@ export const de: TranslationDictionary = {
     preview: { title: "Vorschau", empty: "Gib einen Namen ein, um die Vorschau zu sehen." },
     vocabulary: {
       unaligned: "gesinnungslos",
+      anyAlignment: "Beliebige Gesinnung",
+      anyNonGoodAlignment: "Beliebige nicht gute Gesinnung",
       conditions: {
         blinded: "Blind",
         charmed: "Bezaubert",
@@ -4827,7 +4832,7 @@ export const de: TranslationDictionary = {
       hidePanel: "{name} ausblenden",
       pickSeveral: "Mehrere zugleich",
       pick: "{name} auswählen",
-      picked: "{count} ausgewählt: Schaden oder Heilung für alle",
+      picked: "{count} ausgewählt: Schaden, Heilung oder Trefferpunkte für alle",
     },
     prepared: "Vorbereitete Begegnungen",
     noPrepared: "Noch keine Begegnungen vorbereitet.",
@@ -5026,6 +5031,9 @@ export const de: TranslationDictionary = {
       playedOn: "Gespielt am {date}",
     },
     attack: {
+      takeBackHint: "Deine letzte Aktion: {action}. Du kannst sie zurücknehmen, solange dieser Zug läuft.",
+      takeBack: "Zurücknehmen",
+      takenBack: "Zurückgenommen: {action}.",
       title: "Aktionen",
       offHandName: "{weapon}, Zweitwaffe",
       featureAttackName: "{weapon} ({feature})",

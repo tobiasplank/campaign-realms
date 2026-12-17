@@ -135,6 +135,41 @@ describe('fighter (human soldier)', () => {
     );
   });
 
+  it('gives the SRD 5.1 Half-Elf two skills and the Half-Orc Intimidation, without ability score increases', () => {
+    const halfElf = { ...build, species: ref('species', 'srd51-half-elf') };
+    const slot = resolveBuild(halfElf, srd).slots.find((entry) => entry.id === 'species.trait.skill-versatility.skills');
+    expect(slot?.count).toBe(2);
+    expect(deriveCharacterSheet(halfElf, srd).skills.arcana.proficient).toBe(false);
+    const picked = deriveCharacterSheet(withChoices(halfElf, { 'species.trait.skill-versatility.skills': ['history', 'arcana'] }), srd);
+    expect(picked.skills.history.proficient).toBe(true);
+    expect(picked.skills.arcana.proficient).toBe(true);
+    expect(picked.darkvision).toBe(60);
+
+    // The Acolyte gives no Intimidation, unlike the Soldier of the fixture
+    const acolyte = { ...build, background: ref('background', 'acolyte') };
+    const human = deriveCharacterSheet(acolyte, srd);
+    const halfOrc = deriveCharacterSheet({ ...acolyte, species: ref('species', 'srd51-half-orc') }, srd);
+    expect(human.skills.intimidation.proficient).toBe(false);
+    expect(halfOrc.skills.intimidation.proficient).toBe(true);
+    for (const ability of ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const) expect(halfOrc.abilities[ability].score).toBe(human.abilities[ability].score);
+    expect(halfOrc.features.filter((feature) => feature.source === 'species').map((feature) => feature.key)).toEqual(['darkvision', 'menacing', 'relentless-endurance', 'savage-attacks']);
+  });
+
+  it('sells mundane gear and healing potions but no magic items as starting purchases', () => {
+    const issues = validateCharacterBuild(
+      {
+        ...build,
+        purchases: [
+          { item: ref('item', 'potion-of-healing'), quantity: 1 },
+          { item: ref('item', 'bag-of-holding'), quantity: 1 },
+        ],
+      },
+      srd,
+    );
+    expect(summary(issues)).toContain('error:purchase.not-for-sale@purchases.1');
+    expect(summary(issues)).not.toContain('error:purchase.not-for-sale@purchases.0');
+  });
+
   it('accepts every SRD level and rejects levels a class does not define', () => {
     expect(summary(validateCharacterBuild({ ...build, level: 20 }, srd))).not.toContain('error:level.not-supported@level');
 

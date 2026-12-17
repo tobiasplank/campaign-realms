@@ -21,7 +21,7 @@ import { monsterChase, type ChaseValues } from './pursuit';
 import type { Ability } from '../srd/schema';
 import { ATTACK_NAME_MAX, LEGENDARY_ACTIONS, LEGENDARY_RESISTANCE, RESOURCES_MAX, type AttackOption, type ResourceEntry } from './events';
 import { legendaryLimits, limitedEntries, limitIn, usesOf } from '../npcs/statBlock';
-import { parseContentData, type MonsterData } from '../srd/schema';
+import { parseContentData, type MonsterData, type SrdEdition } from '../srd/schema';
 import type { LocalizedText } from '../srd/content';
 
 export interface SourceOption {
@@ -30,6 +30,8 @@ export interface SourceOption {
   name: string;
   /** Challenge rating of monsters and creatures, as the list shows it */
   detail?: string;
+  /** SRD 5.1 creatures (S6): the list names the edition */
+  edition?: SrdEdition;
   /** Values of campaign creatures (SRD stat blocks are loaded when the encounter starts) */
   stats?: CombatStats;
   /** Campaign creatures: the stat block, for the details */
@@ -176,7 +178,9 @@ export async function loadEncounterSources(
   );
   const byName = (a: SourceOption, b: SourceOption) => a.name.localeCompare(b.name, locale);
   return {
-    srd: index.map((entry) => ({ source: 'srd' as const, ref: entry.slug, name: localize(entry.name, locale), detail: formatChallenge(entry.challengeRating) })).sort(byName),
+    srd: index
+      .map((entry) => ({ source: 'srd' as const, ref: entry.slug, name: localize(entry.name, locale), detail: formatChallenge(entry.challengeRating), ...(entry.edition ? { edition: entry.edition } : {}) }))
+      .sort(byName),
     creatures: creatures.sort(byName),
     npcs: [...npcs].map(([ref, npc]) => ({ source: 'npc' as const, ref, name: npc.name, publicId: npc.publicId })).sort(byName),
     characters: [...characters].map(([ref, name]) => {

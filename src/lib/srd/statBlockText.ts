@@ -76,6 +76,13 @@ const DE_ALIGNMENT_WORDS: Record<string, string> = {
   evil: 'böse',
 };
 
+/** Alignments whose printed words don't follow from their key */
+const ALIGNMENT_PHRASES: Partial<Record<Alignment, { en: string; de: string }>> = {
+  unaligned: { en: 'Unaligned', de: 'gesinnungslos' },
+  any: { en: 'Any Alignment', de: 'beliebige Gesinnung' },
+  'any-non-good': { en: 'Any Non-Good Alignment', de: 'beliebige nicht gute Gesinnung' },
+};
+
 const withTags = (text: string, tags: string | undefined) => (tags?.trim() ? `${text} (${tags.trim()})` : text);
 
 const TYPE_WORDS: Record<string, TypeWords> = {
@@ -83,7 +90,7 @@ const TYPE_WORDS: Record<string, TypeWords> = {
     line: ({ sizes, creatureType, swarmOf, tags, alignment }) => {
       const size = sizes.map((entry) => capitalize(entry)).join(' or ');
       const type = swarmOf ? `Swarm of ${capitalize(swarmOf)} ${EN_PLURALS[creatureType]}` : capitalize(creatureType);
-      return `${withTags(`${size} ${type}`, tags)}, ${titleCase(alignment)}`;
+      return `${withTags(`${size} ${type}`, tags)}, ${ALIGNMENT_PHRASES[alignment]?.en ?? titleCase(alignment)}`;
     },
   },
   de: {
@@ -94,7 +101,7 @@ const TYPE_WORDS: Record<string, TypeWords> = {
       const ordered = [...sizes].sort((a, b) => SIZES.indexOf(a) - SIZES.indexOf(b));
       const size = ordered.map((entry) => `${DE_SIZES[entry]}${DE_ENDINGS[gender]}`).join(' oder ');
       const type = swarmOf ? `Schwarm ${DE_SIZES[swarmOf]}er ${words.swarm}` : words.noun;
-      const aligned = alignment === 'unaligned' ? 'gesinnungslos' : alignment.split('-').map((word) => DE_ALIGNMENT_WORDS[word] ?? word).join(' ');
+      const aligned = ALIGNMENT_PHRASES[alignment]?.de ?? alignment.split('-').map((word) => DE_ALIGNMENT_WORDS[word] ?? word).join(' ');
       return `${capitalize(withTags(`${size} ${type}`, tags))}, ${aligned}`;
     },
   },

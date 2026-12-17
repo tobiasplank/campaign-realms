@@ -11,7 +11,7 @@ import { resolveLocale, translate } from '../../../i18n';
 import { json } from '../../../lib/http';
 import { createSupabaseServerClient } from '../../../lib/supabase';
 import { isSlug, parseSrdLocalizedText, SRD_RULESET } from '../../../lib/srd/content';
-import { CREATURE_TYPES } from '../../../lib/srd/schema';
+import { CREATURE_TYPES, SRD_EDITIONS } from '../../../lib/srd/schema';
 import type { Json } from '../../../types/supabase.generated';
 import type { MonsterIndexEntry } from '../../../lib/companions/creatures';
 import { loadSrdOverrides } from '../../../lib/srd/load';
@@ -22,6 +22,7 @@ interface Row {
   name: Json;
   challenge_rating: number | string;
   creature_type: Json;
+  edition: Json;
 }
 
 export const GET: APIRoute = async (context) => {
@@ -33,7 +34,7 @@ export const GET: APIRoute = async (context) => {
   if (!user) return json({ success: false, error: translate(locale, 'srdEntry.errors.signInRequired') }, 401);
 
   const [{ data, error }, overrides] = await Promise.all([
-    supabase.from('monsters').select('slug, name, challenge_rating, creature_type:data->creatureType').eq('ruleset', SRD_RULESET).order('slug'),
+    supabase.from('monsters').select('slug, name, challenge_rating, creature_type:data->creatureType, edition:data->edition').eq('ruleset', SRD_RULESET).order('slug'),
     loadSrdOverrides(supabase, ['monster']),
   ]);
   if (error) {
@@ -49,7 +50,8 @@ export const GET: APIRoute = async (context) => {
     const name = mergeLocalizedText(original, override?.name ?? null);
     const type = override?.data ? override.data.creatureType : row.creature_type;
     const creatureType = (CREATURE_TYPES as readonly unknown[]).includes(type) ? (type as string) : null;
-    return [{ slug: row.slug, name, challengeRating, creatureType, ...(overrideChangesEntry(override) ? { modified: true as const } : {}) }];
+    const edition = SRD_EDITIONS.find((value) => value === row.edition);
+    return [{ slug: row.slug, name, challengeRating, creatureType, ...(overrideChangesEntry(override) ? { modified: true as const } : {}), ...(edition ? { edition } : {}) }];
   });
   const response = json({ success: true, monsters });
   // Admins may change entries: browsers check again after a few minutes

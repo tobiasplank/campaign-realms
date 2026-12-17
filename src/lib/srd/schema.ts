@@ -136,6 +136,9 @@ export type ItemGroup = (typeof ITEM_GROUPS)[number];
 
 export const ITEM_RARITIES = ['common', 'uncommon', 'rare', 'very-rare', 'legendary', 'artifact'] as const;
 export type ItemRarity = (typeof ITEM_RARITIES)[number];
+/** The nine categories of the SRD's Magic Item Categories table */
+export const MAGIC_ITEM_KINDS = ['armor', 'potion', 'ring', 'rod', 'scroll', 'staff', 'wand', 'weapon', 'wondrous'] as const;
+export type MagicItemKind = (typeof MAGIC_ITEM_KINDS)[number];
 
 export const SPELL_SCHOOLS = [
   'abjuration',
@@ -207,6 +210,9 @@ export const ALIGNMENTS = [
   'neutral-evil',
   'chaotic-evil',
   'unaligned',
+  // SRD 5.1 NPCs ("Any Alignment", "Any Non-Good Alignment", S6)
+  'any',
+  'any-non-good',
 ] as const;
 export type Alignment = (typeof ALIGNMENTS)[number];
 
@@ -644,6 +650,8 @@ export interface SpeciesOption {
 }
 
 export interface SpeciesData {
+  /** Set only on SRD 5.1 species (slug `srd51-*`); absent means SRD 5.2.1 or campaign content */
+  edition?: SrdEdition;
   creatureType: CreatureType;
   sizes: readonly Size[];
   /** Typical height, display only */
@@ -750,6 +758,8 @@ export interface ItemUse {
 }
 
 export interface ItemData {
+  /** Set only on SRD 5.1 items (slug `srd51-*`); absent means SRD 5.2.1 or campaign content */
+  edition?: SrdEdition;
   /** How it is used on the sheet; SRD items use the table in src/lib/items/use.ts */
   use?: ItemUse;
   /** Price in copper pieces */
@@ -804,12 +814,16 @@ export interface ItemData {
   spells?: readonly ItemSpell[];
   /** Charges, regained on a rest (Staff, Wand) */
   charges?: { max: number; recharge: CounterRecharge };
-  /** Magic items (campaign homebrew; the SRD 5.2.1 import has none) */
+  /** Magic items: SRD 5.2.1 "Magic Items A–Z" (plan 20261217_plan_srd_magic_items.md) and campaign homebrew */
   magic?: {
     rarity: ItemRarity;
     /** Requires attunement; `attunementNote` names who can attune ("by a Wizard") */
     attunement: boolean;
     attunementNote?: LocalizedText;
+    /** Category of the SRD's Magic Item Categories table */
+    kind?: MagicItemKind;
+    /** Item type as the SRD prints it before the rarity ("Armor (Plate Armor)", "Wondrous Item"), shown before rarity and attunement */
+    type?: LocalizedText;
   };
 }
 
@@ -914,7 +928,13 @@ export interface MonsterDefenses {
 /** Lists of a stat block's languages and gear */
 export const MAX_MONSTER_REFS = 40;
 
+/** SRD editions an entry can come from besides 5.2.1 (S6: 5.1 creatures; plan 20261217_plan_srd_magic_items.md, M4: Half-Elf and Half-Orc) */
+export const SRD_EDITIONS = ['5.1'] as const;
+export type SrdEdition = (typeof SRD_EDITIONS)[number];
+
 export interface MonsterData {
+  /** Set only on SRD 5.1 creatures (slug `srd51-*`); absent means SRD 5.2.1 or campaign content */
+  edition?: SrdEdition;
   /** One size, or two for "Medium or Small" */
   sizes: readonly Size[];
   creatureType: CreatureType;
@@ -1624,6 +1644,7 @@ function checkSubclass(c: Checker, d: Unknown) {
 }
 
 function checkSpecies(c: Checker, d: Unknown) {
+  if (d.edition !== undefined) c.oneOf('edition', SRD_EDITIONS, d.edition);
   c.oneOf('creatureType', CREATURE_TYPES, d.creatureType);
   c.listOf('sizes', SIZES, d.sizes, { min: 1 });
   c.text('height', d.height);
@@ -1765,6 +1786,7 @@ function checkSpell(c: Checker, d: Unknown) {
 }
 
 function checkItem(c: Checker, d: Unknown) {
+  if (d.edition !== undefined) c.oneOf('edition', SRD_EDITIONS, d.edition);
   if (d.cost !== undefined) c.int('cost', d.cost, 0, 100_000_000);
   if (d.weight !== undefined && !isNumber(d.weight, 0, 10_000)) c.fail('weight', 'not a weight');
   if (d.groups !== undefined) c.listOf('groups', ITEM_GROUPS, d.groups, { min: 1 });
@@ -1859,12 +1881,15 @@ function checkItem(c: Checker, d: Unknown) {
   }
   if (d.magic !== undefined) {
     c.object('magic', d.magic, (m) => {
+      if (!hasOnly(m, ['rarity', 'attunement', 'attunementNote', 'kind', 'type'])) c.fail('magic', 'unknown keys');
       c.oneOf('magic.rarity', ITEM_RARITIES, m.rarity);
       if (typeof m.attunement !== 'boolean') c.fail('magic.attunement', 'not a boolean');
       if (m.attunementNote !== undefined) {
         if (m.attunement !== true) c.fail('magic.attunementNote', 'only with attunement');
         c.text('magic.attunementNote', m.attunementNote);
       }
+      if (m.kind !== undefined) c.oneOf('magic.kind', MAGIC_ITEM_KINDS, m.kind);
+      if (m.type !== undefined) c.text('magic.type', m.type);
     });
   }
 }
@@ -1875,6 +1900,7 @@ const HIT_DICE = /^([1-9][0-9]?)d(4|6|8|10|12|20)([+-][1-9][0-9]{0,2})?$/;
 const MAX_MONSTER_ENTRIES = 40;
 
 function checkMonster(c: Checker, d: Unknown) {
+  if (d.edition !== undefined) c.oneOf('edition', SRD_EDITIONS, d.edition);
   c.listOf('sizes', SIZES, d.sizes, { min: 1 });
   if (Array.isArray(d.sizes) && d.sizes.length > 2) c.fail('sizes', 'at most two sizes');
   c.oneOf('creatureType', CREATURE_TYPES, d.creatureType);

@@ -88,6 +88,16 @@ export function readLines(path) {
       if (!text.trim()) continue;
       const left = Number(m[2]);
       const width = Number(m[3]);
+      // A line-end hyphen set in another font is its own text element right
+      // after the word ("descrip" + "-"): it belongs to that word, so
+      // joinText can remove the hyphenation
+      const previous = pageLines[pageLines.length - 1];
+      if (/^[-\u2011\u00ad]$/.test(text.trim()) && previous && previous.top === Number(m[1]) && Math.abs(previous.left + previous.width - left) <= 3 && /[A-Za-zÄÖÜäöüß](?:<\/[bi]>)*$/.test(previous.raw)) {
+        previous.raw += text.trim();
+        previous.text += text.trim();
+        previous.width = left + width - previous.left;
+        continue;
+      }
       pageLines.push({
         page: pageNumber,
         column: left < middle - 20 ? 0 : 1,

@@ -1590,6 +1590,9 @@ export const en = {
       loadFailed: "The SRD entry could not be loaded.",
     },
     notice: "From the System Reference Document 5.2.1 by Wizards of the Coast LLC, licensed under CC-BY-4.0.",
+    notice51: "From the System Reference Document 5.1 by Wizards of the Coast LLC, licensed under CC-BY-4.0.",
+    taken51: "Based on the System Reference Document 5.1 by Wizards of the Coast LLC, licensed under CC-BY-4.0; the text may have been changed in this campaign.",
+    edition51: "SRD 5.1",
     modified: "Adapted by CampaignRealms; the changes are not part of the SRD.",
     variant: "Changed in this campaign; the changes are not part of the SRD.",
     taken: "Based on the System Reference Document 5.2.1 by Wizards of the Coast LLC, licensed under CC-BY-4.0; the text may have been changed in this campaign.",
@@ -2586,6 +2589,8 @@ export const en = {
     preview: { title: "Preview", empty: "Fill in the name to see a preview." },
     vocabulary: {
       unaligned: "Unaligned",
+      anyAlignment: "Any alignment",
+      anyNonGoodAlignment: "Any non-good alignment",
       conditions: {
         blinded: "Blinded",
         charmed: "Charmed",
@@ -4825,7 +4830,7 @@ export const en = {
       hidePanel: "Hide {name}",
       pickSeveral: "Several at once",
       pick: "Choose {name}",
-      picked: "{count} chosen: damage or healing for all of them",
+      picked: "{count} chosen: damage, healing or hit points for all of them",
     },
     prepared: "Prepared encounters",
     noPrepared: "No encounters prepared yet.",
@@ -5024,6 +5029,9 @@ export const en = {
       playedOn: "Played on {date}",
     },
     attack: {
+      takeBackHint: "Your last action: {action}. You can take it back while this turn runs.",
+      takeBack: "Take back",
+      takenBack: "Taken back: {action}.",
       title: "Actions",
       offHandName: "{weapon}, second weapon",
       featureAttackName: "{weapon} ({feature})",

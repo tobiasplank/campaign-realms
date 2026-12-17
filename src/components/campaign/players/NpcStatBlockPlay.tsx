@@ -367,7 +367,7 @@ export default function NpcStatBlockPlay({ name, sheet, state: opened, stateDama
         <DetailDrawer open={statOpen} title={name} subtitle={text(sheet.name)} onClose={closeStat} closeLabel={dictionary.ui.close}>
           {/* Copied from the SRD and editable in the campaign: adapted SRD text (audit WP-07) */}
           <StatBlock name={sheet.name} data={data} locale={lang} dictionary={dictionary} />
-          {sheet.source === 'srd' && <SrdNotice dictionary={dictionary} taken />}
+          {sheet.source === 'srd' && <SrdNotice dictionary={dictionary} taken edition={data.edition} />}
         </DetailDrawer>
       )}
     </article>
