@@ -136,6 +136,9 @@ export type ItemGroup = (typeof ITEM_GROUPS)[number];
 
 export const ITEM_RARITIES = ['common', 'uncommon', 'rare', 'very-rare', 'legendary', 'artifact'] as const;
 export type ItemRarity = (typeof ITEM_RARITIES)[number];
+/** The nine categories of the SRD's Magic Item Categories table */
+export const MAGIC_ITEM_KINDS = ['armor', 'potion', 'ring', 'rod', 'scroll', 'staff', 'wand', 'weapon', 'wondrous'] as const;
+export type MagicItemKind = (typeof MAGIC_ITEM_KINDS)[number];
 
 export const SPELL_SCHOOLS = [
   'abjuration',
@@ -807,12 +810,16 @@ export interface ItemData {
   spells?: readonly ItemSpell[];
   /** Charges, regained on a rest (Staff, Wand) */
   charges?: { max: number; recharge: CounterRecharge };
-  /** Magic items (campaign homebrew; the SRD 5.2.1 import has none) */
+  /** Magic items: SRD 5.2.1 "Magic Items A–Z" (plan 20261217_plan_srd_magic_items.md) and campaign homebrew */
   magic?: {
     rarity: ItemRarity;
     /** Requires attunement; `attunementNote` names who can attune ("by a Wizard") */
     attunement: boolean;
     attunementNote?: LocalizedText;
+    /** Category of the SRD's Magic Item Categories table */
+    kind?: MagicItemKind;
+    /** Item type as the SRD prints it before the rarity ("Armor (Plate Armor)", "Wondrous Item"), shown before rarity and attunement */
+    type?: LocalizedText;
   };
 }
 
@@ -1868,12 +1875,15 @@ function checkItem(c: Checker, d: Unknown) {
   }
   if (d.magic !== undefined) {
     c.object('magic', d.magic, (m) => {
+      if (!hasOnly(m, ['rarity', 'attunement', 'attunementNote', 'kind', 'type'])) c.fail('magic', 'unknown keys');
       c.oneOf('magic.rarity', ITEM_RARITIES, m.rarity);
       if (typeof m.attunement !== 'boolean') c.fail('magic.attunement', 'not a boolean');
       if (m.attunementNote !== undefined) {
         if (m.attunement !== true) c.fail('magic.attunementNote', 'only with attunement');
         c.text('magic.attunementNote', m.attunementNote);
       }
+      if (m.kind !== undefined) c.oneOf('magic.kind', MAGIC_ITEM_KINDS, m.kind);
+      if (m.type !== undefined) c.text('magic.type', m.type);
     });
   }
 }

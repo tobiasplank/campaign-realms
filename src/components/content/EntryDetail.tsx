@@ -117,6 +117,7 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
       {magic && (
         <p className="text-xs italic text-fg-secondary">
           {[
+            magic.type ? text(magic.type) : '',
             vocabulary.rarities[magic.rarity],
             magic.attunement && [dictionary.contentWizard.item.attunement, magic.attunementNote ? text(magic.attunementNote) : ''].filter(Boolean).join(' '),
           ]

@@ -155,6 +155,15 @@ describe('content data schema', () => {
     expect(validateContentData('item', [])).toEqual(['data: not an object']);
   });
 
+  it('accepts the category and type words of SRD magic items and rejects unknown ones', () => {
+    const magic = { rarity: 'rare', attunement: true, kind: 'wondrous', type: { en: 'Wondrous Item', de: 'Wundersamer Gegenstand' } };
+    expect(validateContentData('item', { cost: 400000, magic }, ['en', 'de'])).toEqual([]);
+    expect(validateContentData('item', { magic: { ...magic, kind: 'trinket' } }).length).toBeGreaterThan(0);
+    expect(validateContentData('item', { magic: { ...magic, type: 'Wondrous Item' } }).length).toBeGreaterThan(0);
+    expect(validateContentData('item', { magic: { ...magic, type: { en: 'Wondrous Item' } } }, ['en', 'de']).length).toBeGreaterThan(0);
+    expect(validateContentData('item', { magic: { ...magic, color: 'gold' } }).length).toBeGreaterThan(0);
+  });
+
   it('requires texts in every required language', () => {
     const language = { rarity: 'rare', dialects: [{ en: 'Aquan', de: 'Aqual' }] };
     expect(validateContentData('language', language, ['en', 'de'])).toEqual([]);

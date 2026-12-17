@@ -15212,7 +15212,7 @@
                 "de": "Schlickwürfel"
               },
               "text": {
-                "en": "The cube fills its entire space and is trans -parent. Other creatures can enter that space, but a creature that does so is subjected to the cube’s Engulf and has Disadvantage on the saving throw.\n\nCreatures inside the cube have Total Cover, and the cube can hold one Large creature or up to four Medium or Small creatures inside itself at a time.\n\nAs an action, a creature within 5 feet of the cube can pull a creature or an object out of the cube by succeeding on a DC 12 Strength (Athletics) check, and the puller takes 10 (3d6) Acid damage.",
+                "en": "The cube fills its entire space and is transparent. Other creatures can enter that space, but a creature that does so is subjected to the cube’s Engulf and has Disadvantage on the saving throw.\n\nCreatures inside the cube have Total Cover, and the cube can hold one Large creature or up to four Medium or Small creatures inside itself at a time.\n\nAs an action, a creature within 5 feet of the cube can pull a creature or an object out of the cube by succeeding on a DC 12 Strength (Athletics) check, and the puller takes 10 (3d6) Acid damage.",
                 "de": "Der Würfel nimmt seinen gesamten Bereich ein und ist durchsichtig. Andere Kreaturen können in diesen Bereich gelangen, werden dabei jedoch vom Würfel eingehüllt und sind beim Rettungswurf im Nachteil. Kreaturen im Würfel haben vollständige Deckung. Der Würfel kann jeweils eine Kreatur von großer Größe oder bis zu vier Kreaturen von kleiner oder mittelgroßer Größe enthalten. Eine Kreatur im Abstand von bis zu 1,5 Metern vom Würfel kann als Aktion eine Kreatur oder einen Gegenstand aus dem Würfel ziehen, sofern sie einen SG-12-Stärkewurf (Athletik) besteht. Die ziehende Kreatur erleidet dabei 10 (3W6) Säureschaden."
               }
             },
@@ -17427,7 +17427,7 @@
                 "de": "Tintenwolke (1-mal täglich)"
               },
               "text": {
-                "en": "*Trigger:* The octopus takes damage while underwater. *Response:* The octopus releases ink that fills a 10-foot Cube centered on itself, and the oc -topus moves up to its Swim Speed. The Cube is Heavily Obscured for 1 minute or until a strong current or similar effect disperses the ink.",
+                "en": "*Trigger:* The octopus takes damage while underwater. *Response:* The octopus releases ink that fills a 10-foot Cube centered on itself, and the octopus moves up to its Swim Speed. The Cube is Heavily Obscured for 1 minute or until a strong current or similar effect disperses the ink.",
                 "de": "*Auslöser:* Der Oktopus befindet sich unter Wasser und erleidet Schaden. *Antwort:* Der Oktopus stößt Tinte in einem Würfel von drei Metern Kantenlänge um sich selbst aus und legt dann eine Strecke von bis zu seiner Schwimmbewegungsrate zurück. Der Würfel ist ein komplett verschleierter Bereich, bis eine Minute vergangen ist oder bis eine starke Strömung oder ein ähnlicher Effekt die Tinte verwirbelt."
               }
             }
@@ -29963,7 +29963,7 @@
                 "de": "Magieresistenz"
               },
               "text": {
-                "en": "The pit fiend has Advantage on sav -ing throws against spells and other magical effects.",
+                "en": "The pit fiend has Advantage on saving throws against spells and other magical effects.",
                 "de": "Der Höllenschlundteufel ist bei Rettungswürfen gegen Zauber und andere magische Effekte im Vorteil."
               }
             }
@@ -32389,7 +32389,7 @@
                 "de": "Herabstoßen (Aufladung 5–6)"
               },
               "text": {
-                "en": "If the roc has a creature Grappled, the roc flies up to half its Fly Speed without pro -voking Opportunity Attacks and drops that creature.",
+                "en": "If the roc has a creature Grappled, the roc flies up to half its Fly Speed without provoking Opportunity Attacks and drops that creature.",
                 "de": "Wenn der Roch eine Kreatur gepackt hat, legt er bis zur Hälfte seiner Flugbewegungsrate zurück, ohne Gelegenheitsangriffe zu provozieren, und lässt die Kreatur dann fallen."
               }
             }
@@ -32656,7 +32656,7 @@
                 "de": "Antennen"
               },
               "text": {
-                "en": "The rust monster targets one nonmagical metal object—armor or a weapon—worn or carried by a creature within 5 feet of itself. *Dexterity Saving Throw:* DC 11, the creature with the object. *Failure:* The object takes a −1 penalty to the AC it offers (ar -mor) or to its attack rolls (weapon). Armor is destroyed if the penalty reduces its AC to 10, and a weapon is destroyed if its penalty reaches −5. The penalty can be removed by casting the *Mending* spell on the armor or weapon.",
+                "en": "The rust monster targets one nonmagical metal object—armor or a weapon—worn or carried by a creature within 5 feet of itself. *Dexterity Saving Throw:* DC 11, the creature with the object. *Failure:* The object takes a −1 penalty to the AC it offers (armor) or to its attack rolls (weapon). Armor is destroyed if the penalty reduces its AC to 10, and a weapon is destroyed if its penalty reaches −5. The penalty can be removed by casting the *Mending* spell on the armor or weapon.",
                 "de": "Das Rostmonster zielt auf einen nichtmagischen metallischen Gegenstand – eine Rüstung oder eine Waffe – der von einer Kreatur im Abstand von bis zu 1,5 Metern von ihm getragen oder gehalten wird. *Geschicklichkeitsrettungswurf:* SG 11; die Kreatur mit dem Gegenstand. *Misserfolg:* Der Gegenstand erhält einen Malus von −1 auf die RK, die er bietet (Rüstung), oder auf Angriffswürfe, die mit ihm ausgeführt werden (Waffe). Eine Rüstung wird zerstört, wenn der Malus ihre RK auf 10 verringert. Eine Waffe wird zerstört, wenn der Malus −5 erreicht. Der Malus kann aufgehoben werden, indem der Zauber *Ausbessern* auf die Rüstung oder die Waffe gewirkt wird."
               }
             },
@@ -41346,7 +41346,7 @@
                 "de": "Spinnenklettern"
               },
               "text": {
-                "en": "If the swarm has a Climb Speed, the swarm can climb difficult surfaces, including along ceil -ings, without needing to make an ability check.",
+                "en": "If the swarm has a Climb Speed, the swarm can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
                 "de": "Wenn der Schwarm über eine Kletterbewegungsrate verfügt, kann er ohne Attributswürfe schwierige Oberflächen erklimmen und sich an Decken entlang bewegen."
               }
             },

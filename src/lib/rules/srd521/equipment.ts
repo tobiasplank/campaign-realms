@@ -73,7 +73,8 @@ export function validatePurchases(resolved: ResolvedBuild, content: RulesContent
     const item = content.get('item', purchase.item);
     if (isFormerRef(purchase.item)) issues.push({ severity: 'incomplete', code: 'content.former', path, params: { ref: purchase.item } });
     else if (!item) issues.push({ severity: 'error', code: 'content.unknown', path, params: { ref: purchase.item } });
-    else if (item.data.cost === undefined) issues.push({ severity: 'error', code: 'purchase.not-for-sale', path, params: { ref: item.ref } });
+    // Magic items of the SRD's "Magic Items A–Z" are found or awarded, not bought with the starting gold (plan 20261217_plan_srd_magic_items.md)
+    else if (item.data.cost === undefined || item.category === 'magic_item') issues.push({ severity: 'error', code: 'purchase.not-for-sale', path, params: { ref: item.ref } });
     if (!Number.isInteger(purchase.quantity) || purchase.quantity < 1 || purchase.quantity > MAX_PURCHASE_QUANTITY) {
       issues.push({ severity: 'error', code: 'purchase.quantity-invalid', path, params: { max: MAX_PURCHASE_QUANTITY } });
     }

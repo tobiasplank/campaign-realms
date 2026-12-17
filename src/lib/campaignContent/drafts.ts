@@ -54,7 +54,7 @@ import {
 import { parseCharacterBuild } from '../rules/srd521/parse';
 import type { CharacterBuild } from '../rules/srd521/types';
 import type { RepairMaterial } from '../rules/srd521/repair';
-import type { CounterRecharge, MaterialGrade } from '../srd/schema';
+import type { CounterRecharge, MagicItemKind, MaterialGrade } from '../srd/schema';
 import { recordOf } from '../validate';
 
 // ---------------------------------------------------------------------------
@@ -540,6 +540,9 @@ export interface ItemForm {
   rarity: ItemRarity;
   attunement: boolean;
   attunementNote: string;
+  /** SRD magic item category and type words, kept unchanged when a variant of an SRD item is edited */
+  magicKind?: MagicItemKind;
+  magicType?: LocalizedText;
   /** Item condition house rule (phase L): uses per stage (null: default by category), never wears, repair material */
   durabilityUses: number | null;
   indestructible: boolean;
@@ -690,6 +693,8 @@ export function itemFromData(data: ItemData, lang: string): ItemForm {
     form.rarity = data.magic.rarity;
     form.attunement = data.magic.attunement;
     form.attunementNote = textIn(data.magic.attunementNote, lang);
+    if (data.magic.kind) form.magicKind = data.magic.kind;
+    if (data.magic.type) form.magicType = data.magic.type;
   }
   return form;
 }
@@ -753,7 +758,13 @@ export function itemToData(form: ItemForm, lang: string): ItemData {
   }
   if (form.magic) {
     const note = form.attunement ? optional(form.attunementNote, lang) : undefined;
-    data.magic = { rarity: form.rarity, attunement: form.attunement, ...(note ? { attunementNote: note } : {}) };
+    data.magic = {
+      rarity: form.rarity,
+      attunement: form.attunement,
+      ...(note ? { attunementNote: note } : {}),
+      ...(form.magicKind ? { kind: form.magicKind } : {}),
+      ...(form.magicType ? { type: form.magicType } : {}),
+    };
     if (form.chargesMax !== null && form.chargesMax > 0) data.charges = { max: form.chargesMax, recharge: form.chargesRecharge };
     const spells = form.itemSpells.filter((entry) => entry.spell);
     if (spells.length > 0)

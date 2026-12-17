@@ -135,6 +135,21 @@ describe('fighter (human soldier)', () => {
     );
   });
 
+  it('sells mundane gear and healing potions but no magic items as starting purchases', () => {
+    const issues = validateCharacterBuild(
+      {
+        ...build,
+        purchases: [
+          { item: ref('item', 'potion-of-healing'), quantity: 1 },
+          { item: ref('item', 'bag-of-holding'), quantity: 1 },
+        ],
+      },
+      srd,
+    );
+    expect(summary(issues)).toContain('error:purchase.not-for-sale@purchases.1');
+    expect(summary(issues)).not.toContain('error:purchase.not-for-sale@purchases.0');
+  });
+
   it('accepts every SRD level and rejects levels a class does not define', () => {
     expect(summary(validateCharacterBuild({ ...build, level: 20 }, srd))).not.toContain('error:level.not-supported@level');
 
