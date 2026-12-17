@@ -32,7 +32,9 @@ import { CUNNING_ACTS, type FeatureAction } from '../../lib/encounters/features'
 import { actionEvents, damageRoll, type SpellAction } from '../../lib/encounters/actions';
 import type { OutgoingEvent } from '../../lib/encounters/client';
 import { ACTION_COSTS, actionKind, parseDamage, type ActionCost, type AttackMode, type AttackOption, type AttackOutcome } from '../../lib/encounters/events';
-import type { AttackRecord, Combatant, EncounterState } from '../../lib/encounters/state';
+import { lastAction, type AttackRecord, type Combatant, type EncounterState } from '../../lib/encounters/state';
+import { paidForCast, paidForUse, refundPaid, type ActionPaid } from '../../lib/play/paid';
+import { showToast } from '../../lib/ui/toast';
 import { ACT_ACTIONS, ACT_TARGETED, type ActAction } from '../../lib/play/standardActions';
 import { clip } from '../../lib/validate';
 import { ATTACK_NAME_MAX } from '../../lib/encounters/events';
@@ -283,6 +285,10 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     const cost = option.cost ?? (actor.pid === state.turn ? undefined : 'reaction');
     // Everyone rolls the damage of an attack as its own step once it hit (G4; S2 for DM-run creatures)
     const events = actionEvents(actor.pid, option, feature?.kind === 'heal-self' ? [actor.pid] : needsTargets ? targets : [], kind === 'attack' ? mode : 'normal', spell && castLevel > 0 ? castLevel : undefined, undefined, cost, true);
+    // The action names what the owner's play state spends on it, so taking it back gives exactly that back (S1)
+    const paid: ActionPaid | null = spell && cast && ownState ? paidForCast(cast) : feature?.use && ownState ? paidForUse(feature.use) : null;
+    const first = events[0];
+    if (paid && first?.scope === 'all' && (first.event.t === 'attack' || first.event.t === 'saveact' || first.event.t === 'effect')) events[0] = { scope: 'all', event: { ...first.event, paid } };
     // A limited stat block action (Recharge, X/Day) spends its use with it
     if (limited) events.push({ scope: 'gm', event: { t: 'use', pid: actor.pid, key: limited.key, delta: 1 } });
     const stored = await onSend(events);
@@ -382,6 +388,23 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     { id: 'rolls', label: t.tabs.rolls, icon: 'dices', ...(rolled.length + actsThisTurn.length > 0 ? { count: rolled.length + actsThisTurn.length } : {}) },
   ];
   const shown: PanelTab = tab === 'spells' && spells.length === 0 ? 'actions' : tab;
+  // The own last action, while its turn runs (S1); only where the play state can give back what it paid
+  const last = lastAction(state, (item) => !!item.characterId && ownPlay.has(item.characterId));
+  const lastName = last
+    ? (() => {
+        const act = state.acts.find((record) => record.seq === last.seq);
+        return act ? sheetTexts[act.action].name : (state.attacks.find((record) => record.seq === last.seq)?.name ?? '');
+      })()
+    : '';
+  const takeBack = async () => {
+    if (!last) return;
+    const owner = state.combatants.find((item) => item.pid === last.pid)?.characterId;
+    const stored = await onSend([{ scope: 'all', event: { t: 'withdraw', event: last.seq } }]);
+    if (!stored) return;
+    const play = owner ? ownPlay.get(owner) : undefined;
+    if (last.paid && play) play.update(refundPaid(play.state, play.limits, last.paid));
+    showToast(formatMessage(t.takenBack, { action: lastName }), 'success');
+  };
   const prefix = `action-panel-${actor.pid}`;
 
   return (
@@ -406,6 +429,15 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
           <SelectField label={t.attacker} value={actorPid} options={actors.map((item) => ({ value: item.pid, label: item.name }))} onChange={setActorPid} className="w-56" />
         )}
       </div>
+
+      {last && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line-subtle bg-surface px-3 py-2">
+          <p className="text-xs text-fg-secondary">{formatMessage(t.takeBackHint, { action: lastName })}</p>
+          <Button size="sm" variant="secondary" icon="rotate-ccw" disabled={busy} onClick={() => void takeBack()}>
+            {t.takeBack}
+          </Button>
+        </div>
+      )}
 
       <Tabs tabs={tabs} value={shown} onChange={setTab} label={t.tabs.label} idPrefix={prefix} className="realm-tabs--fill" />
 

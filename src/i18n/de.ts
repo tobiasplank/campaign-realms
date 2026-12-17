@@ -4832,7 +4832,7 @@ export const de: TranslationDictionary = {
       hidePanel: "{name} ausblenden",
       pickSeveral: "Mehrere zugleich",
       pick: "{name} auswählen",
-      picked: "{count} ausgewählt: Schaden oder Heilung für alle",
+      picked: "{count} ausgewählt: Schaden, Heilung oder Trefferpunkte für alle",
     },
     prepared: "Vorbereitete Begegnungen",
     noPrepared: "Noch keine Begegnungen vorbereitet.",
@@ -5031,6 +5031,9 @@ export const de: TranslationDictionary = {
       playedOn: "Gespielt am {date}",
     },
     attack: {
+      takeBackHint: "Deine letzte Aktion: {action}. Du kannst sie zurücknehmen, solange dieser Zug läuft.",
+      takeBack: "Zurücknehmen",
+      takenBack: "Zurückgenommen: {action}.",
       title: "Aktionen",
       offHandName: "{weapon}, Zweitwaffe",
       featureAttackName: "{weapon} ({feature})",

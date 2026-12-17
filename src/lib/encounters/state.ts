@@ -16,6 +16,7 @@ import type { Difficulty } from './difficulty';
 import { campOf, type EncounterSide, type Slide } from './prepared';
 import { exhaustedSpeed, HIDE_FROM_LEAD, LEAD_MAX, leadChange, speedBonus, strainDc, type ChaseValues, type PursuitMove, type PursuitQuarry } from './pursuit';
 import type { ToggleCondition } from '../play/conditions';
+import type { ActionPaid } from '../play/paid';
 import type { ActAction } from '../play/standardActions';
 import type { Ability } from '../srd/schema';
 import { applyHpChange, outcomeAmount, parseDamage, attackTotal, concentrationDc, damageTotal, isCritical, naturalOf, rolledTotal, type ActionCost, type AttackMode, type AttackOption, type AttackOutcome, type CombatantImage, type CombatantKind, type DmEvent, type EncounterEvent, type ExtraCost, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type RolledDice, type ResourceEntry, type Revealed, type RewardPlan, type EncounterResult } from './events';
@@ -161,6 +162,23 @@ export interface AttackRecord {
   more?: true;
   /** A DM role changed a decided result (S3): what it was before the first correction */
   original?: { outcome: AttackOutcome; applied: number };
+  /** Its author took the action back (S1) */
+  withdrawn?: true;
+}
+
+/** An action a combatant took (S1): what its author may take back */
+export interface ActionMark {
+  /** First event of the action */
+  seq: number;
+  /** Every event of the action (one attack with more targets is one action) */
+  events: number[];
+  pid: string;
+  /** Sent by a DM role (DM roles correct through the log instead) */
+  byDm: boolean;
+  cost: ActionCost;
+  /** What the owner's play state spent on it */
+  paid?: ActionPaid;
+  withdrawn?: true;
 }
 
 /** A free roll from the dice tray (S3) */
@@ -282,6 +300,8 @@ export interface EncounterState {
   turns: TurnMark[];
   /** Free rolls from the dice tray, hidden ones for DM roles only (S3) */
   rolls: RollRecord[];
+  /** Attacks, save actions, effects and standard actions, in order (S1: taking back the own last action) */
+  actionMarks: ActionMark[];
   pcEffects: PcEffect[];
   /** Conditions switched on and off, in order (S4: the concentration notice offers to switch them back) */
   conditionMarks: ConditionMark[];
@@ -301,7 +321,7 @@ export interface Authority {
 /** Conditions that end concentration (they include Incapacitated) */
 const INCAPACITATING = new Set<ToggleCondition>(['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious']);
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], turns: [], rolls: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null });
 
 const byInitiative = (a: Combatant, b: Combatant): number => {
   if (a.initiative === null || b.initiative === null) return a.initiative === null ? (b.initiative === null ? a.joined - b.joined : 1) : -1;
@@ -352,6 +372,22 @@ export function upNext(state: EncounterState, own: (item: Combatant) => boolean)
   return item && own(item) && !item.gaveUp && !item.pc?.dead ? item : null;
 }
 
+/**
+ * The last action of the reader's own characters that may still be taken
+ * back (S1): sent by the owner (not a DM role), taken in the turn that still
+ * runs, and not corrected by a DM role since
+ */
+export function lastAction(state: EncounterState, own: (item: Combatant) => boolean): ActionMark | null {
+  if (state.ended || state.turn === null) return null;
+  const mark = state.actionMarks.findLast((entry) => {
+    if (entry.withdrawn || entry.byDm) return false;
+    const item = state.combatants.find((candidate) => candidate.pid === entry.pid);
+    return !!item && own(item);
+  });
+  if (!mark || mark.seq <= state.turnSeq) return null;
+  return state.attacks.some((record) => mark.events.includes(record.seq) && record.original) ? null : mark;
+}
+
 /** Folds the events (sorted by seq) into the state */
 export function deriveState(events: readonly EncounterEvent[], authority: Authority): EncounterState {
   const state = emptyState();
@@ -364,6 +400,8 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
   const checkSources = new Map<string, { dc: number; source: number }[]>();
   const lost = new Map<string, { seq: number; source: number | null }>();
   const lastHit = new Map<string, number>();
+  // The event that started each combatant's concentration (S1: taking it back ends it)
+  const concStart = new Map<string, number>();
   let current = 0;
   const reorder = () => {
     state.combatants = turnOrder(state.combatants, fixed);
@@ -392,8 +430,14 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if (event.t === 'reroll' && !rerollOpen(event.attack, event.target, event.pid)) continue;
     if (event.t === 'pcundo' && !state.pcEffects.some((effect) => effect.seq === event.event && undoablePcEffect(effect))) continue;
     if (event.t === 'pcset' && find(event.pid)?.kind !== 'pc') continue;
+    if (event.t === 'withdraw' && !withdrawable(event.event, entry.authorId)) continue;
     state.accepted.push(entry.seq);
-    if (event.t === 'attack' || event.t === 'saveact' || event.t === 'effect' || event.t === 'act') spend(event.pid, event.cost);
+    if (event.t === 'attack' || event.t === 'saveact' || event.t === 'effect' || event.t === 'act') {
+      const used = spend(event.pid, event.cost);
+      const last = state.actionMarks.findLast((mark) => mark.pid === event.pid);
+      if (event.t === 'attack' && event.more && last && !last.withdrawn) last.events.push(entry.seq);
+      else if (used) state.actionMarks.push({ seq: entry.seq, events: [entry.seq], pid: event.pid, byDm: isDm, cost: used, ...(event.t !== 'act' && event.paid ? { paid: event.paid } : {}) });
+    }
     switch (event.t) {
       case 'start':
         state.title = event.title;
@@ -561,18 +605,12 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         }
         break;
       }
+      case 'withdraw':
+        withdraw(state.actionMarks.find((mark) => mark.seq === event.event)!, entry.seq);
+        break;
       case 'cond': {
         const item = find(event.pid);
-        if (!item) break;
-        item.conditions = event.on ? [...new Set([...item.conditions, event.condition])] : item.conditions.filter((condition) => condition !== event.condition);
-        if (event.on && INCAPACITATING.has(event.condition)) endConcentration(item);
-        state.conditionMarks.push({ seq: entry.seq, pid: item.pid, condition: event.condition, on: event.on });
-        if (item.kind === 'pc') {
-          item.pendingHp++;
-          state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: 'condition', condition: event.condition, on: event.on, rev: entry.seq });
-        } else if (item.kind === 'npc') {
-          state.npcEffects.push({ seq: entry.seq, pid: item.pid, change: 'condition', condition: event.condition, on: event.on });
-        }
+        if (item) setCondition(item, event.condition, event.on, entry.seq);
         break;
       }
       case 'conc': {
@@ -875,11 +913,66 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
   }
 
   /** An action without a cost is the action of the own turn, or a Reaction outside it */
-  function spend(pid: string, cost: ExtraCost | undefined) {
+  function spend(pid: string, cost: ExtraCost | undefined): ActionCost | null {
     const item = find(pid);
-    if (!item) return;
+    if (!item) return null;
     const used: ActionCost = cost ?? (state.turn === pid ? 'action' : 'reaction');
     if (!item.spent.includes(used)) item.spent.push(used);
+    return used;
+  }
+
+  function setCondition(item: Combatant, condition: ToggleCondition, on: boolean, seq: number) {
+    item.conditions = on ? [...new Set([...item.conditions, condition])] : item.conditions.filter((entry) => entry !== condition);
+    if (on && INCAPACITATING.has(condition)) endConcentration(item);
+    state.conditionMarks.push({ seq, pid: item.pid, condition, on });
+    if (item.kind === 'pc') {
+      item.pendingHp++;
+      state.pcEffects.push({ seq, pid: item.pid, change: 'condition', condition, on, rev: seq });
+    } else if (item.kind === 'npc') {
+      state.npcEffects.push({ seq, pid: item.pid, change: 'condition', condition, on });
+    }
+  }
+
+  /** The author's own last action, while the turn it was taken in runs and no DM role corrected it (S1) */
+  function withdrawable(seq: number, authorId: string | null): boolean {
+    if (authorId === null) return false;
+    const ownedBy = (pid: string) => {
+      const character = find(pid)?.characterId;
+      return !!character && authority.owners.get(character) === authorId;
+    };
+    const mark = lastAction(state, (item) => ownedBy(item.pid));
+    return !!mark && mark.seq === seq;
+  }
+
+  /**
+   * Takes an action back (S1): its attacks and save parts count as never
+   * dealt (hit points, death and concentration checks through `settle`), a
+   * condition its failed save gave comes off, a standard action and the
+   * concentration it started end, and the action economy it used is free
+   * again. The owner's browser gives back what it paid (`paid`).
+   */
+  function withdraw(mark: ActionMark, seq: number) {
+    mark.withdrawn = true;
+    for (const record of state.attacks.filter((item) => mark.events.includes(item.seq))) {
+      const gave = record.kind === 'save' && record.outcome === 'hit' ? record.condition : undefined;
+      record.withdrawn = true;
+      if (record.outcome !== 'void') settle(record, 'void', 0, seq);
+      const target = gave ? find(record.target) : undefined;
+      const given = !!gave && state.conditionMarks.some((entry) => entry.pid === record.target && entry.condition === gave && entry.on && entry.seq > mark.seq);
+      if (target && gave && given && target.conditions.includes(gave)) setCondition(target, gave, false, seq);
+    }
+    state.acts = state.acts.filter((record) => !mark.events.includes(record.seq));
+    const item = find(mark.pid);
+    if (!item) return;
+    const since = state.turns.findLast((turn) => turn.pid === item.pid)?.seq ?? 0;
+    if (!state.acts.some((record) => record.pid === item.pid && record.action === 'dodge' && record.seq > since)) item.dodging = false;
+    if (concStart.get(item.pid) === mark.seq && item.concentrating) {
+      item.concentrating = false;
+      item.concChecks = [];
+      checkSources.delete(item.pid);
+      concStart.delete(item.pid);
+    }
+    if (!state.actionMarks.some((other) => !other.withdrawn && other.pid === item.pid && other.cost === mark.cost && other.seq > since)) item.spent = item.spent.filter((cost) => cost !== mark.cost);
   }
 
   function spentChanged(item: Combatant, resource: TrackedResource, seq: number) {
@@ -928,7 +1021,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
   /** An attack whose damage is still to roll, with dice that fit its formula and a Critical Hit */
   function damageOwed(seq: number, target: string, damage: RolledDice): boolean {
     const record = state.attacks.find((item) => item.seq === seq && item.target === target && item.kind === 'attack');
-    if (!record?.later || record.outcome === 'miss' || record.outcome === 'none' || damage.formula !== record.later) return false;
+    if (!record?.later || record.outcome === 'miss' || record.outcome === 'none' || record.outcome === 'void' || damage.formula !== record.later) return false;
     const parsed = parseDamage(record.later);
     const count = parsed ? parsed.terms.reduce((sum, term) => sum + term.count, 0) * (record.critical ? 2 : 1) : -1;
     return damage.dice.length === count;
@@ -956,6 +1049,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
   function startConcentration(pid: string) {
     const item = find(pid);
     if (!item) return;
+    concStart.set(pid, current);
     item.concentrating = true;
     item.concChecks = [];
     item.concBack = null;
@@ -1014,6 +1108,8 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
 
   function playerMayApply(event: PublicEvent, authorId: string | null): boolean {
     if (authorId === null) return false;
+    // Checked for every author by `withdrawable`
+    if (event.t === 'withdraw') return true;
     if (event.t === 'attack' || event.t === 'saveact' || event.t === 'effect' || event.t === 'save' || event.t === 'act') {
       const item = find(event.pid);
       return !!item?.characterId && authority.owners.get(item.characterId) === authorId;

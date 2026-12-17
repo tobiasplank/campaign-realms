@@ -4830,7 +4830,7 @@ export const en = {
       hidePanel: "Hide {name}",
       pickSeveral: "Several at once",
       pick: "Choose {name}",
-      picked: "{count} chosen: damage or healing for all of them",
+      picked: "{count} chosen: damage, healing or hit points for all of them",
     },
     prepared: "Prepared encounters",
     noPrepared: "No encounters prepared yet.",
@@ -5029,6 +5029,9 @@ export const en = {
       playedOn: "Played on {date}",
     },
     attack: {
+      takeBackHint: "Your last action: {action}. You can take it back while this turn runs.",
+      takeBack: "Take back",
+      takenBack: "Taken back: {action}.",
       title: "Actions",
       offHandName: "{weapon}, second weapon",
       featureAttackName: "{weapon} ({feature})",

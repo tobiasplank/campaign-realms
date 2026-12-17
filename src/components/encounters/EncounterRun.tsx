@@ -350,12 +350,12 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
 
   // DM roles bring the players' health description in line after damage or
   // healing that took effect at once (effects of DM roles and players, G3;
-  // damage a player rolled after the hit, G4)
+  // damage a player rolled after the hit, G4; an action its player took back, S1)
   const synced = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!isDm || busy !== null) return;
-    const key = (record: AttackRecord) => `${record.seq}:${record.target}`;
-    const effects = state.attacks.filter((record) => (record.kind === 'effect' || record.rolledLater) && (record.outcome === 'hit' || record.outcome === 'half') && record.applied > 0);
+    const key = (record: AttackRecord) => `${record.seq}:${record.target}${record.withdrawn ? ':back' : ''}`;
+    const effects = state.attacks.filter((record) => record.withdrawn || ((record.kind === 'effect' || record.rolledLater) && (record.outcome === 'hit' || record.outcome === 'half') && record.applied > 0));
     if (synced.current === null) {
       synced.current = new Set(effects.map(key));
       return;
@@ -411,11 +411,17 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
 
   /** Player characters: the owner's browser books the change into the sheet (P6b) */
   /** Damage or healing for every chosen combatant in one go; combatants without tracked values are left out */
-  const changeGroupHp = (change: 'damage' | 'heal', amount: number) => {
+  const changeGroupHp = (group: 'damage' | 'heal' | 'set', value: number) => {
     const events = state.combatants
       .filter((item) => picked?.has(item.pid))
       .flatMap((item): OutgoingEvent[] => {
-        if (item.kind === 'pc') return [{ scope: 'all', event: { t: 'pchp', pid: item.pid, change, amount } }];
+        // Setting: the DM's final word for player characters (S4), the difference for creatures
+        if (item.kind === 'pc') return [{ scope: 'all', event: group === 'set' ? { t: 'pcset', pid: item.pid, hp: value } : { t: 'pchp', pid: item.pid, change: group, amount: value } }];
+        if (!item.hp) return [];
+        const target = Math.min(value, item.hp.hpMax);
+        const change = group === 'set' ? (target < item.hp.hp ? 'damage' : 'heal') : group;
+        const amount = group === 'set' ? Math.abs(item.hp.hp - target) : value;
+        if (amount === 0) return [];
         const next = applyHpChange(item.hp, change, amount);
         return next ? [{ scope: 'gm', event: { t: 'hp', pid: item.pid, change, amount } }, ...followHp(item, next)] : [];
       });

@@ -15,6 +15,7 @@ import { isSrdImagePath } from '../srd/overrides';
 import { parsePortraitRef, type PortraitRef } from '../rules/srd521/parse';
 import { DIFFICULTIES, type Difficulty } from './difficulty';
 import { ACT_TARGETED, isActAction, type ActAction } from '../play/standardActions';
+import { parseActionPaid, type ActionPaid } from '../play/paid';
 
 export const EVENT_VERSION = 1;
 export const COMBATANT_NAME_MAX = 80;
@@ -98,6 +99,12 @@ export type PublicEvent =
   | PcSetEvent
   /** DM roles take back a change of theirs (`pchp`, `pcset`) or a death save roll (S4): the track is derived as if it never happened */
   | { t: 'pcundo'; event: number }
+  /**
+   * A player takes back the own character's last action (S1) while its turn
+   * runs: `event` is the action's first event; its effects count as if it
+   * never happened
+   */
+  | { t: 'withdraw'; event: number }
   /**
    * The owner's browser reports the character's hit points after a change;
    * `applied`: the last encounter event booked into them (S4, absent in older reports)
@@ -238,6 +245,8 @@ export interface AttackEvent {
   conc?: true;
   /** A Bonus Action or a Reaction (G5) */
   cost?: ExtraCost;
+  /** What the owner's play state spent on it, given back when the action is taken back (S1) */
+  paid?: ActionPaid;
   /** A ranged attack (S3: the log's symbol) */
   ranged?: true;
   /** One more target of the attack event before it: the log shows both as one action (S3) */
@@ -266,6 +275,7 @@ export interface SaveActionEvent {
   level?: number;
   conc?: true;
   cost?: ExtraCost;
+  paid?: ActionPaid;
 }
 
 export interface EffectEvent {
@@ -278,6 +288,7 @@ export interface EffectEvent {
   level?: number;
   conc?: true;
   cost?: ExtraCost;
+  paid?: ActionPaid;
 }
 
 export const ACTION_TARGETS_MAX = 20;
@@ -801,11 +812,18 @@ function parseRolled(value: unknown, factor = 1): RolledDice | null {
 const isLevel = (value: unknown) => value === undefined || isInt(value, 1, 9);
 const isConc = (value: unknown) => value === undefined || value === true;
 const isCost = (value: unknown) => value === undefined || isExtraCost(value);
-const extras = (value: Unknown): { level?: number; conc?: true; cost?: ExtraCost } => ({
-  ...(value.level !== undefined ? { level: value.level as number } : {}),
-  ...(value.conc ? { conc: true as const } : {}),
-  ...(isExtraCost(value.cost) ? { cost: value.cost } : {}),
-});
+const extras = (value: Unknown): { level?: number; conc?: true; cost?: ExtraCost; paid?: ActionPaid } => {
+  const paid = value.paid === undefined ? null : parseActionPaid(value.paid);
+  return {
+    ...(value.level !== undefined ? { level: value.level as number } : {}),
+    ...(value.conc ? { conc: true as const } : {}),
+    ...(isExtraCost(value.cost) ? { cost: value.cost } : {}),
+    ...(paid ? { paid } : {}),
+  };
+};
+
+/** An optional cost an action event names (S1) */
+const isPaid = (value: unknown): boolean => value === undefined || parseActionPaid(value) !== null;
 
 function parseTargets(value: unknown, max = ACTION_TARGETS_MAX): string[] | null {
   if (!Array.isArray(value) || value.length > max || !value.every(isPid)) return null;
@@ -813,7 +831,7 @@ function parseTargets(value: unknown, max = ACTION_TARGETS_MAX): string[] | null
 }
 
 function parseAttack(value: Unknown): AttackEvent | null {
-  if (!only(value, ['t', 'pid', 'target', 'name', 'mode', 'dice', 'mod', 'damage', 'later', 'level', 'conc', 'cost', 'ranged', 'more'])) return null;
+  if (!only(value, ['t', 'pid', 'target', 'name', 'mode', 'dice', 'mod', 'damage', 'later', 'level', 'conc', 'cost', 'ranged', 'more', 'paid']) || !isPaid(value.paid)) return null;
   const { pid, target, name, mode, dice, mod, damage, later } = value;
   if ((value.ranged !== undefined && value.ranged !== true) || (value.more !== undefined && value.more !== true)) return null;
   if (!isPid(pid) || !isPid(target) || !isText(name, ATTACK_NAME_MAX) || !(ROLL_MODES as readonly unknown[]).includes(mode) || !isInt(mod, -10, 30)) return null;
@@ -829,7 +847,7 @@ function parseAttack(value: Unknown): AttackEvent | null {
 }
 
 function parseSaveAction(value: Unknown): SaveActionEvent | null {
-  if (!only(value, ['t', 'pid', 'targets', 'name', 'ability', 'dc', 'half', 'damage', 'condition', 'level', 'conc', 'cost'])) return null;
+  if (!only(value, ['t', 'pid', 'targets', 'name', 'ability', 'dc', 'half', 'damage', 'condition', 'level', 'conc', 'cost', 'paid']) || !isPaid(value.paid)) return null;
   const targets = parseTargets(value.targets);
   if (!isPid(value.pid) || !targets || targets.length === 0 || !isText(value.name, ATTACK_NAME_MAX) || !isAbility(value.ability) || !isInt(value.dc, 1, 40) || typeof value.half !== 'boolean') return null;
   if (!isLevel(value.level) || !isConc(value.conc) || !isCost(value.cost) || (value.condition !== undefined && !isCondition(value.condition))) return null;
@@ -850,7 +868,7 @@ function parseSaveAction(value: Unknown): SaveActionEvent | null {
 }
 
 function parseEffect(value: Unknown): EffectEvent | null {
-  if (!only(value, ['t', 'pid', 'targets', 'name', 'heal', 'damage', 'level', 'conc', 'cost'])) return null;
+  if (!only(value, ['t', 'pid', 'targets', 'name', 'heal', 'damage', 'level', 'conc', 'cost', 'paid']) || !isPaid(value.paid)) return null;
   const targets = parseTargets(value.targets);
   if (!isPid(value.pid) || !targets || !isText(value.name, ATTACK_NAME_MAX) || !isLevel(value.level) || !isConc(value.conc) || !isCost(value.cost)) return null;
   const heal = value.heal === undefined ? undefined : parseRolled(value.heal);
@@ -957,7 +975,8 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       return { t: 'pcset', pid: value.pid, hp: value.hp, ...(value.temp !== undefined ? { temp: value.temp as number } : {}), ...(saves ? { deathSaves: saves } : {}), ...(value.lower ? { lower: true as const } : {}) };
     }
     case 'pcundo':
-      return only(value, ['t', 'event']) && isInt(value.event, 1, SEQ_MAX) ? { t: 'pcundo', event: value.event } : null;
+    case 'withdraw':
+      return only(value, ['t', 'event']) && isInt(value.event, 1, SEQ_MAX) ? { t: value.t, event: value.event } : null;
     case 'pcstate': {
       if (!only(value, ['t', 'pid', 'hp', 'hpMax', 'temp', 'dying', 'dead', 'conditions', 'deathSaves', 'applied']) || !isPid(value.pid)) return null;
       if (value.applied !== undefined && !isInt(value.applied, 0, SEQ_MAX)) return null;

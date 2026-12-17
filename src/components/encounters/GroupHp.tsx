@@ -1,7 +1,8 @@
 /**
- * Damage or healing for several combatants at once, e.g. an area spell
- * (plan 20261215_plan_session_one_feedback.md, S1 quick input), for DM roles
- * in the combatants panel of the fight's stage.
+ * Damage, healing or set hit points for several combatants at once, e.g. an
+ * area spell (plan 20261215_plan_session_one_feedback.md, S1 quick input), for
+ * DM roles in the combatants panel of the fight's stage; setting gives player
+ * characters the DM's final word (S4).
  */
 import { useRef, useState } from 'react';
 import Button from '../base/Button';
@@ -13,7 +14,8 @@ interface GroupHpProps {
   count: number;
   busy: boolean;
   dictionary: TranslationDictionary;
-  onApply: (change: 'damage' | 'heal', amount: number) => void;
+  /** `set`: the hit points every chosen combatant ends at (creatures at most their maximum) */
+  onApply: (change: 'damage' | 'heal' | 'set', amount: number) => void;
 }
 
 export default function GroupHp({ count, busy, dictionary, onApply }: GroupHpProps) {
@@ -22,8 +24,10 @@ export default function GroupHp({ count, busy, dictionary, onApply }: GroupHpPro
   const input = useRef<HTMLInputElement>(null);
   const value = Number.parseInt(amount, 10);
   const valid = Number.isInteger(value) && value > 0 && count > 0;
-  const apply = (change: 'damage' | 'heal') => {
-    if (!valid) return;
+  // Setting may end at 0 hit points
+  const settable = Number.isInteger(value) && value >= 0 && count > 0;
+  const apply = (change: 'damage' | 'heal' | 'set') => {
+    if (change === 'set' ? !settable : !valid) return;
     onApply(change, value);
     setAmount('');
   };
@@ -38,6 +42,9 @@ export default function GroupHp({ count, busy, dictionary, onApply }: GroupHpPro
       </Button>
       <Button size="sm" variant="primary" icon="heart" disabled={!valid || busy} onClick={() => apply('heal')}>
         {play.heal}
+      </Button>
+      <Button size="sm" variant="secondary" icon="pencil" disabled={!settable || busy} onClick={() => apply('set')}>
+        {dictionary.encounters.run.setHp}
       </Button>
     </div>
   );
