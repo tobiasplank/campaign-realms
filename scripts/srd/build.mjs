@@ -12,9 +12,10 @@
  * so the PDFs are only needed to rebuild them.
  *
  * Every description is taken verbatim from the PDFs (only line breaks,
- * hyphenation and emphasis are normalized). Exception: the few SRD 5.1
- * creatures in sources/monsters51.mjs (English from the SRD 5.1, German our
- * own translation; `edition: '5.1'`). The build fails if a heading or
+ * hyphenation and emphasis are normalized; repairs of the extraction are
+ * listed in the sources). Exception: the SRD 5.1 creatures in
+ * sources/monsters51.mjs and species in sources/species51.mjs (English from
+ * the SRD 5.1, German our own translation; `edition: '5.1'`). The build fails if a heading or
  * run-in paragraph cannot be found in either language.
  */
 import { execFileSync } from 'node:child_process';
@@ -39,6 +40,7 @@ import { FEATURE_TABLES, SPELL_ALIASES } from './sources/featuretables.mjs';
 import { parseSpellTables, spellTableMarkdown } from './lib/spelltable.mjs';
 import { parseTable, tableMarkdown } from './lib/tables.mjs';
 import { MONSTERS_51 } from './sources/monsters51.mjs';
+import { SPECIES_51 } from './sources/species51.mjs';
 import { MAGIC_ITEMS } from './sources/magicitems.mjs';
 import { MAGIC_ITEM_TABLES } from './sources/magicitemtables.mjs';
 import { autoTableConfig, joinSplitTables, magicTableMarkdown, parseMagicItems, splitFooter } from './lib/magicitems.mjs';
@@ -441,6 +443,10 @@ function perLangSections(fn) {
 }
 
 function buildSpecies() {
+  return [...buildSpecies521(), ...SPECIES_51];
+}
+
+function buildSpecies521() {
   const lists = perLangSections((lang) =>
     section(lang, lang === 'en' ? 'Species Descriptions' : 'Beschreibungen der Spezies', {
       role: 'h4',

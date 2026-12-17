@@ -11,7 +11,7 @@ import { resolveLocale, translate } from '../../../i18n';
 import { json } from '../../../lib/http';
 import { createSupabaseServerClient } from '../../../lib/supabase';
 import { isSlug, parseSrdLocalizedText, SRD_RULESET } from '../../../lib/srd/content';
-import { CREATURE_TYPES, MONSTER_EDITIONS } from '../../../lib/srd/schema';
+import { CREATURE_TYPES, SRD_EDITIONS } from '../../../lib/srd/schema';
 import type { Json } from '../../../types/supabase.generated';
 import type { MonsterIndexEntry } from '../../../lib/companions/creatures';
 import { loadSrdOverrides } from '../../../lib/srd/load';
@@ -50,7 +50,7 @@ export const GET: APIRoute = async (context) => {
     const name = mergeLocalizedText(original, override?.name ?? null);
     const type = override?.data ? override.data.creatureType : row.creature_type;
     const creatureType = (CREATURE_TYPES as readonly unknown[]).includes(type) ? (type as string) : null;
-    const edition = MONSTER_EDITIONS.find((value) => value === row.edition);
+    const edition = SRD_EDITIONS.find((value) => value === row.edition);
     return [{ slug: row.slug, name, challengeRating, creatureType, ...(overrideChangesEntry(override) ? { modified: true as const } : {}), ...(edition ? { edition } : {}) }];
   });
   const response = json({ success: true, monsters });

@@ -12,7 +12,7 @@
  * languages of the app (searchIndex.ts), hides entries and modules without
  * a hit, counts hits per tab and switches to the first tab with hits.
  */
-import SrdNotice from '../../content/SrdNotice';
+import { SheetSrdNotice } from '../../content/SrdNotice';
 import { itemSpellGrants } from '../../../lib/play/spellbook';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import SearchField from '../../base/SearchField';
@@ -343,7 +343,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
           )}
         </div>
         {/* The sheet shows SRD texts in every tab (features, spells, items, conditions): one notice for all (audit WP-07) */}
-        <SrdNotice dictionary={dictionary} className="border-t border-line-subtle px-4 py-3" />
+        <SheetSrdNotice dictionary={dictionary} sheet={sheet} content={content} className="border-t border-line-subtle px-4 py-3" />
       </section>
     </SheetSearchContext.Provider>
   );

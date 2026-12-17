@@ -21,7 +21,7 @@ import { monsterChase, type ChaseValues } from './pursuit';
 import type { Ability } from '../srd/schema';
 import { ATTACK_NAME_MAX, LEGENDARY_ACTIONS, LEGENDARY_RESISTANCE, RESOURCES_MAX, type AttackOption, type ResourceEntry } from './events';
 import { legendaryLimits, limitedEntries, limitIn, usesOf } from '../npcs/statBlock';
-import { parseContentData, type MonsterData, type MonsterEdition } from '../srd/schema';
+import { parseContentData, type MonsterData, type SrdEdition } from '../srd/schema';
 import type { LocalizedText } from '../srd/content';
 
 export interface SourceOption {
@@ -31,7 +31,7 @@ export interface SourceOption {
   /** Challenge rating of monsters and creatures, as the list shows it */
   detail?: string;
   /** SRD 5.1 creatures (S6): the list names the edition */
-  edition?: MonsterEdition;
+  edition?: SrdEdition;
   /** Values of campaign creatures (SRD stat blocks are loaded when the encounter starts) */
   stats?: CombatStats;
   /** Campaign creatures: the stat block, for the details */

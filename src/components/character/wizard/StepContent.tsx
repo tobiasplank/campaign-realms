@@ -518,6 +518,7 @@ export function StepSpecies(props: StepProps) {
               checked={data.build.species === entry.ref}
               onSelect={() => select(entry.ref)}
               hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
+              badge={entry.data.edition === '5.1' ? props.dictionary.srdEntry.edition51 : undefined}
               description={[
                 entry.data.sizes.map((size) => props.dictionary.rules.sizes[size]).join(' / '),
                 formatMessage(t.speciesStep.speed, { speed: formatMeasure(entry.data.speed, 'foot') }),

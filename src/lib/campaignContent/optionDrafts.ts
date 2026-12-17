@@ -492,7 +492,8 @@ export interface SpeciesForm {
   speed: number;
   darkvision: number | null;
   traits: FeatureForm[];
-  kept: Pick<SpeciesData, 'spellcastingAbilities'>;
+  /** Kept unchanged: casting abilities, and the edition of an SRD 5.1 species, so a variant still names it */
+  kept: Pick<SpeciesData, 'spellcastingAbilities' | 'edition'>;
 }
 
 export const blankSpecies = (): SpeciesForm => ({
@@ -518,7 +519,7 @@ export const speciesFromData = (data: SpeciesData, lang: string): SpeciesForm =>
       ...(options ? { choice: { options: options.map((option) => speciesOptionFromData(option, lang)), rest: (data.restOptions ?? []).includes(trait.key) } } : {}),
     };
   }),
-  kept: data.spellcastingAbilities ? { spellcastingAbilities: data.spellcastingAbilities } : {},
+  kept: { ...(data.spellcastingAbilities ? { spellcastingAbilities: data.spellcastingAbilities } : {}), ...(data.edition ? { edition: data.edition } : {}) },
 });
 
 function speciesOptionFromData(option: SpeciesOption, lang: string): SpeciesOptionForm {
@@ -550,6 +551,7 @@ export function speciesToData(form: SpeciesForm, lang: string): SpeciesData {
     if (trait.choice?.rest) restOptions.push(traits[index].key);
   });
   return {
+    ...(form.kept.edition ? { edition: form.kept.edition } : {}),
     creatureType: form.creatureType,
     sizes: [...form.sizes],
     height: wrap(form.height, lang),

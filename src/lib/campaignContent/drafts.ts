@@ -24,7 +24,7 @@ import {
   type ItemSlot,
   type ConsumeVerb,
   type MonsterData,
-  type MonsterEdition,
+  type SrdEdition,
   type MonsterDetail,
   type MonsterSection,
   type CommonerGmData,
@@ -172,7 +172,7 @@ export interface CreatureForm {
   proficiencyBonus: number;
   sections: Record<MonsterSection, { intro: string; entries: EntryForm[] }>;
   /** Kept from an SRD 5.1 stat block, so the copy still names its edition (S6); not editable */
-  edition: MonsterEdition | null;
+  edition: SrdEdition | null;
 }
 
 /**

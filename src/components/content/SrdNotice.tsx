@@ -7,7 +7,9 @@
  */
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
-import type { MonsterEdition } from '../../lib/srd/schema';
+import type { SrdEdition } from '../../lib/srd/schema';
+import type { RulesContent } from '../../lib/rules/srd521/content';
+import type { CharacterSheet } from '../../lib/rules/srd521/types';
 
 /** Where the full attribution statement lives (heading id in src/legal/<locale>/imprint.md) */
 export const SRD_LICENSE_HREF = '/imprint#srd-license';
@@ -22,7 +24,7 @@ interface SrdNoticeProps {
   taken?: boolean;
   credit?: string;
   /** SRD 5.1 creatures (S6): names that edition; the German text is our own translation */
-  edition?: MonsterEdition;
+  edition?: SrdEdition;
   className?: string;
 }
 
@@ -38,6 +40,22 @@ export default function SrdNotice({ dictionary, modified, variant, taken, credit
         {t.licenseLink}
       </a>
     </p>
+  );
+}
+
+/**
+ * The one notice under a character sheet; a second line names the SRD 5.1
+ * when the species comes from it (Half-Elf, Half-Orc; plan
+ * 20261217_plan_srd_magic_items.md, M4)
+ */
+export function SheetSrdNotice({ dictionary, sheet, content, className = '' }: { dictionary: TranslationDictionary; sheet: CharacterSheet; content: RulesContent; className?: string }) {
+  const species = sheet.features.find((feature) => feature.source === 'species')?.ref;
+  const edition = species ? content.get('species', species)?.data.edition : undefined;
+  return (
+    <div className={`space-y-1 ${className}`}>
+      <SrdNotice dictionary={dictionary} />
+      {edition && <SrdNotice dictionary={dictionary} edition={edition} />}
+    </div>
   );
 }
 
