@@ -1,7 +1,8 @@
 /**
  * Shop editor (phase H, DM roles): name, location, merchant, visibility,
  * price factor, buyback, haggling, discounts and surcharges, stock, the
- * merchant's cash and DM notes. Prices are entered in gold and stored in
+ * merchant's cash and DM notes, and the kind of shop with what it buys
+ * (Q2, plan 20261217_plan_item_quality_and_shop_services). Prices are entered in gold and stored in
  * copper. Campaign items in the stock keep their name, category and price
  * as stocked, so customers who can't open the item see the same price.
  */
@@ -22,7 +23,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import { stageName } from '../../lib/items/conditions';
 import type { WorldGraph } from '../../lib/world';
-import { DEFAULT_BUYBACK, DEFAULT_HAGGLE_DC, DEFAULT_SHOP_FACTOR, SHOP_CATEGORIES, SHOP_LIMITS, type AdjustmentTarget, type ShopCategory, type ShopPayload, type StockLine, type BaseStockLine, baseStockKey } from '../../lib/shops/shop';
+import { DEFAULT_BUYBACK, DEFAULT_HAGGLE_DC, DEFAULT_SHOP_FACTOR, SERVICE_CATEGORIES, SHOP_CATEGORIES, SHOP_LIMITS, SHOP_TYPES, withTypeServices, type ServiceCategory, type ShopServices, type ShopType, type AdjustmentTarget, type ShopCategory, type ShopPayload, type StockLine, type BaseStockLine, baseStockKey } from '../../lib/shops/shop';
 import type { OpenShop, ShopVisibility } from '../../lib/shops';
 
 export interface ShopDraft {
@@ -100,6 +101,18 @@ export default function ShopEditor(props: ShopEditorProps) {
   const [factor, setFactor] = useState<number | null>(start?.factor ?? DEFAULT_SHOP_FACTOR);
   const [buyback, setBuyback] = useState<number | null>(start?.buyback ?? DEFAULT_BUYBACK);
   const [haggleOn, setHaggleOn] = useState(start?.haggle.enabled ?? false);
+  // New shops start as a general store; shops saved before Q2 keep buying everything until a kind is set
+  const [kind, setKind] = useState<ShopType | ''>(shop ? (start?.type ?? '') : 'general');
+  const [services, setServices] = useState<ShopServices | null>(shop ? (start?.services ?? null) : withTypeServices('general'));
+  const chooseKind = (next: ShopType | '') => {
+    setKind(next);
+    setServices(next ? withTypeServices(next) : null);
+  };
+  const toggleBuys = (category: ServiceCategory, on: boolean) =>
+    setServices((current) => {
+      const base = current ?? { buys: [...SERVICE_CATEGORIES], repairs: [] };
+      return { ...base, buys: SERVICE_CATEGORIES.filter((entry) => (entry === category ? on : base.buys.includes(entry))) };
+    });
   const [dc, setDc] = useState<number | null>(start?.haggle.dc ?? DEFAULT_HAGGLE_DC);
   const secret = shop?.secret?.payload;
   const [adjustments, setAdjustments] = useState<AdjustmentRow[]>(() =>
@@ -195,6 +208,8 @@ export default function ShopEditor(props: ShopEditorProps) {
         })),
       haggle: { enabled: haggleOn, dc: dc ?? DEFAULT_HAGGLE_DC },
       stock: lines,
+      ...(kind ? { type: kind } : {}),
+      ...(services ? { services } : {}),
       ...(visibility === 'selected' ? { audience } : {}),
     };
     setError(null);
@@ -214,6 +229,19 @@ export default function ShopEditor(props: ShopEditorProps) {
         <WorldPicker label={f.merchant} graph={props.graph} value={merchantId} onChange={setMerchantId} kind="person" labels={dictionary.world} types={dictionary.codex.types} create={worldCreate} />
         {!merchantId && <TextField label={f.merchantName} value={merchantName} onChange={setMerchantName} maxLength={SHOP_LIMITS.merchant} hint={f.merchantNameHint} />}
         <Checkbox label={f.open} description={f.openHint} checked={open} onChange={setOpen} />
+      </Fieldset>
+
+      <Fieldset legend={f.kind} hint={f.kindHint}>
+        <SelectField label={f.kind} value={kind} onChange={(value: ShopType | '') => chooseKind(value)} options={[{ value: '', label: f.kindNone }, ...SHOP_TYPES.map((type) => ({ value: type, label: t.types[type] }))]} />
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-fg-secondary">{f.buys}</p>
+          <p className="text-2xs text-fg-muted">{f.buysHint}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {SERVICE_CATEGORIES.map((category) => (
+              <Checkbox key={category} label={t.services[category]} checked={(services?.buys ?? SERVICE_CATEGORIES).includes(category)} onChange={(on) => toggleBuys(category, on)} />
+            ))}
+          </div>
+        </div>
       </Fieldset>
 
       <Fieldset legend={f.visibility}>

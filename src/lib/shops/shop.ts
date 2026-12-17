@@ -8,6 +8,9 @@
  *   haggling rules and the stock with quantities and conditions. Its
  *   visibility is 'party', 'gm' (a hidden shop) or 'selected' with an
  *   audience of parties and characters (like wiki entries).
+ * - Shop types (plan 20261217_plan_item_quality_and_shop_services, Q2):
+ *   `type` and `services` say what the merchant buys and repairs; shops
+ *   without them buy everything and repair nothing, as before.
  * - The secret row (always 'gm') holds the merchant's cash, DM notes and the
  *   shop journal: every booked, declined and undone trade.
  */
@@ -19,6 +22,38 @@ export const SHOP_VERSION = 1;
 /** Item categories discounts and surcharges can target */
 export const SHOP_CATEGORIES = ['weapon', 'armor', 'tool', 'magic', 'gear'] as const;
 export type ShopCategory = (typeof SHOP_CATEGORIES)[number];
+
+/**
+ * Finer item categories of shop services (Q2): what a merchant buys and
+ * repairs. Derived from the item data (`serviceCategory` in `order.ts`).
+ */
+export const SERVICE_CATEGORIES = ['weapon', 'armor', 'tool', 'clothing', 'food', 'alchemy', 'magic', 'gear'] as const;
+export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
+
+export const SHOP_TYPES = ['general', 'smithy', 'weaponsmith', 'armorer', 'tailor', 'grocer', 'alchemist', 'magic'] as const;
+export type ShopType = (typeof SHOP_TYPES)[number];
+
+export interface ShopServices {
+  buys: ServiceCategory[];
+  repairs: ServiceCategory[];
+}
+
+/** What each type buys and repairs until DM roles change it */
+export const SHOP_TYPE_SERVICES: Record<ShopType, ShopServices> = {
+  general: { buys: ['tool', 'clothing', 'food', 'gear'], repairs: [] },
+  smithy: { buys: ['weapon', 'armor', 'tool'], repairs: ['weapon', 'armor', 'tool'] },
+  weaponsmith: { buys: ['weapon'], repairs: ['weapon'] },
+  armorer: { buys: ['armor'], repairs: ['armor'] },
+  tailor: { buys: ['clothing'], repairs: ['clothing'] },
+  grocer: { buys: ['food'], repairs: [] },
+  alchemist: { buys: ['alchemy'], repairs: [] },
+  magic: { buys: ['magic', 'alchemy'], repairs: ['magic'] },
+};
+
+/** Shops saved before Q2: they buy everything and repair nothing */
+const OPEN_SERVICES: ShopServices = { buys: [...SERVICE_CATEGORIES], repairs: [] };
+
+export const shopServices = (shop: Pick<ShopPayload, 'services'>): ShopServices => shop.services ?? OPEN_SERVICES;
 
 export const SHOP_LIMITS = {
   name: 120,
@@ -98,6 +133,10 @@ export interface ShopPayload {
   adjustments: ShopAdjustment[];
   haggle: { enabled: boolean; dc: number };
   stock: StockLine[];
+  /** The kind of shop (Q2); absent in shops saved before */
+  type?: ShopType;
+  /** What the merchant buys and repairs (Q2); absent: buys everything, repairs nothing */
+  services?: ShopServices;
   /** Readers when the row is 'selected' (wiki audience key) */
   audience?: string;
 }
@@ -239,7 +278,28 @@ function parseStock(value: unknown): StockLine[] | null {
   return result;
 }
 
-const SHOP_KEYS = ['v', 'name', 'description', 'worldId', 'merchant', 'open', 'factor', 'buyback', 'adjustments', 'haggle', 'stock', 'audience'];
+const SHOP_KEYS = ['v', 'name', 'description', 'worldId', 'merchant', 'open', 'factor', 'buyback', 'adjustments', 'haggle', 'stock', 'type', 'services', 'audience'];
+
+const isShopType = (value: unknown): value is ShopType => SHOP_TYPES.some((type) => type === value);
+const isServiceCategory = (value: unknown): value is ServiceCategory => SERVICE_CATEGORIES.some((category) => category === value);
+
+function parseCategoryList(value: unknown): ServiceCategory[] | null {
+  if (!Array.isArray(value) || value.length > SERVICE_CATEGORIES.length) return null;
+  const list: ServiceCategory[] = [];
+  for (const item of value) {
+    if (!isServiceCategory(item) || list.includes(item)) return null;
+    list.push(item);
+  }
+  // Stored in the fixed order, so equal choices compare equal
+  return SERVICE_CATEGORIES.filter((category) => list.includes(category));
+}
+
+function parseServices(value: unknown): ShopServices | null {
+  if (!isObject(value) || !hasOnly(value, ['buys', 'repairs'])) return null;
+  const buys = parseCategoryList(value.buys);
+  const repairs = parseCategoryList(value.repairs);
+  return buys && repairs ? { buys, repairs } : null;
+}
 
 export function parseShop(value: unknown): ShopPayload | null {
   if (!isObject(value) || value.v !== SHOP_VERSION || !hasOnly(value, SHOP_KEYS)) return null;
@@ -259,6 +319,9 @@ export function parseShop(value: unknown): ShopPayload | null {
   const stock = parseStock(value.stock);
   if (dc === null || !adjustments || !stock) return null;
   if (value.audience !== undefined && !isAudienceKey(value.audience)) return null;
+  if (value.type !== undefined && !isShopType(value.type)) return null;
+  const services = value.services === undefined ? undefined : parseServices(value.services);
+  if (services === null) return null;
   return {
     v: SHOP_VERSION,
     name,
@@ -271,6 +334,8 @@ export function parseShop(value: unknown): ShopPayload | null {
     adjustments,
     haggle: { enabled: value.haggle.enabled, dc },
     stock,
+    ...(value.type !== undefined ? { type: value.type } : {}),
+    ...(services ? { services } : {}),
     ...(value.audience !== undefined ? { audience: value.audience as string } : {}),
   };
 }
@@ -363,7 +428,12 @@ export const emptyShop = (name = ''): ShopPayload => ({
   adjustments: [],
   haggle: { enabled: false, dc: DEFAULT_HAGGLE_DC },
   stock: [],
+  type: 'general',
+  services: withTypeServices('general'),
 });
+
+/** The services a type presets, as fresh lists */
+export const withTypeServices = (type: ShopType): ShopServices => ({ buys: [...SHOP_TYPE_SERVICES[type].buys], repairs: [...SHOP_TYPE_SERVICES[type].repairs] });
 
 export const emptyShopSecret = (shopId: string): ShopSecretPayload => ({ v: SHOP_VERSION, shopId, cash: null, notes: '', journal: [] });
 

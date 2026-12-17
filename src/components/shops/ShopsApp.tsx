@@ -154,15 +154,15 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
       const labels = createRulesLabels(dictionary, props.lang, content);
       // Campaign items by id, so a newer revision still prices the same line
       const campaignInfo = new Map<string, ItemInfo>();
-      for (const entry of campaign?.library.entries ?? []) if (entry.kind === 'item') campaignInfo.set(`campaign:${entry.id}`, itemInfoOf(entry.payload.data));
+      for (const entry of campaign?.library.entries ?? []) if (entry.kind === 'item') campaignInfo.set(`campaign:${entry.id}`, itemInfoOf(entry.payload.data, `campaign:${entry.id}`));
       const infoOf = (ref: string): ItemInfo | null => {
         if (ref.startsWith('campaign:')) return campaignInfo.get(ref.split('@')[0]) ?? null;
         const item = srd.get('item', ref);
-        return item ? itemInfoOf(item.data) : null;
+        return item ? itemInfoOf(item.data, ref) : null;
       };
       const items = content
         .list('item')
-        .map((entry) => ({ ref: entry.ref, label: labels.entry('item', entry.ref), info: infoOf(entry.ref) ?? itemInfoOf(entry.data) }))
+        .map((entry) => ({ ref: entry.ref, label: labels.entry('item', entry.ref), info: infoOf(entry.ref) ?? itemInfoOf(entry.data, entry.ref) }))
         .sort((a, b) => a.label.localeCompare(b.label, props.lang));
       if (!active) return;
       setContext({
@@ -410,6 +410,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
                 )}
               </div>
               <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-secondary">
+                {current.payload.type && <span className="font-medium text-fg">{t.types[current.payload.type]}</span>}
                 {current.payload.worldId ? (
                   <WorldLink graph={graph} id={current.payload.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} />
                 ) : (

@@ -289,14 +289,14 @@ export async function itemInfoResolver(campaignId: string, keys: CampaignKeys, i
       const slug = ref.slice('srd:item:'.length);
       const entry = await fetchSrdEntry('item', slug).catch(() => null);
       const data = entry ? parseContentData('item', entry.data) : null;
-      infos.set(ref, data ? itemInfoOf(data) : null);
+      infos.set(ref, data ? itemInfoOf(data, ref) : null);
     }),
   );
   if (campaign) {
     const library = await loadCampaignLibrary(campaignId, keys, identity).catch(() => null);
     for (const entry of library?.entries ?? []) {
       const data = entry.kind === 'item' ? parseContentData('item', entry.payload.data) : null;
-      if (data) infos.set(`campaign:${entry.id}`, itemInfoOf(data));
+      if (data) infos.set(`campaign:${entry.id}`, itemInfoOf(data, `campaign:${entry.id}`));
     }
   }
   return (ref: string) => {

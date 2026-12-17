@@ -3,7 +3,8 @@ import { STANDARD_STAGES } from '../../items/conditions';
 import { changeAllowed, parseInventoryChange } from '../../campaign/inventory';
 import { defaultCurrencyBook } from '../../campaign/currency';
 import { needsDmDecision } from '../index';
-import { addJournalEvent, emptyShop, emptyShopSecret, parseShop, parseShopSecret, SHOP_LIMITS, splitAdjustmentNotes, type ShopEvent, type ShopPayload } from '../shop';
+import { srd } from '../../rules/srd521/__tests__/fixtures';
+import { addJournalEvent, emptyShop, emptyShopSecret, parseShop, parseShopSecret, SHOP_LIMITS, SHOP_TYPE_SERVICES, shopServices, splitAdjustmentNotes, withTypeServices, type ShopEvent, type ShopPayload } from '../shop';
 import {
   restockShop,
   bookCash,
@@ -18,6 +19,8 @@ import {
   parseShopOrder,
   priceOrder,
   sellPrice,
+  serviceCategory,
+  itemInfoOf,
   type ItemInfo,
   type ShopOrder,
 } from '../order';
@@ -136,6 +139,60 @@ describe('prices', () => {
     expect(haggleShift(40, 15)).toBe(-20);
     expect(haggleShift(12, 15)).toBe(0);
     expect(haggleShift(10, 15)).toBe(10);
+  });
+});
+
+describe('shop types (Q2)', () => {
+  const info = (ref: string) => itemInfoOf(srd.get('item', ref)!.data, ref);
+
+  it('parses kind and services; old shops buy everything and repair nothing', () => {
+    const smithy = shop({ type: 'smithy', services: withTypeServices('smithy') });
+    expect(parseShop(smithy)).toEqual(smithy);
+    // Stored in the fixed order
+    expect(parseShop({ ...smithy, services: { buys: ['tool', 'weapon'], repairs: [] } })?.services?.buys).toEqual(['weapon', 'tool']);
+    expect(parseShop({ ...smithy, type: 'bakery' })).toBeNull();
+    expect(parseShop({ ...smithy, services: { buys: ['weapon', 'weapon'], repairs: [] } })).toBeNull();
+    expect(parseShop({ ...smithy, services: { buys: ['spaceships'], repairs: [] } })).toBeNull();
+    expect(parseShop({ ...smithy, services: { buys: [] } })).toBeNull();
+    expect(parseShop({ ...smithy, services: { buys: [], repairs: [], sells: [] } })).toBeNull();
+    const { type: _type, services: _services, ...old } = smithy;
+    expect(shopServices(parseShop(old)!)).toEqual({ buys: ['weapon', 'armor', 'tool', 'clothing', 'food', 'alchemy', 'magic', 'gear'], repairs: [] });
+    expect(emptyShop('New')).toMatchObject({ type: 'general', services: SHOP_TYPE_SERVICES.general });
+    expect(SHOP_TYPE_SERVICES.grocer.repairs).toEqual([]);
+  });
+
+  it('sorts items into service categories', () => {
+    const of = (slug: string) => serviceCategory(`srd:item:${slug}`, srd.get('item', `srd:item:${slug}`)!.data);
+    expect(of('longsword')).toBe('weapon');
+    expect(of('chain-mail')).toBe('armor');
+    expect(of('smiths-tools')).toBe('tool');
+    expect(of('fine-clothes')).toBe('clothing');
+    expect(of('rations')).toBe('food');
+    expect(of('potion-of-healing')).toBe('alchemy');
+    expect(of('alchemists-fire')).toBe('alchemy');
+    expect(of('potion-of-giant-strength-hill')).toBe('alchemy');
+    expect(of('sun-blade')).toBe('magic');
+    expect(of('ring-of-protection')).toBe('magic');
+    expect(of('rope')).toBe('gear');
+  });
+
+  it('lets merchants buy only their kinds of goods', () => {
+    const grocer = shop({ type: 'grocer', services: withTypeServices('grocer') });
+    expect(sellPrice(grocer, 'srd:item:longsword', undefined, info('srd:item:longsword'), customer, [])).toBeNull();
+    expect(sellPrice(grocer, 'srd:item:rations', undefined, info('srd:item:rations'), customer, [])).toBeGreaterThan(0);
+    const priced = priceOrder(grocer, { buy: [], sell: [{ ref: 'srd:item:longsword', quantity: 1 }], haggle: {} }, info, customer, []);
+    expect(priced.problems).toEqual(['not-buying']);
+    // Purchases from the stock are the DM's choice and stay possible
+    expect(buyPrice(grocer, grocer.stock[0], info('srd:item:longsword'), customer, [])).toBe(1500);
+  });
+
+  it('prices lines without a stage at the default stage, as the inventory counts them', () => {
+    const payload = shop();
+    const good = STANDARD_STAGES.find((entry) => entry.id === 'good')!;
+    expect(buyPrice(payload, payload.stock[0], infoOf('srd:item:longsword'), customer, STANDARD_STAGES)).toBe(Math.round(1500 * (good.value / 100)));
+    expect(sellPrice(payload, 'srd:item:longsword', undefined, infoOf('srd:item:longsword'), customer, STANDARD_STAGES)).toBe(Math.floor(750 * (good.value / 100)));
+    // Conditions off: the list price
+    expect(buyPrice(payload, payload.stock[0], infoOf('srd:item:longsword'), customer, [])).toBe(1500);
   });
 });
 

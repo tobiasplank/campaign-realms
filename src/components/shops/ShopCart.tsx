@@ -26,6 +26,7 @@ import { showToast } from '../../lib/ui/toast';
 import { InventoryError } from '../../lib/campaign/inventoryStore';
 import { buyPrice, haggleKey, haggleShift, lineTotal, priceOrder, sellPrice, type Customer, type ShopOrder } from '../../lib/shops/order';
 import { openRequestsOf, requestShopTrade, type OpenShop } from '../../lib/shops';
+import { shopServices } from '../../lib/shops/shop';
 
 interface ShopCartProps {
   shop: OpenShop;
@@ -261,7 +262,10 @@ export default function ShopCart(props: ShopCartProps) {
           <h3 id="shop-sell" className="text-xs font-semibold uppercase tracking-wider text-fg-muted">
             {t.sellHeading}
           </h3>
-          {payload.buyback === 0 ? (
+          {payload.buyback > 0 && payload.services && (
+            <p className="text-xs text-fg-secondary">{formatMessage(t.buys, { list: new Intl.ListFormat(props.lang, { type: 'conjunction' }).format(shopServices(payload).buys.map((category) => t.services[category])) })}</p>
+          )}
+          {payload.buyback === 0 || (payload.services && payload.services.buys.length === 0) ? (
             <p className="text-sm text-fg-muted">{t.notBuying}</p>
           ) : sellable.length === 0 ? (
             <p className="text-sm text-fg-muted">{t.sellEmpty}</p>

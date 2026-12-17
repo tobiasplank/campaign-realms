@@ -10,13 +10,16 @@
  * Sale price per piece (the merchant buys):
  *   base x shop factor x (100 + item adjustments) x buyback x condition value
  *        x (100 - customer adjustments) x (100 - haggle shift)
- * Base is the stock line's own price, else the item's price. Customer
+ * Base is the stock line's own price, else the item's price. Lines without
+ * a condition stage count as the default stage, as they do in the inventory.
+ * Merchants buy only the categories of their services (Q2). Customer
  * adjustments are discounts and surcharges for the character or one of its
  * parties: a surcharge makes buying dearer and selling cheaper.
  */
 import { stageOf, type ConditionStage } from '../items/conditions';
+import { itemUse } from '../items/use';
 import type { ItemData } from '../srd/schema';
-import { ITEM_REF, SHOP_LIMITS, baseStockKey, type BaseStockLine, type DeclineReason, type ShopCategory, type ShopPayload, type ShopSecretPayload, type StockLine, type TradeLine } from './shop';
+import { ITEM_REF, SHOP_LIMITS, baseStockKey, shopServices, type BaseStockLine, type DeclineReason, type ServiceCategory, type ShopCategory, type ShopPayload, type ShopSecretPayload, type StockLine, type TradeLine } from './shop';
 import { isObject, UUID } from '../validate';
 
 export interface Customer {
@@ -29,6 +32,8 @@ export interface ItemInfo {
   /** Price in copper; null when it has none */
   cost: number | null;
   category: ShopCategory;
+  /** Service category (Q2): what the merchant must buy or repair */
+  service?: ServiceCategory;
 }
 
 export function itemCategory(data: Pick<ItemData, 'magic' | 'weapon' | 'armor' | 'tool'>): ShopCategory {
@@ -39,7 +44,29 @@ export function itemCategory(data: Pick<ItemData, 'magic' | 'weapon' | 'armor' |
   return 'gear';
 }
 
-export const itemInfoOf = (data: ItemData): ItemInfo => ({ cost: data.cost ?? null, category: itemCategory(data) });
+/**
+ * Service category of an item: drunk, applied or thrown consumables
+ * (potions and oils, magic or not) are alchemy, then magic items, weapons,
+ * armor and tools by their rules data, clothing by its use, eaten or
+ * filling items food, else gear.
+ */
+export function serviceCategory(ref: string | undefined, data: ItemData): ServiceCategory {
+  const use = itemUse({ ...(ref ? { ref } : {}), data });
+  // Potions and oils, magic ones too, are an alchemist's goods
+  if (use.consume && ['drink', 'apply', 'throw'].includes(use.consume.verb)) return 'alchemy';
+  if (data.magic) return 'magic';
+  if (data.weapon) return 'weapon';
+  if (data.armor) return 'armor';
+  if (data.tool) return 'tool';
+  if (use.category === 'clothing') return 'clothing';
+  if (use.nourish?.food || use.consume?.verb === 'eat') return 'food';
+  return 'gear';
+}
+
+export const itemInfoOf = (data: ItemData, ref?: string): ItemInfo => ({ cost: data.cost ?? null, category: itemCategory(data), service: serviceCategory(ref, data) });
+
+/** Whether the merchant buys an item of this kind; items it can't judge count as gear */
+export const shopBuys = (shop: Pick<ShopPayload, 'buyback' | 'services'>, info: ItemInfo | null): boolean => shop.buyback > 0 && shopServices(shop).buys.includes(info?.service ?? 'gear');
 
 const clampAdjustment = (value: number) => Math.min(SHOP_LIMITS.adjustment.max, Math.max(SHOP_LIMITS.adjustment.min, value));
 
@@ -76,7 +103,7 @@ export function haggleShift(total: number, dc: number): number {
 /** Highest check total a request may report (d20 plus generous bonuses) */
 export const MAX_HAGGLE_TOTAL = 60;
 
-const conditionValue = (stages: readonly ConditionStage[], condition: string | undefined): number => (condition ? (stageOf(stages, condition)?.value ?? 100) : 100);
+const conditionValue = (stages: readonly ConditionStage[], condition: string | undefined): number => stageOf(stages, condition)?.value ?? 100;
 const factor = (percent: number) => Math.max(0, percent) / 100;
 
 /** Base price of a stock line in copper; null when the item has none */
@@ -100,7 +127,7 @@ export function buyPrice(shop: ShopPayload, line: StockLine, info: ItemInfo | nu
 
 /** What the merchant pays per piece; null when it doesn't buy the item */
 export function sellPrice(shop: ShopPayload, ref: string, condition: string | undefined, info: ItemInfo | null, customer: Customer, stages: readonly ConditionStage[], shift = 0): number | null {
-  if (shop.buyback === 0) return null;
+  if (!shopBuys(shop, info)) return null;
   const own = shop.stock.find((line) => line.ref === ref && line.price !== undefined);
   const base = own?.price ?? info?.cost ?? null;
   if (base === null || base === 0) return null;
