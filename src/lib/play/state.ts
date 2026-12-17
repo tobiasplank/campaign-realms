@@ -162,6 +162,8 @@ export interface PlayResource {
   name: LocalizedText;
   max: number;
   recharge: CounterRecharge;
+  /** Item charges: how many come back at the Long Rest ("1d6+1"; all without it) */
+  regain?: string;
 }
 
 export interface PlayLimits {
@@ -439,9 +441,11 @@ export function shortRest(state: CharacterPlayState, limits: PlayLimits): Charac
 /**
  * Long rest: all hit points, all spent hit dice, all slots and uses.
  * Temporary hit points end, unless a homebrew trait gives some after the
- * rest. A dead character doesn't rest.
+ * rest. A dead character doesn't rest. Item charges with a `regain` come
+ * back by the amount rolled for them (`regained`, rolled by the caller);
+ * without a roll they all come back.
  */
-export function longRest(state: CharacterPlayState, limits: PlayLimits): CharacterPlayState {
+export function longRest(state: CharacterPlayState, limits: PlayLimits, regained: Readonly<Record<string, number>> = {}): CharacterPlayState {
   if (isDead(state)) return state;
   const gain = Math.max(limits.restTempHp?.long ?? 0, limits.restTempHp?.short ?? 0);
   const rested = compact({
@@ -453,7 +457,13 @@ export function longRest(state: CharacterPlayState, limits: PlayLimits): Charact
     spentSlots: limits.slots.map(() => 0),
     spentPact: 0,
     spentHitDice: {},
-    spentUses: {},
+    spentUses: Object.fromEntries(
+      limits.uses.flatMap((use) => {
+        const rolled = use.regain ? regained[use.key] : undefined;
+        const left = rolled === undefined ? 0 : Math.max(0, spentUses(state, use.key) - rolled);
+        return left > 0 ? [[use.key, left]] : [];
+      }),
+    ),
     // A Long Rest removes one Exhaustion level
     ...exhaustionField((state.exhaustion ?? 0) - 1),
     companions: companionsField(Object.fromEntries(Object.entries(state.companions ?? {}).map(([id, play]) => [id, restCompanion(play)]))),

@@ -89,8 +89,32 @@ export function itemSpellGrants(carried: readonly { item: string; quantity: numb
   return grants;
 }
 
-/** Every save DC and spell attack of the sheet, by casting key */
-export function castingStats(sheet: CharacterSheet): CastingStats[] {
+/**
+ * Every save DC and spell attack of the sheet, by casting key; items with a
+ * save DC of their own (Wand of Fireballs: 15) under their charges key, with
+ * the user's own attack and modifier (the SRD names only the DC).
+ */
+export function castingStats(sheet: CharacterSheet, content?: RulesContent, grants: readonly ItemSpellGrant[] = []): CastingStats[] {
+  const own = ownStats(sheet);
+  const user = own[0] ?? withoutAbility(sheet, '');
+  const items = [...new Set(grants.map((grant) => grant.item))].flatMap((ref): CastingStats[] => {
+    const dc = content?.get('item', ref)?.data.spellSaveDc;
+    return dc ? [{ key: itemChargesKey(ref), kind: 'item', ref, saveDc: dc, attackBonus: user.attackBonus, modifier: user.modifier }] : [];
+  });
+  return [...own, ...items];
+}
+
+/** Casting without a spellcasting ability: modifier +0 and the Proficiency Bonus (SRD 5.2.1 "Magic Items") */
+const withoutAbility = (sheet: Pick<CharacterSheet, 'proficiencyBonus'>, key: string): CastingStats => ({
+  key,
+  kind: 'item',
+  ref: '',
+  saveDc: 8 + sheet.proficiencyBonus,
+  attackBonus: sheet.proficiencyBonus,
+  modifier: 0,
+});
+
+function ownStats(sheet: CharacterSheet): CastingStats[] {
   return [
     ...sheet.spellcastingClasses.map((casting) => ({
       key: casting.prefix,
@@ -108,6 +132,16 @@ export function castingStats(sheet: CharacterSheet): CastingStats[] {
   ];
 }
 
+/**
+ * The save DC and attack of a spellbook entry: its own key, else the first
+ * of the sheet; a character without a spellcasting ability casts from items
+ * with modifier +0 and the Proficiency Bonus (SRD 5.2.1 "Magic Items").
+ */
+export function statsFor(entry: Pick<SpellbookEntry, 'statsKey'>, stats: readonly CastingStats[], sheet: Pick<CharacterSheet, 'proficiencyBonus'>): CastingStats {
+  const own = stats.find((item) => item.key === entry.statsKey) ?? stats.find((item) => item.kind !== 'item');
+  return own ?? withoutAbility(sheet, entry.statsKey);
+}
+
 /** The distinct pairs of save DC and attack bonus (shown once when all casting uses the same) */
 export function distinctStats(stats: readonly CastingStats[]): CastingStats[] {
   const result: CastingStats[] = [];
@@ -121,7 +155,9 @@ export function spellbookEntries(sheet: CharacterSheet, content: RulesContent, i
   const add = (ref: string, source: SpellSource) => {
     const level = content.get('spell', ref)?.data.level ?? 0;
     const entry = byRef.get(ref) ?? { ref, level, sources: [], always: false, prepared: false, bookOnly: true, statsKey: source.key };
-    if (!entry.sources.some((other) => other.key === source.key && other.origin === source.origin && other.ref === source.ref)) entry.sources.push(source);
+    // An item may cast one spell at several levels for more charges (Wand of Fireballs): each is its own way
+    const same = (other: SpellSource) => other.key === source.key && other.origin === source.origin && other.ref === source.ref && other.item?.level === source.item?.level && other.item?.charges === source.item?.charges;
+    if (!entry.sources.some(same)) entry.sources.push(source);
     if (source.origin === 'always' || source.origin === 'feature' || source.origin === 'item') entry.always = level > 0 || entry.always;
     if (source.origin === 'prepared') entry.prepared = true;
     if (source.origin !== 'book') entry.bookOnly = false;

@@ -16,6 +16,7 @@ interface ChargeResource {
   name: LocalizedText;
   max: number;
   recharge: CounterRecharge;
+  regain?: string;
 }
 
 /** Item charges as play resources (regained on rests like class counters) */
@@ -26,7 +27,7 @@ export function itemChargeResources(carried: readonly { item: string }[], conten
     const charges = (item?.data as ItemData | undefined)?.charges;
     const key = itemChargesKey(line.item);
     if (!item || !charges || resources.some((entry) => entry.key === key)) continue;
-    resources.push({ key, name: item.name, max: charges.max, recharge: charges.recharge });
+    resources.push({ key, name: item.name, max: charges.max, recharge: charges.recharge, ...(charges.regain ? { regain: charges.regain } : {}) });
   }
   return resources;
 }

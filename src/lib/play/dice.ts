@@ -11,6 +11,8 @@ export const localDice = (formula: string, labels: { dieSymbol: string }): strin
 
 export const DIE_SIZES = [4, 6, 8, 10, 12, 20, 100] as const;
 export type DieSize = (typeof DIE_SIZES)[number];
+/** Dice a formula may name: the tray's and the d3 of SRD texts (charges an item regains), which the tray doesn't offer */
+const FORMULA_DIE_SIZES: readonly number[] = [3, ...DIE_SIZES];
 
 /** Uniform roll from the Web Crypto API (rejection sampling, no modulo bias) */
 export const cryptoRng: Rng = (sides) => {
@@ -58,7 +60,7 @@ export function parseDice(text: string): DiceFormula | null {
       if (sign < 0) return null;
       const count = term[1] ? Number(term[1]) : 1;
       const sides = Number(term[2]);
-      if (count < 1 || !(DIE_SIZES as readonly number[]).includes(sides)) return null;
+      if (count < 1 || !FORMULA_DIE_SIZES.includes(sides)) return null;
       dice += count;
       terms.push({ count, sides });
     } else if (/^\d{1,3}$/.test(body)) {

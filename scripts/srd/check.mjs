@@ -170,6 +170,16 @@ export function checkAll() {
     }
   }
 
+  // Magic items (plan 20261217_plan_srd_magic_items.md, M2): their spells, bases and fuels exist
+  const slugsOf = (/** @type {string} */ table) => new Set((rowsByTable.get(table) ?? []).map((row) => row.slug));
+  const spellSlugs = slugsOf('spells');
+  const itemSlugs = slugsOf('items');
+  for (const item of rowsByTable.get('items') ?? []) {
+    for (const entry of item.data.spells ?? []) if (!spellSlugs.has(entry.spell)) problems.push(`items/${item.slug}: unknown spell ${entry.spell}`);
+    if (item.data.base && !itemSlugs.has(item.data.base)) problems.push(`items/${item.slug}: unknown base ${item.data.base}`);
+    if (item.data.spells?.some((/** @type {{ atWill?: boolean }} */ entry) => !entry.atWill) && !item.data.charges) problems.push(`items/${item.slug}: spells for charges without charges`);
+  }
+
   return { problems, pending, counts: Object.fromEntries([...rowsByTable].map(([table, rows]) => [table, rows.length])) };
 }
 

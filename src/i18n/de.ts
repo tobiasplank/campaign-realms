@@ -2485,6 +2485,11 @@ export const de: TranslationDictionary = {
       spells: {
         charges: "Ladungen",
         chargesHint: "Leer für einen Gegenstand ohne Ladungen.",
+        regain: "Zurückgewonnene Ladungen (optional)",
+        regainHint: "Würfel wie 1d6+1, bei der Rast gewürfelt; leer: alle.",
+        regainInvalid: "Gib die zurückgewonnenen Ladungen als Würfel wie 1d6+1 oder als Zahl ein.",
+        saveDc: "Rettungswurf-SG der Zauber (optional)",
+        saveDcHint: "Leer: der eigene Zauberrettungswurf-SG.",
         recharge: "Wiederhergestellt nach",
         recharges: { short: "einer kurzen Rast", "short-one": "einer kurzen Rast (eine Ladung)", long: "einer langen Rast (Morgengrauen)" },
         list: "Zauber des Gegenstands",
@@ -2498,6 +2503,8 @@ export const de: TranslationDictionary = {
         cost: "Ladungen pro Wirken",
         level: "Zaubergrad",
         levelHint: "Leer: der eigene Grad des Zaubers.",
+        addCost: "Weiterer Grad für mehr Ladungen",
+        removeCost: "Diesen Grad entfernen",
       },
       use: {
         kind: "Nutzung im Charakterbogen",
@@ -3627,6 +3634,7 @@ export const de: TranslationDictionary = {
       longRest: "Lange Rast",
       shortRestDone: "Kurze Rast beendet.",
       longRestDone: "Lange Rast beendet.",
+      chargesRegained: "Zurückgewonnene Ladungen: {item}",
       longRestConfirm: "Rasten?",
       restChoices: {
         title: "Nach der langen Rast wählen",

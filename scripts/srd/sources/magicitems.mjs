@@ -39,8 +39,9 @@ import { slugify, t } from './common.mjs';
  * @property {Record<string, unknown>} [weapon]
  * @property {{ weapon?: number, armorClass?: number }} [bonus]
  * @property {Record<string, unknown>} [use]
- * @property {unknown[]} [spells]
- * @property {{ max: number, recharge: string }} [charges]
+ * @property {ItemSpell[]} [spells]
+ * @property {number} [spellSaveDc]
+ * @property {{ max: number, recharge: string, regain?: string }} [charges]
  */
 /**
  * @typedef {object} MagicItemSource
@@ -65,8 +66,21 @@ const plus = (/** @type {string} */ en, /** @type {string} */ de, /** @type {[Ra
     ...(bonus ? { data: { bonus: { [bonus]: i + 1 } } } : {}),
   }));
 
+/**
+ * @typedef {{ spell: string, atWill?: boolean, charges?: number, level?: number }} ItemSpell
+ */
+/** Charges regained "daily at dawn" (counted at the Long Rest); `regain` omitted: all of them */
+const charges = (/** @type {number} */ max, /** @type {string | undefined} */ regain = undefined) => ({ max, recharge: 'long', ...(regain ? { regain } : {}) });
+/** A spell for a number of charges (0: at will), optionally at a higher level */
+const cast = (/** @type {string} */ spell, /** @type {number} */ cost, /** @type {number | undefined} */ level = undefined) =>
+  /** @type {ItemSpell} */ ({ spell, ...(cost === 0 ? { atWill: true } : { charges: cost }), ...(level !== undefined ? { level } : {}) });
+/** "1 charge for the level N version, one more per level, at most M": one entry per cost */
+const upcast = (/** @type {string} */ spell, /** @type {number} */ level, /** @type {number} */ most) => Array.from({ length: most }, (_, i) => cast(spell, i + 1, level + i));
+/** Spells cast at will */
+const atWill = (/** @type {string[]} */ ...spells) => spells.map((spell) => cast(spell, 0));
+
 /** Staffs that can be wielded as a magic Quarterstaff with this bonus */
-const quarterstaff = (/** @type {number} */ bonus) => ({ base: 'quarterstaff', bonus: { weapon: bonus } });
+const quarterstaff = (/** @type {number} */ bonus, /** @type {Mechanics} */ more = {}) => ({ base: 'quarterstaff', bonus: { weapon: bonus }, ...more });
 
 /** Variants named "<item> (<kind>)" */
 const kinds = (/** @type {Text} */ item, /** @type {[string, string, Rarity][]} */ list) =>
@@ -124,7 +138,7 @@ export const MAGIC_ITEMS = [
   },
   { en: 'Berserker Axe', de: 'Berserkeraxt' },
   { en: 'Boots of Elvenkind', de: 'Stiefel der Elfen' },
-  { en: 'Boots of Levitation', de: 'Stiefel des Schwebens' },
+  { en: 'Boots of Levitation', de: 'Stiefel des Schwebens', data: { spells: atWill('levitate') } },
   { en: 'Boots of Speed', de: 'Stiefel der Geschwindigkeit' },
   { en: 'Boots of Striding and Springing', de: 'Stiefel des Schreitens und Springens' },
   { en: 'Boots of the Winterlands', de: 'Stiefel der Winterlande' },
@@ -147,12 +161,12 @@ export const MAGIC_ITEMS = [
   { en: 'Cloak of Protection', de: 'Umhang des Schutzes', data: { bonus: { armorClass: 1 } } },
   { en: 'Cloak of the Bat', de: 'Umhang der Fledermaus' },
   { en: 'Cloak of the Manta Ray', de: 'Umhang des Mantarochens' },
-  { en: 'Crystal Ball', de: 'Kristallkugel' },
+  { en: 'Crystal Ball', de: 'Kristallkugel', data: { spells: atWill('scrying'), spellSaveDc: 17 } },
   { en: 'Crystal Ball of Mind Reading', de: 'Kristallkugel des Gedankenlesens' },
   { en: 'Crystal Ball of Telepathy', de: 'Kristallkugel der Telepathie' },
   { en: 'Crystal Ball of True Seeing', de: 'Kristallkugel des Wahren Blicks' },
   { en: 'Cube of Force', de: 'Würfel der Kraft' },
-  { en: 'Cubic Gate', de: 'Würfel der Ebenen' },
+  { en: 'Cubic Gate', de: 'Würfel der Ebenen', data: { charges: charges(3, '1d3'), spells: [cast('gate', 1), cast('plane-shift', 1)] } },
   { en: 'Dagger of Venom', de: 'Dolch des Gifts', data: { bonus: { weapon: 1 } } },
   { en: 'Dancing Sword', de: 'Tanzendes Schwert' },
   { en: 'Decanter of Endless Water', de: 'Karaffe des Endlosen Wassers' },
@@ -175,7 +189,7 @@ export const MAGIC_ITEMS = [
   { en: 'Defender', de: 'Verteidiger' },
   { en: 'Demon Armor', de: 'Dämonenrüstung' },
   { en: 'Dimensional Shackles', de: 'Dimensionsfesseln' },
-  { en: 'Dragon Orb', de: 'Kugel der Drachen', fixes: { en: [], de: [['RettungswurfSG 18', 'Rettungswurf-SG 18']] } },
+  { en: 'Dragon Orb', de: 'Kugel der Drachen', fixes: { en: [], de: [['RettungswurfSG 18', 'Rettungswurf-SG 18']] }, data: { charges: charges(7, '1d4+3'), spellSaveDc: 18, spells: [cast('cure-wounds', 4, 9), cast('daylight', 1), cast('death-ward', 2), cast('detect-magic', 0), cast('scrying', 3)] } },
   { en: 'Dragon Scale Mail', de: 'Drachenschuppenpanzer', data: { bonus: { armorClass: 1 } } },
   { en: 'Dragon Slayer', de: 'Drachentöter' },
   { en: 'Dust of Disappearance', de: 'Staub des Verschwindens', consumable: true },
@@ -190,7 +204,7 @@ export const MAGIC_ITEMS = [
   { en: 'Elven Chain', de: 'Elfenrüstung' },
   { en: 'Energy Bow', de: 'Energiebogen' },
   { en: 'Eversmoking Bottle', de: 'Rauchflasche' },
-  { en: 'Eyes of Charming', de: 'Augen der Bezauberung' },
+  { en: 'Eyes of Charming', de: 'Augen der Bezauberung', data: { charges: charges(3), spellSaveDc: 13, spells: upcast('charm-person', 1, 3) } },
   { en: 'Eyes of Minute Seeing', de: 'Augen des Präzisen Sehens' },
   { en: 'Eyes of the Eagle', de: 'Augen des Adlers' },
   {
@@ -244,7 +258,7 @@ export const MAGIC_ITEMS = [
   { en: 'Goggles of Night', de: 'Nachtbrille' },
   { en: 'Hammer of Thunderbolts', de: 'Hammer des Blitzschlags' },
   { en: 'Handy Haversack', de: 'Praktischer Rucksack' },
-  { en: 'Hat of Disguise', de: 'Hut der Verkleidung' },
+  { en: 'Hat of Disguise', de: 'Hut der Verkleidung', data: { spells: atWill('disguise-self') } },
   {
     en: 'Hat of Many Spells',
     de: 'Hut der Vielen Zauber',
@@ -258,9 +272,9 @@ export const MAGIC_ITEMS = [
   },
   { en: 'Headband of Intellect', de: 'Stirnband der Intelligenz' },
   { en: 'Helm of Brilliance', de: 'Helm der Pracht' },
-  { en: 'Helm of Comprehending Languages', de: 'Helm des Sprachenverstehens' },
+  { en: 'Helm of Comprehending Languages', de: 'Helm des Sprachenverstehens', data: { spells: atWill('comprehend-languages') } },
   { en: 'Helm of Telepathy', de: 'Helm der Telepathie' },
-  { en: 'Helm of Teleportation', de: 'Helm der Teleportation' },
+  { en: 'Helm of Teleportation', de: 'Helm der Teleportation', data: { charges: charges(3, '1d3'), spells: [cast('teleport', 1)] } },
   { en: 'Holy Avenger', de: 'Heiliger Rächer' },
   { en: 'Horn of Blasting', de: 'Horn der Sprengung' },
   {
@@ -311,7 +325,7 @@ export const MAGIC_ITEMS = [
   { en: 'Manual of Golems', de: 'Handbuch der Golems' },
   { en: 'Manual of Quickness of Action', de: 'Handbuch des Schnellen Handelns' },
   { en: 'Marvelous Pigments', de: 'Wunderfarben' },
-  { en: 'Medallion of Thoughts', de: 'Medaillon der Gedanken' },
+  { en: 'Medallion of Thoughts', de: 'Medaillon der Gedanken', data: { charges: charges(5, '1d4'), spellSaveDc: 13, spells: [cast('detect-thoughts', 1)] } },
   { en: 'Mirror of Life Trapping', de: 'Seelenspiegel' },
   { en: 'Mithral Armor', de: 'Mithralrüstung' },
   { en: 'Mysterious Deck', de: 'Mysteriöse Karten' },
@@ -380,27 +394,27 @@ export const MAGIC_ITEMS = [
     },
     data: { bonus: { weapon: 2 } },
   },
-  { en: 'Ring of Animal Influence', de: 'Ring des Tierumgangs' },
+  { en: 'Ring of Animal Influence', de: 'Ring des Tierumgangs', data: { charges: charges(3, '1d3'), spellSaveDc: 13, spells: [cast('animal-friendship', 1), cast('fear', 1), cast('speak-with-animals', 1)] } },
   { en: 'Ring of Djinni Summoning', de: 'Ring der Dschinni-Beschwörung' },
   { en: 'Ring of Elemental Command', de: 'Ring der Elementar-Herrschaft' },
   { en: 'Ring of Evasion', de: 'Ring des Ausweichens' },
   { en: 'Ring of Feather Falling', de: 'Ring des Federfalls' },
   { en: 'Ring of Free Action', de: 'Ring der Bewegungsfreiheit' },
   { en: 'Ring of Invisibility', de: 'Ring der Unsichtbarkeit' },
-  { en: 'Ring of Jumping', de: 'Ring des Springens' },
+  { en: 'Ring of Jumping', de: 'Ring des Springens', data: { spells: atWill('jump') } },
   { en: 'Ring of Mind Shielding', de: 'Ring der Gedankenabschirmung' },
   { en: 'Ring of Protection', de: 'Ring des Schutzes', data: { bonus: { armorClass: 1 } } },
   { en: 'Ring of Regeneration', de: 'Ring der Regeneration' },
   { en: 'Ring of Resistance', de: 'Ring der Resistenz' },
-  { en: 'Ring of Shooting Stars', de: 'Ring der Sternschnuppen' },
+  { en: 'Ring of Shooting Stars', de: 'Ring der Sternschnuppen', data: { charges: charges(6, '1d6'), spells: [cast('dancing-lights', 0), cast('light', 0), cast('faerie-fire', 1)] } },
   { en: 'Ring of Spell Storing', de: 'Ring des Zauberspeichers' },
   { en: 'Ring of Spell Turning', de: 'Ring des Zauberwendens' },
   { en: 'Ring of Swimming', de: 'Ring des Schwimmens' },
-  { en: 'Ring of Telekinesis', de: 'Ring der Telekinese' },
+  { en: 'Ring of Telekinesis', de: 'Ring der Telekinese', data: { spells: atWill('telekinesis') } },
   { en: 'Ring of the Ram', de: 'Ring des Widders' },
   { en: 'Ring of Three Wishes', de: 'Ring der Drei Wünsche' },
   { en: 'Ring of Warmth', de: 'Ring der Wärme' },
-  { en: 'Ring of Water Walking', de: 'Ring des Wasserwandelns' },
+  { en: 'Ring of Water Walking', de: 'Ring des Wasserwandelns', data: { spells: atWill('water-walk') } },
   { en: 'Ring of X-ray Vision', de: 'Ring der Durchsicht' },
   { en: 'Robe of Eyes', de: 'Robe der Augen' },
   { en: 'Robe of Scintillating Colors', de: 'Robe der Schillernden Farben' },
@@ -408,10 +422,10 @@ export const MAGIC_ITEMS = [
   { en: 'Robe of the Archmagi', de: 'Robe der Erzmagier' },
   { en: 'Robe of Useful Items', de: 'Robe der Nützlichen Dinge' },
   { en: 'Rod of Absorption', de: 'Zepter der Absorption' },
-  { en: 'Rod of Alertness', de: 'Zepter der Wachsamkeit' },
+  { en: 'Rod of Alertness', de: 'Zepter der Wachsamkeit', data: { spells: atWill('detect-evil-and-good', 'detect-magic', 'detect-poison-and-disease', 'see-invisibility') } },
   // Its other forms (Battleaxe, Spear) stay text; the sheet attacks with the Mace form
   { en: 'Rod of Lordly Might', de: 'Zepter der Herrschaftlichen Macht', data: { base: 'mace', bonus: { weapon: 3 } } },
-  { en: 'Rod of Resurrection', de: 'Zepter der Auferstehung' },
+  { en: 'Rod of Resurrection', de: 'Zepter der Auferstehung', data: { charges: charges(5, '1'), spells: [cast('heal', 1), cast('resurrection', 5)] } },
   { en: 'Rod of Rulership', de: 'Zepter der Herrschaft' },
   { en: 'Rod of Security', de: 'Zepter der Sicherheit' },
   { en: 'Rope of Climbing', de: 'Seil des Kletterns' },
@@ -442,15 +456,70 @@ export const MAGIC_ITEMS = [
   },
   { en: 'Sphere of Annihilation', de: 'Kugel der Auslöschung' },
   { en: 'Staff of Charming', de: 'Stab der Bezauberung' },
-  { en: 'Staff of Fire', de: 'Stab des Feuers' },
-  { en: 'Staff of Frost', de: 'Stab des Frosts' },
-  { en: 'Staff of Healing', de: 'Stab der Heilung' },
-  { en: 'Staff of Power', de: 'Stab der Macht', data: quarterstaff(2) },
+  { en: 'Staff of Fire', de: 'Stab des Feuers', data: { charges: charges(10, '1d6+4'), spells: [cast('burning-hands', 1), cast('fireball', 3), cast('wall-of-fire', 4)] } },
+  { en: 'Staff of Frost', de: 'Stab des Frosts', data: { charges: charges(10, '1d6+4'), spells: [cast('cone-of-cold', 5), cast('fog-cloud', 1), cast('ice-storm', 4), cast('wall-of-ice', 4)] } },
+  { en: 'Staff of Healing', de: 'Stab der Heilung', data: { charges: charges(10, '1d6+4'), spells: [...upcast('cure-wounds', 1, 4), cast('lesser-restoration', 2), cast('mass-cure-wounds', 5)] } },
+  {
+    en: 'Staff of Power',
+    de: 'Stab der Macht',
+    data: quarterstaff(2, {
+      charges: charges(20, '2d8+4'),
+      spells: [
+        cast('cone-of-cold', 5),
+        cast('fireball', 5, 5),
+        cast('globe-of-invulnerability', 6),
+        cast('hold-monster', 5),
+        cast('levitate', 2),
+        cast('lightning-bolt', 5, 5),
+        cast('magic-missile', 1),
+        cast('ray-of-enfeeblement', 1),
+        cast('wall-of-force', 5),
+      ],
+    }),
+  },
   { en: 'Staff of Striking', de: 'Stab des Schlagens', data: quarterstaff(3) },
-  { en: 'Staff of Swarming Insects', de: 'Stab der Insektenschwärme' },
-  { en: 'Staff of the Magi', de: 'Stab der Magier', data: quarterstaff(2) },
+  { en: 'Staff of Swarming Insects', de: 'Stab der Insektenschwärme', data: { charges: charges(10, '1d6+4'), spells: [cast('giant-insect', 4), cast('insect-plague', 5)] } },
+  {
+    en: 'Staff of the Magi',
+    de: 'Stab der Magier',
+    data: quarterstaff(2, {
+      charges: charges(50, '4d6+2'),
+      spells: [
+        ...atWill('arcane-lock', 'detect-magic', 'enlarge-reduce', 'light', 'mage-hand', 'protection-from-evil-and-good'),
+        cast('conjure-elemental', 7),
+        cast('dispel-magic', 3),
+        cast('fireball', 7, 7),
+        cast('flaming-sphere', 2),
+        cast('ice-storm', 4),
+        cast('invisibility', 2),
+        cast('knock', 2),
+        cast('lightning-bolt', 7, 7),
+        cast('passwall', 5),
+        cast('plane-shift', 7),
+        cast('telekinesis', 5),
+        cast('wall-of-fire', 4),
+        cast('web', 2),
+      ],
+    }),
+  },
   { en: 'Staff of the Python', de: 'Stab der Python' },
-  { en: 'Staff of the Woodlands', de: 'Stab der Waldlande', data: quarterstaff(2) },
+  {
+    en: 'Staff of the Woodlands',
+    de: 'Stab der Waldlande',
+    data: quarterstaff(2, {
+      charges: charges(6, '1d6'),
+      spells: [
+        cast('animal-friendship', 1),
+        cast('awaken', 5),
+        cast('barkskin', 2),
+        cast('locate-animals-or-plants', 2),
+        cast('pass-without-trace', 2),
+        cast('speak-with-animals', 1),
+        cast('speak-with-plants', 3),
+        cast('wall-of-thorns', 6),
+      ],
+    }),
+  },
   { en: 'Staff of Thunder and Lightning', de: 'Stab des Blitzes und Donners', data: quarterstaff(2) },
   // The German SRD prints "Zauberstab" (wand) in its type line
   { en: 'Staff of Withering', de: 'Stab der Verkümmerung', typeWords: { de: 'Stab' } },
@@ -481,26 +550,26 @@ export const MAGIC_ITEMS = [
   { en: 'Tome of Clear Thought', de: 'Leitfaden des Klaren Denkens' },
   { en: 'Tome of Leadership and Influence', de: 'Leitfaden der Führungskraft und der Einflussnahme' },
   { en: 'Tome of Understanding', de: 'Leitfaden des Verständnisses' },
-  { en: 'Trident of Fish Command', de: 'Dreizack der Fischherrschaft' },
+  { en: 'Trident of Fish Command', de: 'Dreizack der Fischherrschaft', data: { charges: charges(3, '1d3'), spellSaveDc: 15, spells: [cast('dominate-beast', 1)] } },
   { en: 'Universal Solvent', de: 'Universelles Lösungsmittel' },
   { en: 'Vicious Weapon', de: 'Bösartige Waffe' },
   { en: 'Vorpal Sword', de: 'Henkersschwert' },
-  { en: 'Wand of Binding', de: 'Zauberstab der Bindung' },
+  { en: 'Wand of Binding', de: 'Zauberstab der Bindung', data: { charges: charges(7, '1d6+1'), spellSaveDc: 17, spells: [cast('hold-monster', 5), cast('hold-person', 2)] } },
   { en: 'Wand of Enemy Detection', de: 'Zauberstab der Feindeslokalisierung' },
-  { en: 'Wand of Fear', de: 'Zauberstab der Angst' },
-  { en: 'Wand of Fireballs', de: 'Zauberstab der Feuerbälle' },
-  { en: 'Wand of Lightning Bolts', de: 'Zauberstab der Blitzschläge' },
-  { en: 'Wand of Magic Detection', de: 'Zauberstab der Magieerkennung' },
-  { en: 'Wand of Magic Missiles', de: 'Zauberstab der Magischen Geschosse' },
+  { en: 'Wand of Fear', de: 'Zauberstab der Angst', data: { charges: charges(7, '1d6+1'), spellSaveDc: 15, spells: [cast('command', 1), cast('fear', 3)] } },
+  { en: 'Wand of Fireballs', de: 'Zauberstab der Feuerbälle', data: { charges: charges(7, '1d6+1'), spellSaveDc: 15, spells: upcast('fireball', 3, 3) } },
+  { en: 'Wand of Lightning Bolts', de: 'Zauberstab der Blitzschläge', data: { charges: charges(7, '1d6+1'), spellSaveDc: 15, spells: upcast('lightning-bolt', 3, 3) } },
+  { en: 'Wand of Magic Detection', de: 'Zauberstab der Magieerkennung', data: { charges: charges(3, '1d3'), spells: [cast('detect-magic', 1)] } },
+  { en: 'Wand of Magic Missiles', de: 'Zauberstab der Magischen Geschosse', data: { charges: charges(7, '1d6+1'), spells: upcast('magic-missile', 1, 3) } },
   { en: 'Wand of Paralysis', de: 'Zauberstab der Paralyse' },
-  { en: 'Wand of Polymorph', de: 'Zauberstab der Verwandlung' },
+  { en: 'Wand of Polymorph', de: 'Zauberstab der Verwandlung', data: { charges: charges(7, '1d6+1'), spellSaveDc: 15, spells: [cast('polymorph', 1)] } },
   { en: 'Wand of Secrets', de: 'Zauberstab der Geheimnisse' },
   {
     en: 'Wand of the War Mage, +1, +2, or +3',
     de: 'Zauberstab des Kriegsmagiers +1, +2 oder +3',
     variants: plus('Wand of the War Mage', 'Zauberstab des Kriegsmagiers', ['uncommon', 'rare', 'very-rare']),
   },
-  { en: 'Wand of Web', de: 'Zauberstab des Netzes' },
+  { en: 'Wand of Web', de: 'Zauberstab des Netzes', data: { charges: charges(7, '1d6+1'), spellSaveDc: 13, spells: [cast('web', 1)] } },
   {
     en: 'Wand of Wonder',
     de: 'Zauberstab des Wunders',

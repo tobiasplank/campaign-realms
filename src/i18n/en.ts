@@ -2483,6 +2483,11 @@ export const en = {
       spells: {
         charges: "Charges",
         chargesHint: "Empty for an item without charges.",
+        regain: "Charges regained (optional)",
+        regainHint: "Dice such as 1d6+1, rolled at the rest; empty: all of them.",
+        regainInvalid: "Enter the charges regained as dice such as 1d6+1 or a number.",
+        saveDc: "Save DC of its spells (optional)",
+        saveDcHint: "Empty: the user's own spell save DC.",
         recharge: "Regained after",
         recharges: { short: "a Short Rest", "short-one": "a Short Rest (one charge)", long: "a Long Rest (dawn)" },
         list: "Spells the item casts",
@@ -2496,6 +2501,8 @@ export const en = {
         cost: "Charges per cast",
         level: "Spell level",
         levelHint: "Empty: the spell's own level.",
+        addCost: "Another level for more charges",
+        removeCost: "Remove this level",
       },
       use: {
         kind: "Use on the character sheet",
@@ -3625,6 +3632,7 @@ export const en = {
       longRest: "Long rest",
       shortRestDone: "Short rest finished.",
       longRestDone: "Long rest finished.",
+      chargesRegained: "Charges regained: {item}",
       longRestConfirm: "Rest?",
       restChoices: {
         title: "Choices after the long rest",

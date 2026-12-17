@@ -555,6 +555,10 @@ export interface ItemForm {
   /** Magic items: charges (none: null) and the spells it casts, at will or for charges */
   chargesMax: number | null;
   chargesRecharge: CounterRecharge;
+  /** Charges that come back on the rest ("1d6+1"); empty: all of them */
+  chargesRegain: string;
+  /** Fixed save DC of its spells; null: the user's own */
+  spellSaveDc: number | null;
   itemSpells: { spell: string; atWill: boolean; charges: number; level: number | null }[];
   /** Gear that is a repair material (material rule): what it mends, up to which grade, uses per piece */
   repairsMaterial: RepairMaterial | 'none';
@@ -623,6 +627,8 @@ export const blankItem = (): ItemForm => ({
   material: 'auto',
   chargesMax: null,
   chargesRecharge: 'long',
+  chargesRegain: '',
+  spellSaveDc: null,
   itemSpells: [],
   repairsMaterial: 'none',
   repairsGrade: 'plain',
@@ -680,7 +686,9 @@ export function itemFromData(data: ItemData, lang: string): ItemForm {
   if (data.charges) {
     form.chargesMax = data.charges.max;
     form.chargesRecharge = data.charges.recharge;
+    form.chargesRegain = data.charges.regain ?? '';
   }
+  form.spellSaveDc = data.spellSaveDc ?? null;
   if (data.spells) form.itemSpells = data.spells.map((entry) => ({ spell: entry.spell, atWill: entry.atWill === true, charges: entry.charges ?? 1, level: entry.level ?? null }));
   if (data.repairs) {
     form.repairsMaterial = data.repairs.material;
@@ -796,7 +804,8 @@ export function itemToData(form: ItemForm, lang: string): ItemData {
     const weaponBonus = form.itemKind === 'weapon' && form.bonusWeapon > 0 ? { weapon: form.bonusWeapon } : {};
     const armorBonus = form.bonusArmorClass > 0 ? { armorClass: form.bonusArmorClass } : {};
     if (Object.keys(weaponBonus).length + Object.keys(armorBonus).length > 0) data.bonus = { ...weaponBonus, ...armorBonus };
-    if (form.chargesMax !== null && form.chargesMax > 0) data.charges = { max: form.chargesMax, recharge: form.chargesRecharge };
+    const regain = form.chargesRegain.replace(/\s+/g, '');
+    if (form.chargesMax !== null && form.chargesMax > 0) data.charges = { max: form.chargesMax, recharge: form.chargesRecharge, ...(regain ? { regain } : {}) };
     const spells = form.itemSpells.filter((entry) => entry.spell);
     if (spells.length > 0)
       data.spells = spells.map((entry) => ({
@@ -804,6 +813,7 @@ export function itemToData(form: ItemForm, lang: string): ItemData {
         ...(entry.atWill ? { atWill: true } : data.charges ? { charges: Math.max(1, entry.charges) } : {}),
         ...(entry.level !== null ? { level: entry.level } : {}),
       }));
+    if (spells.length > 0 && form.spellSaveDc !== null) data.spellSaveDc = form.spellSaveDc;
   }
   return data;
 }

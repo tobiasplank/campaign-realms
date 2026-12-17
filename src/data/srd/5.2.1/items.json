@@ -5112,7 +5112,13 @@
         "slots": [
           "feet"
         ]
-      }
+      },
+      "spells": [
+        {
+          "spell": "levitate",
+          "atWill": true
+        }
+      ]
     }
   },
   {
@@ -5757,7 +5763,14 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
-      }
+      },
+      "spells": [
+        {
+          "spell": "scrying",
+          "atWill": true
+        }
+      ],
+      "spellSaveDc": 17
     }
   },
   {
@@ -5877,6 +5890,21 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "spells": [
+        {
+          "spell": "gate",
+          "charges": 1
+        },
+        {
+          "spell": "plane-shift",
+          "charges": 1
+        }
+      ],
+      "charges": {
+        "max": 3,
+        "recharge": "long",
+        "regain": "1d3"
       }
     }
   },
@@ -6091,7 +6119,36 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
-      }
+      },
+      "spells": [
+        {
+          "spell": "cure-wounds",
+          "charges": 4,
+          "level": 9
+        },
+        {
+          "spell": "daylight",
+          "charges": 1
+        },
+        {
+          "spell": "death-ward",
+          "charges": 2
+        },
+        {
+          "spell": "detect-magic",
+          "atWill": true
+        },
+        {
+          "spell": "scrying",
+          "charges": 3
+        }
+      ],
+      "charges": {
+        "max": 7,
+        "recharge": "long",
+        "regain": "1d4+3"
+      },
+      "spellSaveDc": 18
     }
   },
   {
@@ -6514,7 +6571,29 @@
         "slots": [
           "head"
         ]
-      }
+      },
+      "spells": [
+        {
+          "spell": "charm-person",
+          "charges": 1,
+          "level": 1
+        },
+        {
+          "spell": "charm-person",
+          "charges": 2,
+          "level": 2
+        },
+        {
+          "spell": "charm-person",
+          "charges": 3,
+          "level": 3
+        }
+      ],
+      "charges": {
+        "max": 3,
+        "recharge": "long"
+      },
+      "spellSaveDc": 13
     }
   },
   {
@@ -7347,7 +7426,13 @@
         "slots": [
           "head"
         ]
-      }
+      },
+      "spells": [
+        {
+          "spell": "disguise-self",
+          "atWill": true
+        }
+      ]
     }
   },
   {
@@ -7471,7 +7556,13 @@
         "slots": [
           "head"
         ]
-      }
+      },
+      "spells": [
+        {
+          "spell": "comprehend-languages",
+          "atWill": true
+        }
+      ]
     }
   },
   {
@@ -7531,6 +7622,17 @@
         "slots": [
           "head"
         ]
+      },
+      "spells": [
+        {
+          "spell": "teleport",
+          "charges": 1
+        }
+      ],
+      "charges": {
+        "max": 3,
+        "recharge": "long",
+        "regain": "1d3"
       }
     }
   },
@@ -8646,7 +8748,19 @@
         "slots": [
           "neck"
         ]
-      }
+      },
+      "spells": [
+        {
+          "spell": "detect-thoughts",
+          "charges": 1
+        }
+      ],
+      "charges": {
+        "max": 5,
+        "recharge": "long",
+        "regain": "1d4"
+      },
+      "spellSaveDc": 13
     }
   },
   {
@@ -10020,7 +10134,27 @@
           "ringLeft",
           "ringRight"
         ]
-      }
+      },
+      "spells": [
+        {
+          "spell": "animal-friendship",
+          "charges": 1
+        },
+        {
+          "spell": "fear",
+          "charges": 1
+        },
+        {
+          "spell": "speak-with-animals",
+          "charges": 1
+        }
+      ],
+      "charges": {
+        "max": 3,
+        "recharge": "long",
+        "regain": "1d3"
+      },
+      "spellSaveDc": 13
     }
   },
   {
@@ -10237,7 +10371,13 @@
           "ringLeft",
           "ringRight"
         ]
-      }
+      },
+      "spells": [
+        {
+          "spell": "jump",
+          "atWill": true
+        }
+      ]
     }
   },
   {
@@ -10395,6 +10535,25 @@
           "ringLeft",
           "ringRight"
         ]
+      },
+      "spells": [
+        {
+          "spell": "dancing-lights",
+          "atWill": true
+        },
+        {
+          "spell": "light",
+          "atWill": true
+        },
+        {
+          "spell": "faerie-fire",
+          "charges": 1
+        }
+      ],
+      "charges": {
+        "max": 6,
+        "recharge": "long",
+        "regain": "1d6"
       }
     }
   },
@@ -10519,7 +10678,13 @@
           "ringLeft",
           "ringRight"
         ]
-      }
+      },
+      "spells": [
+        {
+          "spell": "telekinesis",
+          "atWill": true
+        }
+      ]
     }
   },
   {
@@ -10643,7 +10808,13 @@
           "ringLeft",
           "ringRight"
         ]
-      }
+      },
+      "spells": [
+        {
+          "spell": "water-walk",
+          "atWill": true
+        }
+      ]
     }
   },
   {
@@ -10890,7 +11061,25 @@
           "mainHand",
           "offHand"
         ]
-      }
+      },
+      "spells": [
+        {
+          "spell": "detect-evil-and-good",
+          "atWill": true
+        },
+        {
+          "spell": "detect-magic",
+          "atWill": true
+        },
+        {
+          "spell": "detect-poison-and-disease",
+          "atWill": true
+        },
+        {
+          "spell": "see-invisibility",
+          "atWill": true
+        }
+      ]
     }
   },
   {
@@ -10960,6 +11149,21 @@
           "mainHand",
           "offHand"
         ]
+      },
+      "spells": [
+        {
+          "spell": "heal",
+          "charges": 1
+        },
+        {
+          "spell": "resurrection",
+          "charges": 5
+        }
+      ],
+      "charges": {
+        "max": 5,
+        "recharge": "long",
+        "regain": "1"
       }
     }
   },
@@ -11742,6 +11946,25 @@
           "mainHand",
           "offHand"
         ]
+      },
+      "spells": [
+        {
+          "spell": "burning-hands",
+          "charges": 1
+        },
+        {
+          "spell": "fireball",
+          "charges": 3
+        },
+        {
+          "spell": "wall-of-fire",
+          "charges": 4
+        }
+      ],
+      "charges": {
+        "max": 10,
+        "recharge": "long",
+        "regain": "1d6+4"
       }
     }
   },
@@ -11777,6 +12000,29 @@
           "mainHand",
           "offHand"
         ]
+      },
+      "spells": [
+        {
+          "spell": "cone-of-cold",
+          "charges": 5
+        },
+        {
+          "spell": "fog-cloud",
+          "charges": 1
+        },
+        {
+          "spell": "ice-storm",
+          "charges": 4
+        },
+        {
+          "spell": "wall-of-ice",
+          "charges": 4
+        }
+      ],
+      "charges": {
+        "max": 10,
+        "recharge": "long",
+        "regain": "1d6+4"
       }
     }
   },
@@ -11812,6 +12058,41 @@
           "mainHand",
           "offHand"
         ]
+      },
+      "spells": [
+        {
+          "spell": "cure-wounds",
+          "charges": 1,
+          "level": 1
+        },
+        {
+          "spell": "cure-wounds",
+          "charges": 2,
+          "level": 2
+        },
+        {
+          "spell": "cure-wounds",
+          "charges": 3,
+          "level": 3
+        },
+        {
+          "spell": "cure-wounds",
+          "charges": 4,
+          "level": 4
+        },
+        {
+          "spell": "lesser-restoration",
+          "charges": 2
+        },
+        {
+          "spell": "mass-cure-wounds",
+          "charges": 5
+        }
+      ],
+      "charges": {
+        "max": 10,
+        "recharge": "long",
+        "regain": "1d6+4"
       }
     }
   },
@@ -11858,6 +12139,51 @@
       "weight": 4,
       "bonus": {
         "weapon": 2
+      },
+      "spells": [
+        {
+          "spell": "cone-of-cold",
+          "charges": 5
+        },
+        {
+          "spell": "fireball",
+          "charges": 5,
+          "level": 5
+        },
+        {
+          "spell": "globe-of-invulnerability",
+          "charges": 6
+        },
+        {
+          "spell": "hold-monster",
+          "charges": 5
+        },
+        {
+          "spell": "levitate",
+          "charges": 2
+        },
+        {
+          "spell": "lightning-bolt",
+          "charges": 5,
+          "level": 5
+        },
+        {
+          "spell": "magic-missile",
+          "charges": 1
+        },
+        {
+          "spell": "ray-of-enfeeblement",
+          "charges": 1
+        },
+        {
+          "spell": "wall-of-force",
+          "charges": 5
+        }
+      ],
+      "charges": {
+        "max": 20,
+        "recharge": "long",
+        "regain": "2d8+4"
       }
     }
   },
@@ -11935,6 +12261,21 @@
           "mainHand",
           "offHand"
         ]
+      },
+      "spells": [
+        {
+          "spell": "giant-insect",
+          "charges": 4
+        },
+        {
+          "spell": "insect-plague",
+          "charges": 5
+        }
+      ],
+      "charges": {
+        "max": 10,
+        "recharge": "long",
+        "regain": "1d6+4"
       }
     }
   },
@@ -11981,6 +12322,91 @@
       "weight": 4,
       "bonus": {
         "weapon": 2
+      },
+      "spells": [
+        {
+          "spell": "arcane-lock",
+          "atWill": true
+        },
+        {
+          "spell": "detect-magic",
+          "atWill": true
+        },
+        {
+          "spell": "enlarge-reduce",
+          "atWill": true
+        },
+        {
+          "spell": "light",
+          "atWill": true
+        },
+        {
+          "spell": "mage-hand",
+          "atWill": true
+        },
+        {
+          "spell": "protection-from-evil-and-good",
+          "atWill": true
+        },
+        {
+          "spell": "conjure-elemental",
+          "charges": 7
+        },
+        {
+          "spell": "dispel-magic",
+          "charges": 3
+        },
+        {
+          "spell": "fireball",
+          "charges": 7,
+          "level": 7
+        },
+        {
+          "spell": "flaming-sphere",
+          "charges": 2
+        },
+        {
+          "spell": "ice-storm",
+          "charges": 4
+        },
+        {
+          "spell": "invisibility",
+          "charges": 2
+        },
+        {
+          "spell": "knock",
+          "charges": 2
+        },
+        {
+          "spell": "lightning-bolt",
+          "charges": 7,
+          "level": 7
+        },
+        {
+          "spell": "passwall",
+          "charges": 5
+        },
+        {
+          "spell": "plane-shift",
+          "charges": 7
+        },
+        {
+          "spell": "telekinesis",
+          "charges": 5
+        },
+        {
+          "spell": "wall-of-fire",
+          "charges": 4
+        },
+        {
+          "spell": "web",
+          "charges": 2
+        }
+      ],
+      "charges": {
+        "max": 50,
+        "recharge": "long",
+        "regain": "4d6+2"
       }
     }
   },
@@ -12058,6 +12484,45 @@
       "weight": 4,
       "bonus": {
         "weapon": 2
+      },
+      "spells": [
+        {
+          "spell": "animal-friendship",
+          "charges": 1
+        },
+        {
+          "spell": "awaken",
+          "charges": 5
+        },
+        {
+          "spell": "barkskin",
+          "charges": 2
+        },
+        {
+          "spell": "locate-animals-or-plants",
+          "charges": 2
+        },
+        {
+          "spell": "pass-without-trace",
+          "charges": 2
+        },
+        {
+          "spell": "speak-with-animals",
+          "charges": 1
+        },
+        {
+          "spell": "speak-with-plants",
+          "charges": 3
+        },
+        {
+          "spell": "wall-of-thorns",
+          "charges": 6
+        }
+      ],
+      "charges": {
+        "max": 6,
+        "recharge": "long",
+        "regain": "1d6"
       }
     }
   },
@@ -12524,7 +12989,19 @@
         "versatileDice": "1d10"
       },
       "base": "trident",
-      "weight": 4
+      "weight": 4,
+      "spells": [
+        {
+          "spell": "dominate-beast",
+          "charges": 1
+        }
+      ],
+      "charges": {
+        "max": 3,
+        "recharge": "long",
+        "regain": "1d3"
+      },
+      "spellSaveDc": 15
     }
   },
   {
@@ -12627,7 +13104,23 @@
           "mainHand",
           "offHand"
         ]
-      }
+      },
+      "spells": [
+        {
+          "spell": "hold-monster",
+          "charges": 5
+        },
+        {
+          "spell": "hold-person",
+          "charges": 2
+        }
+      ],
+      "charges": {
+        "max": 7,
+        "recharge": "long",
+        "regain": "1d6+1"
+      },
+      "spellSaveDc": 17
     }
   },
   {
@@ -12689,7 +13182,23 @@
           "mainHand",
           "offHand"
         ]
-      }
+      },
+      "spells": [
+        {
+          "spell": "command",
+          "charges": 1
+        },
+        {
+          "spell": "fear",
+          "charges": 3
+        }
+      ],
+      "charges": {
+        "max": 7,
+        "recharge": "long",
+        "regain": "1d6+1"
+      },
+      "spellSaveDc": 15
     }
   },
   {
@@ -12724,7 +13233,30 @@
           "mainHand",
           "offHand"
         ]
-      }
+      },
+      "spells": [
+        {
+          "spell": "fireball",
+          "charges": 1,
+          "level": 3
+        },
+        {
+          "spell": "fireball",
+          "charges": 2,
+          "level": 4
+        },
+        {
+          "spell": "fireball",
+          "charges": 3,
+          "level": 5
+        }
+      ],
+      "charges": {
+        "max": 7,
+        "recharge": "long",
+        "regain": "1d6+1"
+      },
+      "spellSaveDc": 15
     }
   },
   {
@@ -12759,7 +13291,30 @@
           "mainHand",
           "offHand"
         ]
-      }
+      },
+      "spells": [
+        {
+          "spell": "lightning-bolt",
+          "charges": 1,
+          "level": 3
+        },
+        {
+          "spell": "lightning-bolt",
+          "charges": 2,
+          "level": 4
+        },
+        {
+          "spell": "lightning-bolt",
+          "charges": 3,
+          "level": 5
+        }
+      ],
+      "charges": {
+        "max": 7,
+        "recharge": "long",
+        "regain": "1d6+1"
+      },
+      "spellSaveDc": 15
     }
   },
   {
@@ -12790,6 +13345,17 @@
           "mainHand",
           "offHand"
         ]
+      },
+      "spells": [
+        {
+          "spell": "detect-magic",
+          "charges": 1
+        }
+      ],
+      "charges": {
+        "max": 3,
+        "recharge": "long",
+        "regain": "1d3"
       }
     }
   },
@@ -12821,6 +13387,28 @@
           "mainHand",
           "offHand"
         ]
+      },
+      "spells": [
+        {
+          "spell": "magic-missile",
+          "charges": 1,
+          "level": 1
+        },
+        {
+          "spell": "magic-missile",
+          "charges": 2,
+          "level": 2
+        },
+        {
+          "spell": "magic-missile",
+          "charges": 3,
+          "level": 3
+        }
+      ],
+      "charges": {
+        "max": 7,
+        "recharge": "long",
+        "regain": "1d6+1"
       }
     }
   },
@@ -12891,7 +13479,19 @@
           "mainHand",
           "offHand"
         ]
-      }
+      },
+      "spells": [
+        {
+          "spell": "polymorph",
+          "charges": 1
+        }
+      ],
+      "charges": {
+        "max": 7,
+        "recharge": "long",
+        "regain": "1d6+1"
+      },
+      "spellSaveDc": 15
     }
   },
   {
@@ -13062,7 +13662,19 @@
           "mainHand",
           "offHand"
         ]
-      }
+      },
+      "spells": [
+        {
+          "spell": "web",
+          "charges": 1
+        }
+      ],
+      "charges": {
+        "max": 7,
+        "recharge": "long",
+        "regain": "1d6+1"
+      },
+      "spellSaveDc": 13
     }
   },
   {

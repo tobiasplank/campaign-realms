@@ -333,6 +333,7 @@ export function PlayableSheet({
         onChange={play.update}
         roller={roller}
         dictionary={dictionary}
+        labels={labels}
         className="max-w-full xl:shrink-0"
         onLongRest={restSwaps.long ? () => openRest('long') : undefined}
         onShortRest={restSwaps.short ? () => openRest('short') : undefined}

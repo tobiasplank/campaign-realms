@@ -9,8 +9,13 @@ import { resolveBuild } from '../../rules/srd521/choices';
 import { deriveCharacterSheet } from '../../rules/srd521/derive';
 import { srd } from '../../rules/srd521/__tests__/fixtures';
 import { parsePremade, type PremadeRow } from '../../premade/premade';
+import { srdRef } from '../../srd/content';
 import { weaponAttacks } from '../attacks';
+import { parseDice } from '../dice';
 import { wornArmor } from '../equipment';
+import { itemChargesKey } from '../itemCharges';
+import { castChoices, castingStats, itemSpellGrants, spellbookEntries, statsFor } from '../spellbook';
+import { emptyPlayState, longRest, playLimits } from '../state';
 
 const premades = JSON.parse(readFileSync(new URL('../../../data/premade/characters.json', import.meta.url), 'utf8')) as PremadeRow[];
 // Human Fighter: Strength 17, Dexterity 14, Defense, Weapon Mastery with Greatsword, Longbow and Javelin
@@ -84,5 +89,42 @@ describe('magic armor and worn items', () => {
     const sheet = deriveCharacterSheet(fighter, srd, { carried: carrying('dragon-scale-mail') });
     // Scale Mail 14, Dexterity +2 (max 2), magic +1, Defense 1
     expect(sheet.armorClass).toMatchObject({ value: 18, armor: item('dragon-scale-mail') });
+  });
+});
+
+describe('spells and charges of magic items', () => {
+  const wand = item('wand-of-fireballs');
+  // The fighter holds the wand: no spellcasting of its own
+  const sheet = deriveCharacterSheet(fighter, srd, { carried: carrying('wand-of-fireballs', 'staff-of-healing') });
+  const equipped = { mainHand: { ref: wand }, offHand: { ref: item('staff-of-healing') } };
+  const grants = itemSpellGrants(sheet.carried ?? [], equipped, srd);
+  const limits = playLimits(sheet, srd);
+
+  it('casts Fireball from the wand at level 3 to 5 for 1 to 3 charges', () => {
+    const fireball = spellbookEntries(sheet, srd, grants).find((entry) => entry.ref === srdRef('spell', 'fireball'))!;
+    expect(castChoices(fireball, emptyPlayState(), limits).map((choice) => choice.option)).toEqual([
+      { kind: 'item', key: itemChargesKey(wand), item: wand, cost: 1, left: 7, level: 3 },
+      { kind: 'item', key: itemChargesKey(wand), item: wand, cost: 2, left: 7, level: 4 },
+      { kind: 'item', key: itemChargesKey(wand), item: wand, cost: 3, left: 7, level: 5 },
+    ]);
+  });
+
+  it("uses the wand's save DC, otherwise +0 and the Proficiency Bonus without a spellcasting ability", () => {
+    const stats = castingStats(sheet, srd, grants);
+    const entries = spellbookEntries(sheet, srd, grants);
+    const fireball = entries.find((entry) => entry.ref === srdRef('spell', 'fireball'))!;
+    expect(statsFor(fireball, stats, sheet)).toMatchObject({ saveDc: 15, attackBonus: sheet.proficiencyBonus });
+    // Staff of Healing: the user's own DC, here 8 + Proficiency Bonus
+    const cure = entries.find((entry) => entry.ref === srdRef('spell', 'cure-wounds'))!;
+    expect(statsFor(cure, stats, sheet)).toMatchObject({ saveDc: 8 + sheet.proficiencyBonus, attackBonus: sheet.proficiencyBonus, modifier: 0 });
+  });
+
+  it('rolls the charges that come back at the Long Rest', () => {
+    expect(limits.uses.find((use) => use.key === itemChargesKey(wand))).toMatchObject({ max: 7, recharge: 'long', regain: '1d6+1' });
+    const spent = { ...emptyPlayState(), spentUses: { [itemChargesKey(wand)]: 6, [itemChargesKey(item('staff-of-healing'))]: 4 } };
+    // The wand rolled 3; the staff got no roll (asked rolls), so all its charges come back
+    expect(longRest(spent, limits, { [itemChargesKey(wand)]: 3 }).spentUses).toEqual({ [itemChargesKey(wand)]: 3 });
+    expect(longRest(spent, limits, { [itemChargesKey(wand)]: 10 }).spentUses).toEqual({});
+    expect(parseDice('1d3')).not.toBeNull();
   });
 });

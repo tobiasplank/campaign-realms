@@ -79,3 +79,24 @@ describe('magic item mechanics (plan 20261217_plan_srd_magic_items.md, M2)', () 
     expect(parseContentData('item', { use: { length: 30, color: 'red' } })).toBeNull();
   });
 });
+
+describe('charges and spells of magic items (plan 20261217_plan_srd_magic_items.md, M2)', () => {
+  const wand = { charges: { max: 7, recharge: 'long', regain: '1d6+1' }, spells: [{ spell: 'fireball', charges: 1, level: 3 }], spellSaveDc: 15 };
+
+  it('accepts regained charges, a fixed save DC and several costs of one spell', () => {
+    expect(parseContentData('item', wand)).toEqual(wand);
+    const cube = { charges: { max: 3, recharge: 'long', regain: '1d3' }, spells: [{ spell: 'gate', charges: 1 }, { spell: 'gate', charges: 2, level: 9 }] };
+    expect(parseContentData('item', cube)).toEqual(cube);
+    expect(parseContentData('item', { ...wand, charges: { max: 5, recharge: 'long', regain: '1' } })).not.toBeNull();
+  });
+
+  it('rejects bad regains, DCs out of range or without spells and unknown keys', () => {
+    expect(parseContentData('item', { ...wand, charges: { max: 7, recharge: 'long', regain: 'some' } })).toBeNull();
+    expect(parseContentData('item', { ...wand, charges: { max: 7, recharge: 'long', regain: '1d7' } })).toBeNull();
+    expect(parseContentData('item', { ...wand, charges: { max: 7, recharge: 'long', extra: 1 } })).toBeNull();
+    expect(parseContentData('item', { ...wand, spellSaveDc: 7 })).toBeNull();
+    expect(parseContentData('item', { ...wand, spellSaveDc: 31 })).toBeNull();
+    expect(parseContentData('item', { charges: wand.charges, spellSaveDc: 15 })).toBeNull();
+    expect(parseContentData('item', { ...wand, spells: [{ spell: 'fireball', charges: 1, dc: 15 }] })).toBeNull();
+  });
+});

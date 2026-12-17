@@ -721,6 +721,7 @@ function magicMechanics(mechanics, typeBase, mundane, slug, kind, context) {
   if (use) data.use = use;
   if (mechanics.spells) data.spells = mechanics.spells;
   if (mechanics.charges) data.charges = mechanics.charges;
+  if (mechanics.spellSaveDc) data.spellSaveDc = mechanics.spellSaveDc;
   return data;
 }
 

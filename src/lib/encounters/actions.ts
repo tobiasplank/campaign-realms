@@ -8,7 +8,7 @@
 import { clip } from '../validate';
 import { creatureAttack } from '../play/companions';
 import { TOGGLE_CONDITIONS, type ToggleCondition } from '../play/conditions';
-import { castingStats, spellbookEntries, type CastingStats, type ItemSpellGrant, type SpellbookEntry } from '../play/spellbook';
+import { castingStats, statsFor, spellbookEntries, type CastingStats, type ItemSpellGrant, type SpellbookEntry } from '../play/spellbook';
 import type { RulesContent } from '../rules/srd521/content';
 import { spellAt, spellFacts } from '../rules/srd521/spellFacts';
 import type { CharacterSheet } from '../rules/srd521/types';
@@ -243,13 +243,13 @@ export function spellAction(
  * out). Item charges are cast like on the sheet (`castOptions`).
  */
 export function sheetSpellActions(sheet: CharacterSheet, content: RulesContent, locale: string, grants: readonly ItemSpellGrant[] = []): SpellAction[] {
-  const stats = castingStats(sheet);
+  const stats = castingStats(sheet, content, grants);
   return spellbookEntries(sheet, content, grants)
     .filter((entry) => !entry.bookOnly)
     .flatMap((entry): SpellAction[] => {
       const spell = content.get('spell', entry.ref);
       if (!spell) return [];
-      const own = stats.find((item) => item.key === entry.statsKey) ?? stats[0] ?? null;
+      const own = statsFor(entry, stats, sheet);
       const text = spell.description?.en ?? Object.values(spell.description ?? {})[0];
       const name = localize(spell.name, locale);
       const concentration = spell.data.concentration === true;

@@ -7,6 +7,7 @@ import NumberField from '../../base/NumberField';
 import SegmentedControl from '../../base/SegmentedControl';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
+import Button from '../../base/Button';
 import Tag from '../../base/Tag';
 import Toggle from '../../base/Toggle';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -26,7 +27,7 @@ import {
 } from '../../../lib/srd/schema';
 import { AMMUNITION_SLUGS, averageOfDice, ITEM_FORM_KINDS, ITEM_USE_KINDS,
   ITEM_LIGHT_FUELS, spellFactsProblem, type ItemForm, type SpellForm } from '../../../lib/campaignContent/drafts';
-import { CONSUME_VERBS, COUNTER_RECHARGES, ITEM_SLOTS, MATERIAL_GRADES, type ItemSlot } from '../../../lib/srd/schema';
+import { CONSUME_VERBS, COUNTER_RECHARGES, ITEM_SLOTS, MATERIAL_GRADES, isRegain, type ItemSlot } from '../../../lib/srd/schema';
 import ComboboxField, { type ComboboxOption } from '../../base/ComboboxField';
 import { MATERIAL_POINTS } from '../../../lib/items/materials';
 import type { ClassChoice } from './OptionFields';
@@ -368,6 +369,8 @@ const validDamage = (dice: string): boolean => /^[1-9][0-9]?$/.test(dice.trim())
 
 export function itemProblem(form: ItemForm, dictionary: TranslationDictionary): string | null {
   const t = dictionary.contentWizard.item;
+  const regain = form.chargesRegain.replace(/\s+/g, '');
+  if (form.magic && form.chargesMax !== null && regain && !isRegain(regain)) return t.spells.regainInvalid;
   if (form.itemKind === 'gear') {
     if (form.useKind === 'consume' && form.useHeal.trim() && !validDamage(form.useHeal)) return t.diceInvalid;
     if (form.useKind === 'wear' && form.useSlots.length === 0) return t.use.slotsMissing;
@@ -393,13 +396,25 @@ function ItemSpellFields({ form, onChange, dictionary, spells }: ItemFieldsProps
         {form.chargesMax !== null && (
           <SelectField label={t.recharge} value={form.chargesRecharge} options={COUNTER_RECHARGES.map((value) => ({ value, label: t.recharges[value] }))} onChange={(chargesRecharge) => onChange({ chargesRecharge })} />
         )}
+        {form.chargesMax !== null && <TextField label={t.regain} hint={t.regainHint} value={form.chargesRegain} onChange={(chargesRegain) => onChange({ chargesRegain })} maxLength={12} />}
+        {form.itemSpells.length > 0 && (
+          <NumberField label={t.saveDc} hint={t.saveDcHint} value={form.spellSaveDc} min={8} max={30} optional onChange={(spellSaveDc) => onChange({ spellSaveDc })} />
+        )}
       </div>
       <ComboboxField
         label={t.list}
         hint={t.listHint}
         options={spells}
-        value={form.itemSpells.map((entry) => entry.spell)}
-        onChange={(refs) => onChange({ itemSpells: refs.map((spell) => form.itemSpells.find((entry) => entry.spell === spell) ?? { spell, atWill: form.chargesMax === null, charges: 1, level: null }) })}
+        value={[...new Set(form.itemSpells.map((entry) => entry.spell))]}
+        onChange={(refs) =>
+          // A spell may stay several times, once per cost (Wand of Fireballs: level 3 to 5 for 1 to 3 charges)
+          onChange({
+            itemSpells: [
+              ...form.itemSpells.filter((entry) => refs.includes(entry.spell)),
+              ...refs.filter((spell) => !form.itemSpells.some((entry) => entry.spell === spell)).map((spell) => ({ spell, atWill: form.chargesMax === null, charges: 1, level: null })),
+            ],
+          })
+        }
         labelOf={labelOf}
         searchLabel={t.search}
         clearLabel={dictionary.ui.clearSearch}
@@ -410,7 +425,7 @@ function ItemSpellFields({ form, onChange, dictionary, spells }: ItemFieldsProps
       {form.itemSpells.length > 0 && (
         <ul className="space-y-3">
           {form.itemSpells.map((entry, index) => (
-            <li key={entry.spell} className="grid items-end gap-3 rounded-lg border border-line-subtle bg-surface-sunken p-3 sm:grid-cols-3">
+            <li key={`${entry.spell}-${index}`} className="grid items-end gap-3 rounded-lg border border-line-subtle bg-surface-sunken p-3 sm:grid-cols-3">
               <p className="text-sm font-semibold text-fg sm:col-span-3">{labelOf(entry.spell) ?? entry.spell}</p>
               <SegmentedControl
                 label={t.mode}
@@ -425,6 +440,24 @@ function ItemSpellFields({ form, onChange, dictionary, spells }: ItemFieldsProps
                 <NumberField label={t.cost} value={entry.charges} min={1} max={100} onChange={(charges) => charges !== null && setSpell(index, { charges })} />
               )}
               <NumberField label={t.level} hint={t.levelHint} value={entry.level} min={0} max={9} optional onChange={(level) => setSpell(index, { level })} />
+              <div className="flex flex-wrap gap-2 sm:col-span-3">
+                {!entry.atWill && form.chargesMax !== null && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    icon="plus"
+                    onClick={() => onChange({ itemSpells: [...form.itemSpells.slice(0, index + 1), { ...entry, charges: entry.charges + 1, level: entry.level === null ? null : Math.min(9, entry.level + 1) }, ...form.itemSpells.slice(index + 1)] })}
+                  >
+                    {t.addCost}
+                  </Button>
+                )}
+                {form.itemSpells.filter((other) => other.spell === entry.spell).length > 1 && (
+                  <Button type="button" size="sm" variant="ghost" icon="trash" onClick={() => onChange({ itemSpells: form.itemSpells.filter((_, at) => at !== index) })}>
+                    {t.removeCost}
+                  </Button>
+                )}
+              </div>
             </li>
           ))}
         </ul>

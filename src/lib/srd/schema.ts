@@ -824,8 +824,14 @@ export interface ItemData {
    * spell level it casts at (default the spell's own level).
    */
   spells?: readonly ItemSpell[];
-  /** Charges, regained on a rest (Staff, Wand) */
-  charges?: { max: number; recharge: CounterRecharge };
+  /** Save DC of the spells cast from it (Wand of Fireballs: 15); absent: the user's own (plan 20261217_plan_srd_magic_items.md, M2) */
+  spellSaveDc?: number;
+  /**
+   * Charges, regained on a rest (Staff, Wand); `regain` rolls how many come
+   * back ("1d6+1", "1"), all of them without it. SRD items regain theirs
+   * "daily at dawn", which the sheet counts at the Long Rest.
+   */
+  charges?: { max: number; recharge: CounterRecharge; regain?: string };
   /** Magic items: SRD 5.2.1 "Magic Items A–Z" (plan 20261217_plan_srd_magic_items.md) and campaign homebrew */
   magic?: {
     rarity: ItemRarity;
@@ -1799,6 +1805,8 @@ function checkSpell(c: Checker, d: Unknown) {
 
 /** Healing of a consumable: `2d4+2`, `10d4+20` */
 const HEAL_DICE = /^([1-9][0-9]?)d(4|6|8|10|12|20)([+-][1-9][0-9]{0,2})?$/;
+/** Charges an item regains: dice with a modifier (`1d6+1`, `1d3`) or a number (`1`) */
+export const isRegain = (value: unknown): value is string => typeof value === 'string' && /^([1-9][0-9]?d(3|4|6|8|10|12|20)([+-][1-9][0-9]?)?|[1-9][0-9]?)$/.test(value);
 
 /** The sheet use of an item (`ItemUse`): known keys only, slots without repeats, sane amounts */
 function checkItemUse(c: Checker, value: unknown) {
@@ -1940,6 +1948,7 @@ function checkItem(c: Checker, d: Unknown) {
       d.spells,
       (p, e) =>
         c.object(p, e, (entry) => {
+          if (!hasOnly(entry, ['spell', 'atWill', 'charges', 'level'])) c.fail(p, 'unknown keys');
           c.ref(`${p}.spell`, entry.spell);
           if (entry.atWill !== undefined && typeof entry.atWill !== 'boolean') c.fail(`${p}.atWill`, 'not a boolean');
           if (entry.charges !== undefined) c.int(`${p}.charges`, entry.charges, 1, 100);
@@ -1948,10 +1957,16 @@ function checkItem(c: Checker, d: Unknown) {
       { min: 1 },
     );
   }
+  if (d.spellSaveDc !== undefined) {
+    c.int('spellSaveDc', d.spellSaveDc, 8, 30);
+    if (d.spells === undefined) c.fail('spellSaveDc', 'only with spells');
+  }
   if (d.charges !== undefined) {
     c.object('charges', d.charges, (h) => {
+      if (!hasOnly(h, ['max', 'recharge', 'regain'])) c.fail('charges', 'unknown keys');
       c.int('charges.max', h.max, 1, 100);
       c.oneOf('charges.recharge', COUNTER_RECHARGES, h.recharge);
+      if (h.regain !== undefined && !isRegain(h.regain)) c.fail('charges.regain', 'not dice or a number');
     });
   }
   if (d.magic !== undefined) {

@@ -34,7 +34,7 @@ import CopySpell, { type SpellbookEdit } from './CopySpell';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
 import { restOverride, restSwapSlots, withRestChoices } from '../../../lib/rules/srd521/restChoices';
-import { castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemSpellGrants, optionFor, preparedCounts, spellbookEntries, type CastChoice, type CastOption, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
+import { castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemSpellGrants, optionFor, preparedCounts, spellbookEntries, statsFor, type CastChoice, type CastOption, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
 import { HigherLevels, SpellCard, SpellSources } from './SpellCards';
 import SpellFilterBar from './SpellFilterBar';
 import RepairSpellDialog from './RepairSpellDialog';
@@ -148,9 +148,9 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
   const carried = sheet.carried ?? sheet.equipment.items;
   const grants = useMemo(() => itemSpellGrants(carried, play?.state.equipped, content), [carried, play?.state.equipped, content]);
   const entries = useMemo(() => spellbookEntries(sheet, content, grants), [sheet, content, grants]);
-  const stats = useMemo(() => castingStats(sheet), [sheet]);
+  const stats = useMemo(() => castingStats(sheet, content, grants), [sheet, content, grants]);
   const distinct = distinctStats(stats);
-  const statsOf = (entry: SpellbookEntry): CastingStats | null => stats.find((entry2) => entry2.key === entry.statsKey) ?? stats[0] ?? null;
+  const statsOf = (entry: SpellbookEntry): CastingStats => statsFor(entry, stats, sheet);
   const modifierOf = (entry: CastingStats | null) => entry?.modifier ?? 0;
   const sourceName = (entry: CastingStats) => labels.entry(entry.kind === 'class' ? 'class' : entry.kind, entry.ref);
 
