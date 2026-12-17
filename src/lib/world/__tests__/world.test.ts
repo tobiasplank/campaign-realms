@@ -28,6 +28,8 @@ describe('world nodes', () => {
   it('accepts valid nodes and trims', () => {
     expect(parseWorldNode(valid)?.title).toBe('Thornwick');
     expect(parseWorldNode({ ...valid, parentId: id(1), wikiId: id(2) })?.wikiId).toBe(id(2));
+    // A street lies in a city or village
+    expect(parseWorldNode({ ...valid, type: 'street', parentId: id(1) })?.type).toBe('street');
   });
   it('keeps the assistant mark and still reads nodes without it', () => {
     expect(parseWorldNode({ ...valid, ai: true })?.ai).toBe(true);

@@ -12,7 +12,7 @@ import { readAiMark } from '../campaignContent/aiMark';
 
 export const WORLD_NODE_VERSION = 1;
 
-export const WORLD_PLACE_TYPES = ['plane', 'planet', 'continent', 'region', 'kingdom', 'duchy', 'city', 'village', 'cave', 'outpost', 'building'] as const;
+export const WORLD_PLACE_TYPES = ['plane', 'planet', 'continent', 'region', 'kingdom', 'duchy', 'city', 'village', 'street', 'cave', 'outpost', 'building'] as const;
 export const WORLD_GROUP_TYPES = ['organization', 'military', 'authority', 'tribe'] as const;
 export const WORLD_PERSON_TYPES = ['person', 'creature'] as const;
 export const WORLD_TYPES = [...WORLD_PLACE_TYPES, ...WORLD_GROUP_TYPES, ...WORLD_PERSON_TYPES] as const;

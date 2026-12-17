@@ -60,6 +60,7 @@ export default function CoreStats({ sheet, labels, dictionary, roller, speed }: 
     ...(ac.shield ? [formatMessage(t.armorClassShield, { name: labels.entry('item', ac.shield) })] : []),
     // Worn armor and shields lose part of their protection (phase L house rule)
     ...(ac.conditionLoss ? [formatMessage(dictionary.itemConditions.armorLoss, { loss: ac.conditionLoss })] : []),
+    ...(ac.conditionBonus ? [formatMessage(dictionary.itemConditions.armorGain, { bonus: ac.conditionBonus })] : []),
   ];
 
   const titles: Record<Detail, string> = { ac: formatMessage(t.armorClassDetails, { value: ac.value }), initiative: t.initiative, speed: t.speed, proficiency: t.proficiency };

@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
+import Dialog from '../../base/Dialog';
 import NumberField from '../../base/NumberField';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
@@ -21,9 +22,15 @@ import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { ContentRequestError } from '../../../lib/campaignContent/client';
 import {
   CONDITION_LIMITS,
+  STAGE_BONUS_MAX,
   CONDITION_MODES,
   REPAIR_RESTS,
+  STANDARD_QUALITY,
   STANDARD_STAGES,
+  STANDARD_WEAR,
+  ITEM_TIERS,
+  type ItemTier,
+  type TierBonus,
   repairRules,
   type RepairRest,
   WEAR_MODES,
@@ -51,6 +58,66 @@ interface ConditionEditorProps {
 
 const newStageId = () => `stage-${crypto.randomUUID().slice(0, 8)}`;
 
+/** Which stages the table edits: own stages (custom mode) or the quality stages (standard mode) */
+type StageList = 'stages' | 'quality';
+
+const highest = (table: TierBonus | undefined): number => Math.max(0, ...Object.values(table ?? {}));
+
+/** Short line for a stage's quality bonus: the highest damage and Armor Class bonus over all rarities */
+function bonusSummary(stage: ConditionStage, t: Labels): string {
+  const damage = highest(stage.bonus?.damage);
+  const armor = highest(stage.bonus?.armor);
+  return damage === 0 && armor === 0 ? t.bonusNone : formatMessage(t.bonusSummary, { damage, armor });
+}
+
+/** The quality bonus of one stage by rarity: damage for weapons, Armor Class for armor and Shields */
+function BonusDialog({ stage, label, dictionary, onChange, onClose }: { stage: ConditionStage; label: string; dictionary: TranslationDictionary; onChange: (bonus: ConditionStage['bonus']) => void; onClose: () => void }) {
+  const t = dictionary.itemConditions;
+  const tierName = (tier: ItemTier) => (tier === 'mundane' ? t.bonusMundane : dictionary.contentWizard.vocabulary.rarities[tier]);
+  const set = (kind: 'damage' | 'armor', tier: ItemTier, amount: number) => {
+    const table: TierBonus = { ...(stage.bonus?.[kind] ?? {}) };
+    if (amount > 0) table[tier] = amount;
+    else delete table[tier];
+    const next = { ...(stage.bonus ?? {}), [kind]: table };
+    if (Object.keys(table).length === 0) delete next[kind];
+    onChange(Object.keys(next).length > 0 ? next : undefined);
+  };
+  return (
+    <Dialog open title={formatMessage(t.bonusTitle, { stage: label })} description={t.bonusIntro} onClose={onClose} closeLabel={dictionary.ui.close}>
+      <table className="w-full text-sm">
+        <caption className="sr-only">{formatMessage(t.bonusTitle, { stage: label })}</caption>
+        <thead className="text-left text-xs text-fg-muted">
+          <tr>
+            <th scope="col" className="py-1 pr-3 font-medium">{t.bonusRarity}</th>
+            <th scope="col" className="px-2 py-1 font-medium">{t.bonusDamage}</th>
+            <th scope="col" className="px-2 py-1 font-medium">{t.bonusArmor}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ITEM_TIERS.map((tier) => (
+            <tr key={tier}>
+              <th scope="row" className="py-1 pr-3 text-left font-normal text-fg">{tierName(tier)}</th>
+              {(['damage', 'armor'] as const).map((kind) => (
+                <td key={kind} className="px-2 py-1">
+                  <NumberField
+                    label={`${tierName(tier)}: ${kind === 'damage' ? t.bonusDamage : t.bonusArmor}`}
+                    hideLabel
+                    value={stage.bonus?.[kind]?.[tier] ?? 0}
+                    min={0}
+                    max={STAGE_BONUS_MAX}
+                    onChange={(amount) => set(kind, tier, amount ?? 0)}
+                    className="w-20"
+                  />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Dialog>
+  );
+}
+
 /** Trims names; standard ids may stay unnamed, own stages need a name */
 export function normalizeConditions(draft: ConditionSettings): ConditionSettings | null {
   const stages = draft.stages.map((stage) => {
@@ -77,13 +144,16 @@ export default function ConditionEditor({ campaignId, userId, lang }: ConditionE
         {t.houseRuleCallout}
       </Alert>
       <IdentityGate userId={userId} labels={dictionary.identity} compact>
-        {(identity) => <Editor campaignId={campaignId} identity={identity} t={t} />}
+        {(identity) => <Editor campaignId={campaignId} identity={identity} dictionary={dictionary} />}
       </IdentityGate>
     </section>
   );
 }
 
-function Editor({ campaignId, identity, t }: { campaignId: string; identity: Identity; t: Labels }) {
+function Editor({ campaignId, identity, dictionary }: { campaignId: string; identity: Identity; dictionary: TranslationDictionary }) {
+  const t = dictionary.itemConditions;
+  // Index of the stage whose quality bonus is open in the dialog
+  const [bonusOf, setBonusOf] = useState<number | null>(null);
   const [opened, setOpened] = useState<OpenConditionSettings | null>(null);
   const [draft, setDraft] = useState<ConditionSettings | null>(null);
   const [failed, setFailed] = useState(false);
@@ -114,14 +184,6 @@ function Editor({ campaignId, identity, t }: { campaignId: string; identity: Ide
 
   const changed = JSON.stringify(draft) !== JSON.stringify(opened.settings);
   const update = (patch: Partial<ConditionSettings>) => setDraft((current) => (current ? { ...current, ...patch } : current));
-  const setStage = (index: number, patch: Partial<ConditionStage>) => update({ stages: draft.stages.map((stage, i) => (i === index ? { ...stage, ...patch } : stage)) });
-  const moveStage = (index: number, by: -1 | 1) => {
-    const stages = [...draft.stages];
-    const [stage] = stages.splice(index, 1);
-    stages.splice(index + by, 0, stage);
-    update({ stages });
-  };
-
   const save = async () => {
     setError(null);
     const settings = normalizeConditions(draft);
@@ -151,9 +213,22 @@ function Editor({ campaignId, identity, t }: { campaignId: string; identity: Ide
     }
   };
 
-  const shown = draft.mode === 'custom' ? draft.stages : STANDARD_STAGES;
   const repair = repairRules(draft);
-  const editable = draft.mode === 'custom';
+  // Rows of the table: own stages, or the editable quality stages above the fixed wear stages
+  const quality = draft.quality ?? STANDARD_QUALITY.map((stage) => ({ ...stage }));
+  const list: StageList = draft.mode === 'custom' ? 'stages' : 'quality';
+  const editableStages = list === 'stages' ? draft.stages : quality;
+  const rows = list === 'stages' ? draft.stages : [...quality, ...STANDARD_WEAR];
+  const setList = (stages: ConditionStage[]) => update(list === 'stages' ? { stages } : { quality: stages });
+  const setStage = (index: number, patch: Partial<ConditionStage>) => setList(editableStages.map((stage, i) => (i === index ? { ...stage, ...patch } : stage)));
+  const moveStage = (index: number, by: -1 | 1) => {
+    const stages = [...editableStages];
+    const [stage] = stages.splice(index, 1);
+    stages.splice(index + by, 0, stage);
+    setList(stages);
+  };
+  const minStages = list === 'stages' ? CONDITION_LIMITS.stages.min : 1;
+  const maxStages = list === 'stages' ? CONDITION_LIMITS.stages.max : CONDITION_LIMITS.quality;
 
   return (
     <div className="space-y-5">
@@ -178,13 +253,17 @@ function Editor({ campaignId, identity, t }: { campaignId: string; identity: Ide
                   <th scope="col" className="px-3 py-2 font-medium">{t.stageValue}</th>
                   <th scope="col" className="px-3 py-2 font-medium">{t.stageArmor}</th>
                   <th scope="col" className="px-3 py-2 font-medium">{t.stageWeapon}</th>
+                  <th scope="col" className="px-3 py-2 font-medium">{t.stageBonus}</th>
                   <th scope="col" className="px-3 py-2 font-medium">{t.stageUnusable}</th>
-                  {editable && <th scope="col" className="px-3 py-2"><span className="sr-only">{t.stage}</span></th>}
+                  <th scope="col" className="px-3 py-2"><span className="sr-only">{t.stage}</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line-subtle">
-                {shown.map((stage, index) => {
+                {rows.map((stage, row) => {
                   const label = stageName(stage, t.stages);
+                  // In the standard mode only the quality stages change; the wear stages are fixed
+                  const index = row < editableStages.length ? row : -1;
+                  const editable = index >= 0;
                   return (
                     <tr key={stage.id}>
                       <td className="px-3 py-2">
@@ -210,7 +289,7 @@ function Editor({ campaignId, identity, t }: { campaignId: string; identity: Ide
                               hideLabel
                               value={stage[field]}
                               min={0}
-                              max={100}
+                              max={field === 'value' ? CONDITION_LIMITS.value : 100}
                               onChange={(value) => setStage(index, { [field]: value ?? 0 })}
                               className="w-24"
                             />
@@ -220,51 +299,81 @@ function Editor({ campaignId, identity, t }: { campaignId: string; identity: Ide
                         </td>
                       ))}
                       <td className="px-3 py-2">
+                        {editable && !stage.unusable ? (
+                          <button type="button" className="realm-details-link text-left" aria-haspopup="dialog" aria-label={formatMessage(t.bonusEdit, { summary: bonusSummary(stage, t), stage: label })} onClick={() => setBonusOf(index)}>
+                            {bonusSummary(stage, t)}
+                          </button>
+                        ) : (
+                          <span className="text-fg-secondary">{bonusSummary(stage, t)}</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2">
                         <Checkbox
                           label={`${label}: ${t.stageUnusable}`}
                           hideLabel
                           checked={stage.unusable}
-                          disabled={!editable}
+                          // Quality stages are never unusable
+                          disabled={!editable || list === 'quality'}
                           onChange={(unusable) => setStage(index, { unusable })}
                         />
                       </td>
-                      {editable && (
-                        <td className="px-3 py-2">
+                      <td className="px-3 py-2">
+                        {editable && (
                           <span className="flex justify-end gap-1">
                             <Button variant="ghost" size="sm" icon="arrow-up" aria-label={formatMessage(t.moveUp, { stage: label })} disabled={index === 0} onClick={() => moveStage(index, -1)} />
-                            <Button variant="ghost" size="sm" icon="arrow-down" aria-label={formatMessage(t.moveDown, { stage: label })} disabled={index === shown.length - 1} onClick={() => moveStage(index, 1)} />
+                            <Button variant="ghost" size="sm" icon="arrow-down" aria-label={formatMessage(t.moveDown, { stage: label })} disabled={index === editableStages.length - 1} onClick={() => moveStage(index, 1)} />
                             <Button
                               variant="ghost"
                               size="sm"
                               icon="trash"
                               aria-label={formatMessage(t.removeStage, { stage: label })}
-                              disabled={shown.length <= CONDITION_LIMITS.stages.min}
-                              onClick={() => update({ stages: draft.stages.filter((_, i) => i !== index) })}
+                              disabled={editableStages.length <= minStages}
+                              onClick={() => setList(editableStages.filter((_, i) => i !== index))}
                             />
                           </span>
-                        </td>
-                      )}
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
-          {editable && (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="plus"
-                disabled={draft.stages.length >= CONDITION_LIMITS.stages.max}
-                onClick={() => update({ stages: [...draft.stages, { id: newStageId(), name: '', value: 50, armor: 25, weapon: 25, unusable: false }] })}
-              >
-                {t.addStage}
-              </Button>
+          {list === 'quality' && <p className="max-w-3xl text-2xs text-fg-muted">{t.qualityHint}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="plus"
+              disabled={editableStages.length >= maxStages}
+              onClick={() =>
+                list === 'stages'
+                  ? setList([...draft.stages, { id: newStageId(), name: '', value: 50, armor: 25, weapon: 25, unusable: false }])
+                  : setList([{ id: newStageId(), name: '', value: 120, armor: 0, weapon: 0, unusable: false }, ...quality])
+              }
+            >
+              {list === 'stages' ? t.addStage : t.addQuality}
+            </Button>
+            {list === 'stages' ? (
               <Button variant="ghost" size="sm" icon="rotate-ccw" onClick={() => update({ stages: STANDARD_STAGES.map((stage) => ({ ...stage })) })}>
                 {t.copyStandard}
               </Button>
-            </div>
+            ) : (
+              draft.quality && (
+                <Button variant="ghost" size="sm" icon="rotate-ccw" onClick={() => update({ quality: undefined })}>
+                  {t.resetQuality}
+                </Button>
+              )
+            )}
+          </div>
+          {bonusOf !== null && editableStages[bonusOf] && (
+            <BonusDialog
+              stage={editableStages[bonusOf]}
+              label={stageName(editableStages[bonusOf], t.stages)}
+              dictionary={dictionary}
+              onChange={(bonus) => setStage(bonusOf, { bonus })}
+              onClose={() => setBonusOf(null)}
+            />
           )}
           <Toggle label={t.weaponPenalty} description={t.weaponPenaltyHint} checked={draft.weaponPenalty} onChange={(weaponPenalty) => update({ weaponPenalty })} />
           <SelectField<WearMode>

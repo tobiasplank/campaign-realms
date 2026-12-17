@@ -29,7 +29,7 @@ import type { CharacterSheet } from '../rules/srd521/types';
 import type { DamageType, WeaponMastery } from '../srd/schema';
 import { srdRef } from '../srd/content';
 import { formatModifier, parseDice } from './dice';
-import { stageOf, weaponUnusable } from '../items/conditions';
+import { itemTier, stageBonus, stageOf, weaponUnusable } from '../items/conditions';
 
 export interface WeaponAttack {
   /** Item reference, or `unarmed` */
@@ -45,6 +45,8 @@ export interface WeaponAttack {
   condition?: string;
   /** Share of the rolled damage that counts, in percent (100 without a penalty) */
   damagePercent: number;
+  /** Extra damage from the item's condition stage (house rule), already in the formulas */
+  conditionBonus?: number;
   /** The weapon is broken and can't attack */
   unusable: boolean;
   /** A ranged weapon (encounter action cards show a bow, G4) */
@@ -94,21 +96,24 @@ export function weaponAttacks(sheet: CharacterSheet, content: RulesContent): Wea
     const isProficient = proficient.has(item.ref);
     // A weapon that requires Attunement adds its bonus only while attuned
     const magic = magicWorks(item, item.ref, sheet.attuned) ? (item.data.bonus?.weapon ?? 0) : 0;
+    // Item condition house rule: a quality stage adds damage by the weapon's rarity, never to the attack roll
+    const edge = stageBonus(stage, 'damage', itemTier(item));
     const base = item.data.base ? content.resolve('item', item.data.base) : null;
     const mastered = sheet.weaponMasteries.includes(item.ref) || (base !== null && sheet.weaponMasteries.includes(base));
     attacks.push({
       ref: item.ref,
       attackBonus: modifier + magic + (isProficient ? sheet.proficiencyBonus : 0),
-      damage: damageFormula(weapon.damage.dice, modifier + magic),
-      versatile: weapon.versatileDice ? damageFormula(weapon.versatileDice, modifier + magic) : null,
+      damage: damageFormula(weapon.damage.dice, modifier + magic + edge),
+      versatile: weapon.versatileDice ? damageFormula(weapon.versatileDice, modifier + magic + edge) : null,
       damageType: weapon.damage.type,
       proficient: isProficient,
       ...(stage ? { condition: stage.id } : {}),
+      ...(edge > 0 ? { conditionBonus: edge } : {}),
       damagePercent: stage && penalty ? 100 - stage.weapon : 100,
       unusable: weaponUnusable(stage, penalty),
       ...(weapon.range === 'ranged' ? { ranged: true as const } : {}),
       ...(weapon.mastery && mastered ? { mastery: weapon.mastery } : {}),
-      ...(lightCount >= 2 && weapon.properties.includes('light') ? { offHand: damageFormula(weapon.damage.dice, (twoWeapons ? modifier : Math.min(0, modifier)) + magic) } : {}),
+      ...(lightCount >= 2 && weapon.properties.includes('light') ? { offHand: damageFormula(weapon.damage.dice, (twoWeapons ? modifier : Math.min(0, modifier)) + magic + edge) } : {}),
     });
   }
   const martialArts = sheet.counters['martial-arts'];

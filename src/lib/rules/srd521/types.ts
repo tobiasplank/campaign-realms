@@ -283,6 +283,8 @@ export interface CharacterSheet {
     shieldCondition?: string;
     /** Armor Class lost to their conditions */
     conditionLoss?: number;
+    /** Armor Class the conditions of armor and Shield add (item condition house rule: excellent stages) */
+    conditionBonus?: number;
   };
   /** Walking Speed (the same as `speeds.walk`) */
   speed: number;

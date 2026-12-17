@@ -33,6 +33,7 @@ export const WIKI_TYPES = [
   'duchy',
   'city',
   'village',
+  'street',
   'cave',
   'outpost',
   'building',
@@ -83,7 +84,7 @@ export function parseWikiOrigin(value: unknown): WikiOriginRef | null {
 }
 
 /** Types shown in the geography view */
-export const PLACE_TYPES: ReadonlySet<string> = new Set<WikiType>(['plane', 'planet', 'continent', 'region', 'kingdom', 'duchy', 'city', 'village', 'cave', 'outpost', 'building']);
+export const PLACE_TYPES: ReadonlySet<string> = new Set<WikiType>(['plane', 'planet', 'continent', 'region', 'kingdom', 'duchy', 'city', 'village', 'street', 'cave', 'outpost', 'building']);
 /** Types shown in the organization view */
 export const GROUP_TYPES: ReadonlySet<string> = new Set<WikiType>(['organization', 'military', 'authority', 'tribe']);
 

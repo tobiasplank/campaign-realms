@@ -9,7 +9,7 @@
  * (phase E2) send exact items and coins instead: planned loot, the gear of
  * the defeated and the loot generator (src/lib/encounters/lootGenerator.ts).
  */
-import type { ConditionStage } from './conditions';
+import { ordinaryStages, type ConditionStage } from './conditions';
 import { isObject, isUuid } from '../validate';
 
 /** What the wizard opens with after an encounter */
@@ -151,7 +151,9 @@ export function matchGear(line: string, items: readonly { ref: string; label: st
  * spread over the stages); `worse` (armor of the defeated) moves one stage
  * down when possible.
  */
-export function lootCondition(stages: readonly ConditionStage[], random: () => number, worse = false): ConditionStage | null {
+export function lootCondition(all: readonly ConditionStage[], random: () => number, worse = false): ConditionStage | null {
+  // Crafted quality is a smith's work, never rolled
+  const stages = ordinaryStages(all);
   if (stages.length === 0) return null;
   const weights = stages.map((_, index) => {
     const position = stages.length === 1 ? 0.5 : index / (stages.length - 1);
