@@ -37,7 +37,7 @@ export type PlayPatch = Partial<Record<keyof CharacterPlayState, unknown>>;
  * that changed (audit WP-17), so a DM change never overwrites what the owner
  * changed meanwhile in another entry of the same map.
  */
-export const PLAY_MAP_KEYS = ['spentHitDice', 'spentUses', 'companions', 'restChoices', 'wear', 'repairs', 'equipped', 'packs', 'liquids', 'stowedFuel'] as const;
+export const PLAY_MAP_KEYS = ['spentHitDice', 'spentUses', 'companions', 'restChoices', 'wear', 'repairs', 'equipped', 'packs', 'liquids', 'stowedFuel', 'doses'] as const;
 type PlayMapKey = (typeof PLAY_MAP_KEYS)[number];
 /** Maps whose emptiness means something (nothing spent, every slot cleared); the others go when empty */
 const KEEP_EMPTY: readonly PlayMapKey[] = ['spentHitDice', 'spentUses', 'equipped'];

@@ -120,6 +120,11 @@ export interface CharacterPlayState {
   liquids?: Record<string, number>;
   /** Hours of fuel in light sources that are not in a slot, by item (stowFuel); absent: empty */
   stowedFuel?: Record<string, number>;
+  /**
+   * Doses left in the opened item of a kind that holds several (Restorative
+   * Ointment: 1d4 + 1), by item; absent: none opened (`useDose`)
+   */
+  doses?: Record<string, number>;
 }
 
 /** Line key of the wear counter and repair attempts: `<ref>|<stage>` */
@@ -486,7 +491,7 @@ const exhaustionField = (level: number) => (level > 0 ? { exhaustion: Math.min(l
 /** Drops optional fields that are undefined, so the stored JSON stays minimal */
 function compact(state: CharacterPlayState): CharacterPlayState {
   const result = { ...state };
-  for (const key of ['conditions', 'exhaustion', 'notes', 'turnNote', 'xp', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'attuned'] as const) if (result[key] === undefined) delete result[key];
+  for (const key of ['conditions', 'exhaustion', 'notes', 'turnNote', 'xp', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'attuned', 'doses'] as const) if (result[key] === undefined) delete result[key];
   return result;
 }
 
@@ -628,7 +633,7 @@ const COUNT_KEY = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|(?:item|grant):[a-z0-9:@._-]{1,2
  * `tempMax` came later; states stored before it are still read. `trackers`
  * (the player's own counters) were removed; stored ones are dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'attuned', 'encounter', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'attuned', 'encounter', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel', 'doses'];
 /** Highest Experience Point total a play state keeps */
 export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
@@ -743,6 +748,8 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
   if (liquids === null) return null;
   const stowedFuel = value.stowedFuel === undefined ? undefined : parseLiquids(value.stowedFuel);
   if (stowedFuel === null || (stowedFuel && Object.values(stowedFuel).some((hours) => hours > 24))) return null;
+  const doses = value.doses === undefined ? undefined : parseDoses(value.doses);
+  if (doses === null) return null;
   return {
     version: PLAY_STATE_VERSION,
     damage,
@@ -772,7 +779,21 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(sustenance ? { sustenance } : {}),
     ...(liquids ? { liquids } : {}),
     ...(stowedFuel ? { stowedFuel } : {}),
+    ...(doses ? { doses } : {}),
   };
+}
+
+/** Doses by item ref: 1 to `DOSES_MAX` each, at most 50 items */
+function parseDoses(value: unknown): Record<string, number> | null {
+  if (!isObject(value)) return null;
+  const entries = Object.entries(value);
+  if (entries.length === 0 || entries.length > 50) return null;
+  const doses: Record<string, number> = {};
+  for (const [ref, left] of entries) {
+    if (!FAVORITE_REF.test(ref) || typeof left !== 'number' || !Number.isInteger(left) || left < 1 || left > DOSES_MAX) return null;
+    doses[ref] = left;
+  }
+  return doses;
 }
 
 /** Sets food and water of the day */
@@ -793,6 +814,28 @@ export function setEquipped(state: CharacterPlayState, equipped: Equipped): Char
 
 /** Sets the hours of fuel in a light source that is not in a slot */
 export const setStowedFuel = (state: CharacterPlayState, ref: string, hours: number): CharacterPlayState => ({ ...state, stowedFuel: { ...(state.stowedFuel ?? {}), [ref]: Math.round(Math.max(0, Math.min(24, hours)) * 100) / 100 } });
+
+/** Most doses one item may hold (Restorative Ointment: 1d4 + 1, at most 5) */
+export const DOSES_MAX = 20;
+
+/**
+ * One dose of an item that holds several: the opened one has `opened` doses
+ * left (play state `doses`), a fresh one starts with `fresh` (rolled from
+ * `use.consume.doses`). `usedUp`: that was its last dose, so the item itself
+ * is used up now (an inventory entry of kind `use`).
+ */
+export function nextDose(opened: number | undefined, fresh: number): { left: number; usedUp: boolean } {
+  const left = (opened ?? clamp(Math.round(fresh), 1, DOSES_MAX)) - 1;
+  return { left: Math.max(0, left), usedUp: left <= 0 };
+}
+
+/** Sets the doses left in the opened item; 0 removes it (none opened) */
+export function setDoses(state: CharacterPlayState, ref: string, left: number): CharacterPlayState {
+  const doses = { ...(state.doses ?? {}) };
+  if (left > 0) doses[ref] = clamp(left, 1, DOSES_MAX);
+  else delete doses[ref];
+  return compact({ ...state, doses: Object.keys(doses).length > 0 ? doses : undefined });
+}
 
 /** Counts uses of an item line; returns the state and whether the line lost a stage (counter starts over) */
 export function addWear(state: CharacterPlayState, key: string, points: number, durability: number): { state: CharacterPlayState; worn: boolean } {

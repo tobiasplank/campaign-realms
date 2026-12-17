@@ -224,6 +224,14 @@ describe('magic item bases', () => {
 });
 
 describe('custom item rules', () => {
+  it('stores doses and cured conditions of consumables', () => {
+    const form = { ...blankItem(), useKind: 'consume' as const, useVerb: 'apply' as const, useHeal: '2d8+2', useDoses: '1d4 + 1', useCures: ['poisoned' as const] };
+    const data = itemToData(form, 'en');
+    expect(data.use?.consume).toEqual({ verb: 'apply', heal: '2d8+2', doses: '1d4+1', cures: ['poisoned'] });
+    expect(validateContentData('item', data, ['en'])).toEqual([]);
+    expect(itemFromData(data, 'en')).toMatchObject({ useDoses: '1d4+1', useCures: ['poisoned'] });
+  });
+
   it('writes light sources, water vessels, liquids and lengths and reads them back', () => {
     const lantern = { ...blankItem(), weight: 2, costGp: 5, useKind: 'light' as const, useLightHours: 6, useLightFuel: 'oil' as const };
     const lanternData = itemToData(lantern, 'en');

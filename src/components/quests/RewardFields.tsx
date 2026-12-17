@@ -6,6 +6,7 @@
 import Button from '../base/Button';
 import NumberField from '../base/NumberField';
 import SegmentedControl from '../base/SegmentedControl';
+import ComboboxField from '../base/ComboboxField';
 import SelectField from '../base/SelectField';
 import CoinIcon from '../campaign/currency/CoinIcon';
 import { coinName, currencyName } from '../campaign/currency/labels';
@@ -100,7 +101,8 @@ export default function RewardFields({ value, onChange, dictionary, book, itemOp
       })}
       {value.items.map((row) => (
         <div key={row.key} className="grid gap-2 rounded-md border border-line-subtle bg-surface-sunken p-3 sm:grid-cols-[minmax(0,1fr)_7rem_10rem_auto] sm:items-end">
-          <SelectField label={f.item} value={row.ref} onChange={(ref) => setItem(row.key, { ref })} options={itemOptions} />
+          {/* About 500 items: a searchable pick instead of a select */}
+          <ComboboxField single label={f.item} searchLabel={f.item} placeholder={f.pickItem} options={itemOptions} value={row.ref ? [row.ref] : []} onChange={(refs) => setItem(row.key, { ref: refs[0] ?? '' })} clearLabel={dictionary.ui.clearSearch} noMatches={dictionary.ui.noMatches} />
           <NumberField label={f.quantity} value={row.quantity} onChange={(quantity) => setItem(row.key, { quantity: quantity ?? 1 })} min={1} max={QUEST_LIMITS.quantity} />
           {stageOptions ? <SelectField label={f.condition} value={row.condition ?? ''} onChange={(condition) => setItem(row.key, { condition: condition || undefined })} options={stageOptions} /> : <span />}
           <Button type="button" variant="ghost" icon="trash" aria-label={f.remove} onClick={() => onChange({ ...value, items: value.items.filter((entry) => entry.key !== row.key) })} />

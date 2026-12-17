@@ -74,6 +74,10 @@ export const consumeOf = (item: ItemLike) => itemUse(item).consume ?? null;
 export const isConsumable = (item: ItemLike): boolean => consumeOf(item) !== null;
 /** Healing dice of a consumable (Potion of Healing: 2d4 + 2) */
 export const healingOf = (item: ItemLike): string | null => consumeOf(item)?.heal ?? null;
+/** Doses one item holds when it holds several (Restorative Ointment: 1d4 + 1); null: used up at once */
+export const dosesOf = (item: ItemLike): string | null => consumeOf(item)?.doses ?? null;
+/** Conditions a use ends (Restorative Ointment: Poisoned) */
+export const curesOf = (item: ItemLike) => consumeOf(item)?.cures ?? [];
 
 /** Whether `fuel` can refill the light source worn in `slot` */
 export function canRefuel(equipped: Equipped, slot: EquipmentSlot, fuel: ItemLike, itemOf: (ref: string) => ItemLike): boolean {

@@ -14025,6 +14025,17 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "use": {
+        "category": "consumable",
+        "consume": {
+          "verb": "apply",
+          "heal": "2d8+2",
+          "doses": "1d4+1",
+          "cures": [
+            "poisoned"
+          ]
+        }
       }
     }
   }

@@ -30,6 +30,8 @@ export const MAGIC_ITEMS_51 = [
       cost: 40000,
       weight: 0.5,
       magic: { rarity: 'uncommon', attunement: false, kind: 'wondrous', type: t('Wondrous Item', 'Wundersamer Gegenstand') },
+      // A jar of 1d4 + 1 doses: each heals 2d8 + 2 and ends Poisoned (disease is not tracked on the sheet)
+      use: { category: 'consumable', consume: { verb: 'apply', heal: '2d8+2', doses: '1d4+1', cures: ['poisoned'] } },
     },
   },
 ];

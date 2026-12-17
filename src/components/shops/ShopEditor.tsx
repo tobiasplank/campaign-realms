@@ -11,6 +11,7 @@ import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
 import NumberField from '../base/NumberField';
 import SegmentedControl from '../base/SegmentedControl';
+import ComboboxField from '../base/ComboboxField';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
 import AudiencePicker from '../codex/AudiencePicker';
@@ -131,11 +132,14 @@ export default function ShopEditor(props: ShopEditorProps) {
   const [error, setError] = useState<string | null>(null);
 
   const worldCreate = useMemo(() => ({ campaignId: props.campaignId, keys: context.keys, identity: props.identity, onCreated: props.reloadGraph }), [props.campaignId, context.keys, props.identity, props.reloadGraph]);
-  const itemOptions = useMemo(() => [{ value: '', label: f.pickItem }, ...context.items.map((item) => ({ value: item.ref, label: item.label }))], [context.items, f.pickItem]);
+  const itemOptions = useMemo(() => context.items.map((item) => ({ value: item.ref, label: item.label })), [context.items]);
+  // About 500 items: a searchable pick instead of a select
+  const itemPick = (label: string, ref: string, onPick: (ref: string) => void) => (
+    <ComboboxField single label={label} searchLabel={label} placeholder={f.pickItem} options={itemOptions} value={ref ? [ref] : []} onChange={(refs) => onPick(refs[0] ?? '')} clearLabel={dictionary.ui.clearSearch} noMatches={dictionary.ui.noMatches} />
+  );
   const stageOptions = useMemo(() => [{ value: '', label: f.noCondition }, ...context.stages.map((stage) => ({ value: stage.id, label: stageName(stage, dictionary.itemConditions.stages) }))], [context.stages, dictionary, f.noCondition]);
   const valueOptions = (kind: TargetKind) => {
     if (kind === 'category') return SHOP_CATEGORIES.map((category) => ({ value: category, label: t.categories[category] }));
-    if (kind === 'item') return itemOptions;
     const list = kind === 'party' ? context.parties : context.characters;
     return [{ value: '', label: f.pickWho }, ...list.map((entry) => ({ value: entry.id, label: entry.name }))];
   };
@@ -247,7 +251,7 @@ export default function ShopEditor(props: ShopEditorProps) {
                   onChange={(kind: TargetKind) => update({ kind, value: kind === 'category' ? SHOP_CATEGORIES[0] : '' })}
                   options={(['category', 'item', 'party', 'character'] as const).map((kind) => ({ value: kind, label: f.targets[kind] }))}
                 />
-                <SelectField label={f.targetValue} value={row.value} onChange={(value) => update({ value })} options={valueOptions(row.kind)} />
+                {row.kind === 'item' ? itemPick(f.targetValue, row.value, (value) => update({ value })) : <SelectField label={f.targetValue} value={row.value} onChange={(value) => update({ value })} options={valueOptions(row.kind)} />}
                 <NumberField label={f.percent} value={row.percent} onChange={(percent) => update({ percent })} min={SHOP_LIMITS.adjustment.min} max={SHOP_LIMITS.adjustment.max} />
                 <TextField label={f.note} value={row.note} onChange={(note) => update({ note })} maxLength={SHOP_LIMITS.note} />
                 <Button type="button" variant="ghost" icon="trash" aria-label={f.remove} onClick={() => setAdjustments((list) => list.filter((entry) => entry.id !== row.id))} />
@@ -267,7 +271,7 @@ export default function ShopEditor(props: ShopEditorProps) {
           const update = (change: Partial<StockRow>) => setStock((list) => list.map((entry) => (entry.id === row.id ? { ...entry, ...change } : entry)));
           return (
             <div key={row.id} className="grid gap-2 rounded-md border border-line-subtle bg-surface-sunken p-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto_6rem_6rem_7rem_auto] sm:items-end">
-              <SelectField label={f.item} value={row.ref} onChange={(ref) => update({ ref })} options={itemOptions} />
+              {itemPick(f.item, row.ref, (ref) => update({ ref }))}
               {context.stages.length > 0 ? <SelectField label={f.condition} value={row.condition} onChange={(condition) => update({ condition })} options={stageOptions} /> : <span />}
               <Checkbox label={t.unlimited} checked={row.unlimited} onChange={(unlimited) => update({ unlimited })} className="sm:pb-2" />
               <NumberField label={f.quantity} value={row.unlimited ? null : row.quantity} onChange={(quantity) => update({ quantity })} min={0} max={SHOP_LIMITS.quantity} disabled={row.unlimited} optional />

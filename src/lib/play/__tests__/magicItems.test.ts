@@ -16,7 +16,9 @@ import { wornArmor } from '../equipment';
 import { itemChargesKey } from '../itemCharges';
 import { castChoices, castingStats, itemSpellGrants, spellbookEntries, statsFor } from '../spellbook';
 import { magicWorks } from '../../items/magic';
-import { ATTUNEMENT_MAX, emptyPlayState, longRest, parsePlayState, playLimits, setAttuned } from '../state';
+import { ATTUNEMENT_MAX, DOSES_MAX, emptyPlayState, longRest, nextDose, parsePlayState, playLimits, setAttuned, setDoses } from '../state';
+import { curesOf, dosesOf, healingOf } from '../equipment';
+import { applyPlayPatch, playPatch } from '../requests';
 
 const premades = JSON.parse(readFileSync(new URL('../../../data/premade/characters.json', import.meta.url), 'utf8')) as PremadeRow[];
 // Human Fighter: Strength 17, Dexterity 14, Defense, Weapon Mastery with Greatsword, Longbow and Javelin
@@ -223,5 +225,46 @@ describe('saving throw, spell and unarmored bonuses', () => {
     const held = deriveCharacterSheet(wizard, srd, { carried: carrying('wand-of-the-war-mage-2'), worn: wornArmor({ mainHand: { ref: wand } }, get), attuned: [wand] });
     expect(held.spellcasting?.attackBonus).toBe((plain.spellcasting?.attackBonus ?? 0) + 2);
     expect(held.spellcasting?.saveDc).toBe(plain.spellcasting?.saveDc);
+  });
+});
+
+describe('items with several doses', () => {
+  const ointment = item('srd51-restorative-ointment');
+
+  it('reads the doses, healing and cures of Restorative Ointment', () => {
+    const data = srd.get('item', ointment);
+    expect(dosesOf(data)).toBe('1d4+1');
+    expect(healingOf(data)).toBe('2d8+2');
+    expect(curesOf(data)).toEqual(['poisoned']);
+    // Potions are used up at once
+    expect(dosesOf(srd.get('item', item('potion-of-healing-greater')))).toBeNull();
+  });
+
+  it('rolls the doses of a fresh jar and uses it up with the last dose', () => {
+    // Rolled 3: two left
+    expect(nextDose(undefined, 3)).toEqual({ left: 2, usedUp: false });
+    expect(nextDose(2, 99)).toEqual({ left: 1, usedUp: false });
+    expect(nextDose(1, 99)).toEqual({ left: 0, usedUp: true });
+    // A fresh one with a single dose is used up at once; rolls past the limit are capped
+    expect(nextDose(undefined, 1)).toEqual({ left: 0, usedUp: true });
+    expect(nextDose(undefined, 50).left).toBe(DOSES_MAX - 1);
+  });
+
+  it('keeps the doses of the opened jar in the play state', () => {
+    const opened = setDoses(emptyPlayState(), ointment, 2);
+    expect(opened.doses).toEqual({ [ointment]: 2 });
+    expect(parsePlayState(opened)).toEqual(opened);
+    expect(setDoses(opened, ointment, 0).doses).toBeUndefined();
+    // DM changes reach the owner entry by entry
+    const { patch, merge } = playPatch(emptyPlayState(), opened);
+    expect(applyPlayPatch(emptyPlayState(), patch, merge)?.doses).toEqual({ [ointment]: 2 });
+  });
+
+  it('rejects doses out of range or for unknown refs', () => {
+    expect(parsePlayState({ ...emptyPlayState(), doses: { [ointment]: 0 } })).toBeNull();
+    expect(parsePlayState({ ...emptyPlayState(), doses: { [ointment]: DOSES_MAX + 1 } })).toBeNull();
+    expect(parsePlayState({ ...emptyPlayState(), doses: { [ointment]: 1.5 } })).toBeNull();
+    expect(parsePlayState({ ...emptyPlayState(), doses: { 'no ref': 2 } })).toBeNull();
+    expect(parsePlayState({ ...emptyPlayState(), doses: {} })).toBeNull();
   });
 });

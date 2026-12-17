@@ -76,6 +76,17 @@ describe('magic item mechanics (plan 20261217_plan_srd_magic_items.md, M2)', () 
     expect(parseContentData('item', { bonus: { spellDc: 0 }, magic })).toBeNull();
   });
 
+  it('accepts doses and cured conditions of consumables', () => {
+    const ointment = { use: { category: 'consumable', consume: { verb: 'apply', heal: '2d8+2', doses: '1d4+1', cures: ['poisoned'] } } };
+    expect(parseContentData('item', ointment)).toEqual(ointment);
+    const consume = (extra: object) => ({ use: { category: 'consumable', consume: { verb: 'apply', ...extra } } });
+    expect(parseContentData('item', consume({ doses: 'three' }))).toBeNull();
+    expect(parseContentData('item', consume({ cures: [] }))).toBeNull();
+    expect(parseContentData('item', consume({ cures: ['poisoned', 'poisoned'] }))).toBeNull();
+    expect(parseContentData('item', consume({ cures: ['exhaustion'] }))).toBeNull();
+    expect(parseContentData('item', consume({ cures: ['sleepy'] }))).toBeNull();
+  });
+
   it('checks the sheet use of an item', () => {
     const potion = { use: { category: 'consumable', consume: { verb: 'drink', heal: '4d4+4' } } };
     expect(parseContentData('item', potion)).toEqual(potion);

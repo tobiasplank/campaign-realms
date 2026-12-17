@@ -23,6 +23,8 @@ import {
   type ItemRarity,
   type ItemSlot,
   type ConsumeVerb,
+  type CurableCondition,
+  CURABLE_CONDITIONS,
   type MonsterData,
   type SrdEdition,
   type MonsterDetail,
@@ -579,6 +581,10 @@ export interface ItemForm {
   useVerb: ConsumeVerb;
   /** Healing dice when used up ("1d4"); empty for none */
   useHeal: string;
+  /** Doses one item holds (dice, "1d4+1"); empty: used up at once */
+  useDoses: string;
+  /** Conditions a use ends */
+  useCures: CurableCondition[];
   /** Food in pounds and water in gallons it gives when used up (0 for none) */
   useFood: number;
   useWater: number;
@@ -649,6 +655,8 @@ export const blankItem = (): ItemForm => ({
   useKind: 'none',
   useVerb: 'eat',
   useHeal: '',
+  useDoses: '',
+  useCures: [],
   useFood: 0,
   useWater: 0,
   useSlots: [],
@@ -714,6 +722,8 @@ export function itemFromData(data: ItemData, lang: string): ItemForm {
     if (use.category) form.useCategory = use.category;
     form.useVerb = use.consume?.verb ?? 'eat';
     form.useHeal = use.consume?.heal ?? '';
+    form.useDoses = use.consume?.doses ?? '';
+    form.useCures = [...(use.consume?.cures ?? [])];
     form.useFood = use.nourish?.food ?? 0;
     form.useWater = use.nourish?.water ?? 0;
     form.useSlots = [...(use.slots ?? [])];
@@ -815,11 +825,12 @@ export function itemToData(form: ItemForm, lang: string): ItemData {
   // Weapons and armor get their use from the rules data
   if (form.itemKind === 'gear') {
     const heal = form.useHeal.replace(/\s+/g, '');
+    const doses = form.useDoses.replace(/\s+/g, '');
     const nourish = { ...(form.useFood > 0 ? { food: form.useFood } : {}), ...(form.useWater > 0 ? { water: form.useWater } : {}) };
     if (form.useKind === 'consume')
       data.use = {
         category: 'consumable',
-        consume: { verb: form.useVerb, ...(heal ? { heal } : {}) },
+        consume: { verb: form.useVerb, ...(heal ? { heal } : {}), ...(doses ? { doses } : {}), ...(form.useCures.length > 0 ? { cures: CURABLE_CONDITIONS.filter((condition) => form.useCures.includes(condition)) } : {}) },
         ...(Object.keys(nourish).length > 0 ? { nourish } : {}),
         // Held before it is thrown (a Bead of Force)
         ...(form.useVerb === 'throw' && form.useSlots.length > 0 ? { slots: [...form.useSlots] } : {}),

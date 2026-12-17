@@ -23,7 +23,7 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterStorySection } from '../../../lib/rules/srd521/parse';
 import type { CharacterReferences } from '../../../lib/rules/srd521/references';
 import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
-import { heal, playLimits, setEquipped, setExhaustion, setLiquids, setPacks, setStowedFuel, setAttuned, setSustenance, setPlayNotes, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
+import { heal, playLimits, setEquipped, setExhaustion, setLiquids, setPacks, setStowedFuel, setAttuned, setDoses, setCondition, setSustenance, setPlayNotes, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
 import { searchSheet } from '../../../lib/sheetSearch/search';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
@@ -291,6 +291,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                           sustenance: play.state.sustenance,
                           liquids: play.state.liquids,
                           stowedFuel: play.state.stowedFuel,
+                          doses: play.state.doses,
                           exhaustion: play.state.exhaustion ?? 0,
                           onLife: (patch) => {
                             let next = play.state;
@@ -300,6 +301,9 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                             if (patch.equipped) next = setEquipped(next, patch.equipped);
                             if (patch.packs) next = setPacks(next, patch.packs);
                             if (patch.fuel) next = setStowedFuel(next, patch.fuel.ref, patch.fuel.hours);
+                            if (patch.doses) next = setDoses(next, patch.doses.ref, patch.doses.left);
+                            for (const condition of patch.cures ?? []) next = setCondition(next, condition, false);
+                            if (patch.heal) next = heal(next, play.limits, patch.heal);
                             play.onChange(next);
                           },
                           snapshot: () => {

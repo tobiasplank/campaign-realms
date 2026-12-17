@@ -33,7 +33,7 @@ import { showToast } from '../../../lib/ui/toast';
 import { compareLabels } from '../../../lib/ui/collate';
 import { localize } from '../../../lib/srd/content';
 import type { SrdIndexEntry } from '../../../lib/campaignContent/resolve';
-import { CONSUME_VERBS, COUNTER_RECHARGES, ITEM_SLOTS, MATERIAL_GRADES, isRegain, type ItemSlot } from '../../../lib/srd/schema';
+import { CONSUME_VERBS, COUNTER_RECHARGES, CURABLE_CONDITIONS, ITEM_SLOTS, MATERIAL_GRADES, isRegain, type ItemSlot } from '../../../lib/srd/schema';
 import ComboboxField, { type ComboboxOption } from '../../base/ComboboxField';
 import { MATERIAL_POINTS } from '../../../lib/items/materials';
 import type { ClassChoice } from './OptionFields';
@@ -366,6 +366,17 @@ function ItemUseFields({ form, onChange, dictionary }: ItemFieldsProps) {
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField label={t.verb} value={form.useVerb} options={CONSUME_VERBS.map((verb) => ({ value: verb, label: dictionary.characters.equipment.verbs[verb] }))} onChange={(useVerb) => onChange({ useVerb })} />
           <TextField label={t.heal} value={form.useHeal} onChange={(useHeal) => onChange({ useHeal })} hint={t.healHint} maxLength={20} />
+          <TextField label={t.doses} value={form.useDoses} onChange={(useDoses) => onChange({ useDoses })} hint={t.dosesHint} maxLength={20} />
+          <ComboboxField
+            label={t.cures}
+            searchLabel={t.cures}
+            options={CURABLE_CONDITIONS.map((condition) => ({ value: condition, label: dictionary.contentWizard.vocabulary.conditions[condition] }))}
+            value={form.useCures}
+            onChange={(cures) => onChange({ useCures: CURABLE_CONDITIONS.filter((condition) => cures.includes(condition)) })}
+            clearLabel={dictionary.ui.clearSearch}
+            removeLabel={t.curesRemove}
+            noMatches={dictionary.ui.noMatches}
+          />
           <NumberField label={t.food} value={form.useFood} min={0} max={64} step={0.05} hint={t.foodHint} onChange={(value) => onChange({ useFood: value ?? 0 })} />
           <NumberField label={t.water} value={form.useWater} min={0} max={64} step={0.05} hint={t.waterHint} onChange={(value) => onChange({ useWater: value ?? 0 })} />
         </div>
@@ -442,6 +453,7 @@ export function itemProblem(form: ItemForm, dictionary: TranslationDictionary): 
   if (form.magic && form.chargesMax !== null && regain && !isRegain(regain)) return t.spells.regainInvalid;
   if (form.itemKind === 'gear') {
     if (form.useKind === 'consume' && form.useHeal.trim() && !validDamage(form.useHeal)) return t.diceInvalid;
+    if (form.useKind === 'consume' && form.useDoses.trim() && averageOfDice(form.useDoses) === null) return t.diceInvalid;
     if (form.useKind === 'wear' && form.useSlots.length === 0) return t.use.slotsMissing;
     return null;
   }

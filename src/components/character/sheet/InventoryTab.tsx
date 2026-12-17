@@ -24,7 +24,9 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
-import { ATTUNEMENT_MAX } from '../../../lib/play/state';
+import { ATTUNEMENT_MAX, nextDose } from '../../../lib/play/state';
+import type { ToggleCondition } from '../../../lib/play/conditions';
+import { averageOfDice } from '../../../lib/campaignContent/drafts';
 import { applyInventoryChanges, copperToCoins, type HeldItem, type TransferLine } from '../../../lib/campaign/inventory';
 import { useItemCareContext } from '../useItemCare';
 import RepairDrawer from './RepairDrawer';
@@ -43,7 +45,7 @@ import { activeStages, conditionLevel, stageName } from '../../../lib/items/cond
 import { defaultConditionOf } from '../../../lib/items/carried';
 import type { ItemFilter } from '../../../lib/campaign/offerPicker';
 import { cardKind, cardRarity } from '../../../lib/items/cards';
-import { unequip, assumedEquipped, consumeOf, EQUIPMENT_SLOTS, handednessOf, healingOf, isConsumable, refuel, setFuel, wornFromLines, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
+import { unequip, assumedEquipped, consumeOf, curesOf, dosesOf, EQUIPMENT_SLOTS, handednessOf, healingOf, isConsumable, refuel, setFuel, wornFromLines, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
 import { assignPack, containersOf, isContainer, packedCount, packItem, packsNow, packWeight, renamePack, unpackItem, type Packs } from '../../../lib/play/packs';
 import PacksPanel, { readDragged, type DraggedLine } from './PacksPanel';
 import NeedsBars, { FillSlider } from './NeedsBars';
@@ -78,10 +80,13 @@ interface InventoryTabProps {
     liquids: Record<string, number> | undefined;
     /** Hours of fuel in light sources that are not worn, by item */
     stowedFuel: Record<string, number> | undefined;
+    /** Doses left in opened items that hold several (Restorative Ointment) */
+    doses: Record<string, number> | undefined;
     exhaustion: number;
     /** Changes food and water, liquids and Exhaustion together */
     /** `fuel`: hours left in a light source that is not in a slot (`setStowedFuel`) */
-    onLife: (patch: { sustenance?: Sustenance; liquids?: Record<string, number>; exhaustion?: number; equipped?: Equipped; packs?: Packs; fuel?: { ref: string; hours: number } }) => void;
+    /** `doses`: doses left in an opened item (`setDoses`), `cures` conditions a use ended, `heal` hit points it gave: one change, so nothing overwrites another */
+    onLife: (patch: { sustenance?: Sustenance; liquids?: Record<string, number>; exhaustion?: number; equipped?: Equipped; packs?: Packs; fuel?: { ref: string; hours: number }; doses?: { ref: string; left: number }; cures?: readonly ToggleCondition[]; heal?: number }) => void;
     /** Remembers the play state now; the returned function puts it back (undo from the toast) */
     snapshot: () => () => void;
     /** Magic items the character is attuned to (`setAttuned`) */
@@ -333,24 +338,38 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   };
   const consumeItem = async (line: WornItem) => {
     const name = labels.entry('item', line.ref);
-    const verb = consumeOf(itemOf(line.ref))?.verb ?? 'apply';
+    const item = itemOf(line.ref);
+    const verb = consumeOf(item)?.verb ?? 'apply';
     const restore = equipment?.snapshot();
     try {
-      const id = await takeOne(line);
-      const nourish = itemUse(itemOf(line.ref)).nourish;
+      // Items with several doses (Restorative Ointment) are used up only with their last dose
+      const doses = equipment ? dosesOf(item) : null;
+      let dose: { left: number; usedUp: boolean } | null = null;
+      if (doses && equipment) {
+        const opened = equipment.doses?.[line.ref];
+        // A fresh one rolls its doses; a roll asked of the owner's browser counts as the average
+        const fresh = opened === undefined ? (roller?.formula('dice', formatMessage(e.dosesRoll, { item: name }), doses)?.total ?? averageOfDice(doses) ?? 1) : 1;
+        dose = nextDose(opened, fresh);
+      }
+      const id = !dose || dose.usedUp ? await takeOne(line) : null;
+      const patch: Parameters<NonNullable<typeof equipment>['onLife']>[0] = {};
+      const nourish = itemUse(item).nourish;
       if (equipment && nourish) {
         let next = equipment.sustenance;
         if (nourish.food) next = eat(next, nourish.food);
         if (nourish.water) next = drink(next, nourish.water);
-        if (next) equipment.onLife({ sustenance: next });
+        if (next) patch.sustenance = next;
       }
-      const formula = healingOf(itemOf(line.ref));
+      if (dose) patch.doses = { ref: line.ref, left: dose.left };
+      if (curesOf(item).length > 0) patch.cures = curesOf(item);
+      const formula = healingOf(item);
       if (formula && roller && equipment) {
         // Asked of the owner when a DM role uses it: their browser heals after rolling
         const entry = roller.formula('dice', formatMessage(e.healingRoll, { item: name }), formula, { then: 'heal' });
-        if (entry) equipment.onHeal(entry.total);
+        if (entry) patch.heal = entry.total;
       }
-      showUndoToast(formatMessage(e.usedVerb[verb], { item: name }), undoWith(id, restore));
+      if (equipment && Object.keys(patch).length > 0) equipment.onLife(patch);
+      showUndoToast(dose && !dose.usedUp ? formatMessage(e.usedDose, { item: name, count: dose.left }) : formatMessage(e.usedVerb[verb], { item: name }), undoWith(id, restore));
     } catch (err) {
       console.error('[inventory] Using an item failed:', err);
       showToast(e.useFailed, 'danger');
@@ -709,6 +728,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           items={consumables}
           labelOf={labelWithCondition}
           canUse={ledger !== null}
+          doses={equipment?.doses}
+          lang={lang}
           dictionary={dictionary}
           onUse={(line) => void consumeItem(line)}
           onClose={() => setUsingOpen(false)}
@@ -844,6 +865,8 @@ function ConsumablesDialog({
   items,
   labelOf,
   canUse,
+  doses,
+  lang,
   dictionary,
   onUse,
   onClose,
@@ -855,6 +878,8 @@ function ConsumablesDialog({
   items: (HeldItem & { ref: string })[];
   labelOf: (item: HeldItem) => string;
   canUse: boolean;
+  doses: Record<string, number> | undefined;
+  lang: string;
   dictionary: TranslationDictionary;
   onUse: (line: WornItem) => void;
   onClose: () => void;
@@ -902,6 +927,12 @@ function ConsumablesDialog({
                       {labelOf(entry)}
                     </span>
                     {healing && <span className="block text-2xs text-fg-muted">{formatMessage(e.heals, { dice: healing })}</span>}
+                    {curesOf(itemOf(entry.ref)).length > 0 && (
+                      <span className="block text-2xs text-fg-muted">
+                        {formatMessage(e.cures, { conditions: new Intl.ListFormat(lang, { type: 'conjunction' }).format(curesOf(itemOf(entry.ref)).map((condition) => dictionary.contentWizard.vocabulary.conditions[condition])) })}
+                      </span>
+                    )}
+                    {doses?.[entry.ref] !== undefined && <span className="block text-2xs text-fg-muted">{formatMessage(e.dosesOpen, { count: doses[entry.ref] })}</span>}
                   </span>
                   <Button
                     size="sm"

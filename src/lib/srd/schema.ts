@@ -180,6 +180,9 @@ export const CONDITIONS = [
   'unconscious',
 ] as const;
 export type Condition = (typeof CONDITIONS)[number];
+/** Conditions a consumable can end (`use.consume.cures`) */
+export type CurableCondition = Exclude<Condition, 'exhaustion'>;
+export const CURABLE_CONDITIONS = CONDITIONS.filter((condition): condition is CurableCondition => condition !== 'exhaustion');
 
 export const CREATURE_TYPES = [
   'aberration',
@@ -742,7 +745,11 @@ export interface ItemUse {
   /** Slots it can be worn in or held */
   slots?: readonly ItemSlot[];
   /** Used up when eaten, drunk, applied, thrown or scattered; `heal` rolls and heals */
-  consume?: { verb: ConsumeVerb; heal?: string };
+  /**
+   * `doses`: one item holds several (dice rolled when the first is used,
+   * Restorative Ointment 1d4 + 1); `cures`: conditions a use ends
+   */
+  consume?: { verb: ConsumeVerb; heal?: string; doses?: string; cures?: CurableCondition[] };
   /** A light source: hours of light, and the item it burns (refilled by dropping it on the slot) */
   light?: { hours: number; fuel?: string };
   /** Fuel for these items (Oil for lamps and lanterns) */
@@ -1821,7 +1828,10 @@ function checkItemUse(c: Checker, value: unknown) {
     if (u.slots !== undefined) c.listOf('use.slots', ITEM_SLOTS, u.slots, { min: 1 });
     if (u.consume !== undefined) {
       c.object('use.consume', u.consume, (k) => {
-        if (!hasOnly(k, ['verb', 'heal'])) c.fail('use.consume', 'unknown keys');
+        if (!hasOnly(k, ['verb', 'heal', 'doses', 'cures'])) c.fail('use.consume', 'unknown keys');
+        if (k.doses !== undefined && (typeof k.doses !== 'string' || !HEAL_DICE.test(k.doses))) c.fail('use.consume.doses', 'not dice');
+        // Exhaustion has levels: a use doesn't simply end it
+        if (k.cures !== undefined) c.listOf('use.consume.cures', CURABLE_CONDITIONS, k.cures, { min: 1 });
         c.oneOf('use.consume.verb', CONSUME_VERBS, k.verb);
         if (k.heal !== undefined && (typeof k.heal !== 'string' || !HEAL_DICE.test(k.heal))) c.fail('use.consume.heal', 'not dice');
       });
