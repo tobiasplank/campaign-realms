@@ -22,6 +22,6 @@ Dieses Werk enthält außerdem Material aus dem Systemreferenzdokument 5.2.1 (�
 
 Texte aus dem SRD sind in der App gekennzeichnet. Einträge, die CampaignRealms angepasst oder eine Kampagne geändert hat, sagen das; diese Änderungen sind nicht Teil des SRD. Die Texte wurden aus den PDF-Ausgaben übernommen und in strukturierte Daten zerlegt (Namen, Mechaniken, Merkmalstexte); Regelzusammenfassungen in der App, etwa zu Zuständen und Standardaktionen, beruhen auf dem SRD.
 
-Einige Kreaturen stammen aus dem SRD 5.1, weil das SRD 5.2.1 keine Entsprechung enthält; sie sind in der App mit „SRD 5.1“ gekennzeichnet. Ihre deutschen Texte sind eine eigene Übersetzung von CampaignRealms aus dem englischen SRD 5.1 und nicht Teil des SRD.
+Einige Kreaturen stammen aus dem SRD 5.1: solche, die das SRD 5.2.1 nicht enthält, und die 5.1-Fassungen von Kreaturen, die das SRD 5.2.1 unter anderem Namen überarbeitet hat; sie sind in der App mit „SRD 5.1“ gekennzeichnet. Ihre deutschen Texte sind eine eigene Übersetzung von CampaignRealms aus dem englischen SRD 5.1 und nicht Teil des SRD.
 
 CampaignRealms ist kein offizielles Produkt von Wizards of the Coast und wird von Wizards of the Coast weder unterstützt noch geprüft.

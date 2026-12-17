@@ -2591,6 +2591,8 @@ export const de: TranslationDictionary = {
     preview: { title: "Vorschau", empty: "Gib einen Namen ein, um die Vorschau zu sehen." },
     vocabulary: {
       unaligned: "gesinnungslos",
+      anyAlignment: "Beliebige Gesinnung",
+      anyNonGoodAlignment: "Beliebige nicht gute Gesinnung",
       conditions: {
         blinded: "Blind",
         charmed: "Bezaubert",

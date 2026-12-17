@@ -2589,6 +2589,8 @@ export const en = {
     preview: { title: "Preview", empty: "Fill in the name to see a preview." },
     vocabulary: {
       unaligned: "Unaligned",
+      anyAlignment: "Any alignment",
+      anyNonGoodAlignment: "Any non-good alignment",
       conditions: {
         blinded: "Blinded",
         charmed: "Charmed",

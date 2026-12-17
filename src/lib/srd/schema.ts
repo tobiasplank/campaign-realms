@@ -207,6 +207,9 @@ export const ALIGNMENTS = [
   'neutral-evil',
   'chaotic-evil',
   'unaligned',
+  // SRD 5.1 NPCs ("Any Alignment", "Any Non-Good Alignment", S6)
+  'any',
+  'any-non-good',
 ] as const;
 export type Alignment = (typeof ALIGNMENTS)[number];
 

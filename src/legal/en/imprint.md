@@ -18,6 +18,6 @@ Campaigns, characters and other content in CampaignRealms are created by their u
 
 Texts from the SRD are marked in the app. Entries adapted by CampaignRealms or changed in a campaign say so; those changes are not part of the SRD. The texts were extracted from the PDF editions and split into structured data (names, mechanics, feature texts); rule summaries in the app, such as those of conditions and standard actions, are based on the SRD.
 
-A few creatures come from the SRD 5.1 because the SRD 5.2.1 has no counterpart; the app marks them "SRD 5.1". Their German texts are CampaignRealms' own translation of the English SRD 5.1 and not part of the SRD.
+Some creatures come from the SRD 5.1: those the SRD 5.2.1 does not contain, and the 5.1 versions of creatures that the SRD 5.2.1 reworked under another name; the app marks them "SRD 5.1". Their German texts are CampaignRealms' own translation of the English SRD 5.1 and not part of the SRD.
 
 CampaignRealms is not an official Wizards of the Coast product and is neither endorsed nor reviewed by Wizards of the Coast.
