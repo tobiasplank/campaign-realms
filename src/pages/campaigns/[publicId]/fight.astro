@@ -1,0 +1,19 @@
+---
+/**
+ * The running fight on its own page (plan 20261215_plan_session_one_feedback.md,
+ * S1): full width, no intro, so the turn gets the room. One fight runs per
+ * campaign at a time, so the address carries no id. Only available when the
+ * encounters module is on.
+ */
+import EncountersPage from '../../../components/encounters/EncountersPage.astro';
+import { memberPage } from '../../../lib/campaignContent/pages';
+import { campaignPath } from '../../../lib/campaign/invites';
+import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
+
+const page = await memberPage(Astro);
+if (page instanceof Response) return page;
+const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
+if (!modules.encounters) return Astro.redirect(campaignPath(page.publicId));
+---
+
+<EncountersPage page={page} view="fight" />

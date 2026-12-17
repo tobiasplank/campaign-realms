@@ -38,8 +38,9 @@ import { parseContentRef, parseLocalizedText, SRD_RULESET, type ContentKind, typ
 import { validateContentData, validateCommonerData } from '../srd/schema';
 import { parseCharacterBuild } from '../rules/srd521/parse';
 import type { Json } from '../../types/supabase.generated';
-import { CHARACTER_OPTION_KINDS, type CampaignContentKind, type CharacterOptionKind } from '../../types/database.types';
+import type { CampaignContentKind } from '../../types/database.types';
 import { isObject } from '../validate';
+import { parseEncounterReport, type EncounterReport } from '../encounters/report';
 
 export const PAYLOAD_VERSION = 1;
 
@@ -131,7 +132,8 @@ export type ContentPayload =
   | { kind: 'quest_veil'; payload: QuestVeilPayload }
   | { kind: 'text_fragment'; payload: TextFragmentPayload }
   | { kind: 'quest_settings'; payload: QuestSettingsPayload }
-  | { kind: 'world_secret'; payload: WorldSecretPayload };
+  | { kind: 'world_secret'; payload: WorldSecretPayload }
+  | { kind: 'encounter_report'; payload: EncounterReport };
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 
@@ -360,6 +362,10 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
     const payload = parseTextFragment(value);
     return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['text_fragment'] };
   }
+  if (kind === 'encounter_report') {
+    const payload = parseEncounterReport(value);
+    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['encounter_report'] };
+  }
   if (kind === 'world_secret') {
     const payload = parseWorldSecret(value);
     return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['world_secret'] };
@@ -387,6 +393,3 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
   }
   return { ok: false, problems: [`${kind}: not supported yet`] };
 }
-
-export const isCharacterOptionKind = (kind: CampaignContentKind): kind is CharacterOptionKind =>
-  (CHARACTER_OPTION_KINDS as readonly string[]).includes(kind);

@@ -1,11 +1,18 @@
 /**
  * Books changes DM roles make to a player character in a running encounter
  * into its play state (phase P6b). Pure: the owner's browser calls it with
- * the decrypted events; the play state remembers the last booked event, so
- * each change counts once even with several tabs or a later visit.
+ * the decrypted events. From S4 on (plan
+ * 20261215_plan_session_one_feedback.md) the play state keeps the
+ * character's track of the fight (`encounter.track`): the values before it,
+ * the owner's own changes since and the values after the last booking. Each
+ * booking derives the values again from all of them (`pcTrack`), so a
+ * correction or a change taken back counts as if the first never happened,
+ * and a DM role's set wins over what the owner changed before booking it.
  */
-import { applyDamage, applyDeathSave, currentHp, heal, isDead, isDying, setCondition, setExhaustion, setTempHp, type CharacterPlayState, type PlayLimits } from '../play/state';
+import { currentHp, isDead, isDying, isStable, type CharacterPlayState, type PlayLimits } from '../play/state';
+import { OWN_CHANGES_MAX, type EncounterTrack } from '../play/encounterTrack';
 import type { EncounterEvent, PcHitPoints } from './events';
+import { ownChange, pcTrack, trackFields, withTrackFields } from './pcTrack';
 import { deriveState, type Authority } from './state';
 
 export interface BookedChanges {
@@ -24,37 +31,25 @@ export function bookEncounterChanges(
 ): BookedChanges {
   const derived = deriveState(events, authority);
   const pids = new Set(derived.combatants.filter((item) => item.characterId === characterId).map((item) => item.pid));
-  const after = state.encounter?.id === encounterId ? state.encounter.seq : 0;
-  let next = state;
-  let booked = 0;
-  let last = after;
-  for (const effect of derived.pcEffects) {
-    if (effect.seq <= after || !pids.has(effect.pid)) continue;
-    switch (effect.change) {
-      case 'damage':
-        next = applyDamage(next, limits, effect.amount, effect.critical);
-        break;
-      case 'heal':
-        next = heal(next, limits, effect.amount);
-        break;
-      case 'temp':
-        next = setTempHp(next, effect.amount);
-        break;
-      case 'condition':
-        next = setCondition(next, effect.condition, effect.on);
-        break;
-      case 'deathsave':
-        next = applyDeathSave(next, limits, effect.die);
-        break;
-      case 'exhaustion':
-        next = setExhaustion(next, (next.exhaustion ?? 0) + 1);
-        break;
-    }
-    booked++;
-    last = effect.seq;
-  }
-  return booked === 0 ? { state, booked } : { state: { ...next, encounter: { id: encounterId, seq: last } }, booked };
+  const effects = derived.pcEffects.filter((effect) => pids.has(effect.pid));
+  const marker = state.encounter?.id === encounterId ? state.encounter : null;
+  const after = marker?.seq ?? 0;
+  const fresh = effects.filter((effect) => effect.rev > after);
+  if (fresh.length === 0) return { state, booked: 0 };
+  const now = trackFields(state);
+  // Play states from before S4 kept no track: effects booked until then stay as they are
+  let track: EncounterTrack = marker?.track ?? { from: after, start: now, own: [], last: now };
+  const change = ownChange(after, track.last, now);
+  if (change) track = { ...track, own: [...track.own, change] };
+  // Too many own changes: the values now become the new start (older effects can no longer be taken back)
+  if (track.own.length > OWN_CHANGES_MAX) track = { from: after, start: now, own: [], last: now };
+  const result = pcTrack(state, limits, track.start, track.from, effects, track.own);
+  const seq = Math.max(after, ...fresh.map((effect) => effect.rev));
+  return { state: { ...withTrackFields(state, result), encounter: { id: encounterId, seq, track: { ...track, last: result } } }, booked: fresh.length };
 }
+
+/** The last encounter event booked into the play state, for the owner's report (`applied`) */
+export const bookedThrough = (state: CharacterPlayState, encounterId: string): number => (state.encounter?.id === encounterId ? state.encounter.seq : 0);
 
 /** What the owner's browser reports to the encounter */
 export function pcHitPoints(state: CharacterPlayState, limits: PlayLimits): PcHitPoints {
@@ -62,7 +57,7 @@ export function pcHitPoints(state: CharacterPlayState, limits: PlayLimits): PcHi
     hp: currentHp(state, limits),
     hpMax: limits.maxHp,
     temp: state.tempHp,
-    dying: isDying(state, limits) && !isDead(state),
+    dying: isDying(state, limits) && !isDead(state) && !isStable(state),
     dead: isDead(state),
     conditions: [...(state.conditions ?? [])],
     deathSaves: { ...state.deathSaves },

@@ -4,6 +4,9 @@
 type SupabaseClient<Database = import('./types/database.types').Database, SchemaName extends string & keyof Database = 'public' extends keyof Database ? 'public' : string & keyof Database> = import('@supabase/supabase-js').SupabaseClient<Database, SchemaName>;
 type Database = import('./types/database.types').Database;
 
+/** Build id baked in by Vite `define` (astro.config.mjs); read it through `ownBuild()` */
+declare const __REALM_BUILD__: string;
+
 declare namespace App {
   interface Locals {
     /** Language of the request, set by the middleware once the user is known */

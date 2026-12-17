@@ -26,5 +26,7 @@ export function resultText(record: AttackRecord, dictionary: TranslationDictiona
   if (record.outcome === 'miss') return t.outcomes.miss;
   if (record.outcome === 'none') return t.outcomes.none;
   if (record.later) return t.damageLater.open;
+  // A hit without damage (an Unarmed Strike of 0) says only that it hit
+  if (record.damage === 0 && record.applied === 0) return record.critical ? t.card.critical : t.outcomes.hit;
   return formatMessage(record.critical ? t.result.critical : t.result.hit, { amount: record.applied });
 }

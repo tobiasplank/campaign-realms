@@ -14,6 +14,7 @@ import { parseImageCrop, type ImageCrop } from '../images/crop';
 import { isSrdImagePath } from '../srd/overrides';
 import { parsePortraitRef, type PortraitRef } from '../rules/srd521/parse';
 import { DIFFICULTIES, type Difficulty } from './difficulty';
+import { ACT_TARGETED, isActAction, type ActAction } from '../play/standardActions';
 
 export const EVENT_VERSION = 1;
 export const COMBATANT_NAME_MAX = 80;
@@ -88,9 +89,20 @@ export type PublicEvent =
   /** DM roles show a hidden opponent with its name and picture (G7), at the latest when its first turn starts */
   | { t: 'unveil'; pid: string; name: string; image?: CombatantImage }
   /** DM roles change a player character's hit points; the owner's browser books it into the sheet (phase P6b) */
-  | { t: 'pchp'; pid: string; change: PcHpChange; amount: number; critical?: true }
-  /** The owner's browser reports the character's hit points after a change */
-  | ({ t: 'pcstate'; pid: string } & PcHitPoints)
+  | { t: 'pchp'; pid: string; change: PcHpChange; amount: number; critical?: true; lower?: true }
+  /**
+   * DM roles set a player character's hit points (S4): absolute values that
+   * win over what the owner's browser reported before booking them; `lower`
+   * lowers Exhaustion 6 to 5
+   */
+  | PcSetEvent
+  /** DM roles take back a change of theirs (`pchp`, `pcset`) or a death save roll (S4): the track is derived as if it never happened */
+  | { t: 'pcundo'; event: number }
+  /**
+   * The owner's browser reports the character's hit points after a change;
+   * `applied`: the last encounter event booked into them (S4, absent in older reports)
+   */
+  | ({ t: 'pcstate'; pid: string; applied?: number } & PcHitPoints)
   /** An attack roll with its damage roll (phase P6c); DM roles resolve it against the target's AC */
   | AttackEvent
   /** A save action (phase E5): damage rolled once, every target saves */
@@ -123,6 +135,10 @@ export type PublicEvent =
   | { t: 'deathsave'; pid: string; die: number }
   /** A player character gives up the fight, or rejoins it (phase E4) */
   | { t: 'giveup'; pid: string; on: boolean }
+  /** A standard action other than Attack and Magic (S2); Dodge lasts until the actor's next turn */
+  | ActEvent
+  /** A free roll from the dice tray in the fight (S3); in `gm` scope a DM role's hidden roll */
+  | RollEvent
   /** DM roles start a pursuit (phase E6, house rule): who flees, the lead and the first strain round */
   | { t: 'chase'; quarry: PursuitQuarry; lead: number; strainFrom: number }
   /** A combatant's move in a pursuit round, with the strain save when it is due */
@@ -143,6 +159,27 @@ export interface RerollEvent {
   pid: string;
   die: number;
   keep: (typeof REROLL_KEEPS_IN_EVENTS)[number];
+}
+
+/** A free roll from the dice tray (S3): what was rolled, by whom if a combatant rolled it */
+export interface RollEvent {
+  t: 'roll';
+  label: string;
+  roll: RolledDice;
+  pid?: string;
+}
+
+/** Longest label of a free roll */
+export const ROLL_LABEL_MAX = 80;
+
+export interface ActEvent {
+  t: 'act';
+  pid: string;
+  action: ActAction;
+  /** Help: the creature helped */
+  target?: string;
+  /** Taken as a Bonus Action (Cunning Action, Nimble Escape) */
+  cost?: 'bonus';
 }
 
 export interface MoveEvent {
@@ -201,6 +238,10 @@ export interface AttackEvent {
   conc?: true;
   /** A Bonus Action or a Reaction (G5) */
   cost?: ExtraCost;
+  /** A ranged attack (S3: the log's symbol) */
+  ranged?: true;
+  /** One more target of the attack event before it: the log shows both as one action (S3) */
+  more?: true;
 }
 
 /** A rolled formula: its dice in order and the modifier */
@@ -354,8 +395,21 @@ export const rolledTotal = (rolled: RolledDice | null | undefined) => (rolled ? 
 /** Outcome of a target's part of a save action: a success halves or prevents, a failure takes it all */
 export const saveOutcome = (total: number, dc: number, half: boolean, damage: number): AttackOutcome => (total >= dc ? (half && damage > 0 ? 'half' : 'none') : 'hit');
 
-export const PC_HP_CHANGES = ['damage', 'heal', 'temp'] as const;
+/** 'revive' corrects a death that should not have happened: `amount` hit points, `lower` lowers Exhaustion 6 to 5 (S0, B1) */
+export const PC_HP_CHANGES = ['damage', 'heal', 'temp', 'revive'] as const;
 export type PcHpChange = (typeof PC_HP_CHANGES)[number];
+
+export interface PcSetEvent {
+  t: 'pcset';
+  pid: string;
+  hp: number;
+  temp?: number;
+  deathSaves?: { successes: number; failures: number };
+  lower?: true;
+}
+
+/** Highest event number an event may name (`pcundo`, `applied`) */
+const SEQ_MAX = 1_000_000;
 
 /** Hit points of a player character as its sheet has them */
 export interface PcHitPoints {
@@ -468,7 +522,9 @@ export type DmEvent =
   /** A use of a limited ability spent (+1) or given back (-1) */
   | { t: 'use'; pid: string; key: string; delta: 1 | -1 }
   /** The d6 for a Recharge ability at the start of the creature's turn */
-  | { t: 'recharge'; pid: string; key: string; die: number };
+  | { t: 'recharge'; pid: string; key: string; die: number }
+  /** A hidden roll from the dice tray (S3) */
+  | RollEvent;
 
 /** Hit points DM roles track for a monster or NPC */
 export interface HitPoints {
@@ -522,9 +578,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 type Unknown = Record<string, unknown>;
 const isInt = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 const isText = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim() === value && value.length > 0 && value.length <= max;
-const isPid = (value: unknown): value is string => typeof value === 'string' && PID.test(value);
+export const isPid = (value: unknown): value is string => typeof value === 'string' && PID.test(value);
 const isCondition = (value: unknown): value is ToggleCondition => (TOGGLE_CONDITIONS as readonly unknown[]).includes(value);
 const only = (record: Unknown, keys: readonly string[]): boolean => Object.keys(record).every((key) => keys.includes(key));
+const parseDeathSaves = (value: unknown): { successes: number; failures: number } | null =>
+  isObject(value) && only(value, ['successes', 'failures']) && isInt(value.successes, 0, 3) && isInt(value.failures, 0, 3) ? { successes: value.successes, failures: value.failures } : null;
 
 /** Strict parser of a combatant's picture; null when malformed */
 export function parseCombatantImage(value: unknown): CombatantImage | null {
@@ -755,14 +813,15 @@ function parseTargets(value: unknown, max = ACTION_TARGETS_MAX): string[] | null
 }
 
 function parseAttack(value: Unknown): AttackEvent | null {
-  if (!only(value, ['t', 'pid', 'target', 'name', 'mode', 'dice', 'mod', 'damage', 'later', 'level', 'conc', 'cost'])) return null;
+  if (!only(value, ['t', 'pid', 'target', 'name', 'mode', 'dice', 'mod', 'damage', 'later', 'level', 'conc', 'cost', 'ranged', 'more'])) return null;
   const { pid, target, name, mode, dice, mod, damage, later } = value;
+  if ((value.ranged !== undefined && value.ranged !== true) || (value.more !== undefined && value.more !== true)) return null;
   if (!isPid(pid) || !isPid(target) || !isText(name, ATTACK_NAME_MAX) || !(ROLL_MODES as readonly unknown[]).includes(mode) || !isInt(mod, -10, 30)) return null;
   if (!isLevel(value.level) || !isConc(value.conc) || !isCost(value.cost)) return null;
   const count = mode === 'normal' ? 1 : 2;
   if (!Array.isArray(dice) || dice.length !== count || !dice.every((die) => isInt(die, 1, 20))) return null;
   const attackMode = mode as AttackMode;
-  const base = { t: 'attack' as const, pid, target, name, mode: attackMode, dice: dice as number[], mod, ...extras(value) };
+  const base = { t: 'attack' as const, pid, target, name, mode: attackMode, dice: dice as number[], mod, ...extras(value), ...(value.ranged ? { ranged: true as const } : {}), ...(value.more ? { more: true as const } : {}) };
   if (later !== undefined) return damage === null && typeof later === 'string' && later.length <= 40 && parseDamage(later) ? { ...base, damage: null, later } : null;
   if (damage === null) return { ...base, damage: null };
   const rolled = parseRolled(damage, naturalOf(attackMode, dice as number[]) === 20 ? 2 : 1);
@@ -800,6 +859,22 @@ function parseEffect(value: Unknown): EffectEvent | null {
   // Healing or damage needs targets; a spell that only starts concentration may have none
   if ((heal || damage) && targets.length === 0) return null;
   return { t: 'effect', pid: value.pid, targets, name: value.name, ...(heal ? { heal } : {}), ...(damage ? { damage } : {}), ...extras(value) };
+}
+
+function parseRoll(value: Unknown): RollEvent | null {
+  if (!only(value, ['t', 'label', 'roll', 'pid']) || !isText(value.label, ROLL_LABEL_MAX) || (value.pid !== undefined && !isPid(value.pid))) return null;
+  const roll = parseRolled(value.roll);
+  return roll ? { t: 'roll', label: value.label, roll, ...(value.pid !== undefined ? { pid: value.pid as string } : {}) } : null;
+}
+
+/** A rolled formula as events carry it, checked as readers check it; null when it doesn't fit */
+export const parseRolledDice = (value: unknown): RolledDice | null => parseRolled(value);
+
+function parseAct(value: Unknown): ActEvent | null {
+  if (!only(value, ['t', 'pid', 'action', 'target', 'cost']) || !isPid(value.pid) || !isActAction(value.action)) return null;
+  if (value.target !== undefined && (!isPid(value.target) || !ACT_TARGETED.includes(value.action))) return null;
+  if (value.cost !== undefined && value.cost !== 'bonus') return null;
+  return { t: 'act', pid: value.pid, action: value.action, ...(value.target !== undefined ? { target: value.target as string } : {}), ...(value.cost ? { cost: 'bonus' as const } : {}) };
 }
 
 export function parsePublicEvent(value: unknown): PublicEvent | null {
@@ -870,25 +945,38 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
         ? { t: 'reveal', pid: value.pid, ac: value.ac as number, hp: value.hp as number, hpMax: value.hpMax as number }
         : null;
     case 'pchp':
-      if (!only(value, ['t', 'pid', 'change', 'amount', 'critical']) || !isPid(value.pid) || !(PC_HP_CHANGES as readonly unknown[]).includes(value.change)) return null;
+      if (!only(value, ['t', 'pid', 'change', 'amount', 'critical', 'lower']) || !isPid(value.pid) || !(PC_HP_CHANGES as readonly unknown[]).includes(value.change)) return null;
       if (!isInt(value.amount, value.change === 'temp' ? 0 : 1, HP_MAX) || (value.critical !== undefined && (value.critical !== true || value.change !== 'damage'))) return null;
-      return { t: 'pchp', pid: value.pid, change: value.change as PcHpChange, amount: value.amount, ...(value.critical ? { critical: true as const } : {}) };
+      if (value.lower !== undefined && (value.lower !== true || value.change !== 'revive')) return null;
+      return { t: 'pchp', pid: value.pid, change: value.change as PcHpChange, amount: value.amount, ...(value.critical ? { critical: true as const } : {}), ...(value.lower ? { lower: true as const } : {}) };
+    case 'pcset': {
+      if (!only(value, ['t', 'pid', 'hp', 'temp', 'deathSaves', 'lower']) || !isPid(value.pid) || !isInt(value.hp, 0, HP_MAX)) return null;
+      if ((value.temp !== undefined && !isInt(value.temp, 0, HP_MAX)) || (value.lower !== undefined && value.lower !== true)) return null;
+      const saves = value.deathSaves === undefined ? undefined : parseDeathSaves(value.deathSaves);
+      if (saves === null) return null;
+      return { t: 'pcset', pid: value.pid, hp: value.hp, ...(value.temp !== undefined ? { temp: value.temp as number } : {}), ...(saves ? { deathSaves: saves } : {}), ...(value.lower ? { lower: true as const } : {}) };
+    }
+    case 'pcundo':
+      return only(value, ['t', 'event']) && isInt(value.event, 1, SEQ_MAX) ? { t: 'pcundo', event: value.event } : null;
     case 'pcstate': {
-      if (!only(value, ['t', 'pid', 'hp', 'hpMax', 'temp', 'dying', 'dead', 'conditions', 'deathSaves']) || !isPid(value.pid)) return null;
+      if (!only(value, ['t', 'pid', 'hp', 'hpMax', 'temp', 'dying', 'dead', 'conditions', 'deathSaves', 'applied']) || !isPid(value.pid)) return null;
+      if (value.applied !== undefined && !isInt(value.applied, 0, SEQ_MAX)) return null;
       if (!isInt(value.hpMax, 1, HP_MAX) || !isInt(value.hp, 0, value.hpMax as number) || !isInt(value.temp, 0, HP_MAX) || typeof value.dying !== 'boolean' || typeof value.dead !== 'boolean') return null;
       const { conditions, deathSaves } = value;
       if (!Array.isArray(conditions) || !conditions.every(isCondition) || new Set(conditions).size !== conditions.length) return null;
-      if (!isObject(deathSaves) || !only(deathSaves, ['successes', 'failures']) || !isInt(deathSaves.successes, 0, 3) || !isInt(deathSaves.failures, 0, 3)) return null;
+      const saves = parseDeathSaves(deathSaves);
+      if (!saves) return null;
       return {
         t: 'pcstate',
         pid: value.pid,
+        ...(value.applied !== undefined ? { applied: value.applied as number } : {}),
         hp: value.hp as number,
         hpMax: value.hpMax as number,
         temp: value.temp as number,
         dying: value.dying,
         dead: value.dead,
         conditions: conditions as ToggleCondition[],
-        deathSaves: { successes: deathSaves.successes, failures: deathSaves.failures },
+        deathSaves: saves,
       };
     }
     case 'cond':
@@ -912,6 +1000,10 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       return parseSaveAction(value);
     case 'effect':
       return parseEffect(value);
+    case 'act':
+      return parseAct(value);
+    case 'roll':
+      return parseRoll(value);
     case 'save': {
       if (!only(value, ['t', 'act', 'pid', 'mode', 'dice', 'mod']) || !isInt(value.act, 1, 1_000_000) || !isPid(value.pid) || !(ROLL_MODES as readonly unknown[]).includes(value.mode) || !isInt(value.mod, -10, 30)) return null;
       const count = value.mode === 'normal' ? 1 : 2;
@@ -978,6 +1070,7 @@ export function parseDmEvent(value: unknown): DmEvent | null {
       ? { t: 'recharge', pid: value.pid, key: value.key, die: value.die }
       : null;
   }
+  if (value.t === 'roll') return parseRoll(value);
   if (value.t === 'hp') {
     if (!only(value, ['t', 'pid', 'change', 'amount']) || !isPid(value.pid) || !(HP_CHANGES as readonly unknown[]).includes(value.change)) return null;
     const min = value.change === 'max' ? 1 : value.change === 'temp' ? 0 : 1;

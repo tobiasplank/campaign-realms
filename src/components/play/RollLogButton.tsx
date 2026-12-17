@@ -1,19 +1,22 @@
 /**
- * Hexagonal button at the bottom right that opens the latest rolls of the
+ * Hexagonal button at the bottom left that opens the latest rolls of the
  * signed-in user, plus a dice tray for free rolls: clicked dice stack into
  * an editable formula that is rolled with "Roll". The list lives on
  * this device only (src/lib/play/rollLog.ts), so it works with and without
- * a campaign.
+ * a campaign. On the fight page (S3) free rolls also go to `onRoll`, which
+ * sends them to the fight; DM roles may roll hidden. On campaign pages it
+ * sits beside the navigation (`.realm-workspace` rules in global.css).
  */
 import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import Button from '../base/Button';
+import Checkbox from '../base/Checkbox';
 import FloatingActionButton from '../base/FloatingActionButton';
 import Icon from '../base/Icon';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import { DIE_SIZES, localDice, type DieSize } from '../../lib/play/dice';
 import { addTrayDie, trayCounts } from '../../lib/play/diceTray';
-import { clearRollLog, restoreRollLog } from '../../lib/play/rollLog';
+import { clearRollLog, restoreRollLog, type RollEntry } from '../../lib/play/rollLog';
 import { useRollLog } from './useRollLog';
 import { formatMessage } from '../../lib/ui/format';
 import { showUndoToast } from '../../lib/ui/toast';
@@ -24,9 +27,13 @@ interface RollLogButtonProps {
   lang: Locale;
   /** Passed by islands that already hold it; Astro pages pass only `lang` */
   dictionary?: TranslationDictionary;
+  /** The fight page: free rolls also go to the fight (S3) */
+  onRoll?: (entry: RollEntry, hidden: boolean) => void;
+  /** DM roles in the fight: offer a hidden roll */
+  hiddenRolls?: boolean;
 }
 
-export default function RollLogButton({ userId, lang, dictionary: given }: RollLogButtonProps) {
+export default function RollLogButton({ userId, lang, dictionary: given, onRoll, hiddenRolls = false }: RollLogButtonProps) {
   const dictionary = given ?? getTranslations(lang);
   const t = dictionary.characters.rolls;
   const entries = useRollLog(userId);
@@ -34,6 +41,7 @@ export default function RollLogButton({ userId, lang, dictionary: given }: RollL
   const [open, setOpen] = useState(false);
   const [formula, setFormula] = useState('');
   const [invalid, setInvalid] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const panelId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const time = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' });
@@ -63,6 +71,7 @@ export default function RollLogButton({ userId, lang, dictionary: given }: RollL
     const text = formula.trim();
     const entry = roller.formula('dice', formatMessage(t.freeRoll, { dice: localDice(text.toLowerCase().replaceAll('w', 'd'), t) }), text);
     setInvalid(entry === null);
+    if (entry && onRoll) onRoll(entry, hiddenRolls && hidden);
   };
 
   return (
@@ -162,7 +171,8 @@ export default function RollLogButton({ userId, lang, dictionary: given }: RollL
               </Button>
             </form>
             {invalid && <p className="text-2xs text-danger">{t.invalidFormula}</p>}
-            <p className="text-2xs text-fg-faint">{t.deviceOnly}</p>
+            {onRoll && hiddenRolls && <Checkbox checked={hidden} onChange={setHidden} label={t.hiddenRoll} />}
+            <p className="text-2xs text-fg-faint">{onRoll ? t.inFight : t.deviceOnly}</p>
           </footer>
         </section>
       )}

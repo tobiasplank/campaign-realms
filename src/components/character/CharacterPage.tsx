@@ -28,6 +28,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import { PLAY_STATE_SHARE, type ApprovalRecord, type CharacterRecord } from '../../lib/characters/wire';
 import { shareSection } from '../../lib/characters/sharing';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
+import { campaignPath } from '../../lib/campaign/invites';
 import { characterConformPath, characterEditPath, characterLevelUpPath, characterPath, characterCheckpointsPath } from '../../lib/characters/paths';
 import { earnedLevel, levelUpAvailable, xpForLevel } from '../../lib/rules/srd521/advancement';
 import XpBar from '../play/XpBar';
@@ -499,6 +500,8 @@ function View({
       dropOwnXp={inCampaign}
       encounterLink={inCampaign && record.campaignId ? { campaignId: record.campaignId, characterId: record.id, identity } : null}
       requestLink={requestLink}
+      channel={`character:${record.id}`}
+      fightHref={inCampaign && campaign ? `${campaignPath(campaign.publicId)}/fight` : null}
     >
       {body}
     </PlaySession>

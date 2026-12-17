@@ -7,6 +7,7 @@ import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../lib/supabase';
 import { listen, realtimeAvailable } from '../../lib/realtime/hub';
 import { isUuid } from '../../lib/validate';
+import { ownBuild } from '../../lib/realtime/signal';
 
 const HEARTBEAT_MS = 25_000;
 
@@ -22,6 +23,8 @@ const HEARTBEAT_MS = 25_000;
  * and the server relays from the private topics. Events:
  *   change   { table, op, campaign }
  *   revoked  { campaign }  membership ended; the campaign stream stops
+ *   build    { id }        first event of every stream: the server's build,
+ *                          so open pages notice a deploy (S0b)
  */
 export const GET: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -78,6 +81,7 @@ export const GET: APIRoute = async (context) => {
 
       // Tell the client how long to wait before reconnecting.
       write('retry: 5000\n\n');
+      send('build', { id: ownBuild() });
 
       stopUser = listen(`user:${user.id}`, (signal) => {
         send('change', signal);

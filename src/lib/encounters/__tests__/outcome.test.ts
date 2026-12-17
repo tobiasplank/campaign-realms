@@ -74,7 +74,8 @@ describe('save actions and effects', () => {
     expect(state.pcEffects.at(-1)).toMatchObject({ change: 'heal', amount: 12 });
     expect(state.combatants.find((item) => item.pid === 'bram')?.concentrating).toBe(true);
     state = deriveState([...opening, effect, ev({ t: 'resolve', attack: effect.seq, target: 'bram', outcome: 'void', amount: 0, override: true })], authority);
-    expect(state.pcEffects.at(-1)).toMatchObject({ change: 'damage', amount: 12 });
+    // Taken back: the one healing effect counts nothing any more (S4)
+    expect(state.pcEffects.filter((item) => item.attack)).toEqual([expect.objectContaining({ seq: effect.seq, change: 'heal', amount: 0 })]);
   });
 
   it('applies automatic damage of a player on a monster at once; DM roles undo or correct it (G3)', () => {

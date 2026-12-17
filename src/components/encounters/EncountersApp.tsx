@@ -1,7 +1,8 @@
 /**
- * Encounters page (phase P5): DM roles prepare encounters (P5c), start a
+ * Encounters pages (phase P5): DM roles prepare encounters (P5c), start a
  * prepared or a quick one and run it (P5d); players follow the running one
- * and roll their own initiative. Prepared encounters are DM-only campaign
+ * and roll their own initiative. The running fight lives on its own page
+ * (`view` 'fight', plan session one feedback S1); the list page points there. Prepared encounters are DM-only campaign
  * content; running encounters are encrypted events. Everything is
  * decrypted in the browser.
  */
@@ -16,8 +17,10 @@ import type { CampaignCharacterRecord, CharacterRecord } from '../../lib/charact
 import type { ContentSource } from '../../lib/rules/srd521/content';
 import { loadCharacterSheets, type DerivedSheet } from '../../lib/encounters/initiative';
 import { sheetSaves, sheetSpellActions, type SpellAction } from '../../lib/encounters/actions';
+import { sheetFeatureActions, type FeatureAction } from '../../lib/encounters/features';
+import { itemSpellGrants } from '../../lib/play/spellbook';
 import type { Ability } from '../../lib/srd/schema';
-import CharacterLink, { type OwnPlay } from './CharacterLink';
+import CharacterLink, { type OwnPlay, type PlayBlock } from './CharacterLink';
 import { loadNpcCombatStats, sheetAttackOptions } from '../../lib/encounters/npcCombat';
 import type { AttackOption, CombatantImage } from '../../lib/encounters/events';
 import { loadCombatantImages, loadNpcPortraits, srdCombatantImage } from '../../lib/encounters/images';
@@ -26,7 +29,7 @@ import { loadStatBlock } from '../../lib/companions/creatures';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
-import { showToast } from '../../lib/ui/toast';
+import { queueToast, showToast } from '../../lib/ui/toast';
 import { campOf, PARTICIPANT_LABEL_MAX, participantKey, type EncounterPayload, type EncounterSide, type ParticipantSource, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { fightParam, parseFightParam } from '../../lib/world/secret';
 import { fightLabelTarget, takeHandoff } from '../../lib/ui/handoff';
@@ -46,7 +49,7 @@ import { buildLaunch, rewardPlan } from '../../lib/encounters/launch';
 import { computeReward, factsKey, opponentGroups, opponentsXp, rewardXp } from '../../lib/encounters/reward';
 import { difficultyOf, partyBudget, type Difficulty } from '../../lib/encounters/difficulty';
 import { concealOpponents, playerView } from '../../lib/encounters/conceal';
-import { saveEncounterSettings, type EncounterModuleSettings, type ReactionSeconds } from '../../lib/encounters/settings';
+import { saveEncounterSettings, type EncounterModuleSettings, type HistoryKeep, type ReactionSeconds } from '../../lib/encounters/settings';
 import { DEFAULT_PURSUIT, sheetChase, type ChaseValues } from '../../lib/encounters/pursuit';
 import type { LootMode } from '../../lib/encounters/prepared';
 import { loadOpponentFacts } from '../../lib/encounters/opponents';
@@ -68,11 +71,17 @@ import EncounterRun from './EncounterRun';
 import EncounterSummary, { addEndMark, useEndMarks } from './EncounterSummary';
 import ParticipantPicker from './ParticipantPicker';
 import { useNpcBooking } from './useNpcBooking';
+import FightHistory from './FightHistory';
+import { useFightHistory, useReportWriter } from './useFightReports';
 
 interface EncountersAppProps {
   lang: Locale;
   userId: string;
   campaignId: string;
+  /** `/campaigns/<public_id>`, for the fight, list and distribution pages */
+  campaignBase: string;
+  /** 'list': prepared encounters and the end screen; 'fight': the running fight (S1); 'history': ended fights (S1b) */
+  view: 'list' | 'fight' | 'history';
   isDm: boolean;
   records: CampaignCharacterRecord[];
   /** The reader's own characters in this campaign */
@@ -85,6 +94,12 @@ interface EncountersAppProps {
   lootMode: LootMode;
   /** Seconds players have to answer a reaction prompt, 0 for none (module options, G5) */
   reactionSeconds: ReactionSeconds;
+  /** Reports of ended fights the campaign keeps (module options, S1b) */
+  history: HistoryKeep;
+  /** DM roles may roll hidden in a fight (module options, S3) */
+  hiddenRolls: boolean;
+  /** Owners and co-owners: they alone switch hidden rolls */
+  canManage: boolean;
 }
 
 const PREPARED_TABLES = ['campaign_content'] as const;
@@ -94,6 +109,9 @@ const RUNNING_TABLES = ['campaign_encounters', 'campaign_encounter_events', 'cam
 type Editing = { id: string | null } | { quick: true; extra?: PreparedParticipant; pursuit?: true } | null;
 
 const ENCOUNTER_PARAM = 'encounter';
+
+const fightHref = (base: string) => `${base}/fight`;
+const listHref = (base: string) => `${base}/encounters`;
 
 function editingFromUrl(): Editing {
   if (typeof window === 'undefined') return null;
@@ -129,10 +147,21 @@ function useCharacterSheets(props: EncountersAppProps, identity: Identity, keys:
 }
 
 /** Weapon attacks, spells, saves and armor class from the derived sheets (phase P6c, E5) */
-function useSheetCombat(sheets: ReadonlyMap<string, DerivedSheet>, dictionary: TranslationDictionary, lang: string) {
-  return useMemo(() => {
+function useSheetCombat(sheets: ReadonlyMap<string, DerivedSheet>, dictionary: TranslationDictionary, lang: string, ownPlay: ReadonlyMap<string, OwnPlay>) {
+  // Item spells count what the owner wears (S2); only the reader's own characters have a play state here
+  const equippedKey = [...ownPlay].map(([id, play]) => `${id}:${JSON.stringify(play.state.equipped ?? {})}`).join('|');
+  const spells = useMemo(() => {
+    const result = new Map<string, SpellAction[]>();
+    for (const [id, { sheet, content }] of sheets) {
+      const grants = itemSpellGrants(sheet.carried ?? sheet.equipment.items, ownPlay.get(id)?.state.equipped, content);
+      result.set(id, sheetSpellActions(sheet, content, lang, grants));
+    }
+    return result;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed when worn items change, not on every play state save
+  }, [sheets, lang, equippedKey]);
+  const rest = useMemo(() => {
     const attacks = new Map<string, AttackOption[]>();
-    const spells = new Map<string, SpellAction[]>();
+    const features = new Map<string, FeatureAction[]>();
     const armor = new Map<string, number>();
     const speed = new Map<string, number>();
     const saves = new Map<string, Record<Ability, number>>();
@@ -142,17 +171,20 @@ function useSheetCombat(sheets: ReadonlyMap<string, DerivedSheet>, dictionary: T
       armor.set(id, sheet.armorClass.value);
       speed.set(id, sheet.speed);
       saves.set(id, sheetSaves(sheet));
-      attacks.set(id, sheetAttackOptions(sheet, content, lang, dictionary.characters.play.unarmedStrike));
-      spells.set(id, sheetSpellActions(sheet, content, lang));
+      attacks.set(id, sheetAttackOptions(sheet, content, lang, dictionary.characters.play.unarmedStrike, dictionary.encounters.attack.offHandName));
+      features.set(id, sheetFeatureActions(sheet, content, lang, { unarmed: dictionary.characters.play.unarmedStrike, featureAttack: dictionary.encounters.attack.featureAttackName }));
     }
-    return { attacks, spells, armor, speed, saves, chase };
+    return { attacks, features, armor, speed, saves, chase };
   }, [sheets, dictionary, lang]);
+  return useMemo(() => ({ ...rest, spells }), [rest, spells]);
 }
 
 /** Play states of the reader's own characters in the encounter, reported by their links */
 function useOwnPlay() {
   const [plays, setPlays] = useState<ReadonlyMap<string, OwnPlay>>(new Map());
-  const report = useCallback((characterId: string, play: OwnPlay | null) => {
+  // Own characters whose play state can't be written here, with the reason (S0, B4)
+  const [blocked, setBlocked] = useState<ReadonlyMap<string, PlayBlock>>(new Map());
+  const report = useCallback((characterId: string, play: OwnPlay | null, reason?: PlayBlock) => {
     setPlays((previous) => {
       if (!play && !previous.has(characterId)) return previous;
       const next = new Map(previous);
@@ -160,12 +192,19 @@ function useOwnPlay() {
       else next.delete(characterId);
       return next;
     });
+    setBlocked((previous) => {
+      if (previous.get(characterId) === reason) return previous;
+      const next = new Map(previous);
+      if (reason) next.set(characterId, reason);
+      else next.delete(characterId);
+      return next;
+    });
   }, []);
-  return [plays, report] as const;
+  return [plays, report, blocked] as const;
 }
 
 /** Links the reader's own characters in the running encounter to their play state */
-function OwnCharacterLinks({ props, identity, dictionary, sheets, loaded, onPlay }: { props: EncountersAppProps; identity: Identity; dictionary: TranslationDictionary; sheets: ReadonlyMap<string, DerivedSheet>; loaded: LoadedEncounter | null; onPlay: (characterId: string, play: OwnPlay | null) => void }) {
+function OwnCharacterLinks({ props, identity, dictionary, sheets, loaded, onPlay }: { props: EncountersAppProps; identity: Identity; dictionary: TranslationDictionary; sheets: ReadonlyMap<string, DerivedSheet>; loaded: LoadedEncounter | null; onPlay: (characterId: string, play: OwnPlay | null, blocked?: PlayBlock) => void }) {
   const present = useMemo(
     () => (loaded?.encounter ? new Set(deriveState(loaded.events, loaded.authority).combatants.flatMap((item) => (item.characterId ? [item.characterId] : []))) : new Set<string>()),
     [loaded],
@@ -206,6 +245,39 @@ function useRunningEncounter(campaignId: string, identity: Identity) {
   return { loaded, failed, reload };
 }
 
+/** List page while a fight runs: the way to it (S1) */
+function RunningBanner({ t, title, href }: { t: TranslationDictionary['encounters']; title: string; href: string }) {
+  return (
+    <section className="flex flex-wrap items-center gap-3 rounded-xl border border-line-accent bg-surface-hover px-4 py-3" aria-labelledby="fight-running">
+      <Icon name="swords" className="text-accent" />
+      <div className="min-w-0 flex-1">
+        <p id="fight-running" className="text-sm font-semibold text-fg">
+          {formatMessage(t.stage.running, { title: title || t.run.untitled })}
+        </p>
+        <p className="text-xs text-fg-secondary">{t.stage.runningHint}</p>
+      </div>
+      <a className="realm-btn realm-btn--primary realm-btn--md" href={href}>
+        <Icon name="chevron-right" />
+        {t.stage.join}
+      </a>
+    </section>
+  );
+}
+
+/** Fight page without a running fight: back to the list (S1) */
+function NoFight({ t, href }: { t: TranslationDictionary['encounters']; href: string | null }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <p className="text-sm text-fg-muted">{t.stage.noneRunning}</p>
+      {href && (
+        <a className="realm-btn realm-btn--secondary realm-btn--sm" href={href}>
+          {t.stage.toList}
+        </a>
+      )}
+    </div>
+  );
+}
+
 function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & { identity: Identity; dictionary: TranslationDictionary }) {
   const t = dictionary.encounters;
   const [keys, setKeys] = useState<CampaignKeys | null>(null);
@@ -241,9 +313,9 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   useNpcBooking({ campaignId: props.campaignId, identity, keys, loaded: running.loaded, sources: props.sources, enabled: true });
   const sheets = useCharacterSheets(props, identity, keys);
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
-  const combat = useSheetCombat(sheets, dictionary, props.lang);
-  const [ownPlay, reportPlay] = useOwnPlay();
-  const [moduleSettings, setModuleSettings] = useState<EncounterModuleSettings>({ lootMode: props.lootMode, reactionSeconds: props.reactionSeconds });
+  const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
+  const combat = useSheetCombat(sheets, dictionary, props.lang, ownPlay);
+  const [moduleSettings, setModuleSettings] = useState<EncounterModuleSettings>({ lootMode: props.lootMode, reactionSeconds: props.reactionSeconds, history: props.history, hiddenRolls: props.hiddenRolls });
   const lootDefault = moduleSettings.lootMode;
   const changeSettings = async (change: Partial<EncounterModuleSettings>) => {
     const before = moduleSettings;
@@ -329,9 +401,9 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         ...(!lost && reward.trinket ? { trinkets: [reward.trinket] } : {}),
         ...(result ? { result } : {}),
       });
-      window.location.assign(window.location.pathname.replace(/\/encounters\/?$/, '/players/distribute') + '?loot=1');
+      window.location.assign(`${props.campaignBase}/players/distribute?loot=1`);
     },
-    [keys, props.campaignId, lootContext, defeatedFacts],
+    [keys, props.campaignId, props.campaignBase, lootContext, defeatedFacts],
   );
 
   // `?start=<id>` (from the planning module) opens the start form of a prepared encounter once
@@ -361,7 +433,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       showToast(t.fightMissing, 'warning');
       return;
     }
-    if (running.loaded.encounter) void addToRunning(option, fight.label || undefined);
+    if (running.loaded.encounter) void addToRunning(option, fight.label || undefined, true);
     else {
       setEditing({ quick: true, extra: { key: participantKey(), source: fight.source, ref: fight.ref, count: 1, side: 'enemies', ...(fight.label ? { label: fight.label } : {}) } });
     }
@@ -417,7 +489,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       }),
     [parties.memberships, characterNames],
   );
-  const campaignBase = typeof window === 'undefined' ? '' : window.location.pathname.replace(/\/encounters\/?$/, '');
+  const campaignBase = props.campaignBase;
   const details = useCallback(
     (option: Pick<SourceOption, 'source' | 'ref' | 'name'>) => (
       <ParticipantDetails
@@ -532,17 +604,16 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       // A prepared pursuit starts right away (phase E6)
       if (payload.pursuit) events.push({ scope: 'all', event: { t: 'chase', ...payload.pursuit } });
       await launchEncounter(props.campaignId, keys, events);
-      showToast(t.started);
-      setEditing(null);
+      queueToast(t.started);
       setStarting(null);
-      running.reload();
       // The list sorts and filters by when a prepared encounter was last played
       const stored = preparedId ? prepared?.find((item) => item.id === preparedId) : undefined;
       if (stored) {
-        void savePreparedEncounter(props.campaignId, { ...stored.payload, playedAt: new Date().toISOString() }, stored, keys, identity)
-          .then(reload)
-          .catch((err) => console.error('[encounters] Marking the encounter as played failed:', err));
+        await savePreparedEncounter(props.campaignId, { ...stored.payload, playedAt: new Date().toISOString() }, stored, keys, identity).catch((err: unknown) =>
+          console.error('[encounters] Marking the encounter as played failed:', err),
+        );
       }
+      window.location.assign(fightHref(props.campaignBase));
     } catch (err) {
       console.error('[encounters] Starting failed:', err);
       showToast(err instanceof EventCheckError ? eventProblemText(err) : t.startFailed, 'danger');
@@ -553,7 +624,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   };
 
   /** Adds participants to the running encounter (monsters roll at once) */
-  const addToRunning = async (option: SourceOption, label?: string) => {
+  const addToRunning = async (option: SourceOption, label?: string, fromLink = false) => {
     const encounter = running.loaded?.encounter;
     if (!keys || !encounter || !running.loaded) return;
     const state = deriveState(running.loaded.events, running.loaded.authority);
@@ -575,6 +646,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       await appendEvents(props.campaignId, encounter.id, keys, events, state.combatants.length);
       showToast(formatMessage(t.joined, { name: label || option.name }));
       running.reload();
+      if (props.view === 'list' && fromLink) window.location.assign(fightHref(props.campaignBase));
     } catch (err) {
       console.error('[encounters] Adding failed:', err);
       showToast(err instanceof EventCheckError ? eventProblemText(err) : t.run.sendFailed, 'danger');
@@ -618,6 +690,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const finished = running.loaded?.encounter ? null : (running.loaded?.ended ?? null);
   const endMarks = useEndMarks(finished?.id ?? null);
   const finishedState = useMemo(() => (finished && running.loaded ? deriveState(running.loaded.events, running.loaded.authority) : null), [finished, running.loaded]);
+  useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, moduleSettings.history !== 0);
   const [distributing, setDistributing] = useState(false);
   const distribute = (state: EncounterState) => {
     if (finished) endMarks.add('distributed');
@@ -634,7 +707,28 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   if (!prepared || !sources || !keys || !running.loaded) return <Icon name="loader" className="animate-spin text-accent" />;
 
   const live = running.loaded.encounter ? { ...running.loaded, encounter: running.loaded.encounter } : null;
-  if (live) {
+  const summary = finished && finishedState && !endMarks.closed && (
+    <EncounterSummary
+      dictionary={dictionary}
+      lang={props.lang}
+      state={finishedState}
+      endedAt={finished.endedAt}
+      portraits={portraits}
+      onClose={() => endMarks.add('closed')}
+      onDistribute={() => distribute(finishedState)}
+      distributed={endMarks.distributed}
+      busy={distributing}
+    />
+  );
+  if (props.view === 'fight' && !live)
+    return (
+      <div className="space-y-6">
+        {summary}
+        <NoFight t={t} href={listHref(props.campaignBase)} />
+      </div>
+    );
+  const banner = live && props.view === 'list' ? <RunningBanner t={t} title={deriveState(live.events, live.authority).title} href={fightHref(props.campaignBase)} /> : null;
+  if (live && props.view === 'fight') {
     const state = deriveState(live.events, live.authority);
     // Characters and NPCs are single persons: once in the encounter, they can't be added again
     const taken = new Set(
@@ -656,10 +750,13 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       pcSpeed={combat.speed}
       pcSheets={sheets}
       reactionSeconds={moduleSettings.reactionSeconds}
+      hiddenRolls={moduleSettings.hiddenRolls}
         pcSaves={combat.saves}
         pcSpells={combat.spells}
+        pcFeatures={combat.features}
         pcChase={combat.chase}
         ownPlay={ownPlay}
+        blockedPlay={blockedPlay}
         portraits={portraits}
         pictureFor={pictureFor}
         loaded={live}
@@ -692,6 +789,8 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         ? (prepared.find((item) => item.id === editing.id)?.payload ?? null)
         : null;
     return (
+      <div className="space-y-6">
+      {banner}
       <EncounterWizard
         key={quick ? (editing.pursuit ? 'quick-pursuit' : 'quick') : (editing.id ?? 'new')}
         dictionary={dictionary}
@@ -712,24 +811,14 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         cancelHref={window.location.pathname}
         onSubmit={(payload, surprised) => void (quick ? start(payload, surprised) : save(payload))}
       />
+      </div>
     );
   }
 
   return (
     <div className="space-y-8">
-    {finished && finishedState && !endMarks.closed && (
-      <EncounterSummary
-        dictionary={dictionary}
-        lang={props.lang}
-        state={finishedState}
-        endedAt={finished.endedAt}
-        portraits={portraits}
-        onClose={() => endMarks.add('closed')}
-        onDistribute={() => distribute(finishedState)}
-        distributed={endMarks.distributed}
-        busy={distributing}
-      />
-    )}
+    {banner}
+    {summary}
     <EncounterList
       dictionary={dictionary}
       lang={props.lang}
@@ -739,10 +828,15 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       partyMembers={partyMembers}
       starting={starting}
       busy={busy}
+      fightRunning={live !== null}
       lootMode={lootDefault}
       onLootMode={(mode) => void changeSettings({ lootMode: mode })}
       reactionSeconds={moduleSettings.reactionSeconds}
       onReactionSeconds={(seconds) => void changeSettings({ reactionSeconds: seconds })}
+      history={moduleSettings.history}
+      onHistory={(keep) => void changeSettings({ history: keep })}
+      hiddenRolls={moduleSettings.hiddenRolls}
+      onHiddenRolls={props.canManage ? (on) => void changeSettings({ hiddenRolls: on }) : undefined}
       onQuick={() => setEditing({ quick: true })}
       onQuickPursuit={() => setEditing({ quick: true, pursuit: true })}
       onNew={() => setEditing({ id: null })}
@@ -766,8 +860,8 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
   }, [props.campaignId, identity]);
   const sheets = useCharacterSheets(props, identity, keys);
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
-  const combat = useSheetCombat(sheets, dictionary, props.lang);
-  const [ownPlay, reportPlay] = useOwnPlay();
+  const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
+  const combat = useSheetCombat(sheets, dictionary, props.lang, ownPlay);
   const portraits = useCharacterPortraits(props.records, keys);
   // The end screen of the encounter that ended last (G7)
   const finished = running.loaded?.encounter ? null : (running.loaded?.ended ?? null);
@@ -775,15 +869,21 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
   // Opponents still hidden when the fight ended stay unknown to players
   const finishedState = useMemo(() => (finished && running.loaded ? playerView(deriveState(running.loaded.events, running.loaded.authority)) : null), [finished, running.loaded]);
 
+  // Players have nothing else on the list page: a running fight takes them to its page (S1)
+  const toFight = props.view === 'list' && !!running.loaded?.encounter;
+  useEffect(() => {
+    if (toFight) window.location.replace(fightHref(props.campaignBase));
+  }, [toFight, props.campaignBase]);
+
   if (running.failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
-  if (!running.loaded || !keys) return <Icon name="loader" className="animate-spin text-accent" />;
+  if (!running.loaded || !keys || toFight) return <Icon name="loader" className="animate-spin text-accent" />;
   if (!running.loaded.encounter)
     return (
       <div className="space-y-4">
         {finished && finishedState && !endMarks.closed && (
           <EncounterSummary dictionary={dictionary} lang={props.lang} state={finishedState} endedAt={finished.endedAt} portraits={portraits} onClose={() => endMarks.add('closed')} />
         )}
-        <p className="text-sm text-fg-muted">{t.playerWaiting}</p>
+        {props.view === 'fight' ? <NoFight t={t} href={null} /> : <p className="text-sm text-fg-muted">{t.playerWaiting}</p>}
       </div>
     );
   return (
@@ -802,10 +902,13 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
       pcSpeed={combat.speed}
       pcSheets={sheets}
       reactionSeconds={props.reactionSeconds}
+      hiddenRolls={props.hiddenRolls}
       pcSaves={combat.saves}
       pcSpells={combat.spells}
+      pcFeatures={combat.features}
       pcChase={combat.chase}
       ownPlay={ownPlay}
+      blockedPlay={blockedPlay}
       portraits={portraits}
       loaded={{ ...running.loaded, encounter: running.loaded.encounter }}
       onChanged={running.reload}
@@ -814,11 +917,36 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
   );
 }
 
+/** Ended fights for every member; DM browsers fill in missing reports (S1b) */
+function HistoryEncounters({ identity, dictionary, ...props }: EncountersAppProps & { identity: Identity; dictionary: TranslationDictionary }) {
+  const [keys, setKeys] = useState<CampaignKeys | null>(null);
+  const [keysFailed, setKeysFailed] = useState(false);
+  useEffect(() => {
+    void ensureCampaignKeys(props.campaignId, identity)
+      .then(setKeys)
+      .catch((err) => {
+        console.error('[encounters] Opening the keys failed:', err);
+        setKeysFailed(true);
+      });
+  }, [props.campaignId, identity]);
+  const portraits = useCharacterPortraits(props.records, keys);
+  const { history, failed } = useFightHistory(props.campaignId, keys, identity, props.isDm && props.history !== 0);
+  return <FightHistory dictionary={dictionary} lang={props.lang} history={history} failed={failed || keysFailed} portraits={portraits} listHref={listHref(props.campaignBase)} />;
+}
+
 export default function EncountersApp(props: EncountersAppProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
-      {(identity) => (props.isDm ? <DmEncounters {...props} identity={identity} dictionary={dictionary} /> : <PlayerEncounters {...props} identity={identity} dictionary={dictionary} />)}
+      {(identity) =>
+        props.view === 'history' ? (
+          <HistoryEncounters {...props} identity={identity} dictionary={dictionary} />
+        ) : props.isDm ? (
+          <DmEncounters {...props} identity={identity} dictionary={dictionary} />
+        ) : (
+          <PlayerEncounters {...props} identity={identity} dictionary={dictionary} />
+        )
+      }
     </IdentityGate>
   );
 }

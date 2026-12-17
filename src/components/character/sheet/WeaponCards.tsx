@@ -34,6 +34,7 @@ import ConditionRing from './ConditionRing';
 import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter } from './searchContext';
 import { formatMeasure } from '../../../lib/ui/units';
+import { useSheetFight } from '../../play/SheetFight';
 
 type Hands = 'none' | 'main' | 'off' | 'both';
 
@@ -132,6 +133,8 @@ function WeaponCard({
   onDetails: () => void;
 }) {
   const play = dictionary.characters.play;
+  // While the character fights, the fight's panel rolls its attacks (S2)
+  const fight = useSheetFight();
   const rolls = dictionary.characters.rolls;
   const conditionTexts = dictionary.itemConditions;
   // The last attack roll of this card: damage follows it (critical after a natural 20)
@@ -226,7 +229,13 @@ function WeaponCard({
         />
       )}
 
-      {roller && (
+      {fight ? (
+        <div className="realm-cover__keep flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="secondary" icon="swords" disabled={!!blocked} title={play.inFightHint} onClick={() => fight.act({ kind: 'attack', ref: attack.ref })}>
+            {play.inFight}
+          </Button>
+        </div>
+      ) : roller && (
         <div className="realm-cover__keep flex flex-wrap items-center gap-2">
           <Button size="sm" variant="secondary" icon="dices" disabled={!!blocked} onClick={rollAttack}>
             {formatMessage(play.rollAttack, { bonus: labels.modifier(attack.attackBonus) })}

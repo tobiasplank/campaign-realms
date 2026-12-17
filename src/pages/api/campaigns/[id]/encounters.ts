@@ -8,6 +8,9 @@
  *       DM role ids and the owners of the campaign's player characters.
  *       Without a running one, the encounter that ended last (within
  *       ENDED_SHOWN_HOURS) and its events, for the end screen (plan G7)
+ *       ?encounter=<id>  that ended encounter instead, with the events still
+ *                        stored (fight reports written afterwards, S1b)
+ *       ?history=1       the ended encounters: ids, start and end (S1b)
  * POST  { action: 'start' }                        DM roles: start one
  *       { action: 'end', encounterId }             DM roles: end it
  *       { action: 'append', encounterId, scope, keyVersion, iv, ciphertext }
@@ -25,6 +28,9 @@ const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 /** Encounters the log names at most */
 const TITLES_MAX = 200;
+
+/** Ended encounters the history lists at most */
+const HISTORY_MAX = 500;
 
 /** How long the end screen of the last encounter stays available */
 const ENDED_SHOWN_HOURS = 12;
@@ -56,6 +62,25 @@ export const GET: APIRoute = async (context) => {
     return json({ success: true, starts: (starts ?? []).map((row) => ({ encounterId: row.encounter_id, keyVersion: row.key_version, iv: row.iv, ciphertext: row.ciphertext })) });
   }
 
+  // ?history=1: the ended encounters, newest first; their reports are campaign content (S1b)
+  if (context.url.searchParams.has('history')) {
+    const { data: rows, error: historyError } = await supabase
+      .from('campaign_encounters')
+      .select('id, started_at, ended_at')
+      .eq('campaign_id', campaignId)
+      .eq('status', 'ended')
+      .order('ended_at', { ascending: false })
+      .limit(HISTORY_MAX);
+    if (historyError) {
+      console.error('[encounters] Loading the history failed:', historyError.code);
+      return contentError('loadFailed', 500, locale);
+    }
+    return json({ success: true, fights: (rows ?? []).flatMap((row) => (row.ended_at ? [{ id: row.id, startedAt: row.started_at, endedAt: row.ended_at }] : [])) });
+  }
+
+  const wanted = context.url.searchParams.get('encounter');
+  if (wanted !== null && !UUID.test(wanted)) return contentError('invalidRequest', 400, locale);
+
   const [{ data: encounter, error }, { data: members }, { data: characters }] = await Promise.all([
     supabase.from('campaign_encounters').select('id, started_at, started_by').eq('campaign_id', campaignId).eq('status', 'running').maybeSingle(),
     supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
@@ -68,17 +93,10 @@ export const GET: APIRoute = async (context) => {
   if (!members || members.length === 0) return contentError('notFound', 404, locale);
 
   let ended: EndedEncounter | null = null;
-  if (!encounter) {
+  if (!encounter || wanted) {
     const since = new Date(Date.now() - ENDED_SHOWN_HOURS * 3_600_000).toISOString();
-    const { data: last, error: endedError } = await supabase
-      .from('campaign_encounters')
-      .select('id, started_at, started_by, ended_at')
-      .eq('campaign_id', campaignId)
-      .eq('status', 'ended')
-      .gte('ended_at', since)
-      .order('ended_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const query = supabase.from('campaign_encounters').select('id, started_at, started_by, ended_at').eq('campaign_id', campaignId).eq('status', 'ended');
+    const { data: last, error: endedError } = await (wanted ? query.eq('id', wanted) : query.gte('ended_at', since).order('ended_at', { ascending: false }).limit(1)).maybeSingle();
     if (endedError) {
       console.error('[encounters] Loading the last encounter failed:', endedError.code);
       return contentError('loadFailed', 500, locale);
@@ -87,7 +105,8 @@ export const GET: APIRoute = async (context) => {
   }
 
   let events: EncounterEnvelope[] = [];
-  const shown = encounter?.id ?? ended?.id;
+  if (wanted && !ended) return contentError('notFound', 404, locale);
+  const shown = wanted ? ended?.id : (encounter?.id ?? ended?.id);
   if (shown) {
     const { data, error: eventsError } = await supabase
       .from('campaign_encounter_events')
@@ -105,7 +124,7 @@ export const GET: APIRoute = async (context) => {
     );
   }
 
-  const running: RunningEncounter | null = encounter ? { id: encounter.id, startedAt: encounter.started_at, startedBy: encounter.started_by } : null;
+  const running: RunningEncounter | null = encounter && !wanted ? { id: encounter.id, startedAt: encounter.started_at, startedBy: encounter.started_by } : null;
   return json({
     success: true,
     encounter: running,
